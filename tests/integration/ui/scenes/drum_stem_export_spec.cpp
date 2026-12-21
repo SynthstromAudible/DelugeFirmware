@@ -23,6 +23,7 @@
 
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -106,6 +107,14 @@ describe drum_stem_export("the clip view's drum stem export", $ {
 			expect(r.actions.drum_stem_exports).to_equal(1);
 			const uint32_t opened = controls.song_opens(GlobalControls::SongOpen::SaveSong) - opened_before;
 			expect(opened).to_equal(uint32_t(0), "a short SAVE release after the export started opened no browser");
+		});
+
+		it("offers no cancel on BACK once the export is cancelled and only tearing down", _ {
+			ExportRig r{ne::SongKind::KIT, ic::SongKind::KIT};
+			r.audio.export_progress = bind::StemExportProgress{.done = 1, .total = 4, .mixdown = false, .running = false};
+			feed(r.live, cn::Steps{}.tap(ButtonId::Back), r.at);
+			const auto cancels = std::ranges::count(r.views.calls, std::string{"stem export cancel"});
+			expect(cancels).to_equal(0);
 		});
 
 		it("offers the export's cancel on BACK while one runs", _ {

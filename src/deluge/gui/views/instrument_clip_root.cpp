@@ -63,6 +63,7 @@
 #include "ui/widgets/core/input.h"
 #include "util/notify.h"
 
+#include "processing/stem_export/stem_export.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -157,7 +158,10 @@ void InstrumentClipRootHooks::focus_regained() {
 	// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
 	PadLEDs::clearTickSquares(false);
 	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
-	MIDITranspose::exitScaleModeForMIDITransposeClips();
+	// A running stem export held the UI mode in `main`, which this exit waits out.
+	if (!stemExport.running()) {
+		MIDITranspose::exitScaleModeForMIDITransposeClips();
+	}
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, currentSong->persistentView.tripletsOn);
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 	// The clip's own LEDs, as `main`'s `focusRegained` ends: there are none to show while no clip is current.

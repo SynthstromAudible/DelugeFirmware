@@ -306,6 +306,8 @@ private:
 	void begin_track_hold(uint8_t y, uint8_t pad_row, project::TrackId track);
 	/// @brief Whether a stem export runs: every button but BACK is ignored meanwhile.
 	[[nodiscard]] bool stem_export_running() const;
+	/// @return Whether a stem export runs and has not been cancelled: its BACK still offers the cancel.
+	[[nodiscard]] bool stem_export_cancellable() const;
 	/// @}
 
 	/// @name Time and navigation (`arranger/time_gestures.cpp`)

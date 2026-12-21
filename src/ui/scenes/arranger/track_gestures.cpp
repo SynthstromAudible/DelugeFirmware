@@ -16,6 +16,7 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_audition.h"
@@ -68,6 +69,12 @@ bool ArrangerScene::refuses_record_toggle() const {
 	return held_instance_.has_value() || held_track_.has_value()
 	       || (launch_.arming_view() && !launch_.arming().record_down()) || x_enc_mode_
 	       || (controls_ != nullptr && controls_->holding_save());
+}
+
+bool ArrangerScene::stem_export_cancellable() const {
+	const std::optional<bind::StemExportProgress> progress =
+	    ports_ != nullptr && ports_->audio != nullptr ? ports_->audio->stem_export() : std::nullopt;
+	return progress.has_value() && progress->running;
 }
 
 bool ArrangerScene::stem_export_running() const {
@@ -242,8 +249,8 @@ void ArrangerScene::held_track_pad(uint8_t x, uint8_t y, bool on) {
 std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const UiContext& ctx) {
 	const bool on = event.on;
 	if (stem_export_running()) {
-		// Only BACK acts while a stem export runs: it offers the export's cancel.
-		if (event.button == ButtonId::Back && on && ports_ != nullptr && ports_->root_views != nullptr) {
+		// Only BACK acts while a stem export runs: it offers the export's cancel, until it is cancelled.
+		if (event.button == ButtonId::Back && on && stem_export_cancellable() && ports_->root_views != nullptr) {
 			ports_->root_views->open_stem_export_cancel();
 		}
 		return handled();

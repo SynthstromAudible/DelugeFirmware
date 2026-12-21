@@ -73,6 +73,7 @@
 
 #include "board_config.h"
 #include "board_layout.hpp"
+#include "processing/stem_export/stem_export.h"
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -303,7 +304,7 @@ void arrangerArmingModeFollows(bool arming) {
 	if (arming && !automation_is(getRootUI())) {
 		return;
 	}
-	if (arming && currentUIMode == UI_MODE_NONE) {
+	if (arming && currentUIMode == UI_MODE_NONE && !stemExport.running()) {
 		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
 	}
 	else if (!arming && currentUIMode == UI_MODE_VIEWING_RECORD_ARMING) {

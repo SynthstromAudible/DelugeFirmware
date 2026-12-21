@@ -1,0 +1,110 @@
+/// @file
+/// @brief What a running stem export closes: main's export held its own UI mode, which every place that asked for "no
+/// UI
+///        mode" read as busy (`origin/main:src/deluge/processing/stem_export/stem_export.cpp` enters it from the start
+///        to the cancel or finish). The export's running state closes the same places: MIDI transpose's exit from
+///        scale mode, an output swap, and the pattern and preset browsers' "a mode is set".
+
+#include "gui/ui/shell_host/engine_host.h"
+#include "gui/ui/shell_host/host_ports.h"
+#include "support/clip_note_rig.h"
+#include "support/note_edit_rig.h"
+#include "support/stem_export_run.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/views/instrument_clip_root.h"
+#include "io/midi/midi_transpose.h"
+#include "model/clip/instrument_clip.h"
+#include "model/instrument/non_audio_instrument.h"
+#include "model/song/song.h"
+#include "project/lane_write_scope.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/preset_load.h"
+
+#include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+
+namespace ne = deluge::ui::test::note_edit;
+namespace cn = deluge::ui::test::clip_note;
+
+namespace {
+
+/// @brief A flag as the integer an expectation compares.
+[[nodiscard]] int as_int(bool v) {
+	return v ? 1 : 0;
+}
+
+/// @brief A MIDI clip on the transpose channel, in scale mode, with MIDI transpose chromatic: the case the transpose
+///        exit acts on. Restores the channel and method at its end.
+struct TransposeClip {
+	ne::Rig rig{ne::SongKind::MIDI};
+	cn::LiveSide live{rig};
+	InstrumentClip* clip = nullptr;
+	NonAudioInstrument* midi = nullptr;
+	int32_t channel = 0;
+	MIDITransposeControlMethod method = MIDITranspose::controlMethod;
+
+	TransposeClip() {
+		live.enter();
+		clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
+		midi = static_cast<NonAudioInstrument*>(clip->output);
+		channel = midi->getChannel();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			midi->setChannel(MIDI_CHANNEL_TRANSPOSE);
+		}
+		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
+		clip->inScaleMode = true;
+	}
+	TransposeClip(const TransposeClip&) = delete;
+	TransposeClip& operator=(const TransposeClip&) = delete;
+	~TransposeClip() {
+		MIDITranspose::controlMethod = method;
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		midi->setChannel(channel);
+	}
+};
+
+} // namespace
+
+// clang-format off
+describe stem_export_ui_gates("what a running stem export closes", $ {
+		it("leaves scale mode on a MIDI transpose clip when no export runs", _ {
+			TransposeClip t;
+			InstrumentClipRootHooks::focus_regained();
+			expect(as_int(t.clip->inScaleMode)).to_equal(0, "the control: chromatic transpose leaves scale mode");
+		});
+
+		it("keeps a MIDI transpose clip in scale mode while an export runs", _ {
+			TransposeClip t;
+			const deluge::ui::test::StemExportGuard guard;
+			guard.start_mixdown();
+			InstrumentClipRootHooks::focus_regained();
+			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the export's mode closed it in main");
+		});
+
+		it("runs an output swap when no export runs, and refuses one while it does", _ {
+			ne::Rig rig{ne::SongKind::SYNTH};
+			expect(as_int(deluge::gui::shell_host::swap_context().ui_idle)).to_equal(1, "idle");
+			const deluge::ui::test::StemExportGuard guard;
+			guard.start_mixdown();
+			expect(as_int(deluge::gui::shell_host::swap_context().ui_idle)).to_equal(0, "busy while exporting");
+		});
+
+		it("reads a UI mode as set in the pattern and preset browsers while an export runs", _ {
+			ne::Rig rig{ne::SongKind::SYNTH};
+			const deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+			expect(as_int(ports.pattern_load->ui_mode_set())).to_equal(0, "pattern, idle");
+			expect(as_int(ports.preset_load->ui_mode_set())).to_equal(0, "preset, idle");
+			const deluge::ui::test::StemExportGuard guard;
+			guard.start_mixdown();
+			expect(as_int(ports.pattern_load->ui_mode_set())).to_equal(1, "pattern, exporting");
+			expect(as_int(ports.preset_load->ui_mode_set())).to_equal(1, "preset, exporting");
+		});
+});
+// clang-format on
+
+DELUGE_SPEC(stem_export_ui_gates_spec, stem_export_ui_gates)

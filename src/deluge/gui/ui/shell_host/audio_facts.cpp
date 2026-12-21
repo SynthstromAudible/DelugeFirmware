@@ -70,7 +70,8 @@ public:
 		}
 		return deluge::ui::scenes::bind::StemExportProgress{.done = stemExport.numStemsExported,
 		                                                    .total = stemExport.totalNumStemsToExport,
-		                                                    .mixdown = stemExport.exportMixdown};
+		                                                    .mixdown = stemExport.exportMixdown,
+		                                                    .running = stemExport.running()};
 	}
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::InputTake> input_take() const override {
 		// The take `take_actions` holds, not the foreground recorder, which an output recording also publishes to.

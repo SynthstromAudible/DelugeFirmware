@@ -71,6 +71,7 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
+#include "processing/stem_export/stem_export.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -281,7 +282,10 @@ void automation_focus_regained() {
 	}
 	clear_vanished_cable(*clip);
 	deluge::gui::shell_host::focus_knobs_on(clip);
-	MIDITranspose::exitScaleModeForMIDITransposeClips();
+	// A running stem export held the UI mode in `main`, which this exit waits out.
+	if (!stemExport.running()) {
+		MIDITranspose::exitScaleModeForMIDITransposeClips();
+	}
 	// The instrument clip's LEDs as its clip view lights them: the keyboard's off
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 	instrumentClipMinderSetLedStates(instrumentClipMinder());

@@ -43,6 +43,7 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "processing/stem_export/stem_export.h"
 #include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -233,7 +234,8 @@ void sessionToClipView(std::optional<deluge::project::ClipAddress> address) {
 
 void updateCompressorLeds() {
 	static int counter = 0;
-	if (currentUIMode != UI_MODE_NONE) {
+	// A running stem export held the UI mode `main` reads here as busy.
+	if (currentUIMode != UI_MODE_NONE || stemExport.running()) {
 		return;
 	}
 	// The compressor view is the song's: the meter is the master compressor's.

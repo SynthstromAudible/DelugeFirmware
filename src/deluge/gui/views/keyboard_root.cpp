@@ -36,6 +36,7 @@
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
+#include "processing/stem_export/stem_export.h"
 #include "ui/views/grid/note_keyboard.h"
 import std.compat;
 
@@ -52,7 +53,10 @@ using deluge::ui::scenes::keyboard::keyboard_scene;
 ///        and the layout made valid for the clip, are the scene's.
 void keyboardFocusRegained() {
 	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
-	MIDITranspose::exitScaleModeForMIDITransposeClips();
+	// A running stem export held the UI mode in `main`, which this exit waits out.
+	if (!stemExport.running()) {
+		MIDITranspose::exitScaleModeForMIDITransposeClips();
+	}
 }
 
 /// @brief The keyboard redrawn, if it is the root.

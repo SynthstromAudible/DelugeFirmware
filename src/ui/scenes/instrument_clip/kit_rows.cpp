@@ -200,7 +200,8 @@ bool InstrumentClipScene::stem_export_button(ButtonId button, bool on) {
 	if (ports_ == nullptr) {
 		return false;
 	}
-	if (button == ButtonId::Back && ports_->audio != nullptr && ports_->audio->stem_export().has_value()) {
+	if (button == ButtonId::Back && ports_->audio != nullptr
+	    && ports_->audio->stem_export().value_or(bind::StemExportProgress{.running = false}).running) {
 		if (on && ports_->root_views != nullptr) {
 			ports_->root_views->open_stem_export_cancel();
 		}

@@ -21,6 +21,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 
+#include "processing/stem_export/stem_export.h"
 #include "storage/load/cancel_result.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/preset_load_queries.h"
@@ -159,7 +160,7 @@ public:
 		return static_cast<int16_t>(error);
 	}
 
-	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE; }
+	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE || stemExport.running(); }
 	[[nodiscard]] bool root_shows_audition() const override {
 		return deluge::gui::shell_host::root_shows_audition_pads();
 	}

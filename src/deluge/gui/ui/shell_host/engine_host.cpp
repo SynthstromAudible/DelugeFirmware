@@ -37,6 +37,7 @@
 #include "model/output.h"
 #include "model/session/output_swaps.h"
 #include "model/song/song.h"
+#include "processing/stem_export/stem_export.h"
 #include "project/instrument_slot.h"
 #include "storage/deserializer.h"
 #include "storage/load/instrument_load.h"
@@ -429,7 +430,9 @@ ActionResult randomize_drum_samples() {
 }
 
 model::output_swaps::SwapContext swap_context() {
-	return {.ui_idle = currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
+	// A running stem export held the UI mode in `main`, which no swap runs under.
+	return {.ui_idle = !stemExport.running()
+	                   && (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)};
 }
 
 bool root_shows_audition_pads() {

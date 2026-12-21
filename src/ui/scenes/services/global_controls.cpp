@@ -697,7 +697,7 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// (`origin/main:src/deluge/processing/stem_export/stem_export.cpp` blinks it from the start to the cancel or
 	// finish).
 	if (const bind::AudioFacts* const audio = bind::port_of(ports_, &bind::Ports::audio);
-	    audio != nullptr && audio->stem_export().has_value()) {
+	    audio != nullptr && audio->stem_export().value_or(bind::StemExportProgress{.running = false}).running) {
 		(void)frame.set(led(ButtonId::Back),
 		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal));
 	}

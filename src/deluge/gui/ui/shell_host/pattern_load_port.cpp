@@ -14,6 +14,7 @@
 #include "util/notify.h"
 
 #include "base/error.h"
+#include "processing/stem_export/stem_export.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 import std.compat;
 
@@ -87,7 +88,7 @@ public:
 	[[nodiscard]] std::optional<PatternOutcome> take_outcome() override {
 		return std::exchange(outcome_, std::nullopt);
 	}
-	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE; }
+	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE || stemExport.running(); }
 
 private:
 	/// @brief A read's end: its own error shown, or the clip redrawn with the pattern in it.

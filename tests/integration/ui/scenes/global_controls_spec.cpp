@@ -1276,6 +1276,13 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(back.kind).to_equal(LedState::Kind::Shared);
 		expect(back.rate).to_equal(BlinkRate::Normal);
 
+		// Cancelled, its teardown still to run: main's BACK stopped blinking at the cancel.
+		audio.export_progress = deluge::ui::scenes::bind::StemExportProgress{
+		    .done = 1, .total = 3, .mixdown = false, .running = false};
+		deluge::ui::widgets::core::LedFrame cancelled;
+		rig.gc.leds(cancelled);
+		expect(led_state(cancelled, ButtonId::Back).value_or(LedState{}).kind).to_equal(LedState{}.kind);
+
 		audio.export_progress.reset();
 		deluge::ui::widgets::core::LedFrame ended;
 		rig.gc.leds(ended);
