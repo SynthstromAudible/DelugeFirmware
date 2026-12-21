@@ -301,7 +301,14 @@ private:
 	/// @brief The song's tracks changed: a track that replaced another (a new type, a preset, a conversion) takes its
 	///        rows and its hold, a new track lands on its row and is auditioned while its pad is down, and any other
 	///        change fills the rows again.
-	void reconcile_tracks();
+	/// @param from_output_changed The change comes with `Dirty::OutputChanged`: a track that appears alone, one no
+	///        pad made, is a take's new output, and the hold the view was in ends and MIDI learn with it.
+	void reconcile_tracks(bool from_output_changed = false);
+	/// @brief A take's new output ends the hold the view was in, and MIDI learn: a track that appeared alone, with
+	///        no pad having made it (`pending_track_`), while `Dirty::OutputChanged` came.
+	/// @param from_output_changed `Dirty::OutputChanged` is among the facts.
+	/// @param none_gone No track went away with the new one.
+	void end_hold_for_new_output(bool from_output_changed, bool none_gone);
 	/// @brief A track's audition hold begins on row @p y (its pad @p pad_row): the note, the knobs and its screen.
 	void begin_track_hold(uint8_t y, uint8_t pad_row, project::TrackId track);
 	/// @brief Whether a stem export runs: every button but BACK is ignored meanwhile.

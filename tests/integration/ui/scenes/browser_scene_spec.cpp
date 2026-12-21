@@ -3748,6 +3748,35 @@ describe browser_favourites("scenes::browser::BrowserScene the favourites row", 
 		expect(flashes_since(r, hidden).empty()).to_be_true();
 	});
 
+	it("draws a bank applied under it afresh, its current favourite flashing from then", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		FakeFavourites fake;
+		fake.slots[4] = 2;
+		fake.current = 4;
+		UseFavourites use(fake);
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		Rig r;
+		r.open_and_land(context_of(f), BrowserId::Sample);
+		tap(r, 9, 7);
+		const size_t from = r.fake.flashes_sent.size();
+		run_until(r, r.clock + 200);
+		// The bank the card just loaded replaces what the row drew: a favourite set, the current one's colour moved.
+		fake.slots[1] = 6;
+		fake.slots[4] = 9;
+		deluge::base::notify::raise(deluge::base::notify::Dirty::FavouritesBank);
+		run_until(r, r.clock + 100);
+		const std::array<Color, 16> want = deluge::ui::widgets::grid::favourite_row_colours(fake.slots);
+		for (uint8_t x = 0; x < 16; x++) {
+			expect(r.fake.grid().grid().at(x, 7)).to_equal(want[x]);
+		}
+		// The flash began at the first draw, 500 ms before the one that follows it; the new bank's start over.
+		run_until(r, r.clock + 350);
+		expect(flashes_since(r, from).size()).to_equal(size_t(0));
+		run_until(r, r.clock + 300);
+		expect(flashes_since(r, from).size()).to_equal(size_t(1));
+	});
+
 	it("does nothing while the bank loads, and says the card failed when it could not load", _ {
 		CleanBrowser clean;
 		ScratchCard card;

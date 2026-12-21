@@ -22,7 +22,6 @@
 #include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "io/debug/log.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
@@ -1742,10 +1741,7 @@ void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, deluge::m
 			if (thisNoteRow) {
 				deluge::edits::toggle_row_mute(*instrumentClip, *thisNoteRow, *modelStack->song);
 
-				UI* currentUI = getCurrentUI();
-				if (currentUI->getUIContextType() == UIType::INSTRUMENT_CLIP) {
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-				}
+				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			}
 		}
 	}

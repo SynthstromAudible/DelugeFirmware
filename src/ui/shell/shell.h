@@ -578,7 +578,7 @@ private:
 	///        the dirty facts onto the gates.
 	///
 	/// `Dirty::Oled` invalidates the OLED surfaces; `GridMain`/`GridSidebar`/`ClipContent`/
-	/// `NoteRows` invalidate the grid; every other fact is a model change with no surface named,
+	/// `NoteRows`/`FavouritesBank` invalidate the grid; every other fact is a model change with no surface named,
 	/// so it invalidates both. `Dirty::SongSwapped` additionally -- once every scene has had its
 	/// `on_model_changed` -- calls `replace_root(hooks.root_for_song(ctx))` if `set_song_hooks`
 	/// was given real hooks; this is the narrower of the song-swap protocol's two paths (see

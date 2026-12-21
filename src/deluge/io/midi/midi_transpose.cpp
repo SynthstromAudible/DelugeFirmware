@@ -74,25 +74,9 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 			doRender = true;
 		}
 		if (doRender) {
-			RootUI* rootUI = getRootUI();
-			// (a song load takes every UI down: there is no root then, and nothing on screen to redraw)
-			if (rootUI != nullptr && rootUI->getUIContextType() == UIType::INSTRUMENT_CLIP) {
-				switch (rootUI->getUIType()) {
-				case UIType::KEYBOARD_SCREEN:
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-					break;
-				case UIType::INSTRUMENT_CLIP:
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-					break;
-				case UIType::AUTOMATION:
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-					break;
-				default:
-				    // fallthrough for everything else -- to many UIs to list explicitly
-				    ;
-				}
-			}
+			// A clip view draws the transposed rows; the other scenes ignore the facts.
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		}
 	}
 	else {

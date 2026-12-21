@@ -381,8 +381,8 @@ void PlaybackHandler::recordButtonPressed() {
 				if (currentPlaybackMode == &session) {
 					bool anyClipsRemoved = currentSong->deletePendingOverdubs(nullptr, nullptr, true);
 					if (anyClipsRemoved) {
-						// use root UI in case this is called from performance view
-						sessionRequestRendering(getRootUI());
+						deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+						deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 					}
 				}
 				else {
@@ -3046,8 +3046,7 @@ void PlaybackHandler::midiMappingPressed(const deluge::project::ClipMuteTarget& 
 	               .immediate = Buttons::isShiftButtonPressed(),
 	               .button_latency = kMIDIKeyInputLatency});
 
-	// use root UI in case this is called from performance view
-	sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 }
 
 void PlaybackHandler::expectEvent() {
@@ -3093,10 +3092,7 @@ void PlaybackHandler::switchToArrangement() {
 	arrangement.resetPlayPos(arrangementPosToStartAtOnSwitch);
 	resumeTicks(wasHeld);
 	arrangerReassessFollow();
-	if (!isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)
-	    && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
-		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 }
 
 void PlaybackHandler::switchToSession() {
@@ -3167,8 +3163,8 @@ probablyExitRecordMode:
 	else if (currentSong->deletePendingOverdubs()) {
 		// TODO: this traverses all Clips. So does further down. This could be combined
 		session.launchSchedulingMightNeedCancelling();
-		// use root UI in case this is called from performance view
-		sessionRequestRendering(getRootUI());
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 
 		goto probablyExitRecordMode;
 	}

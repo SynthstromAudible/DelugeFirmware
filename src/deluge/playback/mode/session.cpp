@@ -23,7 +23,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_follow.h"
@@ -261,15 +260,8 @@ bool Session::giveClipOpportunityToBeginLinearRecording(Clip* clip, int32_t clip
 	}
 
 	if (newOutputCreated) {
-
-		if (arrangerIs(getRootUI())) {
-
-			if (arrangerIs(getCurrentUI())) {
-				arrangerExitSubModeWithoutAction();
-			}
-
-			arrangerRefreshRows(true);
-		}
+		// The arranger takes the new track in at its next tick: it leaves a hold it was in and draws its rows again.
+		deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
 	}
 
 	return begun;
@@ -874,13 +866,10 @@ void Session::cancelAllLaunchScheduling() {
 }
 
 void Session::showLaunchRepeatsRemaining() {
-	RootUI* rootUI = getRootUI();
 	if (songLoader.isLoadingSong()) {
 		songLoader.displayLoopsRemainingPopup();
 	}
-	else if ((rootUI == &sessionView || rootUI == &performanceView || arrangerIs(rootUI))
-	         && !isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)
-	         && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
+	else {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 	}
 }
@@ -889,13 +878,10 @@ void Session::launchSchedulingMightNeedCancelling() {
 	// A song swap is armed only once the loaded song is complete: until then any scheduled launch is the clips'.
 	if (!preLoadedSongIsComplete.load(std::memory_order_acquire) && !areAnyClipsArmed()) {
 		cancelAllLaunchScheduling();
-		RootUI* rootUI = getRootUI();
 		if (songLoader.isLoadingSong()) {
 			songLoader.displayLoopsRemainingPopup(); // Wait, could this happen?
 		}
-		else if ((rootUI == &sessionView || rootUI == &performanceView || arrangerIs(rootUI))
-		         && !isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)
-		         && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
+		else {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		}
 	}
@@ -1073,8 +1059,8 @@ void Session::cancelArmingForClip(Clip* clip, int32_t* clipIndex) {
 	if (clip->getCurrentlyRecordingLinearly()) {
 		bool anyDeleted = currentSong->deletePendingOverdubs(clip->output, clipIndex);
 		if (anyDeleted) {
-			// use root UI in case this is called from performance view
-			sessionRequestRendering(getRootUI());
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		}
 	}
 
@@ -1150,10 +1136,7 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 				// Special case if doing tempoless recording elsewhere - this action stops that
 				if (playbackHandler.playbackState) {
 					playbackHandler.finishTempolessRecording(true, buttonPressLatency);
-					RootUI* rootUI = getRootUI();
-					if (rootUI == &sessionView || rootUI == &performanceView) {
-						deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-					}
+					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 					return;
 				}
 			}
@@ -1306,8 +1289,7 @@ void Session::soloClipAction(Clip* clip, bool doInstant, int32_t buttonPressLate
 			// Special case if doing tempoless recording elsewhere
 			if (playbackHandler.playbackState) {
 				playbackHandler.finishTempolessRecording(true, buttonPressLatency);
-				// use root UI in case this is called from performance view
-				sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
+				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 				goto renderAndGetOut;
 			}
 		}
@@ -1322,7 +1304,8 @@ void Session::soloClipAction(Clip* clip, bool doInstant, int32_t buttonPressLate
 
 renderAndGetOut:
 	if (anyClipsDeleted) {
-		sessionRequestRendering(getRootUI());
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	}
 }
 
@@ -1409,30 +1392,12 @@ void Session::armSectionWhenNeitherClockActive(ModelStack* modelStack, int32_t s
 
 // Updates LEDs after arming changed
 void Session::armingChanged() {
-	RootUI* rootUI = getRootUI();
-	if (rootUI == &sessionView || rootUI == &performanceView) {
-		sessionRequestRendering(rootUI, 0, 0xFFFFFFFF);
-
-		if (getCurrentUI()->canSeeViewUnderneath()) {
-			if (!isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)
-			    && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-			}
-probablyDoFlashPlayEnable:
-			if (hasPlaybackActive()) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::ClipArming);
-			}
-		}
-	}
-	else {
-		// TODO: only if sidebar visible!
-		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		// Arranger View also renders the session launch countdown. Refresh it
-		// when arming changes so a completed launch restores the normal display.
-		if (arrangerIs(rootUI) && getCurrentUI()->canSeeViewUnderneath()
-		    && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
-			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		}
+	// Each surface that shows arming draws it again; the others ignore the facts.
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+	// The song screen (the launch countdown, which a finished launch takes down).
+	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+	if (hasPlaybackActive()) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ClipArming);
 	}
 }
 
@@ -2302,8 +2267,8 @@ bool Session::endPlayback() {
 	if (anyClipsRemoved) {
 
 		// Re-render
-		// use root UI in case this is called from performance view
-		sessionRequestRendering(getRootUI());
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 
 		// And exit RECORD mode, as indicated on LED
 		if (playbackHandler.recording == RecordingMode::NORMAL) {

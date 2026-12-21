@@ -153,7 +153,17 @@ Result ArrangerScene::audition_pad(uint8_t y, bool on) {
 	return repaint();
 }
 
-void ArrangerScene::reconcile_tracks() {
+void ArrangerScene::end_hold_for_new_output(bool from_output_changed, bool none_gone) {
+	if (!from_output_changed || !none_gone || pending_track_) {
+		return;
+	}
+	exit_sub_mode();
+	if (learn_ != nullptr && learn_->active()) {
+		learn_->end();
+	}
+}
+
+void ArrangerScene::reconcile_tracks(bool from_output_changed) {
 	const std::vector<bind::ArrangementTrack>& tracks = tracks_now();
 	const auto changed = [this] {
 		// Drawn again at the next tick, as a change to the model under the view is. The raise also has legacy's
@@ -182,6 +192,7 @@ void ArrangerScene::reconcile_tracks() {
 		known_tracks_.push_back(t.track);
 	}
 	changed();
+	end_hold_for_new_output(from_output_changed, gone.empty());
 	if (added.size() == 1 && gone.size() == 1) {
 		// One track became another (a new type, a preset, a conversion to audio): it takes the other's rows, as they
 		// stand, and its hold, auditioned again while the hold is on it.

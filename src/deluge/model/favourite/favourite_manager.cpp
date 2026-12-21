@@ -17,9 +17,9 @@
 
 #include "model/favourite/favourite_manager.h"
 
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "gui/ui/ui.h"
 #include "io/file.hpp"
 #include "model/favourite/favourites_policy.h"
 #include "runtime/app_loop.h"
@@ -376,7 +376,7 @@ void FavouritesManager::applyResult() {
 			else {
 				resetFavourites();
 			}
-			getCurrentUI()->favouritesBankApplied();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::FavouritesBank);
 		}
 		// else: an answer for a bank the user has since left. Discarded.
 	}

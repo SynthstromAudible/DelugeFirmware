@@ -6141,8 +6141,8 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 				persistentView.songViewYScroll++;
 			}
 
-			// use root UI in case this is called from performance view
-			sessionRequestRendering(getRootUI());
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		}
 	}
 	else {

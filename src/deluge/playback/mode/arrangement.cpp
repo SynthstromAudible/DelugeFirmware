@@ -18,7 +18,6 @@
 #include "playback/mode/arrangement.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "io/midi/midi_follow.h"
@@ -46,7 +45,6 @@
 #include "processing/players/player_block.h"
 #include "processing/recording/foreground_recording.h"
 #include "project/topology/ids.h"
-#include "util/functions.h"
 #include "util/notify.h"
 import std.compat;
 
@@ -282,9 +280,7 @@ notRecording:
 							anyChangeToSessionClipsPlaying = true;
 						}
 
-						if (arrangerIs(getCurrentUI())) {
-							deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
-						}
+						deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
 
 						// Make sure we come back here when the clipInstance ends
 						playbackHandler.swungTicksTilNextEvent =
@@ -314,8 +310,7 @@ justDoArp:
 	}
 
 	if (anyChangeToSessionClipsPlaying) {
-		// use root UI in case this is called from performance view
-		sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	}
 
 	// If nothing further in the arrangement, we usually just stop playing

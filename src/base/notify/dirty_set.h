@@ -33,6 +33,7 @@ enum class Dirty : uint8_t {
 	                    ///< no surface is redrawn for the fact itself
 	CurrentClip,        ///< the current clip was handed to another (a kit swap's copy, or its undo's original): a clip
 	                    ///< view open on the one it left opens on it
+	FavouritesBank,     ///< a favourites bank was applied: a browser repaints its favourites row
 	Count
 };
 static_assert(std::to_underlying(Dirty::Count) <= 32);

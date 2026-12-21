@@ -20,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/shell_host/keyboard_facts.h"
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -353,12 +352,9 @@ void MelodicInstrument::possiblyRefreshAutomationEditorGrid(int32_t ccNumber) {
 	// if you're in automation midi clip view and editing the same CC that was just updated
 	// by a learned midi knob, then re-render the pads on the automation editor grid
 	if (type == OutputType::MIDI_OUT) {
-		if (automation_is(getRootUI())) {
-			if (activeClip->selectedParam
-			    && static_cast<int32_t>(activeClip->selectedParam->target.id.value) == ccNumber) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-			}
+		if (activeClip->selectedParam && static_cast<int32_t>(activeClip->selectedParam->target.id.value) == ccNumber) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		}
 	}
 }

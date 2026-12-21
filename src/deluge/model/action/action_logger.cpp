@@ -769,84 +769,13 @@ currentClipSwitchedOver:
 	}
 
 	if (updateVisually) {
-		UI* currentUI = getCurrentUI();
-
-		if (instrumentClipIs(currentUI)) {
-			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
-			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
-			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-				if (whichAnimation == Animation::NONE) {
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-				}
-			}
-		}
-		else if (automation_is(currentUI)) {
-			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
-			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
-			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-					deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-				}
-				if (whichAnimation == Animation::NONE) {
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-				}
-			}
-		}
-		else if (currentUI == &audioClipView) {
-			if (whichAnimation == Animation::NONE) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-			}
-		}
-		else if (currentUI == &keyboardScreen) {
-			if (whichAnimation != Animation::ENTER_KEYBOARD_VIEW) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-			}
-		}
-		// Got to try this even if we're supposedly doing a horizontal scroll animation or something cos that may have
-		// failed if the Clip wasn't long enough before we did the action->revert() ...
-		else if (currentUI == &sessionView) {
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		}
-		else if (arrangerIs(currentUI)) {
-			arrangerRefreshRows(whichAnimation == Animation::NONE);
-		}
-
-		// Usually need to re-display the mod LEDs etc, but not if either of these animations is happening, which means
-		// that it'll happen anyway when the animation finishes - and also, if we just deleted the Clip which was the
-		// activeModControllableClip, well that'll temporarily be pointing to invalid stuff. Check the actual UI mode
-		// rather than the whichAnimation variable we've been using in this function, because under some circumstances
-		// that'll bypass the actual animation / UI-mode. We would also put the "explode" animation for transitioning
-		// *to* arranger here, but it just doesn't get used during reversion.
-		if (!isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING) && !isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING)
-		    && !isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
-			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
-		}
-
-		// So long as we're not gonna animate to different UI...
-		switch (whichAnimation) {
-		case Animation::CLIP_MINDER_TO_SESSION:
-		case Animation::SESSION_TO_CLIP_MINDER:
-		case Animation::CLIP_MINDER_TO_ARRANGEMENT:
-		case Animation::ARRANGEMENT_TO_CLIP_MINDER:
-			break;
-
-		default:
-			ClipMinder* clipMinder = getCurrentUI()->toClipMinder();
-			if (clipMinder) {
-				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-					instrumentClipMinderSetLedStates(*clipMinder);
-				}
-			}
-			else if (getCurrentUI() == &sessionView) {
-				sessionSetLedStates();
-			}
-			refreshTripletsLed(*getCurrentUI());
-		}
+		// Each scene draws the revert's changes to what it shows (the clip views and the arranger take their rows and
+		// colours again) and ignores the facts for what it does not.
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+		// The view LEDs are set again, their blink starting over.
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 	}
 
 #ifdef DELUGE_HOST
