@@ -114,15 +114,18 @@ if(DELUGE_LOG_HOST_SINK)
   target_link_libraries(deluge_base_contract PUBLIC $<TARGET_NAME_IF_EXISTS:deluge_events_c>)
   # A host abort prints its trace symbolized through std::stacktrace, where the standard library has it (libstdc++'s
   # needs stdc++exp); elsewhere it prints the unwinder's PCs.
+  # The check's project scans for no modules: the std module manifest is written only at the end of the configure, so a
+  # fresh tree has none yet.
   include(CheckCXXSourceCompiles)
-  set(CMAKE_REQUIRED_LIBRARIES stdc++exp)
-  set(CMAKE_REQUIRED_FLAGS -std=c++23)
-  check_cxx_source_compiles([=[
+  block(SCOPE_FOR VARIABLES)
+    set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+    set(CMAKE_REQUIRED_LIBRARIES stdc++exp)
+    set(CMAKE_REQUIRED_FLAGS -std=c++23)
+    check_cxx_source_compiles([=[
 #include <stacktrace>
 int main() { return std::stacktrace::current().empty() ? 1 : 0; }
 ]=] DELUGE_HAS_STACKTRACE)
-  unset(CMAKE_REQUIRED_LIBRARIES)
-  unset(CMAKE_REQUIRED_FLAGS)
+  endblock()
   if(DELUGE_HAS_STACKTRACE)
     target_compile_definitions(deluge_base_contract PRIVATE DELUGE_CONTRACT_STACKTRACE=1)
     target_link_libraries(deluge_base_contract PRIVATE stdc++exp)
