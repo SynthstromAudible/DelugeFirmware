@@ -199,8 +199,8 @@ Error apply_request(::Song& song, const ScaleChangeRequest& request, DetachedRow
 struct ScaleSnapshot::Held {
 	music::Key key;
 	music::PitchClassSet user_scale;
-	/// The key and user scale the change left. Undo's step puts the key's mode notes back before this is restored, so
-	/// the inverse takes them from here rather than from the song.
+	/// The key and user scale the change left, which the inverse puts back: this record is what undoes the song's scale
+	/// mode, as no undo step holds a copy of it.
 	music::Key key_after;
 	music::PitchClassSet user_scale_after;
 	std::vector<ClipState> clips;

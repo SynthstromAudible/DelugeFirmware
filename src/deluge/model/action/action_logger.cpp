@@ -201,8 +201,6 @@ Action* ActionLogger::open_step(ActionType type, bool keep_newest_open) {
 	newAction->xScrollArranger[BEFORE] = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 	newAction->xZoomArranger[BEFORE] = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 
-	newAction->modeNotes[BEFORE] = currentSong->project.scale.key.mode;
-
 	newAction->tripletsOn = currentSong->persistentView.tripletsOn;
 	newAction->tripletsLevel = currentSong->persistentView.tripletsLevel;
 	newAction->affectEntireSongView = currentSong->persistentView.affectEntire;
@@ -316,8 +314,6 @@ void ActionLogger::updateAction(Action* newAction) {
 	newAction->yScrollArranger[AFTER] = currentSong->persistentView.arrangementYScroll;
 	newAction->xScrollArranger[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 	newAction->xZoomArranger[AFTER] = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-
-	newAction->modeNotes[AFTER] = currentSong->project.scale.key.mode;
 }
 
 ActionType ActionLogger::getParameterChangeActionType() const {
@@ -592,9 +588,6 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		// Vertical scroll
 		currentSong->persistentView.songViewYScroll = action->yScrollSongView[time];
 		currentSong->persistentView.arrangementYScroll = action->yScrollArranger[time];
-
-		// Musical Scale
-		currentSong->project.scale.key.mode = action->modeNotes[time];
 
 		// Other stuff
 		currentSong->persistentView.affectEntire = action->affectEntireSongView;
