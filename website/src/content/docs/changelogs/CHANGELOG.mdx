@@ -10,7 +10,7 @@ import RecentMainChanges from "../../../components/RecentMainChanges.astro"
 <LinkButton
   icon="down-arrow"
   variant="secondary"
-  href="#c130-derbyshire"
+  href="#c131-derbyshire"
   iconPlacement="start"
 >
   Jump to latest release
@@ -30,7 +30,52 @@ import RecentMainChanges from "../../../components/RecentMainChanges.astro"
 
 <RecentMainChanges />
 
-## c1.3.0 Derbyshire <Badge text="Latest release" variant="note"  />
+## c1.3.1 Derbyshire <Badge text="Latest release" variant="note"  />
+
+### Changes
+
+- Slicing a sample that has loop points saved in the file now asks whether to slice the `LOOP ONLY` (the default) or the
+  `WHOLE FILE`. Slicing just the loop puts each slice on its beat, even when the recording has a fade-in or fade-out
+  margin or was made with threshold recording. Samples without loop points are still sliced straight away.
+- `TRANSPOSE` is no longer in the channel list you scroll through with :key[Select] on a MIDI clip so a stray turn
+  can't start transposing the whole song. To use a MIDI clip for transpose, press :key[Select] in the clip and tick
+  `ACTIONS > TRANSPOSE`; untick it to send the clip to a MIDI channel again.
+- Gold knobs stop at the centre again when turned quickly so parameters such as pan are easy to re-centre. Knob
+  acceleration is gentler which makes small adjustments easier after a fast turn.
+
+### MIDI and USB
+
+- Fixed the Deluge ignoring clock, start and stop from a DAW over USB on Windows 11 with the new Windows MIDI driver.
+- Fixed some devices on the USB host port (such as the Sequential Take 5) not being recognised.
+- Fixed MIDI clock and notes stuttering on devices connected to the USB host port while a song is loading.
+
+### Stability and Bug Fixes
+
+- If the OLED display or CV outputs stop updating, they now recover by themselves after half a second.
+- Fixed `NEXT SONG` crashing after the file browser had been used since the song was loaded.
+- Fixed a crash when undoing note edits made in the note editor or note row editor after switching to a different clip.
+  The display now also shows the right clip and section when undo switches clips.
+- Fixed a crash when randomizing samples.
+- Fixed crashes in the sound editor when a menu couldn't be opened, and when using a shortcut such as :key[Shift] +
+  stutter rate from the settings menu in keyboard view.
+- Fixed a crash (E411) when opening the master menu of a sound drum after editing with :key[AffectEntire] on.
+- Fixed a crash in the audio input source menu in session row view when pressing a row with no clip.
+- Fixed a crash in the audio recorder menu.
+- Fixed a crash in the audio clip FX editor, and audio clips playing from the wrong place after trimming, including
+  after undo and redo.
+- Fixed stuck notes and a crash when changing scale while holding a pad.
+- Fixed a crash in grid view when pressing :key[Save] before the zoom into a clip had finished.
+- Fixed several bugs in `ARRANGER VIEW`:
+  - a crash in automation view after the current clip had been deleted
+  - audio clip FX and parameter names using the wrong track when holding an arranger audition pad
+  - undo after inserting time leaving a row out of order
+  - undo or redo of a drag scrolling before the start of the song
+- With cross-screen editing on, velocity, probability, iterance and fill edits on a held note now reach every copy of
+  the note, not just the ones after it.
+- Cancelling a clip launch no longer opens the menu.
+- Fixed the section name disappearing from the OLED while holding a clip in session view or scrolling presets.
+
+## c1.3.0 Derbyshire
 
 ### Major Workflow / UI Changes from Official or Previous Community Releases
 
