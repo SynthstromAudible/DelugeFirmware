@@ -7,10 +7,15 @@
 /// press. Each reads `main`'s `InstrumentClipView::handleScaleButtonAction` and `drawAuditionSquare`.
 
 #include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/clip_facts.h"
 #include "hid/led/indicator_leds.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/change_scale.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/scale_change_request.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
@@ -47,6 +52,15 @@ using namespace deluge::ui::test::automation_steps;
 namespace {
 
 using am::RootRun;
+
+/// @return The undo steps logged.
+[[nodiscard]] int32_t undo_steps() {
+	int32_t n = 0;
+	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
+		n++;
+	}
+	return n;
+}
 
 /// @brief The current clip's sidebar, as the host's clip facts answer it.
 bind::ClipSidebarFact sidebar() {
@@ -168,13 +182,26 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		const auto lit = [] {
 			return bool{indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::SCALE_MODE)]};
 		};
-		const bool before = clip->inScaleMode;
+		const bool before = clip->in_scale_mode();
 		run.feed(Steps{}.tap(ButtonId::Scale));
-		expect(clip->inScaleMode).to_equal(!before, "toggled");
-		expect(lit()).to_equal(clip->inScaleMode, "after one press");
+		expect(clip->in_scale_mode()).to_equal(!before, "toggled");
+		expect(lit()).to_equal(clip->in_scale_mode(), "after one press");
 		run.feed(Steps{}.tap(ButtonId::Scale));
-		expect(clip->inScaleMode).to_equal(before, "toggled back");
-		expect(lit()).to_equal(clip->inScaleMode, "after the second");
+		expect(clip->in_scale_mode()).to_equal(before, "toggled back");
+		expect(lit()).to_equal(clip->in_scale_mode(), "after the second");
+	});
+
+	it("keeps older steps across SCALE's short presses each way, each press a step of its own", _ {
+		RootRun run{K::SYNTH};
+		actionLogger.deleteAllLogs();
+		(void)deluge::edits::change_scale(
+		    *currentSong,
+		    deluge::edits::scale::ChangeRoot{.root = static_cast<int16_t>((currentSong->project.scale.key.root + 1) % 12)});
+		const int32_t steps = undo_steps();
+		expect(steps).to_equal(1, "the older step");
+		run.feed(Steps{}.tap(ButtonId::Scale));
+		run.feed(Steps{}.tap(ButtonId::Scale));
+		expect(undo_steps()).to_equal(steps + 2);
 	});
 
 	it("learns the user scale for SCALE under LEARN, as main does", _ {

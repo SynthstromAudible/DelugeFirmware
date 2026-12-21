@@ -11,6 +11,7 @@
 #include "model/edits/change_scale.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/scale_change_request.h"
+#include "model/edits/set_clip_scale_mode.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -120,7 +121,7 @@ void exitScaleModeForMIDITransposeClips() {
 			if (clip->output->type == OutputType::MIDI_OUT
 			    && MIDITranspose::controlMethod == MIDITransposeControlMethod::CHROMATIC
 			    && ((NonAudioInstrument*)clip->output)->getChannel() == MIDI_CHANNEL_TRANSPOSE) {
-				(void)deluge::model::exit_scale_mode(*clip, *currentSong);
+				(void)deluge::edits::leave_scale_mode(*currentSong, *clip);
 				deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
 			}
 		}

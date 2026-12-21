@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/record_projection.h"
+#include "base/notify/dirty_set.h"
 #include "model/drum/drum.h"
 
 #include "model/baselines.h"
@@ -183,6 +184,13 @@ void Follow<project::BackedParamRecords>::restored(Context& ctx,
                                                    const project::PairsOf<project::BackedParamRecords>& restored) {
 	for (const auto& pair : restored) {
 		follow_manager(ctx, {.owner = pair.key.owner, .clip_id = pair.key.clip_id}, pair.before);
+	}
+}
+
+void Follow<project::ClipModeRecords>::restored(Context& /*ctx*/,
+                                                const project::PairsOf<project::ClipModeRecords>& restored) {
+	if (!restored.empty()) {
+		base::notify::raise(base::notify::Dirty::RowColours);
 	}
 }
 

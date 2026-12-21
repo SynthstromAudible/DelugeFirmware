@@ -42,6 +42,9 @@ class Song;
 class NoteRow;
 class InstrumentClip;
 class Instrument;
+namespace deluge::project {
+struct ClipModes;
+} // namespace deluge::project
 namespace deluge::storage {
 struct AcquireResult;
 struct AcquireWalkSpec;
@@ -163,7 +166,11 @@ public:
 	/// those still unedited (MIDIParamCollection::withdrawPresetValues()).
 	std::vector<std::pair<uint8_t, int32_t>> presetCcValuesGiven_;
 
-	bool inScaleMode; // Probably don't quiz this directly - call isScaleModeClip() instead
+	/// @return Whether this clip's rows step through the song's scale: its mode record's. Probably don't quiz this
+	/// directly - call isScaleModeClip() instead.
+	[[nodiscard]] bool in_scale_mode() const;
+	/// @brief This clip's rows step through the song's scale (@p on) or every semitone: a write of its mode record.
+	void set_in_scale_mode(bool on);
 
 	int32_t yScroll;
 
@@ -371,6 +378,8 @@ protected:
 
 private:
 	InstrumentClip* instrumentWasLoadedByReferenceFromClip{};
+	/// The song's clip mode records, which hold this clip's by its id (bound at construction).
+	deluge::project::ClipModes* clipModes_{nullptr};
 
 	void deleteEmptyNoteRowsAtEitherEnd(bool onlyIfNoDrum, ModelStackWithTimelineCounter* modelStack,
 	                                    bool mustKeepLastOne = true, bool keepOnesWithMIDIInput = true);

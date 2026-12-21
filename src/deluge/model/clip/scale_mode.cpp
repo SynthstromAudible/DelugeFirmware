@@ -29,7 +29,7 @@ int32_t exit_scale_mode(InstrumentClip& clip, Song& song) {
 			break;
 		}
 	}
-	clip.inScaleMode = false;
+	clip.set_in_scale_mode(false);
 	clip.deleteOldDrumNames();
 	clip.yScroll += adjust;
 	deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);

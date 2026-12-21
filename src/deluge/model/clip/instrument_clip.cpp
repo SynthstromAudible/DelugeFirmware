@@ -38,6 +38,7 @@
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
 #include "model/drum/drum_name.h"
+#include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
@@ -85,6 +86,8 @@
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/clip_address.h"
+#include "project/clip_mode.h"
 #include "project/colour_key.h"
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
@@ -178,8 +181,11 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 
 	affectEntire = true;
 
-	inScaleMode = !std::holds_alternative<deluge::music::NoScale>(
-	    deluge::music::default_scale_from_flash_code(FlashStorage::defaultScale));
+	// Bind this clip's mode record under its durable id, as the Clip base binds docClip_
+	clipModes_ = &song.project.clip_modes;
+	const deluge::project::DefaultWriteScope fresh{deluge::project::LaneWrite::Fresh}; // a record nothing holds yet
+	set_in_scale_mode(!std::holds_alternative<deluge::music::NoScale>(
+	    deluge::music::default_scale_from_flash_code(FlashStorage::defaultScale)));
 	onKeyboardScreen = false;
 
 	if (initViewFromSong) {
@@ -206,6 +212,28 @@ InstrumentClip::~InstrumentClip() {
 
 	// Note: it's possible that we might be currentlyRecordingLinearly if we're being destructed because of a song-swap.
 	// That's ok. Whereas, for AudioClips, it's made sure that all linear recording is stopped first
+
+	// Drop this clip's mode record, as ~Clip drops its structure record: only while the record is currentSong's (a song
+	// torn down whole takes its project, clip_modes with it)
+	if (currentSong != nullptr && isDomBound()) {
+		std::optional<deluge::project::ClipAddress> addr = deluge::edits::clipAddressFor(*this);
+		if (addr && currentSong->project.resolveClip(*addr) == docClip_) {
+			const deluge::project::DefaultWriteScope record_scope{
+			    deluge::project::LaneWrite::Load}; // the record follows a clip leaving the song
+			clipModes_->remove(id());
+		}
+	}
+}
+
+bool InstrumentClip::in_scale_mode() const {
+	const deluge::project::DocClipMode* mode = clipModes_->find(id());
+	return mode != nullptr && mode->in_scale_mode;
+}
+
+void InstrumentClip::set_in_scale_mode(bool on) {
+	if (in_scale_mode() != on || clipModes_->find(id()) == nullptr) {
+		clipModes_->write(id())->in_scale_mode = on;
+	}
 }
 
 void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
@@ -219,7 +247,10 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 	docClip_->values = otherInstrumentClip->docClip_->values;
 
 	onKeyboardScreen = otherInstrumentClip->onKeyboardScreen;
-	inScaleMode = otherInstrumentClip->inScaleMode;
+	{
+		const deluge::project::DefaultWriteScope fresh{deluge::project::LaneWrite::Fresh}; // the copy's own record
+		set_in_scale_mode(otherInstrumentClip->in_scale_mode());
+	}
 	wrapEditing = otherInstrumentClip->wrapEditing;
 	wrapEditLevel = otherInstrumentClip->wrapEditLevel;
 	yScroll = otherInstrumentClip->yScroll;
@@ -1793,7 +1824,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 }
 
 int32_t InstrumentClip::getYVisualFromYNote(int32_t yNote, Song* song) { // TODO: this necessary?
-	return inScaleMode ? song->project.scale.key.scale_position(yNote) : yNote;
+	return in_scale_mode() ? song->project.scale.key.scale_position(yNote) : yNote;
 }
 
 int32_t InstrumentClip::getYNoteFromYVisual(int32_t yVisual, Song* song) {
@@ -1801,7 +1832,7 @@ int32_t InstrumentClip::getYNoteFromYVisual(int32_t yVisual, Song* song) {
 		return yVisual;
 	}
 	else {
-		return inScaleMode ? song->project.scale.key.note_at(yVisual) : yVisual;
+		return in_scale_mode() ? song->project.scale.key.note_at(yVisual) : yVisual;
 	}
 }
 
@@ -2611,7 +2642,7 @@ Error InstrumentClip::setAudioInstrument(Instrument* newInstrument, Song* song, 
 void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 	writer.writeAttribute("clipName", docClip_->name.c_str());
-	writer.writeAttribute("inKeyMode", inScaleMode);
+	writer.writeAttribute("inKeyMode", in_scale_mode());
 	writer.writeAttribute("yScroll", yScroll);
 	writer.writeAttribute("yScrollKeyboard", keyboardState.isomorphic.scroll_offset);
 
@@ -2772,7 +2803,8 @@ void InstrumentClip::readShellFromTree(const deluge::serialization::Value& clipN
 		setName(n->str());
 	}
 	if (const Value* n = clipNode.find("inKeyMode")) {
-		inScaleMode = stringToInt(n->str().c_str());
+		const deluge::project::DefaultWriteScope read{deluge::project::LaneWrite::Load};
+		set_in_scale_mode(stringToInt(n->str().c_str()) != 0);
 	}
 	if (const Value* n = clipNode.find("yScroll")) {
 		yScroll = stringToInt(n->str().c_str());
@@ -3445,7 +3477,7 @@ void InstrumentClip::prepNoteRowsForExitingKitMode(Song* song) {
 	deluge::music::Key key = song->project.scale.key;
 
 	// If we're in scale mode...
-	if (inScaleMode) {
+	if (in_scale_mode()) {
 
 		// See if any NoteRows are a root note
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
@@ -3466,7 +3498,7 @@ void InstrumentClip::prepNoteRowsForExitingKitMode(Song* song) {
 			if (thisNoteRow->y() != -32768) {
 
 				// But, if we're in key-mode, make sure this yNote fits within the scale!
-				if (inScaleMode) {
+				if (in_scale_mode()) {
 					uint8_t yNoteWithinOctave = key.interval_of(thisNoteRow->y());
 
 					// Make sure this yNote fits the scale/mode
@@ -3502,13 +3534,13 @@ useRootNote:
 	}
 
 	// Now, give all the other NoteRows yNotes
-	const int32_t chosenNoteRowYVisual = inScaleMode ? key.scale_position(chosenNoteRow->y()) : chosenNoteRow->y();
+	const int32_t chosenNoteRowYVisual = in_scale_mode() ? key.scale_position(chosenNoteRow->y()) : chosenNoteRow->y();
 
 	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
 		if (i != chosenNoteRowIndex) {
 			const int32_t visual = chosenNoteRowYVisual - chosenNoteRowIndex + i;
-			thisNoteRow->setY(inScaleMode ? key.note_at(visual) : visual);
+			thisNoteRow->setY(in_scale_mode() ? key.note_at(visual) : visual);
 		}
 	}
 }
@@ -3677,7 +3709,7 @@ bool InstrumentClip::hasSameInstrument(InstrumentClip* otherClip) {
 }
 
 bool InstrumentClip::isScaleModeClip() {
-	return (inScaleMode && output->type != OutputType::KIT);
+	return (in_scale_mode() && output->type != OutputType::KIT);
 }
 
 // TODO: this should be a virtual function in Instrument
@@ -3917,7 +3949,7 @@ ScaleType InstrumentClip::getScaleType() {
 		return ScaleType::KIT;
 	}
 	else {
-		if (inScaleMode) {
+		if (in_scale_mode()) {
 			return ScaleType::SCALE;
 		}
 		else {

@@ -41,6 +41,7 @@
 #include "model/edits/quantize_row.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/scale_change_request.h"
+#include "model/edits/set_clip_scale_mode.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -290,7 +291,7 @@ public:
 		if (ic == nullptr) {
 			return false;
 		}
-		(void)model::exit_scale_mode(*ic, *currentSong);
+		(void)edits::leave_scale_mode(*currentSong, *ic);
 		return true;
 	}
 
@@ -322,7 +323,7 @@ public:
 		}
 		InstrumentClip& ic = *getCurrentInstrumentClip();
 		bind::ScaleOutcome out{.ran = true, .user = true};
-		if (!ic.inScaleMode) {
+		if (!ic.in_scale_mode()) {
 			out.refused = scale_commands::refused(ic);
 			if (!out.refused) {
 				ic.yScroll = scale_commands::enter(ic, *currentSong, std::nullopt);
@@ -437,8 +438,8 @@ public:
 		// An accidental keeps its place beside the in-scale row it shows on, rather than snapping into the scale
 		const auto destination = [&](int32_t pitch) {
 			const int32_t anchor = ic->getDisplayAnchorYNote(pitch, currentSong);
-			const int32_t stepped = ic->inScaleMode ? key.step_in_key(anchor, direction, wrap)
-			                                        : key.step_chromatic(anchor, direction, wrap);
+			const int32_t stepped = ic->in_scale_mode() ? key.step_in_key(anchor, direction, wrap)
+			                                            : key.step_chromatic(anchor, direction, wrap);
 			return stepped + (pitch - anchor);
 		};
 		// All or nothing, so the intervals between the moved notes stay: refused before anything moves when one row

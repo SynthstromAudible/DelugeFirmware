@@ -100,10 +100,6 @@ bool InstrumentClipScene::scale_button(bool on, const UiContext& ctx) {
 	if (on && session() != nullptr && session()->count() != 0) {
 		end_all_presses();
 	}
-	// No undo reaches back past a scale change
-	if (ports_->device_actions != nullptr) {
-		ports_->device_actions->delete_all_logs();
-	}
 	const int32_t scroll_before = screen->y_scroll;
 	// The press's mode ends a collapse still running, as legacy's matrix driver stops drawing it
 	if (on) {

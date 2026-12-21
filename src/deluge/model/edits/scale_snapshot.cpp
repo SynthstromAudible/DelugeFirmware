@@ -91,7 +91,7 @@ bool same_notes(const NoteVector& a, const NoteVector& b) {
 ClipState capture_clip(InstrumentClip& clip) {
 	ClipState state{
 	    .clip_id = clip.id(),
-	    .in_scale_mode = clip.inScaleMode,
+	    .in_scale_mode = clip.in_scale_mode(),
 	    .y_scroll = clip.yScroll,
 	    .y_scroll_after = clip.yScroll,
 	    .colour_offset = clip.colourOffset(),
@@ -170,7 +170,7 @@ Error apply_request(::Song& song, const ScaleChangeRequest& request, DetachedRow
 		                      if (clip == nullptr) {
 			                      return Error::BUG;
 		                      }
-		                      clip->inScaleMode = true;
+		                      clip->set_in_scale_mode(true);
 		                      song.setRootNoteForClipEnteringScaleMode(r.root, *clip);
 		                      return Error::NONE;
 	                      },
@@ -237,7 +237,7 @@ struct ScaleSnapshot::Held {
 			if (clip == nullptr) {
 				return false;
 			}
-			bool changed = state.in_scale_mode != clip->inScaleMode || state.y_scroll != clip->yScroll
+			bool changed = state.in_scale_mode != clip->in_scale_mode() || state.y_scroll != clip->yScroll
 			               || state.colour_offset != clip->colourOffset() || !state.detached.empty()
 			               || std::ssize(state.rows) != std::ssize(clip->noteRows);
 			for (RowState& row : state.rows) {
@@ -359,7 +359,7 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 			}
 		}
 		clip->yScroll = state.y_scroll;
-		clip->inScaleMode = state.in_scale_mode;
+		clip->set_in_scale_mode(state.in_scale_mode);
 		clip->setColourOffset(state.colour_offset);
 		clip->expectEvent();
 	}

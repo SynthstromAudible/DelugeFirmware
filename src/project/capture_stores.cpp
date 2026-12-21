@@ -18,6 +18,7 @@
 
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/clip_mode.h"
 #include "project/clip_params.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
@@ -80,6 +81,16 @@ void DrumRecords::restore(Song& song, const Key& key, Shared<Record> version) {
 }
 DrumRecords::Noted DrumRecords::on_noted(Song& song, Noted noted) {
 	return song.drum_structure.by_id.on_noted(noted);
+}
+
+Shared<DocClipMode> ClipModeRecords::live(const Song& song, const Key& key) {
+	return song.clip_modes.version(key);
+}
+void ClipModeRecords::restore(Song& song, const Key& key, Shared<Record> version) {
+	song.clip_modes.restore(key, std::move(version));
+}
+ClipModeRecords::Noted ClipModeRecords::on_noted(Song& song, Noted noted) {
+	return song.clip_modes.by_id.on_noted(noted);
 }
 
 Shared<DocParamManager> ClipParamRecords::live(const Song& song, const Key& key) {
