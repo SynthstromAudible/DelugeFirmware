@@ -16,6 +16,12 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
                kit's drums and rows, or the synth's oscillator and ranges, back as they were, and whose redo the import.
     SC-SYNTH-STEP
                the Select's claim is one undo step after an older one, which stays.
+    SC-TAKE-UNDO
+               a recorder's take attached to the synth's oscillator through the recorder's request: its undo gives the
+               oscillator back the sample it had, bound, and its redo the take.
+    SC-TAKE-EVICT
+               each sample out of memory before the undo or redo that binds it: the reversion reads nothing from the
+               card, and the sample is read in after it.
     SC-WAVETABLE
                the synth context menu's WaveTable claim of a single-cycle file: bound, as a wavetable oscillator.
     SC-FALLBACK

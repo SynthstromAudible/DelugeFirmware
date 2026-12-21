@@ -14,10 +14,9 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "model/action/rebuilt_drum_loads.h"
-#include "definitions_cxx.hpp"
+#include "model/action/rebuilt_sample_loads.h"
 #include "model/action/reversion.h"
-#include "model/instrument/kit.h"
+#include "model/output.h"
 #include "model/song/song.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
@@ -25,15 +24,15 @@ import std.compat;
 
 namespace deluge::model {
 
-RebuiltDrumLoads rebuiltDrumLoads;
+RebuiltSampleLoads rebuiltSampleLoads;
 
-void RebuiltDrumLoads::note(::Kit& kit) {
+void RebuiltSampleLoads::note(::Output& output) {
 	if (song_ != currentSong) {
-		owed_.clear(); // another song's kits load with that song
+		owed_.clear(); // another song's outputs load with that song
 		load_.reset();
 		song_ = currentSong;
 	}
-	const uint32_t id = kit.id().value_or(0);
+	const uint32_t id = output.id().value_or(0);
 	if (id == 0 || std::ranges::contains(owed_, id) || (load_ && loading_ == id)) {
 		return;
 	}
@@ -41,31 +40,31 @@ void RebuiltDrumLoads::note(::Kit& kit) {
 	deluge::runtime::appLoop.request(reversion.jobId);
 }
 
-bool RebuiltDrumLoads::start_next() {
+bool RebuiltSampleLoads::start_next() {
 	while (!owed_.empty()) {
 		const uint32_t id = owed_.front();
 		owed_.erase(owed_.begin());
 		Output* output = currentSong != nullptr ? currentSong->outputForId(id) : nullptr;
-		if (output == nullptr || output->type != OutputType::KIT) {
-			continue; // the kit went; its drums with it
+		if (output == nullptr) {
+			continue; // the output went; its sounds with it
 		}
 		load_.emplace(deluge::storage::AsyncSampleLoad::forOutput(*output, nullptr));
 		loading_ = id;
-		loading_kit_ = static_cast<const ::Kit*>(output);
+		loading_output_ = output;
 		return true;
 	}
 	return false;
 }
 
-deluge::runtime::Micros RebuiltDrumLoads::routine() {
+deluge::runtime::Micros RebuiltSampleLoads::routine() {
 	if (song_ != currentSong) {
 		owed_.clear();
 		load_.reset();
 		song_ = currentSong;
 	}
 	while (load_ || start_next()) {
-		// The kit is found again by its id: a load holds its pointer only while the song still holds that kit
-		if (currentSong->outputForId(loading_) != loading_kit_) {
+		// The output is found again by its id: a load holds its pointer only while the song still holds it
+		if (currentSong->outputForId(loading_) != loading_output_) {
 			load_.reset();
 			continue;
 		}

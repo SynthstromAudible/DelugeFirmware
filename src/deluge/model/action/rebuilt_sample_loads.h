@@ -21,19 +21,19 @@
 
 import std.compat;
 
-class Kit;
+class Output;
 class Song;
 
 namespace deluge::model {
 
-/// @brief The samples of drums an undo or redo rebuilt, read in after it: the reversion binds only what is in memory,
-///        so it never waits on the card, and a rebuilt drum plays once its samples arrive. One kit's load at a time,
-///        each kit found again by its id at every tick (an edit may take the kit away meanwhile; a song swap drops
-///        them all). Ticked by the reversion's job.
-class RebuiltDrumLoads {
+/// @brief The samples of sounds an undo or redo rebuilt (a kit's drums, a synth's ranges), read in after it: the
+///        reversion binds only what is in memory, so it never waits on the card, and a rebuilt sound plays once its
+///        samples arrive. One output's load at a time, each output found again by its id at every tick (an edit may
+///        take it away meanwhile; a song swap drops them all). Ticked by the reversion's job.
+class RebuiltSampleLoads {
 public:
-	/// @brief @p kit's rebuilt drums load their samples after the reversion that rebuilt them; wakes the job.
-	void note(::Kit& kit);
+	/// @brief @p output's rebuilt sounds load their samples after the reversion that rebuilt them; wakes the job.
+	void note(::Output& output);
 	/// @return Whether a load is owed or running.
 	[[nodiscard]] bool pending() const { return load_.has_value() || !owed_.empty(); }
 	/// @brief Advance the loads as far as they go without waiting.
@@ -41,16 +41,16 @@ public:
 	deluge::runtime::Micros routine();
 
 private:
-	/// @brief Start the next owed kit's load, dropping one the song no longer holds. False when none is left.
+	/// @brief Start the next owed output's load, dropping one the song no longer holds. False when none is left.
 	bool start_next();
 
 	::Song* song_{nullptr};
 	std::vector<uint32_t> owed_{};
 	std::optional<deluge::storage::AsyncSampleLoad> load_{};
 	uint32_t loading_{0};
-	const ::Kit* loading_kit_{nullptr};
+	const ::Output* loading_output_{nullptr};
 };
 
-extern RebuiltDrumLoads rebuiltDrumLoads;
+extern RebuiltSampleLoads rebuiltSampleLoads;
 
 } // namespace deluge::model
