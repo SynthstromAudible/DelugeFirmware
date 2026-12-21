@@ -815,9 +815,20 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 /// A sample at a time: each half's chain waits on its multiply-accumulate every sample, so the two halves interleave.
 /// (Two samples at a time from the two before, which halves the waits, measured slower: its extra coefficients don't
 /// fit in NEON's registers alongside the state, and come back from memory every loop)
-[[gnu::noinline]] inline float render_modal(int32_t* out, int32_t n, const OutputLevel& level, const float* input,
-                                            const ModalCoeffs& coeffs, ModalState& state, float* feed = nullptr,
-                                            float feed_scale = 0.f) {
+///
+/// GCC allocates its registers over the whole function at once (MODAL_REGISTERS). Allocated loop by loop, as it is by
+/// default, the level and the feed leave it short of registers in the loop, and it copies each sample's new modes
+/// into another register while the next sample waits on them: 115 cycles every four samples in llvm-mca's
+/// Cortex-A9 model, against 85 allocated at once.
+#if defined(__GNUC__) && !defined(__clang__)
+#define MODAL_REGISTERS gnu::optimize("ira-region=one")
+#else
+#define MODAL_REGISTERS
+#endif
+[[gnu::noinline, MODAL_REGISTERS]] inline float render_modal(int32_t* out, int32_t n, const OutputLevel& level,
+                                                             const float* input, const ModalCoeffs& coeffs,
+                                                             ModalState& state, float* feed = nullptr,
+                                                             float feed_scale = 0.f) {
 	Argon<float> y1a = Argon<float>::Load(&state.modes[0]);
 	Argon<float> y1b = Argon<float>::Load(&state.modes[4]);
 	Argon<float> y2a = Argon<float>::Load(&state.previous[0]);
@@ -901,5 +912,6 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 	l2 = l2.PairwiseMax(l2);
 	return l2.GetLane<0>();
 }
+#undef MODAL_REGISTERS
 
 } // namespace deluge::dsp::fixed::physical
