@@ -81,7 +81,9 @@ The acquisition legs pick presets without the browser, by the gestures a user ma
     AQ-TIER    per acquisition leg: documents read and samples loaded, and no sample read from the card on the
                interaction tier.
 
-The revert legs back out of the browser, which puts the clip's original preset back:
+The revert legs back out of the browser, after a history wipe has let go of the visit's step, so the back-out puts the
+clip's original preset back by itself:
+    RV-STEP    before the wipe, the visit's landing is an undo step, opened with its browser up.
     RV-CARD    an original that left memory: the browser closed on the exit tick, the gate closed while the revert
                loaded, the original back with its sample bound, and the read the machine's.
     RV-MEMORY  an edited original, which hibernates: put back with no document read at all.
@@ -147,7 +149,8 @@ Gate preset-load:
     written for it, so later legs' presets stay unused; AQ-STALL requires a turn whose sample load is held past the
     stall bound to deliver its synth with that holder empty and one give-up counted; AQ-TIER requires every acquisition
     leg to read documents and load samples, with no sample read from the card on the interaction tier. The RV legs back
-    out of the browser, which puts the clip's original preset back: RV-CARD requires an original that left memory to
+    out of the browser after a history wipe let go of the visit's step (RV-STEP requires that step to have opened with
+    the browser up), which puts the clip's original preset back by itself: RV-CARD requires an original that left memory to
     come back off the card, bound, with the browser closed on the exit tick and the gate closed while it loaded;
     RV-MEMORY requires an edited original, which hibernates instead of leaving, to come back with no document read at
     all; RV-STALL requires an original whose sample load is held past the stall bound to come back with that holder
