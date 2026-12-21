@@ -73,21 +73,30 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/display/oled.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/sample/last_file_path_loaded.h"
 #include "model/sample/sample.h"
 #include "model/sample/waveform_scan.h"
+#include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 #include "storage/flash_storage.h"
+#include "storage/load/instrument_load.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/name_compare.h"
 
@@ -407,6 +416,48 @@ std::string main_pads_text(At at) {
 }
 } // namespace
 
+namespace {
+
+/// @return The steps the history holds to undo.
+std::size_t undo_steps() {
+	std::size_t count = 0;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		count++;
+	}
+	return count;
+}
+
+/// @return The steps the history holds to redo.
+std::size_t redo_steps() {
+	std::size_t count = 0;
+	for (const Action* step = actionLogger.firstAction[AFTER]; step != nullptr; step = step->nextAction) {
+		count++;
+	}
+	return count;
+}
+
+/// @brief An instance on @p output's track: one undo step.
+Error add_instance_step(Song& song, Output& output) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::AddInstance add{deluge::project::TrackId{output.id().value_or(0)},
+	                               {.clip = std::nullopt, .pos = 0, .length = 96}};
+	return deluge::edits::apply(
+	    ctx, add,
+	    deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+/// @return The definition file @p output's track record names.
+std::string definition_file(const Song& song, const Output& output) {
+	const std::optional<deluge::serialization::Value> file =
+	    deluge::project::read_setting(song.project,
+		                              {.group = deluge::project::SettingGroupId::INSTRUMENT_DEVICE,
+		                               .owner = deluge::project::TrackAddress{.output_id = output.id().value_or(0)}},
+		                              "deviceDefinitionFileName");
+	return file ? file->str() : std::string{};
+}
+
+} // namespace
+
 // clang-format off
 describe browser_descriptors("scenes::browser descriptor table", $ {
 	it("covers exactly the three browsers the menu tree reaches", _ {
@@ -607,6 +658,69 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 		    .to_equal(std::string{"MIDI_DEVICES/DEFINITION"});
 		expect(catalogue_order()).to_equal(std::string("DEVICE1.XML"));
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"DEVICE1"});
+	});
+
+	it("records nothing when the MIDI definition browser is opened and left, and keeps the redo history", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_midi_song();
+		Song* const saved = currentSong;
+		spec::make_current(f.song);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		expect(add_instance_step(*f.song, *f.instrument)).to_equal(Error::NONE);
+		expect(add_instance_step(*f.song, *f.instrument)).to_equal(Error::NONE);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		{
+			Rig r;
+			r.open_and_land(context_of(f), BrowserId::MidiDeviceDefinition);
+			r.button(kBackX, kBackY, true, r.clock + 10);
+			r.button(kBackX, kBackY, false, r.clock + 20);
+			r.step();
+		}
+		expect(undo_steps()).to_equal(std::size_t{1});
+		expect(redo_steps()).to_equal(std::size_t{1});
+		actionLogger.deleteAllLogs();
+		spec::make_current(saved);
+	});
+
+	it("loads a MIDI definition as one undo step, which gives the track's file name, labels and hide flag back", _ {
+		ScratchCard card;
+		spec::SongFixture f = spec::make_midi_song();
+		Song* const saved = currentSong;
+		spec::make_current(f.song);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		{
+			// A label and the hide flag DEVICE1.XML does not have: hideUnlabeledCC 0, no labels.
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load};
+			midi.setNameForCC(74, "CUTOFF");
+			midi.hideUnlabeledCC = true;
+			midi.seedDocOutputIdentity();
+		}
+		actionLogger.deleteAllLogs();
+		expect(add_instance_step(*f.song, *f.instrument)).to_equal(Error::NONE);
+		const std::size_t steps = undo_steps();
+		const std::string before = definition_file(*f.song, *f.instrument);
+		const std::string path = "MIDI_DEVICES/DEFINITION/DEVICE1.XML";
+		const deluge::storage::load::LoadTicket ticket = deluge::storage::load::instrumentLoad.request(
+		    {.commit = true,
+		     .completion = [](Error /*error*/) {},
+		     .kind = deluge::storage::load::InstrumentLoadRequest::Kind::MidiDefinition,
+		     .definition = {.path = path, .instrument = static_cast<MIDIInstrument*>(f.instrument)}});
+		expect(ticket.generation).not_().to_equal(uint32_t{0});
+		for (int32_t i = 0; i < 20000 && deluge::storage::load::instrumentLoad.inFlight(); ++i) {
+			deluge::storage::load::instrumentLoad.routine();
+		}
+		expect(definition_file(*f.song, *f.instrument)).to_equal(path);
+		expect(midi.hideUnlabeledCC).to_be_false();
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(definition_file(*f.song, *f.instrument)).to_equal(before);
+		expect(midi.hideUnlabeledCC).to_be_true();
+		expect(std::string{midi.getNameFromCC(74)}).to_equal(std::string{"CUTOFF"});
+		actionLogger.deleteAllLogs();
+		spec::make_current(saved);
 	});
 
 	it("lands the MIDI device load on the track's linked file, not the folder's first", _ {
@@ -3264,8 +3378,8 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		}
 	});
 
-	it("forgets undo through the device action port as the MIDI device definition browser opens", _ {
-		// `LoadMidiDeviceDefinitionUI::opened`'s `actionLogger.deleteAllLogs()`.
+	it("asks the device action port for nothing as the MIDI device definition browser opens", _ {
+		// Main's `LoadMidiDeviceDefinitionUI::opened` wiped the history; here the load is one undo step instead.
 		deluge::ui::scenes::bind::test::RecordingDeviceActions device;
 		CleanBrowser clean;
 		ScratchCard card;
@@ -3274,12 +3388,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		ctx.ports.device_actions = &device;
 		Rig r;
 		r.open_and_land(ctx, BrowserId::MidiDeviceDefinition);
-		expect(device.calls.size()).to_equal(std::size_t{1});
-		if (!device.calls.empty()) {
-			expect(static_cast<int>(device.calls.front()))
-			    .to_equal(
-			        static_cast<int>(deluge::ui::scenes::bind::test::RecordingDeviceActions::Kind::DELETE_ALL_LOGS));
-		}
+		expect(device.calls.size()).to_equal(std::size_t{0});
 	});
 
 	it("leaves on a sidebar pad for the MIDI device definition browser", _ {
