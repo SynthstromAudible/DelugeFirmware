@@ -180,7 +180,8 @@ function(deluge_specs_driver name)
   deluge_golden_root(${name})
   # The base and DSP modules (deluge_dsp_vector brings deluge_dsp_core): the spec printers and the fixed-point and
   # sample types every layer's headers name import them, and the DSP specs import the drivers.
-  target_link_libraries(${name} PRIVATE deluge_spec_main c++spec deluge_base_modules deluge_dsp_vector deluge_dsp_drivers
+  target_link_libraries(${name} PRIVATE deluge_spec_main c++spec deluge_base_numeric deluge_base_containers
+                                        deluge_base_concurrency deluge_dsp_vector deluge_dsp_drivers
                                         ${arg_LIBRARIES})
   # The precompiled header holds CppSpec's macro-free DSL and matcher headers. cppspec.hpp stays out: its `context`, `$`
   # and `_` macros must come after the project headers (spec_main.h), and with #pragma once the later include of

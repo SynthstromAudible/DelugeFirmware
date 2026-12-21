@@ -119,6 +119,12 @@ may_include = [
 system = ["stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
 
 [[library]]
+name = "base-concurrency"
+root = "src/base/concurrency"
+prefix = "base/concurrency/"
+may_include = ["base/contract/"]
+
+[[library]]
 name = "base-containers"
 root = "src/base/containers"
 prefix = "base/containers/"

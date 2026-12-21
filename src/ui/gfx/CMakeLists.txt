@@ -1,5 +1,6 @@
 # deluge_ui_gfx_oled / deluge_ui_gfx_grid — pure drawing, no policy, no globals, no hardware.
-# Depends on nothing but the C++ standard library, deluge_base_modules and deluge_base_contract. Imported as the deluge.ui.gfx.* modules.
+# Depends on nothing but the C++ standard library, deluge_base_numeric and deluge_base_contract. Imported as the
+# deluge.ui.gfx.* modules.
 # Rules: src/ui/gfx/README.md; enforced by scripts/check_layers.py (the gfx libraries in scripts/layers.toml; the
 # `layers` ctest).
 add_library(deluge_ui_gfx_oled STATIC oled/canvas.cpp oled/font.cpp oled/icons.cpp)
@@ -14,7 +15,7 @@ target_sources(deluge_ui_gfx_oled PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_
 )
 target_compile_features(deluge_ui_gfx_oled PUBLIC cxx_std_23)
 target_include_directories(deluge_ui_gfx_oled PUBLIC ${SHARED_INCLUDE})
-target_link_libraries(deluge_ui_gfx_oled PUBLIC deluge_base_modules deluge_base_contract)
+target_link_libraries(deluge_ui_gfx_oled PUBLIC deluge_base_numeric deluge_base_contract)
 # The project's warning set (-Werror=switch, -Warray-bounds, -Wstack-usage, and -Wall/-Wextra
 # under MAINTAINER_MODE). Defined in cmake/deluge_common_options.cmake, which the device, sim
 # and tests projects all include, so these flags apply wherever this target is built. PRIVATE:
@@ -34,7 +35,7 @@ target_sources(deluge_ui_gfx_grid PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_
 )
 target_compile_features(deluge_ui_gfx_grid PUBLIC cxx_std_23)
 target_include_directories(deluge_ui_gfx_grid PUBLIC ${SHARED_INCLUDE})
-target_link_libraries(deluge_ui_gfx_grid PUBLIC deluge_base_modules deluge_base_contract)
+target_link_libraries(deluge_ui_gfx_grid PUBLIC deluge_base_numeric deluge_base_contract)
 target_compile_options(deluge_ui_gfx_grid PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_ui_gfx_oled)

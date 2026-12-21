@@ -39,18 +39,17 @@ target_sources(deluge_base_containers PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CM
 target_compile_features(deluge_base_containers PUBLIC cxx_std_23)
 target_link_libraries(deluge_base_containers PUBLIC deluge_base_contract)
 
-# deluge_base_modules — deluge.base.concurrency.* (the render's publication, retirement and event lane), with
-# deluge_base_numeric, deluge_base_containers and deluge_base_contract behind them.
-add_library(deluge_base_modules STATIC)
-target_sources(deluge_base_modules PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+# deluge_base_concurrency — deluge.base.concurrency.*: the render's single-producer ring, the snapshot domain and its
+# retire list, and Publication (target_architecture.md §4.2, mechanism 1). Imports the contract.
+add_library(deluge_base_concurrency STATIC)
+target_sources(deluge_base_concurrency PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     concurrency/publication.cppm
     concurrency/retire_list.cppm
     concurrency/snapshot_domain.cppm
     concurrency/spsc_ring.cppm
 )
-target_compile_features(deluge_base_modules PUBLIC cxx_std_23)
-target_include_directories(deluge_base_modules PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
-target_link_libraries(deluge_base_modules PUBLIC deluge_base_numeric deluge_base_containers)
+target_compile_features(deluge_base_concurrency PUBLIC cxx_std_23)
+target_link_libraries(deluge_base_concurrency PUBLIC deluge_base_contract)
 
 # deluge_base_site — deluge.base.site: format text as a type ("…"_f), the format grammar, argument encoding and the
 # call-site record a trace frame names. Under deluge.base.log and deluge.base.contract.
@@ -81,7 +80,7 @@ add_subdirectory(notify)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_base)
-deluge_library_warnings(deluge_base_modules)
+deluge_library_warnings(deluge_base_concurrency)
 deluge_library_warnings(deluge_base_numeric)
 deluge_library_warnings(deluge_base_containers)
 deluge_library_warnings(deluge_base_site)
@@ -156,5 +155,4 @@ else()
   target_compile_definitions(deluge_base_contract PUBLIC DELUGE_CONTRACT_HOST=0
     DELUGE_CONTRACT_AUDIT=$<IF:$<OR:$<BOOL:${DELUGE_CONTRACT_AUDIT_DEVICE}>,$<NOT:$<CONFIG:Release,RelWithDebInfo>>>,1,0>)
 endif()
-target_link_libraries(deluge_base_modules PUBLIC deluge_base_contract)
 deluge_library_warnings(deluge_base_contract)
