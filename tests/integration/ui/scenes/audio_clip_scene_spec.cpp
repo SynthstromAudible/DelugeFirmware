@@ -33,12 +33,15 @@
 #include "libdeluge/control_surface.h"
 #include "model/action/action_logger.h"
 #include "model/edits/audio_input_for.h"
+#include "model/edits/edit.h"
+#include "model/edits/record_pairs.h"
 #include "model/sample/sample_recorder.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
+#include "project/version_capture.h"
 #include "storage/flash_storage.h"
 #include "support/card_access.h"
 #include "support/menu_context.h"
@@ -662,6 +665,29 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		r.f.clip->recorder = recorder;
 		expect(deluge::ui::scenes::menu::relevance::audio_clip_has_sample(ctx)).to_be_false();
 		r.f.clip->recorder = nullptr;
+	});
+
+	it("undoes a step on the clip's sample settings after a write of its overdub cloning outside any step", _ {
+		spec_fixture::QuietAudio quiet;
+		Rig r;
+		r.reseed(Sentinel{});
+		const int16_t transpose = r.f.clip->doc()->transpose;
+		deluge::project::VersionCapture frame{r.f.song->project};
+		{
+			const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Edit};
+			r.f.clip->setSampleTranspose(transpose + 3);
+		}
+		deluge::edits::RecordPairs step{frame.take(), r.f.song};
+		{
+			// What a linear record's arming writes, in no step
+			const deluge::project::LaneWriteScope runtime{deluge::project::LaneWrite::Runtime};
+			r.f.clip->setOverdubsShouldCloneOutput(!r.f.clip->overdubsShouldCloneOutput);
+		}
+		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
+		const deluge::project::LaneWriteScope undoing{deluge::project::LaneWrite::Undo};
+		expect(step.apply(ctx).has_value()).to_be_true();
+		expect(r.f.clip->doc()->transpose).to_equal(transpose);
+		r.reseed(Sentinel{});
 	});
 
 });

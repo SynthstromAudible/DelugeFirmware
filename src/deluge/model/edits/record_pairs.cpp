@@ -111,9 +111,6 @@ template <class S>
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::DocClipMode>& version) {
 	return version ? sizeof(project::DocClipMode) : 0;
 }
-[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::DocAudioClip>& version) {
-	return version ? sizeof(project::DocAudioClip) + version->file_path.capacity() : 0;
-}
 
 /// @return The bytes @p pair holds that its two versions do not share.
 template <class Key, class T>
