@@ -31,6 +31,10 @@ from pathlib import Path
 
 # A marker line: an upper-case tag followed by a space, '=', ':' or a further '-TAG'.
 MARKER = re.compile(r"^[A-Z][A-Z0-9_]*(-[A-Z0-9_]+)*([ =:]|$)")
+# The first line of a sanitizer's report: AddressSanitizer's `==pid==ERROR:`, UBSan's `file:line: runtime error:`.
+_SANITIZER = re.compile(r"^==\d+==ERROR: |: runtime error: ")
+# How many stderr lines a failed run shows.
+_ERR_LINES = 25
 # One `key=value` on a marker line: the key runs from a space (or the line's start) to '='; the value ends at
 # whitespace.
 _FIELD = re.compile(r"(?:^| )([^\s=]+)=(\S*)")
@@ -213,7 +217,7 @@ class Gate:
         if run.code != 0:
             self.fail(f"the run exited {run.code}")
             self.show(run)
-            for line in run.err.splitlines()[:25]:
+            for line in failure_excerpt(run.err):
                 self.say(line)
             return False
         return self.require_markers(run.lines)
@@ -226,6 +230,17 @@ class Gate:
 
     def cleanup(self) -> None:
         shutil.rmtree(self.tmp, ignore_errors=True)
+
+
+def failure_excerpt(err: str) -> list[str]:
+    """The stderr lines a failed run shows: from a sanitizer report's first line when there is one, else the last
+    lines (the host's log lines come before whatever stopped the run)."""
+    lines = err.splitlines()
+    start = next(
+        (i for i, line in enumerate(lines) if _SANITIZER.search(line)),
+        max(0, len(lines) - _ERR_LINES),
+    )
+    return lines[start : start + _ERR_LINES]
 
 
 def _load_check(path: Path):

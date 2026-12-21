@@ -33,7 +33,6 @@
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "instruments/classic/deluge_synth.h"
-#include "io/debug/log.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
@@ -437,6 +436,7 @@ Song::~Song() {
 
 #include "host/chains/params.h"
 #include "libdeluge/system.h"
+#include "model/model_log.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
@@ -458,6 +458,8 @@ import deluge.base.contract;
 import deluge.base.numeric.int_limits;
 
 using namespace deluge::site::literals;
+
+using deluge::model::model_log;
 
 using deluge::storage::load::songLoader;
 
@@ -1731,7 +1733,7 @@ std::optional<uint32_t> highestOutputId(const deluge::serialization::Value& node
 
 Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
-	D_PRINTLN("DEBUG: readFromFile");
+	model_log::debug("song read from file"_f);
 	// Outputs added while the file is read are adopted once ids are known (assignMissingIds), not as they are added.
 	struct ReadingFromFile {
 		bool& reading;
@@ -1751,8 +1753,7 @@ Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 
 	arrangementClipsMayLackInstances = true;
 
-	D_PRINTLN("");
-	D_PRINTLN("loading song!!!!!!!!!!!!!!");
+	model_log::debug("loading song!!!!!!!!!!!!!!"_f);
 
 	char const* tagName;
 
@@ -1763,7 +1764,6 @@ Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 	int32_t fileSelectedKind = 0;
 	int32_t fileSelectedId = -1;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		// D_PRINTLN(tagName); delayMS(30);
 		switch (first_four_chars(tagName)) {
 
 		case charsToIntegerConstant('x', 'S', 'c', 'r'):
@@ -2156,7 +2156,7 @@ loadOutput:
 						return result;
 					}
 					if (ALPHA_OR_BETA_VERSION) {
-						D_PRINTLN("unknown tag:  %s", tagName);
+						model_log::debug("unknown tag:  {}"_f, tagName);
 					}
 					reader.exitTag(tagName);
 				}
@@ -2339,7 +2339,7 @@ loadOutput:
 
 	anyOutputsSoloingInArrangement = false;
 
-	D_PRINTLN("aaa1");
+	model_log::debug("aaa1"_f);
 
 	// Match all instances up with their Clip. And while we're at it, check if any Outputs are soloing in
 	// arranger
@@ -2417,7 +2417,7 @@ loadOutput:
 
 	arrangementClipsMayLackInstances = false; // All arrangement instances are valid now.
 
-	D_PRINTLN("aaa2");
+	model_log::debug("aaa2"_f);
 
 	// Ensure no arrangement-only Clips with no instance
 	// For each Clip in arrangement
@@ -2452,7 +2452,7 @@ loadOutput:
 		setInputTickScaleClip(newInputTickScaleClip);
 	}
 
-	D_PRINTLN("aaa3");
+	model_log::debug("aaa3"_f);
 	AudioEngine::logAction("aaa3.1");
 
 	reassessWhetherAnyClipsSoloing();
@@ -5933,7 +5933,7 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 		}
 		anyDeleted = true;
 	}
-	D_PRINTLN("Deleted pending overdubs");
+	model_log::debug("Deleted pending overdubs"_f);
 	return anyDeleted;
 }
 
@@ -6209,7 +6209,7 @@ void Song::cullAudioClipVoice() {
 	if (bestClip) {
 		// cull the audio clip voice with the lowest immunity
 		bestClip->unassignVoiceSample(false);
-		D_PRINTLN("audio clip voice culled!");
+		model_log::debug("audio clip voice culled!"_f);
 	}
 }
 

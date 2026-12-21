@@ -17,7 +17,7 @@
 
 #include "bench/wavetable_load_bench.h"
 
-#include "io/debug/log.h"
+#include "bench/bench_log.h"
 #include "io/file.hpp"
 #include "runtime/app_loop.h"
 #include "storage/audio/audio_file_manager.h"
@@ -26,6 +26,9 @@
 #include "storage/wave_table/float_wave_table.h"
 
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::bench::bench_log;
 
 namespace deluge::bench {
 
@@ -46,7 +49,7 @@ bool done = false;
 int32_t failures = 0;
 
 void fail(const char* what) {
-	D_PRINTLN("WT-LOAD-FAIL %s", what);
+	bench_log::warn("WT-LOAD-FAIL what={what}"_f, deluge::site::capped<48>(what));
 	failures++;
 }
 
@@ -136,8 +139,9 @@ void put(std::byte*& at, T value) {
 	}
 	const char* kind_name = kind == wt::Kind::PLAIN ? "plain" : "rotating";
 	if (table == nullptr) {
-		D_PRINTLN("WT-LOAD kind=%s pass=%s ok=0 error=%d total_us=%u", kind_name, pass, static_cast<int>(error),
-		          static_cast<unsigned>(total));
+		bench_log::warn("WT-LOAD kind={kind} pass={pass} ok={ok} error={error} total_us={total_us}"_f,
+		                deluge::site::capped<16>(kind_name), deluge::site::capped<16>(pass), 0, static_cast<int>(error),
+		                static_cast<unsigned>(total));
 		return nullptr;
 	}
 	// Frame 0 of band 0 is the source's first cycle, a sine: positive a quarter in, negative three quarters in (a
@@ -147,16 +151,18 @@ void put(std::byte*& at, T value) {
 		fail("frame-0-not-the-source");
 	}
 	const storage::FloatWaveTable::LoadTimes& times = table->load_times();
-	D_PRINTLN(
-	    "WT-LOAD kind=%s pass=%s ok=1 note=%d frames=%u total_us=%u hash_us=%u read_us=%u build_us=%u store_us=%u",
-	    kind_name, pass, static_cast<int>(table->load_note()), static_cast<unsigned>(table->view().frames),
-	    static_cast<unsigned>(total), static_cast<unsigned>(times.hash_us), static_cast<unsigned>(times.read_us),
-	    static_cast<unsigned>(times.build_us), static_cast<unsigned>(times.store_us));
+	bench_log::info(
+	    "WT-LOAD kind={kind} pass={pass} ok={ok} note={note} frames={frames} total_us={total_us} hash_us={hash_us} "
+	    "read_us={read_us} build_us={build_us} store_us={store_us}"_f,
+	    deluge::site::capped<16>(kind_name), deluge::site::capped<16>(pass), 1, static_cast<int>(table->load_note()),
+	    static_cast<unsigned>(table->view().frames), static_cast<unsigned>(total), static_cast<unsigned>(times.hash_us),
+	    static_cast<unsigned>(times.read_us), static_cast<unsigned>(times.build_us),
+	    static_cast<unsigned>(times.store_us));
 	return table;
 }
 
 void run() {
-	D_PRINTLN("WT-LOAD-BEGIN source=\"%s\"", kSource.data());
+	bench_log::info("WT-LOAD-BEGIN source={source}"_f, kSource);
 	if (!write_source()) {
 		fail("write-source");
 	}
@@ -179,7 +185,7 @@ void run() {
 	}
 	const bool distinct = resident[0] != nullptr && resident[1] != nullptr && resident[0] != resident[1]
 	                      && resident[0]->view().samples != resident[1]->view().samples;
-	D_PRINTLN("WT-LOAD-BOTH distinct=%d", distinct ? 1 : 0);
+	bench_log::info("WT-LOAD-BOTH distinct={distinct}"_f, distinct ? 1 : 0);
 	if (!distinct) {
 		fail("both-kinds");
 	}
@@ -193,7 +199,7 @@ void run() {
 		std::ignore = io::unlink(storage::cache_path(kSource, kind));
 	}
 	std::ignore = io::unlink(kSource);
-	D_PRINTLN("WT-LOAD-DONE failures=%d", static_cast<int>(failures));
+	bench_log::info("WT-LOAD-DONE failures={failures}"_f, static_cast<int>(failures));
 }
 
 void step() {

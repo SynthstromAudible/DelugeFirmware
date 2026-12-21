@@ -18,7 +18,7 @@
 /// libdeluge/fault.h — what the crash reporter needs from the board.
 ///
 /// The pad-grid crash pattern itself is portable and lives in the application
-/// (`src/deluge/io/debug/fault_pattern.c`): it encodes each candidate return address
+/// (`src/deluge/io/debug/fault_pattern.cpp`): it encodes each candidate return address
 /// as 32 lit pads so a photograph of the panel can be decoded back into a
 /// backtrace. Only two things about it are board-specific — how bytes reach the pad
 /// driver, and which address ranges count as code or stack — and those are the hooks

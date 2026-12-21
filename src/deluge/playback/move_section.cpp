@@ -19,13 +19,16 @@
 
 #include "board_config.h"
 #include "definitions.h"
-#include "io/debug/log.h"
 #include "memory/heaps.h"
 #include "model/mod_controllable/delay_type.h"
 #include "modulation/params/lane_snapshot.h"
+#include "playback/playback_log.h"
 #include "runtime/app_loop.h"
 
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::playback::playback_log;
 
 namespace deluge::playback {
 
@@ -148,12 +151,12 @@ void MaskedSpan::forEachSite(void (*visit)(const Site&)) {
 
 void MaskedSpan::report() {
 	forEachSite([](const Site& site) {
-		D_PRINTLN("PM-SPAN site=%s longest_us=%u count=%u", site.name, static_cast<unsigned>(site.longestUs),
-		          static_cast<unsigned>(site.count));
+		playback_log::info("PM-SPAN site={site} longest_us={longest_us} count={count}"_f, site.name,
+		                   static_cast<unsigned>(site.longestUs), static_cast<unsigned>(site.count));
 	});
 #if ALPHA_OR_BETA_VERSION
-	D_PRINTLN("LANES-MEM bytes=%u",
-	          static_cast<unsigned>(deluge::modulation::publishedBytes.load(std::memory_order_relaxed)));
+	playback_log::info("LANES-MEM bytes={bytes}"_f,
+	                   static_cast<unsigned>(deluge::modulation::publishedBytes.load(std::memory_order_relaxed)));
 #endif
 }
 #else

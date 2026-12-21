@@ -51,8 +51,7 @@ namespace {
 ///        `origin/main:src/deluge/gui/ui/slicer.cpp`).
 ///
 /// Not `std::snprintf`: the firmware's own `third_party/printf/printf.h` `#define`s `snprintf` to
-/// `snprintf_` wherever it is visible, and `model/action/action_logger.h` drags it in through
-/// `io/debug/log.h`, so `std::snprintf` does not compile in this translation unit. The same
+/// `snprintf_` wherever it is visible, so `std::snprintf` does not compile where it is. The same
 /// substitution is what `tests/integration/scenarios/menu_dump.cpp` records. `base::text::format_int(..., v)` is
 /// `intToString(v, buf)` exactly, and for the one call site
 /// legacy spells with `snprintf("%d")` instead (`Slicer::verticalEncoderAction`) the two agree on

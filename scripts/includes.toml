@@ -94,10 +94,6 @@ header = "src/deluge/util/functions.h"
 reason = "the legacy tree's helpers, split into cfunctions.h and name_compare.h without changing their includers"
 
 [[facade]]
-header = "src/deluge/io/debug/log.h"
-reason = "<string> must be seen before printf.h redefines the string formatting functions"
-
-[[facade]]
 header = "src/deluge/gui/colour/colour.h"
 reason = "the legacy tree's one include for RGB and the palette"
 

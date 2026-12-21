@@ -183,6 +183,11 @@ function(deluge_specs_driver name)
   target_link_libraries(${name} PRIVATE deluge_spec_main c++spec deluge_base_numeric deluge_base_containers
                                         deluge_base_concurrency deluge_base_text deluge_dsp_vector deluge_dsp_drivers
                                         ${arg_LIBRARIES})
+  # deluge_base_log: the area channel headers the code under test includes import it. Only trees with the event
+  # renderer its host sink calls link it (the ARM tree's specs compile no code that logs).
+  if(TARGET deluge_events_c)
+    target_link_libraries(${name} PRIVATE deluge_base_log)
+  endif()
   # The precompiled header holds CppSpec's macro-free DSL and matcher headers. cppspec.hpp stays out: its `context`, `$`
   # and `_` macros must come after the project headers (spec_main.h), and with #pragma once the later include of
   # cppspec.hpp adds just the macros. Only the specs get it: SOURCES (the code under test and mocks) never include

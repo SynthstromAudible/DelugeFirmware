@@ -278,12 +278,6 @@ char const* XMLDeserializer::readNextTagOrAttributeName() {
 	}
 
 	if (*toReturn) {
-		/*
-		for (int32_t t = 0; t < tagDepthCaller; t++) {
-D_PRINTLN("\t");
-		}
-		D_PRINTLN(toReturn);
-		*/
 		tagDepthCaller++;
 		AudioEngine::logAction(toReturn);
 	}

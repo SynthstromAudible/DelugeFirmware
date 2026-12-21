@@ -99,7 +99,8 @@ target_sources(deluge_base_log PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CUR
 target_link_libraries(deluge_base_log PUBLIC deluge_base_site)
 target_compile_features(deluge_base_log PUBLIC cxx_std_23)
 set(_deluge_log_levels trace debug info warn error off)
-if(DELUGE_LOG_FLOOR)
+# Compared as a string: `off` is one of CMake's false constants, so a plain if() would read it as unset.
+if(NOT DELUGE_LOG_FLOOR STREQUAL "")
   list(FIND _deluge_log_levels "${DELUGE_LOG_FLOOR}" _deluge_log_floor)
   if(_deluge_log_floor EQUAL -1)
     message(FATAL_ERROR "DELUGE_LOG_FLOOR=${DELUGE_LOG_FLOOR}: use one of ${_deluge_log_levels}")
