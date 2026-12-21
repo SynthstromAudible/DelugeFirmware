@@ -38,7 +38,7 @@ ModelFixture::ModelFixture() {
 	for (const project::ClipAddress clip : {kSynthClip, kMidiClip, kKitClip}) {
 		song.clip_structure.getOrCreate(clip.clip_id).values.arp.emplace();
 	}
-	(void)song.audio_clip_structure.getOrCreate(kAudioClip.clip_id);
+	(void)song.audio_clip_structure.write(kAudioClip.clip_id);
 	(void)(*song.output_structure.write(kKit));
 	(*song.drum_structure.write(kSoundLane.drum_id)).arp.write().emplace();
 	for (const auto& [lane, type] :

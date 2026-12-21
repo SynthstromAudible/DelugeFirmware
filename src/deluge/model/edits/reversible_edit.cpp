@@ -130,6 +130,23 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 	if (captured.empty()) {
 		return;
 	}
+	if (actionLogger.preview_open()) {
+		// What a preview's work writes (a claim landing, a render's mapping) is the preview's: its step, opened by
+		// the first such write when nothing has landed yet, rather than an older gesture's
+		const RunKey run{.key = MergeKey::Preview, .scope = actionLogger.preview_serial()};
+		Action* step = actionLogger.firstAction[BEFORE];
+		if (step == nullptr || !holds_run(*step, run)) {
+			actionLogger.closeAction(actionLogger.preview_type());
+			step = actionLogger.getNewAction(actionLogger.preview_type(), ActionAddition::NOT_ALLOWED);
+		}
+		if (step != nullptr) {
+			record_pairs(*step, song, std::move(captured), run);
+		}
+		else {
+			actionLogger.note_record_failed(); // no step of the preview's could open: no older step takes its write
+		}
+		return;
+	}
 	Action* const newest = actionLogger.firstAction[BEFORE];
 	if (newest == nullptr) {
 		actionLogger.deleteLog(AFTER);                  // a redo would find the records changed behind it
@@ -139,6 +156,13 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 	}
 	actionLogger.deleteLog(AFTER);
 	record_pairs(*newest, song, std::move(captured));
+	settle_kept_drums(song);
+}
+
+void settle_kept_drums(::Song& song) {
+	if (!project::capture_open() && !actionLogger.reverting() && !actionLogger.preview_open()) {
+		song.live.drum_hibernation.settle(song);
+	}
 }
 
 bool land_render_mapping_writes(::Song& song, bridge::OverflowReconcile reconcile) {
@@ -203,7 +227,7 @@ private:
 };
 
 /// Applies @p edit and records its inverse in @p step; the caller holds the dispatch frame.
-Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, std::optional<RunKey> run = std::nullopt) {
+Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std::optional<RunKey> run) {
 	Action* const outer_step = ctx.step;
 	ctx.step = step;
 	// With no step the history cannot hold the write: a lane it writes clears the history (LaneWrite::Unrecorded)
@@ -259,6 +283,14 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, std::op
 	return Error::NONE;
 }
 
+/// apply_and_record_in, then the history settles: an outermost edit's step holds what it will (an edit inside another's
+/// capture leaves that to the outer one).
+Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, std::optional<RunKey> run = std::nullopt) {
+	const Error error = apply_and_record_in(ctx, edit, step, run);
+	settle_kept_drums(ctx.song);
+	return error;
+}
+
 } // namespace
 
 Error apply(Context& ctx, ReversibleEdit& edit, Action* step) {
@@ -276,9 +308,10 @@ Error apply(Context& ctx, ReversibleEdit& edit, Action* step, const RunKey& run)
 namespace {
 
 /// apply(Context&, ReversibleEdit&, StepOpening, Action**), for @p edit of the run @p run (none for an edit that keeps
-/// its own merge key).
+/// its own merge key). A plain edit of a preview's run (@p marks) joins the run's step, and the step it lands in is
+/// marked the run's: empty pairs holding the run, which the run's later pairs take in.
 Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& opening, Action** step,
-                    std::optional<RunKey> run) {
+                    std::optional<RunKey> run, std::optional<RunKey> marks = std::nullopt) {
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
 	if (opening.require_step && !opening.owner && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
@@ -290,7 +323,8 @@ Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& openi
 	const Action* const newest = actionLogger.firstAction[BEFORE];
 	if (!opening.owner && opening.join_same_scope_only && newest != nullptr && newest->type == opening.type) {
 		const std::optional<MergeKey> key = edit.merge_key();
-		const bool joins = run ? holds_run(*newest, *run) : key && merge_target(*newest, *key, edit.merge_scope());
+		const std::optional<RunKey> of = run ? run : marks;
+		const bool joins = of ? holds_run(*newest, *of) : key && merge_target(*newest, *key, edit.merge_scope());
 		if (!joins) {
 			actionLogger.closeAction(opening.type); // another row's or clip's run: a step of its own
 		}
@@ -304,6 +338,16 @@ Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& openi
 		return Error::UNSPECIFIED; // refused: nothing changed
 	}
 	const Error error = apply_and_record(ctx, edit, opened, run);
+	if (error == Error::NONE && marks && opened != nullptr && !holds_run(*opened, *marks)) {
+		Inverse mark = make_inverse<RecordPairs>(project::CapturedVersions{}, &ctx.song);
+		if (mark) {
+			static_cast<RecordPairs&>(*mark).set_run(*marks);
+			add_inverse(*opened, std::move(mark));
+		}
+		else {
+			actionLogger.note_record_failed();
+		}
+	}
 	if ((error != Error::NONE || run) && opened != nullptr && opened != newest
 	    && opened == actionLogger.firstAction[BEFORE]) {
 		actionLogger.drop_newest_step_if_empty(); // the step opened for an edit that changed nothing
@@ -320,7 +364,11 @@ Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& openi
 } // namespace
 
 Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** step) {
-	// A versioned edit's run is its pairs': an inverse of its own merges by its merge key
+	// A versioned edit's run is its pairs': an inverse of its own merges by its merge key. A preview's step holds a
+	// plain edit it lands too, which marks the step the preview's
+	if (!edit.versioned() && opening.run && opening.run->key == MergeKey::Preview) {
+		return apply_opening(ctx, edit, opening, step, std::nullopt, opening.run);
+	}
 	return apply_opening(ctx, edit, opening, step, edit.versioned() ? opening.run : std::nullopt);
 }
 

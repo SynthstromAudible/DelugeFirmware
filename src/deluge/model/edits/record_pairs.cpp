@@ -13,6 +13,7 @@
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/containers.h"
+#include "project/doc_audio_clip.h"
 #include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
@@ -238,6 +239,21 @@ void RecordPairs::hold_outputs(::Song& song) {
 	held_outputs_ = std::move(named);
 }
 
+void RecordPairs::drop_passed_drums(const ::Song& song) {
+	const auto named_by_tracks = [&](project::KitRowId id) {
+		return std::ranges::any_of(pairs_.of<project::TrackRecords>(), [&](const auto& pair) {
+			return std::ranges::any_of(std::array{&pair.before, &pair.after}, [&](const auto* version) {
+				return *version && (*version)->device.kit
+				       && std::ranges::contains((*version)->device.kit->rows, id, &project::KitRow::id);
+			});
+		});
+	};
+	std::erase_if(pairs_.of<project::DrumRecords>(), [&](const auto& pair) {
+		const project::KitRowId id{pair.key};
+		return !pair.before && song.live.drum_hibernation.holds(id) && !named_by_tracks(id);
+	});
+}
+
 void RecordPairs::hold_rows(::Song& song) {
 	project::model_vector<project::KitRowId> named;
 	for (const auto& pair : pairs_.of<project::TrackRecords>()) {
@@ -269,6 +285,14 @@ void RecordPairs::hold_rows(::Song& song) {
 	}
 	held_ = std::move(named);
 	song_ = &song;
+}
+
+void RecordPairs::files_needed(std::vector<std::string>& into) const {
+	for (const auto& pair : pairs_.of<project::AudioClipRecords>()) {
+		if (pair.before && !pair.before->file_path.empty()) {
+			into.push_back(pair.before->file_path); // apply restores each pair's before
+		}
+	}
 }
 
 std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
@@ -380,9 +404,9 @@ void RecordPairs::count() noexcept {
 
 std::size_t RecordPairs::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + pair_bytes_;
-	// A hibernated drum a row it holds keeps: the drum stays while this does
+	// The records of a drum a row it holds names: they stay while this does (the drum itself is not kept)
 	for (const project::KitRowId id : held_) {
-		bytes += sizeof(id) + song_->live.drum_hibernation.memory_bytes(id);
+		bytes += sizeof(id) + song_->live.drum_hibernation.record_bytes(*song_, id);
 	}
 	// An output a track it makes or erases names: it stays while this does
 	for (const project::TrackId id : held_outputs_) {
@@ -408,6 +432,7 @@ bool RecordPairs::absorb(ReversibleEdit& newer) {
 void RecordPairs::fold(project::CapturedVersions newer, ::Song& song) {
 	project::for_each_store(project::CapturedStores{},
 	                        [&]<class S>(S /*store*/) { fold_into(pairs_.of<S>(), newer.of<S>()); });
+	drop_passed_drums(song);
 	count();
 	hold_rows(song);
 	hold_outputs(song);

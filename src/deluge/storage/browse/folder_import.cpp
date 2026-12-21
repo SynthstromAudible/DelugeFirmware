@@ -20,9 +20,16 @@
 #include "base/notify/outcome.h"
 #include "definitions.h"
 #include "memory/heaps.h"
+#include "model/action/action_logger.h"
+#include "model/edits/kit_row_edits.h"
+#include "model/edits/preview_scope.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_held.h"
+#include "modulation/action/action_type.h"
+#include "project/topology/ids.h"
 #include "util/outcome.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
@@ -911,6 +918,42 @@ skipOctaveCorrection:
 	return true;
 }
 
+namespace {
+
+/// @return The name a kit drum takes from @p sample's file: its filename past @p prefix_length characters, its
+///         extension cut, made unique among @p kit's drums; none when it cannot be made unique.
+std::optional<std::string> newDrumName(Kit& kit, const Sample& sample, int32_t prefix_length) {
+	std::string name{&sample.filePath.c_str()[prefix_length]};
+	if (const std::size_t dot = name.rfind('.'); dot != std::string::npos) {
+		name.resize(dot);
+	}
+	if (kit.getDrumFromName(name.c_str()) != nullptr && kit.makeDrumNameUnique(&name, 2) != Error::NONE) {
+		return std::nullopt;
+	}
+	return name;
+}
+
+/// @brief @p kit adopts @p drum, named @p name (or its placeholder with none), in @p step.
+/// @return Its kit row; none when the kit could not take it, the drum let go then.
+std::optional<deluge::project::KitRowId> adoptDrum(Kit& kit, SoundDrum& drum, const deluge::edits::StepOpening& step,
+                                                   std::optional<std::string> name) {
+	std::optional<deluge::project::KitRowId> id;
+	if (kit.id()) {
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::AdoptKitRowDrum adopt{deluge::project::TrackId{*kit.id()}, drum,
+		                                     std::move(name).value_or(std::string{drum.getDrumName()})};
+		(void)deluge::edits::apply(ctx, adopt, step);
+		id = adopt.id();
+	}
+	if (!id) {
+		deluge::bridge::drop_held_params(&drum); // it never reached the kit
+		AudioEngine::retire(&drum);
+	}
+	return id;
+}
+
+} // namespace
+
 bool FolderImport::finishKit() {
 	const int32_t numSamples = numSamples_;
 	Sample** sortArea = sortArea_;
@@ -918,6 +961,11 @@ bool FolderImport::finishKit() {
 
 	Kit* kit = getCurrentKit();
 	SoundDrum* firstDrum = (SoundDrum*)request_.target.sound;
+	// The further drums and their rows are the sample visit's edits, in its step
+	// (with none open, as from a spec, a step of their own)
+	const deluge::edits::StepOpening step = deluge::edits::PreviewScope::open_step().value_or(
+	    deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::ALLOWED});
+	std::vector<deluge::project::KitRowId> added;
 
 	{
 
@@ -993,11 +1041,16 @@ getOut:
 
 				Sound::initParams(&paramManager);
 
-				// The drum is a sample drum before addDrum binds it, so its record starts as one.
+				// The drum is a sample drum before the kit adopts it, so its record starts as one.
 				drum->setupAsSample(&paramManager);
-				kit->addDrum(drum);
 				drum->nameIsDiscardable = true;
 				deluge::bridge::park_params(*currentSong, drum, *getCurrentClip(), paramManager, false); // for setDrum
+				const std::optional<deluge::project::KitRowId> id =
+				    adoptDrum(*kit, *drum, step, newDrumName(*kit, *thisSample, prefixAndDirLength));
+				if (!id) {
+					goto getOut;
+				}
+				added.push_back(*id);
 			}
 
 			AudioFileHolder* holder = range->getAudioFileHolder();
@@ -1009,29 +1062,13 @@ getOut:
 
 			deluge::storage::browse::autoDetectSideChainSending(drum, 0, thisSample->filePath.c_str());
 
-			std::string newName;
-			newName = &thisSample->filePath.c_str()[prefixAndDirLength];
-			Error error = Error::NONE;
-			if (error == Error::NONE) {
-
-				char const* newNameChars = newName.c_str();
-				char const* dotAddress = strrchr(newNameChars, '.');
-				if (dotAddress) {
-					int32_t dotPos = (uintptr_t)dotAddress - (uintptr_t)newNameChars;
-					newName.resize(dotPos);
+			if (s == 0) {
+				// The further drums are named as the kit adopts them
+				if (std::optional<std::string> name = newDrumName(*kit, *thisSample, prefixAndDirLength)) {
+					deluge::edits::laneSettingFor(*drum, "name",
+					                              deluge::serialization::Value::make_text(std::move(*name)));
 				}
-
-				if (kit->getDrumFromName(newName.c_str())) {
-					error = kit->makeDrumNameUnique(&newName, 2);
-					if (error != Error::NONE) {
-						goto skipNameStuff;
-					}
-				}
-
-				deluge::edits::laneSettingFor(*drum, "name",
-				                              deluge::serialization::Value::make_text(std::string{newName.c_str()}));
 			}
-skipNameStuff:
 
 			deluge::edits::settingFor(
 			    *drum, "osc1/loopMode",
@@ -1047,11 +1084,16 @@ skipNameStuff:
 		delugeDealloc(sortArea);
 	}
 
-	// Make NoteRows for all these new Drums
-	getCurrentKit()->resetDrumTempValues();
-	firstDrum->noteRowAssignedTemp = 1;
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	getCurrentInstrumentClip()->assignDrumsToNoteRows(currentSong->setupModelStackWithCurrentClip(modelStackMemory));
+	// A row on top of the clip's rows for each new drum, in the kit's order
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	for (const deluge::project::KitRowId id : added) {
+		deluge::edits::AddNoteRow row{deluge::project::ClipId{clip->id()}, std::numeric_limits<int32_t>::max(), id};
+		if (deluge::edits::apply(ctx, row, step) != Error::NONE) {
+			outcome::failed(Error::INSUFFICIENT_RAM, Where::Multisample);
+			return false;
+		}
+	}
 
 	getCurrentInstrument()->beenEdited();
 

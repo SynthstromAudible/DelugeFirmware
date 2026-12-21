@@ -26,6 +26,7 @@
 
 import std.compat;
 
+class Drum;
 class InstrumentClip;
 class Kit;
 class NoteRow;
@@ -103,6 +104,36 @@ public:
 private:
 	project::TrackId kit_;
 	project::KitRowId id_;
+};
+
+/// @brief Puts a drum made outside the records (a preset read for a kit row) into a kit as a new row under a fresh id.
+///        With a row it replaces, the new row takes that row's place, every row of the kit's clips playing it plays the
+///        new one, and the replaced row goes: its drum hibernates, as a removed row's does.
+class AdoptKitRowDrum final : public ReversibleEdit {
+public:
+	/// @param kit      The kit's track.
+	/// @param drum     The drum, in no kit and no song yet: the kit's once applied.
+	/// @param name     Its name.
+	/// @param replaces The row it replaces; none puts it at the kit's top.
+	AdoptKitRowDrum(project::TrackId kit, ::Drum& drum, std::string name,
+	                std::optional<project::KitRowId> replaces = {})
+	    : kit_(kit), drum_(&drum), name_(std::move(name)), replaces_(replaces) {}
+
+	/// @return The inverse of its clips' rows' links, with a row replaced (none otherwise): its step holds the kit's
+	///         track versions either side (versioned()).
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	/// @return Its own bytes: the drum is the kit's, and its step holds the drum's records.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+	/// @return The new row's id, once applied.
+	[[nodiscard]] std::optional<project::KitRowId> id() const noexcept { return id_; }
+
+private:
+	project::TrackId kit_;
+	::Drum* drum_; ///< Null once the kit has it.
+	std::string name_;
+	std::optional<project::KitRowId> replaces_;
+	std::optional<project::KitRowId> id_;
 };
 
 /// @brief Adds a row to a kit clip: a new one playing a kit row, or (an undo's) the row a removal detached.

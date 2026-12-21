@@ -65,6 +65,20 @@ struct DocDrum {
 	auto parts() { return std::tie(identity, instrument, controls, arp, extras); }
 	[[nodiscard]] auto parts() const { return std::tie(identity, instrument, controls, arp, extras); }
 
+	/// @return The heap the record holds beyond its own bytes: its strings, its instrument, its controls and what its
+	///         arp generated.
+	[[nodiscard]] std::size_t heap_bytes() const noexcept {
+		std::size_t bytes =
+		    identity->name.capacity() + identity->path.capacity() + controls->capacity() * sizeof(ControllerMapping);
+		if (instrument) {
+			bytes += sizeof(InstrumentSlot) + instrument->heap_bytes();
+		}
+		if (arp && arp->generated.has_value()) {
+			bytes += sizeof(*arp->generated);
+		}
+		return bytes;
+	}
+
 	/// Equal when every part's payload is.
 	bool operator==(const DocDrum&) const = default;
 };

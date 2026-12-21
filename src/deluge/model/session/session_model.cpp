@@ -242,6 +242,7 @@ void setup_new_clip(Clip& clip) {
 			}
 		}
 	}
+	const project::LaneWriteScope fresh{project::LaneWrite::Fresh}; // the new clip's own record, before it is listed
 	edits::audioClipSettingFor(
 	    static_cast<AudioClip&>(clip), "overdubsShouldCloneAudioTrack",
 	    serialization::Value::make_integer(currentSong->defaultAudioClipOverdubOutputCloning ? 1 : 0));

@@ -565,7 +565,7 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		kit->addDrum(drum);
 		expect(kit->getFirstUnassignedDrum(static_cast<InstrumentClip*>(f.clip))).to_equal(drum);
 		root_input::open();
-		expect(entry::openShellDrumCreator(static_cast<InstrumentClip*>(f.clip), drum)).to_be_true();
+		expect(entry::openShellDrumCreator(static_cast<InstrumentClip*>(f.clip), drum, /*undo_on_back=*/true)).to_be_true();
 		nullifyUIs();
 		entry::discardShellDrumCreatorBeforeClose();
 		bool held = false;

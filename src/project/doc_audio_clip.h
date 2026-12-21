@@ -19,6 +19,7 @@
 
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/voice_priority.h"
+#include "project/parts.h"
 
 import std.compat;
 
@@ -48,6 +49,19 @@ struct DocAudioClip {
 	bool overdubs_should_clone{true};
 
 	bool operator==(const DocAudioClip&) const = default;
+
+	/// An undo restores each field on its own (parts.h): a write since to a field the step left alone (a recording's
+	/// overdub cloning) keeps its value, and one to a field the step changed clashes.
+	auto parts() {
+		return std::tie(file_path, start_pos, end_pos, transpose, cents, interpolation_mode,
+		                pitch_and_speed_independent, reversed, attack, voice_priority, overdubs_should_clone);
+	}
+	[[nodiscard]] auto parts() const {
+		return std::tie(file_path, start_pos, end_pos, transpose, cents, interpolation_mode,
+		                pitch_and_speed_independent, reversed, attack, voice_priority, overdubs_should_clone);
+	}
 };
+
+static_assert(parts_cover<DocAudioClip>(), "every member of DocAudioClip is in its parts()");
 
 } // namespace deluge::project
