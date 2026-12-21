@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "base/divide.h"
 #include "cppspec.hpp"
 #include "support/golden.h"
 #include "support/spec_main.h"
@@ -18,6 +19,10 @@ namespace {
 
 /// Three colours so a blend that mixes the wrong pair is visible in every channel, laid out with
 /// black gaps so the "is this source pad lit" test the tweens use for occupancy gets exercised.
+constexpr Color kRed{255, 0, 0};
+constexpr Color kGreen{0, 255, 0};
+constexpr Color kBlack{0, 0, 0};
+
 constexpr Color kPalette[3] = {Color{200, 40, 40}, Color{40, 200, 60}, Color{50, 60, 220}};
 
 PadGrid make_test_grid(uint32_t seed) {
@@ -270,4 +275,51 @@ describe tween("gfx::grid tweens", $ {
 	});
 });
 
-DELUGE_SPEC(tween_spec, tween)
+// draw_square composites one animated source square onto a destination pad. Every pad animation - clip collapse and
+// expand, explode, fade, zoom, scroll - composites through it, so these pin the accumulation contract it relies on.
+describe draw_square_group("gfx::grid::draw_square", ${
+	it("drawing onto an empty square gives the colour", _ {
+		uint8_t occupancy = 0;
+		expect(draw_square(kRed, 65535, kBlack, &occupancy)).to_equal(kRed);
+		expect(occupancy).to_equal(uint8_t{64});
+	});
+
+	it("drawing at zero intensity leaves the square alone", _ {
+		// A source row landing exactly on a pad boundary contributes zero intensity to the neighbouring pad. That must
+		// leave the pad as it was, not wipe it to black.
+		uint8_t occupancy = 64;
+		expect(draw_square(kGreen, 0, kRed, &occupancy)).to_equal(kRed);
+	});
+
+	it("overlapping contributions accumulate", _ {
+		// Two half-intensity sources landing on one pad must both show up. Discarding what is already there leaves only
+		// the last writer (pure green), and animations drop colour mid-flight.
+		uint8_t occupancy = 0;
+		Color square = draw_square(kRed, 32768, kBlack, &occupancy);
+		square = draw_square(kGreen, 32768, square, &occupancy);
+		expect(square).to_equal(Color{128, 128, 0});
+		expect(occupancy).to_equal(uint8_t{64});
+	});
+
+	it("occupancy saturates rather than wrapping", _ {
+		uint8_t occupancy = 0;
+		Color square = kBlack;
+		for (int32_t i = 0; i < 8; i++) {
+			square = draw_square(kRed, 65535, square, &occupancy);
+		}
+		expect(occupancy).to_equal(uint8_t{64});
+		expect(square).to_equal(kRed);
+	});
+
+	it("shrinks the old colour by the quotient an integer divide gives, for every occupancy", _ {
+		// The share of the old colour kept, (max_old << 16) / occupancy, for each max_old a 16-bit intensity leaves
+		// (0 to 64) and each occupancy byte that exceeds it
+		for (int32_t max_old = 0; max_old <= 64; ++max_old) {
+			for (int32_t occupancy = max_old + 1; occupancy <= 255; ++occupancy) {
+				expect(deluge::base::divide_by_small(max_old << 16, occupancy)).to_equal((max_old << 16) / occupancy);
+			}
+		}
+	});
+});
+
+DELUGE_SPEC(tween_spec, tween, draw_square_group)

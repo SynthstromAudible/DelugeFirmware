@@ -38,8 +38,8 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/version_capture.h"
-#include "util/spsc_ring.h"
 import std.compat;
+import deluge.base.concurrency.spsc_ring;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -59,7 +59,7 @@ uint32_t renderNodeGrowths = 0;
 namespace {
 /// Room for the values one interaction-tier pass records between two render blocks.
 constexpr std::size_t kRecordEventCapacity = 64;
-util::SpscRing<RecordEvent, kRecordEventCapacity> g_recordEvents;
+base::concurrency::SpscRing<RecordEvent, kRecordEventCapacity> g_recordEvents;
 
 /// [task] The Edits' changes queued, freed by the commit after the render made them.
 std::vector<std::unique_ptr<LaneCommand>> g_commands;
@@ -140,8 +140,12 @@ void applyRecordEvents(::Song& song) {
 	// The take's values landing: its own records are its undo, so no step takes them
 	const deluge::project::VersionCapture frame{song.project, deluge::project::VersionCapture::Keeps::Nothing};
 	const deluge::project::LaneWriteScope lane_scope{deluge::project::LaneWrite::RecordingCommit};
-	RecordEvent event;
-	for (std::size_t n = 0; n < kRecordEventCapacity && g_recordEvents.try_pop(event); n++) {
+	for (std::size_t n = 0; n < kRecordEventCapacity; n++) {
+		const std::optional<RecordEvent> popped = g_recordEvents.try_pop();
+		if (!popped) {
+			break;
+		}
+		const RecordEvent& event = *popped;
 		if (event.song != &song) {
 			continue;
 		}
@@ -230,8 +234,7 @@ void forgetRecordEvents(const ::Song& song) {
 	if (currentSong != nullptr && currentSong != &song) {
 		applyRecordEvents(*currentSong);
 	}
-	RecordEvent event;
-	while (g_recordEvents.try_pop(event)) {}
+	while (g_recordEvents.try_pop()) {}
 }
 
 } // namespace deluge::modulation

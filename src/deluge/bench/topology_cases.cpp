@@ -31,9 +31,9 @@
 #include "project/model_memory.h"
 #include "storage/storage_manager.h"
 #include "util/model_retire_queue.h"
-#include "util/published.h"
 
 import std.compat;
+import deluge.base.concurrency.snapshot_domain;
 
 namespace deluge::bench {
 namespace {
@@ -88,7 +88,7 @@ struct Payload {
 
 /// The model retire case's queue, over a render domain of its own whose epochs the case advances.
 struct RetireRig {
-	util::SnapshotDomain domain;
+	base::concurrency::SnapshotDomain domain;
 	util::ModelRetireQueue queue{domain};
 	std::array<Payload, kRetiredPayloads> payloads{};
 };

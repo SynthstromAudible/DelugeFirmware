@@ -106,7 +106,6 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/notify.h"
-#include "util/published.h"
 #include "util/sample_preview_open.h"
 #include "util/synth_noise.h"
 
@@ -117,13 +116,14 @@
 
 import std.compat;
 import deluge.base.contract;
+import deluge.base.concurrency.retire_list;
+import deluge.base.concurrency.snapshot_domain;
+import deluge.base.concurrency.spsc_ring;
 
 using namespace deluge::site::literals;
 
 // Last, after every other header: these declare namespace deluge::util, which would shadow the global ::util for
 // the headers above that name util:: from inside namespace deluge.
-#include "deluge/util/retire_list.h"
-#include "deluge/util/spsc_ring.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
@@ -167,8 +167,8 @@ int16_t zeroMPEValues[kNumExpressionDimensions] = {0, 0, 0};
 // Retirement: how the interaction tier hands the render an object it has stopped using (a deleted output, drum, clip or
 // whole song), so that the render lets go of it before its memory is freed. See AudioEngine::retire().
 namespace {
-deluge::util::SnapshotDomain renderDomain_;
-deluge::RetireList retireList{renderDomain_};
+deluge::base::concurrency::SnapshotDomain renderDomain_;
+deluge::base::concurrency::RetireList retireList{renderDomain_};
 /// Model payloads let go of on the interaction tier, held by their own links (retireModel()).
 deluge::util::ModelRetireQueue modelRetired{renderDomain_};
 
@@ -180,7 +180,7 @@ struct RetireRequest {
 	Song* song = nullptr;      ///< a retired song, no longer currentSong
 	uint64_t sequence = 0;     ///< its place in the order requests reach the render (see retireSequenceLetGo)
 };
-deluge::util::SpscRing<RetireRequest, 64> retireRing;
+deluge::base::concurrency::SpscRing<RetireRequest, 64> retireRing;
 std::vector<RetireRequest> retireOverflow; ///< [interaction] requests the ring had no room for, re-pushed at reclaim
 /// [interaction] The sequence of the last request handed over. Requests reach the render in this order (the overflow
 /// list is only ever appended to while it is non-empty, and re-pushed from its front), so "every request up to N has
@@ -408,6 +408,12 @@ void retireMemory(void* object, void (*destroy)(void*)) {
 	// No let-go request: memory the render reads only within a block (it holds no pointer into it across blocks) is
 	// free once two blocks have begun since this.
 	retireList.retire(object, destroy);
+	deluge::runtime::appLoop.request(AudioEngine::reclaimJob);
+}
+
+void retireMemoryReserved(void* object, void (*destroy)(void*)) noexcept {
+	deluge::contract::check(deluge_tier_current() == DELUGE_TIER_INTERACTION, "E473"_f);
+	retireList.retire_reserved(object, destroy);
 	deluge::runtime::appLoop.request(AudioEngine::reclaimJob);
 }
 } // namespace AudioEngine
@@ -2441,7 +2447,7 @@ bool isAnyInternalRecordingHappening() {
 	return false;
 }
 
-deluge::util::SnapshotDomain& renderDomain() {
+deluge::base::concurrency::SnapshotDomain& renderDomain() {
 	return renderDomain_;
 }
 

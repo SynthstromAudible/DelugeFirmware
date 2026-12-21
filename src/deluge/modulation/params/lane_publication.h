@@ -86,10 +86,6 @@ LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapsh
                             project::ParamRange range = project::kFullRange);
 /// @brief [interaction] Free @p snapshot, which the render cannot reach, and each of its lanes @p kept does not share.
 void discardSnapshot(const LaneSnapshot* snapshot, const LaneSnapshot* kept);
-/// @brief [interaction] Free @p snapshot, which the render may be reading in its current block, and each of its lanes
-///        @p kept does not share, once the render cannot be reading them (AudioEngine::retireMemory()).
-/// @return False when there was no room to retire them: nothing is freed and the caller keeps @p snapshot.
-bool retireSnapshot(const LaneSnapshot* snapshot, const LaneSnapshot* kept);
 
 /// @brief [interaction] Compare every published collection's snapshot with its model: the same lanes, each with the
 ///        same base and nodes.
@@ -197,8 +193,8 @@ public:
 	static bool stage(ParamCollection& collection, LaneSource lanes, uint32_t sourcePublications);
 	/// @brief [render] Whether @p collection holds a staged snapshot it can swap in.
 	static bool canSwap(const ParamCollection& collection);
-	/// @brief [render] Publish @p collection's staged snapshot; the one it replaces is superseded, for the interaction
-	///        tier to retire.
+	/// @brief [render] Publish @p collection's staged snapshot; the one it replaces waits for the interaction tier to
+	///        retire it.
 	static void swap(ParamCollection& collection);
 
 private:

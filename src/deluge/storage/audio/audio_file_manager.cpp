@@ -72,7 +72,6 @@ using namespace deluge::site::literals;
 #include "storage/wave_table/wave_table.h"
 #include "util/boot.h"
 #include "util/string.h"
-#include "util/try.h"
 
 #include "storage/storage_log.h"
 #include <string.h>
@@ -338,9 +337,11 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(std::string& filePath, s
 		}
 		if (dir.has_value()) {
 			while (true) {
-				std::optional<DelugeDirEntry> entry = D_TRY_CATCH(dir->read(), error, {
-					return Error::SD_CARD; // error if invalid
-				});
+				const auto read = dir->read();
+				if (!read) {
+					return Error::SD_CARD;
+				}
+				const std::optional<DelugeDirEntry>& entry = *read;
 
 				if (!entry.has_value()) {
 					break; // Break on end of dir

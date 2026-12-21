@@ -34,7 +34,6 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/outcome.h"
-#include "util/try.h"
 import std.compat;
 
 namespace {
@@ -72,29 +71,35 @@ bool openFile(std::string_view path, DX7Cartridge* data) {
 	using enum deluge::l10n::String;
 	constexpr size_t minSize = kSmallSysexSize;
 
-	io::File file = D_TRY_CATCH_MOVE(io::File::open(path, DELUGE_FILE_READ), error, {
+	auto opened = io::File::open(path, DELUGE_FILE_READ);
+	if (!opened) {
 		return false; // fail quickly if the file doesn't exist / can't open
-	});
+	}
+	io::File file = std::move(*opened);
 
-	uint32_t filesize = D_TRY_CATCH(file.size(), error, { return false; });
+	const auto size = file.size();
+	if (!size) {
+		return false;
+	}
+	const uint32_t filesize = *size;
 	if (filesize < minSize) {
 		refuseCartridge(STRING_FOR_DX_ERROR_FILE_TOO_SMALL);
 	}
 
-	l10n::String error = EMPTY_STRING;
 	int readsize = std::min((int)filesize, 8192);
 
-	std::unique_ptr buffer = D_TRY_CATCH_MOVE((allocate_unique<std::byte, memory::sdram_allocator>(readsize)), error, {
+	auto allocated = allocate_unique<std::byte, memory::sdram_allocator>(readsize);
+	if (!allocated) {
 		refuseCartridge(STRING_FOR_DX_ERROR_READ_ERROR);
 		return false;
-	});
+	}
+	std::unique_ptr buffer = std::move(*allocated);
 
-	std::span<std::byte> readbuffer =
-	    D_TRY_CATCH(file.read(std::span<std::byte>(buffer.get(), static_cast<size_t>(readsize))), error, {
-		    return false; //
-	    });
-
-	return parseCartridge(readbuffer, data);
+	const auto read = file.read(std::span<std::byte>(buffer.get(), static_cast<size_t>(readsize)));
+	if (!read) {
+		return false;
+	}
+	return parseCartridge(*read, data);
 }
 
 } // namespace

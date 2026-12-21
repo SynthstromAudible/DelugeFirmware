@@ -5,7 +5,6 @@
 #include "util/c_string.h" // intToHex
 #include "util/etl_string.h"
 #include "util/lookuptables/note_letters.h"
-#include "util/try.h"
 
 #include <etl/string.h>
 #include <strings.h> // strncasecmp
@@ -63,11 +62,12 @@ std::string fromInt(int32_t number, size_t min_num_digits) {
 
 std::string fromFloat(float number, int32_t precision) {
 	std::array<char, 64> buffer;
-	char* ptr = D_TRY_CATCH(deluge::to_chars(buffer.data(), buffer.data() + buffer.size(), number, precision), error, {
-		return std::string{}; // should never happen, 64 characters should be enough to render any float
-	});
-
-	return std::string{buffer.data(), ptr};
+	// 64 characters hold any float at any precision this is asked for.
+	const auto end = deluge::to_chars(buffer.data(), buffer.data() + buffer.size(), number, precision);
+	if (!end) {
+		return std::string{};
+	}
+	return std::string{buffer.data(), *end};
 }
 
 std::string fromSlot(int32_t slot, int32_t subSlot, size_t minNumDigits) {

@@ -466,7 +466,7 @@ may_include = ["base/contract/", "ui/gfx/color/"]
 name = "ui-gfx-grid-tween"
 root = "src/ui/gfx/grid/tween"
 prefix = "ui/gfx/grid/tween/"
-may_include = ["base/contract/", "base/bits/", "base/small_tables.h", "ui/gfx/color/", "ui/gfx/grid/pad_grid/"]
+may_include = ["base/contract/", "base/bits/", "base/divide.h", "base/small_tables.h", "ui/gfx/color/", "ui/gfx/grid/pad_grid/"]
 
 [[library]]
 name = "ui-gfx-grid-clip-transition"

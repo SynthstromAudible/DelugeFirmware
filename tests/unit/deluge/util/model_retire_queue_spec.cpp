@@ -3,17 +3,16 @@
 #include "project/model_memory.h"
 #include "util/model_retire_queue.h"
 
-#include "util/published.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "cppspec.hpp"
+import deluge.base.concurrency.snapshot_domain;
 
+using deluge::base::concurrency::SnapshotDomain;
 using deluge::project::RetireLink;
 using deluge::util::ModelRetireQueue;
-using deluge::util::SnapshotDomain;
 
 namespace {
 

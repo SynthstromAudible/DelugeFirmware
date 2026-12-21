@@ -111,8 +111,6 @@ void check_topology_shadow(const ::Song& song) noexcept;
 [[nodiscard]] bool incoming_held() noexcept;
 /// @brief Whether a snapshot or a table a swap moved out waits for the interaction tier to retire it.
 [[nodiscard]] bool swapped_out_held() noexcept;
-/// @brief Snapshots and tables a swap let go of unretired: the slot still held an earlier swap's.
-[[nodiscard]] uint32_t swaps_let_go() noexcept;
 /// @brief Snapshots built while the records named an output or drum twice, or missed one: never published.
 [[nodiscard]] uint32_t incomplete_publishes() noexcept;
 /// @brief The sites of the newest noted change at each mismatch seen, each once ("file:line ..."), or empty.

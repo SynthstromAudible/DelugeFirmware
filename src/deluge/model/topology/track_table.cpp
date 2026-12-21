@@ -33,17 +33,20 @@
 #include "model/topology/topology_snapshot.h"
 #include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/engines/render_domain.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 import std.compat;
+import deluge.base.concurrency.publication;
 
 namespace deluge::model {
 namespace {
 
-/// The slot owns its table: mutable here so it can be destroyed, handed out const.
-std::atomic<TrackTable*> g_published{nullptr};
+/// The render's track table: the published one, the incoming one a song swap takes, and the one a swap displaced, for
+/// the interaction tier to retire.
+deluge::base::concurrency::Publication<TrackTable, AudioEngine::RenderRetire<TrackTable>> g_tracks;
 /// [interaction] How deep the InstanceOperations open now are; the host shadow skips a check that lands inside one.
 std::atomic<uint32_t> g_depth{0};
 
@@ -52,17 +55,6 @@ std::atomic<uint32_t> g_agreed{0};
 std::atomic<uint32_t> g_mismatches{0};
 std::atomic<uint32_t> g_publishes{0};
 #endif
-
-void destroy_table(void* table) {
-	delete static_cast<TrackTable*>(table);
-}
-
-/// Puts @p next in the slot and retires what it held; the room on the retire list is made by the caller.
-void swap_in(std::unique_ptr<TrackTable> next) noexcept {
-	if (TrackTable* old = g_published.exchange(next.release(), std::memory_order_acq_rel); old != nullptr) {
-		AudioEngine::retireMemory(old, &destroy_table);
-	}
-}
 
 } // namespace
 
@@ -136,23 +128,13 @@ namespace {
 	return table;
 }
 
-/// The table of a song a swap is about to make current; the swap moves it into the slot.
-std::atomic<TrackTable*> g_incoming{nullptr};
-#ifdef DELUGE_HOST
-std::atomic<uint32_t> g_track_swaps_let_go{0};
-#endif
-/// The table a swap moved out of the slot, for the interaction tier to retire.
-std::atomic<TrackTable*> g_swapped_out{nullptr};
-
 /// [interaction] Retires the table a swap moved out, if any.
 void retire_swapped_out() {
-	if (g_swapped_out.load(std::memory_order_acquire) == nullptr) {
+	if (!g_tracks.displaced_held()) {
 		return;
 	}
-	AudioEngine::reserveRetirements(1);
-	if (TrackTable* old = g_swapped_out.exchange(nullptr, std::memory_order_acq_rel); old != nullptr) {
-		AudioEngine::retireMemory(old, &destroy_table);
-	}
+	g_tracks.reserve_displaced();
+	g_tracks.retire_displaced();
 }
 } // namespace
 
@@ -162,64 +144,45 @@ void publish_tracks(::Song& song) noexcept {
 	try {
 		AudioEngine::reclaimRetired(); // the tables earlier publishes retired, freed once the render is past them
 		retire_swapped_out();
-		AudioEngine::reserveRetirements(1);
 		std::unique_ptr<TrackTable> table = build_table(song);
+		g_tracks.reserve_publish(table.get());
 		AudioExcludedSection section; // the render reads the slot: swap it with the render held off
-		swap_in(std::move(table));
+		g_tracks.publish(std::move(table));
 #ifdef DELUGE_HOST
 		g_publishes.fetch_add(1, std::memory_order_relaxed);
 #endif
 	} catch (...) {
 		AudioExcludedSection section;
 		// The old table cannot go on the retire list without room: it is let go of, not freed
-		(void)g_published.exchange(nullptr, std::memory_order_acq_rel);
+		(void)g_tracks.withdraw_unretired();
 	}
 }
 
 bool publish_incoming_tracks(::Song& song) {
-	retire_swapped_out();
-	AudioEngine::reserveRetirements(1);
 	std::unique_ptr<TrackTable> table = build_table(song);
-	if (TrackTable* old = g_incoming.exchange(table.release(), std::memory_order_acq_rel); old != nullptr) {
-		AudioEngine::retireMemory(old, &destroy_table);
-	}
+	g_tracks.reserve_stage();
+	g_tracks.stage(std::move(table));
 	return true;
 }
 
 void discard_incoming_tracks() {
-	AudioEngine::reserveRetirements(1);
-	if (TrackTable* old = g_incoming.exchange(nullptr, std::memory_order_acq_rel); old != nullptr) {
-		AudioEngine::retireMemory(old, &destroy_table);
-	}
+	g_tracks.reserve_stage();
+	g_tracks.discard_staged();
 }
 
 void promote_incoming_tracks(const ::Song& song) noexcept {
-	TrackTable* in = g_incoming.load(std::memory_order_acquire);
-	if (in == nullptr || in->song != &song) {
-		return;
-	}
-	g_incoming.store(nullptr, std::memory_order_release);
-	TrackTable* old = g_published.exchange(in, std::memory_order_acq_rel);
-	TrackTable* none = nullptr;
-	if (old != nullptr && !g_swapped_out.compare_exchange_strong(none, old, std::memory_order_acq_rel)) {
-		// A swap the interaction tier has not caught up with yet holds the slot: this one is let go of, not freed
-#ifdef DELUGE_HOST
-		g_track_swaps_let_go.fetch_add(1, std::memory_order_relaxed);
-#endif
-	}
+	// Not taken (none for @p song, or the last swap's table not yet retired): readers read the records until the next
+	// publish
+	(void)g_tracks.take_staged([&](const TrackTable& in) { return in.song == &song; });
 }
 
 #ifdef DELUGE_HOST
 bool incoming_tracks_held() noexcept {
-	return g_incoming.load(std::memory_order_acquire) != nullptr;
+	return g_tracks.staged() != nullptr;
 }
 
 bool swapped_out_tracks_held() noexcept {
-	return g_swapped_out.load(std::memory_order_acquire) != nullptr;
-}
-
-uint32_t track_swaps_let_go() noexcept {
-	return g_track_swaps_let_go.load(std::memory_order_relaxed);
+	return g_tracks.displaced_held();
 }
 #endif
 
@@ -276,17 +239,17 @@ std::span<Drum* const> kit_rows_of(const ::Song& song, const ::Kit& kit, std::ve
 
 void clear_published_tracks() noexcept {
 	try {
-		AudioEngine::reserveRetirements(1);
+		g_tracks.reserve_publish(nullptr);
 		AudioExcludedSection section;
-		swap_in(nullptr);
+		g_tracks.publish(nullptr);
 	} catch (...) {
 		AudioExcludedSection section;
-		(void)g_published.exchange(nullptr, std::memory_order_acq_rel); // let go of, not freed: no room to retire it
+		(void)g_tracks.withdraw_unretired(); // let go of, not freed: no room to retire it
 	}
 }
 
 const TrackTable* published_tracks() noexcept {
-	return g_published.load(std::memory_order_acquire);
+	return g_tracks.current();
 }
 
 const TrackTable* tracks_table_of(const ::Song& song) noexcept {

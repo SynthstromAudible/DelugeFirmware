@@ -125,9 +125,8 @@ void SampleRecorder::releaseCaptureBuffers() {
 		}
 	}
 
-	std::byte* recycled = nullptr;
-	while (freeBuffers_.try_pop(recycled)) {
-		delugeDealloc(recycled);
+	while (const std::optional<std::byte*> recycled = freeBuffers_.try_pop()) {
+		delugeDealloc(*recycled);
 	}
 }
 
@@ -137,9 +136,8 @@ void SampleRecorder::releaseCaptureBuffers() {
 // replaces. Sized Cluster::size plus a few trailing bytes of overshoot slack -- a sample frame can
 // straddle the boundary between one buffer and the next (see createNextCluster()'s overshoot copy).
 std::byte* SampleRecorder::allocateBuffer() {
-	std::byte* recycled = nullptr;
-	if (freeBuffers_.try_pop(recycled)) {
-		return recycled;
+	if (const std::optional<std::byte*> recycled = freeBuffers_.try_pop()) {
+		return *recycled;
 	}
 	return static_cast<std::byte*>(deluge::memory::alloc_external(Cluster::size + kTrailingSlackBytes, 16));
 }
