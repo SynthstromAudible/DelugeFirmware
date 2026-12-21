@@ -84,20 +84,26 @@ public:
 	[[nodiscard]] constexpr const T& operator[](std::size_t i) const { return *element(i); }
 
 	/// @brief Grow by default-constructing at the end, or shrink by destroying the last elements, to exactly @p n.
-	/// @throws What the allocator throws when a segment or the index cannot grow; nothing leaks.
+	/// @throws What the allocator or @p T's constructor throws; the elements already made stay, and nothing leaks.
 	constexpr void resize(std::size_t n) {
 		while (size_ > n) {
 			pop_back();
 		}
 		while (size_ < n) {
-			if ((size_ >> kShift) == segments_.size()) {
-				OwnedSegment segment = allocate_segment();
-				segments_.push_back(segment.get()); // may throw: the unique_ptr then frees the segment
-				(void)segment.release();
+			if ((size_ >> kShift) < segments_.size()) {
+				construct_back();
+				continue;
 			}
-			// No element lives here yet: construct through the raw address, not a laundered one.
-			std::construct_at(reinterpret_cast<T*>(slot(size_)));
-			++size_;
+			// A new segment stays owned here until its first element lives: a throw from either step frees it.
+			OwnedSegment segment = allocate_segment();
+			segments_.push_back(segment.get());
+			try {
+				construct_back();
+			} catch (...) {
+				segments_.pop_back();
+				throw;
+			}
+			(void)segment.release();
 		}
 	}
 
@@ -117,6 +123,13 @@ private:
 	/// @return Slot @p i's storage, whether or not an element lives there.
 	[[nodiscard]] constexpr std::byte* slot(std::size_t i) const {
 		return segments_[i >> kShift]->storage.data() + ((i & kMask) * sizeof(T));
+	}
+
+	/// @brief Construct an element at the end, in a segment the index already holds.
+	constexpr void construct_back() {
+		// No element lives here yet: construct through the raw address, not a laundered one.
+		std::construct_at(reinterpret_cast<T*>(slot(size_)));
+		++size_;
 	}
 
 	/// @return The live element in slot @p i.
