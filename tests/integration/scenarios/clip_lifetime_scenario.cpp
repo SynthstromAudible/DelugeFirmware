@@ -875,9 +875,8 @@ void deleteLeg() {
 		// The kit's render kills the voices of a drum its clip has no row for, so the note held since the setup is
 		// gone by now -- but the drum stays in the set the render walks. Said before the save, which may end the
 		// process.
-		// A deleted clip of the same kit, kept by the undo log. The save prunes the orphan drum, and a logged clip
-		// may have a row naming a pruned drum, so the save discards the log first -- retiring this clip in the middle
-		// of the kit's own write.
+		// A deleted clip of the same kit, kept by the undo log. The save reads the song only: it leaves the orphan
+		// drum out of the file and keeps both the drum and the log.
 		g_step = "undoHeldKitClip";
 		Clip* held = cloneIntoSession(g_victim);
 		if (held != nullptr && makeArrangementOnly(held)) {
