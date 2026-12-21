@@ -12,11 +12,17 @@ import deluge.base.log;
 
 namespace deluge::profile {
 
+// On the device the records go to `.deluge.stats` by pragma, not by a section attribute: clang emits a variable that
+// an importer instantiates from this module with a section attribute as a constant (the section's write flag is known
+// only where it was declared), and then drops every store to it as undefined. The pragma's section carries no flags.
+#if DELUGE_SITE_DEVICE_RECORDS
+#pragma clang section data = ".deluge.stats"
+#endif
 /// @brief The record of stat @p F on channel @p C: on the device in `.deluge.stats`, which the platform walks.
 template <site::fixed_string C, site::fixed_string F>
 struct StatRecord {
 #if DELUGE_SITE_DEVICE_RECORDS
-	[[gnu::used, gnu::section(".deluge.stats")]]
+	[[gnu::used]]
 #endif
 	static inline constinit ::DelugeStat value{
 	    .site = 0,
@@ -32,6 +38,9 @@ struct StatRecord {
 	static inline const bool kRegistered = (log::register_stat(value), true);
 #endif
 };
+#if DELUGE_SITE_DEVICE_RECORDS
+#pragma clang section data = ""
+#endif
 
 export {
 
