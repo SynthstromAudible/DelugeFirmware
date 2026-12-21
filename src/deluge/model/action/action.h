@@ -21,20 +21,17 @@
 #include "project/topology/ids.h"
 
 #include "definitions_cxx.hpp"
-#include "model/action/clip_view_state.h"
 #include "model/action/step_owner.h"
 #include "model/consequence/consequence.h"
 #include "modulation/action/action_type.h" // ActionType (re-exported here so existing users are unaffected)
 #include "util/container/enum_to_string_map.hpp"
 import std.compat;
 
-class InstrumentClip;
 class ParamCollection;
 class Sound;
 class AutoParam;
 class ConsequenceParamChange;
 class ActionClipState;
-class RootUI;
 class Instrument;
 class Song;
 class Output;
@@ -80,12 +77,10 @@ public:
 	void recordParamChangeDefinitely(ModelStackWithAutoParam const* modelStack, bool stealData);
 	/// @brief Record @p lane, by its address, whether or not this Action holds a record of it.
 	void recordParamChangeDefinitely(const deluge::bridge::LaneTarget& lane, bool stealData);
-	/// @brief Takes @p clip's view scroll now as its state after the step.
-	void updateYScrollClipViewAfter(InstrumentClip& clip);
 	void prepareForDestruction(int32_t whichQueueActionIn, Song* song);
 	void recordAudioClipSampleChange(AudioClip* clip);
 	void deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool destructing = false);
-	/// @return The bytes this step holds: itself, its clip states and its records, for the undo budget.
+	/// @return The bytes this step holds: itself and its records, for the undo budget.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept;
 
 	ActionType type;
@@ -93,28 +88,6 @@ public:
 
 	/// The step's number: the UI's record of where each step was made is kept by it. Unique while the logger lives.
 	uint32_t id{};
-
-	// A bunch of snapshot-things here store their state both before or after the action - because the action could have
-	// changed these
-	int32_t xScrollClip[2]{};
-	int32_t yScrollSongView[2]{};
-	int32_t xZoomClip[2]{};
-
-	int32_t xScrollArranger[2]{};
-	int32_t yScrollArranger[2]{};
-	int32_t xZoomArranger[2]{};
-
-	// And a few more snapshot-things here only store one state - at the time of the action, because the action could
-	// not change these things
-	bool affectEntireSongView{};
-
-	bool tripletsOn{};
-	uint32_t tripletsLevel{};
-
-	// bool inKeyboardView;
-
-	// Grouping and navigation use the root view, including for edits made in an overlay.
-	RootUI* view{};
 
 	/// The clip current when the step opened, by id: none when no clip was (a song not yet in a clip view).
 	std::optional<deluge::project::ClipId> current_clip;
@@ -125,9 +98,6 @@ public:
 
 	Action* nextAction;
 	Consequence* firstConsequence;
-
-	/// Each instrument clip's view state, by its id: undo and redo bring it back where the clip is.
-	std::vector<std::pair<deluge::project::ClipId, ClipViewState>> clip_states;
 
 	uint32_t creationTime;
 

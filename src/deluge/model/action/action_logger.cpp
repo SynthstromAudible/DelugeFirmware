@@ -28,7 +28,6 @@
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
-#include "model/action/clip_view_state.h"
 #include "model/action/step_owner.h"
 #include "model/action/step_views.h"
 #include "model/channel/instance_copy.h"

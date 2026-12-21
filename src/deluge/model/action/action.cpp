@@ -22,7 +22,6 @@
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
-#include "model/action/clip_view_state.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
@@ -35,7 +34,6 @@
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "project/topology/ids.h"
 #include "util/container/enum_to_string_map.hpp"
 #include "util/exceptions.h"
 
@@ -118,7 +116,7 @@ void Action::revert_early(Song& song) const {
 }
 
 std::size_t Action::memory_bytes() const noexcept {
-	std::size_t bytes = sizeof(Action) + (clip_states.capacity() * sizeof(clip_states[0]));
+	std::size_t bytes = sizeof(Action);
 	for (const Consequence* consequence = firstConsequence; consequence != nullptr; consequence = consequence->next) {
 		bytes += consequence->memory_bytes();
 	}
@@ -288,15 +286,5 @@ void Action::recordAudioClipSampleChange(AudioClip* clip) {
 	}
 	else {
 		actionLogger.note_record_failed();
-	}
-}
-
-void Action::updateYScrollClipViewAfter(InstrumentClip& clip) {
-	const deluge::project::ClipId id{clip.id()};
-	for (auto& [state_clip, state] : clip_states) {
-		if (state_clip == id) {
-			state.y_scroll[AFTER] = clip.yScroll;
-			return;
-		}
 	}
 }

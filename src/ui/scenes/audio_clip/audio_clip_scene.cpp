@@ -1075,8 +1075,8 @@ Result AudioClipScene::edit_clip_length_without_timestretching(int32_t offset) {
 }
 
 void AudioClipScene::note_undo_scroll() {
-	// `action->xScrollClip[AFTER] = ...` after each length edit: the view scrolled after the change, so the step
-	// learns where a redo returns to now.
+	// After each length edit the view has scrolled, so the step's view after it (the UI's undo record) learns where a
+	// redo returns to now.
 	if (deluge::ui::scenes::bind::ClipWrites* edits = clip_writes(); clip_ && edits != nullptr) {
 		edits->set_undo_scroll_after(*clip_, timeline_.x_scroll);
 	}
