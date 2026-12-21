@@ -824,8 +824,7 @@ class HostDeviceSettings final : public deluge::ui::scenes::bind::DeviceSettings
 				return std::move(*value);
 			}
 		}
-		ui_log::debug("device setting {} has no home"_f,
-		              std::string_view{row.path.data(), static_cast<std::size_t>(static_cast<int>(row.path.size()))});
+		ui_log::debug("device setting {} has no home"_f, row.path);
 		return Value::make_integer(row.default_value);
 	}
 
@@ -839,8 +838,7 @@ class HostDeviceSettings final : public deluge::ui::scenes::bind::DeviceSettings
 			}
 		}
 		// A row this host keeps nowhere: refused rather than dropped, so the write is seen not to have happened.
-		ui_log::debug("device setting {} has no home"_f,
-		              std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		ui_log::debug("device setting {} has no home"_f, path);
 		return DeviceWrite::REFUSED;
 	}
 };

@@ -2043,7 +2043,7 @@ void dumpAudioLog() {
 		for (int32_t i = 0; i < numAudioLogItems; i++) {
 			uint32_t timePassedUS = (uint32_t)((audioLogTimes[i] - lastRoutineTime) * 1e6);
 			audio_log::debug("\t {} us: {} ({}:{})"_f, timePassedUS, deluge::site::capped<48>(audioLogStrings[i]),
-			                 deluge::site::capped<48>(audioLogFiles[i]), audioLogLines[i]);
+			                 deluge::site::capped<48>(getFileNameFromEndOfPath(audioLogFiles[i])), audioLogLines[i]);
 		}
 
 		audio_log::debug("{}: end"_f, timePassedUSA);

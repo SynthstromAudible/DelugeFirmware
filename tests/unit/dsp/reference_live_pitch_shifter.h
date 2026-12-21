@@ -709,8 +709,6 @@ startRenderAgain:
 				crossfade_progress = kMaxSampleValue;
 			}
 
-			else if (samples_til_hop_end == 0) {}
-
 			else if (samples_til_hop_end > 0 && older_play_head_is_currently_sounding()) {
 				uint32_t min_crossfade_increment =
 				    (uint32_t)(kMaxSampleValue - crossfade_progress) / samples_til_hop_end + 1;

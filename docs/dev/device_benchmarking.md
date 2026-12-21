@@ -46,14 +46,15 @@ looks for `<build id>.elf` there before scanning the directory's ELFs.
 **Channel levels.** Each log channel has a runtime level, set by the hash of its name (32-bit FNV-1a).
 `tools/deluge-events --elf X --channels` lists an image's channels with their hashes. The app logs on one channel per
 area, each declared in a `<area>_log.h` beside its code: `storage`, `sample`, `model`, `playback`, `audio`, `midi`,
-`hid`, `ui`, `util`, `fault`, `memory`, `runtime`, `boot`, `bench` and `debug`. A line's level follows its text: a
-failure is warn, a refused edit info, the rest debug. The Rust `log` calls are one channel, `rust`. To set a level over RTT, give `deluge_jlink.py` `--level storage=warn` (repeatable; the levels are
-trace, debug, info, warn, error and off), or type `L <hash> <level>` on the J-Link RTT telnet port, with the level as
-a digit from 0 (trace) to 5 (off). The rig harness reads the same lines among its gestures, and
+`hid`, `ui`, `util`, `fault`, `memory`, `runtime`, `boot`, `settings`, `bench` and `debug`, with `stream_bench` in the
+stream bench's image. A line's level follows its text: a failure is warn, a refused edit info, the rest debug. The Rust
+`log` calls are one channel, `rust`. To set a level over RTT, give `deluge_jlink.py` `--level storage=warn` (repeatable;
+the levels are trace, debug, info, warn, error and off), or type `L <hash> <level>` on the J-Link RTT telnet port, with
+the level as a digit from 0 (trace) to 5 (off). The rig harness reads the same lines among its gestures, and
 `DeviceSession.set_level` sends one. The device answers with `CHANNEL-LEVEL hash=… level=… records=N`, N being the
 number of records it set. A missing answer is unconfirmed, not failed: the answer is an info record on the `rust`
-channel, so with `rust` at warn or above, the command that sets it included, there is none. A runtime level cannot bring back a call below the channel's compile-time
-floor: that call is not in the image.
+channel, so with `rust` at warn or above, the command that sets it included, there is none. A runtime level cannot bring
+back a call below the channel's compile-time floor: that call is not in the image.
 
 **The MIDI debug cable.** Without a probe, the event ring reaches the host over MIDI. `./dbt sysex-logging --elf
 <the image's ELF> [--level storage=warn ...]` turns the drain on, and the device then sends the ring's frames as sysex
@@ -284,9 +285,10 @@ tools/deluge_trace/deluge_trace.py run --elf IMAGE.elf --text --profile \
 tools/deluge_trace/deluge_trace.py profile RUN_DIR --elf IMAGE.elf --focus REGEX
 ```
 
-with a temporary `deluge::runtime_log::info("TRACE-STOP"_f)` where the trace should end. The capture reads the stream undecoded on the
-Pi, so `--until` and `--fail-on` match the text a text record, a Rust log record or a panic carries; a site carries
-only its arguments, so no pattern matches one (the bench's own events among them).
+with a temporary `deluge_log("TRACE-STOP\n")` (`libdeluge/system.h`, a text record) where the trace should end. The
+capture reads the stream undecoded on the Pi, so `--until` and `--fail-on` match the text a text record, a Rust log
+record or a panic carries; a site carries only its arguments, so no pattern matches one (the bench's own events among
+them).
 
 It stops the rig's JLinkRemoteServer for the capture, which opens the probe on the Pi and reads no RTT while the
 server runs, and starts it again afterwards.

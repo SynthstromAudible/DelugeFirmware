@@ -111,7 +111,7 @@ static DelugeFaultRanges s_ranges;
 	drawByte(pointerValue, r, g, b);
 
 	// Fault context: a log call is a masked copy into the event ring, so it is safe here; before the MMU is on it is
-	// dropped and counted.
+	// dropped and counted. Info: these lines describe the pattern on the pads; the fault itself is the halt's report.
 	fault_log::info("fault PTR {:x} ({}, {}, {})"_f, pointerValue, r, g, b);
 
 	return idxColumnPairStart;
@@ -128,8 +128,6 @@ static DelugeFaultRanges s_ranges;
 
 // The end of whichever declared stack `value` sits in — the limit for walking upward from it.
 // Walking to the wrong stack's end would either stop immediately or run off into unrelated memory.
-// `static` because a non-static C `inline` has external linkage, which makes referencing the static
-// `s_ranges` ill-formed (C11 6.7.4p3) and warns. The neighbours here predate this and still warn.
 [[gnu::always_inline]] static inline uint32_t stackEndFor(uint32_t value) {
 	if (s_ranges.stack_start != 0 && value >= s_ranges.stack_start && value < s_ranges.stack_end) {
 		return s_ranges.stack_end;

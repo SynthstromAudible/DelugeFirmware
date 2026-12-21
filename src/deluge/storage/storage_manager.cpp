@@ -405,7 +405,8 @@ Error StorageManager::parseMidiDeviceDefinitionDocument(deluge::storage::TreeDoc
 
 	// If that somehow didn't work...
 	if (error != Error::NONE) {
-		storage_log::warn("reading midi device definition file failed -  {}"_f, fileName->c_str());
+		storage_log::warn("reading midi device definition file failed -  {}"_f,
+		                  getFileNameFromEndOfPath(fileName->c_str()));
 		return error;
 	}
 	else if (updateFileName) {

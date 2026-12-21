@@ -430,7 +430,8 @@ deluge::runtime::JobId startupJob = deluge::runtime::kNoJob;
 constexpr Micros kReportRunAtLeast = 1000;
 
 /// Prints each job whose worst run since the last report reached kReportRunAtLeast or that threw,
-/// then starts a new window. Registered only where the runtime channel compiles debug lines in.
+/// then starts a new window: a statistics line, so debug even when it counts failures. Registered only where the
+/// runtime channel compiles debug lines in.
 void reportJobStats() {
 	for (deluge::runtime::JobId id = 0; id < appLoop.size(); ++id) {
 		const auto s = appLoop.stats(id);
@@ -663,7 +664,7 @@ static void deluge_boot(const DelugeBoard* board) {
 	deluge_control_read_boot_info(&bootInfo);
 	picFirmwareVersion = bootInfo.pic_firmware_version;
 	picSaysOLEDPresent = bootInfo.oled_present;
-	runtime_log::info("pic firmware version {}"_f, picFirmwareVersion);
+	runtime_log::debug("pic firmware version {}"_f, picFirmwareVersion);
 
 	if (bootInfo.factory_reset_requested) {
 		Deluge::factoryReset();

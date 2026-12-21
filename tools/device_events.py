@@ -113,12 +113,12 @@ DECLARED: tuple[Event, ...] = (
     # The stack guard's collision (src/deluge/memory/stack_guard.cpp), just before its halt; tools/device_check.py
     # fails a run on it.
     _event("COLLISION", "at"),
-    # The wavetable load bench (src/deluge/bench/wavetable_load_bench.cpp): one WT-LOAD per kind and pass, ok=0 with
-    # the error, ok=1 with the table's note, frames and phase times.
     # The playhead and automation edits' render holds (src/deluge/playback/move_section.cpp) at each stop, which the
     # device ui-scripts d02 and d04 report: each masked section site's longest hold, and the published lanes' bytes.
     _event("PM-SPAN", "site longest_us count"),
     _event("LANES-MEM", "bytes"),
+    # The wavetable load bench (src/deluge/bench/wavetable_load_bench.cpp): one WT-LOAD per kind and pass, ok=0 with
+    # the error, ok=1 with the table's note, frames and phase times.
     _event("WT-LOAD-BEGIN", "source"),
     _event(
         "WT-LOAD",

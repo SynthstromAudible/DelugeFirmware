@@ -94,7 +94,7 @@ using deluge::storage::storage_log;
 storage_log::debug("my log message which prints an integer value {}"_f, theIntegerValue);
 ```
 
-A channel's level sets what it sends: `debug`, `info`, `warn` or `error`. Release builds compile every log call out.
+A channel's level sets what it sends: `trace`, `debug`, `info`, `warn`, `error` or `off`. Release builds compile every log call out.
 
 ### Useful extra debug options
 

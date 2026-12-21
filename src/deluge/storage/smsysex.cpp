@@ -65,6 +65,11 @@ PLACE_SDRAM_BSS FILdata openFiles[MAX_OPEN_FILES];
 
 namespace {
 
+/// The last @p n bytes of @p path, for a log line: a long card path keeps the end that names its file.
+std::string_view pathEnd(const std::string& path, std::size_t n) {
+	return std::string_view{path}.substr(path.size() > n ? path.size() - n : 0);
+}
+
 // Freezes the wire's "err" attribute at today's FRESULT-numeric values (now carried by
 // FsWireStatus, see storage/fs_status.h), independent of whatever backend implements
 // file_io.h underneath — this is the permanent abstraction boundary between the companion
@@ -418,7 +423,7 @@ bool smSysex::deleteFile(deluge::midi::GroupRef from, JsonDeserializer& reader) 
 	if (path.empty()) {
 		return true; // nothing asked for; nothing to reply to
 	}
-	storage_log::debug("sysex delete {}"_f, path.c_str());
+	storage_log::debug("sysex delete {}"_f, pathEnd(path, 64));
 
 	if (!deluge::storage::pathOpPending()) {
 		(void)deluge::storage::pathOpStart(deluge::storage::PathOp::Unlink, path.c_str(), nullptr, {});
@@ -464,7 +469,7 @@ bool smSysex::createDirectory(deluge::midi::GroupRef from, JsonDeserializer& rea
 	if (path.empty()) {
 		return true; // nothing asked for
 	}
-	storage_log::debug("sysex mkdir {}"_f, path.c_str());
+	storage_log::debug("sysex mkdir {}"_f, pathEnd(path, 64));
 	auto timestamp = timestampFromWireDateTime(date, time);
 
 	// TWO operations in sequence, so this is the one handler that needs a stage. Stage 0 creates the
@@ -519,8 +524,8 @@ bool smSysex::rename(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 		return true; // nothing asked for
 	}
 	{
-		storage_log::debug("sysex rename {} to {}"_f, deluge::site::capped<56>(fromName.c_str()),
-		                   deluge::site::capped<56>(toName.c_str()));
+		storage_log::debug("sysex rename {} to {}"_f, deluge::site::capped<56>(pathEnd(fromName, 56)),
+		                   deluge::site::capped<56>(pathEnd(toName, 56)));
 		if (!deluge::storage::pathOpPending()) {
 			(void)deluge::storage::pathOpStart(deluge::storage::PathOp::Rename, fromName.c_str(), toName.c_str(), {});
 			return false;
@@ -1211,8 +1216,8 @@ bool smSysex::moveFile(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 		return true;
 	}
 
-	storage_log::debug("sysex move {} to {}"_f, deluge::site::capped<56>(params.fromName.c_str()),
-	                   deluge::site::capped<56>(params.toName.c_str()));
+	storage_log::debug("sysex move {} to {}"_f, deluge::site::capped<56>(pathEnd(params.fromName, 56)),
+	                   deluge::site::capped<56>(pathEnd(params.toName, 56)));
 
 	// A sequence, so it uses the stage the way createDirectory does:
 	//   0  rename, which works when source and destination share a filesystem

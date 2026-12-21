@@ -532,7 +532,7 @@ void JsonDeserializer::exitTag(char const* exitTagName, bool closeObject) {
 		return;
 	}
 	else {
-		storage_log::debug("Malformed value encountered."_f);
+		storage_log::warn("Malformed value encountered."_f);
 	}
 
 	while ((balanceCtr > 0) && readChar(&currentChar)) {

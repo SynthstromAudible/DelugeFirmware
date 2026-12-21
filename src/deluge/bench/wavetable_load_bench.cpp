@@ -49,7 +49,7 @@ bool done = false;
 int32_t failures = 0;
 
 void fail(const char* what) {
-	bench_log::info("WT-LOAD-FAIL what={what}"_f, deluge::site::capped<48>(what));
+	bench_log::warn("WT-LOAD-FAIL what={what}"_f, deluge::site::capped<48>(what));
 	failures++;
 }
 
@@ -139,7 +139,7 @@ void put(std::byte*& at, T value) {
 	}
 	const char* kind_name = kind == wt::Kind::PLAIN ? "plain" : "rotating";
 	if (table == nullptr) {
-		bench_log::info("WT-LOAD kind={kind} pass={pass} ok={ok} error={error} total_us={total_us}"_f,
+		bench_log::warn("WT-LOAD kind={kind} pass={pass} ok={ok} error={error} total_us={total_us}"_f,
 		                deluge::site::capped<16>(kind_name), deluge::site::capped<16>(pass), 0, static_cast<int>(error),
 		                static_cast<unsigned>(total));
 		return nullptr;

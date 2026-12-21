@@ -66,10 +66,8 @@ void changeEffect(deluge::model::EffectsOwner effects, std::string_view path, de
 	if (currentSong == nullptr) {
 		// An owner outside any song holds its effects itself.
 		if (deluge::bridge::applyEffectSetting(effects, path, value) != Error::NONE) {
-			model_log::info("effect setting refused: {} = {}"_f,
-			                deluge::site::capped<40>(
-			                    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-			                deluge::site::capped<40>(value.str().c_str()));
+			model_log::info("effect setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+			                deluge::site::capped<40>(value.scalar_text()));
 		}
 		return;
 	}
@@ -99,10 +97,8 @@ void changeEffect(::Song& song, deluge::model::EffectsOwner effects, std::string
 	}
 	if (error != Error::NONE) {
 		// A gesture offers only what the setting takes; a refusal here is a gesture and schema out of step.
-		model_log::info("effect setting refused: {} = {}"_f,
-		                deluge::site::capped<40>(
-		                    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                deluge::site::capped<40>(value.str().c_str()));
+		model_log::info("effect setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
@@ -110,8 +106,7 @@ void changeView(deluge::model::LaneOwner owner, std::string_view key, std::strin
 	const deluge::model::EffectsOwner effects = effectsOf(owner);
 	if (effects.view == nullptr) {
 		// Only a host chain has a view; a gesture offering one on a sound is a gesture and its owner out of step.
-		model_log::info("view refused: {} on an owner without a chain view"_f,
-		                std::string_view{key.data(), static_cast<std::size_t>(static_cast<int>(key.size()))});
+		model_log::info("view refused: {} on an owner without a chain view"_f, key);
 		return;
 	}
 	if (currentSong != nullptr) {
@@ -120,8 +115,7 @@ void changeView(deluge::model::LaneOwner owner, std::string_view key, std::strin
 			Context ctx{*currentSong, currentSong->project};
 			SetChainView edit{*chain, std::string(key), deluge::serialization::Value::make_text(std::string(word))};
 			if (apply(ctx, edit) != Error::NONE) {
-				model_log::info("view refused: {}"_f,
-				                std::string_view{key.data(), static_cast<std::size_t>(static_cast<int>(key.size()))});
+				model_log::info("view refused: {}"_f, key);
 			}
 			return;
 		}

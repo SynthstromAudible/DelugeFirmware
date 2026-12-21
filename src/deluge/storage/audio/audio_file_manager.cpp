@@ -191,7 +191,7 @@ void AudioFileManager::cardReinserted() {
 			goto clusterSizeChangedButItsOk;
 		}
 
-		storage_log::debug("cluster size increased and we're in trouble"_f);
+		storage_log::warn("cluster size increased and we're in trouble"_f);
 		cardDisabled = true;
 		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_REBOOT_TO_USE_THIS_SD_CARD);
 	}

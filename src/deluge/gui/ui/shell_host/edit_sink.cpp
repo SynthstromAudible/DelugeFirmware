@@ -492,9 +492,7 @@ void HostEditSink::apply(const WriteRequest& request) {
 	    deluge::ui::scenes::bind::setting_address(request.target, request.where);
 	if (kind == Kind::MODEL && !model) {
 		refusals_++;
-		ui_log::info("menu write refused: {} has no owner"_f,
-		             std::string_view{request.target.path.data(),
-		                              static_cast<std::size_t>(static_cast<int>(request.target.path.size()))});
+		ui_log::info("menu write refused: {} has no owner"_f, request.target.path);
 		return;
 	}
 	const std::span<const plugin::SettingInfo> table = model                  ? project::table_of(model->group)
@@ -505,10 +503,7 @@ void HostEditSink::apply(const WriteRequest& request) {
 	const auto stored = row != nullptr ? plugin::from_menu(*row, request.menu_value) : std::nullopt;
 	if (!stored) {
 		refusals_++;
-		ui_log::info("menu write refused: {} menu {}"_f,
-		             std::string_view{request.target.path.data(),
-		                              static_cast<std::size_t>(static_cast<int>(request.target.path.size()))},
-		             static_cast<int>(request.menu_value));
+		ui_log::info("menu write refused: {} menu {}"_f, request.target.path, static_cast<int>(request.menu_value));
 		return;
 	}
 	// A run of writes of this setting, here: one undo step
@@ -522,19 +517,13 @@ void HostEditSink::apply(const WriteRequest& request) {
 			const std::optional<serialization::Value> file = value_of(on, value);
 			if (!file) {
 				refusals_++;
-				ui_log::info(
-				    "menu write refused: {} has no word for {}"_f,
-				    std::string_view{on.path.data(), static_cast<std::size_t>(static_cast<int>(on.path.size()))},
-				    static_cast<int>(value));
+				ui_log::info("menu write refused: {} has no word for {}"_f, on.path, static_cast<int>(value));
 				return;
 			}
 			auto edit = edit_for(std::string(on.path), *file);
 			if (setting_apply(ctx, edit, run) != Error::NONE) {
 				refusals_++;
-				ui_log::info(
-				    "menu write refused: {} = {}"_f,
-				    std::string_view{on.path.data(), static_cast<std::size_t>(static_cast<int>(on.path.size()))},
-				    static_cast<int>(value));
+				ui_log::info("menu write refused: {} = {}"_f, on.path, static_cast<int>(value));
 			}
 		};
 		commit(*row, stored->first);
@@ -612,9 +601,7 @@ void HostEditSink::apply(const WriteRequest& request) {
 	const auto apply_to = [&](project::SlotAddress slot) {
 		if (bridge::soundAt(*currentSong, slot) == nullptr) {
 			refusals_++;
-			ui_log::info("menu write refused: no sound at the slot for {}"_f,
-			             std::string_view{request.target.path.data(),
-			                              static_cast<std::size_t>(static_cast<int>(request.target.path.size()))});
+			ui_log::info("menu write refused: no sound at the slot for {}"_f, request.target.path);
 			return;
 		}
 		edits::Context ctx{*currentSong, currentSong->project};
@@ -628,9 +615,7 @@ void HostEditSink::apply(const WriteRequest& request) {
 		if (kit == nullptr) {
 			refusals_++;
 			ui_log::info("menu write refused: no kit with id {} for {}"_f,
-			             static_cast<unsigned>(*request.where.kit_output),
-			             std::string_view{request.target.path.data(),
-			                              static_cast<std::size_t>(static_cast<int>(request.target.path.size()))});
+			             static_cast<unsigned>(*request.where.kit_output), request.target.path);
 			return;
 		}
 		if (silences_kit_arp(request.target, *row, stored->first) && has_sound_drum(*kit)) {
@@ -657,9 +642,7 @@ void HostEditSink::apply(const WriteRequest& request) {
 		return;
 	}
 	refusals_++;
-	ui_log::info("menu write refused: {} has no slot or chain"_f,
-	             std::string_view{request.target.path.data(),
-	                              static_cast<std::size_t>(static_cast<int>(request.target.path.size()))});
+	ui_log::info("menu write refused: {} has no slot or chain"_f, request.target.path);
 }
 
 bool HostEditSink::knob_mode(project::KnobModeOwner owner, uint8_t mode) {

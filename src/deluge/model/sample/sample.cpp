@@ -1341,9 +1341,6 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 	// would otherwise be picked up as one with no floatIndexTable entry behind it
 	fftHeights[(kPitchDetectWindowSize >> 1) - 1] = 0;
 
-#if PITCH_DETECT_DEBUG_LEVEL
-#endif
-
 	int32_t minFreqAdjusted = minFreqHz * (1 << lengthDoublings);
 	float minFundamentalPeriod = (float)sampleRate / minFreqAdjusted;
 	int32_t minFundamentalPeakIndex = (float)kPitchDetectWindowSize / minFundamentalPeriod; // Rounds down
@@ -1381,8 +1378,6 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 			float freq = freqBeforeAdjustment / (1 << lengthDoublings);
 
 			sample_log::debug("strength  {}  at i  {} , freq  {}"_f, strengthHere, i, freq);
-#if PITCH_DETECT_DEBUG_LEVEL >= 2
-#endif
 		}
 #endif
 
@@ -1421,8 +1416,7 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 	    && lengthDoublings < defaultLengthDoublings + deluge::sample::kMaxLengthDoublings) {
 
 #if PITCH_DETECT_DEBUG_LEVEL
-		float freq = freqBeforeAdjustment / (1 << lengthDoublings);
-		sample_log::debug("proposed freq: "_f);
+		sample_log::debug("proposed freq: {}"_f, freqBeforeAdjustment / (1 << lengthDoublings));
 #endif
 		// Only do one doubling at a time - this can help to correct an incorrect reading
 		return {PitchVerdict::Kind::LongerLength, 0};

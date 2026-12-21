@@ -49,11 +49,11 @@
 
 import std.compat;
 
-using namespace deluge::site::literals;
-
 /// @file
 /// @brief An editor's change of a sound's or an effect owner's setting, as an Edit when the owner is bound in the
 ///        current song.
+
+using namespace deluge::site::literals;
 
 namespace deluge::edits {
 
@@ -89,18 +89,14 @@ inline void settingFor(::Sound& sound, std::string_view path, deluge::serializat
 		deluge::edits::SetEngineSetting edit{*slot, std::string(path), value};
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			// A menu offers only what the setting takes; a refusal here is a menu and schema out of step.
-			deluge::model::model_log::info("setting refused: {} = {}"_f,
-			                               deluge::site::capped<40>(std::string_view{
-			                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-			                               deluge::site::capped<40>(value.str().c_str()));
+			deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+			                               deluge::site::capped<40>(value.scalar_text()));
 		}
 		return;
 	}
 	if (setUnslottedSetting(sound, path, value, *currentSong) != Error::NONE) {
-		deluge::model::model_log::info("setting refused: {} = {}"_f,
-		                               deluge::site::capped<40>(std::string_view{
-		                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                               deluge::site::capped<40>(value.str().c_str()));
+		deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                               deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
@@ -212,18 +208,14 @@ inline void applySettingEdit(const deluge::project::SettingAddress& address, std
                              deluge::serialization::Value value,
                              const std::optional<StepOpening>& step = std::nullopt) {
 	if (currentSong == nullptr) {
-		deluge::model::model_log::info(
-		    "setting refused, no song: {}"_f,
-		    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::SetSetting edit{address, std::string(path), value};
 	if (deluge::edits::apply(ctx, edit, step) != Error::NONE) {
-		deluge::model::model_log::info("setting refused: {} = {}"_f,
-		                               deluge::site::capped<40>(std::string_view{
-		                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                               deluge::site::capped<40>(value.str().c_str()));
+		deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                               deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
@@ -235,10 +227,8 @@ inline bool settingRefused(deluge::project::SettingGroupId group, std::string_vi
 	if (text != nullptr && deluge::plugin::check_setting_text(deluge::project::table_of(group), path, *text)) {
 		return false;
 	}
-	deluge::model::model_log::info("setting refused: {} = {}"_f,
-	                               deluge::site::capped<40>(std::string_view{
-	                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-	                               deluge::site::capped<40>(value.str().c_str()));
+	deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+	                               deluge::site::capped<40>(value.scalar_text()));
 	return true;
 }
 
@@ -247,9 +237,7 @@ inline bool settingRefused(deluge::project::SettingGroupId group, std::string_vi
 /// @param value The new value, in its file form.
 inline void songSettingFor(std::string_view path, deluge::serialization::Value value) {
 	if (currentSong == nullptr) {
-		deluge::model::model_log::info(
-		    "setting refused, no song: {}"_f,
-		    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
 	applySettingEdit({deluge::project::SettingGroupId::SONG, deluge::project::SongAddress{}}, path, std::move(value));
@@ -269,20 +257,15 @@ inline void songSettingFromMenuIn(::Song& song, std::string_view path, int32_t u
 				deluge::edits::SetSetting edit{
 				    {deluge::project::SettingGroupId::SONG, deluge::project::SongAddress{}}, std::string(path), value};
 				if (deluge::edits::apply(ctx, edit) != Error::NONE) {
-					deluge::model::model_log::info(
-					    "setting refused: {} = {}"_f,
-					    deluge::site::capped<40>(
-					        std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-					    deluge::site::capped<40>(value.str().c_str()));
+					deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+					                               deluge::site::capped<40>(value.scalar_text()));
 				}
 				return;
 			}
 			break;
 		}
 	}
-	deluge::model::model_log::info(
-	    "setting refused: {} = {}"_f,
-	    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}, static_cast<int>(user));
+	deluge::model::model_log::info("setting refused: {} = {}"_f, path, static_cast<int>(user));
 }
 
 /// @brief A menu's change of the current song's setting at @p path, in the menu's units: songSettingFromMenuIn on the
@@ -291,9 +274,7 @@ inline void songSettingFromMenuIn(::Song& song, std::string_view path, int32_t u
 /// @param user The menu's value.
 inline void songSettingFromMenu(std::string_view path, int32_t user) {
 	if (currentSong == nullptr) {
-		deluge::model::model_log::info(
-		    "setting refused, no song: {}"_f,
-		    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
 	songSettingFromMenuIn(*currentSong, path, user);
@@ -308,9 +289,7 @@ inline void songSettingFromMenu(std::string_view path, int32_t user) {
 inline void trackSettingFor(::Output& output, std::string_view path, deluge::serialization::Value value,
                             const std::optional<StepOpening>& step = std::nullopt) {
 	if (currentSong == nullptr) {
-		deluge::model::model_log::info(
-		    "setting refused, no song: {}"_f,
-		    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
 	if (const std::optional<deluge::project::TrackAddress> track =
@@ -322,10 +301,8 @@ inline void trackSettingFor(::Output& output, std::string_view path, deluge::ser
 		return;
 	}
 	if (deluge::bridge::applyTrackSetting(output, path, value) != Error::NONE) {
-		deluge::model::model_log::info("setting refused: {} = {}"_f,
-		                               deluge::site::capped<40>(std::string_view{
-		                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                               deluge::site::capped<40>(value.str().c_str()));
+		deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                               deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
@@ -351,10 +328,8 @@ inline void routingSettingFor(::Sound& sound, std::string_view path, deluge::ser
 		}
 	}
 	if (!deluge::project::write_routing_setting(sound.writeRecord().routing(), path, value)) {
-		deluge::model::model_log::info("setting refused: {} = {}"_f,
-		                               deluge::site::capped<40>(std::string_view{
-		                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                               deluge::site::capped<40>(value.str().c_str()));
+		deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                               deluge::site::capped<40>(value.scalar_text()));
 		return;
 	}
 	sound.applyRouting();
@@ -367,9 +342,7 @@ inline void routingSettingFor(::Sound& sound, std::string_view path, deluge::ser
 /// @param value The new value, in its file form.
 inline void laneSettingFor(::Drum& drum, std::string_view path, deluge::serialization::Value value) {
 	if (currentSong == nullptr) {
-		deluge::model::model_log::info(
-		    "setting refused, no song: {}"_f,
-		    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
 	if (const std::optional<deluge::project::LaneAddress> lane = deluge::bridge::laneAddressOf(drum, *currentSong)) {
@@ -380,10 +353,8 @@ inline void laneSettingFor(::Drum& drum, std::string_view path, deluge::serializ
 		return;
 	}
 	if (deluge::bridge::applyLaneSetting(drum, path, value) != Error::NONE) {
-		deluge::model::model_log::info("setting refused: {} = {}"_f,
-		                               deluge::site::capped<40>(std::string_view{
-		                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                               deluge::site::capped<40>(value.str().c_str()));
+		deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                               deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
@@ -396,9 +367,7 @@ inline void laneSettingFor(::Drum& drum, std::string_view path, deluge::serializ
 inline void noteRowSettingFor(::NoteRow& row, ::InstrumentClip& clip, std::string_view path,
                               deluge::serialization::Value value) {
 	if (currentSong == nullptr) {
-		deluge::model::model_log::info(
-		    "setting refused, no song: {}"_f,
-		    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
 	if (const std::optional<deluge::project::NoteRowAddress> address =
@@ -410,10 +379,8 @@ inline void noteRowSettingFor(::NoteRow& row, ::InstrumentClip& clip, std::strin
 		return;
 	}
 	if (deluge::bridge::applyNoteRowSetting(row, clip, *currentSong, path, value) != Error::NONE) {
-		deluge::model::model_log::info("setting refused: {} = {}"_f,
-		                               deluge::site::capped<40>(std::string_view{
-		                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                               deluge::site::capped<40>(value.str().c_str()));
+		deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                               deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
@@ -424,9 +391,7 @@ inline void noteRowSettingFor(::NoteRow& row, ::InstrumentClip& clip, std::strin
 /// @param value The new value, in its file form.
 inline void audioClipSettingFor(::AudioClip& clip, std::string_view path, deluge::serialization::Value value) {
 	if (currentSong == nullptr) {
-		deluge::model::model_log::info(
-		    "setting refused, no song: {}"_f,
-		    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
 	if (const std::optional<deluge::project::ClipAddress> address =
@@ -438,10 +403,8 @@ inline void audioClipSettingFor(::AudioClip& clip, std::string_view path, deluge
 		return;
 	}
 	if (deluge::bridge::applyAudioClipSetting(clip, *currentSong, path, value) != Error::NONE) {
-		deluge::model::model_log::info("setting refused: {} = {}"_f,
-		                               deluge::site::capped<40>(std::string_view{
-		                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                               deluge::site::capped<40>(value.str().c_str()));
+		deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                               deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
@@ -452,9 +415,7 @@ inline void audioClipSettingFor(::AudioClip& clip, std::string_view path, deluge
 /// @param value The new value, in its file form.
 inline void clipSettingFor(::Clip& clip, std::string_view path, deluge::serialization::Value value) {
 	if (currentSong == nullptr) {
-		deluge::model::model_log::info(
-		    "setting refused, no song: {}"_f,
-		    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
 	if (const std::optional<deluge::project::ClipAddress> address = deluge::bridge::clipAddressOf(clip, *currentSong)) {
@@ -465,10 +426,8 @@ inline void clipSettingFor(::Clip& clip, std::string_view path, deluge::serializ
 		return;
 	}
 	if (deluge::bridge::applyClipSetting(clip, *currentSong, path, value) != Error::NONE) {
-		deluge::model::model_log::info("setting refused: {} = {}"_f,
-		                               deluge::site::capped<40>(std::string_view{
-		                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                               deluge::site::capped<40>(value.str().c_str()));
+		deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                               deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
@@ -479,9 +438,7 @@ inline void clipSettingFor(::Clip& clip, std::string_view path, deluge::serializ
 /// @param value The new value, in its file form.
 inline void clipValueSettingFor(::InstrumentClip& clip, std::string_view path, deluge::serialization::Value value) {
 	if (currentSong == nullptr) {
-		deluge::model::model_log::info(
-		    "setting refused, no song: {}"_f,
-		    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
 	if (const std::optional<deluge::project::ClipAddress> address = deluge::bridge::clipAddressOf(clip, *currentSong)) {
@@ -492,10 +449,8 @@ inline void clipValueSettingFor(::InstrumentClip& clip, std::string_view path, d
 		return;
 	}
 	if (deluge::bridge::applyClipValueSetting(clip, *currentSong, path, value) != Error::NONE) {
-		deluge::model::model_log::info("setting refused: {} = {}"_f,
-		                               deluge::site::capped<40>(std::string_view{
-		                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                               deluge::site::capped<40>(value.str().c_str()));
+		deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                               deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
@@ -506,9 +461,7 @@ inline void clipValueSettingFor(::InstrumentClip& clip, std::string_view path, d
 /// @param value  The new value, in its file form.
 inline void audioInputSettingFor(::AudioOutput& output, std::string_view path, deluge::serialization::Value value) {
 	if (currentSong == nullptr) {
-		deluge::model::model_log::info(
-		    "setting refused, no song: {}"_f,
-		    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
+		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
 	if (const std::optional<deluge::project::TrackAddress> track =
@@ -520,10 +473,8 @@ inline void audioInputSettingFor(::AudioOutput& output, std::string_view path, d
 		return;
 	}
 	if (deluge::bridge::applyAudioInputSetting(output, *currentSong, path, value) != Error::NONE) {
-		deluge::model::model_log::info("setting refused: {} = {}"_f,
-		                               deluge::site::capped<40>(std::string_view{
-		                                   path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
-		                               deluge::site::capped<40>(value.str().c_str()));
+		deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                               deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
