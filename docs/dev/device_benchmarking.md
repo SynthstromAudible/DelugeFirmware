@@ -61,6 +61,11 @@ The probe keeps reading the ring for 10 to 12 s after its session ends (`device_
 cable misses what is logged in that time; a new J-Link session stops it at once.
 A DIN cable carries about 3 KB/s, so a busy stream drops frames there; the drop frames show where.
 
+**A halt on request.** Debug subcommand 5 (`F0 00 21 7B 01 03 05 F7`) makes an alpha or beta image fail a contract
+check, `SYSEX-HALT requested`, so a rig can watch a halt end to end: the `CONTRACT` event, its `BACKTRACE`, the halt
+screen and the pad report, then no more heartbeats. Subcommand 0 (`… 03 00 01 F7` on, `… 03 00 00 F7` off) turns the
+debug cable on and off, and 4 sets a channel's level (above).
+
 **Do not halt or attach to an image that booted from the app slot, or to the loader in its first seconds.** A halt there
 can leave the loader stuck with interrupts masked (it then stops serving USB), and a gdb attach
 (`deluge_jlink.py --no-load`) to a slot-booted image that is reading the SD card has crashed it each time. The probe

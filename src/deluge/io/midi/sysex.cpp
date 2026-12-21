@@ -27,6 +27,7 @@
 #include "memory/alloc_metadata.h"
 
 import std.compat;
+import deluge.base.contract;
 
 using namespace deluge::log::literals;
 
@@ -86,6 +87,14 @@ void Debug::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t le
 		if (const auto command =
 		        deluge::debug::levelCommand(std::span<const uint8_t>{data, static_cast<size_t>(len)})) {
 			deluge_trace_set_level(command->first, command->second);
+		}
+		break;
+
+	case 5:
+		// A contract violation on request, so a rig can see the halt end to end: the violation's event, its
+		// backtrace, the halt screen and the pad report.
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::fail("SYSEX-HALT requested"_f);
 		}
 		break;
 
