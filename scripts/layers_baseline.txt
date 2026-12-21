@@ -6,7 +6,7 @@ src/deluge/io/midi/midi_device_manager.cpp	model-includes-ui	1
 src/deluge/io/midi/midi_engine.cpp	model-includes-ui	1
 src/deluge/io/midi/midi_follow.cpp	model-includes-ui	3
 src/deluge/io/midi/midi_transpose.cpp	model-includes-ui	2
-src/deluge/model/action/action_logger.cpp	model-includes-ui	7
+src/deluge/model/action/action_logger.cpp	model-includes-ui	5
 src/deluge/model/clip/clip.cpp	model-includes-ui	2
 src/deluge/model/clip/clip_minder.cpp	model-includes-ui	3
 src/deluge/model/clip/clip_minder.h	model-includes-ui	1
@@ -23,7 +23,7 @@ src/deluge/model/session/session_model.h	legacy-includes-port	1
 src/deluge/model/song/song.cpp	model-includes-ui	7
 src/deluge/playback/mode/arrangement.cpp	model-includes-ui	2
 src/deluge/playback/mode/session.cpp	model-includes-ui	2
-src/deluge/playback/playback_handler.cpp	model-includes-ui	7
+src/deluge/playback/playback_handler.cpp	model-includes-ui	6
 src/deluge/processing/stem_export/stem_export.cpp	model-includes-ui	1
 src/deluge/storage/browse/timed_lister.h	legacy-includes-port	1
 src/deluge/storage/browse/walks/confirm_preset.cpp	legacy-includes-port	1

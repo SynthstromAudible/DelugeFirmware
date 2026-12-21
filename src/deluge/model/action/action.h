@@ -88,6 +88,9 @@ public:
 	ActionType type;
 	bool openForAdditions;
 
+	/// The step's number: the UI's record of where each step was made is kept by it. Unique while the logger lives.
+	uint32_t id{};
+
 	// A bunch of snapshot-things here store their state both before or after the action - because the action could have
 	// changed these
 	int32_t xScrollClip[2]{};

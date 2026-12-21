@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/step_owner.h"
+#include "model/action/step_views.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
 #include "project/topology/ids.h"
@@ -54,6 +55,28 @@ public:
 	void set_steps_allowed(bool allowed) noexcept { steps_allowed_ = allowed; }
 	/// @return The UI's last decision, true before it sends one.
 	[[nodiscard]] bool steps_allowed() const noexcept { return steps_allowed_; }
+
+	/// @brief Installs the UI's step views, which keep where each step was made and take the user back on undo and
+	///        redo; null for none (no UI: a revert brings back only the step's current clip).
+	void set_step_views(deluge::model::StepViews* views) noexcept { views_ = views; }
+	/// @return The step views installed, or null.
+	[[nodiscard]] deluge::model::StepViews* step_views() const noexcept { return views_; }
+
+	/// @brief The UI's decisions on the steps at the heads of the lists, by step id: the newest when it may take
+	///        more (it was made under the root on screen), and each list's head when it may revert now (a step made
+	///        under another root reverts only with no UI mode on). The UI sends them each time the root, the UI mode
+	///        or the heads change.
+	struct StepGates {
+		std::optional<uint32_t> joinable;                  ///< the newest step, when an edit may join it
+		std::array<std::optional<uint32_t>, 2> revertible; ///< BEFORE: the next undo's step; AFTER: the next redo's
+	};
+	/// @brief The UI's decisions; none until a UI sends them: with no UI every step was made under the root on
+	///        screen (none), so each may take more and revert.
+	void set_step_gates(std::optional<StepGates> gates) noexcept { gates_ = gates; }
+	/// @return The UI's last decisions, none before it sends them.
+	[[nodiscard]] const std::optional<StepGates>& step_gates() const noexcept { return gates_; }
+	/// @brief @p step made or took away a clip: its clip views' scroll is the start, before and after it.
+	void note_clip_scroll_home(const Action& step);
 	// warning - super not thread safe
 	/// @param from_menu An Edit a menu makes: its step opens with the menu up, which a legacy menu edit's does not.
 	Action* getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible = ActionAddition::NOT_ALLOWED,
@@ -99,6 +122,8 @@ public:
 
 	/// @return The bytes both lists hold, every step's records included.
 	[[nodiscard]] std::size_t undo_memory_bytes() const noexcept;
+	/// @return The bytes @p step counts against the budget: its records', with what the step views keep for it.
+	[[nodiscard]] std::size_t step_bytes(const Action& step) const noexcept;
 
 	/// @brief [interaction] While both lists together hold more than the budget, drops the oldest undo step, never the
 	///        newest (it may be open) nor an open owner step (its pass may still record into it); then, if
@@ -142,10 +167,15 @@ private:
 	/// @brief Unlinks and frees the undo step @p link points at.
 	void delete_step(Action** link);
 	void deleteLastAction();
+	/// @brief Tells the step views @p step is gone, before it is freed.
+	void forget_step(const Action& step);
 
 	std::size_t budget_bytes_{kUndoBudgetBytes}; ///< What enforce_budget() keeps to.
 	bool history_broken_{false};                 ///< A failed record broke the history: settle() drops it.
 	bool steps_allowed_{true};                   ///< The UI's decision: see set_steps_allowed().
+	deluge::model::StepViews* views_{nullptr};   ///< The UI's step views: see set_step_views().
+	std::optional<StepGates> gates_;             ///< The UI's decisions: see set_step_gates().
+	uint32_t next_step_id_{1};                   ///< The id the next step opened takes.
 };
 
 extern ActionLogger actionLogger;

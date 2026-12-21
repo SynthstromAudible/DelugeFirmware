@@ -19,6 +19,7 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/ui/undo_navigation.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
@@ -564,6 +565,7 @@ void show_pattern_read(const PatternRead& read, bool preview_only) {
 
 void installEngineHost() {
 	base::notify::set_outcome_host(&handleOutcome);
+	::deluge::gui::ui::installUndoNavigation();
 	static ButtonSwapHost swapHost;
 	storage::load::songLoader.setLister(nextSongLister());
 	storage::load::songLoader.setSwapHost(swapHost);

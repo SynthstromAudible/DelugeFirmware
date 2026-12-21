@@ -13,6 +13,7 @@
 #include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host/note_writes.h"
+#include "gui/ui/undo_navigation.h"
 #include "model/song/note_spelling.h"
 
 #include "base/fixed_vector.h"
@@ -718,7 +719,7 @@ private:
 	static Action* open_step(::InstrumentClip& clip) {
 		Action* step = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 		if (step != nullptr) {
-			step->updateYScrollClipViewAfter(clip);
+			::deluge::gui::ui::note_clip_y_scroll_after(*step, clip);
 		}
 		return step;
 	}

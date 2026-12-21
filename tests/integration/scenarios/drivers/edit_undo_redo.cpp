@@ -4958,11 +4958,11 @@ void budget_target(Song* song) {
 		check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "budget: a tempo edit applies");
 		tempos[i] = song->project.transport.samples_per_timer_tick_big;
 		if (i == 1) {
-			const std::size_t step_bytes = actionLogger.firstAction[BEFORE]->memory_bytes();
+			const std::size_t step_bytes = actionLogger.step_bytes(*actionLogger.firstAction[BEFORE]);
 			actionLogger.set_budget_for_test((step_bytes * 7) / 2);
 		}
 	}
-	const std::size_t budget = (actionLogger.firstAction[BEFORE]->memory_bytes() * 7) / 2;
+	const std::size_t budget = (actionLogger.step_bytes(*actionLogger.firstAction[BEFORE]) * 7) / 2;
 	check(actionLogger.undo_memory_bytes() <= budget, "budget: undo holds no more than the budget");
 	for (int i = kSteps; i > kSteps - 3; i--) {
 		check(actionLogger.revert(BEFORE, false, false), "budget: one of the three kept steps undoes");

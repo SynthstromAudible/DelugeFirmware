@@ -5,6 +5,7 @@
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
+#include "gui/ui/undo_navigation.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -45,6 +46,7 @@ bool steps_allowed_by_ui() {
 void send_engine_decisions() {
 	playbackHandler.set_note_recording_allowed(isUIModeWithinRange(kNoteRecordingModes));
 	actionLogger.set_steps_allowed(steps_allowed_by_ui());
+	deluge::gui::ui::send_step_gates();
 }
 
 void publish_ui_mode(uint32_t mode, bool on) {

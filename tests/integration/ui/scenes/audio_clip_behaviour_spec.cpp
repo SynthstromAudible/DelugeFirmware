@@ -13,6 +13,7 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
+#include "gui/ui/undo_navigation.h"
 #include "gui/views/audio_clip_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -273,7 +274,7 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		expect(r.f.clip->loopLength()).to_equal(192);
 		expect(scroll_of(r)).to_equal(0);
 		expect(undo_depth()).to_equal(1);
-		expect(actionLogger.firstAction[BEFORE]->xScrollClip[AFTER]).to_equal(0);
+		expect(deluge::gui::ui::undo_view(*actionLogger.firstAction[BEFORE])->clip_x_scroll[AFTER]).to_equal(0);
 	});
 
 	it("refuses to shorten a clip to nothing, and writes no undo step for it", _ {
