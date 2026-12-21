@@ -105,6 +105,7 @@ abi_layout!(deluge_base_events::abi::DelugeEventsValue => DelugeEventsValue { ty
 abi_layout!(deluge_base_events::device_site::Header => DelugeEventsDeviceSite { at, kind, level, arg_count,
     channel_len, format_len, reserved });
 
+abi_layout!(crate::trace::stats::DelugeStat => DelugeStat { site, level, count, min, max, reserved, sum });
 abi_layout!(deluge_audio_format::abi::DelugeOptionalF32 => DelugeOptionalF32 { has, value });
 // `midi_note` is itself a crate-defined header type, hence `as`.
 abi_layout!(deluge_audio_format::abi::DelugeAudioHeader => DelugeAudioHeader { container, num_channels, byte_depth,

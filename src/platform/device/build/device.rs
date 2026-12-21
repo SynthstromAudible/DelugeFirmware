@@ -39,7 +39,7 @@ fn setup_linker_script(manifest_dir: &Path, out_dir: &Path) {
         out_dir.join("sdram_sections.x"),
     )
     .unwrap();
-    for fragment in ["sites.x", "build_id.x", "channels.x"] {
+    for fragment in ["sites.x", "build_id.x", "channels.x", "stats.x"] {
         fs::copy(linker_src.join(fragment), out_dir.join(fragment)).unwrap();
     }
     println!("cargo:rustc-link-search={}", out_dir.display());
@@ -52,6 +52,8 @@ fn setup_linker_script(manifest_dir: &Path, out_dir: &Path) {
     println!("cargo:rustc-link-arg=-Wl,-T,build_id.x");
     // The channel records a host's level command reaches.
     println!("cargo:rustc-link-arg=-Wl,-T,channels.x");
+    // The stat records the heartbeat task reports.
+    println!("cargo:rustc-link-arg=-Wl,-T,stats.x");
     println!("cargo:rustc-link-arg=-Wl,--build-id=sha1");
     println!("cargo:rustc-link-arg=-Wl,-T,link.x");
     // libgcc's unwinder searches [__exidx_start, __exidx_end), which `link.x` sets around its own
