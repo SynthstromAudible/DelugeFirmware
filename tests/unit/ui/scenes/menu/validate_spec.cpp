@@ -9,7 +9,6 @@
 /// tree that breaks four rules at once, and one that breaks none -- with the shortcut lookup the
 /// `ShortcutToNothing` rule sweeps supplied by `tests/unit/ui/scenes/menu/support/fake_shortcuts.h`.
 
-#include "base/fixed_vector.h"
 #include "modulation/params/param.h" // IWYU pragma: keep — declares namespace deluge::modulation::params, which an alias names
 #include "plugin/types/param.h"
 #include "project/device_settings.h"
@@ -34,6 +33,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.base.containers.fixed_vector;
 
 using namespace deluge::ui::scenes::menu;
 namespace params = deluge::modulation::params;
@@ -83,7 +83,7 @@ const Node* chain_hook(const MenuContext&, const MenuState&) {
 	return nullptr;
 }
 
-size_t count_of(const deluge::base::FixedVector<Issue, 64>& issues, Issue::Kind kind) {
+size_t count_of(const deluge::base::containers::FixedVector<Issue, 64>& issues, Issue::Kind kind) {
 	size_t n = 0;
 	for (const Issue& i : issues) {
 		if (i.kind == kind) {

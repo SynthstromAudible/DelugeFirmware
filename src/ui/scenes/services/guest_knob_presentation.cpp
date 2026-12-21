@@ -89,7 +89,7 @@ void GuestKnobPresentation::show_value_popup(const ModTurn& turn, PatchSource so
 	// It takes the one popup slot: a popup raised before it is no longer up for its owner.
 	deluge::base::notify::popup_slot_taken();
 	if (committed) {
-		(void)result_.actions.push_back(
+		(void)result_.actions.try_push_back(
 		    Action{.kind = Action::Kind::Repaint, .surface = deluge::ui::shell::SurfaceRole::Main});
 	}
 }
@@ -122,7 +122,7 @@ void GuestKnobPresentation::note_tails_changed() {
 	if (root_is_timeline_view_) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	}
-	(void)result_.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+	(void)result_.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 }
 
 void GuestKnobPresentation::popup_text(std::string_view text) {
@@ -143,9 +143,9 @@ void GuestKnobPresentation::notification(std::string_view title, std::string_vie
 }
 
 void GuestKnobPresentation::popup(deluge::l10n::String string) {
-	(void)result_.actions.push_back(Action{.kind = Action::Kind::Popup,
-	                                       .surface = deluge::ui::shell::SurfaceRole::Main,
-	                                       .popup_string = static_cast<uint16_t>(string)});
+	(void)result_.actions.try_push_back(Action{.kind = Action::Kind::Popup,
+	                                           .surface = deluge::ui::shell::SurfaceRole::Main,
+	                                           .popup_string = static_cast<uint16_t>(std::to_underlying(string))});
 }
 
 void GuestKnobPresentation::cancel_popup() {

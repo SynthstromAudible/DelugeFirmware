@@ -16,7 +16,6 @@
  */
 
 #include "model/song/song.h"
-#include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
@@ -456,6 +455,7 @@ Song::~Song() {
 
 import deluge.music.key_change;
 import deluge.base.contract;
+import deluge.base.numeric.int_limits;
 
 using namespace deluge::site::literals;
 
@@ -2855,7 +2855,7 @@ namespace {
 uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_time_big) {
 	const float scaled = (float)gap * new_time_big / old_time_big;
 	constexpr float kTwoTo32 = 4294967296.0f;
-	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : deluge::base::kMaxOf<uint32_t>;
+	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : deluge::base::numeric::kMaxOf<uint32_t>;
 }
 
 } // namespace

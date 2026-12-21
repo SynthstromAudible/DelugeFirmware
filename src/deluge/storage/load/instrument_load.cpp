@@ -20,7 +20,6 @@
 #include "storage/browse/walks/walk_listing.h"
 #include "storage/load/cancel_result.h"
 
-#include "base/int_limits.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
@@ -45,6 +44,7 @@
 #include "util/outcome.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 // Transitional, removed by B: an instrument's preset reads from its Value tree, as the legacy load does, until B.
 using deluge::storage::load::PresetAcquirer;
@@ -115,7 +115,7 @@ LoadTicket InstrumentLoad::request(const InstrumentLoadRequest& request) {
 		return {};
 	}
 	const LoadTicket ticket{.generation = nextGeneration_};
-	nextGeneration_ = (nextGeneration_ == base::kMaxOf<uint32_t>) ? 1 : nextGeneration_ + 1;
+	nextGeneration_ = (nextGeneration_ == base::numeric::kMaxOf<uint32_t>) ? 1 : nextGeneration_ + 1;
 	if (phase_ != Phase::Idle && promotes(request, active_)) {
 		// Select on the file a scroll-load is already loading: that load becomes the commit, rather than start again.
 		// It is the commit's load now, so the scroll-load's ticket no longer names it.

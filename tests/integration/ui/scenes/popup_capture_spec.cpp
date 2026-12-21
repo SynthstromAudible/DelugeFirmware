@@ -35,8 +35,8 @@ void drain_notices() {
 /// @brief A scene's answer holding one `Popup` action for @p id.
 deluge::ui::shell::Result popup_result(deluge::l10n::String id) {
 	deluge::ui::shell::Result r;
-	(void)r.actions.push_back(deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::Popup,
-	                                                    .popup_string = static_cast<uint16_t>(id)});
+	(void)r.actions.try_push_back(deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::Popup,
+	                                                        .popup_string = static_cast<uint16_t>(id)});
 	return r;
 }
 

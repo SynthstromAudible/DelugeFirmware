@@ -57,7 +57,6 @@
 ///      the warning on `Action` in `ui/shell/scene.h`.
 ///
 #include "base/error.h"
-#include "base/int_limits.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/favourites.h"
@@ -93,6 +92,7 @@
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::ui::scenes::browser {
 
@@ -745,7 +745,7 @@ private:
 	/// flashed.
 	BrowseBlink browse_blink_ = BrowseBlink::Off;
 	std::optional<uint32_t> blink_anchor_ms_{};
-	uint32_t blink_fired_step_ = base::kMaxOf<uint32_t>;
+	uint32_t blink_fired_step_ = base::numeric::kMaxOf<uint32_t>;
 	/// No preview has been asked for since the browser opened.
 	bool first_preview_ = false;
 	/// The preview in hand is the open's first, which on `main` landed before the file selector's blink was armed.

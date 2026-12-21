@@ -18,7 +18,6 @@
 #include "model/clip/instrument_clip.h"
 #include "arp/params.h"
 #include "arp/values.h"
-#include "base/divide.h"
 #include "base/function_ref.h"
 #include "base/notify/outcome.h"
 #include "board_layout.hpp"
@@ -131,6 +130,7 @@ import deluge.midi.protocol;
 import deluge.music.key_change;
 import deluge.ui.gfx.color;
 import deluge.base.contract;
+import deluge.base.numeric.divide;
 
 using namespace deluge::site::literals;
 
@@ -1710,7 +1710,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 			}
 			int32_t newDegree = *degree + change;
 			// A degree outside the scale's bounds wraps into the octave above or below.
-			const auto octaves = static_cast<int32_t>(deluge::base::floor_div(newDegree, numModeNotes));
+			const auto octaves = static_cast<int32_t>(deluge::base::numeric::floor_div(newDegree, numModeNotes));
 			const int32_t wrappedDegree = newDegree - (octaves * numModeNotes);
 			shiftForInterval[interval] = key.mode.at(wrappedDegree) + deluge::music::octave_steps(octaves) - interval;
 		}

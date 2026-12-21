@@ -126,7 +126,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
@@ -150,6 +149,7 @@
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.base.containers.fixed_vector;
 
 using deluge::ui::gfx::Color;
 

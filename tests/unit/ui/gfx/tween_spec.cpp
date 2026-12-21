@@ -4,12 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "base/divide.h"
 #include "cppspec.hpp"
 #include "support/golden.h"
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.tween;
+import deluge.base.numeric.divide;
 
 using deluge::ui::gfx::Color;
 
@@ -316,7 +316,7 @@ describe draw_square_group("gfx::grid::draw_square", ${
 		// (0 to 64) and each occupancy byte that exceeds it
 		for (int32_t max_old = 0; max_old <= 64; ++max_old) {
 			for (int32_t occupancy = max_old + 1; occupancy <= 255; ++occupancy) {
-				expect(deluge::base::divide_by_small(max_old << 16, occupancy)).to_equal((max_old << 16) / occupancy);
+				expect(deluge::base::numeric::divide_by_small(max_old << 16, occupancy)).to_equal((max_old << 16) / occupancy);
 			}
 		}
 	});

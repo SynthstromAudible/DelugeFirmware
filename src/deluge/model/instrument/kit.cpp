@@ -87,7 +87,6 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "util/c_string.h"
 #include "util/functions.h" // stringToInt (id-first drum peek)
 #include "util/sound_menu_open.h"
 #include "util/string.h"
@@ -101,6 +100,7 @@ using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
 import deluge.dsp.core;
+import deluge.base.text.number_format;
 
 using deluge::model::model_log;
 
@@ -1045,7 +1045,7 @@ Error Kit::makeDrumNameUnique(std::string* name, int32_t startAtNumber) {
 
 	do {
 		char numberString[12];
-		intToString(startAtNumber, numberString);
+		(void)deluge::base::text::format_int(numberString, startAtNumber);
 		(*name).resize(originalLength);
 		(*name).append(numberString);
 		startAtNumber++;

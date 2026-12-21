@@ -47,7 +47,7 @@ namespace {
 Result repainted() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 

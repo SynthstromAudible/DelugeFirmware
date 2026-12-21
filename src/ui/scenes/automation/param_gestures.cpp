@@ -62,15 +62,15 @@ Result handled() {
 
 Result repainted() {
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
 /// @brief @p r with main's popup @p id raised.
 Result& with_popup(Result& r, l10n::String id) {
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::Popup,
-	                                        .surface = shell::SurfaceRole::Main,
-	                                        .popup_string = static_cast<uint16_t>(id)});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::Popup,
+	                                            .surface = shell::SurfaceRole::Main,
+	                                            .popup_string = static_cast<uint16_t>(std::to_underlying(id))});
 	return r;
 }
 

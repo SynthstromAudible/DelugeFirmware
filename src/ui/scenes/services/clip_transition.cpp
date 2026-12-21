@@ -1,6 +1,5 @@
 #include "ui/scenes/services/clip_transition.h"
 
-#include "base/divide.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
 #include "project/song.h"
@@ -22,6 +21,7 @@ import std.compat;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.clip_transition;
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::services {
 
@@ -35,7 +35,7 @@ constexpr int32_t kRows = 8;
 int32_t waveform_width_ratio(int32_t x_width_big, int32_t explodedness) {
 	constexpr int64_t kExplodedBig = int64_t{kMain} << 16;
 	return static_cast<int32_t>(
-	    base::trunc_div(kExplodedBig << 16, widgets::grid::waveform_explode_width(explodedness, x_width_big)));
+	    base::numeric::trunc_div(kExplodedBig << 16, widgets::grid::waveform_explode_width(explodedness, x_width_big)));
 }
 
 constexpr uint8_t occupancy_of(gfx::Color c) {

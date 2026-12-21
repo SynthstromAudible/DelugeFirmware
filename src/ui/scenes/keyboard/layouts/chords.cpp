@@ -1,5 +1,4 @@
 #include "ui/scenes/keyboard/layouts/chords.h"
-#include "base/divide.h"
 #include "project/keyboard_state.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
@@ -9,6 +8,7 @@ import std.compat;
 import deluge.music.western;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -19,7 +19,7 @@ using music::western::ChordQuality;
 
 /// @brief @p a modulo @p n, never negative.
 int32_t wrap(int32_t a, int32_t n) {
-	const int64_t r = base::divide(a, n).remainder;
+	const int64_t r = base::numeric::divide(a, n).remainder;
 	return static_cast<int32_t>(r < 0 ? r + n : r);
 }
 
@@ -104,7 +104,7 @@ int32_t ChordKeyboardLayout::row_note(int32_t x, int32_t y, int32_t root) const 
 	const project::KeyboardChordState& s = state().chord;
 	const int32_t count = scale_note_count();
 	const int32_t degree = y + kRowSteps[x] + s.scale_offset;
-	const int32_t octave = s.auto_voice_leading ? 0 : static_cast<int32_t>(base::floor_div(degree, count));
+	const int32_t octave = s.auto_voice_leading ? 0 : static_cast<int32_t>(base::numeric::floor_div(degree, count));
 	return static_cast<uint8_t>(root + scale_notes().at(wrap(degree, count)) + music::octave_steps(octave));
 }
 
@@ -133,7 +133,7 @@ void ChordKeyboardLayout::evaluate_column(const PressedPad& pad) {
 	const music::PitchClassSet scale = scale_notes();
 	const int32_t count = scale.count();
 	const int32_t degree = pad.x + s.scale_offset;
-	const auto octave = static_cast<int32_t>(base::floor_div(degree, count));
+	const auto octave = static_cast<int32_t>(base::numeric::floor_div(degree, count));
 	const int32_t steps = scale.at(wrap(degree, count));
 	const std::span<const music::western::Chord, music::western::kChordsPerQuality> row =
 	    music::western::chords_of(quality_on(scale, steps));
@@ -319,7 +319,7 @@ void ChordLibraryLayout::precalculate() {
 		s.note_offset += root_note();
 	}
 	for (size_t i = 0; i < colours_.size(); ++i) {
-		const int64_t place = base::divide(s.note_offset + static_cast<int32_t>(i), s.row_interval).remainder;
+		const int64_t place = base::numeric::divide(s.note_offset + static_cast<int32_t>(i), s.row_interval).remainder;
 		colours_[i] = note_colour(static_cast<int32_t>(place) * s.row_colour_multiplier);
 	}
 	constexpr int32_t kHueStep = 192 / (kPages - 1); // the rainbow's 192 hues over the pages

@@ -18,7 +18,7 @@
 /// @file
 /// @brief The raw references' vocabulary: the raw word helpers, by their own names, and the full-scale words the
 /// references were written with. The typed operations are checked against these; new specs use
-/// deluge.base.fixed_point's operations.
+/// deluge.base.numeric.fixed_point's operations.
 
 #pragma once
 

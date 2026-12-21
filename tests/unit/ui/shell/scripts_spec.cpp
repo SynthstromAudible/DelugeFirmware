@@ -117,7 +117,7 @@ public:
 				return Result::unhandled();
 			}
 			r.handled = true;
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(
 			    Action{.kind = Action::Kind::Push, .id = SceneId{kDemo, static_cast<uint16_t>(arg_ + 1)}});
 			return r;
 		case UiEvent::Kind::Pad:
@@ -142,7 +142,7 @@ public:
 			r.handled = true;
 			// This scene owns no widget input, so the turn arrives here before the tick's render;
 			// asking for the surface makes that render draw the moved count.
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 			return r;
 		default:
 			return Result::unhandled();
@@ -167,7 +167,7 @@ public:
 		}
 		oled_stale_ = false;
 		Result r;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 		return r;
 	}
 

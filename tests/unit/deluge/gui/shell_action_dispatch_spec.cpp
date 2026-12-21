@@ -75,7 +75,7 @@ public:
 			// `return`.
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBase});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBase});
 			return r;
 		}
 		// Unhandled, so the event is delivered and nothing else about the tick changes.

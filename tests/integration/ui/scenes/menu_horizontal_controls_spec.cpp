@@ -63,7 +63,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "base/string_format.h"
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h"
@@ -123,6 +122,7 @@
 
 import deluge.ui.gfx.oled.icons;
 import deluge.dsp.core;
+import deluge.base.text.number_format;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
@@ -993,9 +993,8 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 			return std::string(menu::column_notification(node, ctx, value, std::span<char>{buf, sizeof(buf)}));
 		};
 		const auto shown = [](float display, int32_t places, const char* unit) {
-			char digits[24];
-			floatToString(display, digits, places, places);
-			return std::string(digits) + unit;
+			std::array<char, 64> digits{};
+			return std::string{deluge::base::text::format_fixed(digits, display, places, places)} + unit;
 		};
 		namespace fx = deluge::dsp::fixed;
 		expect(banner(menu::nodes::comp_attack, 64)).to_equal(shown(fx::compressor_attack_ms(deluge::dsp::Q<31>::from_raw(64 << 24)), 2, "MS"));
@@ -1031,9 +1030,11 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		deluge::ui::test::Rig48 rig48;
 		rig48.begin_tick(6000);
 		menu_scene().render_oled(uitest::SurfaceRole::Main, rig48.frame);
-		char digits[24];
-		floatToString(deluge::dsp::fixed::compressor_attack_ms(deluge::dsp::Q<31>::from_raw(after << 24)), digits, 2, 2);
-		const std::string text = std::string(digits) + "MS";
+		std::array<char, 64> digits{};
+		const std::string text =
+		    std::string{deluge::base::text::format_fixed(
+		        digits, deluge::dsp::fixed::compressor_attack_ms(deluge::dsp::Q<31>::from_raw(after << 24)), 2, 2)}
+		    + "MS";
 		deluge::ui::test::Rig48 want;
 		want.reference.draw_string_centred(text.c_str(), 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		bool same = true;

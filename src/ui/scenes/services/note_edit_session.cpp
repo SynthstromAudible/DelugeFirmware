@@ -1,9 +1,9 @@
 #include "ui/scenes/services/note_edit_session.h"
-#include "base/fixed_vector.h"
 #include "project/note_params.h"
 #include "ui/scenes/services/note_readout.h"
 
 import std.compat;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::scenes::services {
 
@@ -250,7 +250,7 @@ bool NoteEditSession::remember(const EditPress& press) {
 		*kept = press;
 		return true;
 	}
-	return remembered_.push_back(press); // refused when every slot is kept
+	return remembered_.try_push_back(press) != nullptr; // refused when every slot is kept
 }
 
 void NoteEditSession::forget_remembered() {
@@ -261,18 +261,18 @@ std::span<const EditPress> NoteEditSession::remembered() const {
 	return {remembered_.begin(), remembered_.size()};
 }
 
-base::FixedVector<project::NoteSpan, kMaxEditPresses> NoteEditSession::note_targets() const {
-	base::FixedVector<project::NoteSpan, kMaxEditPresses> targets;
+base::containers::FixedVector<project::NoteSpan, kMaxEditPresses> NoteEditSession::note_targets() const {
+	base::containers::FixedVector<project::NoteSpan, kMaxEditPresses> targets;
 	if (count() > 0) {
 		for (const auto& held : presses_) {
 			if (held.has_value()) {
-				targets.push_back(span_of(*held));
+				targets.try_push_back(span_of(*held));
 			}
 		}
 	}
 	else {
 		for (const auto& kept : remembered()) {
-			targets.push_back(span_of(kept));
+			targets.try_push_back(span_of(kept));
 		}
 	}
 	return targets;

@@ -266,7 +266,7 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 		using deluge::ui::widgets::core::EncoderRole;
 		Result r;
 		r.handled = true;
-		(void)r.actions.push_back(deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::RepaintAll});
 		switch (event.encoder) {
 		case EncoderRole::Select:
 			// Value editing's row value; otherwise the session's or the arranger's select.

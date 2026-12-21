@@ -116,8 +116,33 @@ may_include = [
     "board_config.h", "deluge_base_contract.h", "deluge_base_events.h", "libdeluge/abi.h", "libdeluge/audio_io.h",
     "libdeluge/system.h", "libdeluge/tier.h", "libdeluge/trace.h",
 ]
+system = ["stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
+
+[[library]]
+name = "base-text"
+root = "src/base/text"
+prefix = "base/text/"
+may_include = ["base/contract/"]
+
+[[library]]
+name = "base-concurrency"
+root = "src/base/concurrency"
+prefix = "base/concurrency/"
+may_include = ["base/contract/"]
+
+[[library]]
+name = "base-containers"
+root = "src/base/containers"
+prefix = "base/containers/"
+may_include = ["base/contract/"]
+
+[[library]]
+name = "base-numeric"
+root = "src/base/numeric"
+prefix = "base/numeric/"
+may_include = []
 # arm_acle.h: the fixed-point operations' DSP-extension intrinsics.
-system = ["arm_acle.h", "stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
+system = ["arm_acle.h"]
 
 [[library]]
 name = "plugin-types"
@@ -125,7 +150,7 @@ root = "src/plugin/types"
 prefix = "plugin/types/"
 clean = true
 # a menu number is a Q31 word times its steps
-may_include = ["base/fixed_point.cppm"]
+may_include = ["base/numeric/"]
 
 # The L0 DSP library: the kernels reach only the base, the plugin contract's types, the board's config and the SIMD
 # headers.
@@ -155,7 +180,7 @@ clean = true
 may_include = [
     "serialization/",
     # an integer type's limits as constants
-    "base/int_limits.h",
+    "base/numeric/",
 ]
 # The vendored CLAP headers, the plugin boundary's ABI (plugin/clap includes them as <clap/...>).
 system = [
@@ -209,7 +234,7 @@ may_include = [
     # the engine's rate, which the chain's tail converts the compressor's release with
     "base/sample_rate.h",
     # the fixed-point types the effects' states and blocks hold
-    "base/fixed_point.cppm",
+    "base/numeric/",
     "dsp/",
 ]
 # The slot chain hosts its effects across CLAP's ABI.
@@ -240,7 +265,7 @@ may_include = [
     "synth/voice/unison.h",
     "dsp/fixed/pitch/",
     # the fixed-point types its state holds, and the filter slots' modes its block facts name
-    "base/fixed_point.cppm",
+    "base/numeric/",
     "dsp/fixed/filter/filter_modes.h",
     # the components' states, which the instrument's state is composed of
     "synth/sources/source_state.h",
@@ -329,7 +354,7 @@ name = "ui-views-waveform"
 root = "src/ui/views/waveform"
 prefix = "ui/views/waveform/"
 may_include = [
-    "base/divide.h",
+    "base/numeric/",
 ]
 
 [[library]]
@@ -346,6 +371,7 @@ may_include = [
     "ui/widgets/oled/",
     "ui/widgets/core/",
     "ui/gfx/oled/",
+    "base/text/",
 ]
 
 [[library]]
@@ -364,12 +390,9 @@ may_include = [
     "serialization/",
     "music/",
     "base/contract/",
-    # the FPU division helpers: an iterance steps its cycle with no integer divide
-    "base/divide.h",
-    # an integer type's limits as constants
-    "base/int_limits.h",
-    # a song file's fractions are Q31 words
-    "base/fixed_point.cppm",
+    # the FPU division helpers (an iterance steps its cycle with no integer divide), an integer type's limits as
+    # constants, and fixed point (a song file's fractions are Q31 words)
+    "base/numeric/",
 ]
 
 # What a control does: the MIDI dispatcher, over the MIDI library's message and the project's target types.
@@ -425,8 +448,8 @@ may_include = [
     # a waveform's columns and peaks, the Waveforms port's vocabulary (header-only)
     "ui/views/waveform/peaks.h",
     "base/contract/",
-    # the moved-notes list `bind/ports/note_writes.h` answers with (header-only)
-    "base/fixed_vector.h",
+    # the moved-notes list `bind/ports/note_writes.h` answers with
+    "base/containers/",
     "gui/l10n/setting_names.h",
     "gui/l10n/strings.h",
 ]
@@ -454,7 +477,7 @@ may_include = ["ui/gfx/oled/metrics/"]
 name = "ui-gfx-color"
 root = "src/ui/gfx/color"
 prefix = "ui/gfx/color/"
-may_include = ["base/bits/", "base/small_tables.h"]
+may_include = ["base/numeric/"]
 
 [[library]]
 name = "ui-gfx-grid-pad-grid"
@@ -466,13 +489,16 @@ may_include = ["base/contract/", "ui/gfx/color/"]
 name = "ui-gfx-grid-tween"
 root = "src/ui/gfx/grid/tween"
 prefix = "ui/gfx/grid/tween/"
-may_include = ["base/contract/", "base/bits/", "base/divide.h", "base/small_tables.h", "ui/gfx/color/", "ui/gfx/grid/pad_grid/"]
+may_include = ["base/contract/", "base/numeric/", "ui/gfx/color/", "ui/gfx/grid/pad_grid/"]
 
 [[library]]
 name = "ui-gfx-grid-clip-transition"
 root = "src/ui/gfx/grid/clip_transition"
 prefix = "ui/gfx/grid/clip_transition/"
-may_include = ["base/contract/", "base/bits/", "ui/gfx/color/", "ui/gfx/palette/", "ui/gfx/grid/pad_grid/", "ui/gfx/grid/tween/"]
+may_include = [
+    "base/contract/", "base/numeric/", "ui/gfx/color/", "ui/gfx/palette/", "ui/gfx/grid/pad_grid/",
+    "ui/gfx/grid/tween/",
+]
 
 # Rules: a forbidden include pattern, counted per file. A count above its baseline row (zero when there is none)
 # fails.
@@ -538,14 +564,14 @@ reason = "the notification channel includes only itself and the standard library
 [[rule]]
 name = "ui-includes-outside"
 files = ["src/ui/widgets/**"]
-pattern = '^(?!ui/widgets/|ui/gfx/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
-reason = "the widget toolkit includes only itself, gfx and the standard library"
+pattern = '^(?!ui/widgets/|ui/gfx/|base/text/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
+reason = "the widget toolkit includes only itself, gfx, base's text formatting and the standard library"
 
 [[rule]]
 name = "ui-views-oled-includes-outside"
 files = ["src/ui/views/oled/**"]
-pattern = '^(?!ui/views/oled/|ui/widgets/oled/|ui/widgets/core/|ui/gfx/oled/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
-reason = "the OLED views include only themselves, the OLED widgets, the core toolkit, OLED gfx and the standard library"
+pattern = '^(?!ui/views/oled/|ui/widgets/oled/|ui/widgets/core/|ui/gfx/oled/|base/text/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
+reason = "the OLED views include only themselves, the OLED widgets, the core toolkit, OLED gfx, base's text formatting and the standard library"
 
 [[rule]]
 name = "ui-views-grid-includes-outside"
@@ -666,6 +692,12 @@ min_text = 153600
 # The scenes' menu node and cell tables alone are about 119 KB, the scenes' statics about 13 KB.
 min_data = 65536
 min_bss = 8192
+
+[[placement]]
+path = "src/base/text"
+memory = "sdram"
+match = "defined"
+reason = "numbers as text, for saves, names and the screens: never per sample"
 
 [[placement]]
 path = "src/serialization"

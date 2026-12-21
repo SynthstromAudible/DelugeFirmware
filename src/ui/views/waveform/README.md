@@ -5,5 +5,6 @@ preview (`ui/views/waveform/view.h`), and what each column shows: its peak, or w
 draws from a peak (`ui/views/waveform/peaks.h`).
 
 Rules:
-- Include only `base/divide.h` and the standard library (`scripts/layers.toml`): no drawing, no sample, no card.
-- Integer division goes through `base/divide.h` (the device has no integer divide).
+- Import only `deluge.base.numeric.*` and the standard library (`scripts/layers.toml`): no drawing, no sample, no
+  card.
+- Integer division goes through `deluge.base.numeric.divide` (the device has no integer divide).

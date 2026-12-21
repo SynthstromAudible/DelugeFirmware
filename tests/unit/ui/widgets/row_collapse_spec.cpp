@@ -11,7 +11,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.base.bits;
+import deluge.base.numeric.bits;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 
@@ -57,8 +57,8 @@ Color legacy_draw_square(const Color& squareColour, int32_t intensity, const Col
 		colourRemainingAmount = (maxOldOccupancy << 16) / *occupancyMask;
 	}
 	int32_t newOccupancyMaskValue =
-	    static_cast<int32_t>(deluge::base::rshift_round(*occupancyMask * colourRemainingAmount, 16)
-	                         + deluge::base::rshift_round(modifiedIntensity, 10));
+	    static_cast<int32_t>(deluge::base::numeric::rshift_round(*occupancyMask * colourRemainingAmount, 16)
+	                         + deluge::base::numeric::rshift_round(modifiedIntensity, 10));
 	*occupancyMask = std::min<int32_t>(64, newOccupancyMaskValue);
 	return Color::blend2(square, squareColour, colourRemainingAmount, modifiedIntensity);
 }

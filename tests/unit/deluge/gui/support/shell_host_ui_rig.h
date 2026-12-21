@@ -126,7 +126,7 @@ public:
 			// keeps the delivery-only behaviour below.
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(
 			    deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::Remove, .pop_to = kind_});
 			return r;
 		}

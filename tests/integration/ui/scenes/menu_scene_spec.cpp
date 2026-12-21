@@ -305,7 +305,7 @@ struct CountingCustom final : menu::CustomItem {
 				return Result::unhandled();
 			}
 			Result r{.handled = true};
-			(void)r.actions.push_back({.kind = deluge::ui::shell::Action::Kind::Pop});
+			(void)r.actions.try_push_back({.kind = deluge::ui::shell::Action::Kind::Pop});
 			return r;
 		}
 		return Result::unhandled();

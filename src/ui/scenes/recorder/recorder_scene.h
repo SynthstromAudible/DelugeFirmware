@@ -137,7 +137,6 @@
 ///          scene's to file. `LockInput` would *drop* those presses instead, and could not be
 ///          released from `on_exit()`.
 
-#include "base/int_limits.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/take_actions.h"
@@ -152,6 +151,7 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::ui::scenes::recorder {
 
@@ -299,7 +299,7 @@ private:
 	/// When the shortcut blink's counter started: the take's first grid pass.
 	std::optional<uint32_t> blink_anchor_ms_{};
 	/// The counter step last fired, so two repaints inside one step flash once.
-	uint32_t blink_fired_step_ = base::kMaxOf<uint32_t>;
+	uint32_t blink_fired_step_ = base::numeric::kMaxOf<uint32_t>;
 };
 
 /// @brief The application's one audio recorder.

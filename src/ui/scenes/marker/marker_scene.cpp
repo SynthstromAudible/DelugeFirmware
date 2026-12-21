@@ -2,7 +2,6 @@
 /// @brief `MarkerScene`. See `marker_scene.h`.
 
 #include "ui/scenes/marker/marker_scene.h"
-#include "base/divide.h"
 #include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
@@ -43,6 +42,7 @@ import std.compat;
 
 import deluge.ui.gfx.grid.tween;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::marker {
 
@@ -293,12 +293,14 @@ std::array<views::waveform::MarkerPin, kSampleMarkerCount> MarkerScene::pins() c
 	// not the same function.
 	const Zone z = zone();
 	const auto start_pin = [this](int64_t pos) {
-		return views::waveform::MarkerPin{
-		    .position = pos, .column = base::floor_div(pos - view_.scroll(), view_.zoom()), .right_edge = false};
+		return views::waveform::MarkerPin{.position = pos,
+		                                  .column = base::numeric::floor_div(pos - view_.scroll(), view_.zoom()),
+		                                  .right_edge = false};
 	};
 	const auto end_pin = [this](int64_t pos) {
-		return views::waveform::MarkerPin{
-		    .position = pos, .column = base::floor_div(pos - 1 - view_.scroll(), view_.zoom()), .right_edge = true};
+		return views::waveform::MarkerPin{.position = pos,
+		                                  .column = base::numeric::floor_div(pos - 1 - view_.scroll(), view_.zoom()),
+		                                  .right_edge = true};
 	};
 	const auto unset = [](bool right_edge) {
 		return views::waveform::MarkerPin{.position = 0, .column = std::nullopt, .right_edge = right_edge};
@@ -753,11 +755,11 @@ Result MarkerScene::horizontal_encoder(int32_t offset, bool zooming, bool shift)
 		if (offset > 0) { // turn clockwise
 			proposed_end = int64_t{z.loop_start} + 2 * loop_length;
 			if (proposed_end <= static_cast<int64_t>(z.end) && proposed_end <= kLastLoopPoint) {
-				(void)r.actions.push_back(
+				(void)r.actions.try_push_back(
 				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_DOUBLED)});
 			}
 			else {
-				(void)r.actions.push_back(
+				(void)r.actions.try_push_back(
 				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_TOO_LONG)});
 				return r;
 			}
@@ -765,11 +767,11 @@ Result MarkerScene::horizontal_encoder(int32_t offset, bool zooming, bool shift)
 		else { // turn anti-clockwise
 			if (loop_length > 2) {
 				proposed_end = int64_t{z.loop_start} + (loop_length >> 1);
-				(void)r.actions.push_back(
+				(void)r.actions.try_push_back(
 				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_HALVED)});
 			}
 			else {
-				(void)r.actions.push_back(
+				(void)r.actions.try_push_back(
 				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_TOO_SHORT)});
 				return r;
 			}
@@ -779,7 +781,7 @@ Result MarkerScene::horizontal_encoder(int32_t offset, bool zooming, bool shift)
 		set_loop_locked(false, /*announce=*/false);
 		write_value(proposed_end, SampleMarker::LOOP_END);
 		set_loop_locked(true, /*announce=*/false);
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	}
 
@@ -810,8 +812,8 @@ Result MarkerScene::horizontal_encoder(int32_t offset, bool zooming, bool shift)
 			const auto slide_zoom = [](int64_t zoom) {
 				return static_cast<int32_t>(std::clamp<int64_t>(zoom, 1, std::numeric_limits<int32_t>::max()));
 			};
-			const int32_t pin =
-			    static_cast<int32_t>(base::trunc_div((old_scroll - view_.scroll()) << 16, view_.zoom() - old_zoom));
+			const auto pin = static_cast<int32_t>(
+			    base::numeric::trunc_div((old_scroll - view_.scroll()) << 16, view_.zoom() - old_zoom));
 			zoom_pending_ = deluge::ui::gfx::grid::ZoomParams{
 			    .old_zoom = slide_zoom(old_zoom),
 			    .new_zoom = slide_zoom(view_.zoom()),
@@ -837,7 +839,7 @@ Result MarkerScene::horizontal_encoder(int32_t offset, bool zooming, bool shift)
 		record_scroll_and_zoom();
 		blink_phase_ = 0;
 		blink_accum_ms_ = 0;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -859,7 +861,7 @@ Result MarkerScene::handle(const UiEvent& event, const UiContext& ctx) {
 			// Applied here, before the tick's render, so the frame that follows already shows the move.
 			select_encoder(event.delta);
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 			return r;
 		}
 		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Horizontal) {
@@ -879,7 +881,7 @@ Result MarkerScene::handle(const UiEvent& event, const UiContext& ctx) {
 			// a press with no UI mode up exits.
 			r.handled = true;
 			if (event.on && !mode_up()) {
-				(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kMarkerSceneKind});
+				(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kMarkerSceneKind});
 			}
 			return r;
 		}
@@ -903,7 +905,7 @@ Result MarkerScene::handle(const UiEvent& event, const UiContext& ctx) {
 			// The mute column: legacy exits on a press with no UI mode up.
 			if (event.on && !mode_up()) {
 				r.handled = true;
-				(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kMarkerSceneKind});
+				(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kMarkerSceneKind});
 			}
 			else {
 				r.handled = true;
@@ -930,8 +932,8 @@ Result MarkerScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (!mode_up()) {
 				if (const std::optional<SceneId> page =
 				        menu_scene().shortcut_jump(static_cast<uint8_t>(x), static_cast<uint8_t>(event.y))) {
-					(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kMarkerSceneKind});
-					(void)r.actions.push_back(Action{.kind = Action::Kind::Replace, .id = *page});
+					(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kMarkerSceneKind});
+					(void)r.actions.try_push_back(Action{.kind = Action::Kind::Replace, .id = *page});
 				}
 			}
 			return r;
@@ -943,9 +945,9 @@ Result MarkerScene::handle(const UiEvent& event, const UiContext& ctx) {
 		}
 		pad_action(x, event.y, event.on);
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		if (pending_popup_.has_value()) {
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Popup, .popup_string = sid(*pending_popup_)});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup, .popup_string = sid(*pending_popup_)});
 			pending_popup_.reset();
 		}
 		return r;
