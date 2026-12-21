@@ -227,9 +227,11 @@ private:
 		};
 	}
 
-	/// @brief One channel of blend(): @p index of @p channel_a, the rest of @p channel_b.
+	/// @brief One channel of blend(): @p index of @p channel_a, the rest of @p channel_b. Inlined: a color takes
+	/// three, and a call costs more than the body.
 	/// @return The blended channel value.
-	static constexpr channel_type blend_channel(uint32_t channel_a, uint32_t channel_b, uint16_t index) {
+	[[gnu::always_inline]] static constexpr channel_type blend_channel(uint32_t channel_a, uint32_t channel_b,
+	                                                                   uint16_t index) {
 		return blend_channel2(channel_a, channel_b, index, 65536 - index);
 	}
 
@@ -238,9 +240,11 @@ private:
 	/// Weights are out of 65536, so a full weight does not fit a uint16_t: keep these parameters wide. Truncating
 	/// them silently turns "keep all of this channel" into "keep none of it" and produces black.
 	///
+	/// Inlined, as blend_channel() is.
+	///
 	/// @return The blended channel value.
-	static constexpr channel_type blend_channel2(uint32_t channel_a, uint32_t channel_b, uint32_t index_a,
-	                                             uint32_t index_b) {
+	[[gnu::always_inline]] static constexpr channel_type blend_channel2(uint32_t channel_a, uint32_t channel_b,
+	                                                                    uint32_t index_a, uint32_t index_b) {
 		const uint32_t blended = deluge::base::numeric::rshift_round(channel_a * index_a, 16)
 		                         + deluge::base::numeric::rshift_round(channel_b * index_b, 16);
 		return static_cast<channel_type>(std::clamp<uint32_t>(blended, 0, kChannelMax));
