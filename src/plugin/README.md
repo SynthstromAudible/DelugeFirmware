@@ -9,8 +9,8 @@ instrument or an effect into a `clap_plugin_t`; `types/` is the shared vocabular
 `resources/` is the desktop hosts' resource provider (its own library).
 
 Rules:
-- Include only `serialization/`, `base/panic.h`, `base/int_limits.h`, the vendored CLAP headers and the standard
-  library (`scripts/layers.toml`).
+- Include only `serialization/`, `base/panic.h`, `base/numeric/` (an integer type's limits), the vendored CLAP
+  headers and the standard library (`scripts/layers.toml`).
 - Tiers: activate, deactivate and set_state run on the interaction tier and may allocate through the host;
   start_processing, stop_processing and process run on the audio tier and never allocate.
 - The host sees a plugin through this contract and the plugin's public headers only, never `synth/`, `dsp/` or a

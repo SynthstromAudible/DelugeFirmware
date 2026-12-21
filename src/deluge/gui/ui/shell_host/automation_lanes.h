@@ -4,9 +4,9 @@
 /// @brief What the automation view's hosts share about a lane: where its address keeps it, the clip it is in, the
 ///        length it spans, and the view's columns over a window.
 ///
-/// Nothing here divides on the integer unit: a triplets view's columns divide through the FPU (`base::divide`).
+/// Nothing here divides on the integer unit: a triplets view's columns divide through the FPU
+/// (`base::numeric::divide`).
 
-#include "base/divide.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -27,6 +27,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 import std.compat;
+import deluge.base.numeric.divide;
 
 namespace deluge::gui::shell_host::automation {
 
@@ -196,14 +197,15 @@ struct Columns {
 		if (triplets && zoom < level) {
 			const uint32_t block = level * 3;
 			const auto prev_block_start = static_cast<int32_t>(
-			    static_cast<uint32_t>(base::trunc_div(static_cast<uint32_t>(scroll), block)) * block);
-			const auto block_start_rel = static_cast<int32_t>(base::trunc_div(prev_block_start - scroll, 3)) * 4;
-			const auto zoom_triplet = static_cast<uint32_t>(base::trunc_div(int64_t{zoom} * 4, 3));
+			    static_cast<uint32_t>(base::numeric::trunc_div(static_cast<uint32_t>(scroll), block)) * block);
+			const auto block_start_rel =
+			    static_cast<int32_t>(base::numeric::trunc_div(prev_block_start - scroll, 3)) * 4;
+			const auto zoom_triplet = static_cast<uint32_t>(base::numeric::trunc_div(int64_t{zoom} * 4, 3));
 			auto rel = static_cast<int32_t>(static_cast<uint32_t>(square) * zoom_triplet
 			                                - static_cast<uint32_t>(block_start_rel));
 			const auto blocks_in =
-			    static_cast<uint32_t>(base::trunc_div(static_cast<uint32_t>(rel), int64_t{level} * 4));
-			const auto triplets_in = static_cast<uint32_t>(base::trunc_div(static_cast<uint32_t>(rel), level));
+			    static_cast<uint32_t>(base::numeric::trunc_div(static_cast<uint32_t>(rel), int64_t{level} * 4));
+			const auto triplets_in = static_cast<uint32_t>(base::numeric::trunc_div(static_cast<uint32_t>(rel), level));
 			if ((triplets_in & 3U) == 3U) {
 				rel = static_cast<int32_t>((blocks_in + 1) * level * 3);
 			}

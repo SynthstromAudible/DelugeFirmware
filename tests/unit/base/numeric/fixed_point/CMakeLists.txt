@@ -1,6 +1,7 @@
-# The fixed-point operations (src/base/fixed_point.cppm) on the A9 itself, so the ARM tree alone builds this directory: every
-# fixed-point operation (and its portable twin) must match the A9 instruction it stands for (fixed_point_isa_spec.cpp),
-# and must compile, at the shipping image's codegen flags, to the instruction its comment names (the probe below).
+# The fixed-point operations (src/base/numeric/fixed_point.cppm) on the A9 itself, so the ARM tree alone builds this
+# directory: every fixed-point operation (and its portable twin) must match the A9 instruction it stands for
+# (fixed_point_isa_spec.cpp), and must compile, at the shipping image's codegen flags, to the instruction its comment
+# names (the probe below).
 deluge_specs_driver(fixed_point_isa_specs TREES arm NEON
   INCLUDES ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src)
 

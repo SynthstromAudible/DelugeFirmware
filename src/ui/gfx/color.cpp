@@ -1,13 +1,11 @@
 /// @file
 /// @brief The hue wheels: a color's channels read off one turn of sine, 192 hues to the turn.
 
-module;
-#include "base/small_tables.h"
-
 module deluge.ui.gfx.color;
 import std.compat;
 
-import deluge.base.bits;
+import deluge.base.numeric.bits;
+import deluge.base.numeric.small_tables;
 
 namespace deluge::ui::gfx {
 
@@ -26,9 +24,10 @@ int32_t channel_darkness(int32_t channel, int32_t hue) {
 
 /// @brief The wheel's brightness at @p darkness, as a full-range uint32_t: a half turn of sine, lifted off zero.
 uint32_t wheel_brightness(int32_t darkness) {
-	const auto phase =
-	    static_cast<uint32_t>(((darkness << 3) + deluge::base::bit_value_v<9>)&deluge::base::bitmask_v<10>);
-	return static_cast<uint32_t>(deluge::base::sine_at(phase, 10)) + deluge::base::median_value_v<uint32_t>;
+	const auto phase = static_cast<uint32_t>(
+	    ((darkness << 3) + deluge::base::numeric::bit_value_v<9>)&deluge::base::numeric::bitmask_v<10>);
+	return static_cast<uint32_t>(deluge::base::numeric::sine_at(phase, 10))
+	       + deluge::base::numeric::median_value_v<uint32_t>;
 }
 
 /// @brief @p hue folded onto one turn.

@@ -2,7 +2,6 @@
 /// @brief What the slicer's two surfaces show, as the plain structs the views draw. Const members: nothing here writes
 ///        the scene or reads a frame.
 
-#include "base/divide.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -20,6 +19,7 @@ import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::slicing {
 
@@ -87,7 +87,7 @@ views::grid::Playhead SlicerScene::present_playhead(std::optional<int32_t> pos) 
 	                        .flash = true,
 	                        .fast = cursor == deluge::project::FlashCursor::FAST};
 	if (pos.has_value() && *pos >= view_.scroll()) {
-		const int64_t col = base::floor_div(*pos - view_.scroll(), view_.zoom());
+		const int64_t col = base::numeric::floor_div(*pos - view_.scroll(), view_.zoom());
 		if (col < kMainCols) {
 			for (int32_t y = kRows - 4; y < kRows; y++) {
 				d.per_row[static_cast<size_t>(y)] = deluge::ui::widgets::grid::TickSquare{

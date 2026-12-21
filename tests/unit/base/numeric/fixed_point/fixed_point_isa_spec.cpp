@@ -27,9 +27,9 @@
 #include <cstdio>
 #include <vector>
 
-import deluge.base.fixed_point;
+import deluge.base.numeric.fixed_point;
 
-using namespace deluge::base;
+using namespace deluge::base::numeric;
 
 namespace {
 

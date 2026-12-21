@@ -7,7 +7,6 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
 
-#include "base/divide.h"
 #include "project/device_settings.h"
 #include "project/song.h"
 #include "project/track_kind.h"
@@ -35,6 +34,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::arranger {
 
@@ -65,15 +65,15 @@ constexpr gfx::Color kWhiteInstance = gfx::Color::monochrome(128);
 [[nodiscard]] InstanceSpan span_of(const bind::ArrangementInstance& instance, int32_t from, int32_t zoom,
                                    std::optional<int32_t> play, gfx::Color colour) {
 	const int32_t end_pos = instance.recording && play ? *play : instance.pos + instance.length;
-	InstanceSpan span{.head = static_cast<int32_t>(base::floor_div(instance.pos - from, zoom)),
+	InstanceSpan span{.head = static_cast<int32_t>(base::numeric::floor_div(instance.pos - from, zoom)),
 	                  .end = 0,
 	                  .colour = colour,
 	                  .fill = fill_of(instance.clip_kind)};
-	span.end = std::clamp(static_cast<int32_t>(base::ceil_div(end_pos - from, zoom)), span.head + 1,
+	span.end = std::clamp(static_cast<int32_t>(base::numeric::ceil_div(end_pos - from, zoom)), span.head + 1,
 	                      static_cast<int32_t>(kMainColumns));
 	if (instance.clip_length > 0) {
 		for (int32_t x = std::max(span.head + 1, 0); x < span.end; ++x) {
-			if (base::divide(from + x * zoom - instance.pos, instance.clip_length).remainder == 0) {
+			if (base::numeric::divide(from + x * zoom - instance.pos, instance.clip_length).remainder == 0) {
 				span.loop_starts.set(static_cast<size_t>(x));
 			}
 		}
@@ -88,7 +88,7 @@ struct Square {
 	bool exact;
 };
 [[nodiscard]] Square square_of(int32_t rel, int32_t zoom) {
-	const auto column = static_cast<int32_t>(base::floor_div(rel, zoom));
+	const auto column = static_cast<int32_t>(base::numeric::floor_div(rel, zoom));
 	return {.column = column, .exact = rel >= 0 && rel == column * zoom};
 }
 
@@ -225,7 +225,7 @@ std::array<widgets::grid::TickSquare, kRows> ArrangerScene::present_ticks() cons
 	if (!play || counting_in || transitioning || nav.x_zoom == 0) {
 		return ticks;
 	}
-	const int64_t square = base::floor_div(*play - nav.x_scroll, static_cast<int32_t>(nav.x_zoom));
+	const int64_t square = base::numeric::floor_div(*play - nav.x_scroll, static_cast<int32_t>(nav.x_zoom));
 	if (square < 0 || square >= kMainColumns) {
 		return ticks;
 	}

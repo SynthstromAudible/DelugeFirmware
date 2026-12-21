@@ -4,7 +4,7 @@
 export module deluge.ui.gfx.color:color;
 import std.compat;
 
-import deluge.base.bits;
+import deluge.base.numeric.bits;
 
 export namespace deluge::ui::gfx {
 
@@ -104,7 +104,7 @@ public:
 	[[nodiscard]] constexpr Color grey_out(int32_t proportion) const {
 		const uint32_t total = static_cast<uint32_t>(r) + g + b; // max 765
 		return transform([proportion, total](channel_type channel) {
-			const auto value = deluge::base::rshift_round(
+			const auto value = deluge::base::numeric::rshift_round(
 			    (static_cast<uint32_t>(channel) * static_cast<uint32_t>(0x808080 - proportion))
 			        + (static_cast<int32_t>(total) * (proportion >> 5)),
 			    23);
@@ -241,8 +241,8 @@ private:
 	/// @return The blended channel value.
 	static constexpr channel_type blend_channel2(uint32_t channel_a, uint32_t channel_b, uint32_t index_a,
 	                                             uint32_t index_b) {
-		const uint32_t blended =
-		    deluge::base::rshift_round(channel_a * index_a, 16) + deluge::base::rshift_round(channel_b * index_b, 16);
+		const uint32_t blended = deluge::base::numeric::rshift_round(channel_a * index_a, 16)
+		                         + deluge::base::numeric::rshift_round(channel_b * index_b, 16);
 		return static_cast<channel_type>(std::clamp<uint32_t>(blended, 0, kChannelMax));
 	}
 };

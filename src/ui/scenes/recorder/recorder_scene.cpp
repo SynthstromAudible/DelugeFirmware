@@ -3,7 +3,6 @@
 
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "base/error.h"
-#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/setting_group.h"
@@ -25,6 +24,7 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::ui::scenes::recorder {
 
@@ -162,7 +162,7 @@ bool RecorderScene::on_enter(const SceneId& id) {
 
 	stopping_ = false;
 	blink_anchor_ms_.reset();
-	blink_fired_step_ = base::kMaxOf<uint32_t>;
+	blink_fired_step_ = base::numeric::kMaxOf<uint32_t>;
 
 	// `opened()`'s first two statements. `updatedRecordingStatus` has no member here
 	// (see the class docstring); the log wipe does, because the recording is about to make every

@@ -1,15 +1,15 @@
-// deluge.base.bits: the bit and shift helpers the leaf libraries share.
+// deluge.base.numeric.bits: the bit and shift helpers the leaf libraries share.
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
 import std.compat;
 
-import deluge.base.bits;
+import deluge.base.numeric.bits;
 
-using namespace deluge::base;
+using namespace deluge::base::numeric;
 
 // clang-format off
-describe bits("deluge.base.bits", ${
+describe bits("deluge.base.numeric.bits", ${
 	it("names single bits and masks", _ {
 		expect(bit_v<0>).to_equal(1);
 		expect(bit_v<9>).to_equal(512);
@@ -35,6 +35,13 @@ describe bits("deluge.base.bits", ${
 		expect(increase_magnitude(96, 0)).to_equal(96);
 		expect(increase_magnitude(96, -3)).to_equal(12);
 		expect(increase_magnitude(-96, -3)).to_equal(-12);
+	});
+
+	it("rounds a shift near the top of the range without wrapping", _ {
+		// value + half overflowed: 0xFFFFFFFF >> 1, rounded, is 0x80000000, not 0
+		expect(rshift_round(0xFFFF'FFFFu, 1u)).to_equal(0x8000'0000u);
+		expect(rshift_round(0xFFFF'FFFFu, 16u)).to_equal(0x1'0000u);
+		expect(rshift_round(0xFFFF'7FFFu, 16u)).to_equal(0xFFFFu);
 	});
 });
 // clang-format on

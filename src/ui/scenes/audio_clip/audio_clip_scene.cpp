@@ -71,7 +71,7 @@
 
 import std.compat;
 
-import deluge.base.bits;
+import deluge.base.numeric.bits;
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
 
@@ -1139,7 +1139,7 @@ void AudioClipScene::show_bars_and_beats(uint32_t number, bool count_from_one) {
 	}
 	// `Song::getBarLength`: 96 ticks, by the song's input tick magnitude.
 	const uint32_t one_bar =
-	    static_cast<uint32_t>(deluge::base::increase_magnitude(96, model_->transport.input_tick_magnitude()));
+	    static_cast<uint32_t>(deluge::base::numeric::increase_magnitude(96, model_->transport.input_tick_magnitude()));
 	if (one_bar == 0) {
 		return;
 	}

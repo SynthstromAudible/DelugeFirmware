@@ -28,7 +28,7 @@ include/libdeluge/        the platform interface: what the platform, the app and
 third_party/              unmodified vendor code: gsl, printf, the CLAP headers, foreign-engine sources
 src/                      directories and CMakeLists.txt only
   base/                   deluge::base       leaf utilities, standard library only; grouped by concern
-    numeric/              bits, FPU division, limits, fixed point (deluge.base.fixed_point, which the project's
+    numeric/              bits, FPU division, limits, fixed point (deluge.base.numeric.fixed_point, which the project's
                           values and the knob math use as well as dsp)
     containers/           segmented_vector (a module); fixed_vector as it is rewritten
     concurrency/          the task↔audio publishing primitives, all modules: the publication slot, the SPSC ring,

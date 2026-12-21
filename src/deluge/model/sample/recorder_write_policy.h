@@ -18,7 +18,7 @@
 #pragma once
 
 import std.compat;
-#include "base/int_limits.h"
+import deluge.base.numeric.int_limits;
 
 namespace deluge::storage {
 
@@ -51,7 +51,7 @@ enum class WriteStep : uint8_t {
 /// PURE: the caller supplies @p nowUs; this never reads a clock.
 struct UnproductiveSpan {
 	/// No unproductive run is in progress.
-	static constexpr uint64_t kNone = base::kMaxOf<uint64_t>;
+	static constexpr uint64_t kNone = base::numeric::kMaxOf<uint64_t>;
 
 	/// When the current unproductive run began, or @ref kNone.
 	uint64_t sinceUs = kNone;

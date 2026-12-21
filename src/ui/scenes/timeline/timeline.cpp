@@ -42,7 +42,6 @@
 /// both spec expectations at once.
 
 #include "ui/scenes/timeline/timeline.h"
-#include "base/divide.h"
 #include "base/notify/notice_queue.h"
 #include "project/timeline_limits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -51,9 +50,10 @@
 
 import std.compat;
 
-import deluge.base.bits;
+import deluge.base.numeric.bits;
 import deluge.music.note_length;
 import deluge.ui.gfx.grid.tween;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::timeline {
 
@@ -127,7 +127,7 @@ int32_t TimelineState::clip_local_scroll(uint32_t length) const {
 	if (screen == 0 || length == 0) {
 		return x_scroll;
 	}
-	const int64_t last_screen = base::trunc_div(static_cast<int64_t>(length) - 1, screen) * screen;
+	const int64_t last_screen = base::numeric::trunc_div(static_cast<int64_t>(length) - 1, screen) * screen;
 	return static_cast<int32_t>(
 	    std::min<uint32_t>(static_cast<uint32_t>(last_screen), static_cast<uint32_t>(x_scroll)));
 }
@@ -478,8 +478,8 @@ TimelineState::TickSquare TimelineState::tick_square(int32_t live_pos, const Tic
 
 void ask_zoom_slide(widgets::grid::Slides& slides, int32_t before_scroll, uint32_t before_zoom, int32_t after_scroll,
                     uint32_t after_zoom) {
-	const auto pin = static_cast<int32_t>(base::trunc_div((int64_t{before_scroll} - int64_t{after_scroll}) << 16,
-	                                                      int64_t{after_zoom} - int64_t{before_zoom}));
+	const auto pin = static_cast<int32_t>(base::numeric::trunc_div(
+	    (int64_t{before_scroll} - int64_t{after_scroll}) << 16, int64_t{after_zoom} - int64_t{before_zoom}));
 	slides.ask_zoom(gfx::grid::ZoomParams{
 	    .old_zoom = static_cast<int32_t>(before_zoom),
 	    .new_zoom = static_cast<int32_t>(after_zoom),
@@ -513,7 +513,7 @@ void show_zoom_level(uint32_t x_zoom, int32_t input_tick_magnitude) {
 }
 
 void show_bars_and_beats(uint32_t ticks, bool count_from_one, int32_t input_tick_magnitude) {
-	const auto one_bar = static_cast<uint32_t>(deluge::base::increase_magnitude(96, input_tick_magnitude));
+	const auto one_bar = static_cast<uint32_t>(deluge::base::numeric::increase_magnitude(96, input_tick_magnitude));
 	if (one_bar == 0) {
 		return;
 	}

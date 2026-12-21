@@ -41,7 +41,7 @@ template <class T> struct StereoPair { T l, r; };      // a left/right pair
 using StereoSample = StereoPair<Q<31>>;                // one interleaved frame
 ```
 
-- The fixed-point sample is `Q<31>` (`deluge.base.fixed_point`, `src/base/fixed_point.cppm`; see
+- The fixed-point sample is `Q<31>` (`deluge.base.numeric.fixed_point`, `src/base/numeric/fixed_point.cppm`; see
   [fixed_point.md](fixed_point.md)), which `deluge.dsp.core` declares in `deluge::dsp` too. App buffers are
   `int32_t` storage, which `typed_view` views as `Q<31>` (`:buffer_view`).
 - The backend namespaces carry concrete aliases. `fixed` is the bit-exact Q<31>
@@ -2145,7 +2145,8 @@ These are the reference blocks that later rewrites compose rather than re-derive
   compressor's `BLEND` step writes the same arithmetic with the dry level taken once per configure, pointing at it.
   `FULL_WET` returns the wet sample unchanged, because the blend at `Q<31>::max()` is not an identity.
 - **`wrapping_add` / `wrapping_sub`** (`deluge.dsp.core:wrapping`): raw-word add and subtract with two's-complement wrap,
-  defined for every input. On `Q<F>` values the same wrap is `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`).
+  defined for every input. On `Q<F>` values the same wrap is `add_wrap` / `sub_wrap`
+  (`deluge.base.numeric.fixed_point`).
 - **The tables** (`tables/`): `kSineSmall` (one turn of sine, Q15, 257 entries with the wrap) and `kDecaySmall4` /
   `kDecaySmall8` (the decay curves, UQ16), `constexpr` arrays the DSP library owns. The control-rate sine, the real DFT, the
   sine band and the decay lookups read them.
@@ -2597,10 +2598,10 @@ gates:
   has `Settings`, `Coefficients` and `State`, not the legacy class's members and
   verbs.
 - Are constants and bit-exactness quirks named?
-- Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`, and their
-  `QVec` forms in `vector/fixed_point.cppm`), or `wrapping_add` / `wrapping_sub` (`deluge.dsp.core:wrapping`) on raw words, because
-  signed overflow is undefined behaviour once a step is inlined. A left shift of a q31 (a doubling back from Q30, a
-  feedback scale) is a plain signed `<<`, with no cast through `uint32_t`: C++20 defines it as modular.
+- Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`deluge.base.numeric.fixed_point`, and
+  their `QVec` forms in `vector/fixed_point.cppm`), or `wrapping_add` / `wrapping_sub` (`deluge.dsp.core:wrapping`) on
+  raw words, because signed overflow is undefined behaviour once a step is inlined. A left shift of a q31 (a doubling
+  back from Q30, a feedback scale) is a plain signed `<<`, with no cast through `uint32_t`: C++20 defines it as modular.
 - Are there callback sinks, raw-pointer heads, out-parameters, or globals? (Noise
   comes in as the block's Context or a `Cong&`, never from a global.)
 - Is a block-rate signal a control kernel, and are its events functions on its

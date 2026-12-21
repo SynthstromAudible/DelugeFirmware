@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.base.numeric.small_tables;
 
 import std.compat;
 
 /// @file
 /// @brief The 257-entry lookup tables more than one layer reads (DSP, the UI's hue wheel and zoom), and their linear
-/// readers. A plain header, not a module: DSP headers that hand-built component tests compile include it.
+/// readers.
 
-namespace deluge::base {
+export namespace deluge::base::numeric {
 
 /// @brief One turn of sine in 256 steps, plus the wrap entry so an interpolating read at step 255 has its neighbour.
 /// @details Q15: 32767 is +1.0. Entry i is sin(2πi/256). 16-byte aligned for NEON lane loads.
@@ -123,4 +124,4 @@ struct TablePosition {
 	return interpolate_table_signed(phase, num_bits_in_input, kSineSmall.data(), 8);
 }
 
-} // namespace deluge::base
+} // namespace deluge::base::numeric

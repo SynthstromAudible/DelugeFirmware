@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.base.numeric.int_limits;
 
 import std;
 
@@ -26,7 +26,7 @@ import std;
 /// the folds that run before (a two-sided range check into one unsigned compare, say) miss it, and where nothing
 /// inlines it (-fno-inline-functions) it stays a call. A constant is a literal from the start.
 
-namespace deluge::base {
+export namespace deluge::base::numeric {
 
 /// @brief std::numeric_limits<T>::max(), as a constant.
 template <std::integral T>
@@ -36,4 +36,4 @@ inline constexpr T kMaxOf = std::numeric_limits<T>::max();
 template <std::integral T>
 inline constexpr T kMinOf = std::numeric_limits<T>::min();
 
-} // namespace deluge::base
+} // namespace deluge::base::numeric

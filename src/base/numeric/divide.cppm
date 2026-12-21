@@ -1,4 +1,3 @@
-#pragma once
 
 /// @file
 /// @brief Exact integer quotients through the floating-point unit.
@@ -22,9 +21,11 @@
 /// Every helper is `constexpr`: the conversions and the division are core-language operations, so none needs
 /// `<cmath>`.
 
+export module deluge.base.numeric.divide;
+
 import std.compat;
 
-namespace deluge::base {
+export namespace deluge::base::numeric {
 
 /// @brief A quotient rounded toward zero and the remainder it leaves, signed as integer `/` and `%` sign them.
 struct Quotient {
@@ -161,4 +162,4 @@ inline constexpr std::array<uint32_t, kMaxSmallDivisor + 1> kSmallDivisorMagic =
 	return d.remainder == 0 ? std::optional{d.quotient} : std::nullopt;
 }
 
-} // namespace deluge::base
+} // namespace deluge::base::numeric

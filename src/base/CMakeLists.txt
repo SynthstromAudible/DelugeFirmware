@@ -15,23 +15,33 @@ add_library(deluge_base STATIC
 
 target_include_directories(deluge_base PUBLIC ${SHARED_INCLUDE})
 
-# deluge_base_modules — the base tier's C++ modules: deluge.base.bits (bit and shift helpers), deluge.base.fixed_point
-# (the fixed-point formats and their operations), deluge.base.concurrency.* (the render's publication, retirement and
-# event lane) and, through deluge_base_contract, deluge.base.contract. Separate from deluge_base, which is C and
-# reaches the BSP and HAL.
+# deluge_base_numeric — deluge.base.numeric.*: bit and shift helpers, integer division through the FPU, integer limits
+# as constants, the shared 257-entry tables, the A9's high-word multiplies and the fixed-point formats with their named
+# operations. Imports nothing but the standard library.
+add_library(deluge_base_numeric STATIC)
+target_sources(deluge_base_numeric PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    numeric/bits.cppm
+    numeric/divide.cppm
+    numeric/fixed_point.cppm
+    numeric/high_word.cppm
+    numeric/int_limits.cppm
+    numeric/small_tables.cppm
+)
+target_compile_features(deluge_base_numeric PUBLIC cxx_std_23)
+
+# deluge_base_modules — deluge.base.concurrency.* (the render's publication, retirement and event lane) and
+# deluge.base.containers.segmented_vector, with deluge_base_numeric and deluge_base_contract behind them.
 add_library(deluge_base_modules STATIC)
 target_sources(deluge_base_modules PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
-    bits.cppm
     concurrency/publication.cppm
     concurrency/retire_list.cppm
     concurrency/snapshot_domain.cppm
     concurrency/spsc_ring.cppm
     containers/segmented_vector.cppm
-    fixed_point.cppm
 )
 target_compile_features(deluge_base_modules PUBLIC cxx_std_23)
-# deluge.base.fixed_point includes the base headers it is written over (base/divide.h, base/high_word_asm.h).
 target_include_directories(deluge_base_modules PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
+target_link_libraries(deluge_base_modules PUBLIC deluge_base_numeric)
 
 # deluge_base_site — deluge.base.site: format text as a type ("…"_f), the format grammar, argument encoding and the
 # call-site record a trace frame names. Under deluge.base.log and deluge.base.contract.
@@ -63,6 +73,7 @@ add_subdirectory(notify)
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_base)
 deluge_library_warnings(deluge_base_modules)
+deluge_library_warnings(deluge_base_numeric)
 deluge_library_warnings(deluge_base_site)
 
 # deluge_base_log — deluge.base.log: channels, the compile-time floor, the runtime level, and (host builds) the event

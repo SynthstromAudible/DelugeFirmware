@@ -15,7 +15,6 @@
 #include "gui/ui/shell_host/note_writes.h"
 #include "ui/scenes/bind/ports/error_code.h"
 
-#include "base/divide.h"
 #include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
@@ -62,6 +61,7 @@
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 import std.compat;
+import deluge.base.numeric.divide;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -206,7 +206,7 @@ void undo_run_step() {
 
 /// @return How many squares of @p width cover @p length ticks, the last one partly.
 [[nodiscard]] int32_t squares_covering(int32_t length, int32_t width) {
-	return static_cast<int32_t>(deluge::base::trunc_div(length - 1, width)) + 1;
+	return static_cast<int32_t>(deluge::base::numeric::trunc_div(length - 1, width)) + 1;
 }
 
 /// @brief The main pads drawn again, as pad row @p y changed, when it is on the screen.

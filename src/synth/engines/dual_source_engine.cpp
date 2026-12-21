@@ -16,7 +16,6 @@
  */
 
 #include "synth/engines/dual_source_engine.h"
-#include "base/divide.h"
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h"
 #include "synth/engines/engine.h"
@@ -32,6 +31,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.base.numeric.divide;
 
 namespace deluge::synth {
 
@@ -80,7 +80,7 @@ std::array<dsp::UQ<32>, kMaxNumVoicesUnison> DualSourceEngine::capture_sync(cons
 std::array<int32_t, kNumSources> DualSourceEngine::wave_index_increments(const EngineBlock& block) {
 	std::array<int32_t, kNumSources> increments{};
 	for (int32_t s = 0; s < kNumSources; s++) {
-		increments[s] = base::divide_by_small(
+		increments[s] = base::numeric::divide_by_small(
 		    static_cast<int32_t>(block.dual().wave_index[s] - block.levels->wave_indexes_last_time[s]),
 		    block.num_samples);
 	}

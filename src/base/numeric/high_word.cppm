@@ -14,18 +14,20 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.base.numeric.high_word;
 
 import std.compat;
 
 /// @file
-/// @brief The A9's high-word multiplies as inline asm: the one implementation behind detail/raw_ops.h's helpers and
-/// deluge.base.fixed_point's mul family at run time.
+/// @brief The A9's high-word multiplies as inline asm: the one implementation behind
+/// `deluge.base.numeric.fixed_point`'s mul family at run time, and the bench's raw word helpers
+/// (src/deluge/bench/raw_ops.h).
 ///
 /// Clang has no intrinsic for them. The plain-C idiom compiles to the same instructions, but the loop vectorizer then
 /// widens loops of it into NEON that runs 3-7x slower on the A9 (docs/dev/fixed_point.md). The asm is opaque to it.
 #ifdef __arm__
-namespace deluge::base::detail::arm {
+export namespace deluge::base::numeric::arm {
 
 /// @brief The high word of a × b, truncated (`smmul`).
 [[gnu::always_inline]] inline std::int32_t smmul(std::int32_t a, std::int32_t b) {
@@ -64,5 +66,5 @@ namespace deluge::base::detail::arm {
 	return out;
 }
 
-} // namespace deluge::base::detail::arm
+} // namespace deluge::base::numeric::arm
 #endif

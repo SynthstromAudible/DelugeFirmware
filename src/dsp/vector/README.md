@@ -5,7 +5,7 @@ re-exports `deluge.dsp.core` and is written on Argon, which it imports as the mo
 on a host).
 
 - **`:fixed_point`**: `FixedVec` and its aliases (`QVec<F>`, `Q16Vec<F>`, …), N lanes of one fixed-point format in one
-  NEON register, with the typed operations of `deluge.base.fixed_point` lane by lane.
+  NEON register, with the typed operations of `deluge.base.numeric.fixed_point` lane by lane.
 - **`:stereo`**: the stereo vectors (`StereoVector`, a `StereoPair` of `QVec<31>`) and their operations.
 - **`:step`**: the vector steps the kernel framework runs (`step_traits` for the vector types, loads and stores of a
   step, the partial step at a block's tail).

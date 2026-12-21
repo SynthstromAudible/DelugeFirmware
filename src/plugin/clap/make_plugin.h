@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "base/int_limits.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/convert.h"
 #include "plugin/clap/ext/budget.h"
@@ -47,6 +46,7 @@
 #include <climits>
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 /// @file
 /// @brief The one adapter between a plugin and CLAP's ABI: any instrument (plugin/instrument.h) or effect
@@ -733,7 +733,7 @@ private:
 	    .get =
 	        [](const clap_plugin_t* p) {
 		        return self(p).last_status_.load(std::memory_order_relaxed) == Status::Tail
-		                   ? static_cast<uint32_t>(base::kMaxOf<int32_t>)
+		                   ? static_cast<uint32_t>(base::numeric::kMaxOf<int32_t>)
 						   : 0U;
 	        },
 	};

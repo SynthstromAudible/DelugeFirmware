@@ -2,7 +2,6 @@
 /// @brief `MarkerScene`. See `marker_scene.h`.
 
 #include "ui/scenes/marker/marker_scene.h"
-#include "base/divide.h"
 #include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
@@ -43,6 +42,7 @@ import std.compat;
 
 import deluge.ui.gfx.grid.tween;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::marker {
 
@@ -293,12 +293,14 @@ std::array<views::waveform::MarkerPin, kSampleMarkerCount> MarkerScene::pins() c
 	// not the same function.
 	const Zone z = zone();
 	const auto start_pin = [this](int64_t pos) {
-		return views::waveform::MarkerPin{
-		    .position = pos, .column = base::floor_div(pos - view_.scroll(), view_.zoom()), .right_edge = false};
+		return views::waveform::MarkerPin{.position = pos,
+		                                  .column = base::numeric::floor_div(pos - view_.scroll(), view_.zoom()),
+		                                  .right_edge = false};
 	};
 	const auto end_pin = [this](int64_t pos) {
-		return views::waveform::MarkerPin{
-		    .position = pos, .column = base::floor_div(pos - 1 - view_.scroll(), view_.zoom()), .right_edge = true};
+		return views::waveform::MarkerPin{.position = pos,
+		                                  .column = base::numeric::floor_div(pos - 1 - view_.scroll(), view_.zoom()),
+		                                  .right_edge = true};
 	};
 	const auto unset = [](bool right_edge) {
 		return views::waveform::MarkerPin{.position = 0, .column = std::nullopt, .right_edge = right_edge};
@@ -810,8 +812,8 @@ Result MarkerScene::horizontal_encoder(int32_t offset, bool zooming, bool shift)
 			const auto slide_zoom = [](int64_t zoom) {
 				return static_cast<int32_t>(std::clamp<int64_t>(zoom, 1, std::numeric_limits<int32_t>::max()));
 			};
-			const int32_t pin =
-			    static_cast<int32_t>(base::trunc_div((old_scroll - view_.scroll()) << 16, view_.zoom() - old_zoom));
+			const auto pin = static_cast<int32_t>(
+			    base::numeric::trunc_div((old_scroll - view_.scroll()) << 16, view_.zoom() - old_zoom));
 			zoom_pending_ = deluge::ui::gfx::grid::ZoomParams{
 			    .old_zoom = slide_zoom(old_zoom),
 			    .new_zoom = slide_zoom(view_.zoom()),

@@ -1,6 +1,4 @@
 #include "ui/scenes/keyboard/layouts/basic.h"
-#include "base/divide.h"
-#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
@@ -10,6 +8,8 @@ import std.compat;
 import deluge.music.core;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.divide;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -123,7 +123,7 @@ void IsomorphicLayout::render(PadImage& image) {
 			if (in_open_range(note)) {
 				for (int32_t c = 0; c < 3; c++) {
 					pad[c] = static_cast<uint8_t>(
-					    std::min<int32_t>(static_cast<int32_t>(pad[c]) + 35, base::kMaxOf<uint8_t>));
+					    std::min<int32_t>(static_cast<int32_t>(pad[c]) + 35, base::numeric::kMaxOf<uint8_t>));
 				}
 			}
 			++note;
@@ -136,7 +136,7 @@ void IsomorphicLayout::render(PadImage& image) {
 // --- in key ---
 
 int32_t InKeyLayout::note_from_pad_index(int32_t pad_index) const {
-	const base::Quotient q = base::divide(pad_index, scale_note_count());
+	const base::numeric::Quotient q = base::numeric::divide(pad_index, scale_note_count());
 	return static_cast<uint16_t>(music::octave_steps(static_cast<uint8_t>(q.quotient)) + root_note()
 	                             + scale_notes().at(static_cast<uint8_t>(q.remainder)));
 }
