@@ -317,6 +317,7 @@ struct BrowserChoice {
 enum class VisitEnd : uint8_t {
 	Chosen, ///< A file was chosen (Select): what the visit landed is one undo step.
 	Left,   ///< The browser was left: what an auto-load landed stays as one step, else the visit leaves nothing.
+	ToTake, ///< RECORD: the recorder's take takes what the visit landed; with no take following, as Left.
 };
 
 /// @brief The application's half of the file browser: the loads, claims, imports, slices, deletions and previews that

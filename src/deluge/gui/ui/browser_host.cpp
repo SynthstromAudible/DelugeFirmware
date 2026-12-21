@@ -756,7 +756,9 @@ public:
 	}
 	bool open_visit() override { return open_sample_visit(ActionType::SETTING_EDIT); }
 	void close_visit(VisitEnd end) override {
-		(void)close_sample_visit(end == VisitEnd::Chosen ? SampleVisitEnd::Chosen : SampleVisitEnd::Left);
+		(void)close_sample_visit(end == VisitEnd::Chosen   ? SampleVisitEnd::Chosen
+		                         : end == VisitEnd::ToTake ? SampleVisitEnd::ToTake
+		                                                   : SampleVisitEnd::Left);
 	}
 };
 

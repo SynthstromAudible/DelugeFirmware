@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "gui/ui/take_visit.h"
+#include "gui/ui/sample_visit.h"
 #include "model/edits/version_visit.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -37,7 +38,12 @@ bool open_take_visit() {
 	if (visit().is_open() || currentSong == nullptr) {
 		return false;
 	}
-	return visit().open(*currentSong);
+	if (!visit().open(*currentSong)) {
+		settle_sample_visit();
+		return false;
+	}
+	take_sample_visit(visit()); // a browser's RECORD: what its visit landed is the take's
+	return true;
 }
 
 deluge::edits::VersionVisit* take_visit() {
@@ -46,7 +52,8 @@ deluge::edits::VersionVisit* take_visit() {
 
 void close_take_visit(TakeVisitEnd end) {
 	if (!visit().is_open()) {
-		return; // never opened, or a history wipe (a song load) let go of it
+		settle_sample_visit(); // a browser's RECORD no take followed: its visit stands as Left leaves it
+		return;                // never opened, or a history wipe (a song load) let go of it
 	}
 	if (end == TakeVisitEnd::Kept) {
 		visit().commit();

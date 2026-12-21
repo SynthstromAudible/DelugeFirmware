@@ -26,6 +26,10 @@
 
 import std.compat;
 
+namespace deluge::edits {
+class VersionVisit;
+}
+
 namespace deluge::gui::ui {
 
 /// @brief How a sample visit closes.
@@ -33,6 +37,8 @@ enum class SampleVisitEnd : uint8_t {
 	Chosen,  ///< A file was chosen: what the visit landed is one undo step.
 	Left,    ///< The browser was left: what an auto-load landed stays as one step, else the visit leaves nothing.
 	Dropped, ///< The drum creator was left with no sample: everything the visit landed is undone.
+	ToTake,  ///< RECORD: the take's visit takes what this one landed when it opens (take_sample_visit); with no take
+	         ///< following, it stands as Left leaves it (settle_sample_visit).
 };
 
 /// @brief [interaction] Opens the sample visit, its step of @p type, unless one is open already.
@@ -43,5 +49,11 @@ bool open_sample_visit(ActionType type);
 /// @brief [interaction] Closes the open visit as @p end says; nothing when none is open.
 /// @return Whether a history wipe let go of what the visit landed before it, which its opener puts back.
 bool close_sample_visit(SampleVisitEnd end);
+
+/// @brief [interaction] A visit closed ToTake goes into @p take, just opened: what it landed is the take's, its preview
+///        closed; with nothing landed it simply closes. Nothing when none was closed ToTake.
+void take_sample_visit(deluge::edits::VersionVisit& take);
+/// @brief [interaction] A visit closed ToTake that no take took stands as Left leaves it.
+void settle_sample_visit();
 
 } // namespace deluge::gui::ui

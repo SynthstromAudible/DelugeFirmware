@@ -18,6 +18,7 @@
 #include "gui/ui/sample_visit.h"
 #include "model/edits/preview_scope.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/version_visit.h"
 #include "modulation/action/action_type.h"
 
 import std.compat;
@@ -33,10 +34,23 @@ deluge::edits::PreviewScope& visit() {
 
 /// Opened, and not yet closed: a wipe that let go of the scope leaves the visit for its close to put back.
 bool visiting = false;
+/// Closed ToTake, and not yet taken by a take nor settled: its preview is still open.
+bool handed = false;
+
+/// Closes the open visit as Left does: what an auto-load landed stays as one step, else nothing.
+/// @return Whether a history wipe let go of what it landed.
+bool leave() {
+	if (visit().landed()) {
+		visit().commit();
+		return false;
+	}
+	return visit().cancel() == deluge::edits::PreviewCancel::PutBack;
+}
 
 } // namespace
 
 bool open_sample_visit(ActionType type) {
+	settle_sample_visit();
 	if (visiting && visit().is_open()) {
 		return false;
 	}
@@ -53,11 +67,30 @@ bool close_sample_visit(SampleVisitEnd end) {
 	if (!std::exchange(visiting, false)) {
 		return false;
 	}
-	if (end == SampleVisitEnd::Chosen || (end == SampleVisitEnd::Left && visit().landed())) {
+	if (end == SampleVisitEnd::ToTake) {
+		handed = visit().is_open(); // its preview stays open for the take to take
+		return false;
+	}
+	if (end == SampleVisitEnd::Chosen) {
 		visit().commit();
 		return false;
 	}
-	return visit().cancel() == deluge::edits::PreviewCancel::PutBack;
+	return end == SampleVisitEnd::Left ? leave() : visit().cancel() == deluge::edits::PreviewCancel::PutBack;
+}
+
+void take_sample_visit(deluge::edits::VersionVisit& take) {
+	if (!std::exchange(handed, false) || !visit().is_open()) {
+		return;
+	}
+	if (!take.adopt_newest()) {
+		(void)visit().cancel(); // nothing landed: nothing to take
+	}
+}
+
+void settle_sample_visit() {
+	if (std::exchange(handed, false) && visit().is_open()) {
+		(void)leave();
+	}
 }
 
 } // namespace deluge::gui::ui

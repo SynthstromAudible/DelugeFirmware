@@ -3335,6 +3335,19 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		expect(released.actions.empty()).to_be_true();
 	});
 
+	it("RECORD closes the visit for the take, once", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_synth_song();
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		DirectCtx d;
+		(void)browser_scene().handle(UiEvent{.kind = UiEvent::Kind::Button, .on = true, .button = ButtonId::Record}, d.ctx);
+		expect(fake_browser_host().visit_ends()).to_equal(std::vector<browser::VisitEnd>{browser::VisitEnd::ToTake});
+		r.step();
+		expect(fake_browser_host().visit_ends()).to_equal(std::vector<browser::VisitEnd>{browser::VisitEnd::ToTake});
+	});
+
 	it("leaves RECORD to the views while a foreground source is chosen, unset included, as the audio port answers", _ {
 		// `AudioEngine::foregroundRecordingSource() != AudioInputChannel::NONE`: legacy's unset value is not NONE.
 		deluge::ui::scenes::bind::test::FakeAudioFacts audio; // declared first: it outlives the cleanup

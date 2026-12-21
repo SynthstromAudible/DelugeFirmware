@@ -3,6 +3,7 @@
 ///        make meanwhile when it commits, and put back part by part when it is cancelled.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/sample_visit.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/take_visit.h"
 #include "gui/ui/ui.h"
@@ -116,6 +117,7 @@ struct TakeRig {
 	}
 	~TakeRig() {
 		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
+		(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::Left);
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved);
 	}
@@ -173,6 +175,21 @@ struct TakeRig {
 	[[nodiscard]] bool rows_in_kit() const {
 		const std::vector<const Drum*> in = drums();
 		return std::ranges::all_of(rows(), [&](const Drum* d) { return d == nullptr || std::ranges::contains(in, d); });
+	}
+	/// @brief A drum creator's browser: its sample visit opened, its new row and drum landed in the visit's step.
+	Error browser_row() {
+		(void)deluge::gui::ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::AddNoteRow add{deluge::project::ClipId{f.clip->id()}, 0, std::nullopt};
+		if (deluge::edits::apply(ctx, add, deluge::gui::ui::sample_visit_step()) != Error::NONE || !add.id()) {
+			return Error::UNSPECIFIED;
+		}
+		NoteRow* row =
+		    deluge::bridge::row_at(*f.song, {.clip = deluge::project::ClipId{f.clip->id()}, .row = *add.id()});
+		return row == nullptr
+		           ? Error::UNSPECIFIED
+				   : deluge::model::create_drum(*f.song, *f.clip, *row, false,
+				                                deluge::edits::Landing{deluge::gui::ui::sample_visit_step()});
 	}
 	/// @brief A take's new row and drum, as the drum creator's record path makes them, in the open take visit.
 	Error creator_row() {
@@ -276,6 +293,48 @@ describe take_visit("a take visit", ${
 		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
 		expect(deluge::gui::ui::take_running()).to_be_false();
 		expect(steps()).to_equal(std::size_t{1});
+	});
+
+	it("a creator's browser row and what it landed go with a take not kept after RECORD", _ {
+		const ViewUp view;
+		TakeRig r;
+		const std::vector<const Drum*> drums = r.drums();
+		const std::vector<const Drum*> rows = r.rows();
+		expect(r.browser_row()).to_equal(Error::NONE);
+		expect(steps()).to_equal(std::size_t{1});
+		expect(deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::ToTake)).to_be_false();
+		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(steps()).to_equal(std::size_t{0});
+		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
+		expect(std::pair{r.drums(), r.rows()}).to_equal(std::pair{drums, rows});
+		expect(steps()).to_equal(std::size_t{0});
+	});
+
+	it("a kept take after RECORD is one step with the browser's row, and one undo puts back what was before the browser", _ {
+		const ViewUp view;
+		TakeRig r;
+		const Resident take{"SAMPLES/RECORD/REC003.WAV"};
+		const std::vector<const Drum*> drums = r.drums();
+		const std::vector<const Drum*> rows = r.rows();
+		const std::string old_file = r.file(*r.first);
+		expect(r.browser_row()).to_equal(Error::NONE);
+		(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::ToTake);
+		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::gui::shell_host::host_ports().sound_writes->attach_recording(r.slot(*r.first), 0, 0, "SAMPLES/RECORD/REC003.WAV")).to_be_true();
+		deluge::gui::ui::close_take_visit(TakeVisitEnd::Kept);
+		expect(steps()).to_equal(std::size_t{1});
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(std::pair{r.drums(), r.rows()}).to_equal(std::pair{drums, rows});
+		expect(r.file(*r.first)).to_equal(old_file);
+	});
+
+	it("RECORD's visit with no take following stands as Left leaves it", _ {
+		const ViewUp view;
+		TakeRig r;
+		expect(r.browser_row()).to_equal(Error::NONE);
+		(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::ToTake);
+		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept); // the recorder refused: no take visit opened
+		expect(std::pair{steps(), actionLogger.preview_open()}).to_equal(std::pair{std::size_t{1}, false});
 	});
 
 	it("undo is refused while a take runs", _ {
