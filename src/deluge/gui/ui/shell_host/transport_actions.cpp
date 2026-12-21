@@ -1,9 +1,11 @@
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/clip_facts.h"
 #include "gui/ui/shell_host/transport_actions.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
+#include "io/midi/midi_transpose.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
@@ -86,6 +88,12 @@ public:
 			currentSong->changeFillMode(on);
 		}
 	}
+	void play_by_midi() override { playbackHandler.midiPlay(); }
+	void restart_playback() override { playbackHandler.midiRestart(); }
+	void request_reversion(bool redo) override { playbackHandler.midiRequestReversion(redo); }
+	void loop(bool layering) override { ::deluge::gui::ui::run_loop_command(layering); }
+	void transpose(bool on, int32_t note) override { MIDITranspose::doTranspose(on, note); }
+	void next_song() override { playbackHandler.midiNextSong(); }
 	void grab_tempo(project::ClipAddress clip) override {
 		// `AudioClipView::padAction`'s TEMPO_ENC arm (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`).
 		if (::AudioClip* audio = audio_clip_at(clip)) {

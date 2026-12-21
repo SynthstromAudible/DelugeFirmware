@@ -440,6 +440,9 @@ struct FakeTransport final : Transport {
 	TransportRecording mode{TransportRecording::OFF}; ///< what `recording` answers
 	bool metronome{false};                            ///< what `metronome_on` answers
 	bool undo_ok{false};                              ///< what `undo_allowed` answers
+	bool record_ok{true};                             ///< what `record_allowed` answers
+	bool tap_ok{true};                                ///< what `midi_tap_allowed` answers
+	bool loop_ok{true};                               ///< what `loop_allowed` answers
 	bool overdubs{false};                             ///< what `overdubs_pending` answers
 	int32_t count_in{0};                              ///< what `count_in_visual` answers
 	uint16_t taps{0};                                 ///< what `tap_presses` answers
@@ -451,6 +454,9 @@ struct FakeTransport final : Transport {
 	[[nodiscard]] TransportRecording recording() const override { return mode; }
 	[[nodiscard]] bool metronome_on() const override { return metronome; }
 	[[nodiscard]] bool undo_allowed() const override { return undo_ok; }
+	[[nodiscard]] bool record_allowed() const override { return record_ok; }
+	[[nodiscard]] bool midi_tap_allowed() const override { return tap_ok; }
+	[[nodiscard]] bool loop_allowed() const override { return loop_ok; }
 	[[nodiscard]] bool overdubs_pending() const override { return overdubs; }
 	[[nodiscard]] int32_t count_in_visual() const override { return count_in; }
 	[[nodiscard]] bool count_in_active() const override { return count_in > 0; }
@@ -486,11 +492,19 @@ struct RecordingTransportActions final : TransportActions {
 			SELECT_TURN_WHILE_PLAYING,         ///< select_turn_while_playing
 			FILL,                              ///< fill
 			GRAB_TEMPO,                        ///< grab_tempo
+			PLAY_BY_MIDI,                      ///< play_by_midi
+			RESTART_PLAYBACK,                  ///< restart_playback
+			REQUEST_REVERSION,                 ///< request_reversion
+			LOOP,                              ///< loop
+			TRANSPOSE,                         ///< transpose
+			NEXT_SONG,                         ///< next_song
 		};
-		Kind kind{Kind::PLAY};       ///< which action it was
-		bool flag{false};            ///< TAP_TEMPO's normal, UNDO's redo, FILL's on, TURN_TEMPO's song screen
-		bool fine{false};            ///< TURN_TEMPO's fine step
-		int8_t offset{0};            ///< the turn of SELECT_TURN_WHILE_PLAYING and of the tempo encoder's commands
+		Kind kind{Kind::PLAY}; ///< which action it was
+		bool flag{false};      ///< TAP_TEMPO's normal, UNDO's and REQUEST_REVERSION's redo, FILL's and TRANSPOSE's on,
+		                       ///< LOOP's layering, TURN_TEMPO's song screen
+		bool fine{false};      ///< TURN_TEMPO's fine step
+		int8_t offset{0};      ///< the turn of SELECT_TURN_WHILE_PLAYING and of the tempo encoder's commands, and
+		                       ///< TRANSPOSE's note
 		project::ClipAddress clip{}; ///< GRAB_TEMPO's clip
 		bool operator==(const Call&) const = default;
 	};
@@ -530,6 +544,16 @@ struct RecordingTransportActions final : TransportActions {
 	void grab_tempo(project::ClipAddress clip) override {
 		calls.push_back({.kind = Call::Kind::GRAB_TEMPO, .clip = clip});
 	}
+	void play_by_midi() override { calls.push_back({.kind = Call::Kind::PLAY_BY_MIDI}); }
+	void restart_playback() override { calls.push_back({.kind = Call::Kind::RESTART_PLAYBACK}); }
+	void request_reversion(bool redo) override {
+		calls.push_back({.kind = Call::Kind::REQUEST_REVERSION, .flag = redo});
+	}
+	void loop(bool layering) override { calls.push_back({.kind = Call::Kind::LOOP, .flag = layering}); }
+	void transpose(bool on, int32_t note) override {
+		calls.push_back({.kind = Call::Kind::TRANSPOSE, .flag = on, .offset = static_cast<int8_t>(note)});
+	}
+	void next_song() override { calls.push_back({.kind = Call::Kind::NEXT_SONG}); }
 };
 
 /// @brief MidiFeedback a spec sets directly, and every send, in order.

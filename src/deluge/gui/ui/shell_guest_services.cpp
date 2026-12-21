@@ -17,6 +17,7 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "base/notify/notice_queue.h"
+#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/song_menus.h"
@@ -49,6 +50,8 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
+#include "hid/led/indicator_leds.h"
+#include "io/midi/ui_receivers.h"
 #include "model//clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -57,6 +60,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "project/device_settings.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -98,7 +102,9 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 import std.compat;
+import deluge.midi.device;
 import deluge.midi.device_id;
+import deluge.midi.wire;
 
 using deluge::storage::load::songLoader;
 
@@ -630,6 +636,7 @@ bool guestKnobsSeeAutomationEditor() {
 
 void wireShellGuestServices() {
 	GuestServices& services = guestServices();
+	installUiReceivers();
 	ShellHostUI::setCloseHook(&handOffGuestOverlays);
 	// From boot on, not from the first open: the slicer's and the drum creator's state is dropped on a teardown
 	// whether the guest is up or not.
@@ -713,3 +720,55 @@ deluge::ui::scenes::services::Follow& shared_arrangement_follow() {
 }
 
 } // namespace deluge::gui
+
+namespace deluge::gui::ui {
+namespace {
+
+using deluge::control::Arrival;
+using deluge::control::Control;
+using deluge::control::Edge;
+using deluge::midi::Kind;
+using deluge::project::GlobalCommand;
+
+/// What of a received MIDI message is the user's input: MIDI learn goes to the current UI, which routes it through the
+/// shell's scenes and falls back to legacy's own learn; a global command goes to the shell's `GlobalControls`.
+class HostUiReceivers final : public deluge::control::UiReceivers {
+public:
+	bool learn(deluge::midi::GroupRef from, const Arrival& arrival) override {
+		const deluge::midi::Message& m = arrival.message;
+		// the channel, or the zone the shim found it in, as learn records note-ons and CCs
+		const int32_t corz = arrival.zone.value_or(m.channel);
+		switch (m.kind) {
+		case Kind::NoteOn:
+			return getCurrentUI()->noteOnReceivedForMidiLearn(from, corz, m.data1, m.data2);
+		case Kind::ControlChange:
+			return getCurrentUI()->ccReceivedForMidiLearn(from, corz, m.data1, m.data2);
+		case Kind::ProgramChange:
+			return getCurrentUI()->pcReceivedForMidiLearn(from, m.channel, m.data1);
+		case Kind::PitchBend:
+			return getCurrentUI()->pitchBendReceivedForMidiLearn(from, m.channel, m.data1, m.data2);
+		default:
+			return false;
+		}
+	}
+
+	void command(GlobalCommand command, Edge edge, const Control& control) override {
+		const bool on = edge == Edge::Press;
+		sharedGlobalControls().midi_command(command, on, control.number, shellRuntime().nowMs());
+		if (command == GlobalCommand::SHIFT) {
+			// Legacy's readers still ask `Buttons`, and its LED is the command's own.
+			Buttons::commandToggleShift(on);
+			indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
+		}
+	}
+};
+
+} // namespace
+
+void installUiReceivers() {
+	static HostUiReceivers receivers;
+	sharedGlobalControls().set_ports(&deluge::gui::shell_host::host_ports());
+	deluge::control::set_ui_receivers(&receivers);
+}
+
+} // namespace deluge::gui::ui

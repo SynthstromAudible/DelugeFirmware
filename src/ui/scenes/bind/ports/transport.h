@@ -28,8 +28,17 @@ public:
 	/// @brief Whether the metronome is on.
 	[[nodiscard]] virtual bool metronome_on() const = 0;
 	/// @brief Whether an undo or redo may run now: a song is loaded, the current UI is the root view, and the UI mode
-	///        is one a reversion allows.
+	///        is one a reversion allows; not in a record count-in or while a stem export runs.
 	[[nodiscard]] virtual bool undo_allowed() const = 0;
+	/// @brief Whether RECORD may arm or disarm recording now: the UI mode is none, horizontal zoom or scroll, or
+	///        auditioning, the root's own hold does not refuse, and no stem export runs. The RECORD button and a MIDI
+	///        RECORD command meet this gate alike.
+	[[nodiscard]] virtual bool record_allowed() const = 0;
+	/// @brief Whether a MIDI TAP taps now: the current UI is the root, no UI mode is on, and neither a record count-in
+	///        nor a stem export runs.
+	[[nodiscard]] virtual bool midi_tap_allowed() const = 0;
+	/// @brief Whether LOOP or LAYER may act now: an undo may run, or a record count-in does.
+	[[nodiscard]] virtual bool loop_allowed() const = 0;
 	/// @brief Whether any session clip waits to overdub at its next launch, which a song save refuses; false with no
 	/// song.
 	[[nodiscard]] virtual bool overdubs_pending() const = 0;

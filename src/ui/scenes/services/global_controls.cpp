@@ -535,7 +535,8 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 						a->end_recording_soon();
 					}
 				}
-				else if (a != nullptr) {
+				else if (const bind::Transport* t = bind::port_of(ports_, &bind::Ports::transport);
+				         a != nullptr && (t == nullptr || t->record_allowed())) {
 					a->record();
 				}
 			}
@@ -688,6 +689,70 @@ bind::ForegroundRecording GlobalControls::foreground() const {
 
 bind::TransportActions* GlobalControls::actions() const {
 	return bind::port_of(ports_, &bind::Ports::transport_actions);
+}
+
+// -- Global commands by MIDI -------------------------------------------------------------------------
+
+void GlobalControls::midi_command(project::GlobalCommand command, bool on, int32_t note, uint32_t now_ms) {
+	using project::GlobalCommand;
+	// SHIFT is the shell's own too: what the scenes read as held is this lowering's, not legacy's.
+	if (command == GlobalCommand::SHIFT) {
+		lowering_.toggle_shift(on, now_ms);
+		return;
+	}
+	bind::TransportActions* const a = actions();
+	if (a == nullptr) {
+		return;
+	}
+	// The momentary commands act on both edges, whatever the screen shows.
+	if (command == GlobalCommand::TRANSPOSE) {
+		a->transpose(on, note);
+		return;
+	}
+	if (command == GlobalCommand::FILL) {
+		a->fill(on);
+		return;
+	}
+	if (!on) {
+		return;
+	}
+	const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);
+	switch (command) {
+	case GlobalCommand::PLAYBACK_RESTART:
+		a->restart_playback();
+		break;
+	case GlobalCommand::PLAY:
+		a->play_by_midi();
+		break;
+	case GlobalCommand::NEXT_SONG:
+		a->next_song();
+		break;
+	case GlobalCommand::RECORD:
+		if (t == nullptr || t->record_allowed()) {
+			a->record();
+		}
+		break;
+	case GlobalCommand::LOOP:
+	case GlobalCommand::LOOP_CONTINUOUS_LAYERING:
+		if (t == nullptr || t->loop_allowed()) {
+			a->loop(command == GlobalCommand::LOOP_CONTINUOUS_LAYERING);
+		}
+		break;
+	case GlobalCommand::UNDO:
+	case GlobalCommand::REDO:
+		if (t == nullptr || t->undo_allowed()) {
+			a->request_reversion(command == GlobalCommand::REDO);
+		}
+		break;
+	case GlobalCommand::TAP:
+		// Always the normal tap, as the SHIFT-held metronome and the alternative setting are the button's.
+		if (t != nullptr && t->midi_tap_allowed()) {
+			a->tap_tempo(true);
+		}
+		break;
+	default:
+		break;
+	}
 }
 
 // -- LEDs ----------------------------------------------------------------------------------------

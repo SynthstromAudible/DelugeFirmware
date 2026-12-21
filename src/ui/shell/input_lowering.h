@@ -196,6 +196,11 @@ public:
 	bool shift() const { return shift_pressed_ || shift_stuck_; }
 	/// @brief Is the sticky-shift latch engaged?
 	bool sticky() const { return shift_stuck_; }
+	/// @brief SHIFT pressed or let go: the button's own handling (`Buttons::commandToggleShift`), which a MIDI SHIFT
+	///        command makes too.
+	/// @param on Pressed rather than let go.
+	/// @param now_ms The clock now.
+	void toggle_shift(bool on, uint32_t now_ms);
 	/// @brief Drop the sticky-shift latch and the pressed flag together.
 	///
 	/// `Buttons::clearShiftSticky`: the way out of a latch that nothing is
@@ -466,7 +471,6 @@ private:
 	void on_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut_without_shift = false);
 	void on_matrix(uint8_t x, uint8_t y, bool on, uint32_t now_ms);
 	void on_button(ButtonId b, bool on, uint32_t now_ms);
-	void toggle_shift(bool on, uint32_t now_ms);
 	void emit(const UiEvent& e);
 	void push_out(const UiEvent& e);
 

@@ -10,6 +10,8 @@
 #include "gui/views/session_root.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/midi_transpose.h"
+#include "model/action/action_logger.h"
+#include "playback/playback_handler.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/load/song_loader.h"
 
@@ -44,6 +46,28 @@ bool loading_gate_held() {
 
 bool loading_gate_is() {
 	return currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !deluge::storage::load::songLoader.arm_engaged();
+}
+
+namespace {
+/// The UI modes the RECORD toggle works in, besides none.
+constexpr uint32_t kRecordToggleModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING, 0};
+} // namespace
+
+bool record_toggle_allowed() {
+	return isUIModeWithinRange(kRecordToggleModes) && !rootUIRefusesRecordToggle() && !stemExport.running();
+}
+
+bool midi_tap_allowed() {
+	return getCurrentUI() == getRootUI() && currentUIMode == UI_MODE_NONE && !playbackHandler.count_in_active()
+	       && !stemExport.running();
+}
+
+bool reversion_allowed() {
+	return actionLogger.allowedToDoReversion() && !playbackHandler.count_in_active() && !stemExport.running();
+}
+
+bool loop_allowed() {
+	return reversion_allowed() || playbackHandler.count_in_active();
 }
 
 void end_save_load_hold() {
@@ -101,6 +125,20 @@ bool knob_indicator_blinking() {
 bool clip_screen_current() {
 	const UI* current = getCurrentUI();
 	return instrumentClipIs(current) || ::automation_current() || current == &keyboardScreen;
+}
+
+} // namespace deluge::gui::ui
+
+namespace deluge::gui::ui {
+
+void run_loop_command(bool layering) {
+	LoopSource source;
+	if (getRootUI() == &sessionView && sessionClipForLayout() != nullptr) {
+		source.held = sessionClipForLayout();
+		source.held_index = sessionClipIndexForLayout();
+		source.used = [] { sessionKeepPressFromActing(); };
+	}
+	playbackHandler.loopCommand(layering ? OverDubType::ContinuousLayering : OverDubType::Normal, source);
 }
 
 } // namespace deluge::gui::ui

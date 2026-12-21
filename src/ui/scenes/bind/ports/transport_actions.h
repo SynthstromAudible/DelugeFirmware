@@ -72,6 +72,26 @@ public:
 	/// @brief Hold fill mode on or off; nothing with no song.
 	/// @param on Fill on.
 	virtual void fill(bool on) = 0;
+	/// @name The engine's half of the global MIDI commands, which the UI has let by.
+	/// @{
+	/// @brief PLAY by MIDI: start or stop playback with the MIDI key latency.
+	virtual void play_by_midi() = 0;
+	/// @brief PLAYBACK_RESTART: back to the start, unless the arrangement records.
+	virtual void restart_playback() = 0;
+	/// @brief UNDO or REDO by MIDI: pended for the slow routine, which runs it when the card is free.
+	/// @param redo Redo rather than undo.
+	virtual void request_reversion(bool redo) = 0;
+	/// @brief LOOP or LAYER: loop-record, from the song view's held clip when there is one.
+	/// @param layering Continuous layering rather than the plain loop.
+	virtual void loop(bool layering) = 0;
+	/// @brief TRANSPOSE: the song's key moves by the note, held or let go.
+	/// @param on Held rather than let go.
+	/// @param note The note or CC that held it.
+	virtual void transpose(bool on, int32_t note) = 0;
+	/// @brief NEXT_SONG: load the next song, or hold it until the card is free.
+	virtual void next_song() = 0;
+	/// @}
+	/// @}
 	/// @brief Set the tempo from @p clip's sample length; nothing where it names no audio clip.
 	/// @param clip The clip whose sample length gives the tempo.
 	virtual void grab_tempo(project::ClipAddress clip) = 0;

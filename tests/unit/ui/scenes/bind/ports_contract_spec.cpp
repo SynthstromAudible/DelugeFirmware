@@ -230,6 +230,12 @@ public:
 	void stop_output_recording_at_loop_end() override {}
 	void select_turn_while_playing(int8_t) override {}
 	void fill(bool) override {}
+	void play_by_midi() override {}
+	void restart_playback() override {}
+	void request_reversion(bool) override {}
+	void loop(bool) override {}
+	void transpose(bool, int32_t) override {}
+	void next_song() override {}
 	void grab_tempo(deluge::project::ClipAddress) override { transport_.is_playing = true; }
 
 private:
@@ -258,6 +264,12 @@ public:
 	void stop_output_recording_at_loop_end() override {}
 	void select_turn_while_playing(int8_t) override {}
 	void fill(bool) override {}
+	void play_by_midi() override {}
+	void restart_playback() override {}
+	void request_reversion(bool) override {}
+	void loop(bool) override {}
+	void transpose(bool, int32_t) override {}
+	void next_song() override {}
 	void grab_tempo(deluge::project::ClipAddress) override { record_.samples_per_timer_tick_big += uint64_t{1} << 32; }
 
 private:

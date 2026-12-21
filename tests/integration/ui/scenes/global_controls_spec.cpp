@@ -451,6 +451,20 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(port_result).to_equal(legacy_result);
 	});
 
+	it("arms nothing on RECORD's release in a UI mode RECORD refuses, as a MIDI RECORD does not", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		release_all_legacy_buttons();
+		GcRig rig;
+		rig.gc.set_model(&fixture.song->project);
+		expect(reset_transport(100'000)).to_be_true();
+		const uint32_t saved_mode = currentUIMode;
+		currentUIMode = UI_MODE_NOTES_PRESSED;
+		rig.press(ButtonId::Record, true, 1'000);
+		rig.press(ButtonId::Record, false, 1'010);
+		currentUIMode = saved_mode;
+		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
+	});
+
 	it("leaves the tail to a host that runs it: PLAY, RECORD and the tempo encoder do nothing here", _ {
 		// The firmware's `Buttons::buttonAction` runs the tail after the current UI declines a button; with this service
 		// running it as well, PLAY would start the transport and stop it again.

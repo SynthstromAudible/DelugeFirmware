@@ -43,7 +43,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
-#include "io/midi/midi_transpose.h"
+#include "io/midi/ui_receivers.h"
 #include "libdeluge/audio_io.h"
 #include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
@@ -350,54 +350,47 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 	}
 }
 
-static const uint32_t recordButtonUIModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING,
-                                               0};
-
 void PlaybackHandler::recordButtonPressed() {
 
-	// A root whose own hold is not a UI mode answers for it.
-	if (isUIModeWithinRange(recordButtonUIModes) && !rootUIRefusesRecordToggle()) {
+	if (recording == RecordingMode::OFF) {
+		deluge::playback::begin_pass(); // record start: what follows is a take of its own
+	}
 
-		if (recording == RecordingMode::OFF) {
-			deluge::playback::begin_pass(); // record start: what follows is a take of its own
-		}
+	// Disallow recording to begin if song pre-loaded
+	if (recording == RecordingMode::OFF && preLoadedSong) {
+		return;
+	}
 
-		// Disallow recording to begin if song pre-loaded
-		if (recording == RecordingMode::OFF && preLoadedSong) {
-			return;
-		}
+	bool wasRecordingArrangement = (recording == RecordingMode::ARRANGEMENT);
 
-		bool wasRecordingArrangement = (recording == RecordingMode::ARRANGEMENT);
+	if (recording == RecordingMode::OFF) {
+		recording = RecordingMode::NORMAL;
+	}
+	else {
+		switch_recording_off();
+	}
 
-		if (recording == RecordingMode::OFF) {
-			recording = RecordingMode::NORMAL;
-		}
-		else {
-			switch_recording_off();
-		}
+	if (recording == RecordingMode::OFF) {
 
-		if (recording == RecordingMode::OFF) {
-
-			if (!wasRecordingArrangement && playbackState) {
-				if (currentPlaybackMode == &session) {
-					bool anyClipsRemoved = currentSong->deletePendingOverdubs(nullptr, nullptr, true);
-					if (anyClipsRemoved) {
-						deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-						deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-					}
-				}
-				else {
-					arrangement.endAnyLinearRecording();
+		if (!wasRecordingArrangement && playbackState) {
+			if (currentPlaybackMode == &session) {
+				bool anyClipsRemoved = currentSong->deletePendingOverdubs(nullptr, nullptr, true);
+				if (anyClipsRemoved) {
+					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 				}
 			}
+			else {
+				arrangement.endAnyLinearRecording();
+			}
 		}
-		setLedStates();
-		if (wasRecordingArrangement) {
-			currentSong->setParamsInAutomationMode(false);
-			currentSong->endInstancesOfActiveClips(getActualArrangementRecordPos());
-			currentSong->resumeClipsClonedForArrangementRecording();
-			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds); // the song LED back
-		}
+	}
+	setLedStates();
+	if (wasRecordingArrangement) {
+		currentSong->setParamsInAutomationMode(false);
+		currentSong->endInstancesOfActiveClips(getActualArrangementRecordPos());
+		currentSong->resumeClipsClonedForArrangementRecording();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds); // the song LED back
 	}
 }
 
@@ -2893,95 +2886,29 @@ void PlaybackHandler::stopAnyRecording() {
 	}
 }
 
-void PlaybackHandler::midiCommandPressed(GlobalMIDICommand command, int32_t note) {
-	switch (command) {
-	case GlobalMIDICommand::TRANSPOSE:
-		MIDITranspose::doTranspose(true, note);
-		break;
+void PlaybackHandler::midiPlay() {
+	playButtonPressed(kMIDIKeyInputLatency);
+}
 
-	case GlobalMIDICommand::PLAYBACK_RESTART:
-		if (recording != RecordingMode::ARRANGEMENT) {
-			forceResetPlayPos(currentSong, true);
-		}
-		break;
-
-	case GlobalMIDICommand::PLAY:
-		playButtonPressed(kMIDIKeyInputLatency);
-		break;
-
-	case GlobalMIDICommand::RECORD:
-		recordButtonPressed();
-		break;
-
-	case GlobalMIDICommand::LOOP:
-	case GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING:
-		tryLoopCommand(command);
-		break;
-
-	case GlobalMIDICommand::REDO:
-	case GlobalMIDICommand::UNDO:
-		if (actionLogger.allowedToDoReversion()) {
-			// We're going to "pend" it rather than do it right now in any case.
-			// Firstly, we don't want to do it while we may be in some card access routine - e.g. by a
-			// SampleRecorder. Secondly, reversion can take a lot of time, and may want to call the audio
-			// routine - which is locked cos we're in it!
-			pendingGlobalMIDICommand = command;
-			pendingGlobalMIDICommandNumClustersWritten = 0;
-			deluge::runtime::appLoop.request(slowJob);
-		}
-		break;
-
-	case GlobalMIDICommand::FILL:
-		currentSong->changeFillMode(true);
-		break;
-
-	case GlobalMIDICommand::NEXT_SONG:
-		if (!holdNextSongIfBusy()) {
-			currentSong->loadNextSong();
-		}
-		break;
-
-	case GlobalMIDICommand::SHIFT:
-		Buttons::commandToggleShift(true);
-		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-		break;
-
-	// case GlobalMIDICommand::TAP:
-	default:
-		if (getCurrentUI() == getRootUI()) {
-			// A stem export in flight takes no tap, as it took none under the mode it once held.
-			if (currentUIMode == UI_MODE_NONE && !stemExport.running()) {
-				tapTempoButtonPress(true);
-			}
-		}
-		break;
+void PlaybackHandler::midiRestart() {
+	if (recording != RecordingMode::ARRANGEMENT) {
+		forceResetPlayPos(currentSong, true);
 	}
 }
 
-void PlaybackHandler::tryLoopCommand(GlobalMIDICommand command) {
-	if (actionLogger.allowedToDoReversion()
-	    // Not quite sure if this describes exactly what we want but it'll do...
-	    || count_in_active()) {
-		OverDubType overdubNature =
-		    (command == GlobalMIDICommand::LOOP) ? OverDubType::Normal : OverDubType::ContinuousLayering;
-		loopCommand(overdubNature);
-	}
+void PlaybackHandler::midiRequestReversion(bool redo) {
+	// We're going to "pend" it rather than do it right now in any case.
+	// Firstly, we don't want to do it while we may be in some card access routine - e.g. by a
+	// SampleRecorder. Secondly, reversion can take a lot of time, and may want to call the audio
+	// routine - which is locked cos we're in it!
+	pendingGlobalMIDICommand = redo ? GlobalMIDICommand::REDO : GlobalMIDICommand::UNDO;
+	pendingGlobalMIDICommandNumClustersWritten = 0;
+	deluge::runtime::appLoop.request(slowJob);
 }
 
-void PlaybackHandler::midiCommandReleased(GlobalMIDICommand command, int32_t note) {
-	switch (command) {
-	case GlobalMIDICommand::TRANSPOSE:
-		MIDITranspose::doTranspose(false, note);
-		break;
-	case GlobalMIDICommand::FILL:
-		currentSong->changeFillMode(false);
-		break;
-	case GlobalMIDICommand::SHIFT:
-		Buttons::commandToggleShift(false);
-		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-		break;
-	default:
-		break;
+void PlaybackHandler::midiNextSong() {
+	if (!holdNextSongIfBusy()) {
+		currentSong->loadNextSong();
 	}
 }
 
@@ -3074,7 +3001,7 @@ int32_t PlaybackHandler::getArrangementRecordPosAtLastActionedSwungTick() {
 }
 
 // Warning - this might get called during card routine!
-void PlaybackHandler::loopCommand(OverDubType overdubNature) {
+void PlaybackHandler::loopCommand(OverDubType overdubNature, const LoopSource& source) {
 	bool anyGotArmedToStop;
 	bool mustEndTempolessRecordingAfter = false;
 
@@ -3158,10 +3085,12 @@ doCreateNextOverdub:
 			int32_t clipIndexToCreateOverdubFrom;
 
 			// If we're holding down a Clip in Session View, prioritize that
-			if (getRootUI() == &sessionView && sessionClipForLayout() != nullptr) {
-				clipToCreateOverdubFrom = sessionClipForLayout();
-				clipIndexToCreateOverdubFrom = sessionClipIndexForLayout();
-				sessionKeepPressFromActing();
+			if (source.held != nullptr) {
+				clipToCreateOverdubFrom = source.held;
+				clipIndexToCreateOverdubFrom = source.held_index;
+				if (source.used != nullptr) {
+					source.used();
+				}
 			}
 
 			// Otherwise, prioritize the currentClip - so long as it's not arrangement-only
@@ -3319,21 +3248,8 @@ public:
 	FirmwareReceivers(deluge::midi::GroupRef from, bool* doingMidiThru) : from_{from}, thru_{doingMidiThru} {}
 
 	bool learn(const Arrival& arrival) override {
-		const Message& m = arrival.message;
-		// the channel, or the zone the shim found it in, as learn records note-ons and CCs
-		const int32_t corz = arrival.zone.value_or(m.channel);
-		switch (m.kind) {
-		case Kind::NoteOn:
-			return getCurrentUI()->noteOnReceivedForMidiLearn(from_, corz, m.data1, m.data2);
-		case Kind::ControlChange:
-			return getCurrentUI()->ccReceivedForMidiLearn(from_, corz, m.data1, m.data2);
-		case Kind::ProgramChange:
-			return getCurrentUI()->pcReceivedForMidiLearn(from_, m.channel, m.data1);
-		case Kind::PitchBend:
-			return getCurrentUI()->pitchBendReceivedForMidiLearn(from_, m.channel, m.data1, m.data2);
-		default:
-			return false;
-		}
+		deluge::control::UiReceivers* const ui = deluge::control::ui_receivers();
+		return ui != nullptr && ui->learn(from_, arrival);
 	}
 
 	void expression(const Arrival& arrival) override {
@@ -3355,12 +3271,8 @@ public:
 	}
 
 	void command(GlobalCommand command, Edge edge, const Control& control) override {
-		const auto legacy = static_cast<GlobalMIDICommand>(std::to_underlying(command));
-		if (edge == Edge::Press) {
-			playbackHandler.midiCommandPressed(legacy, control.number);
-		}
-		else {
-			playbackHandler.midiCommandReleased(legacy, control.number);
+		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+			ui->command(command, edge, control);
 		}
 	}
 
@@ -3479,6 +3391,20 @@ private:
 };
 
 } // namespace
+
+namespace deluge::control {
+namespace {
+UiReceivers* installed_ui_receivers = nullptr;
+} // namespace
+
+void set_ui_receivers(UiReceivers* receivers) {
+	installed_ui_receivers = receivers;
+}
+
+UiReceivers* ui_receivers() {
+	return installed_ui_receivers;
+}
+} // namespace deluge::control
 
 void PlaybackHandler::dispatchReceivedMidi(deluge::midi::GroupRef from, const deluge::midi::Message& message,
                                            bool* doingMidiThru) {

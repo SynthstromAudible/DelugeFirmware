@@ -59,6 +59,13 @@ constexpr uint16_t metronomeValueBoundaries[16] = {
     1793, 1709, 1633, 1542, 1490, 1413, 1345, 1282, 1225, 1173, 1125, 1081, 1040, 1002, 967, 934,
 };
 
+/// @brief Where a LOOP or LAYER's overdub is made from, when the UI holds a clip for it.
+struct LoopSource {
+	Clip* held{nullptr};     ///< the session clip held in the song view; none: the current clip
+	int32_t held_index{-1};  ///< its index in the session
+	void (*used)(){nullptr}; ///< called when @ref held is the clip the overdub is made from
+};
+
 class PlaybackHandler {
 public:
 	PlaybackHandler();
@@ -66,6 +73,7 @@ public:
 	void routine();
 
 	void playButtonPressed(int32_t buttonPressLatency);
+	/// @brief Arm or disarm recording. Whether the UI allows it now is the caller's to ask.
 	void recordButtonPressed();
 	void setupPlaybackUsingInternalClock(int32_t buttonPressLatencyForTempolessRecord = 0, bool allowCountIn = true,
 	                                     bool restartingPlayback = false, bool restartingPlaybackAtBeginning = false);
@@ -245,14 +253,19 @@ public:
 	/// @param doingMidiThru Cleared by a receiver that wants the message not passed through (all notes off passes
 	///                      none).
 	void dispatchReceivedMidi(deluge::midi::GroupRef from, const deluge::midi::Message& message, bool* doingMidiThru);
-	/// @brief A global command pressed by received MIDI (deluge::control::dispatch decides when).
-	/// @param command The command.
-	/// @param note    The note or CC that pressed it (TRANSPOSE reads it).
-	void midiCommandPressed(GlobalMIDICommand command, int32_t note);
-	/// @brief A momentary global command (TRANSPOSE, FILL, SHIFT) let go by received MIDI; any other does nothing.
-	/// @param command The command.
-	/// @param note    The note or CC that let it go (TRANSPOSE reads it).
-	void midiCommandReleased(GlobalMIDICommand command, int32_t note);
+	/// @name The engine's half of the global MIDI commands
+	/// The UI's receivers (`control::UiReceivers`) decide whether a command acts, and call these when it does.
+	/// @{
+	/// @brief PLAY by MIDI: start or stop playback with the MIDI key latency.
+	void midiPlay();
+	/// @brief PLAYBACK_RESTART: back to the start, unless the arrangement records.
+	void midiRestart();
+	/// @brief UNDO or REDO: pend it for the slow routine, which runs it when the card is free.
+	/// @param redo Redo rather than undo.
+	void midiRequestReversion(bool redo);
+	/// @brief NEXT_SONG: load the next song, or hold it until the card is free.
+	void midiNextSong();
+	/// @}
 	/// @brief A section's launch pressed by received MIDI: the section is armed (from the arrangement, the session
 	/// first).
 	/// @param target The section.
@@ -261,7 +274,10 @@ public:
 	/// first).
 	/// @param target The clip.
 	void midiMappingPressed(const deluge::project::ClipMuteTarget& target);
-	void loopCommand(OverDubType overdubNature);
+	/// @brief The LOOP or LAYER command, once the UI has let it by.
+	/// @param overdubNature Normal or continuous layering.
+	/// @param source        The clip the UI holds, if any.
+	void loopCommand(OverDubType overdubNature, const LoopSource& source = {});
 	void grabTempoFromClip(Clip* clip);
 	int32_t getTimeLeftInCountIn();
 
@@ -313,8 +329,6 @@ public:
 	void turnTempo(int8_t offset, bool fine, bool song_screen);
 
 	void getTempoStringForOLED(float tempoBPM, etl::istring& buffer);
-
-	void tryLoopCommand(GlobalMIDICommand command);
 
 	float calculateBPMForDisplay();
 

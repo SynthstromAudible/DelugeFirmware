@@ -12,6 +12,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
@@ -1491,9 +1492,9 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		(void)sessionView.padAction(3, 5, 64);
 		(void)sessionView.timerCallback();
 		expect(static_cast<const void*>(sessionClipForLayout())).not_().to_equal(static_cast<const void*>(nullptr));
-		// `PlaybackHandler::loopCommand`: the clip held is the one overdubbed, and its press is used
+		// The LOOP command's run: the clip held is the one overdubbed, and its press is used
 		// (`performActionOnPadRelease = false`), so a quick release does not go into it.
-		playbackHandler.loopCommand(OverDubType::Normal);
+		deluge::gui::ui::run_loop_command(false);
 		(void)sessionView.padAction(3, 5, 0);
 		(void)sessionView.timerCallback();
 		(void)sessionView.timerCallback();

@@ -19,6 +19,7 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
@@ -198,7 +199,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 				if (deluge::recording::isCurrentlyResampling()) {
 					deluge::recording::endRecordingSoon(kInternalButtonPressLatency);
 				}
-				else {
+				else if (deluge::gui::ui::record_toggle_allowed()) {
 					playbackHandler.recordButtonPressed();
 				}
 			}

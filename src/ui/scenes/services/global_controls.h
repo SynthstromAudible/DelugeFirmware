@@ -190,6 +190,7 @@
 ///          (`ui/shell/input_lowering.h`).
 
 #include "base/notify/dirty_set.h"
+#include "project/device_settings.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -404,6 +405,16 @@ public:
 	/// recomputed from the model every tick, which is what an `LedFrame` is.
 	/// @param frame The tick's declarations.
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
+
+	/// @brief A global command pressed or let go by received MIDI, as the panel's button meets the same gates: RECORD
+	///        asks `Transport::record_allowed`, UNDO and REDO `undo_allowed`, LOOP and LAYER `loop_allowed`, TAP
+	///        `midi_tap_allowed`; PLAY, PLAYBACK_RESTART, FILL, TRANSPOSE and NEXT_SONG ask the screen nothing. SHIFT
+	///        is the shell's own SHIFT. Nothing without ports.
+	/// @param command The command.
+	/// @param on Pressed rather than let go; only TRANSPOSE, FILL and SHIFT act on a release.
+	/// @param note The note or CC that pressed it (TRANSPOSE reads it).
+	/// @param now_ms The clock now.
+	void midi_command(project::GlobalCommand command, bool on, int32_t note, uint32_t now_ms);
 
 	/// @brief Latch `Dirty::ClipArming` for the next `tick()`.
 	/// @param dirty The tick's facts.

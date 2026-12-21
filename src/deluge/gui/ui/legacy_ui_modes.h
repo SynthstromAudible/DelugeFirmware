@@ -24,6 +24,22 @@ void set_ui_mode(uint32_t mode);
 /// @return Whether the essential-samples gate is the only mode on and no song swap is under way
 ///         (`currentUIMode == mode`).
 [[nodiscard]] bool loading_gate_is();
+/// @return Whether RECORD may arm or disarm recording now: the UI mode is none, horizontal zoom or scroll, or
+///         auditioning, the root's own hold does not refuse, and no stem export runs (its UI mode closed this gate in
+///         `main`). The RECORD button and a MIDI RECORD command ask it alike.
+[[nodiscard]] bool record_toggle_allowed();
+/// @return Whether TAP TEMPO by MIDI taps now: the current UI is the root, no UI mode is on, and neither a record
+///         count-in nor a stem export runs (each held a UI mode in `main`).
+[[nodiscard]] bool midi_tap_allowed();
+/// @return Whether an undo or redo may run now: `ActionLogger::allowedToDoReversion`, and neither a record count-in nor
+///         a stem export runs (each held a UI mode in `main`, and neither is in the modes a reversion allows).
+[[nodiscard]] bool reversion_allowed();
+/// @return Whether LOOP or LAYER may act now: a reversion may, or a record count-in runs.
+[[nodiscard]] bool loop_allowed();
+/// @brief Run a LOOP or LAYER command: the overdub is made from the session clip the song view holds, when it is the
+///        root and holds one, and that hold's release then enters nothing; otherwise from the current clip.
+/// @param layering Continuous layering rather than a normal loop.
+void run_loop_command(bool layering);
 /// @brief A held SAVE or LOAD used up: no mode left on, and the held button's LED off.
 void end_save_load_hold();
 /// @brief A held SAVE used up: no mode left on, and SAVE's LED off.

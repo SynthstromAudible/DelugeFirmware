@@ -1,6 +1,6 @@
 #include "ui/scenes/bind/ports/transport.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/transport.h"
-#include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
@@ -37,7 +37,10 @@ public:
 		return TransportRecording::OFF;
 	}
 	[[nodiscard]] bool metronome_on() const override { return playbackHandler.metronomeOn; }
-	[[nodiscard]] bool undo_allowed() const override { return actionLogger.allowedToDoReversion(); }
+	[[nodiscard]] bool undo_allowed() const override { return deluge::gui::ui::reversion_allowed(); }
+	[[nodiscard]] bool record_allowed() const override { return deluge::gui::ui::record_toggle_allowed(); }
+	[[nodiscard]] bool midi_tap_allowed() const override { return deluge::gui::ui::midi_tap_allowed(); }
+	[[nodiscard]] bool loop_allowed() const override { return deluge::gui::ui::loop_allowed(); }
 	[[nodiscard]] bool overdubs_pending() const override {
 		return currentSong != nullptr && currentSong->hasAnyPendingNextOverdubs();
 	}
