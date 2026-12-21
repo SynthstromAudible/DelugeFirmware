@@ -392,9 +392,10 @@ struct FakeMidiDevices final : MidiDevices {
 struct RecordingSongActions final : SongActions {
 	std::vector<music::ScaleChoice> scales; ///< every select_scale, in order
 	int drum_stem_exports = 0;              ///< every start_drum_stem_export
+	int stem_exports = 0;                   ///< every start_stem_export
 	void clear_song() override {}
 	void cancel_stem_export() override {}
-	void start_stem_export() override {}
+	void start_stem_export() override { ++stem_exports; }
 	void start_drum_stem_export() override { ++drum_stem_exports; }
 	std::expected<void, Refusal> enter_midi_learn() override { return {}; }
 	void exit_midi_learn() override {}

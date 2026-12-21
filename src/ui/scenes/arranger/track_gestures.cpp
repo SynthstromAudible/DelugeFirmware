@@ -273,6 +273,8 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 			}
 			else if (ports_ != nullptr && ports_->song_actions != nullptr) {
 				ports_->song_actions->start_stem_export();
+				// The export took the SAVE hold, as the drum export does: the arranger takes the release from here.
+				controls_->end_save_hold();
 				return handled();
 			}
 		}
