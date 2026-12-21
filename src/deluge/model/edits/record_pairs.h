@@ -63,6 +63,8 @@ public:
 	void fold(project::CapturedVersions newer, ::Song& song);
 	/// @return The pairs it holds.
 	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
+	/// @brief Adds to @p into each sample file its apply binds: an audio clip's that its record goes back to.
+	void files_needed(std::vector<std::string>& into) const;
 	/// @return The run its pairs are of (StepOpening::run), or none.
 	[[nodiscard]] const std::optional<RunKey>& run() const noexcept { return run_; }
 	/// @brief Names the run its pairs are of.
@@ -72,6 +74,10 @@ public:
 	[[nodiscard]] bool leads_step() const noexcept override { return leads_; }
 
 private:
+	/// @brief Drops the pairs of drums the step itself made (no version before it) that it has detached since, and
+	///        that no track version of the step names: a scroll's drums past, which neither undo nor redo comes back
+	///        to. The step stops holding them, and their records go with them.
+	void drop_passed_drums(const ::Song& song);
 	/// @brief Holds in @p song's hibernation each kit row a version names of a track whose kit the step changed, and
 	///        releases the rows it held before.
 	void hold_rows(::Song& song);

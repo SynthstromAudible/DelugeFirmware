@@ -130,11 +130,11 @@ public:
 	/// @param address The clip's address.
 	void removeDocClip(const ClipAddress& address);
 
-	/// @brief An AudioClip's DOM-owned DocAudioClip, created if absent (bound as the clip's `docAudioClip_` in the
-	/// AudioClip constructor). A separate store from DocClip.
+	/// @brief A write of an AudioClip's versioned DocAudioClip, made if absent (the AudioClip reads and writes it
+	/// through doc() and docWrite()). A separate store from DocClip.
 	/// @param address The clip's address.
 	/// @return The clip's DocAudioClip.
-	DocAudioClip& getOrCreateDocAudioClip(const ClipAddress& address);
+	RecordWriter<DocAudioClip> getOrCreateDocAudioClip(const ClipAddress& address);
 	/// @brief Drop an AudioClip's descriptor record on destruction.
 	/// @param address The clip's address.
 	void removeDocAudioClip(const ClipAddress& address);

@@ -52,21 +52,30 @@ public:
 	/// @return The step the preview's edits open, or join while it is the newest: with none to open, the history
 	///         breaks, as a track gesture's does.
 	[[nodiscard]] StepOpening step() const noexcept;
+	/// @return The step of the preview open now, for work it runs that holds no scope of its own (a folder import);
+	///         none with none open.
+	[[nodiscard]] static std::optional<StepOpening> open_step() noexcept;
 	/// @return The run the preview's step holds.
 	[[nodiscard]] RunKey run() const noexcept { return RunKey{.key = MergeKey::Preview, .scope = serial_}; }
 	/// @return Whether the history's newest step is the preview's: something landed, and nothing came after it.
 	[[nodiscard]] bool landed() const;
 	/// @brief [interaction] The selection stands: what landed is one step, which ends the redo history; with nothing
-	///        landed the redo history comes back. Closes the preview; nothing when it is not open.
+	///        landed the redo history comes back. Closes the preview, and the drums it kept whole settle; nothing when
+	///        it is not open.
 	void commit();
 	/// @brief [interaction] Nothing was chosen: the steps the preview opened are undone when they are all the history
-	///        holds since it opened, their redo dropped, and the set-aside redo history comes back. Closes the preview.
+	///        holds since it opened, their redo dropped, and the set-aside redo history comes back. Closes the preview,
+	///        and the drums it kept whole settle.
 	/// @return Restored, Stands when another gesture's step came among them or an undo was refused (they stand as
 	///         steps, and the redo history goes, as after any new step), or PutBack when a history wipe let go of the
 	///         preview: what it landed after the wipe is undone, what it landed before is the opener's to put back.
 	PreviewCancel cancel();
 
 private:
+	/// @brief The cancel's undo of what the preview landed, its scope already closed.
+	PreviewCancel cancel_steps();
+	/// @brief [interaction] Settles the drums the song keeps whole while a preview is open (settle_kept_drums).
+	static void settle();
 	/// @brief Undoes the preview's steps newer than @p anchor, newest first.
 	/// @return False, with nothing undone, when one of them is another gesture's or its undo is refused.
 	bool undo_own_steps(uint32_t anchor) const;

@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "model/clip/clip_array.h"
+#include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_tree.h"
 #include "project/lane_write_scope.h"
@@ -28,10 +29,11 @@
 #include "model/project_bridge/topology_bridge.h"
 
 #include "memory/general_memory_allocator.h"
+#include "model/action/action_logger.h"
+#include "model/action/rebuilt_drum_loads.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
-#include "model/drum/midi_drum.h"
 #include "model/instrument/drum_build.h"
 #include "model/instrument/kit.h"
 #include "model/model_log.h"
@@ -42,6 +44,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
+#include "project/parts.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -165,6 +168,7 @@ void DrumHibernation::let_go_all(::Song& song) {
 	while (!drums_.empty()) {
 		let_go(song, drums_.back().first);
 	}
+	retired_.clear(); // their records go with the song
 }
 
 void DrumHibernation::hold(std::span<const project::KitRowId> ids) {
@@ -186,7 +190,56 @@ void DrumHibernation::release(::Song& song, project::KitRowId id) {
 		return;
 	}
 	holds_.erase(at);
-	let_go(song, id);
+	if (holds(id)) {
+		let_go(song, id);
+	}
+	else if (const auto retired = std::ranges::find(retired_, id); retired != retired_.end()) {
+		retired_.erase(retired);
+		forget_records(song, id);
+	}
+}
+
+void DrumHibernation::settle(::Song& song) {
+	while (!drums_.empty()) {
+		const project::KitRowId id = drums_.back().first;
+		if (!held(id)) {
+			let_go(song, id);
+			continue;
+		}
+		const bool listed = std::ranges::contains(retired_, id);
+		if (!listed) {
+			retired_.reserve(retired_.size() + 1); // the one allocation, before the drum goes: past it, nothing throws
+		}
+		retire(take(id));
+		if (!listed) {
+			retired_.push_back(id);
+		}
+	}
+}
+
+void DrumHibernation::rebuilt(project::KitRowId id) {
+	std::erase(retired_, id);
+}
+
+void DrumHibernation::retire(Drum* drum) {
+	deluge::bridge::drop_held_params(drum);
+	if (drum->doc() != nullptr) {
+		if (drum->type == DrumType::SOUND) {
+			static_cast<SoundDrum*>(drum)->releaseSlot(); // its record stays as it is, for the step that holds its row
+		}
+		drum->unbindModel();
+	}
+	destroy_drum(drum);
+}
+
+void DrumHibernation::forget_records(::Song& song, project::KitRowId id) {
+	// No step holds them, whichever is open
+	const deluge::project::LaneWriteScope lifetime{deluge::project::LaneWrite::Load};
+	bridge::release_owner_lanes(song, project::OwnerId::drum(std::to_underlying(id)));
+	if (song.project.drum_structure.find(std::to_underlying(id)) != nullptr) {
+		song.project.drum_structure.remove(std::to_underlying(id));
+		deluge::bridge::forgetDrumMappings(song, std::to_underlying(id));
+	}
 }
 
 void DrumHibernation::let_go_unheld(::Song& song) {
@@ -201,20 +254,19 @@ void DrumHibernation::let_go_unheld(::Song& song) {
 	}
 }
 
-std::size_t DrumHibernation::memory_bytes(project::KitRowId id) const noexcept {
-	const auto at = std::ranges::find(drums_, id, &std::pair<project::KitRowId, Drum*>::first);
-	if (at == drums_.end()) {
+std::size_t DrumHibernation::record_bytes(const ::Song& song, project::KitRowId id) const noexcept {
+	if (!holds(id) && !std::ranges::contains(retired_, id)) {
 		return 0;
 	}
-	switch (at->second->type) {
-	case DrumType::SOUND:
-		return sizeof(SoundDrum);
-	case DrumType::MIDI:
-		return sizeof(MIDIDrum);
-	case DrumType::GATE:
-		return sizeof(GateDrum);
+	const project::DocDrum* record = song.project.drum_structure.find(std::to_underlying(id));
+	std::size_t bytes = record != nullptr ? sizeof(*record) + record->heap_bytes() : 0;
+	// Its param managers, each clip's and its own, stay with it
+	for (const auto& [key, manager] : song.project.backed_params.by_owner) {
+		if (key.owner == project::OwnerId::drum(std::to_underlying(id))) {
+			bytes += project::record_bytes(manager);
+		}
 	}
-	return 0;
+	return bytes;
 }
 
 std::optional<project::TrackId> seed_kit_rows(::Song& song, const ::Kit& kit) {
@@ -327,6 +379,7 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 		else if (const std::expected<Drum*, Error> built = build_drum(song, kit, row.id); built) {
 			drum = *built;
 			built_any = true;
+			song.live.drum_hibernation.rebuilt(row.id);
 		}
 		else {
 			// The row plays no drum; the next record write tries again
@@ -340,9 +393,16 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 	}
 	kit.relink_drums(next, song);
 	relink_rows(song, kit, next);
-	// A drum built while the song plays loads its samples now; a load's drums load with the song's
+	// A drum built while the song plays loads its samples now; a load's drums load with the song's. One an undo or redo
+	// rebuilt binds what is in memory and reads the rest in after it: the reversion never waits on the card
 	if (built_any && &song == currentSong) {
-		kit.loadAllAudioFiles(true);
+		if (actionLogger.reverting()) {
+			kit.loadAllAudioFiles(false);
+			rebuiltDrumLoads.note(kit);
+		}
+		else {
+			kit.loadAllAudioFiles(true);
+		}
 	}
 	kit.resolve_selected_drum();
 }

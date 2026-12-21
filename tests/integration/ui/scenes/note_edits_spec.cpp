@@ -32,6 +32,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
+#include "project/lane_write_scope.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
@@ -611,6 +612,8 @@ describe note_edits("the note Edits and their inverses", ${
 		const uint32_t length = f.clip->loopLength();
 		f.clip->sampleHolder.endPos = 1000;
 		Context ctx{*f.song, f.song->project};
+		// Applied bare, with no step to hold the clip's record: the spec's own writes
+		const deluge::project::LaneWriteScope bare{deluge::project::LaneWrite::Fresh};
 		deluge::edits::SetAudioClipLength shorter{
 		    deluge::project::ClipAddress{f.clip->id()}, length / 2,
 		    deluge::edits::AudioMarker{.which = deluge::edits::AudioMarker::Which::END, .pos = 500}};

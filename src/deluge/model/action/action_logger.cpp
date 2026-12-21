@@ -38,6 +38,7 @@
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/consequence/consequence_tempo_change.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/kit.h"
 #include "model/model_log.h"
 #include "model/model_stack.h"
@@ -118,9 +119,12 @@ bool ActionLogger::may_open_step(ActionType type, bool from_menu) const {
 	// Exception for the scale list, whose change of scale moves the clips' notes
 	// Exception for a menu's Edit, made with the menu up: undoable as any Edit is
 	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
+	// Exception for a browser's preview (a preset or definition browser over its view): what it lands is its step, and
+	// only that kind of step opens under it
+	const bool previews_step = preview_open() && type == preview_type();
 	if ((getCurrentUI() != getRootUI()) && type != ActionType::RECORD && !from_menu
 	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
-	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()) {
+	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen() && !previews_step) {
 		return false;
 	}
 	// Recording the arrangement records no undo
@@ -437,6 +441,9 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 			const bool outer = std::exchange(reverting_, true);
 			revertAction(toRevert, updateVisually, doNavigation, time);
 			reverting_ = outer;
+		}
+		if (currentSong != nullptr) {
+			deluge::edits::settle_kept_drums(*currentSong); // the step that went across holds its rows now
 		}
 		revertGeneration_++;
 
@@ -1132,11 +1139,12 @@ void ActionLogger::free_redo_steps(Action* list) noexcept {
 	}
 }
 
-void ActionLogger::open_preview(uint32_t serial) noexcept {
+void ActionLogger::open_preview(uint32_t serial, ActionType type) noexcept {
 	if (preview_open()) {
 		close_preview();
 	}
 	preview_serial_ = serial;
+	preview_type_ = type;
 	preview_anchor_ = newest_serial();
 	redo_aside_ = std::exchange(firstAction[AFTER], nullptr);
 }

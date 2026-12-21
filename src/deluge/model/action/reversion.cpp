@@ -20,7 +20,11 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/rebuilt_drum_loads.h"
 #include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
+#include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/latest_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
@@ -49,14 +53,15 @@ bool Reversion::request(Direction direction) {
 
 void Reversion::routine() {
 	while (step()) {}
-	if (phase_ != Phase::Samples) {
-		return;
+	// The drums a reversion rebuilt read their samples in after it, on this job, without holding the next one up
+	uint64_t next = rebuiltDrumLoads.routine();
+	if (phase_ == Phase::Samples) {
+		next = std::min(next, load_.nextTickUs());
 	}
-	const uint64_t next = load_.nextTickUs();
 	if (next == 0) {
 		deluge::runtime::appLoop.request(jobId);
 	}
-	else {
+	else if (next != deluge::runtime::kNever) {
 		deluge::runtime::appLoop.requestAt(jobId, next);
 	}
 }
@@ -84,6 +89,12 @@ bool Reversion::stepCollect() {
 		     consequence = consequence->next) {
 			if (const std::string* path = consequence->filePathNeededForRevert(); path != nullptr && !path->empty()) {
 				wanted_.push_back(*path);
+			}
+			if (consequence->type == Consequence::CONSEQUENCE_EDIT) {
+				const deluge::edits::ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(consequence)->inverse();
+				if (inverse != nullptr && inverse->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS) {
+					static_cast<const deluge::edits::RecordPairs*>(inverse)->files_needed(wanted_);
+				}
 			}
 		}
 	}

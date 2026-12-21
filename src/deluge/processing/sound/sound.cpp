@@ -2774,6 +2774,18 @@ void Sound::unbindSlot() {
 	applyRouting();
 }
 
+void Sound::releaseSlot() {
+	if (slotModel_ == nullptr) {
+		return;
+	}
+	slotModel_ = nullptr;
+	ownedState_ = {};
+	ownedRouting_ = {};
+	bindEffects();
+	deriveConfig();
+	applyRouting();
+}
+
 bool Sound::followSlot() {
 	if (slotModel_ == nullptr) {
 		return false;

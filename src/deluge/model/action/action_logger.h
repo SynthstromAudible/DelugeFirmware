@@ -76,7 +76,8 @@ public:
 
 	/// @brief [interaction] A preview (edits::PreviewScope) numbered @p serial opens: the redo history is set aside
 	///        until it closes, and undo and redo are refused meanwhile. One already open is closed first, as committed.
-	void open_preview(uint32_t serial) noexcept;
+	///        Its steps are of @p type.
+	void open_preview(uint32_t serial, ActionType type) noexcept;
 	/// @brief [interaction] The open preview closes. The set-aside redo history comes back when the undo history
 	///        holds no step opened since the preview did (a cancel took its own back, a failed load dropped its own);
 	///        else it goes, as after any new step.
@@ -85,6 +86,8 @@ public:
 	[[nodiscard]] uint32_t preview_serial() const noexcept { return preview_serial_; }
 	/// @return Whether a preview is open.
 	[[nodiscard]] bool preview_open() const noexcept { return preview_serial_ != 0; }
+	/// @return The type of the open preview's steps.
+	[[nodiscard]] ActionType preview_type() const noexcept { return preview_type_; }
 	/// @return The newest step's serial when the open preview opened: its own steps have larger ones.
 	[[nodiscard]] uint32_t preview_anchor() const noexcept { return preview_anchor_; }
 	/// @brief [interaction] Drops the newest undo step if it holds no record: one opened for an edit that failed.
@@ -174,6 +177,7 @@ private:
 	uint32_t last_serial_{0};                    ///< The serial open_step() gave its latest step.
 	uint32_t preview_serial_{0};                 ///< The open preview's serial, or 0.
 	uint32_t preview_anchor_{0};                 ///< newest_serial() when the open preview opened.
+	ActionType preview_type_{};                  ///< The open preview's steps' type.
 	Action* redo_aside_{nullptr};                ///< The redo history the open preview set aside.
 	bool folding_{false};                        ///< Writes no gesture made are running (open_fold()).
 	uint32_t fold_anchor_{0};                    ///< newest_serial() when they began.

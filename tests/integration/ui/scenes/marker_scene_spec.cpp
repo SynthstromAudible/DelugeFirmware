@@ -329,7 +329,10 @@ struct FakeMarkerRig {
 		    {deluge::synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
 			                            .file_path = "SAMPLES/a.wav",
 			                            .zone = {.start = 0, .end = 1000}}}));
-		fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip).end_pos = 1000;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip)->end_pos = 1000;
+		}
 		fakes.host.waveforms.waveforms.push_back({.at = kRange, .info = kInfo});
 		bind::WaveformInfo clip = kInfo;
 		clip.identity = 2; // another file than the range's
@@ -1784,7 +1787,10 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.waveforms = &long_file;
 		bind::test::RecordingClipWrites clip_writes;
 		constexpr int64_t kZoom = int64_t{1} << 20;
-		r.f.clip->setSampleStartPos((uint64_t{1} << 31) - kZoom + 9); // column 2047 at a scroll of 9
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			r.f.clip->setSampleStartPos((uint64_t{1} << 31) - kZoom + 9); // column 2047 at a scroll of 9
+		}
 		services::view_state().forget_unless(r.f.song->project.identity());
 		services::view_state().set_sample_view(
 		    {.kind = services::ViewKey::Kind::AUDIO_CLIP, .id = deluge::project::ClipAddress{r.f.clip->id()}.clip_id},

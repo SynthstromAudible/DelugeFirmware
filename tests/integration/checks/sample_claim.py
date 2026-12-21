@@ -9,6 +9,13 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
     SC-SELECT  per leg: the item the browser was brought to, which must be the leg's.
     SC-SYNTH   the synth claim: the file bound, the oscillator type, the repeat mode and the transpose, and the
                browser closed once its claim landed.
+    SC-AUDIOCLIP-UNDO
+               the audio clip's claim is one undo step after an older one, which stays; its undo gives back the sample
+               the clip had (the record a save writes, and the clip's holder) and its length, and its redo the new.
+    CLAIM-UNDO the kit and multisample imports: one undo step each since the browser opened, whose undo gives the
+               kit's drums and rows, or the synth's oscillator and ranges, back as they were, and whose redo the import.
+    SC-SYNTH-STEP
+               the Select's claim is one undo step after an older one, which stays.
     SC-WAVETABLE
                the synth context menu's WaveTable claim of a single-cycle file: bound, as a wavetable oscillator.
     SC-FALLBACK
@@ -40,6 +47,12 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
                alone, the claim finished.
     SC-TIER    per leg: no sample was read from the card on the interaction tier.
     SC-KIT     the kit drum claim: the file bound, the repeat mode, the drum's name and its side-chain send.
+    SC-KIT-UNDO
+               that drum's row removed in one step and undone: while the step names the row, the history leases
+               none of its sample (it holds the drum's records, not the drum); with the sample then out of memory,
+               the undo reads nothing from the card and rebuilds the drum, owing the sample a load after it.
+    SC-KIT-UNDO-LOAD
+               the ticks after that undo: the rebuilt drum's sample is read in, and leased.
     SC-AUDIOCLIP
                the audio clip claim: the file bound, and the clip's loop length and attack.
     SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL, SC-SHELL-SLICE-WAVETABLE
