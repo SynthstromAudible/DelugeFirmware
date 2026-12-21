@@ -309,9 +309,6 @@ private:
 	/// @param drums The drums, each with `kit` this kit.
 	/// @param song  The song the kit is part of.
 	void relink_drums(std::span<Drum* const> drums, const Song& song);
-	/// @brief Destroy @p drum, pruned by a save from a kit no song's records hold: its backups and stores go, a sound
-	///        through the retire list.
-	void discard_pruned_drum(Song& song, Drum* drum);
 	friend void deluge::model::reconcile_kit(::Song& song, ::Kit& kit);
 	friend void deluge::model::release_kit_rows(::Song& song, ::Kit& kit);
 	friend deluge::project::Kit* deluge::model::kit_record(::Song& song, const ::Kit& kit);

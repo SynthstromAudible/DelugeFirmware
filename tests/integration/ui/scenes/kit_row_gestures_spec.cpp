@@ -23,6 +23,7 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
+#include "integration/scenarios/drivers/driver.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -40,6 +41,7 @@
 #include "model/song/song.h"
 #include "project/lane_write_scope.h"
 #include "project/version_capture.h"
+#include "support/golden_update.h"
 
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
@@ -53,6 +55,7 @@
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <initializer_list>
 #include <iterator>
 #include <limits>
@@ -178,6 +181,32 @@ project::KitRowId add_gate_row() {
 bool hibernated(project::KitRowId id) {
 	return currentSong->live.drum_hibernation.holds(id);
 }
+
+/// @return The current kit's record's rows, by drum id, in order.
+std::vector<uint32_t> record_rows() {
+	std::vector<uint32_t> ids;
+	for (const project::KitRow& row : kit().rows_view().rows) {
+		ids.push_back(std::to_underlying(row.id));
+	}
+	return ids;
+}
+
+/// @return The current song as a song save writes it.
+std::string saved_song() {
+	static std::array<char, 1 << 20> buffer{};
+	const long length = deluge::scenarios::driver::saveSongCapture(*currentSong, buffer.data(), buffer.size());
+	return length > 0 ? std::string{buffer.data(), static_cast<std::size_t>(length)} : std::string{};
+}
+
+/// @return The text of @p path, or empty when it cannot be read.
+std::string file_text(const std::filesystem::path& path) {
+	std::ifstream in{path, std::ios::binary};
+	return std::string{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+}
+
+/// The song the save cases write, as next's save wrote it: re-recorded with `./dbt test --update ui-scenes-spec`.
+const std::filesystem::path kPrunedKitSave =
+    std::filesystem::path{DELUGE_REPO_ROOT} / "tests/golden/ui/scenes/kit_save/pruned_kit_song.json";
 
 /// @brief Redo the newest undone step.
 void redo() {
@@ -513,6 +542,43 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 
 		undo();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+	});
+
+	it("a song save leaves the song unchanged: the history, the kit's rows and a drum no row plays", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		const int32_t steps = ne::undo_steps();
+		const std::vector<uint32_t> record = record_rows();
+		const int64_t drums = kit_drums();
+		expect(saved_song().empty()).to_be_false();
+		expect(ne::undo_steps()).to_equal(steps);
+		expect(record_rows()).to_equal(record);
+		expect(kit_drums()).to_equal(drums);
+	});
+
+	it("saves the file next's save wrote, a drum no row plays left out", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		const std::string text = saved_song();
+		if (deluge::test::golden::updating()) {
+			(void)deluge::test::golden::write_if_changed(kPrunedKitSave, text);
+		}
+		expect(text).to_equal(file_text(kPrunedKitSave));
+	});
+
+	it("a row deleted, the song saved and the delete undone, plays its drum, and the next save names it", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		const std::string pruned = saved_song();
+		undo();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+		expect(kit().drum(project::KitRowId{3})).not_().to_be_null();
+		const std::string kept = saved_song();
+		expect(pruned.find("\"drumId\": 3")).to_equal(std::string::npos);
+		expect(kept.find("\"drumId\": 3")).not_().to_equal(std::string::npos);
 	});
 
 	it("deletes a row in one step, its drum kept in the kit and no drum selected", _ {
