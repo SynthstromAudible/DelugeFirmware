@@ -13,6 +13,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/edits/preview_scope.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/track_edits.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
@@ -97,6 +98,12 @@ public:
 	/// @brief Swap @p newInstrument in for the visit's instrument, in one pass, as @p decision says.
 	Error swapInstrument(const InstrumentLoadRequest& request, const InstrumentLoadDecision& decision,
 	                     Instrument* newInstrument);
+	/// @brief [interaction] Opens the visit's preview ahead of begin(), which then keeps it: for a gesture whose edit
+	/// is
+	///        the visit's first (a kit row made for the browser's sound), so the edit is in the visit's step.
+	void open_visit();
+	/// @return The step the visit's edits open, or join while it is the newest.
+	[[nodiscard]] deluge::edits::StepOpening visit_step() const noexcept { return preview_.step(); }
 	/// @brief Replace the kit row's drum with @p newDrum, an edit in the visit's step: every row of the kit's clips on
 	///        the replaced kit row follows it, and the replaced drum hibernates until the visit closes.
 	/// @return Error::NONE, FILE_CORRUPTED when the new drum has no param manager, or the edit's error.
@@ -136,6 +143,7 @@ private:
 	bool changedInstrumentForClip_{};
 	bool replacedWholeInstrument_{};
 	bool swappedKitRow_{};                            ///< The visit put a new drum on its kit row.
+	bool visitOpened_{};                              ///< open_visit() opened the preview for the next begin().
 	deluge::edits::PreviewScope preview_;             ///< The visit's preview (begin()).
 	std::optional<deluge::project::TrackId> track_{}; ///< The track the visit started on, while it had one.
 };

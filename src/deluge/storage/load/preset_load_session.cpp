@@ -88,11 +88,18 @@ void PresetLoadSession::begin() {
 	changedInstrumentForClip_ = false;
 	replacedWholeInstrument_ = false;
 	swappedKitRow_ = false;
-	preview_.open(deluge::edits::kTrackStep.type);
+	if (!std::exchange(visitOpened_, false)) {
+		preview_.open(deluge::edits::kTrackStep.type); // a visit of its own, any other's committed
+	}
 	track_ = instrumentToReplace_->id().transform([](uint32_t id) { return deluge::project::TrackId{id}; });
 	if (clip_ != nullptr) {
 		clip_->backupPresetSlot();
 	}
+}
+
+void PresetLoadSession::open_visit() {
+	preview_.open(deluge::edits::kTrackStep.type);
+	visitOpened_ = true;
 }
 
 PresetOpening PresetLoadSession::opening(OutputType type) const {
@@ -163,6 +170,7 @@ bool PresetLoadSession::changeToCv(bool clip_screen) {
 }
 
 void PresetLoadSession::revert() {
+	visitOpened_ = false;
 	if (!changedInstrumentForClip_ && !replacedWholeInstrument_ && !swappedKitRow_) {
 		(void)preview_.cancel(); // nothing landed: the history as the visit found it
 		return;
@@ -304,6 +312,7 @@ bool PresetLoadSession::cancelVisit() {
 }
 
 void PresetLoadSession::commit() {
+	visitOpened_ = false;
 	preview_.commit();
 }
 

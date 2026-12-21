@@ -4,6 +4,7 @@
 ///        and the undo gives the row its old sound back, rebuilt from its records.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/lister.h"
 #include "gui/ui/shell_host/preset_load_port.h"
 #include "gui/ui/ui.h"
@@ -26,10 +27,12 @@
 #include "processing/sound/sound_drum.h"
 #include "project/doc_drum.h"
 #include "project/drum_type.h"
+#include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "storage/load/instrument_load.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 
@@ -123,6 +126,19 @@ struct RowVisit {
 		port.show_listing(&listing);
 	}
 
+	/// @brief The browser's listing of SYNTHS, for a visit the clip view's port opened.
+	void list() {
+		bind::Lister& lister = deluge::gui::shell_host::lister();
+		lister.request(bind::ListingSpec{.path = "SYNTHS", .song_instruments = bind::SongInstruments::NONE});
+		listing = lister.poll() == bind::ListerPoll::Landed ? lister.take() : bind::FolderListing{};
+	}
+
+	/// @return The clip's address, for the clip view's port.
+	[[nodiscard]] project::ClipAddress clip_address() const { return {.clip_id = song.clip->id()}; }
+
+	/// @return How many rows the clip has.
+	[[nodiscard]] int64_t clip_rows() const { return std::ranges::distance(song.clip->noteRows); }
+
 	/// @return The target of the listed entry @p name (without its extension).
 	[[nodiscard]] static bind::LoadTarget at(std::string_view name) {
 		bind::LoadTarget target{.name = std::string{name}, .dir = "SYNTHS"};
@@ -151,6 +167,13 @@ struct RowVisit {
 		run_out();
 		(void)port.take_outcome();
 		port.end();
+		to_clip_view();
+	}
+
+	/// @brief The browser, when the clip view's port opened it, closes onto the clip view, where a step undoes.
+	static void to_clip_view() {
+		nullifyUIs();
+		setRootUILowLevel(&instrumentClipRootView());
 	}
 
 	/// @brief The visit is cancelled, the browser on @p name.
@@ -283,6 +306,53 @@ describe kit_row_sound("a kit row's sound", ${
 		const uint32_t now = visit.drum_id();
 		expect(now).not_().to_equal(0U);
 		expect(visit.kit().drumWithId(now)).not_().to_be_null();
+	});
+
+	it("a new row for a sound keeps the history, and a cancel takes the row away", _ {
+		RowVisit visit;
+		currentSong->setCurrentClip(visit.song.clip);
+		expect(visit.other_step()).to_equal(Error::NONE);
+		const Action* const newest = actionLogger.firstAction[BEFORE];
+		const int32_t steps = undo_steps();
+		const int64_t rows = visit.clip_rows();
+		const auto made = deluge::gui::shell_host::clip_edits().create_drum_row(visit.clip_address(), bind::KitRowEnd::Highest, project::DrumType::SOUND);
+		expect(made.value_or(std::nullopt).has_value()).to_be_true();
+		expect(visit.clip_rows()).to_equal(rows + 1);
+		visit.list();
+		visit.revert("SYNT001");
+		expect(visit.clip_rows()).to_equal(rows);
+		expect(undo_steps()).to_equal(steps);
+		expect(actionLogger.firstAction[BEFORE]).to_equal(newest);
+	});
+
+	it("a new row's chosen sound is one step with its row", _ {
+		RowVisit visit;
+		currentSong->setCurrentClip(visit.song.clip);
+		const int32_t steps = undo_steps();
+		const int64_t rows = visit.clip_rows();
+		(void)deluge::gui::shell_host::clip_edits().create_drum_row(visit.clip_address(), bind::KitRowEnd::Highest, project::DrumType::SOUND);
+		visit.list();
+		visit.land("SYNT001");
+		visit.commit("SYNT001");
+		expect(visit.clip_rows()).to_equal(rows + 1);
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(undo()).to_be_true();
+		expect(visit.clip_rows()).to_equal(rows);
+	});
+
+	it("a row's new sound keeps older steps", _ {
+		RowVisit visit;
+		currentSong->setCurrentClip(visit.song.clip);
+		expect(visit.other_step()).to_equal(Error::NONE);
+		const project::NoteRowAddress at{.clip = project::ClipId{visit.song.clip->id()}, .row = visit.row};
+		expect(deluge::gui::shell_host::clip_edits().create_drum(at, project::DrumType::SOUND).value_or(false)).to_be_true();
+		visit.list();
+		visit.land("SYNT001");
+		visit.commit("SYNT001");
+		expect(visit.drum_id()).not_().to_equal(visit.old_id);
+		expect(undo()).to_be_true(); // the visit
+		expect(visit.drum_id()).to_equal(visit.old_id);
+		expect(undo()).to_be_true(); // the gate row
 	});
 });
 // clang-format on
