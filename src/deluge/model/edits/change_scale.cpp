@@ -57,6 +57,12 @@ bool ChangeScale::absorb(ReversibleEdit& newer) {
 	return later != nullptr && mine != nullptr && mine->absorb(std::move(*later));
 }
 
+void ChangeScale::revert_early(::Song& song) const {
+	if (const auto* snapshot = std::get_if<ScaleSnapshot>(&what_)) {
+		snapshot->put_back_mode(song);
+	}
+}
+
 std::size_t ChangeScale::memory_bytes() const noexcept {
 	const auto* snapshot = std::get_if<ScaleSnapshot>(&what_);
 	return sizeof(*this) + (snapshot != nullptr ? snapshot->memory_bytes() : 0);

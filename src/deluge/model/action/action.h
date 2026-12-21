@@ -62,6 +62,9 @@ public:
 	///        other records, recorded after them (a recording's start, recorded at the commit after its notes).
 	void add_consequence_oldest(ConsequenceRecord record);
 	Error revert(TimeType time, ModelStack* modelStack);
+	/// @brief Each record's Consequence::revert_early, newest first: an undo's state before the step, as far as the
+	///        views draw it, ahead of the records.
+	void revert_early(Song& song) const;
 	/// @brief What reverting this step would refuse with in @p song: the first record's refusal, each judged by the
 	/// baselines the whole step leaves, or Error::NONE.
 	[[nodiscard]] Error revert_refusal(Song& song) const;

@@ -295,6 +295,10 @@ std::expected<std::optional<ScaleSnapshot>, Error> ScaleSnapshot::record(Context
 	return std::optional<ScaleSnapshot>{ScaleSnapshot{std::move(held)}};
 }
 
+void ScaleSnapshot::put_back_mode(::Song& song) const {
+	song.project.scale.key.mode = held_->key.mode;
+}
+
 std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 	::Song& song = ctx.song;
 	std::unique_ptr<Held> inverse;

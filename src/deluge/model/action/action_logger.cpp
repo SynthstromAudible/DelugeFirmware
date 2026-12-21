@@ -423,6 +423,10 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 	                                     .navigate = doNavigation,
 	                                     .update_visually = updateVisually};
 	::Clip* step_clip = nullptr;
+	if (doNavigation && time == BEFORE) {
+		// The scale mode the step opened in, which the views lay a clip's rows out by as they navigate
+		action->revert_early(*currentSong);
+	}
 	if (views_ != nullptr) {
 		views_->reverting(note);
 	}

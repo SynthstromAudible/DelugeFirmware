@@ -110,6 +110,9 @@ public:
 
 	/// @return The bytes this Edit holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
+	/// @brief Puts back, ahead of an undo's records, what of the state this inverse restores the views draw on the way
+	///        to the step (Consequence::revert_early). Nothing by default.
+	virtual void revert_early(::Song& /*song*/) const {}
 
 	/// @return The key shared by edits that merge into one undo step, or nullopt for an edit that never merges.
 	[[nodiscard]] virtual std::optional<MergeKey> merge_key() const noexcept { return std::nullopt; }

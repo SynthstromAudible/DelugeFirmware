@@ -48,6 +48,9 @@ public:
 
 	virtual void prepareForDestruction(int32_t whichQueueActionIn, Song* song) {}
 	virtual Error revert(TimeType time, ModelStack* modelStack) = 0;
+	/// @brief Puts back, ahead of an undo's records, what of the state before the step the views draw on the way to it:
+	///        an undo's navigation starts its transition before the records revert. Nothing by default.
+	virtual void revert_early(Song& /*song*/) const {}
 	/// @brief What revert() would refuse with in @p song as it stands, changing nothing; Error::NONE where it goes
 	/// ahead. A step any of whose records refuses is not undone (or redone), and stays where it is.
 	/// @param step_end    The baselines the whole step leaves (ReversibleEdit::end_baselines); null judges by @p

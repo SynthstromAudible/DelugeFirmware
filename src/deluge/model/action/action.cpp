@@ -111,6 +111,12 @@ void Action::deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool 
 	}
 }
 
+void Action::revert_early(Song& song) const {
+	for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
+		c->revert_early(song);
+	}
+}
+
 std::size_t Action::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(Action) + (clip_states.capacity() * sizeof(clip_states[0]));
 	for (const Consequence* consequence = firstConsequence; consequence != nullptr; consequence = consequence->next) {

@@ -26,8 +26,11 @@
 #include "model/action/step_views.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/change_scale.h"
+#include "model/edits/scale_change_request.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "support/scale_presets.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "util/menu_entry.h"
@@ -118,6 +121,8 @@ public:
 	std::vector<std::string> log;
 	/// The tempo each revert half met: proves which side of the step's records it ran on.
 	std::vector<uint32_t> tempo_seen;
+	/// The song's scale mode each revert half met.
+	std::vector<uint16_t> mode_seen;
 
 	bool opened(uint32_t step) override {
 		log.push_back("opened " + std::to_string(step));
@@ -132,10 +137,12 @@ public:
 		log.push_back(std::format("reverting {} t={} nav={} vis={}", note.step, static_cast<int>(note.time),
 		                          yes(note.navigate), yes(note.update_visually)));
 		tempo_seen.push_back(currentSong->getTimePerTimerTickRounded());
+		mode_seen.push_back(currentSong->project.scale.key.mode.bits());
 	}
 	void reverted(const deluge::model::RevertNote& note) override {
 		log.push_back(std::format("reverted {} t={}", note.step, static_cast<int>(note.time)));
 		tempo_seen.push_back(currentSong->getTimePerTimerTickRounded());
+		mode_seen.push_back(currentSong->project.scale.key.mode.bits());
 	}
 };
 
@@ -198,6 +205,29 @@ describe undo_navigation_logger("the logger's half: step ids and the views it te
 		expect(views.log).to_equal(std::vector<std::string>{"reverting " + s + " t=0 nav=1 vis=1", "reverted " + s + " t=0",
 		                                                    "reverting " + s + " t=1 nav=0 vis=0", "reverted " + s + " t=1"});
 		expect(views.tempo_seen).to_equal(std::vector<uint32_t>{tempo * 2, tempo, tempo, tempo * 2});
+	});
+
+	// Main's step held the scale mode it opened in and put it back in its navigation, before the records reverted
+	// (`origin/main:src/deluge/model/action/action_logger.cpp` `revertAction`): an undo's transition into a clip draws
+	// its rows in it from the first frame. A redo's navigation meets the mode the song has, as main's held for a step
+	// of one change.
+	it("puts back the scale mode an undone step opened in before the views navigate, and leaves a redo's", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		LoggedViews views;
+		ViewsInstalled installed{&views};
+		const uint16_t before = currentSong->project.scale.key.mode.bits();
+		expect(deluge::edits::change_scale(*currentSong, deluge::edits::scale::SetPresetScale{
+		                                                     .scale = deluge::test::preset("pentatonicMinor")}))
+		    .to_equal(Error::NONE);
+		const uint16_t after = currentSong->project.scale.key.mode.bits();
+		expect(after).not_().to_equal(before);
+		expect(yes(actionLogger.revert(BEFORE))).to_equal(1);
+		expect(yes(actionLogger.revert(AFTER))).to_equal(1);
+		expect(views.mode_seen).to_equal(std::vector<uint16_t>{before, before, before, after});
+		views.mode_seen.clear();
+		expect(yes(actionLogger.revert(BEFORE, false, false))).to_equal(1, "an undo with no navigation");
+		expect(views.mode_seen).to_equal(std::vector<uint16_t>{after, before});
 	});
 
 	// Main's revert with no root UI: its navigation's model writes, no animation, and the current clip set
