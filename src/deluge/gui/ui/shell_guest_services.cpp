@@ -88,7 +88,6 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
 #include "util/sample_preview_open.h"
 #include "util/sound_menu_open.h"
@@ -335,7 +334,7 @@ bool routeTempoTurn(int8_t offset) {
 	    getCurrentUI() == static_cast<UI*>(&sessionView) || arrangerShowsSongScreen(getCurrentUI());
 	services.controls.set_view_state(state);
 	ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
-	return runtime.shell().route_lowered_turn(deluge::ui::widgets::core::EncoderRole::Tempo, offset, runtime.nowMs());
+	return runtime.shell().route_tempo_turn(offset, runtime.nowMs());
 }
 
 bool menuCurrent() {

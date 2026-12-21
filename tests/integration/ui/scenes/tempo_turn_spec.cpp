@@ -4,6 +4,9 @@
 ///        command `origin/main:src/deluge/playback/playback_handler.cpp`'s `tempoEncoderAction` ran, with its
 ///        arguments.
 
+#include "support/browser_behaviour.h"
+#include "support/fake_song_ports.h"
+
 #include "fakes.h"
 
 #include "base/notify/notice_queue.h"
@@ -14,10 +17,13 @@
 #include "project/features.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
@@ -92,7 +98,49 @@ struct TurnRig {
 	[[nodiscard]] const std::vector<Call>& calls() const { return host.transport_actions.calls; }
 };
 
+/// @brief The melodic pattern browser open over nothing but the shell, with the global controls the shell routes to
+///        and the fake transport port they send to. The browser answers every encoder it is given.
+struct PatternBrowserRig : deluge::ui::scenes::spec::BoardDriver {
+	deluge::ui::scenes::spec::FakePatternLoad load;
+	bind::test::FakeLister lister;
+	bind::test::RecordingCardActions cards;
+	GlobalControls gc{shell.stack(), shell.lowering()};
+	bind::test::FakeHost host;
+	bind::Ports ports = host.ports();
+
+	PatternBrowserRig() {
+		lister.answers["PATTERNS/MELODIC"] = {{.name = "ARP1.XML"}, {.name = "ARP2.XML"}};
+		gc.set_ports(&ports);
+		deluge::ui::shell::Services services;
+		services.global_controls = &gc;
+		shell.set_services(services);
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.lister = &lister;
+		ctx.ports.pattern_load = &load;
+		ctx.ports.card_actions = &cards;
+		deluge::ui::scenes::pattern_load::pattern_load_scene().open(ctx);
+		shell.init(deluge::ui::shell::SceneId{deluge::ui::scenes::pattern_load::kPatternLoadSceneKind, 0});
+		run(300);
+		drain_notices();
+	}
+	~PatternBrowserRig() { unwind(); }
+
+	[[nodiscard]] const std::vector<Call>& calls() const { return host.transport_actions.calls; }
+};
+
 } // namespace
+
+// clang-format off
+describe tempo_turn_overlay("a UI over the root does not take the tempo encoder", $ {
+	it("the pattern browser, which answers every encoder, leaves the turn to the global controls", _ {
+		PatternBrowserRig r;
+		(void)r.host.device.write(deluge::project::device_path::feature(deluge::project::Feature::FINE_TEMPO_KNOB), 0);
+		expect(r.shell.stack().has_input_scene_above_root() ? 1 : 0).to_equal(1);
+		(void)r.shell.route_tempo_turn(1, r.now);
+		expect(r.calls()).to_equal(std::vector<Call>{{.kind = K::TURN_TEMPO, .flag = false, .fine = false, .offset = 1}});
+	});
+});
+// clang-format on
 
 // clang-format off
 describe tempo_turn("scenes::services::GlobalControls: the tempo encoder's turn", $ {
@@ -247,4 +295,4 @@ describe tempo_turn_playback("PlaybackHandler: what a tempo turn does to the son
 });
 // clang-format on
 
-DELUGE_SPEC(tempo_turn_spec, tempo_turn, tempo_turn_playback)
+DELUGE_SPEC(tempo_turn_spec, tempo_turn, tempo_turn_playback, tempo_turn_overlay)
