@@ -2,17 +2,15 @@
 #include "base/notify/notice_queue.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "hid/display/oled.h"
 #include "io/midi/midi_engine.h"
-#include "io/midi/sysex.h"
 #include "memory/heaps.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/storage_manager.h"
 #include "util/misc.h"
-#include "util/pack.h"
 import std.compat;
+import deluge.midi.seven_bit;
 
 deluge::midi::Device* midiDisplayCable = nullptr;
 int32_t midiDisplayUntil = 0;
@@ -95,26 +93,16 @@ void HIDSysex::sendOLEDData(deluge::midi::Device& cable, bool rle) {
 		                             //		reply[5] = 0; // nominally 32*data[5] is start pos for a delta
 		reply[8] = 0;                // nominally 32*data[8] is start pos for a delta //
 
-		int32_t packed;
-		if (rle) {
-			packed =
-			    //				pack_8to7_rle(reply + 6, max_packed_size,
-			    // deluge::hid::display::OLED::oledCurrentImage[0], data_size);
-			    pack_8to7_rle(reply + 9, max_packed_size, deluge::hid::display::OLED::oledCurrentImage[0], data_size);
-		}
-		else {
-			//			packed = pack_8bit_to_7bit(reply + 6, max_packed_size,
-			// deluge::hid::display::OLED::oledCurrentImage[0], 			                           data_size);
-			packed = pack_8bit_to_7bit(reply + 9, max_packed_size, deluge::hid::display::OLED::oledCurrentImage[0],
-			                           data_size); //
-		}
-		if (packed < 0) {
+		const std::span<std::uint8_t> packedOut{reply + 9, max_packed_size};
+		const std::span<const std::uint8_t> image{deluge::hid::display::OLED::oledCurrentImage[0], data_size};
+		const std::optional<std::size_t> packed =
+		    rle ? deluge::midi::seven_bit::pack_rle(packedOut, image) : deluge::midi::seven_bit::pack(packedOut, image);
+		if (!packed) {
 			(void)deluge::base::notify::notice_popup("error: fail", 0, false);
+			return;
 		}
-		//		reply[6 + packed] = 0xf7; // end of transmission
-		reply[9 + packed] = 0xf7;                         // end of transmission
-		                                                  // 		midiEngine.send_sysex(*device, reply, packed + 7); //
-		midiEngine.send_sysex(cable, reply, packed + 10); //
+		reply[9 + *packed] = 0xf7; // end of transmission
+		midiEngine.send_sysex(cable, reply, static_cast<int32_t>(*packed + 10));
 	}
 }
 
@@ -171,17 +159,15 @@ void HIDSysex::sendOLEDDataDelta(deluge::midi::Device& cable, bool force) {
 	reply[sizeof(reply_hdr) + 0] = start;
 	//  reply[6] = len;
 	reply[sizeof(reply_hdr) + 1] = len;
-	// 	int32_t packed = pack_8to7_rle(reply + 7, max_packed_size, current + 8 * start, 8 * len);
-	int32_t packed = pack_8to7_rle(reply + 10, max_packed_size, current + 8 * start, 8 * len);
-	if (packed <= 0) {
+	const std::optional<std::size_t> packed = deluge::midi::seven_bit::pack_rle(
+	    {reply + 10, max_packed_size}, {current + (8 * start), static_cast<std::size_t>(8 * len)});
+	if (!packed || *packed == 0) {
 		return;
 	}
 	memcpy(oledDeltaImage + (8 * start), current + (8 * start), 8 * len);
 	oledDeltaForce = false;
-	// reply[7 + packed] = 0xf7; // end of transmission
-	reply[10 + packed] = 0xf7; // end of transmission //
-	// midiEngine.send_sysex(*device, reply, packed + 8);
-	midiEngine.send_sysex(cable, reply, packed + 11);
+	reply[10 + *packed] = 0xf7; // end of transmission
+	midiEngine.send_sysex(cable, reply, static_cast<int32_t>(*packed + 11));
 }
 
 void HIDSysex::readBlock(deluge::midi::Device& cable) {
@@ -194,19 +180,13 @@ void HIDSysex::readBlock(deluge::midi::Device& cable) {
 	                             //		reply[5] = 0; // nominally 32*data[5] is start pos for a delta
 	reply[8] = 0;                // nominally 32*data[8] is start pos for a delta //
 
-	int32_t packed;
-
-	//			packed = pack_8bit_to_7bit(reply + 6, max_packed_size,
-	// deluge::hid::display::OLED::oledCurrentImage[0],
-	uint8_t* srcBlock = (uint8_t*)smDeserializer.fileClusterBuffer; //  deluge::hid::display::OLED::oledCurrentImage[0];
-
-	packed = pack_8bit_to_7bit(reply + 9, max_packed_size, srcBlock,
-	                           data_size); //
-	if (packed < 0) {
+	const std::span<const std::uint8_t> srcBlock{reinterpret_cast<const uint8_t*>(smDeserializer.fileClusterBuffer),
+	                                             data_size};
+	const std::optional<std::size_t> packed = deluge::midi::seven_bit::pack({reply + 9, max_packed_size}, srcBlock);
+	if (!packed) {
 		(void)deluge::base::notify::notice_popup("error: fail", 0, false);
+		return;
 	}
-	//		reply[6 + packed] = 0xf7; // end of transmission
-	reply[9 + packed] = 0xf7;                         // end of transmission
-	                                                  // 		midiEngine.send_sysex(*device, reply, packed + 7); //
-	midiEngine.send_sysex(cable, reply, packed + 10); //
+	reply[9 + *packed] = 0xf7; // end of transmission
+	midiEngine.send_sysex(cable, reply, static_cast<int32_t>(*packed + 10));
 }

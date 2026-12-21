@@ -19,11 +19,11 @@
 #include "storage/storage_manager.h"
 #include "util/boot.h"
 #include "util/containers.h"
-#include "util/pack.h"
 import std.compat;
 import deluge.midi.device;
 import deluge.midi.protocol;
 #include <cstring>
+import deluge.midi.seven_bit;
 
 #define MAX_DIR_LINES 25
 
@@ -972,8 +972,9 @@ uint32_t smSysex::decodeDataFromReader(JsonDeserializer& reader, uint8_t* dest, 
 	if (!reader.readChar(&zip) || zip) // skip separator, fail if not there.
 		return 0;
 	uint32_t encodedSize = reader.bytesRemainingInBuffer() - 1; // don't count that 0xF7.
-	uint32_t amount = unpack_7bit_to_8bit(dest, destMax, (uint8_t*)reader.GetCurrentAddressInBuffer(), encodedSize);
-	return amount;
+	const std::optional<std::size_t> amount = deluge::midi::seven_bit::unpack(
+	    {dest, destMax}, {reinterpret_cast<const uint8_t*>(reader.GetCurrentAddressInBuffer()), encodedSize});
+	return static_cast<uint32_t>(amount.value_or(0));
 }
 
 void smSysex::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len) {

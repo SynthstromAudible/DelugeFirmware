@@ -43,7 +43,6 @@
 #include "storage/fs_status.h"
 #include "storage/smsysex.h"
 #include "support/midi_live_group.h"
-#include "util/pack.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -52,6 +51,7 @@
 #include <cstring>
 #include <span>
 #include <string>
+import deluge.midi.seven_bit;
 
 // The headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded `printf_`.
 // That implementation emits through `putchar_`, which the Rust BSP builds do not define -- this harness
@@ -191,7 +191,7 @@ void sendWriteBlock(uint32_t index) {
 		raw[i] = patternByte(index, i);
 	}
 	static uint8_t packed[kBlock * 2];
-	const int32_t packedLen = pack_8bit_to_7bit(packed, sizeof(packed), raw, static_cast<int32_t>(kBlock));
+	const int32_t packedLen = static_cast<int32_t>(*deluge::midi::seven_bit::pack(packed, std::span{raw}));
 
 	static uint8_t buffer[4096];
 	static uint8_t seq = 101;
