@@ -204,7 +204,7 @@ std::string file_text(const std::filesystem::path& path) {
 	return std::string{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
 }
 
-/// The song the save cases write, as next's save wrote it: re-recorded with `./dbt test --update ui-scenes-spec`.
+/// The song the save cases write, as its save writes it: re-recorded with `./dbt test --update ui-scenes-spec`.
 const std::filesystem::path kPrunedKitSave =
     std::filesystem::path{DELUGE_REPO_ROOT} / "tests/golden/ui/scenes/kit_save/pruned_kit_song.json";
 
@@ -557,7 +557,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		expect(kit_drums()).to_equal(drums);
 	});
 
-	it("saves the file next's save wrote, a drum no row plays left out", _ {
+	it("saves the song's file, a drum no row plays left out of it", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();

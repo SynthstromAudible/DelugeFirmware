@@ -39,7 +39,6 @@
 /// **Not owned by this file** -- behaviour of `setup()` that is neither UI nor context, and that
 /// will silently change if whoever opens a menu does not pick it up:
 ///
-///   * `actionLogger.deleteAllLogs()` -- a mutation of undo history on every menu open.
 ///   * Remembering the previously selected `MultiRange` across sessions, and dropping it when the UI or the source
 ///     index changed. `MenuContext::range_index` is the field it feeds, from the scenes' view state; see
 ///     `permission_for`'s already-selected arm.

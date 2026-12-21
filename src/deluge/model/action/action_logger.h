@@ -89,7 +89,7 @@ public:
 	void drop_newest_step_if_empty();
 	/// @brief [interaction] Folds the steps opened since @p older was the newest into it, as writes no gesture made:
 	///        their records, newest first, go ahead of its own, so its undo takes them back with it. With no older
-	///        step, or one the history no longer holds, they go and nothing holds what they replaced.
+	///        step, or one the history does not hold (dropped for room), they go and nothing holds what they replaced.
 	/// @param older The newest step when the writes began; compared, never read, so it may be one since freed.
 	void fold_steps_since(const Action* older);
 

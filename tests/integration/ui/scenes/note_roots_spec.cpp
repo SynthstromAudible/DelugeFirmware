@@ -411,8 +411,8 @@ describe note_roots_open_menu("openMenu's NoteMode", $ {
 });
 
 describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode", $ {
-	// Legacy's `SoundEditor::setup` wiped the log in its `item == nullptr` arm, which the note roots never take; the
-	// history now keeps every menu open, the note roots' and the plain clip-rooted one's alike.
+	// Legacy's `SoundEditor::setup` wiped the log in its `item == nullptr` arm, which the note roots never take; no
+	// menu open touches the log, the note roots' and the plain clip-rooted one's alike.
 
 	it("NoteMode::NoteEditor leaves an existing undo log intact", _ {
 		spec::SongFixture fx = spec::make_synth_song();
@@ -451,8 +451,8 @@ describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode
 	});
 
 	it("NoteMode::None on the same shape leaves it intact too: no menu open wipes the undo log", _ {
-		// Identical seed, identical clip, only `noteMode` different: the open from a clip with no item named, which
-		// wiped before the history kept every open.
+		// Identical seed, identical clip, only `noteMode` different: the open from a clip with no item named, the one
+		// legacy's setup() wiped on.
 		spec::SongFixture fx = spec::make_synth_song();
 
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
