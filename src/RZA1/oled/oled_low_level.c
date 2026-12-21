@@ -86,6 +86,29 @@ bool cv_sending   = false;
 static bool oled_settling = false;
 static uint16_t oled_settle_time;
 
+// Bus stall recovery. Every step the shared OLED/CV SPI bus completes bumps spi_bus_progress.
+// oledRoutine() measures how long the bus has stayed busy without any such step; past
+// SPI_BUS_STALL_TIMEOUT_MS it assumes an interrupt or PIC handshake was lost for good and resets
+// the bus state (issue #5474, #3670). Real transfers and handshakes take a few ms, and the
+// existing 50 ms PIC retries get several chances first, so this only fires on a genuine stall.
+#define SPI_BUS_STALL_TIMEOUT_MS 500
+static volatile uint32_t spi_bus_progress = 0;
+static uint32_t spi_bus_progress_seen     = 0;
+static uint32_t spi_bus_stalled_ticks     = 0;
+static uint16_t spi_bus_stall_last_tick   = 0;
+// The frame the OLED DMA is reading, kept so a frame cut off by recovery can be re-sent.
+static const uint8_t* oled_frame_in_flight = NULL;
+// How many times recovery has run since boot. Handy when reading memory from a debugger.
+volatile uint32_t spi_bus_stall_recoveries = 0;
+
+static inline void noteSpiBusProgress()
+{
+    spi_bus_progress++;
+}
+
+static void recoverStalledSpiBus();
+static void checkSpiBusStall();
+
 static void armOledDmaWatchdog()
 {
     oledDmaWatchdogArmed = true;
@@ -126,6 +149,7 @@ static void serviceOledAcknowledgement()
 void oledRoutine()
 {
     serviceOledAcknowledgement();
+    checkSpiBusStall();
 
     // Staging backpressure only applies before SELECT is committed. DESELECT
     // and retries must proceed so deferred panel input cannot hold CV hostage.
@@ -158,6 +182,7 @@ void oledRoutine()
         oledPendingMessageToSend = 0;
         last_message_sent        = oledWaitingForMessage;
         oledMessageTimeoutTime   = *TCNT[TIMER_SYSTEM_SLOW] + msToSlowTimerCount(50);
+        noteSpiBusProgress();
         // Discard acknowledgements left from an earlier transaction before sending
         // this request. Deferred UI input may have kept them in the receive ring.
         uartReplacePendingByte(UART_ITEM_PIC, oledWaitingForMessage, OLED_MESSAGE_ACK_CONSUMED);
@@ -228,6 +253,9 @@ void oledSelectingComplete()
     RSPI(SPI_CHANNEL_OLED_MAIN).SPCMD0      = 0b0000011100000010; // 8-bit
     RSPI(SPI_CHANNEL_OLED_MAIN).SPBFCR.BYTE = 0b01100000;         // 0b00100000;
     // DMACn(OLED_SPI_DMA_CHANNEL).CHCFG_n = 0b00000000001000000000001001101000 | (OLED_SPI_DMA_CHANNEL & 7);
+
+    oled_frame_in_flight = oledFrameQueue[oledFrameQueueReadPos];
+    noteSpiBusProgress();
 
     int transferSize                      = (OLED_MAIN_HEIGHT_PIXELS >> 3) * OLED_MAIN_WIDTH_PIXELS;
     DMACn(OLED_SPI_DMA_CHANNEL).N0TB_n    = transferSize; // TODO: only do this once?
@@ -326,6 +354,8 @@ static bool cancelUnsentOledSelect()
 void oledTransferComplete(uint32_t int_sense)
 {
     oledDmaWatchdogArmed = false;
+    oled_frame_in_flight = NULL;
+    noteSpiBusProgress();
 
     // If there's another frame queued, just go ahead - unless a CV word is waiting, in which case we
     // deselect so the CV can slip in ahead of the next frame.
@@ -346,6 +376,7 @@ void cvSPITransferComplete(uint32_t sense)
 {
 
     RSPI(SPI_CHANNEL_OLED_MAIN).SPCR &= ~(1 << 7); // Receive interrupt disable
+    noteSpiBusProgress();
 
     setOutputState(6, 1,
         true); // Deselect CV DAC. We do it here, nice and early, since we might be re-selecting it very soon in
@@ -379,6 +410,7 @@ void cvSPITransferComplete(uint32_t sense)
 
 void oledDeselectionComplete()
 {
+    noteSpiBusProgress();
     oledWaitingForMessage  = OLED_MESSAGE_NONE;
     spiBusCurrentlySending = false;
     oled_sending           = false;
@@ -407,4 +439,93 @@ static void finishOledSettling()
     {
         oledDeselectionComplete();
     }
+}
+
+// Runs from oledRoutine(). Counts slow-timer ticks during which the bus is busy and nothing
+// has completed. Accumulating deltas (rather than comparing against a deadline) stays correct
+// across the 16-bit timer wrapping, as long as oledRoutine() runs at least every ~2 s.
+static void checkSpiBusStall()
+{
+    uint16_t now            = *TCNT[TIMER_SYSTEM_SLOW];
+    uint16_t delta          = now - spi_bus_stall_last_tick;
+    spi_bus_stall_last_tick = now;
+
+    uint32_t progress = spi_bus_progress;
+    if (!spiBusCurrentlySending || progress != spi_bus_progress_seen)
+    {
+        spi_bus_progress_seen = progress;
+        spi_bus_stalled_ticks = 0;
+        return;
+    }
+
+    spi_bus_stalled_ticks += delta;
+    if (spi_bus_stalled_ticks < msToSlowTimerCount(SPI_BUS_STALL_TIMEOUT_MS))
+    {
+        return;
+    }
+    spi_bus_stalled_ticks = 0;
+
+    ENTER_CRITICAL_SECTION();
+    // Re-check under lock: a completion interrupt may have landed just now.
+    if (spiBusCurrentlySending && spi_bus_progress == spi_bus_progress_seen)
+    {
+        recoverStalledSpiBus();
+    }
+    EXIT_CRITICAL_SECTION();
+}
+
+// Puts the shared SPI bus back into a known state after a stall, then restarts it with a PIC
+// DESELECT handshake. When that completes, oledDeselectionComplete() sends any pending CV and
+// then any queued OLED frame, exactly as after a normal frame. Called with interrupts masked.
+//
+// This covers the states the narrower recoveries miss:
+//  - a lost CV completion interrupt (cv_sending stuck, which the OLED DMA watchdog skips),
+//  - a SELECT or DESELECT the PIC never acknowledges despite the 50 ms resends,
+//  - a SELECT stuck behind a UART that never drains,
+//  - the bus flagged busy with neither OLED nor CV owning it.
+static void recoverStalledSpiBus()
+{
+    spi_bus_stall_recoveries++;
+
+    // The register macros cast fixed addresses to pointers.
+    // NOLINTBEGIN(performance-no-int-to-ptr,readability-math-missing-parentheses)
+    // Stop any OLED DMA and drop its interrupt so a late completion can't advance the new state.
+    DMACn(OLED_SPI_DMA_CHANNEL).CHCTRL_n |= DMAC0_CHCTRL_n_CLREN | DMAC_CHCTRL_0S_SWRST | DMAC_CHCTRL_0S_CLRTC;
+    // oledDMAInit() rewrites the destination after a software reset, so do the same.
+    DMACn(OLED_SPI_DMA_CHANNEL).N0DA_n = (uint32_t)&RSPI(SPI_CHANNEL_OLED_MAIN).SPDR.BYTE.LL;
+    oledDmaWatchdogArmed               = false;
+
+    // Stop any CV word: no receive interrupt, DAC deselected, RSPI buffers reset.
+    RSPI(SPI_CHANNEL_OLED_MAIN).SPCR &= ~(1 << 7);
+    setOutputState(6, 1, true);
+    RSPI(SPI_CHANNEL_OLED_MAIN).SPBFCR.BYTE |= (1 << 7) | (1 << 6);
+    // NOLINTEND(performance-no-int-to-ptr,readability-math-missing-parentheses)
+
+    // A CV word that never completed is sent again. Its value is still in cvPriorityData, unless a
+    // newer word has already replaced it there, which is the one to send anyway (latest wins).
+    if (cv_sending)
+    {
+        cvPriorityPending = true;
+    }
+    cv_sending = false;
+
+    // A frame cut off mid-transfer would leave the panel half drawn, and the UI won't resend an
+    // unchanged frame, so queue it again unless a newer one is already waiting.
+    if (oled_frame_in_flight && oledFrameQueueWritePos == oledFrameQueueReadPos)
+    {
+        oledFrameQueue[oledFrameQueueWritePos] = oled_frame_in_flight;
+        oledFrameQueueWritePos                 = (oledFrameQueueWritePos + 1) & (OLED_FRAME_QUEUE_SIZE - 1);
+    }
+    oled_frame_in_flight = NULL;
+
+    // Restart with a DESELECT. It is safe whether or not the PIC currently has the OLED selected,
+    // and oledRoutine() sends it straight away (only SELECT waits on the UART).
+    oled_settling                 = false;
+    oled_waiting_for_pic_tx_drain = false;
+    oledWaitingForMessage         = OLED_MESSAGE_NONE;
+    oledPendingMessageToSend      = OLED_MESSAGE_DESELECT;
+    oled_sending                  = true;
+    spiBusCurrentlySending        = true;
+    noteSpiBusProgress();
+    spi_bus_progress_seen = spi_bus_progress;
 }
