@@ -1,8 +1,8 @@
 //! The Perfetto writer's trace, read back with a minimal protobuf reader.
 
-use deluge_events::perfetto::Writer;
+use deluge_events::perfetto::{Sample, Writer};
 
-/// One field of a protobuf message: (field number, varint value, length-delimited bytes).
+/// One field of a protobuf message: (field number, varint or fixed64 value, length-delimited bytes).
 type Field = (u64, u64, Vec<u8>);
 
 fn read_leb(b: &mut &[u8]) -> u64 {
@@ -24,6 +24,11 @@ fn fields(mut b: &[u8]) -> Vec<Field> {
         let key = read_leb(&mut b);
         match key & 7 {
             0 => out.push((key >> 3, read_leb(&mut b), vec![])),
+            1 => {
+                let (word, rest) = b.split_first_chunk::<8>().expect("a fixed64 holds 8 bytes");
+                out.push((key >> 3, u64::from_le_bytes(*word), vec![]));
+                b = rest;
+            }
             2 => {
                 let n = read_leb(&mut b) as usize;
                 out.push((key >> 3, 0, b[..n].to_vec()));
@@ -97,21 +102,21 @@ fn a_span_becomes_a_slice_on_its_contexts_track() {
 #[test]
 fn each_context_has_its_own_named_track() {
     let mut w = Writer::new();
-    for context in [0, 1, 2, 16 + 7] {
+    for context in [0, 1, 2, 23] {
         w.slice_begin(context, 0, "x");
     }
     let names: Vec<String> = tracks(&packets(&w.finish()))
         .into_iter()
         .map(|t| t.1)
         .collect();
-    assert_eq!(names, ["interaction", "storage", "audio", "irq 7"]);
+    assert_eq!(names, ["interaction", "storage", "audio", "context 23"]);
 }
 
 #[test]
 fn a_counter_sample_lands_on_its_own_counter_track() {
     let mut w = Writer::new();
-    w.counter("refill queue", 5_000, 7);
-    w.counter("refill queue", 6_000, 9);
+    w.counter("refill queue", 5_000, Sample::Int(7));
+    w.counter("refill queue", 6_000, Sample::Int(9));
     let p = packets(&w.finish());
     let t = tracks(&p);
     assert_eq!(t, vec![(t[0].0, "refill queue".to_string(), true)]);
@@ -145,4 +150,68 @@ fn slice_names_are_interned_once_and_the_first_packet_clears_state() {
     assert_eq!(get(&p[0], 13).unwrap().1, 3);
     assert!(p[1..].iter().all(|pk| get(pk, 13).unwrap().1 == 2));
     assert!(p.iter().all(|pk| get(pk, 10).unwrap().1 == 1));
+}
+
+#[test]
+fn an_end_whose_begin_was_lost_closes_nothing() {
+    let mut w = Writer::new();
+    w.slice_begin(2, 1_000, "block");
+    w.slice_end(2, 2_000);
+    w.slice_end(2, 3_000); // its begin was dropped
+    let p = packets(&w.finish());
+    let types: Vec<u64> = events(&p).iter().map(|e| e.1).collect();
+    assert_eq!(types, [1, 2]);
+}
+
+#[test]
+fn a_drop_ends_every_open_slice_and_later_ends_close_nothing() {
+    let mut w = Writer::new();
+    w.slice_begin(2, 1_000, "block");
+    w.slice_begin(2, 1_100, "players");
+    w.slice_begin(0, 1_200, "oled");
+    w.end_all(1_500);
+    w.slice_end(2, 1_600); // players' end, after the frames lost at the drop
+    w.slice_end(2, 1_700); // block's end
+    w.slice_begin(2, 2_000, "block");
+    w.slice_end(2, 2_100);
+    let p = packets(&w.finish());
+    let ends: Vec<u64> = events(&p)
+        .iter()
+        .filter(|e| e.1 == 2)
+        .map(|e| e.0)
+        .collect();
+    assert_eq!(ends, [1_500, 1_500, 1_500, 2_100]);
+}
+
+#[test]
+fn a_double_sample_is_a_double_counter_value() {
+    let mut w = Writer::new();
+    w.counter("gain", 1_000, Sample::Double(-0.5));
+    w.counter("depth", 2_000, Sample::Int(-3));
+    let p = packets(&w.finish());
+    let values: Vec<(Option<u64>, Option<u64>)> = p
+        .iter()
+        .filter_map(|p| {
+            let ev = fields(&get(p, 11)?.2);
+            Some((get(&ev, 30).map(|f| f.1), get(&ev, 44).map(|f| f.1)))
+        })
+        .collect();
+    assert_eq!(
+        values,
+        [
+            (None, Some((-0.5f64).to_bits())),
+            (Some((-3i64) as u64), None)
+        ]
+    );
+}
+
+#[test]
+fn a_counter_named_like_a_context_has_its_own_counter_track() {
+    let mut w = Writer::new();
+    w.slice_begin(2, 0, "block");
+    w.counter("audio", 10, Sample::Int(1));
+    let t = tracks(&packets(&w.finish()));
+    assert_eq!(t.len(), 2);
+    assert_eq!((t[0].1.as_str(), t[0].2), ("audio", false));
+    assert_eq!((t[1].1.as_str(), t[1].2), ("audio", true));
 }

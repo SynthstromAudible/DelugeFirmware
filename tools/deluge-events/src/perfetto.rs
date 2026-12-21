@@ -26,6 +26,7 @@ const TYPE: u64 = 9;
 const NAME_IID: u64 = 10;
 const TRACK_UUID: u64 = 11;
 const COUNTER_VALUE: u64 = 30;
+const DOUBLE_COUNTER_VALUE: u64 = 44;
 const SLICE_BEGIN: u64 = 1;
 const SLICE_END: u64 = 2;
 const INSTANT: u64 = 3;
@@ -51,6 +52,18 @@ fn varint(out: &mut Vec<u8>, field: u64, v: u64) {
     put_leb(out, v);
 }
 
+fn fixed64(out: &mut Vec<u8>, field: u64, v: u64) {
+    put_leb(out, (field << 3) | 1);
+    out.extend_from_slice(&v.to_le_bytes());
+}
+
+/// A counter sample: an integer (`counter_value`, an int64: a negative one is its two's complement) or a double.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Sample {
+    Int(i64),
+    Double(f64),
+}
+
 fn bytes(out: &mut Vec<u8>, field: u64, b: &[u8]) {
     put_leb(out, (field << 3) | 2);
     put_leb(out, b.len() as u64);
@@ -61,8 +74,11 @@ fn bytes(out: &mut Vec<u8>, field: u64, b: &[u8]) {
 #[derive(Default)]
 pub struct Writer {
     out: Vec<u8>,
-    tracks: HashMap<String, u64>,
+    /// Each track's uuid, by whether it is a counter track and its name: a counter never shares a slice track.
+    tracks: HashMap<(bool, String), u64>,
     names: HashMap<String, u64>,
+    /// The slices open on each context's track.
+    open: HashMap<u8, u32>,
     started: bool,
 }
 
@@ -71,13 +87,12 @@ impl Writer {
         Self::default()
     }
 
-    /// The name of context @p context's track: the tiers, then the IRQs.
+    /// The name of context @p context's track: the tiers by name, any other id by number.
     pub fn context_name(context: u8) -> String {
         match context {
             0 => "interaction".into(),
             1 => "storage".into(),
             2 => "audio".into(),
-            n if n >= 16 => format!("irq {}", n - 16),
             n => format!("context {n}"),
         }
     }
@@ -85,17 +100,35 @@ impl Writer {
     /// A span's start on @p context's track at @p ts_ns, named @p name.
     pub fn slice_begin(&mut self, context: u8, ts_ns: u64, name: &str) {
         let track = self.track(&Self::context_name(context), false);
+        *self.open.entry(context).or_default() += 1;
         self.event(ts_ns, track, SLICE_BEGIN, Some(name), None);
     }
 
-    /// The end of @p context's innermost open span at @p ts_ns.
+    /// The end of @p context's innermost open span at @p ts_ns; nothing when none is open (its begin was lost).
     pub fn slice_end(&mut self, context: u8, ts_ns: u64) {
+        let Some(depth) = self.open.get_mut(&context).filter(|d| **d > 0) else {
+            return;
+        };
+        *depth -= 1;
         let track = self.track(&Self::context_name(context), false);
         self.event(ts_ns, track, SLICE_END, None, None);
     }
 
+    /// Ends every open slice at @p ts_ns: the stream lost frames here, so no end before this point is still to come
+    /// in order, and one after it must not close a slice begun before.
+    pub fn end_all(&mut self, ts_ns: u64) {
+        let mut open: Vec<(u8, u32)> = self.open.drain().filter(|&(_, d)| d > 0).collect();
+        open.sort_unstable();
+        for (context, depth) in open {
+            let track = self.track(&Self::context_name(context), false);
+            for _ in 0..depth {
+                self.event(ts_ns, track, SLICE_END, None, None);
+            }
+        }
+    }
+
     /// A sample of the counter track named @p name.
-    pub fn counter(&mut self, name: &str, ts_ns: u64, value: u64) {
+    pub fn counter(&mut self, name: &str, ts_ns: u64, value: Sample) {
         let track = self.track(name, true);
         self.event(ts_ns, track, COUNTER_SAMPLE, None, Some(value));
     }
@@ -125,11 +158,12 @@ impl Writer {
 
     /// The uuid of the track named @p name, its descriptor written the first time.
     fn track(&mut self, name: &str, counter: bool) -> u64 {
-        if let Some(&uuid) = self.tracks.get(name) {
+        let key = (counter, name.to_owned());
+        if let Some(&uuid) = self.tracks.get(&key) {
             return uuid;
         }
         let uuid = self.tracks.len() as u64 + 1;
-        self.tracks.insert(name.to_owned(), uuid);
+        self.tracks.insert(key, uuid);
         let mut descriptor = Vec::new();
         varint(&mut descriptor, UUID, uuid);
         bytes(&mut descriptor, NAME, name.as_bytes());
@@ -143,7 +177,14 @@ impl Writer {
     }
 
     /// A track event; a name is interned, its entry in the packet that first uses it.
-    fn event(&mut self, ts_ns: u64, track: u64, kind: u64, name: Option<&str>, value: Option<u64>) {
+    fn event(
+        &mut self,
+        ts_ns: u64,
+        track: u64,
+        kind: u64,
+        name: Option<&str>,
+        value: Option<Sample>,
+    ) {
         let mut body = Vec::new();
         varint(&mut body, TIMESTAMP, ts_ns);
         let mut event = Vec::new();
@@ -162,8 +203,10 @@ impl Writer {
             varint(&mut event, NAME_IID, iid);
         }
         varint(&mut event, TRACK_UUID, track);
-        if let Some(v) = value {
-            varint(&mut event, COUNTER_VALUE, v);
+        match value {
+            Some(Sample::Int(v)) => varint(&mut event, COUNTER_VALUE, v as u64),
+            Some(Sample::Double(v)) => fixed64(&mut event, DOUBLE_COUNTER_VALUE, v.to_bits()),
+            None => {}
         }
         bytes(&mut body, TRACK_EVENT, &event);
         self.packet(body);

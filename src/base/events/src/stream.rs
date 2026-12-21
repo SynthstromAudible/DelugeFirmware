@@ -394,7 +394,19 @@ fn inline_record(payload: &[u8]) -> Option<(u64, DeviceSite)> {
     let (channel, rest) = take_str(rest)?;
     let format_len = usize::from(u16::from_le_bytes(rest.get(..2)?.try_into().ok()?));
     let format = rest.get(2..)?;
-    (format.len() == format_len && id > RECORD).then_some(())?;
+    // A record only as the encoders write one: a garbled frame that reads as one must not declare an id, which would
+    // make the frames that follow look valid.
+    let declared = format.len() == format_len
+        && id >= 16
+        && id % 4 == 0
+        && (crate::KIND_LOG..=crate::KIND_STAT).contains(&kind)
+        && usize::from(level) < crate::LEVEL_NAMES.len()
+        && arg_types
+            .iter()
+            .all(|&code| crate::args::ArgType::from_code(code).is_some())
+        && !channel.is_empty()
+        && !channel.contains(char::REPLACEMENT_CHARACTER);
+    declared.then_some(())?;
     Some((
         id,
         DeviceSite {
@@ -403,7 +415,7 @@ fn inline_record(payload: &[u8]) -> Option<(u64, DeviceSite)> {
             level,
             arg_types: arg_types.to_vec(),
             channel,
-            format: String::from_utf8_lossy(format).into_owned(),
+            format: String::from_utf8(format.to_vec()).ok()?,
         },
     ))
 }
@@ -470,8 +482,8 @@ mod tests {
 
     #[test]
     fn an_inline_record_declares_a_site_the_next_frames_may_name() {
-        // A host record's address: wide and unaligned.
-        let id = 0x7f12_3456_7891u64;
+        // A host record's address: wide.
+        let id = 0x7f12_3456_7898u64;
         let mut bytes = frame(RECORD as u8, 0, &record_payload(id, 1, "hello"));
         bytes.extend(site_frame(id, 5, &[]));
         let events = Decoder::new().feed(&bytes);
@@ -491,8 +503,8 @@ mod tests {
 
     #[test]
     fn a_frame_naming_an_undeclared_site_after_inline_records_is_passed_over() {
-        let mut bytes = frame(RECORD as u8, 0, &record_payload(0x1001, 1, "a"));
-        bytes.extend(site_frame(0x1019, 1, &[]));
+        let mut bytes = frame(RECORD as u8, 0, &record_payload(0x1000, 1, "a"));
+        bytes.extend(site_frame(0x1018, 1, &[]));
         let events = Decoder::new().feed(&bytes);
         assert!(
             events.iter().all(|e| !matches!(e, Event::Log { .. })),
@@ -502,13 +514,33 @@ mod tests {
 
     #[test]
     fn a_short_inline_record_is_malformed() {
-        let mut payload = record_payload(0x1001, 1, "abc");
+        let mut payload = record_payload(0x1000, 1, "abc");
         payload.pop();
         let events = Decoder::new().feed(&frame(RECORD as u8, 0, &payload));
         assert!(
             events.iter().all(|e| !matches!(e, Event::Record { .. })),
             "{events:?}"
         );
+    }
+
+    #[test]
+    fn a_record_no_encoder_writes_declares_nothing() {
+        for payload in [
+            record_payload(0x1000, 9, "a"), // no such kind
+            record_payload(0x1002, 1, "a"), // not a record's alignment
+            record_payload(8, 1, "a"),      // a reserved id
+            {
+                let mut p = record_payload(0x1000, 1, "a");
+                p[3] = 9; // no such level
+                p
+            },
+        ] {
+            let events = Decoder::new().feed(&frame(RECORD as u8, 0, &payload));
+            assert!(
+                events.iter().all(|e| !matches!(e, Event::Record { .. })),
+                "{events:?}"
+            );
+        }
     }
 
     #[test]

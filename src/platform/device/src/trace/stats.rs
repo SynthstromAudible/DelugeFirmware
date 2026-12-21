@@ -41,6 +41,14 @@ impl DelugeStat {
         Some(taken)
     }
 
+    /// Copies the stat and resets it when it has samples since its last report and its channel is at trace.
+    pub fn take_due(&mut self) -> Option<DelugeStat> {
+        if self.site == 0 || self.count == 0 || !self.traced() {
+            return None;
+        }
+        self.take()
+    }
+
     /// Whether its channel is at trace.
     fn traced(&self) -> bool {
         // SAFETY: a stat's level points at its channel's atomic byte, which outlives it.
@@ -72,18 +80,16 @@ pub fn stat_body(out: &mut [u8; BODY_MAX], stat: &DelugeStat) -> usize {
     n + 8
 }
 
-/// Reports each stat in @p stats that has samples since its last report and whose channel is at trace through
-/// @p emit, and resets it; @p take copies and resets one stat (with interrupts masked, on the device).
+/// Reports through @p emit each stat in @p stats that @p take_due takes: one with samples since its last report whose
+/// channel is at trace, copied and reset (with interrupts masked, on the device: the stats are raw pointers, as the
+/// audio tier adds to them while this runs).
 pub fn report(
-    stats: &mut [DelugeStat],
-    take: &mut dyn FnMut(&mut DelugeStat) -> Option<DelugeStat>,
+    stats: *mut [DelugeStat],
+    take_due: &mut dyn FnMut(*mut DelugeStat) -> Option<DelugeStat>,
     emit: &mut dyn FnMut(&[u8]),
 ) {
-    for stat in stats
-        .iter_mut()
-        .filter(|s| s.site != 0 && s.count != 0 && s.traced())
-    {
-        if let Some(taken) = take(stat) {
+    for i in 0..stats.len() {
+        if let Some(taken) = take_due(stats.cast::<DelugeStat>().wrapping_add(i)) {
             let mut body = [0u8; BODY_MAX];
             let n = stat_body(&mut body, &taken);
             emit(&body[..n]);
@@ -91,38 +97,54 @@ pub fn report(
     }
 }
 
-/// Every stat record in the image; none in a host build (the host sink keeps its own).
-pub fn records() -> &'static mut [DelugeStat] {
+/// Every stat record in the image; none in a host build (the host sink keeps its own). Raw: the audio tier writes
+/// them, so a reference may only be made with interrupts masked.
+pub fn records() -> *mut [DelugeStat] {
     #[cfg(target_os = "none")]
     {
         unsafe extern "C" {
             static mut __deluge_stats_start: DelugeStat;
             static mut __deluge_stats_end: DelugeStat;
         }
-        // SAFETY: the linker script places only stat records between the two symbols; each is written in place by
-        // the one context that adds to it and, here, only inside `take`'s mask.
-        unsafe {
-            let start = &raw mut __deluge_stats_start;
-            let end = &raw mut __deluge_stats_end;
-            core::slice::from_raw_parts_mut(start, end.offset_from(start) as usize)
-        }
+        let start = &raw mut __deluge_stats_start;
+        let end = &raw mut __deluge_stats_end;
+        // SAFETY: the linker script places only stat records between the two symbols.
+        let len = unsafe { end.offset_from(start) } as usize;
+        core::ptr::slice_from_raw_parts_mut(start, len)
     }
     #[cfg(not(target_os = "none"))]
     {
-        &mut []
+        core::ptr::slice_from_raw_parts_mut(
+            core::ptr::NonNull::<DelugeStat>::dangling().as_ptr(),
+            0,
+        )
     }
 }
 
-/// Copies @p stat and resets it, interrupts masked on the device so an audio-tier add is never torn.
-pub fn take(stat: &mut DelugeStat) -> Option<DelugeStat> {
+/// Copies the stat at @p stat and resets it, interrupts masked on the device so an audio-tier add is never torn.
+///
+/// # Safety
+/// @p stat points at a live stat that only the audio tier and this function write.
+pub unsafe fn take(stat: *mut DelugeStat) -> Option<DelugeStat> {
     #[cfg(target_os = "none")]
     let _masked = crate::trace::Masked::new();
-    stat.take()
+    // SAFETY: the caller's; with interrupts masked, nothing else writes it while the reference lives.
+    unsafe { (*stat).take() }
+}
+
+/// As `take`, only for a stat due a report.
+fn take_due(stat: *mut DelugeStat) -> Option<DelugeStat> {
+    #[cfg(target_os = "none")]
+    let _masked = crate::trace::Masked::new();
+    // SAFETY: `report` passes only `records()`' stats; with interrupts masked, nothing else writes one meanwhile.
+    unsafe { (*stat).take_due() }
 }
 
 /// Reports and resets every traced stat now.
 pub fn report_now() {
-    report(records(), &mut take, &mut |body| crate::trace::emit(body));
+    report(records(), &mut take_due, &mut |body| {
+        crate::trace::emit(body)
+    });
 }
 
 /// Whether the heartbeat reports the stats.
@@ -166,9 +188,11 @@ mod tests {
         let trace = AtomicU8::new(0);
         let mut stats = [stat(0x40, &trace, &[10, 30])];
         let mut frames = Vec::new();
-        report(&mut stats, &mut DelugeStat::take, &mut |b| {
-            frames.push(b.to_vec())
-        });
+        report(
+            &raw mut stats,
+            &mut |s| unsafe { (*s).take_due() },
+            &mut |b| frames.push(b.to_vec()),
+        );
         let mut want = vec![0x40];
         for v in [2u32, 10, 30] {
             want.extend_from_slice(&v.to_le_bytes());
@@ -191,7 +215,11 @@ mod tests {
             stat(0x44, &trace, &[]),
         ];
         let mut frames = 0;
-        report(&mut stats, &mut DelugeStat::take, &mut |_| frames += 1);
+        report(
+            &raw mut stats,
+            &mut |s| unsafe { (*s).take_due() },
+            &mut |_| frames += 1,
+        );
         assert_eq!(frames, 0);
         assert_eq!(stats[0].count, 1);
     }

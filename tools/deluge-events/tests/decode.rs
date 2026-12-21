@@ -379,8 +379,8 @@ fn self_describing_stream() -> Vec<u8> {
     hb.extend_from_slice(&0u32.to_le_bytes());
     let mut s = vec![hb.len() as u8];
     s.extend_from_slice(&hb);
-    // Record 0x5555_0001 (LEB128), log, info, one u32, channel "audio", format "n={}".
-    let id = [0x81, 0x80, 0xd4, 0xaa, 0x05];
+    // Record 0x5555_0000 (LEB128), log, info, one u32, channel "audio", format "n={}".
+    let id = [0x80, 0x80, 0xd4, 0xaa, 0x05];
     let mut record = vec![6, 0];
     record.extend_from_slice(&id);
     record.extend_from_slice(&[1, 2, 1, 3, 5]);

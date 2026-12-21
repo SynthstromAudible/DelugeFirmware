@@ -52,8 +52,8 @@ enum {
 	/// A contract violation, after which the device halts: its arguments.
 	DELUGE_EVENTS_KIND_CONTRACT = 2,
 	/// A synchronous span. Its begin frame holds its arguments (the slice's name) then the context id; its end frame
-	/// holds only the context id, its top bit set. Context ids: the tier (0 interaction, 1 storage, 2 audio), or
-	/// 16 + n for IRQ n.
+	/// holds only the context id, its top bit set. Context ids: the tier (0 interaction, 1 storage, 2 audio); 16 to 127
+	/// are reserved for interrupt contexts.
 	DELUGE_EVENTS_KIND_SPAN = 3,
 	/// One sample of a counter track: its single value.
 	DELUGE_EVENTS_KIND_COUNTER = 4,

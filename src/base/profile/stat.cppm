@@ -50,6 +50,8 @@ export {
 #if !DELUGE_SITE_DEVICE_RECORDS
 		static_cast<void>(StatRecord<C, F>::kRegistered);
 #endif
+		// The channel's records, so its level can be set (and the stat reported) though nothing else on it logs.
+		static_cast<void>(&log::Channel<C>::admits);
 		return StatRecord<C, F>::value;
 	}
 
@@ -60,14 +62,28 @@ export {
 			static_assert(site::parsed_v<F>.error.empty() && site::parsed_v<F>.count == 0,
 			              "a stat's name has no placeholders");
 			::DelugeStat& s = stat<C, F>();
-			if (s.site == 0) [[unlikely]] {
-				s.site = site::site_id<C, F, site::Kind::Stat, log::Level::Trace, std::uint32_t, std::uint32_t,
-				                       std::uint32_t, std::uint64_t>();
-			}
+			const std::uintptr_t id = site::site_id<C, F, site::Kind::Stat, log::Level::Trace, std::uint32_t,
+			                                        std::uint32_t, std::uint32_t, std::uint64_t>();
+#if DELUGE_SITE_DEVICE_RECORDS
+			// The platform takes a record with interrupts masked, and one context adds to it.
+			s.site = id;
 			++s.count;
 			s.min = std::min(s.min, sample);
 			s.max = std::max(s.max, sample);
 			s.sum += sample;
+#else
+			// A host renders on its own thread: each field is a relaxed atomic, so a take beside an add is no race.
+			constexpr auto kRelaxed = std::memory_order_relaxed;
+			std::atomic_ref{s.site}.store(id, kRelaxed);
+			std::atomic_ref{s.count}.fetch_add(1, kRelaxed);
+			std::atomic_ref min{s.min};
+			for (std::uint32_t was = min.load(kRelaxed);
+			     sample < was && !min.compare_exchange_weak(was, sample, kRelaxed);) {}
+			std::atomic_ref max{s.max};
+			for (std::uint32_t was = max.load(kRelaxed);
+			     sample > was && !max.compare_exchange_weak(was, sample, kRelaxed);) {}
+			std::atomic_ref{s.sum}.fetch_add(sample, kRelaxed);
+#endif
 		}
 	}
 

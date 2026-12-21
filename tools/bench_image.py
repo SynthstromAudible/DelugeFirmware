@@ -15,7 +15,7 @@ worktree of an SDK branch not yet pushed.
 Whatever happens, afterwards: local-sdk.toml and the root Cargo.lock are restored byte for byte
 (a build through the override rewrites the lock's SDK entries; restoring what was there, not what is
 committed, keeps a deliberate uncommitted lock update), and the bench option is configured back to
-what build/CMakeCache.txt had, and so is the log floor.
+what build/CMakeCache.txt had, and so is the log floor (to empty, the default, when the cache had none).
 
 Exit codes: 0 built; 1 the build failed (its error lines are printed); 2 bad arguments.
 """
@@ -122,8 +122,9 @@ def main(argv: list[str] | None = None) -> int:
         restore = []
         if before is not None:
             restore.append(f"-DDELUGE_STREAM_BENCH={before}")
-        if floor_before is not None:
-            restore.append(f"-DDELUGE_LOG_FLOOR={floor_before}")
+        if floor_before is not None or not args.no_bench:
+            # Empty, the default, when the cache had none: the bench's trace floor never outlives the bench.
+            restore.append(f"-DDELUGE_LOG_FLOOR={floor_before or ''}")
         if restore:
             dbt("configure", *restore)
     print(f"bench_image: built {args.out}", file=sys.stderr)

@@ -68,8 +68,8 @@ trace included.
 
 `DELUGE_EVENTS_FILE=<path>` also writes every record to `<path>` as the device's event stream, with each site's
 description inline, so `deluge-events` reads it with no ELF: `cargo run -q --release -p deluge-events --
---perfetto host.pftrace host.events` gives the same Perfetto trace as a capture from the rig (see "Profiling" in
-`device_benchmarking.md`). Profile spans are at trace: `DELUGE_LOG='audio=trace,ui=trace'` records them. The trace's
+--perfetto host.pftrace host.events` gives a Perfetto trace of its spans, counters and log lines as a capture from
+the rig does (see "Profiling" in `device_benchmarking.md`). A host stream has no heartbeat, so it carries no stats. Profile spans are at trace: `DELUGE_LOG='audio=trace,ui=trace'` records them. The trace's
 times are the host's monotonic clock. The device's channel list and levels are in
 `device_benchmarking.md`.
 

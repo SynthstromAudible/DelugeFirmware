@@ -325,7 +325,7 @@ pub extern "C" fn deluge_stat_take(
         return false;
     }
     // SAFETY: the caller passes two valid stats; `take` masks interrupts around the stat's copy and reset.
-    match crate::trace::stats::take(unsafe { &mut *stat }) {
+    match unsafe { crate::trace::stats::take(stat) } {
         Some(taken) => {
             // SAFETY: as above.
             unsafe { out.write(taken) };

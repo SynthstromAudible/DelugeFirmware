@@ -52,8 +52,9 @@ void deluge_trace_set_level(uint32_t hash, uint8_t level) DELUGE_NOEXCEPT;
 size_t deluge_trace_drain(uint8_t* out, size_t capacity) DELUGE_NOEXCEPT;
 
 /// [task] [audio] [isr] Hand a span frame's body (its site id as LEB128, then, on its begin frame, the packed
-/// arguments) to the event stream, which appends the caller's context id (its tier, DELUGE_TIER_*; 16 + n inside IRQ
-/// n) with the top bit set when @p end, then stamps and frames it as deluge_trace_emit does.
+/// arguments) to the event stream, which appends the caller's context id (its tier, DELUGE_TIER_*; ids 16 to 127 are
+/// reserved for interrupt contexts) with the top bit set when @p end, then stamps and frames it as deluge_trace_emit
+/// does. A span inside an interrupt handler is on the track of the tier it interrupted.
 void deluge_trace_emit_span(const uint8_t* body, size_t length, bool end) DELUGE_NOEXCEPT;
 
 /// [task] [audio] Copy @p stat into @p out and reset it (count, max and sum to 0, min to UINT32_MAX), interrupts

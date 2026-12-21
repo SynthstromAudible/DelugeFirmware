@@ -249,16 +249,21 @@ site::Body<10 + 20> stat_body(const ::DelugeStat& stat) {
 	return body;
 }
 
-/// Copy @p stat into @p out and reset it; false when it has never been added to.
+/// Copy @p stat into @p out and reset it; false when it has never been added to. Each field is taken atomically, as
+/// the render thread adds to it (an add between two fields' takes lands in this take or the next).
 bool take(::DelugeStat& stat, ::DelugeStat& out) {
-	if (stat.site == 0) {
+	constexpr auto kRelaxed = std::memory_order_relaxed;
+	const std::uintptr_t site = std::atomic_ref{stat.site}.load(kRelaxed);
+	if (site == 0) {
 		return false;
 	}
-	out = stat;
-	stat.count = 0;
-	stat.min = std::numeric_limits<std::uint32_t>::max();
-	stat.max = 0;
-	stat.sum = 0;
+	out = ::DelugeStat{};
+	out.site = site;
+	out.level = stat.level;
+	out.count = std::atomic_ref{stat.count}.exchange(0, kRelaxed);
+	out.min = std::atomic_ref{stat.min}.exchange(std::numeric_limits<std::uint32_t>::max(), kRelaxed);
+	out.max = std::atomic_ref{stat.max}.exchange(0, kRelaxed);
+	out.sum = std::atomic_ref{stat.sum}.exchange(0, kRelaxed);
 	return true;
 }
 
@@ -283,7 +288,8 @@ void report_stats() {
 			const auto* level = static_cast<const std::atomic<std::uint8_t>*>(stat->level);
 			::DelugeStat out{};
 			// A stat with no samples since its last report has nothing to say.
-			if (stat->count != 0 && level->load(std::memory_order_relaxed) == DELUGE_EVENTS_TRACE && take(*stat, out)) {
+			if (std::atomic_ref{stat->count}.load(std::memory_order_relaxed) != 0
+			    && level->load(std::memory_order_relaxed) == DELUGE_EVENTS_TRACE && take(*stat, out)) {
 				taken.push_back(out);
 			}
 		}

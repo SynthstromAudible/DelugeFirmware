@@ -221,7 +221,8 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
                 && stream_id.as_deref() != Some(build_id)
             {
                 stream_id = Some(build_id.clone());
-                if args.elf.is_some() {
+                // A host stream names no build: its records come inline, so there is no ELF to match.
+                if args.elf.is_some() && !build_id.is_empty() {
                     let elf_id = ctx
                         .as_ref()
                         .and_then(|c| c.elf.as_ref())
@@ -305,6 +306,7 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
 fn trace_event(t: &mut perfetto::Writer, c: &Context, decoder: &Decoder, e: &Event) {
     use deluge_base_events::render::{span_parts, stat_parts};
     use deluge_base_events::{KIND_COUNTER, KIND_SPAN, KIND_STAT, Value, decode_args, render_text};
+    use perfetto::Sample;
     let ns = |ticks: u64| {
         (u128::from(ticks) * 1_000_000_000 / u128::from(decoder.tick_hz.max(1))) as u64
     };
@@ -324,23 +326,30 @@ fn trace_event(t: &mut perfetto::Writer, c: &Context, decoder: &Decoder, e: &Eve
                 },
                 KIND_COUNTER => {
                     let value = match decode_args(&s.arg_types, args).as_deref() {
-                        Some([Value::U(n)]) => *n,
-                        Some([Value::I(n)]) => *n as u64,
-                        Some([Value::F(f)]) => *f as u64,
-                        Some([Value::Bool(b)]) => u64::from(*b),
+                        Some([Value::U(n)]) => {
+                            i64::try_from(*n).map_or(Sample::Double(*n as f64), Sample::Int)
+                        }
+                        Some([Value::I(n)]) => Sample::Int(*n),
+                        Some([Value::F(f)]) => Sample::Double(*f),
+                        Some([Value::Bool(b)]) => Sample::Int(i64::from(*b)),
                         _ => return,
                     };
-                    t.counter(&s.format, ns(*ticks), value);
+                    t.counter(&format!("{} {}", s.channel, s.format), ns(*ticks), value);
                 }
                 KIND_STAT => {
                     if let Some((count, _, max, sum)) = stat_parts(args) {
                         let mean = if count == 0 {
-                            0
+                            0.0
                         } else {
-                            sum / u64::from(count)
+                            sum as f64 / f64::from(count)
                         };
-                        t.counter(&format!("{} mean", s.format), ns(*ticks), mean);
-                        t.counter(&format!("{} max", s.format), ns(*ticks), u64::from(max));
+                        let name = format!("{} {}", s.channel, s.format);
+                        t.counter(&format!("{name} mean"), ns(*ticks), Sample::Double(mean));
+                        t.counter(
+                            &format!("{name} max"),
+                            ns(*ticks),
+                            Sample::Int(i64::from(max)),
+                        );
                     }
                 }
                 _ => t.instant(ns(*ticks), &render_text(&site, args)),
@@ -349,6 +358,9 @@ fn trace_event(t: &mut perfetto::Writer, c: &Context, decoder: &Decoder, e: &Eve
         Event::Text { ticks, line } => t.instant(ns(*ticks), line),
         Event::RustLog { ticks, message, .. } => t.instant(ns(*ticks), message),
         Event::Panic { ticks, message } => t.instant(ns(*ticks), &format!("PANIC: {message}")),
+        // Frames were lost here: a slice open now may have ended among them, and an end after this point must not
+        // close a slice begun before.
+        Event::Drop { ticks, .. } | Event::Resync { ticks, .. } => t.end_all(ns(*ticks)),
         _ => {}
     }
 }

@@ -87,10 +87,11 @@ if(NOT DELUGE_LOG_FLOOR STREQUAL "")
     message(FATAL_ERROR "DELUGE_LOG_FLOOR=${DELUGE_LOG_FLOOR}: use one of ${_deluge_log_levels}")
   endif()
   target_compile_definitions(deluge_base_log PUBLIC DELUGE_LOG_FLOOR=${_deluge_log_floor})
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|armv[0-9].*)$")
+elseif(NOT DELUGE_LOG_HOST_SINK)
+  # The device image: its platform is the sink.
   target_compile_definitions(deluge_base_log PUBLIC DELUGE_LOG_FLOOR=$<IF:$<CONFIG:Release>,5,1>)
 else()
-  # A host has the room: every level is compiled in, so DELUGE_LOG and a capture's trace spans reach them all. The
+  # A host (x86, or ARM under qemu) has the room: every level is compiled in, so DELUGE_LOG and a capture's trace spans reach them all. The
   # runtime levels still start at debug.
   target_compile_definitions(deluge_base_log PUBLIC DELUGE_LOG_FLOOR=$<IF:$<CONFIG:Release>,5,0>)
 endif()

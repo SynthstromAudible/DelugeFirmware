@@ -335,15 +335,15 @@ cargo run -q --release -p deluge-events -- --elf .superpowers/profile.elf --perf
 ```
 
 and open `play.pftrace` at ui.perfetto.dev. Each execution context is a track: `audio` (the audio tier),
-`storage` and `interaction`; a span sits on the track of the context it ran in. Counters are counter tracks by
-name, and log lines are instants on a `log` track. The stream's heartbeats carry its drop count: a capture with the
+`storage` and `interaction`; a span sits on the track of the context it ran in. Counters and stats are counter tracks named by channel and name (a stat's mean and max are two), and log lines are instants on a `log` track. The stream's heartbeats carry its drop count: a capture with the
 audio channel at trace drops nothing over the probe's RTT link.
 
 A stat on a channel at trace is reported at each heartbeat, then reset. The render's stats
 (`src/deluge/processing/engines/render_stats.h`) are voice render cycles and frames by voice kind, Sound patching,
 note-ons, the players' block work, the voices the cull and the voice budget took, and the CPU direness. The stream
 bench turns the heartbeat's reports off (`deluge_stats_set_reporting`) and takes the stats per phase for its
-`STREAM-BENCH-RENDER` and `STREAM-BENCH-VOICEKIND` lines.
+`STREAM-BENCH-RENDER` and `STREAM-BENCH-VOICEKIND` lines, so a stream-bench capture has no stat counter tracks: its
+render stats are in those lines.
 
 Main's own A/B bench lives in a shared clone of `main` (see the memory notes). An image built there before the
 event stream writes text lines, which this checkout's tools do not parse: read its captures with that clone's own
