@@ -4,6 +4,10 @@ The task↔audio publishing primitives of `docs/dev/target_architecture.md` §4.
 render what it reads, and takes back what the render has let go of. Lock-free, allocation-free on the render's side,
 and free of any thread library, so they build for the device and the host alike.
 
+- `snapshot_domain.cppm` — `SnapshotDomain`: the render's block epoch, advanced once per block; what proves the
+  render can no longer read a retired object (its stamp plus two).
+- `retire_list.cppm` — `RetireList`: deferred destruction against that epoch; `reserve` then `retire_reserved` for a
+  retire that cannot fail.
 - `spsc_ring.cppm` — `SpscRing<E, N>`: a bounded queue from one producer to one consumer (mechanism 2, the event
   lane).
 

@@ -13,71 +13,13 @@
 
 import std.compat;
 import deluge.base.contract;
+import deluge.base.concurrency.snapshot_domain;
 using namespace deluge::site::literals;
 
 namespace deluge::util {
 
-/// @brief Shared block-epoch source for one "audio domain" -- every `Published<T>`
-///        that lives on the same audio render path should reference the same
-///        `SnapshotDomain`, so the [audio] executor only needs to bump one counter
-///        per render block regardless of how many `Published<T>` instances it reads.
-///
-/// @par Memory ordering
-/// `advance_epoch()` is called by [audio] exactly once, at the *start* of each render
-/// block, before that block's `load()` calls. It is written as a plain (non-atomic)
-/// self-read of the previous value followed by a **release** store -- not a
-/// `fetch_add`, so there is no read-modify-write on the reader side (only [audio]
-/// ever writes this counter, so the relaxed self-read races with nothing). The
-/// release store is what makes the two-grace-period argument in `Published<T>`
-/// correct rather than merely "true in practice on typical hardware": because the
-/// store sits at the *top* of block E, everything [audio] did in program order
-/// during block E-1 and earlier (including every non-atomic read of a snapshot
-/// obtained from a prior `load()`) is sequenced-before this store. A [task] thread
-/// that later reads the counter with `audio_epoch()` (acquire) and observes a value
-/// >= E therefore *synchronizes-with* that release store, which establishes a real
-/// happens-before edge from "[audio] finished reading whatever it held during block
-/// E-1" to "[task] observed epoch >= E" -- not just a temporal coincidence. This is
-/// what lets `Published<T>::reclaim()` free retired memory without racing the reader,
-/// in the formal C++ memory-model sense -- and is why the epoch counter deliberately
-/// uses release, not relaxed, store semantics: a relaxed-only store would leave
-/// `reclaim()`'s `free()` undefined behavior, since a temporal/wall-clock argument
-/// alone is not a happens-before edge.
-class SnapshotDomain {
-public:
-	// [audio] must be able to advance/observe this epoch without ever taking a lock;
-	// fail to compile rather than silently blocking the render thread on a target
-	// where std::atomic<uint64_t> isn't always lock-free.
-	static_assert(std::atomic<std::uint64_t>::is_always_lock_free);
-
-	/// @brief [audio] Advance the block epoch by one. Call exactly once per render
-	///        block, before any `Published<T>::load()` for that block.
-	void advance_epoch() noexcept {
-		// Only-writer self-read: no other thread ever stores to epoch_, so a relaxed
-		// read of "what I last wrote" cannot race. The store that follows is the
-		// operation that must carry release semantics (see class comment).
-		const std::uint64_t next = epoch_.load(std::memory_order_relaxed) + 1;
-		epoch_.store(next, std::memory_order_release);
-		// Store-buffering fix, paired with the seq_cst fence in `RetireList::retire()` right before its
-		// `audio_epoch()` read: acquire/release alone only orders accesses to epoch_ itself, not this store
-		// against an independent atomic on the other thread (the retired object's unlink). That leaves the SB
-		// litmus open -- [audio]'s release store here and [task]'s unlink-then-acquire-load in `retire()` can
-		// each observe the other's write as not-yet-happened, so `retire()` at epoch 0 could free an object
-		// this render block has already loaded. This seq_cst fence, together with the matching one in
-		// `retire()`, forces a single total order between "epoch is now visible" and "object is now unlinked",
-		// closing that window.
-		std::atomic_thread_fence(std::memory_order_seq_cst);
-	}
-
-	/// @brief [task] Observe the current audio-block epoch. Acquire ordering:
-	///        pairs with `advance_epoch()`'s release store to give the caller a real
-	///        happens-before edge onto [audio]'s prior-block work (see class
-	///        comment). Used both to stamp newly-retired snapshots and to decide
-	///        whether a stamped entry is now safe to free.
-	[[nodiscard]] std::uint64_t audio_epoch() const noexcept { return epoch_.load(std::memory_order_acquire); }
-
-private:
-	std::atomic<std::uint64_t> epoch_{0};
-};
+/// @brief The render-block epoch: deluge.base.concurrency.snapshot_domain.
+using SnapshotDomain = deluge::base::concurrency::SnapshotDomain;
 
 /// @brief Default reclamation hook: plain `delete` through a pointer-to-const, which
 ///        is well-formed (a delete-expression accepts a pointer to a possibly

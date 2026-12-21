@@ -1,5 +1,5 @@
-// ThreadSanitizer stress harness for deluge::RetireList -- the deferred-destruction list that lets [task] free
-// objects the [audio] render may still be reading, keyed to SnapshotDomain's block epoch.
+// ThreadSanitizer stress harness for deluge::base::concurrency::RetireList -- the deferred-destruction list that lets
+// [task] free objects the [audio] render may still be reading, keyed to SnapshotDomain's block epoch.
 //
 // Models the real split: [audio] advances the epoch once per render block, then reads through a small published
 // window (an atomic slot updated by [task]); [task] retires superseded objects into the RetireList and reclaim()s
@@ -16,18 +16,15 @@
 // At the end, every object ever retired must have been destroyed exactly once.
 //
 // What this test does and doesn't prove: it is a regression test for "no grace period at all". Neutering
-// retire_list.h's `e.stamp + 2 <= epoch` down to `e.stamp <= epoch` (+0) reliably turns this run RED under TSan,
-// which shows SOME grace period is necessary. It does not, and structurally cannot, show that two epochs are
+// retire_list.cppm's `entry.epoch + 2 <= epoch` down to `entry.epoch <= epoch` (+0) reliably turns this run RED under
+// TSan, which shows SOME grace period is necessary. It does not, and structurally cannot, show that two epochs are
 // necessary rather than one: TSan instruments real memory accesses but does not force weak-memory reordering
 // windows open, and the +1-vs-+2 gap here is exactly such a window (nanoseconds wide, closed by store draining
-// on real hardware long before this test's [audio] loop gets back around). A `+ 1` variant of retire_list.h
-// passes this test too. `+ 2` is kept because it matches `Published<T>::reclaim`'s grace period (see
-// published.h), which covers the one-block under-count `retire()`'s epoch read can hit -- not because this test
-// demonstrates `+ 1` is unsafe.
+// on real hardware long before this test's [audio] loop gets back around). A `+ 1` variant of retire_list.cppm
+// passes this test too. `+ 2` is kept because it covers the one-block under-count `retire()`'s epoch read can hit
+// (see SnapshotDomain in snapshot_domain.cppm) -- not because this test demonstrates `+ 1` is unsafe.
 //
 // Built and run in the ThreadSanitizer tree (tests/trees/tsan) beside the other stress binaries.
-
-#include "deluge/util/retire_list.h"
 
 #include <atomic>
 #include <cstdint>
@@ -36,6 +33,9 @@
 #include <cstring>
 #include <thread>
 #include <vector>
+
+import deluge.base.concurrency.retire_list;
+import deluge.base.concurrency.snapshot_domain;
 
 namespace {
 
@@ -62,7 +62,7 @@ std::atomic<Entry*> g_slot{nullptr};
 std::atomic<bool> g_stop{false};
 
 /// [audio] Consumer loop: one iteration == one render block.
-void audioThread(deluge::util::SnapshotDomain& domain) {
+void audioThread(deluge::base::concurrency::SnapshotDomain& domain) {
 	while (!g_stop.load(std::memory_order_relaxed)) {
 		domain.advance_epoch();
 		Entry* e = g_slot.load(std::memory_order_acquire);
@@ -76,8 +76,8 @@ void audioThread(deluge::util::SnapshotDomain& domain) {
 } // namespace
 
 int main() {
-	deluge::util::SnapshotDomain domain;
-	deluge::RetireList retire(domain);
+	deluge::base::concurrency::SnapshotDomain domain;
+	deluge::base::concurrency::RetireList retire(domain);
 
 	// (a) boot case: epoch is 0 before [audio] ever runs -- retire() must destroy immediately.
 	{

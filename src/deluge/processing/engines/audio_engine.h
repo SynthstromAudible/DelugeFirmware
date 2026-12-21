@@ -500,6 +500,8 @@ void retire(Song* song);
 ///        be reading in the block it is in, and holds no pointer into across blocks (a replaced published lane or lane
 ///        snapshot). At once if the render has never run.
 void retireMemory(void* object, void (*destroy)(void*));
+/// @brief [interaction] As retireMemory(), into room reserveRetirements() made: it cannot fail.
+void retireMemoryReserved(void* object, void (*destroy)(void*)) noexcept;
 /// @brief [interaction] Make room for @p count retireMemory() calls, so they cannot fail for want of memory.
 /// @throws The allocator's exception when there is no room.
 void reserveRetirements(size_t count);
