@@ -23,8 +23,8 @@ namespace uitest = deluge::ui::test;
 namespace colors = deluge::ui::gfx::colors;
 
 // The note-row collapse `PadLEDs::renderNoteRowExpandOrCollapse` draws, as a component: each step checked against
-// `renderInstrumentClipCollapseAnimation` (in `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`) and `drawSquare`
-// transcribed over an image.
+// `renderInstrumentClipCollapseAnimation` (in `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`) and the legacy pad
+// compositing transcribed over an image.
 
 namespace {
 
@@ -48,7 +48,7 @@ RowCollapse moving_rows(bool spreading) {
 	return s;
 }
 
-/// `drawSquare` (hid/led/draw_square.h), transcribed.
+/// The legacy pad compositing, transcribed with its integer divide: the oracle the widget must match.
 Color legacy_draw_square(const Color& squareColour, int32_t intensity, const Color& square, uint8_t* occupancyMask) {
 	int32_t modifiedIntensity = intensity;
 	int32_t colourRemainingAmount = 65536;

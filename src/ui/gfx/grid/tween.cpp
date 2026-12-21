@@ -1,4 +1,5 @@
 module;
+#include "base/divide.h"
 #include "base/small_tables.h"
 
 module deluge.ui.gfx.grid.tween;
@@ -54,7 +55,8 @@ Color draw_square(Color square_colour, int32_t intensity, Color square, uint8_t*
 	int32_t colour_remaining_amount = 65536;
 	int32_t max_old_occupancy = (65536 - modified_intensity) >> 10;
 	if (*occupancy_mask != 0 && *occupancy_mask > max_old_occupancy) {
-		colour_remaining_amount = (max_old_occupancy << 16) / *occupancy_mask;
+		// The occupancy is a byte, so the divisor is 1 to 255: a table reciprocal, no integer divide.
+		colour_remaining_amount = deluge::base::divide_by_small(max_old_occupancy << 16, *occupancy_mask);
 	}
 	int32_t new_occupancy_mask_value =
 	    static_cast<int32_t>(deluge::base::rshift_round(
