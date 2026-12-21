@@ -35,15 +35,20 @@ concept retire_policy = requires(P& policy, const T& old, T* owned, const T* suc
 ///   `discard_staged` that replaces it first wins and the take takes nothing. It takes nothing either while the last
 ///   take's displaced value still waits (a `stage` that overlapped that take retired nothing): parking two is not
 ///   possible, and freeing on the render is not allowed. A declined take leaves everything as it was.
-/// - **Ownership.** The slot owns a mutable `T` and hands it out const. `withdraw_unretired` hands the current value
-///   back unretired, for an out-of-memory path that must withdraw with no room; `release_all` hands everything to an
-///   owner that is going, which the render can no longer reach. A slot destroyed while holding values deletes them:
-///   the render must no longer reach it then.
-template <class T, retire_policy<T> Retire>
+/// - **Ownership.** The slot owns a mutable `T` and hands it out const; @p Delete frees one (a `T` made some other way
+///   than `new` names its own). `withdraw_unretired` hands the current value back unretired, for an out-of-memory path
+///   that must withdraw with no room; `release_all` hands everything to an owner that is going, which the render can
+///   no longer reach. A slot destroyed while holding values frees them with @p Delete: the render must no longer reach
+///   it then.
+template <class T, retire_policy<T> Retire, class Delete = std::default_delete<T>>
+requires std::invocable<Delete&, T*> && std::is_nothrow_default_constructible_v<Delete>
 class Publication {
 	static_assert(std::atomic<T*>::is_always_lock_free, "the render must never wait inside std::atomic");
 
 public:
+	/// @brief A value the slot takes ownership of.
+	using Owned = std::unique_ptr<T, Delete>;
+
 	/// @brief What `release_all` hands back.
 	struct Released {
 		T* current;
@@ -58,9 +63,9 @@ public:
 
 	constexpr ~Publication() {
 		const Released held = release_all();
-		const std::unique_ptr<T> current{held.current};
-		const std::unique_ptr<T> staged{held.staged};
-		const std::unique_ptr<T> displaced{held.displaced};
+		const Owned current{held.current};
+		const Owned staged{held.staged};
+		const Owned displaced{held.displaced};
 	}
 
 	/// @brief The value published, or none.
@@ -104,7 +109,7 @@ public:
 
 	/// @brief [interaction] Make @p next current (none withdraws) and retire the value it replaces.
 	///        Room: `reserve_publish`.
-	constexpr void publish(std::unique_ptr<T> next) noexcept {
+	constexpr void publish(Owned next) noexcept {
 		T* incoming = next.release();
 		// Release, so a reader's acquire load sees all of *incoming.
 		if (T* old = current_.exchange(incoming, std::memory_order_acq_rel)) {
@@ -114,7 +119,7 @@ public:
 
 	/// @brief [interaction] Retire the displaced value, then make @p next the successor, retiring an older one.
 	///        Room: `reserve_stage`.
-	constexpr void stage(std::unique_ptr<T> next) noexcept {
+	constexpr void stage(Owned next) noexcept {
 		retire_displaced();
 		if (T* old = staged_.exchange(next.release(), std::memory_order_acq_rel)) {
 			policy_.retire(old, current_.load(std::memory_order_acquire));

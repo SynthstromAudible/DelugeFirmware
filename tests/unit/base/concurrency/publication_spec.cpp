@@ -56,6 +56,15 @@ std::unique_ptr<Value> value(int id) {
 
 const auto any = [](const Value&) { return true; };
 
+/// Frees a Value and logs its id: a slot's deleter for a value made some other way than `new`.
+struct LoggingDelete {
+	static inline std::vector<int> freed;
+	void operator()(Value* gone) const noexcept {
+		freed.push_back(gone->id);
+		delete gone; // NOLINT(cppcoreguidelines-owning-memory): the slot hands its deleter what it owns
+	}
+};
+
 } // namespace
 
 // clang-format off
@@ -170,6 +179,19 @@ describe publication("deluge.base.concurrency.Publication<T>", ${
 		expect(released.displaced).to_be_null();
 		expect(rig.slot.current()).to_be_null();
 		expect(rig.slot.staged()).to_be_null();
+	});
+
+	it("frees what it still holds at its end with its deleter", _ {
+		LoggingDelete::freed.clear();
+		{
+			Pairs retired;
+			std::ptrdiff_t room = 0;
+			Publication<Value, Recorder, LoggingDelete> slot{Recorder{&retired, &room}};
+			slot.publish(Publication<Value, Recorder, LoggingDelete>::Owned{new Value{1}});
+			slot.stage(Publication<Value, Recorder, LoggingDelete>::Owned{new Value{2}});
+		}
+		std::ranges::sort(LoggingDelete::freed); // in no promised order
+		expect(LoggingDelete::freed).to_equal(std::vector<int>{1, 2});
 	});
 
 	it("accepts only a policy whose retire cannot fail", _ {

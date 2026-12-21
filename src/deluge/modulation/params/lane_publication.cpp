@@ -35,6 +35,7 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/arp_param_set.h" // IWYU pragma: keep — defines ArpParamSet, whose pointer converts to its base ParamCollection
 #include "modulation/params/cable_structure.h"
+#include "modulation/params/lane_retire.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
@@ -108,16 +109,6 @@ size_t retirementsFor(const LaneSnapshot& snapshot, const LaneSnapshot* kept) {
 	return 1 + std::ranges::count_if(snapshot.entries(), [&](const LaneSnapshot::Entry& entry) {
 		       return !shares(kept, entry);
 	       });
-}
-
-/// Retire @p snapshot and its lanes @p kept does not share, with room already reserved for them.
-void retireReserved(const LaneSnapshot& snapshot, const LaneSnapshot* kept) {
-	for (const LaneSnapshot::Entry& entry : snapshot.entries()) {
-		if (!shares(kept, entry)) {
-			AudioEngine::retireMemory(const_cast<PublishedLane*>(entry.lane), &PublishedLane::destroy);
-		}
-	}
-	AudioEngine::retireMemory(const_cast<LaneSnapshot*>(&snapshot), &LaneSnapshot::destroy);
 }
 
 /// Call @p visit with every collection of every param manager the render can play -- @p song's own, each clip's, each
@@ -309,9 +300,10 @@ void LanePublication::gone(ParamCollection& collection) {
 	// The staged and superseded snapshots share lanes with the published one, and the superseded one with the staged:
 	// each lane is freed with the last snapshot holding it, so each check still reads the snapshots it compares with
 	// (the superseded first, then the staged, then the published).
-	const LaneSnapshot* published = collection.published_.exchange(nullptr);
-	const LaneSnapshot* staged = collection.staged_.exchange(nullptr);
-	const LaneSnapshot* superseded = collection.superseded_.exchange(nullptr);
+	const auto held = collection.lanes_.release_all();
+	const LaneSnapshot* published = held.current;
+	const LaneSnapshot* staged = held.staged;
+	const LaneSnapshot* superseded = held.displaced;
 	if (superseded != nullptr) {
 		for (const LaneSnapshot::Entry& entry : superseded->entries()) {
 			if (!shares(published, entry) && !shares(staged, entry)) {
@@ -329,8 +321,7 @@ void LanePublication::gone(ParamCollection& collection) {
 }
 
 bool LanePublication::stagedAgainst(const ParamCollection& collection, uint32_t sourcePublications) {
-	return collection.staged_.load(std::memory_order_relaxed) != nullptr
-	       && collection.stagedAgainst_ == sourcePublications;
+	return collection.lanes_.staged() != nullptr && collection.stagedAgainst_ == sourcePublications;
 }
 
 bool LanePublication::stage(ParamCollection& collection, LaneSource lanes, uint32_t sourcePublications) {
@@ -346,46 +337,35 @@ bool LanePublication::stage(ParamCollection& collection, LaneSource lanes, uint3
 		return false;
 	}
 	collection.stagedAgainst_ = sourcePublications;
-	collection.staged_.store(staged, std::memory_order_release);
+	collection.lanes_.stage(ParamCollection::LaneSlot::Owned{staged}); // settled: it replaces and retires nothing
 	return true;
 }
 
 bool LanePublication::canSwap(const ParamCollection& collection) {
-	return collection.staged_.load(std::memory_order_acquire) != nullptr
-	       && collection.superseded_.load(std::memory_order_relaxed) == nullptr;
+	return collection.lanes_.staged() != nullptr && !collection.lanes_.displaced_held();
 }
 
 void LanePublication::swap(ParamCollection& collection) {
-	const LaneSnapshot* staged = collection.staged_.exchange(nullptr, std::memory_order_acq_rel);
-	collection.superseded_.store(collection.published_.exchange(staged, std::memory_order_acq_rel),
-	                             std::memory_order_release);
+	if (!collection.lanes_.take_staged([](const LaneSnapshot&) noexcept { return true; })) {
+		return; // canSwap() said it could: only the render takes, and the interaction tier stages nothing over one
+	}
 	collection.publications_.fetch_add(1, std::memory_order_release);
 	ParamCollection::noteSetChanged();
 }
 
 bool LanePublication::settleStaged(ParamCollection& collection) {
-	if (collection.staged_.load(std::memory_order_relaxed) == nullptr
-	    && collection.superseded_.load(std::memory_order_relaxed) == nullptr) {
+	if (collection.lanes_.staged() == nullptr && !collection.lanes_.displaced_held()) {
 		return true;
 	}
-	const LaneSnapshot* staged = nullptr;
-	const LaneSnapshot* superseded = nullptr;
-	{
-		// Taken with the render held off, so it cannot swap one in between: the published snapshot is then stable
-		AudioExcludedSection masked;
-		staged = collection.staged_.exchange(nullptr);
-		superseded = collection.superseded_.exchange(nullptr);
+	try {
+		collection.lanes_.reserve_stage();
+	} catch (...) {
+		return false; // no room to retire them: both stay
 	}
-	const LaneSnapshot* published = collection.published();
-	if (superseded != nullptr && !retireSnapshot(superseded, published)) {
-		AudioExcludedSection masked;
-		collection.superseded_.store(superseded);
-		collection.staged_.store(staged);
-		return false;
-	}
-	if (staged != nullptr) {
-		discardSnapshot(staged, published);
-	}
+	// With the render held off, so it cannot take the staged snapshot in between: the published one is then stable
+	AudioExcludedSection masked;
+	collection.lanes_.retire_displaced();
+	collection.lanes_.discard_staged();
 	return true;
 }
 
@@ -484,14 +464,25 @@ void discardSnapshot(const LaneSnapshot* snapshot, const LaneSnapshot* kept) {
 	discard(snapshot->entries(), const_cast<LaneSnapshot*>(snapshot), kept);
 }
 
-bool retireSnapshot(const LaneSnapshot* snapshot, const LaneSnapshot* kept) {
-	try {
-		AudioEngine::reserveRetirements(retirementsFor(*snapshot, kept));
-	} catch (...) {
-		return false;
+std::size_t LaneRetire::room_for(const LaneSnapshot& old, const LaneSnapshot* successor) noexcept {
+	return retirementsFor(old, successor);
+}
+
+void LaneRetire::reserve(std::size_t n) {
+	AudioEngine::reserveRetirements(n);
+}
+
+void LaneRetire::retire(LaneSnapshot* old, const LaneSnapshot* successor) noexcept {
+	for (const LaneSnapshot::Entry& entry : old->entries()) {
+		if (!shares(successor, entry)) {
+			AudioEngine::retireMemoryReserved(const_cast<PublishedLane*>(entry.lane), &PublishedLane::destroy);
+		}
 	}
-	retireReserved(*snapshot, kept);
-	return true;
+	AudioEngine::retireMemoryReserved(old, &LaneSnapshot::destroy);
+}
+
+void LaneSnapshotDelete::operator()(LaneSnapshot* snapshot) const noexcept {
+	LaneSnapshot::destroy(snapshot);
 }
 
 bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeline& manager) {
@@ -512,7 +503,7 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 
 	// Room to retire what the new snapshot replaces, made before the swap so retiring it cannot fail
 	try {
-		AudioEngine::reserveRetirements(old != nullptr ? retirementsFor(*old, next) : 0);
+		collection.lanes_.reserve_publish(next);
 	} catch (...) {
 		discardSnapshot(next, old);
 		return false;
@@ -524,17 +515,13 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		AudioExcludedSection masked;
 		deluge::memory::NoAllocationScope noAllocation;
 		deluge::playback::MaskedSpan span{"publishLanes"};
-		collection.published_.store(next, std::memory_order_release);
+		collection.lanes_.publish(ParamCollection::LaneSlot::Owned{next}); // retires the old one, into the room made
 		collection.publications_.fetch_add(1, std::memory_order_release);
 		ParamCollection::noteSetChanged();
 		if (old != nullptr) { // a first publish replaces the model the render read, which holds the same lanes
 			collection.scheduleNow();
 			manager.scheduleNow();
 		}
-	}
-
-	if (old != nullptr) {
-		retireReserved(*old, next);
 	}
 	return true;
 }
@@ -637,10 +624,7 @@ bool LanePublication::publishManager(ParamManagerForTimeline& manager) {
 int32_t LanePublication::stagedLeft(Song& song) {
 	int32_t left = 0;
 	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline&) {
-		left += (collection.staged_.load(std::memory_order_relaxed) != nullptr
-		         || collection.superseded_.load(std::memory_order_relaxed) != nullptr)
-		            ? 1
-					: 0;
+		left += (collection.lanes_.staged() != nullptr || collection.lanes_.displaced_held()) ? 1 : 0;
 	});
 	return left;
 }
