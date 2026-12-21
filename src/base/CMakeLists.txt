@@ -9,7 +9,6 @@
 # under src/base and resolve via the universal `-I src` path, so even
 # vendored code and the everywhere-included definitions.h can use them.
 add_library(deluge_base STATIC
-    string_format.c
     timer_count.c
 )
 
@@ -38,6 +37,15 @@ target_sources(deluge_base_containers PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CM
 )
 target_compile_features(deluge_base_containers PUBLIC cxx_std_23)
 target_link_libraries(deluge_base_containers PUBLIC deluge_base_contract)
+
+# deluge_base_text — deluge.base.text.*: numbers as text on std::to_chars (number_format). Imports the contract.
+add_library(deluge_base_text STATIC)
+target_sources(deluge_base_text PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    text/number_format.cppm
+)
+target_sources(deluge_base_text PRIVATE text/number_format.cpp)
+target_compile_features(deluge_base_text PUBLIC cxx_std_23)
+target_link_libraries(deluge_base_text PUBLIC deluge_base_contract)
 
 # deluge_base_concurrency — deluge.base.concurrency.*: the render's single-producer ring, the snapshot domain and its
 # retire list, and Publication (target_architecture.md §4.2, mechanism 1). Imports the contract.
@@ -81,6 +89,7 @@ add_subdirectory(notify)
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_base)
 deluge_library_warnings(deluge_base_concurrency)
+deluge_library_warnings(deluge_base_text)
 deluge_library_warnings(deluge_base_numeric)
 deluge_library_warnings(deluge_base_containers)
 deluge_library_warnings(deluge_base_site)

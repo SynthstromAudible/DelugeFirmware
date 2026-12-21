@@ -2,9 +2,9 @@
 
 The vocabulary every library may use: leaf utilities over the standard library. Today: the module
 `deluge.base.contract` (the precondition check), `function_ref`, `constexpr_for`, `panic`, the firmware's error codes
-(`error.h`), the sample rate, timer counts and number formatting (`string_format`); and the libraries in its
-subdirectories: `numeric/` (bits, FPU division, limits, the shared tables, the A9's high-word multiplies, fixed
-point), `containers/` (`FixedVector`, `SegmentedVector`), `alloc/` (the allocator, a crate), `notify/` (the model→UI
+(`error.h`), the sample rate and timer counts; and the libraries in its subdirectories: `numeric/` (bits, FPU
+division, limits, the shared tables, the A9's high-word multiplies, fixed point), `containers/` (`FixedVector`,
+`SegmentedVector`), `text/` (numbers as text), `alloc/` (the allocator, a crate), `notify/` (the model→UI
 dirty set and notice queue), `log/` and `site/` (`deluge.base.log`, `deluge.base.site`: call-site logging),
 `concurrency/` (the task↔audio publishing primitives) and `events/` (the event stream's decoder, a crate).
 

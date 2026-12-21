@@ -119,6 +119,12 @@ may_include = [
 system = ["stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
 
 [[library]]
+name = "base-text"
+root = "src/base/text"
+prefix = "base/text/"
+may_include = ["base/contract/"]
+
+[[library]]
 name = "base-concurrency"
 root = "src/base/concurrency"
 prefix = "base/concurrency/"
@@ -365,6 +371,7 @@ may_include = [
     "ui/widgets/oled/",
     "ui/widgets/core/",
     "ui/gfx/oled/",
+    "base/text/",
 ]
 
 [[library]]
@@ -557,14 +564,14 @@ reason = "the notification channel includes only itself and the standard library
 [[rule]]
 name = "ui-includes-outside"
 files = ["src/ui/widgets/**"]
-pattern = '^(?!ui/widgets/|ui/gfx/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
-reason = "the widget toolkit includes only itself, gfx and the standard library"
+pattern = '^(?!ui/widgets/|ui/gfx/|base/text/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
+reason = "the widget toolkit includes only itself, gfx, base's text formatting and the standard library"
 
 [[rule]]
 name = "ui-views-oled-includes-outside"
 files = ["src/ui/views/oled/**"]
-pattern = '^(?!ui/views/oled/|ui/widgets/oled/|ui/widgets/core/|ui/gfx/oled/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
-reason = "the OLED views include only themselves, the OLED widgets, the core toolkit, OLED gfx and the standard library"
+pattern = '^(?!ui/views/oled/|ui/widgets/oled/|ui/widgets/core/|ui/gfx/oled/|base/text/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
+reason = "the OLED views include only themselves, the OLED widgets, the core toolkit, OLED gfx, base's text formatting and the standard library"
 
 [[rule]]
 name = "ui-views-grid-includes-outside"

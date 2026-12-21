@@ -18,8 +18,8 @@
 #include "io/debug/print.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h" // deluge_log (debug-channel sink)
-#include "util/c_string.h"
 import std.compat;
+import deluge.base.text.number_format;
 
 namespace {
 // Route a finished debug line to the board's debug channel, preserving the
@@ -144,7 +144,7 @@ void println(char const* output) {
 void println(int32_t number) {
 #if ENABLE_TEXT_OUTPUT
 	char buffer[12];
-	intToString(number, buffer);
+	deluge::base::text::format_int(buffer, number);
 	println(buffer);
 #endif
 }
@@ -159,7 +159,7 @@ void print(char const* output) {
 void print(int32_t number) {
 #if ENABLE_TEXT_OUTPUT
 	char buffer[12];
-	intToString(number, buffer);
+	deluge::base::text::format_int(buffer, number);
 	print(buffer);
 #endif
 }
@@ -170,7 +170,7 @@ void printsnln(char* label, uint32_t val) {
 	int len = strlen(label);
 	strcpy(buffer, label);
 	buffer[len] = ' ';
-	intToString(val, buffer + len + 1);
+	deluge::base::text::format_int(std::span<char>{buffer}.subspan(static_cast<size_t>(len) + 1), val);
 	println(buffer);
 #endif
 }
@@ -249,9 +249,9 @@ void RTimer::stop(int number) {
 	buffer[17] = ' ';
 	strcpy(buffer + 18, m_label);
 	char* stopplace = buffer + 18 + strlen(m_label);
-	char ibuffer[12];
+	char ibuffer[13]; // a space, then any int32_t and its terminator
 	ibuffer[0] = ' ';
-	intToString(number, ibuffer + 1);
+	deluge::base::text::format_int(std::span<char>{ibuffer}.subspan(1), number);
 	strcpy(stopplace, ibuffer);
 	logLine(buffer);
 	startTime = endTime;

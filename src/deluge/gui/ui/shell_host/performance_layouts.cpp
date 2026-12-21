@@ -12,12 +12,12 @@
 #include "storage/deserializer.h"
 #include "storage/existence_policy.h"
 #include "storage/storage_manager.h"
-#include "util/c_string.h"
 
 #include "definitions_cxx.hpp"
 
 #include "base/error.h"
 import std.compat;
+import deluge.base.text.number_format;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -84,7 +84,7 @@ void read_rows(Deserializer& reader, PerformanceLayout::Column& column) {
 	char row_name[5];
 	while (*(tag = reader.readNextTagOrAttributeName())) {
 		for (int32_t y = 7; y >= 0; y--) {
-			intToString(y + 1, row_name);
+			deluge::base::text::format_int(row_name, y + 1);
 			if (!std::strcmp(tag, row_name)) {
 				column.row_values[static_cast<size_t>(y)] = knob_from_file(reader.readTagOrAttributeValueInt());
 				column.rows_read[static_cast<size_t>(y)] = true;
@@ -119,7 +119,7 @@ void read_layout(Deserializer& reader, PerformanceLayout& out) {
 			char fx_name[5] = {'F', 'X'};
 			while (*(column_tag = reader.readNextTagOrAttributeName())) {
 				for (int32_t x = 0; x < 16; x++) {
-					intToString(x + 1, &fx_name[2]);
+					deluge::base::text::format_int(std::span<char>{fx_name}.subspan(2), x + 1);
 					if (!std::strcmp(column_tag, fx_name)) {
 						read_column(reader, out.columns[static_cast<size_t>(x)]);
 						break;
@@ -141,14 +141,14 @@ void write_layout(Serializer& writer, const PerformanceLayout& layout) {
 	char row_name[5];
 	for (int32_t x = 0; x < 16; x++) {
 		const PerformanceLayout::Column& column = layout.columns[static_cast<size_t>(x)];
-		intToString(x + 1, &fx_name[2]);
+		deluge::base::text::format_int(std::span<char>{fx_name}.subspan(2), x + 1);
 		writer.writeOpeningTagBeginning(fx_name);
 		writer.writeOpeningTagEnd();
 		writer.writeTag(kParamTag, column.param ? std::string{file_name_of(*column.param)}.c_str() : kNoParam);
 		writer.writeOpeningTagBeginning(kRowTag);
 		writer.writeOpeningTagEnd();
 		for (int32_t y = 7; y >= 0; y--) {
-			intToString(y + 1, row_name);
+			deluge::base::text::format_int(row_name, y + 1);
 			writer.writeTag(row_name, column.row_values[static_cast<size_t>(y)] + kKnobPosOffset);
 		}
 		writer.writeClosingTag(kRowTag);

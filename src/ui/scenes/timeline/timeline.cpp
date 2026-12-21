@@ -46,7 +46,6 @@
 #include "project/timeline_limits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/widgets/grid/slides.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 
 import std.compat;
 
@@ -54,6 +53,7 @@ import deluge.base.numeric.bits;
 import deluge.music.note_length;
 import deluge.ui.gfx.grid.tween;
 import deluge.base.numeric.divide;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::timeline {
 
@@ -518,9 +518,9 @@ void show_bars_and_beats(uint32_t ticks, bool count_from_one, int32_t input_tick
 		return;
 	}
 	const BarsBeats b = TimelineState::bars_and_beats(ticks, one_bar, count_from_one);
-	using widgets::oled::detail::int_text;
-	base::notify::notice_text(int_text(static_cast<int32_t>(b.bar)) + " : " + int_text(static_cast<int32_t>(b.beat))
-	                          + " : " + int_text(static_cast<int32_t>(b.sub_beat)));
+	base::notify::notice_text(base::text::int_text(static_cast<int32_t>(b.bar)) + " : "
+	                          + base::text::int_text(static_cast<int32_t>(b.beat)) + " : "
+	                          + base::text::int_text(static_cast<int32_t>(b.sub_beat)));
 }
 
 } // namespace deluge::ui::scenes::timeline

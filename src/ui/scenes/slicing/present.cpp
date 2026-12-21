@@ -13,13 +13,13 @@
 #include "ui/views/waveform/peaks.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/waveform.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.base.numeric.divide;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::slicing {
 
@@ -46,8 +46,7 @@ views::oled::SlicerCount SlicerScene::present_count(SlicerCountText& text) const
 	// `intToString(slicerMode == SLICER_MODE_REGION ? numClips : numManualSlice, buffer)`, into legacy's own 12-byte
 	// buffer.
 	const int32_t value = (mode_ == Mode::Region) ? num_clips_ : num_manual_slices_;
-	return {.label = kNumSlicesLabel,
-	        .digits = deluge::ui::widgets::oled::detail::int_to_string(value, 1, std::span<char>{text.digits})};
+	return {.label = kNumSlicesLabel, .digits = base::text::format_int(std::span<char>{text.digits}, value)};
 }
 
 std::array<deluge::ui::widgets::grid::PeakCol, views::waveform::kColumns>

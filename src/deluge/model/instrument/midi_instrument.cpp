@@ -16,7 +16,6 @@
  */
 
 #include "model/instrument/midi_instrument.h"
-#include "base/string_format.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
@@ -64,6 +63,7 @@ import deluge.midi.protocol;
 #include <etl/string.h>
 #include <strings.h>
 import deluge.dsp.core;
+import deluge.base.text.number_format;
 
 int16_t lastNoteOffOrder = 1;
 
@@ -509,7 +509,7 @@ void MIDIInstrument::writeCCLabelsToFile(Serializer& writer) {
 	for (int32_t i = 0; i < kNumRealCCNumbers; i++) {
 		if (i != CC_EXTERNAL_MOD_WHEEL) {
 			char ccNumber[10];
-			intToString(i, ccNumber, 1);
+			deluge::base::text::format_int(ccNumber, i);
 			// The labels are the record's when the instrument has one.
 			if (doc() != nullptr) {
 				const auto label = doc()->device->cc_labels.find(static_cast<uint8_t>(i));

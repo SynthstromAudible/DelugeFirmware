@@ -21,7 +21,6 @@
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 
 #include "base/notify/notice_queue.h"
 #include "ui/widgets/oled/frame.h"
@@ -29,6 +28,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::slicing {
 
@@ -53,8 +53,8 @@ namespace {
 /// Not `std::snprintf`: the firmware's own `third_party/printf/printf.h` `#define`s `snprintf` to
 /// `snprintf_` wherever it is visible, and `model/action/action_logger.h` drags it in through
 /// `io/debug/log.h`, so `std::snprintf` does not compile in this translation unit. The same
-/// substitution is what `tests/integration/scenarios/menu_dump.cpp` records. `int_to_string(v, 1, ...)` is
-/// `intToString(v, buf)` exactly (`ui/widgets/oled/detail/int_to_string.h`), and for the one call site
+/// substitution is what `tests/integration/scenarios/menu_dump.cpp` records. `base::text::format_int(..., v)` is
+/// `intToString(v, buf)` exactly, and for the one call site
 /// legacy spells with `snprintf("%d")` instead (`Slicer::verticalEncoderAction`) the two agree on
 /// every value: `%d` and `intToString` differ only in zero-padding, which neither asks for.
 ///
@@ -65,8 +65,8 @@ namespace {
 std::string_view prefixed_int(std::string_view prefix, int32_t value, std::span<char> buf) {
 	const size_t head = std::min(prefix.size(), buf.size());
 	std::copy_n(prefix.begin(), head, buf.begin());
-	const std::string_view digits = deluge::ui::widgets::oled::detail::int_to_string(
-	    value, 1, std::span<char>{buf.data() + head, buf.size() - head});
+	const std::string_view digits =
+	    base::text::format_int(std::span<char>{buf.data() + head, buf.size() - head}, value);
 	return std::string_view{buf.data(), head + digits.size()};
 }
 

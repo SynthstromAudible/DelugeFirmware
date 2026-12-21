@@ -28,13 +28,13 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/instance_row.h"
 #include "ui/widgets/grid/sidebar.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.numeric.divide;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::arranger {
 
@@ -42,7 +42,6 @@ namespace {
 
 using widgets::grid::InstanceFill;
 using widgets::grid::InstanceSpan;
-using widgets::oled::detail::int_text;
 
 /// @brief The colour an arrangement-only or empty instance is drawn in.
 constexpr gfx::Color kWhiteInstance = gfx::Color::monochrome(128);
@@ -271,8 +270,8 @@ views::oled::SessionMain ArrangerScene::present_oled() {
 	// A running stem export's count, in main's popup-looking box, ahead of any names.
 	if (const std::optional<bind::StemExportProgress> exporting =
 	        ports_ != nullptr && ports_->audio != nullptr ? ports_->audio->stem_export() : std::nullopt) {
-		info_text_ = "Exported " + int_text(exporting->done) + " of " + int_text(exporting->total)
-		             + (exporting->mixdown ? "" : " instruments");
+		info_text_ = "Exported " + base::text::int_text(exporting->done) + " of "
+		             + base::text::int_text(exporting->total) + (exporting->mixdown ? "" : " instruments");
 		return views::oled::SessionNotice{.text = info_text_};
 	}
 	std::optional<project::TrackId> named;
@@ -300,7 +299,7 @@ views::oled::SessionMain ArrangerScene::present_oled() {
 			const project::DocClip* const record =
 			    clip && model_ != nullptr ? model_->resolveClip({.clip_id = std::to_underlying(*clip)}) : nullptr;
 			if (record != nullptr) {
-				const std::string section = int_text(record->section + 1);
+				const std::string section = base::text::int_text(record->section + 1);
 				info_text_ = record->name.empty() ? "Section " + section : section + ": " + record->name;
 			}
 			return views::oled::ClipNameScreen{.type_text = type_text_,

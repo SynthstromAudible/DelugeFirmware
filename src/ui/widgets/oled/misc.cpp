@@ -1,7 +1,6 @@
 #include "ui/widgets/oled/misc.h"
 
 #include "ui/widgets/core/metrics.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
@@ -9,6 +8,7 @@ import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::widgets::oled {
 
@@ -21,7 +21,7 @@ namespace {
 // Mirrors legacy's `slotToString(slot, sub_slot, buffer, 1)`: the slot in decimal, then
 // `'A' + sub_slot` unless `sub_slot` is -1.
 std::string_view slot_text(int32_t slot, int32_t sub_slot, std::span<char> buf) {
-	std::string_view digits = detail::int_to_string(slot, 1, buf);
+	std::string_view digits = base::text::format_int(buf, slot);
 	if (sub_slot != -1 && digits.size() < buf.size()) {
 		buf[digits.size()] = static_cast<char>(sub_slot + 'A');
 		return std::string_view{buf.data(), digits.size() + 1};

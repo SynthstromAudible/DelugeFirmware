@@ -475,7 +475,6 @@ DELUGE_STUB_FN(stub_sourceSetOscType, "_ZN15SourceResources10setOscTypeEN6deluge
 DELUGE_STUB_FN(stub_sourceDtor, "_ZN15SourceResourcesD1Ev")
 // A sound's DX7 voice: the slicer's sounds never make one.
 DELUGE_STUB_FN(stub_heldDxPatchDtor, "_ZN11HeldDxPatchD1Ev")
-DELUGE_STUB_FN(stub_intToString, "intToString")
 
 // Globals, merely addressed.
 // `SliceCore::begin_slice`'s Keep arm reads it; the legacy slicer these specs drive takes the Release arm.

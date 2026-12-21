@@ -155,8 +155,6 @@ add_library(deluge_spec STATIC
   ${_src}/deluge/storage/value_tree_deserializer.cpp
   ${_src}/deluge/util/audio_format_helpers.cpp
   ${_src}/deluge/util/string.cpp
-  # intToString and floatToString, from the dependency-free base library.
-  ${_src}/base/string_format.c
   ${_src}/deluge/util/c_string.cpp
   ${_src}/deluge/util/lookuptables/lookuptables.cpp
   ${_tests}/support/mocks/mock_display.cpp
@@ -196,7 +194,8 @@ add_library(deluge_spec STATIC
 target_link_libraries(deluge_spec PUBLIC
   eyalroz_printf deluge_dsp_vector deluge_dsp_drivers deluge_midi deluge_serialization deluge_ui_widgets_oled
   deluge_ui_gfx_oled deluge_ui_gfx_grid deluge_ui_widgets_core deluge_ui_widgets_grid deluge_ui_shell deluge_base_notify
-  deluge_rust_rs deluge_music deluge_base_numeric deluge_base_containers deluge_base_concurrency)
+  deluge_rust_rs deluge_music deluge_base_numeric deluge_base_containers deluge_base_concurrency
+  deluge_base_text)
 target_include_directories(deluge_spec PUBLIC ${_src}/deluge ${_src} ${_tests}/support/mocks
                                                   ${DELUGE_REPO_ROOT}/include)
 # The trees the UI specs read and write besides the goldens (GOLDEN_ROOT, which every spec driver gets from

@@ -20,9 +20,7 @@
 #include <stdint.h>
 
 // Busy-wait delays are a board concern: they route through the libdeluge clock
-// boundary. The pure number
-// formatting and board timer-count helpers live in the base library
-// (base/string_format.* and base/timer_count.*).
+// boundary. The board timer-count helpers live in the base library (base/timer_count.*).
 void delayMS(uint32_t ms) {
 	deluge_clock_delay_ms(ms);
 }

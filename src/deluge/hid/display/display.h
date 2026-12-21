@@ -1,8 +1,8 @@
 #pragma once
 #include "base/error.h"
-#include "base/string_format.h"
 #include "libdeluge/tier.h"
 import std.compat;
+import deluge.base.text.number_format;
 
 extern "C" {}
 
@@ -47,7 +47,7 @@ public:
 	virtual void displayPopup(uint8_t val, int8_t numFlashes = 3, bool alignRight = false, uint8_t drawDot = 255,
 	                          int32_t blinkSpeed = 1, PopupType type = PopupType::GENERAL) {
 		char valStr[4] = {0};
-		intToString(val, valStr, 1);
+		deluge::base::text::format_int(valStr, val);
 		displayPopup(valStr, numFlashes, alignRight, drawDot, blinkSpeed, type);
 	}
 

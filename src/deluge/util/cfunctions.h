@@ -17,8 +17,7 @@
 
 #pragma once
 
-// The pure number formatting (intToString, …) and the board timer-count math
-// (msToSlowTimerCount, …) live in src/base. This header forwards to them so
+// The board timer-count math (msToSlowTimerCount, …) lives in src/base. This header forwards to them so
 // existing includers keep working; new code should include the base headers
 // directly. Only the busy-wait delays are here — they wrap the libdeluge clock
 // boundary, so they sit above base.

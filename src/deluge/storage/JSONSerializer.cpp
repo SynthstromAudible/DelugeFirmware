@@ -21,6 +21,7 @@
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 import std.compat;
+import deluge.base.text.number_format;
 #include <string.h>
 
 /*******************************************************************************
@@ -48,7 +49,7 @@ void JsonSerializer::write(char const* output) {
 
 void JsonSerializer::writeTag(char const* tag, int32_t number, bool box) {
 	char buffer[12];
-	intToString(number, buffer);
+	deluge::base::text::format_int(buffer, number);
 	writeTag(tag, buffer, box, false);
 }
 
@@ -79,7 +80,7 @@ void JsonSerializer::writeTag(char const* tag, char const* contents, bool box, b
 void JsonSerializer::writeAttribute(char const* name, int32_t number, bool onNewLine) {
 
 	char buffer[12];
-	intToString(number, buffer);
+	deluge::base::text::format_int(buffer, number);
 
 	insertCommaIfNeeded();
 	if (onNewLine) {
