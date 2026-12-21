@@ -22,12 +22,13 @@ inline constexpr bool kCompiled = Level::Trace >= log::kCompileFloor;
 class [[nodiscard]] SpanEnd {
 public:
 	/// @brief The end of the span site @p id began, or of none when @p id is 0.
-	explicit SpanEnd(std::uintptr_t id) : id_{id} {}
+	[[gnu::always_inline]] constexpr explicit SpanEnd(std::uintptr_t id) : id_{id} {}
 	SpanEnd(const SpanEnd&) = delete;
 	SpanEnd& operator=(const SpanEnd&) = delete;
 	SpanEnd(SpanEnd&&) = delete;
 	SpanEnd& operator=(SpanEnd&&) = delete;
-	~SpanEnd() {
+	// constexpr: a module's in-class bodies are not inline, and below the floor the span must compile to nothing.
+	[[gnu::always_inline]] constexpr ~SpanEnd() {
 		if (id_ != 0) {
 			site::Body<10> body;
 			body.put_leb(id_);
@@ -87,8 +88,11 @@ struct Channel {
 	}
 };
 
-/// @brief The render: each block, and what runs in it.
+/// @brief The render: each block, and the players and master in it. A handful of spans a block, within 1% of it.
 using audio = Channel<"audio">;
+/// @brief The render's detail: each output, track chain and sound's effects. Tens of spans a block, about 8.6 µs
+///        each on the device: on only to drill into a block.
+using audio_detail = Channel<"audio_detail">;
 /// @brief The UI's frames.
 using ui = Channel<"ui">;
 

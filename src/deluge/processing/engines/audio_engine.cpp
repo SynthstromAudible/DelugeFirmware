@@ -116,6 +116,7 @@
 
 import std.compat;
 import deluge.base.contract;
+import deluge.base.profile;
 import deluge.base.concurrency.retire_list;
 import deluge.base.concurrency.snapshot_domain;
 import deluge.base.concurrency.spsc_ring;
@@ -1002,6 +1003,7 @@ constexpr int32_t kMasterVolumeWithoutSong = deluge::effects::kMasterVolume.raw(
 template <typename Between>
 void renderMaster(std::span<StereoSample> renderingBuffer, const deluge::effects::MasterChainInputs& master,
                   Between&& between) {
+	const auto profiled = deluge::profile::audio::span("master"_f);
 	bool post = false;
 	auto tracked = [&](bool sent) -> std::optional<deluge::effects::MasterPostInputs> {
 		if (sent) {
@@ -1087,6 +1089,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 	// The caller is the render tier for the block: onRenderTier() reads it, and the host counts the render's heap
 	// allocations by it (it must make none).
 	deluge::memory::RenderBlock renderBlock;
+	const auto profiled = deluge::profile::audio::span("block"_f);
 	const uint32_t blockStart = deluge_cycle_count();
 	static double last_call_time = getSystemTime();
 	double current_time = getSystemTime();
@@ -1404,7 +1407,10 @@ void stepWindow(size_t& numSamples, const WindowSinks& sinks) {
 #if defined(DELUGE_STREAM_BENCH)
 		const uint32_t playersStart = deluge::bench::render_profile::cycles();
 #endif
-		deluge::players::playBlock(*currentSong);
+		{
+			const auto profiled = deluge::profile::audio::span("players"_f);
+			deluge::players::playBlock(*currentSong);
+		}
 #if defined(DELUGE_STREAM_BENCH)
 		deluge::bench::render_profile::g_totals.players += deluge::bench::render_profile::cycles() - playersStart;
 #endif

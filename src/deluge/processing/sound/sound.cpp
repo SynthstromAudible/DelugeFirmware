@@ -140,6 +140,7 @@
 #include "util/synth_noise.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.base.profile;
 
 using namespace deluge::site::literals;
 #include <cstddef>
@@ -2025,10 +2026,15 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	}
 
 	checkStack("delay");
-	if (fxSection_.process(sound_stereo,
-	                       fxSectionInputs(*this, paramView, *paramManager, delayWorkingState, !synth_.voices().empty(),
-	                                       reverbSendAmount),
-	                       {reverbBuffer, sound_stereo.size()})) {
+	bool sent = false;
+	{
+		const auto profiled = deluge::profile::audio_detail::span("sound fx"_f);
+		sent = fxSection_.process(sound_stereo,
+		                          fxSectionInputs(*this, paramView, *paramManager, delayWorkingState,
+		                                          !synth_.voices().empty(), reverbSendAmount),
+		                          {reverbBuffer, sound_stereo.size()});
+	}
+	if (sent) {
 		AudioEngine::timeThereWasLastSomeReverb = AudioEngine::audioSampleTimer;
 	}
 

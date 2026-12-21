@@ -456,6 +456,7 @@ Song::~Song() {
 
 import deluge.music.key_change;
 import deluge.base.contract;
+import deluge.base.profile;
 
 using namespace deluge::site::literals;
 
@@ -2809,6 +2810,8 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 			// (control requests and MIDI) must not wait that long. Offline export renders on the interaction tier,
 			// where this is what keeps the other tiers out.
 			AudioExcludedSection renderSection;
+			const auto profiled =
+			    deluge::profile::audio_detail::span("output {name}"_f, deluge::site::capped<24>(output.name));
 			output.renderOutput(modelStack, outputBuffer, reverbBuffer, reverbAmountAdjust, sideChainHitPending,
 			                    !isClipActiveNow, isClipActiveNow);
 		}
