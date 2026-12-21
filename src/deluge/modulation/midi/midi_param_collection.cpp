@@ -311,8 +311,11 @@ bool MIDIParamCollection::sendAutomatedValues(Clip& clip, Song& song) {
 	}
 	auto& instrument = *static_cast<MIDIInstrument*>(clip.output);
 	bool sent = false;
+	// A song swapped in at a launch event starts on the render, which reads the lanes published to it.
+	const bool onRender = deluge::memory::onRenderTier();
 	for (int32_t i = 0; i < std::ssize(params); i++) {
-		if (params[i].param.isAutomated(*docForParam(i))) {
+		AutoParam& param = params[i].param;
+		if (onRender ? param.isAutomated(playedLane(params[i].cc)) : param.isAutomated(*docForParam(i))) {
 			instrument.sendCcValue(params[i].cc, deluge::players::shownValue(*this, params[i].cc));
 			sent = true;
 		}
