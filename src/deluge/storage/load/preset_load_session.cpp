@@ -7,9 +7,9 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
+#include "model/edits/kit_row_edits.h"
 #include "model/edits/preview_scope.h"
 #include "model/edits/reversible_edit.h"
-#include "model/edits/setting_edit.h"
 #include "model/edits/track_edits.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
@@ -30,7 +30,6 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/preset_load_queries.h"
 #include "storage/storage_manager.h"
@@ -88,6 +87,7 @@ void PresetLoadSession::begin() {
 	}
 	changedInstrumentForClip_ = false;
 	replacedWholeInstrument_ = false;
+	swappedKitRow_ = false;
 	preview_.open(deluge::edits::kTrackStep.type);
 	track_ = instrumentToReplace_->id().transform([](uint32_t id) { return deluge::project::TrackId{id}; });
 	if (clip_ != nullptr) {
@@ -163,12 +163,17 @@ bool PresetLoadSession::changeToCv(bool clip_screen) {
 }
 
 void PresetLoadSession::revert() {
-	if (!changedInstrumentForClip_ && !replacedWholeInstrument_) {
+	if (!changedInstrumentForClip_ && !replacedWholeInstrument_ && !swappedKitRow_) {
 		(void)preview_.cancel(); // nothing landed: the history as the visit found it
 		return;
 	}
 	// The visit's step holds all it did; with none (no step could open), its instrument is put back as it was found
 	if (cancelVisit()) {
+		followRowDrum();
+		return;
+	}
+	if (loadingSynthToKitRow_) {
+		followRowDrum(); // a history wipe let go of what the visit landed: the row keeps the drum it plays
 		return;
 	}
 	// A visit that moved the clip off an instrument it shared moves it back, whatever it replaced after: the first
@@ -500,79 +505,74 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 }
 
 Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundDrum* newDrum) {
-	auto* const kitToLoadFor = static_cast<Kit*>(instrumentToReplace_);
-	SoundDrum* const oldDrum = soundDrumToReplace_;
-
+	auto* const kit = static_cast<Kit*>(instrumentToReplace_);
 	newDrum->set_path(request.target.dirPath);
 
-	// Steal the param manager that loading backed up, so its emptied backup entry leaves the song. Take it out of
-	// the backups first: setDrum() backs up the old param manager, which can move the backups around.
-	ParamManagerForTimeline paramManager;
-	// The old drum stays where it was when the row is gone or the params are not there; the new one never reached the
-	// kit.
-	const bool row_held = row_ && deluge::bridge::row_at(*currentSong, *row_) != nullptr;
-	if (!row_held || deluge::bridge::held_params(newDrum, clip_, &paramManager) == nullptr) {
+	// The new drum never reaches the kit when the row is gone or loading left it no params
+	NoteRow* const row = row_ ? deluge::bridge::row_at(*currentSong, *row_) : nullptr;
+	ParamManager* const loaded = row != nullptr ? deluge::bridge::held_params(newDrum, clip_) : nullptr;
+	if (row == nullptr || loaded == nullptr || !kit->id()) {
 		deluge::bridge::drop_held_params(newDrum);
 		AudioEngine::retire(newDrum);
-		return row_held ? Error::FILE_CORRUPTED : Error::BUG;
+		return row != nullptr && kit->id() ? Error::FILE_CORRUPTED : Error::BUG;
 	}
-
-	kitToLoadFor->addDrum(newDrum);
-	// The name lives in the DocDrum addDrum just bound: the real on-card name, from the snapshot, so it cannot pick up
-	// whatever the user has since scrolled onto.
-	deluge::edits::laneSettingFor(*newDrum, "name",
-	                              deluge::serialization::Value::make_text(std::string{request.target.name}));
-
-	// The row's stack, built now the drum is in the kit
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithNoteRow* modelStackWithNoteRow = deluge::bridge::row_stack_at(modelStackMemory, *currentSong, *row_);
-	NoteRow* const noteRow = modelStackWithNoteRow->getNoteRow();
-	noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
-	// The old param manager is backed up, so it goes with the old drum below rather than leaking.
-	noteRow->setDrum(newDrum, kitToLoadFor, modelStackWithNoteRow, clip_, &paramManager, true);
-
-	// Every clip of the kit shares the drum: each row on the old one moves to the new one (cloning its param manager
-	// from the row above), or it would point at the old drum once that is retired.
-	if (oldDrum != nullptr) {
+	const std::optional<deluge::project::KitRowId> replaces = row->doc_kit_row();
+	// The loaded set is the visit's clip's; each other clip of the kit with a row on the replaced one gets a copy,
+	// which its row takes when it follows the new drum
+	if (deluge::bridge::held_params_exact(newDrum, clip_) == nullptr) {
+		ParamManagerForTimeline own;
+		(void)deluge::bridge::held_params(newDrum, clip_, &own);
+		deluge::bridge::hold_params(newDrum, clip_, &own, true);
+	}
+	if (replaces) {
 		for (InstrumentClip* clip : InstrumentClips::everywhere(currentSong)) {
-			if (clip->output != kitToLoadFor) {
+			if (clip == clip_ || clip->output != kit
+			    || !std::ranges::contains(clip->noteRows, replaces, &NoteRow::doc_kit_row)) {
 				continue;
 			}
-			for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
-				NoteRow* thisNoteRow = &clip->noteRows[i];
-				if (thisNoteRow->drum != oldDrum) {
-					continue;
-				}
-				alignas(ModelStackWithAutoParam) char otherModelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithNoteRow* otherModelStackWithNoteRow =
-				    deluge::bridge::row_stack_of(otherModelStackMemory, *currentSong, *clip, *thisNoteRow);
-				thisNoteRow->stopCurrentlyPlayingNote(otherModelStackWithNoteRow);
-				thisNoteRow->setDrum(newDrum, kitToLoadFor, otherModelStackWithNoteRow, clip_, nullptr, true);
-			}
+			ParamManagerForTimeline copy;
+			copy.cloneParamCollectionsFrom(deluge::bridge::held_params_exact(newDrum, clip_), false, true);
+			deluge::bridge::hold_params(newDrum, clip, &copy, true);
 		}
+	}
 
-		// Nothing references the old drum now, so it goes.
-		kitToLoadFor->renderingDrums.remove(oldDrum);
-		kitToLoadFor->removeDrum(oldDrum);
-		deluge::bridge::drop_held_params(oldDrum);
-		oldDrum->wontBeRenderedForAWhile();
-		// Out of the kit for good: the render's let-go of the drum must not write back into the kit's renderingDrums,
-		// which may be freed by then (SoundDrum::setSkippingRendering skips a null kit). Erased again first: a
-		// sequencer note-on between the first erase and here puts the drum back.
-		kitToLoadFor->renderingDrums.remove(oldDrum);
-		oldDrum->kit = nullptr;
-		AudioEngine::retire(oldDrum);
+	// The name is the real on-card one, from the snapshot, so it cannot pick up whatever the user has since scrolled
+	// onto. The replaced row's drum hibernates while the visit is open, and settles when it closes.
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::AdoptKitRowDrum adopt{deluge::project::TrackId{*kit->id()}, *newDrum,
+	                                     std::string{request.target.name}, replaces};
+	Error error = deluge::edits::apply(ctx, adopt, preview_.step());
+	if (error == Error::NONE && !replaces && adopt.id() && clip_ != nullptr && row->row_id()) {
+		// A row that played no drum plays the new one
+		deluge::edits::SetNoteRowKitRow link{deluge::project::ClipId{clip_->id()}, *row->row_id(), adopt.id()};
+		error = deluge::edits::apply(ctx, link, preview_.step());
+	}
+	if (!adopt.id()) {
+		deluge::bridge::drop_held_params(newDrum); // it never reached the kit
+		AudioEngine::retire(newDrum);
+		return error != Error::NONE ? error : Error::BUG;
+	}
+	swappedKitRow_ = true;
+	if (error != Error::NONE) {
+		return error;
 	}
 
 	soundDrumToReplace_ = newDrum;
-	kitToLoadFor->select_drum(newDrum);
-	kitToLoadFor->beenEdited();
+	kit->select_drum(newDrum);
+	kit->beenEdited();
 	// The loaded preset's delays: types a file saved without worked out, reserves set, now it is in the song.
 	deluge::model::settleLoadedDelays(*currentSong);
 	// The view may still have the old drum cached as its knobs' owner, and gold knobs turned while the browser is open
 	// go straight to it.
 	deluge::outcome::follow_up(FollowUp::KnobsOnClip, clip_ != nullptr ? clip_->id() : deluge::base::notify::kNoId);
 	return Error::NONE;
+}
+
+void PresetLoadSession::followRowDrum() {
+	NoteRow* const row = row_ ? deluge::bridge::row_at(*currentSong, *row_) : nullptr;
+	soundDrumToReplace_ = row != nullptr && row->drum != nullptr && row->drum->type == DrumType::SOUND
+	                          ? static_cast<SoundDrum*>(row->drum)
+	                          : nullptr;
 }
 
 } // namespace deluge::storage::load

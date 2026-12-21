@@ -2870,6 +2870,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/kit_drums_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/kit_row_arp_ramp_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/kit_row_gestures_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/kit_row_sound_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/knob_assignment_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/knob_flag_by_owner_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/knob_focus_spec.cpp" = ["ui-scenes-spec"]

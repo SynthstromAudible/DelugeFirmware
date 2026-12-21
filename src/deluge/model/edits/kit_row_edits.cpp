@@ -226,6 +226,102 @@ std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 	return Inverse{};
 }
 
+namespace {
+
+/// @brief Makes the rows it names, each a clip's row by id, play the kit row @p to: the inverse of a kit row's
+///        replacement, whose step's versions hold the kit's rows but not its clips' rows' links. It names the kit row
+///        its own inverse goes back to, since the rows' links are not read back: the kit's rows, restored first, leave
+///        a row on a kit row they no longer hold playing none.
+class RelinkNoteRows final : public ReversibleEdit {
+public:
+	struct Row {
+		project::ClipId clip;
+		project::NoteRowId row;
+	};
+	RelinkNoteRows(std::vector<Row> rows, project::KitRowId to, project::KitRowId back)
+	    : rows_(std::move(rows)), to_(to), back_(back) {}
+
+	/// @return A RelinkNoteRows back to the kit row they played.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override {
+		for (const Row& at : rows_) {
+			const ::InstrumentClip* clip = kit_clip_of(ctx, at.clip);
+			if (clip == nullptr || !row_index(*clip, at.row)) {
+				return std::unexpected(Error::BUG);
+			}
+		}
+		Inverse inverse = make_inverse<RelinkNoteRows>(rows_, back_, to_);
+		model::RecordOperation operation{ctx.song}; // the rows' drums follow once, at its end
+		for (const Row& at : rows_) {
+			(void)writes::set_note_row_kit_row(ctx, *kit_clip_of(ctx, at.clip), at.row, to_);
+		}
+		return inverse;
+	}
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
+		return sizeof(*this) + rows_.capacity() * sizeof(Row);
+	}
+
+private:
+	std::vector<Row> rows_;
+	project::KitRowId to_;
+	project::KitRowId back_;
+};
+
+} // namespace
+
+std::expected<Inverse, Error> AdoptKitRowDrum::apply(Context& ctx) {
+	::Kit* kit = kit_of(ctx, kit_);
+	project::Kit* rows = kit != nullptr ? model::kit_record(ctx.song, *kit) : nullptr;
+	if (rows == nullptr || drum_ == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	std::optional<std::ptrdiff_t> at;
+	if (replaces_) {
+		const auto found = std::ranges::find(rows->rows, *replaces_, &project::KitRow::id);
+		if (found == rows->rows.end() || ctx.model.drum_structure.find(std::to_underlying(*replaces_)) == nullptr) {
+			return std::unexpected(Error::BUG);
+		}
+		at = found - rows->rows.begin();
+	}
+	model::RecordOperation operation{ctx.song}; // the rows' drums follow once, at its end
+	::Drum* const drum = std::exchange(drum_, nullptr);
+	drum->setName(std::move(name_)); // held until adoption, which hands it to the drum's record
+	kit->addDrum(drum, &ctx.song);   // its record and its row, at the kit's top
+	if (!drum->id()) {
+		return std::unexpected(Error::BUG);
+	}
+	id_ = project::KitRowId{*drum->id()};
+	if (!at) {
+		return Inverse{};
+	}
+	writes::move_kit_row(ctx, *kit, *id_, static_cast<int32_t>(*at));
+	std::vector<RelinkNoteRows::Row> moved;
+	for (ClipArray* clips : {&ctx.song.live.clips.session_clips, &ctx.song.live.clips.arrangement_only_clips}) {
+		for (int32_t c = 0; c < std::ssize(*clips); c++) {
+			Clip* clip = (*clips)[c];
+			if (clip->output != kit || clip->type != ClipType::INSTRUMENT) {
+				continue;
+			}
+			auto& kit_clip = static_cast<::InstrumentClip&>(*clip);
+			for (const NoteRow& row : kit_clip.noteRows) {
+				if (row.doc_kit_row() == replaces_ && row.row_id()) {
+					moved.push_back({.clip = project::ClipId{kit_clip.id()}, .row = *row.row_id()});
+					(void)writes::set_note_row_kit_row(ctx, kit_clip, *row.row_id(), id_);
+				}
+			}
+		}
+	}
+	// What the replaced drum's arp generated as it played reaches its record, which stays with the hibernated drum
+	if (const Drum* old = kit->drumWithId(std::to_underlying(*replaces_));
+	    old != nullptr && ctx.model.drum_structure.find(std::to_underlying(*replaces_))->arp) {
+		const project::LaneWriteScope scope{project::LaneWrite::Load}; // the record follows its drum
+		ctx.model.drum_structure.write(std::to_underlying(*replaces_))->arp.write()->generated =
+		    bridge::generatedOf(old->arpSettings);
+	}
+	writes::remove_kit_row(ctx, *kit, *replaces_);
+	// The kit's rows come back by the step's versions; its clips' rows' links by this
+	return moved.empty() ? Inverse{} : make_inverse<RelinkNoteRows>(std::move(moved), *replaces_, *id_);
+}
+
 AddNoteRow::AddNoteRow(project::ClipId clip, int32_t at, std::optional<project::KitRowId> kit_row,
                        std::optional<project::NoteRowId> id, std::optional<int16_t> colour_offset)
     : clip_(clip), at_(at), kit_row_(kit_row), id_(id), colour_offset_(colour_offset) {

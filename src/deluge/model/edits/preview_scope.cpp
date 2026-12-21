@@ -65,7 +65,15 @@ void PreviewScope::commit() {
 	if (is_open()) {
 		actionLogger.close_preview();
 	}
-	opened_ = false;
+	if (std::exchange(opened_, false)) {
+		settle();
+	}
+}
+
+void PreviewScope::settle() {
+	if (currentSong != nullptr) {
+		settle_kept_drums(*currentSong); // what the preview's drums wait on is decided now
+	}
 }
 
 bool PreviewScope::undo_own_steps(uint32_t anchor) const {
@@ -93,6 +101,12 @@ PreviewCancel PreviewScope::cancel() {
 	if (!std::exchange(opened_, false)) {
 		return PreviewCancel::Restored;
 	}
+	const PreviewCancel left = cancel_steps();
+	settle();
+	return left;
+}
+
+PreviewCancel PreviewScope::cancel_steps() {
 	if (actionLogger.preview_serial() == 0) {
 		// A history wipe let it go: what it landed since is undone while nothing else came among it
 		return undo_own_steps(0) ? PreviewCancel::PutBack : PreviewCancel::Stands;
