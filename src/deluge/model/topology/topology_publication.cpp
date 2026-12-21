@@ -143,6 +143,8 @@ bool publish_incoming_topology(::Song& song, uint32_t generation) {
 	}
 	auto next = std::make_unique<TopologySnapshot>(std::move(*built));
 	g_topology.reserve_stage();
+	// The generation and the snapshot change together: a swap on the render's tick takes both or neither
+	const AudioExcludedSection section;
 	incoming_gen.store(generation, std::memory_order_relaxed);
 	g_topology.stage(std::move(next));
 	return true;
