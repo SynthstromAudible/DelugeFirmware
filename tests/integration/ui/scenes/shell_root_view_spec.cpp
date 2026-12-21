@@ -39,6 +39,7 @@
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/display/oled.h"
+#include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -2945,6 +2946,96 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 });
 // clang-format on
 
+// clang-format off
+describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs the shell hosts", $ {
+	namespace ar = deluge::ui::test::arranger;
+	namespace diff = deluge::ui::test::differential;
+
+	/// The popups the notices carry since the last call, first text each.
+	const auto popup_texts = [] {
+		std::vector<std::string> texts;
+		deluge::base::notify::Notice drop;
+		while (deluge::base::notify::notices().pop(drop)) {
+			texts.emplace_back(drop.text);
+		}
+		return texts;
+	};
+	/// The first seven characters of the first popup, empty with none.
+	const auto head = [](const std::vector<std::string>& texts) {
+		return texts.empty() ? std::string{} : texts.front().substr(0, 7);
+	};
+	const auto turn = [] { deluge::hid::encoders::tempoTurned(*getCurrentUI(), 1, false, false); };
+	const auto timer_tick = [] { return currentSong->getTimePerTimerTickRounded(); };
+
+	// `origin/main:src/deluge/deluge.cpp` reads the buttons and pads first, then runs `interpretEncoders`, so a press
+	// handled in a pass is held when the pass's turn is handled; the shell takes a press into its held set as it is
+	// fed, not at its next tick.
+	it("sees a TAP TEMPO press handled in the same pass before the turn", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		(void)popup_texts();
+		const uint32_t before = timer_tick();
+		deluge::ui::test::session::legacy_hold(deluge::ui::shell::ButtonId::TapTempo, true);
+		(void)getCurrentUI()->buttonAction(deluge::ui::test::session::legacy_button(deluge::ui::shell::ButtonId::TapTempo), true);
+		turn();
+		deluge::ui::test::session::legacy_hold(deluge::ui::shell::ButtonId::TapTempo, false);
+		const std::vector<std::string> texts = popup_texts();
+		expect(texts.size()).to_equal(size_t{1});
+		expect(head(texts)).to_equal(std::string{"Swing: "});
+		expect(timer_tick()).to_equal(before);
+	});
+
+	it("turns the tempo under a menu over the root: its popup first, then the edit", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		(void)popup_texts();
+		const uint32_t before = timer_tick();
+		turn();
+		const std::vector<std::string> texts = popup_texts();
+		expect(texts.size()).to_equal(size_t{1});
+		expect(head(texts)).to_equal(std::string{"Tempo: "});
+		expect(timer_tick()).to_equal(before);
+		turn();
+		expect(timer_tick()).not_().to_equal(before);
+		shellHostUI.closeNow();
+	});
+
+	// `arrangerShowsSongScreen` is false while an instance is held alone, so the tempo is shown in a popup first,
+	// as on any screen that is not the song's.
+	it("shows the tempo in a popup and edits nothing on a turn while an arranger instance is held", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.song = ar::SongKind::ARRANGED;
+		side.playing = false;
+		side.enter();
+		(void)side.frame(diff::kFirstFrameMs);
+		(void)arrangerView.padAction(1, 0, 64);
+		(void)arrangerView.timerCallback();
+		expect(static_cast<int32_t>(deluge::ui::scenes::arranger::arranger_scene().holding_instance_alone())).to_equal(1);
+		// The tempo as a plain show of it reads, to tell a turn that edits it from one that only shows it: an edit
+		// at a held instance lands on the arrangement's tempo there, not on the song's tick.
+		deluge::base::notify::popup_slot_taken();
+		(void)popup_texts();
+		playbackHandler.commandDisplayTempo();
+		const std::vector<std::string> shown = popup_texts();
+		expect(shown.size()).to_equal(size_t{1});
+		deluge::base::notify::popup_slot_taken();
+		turn();
+		const std::vector<std::string> first = popup_texts();
+		expect(first.size()).to_equal(size_t{1});
+		expect(first.front()).to_equal(shown.front());
+		turn();
+		const std::vector<std::string> second = popup_texts();
+		expect(second.size()).to_equal(size_t{1});
+		expect(second.front()).not_().to_equal(shown.front());
+		(void)arrangerView.padAction(1, 0, 0);
+	});
+});
+// clang-format on
+
 DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance, shell_root_view_keyboard,
             shell_root_view_instrument_clip, shell_root_view_session, shell_root_view_arranger,
-            shell_root_view_automation, shell_root_view_readouts)
+            shell_root_view_automation, shell_root_view_readouts, shell_root_view_tempo_turn)
