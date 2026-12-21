@@ -299,7 +299,7 @@ fn a_contract_site_renders_as_a_contract_event() {
 }
 
 #[test]
-fn site_names_a_record_and_refuses_an_unknown_id() {
+fn site_names_a_record_by_its_hex_id_and_refuses_an_unknown_one() {
     let scratch = Scratch::new("site");
     let elf = contract_elf(&scratch.0);
     let args = Args {
@@ -310,8 +310,18 @@ fn site_names_a_record_and_refuses_an_unknown_id() {
     let (out, _) = decoded_from(&args, &[][..]);
     assert_eq!(out, "0x28 contract contract error - E380 voice {} gone\n");
     let args = Args {
+        elf: Some(elf.clone()),
+        site: Some("28".into()),
+        ..Args::default()
+    };
+    let (bare, _) = decoded_from(&args, &[][..]);
+    assert_eq!(
+        bare, out,
+        "an id as the halt screen shows it, without 0x, is the same id"
+    );
+    let args = Args {
         elf: Some(elf),
-        site: Some("44".into()),
+        site: Some("2c".into()),
         ..Args::default()
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());

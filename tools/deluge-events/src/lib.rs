@@ -33,7 +33,7 @@ pub struct Args {
     #[arg(long)]
     pub channels: bool,
     /// Print one site's record, `<id> <kind> <channel> <level> <file>:<line> <format>` (`-` for an unknown location),
-    /// and exit: the site id a halt screen shows, in hex with `0x` or decimal.
+    /// and exit: the site id a halt screen shows, in hex (`0x` optional).
     #[arg(long)]
     pub site: Option<String>,
     /// The capture to read; standard input when absent or `-`.
@@ -112,12 +112,14 @@ pub fn channels(ctx: &Context) -> Vec<(u32, String)> {
     found
 }
 
-/// A site id as a halt screen or a person writes it: hex with `0x`, or decimal.
+/// A site id as the halt screen and `site_line` print it: hex, with or without `0x`. Never decimal, so an id of
+/// decimal digits off a screen is not read as another site.
 fn parse_id(text: &str) -> Option<u64> {
-    match text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
-        Some(hex) => u64::from_str_radix(hex, 16).ok(),
-        None => text.parse().ok(),
-    }
+    let hex = text
+        .strip_prefix("0x")
+        .or_else(|| text.strip_prefix("0X"))
+        .unwrap_or(text);
+    u64::from_str_radix(hex, 16).ok()
 }
 
 /// Site @p id's record as one line: `<id> <kind> <channel> <level> <file>:<line> <format>`.
@@ -304,5 +306,19 @@ fn print(
         )
     } else {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_id;
+
+    #[test]
+    fn a_site_id_is_hex_with_or_without_its_prefix() {
+        assert_eq!(parse_id("5f0"), Some(0x5f0));
+        assert_eq!(parse_id("0x5f0"), Some(0x5f0));
+        assert_eq!(parse_id("0X5F0"), Some(0x5f0));
+        assert_eq!(parse_id("1240"), Some(0x1240));
+        assert_eq!(parse_id("site"), None);
     }
 }
