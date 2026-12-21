@@ -430,6 +430,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/action/action_logger.h" = "all"
 "src/deluge/model/action/clip_view_state.cpp" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-substrate", "edit-undo-redo", "golden-synth", "load-cancel", "mapping-dispatch", "param-record-diff", "pattern-load", "player-override", "playhead-moves", "preset-load", "recorder-take", "render-audio-stretch-length", "render-audio-stretch-marker", "render-stutter-rate", "sample-claim", "sample-load-tree", "scale-change", "session-overdub", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/action/clip_view_state.h" = "all"
+"src/deluge/model/action/rebuilt_drum_loads.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/action/reversion.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/action/reversion.h" = "all"
 "src/deluge/model/action/step_owner.h" = "all"

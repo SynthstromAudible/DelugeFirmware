@@ -64,6 +64,7 @@
 #include "libdeluge/file_directory.h"   // deluge_file_directory_set_latency_ms
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
 #include "model/action/action_logger.h"
+#include "model/action/rebuilt_drum_loads.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -982,6 +983,16 @@ SoundDrum* kitDrum() {
 }
 
 /// How many holders keep the sample at @p path loaded, or -1 when it is not resident.
+extern "C" uint64_t deluge_sim_card_reads(void);
+
+/// The kit row undo's sample, read in after the undo (checkKitUndoLoad), and the ticks it has waited.
+struct KitUndoLoad {
+	std::string path;
+	int32_t ticks;
+};
+std::optional<KitUndoLoad> g_kitUndoLoad;
+constexpr int32_t kMaxKitUndoLoadTicks = 2000;
+
 int64_t leasesOn(const std::string& path) {
 	for (AudioFile* file : audioFileManager.audioFiles) {
 		if (file != nullptr && file->filePath == path) {
@@ -993,7 +1004,7 @@ int64_t leasesOn(const std::string& path) {
 
 /// The kit drum's row removed in one step, then undone: while the step names the row the history leases none of its
 /// sample (the step holds the drum's records, not the drum), and the undo's drum, rebuilt from them, leases it again.
-void checkKitRowUndoLeases(SoundDrum& drum, const std::string& path) {
+void checkKitRowUndoLeases(SoundDrum& drum, const std::string path) { // a copy: the drum goes, and its holder
 	// From the clip view, where a kit-row gesture opens its step
 	guestClose();
 	currentSong->setCurrentClip(g_kitClip);
@@ -1021,19 +1032,58 @@ void checkKitRowUndoLeases(SoundDrum& drum, const std::string& path) {
 	}
 	AudioEngine::awaitRetired(); // the retired drum freed, as the render lets go of it
 	const int64_t held = leasesOn(path);
+	// Nothing leases the sample now: memory pressure may take it, as here, before the user undoes
+	(void)audioFileManager.releaseUnleasedAudioFiles();
+	const bool evicted = leasesOn(path) < 0;
+	const uint64_t readsBefore = deluge_sim_card_reads();
 	(void)actionLogger.revert(BEFORE, false, false);
+	const uint64_t revertReads = deluge_sim_card_reads() - readsBefore;
 	const bool rebuilt = kit.drumWithId(std::to_underlying(row)) != nullptr;
-	printf("SC-KIT-UNDO removed=%d leasesBefore=%lld leasesHeld=%lld rebuilt=%d\n", error == Error::NONE ? 1 : 0,
-	       static_cast<long long>(before), static_cast<long long>(held), rebuilt ? 1 : 0);
+	// The rebuilt drum plays once its sample is read in after the undo, by the reversion's job: checked in the ticks
+	// that follow (checkKitUndoLoad)
+	const bool owed = deluge::model::rebuiltDrumLoads.pending();
+	printf("SC-KIT-UNDO removed=%d leasesBefore=%lld leasesHeld=%lld evicted=%d revertReads=%llu rebuilt=%d owed=%d\n",
+	       error == Error::NONE ? 1 : 0, static_cast<long long>(before), static_cast<long long>(held), evicted ? 1 : 0,
+	       static_cast<unsigned long long>(revertReads), rebuilt ? 1 : 0, owed ? 1 : 0);
 	if (error != Error::NONE) {
 		g_report.fail("KIT-UNDO the row's removal was refused");
 	}
 	else if (held >= before) {
 		g_report.fail("KIT-UNDO the history keeps a lease on a removed row's sample");
 	}
+	else if (!evicted) {
+		g_report.fail("KIT-UNDO the removed row's sample stayed in memory, so the undo's card reads go unseen");
+	}
+	else if (revertReads != 0) {
+		g_report.fail("KIT-UNDO the undo read the card: it waits on it rather than loading the sample after");
+	}
 	else if (!rebuilt) {
 		g_report.fail("KIT-UNDO the undo did not rebuild the row's drum");
 	}
+	else if (!owed) {
+		g_report.fail("KIT-UNDO the undo left the rebuilt drum's sample unread, and nothing to read it in after");
+	}
+	else {
+		g_kitUndoLoad = {.path = path, .ticks = 0};
+	}
+}
+
+/// The ticks after the kit row's undo: the rebuilt drum's sample, read in after it, leases its file.
+/// @return Whether the check still waits, holding the legs back.
+bool checkKitUndoLoad() {
+	if (!g_kitUndoLoad) {
+		return false;
+	}
+	const int64_t leases = leasesOn(g_kitUndoLoad->path);
+	if (leases <= 0 && ++g_kitUndoLoad->ticks < kMaxKitUndoLoadTicks) {
+		return true;
+	}
+	printf("SC-KIT-UNDO-LOAD leases=%lld ticks=%d\n", static_cast<long long>(leases), g_kitUndoLoad->ticks);
+	if (leases <= 0) {
+		g_report.fail("KIT-UNDO-LOAD the rebuilt drum's sample was never read in after the undo");
+	}
+	g_kitUndoLoad.reset();
+	return false;
 }
 
 /// The randomizer kit's clip current under the clip view, with @p drum selected when one is given. No browser: the
@@ -3200,6 +3250,9 @@ WaitState pollBoot() {
 }
 
 void runTick() {
+	if (checkKitUndoLoad()) {
+		return;
+	}
 	if (g_leg == Leg::Synth && g_step == Step::Prepare) {
 		// Only the first leg starts on the boot clip; later legs leave the loader alone for their own waits.
 		switch (pollBoot()) {

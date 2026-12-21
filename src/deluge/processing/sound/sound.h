@@ -353,6 +353,10 @@ public:
 	/// they are copied into the sound's own, which it then plays; the slot is left as it was. Nothing when it plays
 	/// its own state already.
 	void unbindSlot();
+	/// @brief Stop playing the slot the sound is bound into and keep none of it, as the sound goes while its record
+	/// stays (an undo step holds the row): the slot is left exactly as it was, and the sound plays an empty state of
+	/// its own until it is destroyed. Nothing when it plays its own state already.
+	void releaseSlot();
 	/// @return The model the sound's slot is in, or nullptr when the sound plays its own state.
 	[[nodiscard]] deluge::project::Song* slotModel() const { return slotModel_; }
 	/// @return The address of the sound's slot; meaningful when slotModel() is set.

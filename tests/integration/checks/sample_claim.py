@@ -49,7 +49,10 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
     SC-KIT     the kit drum claim: the file bound, the repeat mode, the drum's name and its side-chain send.
     SC-KIT-UNDO
                that drum's row removed in one step and undone: while the step names the row, the history leases
-               none of its sample (it holds the drum's records, not the drum); the undo rebuilds the drum.
+               none of its sample (it holds the drum's records, not the drum); with the sample then out of memory,
+               the undo reads nothing from the card and rebuilds the drum, owing the sample a load after it.
+    SC-KIT-UNDO-LOAD
+               the ticks after that undo: the rebuilt drum's sample is read in, and leased.
     SC-AUDIOCLIP
                the audio clip claim: the file bound, and the clip's loop length and attack.
     SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL, SC-SHELL-SLICE-WAVETABLE

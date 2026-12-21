@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/rebuilt_drum_loads.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/record_pairs.h"
@@ -52,14 +53,15 @@ bool Reversion::request(Direction direction) {
 
 void Reversion::routine() {
 	while (step()) {}
-	if (phase_ != Phase::Samples) {
-		return;
+	// The drums a reversion rebuilt read their samples in after it, on this job, without holding the next one up
+	uint64_t next = rebuiltDrumLoads.routine();
+	if (phase_ == Phase::Samples) {
+		next = std::min(next, load_.nextTickUs());
 	}
-	const uint64_t next = load_.nextTickUs();
 	if (next == 0) {
 		deluge::runtime::appLoop.request(jobId);
 	}
-	else {
+	else if (next != deluge::runtime::kNever) {
 		deluge::runtime::appLoop.requestAt(jobId, next);
 	}
 }

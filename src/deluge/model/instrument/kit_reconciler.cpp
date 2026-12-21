@@ -30,6 +30,8 @@
 
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
+#include "model/action/action_logger.h"
+#include "model/action/rebuilt_drum_loads.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
@@ -215,7 +217,7 @@ void DrumHibernation::retire(Drum* drum) {
 	deluge::bridge::drop_held_params(drum);
 	if (drum->doc() != nullptr) {
 		if (drum->type == DrumType::SOUND) {
-			static_cast<SoundDrum*>(drum)->unbindSlot(); // it plays its record's state, which stays without it
+			static_cast<SoundDrum*>(drum)->releaseSlot(); // its record stays as it is, for the step that holds its row
 		}
 		drum->unbindModel();
 	}
@@ -376,9 +378,16 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 	}
 	kit.relink_drums(next, song);
 	relink_rows(song, kit, next);
-	// A drum built while the song plays loads its samples now; a load's drums load with the song's
+	// A drum built while the song plays loads its samples now; a load's drums load with the song's. One an undo or redo
+	// rebuilt binds what is in memory and reads the rest in after it: the reversion never waits on the card
 	if (built_any && &song == currentSong) {
-		kit.loadAllAudioFiles(true);
+		if (actionLogger.reverting()) {
+			kit.loadAllAudioFiles(false);
+			rebuiltDrumLoads.note(kit);
+		}
+		else {
+			kit.loadAllAudioFiles(true);
+		}
 	}
 	kit.resolve_selected_drum();
 }
