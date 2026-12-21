@@ -27,11 +27,15 @@ directories.
 include/libdeluge/        the platform interface: what the platform, the app and deluge-sdk define
 third_party/              unmodified vendor code: gsl, printf, the CLAP headers, foreign-engine sources
 src/                      directories and CMakeLists.txt only
-  base/                   deluge::base       leaf utilities, standard library only; the fixed-point formats
-                                             (deluge.base.fixed_point), which the project's values and the knob
-                                             math use as well as dsp
+  base/                   deluge::base       leaf utilities, standard library only; grouped by concern
+    numeric/              bits, FPU division, limits, fixed point (deluge.base.fixed_point, which the project's
+                          values and the knob math use as well as dsp)
+    containers/           fixed_vector, segmented_vector
+    concurrency/          the task↔audio publishing primitives (snapshot swap, SPSC ring)
+    text/                 number and text formatting
     notify/               the model→UI dirty-set and notice queue
     alloc/                allocator (crate)
+    log/, site/, events/  call-site logging and the event stream
   serialization/          deluge::serialization  value tree, XML/JSON read and write, semver
   midi/                   deluge::midi       message vocabulary, device ids
   music/                  deluge::music      scales, keys, note lengths
@@ -118,6 +122,24 @@ Rules inside the layers:
   the model only through `scenes/bind`'s ports, which `app/ports/` implements.
 - **Consumer-owned interfaces break upward arrows.** A lower library declares the narrow interface it needs and a
   higher one implements it (`dsp`'s `SampleSource`, the scenes' ports); `app` wires them.
+
+### Inside `base/`
+
+`base/` is one layer of small libraries grouped by concern. A concern gets its own directory, CMake target,
+`[[library]]` row, README and namespace segment; the root keeps only what every layer uses and no concern owns.
+
+| library | namespace | holds |
+|---|---|---|
+| `base/` | `deluge::base` | the contract, `panic`, `error`, `function_ref`, the sample rate, timer counts |
+| `base/numeric/` | `deluge::base::numeric` | bits, FPU division, integer limits, small tables, fixed point; `util/`'s math as it leaves |
+| `base/containers/` | `deluge::base::containers` | `fixed_vector`, `segmented_vector`; `util/container`'s lists as they leave |
+| `base/concurrency/` | `deluge::base::concurrency` | `Published<T>` and `SpscRing` (`target_architecture.md` §4.2, mechanisms 1 and 2); the retire lists as they leave |
+| `base/text/` | `deluge::base::text` | number formatting; the pure-text part of `util/`'s string helpers as it leaves |
+| `base/alloc/`, `notify/`, `log/`, `site/`, `events/` | as named | the allocator (and `memory/`'s pools as they leave), notifications, call-site logging |
+
+Inside the layer, a concern may use the root; `containers` and `concurrency` may use `numeric`; any other edge is a
+row in `scripts/layers.toml`. Base stays standard library only: a piece that needs `music/` or the card (note names,
+the browser's file ordering) belongs to the library whose meaning it is, not to base.
 
 ### Where today's directories go
 
