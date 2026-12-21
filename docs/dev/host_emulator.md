@@ -63,7 +63,14 @@ The emulator prints each log record at or above its channel's level to stderr, a
 starts at its own floor (debug for most). `DELUGE_LOG` sets levels by channel name, later rules winning, with `*` for
 every channel: `DELUGE_LOG='*=warn,storage=debug'` keeps storage's debug lines and only warnings elsewhere.
 `DELUGE_LOG_LOCATIONS=1` ends each line with the logging call's address, which `llvm-symbolizer` turns into a file and
-line. A Release build compiles every log call out, so it prints none. The device's channel list and levels are in
+line. A Release build compiles every log call out, so it prints none; any other host build compiles in every level,
+trace included.
+
+`DELUGE_EVENTS_FILE=<path>` also writes every record to `<path>` as the device's event stream, with each site's
+description inline, so `deluge-events` reads it with no ELF: `cargo run -q --release -p deluge-events --
+--perfetto host.pftrace host.events` gives the same Perfetto trace as a capture from the rig (see "Profiling" in
+`device_benchmarking.md`). Profile spans are at trace: `DELUGE_LOG='audio=trace,ui=trace'` records them. The trace's
+times are the host's monotonic clock. The device's channel list and levels are in
 `device_benchmarking.md`.
 
 ## Headless
