@@ -88,6 +88,7 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
+#include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
 #include "util/sample_preview_open.h"
 #include "util/sound_menu_open.h"
@@ -324,6 +325,17 @@ void refreshShellRootFacts() {
 	setViewStates(guestServices());
 	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), getRootUI() == &keyboardScreen,
 	                                                automation_is(getRootUI()));
+}
+
+bool routeTempoTurn(int8_t offset) {
+	// `isOLEDSessionView` of `origin/main:src/deluge/playback/playback_handler.cpp`'s `tempoEncoderAction`.
+	GuestServices& services = guestServices();
+	deluge::ui::scenes::services::GlobalControls::ViewState state = services.controls.view_state();
+	state.shows_song_screen =
+	    getCurrentUI() == static_cast<UI*>(&sessionView) || arrangerShowsSongScreen(getCurrentUI());
+	services.controls.set_view_state(state);
+	ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
+	return runtime.shell().route_lowered_turn(deluge::ui::widgets::core::EncoderRole::Tempo, offset, runtime.nowMs());
 }
 
 bool menuCurrent() {

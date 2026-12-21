@@ -948,16 +948,9 @@ void ShellHostUI::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 
 ActionResult ShellHostUI::tempoEncoderAction(int8_t offset, bool /*encoderButtonPressed*/,
                                              bool /*shiftButtonPressed*/) {
-	// Only the root scene's, with no scene over it, as only the current view's `tempoEncoderAction` is asked; the
-	// lowering holds the tempo button and SHIFT as the scene reads them
-	if (shell().stack().has_input_scene_above_root()) {
-		return ActionResult::NOT_DEALT_WITH;
-	}
-	deluge::ui::shell::UiEvent turn{deluge::ui::shell::UiEvent::Kind::Encoder};
-	turn.encoder = EncoderRole::Tempo;
-	turn.delta = offset;
-	turn.lowered = true;
-	if (!shell().route_to_root(turn, nowMs())) {
+	// The scene on top first, whatever it is, then the global controls, which read the held buttons and SHIFT as the
+	// shell holds them.
+	if (!routeTempoTurn(offset)) {
 		return ActionResult::NOT_DEALT_WITH;
 	}
 	armTickSoon();

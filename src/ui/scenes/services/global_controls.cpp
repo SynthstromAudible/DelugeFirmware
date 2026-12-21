@@ -46,6 +46,7 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 
 import std.compat;
@@ -594,7 +595,42 @@ Result GlobalControls::handed_down_button(const UiEvent& event, const UiContext&
 	return r;
 }
 
+Result GlobalControls::tempo_turn(const UiEvent& event, const UiContext& ctx) {
+	Result r;
+	r.handled = true;
+	bind::TransportActions* const a = actions();
+	if (a == nullptr) {
+		return r;
+	}
+	if (ctx.held.has(ButtonId::TapTempo)) {
+		a->turn_swing_interval(event.delta);
+		return r;
+	}
+	const auto one = static_cast<int8_t>(std::clamp<int8_t>(event.delta, -1, 1));
+	if (ctx.held.has(ButtonId::XEnc)) {
+		a->nudge_clock(one);
+	}
+	else if (ctx.shift) {
+		a->turn_swing_amount(one);
+	}
+	else if (ctx.held.has(ButtonId::Learn)) {
+		a->edit_clock_out_scale(one);
+	}
+	else {
+		// Fine Tempo Knob on: the encoder's push turns coarse; off: the push turns fine.
+		const bool feature = bind::read_device_flag(bind::port_of(ports_, &bind::Ports::device),
+		                                            project::device_path::feature(project::Feature::FINE_TEMPO_KNOB));
+		const bool pushed = ctx.held.has(ButtonId::TempoEnc);
+		a->turn_tempo(one, feature == pushed ? bind::TempoStep::Coarse : bind::TempoStep::Fine,
+		              view_.shows_song_screen);
+	}
+	return r;
+}
+
 Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
+	if (event.kind == UiEvent::Kind::Encoder && event.encoder == widgets::core::EncoderRole::Tempo) {
+		return tempo_turn(event, ctx);
+	}
 	if (event.kind != UiEvent::Kind::Button && event.kind != UiEvent::Kind::EncoderButton) {
 		return {};
 	}

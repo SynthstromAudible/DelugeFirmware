@@ -219,6 +219,11 @@ public:
 	void clear_tempo_automation() override {}
 	void show_swing_interval() override {}
 	void show_tempo() override {}
+	void nudge_clock(int8_t) override {}
+	void turn_swing_interval(int8_t) override {}
+	void turn_swing_amount(int8_t) override {}
+	void edit_clock_out_scale(int8_t) override {}
+	void turn_tempo(int8_t, TempoStep, bool) override {}
 	void undo(bool) override {}
 	void begin_output_recording() override {}
 	void end_recording_soon() override {}
@@ -242,6 +247,11 @@ public:
 	void clear_tempo_automation() override {}
 	void show_swing_interval() override {}
 	void show_tempo() override {}
+	void nudge_clock(int8_t) override {}
+	void turn_swing_interval(int8_t) override {}
+	void turn_swing_amount(int8_t) override {}
+	void edit_clock_out_scale(int8_t) override {}
+	void turn_tempo(int8_t, TempoStep, bool) override {}
 	void undo(bool) override {}
 	void begin_output_recording() override {}
 	void end_recording_soon() override {}

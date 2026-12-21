@@ -80,7 +80,6 @@ public:
 	void continueMessageReceived();
 	void stopMessageReceived();
 	void clockMessageReceived(uint32_t time);
-	void tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed);
 	bool isCurrentlyRecording();
 	/// A received song position pointer: @p position in MIDI beats (sixteenth notes, 14 bits).
 	void positionPointerReceived(uint16_t position);
@@ -301,6 +300,17 @@ public:
 	void commandEditTempoFine(int8_t offset);
 	void commandDisplayTempo(int8_t offset);
 	void commandClearTempoAutomation();
+	/// @brief A tempo-encoder turn held with TAP TEMPO: the swing popup, then the interval in it.
+	/// @param offset The turn as the encoder gave it.
+	void turnSwingInterval(int8_t offset);
+	/// @brief A tempo-encoder turn held with SHIFT: the swing popup, then the amount in it.
+	/// @param offset The turn, -1 or 1.
+	void turnSwingAmount(int8_t offset);
+	/// @brief A plain tempo-encoder turn.
+	/// @param offset The turn, -1 or 1.
+	/// @param fine Edit in whole BPM rather than the coarse scale.
+	/// @param song_screen The screen is the session view or the arranger's song screen.
+	void turnTempo(int8_t offset, bool fine, bool song_screen);
 
 	void getTempoStringForOLED(float tempoBPM, etl::istring& buffer);
 

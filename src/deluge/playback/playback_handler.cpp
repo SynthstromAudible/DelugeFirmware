@@ -2429,79 +2429,47 @@ void PlaybackHandler::commandEditTempoFine(int8_t offset) {
 	}
 }
 
-void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) {
+void PlaybackHandler::turnSwingInterval(int8_t offset) {
 	if (currentSong == nullptr) {
-		return; // a stopped song load is between songs: there is no tempo or swing to show or change
+		return; // a stopped song load is between songs: there is no swing to show or change
 	}
-
-	if (Buttons::isButtonPressed(deluge::hid::button::TAP_TEMPO)) {
-		if (deluge::base::notify::popup_up(swing_popup_)) {
-			// If not yet displaying, don't change the value
-			return commandEditSwingInterval(offset);
-		}
-		else {
-			return commandDisplaySwingInterval();
-		}
+	if (deluge::base::notify::popup_up(swing_popup_)) {
+		// If not yet displaying, don't change the value
+		commandEditSwingInterval(offset);
 	}
-
-	offset = std::max((int8_t)-1, std::min((int8_t)1, offset));
-
-	// Nudging sync
-	if (Buttons::isButtonPressed(deluge::hid::button::X_ENC)) {
-		return commandNudgeClock(offset);
-	}
-
-	// Adjust swing
-	else if (shiftButtonPressed) {
-		if (deluge::base::notify::popup_up(swing_popup_)) {
-			return commandEditSwingAmount(offset);
-		}
-		else {
-			return commandDisplaySwingAmount();
-		}
-	}
-
-	// If MIDI learn button down, change clock out scale
-	else if (Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
-		return commandEditClockOutScale(offset);
-	}
-
-	// Otherwise, change tempo
 	else {
-		// if external clock is not active
-		if (!isExternalClockActive()) {
-			// allow tempo editing if the following conditions are met:
-			// a) the tempo popup is displayed
-			// b) we have an OLED display and are in session view
-			// c) we have an OLED display, are in arranger view and are not holding a pad
-			//   - if you are holding a pad in arranger view, tempo is edited with a popup
-			UI* currentUI = getCurrentUI();
-			bool isOLEDSessionView = currentUI == &sessionView || arrangerShowsSongScreen(currentUI);
-			if (deluge::base::notify::popup_up(tempo_popup_) || isOLEDSessionView) {
-				// Truth table for how we decide between adjusting coarse and fine tempo:
-				//
-				// Setting | Button | Mode
-				// -----------------------
-				//  On     | Off    | Fine
-				//  On     | On     | Coarse
-				//  Off    | Off    | Coarse
-				//  Off    | On     | Fine
-				//
-				bool feature = runtimeFeatureSettings.get(RuntimeFeatureSettingType::FineTempoKnob)
-				               == RuntimeFeatureStateToggle::On;
-				bool button = Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC);
+		commandDisplaySwingInterval();
+	}
+}
 
-				if (feature == button) {
-					return commandEditTempoCoarse(offset);
-				}
-				else {
-					return commandEditTempoFine(offset);
-				}
-			}
-			else {
-				commandDisplayTempo();
-			}
+void PlaybackHandler::turnSwingAmount(int8_t offset) {
+	if (currentSong == nullptr) {
+		return;
+	}
+	if (deluge::base::notify::popup_up(swing_popup_)) {
+		commandEditSwingAmount(offset);
+	}
+	else {
+		commandDisplaySwingAmount();
+	}
+}
+
+void PlaybackHandler::turnTempo(int8_t offset, bool fine, bool song_screen) {
+	if (currentSong == nullptr || isExternalClockActive()) {
+		return;
+	}
+	// Edit when the tempo popup is up or the song screen shows the tempo (the session view, and the arranger not
+	// holding an instance: held, the tempo is edited in a popup); otherwise show the tempo first.
+	if (deluge::base::notify::popup_up(tempo_popup_) || song_screen) {
+		if (fine) {
+			commandEditTempoFine(offset);
 		}
+		else {
+			commandEditTempoCoarse(offset);
+		}
+	}
+	else {
+		commandDisplayTempo();
 	}
 }
 
@@ -2675,7 +2643,7 @@ void PlaybackHandler::getTempoStringForOLED(float tempoBPM, etl::istring& buffer
 }
 
 void PlaybackHandler::displayTempoBPM(float tempoBPM) {
-	// The popup's token is taken here, and `tempoEncoderAction` asks about it at once: whether the scenes show the
+	// The popup's token is taken here, and `turnTempo` asks about it at once: whether the scenes show the
 	// tempo on a screen or in a popup is theirs.
 	tempo_popup_ = deluge::base::notify::notices().next_token();
 	deluge::outcome::raise(deluge::base::notify::OutcomeKind::TempoShown,

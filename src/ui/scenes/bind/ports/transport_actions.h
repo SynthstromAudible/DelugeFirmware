@@ -9,6 +9,12 @@ import std.compat;
 
 namespace deluge::ui::scenes::bind {
 
+/// @brief How a tempo turn edits the tempo.
+enum class TempoStep : uint8_t {
+	Coarse, ///< One step of the tempo's 16-step parameter scale.
+	Fine,   ///< One whole BPM.
+};
+
 /// @brief The transport's actions, which the host performs as the legacy buttons do, popups included.
 class TransportActions {
 public:
@@ -28,6 +34,28 @@ public:
 	virtual void show_swing_interval() = 0;
 	/// @brief Show the tempo in a popup.
 	virtual void show_tempo() = 0;
+	/// @brief Nudge the clock a step: the song's playback runs ahead of or behind the clock it follows. Nothing with no
+	///        clock running.
+	/// @param offset The turn, -1 or 1.
+	virtual void nudge_clock(int8_t offset) = 0;
+	/// @brief A TAP TEMPO-held tempo turn: show the swing interval and amount in a popup, or, with that popup already
+	///        up, step the interval and show it again.
+	/// @param offset The turn as the encoder gave it (not clamped to a single step).
+	virtual void turn_swing_interval(int8_t offset) = 0;
+	/// @brief A SHIFT-held tempo turn: show the swing amount and interval in a popup, or, with that popup already up,
+	///        step the amount and show it again.
+	/// @param offset The turn, -1 or 1.
+	virtual void turn_swing_amount(int8_t offset) = 0;
+	/// @brief A LEARN-held tempo turn: double or halve the clock-out scale, or the song's speed against an external
+	///        clock.
+	/// @param offset The turn, -1 or 1.
+	virtual void edit_clock_out_scale(int8_t offset) = 0;
+	/// @brief A plain tempo turn: nothing against an external clock; else edit the tempo when its popup is up or the
+	///        song screen shows it, and otherwise show it in a popup.
+	/// @param offset The turn, -1 or 1.
+	/// @param step Whether an edit is a coarse or a fine step.
+	/// @param song_screen Whether the screen is the session view or the arranger's song screen, which edit at once.
+	virtual void turn_tempo(int8_t offset, TempoStep step, bool song_screen) = 0;
 	/// @brief Undo, or redo, now: the reversion runs before this returns, and may redraw the views.
 	/// @param redo Redo rather than undo.
 	virtual void undo(bool redo) = 0;

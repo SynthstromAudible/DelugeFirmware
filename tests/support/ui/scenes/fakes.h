@@ -474,6 +474,11 @@ struct RecordingTransportActions final : TransportActions {
 			CLEAR_TEMPO_AUTOMATION,            ///< clear_tempo_automation
 			SHOW_SWING_INTERVAL,               ///< show_swing_interval
 			SHOW_TEMPO,                        ///< show_tempo
+			NUDGE_CLOCK,                       ///< nudge_clock
+			TURN_SWING_INTERVAL,               ///< turn_swing_interval
+			TURN_SWING_AMOUNT,                 ///< turn_swing_amount
+			EDIT_CLOCK_OUT_SCALE,              ///< edit_clock_out_scale
+			TURN_TEMPO,                        ///< turn_tempo
 			UNDO,                              ///< undo
 			BEGIN_OUTPUT_RECORDING,            ///< begin_output_recording
 			END_RECORDING_SOON,                ///< end_recording_soon
@@ -483,8 +488,9 @@ struct RecordingTransportActions final : TransportActions {
 			GRAB_TEMPO,                        ///< grab_tempo
 		};
 		Kind kind{Kind::PLAY};       ///< which action it was
-		bool flag{false};            ///< TAP_TEMPO's normal, UNDO's redo, FILL's on
-		int8_t offset{0};            ///< SELECT_TURN_WHILE_PLAYING's turn
+		bool flag{false};            ///< TAP_TEMPO's normal, UNDO's redo, FILL's on, TURN_TEMPO's song screen
+		bool fine{false};            ///< TURN_TEMPO's fine step
+		int8_t offset{0};            ///< the turn of SELECT_TURN_WHILE_PLAYING and of the tempo encoder's commands
 		project::ClipAddress clip{}; ///< GRAB_TEMPO's clip
 		bool operator==(const Call&) const = default;
 	};
@@ -497,6 +503,20 @@ struct RecordingTransportActions final : TransportActions {
 	void clear_tempo_automation() override { calls.push_back({.kind = Call::Kind::CLEAR_TEMPO_AUTOMATION}); }
 	void show_swing_interval() override { calls.push_back({.kind = Call::Kind::SHOW_SWING_INTERVAL}); }
 	void show_tempo() override { calls.push_back({.kind = Call::Kind::SHOW_TEMPO}); }
+	void nudge_clock(int8_t offset) override { calls.push_back({.kind = Call::Kind::NUDGE_CLOCK, .offset = offset}); }
+	void turn_swing_interval(int8_t offset) override {
+		calls.push_back({.kind = Call::Kind::TURN_SWING_INTERVAL, .offset = offset});
+	}
+	void turn_swing_amount(int8_t offset) override {
+		calls.push_back({.kind = Call::Kind::TURN_SWING_AMOUNT, .offset = offset});
+	}
+	void edit_clock_out_scale(int8_t offset) override {
+		calls.push_back({.kind = Call::Kind::EDIT_CLOCK_OUT_SCALE, .offset = offset});
+	}
+	void turn_tempo(int8_t offset, TempoStep step, bool song_screen) override {
+		calls.push_back(
+		    {.kind = Call::Kind::TURN_TEMPO, .flag = song_screen, .fine = step == TempoStep::Fine, .offset = offset});
+	}
 	void undo(bool redo) override { calls.push_back({.kind = Call::Kind::UNDO, .flag = redo}); }
 	void begin_output_recording() override { calls.push_back({.kind = Call::Kind::BEGIN_OUTPUT_RECORDING}); }
 	void end_recording_soon() override { calls.push_back({.kind = Call::Kind::END_RECORDING_SOON}); }

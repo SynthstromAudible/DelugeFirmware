@@ -16,7 +16,6 @@
  */
 
 #include "hid/encoder_input.h"
-#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -69,9 +68,8 @@ void interpretEncodersTask() {
 }
 
 void tempoTurned(UI& ui, int8_t detents, bool encoder_pressed, bool shift_pressed) {
-	if (ui.tempoEncoderAction(detents, encoder_pressed, shift_pressed) == ActionResult::NOT_DEALT_WITH) {
-		playbackHandler.tempoEncoderAction(detents, encoder_pressed, shift_pressed);
-	}
+	// The shell's UIs take every turn; the empty stack, between songs, has no tempo to turn.
+	(void)ui.tempoEncoderAction(detents, encoder_pressed, shift_pressed);
 }
 
 bool interpretEncoders() {

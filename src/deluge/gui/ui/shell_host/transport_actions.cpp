@@ -35,6 +35,22 @@ public:
 	void clear_tempo_automation() override { playbackHandler.commandClearTempoAutomation(); }
 	void show_swing_interval() override { playbackHandler.commandDisplaySwingInterval(); }
 	void show_tempo() override { playbackHandler.commandDisplayTempo(); }
+	// A stopped song load is between songs: there is no clock to nudge or scale.
+	void nudge_clock(int8_t offset) override {
+		if (currentSong != nullptr) {
+			playbackHandler.commandNudgeClock(offset);
+		}
+	}
+	void turn_swing_interval(int8_t offset) override { playbackHandler.turnSwingInterval(offset); }
+	void turn_swing_amount(int8_t offset) override { playbackHandler.turnSwingAmount(offset); }
+	void edit_clock_out_scale(int8_t offset) override {
+		if (currentSong != nullptr) {
+			playbackHandler.commandEditClockOutScale(offset);
+		}
+	}
+	void turn_tempo(int8_t offset, deluge::ui::scenes::bind::TempoStep step, bool song_screen) override {
+		playbackHandler.turnTempo(offset, step == deluge::ui::scenes::bind::TempoStep::Fine, song_screen);
+	}
 	void undo(bool redo) override {
 		// `View::buttonAction`'s BACK arm (`origin/main:src/deluge/gui/views/view.cpp`): the pending command, then the
 		// routine that runs it at once, inside the button's handling.

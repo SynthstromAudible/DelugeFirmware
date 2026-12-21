@@ -555,6 +555,10 @@ void refreshShellRootFacts() {
 	fakelegacyui::root_fact_refreshes++;
 }
 
+bool routeTempoTurn(int8_t /*offset*/) {
+	return false;
+}
+
 void refreshShellRangeDisplay() {
 }
 

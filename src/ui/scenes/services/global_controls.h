@@ -263,6 +263,12 @@ public:
 		/// Legacy's comment there: only show the tempo pop-up if we are not in Song / Arranger
 		/// view.
 		bool current_ui_is_song_or_arranger = false;
+		/// The tempo encoder's turn edits the tempo at once, with no popup up first: the current UI is the session
+		/// view, or the arranger showing its song screen (not holding an instance alone), as `arrangerShowsSongScreen`
+		/// (`origin/main:src/deluge/playback/playback_handler.cpp`, `tempoEncoderAction`'s `isOLEDSessionView`). It
+		/// differs from @ref current_ui_is_song_or_arranger by the held arranger row. The host sets it as the turn
+		/// arrives, since a held row changes it between ticks.
+		bool shows_song_screen = false;
 		/// The root view's greyout arm (`MenuContext::RootGreyout`), which the settings menu this service opens
 		/// greys by.
 		menu::MenuContext::RootGreyout root_greyout = menu::MenuContext::RootGreyout::Menu;
@@ -499,6 +505,16 @@ private:
 	/// @return Which of the three shapes above the arm was.
 	ViewArm view_button_action(deluge::ui::shell::ButtonId button, bool on, const deluge::ui::shell::UiContext& ctx,
 	                           deluge::ui::shell::Result& r);
+	/// @brief A tempo encoder turn, which `PlaybackHandler::tempoEncoderAction`
+	///        (`origin/main:src/deluge/playback/playback_handler.cpp`) decided by the buttons held. The first of these
+	///        wins: TAP TEMPO (the swing interval, the turn unclamped), X_ENC (nudge), SHIFT (swing amount), LEARN
+	///        (clock-out scale), else the tempo, coarse or fine by the Fine Tempo Knob feature against the encoder's
+	///        own push.
+	/// @param event The turn; `delta` is the detents.
+	/// @param ctx The held buttons and shift.
+	/// @return The turn, handled.
+	deluge::ui::shell::Result tempo_turn(const deluge::ui::shell::UiEvent& event,
+	                                     const deluge::ui::shell::UiContext& ctx);
 	/// @brief `Buttons::buttonAction`'s tail (`hid/buttons.cpp`).
 	/// @param button The button.
 	/// @param on     Press or release.
