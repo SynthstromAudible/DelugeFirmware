@@ -136,6 +136,44 @@ void knobsChanged() {
 
 } // namespace
 
+void land_audio_clip_sample(AudioClip& clip, int32_t length) {
+	clip.originalLength = length;
+	// The length first: a later landing's length joins it, so the record versions that follow stay the step's newest
+	// and the next landing's fold into them
+	if (const std::optional<deluge::edits::StepOpening> step = deluge::edits::PreviewScope::open_step()) {
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::SetClipLength set{deluge::project::ClipAddress{.clip_id = clip.id()},
+		                                 static_cast<uint32_t>(length)};
+		(void)deluge::edits::apply(ctx, set, *step);
+	}
+	else {
+		const int32_t oldLength = clip.loopLength();
+		clip.setLoopLength(length);
+		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+		clip.lengthChanged(modelStack, oldLength);
+	}
+
+	// The load derives filePath/startPos/endPos onto the sampleHolder cache without touching the clip's record.
+	// Reflect the resolved window into the record, so save (which reads the record) persists the loaded sample rather
+	// than a stale/empty record; with the pitch, direction and attack the sample starts with, it is one write of the
+	// record, which the open visit's step holds.
+	deluge::project::VersionCapture frame{currentSong->project};
+	{
+		const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Edit};
+		clip.syncSampleRecordFromEngine();
+		// If there's a pre-margin, we want to set an attack-time
+		if (clip.sampleHolder.startPos) {
+			clip.setAttack(kAudioClipDefaultAttackIfPreMargin);
+		}
+		clip.setSampleTranspose(0);
+		clip.setSampleCents(0);
+		clip.setReversed(false);
+	}
+	deluge::edits::fold_into_newest(*currentSong, frame.take());
+	clip.sampleControls.invertReversed = false;
+}
+
 void autoDetectSideChainSending(SoundDrum* drum, int32_t s, char const* fileName) {
 	// A one-shot that looks like a kick sends to the sidechain. Otherwise, no change.
 	if (deluge::instruments::classic::sample_playback(drum->state(),
@@ -356,26 +394,6 @@ bool SampleClaim::stepDecideSample() {
 	if (claimingAudioClip()) {
 		AudioClip* audioClip = getCurrentAudioClip();
 
-		// The load derives filePath/startPos/endPos onto the sampleHolder cache without touching the clip's record.
-		// Reflect the resolved window into the record, so save (which reads the record) persists the loaded sample
-		// rather than a stale/empty record; with the pitch, direction and attack the sample starts with, it is one
-		// write of the record, which the open visit's step holds. Instrument sources record their ranges through their
-		// Edit below.
-		deluge::project::VersionCapture frame{currentSong->project};
-		{
-			const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Edit};
-			audioClip->syncSampleRecordFromEngine();
-			// If there's a pre-margin, we want to set an attack-time
-			if (audioClip->sampleHolder.startPos) {
-				audioClip->setAttack(kAudioClipDefaultAttackIfPreMargin);
-			}
-			audioClip->setSampleTranspose(0);
-			audioClip->setSampleCents(0);
-			audioClip->setReversed(false);
-		}
-		deluge::edits::fold_into_newest(*currentSong, frame.take());
-		audioClip->sampleControls.invertReversed = false;
-
 		// load sample with time stretching
 		uint64_t lengthInSamplesAt44 = (uint64_t)audioClip->sampleHolder.getDurationInSamples(true) * kSampleRate
 		                               / ((Sample*)audioClip->sampleHolder.audioFile)->sampleRate;
@@ -386,22 +404,7 @@ bool SampleClaim::stepDecideSample() {
 		while (newLength * 1.41 < sampleLengthInTicks) {
 			newLength <<= 1;
 		}
-
-		audioClip->originalLength = newLength;
-		if (const std::optional<deluge::edits::StepOpening> step = deluge::edits::PreviewScope::open_step()) {
-			// The length is the clip's, in the same step
-			deluge::edits::Context ctx{*currentSong, currentSong->project};
-			deluge::edits::SetClipLength length{deluge::project::ClipAddress{.clip_id = audioClip->id()},
-			                                    static_cast<uint32_t>(newLength)};
-			(void)deluge::edits::apply(ctx, length, *step);
-		}
-		else {
-			int32_t oldLength = audioClip->loopLength();
-			audioClip->setLoopLength(newLength);
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-			audioClip->lengthChanged(modelStack, oldLength);
-		}
+		land_audio_clip_sample(*audioClip, newLength);
 
 		phase_ = Phase::Finish;
 		return true;

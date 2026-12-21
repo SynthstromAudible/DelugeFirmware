@@ -5,8 +5,11 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/clip_edits.h"
+#include "gui/ui/shell_host/guest_scenes.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/lister.h"
 #include "gui/ui/shell_host/preset_load_port.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
@@ -35,6 +38,8 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/preset_load/preset_load_scene.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -337,6 +342,11 @@ describe kit_row_sound("a kit row's sound", ${
 		const uint32_t now = visit.drum_id();
 		expect(now).not_().to_equal(0U);
 		expect(visit.kit().drumWithId(now)).not_().to_be_null();
+		// The wipe let go of what the visit landed, so the cancel put nothing back: the row keeps the landed drum, and
+		// no step is left to keep the old one
+		expect(now).not_().to_equal(visit.old_id);
+		expect(currentSong->live.drum_hibernation.holds(project::KitRowId{visit.old_id})).to_be_false();
+		expect(actionLogger.preview_open()).to_be_false();
 	});
 
 	it("a new row for a sound keeps the history, and a cancel takes the row away", _ {
@@ -354,6 +364,26 @@ describe kit_row_sound("a kit row's sound", ${
 		expect(visit.clip_rows()).to_equal(rows);
 		expect(undo_steps()).to_equal(steps);
 		expect(actionLogger.firstAction[BEFORE]).to_equal(newest);
+	});
+
+	it("a new row for a sound whose browser cannot open leaves no row and no visit open", _ {
+		RowVisit visit;
+		currentSong->setCurrentClip(visit.song.clip);
+		const int32_t steps = undo_steps();
+		const int64_t rows = visit.clip_rows();
+		// The guest up with its stack full: the browser's scene cannot go on it
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports = deluge::gui::shell_host::host_ports();
+		deluge::ui::scenes::preset_load::preset_load_scene().open(ctx);
+		expect(deluge::gui::shell_host::open_guest_scene({.kind = deluge::ui::scenes::preset_load::kPresetLoadSceneKind, .arg = 0})).to_be_true();
+		while (shellHostUI.shell().stack().push({.kind = deluge::ui::scenes::preset_load::kPresetLoadSceneKind, .arg = 0})) {}
+		const auto made = deluge::gui::shell_host::clip_edits().create_drum_row(visit.clip_address(), bind::KitRowEnd::Highest, project::DrumType::SOUND);
+		expect(made.has_value()).to_be_false();
+		expect(actionLogger.preview_open()).to_be_false();
+		expect(visit.clip_rows()).to_equal(rows);
+		expect(undo_steps()).to_equal(steps);
+		shellHostUI.shell().stack().pop_to_root();
+		RowVisit::to_clip_view();
 	});
 
 	it("a new row's chosen sound is one step with its row", _ {

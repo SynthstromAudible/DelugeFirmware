@@ -141,8 +141,11 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 		}
 		if (step != nullptr) {
 			record_pairs(*step, song, std::move(captured), run);
-			return;
 		}
+		else {
+			actionLogger.note_record_failed(); // no step of the preview's could open: no older step takes its write
+		}
+		return;
 	}
 	Action* const newest = actionLogger.firstAction[BEFORE];
 	if (newest == nullptr) {

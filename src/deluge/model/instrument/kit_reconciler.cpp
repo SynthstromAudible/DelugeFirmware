@@ -203,8 +203,12 @@ void DrumHibernation::settle(::Song& song) {
 			let_go(song, id);
 			continue;
 		}
+		const bool listed = std::ranges::contains(retired_, id);
+		if (!listed) {
+			retired_.reserve(retired_.size() + 1); // the one allocation, before the drum goes: past it, nothing throws
+		}
 		retire(take(id));
-		if (!std::ranges::contains(retired_, id)) {
+		if (!listed) {
 			retired_.push_back(id);
 		}
 	}

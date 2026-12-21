@@ -32,16 +32,22 @@
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action_logger.h"
+#include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/edits/audio_input_for.h"
 #include "model/edits/edit.h"
+#include "model/edits/preview_scope.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
 #include "model/sample/sample_recorder.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "project/version_capture.h"
+#include "storage/browse/sample_claim.h"
 #include "storage/flash_storage.h"
 #include "support/card_access.h"
 #include "support/menu_context.h"
@@ -76,6 +82,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "support/audio_clip_rig.h"
 
@@ -665,6 +672,58 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		r.f.clip->recorder = recorder;
 		expect(deluge::ui::scenes::menu::relevance::audio_clip_has_sample(ctx)).to_be_false();
 		r.f.clip->recorder = nullptr;
+	});
+
+	it("keeps one length and one set of record versions for two samples landed in one visit", _ {
+		spec_fixture::QuietAudio quiet;
+		Rig r;
+		r.reseed(Sentinel{});
+		actionLogger.deleteAllLogs();
+		const int32_t length = r.f.clip->loopLength();
+		deluge::edits::PreviewScope scope;
+		scope.open(ActionType::TRACK_EDIT);
+		for (const int32_t times : {2, 4}) {
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				r.f.clip->setSampleTranspose(times); // the landing sets it back to 0
+			}
+			deluge::storage::browse::land_audio_clip_sample(*r.f.clip, length * times);
+		}
+		int32_t pairs = 0;
+		for (const Consequence* c = actionLogger.firstAction[BEFORE]->firstConsequence; c != nullptr; c = c->next) {
+			const auto* edit = c->type == Consequence::CONSEQUENCE_EDIT ? static_cast<const ConsequenceEdit*>(c) : nullptr;
+			pairs += edit != nullptr && edit->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS ? 1 : 0;
+		}
+		expect(pairs).to_equal(1);
+		scope.commit();
+		actionLogger.deleteAllLogs();
+		r.reseed(Sentinel{});
+	});
+
+	it("names for an undo's pre-load the sample file its step puts back", _ {
+		spec_fixture::QuietAudio quiet;
+		Rig r;
+		r.reseed(Sentinel{});
+		const std::string seeded = r.f.clip->doc()->file_path;
+		const std::string before = "SAMPLES/BEFORE.WAV";
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			r.f.clip->setSampleFilePath(before.c_str());
+		}
+		deluge::project::VersionCapture frame{r.f.song->project};
+		{
+			const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Edit};
+			r.f.clip->setSampleFilePath("SAMPLES/OTHER.WAV");
+		}
+		const deluge::edits::RecordPairs step{frame.take(), r.f.song};
+		std::vector<std::string> files;
+		step.files_needed(files);
+		expect(files).to_equal(std::vector<std::string>{before});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed back
+			r.f.clip->setSampleFilePath(seeded.c_str());
+		}
+		r.reseed(Sentinel{});
 	});
 
 	it("undoes a step on the clip's sample settings after a write of its overdub cloning outside any step", _ {

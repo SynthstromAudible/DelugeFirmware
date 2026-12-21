@@ -618,8 +618,10 @@ public:
 				deluge::storage::load::presetLoadSession.commit(); // nothing landed: the history as it was
 				return std::unexpected(made.error());
 			}
-			if (NoteRow* row = deluge::bridge::row_at(*currentSong, *made); row != nullptr) {
-				(void)open_sound_drum_browser(kit, *ic, *row);
+			NoteRow* const row = deluge::bridge::row_at(*currentSong, *made);
+			if (row == nullptr || !open_sound_drum_browser(kit, *ic, *row)) {
+				deluge::storage::load::presetLoadSession.revert(); // no browser to choose in: the visit takes its row
+				return std::unexpected(error_code(Error::UNSPECIFIED));
 			}
 			return *made;
 		}
@@ -813,11 +815,11 @@ private:
 
 	/// @brief The synth preset browser opened to load a sound into @p row of @p kit's @p clip: over its sound drum, or
 	///        a new one.
+	/// @return Whether the browser opened.
 	static bool open_sound_drum_browser(Kit& kit, InstrumentClip& clip, NoteRow& row) {
 		auto* drum =
 		    row.drum != nullptr && row.drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(row.drum) : nullptr;
-		(void)deluge::gui::ui::openSynthToKitRowBrowser(kit, clip, drum, row);
-		return true;
+		return deluge::gui::ui::openSynthToKitRowBrowser(kit, clip, drum, row);
 	}
 };
 

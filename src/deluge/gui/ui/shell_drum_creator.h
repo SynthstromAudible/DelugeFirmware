@@ -34,8 +34,7 @@ namespace deluge::gui::ui {
 /// @param clip The kit clip the drum was made in.
 /// @param drum The new drum.
 /// @param undo_on_back Whether BACK with no file undoes the sample visit (the creator's own new row, or a row whose
-/// drum
-///        the new one replaced); else the drum stays, an ordinary empty one, as on a row that played none.
+///        drum the new one replaced); else the drum stays, an ordinary empty one, as on a row that played none.
 /// @return Whether the guest is now open; false leaves nothing open and nothing remembered.
 bool openShellDrumCreator(InstrumentClip* clip, SoundDrum* drum, bool undo_on_back);
 

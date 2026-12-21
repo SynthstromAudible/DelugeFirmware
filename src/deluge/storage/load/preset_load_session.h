@@ -99,8 +99,7 @@ public:
 	Error swapInstrument(const InstrumentLoadRequest& request, const InstrumentLoadDecision& decision,
 	                     Instrument* newInstrument);
 	/// @brief [interaction] Opens the visit's preview ahead of begin(), which then keeps it: for a gesture whose edit
-	/// is
-	///        the visit's first (a kit row made for the browser's sound), so the edit is in the visit's step.
+	///        is the visit's first (a kit row made for the browser's sound), so the edit is in the visit's step.
 	void open_visit();
 	/// @return The step the visit's edits open, or join while it is the newest.
 	[[nodiscard]] deluge::edits::StepOpening visit_step() const noexcept { return preview_.step(); }

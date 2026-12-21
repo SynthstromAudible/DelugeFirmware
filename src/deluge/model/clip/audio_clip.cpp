@@ -1151,19 +1151,21 @@ void AudioClip::getScrollAndZoomInSamples(int32_t xScroll, int32_t xZoom, int64_
 // Attack is DOM-owned: the accessor reads/writes the record directly (no engine copy).
 // Bound for the whole clip lifetime (ctor→dtor), so an unbound record here is a logic error, not a runtime state.
 int32_t AudioClip::attack() const {
-	deluge::contract::check(doc() != nullptr, "AC4A"_f);
-	return doc()->attack;
+	const deluge::project::DocAudioClip* const record = doc();
+	deluge::contract::check(record != nullptr, "AC4A"_f);
+	return record->attack;
 }
 void AudioClip::setAttack(int32_t value) {
-	deluge::contract::check(doc() != nullptr, "AC4A"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4A"_f);
 	docWrite()->attack = value;
 }
 
 // Voice priority is DOM-owned: the accessor reads/writes the record directly (no engine copy).
 // Bound for the whole clip lifetime (ctor→dtor), so an unbound record here is a logic error, not a runtime state.
 VoicePriority AudioClip::voicePriority() const {
-	deluge::contract::check(doc() != nullptr, "AC4P"_f);
-	return doc()->voice_priority;
+	const deluge::project::DocAudioClip* const record = doc();
+	deluge::contract::check(record != nullptr, "AC4P"_f);
+	return record->voice_priority;
 }
 // Voice::priority_rating() puts the VoicePriority in the top two bits, with at least one active Voice counted below
 // them, so leaving the rest zero loads our Clusters ahead of every Voice of the same VoicePriority, but behind Voices
@@ -1173,24 +1175,24 @@ int32_t AudioClip::getClusterPriority() const {
 }
 
 void AudioClip::setVoicePriority(VoicePriority value) {
-	deluge::contract::check(doc() != nullptr, "AC4P"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4P"_f);
 	docWrite()->voice_priority = value;
 }
 
 // SampleControls descriptor fields are DOM-owned with `sampleControls` kept as a derived render cache.
 // Each setter writes the authoritative record AND re-seeds the cache; render keeps reading the cache directly.
 void AudioClip::setInterpolationMode(InterpolationMode mode) {
-	deluge::contract::check(doc() != nullptr, "AC4S"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4S"_f);
 	docWrite()->interpolation_mode = mode;
 	sampleControls.interpolationMode = mode;
 }
 void AudioClip::setPitchAndSpeedIndependent(bool independent) {
-	deluge::contract::check(doc() != nullptr, "AC4S"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4S"_f);
 	docWrite()->pitch_and_speed_independent = independent;
 	sampleControls.pitchAndSpeedAreIndependent = independent;
 }
 void AudioClip::setReversed(bool reversed) {
-	deluge::contract::check(doc() != nullptr, "AC4S"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4S"_f);
 	docWrite()->reversed = reversed;
 	sampleControls.reversed = reversed;
 }
@@ -1205,32 +1207,32 @@ void AudioClip::claimFromPlaybackStart() {
 }
 
 void AudioClip::setSampleStartPos(uint64_t value) {
-	deluge::contract::check(doc() != nullptr, "AC4H"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
 	docWrite()->start_pos = value;
 	sampleHolder.startPos = value;
 }
 void AudioClip::setSampleEndPos(uint64_t value) {
-	deluge::contract::check(doc() != nullptr, "AC4H"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
 	docWrite()->end_pos = value;
 	sampleHolder.endPos = value;
 }
 void AudioClip::setSampleFilePath(const char* value) {
-	deluge::contract::check(doc() != nullptr, "AC4H"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
 	docWrite()->file_path = value;
 	sampleHolder.filePath = value;
 }
 void AudioClip::setSampleTranspose(int32_t value) {
-	deluge::contract::check(doc() != nullptr, "AC4H"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
 	docWrite()->transpose = value;
 	sampleHolder.transpose = value;
 }
 void AudioClip::setSampleCents(int32_t value) {
-	deluge::contract::check(doc() != nullptr, "AC4H"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
 	docWrite()->cents = value;
 	sampleHolder.cents = value;
 }
 void AudioClip::setOverdubsShouldCloneOutput(bool value) {
-	deluge::contract::check(doc() != nullptr, "AC4H"_f);
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
 	docWrite()->overdubs_should_clone = value;
 	overdubsShouldCloneOutput = value;
 }

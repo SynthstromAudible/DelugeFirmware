@@ -18,6 +18,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "plugin/types/setting.h"
 #include "processing/sound/sound.h"
 #include "project/instrument_slot.h"
@@ -293,6 +294,29 @@ describe preview_scope("a preview scope", ${
 		expect(actionLogger.may_open_step(ActionType::TRACK_EDIT, false)).to_be_true();
 		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, false)).to_be_false();
 		expect(scope.cancel()).to_equal(PreviewCancel::Restored);
+	});
+
+	it("breaks the history for a write its step cannot open for, rather than giving it to an older step", _ {
+		const ViewUp view;
+		SynthRig r;
+		(void)delay_type(r.where, "digital");
+		expect(steps()).to_equal(std::size_t{1});
+		deluge::edits::PreviewScope scope;
+		scope.open(ActionType::TRACK_EDIT);
+		playbackHandler.recording = RecordingMode::ARRANGEMENT; // no step opens while the arrangement records
+		deluge::project::CapturedVersions captured;
+		{
+			deluge::project::VersionCapture frame{r.f.song->project};
+			{
+				const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Edit};
+				(void)r.toggle_ping_pong();
+			}
+			captured = frame.take();
+		}
+		deluge::edits::fold_into_newest(*r.f.song, std::move(captured));
+		playbackHandler.recording = RecordingMode::OFF;
+		expect(actionLogger.history_broken()).to_be_true();
+		(void)scope.cancel();
 	});
 
 	it("stands as a step when another gesture's step came after it", _ {

@@ -137,7 +137,7 @@ public:
 	// TODO: For looping without monitoring we'll need a second recorder plus maybe a second sample player?
 	SampleRecorder* recorder; // Will be set to NULL right at the end of the loop's recording, even though the
 	                          // SampleRecorder itself will usually persist slightly longer
-	/// @brief Attack, DOM-owned (`the record's attack`).
+	/// @brief Attack, which the record holds (`DocAudioClip::attack`).
 	///
 	/// A cold field, read only at note-on/per-render-block envelope setup (AudioOutput::resetEnvelope +
 	/// renderContent) and save, so the accessor reads the record directly rather than keeping a
@@ -148,7 +148,7 @@ public:
 	/// @param value New attack value.
 	void setAttack(int32_t value);
 
-	/// @brief Voice priority, DOM-owned (`the record's voice_priority`).
+	/// @brief Voice priority, which the record holds (`DocAudioClip::voice_priority`).
 	///
 	/// A cold field, read only at voice-cull time (getCullImmunity) and save, so the accessor reads the record
 	/// directly rather than keeping a derived cache. Written by the menu via the priority.h by-value seam.
@@ -159,8 +159,8 @@ public:
 	void setVoicePriority(VoicePriority value);
 
 	/// @name SampleControls descriptor setters
-	/// The descriptor fields (interpolation / pitch-speed-independence / reversed) are DOM-owned
-	/// (`the record's {interpolation_mode,pitch_and_speed_independent,reversed}`). Unlike the cold scalars these
+	/// The descriptor fields (interpolation / pitch-speed-independence / reversed) are the record's
+	/// (`DocAudioClip::{interpolation_mode,pitch_and_speed_independent,reversed}`). Unlike the cold scalars these
 	/// are HOT (read per render sample via `sampleControls`), so `sampleControls` is a derived cache: the record is
 	/// authoritative (save reads it, load seeds the cache in deriveEngineFromDoc), and every write goes through these
 	/// setters, which update the record AND re-seed the cache. `sampleControls.invertReversed` is pure runtime
@@ -184,7 +184,7 @@ public:
 	void claimFromPlaybackStart();
 
 	/// @name sampleHolder / overdubs model setters
-	/// Each writes `the record's *` AND the engine cache (sampleHolder / overdubsShouldCloneOutput) but does NOT
+	/// Each writes the record's field AND the engine cache (sampleHolder / overdubsShouldCloneOutput) but does NOT
 	/// perform a reload: callers that need a reload (e.g. re-pointing the sample) do that themselves.
 	/// @{
 	/// @brief Set the sample start position.
@@ -236,7 +236,8 @@ public:
 	[[nodiscard]] const deluge::project::DocAudioClip* doc() const {
 		return audioClips_ != nullptr ? audioClips_->find(id()) : nullptr;
 	}
-	/// @return A write of this clip's descriptor record. @pre The clip is bound.
+	/// @return A write of this clip's descriptor record. @pre The clip is bound: its record is made with it (the
+	///         ctor) and goes with it (the dtor), so a bound clip's write finds it.
 	[[nodiscard]] DocWrite docWrite() { return DocWrite{*audioClips_, id()}; }
 
 	/// @brief The project's audio clip records, this clip's under its durable id: a versioned record (an undo step
