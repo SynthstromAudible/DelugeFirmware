@@ -1,18 +1,9 @@
-# deluge_base — the base tier.
-#
-# Cross-cutting, dependency-free primitives usable by the application, the BSP and
-# the HAL alike: pure number formatting, board timer-count math, and (header-only)
-# the panic contract. It depends on nothing but libc and the HAL-free
-# board_config.h, so it sits at the bottom of the stack
-#   app -> BSP/libdeluge -> HAL -> base
-# and the layers above reach *down* into it (never the reverse). Its headers live
-# under src/base and resolve via the universal `-I src` path, so even
-# vendored code and the everywhere-included definitions.h can use them.
-add_library(deluge_base STATIC
-    timer_count.c
-)
-
-target_include_directories(deluge_base PUBLIC ${SHARED_INCLUDE})
+# deluge_base — the root of the base tier: the headers every layer uses and no concern owns (panic.h, error.h,
+# function_ref.h, constexpr_for.h, sample_rate.h), on the universal include path, so even vendored code and the
+# everywhere-included definitions.h can use them. The concerns are libraries of their own: deluge_base_numeric,
+# _containers, _concurrency, _text, and the contract, log, site, notify, alloc and events libraries.
+add_library(deluge_base INTERFACE)
+target_include_directories(deluge_base INTERFACE ${SHARED_INCLUDE})
 
 # deluge_base_numeric — deluge.base.numeric.*: bit and shift helpers, integer division through the FPU, integer limits
 # as constants, the shared 257-entry tables, the A9's high-word multiplies and the fixed-point formats with their named
@@ -87,7 +78,6 @@ target_compile_definitions(deluge_base_site PUBLIC
 add_subdirectory(notify)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
-deluge_library_warnings(deluge_base)
 deluge_library_warnings(deluge_base_concurrency)
 deluge_library_warnings(deluge_base_text)
 deluge_library_warnings(deluge_base_numeric)

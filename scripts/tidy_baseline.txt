@@ -10,8 +10,6 @@ src/base/notify/notice_queue.h	modernize-avoid-c-arrays	2
 src/base/panic.h	cppcoreguidelines-macro-usage	1
 src/base/panic.h	cppcoreguidelines-use-enum-class	1
 src/base/panic.h	readability-identifier-naming	8
-src/base/timer_count.c	readability-identifier-naming	3
-src/base/timer_count.h	readability-identifier-naming	8
 src/dsp/core/kernel.cppm	house-enumerator-case	1
 src/dsp/fixed/bandlimited/analog_saw.cpp	modernize-avoid-c-arrays	21
 src/dsp/fixed/bandlimited/analog_square.cpp	modernize-avoid-c-arrays	21
