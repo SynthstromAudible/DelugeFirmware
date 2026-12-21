@@ -39,8 +39,7 @@ describe spsc_ring("deluge.base.concurrency.SpscRing<E, N>", $ {
 		SpscRing<std::unique_ptr<int>, 4> ring;
 		expect(ring.try_push(std::make_unique<int>(5))).to_be_true();
 		std::optional<std::unique_ptr<int>> out = ring.try_pop();
-		expect(out.has_value()).to_be_true();
-		expect(**out).to_equal(5);
+		expect(out.transform([](const std::unique_ptr<int>& held) { return *held; })).to_equal(std::optional<int>{5});
 	});
 
 	it("compiles and default-constructs for a power-of-two capacity", _{
