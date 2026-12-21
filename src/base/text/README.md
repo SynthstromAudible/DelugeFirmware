@@ -1,7 +1,7 @@
 # deluge_base_text
 
 Text the firmware writes: `deluge.base.text.number_format` — integers, fixed decimals and slot names on
-`std::to_chars`, NUL-terminated into the caller's buffer, for saves, names, the debug log and the screens. The string
+`std::to_chars`, NUL-terminated into the caller's buffer, for saves, names and the screens. The string
 family's pure-text pieces join it as they are rewritten.
 
 Rules:

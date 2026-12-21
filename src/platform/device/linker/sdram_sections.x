@@ -108,7 +108,7 @@ SECTIONS {
         __placement_ui_text_start = .;
         *(.text.*6deluge2ui*)
         __placement_ui_text_end = .;
-        /* deluge::base::text: numbers as text, for saves, names, the log and the screens: never per sample */
+        /* deluge::base::text: numbers as text, for saves, names and the screens: never per sample */
         __placement_base_text_text_start = .;
         *(.text.*_ZN6deluge4base4text* .text.*_ZNK6deluge4base4text* .text.*_ZZN6deluge4base4text* .text.*_ZZNK6deluge4base4text*)
         __placement_base_text_text_end = .;

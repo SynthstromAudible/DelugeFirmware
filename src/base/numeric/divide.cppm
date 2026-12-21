@@ -1,4 +1,3 @@
-
 /// @file
 /// @brief Exact integer quotients through the floating-point unit.
 ///

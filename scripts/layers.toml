@@ -697,7 +697,7 @@ min_bss = 8192
 path = "src/base/text"
 memory = "sdram"
 match = "defined"
-reason = "numbers as text, for saves, names, the log and the screens: never per sample"
+reason = "numbers as text, for saves, names and the screens: never per sample"
 
 [[placement]]
 path = "src/serialization"
