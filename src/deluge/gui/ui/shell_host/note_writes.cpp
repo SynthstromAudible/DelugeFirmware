@@ -505,7 +505,7 @@ public:
 	///        scroll's free row.
 	/// @return The error a press met: its note found no row (no room).
 	static std::optional<Error> end_ride(::InstrumentClip& clip) {
-		Action* step = open_step(clip);
+		Action* step = open_step();
 		const bool kit = clip.output->type == OutputType::KIT;
 		std::array<std::optional<project::RowAddress>, note_edit::kSlots> to{};
 		std::vector<deluge::edits::NoteMove> moves;
@@ -680,7 +680,7 @@ private:
 				note_edit::set_row_velocity(press->y, std::nullopt);
 			}
 		}
-		Action* step = open_step(clip);
+		Action* step = open_step();
 		std::vector<deluge::edits::NoteMove> moves;
 		for (size_t i = 0; i < slots.size(); i++) {
 			const note_edit::Press press = *note_edit::at(slots[i]);
@@ -714,15 +714,9 @@ private:
 		return HeldMove{.shown_pitch = static_cast<int16_t>(held[slots.size() - 1].pitch + offset), .error = error};
 	}
 
-	/// @brief The NOTE_EDIT step a held-note move records into, opened or joined, keeping @p clip's scroll as the move
-	///        leaves it for a redo; none outside a root view.
-	static Action* open_step(::InstrumentClip& clip) {
-		Action* step = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-		if (step != nullptr) {
-			::deluge::gui::ui::note_clip_y_scroll_after(*step, clip);
-		}
-		return step;
-	}
+	/// @brief The NOTE_EDIT step a held-note move records into, opened or joined (which takes the view as the move
+	///        leaves it, for a redo); none outside a root view.
+	static Action* open_step() { return actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED); }
 
 	/// @return The row a semitone move takes @p press's note to: the melodic row at @p pitch.
 	[[nodiscard]] static project::RowAddress destination(const note_edit::Press& press, int32_t pitch) {
