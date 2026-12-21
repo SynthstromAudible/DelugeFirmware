@@ -87,6 +87,7 @@ public:
 	void begin_audition(project::TrackId track) override { begin_track_audition(track); }
 	void end_audition(project::TrackId track) override { end_track_audition(track); }
 	void point_knobs(project::TrackId track) override { point_knobs_at_track(track); }
+	[[nodiscard]] bool knobs_stuttering() const override { return ::isUIModeActive(UI_MODE_STUTTERING); }
 	void end_knobs_stutter() override {
 		// Only a stutter the knobs hold ends.
 		if (::isUIModeActive(UI_MODE_STUTTERING)) {

@@ -1383,6 +1383,35 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(led_state(input_take, ButtonId::Record).value_or(LedState{}).kind).to_equal(LedState::Kind::Off);
 	});
 
+	it("LEDs: RECORD is off again when an output recording ends under a recording to the arrangement", _ {
+		// `origin/main:src/deluge/gui/ui/audio_recorder.cpp` `slowRoutine` sets RECORD to whether the record mode is
+		// NORMAL when the recorder settles, which an arrangement recording is not; SHIFT with RECORD begins an output
+		// recording whatever the song is doing (`origin/main:src/deluge/hid/buttons.cpp`).
+		using deluge::ui::widgets::core::LedFrame;
+		using deluge::ui::widgets::core::LedState;
+		GcRig rig;
+		deluge::ui::scenes::bind::test::FakeAudioFacts audio;
+		deluge::ui::scenes::bind::test::FakeTransport transport;
+		rig.ports.audio = &audio;
+		rig.ports.transport = &transport;
+		transport.mode = deluge::ui::scenes::bind::TransportRecording::ARRANGEMENT;
+		audio.foreground = deluge::ui::scenes::bind::ForegroundRecording::INTERNAL;
+		LedFrame going;
+		rig.gc.leds(going);
+		expect(led_state(going, ButtonId::Record).value_or(LedState{}).kind).to_equal(LedState::Kind::Shared);
+
+		audio.foreground = deluge::ui::scenes::bind::ForegroundRecording::NONE;
+		LedFrame settled;
+		rig.gc.leds(settled);
+		expect(static_cast<int32_t>(led_state(settled, ButtonId::Record).has_value())).to_equal(1);
+		expect(led_state(settled, ButtonId::Record).value_or(LedState{}).kind).to_equal(LedState::Kind::Off);
+
+		// With none begun the arrangement's recording declares nothing.
+		LedFrame later;
+		rig.gc.leds(later);
+		expect(static_cast<int32_t>(led_state(later, ButtonId::Record).has_value())).to_equal(0);
+	});
+
 	it("LEDs: SYNC_SCALING is back on its sync-scaling state at once when fill is let go", _ {
 		// `origin/main:src/deluge/model/song/song.cpp` `changeFillMode` writes the LED off at the release, so it
 		// showed a set sync-scaling clip as unset until the view was entered again; here the rule applies at once.

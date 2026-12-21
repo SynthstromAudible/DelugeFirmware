@@ -488,6 +488,14 @@ uint32_t ArrangerScene::rows_not_showing(project::TrackId track) const {
 	return rows;
 }
 
+bool ArrangerScene::draws_song_readout(shell::SongReadout what) const {
+	if (what == shell::SongReadout::KeyAndScale || !holding_instance_alone() || entering_clip()) {
+		return true;
+	}
+	const bind::TrackAudition* const audition = ports_ != nullptr ? ports_->track_audition : nullptr;
+	return audition != nullptr && audition->knobs_stuttering();
+}
+
 bool ArrangerScene::claims_live_pad(uint8_t x, uint8_t /*y*/) const {
 	return x == kStatusColumn;
 }

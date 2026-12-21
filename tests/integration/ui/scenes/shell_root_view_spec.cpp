@@ -2859,6 +2859,25 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 		(void)arrangerView.padAction(1, 0, 0);
 	});
 
+	it("puts the tempo back on the arranger's screen while the knobs' stutter runs under a held instance", _ {
+		// `origin/main:src/deluge/playback/playback_handler.cpp` `displayTempoBPM` takes the popup only when the UI
+		// mode is the hold alone, and a stutter adds a mode bit to it.
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		open_arranger(side);
+		(void)arrangerView.padAction(1, 0, 64);
+		(void)arrangerView.timerCallback();
+		enterUIMode(UI_MODE_STUTTERING);
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(1);
+		expect(t.popups.size()).to_equal(size_t{0});
+		exitUIMode(UI_MODE_STUTTERING);
+		const Shown after = tempo();
+		expect(after.redraws).to_equal(0);
+		expect(after.popups.size()).to_equal(size_t{1});
+		(void)arrangerView.padAction(1, 0, 0);
+	});
+
 	it("pops both up over an instrument clip's screen", _ {
 		Guard guard;
 		ClipHostGuard host;

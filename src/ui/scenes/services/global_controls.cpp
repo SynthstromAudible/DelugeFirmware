@@ -663,7 +663,8 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// The device's own output being recorded blinks RECORD fast from the recording's start to the recorder's settling
 	// (`origin/main:src/deluge/gui/ui/audio_recorder.cpp`: `beginOutputRecording` blinks it, the settling sets it to
 	// the record mode), starting lit as each `blinkLed` does. Recording to the arrangement is the other owner: legacy
-	// declares nothing then, and neither does this.
+	// declares nothing then, except that a recording begun and ended under it leaves the LED off, as the settling
+	// sets it to the record mode, which is not the arrangement's.
 	const bind::TransportRecording mode = recording();
 	const bool recording_output = foreground() == bind::ForegroundRecording::INTERNAL;
 	if (recording_output) {
@@ -675,6 +676,9 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	}
 	else if (mode != bind::TransportRecording::ARRANGEMENT) {
 		(void)frame.set(led(ButtonId::Record), mode == bind::TransportRecording::NORMAL ? kOn : kOff);
+	}
+	else if (last_recording_output_) {
+		(void)frame.set(led(ButtonId::Record), kOff);
 	}
 	last_recording_output_ = recording_output;
 	// The tail's `deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, ...)` has no `LedId`; see the

@@ -21,6 +21,8 @@ public:
 	virtual void point_knobs(project::TrackId track) = 0;
 	/// @brief The stutter the knobs hold ends, as every hold's end ends it. Nothing when none plays.
 	virtual void end_knobs_stutter() = 0;
+	/// @brief Whether the knobs hold a stutter now (`UI_MODE_STUTTERING`).
+	[[nodiscard]] virtual bool knobs_stuttering() const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind
