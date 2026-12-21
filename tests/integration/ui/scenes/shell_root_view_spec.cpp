@@ -49,12 +49,16 @@
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/model_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/playback_mode.h"
+#include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
@@ -3037,6 +3041,165 @@ describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs t
 });
 // clang-format on
 
+// clang-format off
+describe shell_root_view_takes("a take's clip becomes current by the UI's decision", $ {
+	namespace session_rig = deluge::ui::test::session;
+	namespace notify = deluge::base::notify;
+	using notify::Dirty;
+	const auto yes = [](bool v) { return v ? 1 : 0; };
+
+	/// A take begins on @p clip: the clip's own start of linear recording, as the session's and the arrangement's both reach.
+	const auto begin_take = [](::Clip* clip) {
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		(void)clip->beginLinearRecording(setupModelStackWithTimelineCounter(memory, currentSong, clip), 0);
+	};
+	/// The session offers @p clip the chance to record linearly, with RECORD armed.
+	const auto offer_take = [](::Clip* clip) {
+		playbackHandler.recording = RecordingMode::NORMAL;
+		const bool begun = ::session.giveClipOpportunityToBeginLinearRecording(clip, 0, 0);
+		playbackHandler.recording = RecordingMode::OFF;
+		return begun;
+	};
+	/// The song's clips: 0 and 1 share a synth, 2 plays another.
+	const auto clip_at = [](size_t i) { return currentSong->live.clips.session_clips[static_cast<int32_t>(i)]; };
+	const auto current_is = [](const ::Clip* clip) { return currentSong->getCurrentClip() == clip; };
+	/// The clip view as the root, the clip current: no scene is opened, as the readers here are the legacy answers.
+	const auto clip_view_root = [](::Clip* current) {
+		currentSong->setCurrentClip(current);
+		setRootUILowLevel(&instrumentClipView);
+		(void)notify::dirty().drain();
+	};
+
+	it("makes a take's clip current when the song view is the root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		expect(yes(open_session_root())).to_equal(1);
+		currentSong->setCurrentClip(clip_at(0));
+		begin_take(clip_at(2));
+		expect(yes(current_is(clip_at(2)))).to_equal(1);
+	});
+
+	it("makes a take's clip current when nothing is the root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		nullifyUIs();
+		currentSong->setCurrentClip(clip_at(0));
+		begin_take(clip_at(2));
+		expect(yes(current_is(clip_at(2)))).to_equal(1);
+	});
+
+	it("makes a take's clip current when the arranger is the root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		setRootUILowLevel(&arrangerView);
+		currentSong->setCurrentClip(clip_at(0));
+		begin_take(clip_at(2));
+		expect(yes(current_is(clip_at(2)))).to_equal(1);
+	});
+
+	it("keeps the viewed clip current when a clip view is the root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		begin_take(clip_at(2));
+		expect(yes(current_is(clip_at(0)))).to_equal(1);
+	});
+
+	it("follows a take on the viewed clip's output in a clip view, and repaints the grid", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		expect(yes(offer_take(clip_at(1)))).to_equal(1);
+		expect(yes(current_is(clip_at(1)))).to_equal(1);
+		const notify::DirtySet raised = notify::dirty().drain();
+		expect(yes(raised.has(Dirty::GridMain))).to_equal(1);
+		expect(yes(raised.has(Dirty::GridSidebar))).to_equal(1);
+	});
+
+	it("does not follow a take on another output in a clip view", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		expect(yes(offer_take(clip_at(2)))).to_equal(1);
+		expect(yes(current_is(clip_at(0)))).to_equal(1);
+	});
+
+	it("does not follow a take under a menu over the clip view, which is not a clip screen", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		expect(yes(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false))).to_equal(1);
+		expect(yes(offer_take(clip_at(1)))).to_equal(1);
+		shellHostUI.closeNow();
+		expect(yes(current_is(clip_at(0)))).to_equal(1);
+	});
+
+	it("repaints the clip's row, and does not follow, when the song view is the root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		expect(yes(open_session_root())).to_equal(1);
+		currentSong->setCurrentClip(clip_at(0));
+		(void)notify::dirty().drain();
+		expect(yes(offer_take(clip_at(1)))).to_equal(1);
+		expect(yes(notify::dirty().drain().has(Dirty::ClipContent))).to_equal(1);
+	});
+
+	it("repaints nothing of the clip's row when a clip view is the root and the output differs", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		expect(yes(offer_take(clip_at(2)))).to_equal(1);
+		expect(yes(notify::dirty().drain().has(Dirty::ClipContent))).to_equal(0);
+	});
+
+	/// The undone take's clip playing in the session, current or not, as the undo meets it.
+	struct Undo {
+		explicit Undo(::Clip* clip) {
+			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+			currentPlaybackMode = &::session;
+			clip->activeIfNoSolo = true;
+			alignas(ModelStackWithAutoParam) static char memory[MODEL_STACK_MAX_SIZE];
+			modelStack = setupModelStackWithSong(memory, currentSong);
+			take = std::make_unique<ConsequenceClipBeginLinearRecord>(deluge::project::ClipId{clip->id()});
+		}
+		~Undo() { playbackHandler.playbackState = 0; }
+		Undo(const Undo&) = delete;
+		Undo& operator=(const Undo&) = delete;
+		void revert() { (void)take->revert(BEFORE, modelStack); }
+		ModelStack* modelStack = nullptr;
+		std::unique_ptr<ConsequenceClipBeginLinearRecord> take;
+	};
+
+	it("keeps the viewed clip active when its take's start is undone in a clip view", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		Undo undo{clip_at(0)};
+		undo.revert();
+		expect(yes(currentSong->isClipActive(clip_at(0)))).to_equal(1);
+	});
+
+	it("stops the current clip when its take's start is undone in the song view", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		expect(yes(open_session_root())).to_equal(1);
+		currentSong->setCurrentClip(clip_at(0));
+		Undo undo{clip_at(0)};
+		undo.revert();
+		expect(yes(currentSong->isClipActive(clip_at(0)))).to_equal(0);
+	});
+
+	it("stops a clip that is not the current one when its take's start is undone in a clip view", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		Undo undo{clip_at(2)};
+		undo.revert();
+		expect(yes(currentSong->isClipActive(clip_at(2)))).to_equal(0);
+	});
+});
+// clang-format on
+
 DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance, shell_root_view_keyboard,
             shell_root_view_instrument_clip, shell_root_view_session, shell_root_view_arranger,
-            shell_root_view_automation, shell_root_view_readouts, shell_root_view_tempo_turn)
+            shell_root_view_automation, shell_root_view_readouts, shell_root_view_tempo_turn, shell_root_view_takes)

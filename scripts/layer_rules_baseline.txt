@@ -76,7 +76,7 @@ src/deluge/model/clip/audio_clip.cpp	note-row-stacks	2
 src/deluge/model/clip/audio_clip.cpp	notices-outside-ui	1
 src/deluge/model/clip/audio_clip.h	interaction-model-stacks	21
 src/deluge/model/clip/clip.cpp	interaction-model-stacks	36
-src/deluge/model/clip/clip.cpp	model-calls-ui	2
+src/deluge/model/clip/clip.cpp	model-calls-ui	1
 src/deluge/model/clip/clip.cpp	notices-outside-ui	1
 src/deluge/model/clip/clip.h	interaction-model-stacks	34
 src/deluge/model/clip/clip_reconciler.cpp	interaction-model-stacks	11
@@ -103,7 +103,6 @@ src/deluge/model/consequence/consequence_begin_playback.h	interaction-model-stac
 src/deluge/model/consequence/consequence_cc_delta.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_cc_delta.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	model-calls-ui	1
 src/deluge/model/consequence/consequence_clip_begin_linear_record.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_edit.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_edit.h	interaction-model-stacks	1
@@ -250,7 +249,6 @@ src/deluge/modulation/params/staged_repeat.h	no-new-model-stack-in-params	9
 src/deluge/modulation/patch/patch_cable_set.cpp	no-new-model-stack-in-params	12
 src/deluge/modulation/patch/patch_cable_set.h	no-new-model-stack-in-params	10
 src/deluge/playback/mode/arrangement.cpp	notices-outside-ui	1
-src/deluge/playback/mode/session.cpp	model-calls-ui	3
 src/deluge/playback/playback_handler.cpp	model-calls-ui	3
 src/deluge/playback/playback_handler.cpp	notices-outside-ui	11
 src/deluge/playback/render_requests.cpp	notices-outside-ui	1

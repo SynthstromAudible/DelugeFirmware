@@ -17,6 +17,7 @@
 
 #include "model/clip/clip.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
@@ -64,6 +65,7 @@
 #include "storage/value.h"
 #include "util/functions.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 #include "util/render_model_writes.h"
 import std.compat;
 
@@ -1055,11 +1057,9 @@ void Clip::clear(Action* action, ModelStackWithTimelineCounter* modelStack, bool
 
 Error Clip::beginLinearRecording(ModelStackWithTimelineCounter* modelStack, int32_t buttonPressLatency) {
 
-	// if we're not in a clip level view, set to the clip that's starting linear recording
+	// Outside a clip view the UI makes the clip that's starting linear recording the current one.
 	// todo: this should probably only happen if a single clip is recording linearly, but that's not tracked
-	if (!getRootUI() || !getRootUI()->toClipMinder()) {
-		modelStack->song->setCurrentClip(this);
-	}
+	deluge::outcome::raise(deluge::base::notify::OutcomeKind::TakeBegan, deluge::base::notify::ClipOutcome{id()});
 	return Error::NONE;
 }
 

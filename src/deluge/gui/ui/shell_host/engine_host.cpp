@@ -39,9 +39,12 @@
 #include "model/output.h"
 #include "model/session/output_swaps.h"
 #include "model/song/song.h"
+#include "playback/mode/launch_command.h"
+#include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/instrument_slot.h"
+#include "project/topology/ids.h"
 #include "storage/deserializer.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/pattern_io.h"
@@ -314,6 +317,52 @@ void showKey(const base::notify::ScaleOutcome& key) {
 	base::notify::notice_text(std::string_view{name.c_str()});
 }
 
+/// @brief A clip began a take (a session clip, or an arrangement recording's): outside a clip view it becomes the
+///        current clip, so the knobs, the display and the next tick's readers see the clip that is recording.
+void takeBegan(const base::notify::ClipOutcome& take) {
+	if (currentSong == nullptr) {
+		return;
+	}
+	if (RootUI* const root = getRootUI(); root != nullptr && root->toClipMinder() != nullptr) {
+		return;
+	}
+	if (::Clip* const clip = currentSong->clipForId(take.clip); clip != nullptr) {
+		currentSong->setCurrentClip(clip);
+	}
+}
+
+/// @brief A session clip began a take: the song view repaints the clip's row, and a clip screen on the output the
+///        user was viewing follows to the new take, which becomes the current clip.
+void sessionTakeBegan(const base::notify::SessionTakeOutcome& take) {
+	if (currentSong == nullptr) {
+		return;
+	}
+	::Clip* const clip = currentSong->clipForId(take.clip);
+	if (clip == nullptr) {
+		return;
+	}
+	if (getRootUI() == &sessionView) {
+		clip->notify_content_changed(); // the row's pads draw the take's notes
+	}
+	else if (take.current_shares_output && getCurrentUI()->toClipMinder() != nullptr) {
+		currentSong->setCurrentClip(clip);
+		getCurrentUI()->focusRegained();
+		base::notify::raise(base::notify::Dirty::GridMain);
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+	}
+}
+
+/// @brief The start of a take was undone on the song's current clip: a clip screen keeps it active, as the user is
+///        looking at it, and any other view stops it as the undo stops every other take's clip.
+void takeUndone(const base::notify::ClipOutcome& take) {
+	if (currentSong == nullptr || getCurrentUI()->toClipMinder() != nullptr) {
+		return;
+	}
+	using deluge::playback::LaunchCommand;
+	session.apply(LaunchCommand{
+	    .kind = LaunchCommand::Kind::TOGGLE, .clip = deluge::project::ClipId{take.clip}, .immediate = true});
+}
+
 } // namespace
 
 void handleOutcome(const base::notify::Outcome& outcome) {
@@ -402,6 +451,21 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 	case OutcomeKind::ScaleShown:
 		if (const auto* key = base::notify::payload_of<base::notify::ScaleOutcome>(outcome)) {
 			showKey(*key);
+		}
+		return;
+	case OutcomeKind::TakeBegan:
+		if (const auto* take = base::notify::payload_of<base::notify::ClipOutcome>(outcome)) {
+			takeBegan(*take);
+		}
+		return;
+	case OutcomeKind::SessionTakeBegan:
+		if (const auto* take = base::notify::payload_of<base::notify::SessionTakeOutcome>(outcome)) {
+			sessionTakeBegan(*take);
+		}
+		return;
+	case OutcomeKind::TakeUndone:
+		if (const auto* take = base::notify::payload_of<base::notify::ClipOutcome>(outcome)) {
+			takeUndone(*take);
 		}
 		return;
 	case OutcomeKind::ViewFollowUp:

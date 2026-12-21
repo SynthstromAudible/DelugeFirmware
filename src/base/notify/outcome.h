@@ -57,6 +57,13 @@ enum class OutcomeKind : uint8_t {
 	TempoShown, ///< TempoOutcome: the tempo was set or asked for; the screen on top shows it, or a popup does
 	ScaleShown, ///< ScaleOutcome: the song's key was asked for or may have moved; the screen on top shows it, or a
 	            ///< popup
+	// Takes
+	TakeBegan, ///< ClipOutcome: a clip began recording linearly (session or arrangement); outside a clip view the UI
+	           ///< makes it the current clip
+	SessionTakeBegan, ///< SessionTakeOutcome: a session clip began recording linearly; the UI follows it or repaints
+	                  ///< its row
+	TakeUndone, ///< ClipOutcome: undoing a take's start left its clip active and current; the UI keeps it active when
+	            ///< it shows the clip, and deactivates it otherwise
 	// Card files
 	FileDeleteEnded, ///< FlagOutcome: on = the card removed the file, off = it refused or stalled
 	// Failure
@@ -171,6 +178,15 @@ struct ScaleOutcome {
 	int16_t root;      ///< the song's root note now
 	bool when_changed; ///< shown only when the root is not the one a song screen last showed (a transposing MIDI note)
 };
+/// A clip a take names.
+struct ClipOutcome {
+	uint32_t clip; ///< Clip::id()
+};
+/// A session take that began.
+struct SessionTakeOutcome {
+	uint32_t clip;              ///< Clip::id()
+	bool current_shares_output; ///< the song's current clip, before the take's own clone, played the take's output
+};
 struct FailureOutcome {
 	int16_t error_code;
 	Where where;
@@ -179,7 +195,7 @@ struct FailureOutcome {
 
 using Payload = std::variant<std::monostate, DocumentOutcome, LoopsOutcome, ArmOutcome, GateOutcome, RefusalOutcome,
                              InstrumentOutcome, ChannelOutcome, BlinkOutcome, FollowUpOutcome, RandomizedOutcome,
-                             FlagOutcome, TempoOutcome, ScaleOutcome, FailureOutcome>;
+                             FlagOutcome, TempoOutcome, ScaleOutcome, ClipOutcome, SessionTakeOutcome, FailureOutcome>;
 
 struct Outcome {
 	OutcomeKind kind = OutcomeKind::Failed;

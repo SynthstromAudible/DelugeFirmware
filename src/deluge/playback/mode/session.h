@@ -124,6 +124,15 @@ public:
 	// this is probably the only time we want an audio clip to use threshold sampling?
 	bool wantsToDoTempolessRecord(int32_t newPos) override;
 
+	/// @brief Let @p clip begin a take if it wants one: raises `SessionTakeBegan` when it did (the UI repaints its row
+	/// or
+	///        follows it), and `OutputChanged` when the take made a new output.
+	/// @param clip The clip.
+	/// @param clipIndex Its session index.
+	/// @param buttonPressLatency Samples from the press that began the take, or 0.
+	/// @return Whether the take began.
+	bool giveClipOpportunityToBeginLinearRecording(Clip* clip, int32_t clipIndex, int32_t buttonPressLatency);
+
 	uint8_t lastSectionArmed; // 255 means none. 254 means the action was switch-off-all-sections
 	uint32_t timeLastSectionPlayed{};
 
@@ -133,7 +142,6 @@ public:
 	bool switchToArrangementAtLaunchEvent{};
 
 private:
-	bool giveClipOpportunityToBeginLinearRecording(Clip* clip, int32_t clipIndex, int32_t buttonPressLatency);
 	void armClipToStopAction(Clip* clip);
 	void cancelArmingForClip(Clip* clip, int32_t* clipIndex);
 	void armSectionWhenNeitherClockActive(ModelStack* modelStack, int32_t section, bool stopAllOtherClips);

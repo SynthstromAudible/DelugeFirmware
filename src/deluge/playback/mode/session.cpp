@@ -21,7 +21,6 @@
 #include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "io/debug/log.h"
@@ -63,6 +62,7 @@ import std.compat;
 #include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
 #include "util/containers.h"
+#include "util/outcome.h"
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
@@ -233,20 +233,10 @@ bool Session::giveClipOpportunityToBeginLinearRecording(Clip* clip, int32_t clip
 
 	if (begun) {
 
-		if (getRootUI() == &sessionView) {
-			clip->notify_content_changed(); // Necessary for InstrumentClips
-		}
-
-		// if we're creating a new recording based on a previous clip on the same
-		// output, set current clip to the new one
-		else if (currentClipHasSameOutput && getCurrentUI()->toClipMinder()) {
-
-			currentSong->setCurrentClip(clip);
-			getCurrentUI()->focusRegained(); // A bit shifty...
-
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		}
+		// The session's row repaints, or a clip view on the output the user was viewing follows the new take: the
+		// UI's call, made before the arming below
+		deluge::outcome::raise(deluge::base::notify::OutcomeKind::SessionTakeBegan,
+		                       deluge::base::notify::SessionTakeOutcome{clip->id(), currentClipHasSameOutput});
 
 		if (clip->overdubNature != OverDubType::Normal && playbackHandler.isEitherClockActive()) {
 			armClipToStopAction(clip);

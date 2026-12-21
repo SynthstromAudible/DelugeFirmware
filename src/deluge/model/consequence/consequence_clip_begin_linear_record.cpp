@@ -17,8 +17,8 @@
 
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "model/clip/clip.h"
 #include "model/consequence/consequence.h"
 #include "model/model_stack.h"
@@ -27,6 +27,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "project/topology/ids.h"
+#include "util/outcome.h"
 import std.compat;
 
 ConsequenceClipBeginLinearRecord::ConsequenceClipBeginLinearRecord(deluge::project::ClipId clip) : clip_(clip) {
@@ -64,8 +65,11 @@ Error ConsequenceClipBeginLinearRecord::revert(TimeType time, ModelStack* modelS
 			}
 
 			// Or if we're viewing the Clip, don't deactivate it, cos it's a massive hassle, and confusing, for user to
-			// go out and reactivate it
-			if (modelStack->song->getCurrentClip() == clip && getCurrentUI()->toClipMinder()) {
+			// go out and reactivate it. Whether it is viewed is the UI's: it keeps the current clip active when it
+			// shows it, and deactivates it otherwise.
+			if (modelStack->song->getCurrentClip() == clip) {
+				deluge::outcome::raise(deluge::base::notify::OutcomeKind::TakeUndone,
+				                       deluge::base::notify::ClipOutcome{clip->id()});
 				return Error::NONE;
 			}
 doToggle:
