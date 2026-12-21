@@ -355,7 +355,8 @@ private:
 	uint32_t tapTempoRunEndsAt_{};
 	/// @brief How long a run of taps lasts after its last tap: 1100 ms at 44 samples a ms, the rate the UI timer
 	///        counted it at.
-	static constexpr int32_t kTapTempoRunSamples = 1100 * 44;
+	static constexpr int32_t kTapTempoSamplesPerMs = 44;
+	static constexpr int32_t kTapTempoRunSamples = 1100 * kTapTempoSamplesPerMs;
 	/// @brief Asks for @ref slowRoutine to run again when @p remainingSamples of the sample clock have passed.
 	void askForTapTempoCheck(int32_t remainingSamples);
 

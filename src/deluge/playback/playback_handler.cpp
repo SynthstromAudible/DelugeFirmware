@@ -47,7 +47,6 @@
 #include "libdeluge/audio_io.h"
 #include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
-#include "libdeluge/tier.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -601,32 +600,6 @@ uint32_t PlaybackHandler::timerTicksToOutputTicks(uint32_t timerTicks) {
 	}
 
 	return timerTicks;
-}
-
-void PlaybackHandler::endTapTempoRunWhenDue() {
-	if (tapTempoNumPresses == 0) {
-		return;
-	}
-	const int32_t remaining = static_cast<int32_t>(tapTempoRunEndsAt_ - AudioEngine::audioSampleTimer);
-	if (remaining <= 0) {
-		tapTempoNumPresses = 0;
-		return;
-	}
-	askForTapTempoCheck(remaining);
-}
-
-void PlaybackHandler::askForTapTempoCheck(int32_t remainingSamples) {
-	// requestAt() is for the interaction tier only: another tier asks for a run now, and the job asks for its own
-	// deadline then.
-	if (deluge_tier_current() != DELUGE_TIER_INTERACTION) {
-		deluge::runtime::appLoop.request(slowJob);
-		return;
-	}
-	// At least 1 ms so a deadline that has not quite passed does not spin; at most 100 ms because the sample clock
-	// stops when the render does, so a long wait is read against it again.
-	const int64_t us =
-	    std::clamp<int64_t>(static_cast<int64_t>(remainingSamples) * 1'000'000 / kSampleRate, 1'000, 100'000);
-	deluge::runtime::appLoop.requestAt(slowJob, deluge::runtime::nowUs() + static_cast<deluge::runtime::Micros>(us));
 }
 
 void PlaybackHandler::decideOnCurrentPlaybackMode() {
@@ -2962,47 +2935,6 @@ void PlaybackHandler::stopAnyRecording() {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
 	}
-}
-
-void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
-	// A second tap on the sample of the last one has no time between it and the run's taps: the tempo it would set is
-	// 0, whose inverse divides by zero (`origin/main:src/deluge/model/song/song.cpp`, `setTimePerTimerTick`). The tap
-	// is the same tap, so it is not counted.
-	if (tapTempoNumPresses != 0 && AudioEngine::audioSampleTimer == tapTempoRunEndsAt_ - kTapTempoRunSamples) {
-		return;
-	}
-	if (tapTempoNumPresses == 0) {
-		tapTempoFirstPressTime = AudioEngine::audioSampleTimer;
-	}
-	else {
-		uint64_t totalTimeBetweenBig = (uint64_t)(uint32_t)(AudioEngine::audioSampleTimer - tapTempoFirstPressTime)
-		                               << 32;
-		uint64_t timePerQuarterNoteBig = totalTimeBetweenBig / tapTempoNumPresses;
-
-		int16_t magnitudeChange = currentSong->project.transport.inside_world_tick_magnitude + 3;
-
-		if (magnitudeChange >= 0) {
-			timePerQuarterNoteBig >>= magnitudeChange;
-		}
-		else {
-			timePerQuarterNoteBig <<= (-magnitudeChange);
-		}
-		// timePerQuarterNote no longer represents quarter notes, but 3-ticks's
-
-		if (useNormalTapTempoBehaviour || (tapTempoNumPresses > 2)) {
-			actionLogger.closeAction(ActionType::TEMPO_CHANGE); // Don't add to previous action
-			currentSong->setTimePerTimerTick(timePerQuarterNoteBig / 3,
-			                                 true); // Put the fraction in the middle; it's more likely to be
-			                                        // accurate since we've been rounding down
-			actionLogger.closeAction(ActionType::TEMPO_CHANGE); // Don't allow next action to add to this one
-
-			commandDisplayTempo();
-		}
-	}
-	tapTempoNumPresses++;
-
-	tapTempoRunEndsAt_ = AudioEngine::audioSampleTimer + kTapTempoRunSamples;
-	askForTapTempoCheck(kTapTempoRunSamples);
 }
 
 void PlaybackHandler::midiCommandPressed(GlobalMIDICommand command, int32_t note) {
