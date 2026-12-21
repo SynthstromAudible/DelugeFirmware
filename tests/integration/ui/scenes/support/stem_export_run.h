@@ -5,6 +5,8 @@
 #include "definitions_cxx.hpp"
 #include "processing/stem_export/stem_export.h"
 #include "project/lane_write_scope.h"
+#include <cstdio>
+#include <cstdlib>
 
 namespace deluge::ui::test {
 
@@ -30,6 +32,11 @@ struct StemExportGuard {
 			stemExport.stopStemExportProcess();
 		}
 		drain_stem_export(stemExport);
+		// An export still in flight here keeps its recorder, and the next example's export would start a second one.
+		if (stemExport.isExportInFlight()) {
+			std::fputs("StemExportGuard: the export is still in flight after its teardown\n", stderr);
+			std::abort();
+		}
 		stemExport.exportMixdown = mixdown;
 		stemExport.renderOffline = offline;
 	}
