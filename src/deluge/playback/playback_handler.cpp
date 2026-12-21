@@ -2827,6 +2827,7 @@ static const uint32_t noteRecordingUIModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE
 
 bool PlaybackHandler::shouldRecordNotesNow() {
 	return (isEitherClockActive() && recording != RecordingMode::OFF && isUIModeWithinRange(noteRecordingUIModes)
+	        && !stemExport.running() // a stem export records no notes: it held a mode no recording list holds
 	        && (!playbackHandler.ticksLeftInCountIn
 	            || getTimeLeftInCountIn()
 	                   <= kLinearRecordingEarlyFirstNoteAllowance) // If doing a count-in, only allow notes to be
