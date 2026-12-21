@@ -161,6 +161,19 @@ pub extern "C" fn deluge_in_audio_context() -> bool {
     false
 }
 
+/// Masks IRQ and FIQ and leaves them masked: a halt's first step. `[task]` `[audio]` `[isr]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_mask_interrupts() {
+    // SAFETY: masks interrupts; the caller halts and never unmasks them.
+    unsafe { core::arch::asm!("cpsid if", options(nomem, nostack, preserves_flags)) };
+}
+
+/// A host build has no interrupts to mask.
+#[cfg(not(target_os = "none"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_mask_interrupts() {}
+
 /// Stops for good: IRQ and FIQ masked, the core waiting for an event that wakes nothing. The probe still reads memory.
 /// `[task]` `[audio]` `[isr]`
 #[cfg(target_os = "none")]
@@ -511,6 +524,7 @@ mod cs_tests {
 
 abi_pin!(
     deluge_build_id,
+    deluge_mask_interrupts,
     deluge_halt,
     deluge_clock_delay_ms,
     deluge_clock_delay_us,

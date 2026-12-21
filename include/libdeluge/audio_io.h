@@ -95,9 +95,9 @@ uint32_t deluge_audio_queue_blocks(void) DELUGE_NOEXCEPT;
 uint32_t deluge_audio_overruns(void) DELUGE_NOEXCEPT;
 
 /// @brief Fade the output to silence: ramp the queued audio down from the codec's play head over a few milliseconds,
-/// and zero the rest of the output ring, so the codec plays silence from then on whatever stops rendering. A halt's
-/// first step. Call with interrupts masked, or with nothing left to render; before audio is up it does nothing, and on
-/// a host build nothing. [task] [audio] [isr]
+/// zero the rest of the output ring, wait for the ramp to play and zero it too, so the codec plays silence from then on
+/// whatever stops rendering. Takes up to 20 ms. A halt's first step. Call with interrupts masked, or with nothing left
+/// to render; before audio is up it does nothing, and on a host build nothing. [task] [audio] [isr]
 void deluge_audio_fade_out(void) DELUGE_NOEXCEPT;
 
 #ifdef __cplusplus

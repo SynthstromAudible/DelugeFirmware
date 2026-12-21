@@ -144,9 +144,11 @@ pub unsafe extern "C" fn deluge_display_draw_now(pixels: *const u8) {
         fb.pages.as_flattened_mut().copy_from_slice(src);
     }
     // draw_blocking is a no-op until oled::init() has run (checks INITIALISED). It takes RSPI0 without the bus lock,
-    // so it needs interrupts masked: a halt from a task leaves them on, and the output timer's interrupt would find the
-    // lock free and clock a CV word into the selected panel (`cv_gate::try_cv_set_now`).
-    critical_section::with(|_| oled::draw_blocking(&fb));
+    // so it needs interrupts masked, or the output timer's interrupt would find the lock free and clock a CV word into
+    // the selected panel (`cv_gate::try_cv_set_now`). A halt has masked them already; the section keeps any other
+    // caller safe.
+    // SAFETY: inside the critical section interrupts are masked and nothing else runs on this core.
+    critical_section::with(|_| unsafe { oled::draw_blocking(&fb) });
 }
 
 abi_pin!(

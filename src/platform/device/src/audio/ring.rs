@@ -49,21 +49,41 @@ pub(crate) const FADE_FRAMES: usize = 1 << FADE_SHIFT;
 
 /// Fade the ring at `ring` (`frames` stereo frames, a power of two) to silence from frame `start`: frame `start + k`
 /// is scaled by `(FADE_FRAMES - k) / FADE_FRAMES` for `k < FADE_FRAMES`, and every other frame is zeroed. Played on
-/// from `start`, the ring falls to silence and stays there.
+/// from `start`, the ring falls to silence; the DMA loops it, so the ramp plays again each lap until
+/// [`clear_ramp`] zeroes it. Written in play order from `start`, so the DMA, which moves on while this runs, meets
+/// frames already faded.
 ///
 /// # Safety
 /// A non-null `ring` holds `2 * frames` words, on the uncached alias.
 pub(crate) unsafe fn fade_ring(ring: *mut u32, frames: usize, start: usize) {
     debug_assert!(frames.is_power_of_two());
     let mask = frames - 1;
-    for frame in 0..frames {
-        let k = frame.wrapping_sub(start) & mask;
+    for k in 0..frames {
+        let frame = (start + k) & mask;
         let gain = FADE_FRAMES.saturating_sub(k) as i64;
         // SAFETY: `frame` is below `frames`; the caller's bound.
         let (l, r) = unsafe { read_frame(ring, frame) };
         let scale = |s: i32| ((i64::from(s) * gain) >> FADE_SHIFT) as i32;
         // SAFETY: as above.
         unsafe { write_frame(ring, frame, scale(l), scale(r)) };
+    }
+}
+
+/// Whether the play head at frame `play` has played the whole ramp [`fade_ring`] wrote from `start`, in a ring of
+/// `mask + 1` frames. Polled often enough that the head cannot lap the ring between two reads.
+pub(crate) fn ramp_played(start: usize, play: usize, mask: usize) -> bool {
+    (play.wrapping_sub(start) & mask) >= FADE_FRAMES
+}
+
+/// Zero the ramp [`fade_ring`] wrote from `start`, leaving the whole ring silent.
+///
+/// # Safety
+/// As [`fade_ring`].
+pub(crate) unsafe fn clear_ramp(ring: *mut u32, frames: usize, start: usize) {
+    let mask = frames - 1;
+    for k in 0..FADE_FRAMES {
+        // SAFETY: the frame is below `frames`; the caller's bound.
+        unsafe { write_frame(ring, (start + k) & mask, 0, 0) };
     }
 }
 
@@ -96,7 +116,7 @@ mod tests {
     }
 
     /// A halt's fade: the frame at the play head keeps its level, the ramp halves it halfway down, and every frame from
-    /// the ramp's end round to the head is silence, so the ring plays out to nothing whatever the DMA reads next.
+    /// the ramp's end round to the head is silence.
     #[test]
     fn fade_ramps_from_the_play_head_and_silences_the_rest() {
         let frames = 1024;
@@ -112,6 +132,29 @@ mod tests {
             0x4000_0000,
             "the right channel ramps too"
         );
+    }
+
+    /// The ramp counts as played once the head is a ramp's length past its start, and not while the head is still in
+    /// it or has not reached it, across the ring's wrap too.
+    #[test]
+    fn the_ramp_is_played_once_the_head_has_passed_it() {
+        let mask = 1023;
+        assert!(!ramp_played(1000, 1000, mask));
+        assert!(!ramp_played(1000, (1000 + FADE_FRAMES - 1) & mask, mask));
+        assert!(ramp_played(1000, (1000 + FADE_FRAMES) & mask, mask));
+        assert!(ramp_played(1000, 999, mask));
+    }
+
+    /// Cleared after it has played, the ramp leaves nothing for the looping DMA to replay.
+    #[test]
+    fn a_cleared_fade_leaves_the_ring_silent() {
+        let frames = 1024;
+        let mut ring = vec![0x4000_0000u32; frames * 2];
+        unsafe {
+            fade_ring(ring.as_mut_ptr(), frames, 1000);
+            clear_ramp(ring.as_mut_ptr(), frames, 1000);
+        }
+        assert!(ring.iter().all(|&w| w == 0));
     }
 
     /// Before init the cached ring pointers are null: writes are dropped and reads are silence.

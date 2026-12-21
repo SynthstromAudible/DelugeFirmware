@@ -106,9 +106,8 @@ pub extern "C" fn deluge_fault_pad_flush() {
     /// even at the PIC's 31 250 baud power-on rate, and this allows several times that.
     const DMA_DRAIN_LIMIT: u32 = 16 * SPIN_LIMIT;
 
-    // A contract halt can arrive with interrupts on. Mask them for the flush, so no sender starts a DMA
-    // transfer between the drain and the FIFO writes; a fault vector has them masked already, and
-    // this restores whichever state it found.
+    // Masked for the flush, so no sender starts a DMA transfer between the drain and the FIFO writes.
+    // A halt and a fault vector have masked them already; this restores whichever state it found.
     critical_section::with(|_| {
         // SAFETY: interrupts are masked, so nothing else drives the PIC's TX DMA channel or the
         // SCIF FIFO until this returns.

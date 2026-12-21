@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-/// deluge_base_contract.h — the violation path every contract check, the Rust panic handler and the fault reporter
-/// enter: write the violation's frame, run the halt hook (the app's: fade the audio, draw the pad report, show the site
+/// deluge_base_contract.h — the violation path every contract check and the Rust panic handler enter: write the
+/// violation's frame, mask interrupts, run the halt hook (the app's: fade the audio, draw the pad report, show the site
 /// and build id), then halt. There is no resume.
 #ifndef DELUGE_BASE_CONTRACT_H
 #define DELUGE_BASE_CONTRACT_H
@@ -48,8 +48,8 @@ typedef struct DelugeContractHalt {
 	uint8_t context; ///< The DelugeTier that violated.
 } DelugeContractHalt;
 
-/// The halt hook: runs once, at the first violation, with interrupts as the violation found them. Never returns to
-/// the checking code: the halt follows it.
+/// The halt hook: runs once, at the first violation, with IRQ and FIQ masked (so what it draws must work polled).
+/// Never returns to the checking code: the halt follows it.
 typedef void (*DelugeContractHook)(const DelugeContractHalt* halt);
 
 /// [task] Install the hook the halt runs. One slot; a later call replaces it. Host builds keep it and never call it.

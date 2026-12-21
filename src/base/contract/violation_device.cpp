@@ -59,6 +59,9 @@ extern "C" void deluge_contract_emit_scan(const std::uint32_t* pcs, std::size_t 
 }
 
 extern "C" void deluge_contract_halt(const DelugeContractHalt* halt) noexcept {
+	// Masked first: the audio render is an interrupt, and left running it would refill the ring the hook fades. A
+	// violation raised inside the hook then cannot come from another context either.
+	deluge_mask_interrupts();
 	if (!halting().exchange(true, std::memory_order_acq_rel)) {
 		if (const DelugeContractHook hook = hook_slot().load(std::memory_order_acquire); hook != nullptr) {
 			hook(halt);
