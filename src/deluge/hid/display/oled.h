@@ -29,14 +29,6 @@ import std.compat;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 
-#define OLED_LOG_TIMING (0 && ENABLE_TEXT_OUTPUT)
-
-#if OLED_LOG_TIMING
-#include "hid/hid_log.h"
-
-using namespace deluge::site::literals;
-#endif
-
 namespace deluge::hid::display {
 
 class OLED : public Display {
@@ -84,14 +76,7 @@ public:
 
 	/// Call this after doing any rendering work so the next trip through the UI rendering loop actually sends the image
 	/// via \ref sendMainImage.
-	static void markChanged() {
-#if OLED_LOG_TIMING
-		if (!needsSending) {
-			deluge::hid::hid_log::debug("Fresh dirty mark"_f);
-		}
-#endif
-		needsSending = true;
-	}
+	static void markChanged() { needsSending = true; }
 
 	void consoleTimerEvent();
 	static void scrollingAndBlinkingTimerEvent();

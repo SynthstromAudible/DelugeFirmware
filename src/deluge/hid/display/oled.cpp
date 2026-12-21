@@ -29,7 +29,6 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h"
 #include "hid/hid_sysex.h"
-#include "libdeluge/clock.h"
 #include "libdeluge/display.h"
 #include "libdeluge/tier.h"
 #include "playback/playback_handler.h"
@@ -70,17 +69,9 @@ static bool loading;
 
 int32_t sideScrollerDirection; // 0 means none active
 
-#if ENABLE_TEXT_OUTPUT
-uint16_t renderStartTime;
-#endif
-
 bool drawnPermanentPopup = false;
 
 void OLED::clearMainImage() {
-#if ENABLE_TEXT_OUTPUT
-	renderStartTime = deluge_clock_now();
-#endif
-
 	stopBlink();
 	stopScrollingAnimation();
 	main.clear();
@@ -419,10 +410,6 @@ void OLED::sendMainImage() {
 		}
 	}
 
-#if OLED_LOG_TIMING
-	uint16_t renderStopTime = deluge_clock_now();
-	hid_log::debug("oled render time: {}"_f, (uint16_t)(renderStopTime - renderStartTime));
-#endif
 	// Boot timing (tools/device_check.py): when the app first hands the panel a frame.
 	static bool firstFrameSent = false;
 	if (!firstFrameSent) {

@@ -21,7 +21,6 @@
 #include "definitions.h"
 #include "io/debug/debug_log.h"
 #include "io/debug/event_drain.h"
-#include "io/debug/print.h"
 #include "libdeluge/trace.h"
 #include "memory/alloc_metadata.h"
 #include "memory/memory_log.h"
@@ -51,11 +50,11 @@ void Debug::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t le
 		// sees it before the drain takes the frames.
 		if (data[2] == 1) {
 			deluge::debug::debug_log::info("EVENTS-DRAIN on={on}"_f, true);
-			midiDebugCable = &from.device();
+			deluge::debug::debug_cable = &from.device();
 		}
 		else if (data[2] == 0) {
 			deluge::debug::debug_log::info("EVENTS-DRAIN on={on}"_f, false);
-			midiDebugCable = nullptr;
+			deluge::debug::debug_cable = nullptr;
 		}
 		break;
 

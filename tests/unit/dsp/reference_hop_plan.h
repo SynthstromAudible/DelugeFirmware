@@ -73,12 +73,6 @@ ReferencePlan reference_plan(int32_t phase_increment, const dsp::fixed::pitch_sh
 
 	// int32_t numChannelsNow = numChannels;
 
-	// D_PRINTLN("");
-	// D_PRINTLN(phaseIncrement);
-
-	// D_PRINTLN((uint32_t)(liveInputBuffer->numRawSamplesProcessed - playHeads[PLAY_HEAD_NEWER].rawBufferReadPos) &
-	// (kInputRawBufferSize - 1)); // How far behind raw buffer is being read
-
 	// What was new is now old
 	uint32_t newer_read_pos = older.cursor.index();
 	int32_t perc_threshold_for_cut;

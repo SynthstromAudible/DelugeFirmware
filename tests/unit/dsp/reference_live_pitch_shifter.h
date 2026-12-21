@@ -702,25 +702,20 @@ startRenderAgain:
 
 			samples_til_hop_end = max_playable_samples_newer - next_crossfade_length;
 			++counts.shortenings;
-			// D_PRINTLN("shortening hop");
 
 			if (samples_til_hop_end < 0) {
 				samples_til_hop_end = 0;
 				next_crossfade_length = std::max(max_playable_samples_newer, 0_i32);
-				// D_PRINTLN("nex");
 				crossfade_progress = kMaxSampleValue;
 			}
 
-			else if (samples_til_hop_end == 0) {
-				// D_PRINTLN("to zero");
-			}
+			else if (samples_til_hop_end == 0) {}
 
 			else if (samples_til_hop_end > 0 && older_play_head_is_currently_sounding()) {
 				uint32_t min_crossfade_increment =
 				    (uint32_t)(kMaxSampleValue - crossfade_progress) / samples_til_hop_end + 1;
 				if (min_crossfade_increment > crossfade_increment) {
 					crossfade_increment = min_crossfade_increment;
-					// D_PRINTLN("d");
 				}
 			}
 		}
@@ -728,7 +723,6 @@ startRenderAgain:
 		if (samples_til_hop_end && older_play_head_is_currently_sounding()) {
 			uint32_t max_playable_samples_older =
 			    play_heads[PLAY_HEAD_OLDER].get_estimated_playtime_remaining(0, live_input_buffer, phase_increment);
-			// D_PRINTLN(maxPlayableSamplesOlder);
 			if (!max_playable_samples_older) {
 				crossfade_increment = kMaxSampleValue;
 			}
@@ -738,7 +732,6 @@ startRenderAgain:
 				// crossfadeIncrement = std::max(crossfadeIncrement, minCrossfadeIncrement);
 				if (min_crossfade_increment > crossfade_increment) {
 					crossfade_increment = min_crossfade_increment;
-					// D_PRINTLN("c");
 				}
 			}
 		}
@@ -768,10 +761,6 @@ startRenderAgain:
 			    live_input_buffer->perc_buffer[newer_play_head_perc_pos & (kInputPercBufferSize - 1)];
 
 			if (perc_latest >= perc_newer_play_head + perc_threshold_for_cut) {
-				/*
-				D_PRINT(percLatest);
-				D_PRINTLN(" vs  %d", percNewerPlayHead);
-				*/
 				samples_til_hop_end = 0;
 				++counts.cuts;
 			}
@@ -918,14 +907,9 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 
 	// int32_t numChannelsNow = numChannels;
 
-	// D_PRINTLN("");
 	if (crossfade_progress < kMaxSampleValue) {
 		// if (ALPHA_OR_BETA_VERSION) deluge::contract::fail("FADE"_f);
 	}
-	// D_PRINTLN(phaseIncrement);
-
-	// D_PRINTLN((uint32_t)(liveInputBuffer->numRawSamplesProcessed - playHeads[PLAY_HEAD_NEWER].rawBufferReadPos) &
-	// (kInputRawBufferSize - 1)); // How far behind raw buffer is being read
 
 	// What was new is now old
 	play_heads[PLAY_HEAD_OLDER] = play_heads[PLAY_HEAD_NEWER];
