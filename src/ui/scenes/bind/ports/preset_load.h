@@ -105,6 +105,9 @@ public:
 	virtual void cancel_loads() = 0;
 	/// @brief Put back what the visit started from, the browser at @p at.
 	virtual void revert(const LoadTarget& at) = 0;
+	/// @brief The browser closes: what the visit landed stands, one undo step (none when it landed nothing). After a
+	///        revert, nothing is left to close.
+	virtual void end() = 0;
 
 	/// @return Whether a load of the browser's is in flight or queued.
 	[[nodiscard]] virtual bool in_flight() const = 0;

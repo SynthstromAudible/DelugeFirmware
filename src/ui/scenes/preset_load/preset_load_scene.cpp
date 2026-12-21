@@ -185,9 +185,10 @@ bool PresetLoadScene::on_enter(const SceneId& /*id*/) {
 }
 
 void PresetLoadScene::on_exit() {
-	// However the browser goes, no load of its own stays out behind it.
+	// However the browser goes, no load of its own stays out behind it, and what it landed stands.
 	if (ctx_.ports.preset_load != nullptr) {
 		ctx_.ports.preset_load->cancel_loads();
+		ctx_.ports.preset_load->end();
 		ctx_.ports.preset_load->show_listing(nullptr);
 	}
 	favourites_.close();

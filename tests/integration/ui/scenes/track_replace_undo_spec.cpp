@@ -20,6 +20,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/learn_mapping.h"
+#include "model/edits/preview_scope.h"
 #include "model/edits/record_projection.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/track_edits.h"
@@ -768,6 +769,22 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		}
 	});
 
+	it("a visit cancelled after a preset keeps what there was to redo before it", _ {
+		Visit visit{false};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::AddInstance add{visit.track, {.clip = std::nullopt, .pos = 0, .length = 96}};
+		expect(deluge::edits::apply(ctx, add, deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED})).to_equal(Error::NONE);
+		expect(undo()).to_be_true();
+		const int32_t steps = undo_steps();
+		visit.open();
+		visit.land("SYNT001");
+		visit.port.revert(Visit::at("SYNT001"));
+		run_out();
+		expect(undo_steps()).to_equal(steps);
+		expect(redo_steps()).to_equal(1);
+		expect(visit.on_track()).to_equal(static_cast<Output*>(visit.song.instrument));
+	});
+
 	it("a visit that lands nothing records nothing", _ {
 		Visit visit{false};
 		const int32_t steps = undo_steps();
@@ -957,9 +974,11 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 			return;
 		}
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		const deluge::edits::StepOpening visit = deluge::edits::preset_visit_step(91);
-		expect(deluge::edits::replace_track(ctx, *f.instrument, *synth, visit)).to_equal(Error::NONE);
-		expect(deluge::edits::replace_track(ctx, *synth, *kit, visit)).to_equal(Error::NONE);
+		deluge::edits::PreviewScope visit;
+		visit.open(deluge::edits::kTrackStep.type);
+		expect(deluge::edits::replace_track(ctx, *f.instrument, *synth, visit.step())).to_equal(Error::NONE);
+		expect(deluge::edits::replace_track(ctx, *synth, *kit, visit.step())).to_equal(Error::NONE);
+		visit.commit();
 		expect(undo_steps()).to_equal(1);
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
 		if (f.song->live.clips.session_clips.size() != 1) {

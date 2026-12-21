@@ -68,7 +68,23 @@ public:
 	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter);
 	void closeAction(ActionType actionType);
 	void closeActionUnlessCreatedJustNow(ActionType actionType);
+	/// @brief Drops both lists, and lets go of an open preview with the redo history it set aside.
 	void deleteAllLogs();
+
+	/// @brief [interaction] A preview (edits::PreviewScope) numbered @p serial opens: the redo history is set aside
+	///        until it closes, and undo and redo are refused meanwhile. One already open is closed first, as committed.
+	void open_preview(uint32_t serial) noexcept;
+	/// @brief [interaction] The open preview closes. The set-aside redo history comes back when no step opened since
+	/// the
+	///        preview did, beyond the @p own_steps_undone of its own a cancel took back; else it goes, as after any new
+	///        step.
+	void close_preview(uint32_t own_steps_undone) noexcept;
+	/// @return The open preview's serial, or 0 with none open.
+	[[nodiscard]] uint32_t preview_serial() const noexcept { return preview_serial_; }
+	/// @return Whether a preview is open.
+	[[nodiscard]] bool preview_open() const noexcept { return preview_serial_ != 0; }
+	/// @return The steps opened since the open preview did.
+	[[nodiscard]] uint32_t steps_opened_in_preview() const noexcept { return steps_opened_ - steps_at_preview_; }
 	/// @brief [interaction] Drops the newest undo step if it holds no record: one opened for an edit that failed.
 	void drop_newest_step_if_empty();
 
@@ -136,7 +152,14 @@ private:
 	void delete_step(Action** link);
 	void deleteLastAction();
 
+	/// @brief Frees the redo-side steps of the list starting at @p list.
+	static void free_redo_steps(Action* list) noexcept;
+
 	std::size_t budget_bytes_{kUndoBudgetBytes}; ///< What enforce_budget() keeps to.
+	uint32_t steps_opened_{0};                   ///< Steps open_step() has made, for a preview's close.
+	uint32_t preview_serial_{0};                 ///< The open preview's serial, or 0.
+	uint32_t steps_at_preview_{0};               ///< steps_opened_ when the open preview opened.
+	Action* redo_aside_{nullptr};                ///< The redo history the open preview set aside.
 	bool history_broken_{false};                 ///< A failed record broke the history: settle() drops it.
 };
 

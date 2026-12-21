@@ -181,6 +181,7 @@ Action* ActionLogger::open_step(ActionType type, bool keep_newest_open) {
 	}
 
 	Action* newAction = new (actionMemory) Action(type);
+	steps_opened_++;
 
 	// Each instrument clip's view state, by id: no room for it, no step
 	try {
@@ -884,6 +885,8 @@ void ActionLogger::closeActionUnlessCreatedJustNow(ActionType actionType) {
 void ActionLogger::deleteAllLogs() {
 	deleteLog(BEFORE);
 	deleteLog(AFTER);
+	free_redo_steps(std::exchange(redo_aside_, nullptr));
+	preview_serial_ = 0;
 	history_broken_ = false; // nothing is left that a failed record broke
 }
 
@@ -1015,6 +1018,9 @@ const uint32_t reversionUIModes[] = {
 };
 
 bool ActionLogger::allowedToDoReversion() {
+	if (preview_open()) {
+		return false; // a browser's preview is open: its cancel is its undo
+	}
 	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
 		return false;
 	}
@@ -1064,4 +1070,36 @@ void ActionLogger::delete_step(Action** link) {
 	step->prepareForDestruction(BEFORE, currentSong);
 	step->~Action();
 	delugeDealloc(step);
+}
+
+void ActionLogger::free_redo_steps(Action* list) noexcept {
+	while (list != nullptr) {
+		Action* const next = list->nextAction;
+		list->prepareForDestruction(AFTER, currentSong);
+		list->~Action();
+		delugeDealloc(list);
+		list = next;
+	}
+}
+
+void ActionLogger::open_preview(uint32_t serial) noexcept {
+	if (preview_open()) {
+		close_preview(0);
+	}
+	preview_serial_ = serial;
+	steps_at_preview_ = steps_opened_;
+	redo_aside_ = std::exchange(firstAction[AFTER], nullptr);
+}
+
+void ActionLogger::close_preview(uint32_t own_steps_undone) noexcept {
+	if (!preview_open()) {
+		return;
+	}
+	preview_serial_ = 0;
+	Action* const aside = std::exchange(redo_aside_, nullptr);
+	if (steps_opened_in_preview() == own_steps_undone && firstAction[AFTER] == nullptr) {
+		firstAction[AFTER] = aside; // the history is as the preview found it
+		return;
+	}
+	free_redo_steps(aside);
 }

@@ -58,7 +58,7 @@ enum class MergeKey : uint8_t {
 	             ///< run).
 	TrackOrder,  ///< A run of one held track's moves through the song's order: one step (scoped by the track).
 	PresetRun,   ///< A run of preset steps on one track: one step (scoped by the track the run started from).
-	PresetVisit, ///< A preset browser's visit: one step (scoped by the visit).
+	Preview,     ///< A browser's preview: one step (scoped by the preview, edits::PreviewScope).
 };
 
 /// @brief A run a plain Edit's writes belong to: a step joins the newest one only while it holds the same run.
