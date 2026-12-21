@@ -363,7 +363,10 @@ Exactly three sanctioned mechanisms, in order of preference:
    the audio path reads a consistent version for the whole render block.
    (Spark's `ArcSwap` routing table is the reference shape; ours is an
    app-owned retire list — freed only after the audio path has moved on —
-   since there's no GC.)
+   since there's no GC. The primitive is `Publication<T, Retire>`
+   (`src/base/concurrency/publication.cppm`): the current value, a successor
+   the render takes at its moment, and the displaced value it parks for the
+   interaction tier to retire, through the engine's retire list.)
 2. **Fixed-size lock-free SPSC queues** for flows: input events upward,
    transport requests / parameter writes downward to the engine, notification
    raises (§4.3). Sized at init, allocation-free at runtime.
