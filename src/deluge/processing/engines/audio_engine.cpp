@@ -80,6 +80,7 @@
 #include "processing/engines/cull_participants.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/engines/input_monitor.h"
+#include "processing/engines/render_stats.h"
 #include "processing/engines/voice_budget.h"
 #include "processing/metronome/metronome.h"
 #include "processing/players/param_reads.h"
@@ -848,9 +849,7 @@ void admitVoice(uint32_t cost) {
 	// Over budget: the newest note sounds, and the voice the cull would pick goes instead, so a block is never
 	// planned past what it can render.
 	terminateOneVoice(0);
-#if defined(DELUGE_STREAM_BENCH)
-	deluge::bench::render_profile::g_totals.stolen_voices += 1;
-#endif
+	deluge::render_stats::stolen();
 	voiceBudget.commit(cost);
 }
 
@@ -898,9 +897,9 @@ void cullVoices(bool bypassed) {
 	}
 #endif
 	const int32_t culled = plan.kill + plan.terminate + plan.force_release;
-#if defined(DELUGE_STREAM_BENCH)
-	deluge::bench::render_profile::g_totals.culled_voices += culled;
-#endif
+	if (culled != 0) {
+		deluge::render_stats::culled(culled);
+	}
 
 	// blink LED to alert the user
 	if (culled != 0 && FlashStorage::highCPUUsageIndicator) {
@@ -927,10 +926,7 @@ inline void setDireness() {
 		if (newDireness >= cpuDireness) {
 			cpuDireness = newDireness;
 			timeDirenessChanged = audioSampleTimer;
-#if defined(DELUGE_STREAM_BENCH)
-			deluge::bench::render_profile::g_totals.direness_max =
-			    std::max(deluge::bench::render_profile::g_totals.direness_max, cpuDireness);
-#endif
+			deluge::render_stats::direness(cpuDireness);
 		}
 	}
 	// otherwise lower it (with some hysteresis to avoid jittering
@@ -1404,16 +1400,14 @@ WindowSinks stemExportSinks() {
 void stepWindow(size_t& numSamples, const WindowSinks& sinks) {
 	if (currentSong != nullptr) {
 		deluge::modulation::applyRecordEvents(*currentSong);
-#if defined(DELUGE_STREAM_BENCH)
-		const uint32_t playersStart = deluge::bench::render_profile::cycles();
-#endif
+		const uint32_t playersStart = deluge::render_stats::cycles();
 		{
 			const auto profiled = deluge::profile::audio::span("players"_f);
 			deluge::players::playBlock(*currentSong);
 		}
-#if defined(DELUGE_STREAM_BENCH)
-		deluge::bench::render_profile::g_totals.players += deluge::bench::render_profile::cycles() - playersStart;
-#endif
+		if constexpr (deluge::render_stats::kCompiled) {
+			deluge::render_stats::players(deluge::render_stats::cycles() - playersStart);
+		}
 	}
 	if (sinks.immediate_output_stamps) {
 		useImmediateOutputStamps();

@@ -41,6 +41,7 @@
 #include "plugin/plugin.h"
 #include "plugin/types/remote_controls.h"
 #include "processing/dx7/dx_patch.h"
+#include "processing/engines/render_stats.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/reaction_counts.h"
@@ -1819,16 +1820,13 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	// Perform the actual patching
 	const uint32_t soundSourcesChanged = sourcesChanged.load(std::memory_order_acquire);
 	if (soundSourcesChanged != 0u) {
-#if defined(DELUGE_STREAM_BENCH)
-		const uint32_t t0 = deluge::bench::render_profile::cycles();
-#endif
+		const uint32_t t0 = deluge::render_stats::cycles();
 		deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run(
 		    matrixPass(), matrixBlock(paramView, PresetGather::ROUTED), soundSourcesChanged);
 		deluge::param_dump::plane(GlobalityGlobal, this, nullptr, params.param_final_values);
-#if defined(DELUGE_STREAM_BENCH)
-		deluge::bench::render_profile::g_totals.sound_patch += deluge::bench::render_profile::cycles() - t0;
-		++deluge::bench::render_profile::g_totals.sound_blocks;
-#endif
+		if constexpr (deluge::render_stats::kCompiled) {
+			deluge::render_stats::sound_patch(deluge::render_stats::cycles() - t0);
+		}
 	}
 
 	// Setup some reverb-related stuff
@@ -1954,9 +1952,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// paramLPF is only mutated after the loop), so build it once here rather than per voice.
 		const deluge::synth::matrix::MatrixBlock controlBlock = matrixBlock(paramView, PresetGather::ROUTED);
 
-#if defined(DELUGE_STREAM_BENCH)
-		voiceHost_.benchFrames = sound_mono.size();
-#endif
+		voiceHost_.blockFrames = sound_mono.size();
 		// Without the USB interrupt's time: it lands in a Sound's voices by chance, and is not what they cost
 		const auto voice_rows = deluge::render::voice_rows();
 		const uint32_t voicesStart = deluge_work_cycle_count();

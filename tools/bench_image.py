@@ -5,7 +5,8 @@ Usage:
     tools/bench_image.py --out .superpowers/stream-bench-x.elf [--sdk PATH] [--no-bench]
                          [--define NAME=VALUE ...] [--features FEATURE ...]
 
-Builds `./dbt build RelWithDebInfo` with `-DDELUGE_STREAM_BENCH=ON` (or OFF with --no-bench) and any
+Builds `./dbt build RelWithDebInfo` with `-DDELUGE_STREAM_BENCH=ON` and `-DDELUGE_LOG_FLOOR=trace` (the bench reads
+the render stats, which a trace floor compiles in), or the bench OFF with --no-bench, and any
 --define and with each --features cargo feature on the device BSP, then copies build/RelWithDebInfo/deluge.elf
 to --out. With --sdk, the build's SDK path
 override (src/platform/device/local-sdk.toml, gitignored) is pointed at PATH for this build only, e.g. a
@@ -14,7 +15,7 @@ worktree of an SDK branch not yet pushed.
 Whatever happens, afterwards: local-sdk.toml and the root Cargo.lock are restored byte for byte
 (a build through the override rewrites the lock's SDK entries; restoring what was there, not what is
 committed, keeps a deliberate uncommitted lock update), and the bench option is configured back to
-what build/CMakeCache.txt had.
+what build/CMakeCache.txt had, and so is the log floor.
 
 Exit codes: 0 built; 1 the build failed (its error lines are printed); 2 bad arguments.
 """
@@ -38,12 +39,17 @@ SDK_PREFIX = "../../../deluge-sdk/"
 ERROR_RE = re.compile(r"(^|\s)error(\[|:)|FAILED|undefined reference")
 
 
-def cached_bench() -> str | None:
-    """DELUGE_STREAM_BENCH as build/CMakeCache.txt has it, or None before a configure."""
+def cached(name: str) -> str | None:
+    """Cache entry @p name as build/CMakeCache.txt has it, or None before a configure or when it is unset."""
     if not CACHE.exists():
         return None
-    m = re.search(r"^DELUGE_STREAM_BENCH:BOOL=(\w+)$", CACHE.read_text(), re.MULTILINE)
+    m = re.search(rf"^{name}:\w+=(.*)$", CACHE.read_text(), re.MULTILINE)
     return m.group(1) if m else None
+
+
+def cached_bench() -> str | None:
+    """DELUGE_STREAM_BENCH as build/CMakeCache.txt has it, or None before a configure."""
+    return cached("DELUGE_STREAM_BENCH")
 
 
 def point_override_at(text: str, sdk: Path) -> str:
@@ -80,10 +86,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     before = cached_bench()
+    floor_before = cached("DELUGE_LOG_FLOOR")
     saved = LOCAL_SDK.read_bytes() if LOCAL_SDK.exists() else None
     # Restored as it was, not as committed: it may hold a deliberate, uncommitted update.
     saved_lock = CARGO_LOCK.read_bytes()
     defines = [f"-DDELUGE_STREAM_BENCH={'OFF' if args.no_bench else 'ON'}"]
+    if not args.no_bench:
+        defines.append("-DDELUGE_LOG_FLOOR=trace")
     defines += [f"-D{d}" for d in args.define]
     try:
         if args.sdk:
@@ -110,8 +119,13 @@ def main(argv: list[str] | None = None) -> int:
         if saved is not None:
             LOCAL_SDK.write_bytes(saved)
         CARGO_LOCK.write_bytes(saved_lock)
+        restore = []
         if before is not None:
-            dbt("configure", f"-DDELUGE_STREAM_BENCH={before}")
+            restore.append(f"-DDELUGE_STREAM_BENCH={before}")
+        if floor_before is not None:
+            restore.append(f"-DDELUGE_LOG_FLOOR={floor_before}")
+        if restore:
+            dbt("configure", *restore)
     print(f"bench_image: built {args.out}", file=sys.stderr)
     return 0
 

@@ -32,6 +32,7 @@
 #include "modulation/params/param_set.h"
 #include "processing/audio_log.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/engines/render_stats.h"
 #include "processing/sound/param_dump.h"
 #include "processing/sound/sound.h"
 #include "storage/audio/audio_file_holder.h"
@@ -334,12 +335,6 @@ void SoundVoiceHost::voice_rendered(SoundVoice& voice, const deluge::synth::matr
 	sound->dumpVoiceSources(voice, controlBlock, config, values);
 }
 
-#if defined(DELUGE_STREAM_BENCH)
 void SoundVoiceHost::countVoice(uint32_t cycles, bool renders) const {
-	const auto kind = static_cast<size_t>(sound->voiceKind());
-	deluge::bench::render_profile::g_totals.voice_render += cycles;
-	++deluge::bench::render_profile::g_totals.voice_blocks;
-	deluge::bench::render_profile::g_totals.voice_render_by_kind[kind] += cycles;
-	deluge::bench::render_profile::g_totals.voice_frames_by_kind[kind] += renders ? benchFrames : 0;
+	deluge::render_stats::voice_render(static_cast<size_t>(sound->voiceKind()), cycles, renders ? blockFrames : 0);
 }
-#endif
