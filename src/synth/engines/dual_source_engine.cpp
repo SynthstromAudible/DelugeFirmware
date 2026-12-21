@@ -32,7 +32,7 @@
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 namespace deluge::synth {
 
@@ -49,7 +49,7 @@ bool DualSourceEngine::render_noise(const EngineBlock& block, int32_t channels) 
 			// 2147385344 and the gain at most 322500000 (a 12 or 24 dB ladder at full resonance, one unison part), so
 			// the Q27 product peaks at 80621309, 0.60 of the 2^27 its move would wrap at.
 			const Q<27> product = mul(n, c.filter_gain);
-			assert(product < Q<27>::one() && product >= dsp::q<27>(-1.0));
+			deluge::contract::audit(product < Q<27>::one() && product >= dsp::q<27>(-1.0));
 			n = as_wrap<Q<31>>(product);
 		}
 

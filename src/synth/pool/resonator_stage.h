@@ -29,7 +29,7 @@
 #include "synth/pool/stage.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 /// @file
 /// @brief fp::ResonatorStage: a resonator engine's voice source, an exciter into a resonator, each part lanes-as-time
@@ -237,7 +237,7 @@ struct ResonatorStage {
 		}
 		else {
 			// The pool's own scratch, not a static: pools on other threads (a desktop host's) render at once.
-			assert(n <= kColumn && lines.scratch != nullptr);
+			deluge::contract::audit(n <= kColumn && lines.scratch != nullptr);
 			static_assert((kN * kColumn) + kModalScratch <= kLineScratchFloats);
 			const auto column = [&](std::size_t l) { return lines.scratch + (l * kColumn); };
 			for (std::size_t l = 0; l < kN; ++l) {
@@ -415,7 +415,7 @@ private:
 		                                                                    .position = lane_of(b.position, l)});
 		dsp::fp::ModalVoice voice{*state};
 		voice.configure(settings, dsp::fp::TermChange::GLIDE); // at once on its first block
-		assert(lines.scratch != nullptr && n <= kColumn);
+		deluge::contract::audit(lines.scratch != nullptr && n <= kColumn);
 		auto* acc = reinterpret_cast<dsp::Pack<f32, 4>*>(lines.scratch + kModalAt); // NOLINT(*-reinterpret-cast)
 		voice.render(out, out, n, acc); // the input is read in full before the output is written
 	}

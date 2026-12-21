@@ -24,7 +24,8 @@
 #include "synth/pool/stage.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
+using namespace deluge::site::literals;
 
 /// @file
 /// @brief fp::VoicePool: a float sound's voice parts in packed lane banks, shaped from the live part count.
@@ -227,9 +228,10 @@ public:
 	/// @param storage At least storage_bytes(polyphony) bytes aligned to kStorageAlign, outliving the pool.
 	VoicePool(std::span<std::byte> storage, std::size_t polyphony, CostTable costs = {})
 	    : costs_{costs}, polyphony_{polyphony}, capacity_{polyphony + kFadeSlots} {
-		assert(polyphony >= 1);
-		assert(storage.size() >= storage_bytes(polyphony));
-		assert(reinterpret_cast<uintptr_t>(storage.data()) % kStorageAlign == 0); // NOLINT(*-reinterpret-cast)
+		deluge::contract::audit(polyphony >= 1);
+		deluge::contract::audit(storage.size() >= storage_bytes(polyphony));
+		deluge::contract::audit(reinterpret_cast<uintptr_t>(storage.data()) % kStorageAlign
+		                        == 0); // NOLINT(*-reinterpret-cast)
 		const std::size_t capacity = capacity_;
 		const Layout l = layout_for(capacity);
 		poly4_ = place<Poly4Bank>(storage, l.banks, poly4_banks_for(capacity));
@@ -289,7 +291,7 @@ public:
 	void set_lines(Lines lines) { lines_ = lines; }
 	/// @brief A fade's length in samples (the host's block): a fade started from now on falls to 0 over it.
 	void set_fade_samples(dsp::f32 samples) {
-		assert(samples >= 1.f);
+		deluge::contract::audit(samples >= 1.f);
 		fade_samples_ = samples;
 	}
 
@@ -300,8 +302,9 @@ public:
 	/// with those that may still be, would be more than it can name at the next edge (far more notes in one block
 	/// than its polyphony).
 	VoiceId note_on(NoteOn on, uint32_t order) {
-		assert((!kHasLines || lines_.base != nullptr) && "a chain with a line stage needs set_lines before a note");
-		assert(on.unison_count >= 1 && on.unison_count <= polyphony_);
+		deluge::contract::audit((!kHasLines || lines_.base != nullptr),
+		                        "a chain with a line stage needs set_lines before a note"_f);
+		deluge::contract::audit(on.unison_count >= 1 && on.unison_count <= polyphony_);
 		// Every voice that has not started may yet be dropped (stolen or faded), and each dropped one is named at the
 		// next edge: they must all fit dropped_ (a voice has a part at least, so parts bound it)
 		if (dropped_count_ + not_started_parts() + 1 > dropped_.size()) {
@@ -314,7 +317,7 @@ public:
 		}
 		const VoiceId voice = ++last_voice_;
 		for (uint32_t u = 0; u < on.unison_count; ++u) {
-			assert(waiting_count_ < capacity_);
+			deluge::contract::audit(waiting_count_ < capacity_);
 			NoteOn part_on = on;
 			part_on.unison_part = u;
 			waiting_[waiting_count_++] = Part{.on = part_on, .voice = voice, .order = order};
@@ -330,7 +333,7 @@ public:
 	/// for a Mono bank or a part running ahead).
 	template <class Controls>
 	void render(std::size_t n, const Controls& controls) {
-		assert(n > 0 && n <= kMaxBlock);
+		deluge::contract::audit(n > 0 && n <= kMaxBlock);
 		edge();
 		for_each_live_bank([&](auto& bank) {
 			render_live_bank(bank, n, controls, [](auto& b) { return ToBuffer<std::remove_cvref_t<decltype(b)>>{&b}; });
@@ -355,7 +358,7 @@ public:
 	template <class Controls, class Gain>
 	void render_into(std::size_t n, const Controls& controls, const Gain& gain, std::span<dsp::f32> left,
 	                 std::span<dsp::f32> right) {
-		assert(n > 0 && n <= kMaxBlock && left.size() >= n && right.size() >= n);
+		deluge::contract::audit(n > 0 && n <= kMaxBlock && left.size() >= n && right.size() >= n);
 		edge();
 		for_each_live_bank([&](auto& bank) {
 			render_live_bank(bank, n, controls, [&](auto& b) { return stereo_sink(b, n, gain, left, right); });
@@ -452,7 +455,7 @@ public:
 	/// @return The slot of @p part, a live part as the pool's callbacks are given it.
 	[[nodiscard]] std::size_t slot_of(const Part& part) const {
 		const auto slot = static_cast<std::size_t>(&part - parts_.data());
-		assert(slot < capacity_ && live_[slot]);
+		deluge::contract::audit(slot < capacity_ && live_[slot]);
 		return slot;
 	}
 
@@ -469,7 +472,7 @@ public:
 	/// @brief Sample @p i of the last block of the part in @p slot: the block render kept (render_into keeps none).
 	[[nodiscard]] dsp::f32 output(std::size_t slot, std::size_t i) const {
 #ifndef NDEBUG
-		assert(outputs_current_); // render_into does not keep a fused bank's block
+		deluge::contract::audit(outputs_current_); // render_into does not keep a fused bank's block
 #endif
 		const Address at = parts_[slot].at;
 		switch (at.width) {
@@ -619,7 +622,7 @@ private:
 	template <class S, class P>
 	[[nodiscard]] static S take(const P& packed, std::size_t lane) {
 		if constexpr (std::same_as<P, S>) {
-			assert(lane == 0);
+			deluge::contract::audit(lane == 0);
 			return packed;
 		}
 		else if constexpr (std::same_as<S, dsp::f32>) {
@@ -783,7 +786,7 @@ private:
 		if (target.remainder == Width::Mono && mono_.part[0] == kEmpty) {
 			return {.width = Width::Mono};
 		}
-		assert(false && "the target shapes hold every live part");
+		deluge::contract::audit(false, "the target shapes hold every live part"_f);
 		return {};
 	}
 
@@ -968,7 +971,7 @@ private:
 				return;
 			}
 		}
-		assert(dropped_count_ < 2 * capacity_);
+		deluge::contract::audit(dropped_count_ < 2 * capacity_);
 		dropped_[dropped_count_++] = voice;
 	}
 
@@ -1262,7 +1265,8 @@ private:
 		// up to it carries on (its Shared unchanged), so both give it the same input; render_live_bank gives them the
 		// same controls.
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
-			((I < kLineBound ? assert(std::get<I>(old_shared_) == std::get<I>(shared_)) : void()), ...);
+			((I < kLineBound ? deluge::contract::audit(std::get<I>(old_shared_) == std::get<I>(shared_)) : void()),
+			 ...);
 		}(std::index_sequence_for<Stages...>{});
 		B* old = copy_to_scratch(bank);
 		const auto samples = static_cast<dsp::f32>(n);
@@ -1554,7 +1558,7 @@ private:
 			(
 			    [&] {
 				    if constexpr (has_lines<Stage<I>>) {
-					    assert(lines_.base != nullptr);
+					    deluge::contract::audit(lines_.base != nullptr);
 					    Stage<I>::render_block(std::get<I>(shared), std::get<I>(bank.coefficients),
 						                       std::get<I>(bank.block), std::get<I>(bank.state), io, lines_);
 				    }
@@ -1642,7 +1646,7 @@ private:
 			    while (i < n) {
 				    (enter.template operator()<J>(), ...);
 				    const std::size_t m = std::min({run_left[J]...});
-				    assert(m > 0);
+				    deluge::contract::audit(m > 0);
 				    auto looped = std::tuple{dsp::detail::looped(std::get<kF + J>(bank.state))...};
 				    const std::size_t end = i + m;
 				    const auto exact_piece = [&] [[gnu::always_inline]] {

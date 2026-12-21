@@ -18,15 +18,14 @@
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/math.h"
 #include "synth/matrix_float/program.h"
-
-#include <cassert>
 import std;
+import deluge.base.contract;
 
 namespace deluge::synth::matrix_float {
 
 void evaluate(const Program& program, ModScope scope, const Sources& sources, std::span<const f32, kDepthSlots> depths,
               std::span<const f32> bases, std::span<f32> values, f32* pooled_depth) {
-	assert(bases.size() >= program.num_dests && values.size() >= program.num_dests);
+	deluge::contract::audit(bases.size() >= program.num_dests && values.size() >= program.num_dests);
 	evaluate_lanes<f32>(program, scope, sources, depths, bases, values, pooled_depth);
 }
 
