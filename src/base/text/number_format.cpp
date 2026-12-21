@@ -21,6 +21,9 @@ std::string_view format_fixed(std::span<char> out, float value, int32_t min_deci
 		}
 		shown = shown.substr(0, last == point + 1 ? point : last);
 	}
+	if (shown.starts_with('-') && shown.find_first_not_of("0.", 1) == std::string_view::npos) {
+		shown.remove_prefix(1); // a value that rounds to zero is zero
+	}
 	contract::expects(shown.size() < out.size());
 	const auto cursor = std::ranges::copy(shown, out.begin()).out;
 	*cursor = '\0';
@@ -28,9 +31,8 @@ std::string_view format_fixed(std::span<char> out, float value, int32_t min_deci
 }
 
 std::string_view format_slot(std::span<char> out, int32_t slot, int32_t sub_slot, int32_t min_digits) {
-	contract::expects(sub_slot >= -1 && sub_slot < 26);
 	const std::string_view number = format_int(out, slot, min_digits);
-	if (sub_slot == -1) {
+	if (sub_slot < 0 || sub_slot >= 26) {
 		return number;
 	}
 	contract::expects(number.size() + 1 < out.size());

@@ -47,7 +47,7 @@ public:
 	virtual void displayPopup(uint8_t val, int8_t numFlashes = 3, bool alignRight = false, uint8_t drawDot = 255,
 	                          int32_t blinkSpeed = 1, PopupType type = PopupType::GENERAL) {
 		char valStr[4] = {0};
-		deluge::base::text::format_int(valStr, val);
+		(void)deluge::base::text::format_int(valStr, val);
 		displayPopup(valStr, numFlashes, alignRight, drawDot, blinkSpeed, type);
 	}
 

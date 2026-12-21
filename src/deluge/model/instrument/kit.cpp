@@ -1045,7 +1045,7 @@ Error Kit::makeDrumNameUnique(std::string* name, int32_t startAtNumber) {
 
 	do {
 		char numberString[12];
-		deluge::base::text::format_int(numberString, startAtNumber);
+		(void)deluge::base::text::format_int(numberString, startAtNumber);
 		(*name).resize(originalLength);
 		(*name).append(numberString);
 		startAtNumber++;

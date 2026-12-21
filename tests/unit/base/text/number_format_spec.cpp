@@ -70,6 +70,13 @@ describe number_format("deluge.base.text.number_format", $ {
 		expect(fixed_of(120.0F, 0, 0)).to_equal(std::string{"120"});
 	});
 
+	it("writes a value that rounds to zero without a sign", _ {
+		expect(fixed_of(-0.001F, 0, 2)).to_equal(std::string{"0"});
+		expect(fixed_of(-0.001F, 2, 2)).to_equal(std::string{"0.00"});
+		expect(fixed_of(-0.0F, 0, 0)).to_equal(std::string{"0"});
+		expect(fixed_of(-0.01F, 0, 2)).to_equal(std::string{"-0.01"});
+	});
+
 	it("writes infinity and not-a-number as to_chars does", _ {
 		expect(fixed_of(std::numeric_limits<float>::infinity(), 0, 2)).to_equal(std::string{"inf"});
 		expect(fixed_of(-std::numeric_limits<float>::infinity(), 0, 2)).to_equal(std::string{"-inf"});
@@ -80,6 +87,18 @@ describe number_format("deluge.base.text.number_format", $ {
 		expect(slot_of(3, -1)).to_equal(std::string{"3"});
 		expect(slot_of(3, 1)).to_equal(std::string{"3B"});
 		expect(slot_of(7, 0, 3)).to_equal(std::string{"007A"});
+		expect(slot_of(-4, 2, 2)).to_equal(std::string{"-04C"});
+	});
+
+	it("names the slot alone for a sub-slot no letter spells, as a hand-edited song can hold", _ {
+		expect(slot_of(3, 26)).to_equal(std::string{"3"});
+		expect(slot_of(3, -5)).to_equal(std::string{"3"});
+	});
+
+	it("pads nothing for a width of zero or less", _ {
+		expect(int_of(5, 0)).to_equal(std::string{"5"});
+		expect(int_of(-5, -3)).to_equal(std::string{"-5"});
+		expect(int_of(0, 0)).to_equal(std::string{"0"});
 	});
 
 	it("gives a std::string for text that builds on it", _ {

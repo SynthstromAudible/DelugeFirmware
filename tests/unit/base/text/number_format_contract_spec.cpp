@@ -24,10 +24,10 @@ describe number_format_contract("deluge.base.text.number_format's preconditions"
 		})), "precondition");
 	});
 
-	it("refuses a sub-slot past Z", _ {
+	it("refuses a slot name without room for its letter", _ {
 		to_violate_contract(expect(calling([] {
-			std::array<char, 16> out{};
-			(void)text::format_slot(out, 1, 26);
+			std::array<char, 3> out{};
+			(void)text::format_slot(out, 12, 0);
 		})), "precondition");
 	});
 });

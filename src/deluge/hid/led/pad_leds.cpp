@@ -327,7 +327,7 @@ void changeRefreshTime(int32_t offset) {
 	}
 	setRefreshTime(newTime);
 	char buffer[12];
-	deluge::base::text::format_int(buffer, refreshTime);
+	(void)deluge::base::text::format_int(buffer, refreshTime);
 	(void)deluge::base::notify::notice_popup(buffer, 0, false);
 }
 
@@ -338,11 +338,11 @@ void changeDimmerInterval(int32_t offset) {
 		setDimmerInterval(newInterval);
 	}
 
+	const int32_t percent = (25 - dimmerInterval) << 2;
 	char text[20];
 	strcpy(text, "Brightness: ");
 	char* pos = strchr(text, 0);
-	deluge::base::text::format_int(std::span<char>{text}.subspan(static_cast<size_t>(pos - text)), (25 - dimmerInterval)
-	                                                                                                   << 2);
+	(void)deluge::base::text::format_int(std::span<char>{text}.subspan(static_cast<size_t>(pos - text)), percent);
 	pos = strchr(text, 0);
 	*(pos++) = '%';
 	*pos = 0;

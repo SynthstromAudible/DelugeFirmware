@@ -513,7 +513,7 @@ void MIDIInstrument::writeCCLabelsToFile(Serializer& writer) {
 	for (int32_t i = 0; i < kNumRealCCNumbers; i++) {
 		if (i != CC_EXTERNAL_MOD_WHEEL) {
 			char ccNumber[10];
-			deluge::base::text::format_int(ccNumber, i);
+			(void)deluge::base::text::format_int(ccNumber, i);
 			// The labels are the record's when the instrument has one.
 			if (doc() != nullptr) {
 				const auto label = doc()->device->cc_labels.find(static_cast<uint8_t>(i));

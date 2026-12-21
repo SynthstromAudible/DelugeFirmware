@@ -18,17 +18,6 @@ using gfx::oled::string_width_px;
 
 namespace {
 
-// Mirrors legacy's `slotToString(slot, sub_slot, buffer, 1)`: the slot in decimal, then
-// `'A' + sub_slot` unless `sub_slot` is -1.
-std::string_view slot_text(int32_t slot, int32_t sub_slot, std::span<char> buf) {
-	std::string_view digits = base::text::format_int(buf, slot);
-	if (sub_slot != -1 && digits.size() < buf.size()) {
-		buf[digits.size()] = static_cast<char>(sub_slot + 'A');
-		return std::string_view{buf.data(), digits.size() + 1};
-	}
-	return digits;
-}
-
 // One channel of vu(), as a run of lit segments across `band` with a one-row gap under it.
 void vu_channel(OledFrame& f, Rect band, uint8_t level) {
 	// (level + 1) * 8 / 256: 0 lights nothing, 255 lights all eight -- the eight steps
@@ -66,8 +55,9 @@ void output_name(OledFrame& f, Rect rect, const OutputNameData& data) {
 	text(f, Rect{rect.x, type_y, rect.w, type_h}, data.type_text,
 	     TextStyle{.font = f.style.row_font, .align = Align::Centre});
 
-	std::array<char, 13> buf{}; // legacy's buffer[12], plus the suffix
-	const std::string_view to_draw = data.name_empty ? slot_text(data.slot, data.sub_slot, std::span{buf}) : data.name;
+	std::array<char, 13> buf{}; // any int32_t, a sub-slot's letter and the terminator
+	const std::string_view to_draw =
+	    data.name_empty ? base::text::format_slot(buf, data.slot, data.sub_slot) : data.name;
 
 	// Mirrors legacy's drawStringCentred / drawString at kTextTitleSpacingX, kTextTitleSizeY;
 	// f.style.title_font is MetricBold9 on both profiles, i.e. that pair.

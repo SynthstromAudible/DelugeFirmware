@@ -115,7 +115,7 @@ void XMLSerializer::write(char const* output) {
 
 void XMLSerializer::writeTag(char const* tag, int32_t number, bool box) {
 	char buffer[12];
-	deluge::base::text::format_int(buffer, number);
+	(void)deluge::base::text::format_int(buffer, number);
 	writeTag(tag, buffer, box);
 }
 
@@ -134,7 +134,7 @@ void XMLSerializer::writeTag(char const* tag, char const* contents, bool box, bo
 void XMLSerializer::writeAttribute(char const* name, int32_t number, bool onNewLine) {
 
 	char buffer[12];
-	deluge::base::text::format_int(buffer, number);
+	(void)deluge::base::text::format_int(buffer, number);
 
 	writeAttribute(name, buffer, onNewLine);
 }
