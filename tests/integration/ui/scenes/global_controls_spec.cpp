@@ -1383,6 +1383,36 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(led_state(input_take, ButtonId::Record).value_or(LedState{}).kind).to_equal(LedState::Kind::Off);
 	});
 
+	it("LEDs: SYNC_SCALING is back on its sync-scaling state at once when fill is let go", _ {
+		// `origin/main:src/deluge/model/song/song.cpp` `changeFillMode` writes the LED off at the release, so it
+		// showed a set sync-scaling clip as unset until the view was entered again; here the rule applies at once.
+		using deluge::ui::widgets::core::LedFrame;
+		using deluge::ui::widgets::core::LedState;
+		static spec::SongFixture fixture = spec::make_synth_song();
+		deluge::test::make_current(fixture.song);
+		GcRig rig;
+		rig.gc.set_model(&fixture.song->project);
+		deluge::ui::scenes::bind::test::FakeTransport transport;
+		rig.ports.transport = &transport;
+		fixture.song->setInputTickScaleClip(fixture.song->getCurrentClip());
+		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
+		                           RuntimeFeatureStateSyncScalingAction::Fill);
+
+		transport.fill = true;
+		LedFrame held;
+		rig.gc.leds(held);
+		expect(led_state(held, ButtonId::SyncScaling).value_or(LedState{}).kind).to_equal(LedState::Kind::On);
+
+		transport.fill = false;
+		LedFrame let_go;
+		rig.gc.leds(let_go);
+		expect(led_state(let_go, ButtonId::SyncScaling).value_or(LedState{}).kind).to_equal(LedState::Kind::On);
+
+		fixture.song->setInputTickScaleClip(nullptr);
+		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
+		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
+	});
+
 	it("LEDs: SYNC_SCALING shows fill held when the button's action is fill, and not otherwise", _ {
 		// `origin/main:src/deluge/model/song/song.cpp` `changeFillMode` sets the LED to the fill state, only with the
 		// button's community action set to Fill.
