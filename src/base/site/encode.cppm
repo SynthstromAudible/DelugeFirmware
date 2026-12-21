@@ -11,7 +11,13 @@ import std;
 export namespace deluge::site {
 
 /// @brief What a site emits.
-enum class Kind : std::uint8_t { Log = DELUGE_EVENTS_KIND_LOG, Contract = DELUGE_EVENTS_KIND_CONTRACT };
+enum class Kind : std::uint8_t {
+	Log = DELUGE_EVENTS_KIND_LOG,
+	Contract = DELUGE_EVENTS_KIND_CONTRACT,
+	Span = DELUGE_EVENTS_KIND_SPAN,
+	Counter = DELUGE_EVENTS_KIND_COUNTER,
+	Stat = DELUGE_EVENTS_KIND_STAT,
+};
 
 /// @brief Event levels, lowest first; `Off` is only a threshold.
 enum class Level : std::uint8_t {

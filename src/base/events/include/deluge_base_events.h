@@ -45,8 +45,21 @@ enum {
 	DELUGE_EVENTS_STR = 12,
 };
 
-/// Event kinds: a log line, or a contract violation (which halts the device after its frame).
-enum { DELUGE_EVENTS_KIND_LOG = 1, DELUGE_EVENTS_KIND_CONTRACT = 2 };
+/// Event kinds, by what a frame's payload holds after its site id and time.
+enum {
+	/// A log line: its arguments.
+	DELUGE_EVENTS_KIND_LOG = 1,
+	/// A contract violation, after which the device halts: its arguments.
+	DELUGE_EVENTS_KIND_CONTRACT = 2,
+	/// A synchronous span. Its begin frame holds its arguments (the slice's name) then the context id; its end frame
+	/// holds only the context id, its top bit set. Context ids: the tier (0 interaction, 1 storage, 2 audio), or
+	/// 16 + n for IRQ n.
+	DELUGE_EVENTS_KIND_SPAN = 3,
+	/// One sample of a counter track: its single value.
+	DELUGE_EVENTS_KIND_COUNTER = 4,
+	/// A stat's report: count, min and max (each uint32), then sum (uint64).
+	DELUGE_EVENTS_KIND_STAT = 5,
+};
 
 /// Levels, lowest first.
 enum {
