@@ -29,7 +29,8 @@
 #include "synth/pool/wfm_voice.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
+using namespace deluge::site::literals;
 
 namespace deluge::bench {
 
@@ -226,7 +227,7 @@ public:
 	FloatWfmPool& emplace() {
 		reset();
 		void* memory = memory::alloc_fast(sizeof(FloatWfmPool), alignof(FloatWfmPool));
-		assert(memory != nullptr && "the bench image's heap holds the pool");
+		deluge::contract::audit(memory != nullptr, "the bench image's heap holds the pool"_f);
 		pool_ = std::construct_at(static_cast<FloatWfmPool*>(memory));
 		return *pool_;
 	}
@@ -379,7 +380,7 @@ void setup_wfm_tone(std::size_t n) {
 	dsp::fp::build_saw_bands();
 	wfm_pool_shared = synth::fp::wfm_shared_for(pool_sound(WfmPoolRecipe::BASE));
 	void* memory = memory::alloc_fast(sizeof(WfmTonePool<kLook>), alignof(WfmTonePool<kLook>));
-	assert(memory != nullptr && "the bench image's heap holds the pool");
+	deluge::contract::audit(memory != nullptr, "the bench image's heap holds the pool"_f);
 	auto& pool = *std::construct_at(static_cast<WfmTonePool<kLook>*>(memory));
 	wfm_tone_pool<kLook> = &pool;
 	pool.set_shared({wfm_pool_shared, synth::fp::ShaperStage::Shared{.kind = synth::fp::ShaperKind::None},

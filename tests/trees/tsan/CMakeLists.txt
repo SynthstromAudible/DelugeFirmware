@@ -20,6 +20,7 @@ get_filename_component(DELUGE_REPO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../.. ABSOL
 add_compile_options(-Wno-unknown-warning-option -fsanitize=thread -O1 -g)
 add_link_options(-fsanitize=thread)
 enable_testing()
-# The base tier's modules (deluge.base.fixed_point, which the plugin types import), built with this tree's flags.
+# The base tier's modules, built with this tree's flags: deluge.base.fixed_point, which the plugin types import, and the
+# contract the containers and the drum list check their invariants through (a violation aborts the run).
 add_subdirectory(${DELUGE_REPO_ROOT}/src/base ${CMAKE_BINARY_DIR}/base EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/tests/component/stress ${CMAKE_BINARY_DIR}/stress)

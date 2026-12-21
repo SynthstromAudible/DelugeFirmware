@@ -25,7 +25,7 @@
 #include "effects/kinds/sympathetic.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 namespace deluge::bench {
 
@@ -371,10 +371,10 @@ template <bool Glide>
 void SympatheticCase<Glide>::setup(std::size_t n) {
 	prepare_list();
 	sympathetic_fx.deactivate();
-	assert(n <= kMaxBlock);
+	deluge::contract::audit(n <= kMaxBlock);
 	[[maybe_unused]] const bool active =
 	    sympathetic_fx.activate({.sample_rate = kRate, .max_block = static_cast<uint32_t>(n)}, sympathetic_host);
-	assert(active); // the host's arrays hold a kMaxBlock block and all 16 FIR lines
+	deluge::contract::audit(active); // the host's arrays hold a kMaxBlock block and all 16 FIR lines
 	blocks_ = 0;
 }
 

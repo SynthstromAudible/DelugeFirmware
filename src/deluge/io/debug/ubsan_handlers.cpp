@@ -18,13 +18,17 @@
 // Freestanding UndefinedBehaviorSanitizer runtime. Enabled by the DELUGE_UBSAN CMake option, which adds
 // -fsanitize=undefined to the deluge target. GCC then emits calls to these __ubsan_handle_* hooks at each potential UB
 // site (out-of-bounds indexing, signed overflow, bad shifts, null/misaligned derefs, ...). There is no libubsan on bare
-// metal, so we supply our own hooks; each one prints the source location UBSAN handed us and freezes. This catches the
-// undefined behaviour that frequently *causes* the heap corruption the MEM_GUARD allocator checks hunt for.
+// metal, so we supply our own hooks; each one reports the source location UBSAN handed us as a contract violation,
+// which halts. This catches the undefined behaviour that frequently *causes* the heap corruption the MEM_GUARD
+// allocator checks hunt for.
 
 #if DELUGE_UBSAN
 
 #include "io/debug/log.h"
 import std.compat;
+import deluge.base.contract;
+
+using deluge::contract::operator""_f;
 
 namespace {
 // Every __ubsan_handle_* "data" argument begins with a SourceLocation, so we can recover file:line:col by treating the
@@ -43,8 +47,11 @@ struct SourceLocation {
 	else {
 		D_PRINTLN("UBSAN: %s (no source location)", kind);
 	}
-	FREEZE_WITH_ERROR("UBSN");
-	while (true) {} // FREEZE_WITH_ERROR does not return, but keep the [[noreturn]] contract explicit
+	if (loc != nullptr && loc->filename != nullptr) {
+		deluge::contract::fail("UBSN {} at {}:{}:{}"_f, kind, deluge::site::capped<40>(loc->filename), loc->line,
+		                       loc->column);
+	}
+	deluge::contract::fail("UBSN {}"_f, kind);
 }
 } // namespace
 

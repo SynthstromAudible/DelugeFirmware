@@ -45,8 +45,8 @@ enum {
 	DELUGE_EVENTS_STR = 12,
 };
 
-/// Event kinds.
-enum { DELUGE_EVENTS_KIND_LOG = 1 };
+/// Event kinds: a log line, or a contract violation (which halts the device after its frame).
+enum { DELUGE_EVENTS_KIND_LOG = 1, DELUGE_EVENTS_KIND_CONTRACT = 2 };
 
 /// Levels, lowest first.
 enum {
@@ -86,7 +86,16 @@ enum {
 	DELUGE_EVENTS_SITE_RUST_LOG = 2,
 	DELUGE_EVENTS_SITE_PANIC = 3,
 	DELUGE_EVENTS_SITE_TEXT = 4,
+	DELUGE_EVENTS_SITE_BACKTRACE = 5,
 	DELUGE_EVENTS_FIRST_RECORD = 16,
+};
+
+/// A backtrace frame's payload, after its site id: `[flags u8][count u8][pc u32 LE × count]`, innermost first. It
+/// follows the violation, panic or fault it traces.
+enum {
+	DELUGE_EVENTS_BACKTRACE_SCANNED = 1,   ///< flags: the PCs are a stack scan's guesses, not an unwind's frames.
+	DELUGE_EVENTS_BACKTRACE_TRUNCATED = 2, ///< flags: the stack held more frames than the frame carries.
+	DELUGE_EVENTS_BACKTRACE_MAX = 48,      ///< The most PCs a frame carries: 195 bytes of body, under a frame's 255.
 };
 
 /// A device-form call-site record's header, in `.deluge.sites` at the record's id. Then come arg_count type codes,

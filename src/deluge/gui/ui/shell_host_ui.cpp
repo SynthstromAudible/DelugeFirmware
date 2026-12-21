@@ -30,7 +30,6 @@
 #include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h" // FREEZE_WITH_ERROR
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_automation_glue.h"
@@ -62,6 +61,9 @@ import std.compat;
 import deluge.midi.device;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.geometry;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using deluge::ui::gfx::Color;
 
@@ -1114,10 +1116,7 @@ void ShellHostUI::tickShell(uint32_t now) {
 
 void ShellHostUI::uisTakenDown() {
 	// Never from inside the guest's tick, which would have its stack reset under it.
-	if (runtime_.ticking()) {
-		FREEZE_WITH_ERROR("SHT1");
-		return; // reached only on a host whose display does not freeze
-	}
+	deluge::contract::check(!runtime_.ticking(), "SHT1"_f);
 	// At once: both takers-down (`LoadSongUI`'s load job and `ClearSong`'s accept) run outside the guest's tick, and
 	// a guest no longer open is never ticked again to do it later.
 	//

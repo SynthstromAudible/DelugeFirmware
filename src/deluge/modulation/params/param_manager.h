@@ -18,11 +18,13 @@
 #pragma once
 
 #include "arp/params.h"
-#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_collection_summary.h"
 #include "project/owner_key.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 class Song;
 class Sound;
@@ -141,58 +143,42 @@ public:
 	}
 
 	inline MIDIParamCollection* getMIDIParamCollection() {
-		if (!summaries[0].paramCollection) {
-			FREEZE_WITH_ERROR("E409");
-		}
+		deluge::contract::check(summaries[0].paramCollection, "E409"_f);
 		return (MIDIParamCollection*)summaries[0].paramCollection;
 	}
 
 	inline ParamCollectionSummary* getMIDIParamCollectionSummary() {
-		if (!summaries[0].paramCollection) {
-			FREEZE_WITH_ERROR("E409");
-		}
+		deluge::contract::check(summaries[0].paramCollection, "E409"_f);
 		return &summaries[0];
 	}
 
 	inline UnpatchedParamSet* getUnpatchedParamSet() {
-		if (!summaries[0].paramCollection) {
-			FREEZE_WITH_ERROR("E410");
-		}
+		deluge::contract::check(summaries[0].paramCollection, "E410"_f);
 		return (UnpatchedParamSet*)summaries[0].paramCollection;
 	}
 
 	inline ParamCollectionSummary* getUnpatchedParamSetSummary() {
-		if (!summaries[0].paramCollection) {
-			FREEZE_WITH_ERROR("E410");
-		}
+		deluge::contract::check(summaries[0].paramCollection, "E410"_f);
 		return &summaries[0];
 	}
 
 	inline PatchedParamSet* getPatchedParamSet() {
-		if (!summaries[1].paramCollection) {
-			FREEZE_WITH_ERROR("E411");
-		}
+		deluge::contract::check(summaries[1].paramCollection, "E411"_f);
 		return (PatchedParamSet*)summaries[1].paramCollection;
 	}
 
 	inline ParamCollectionSummary* getPatchedParamSetSummary() {
-		if (!summaries[1].paramCollection) {
-			FREEZE_WITH_ERROR("E411");
-		}
+		deluge::contract::check(summaries[1].paramCollection, "E411"_f);
 		return &summaries[1];
 	}
 
 	inline ParamCollectionSummary* getPatchCableSetSummary() {
-		if (!summaries[2].paramCollection) {
-			FREEZE_WITH_ERROR("E412");
-		}
+		deluge::contract::check(summaries[2].paramCollection, "E412"_f);
 		return &summaries[2];
 	}
 
 	inline PatchCableSet* getPatchCableSet() {
-		if (!summaries[2].paramCollection) {
-			FREEZE_WITH_ERROR("E412");
-		}
+		deluge::contract::check(summaries[2].paramCollection, "E412"_f);
 		return (PatchCableSet*)summaries[2].paramCollection;
 	}
 

@@ -1,9 +1,10 @@
 module;
 
-#include "base/panic.h"
-
 module deluge.music.core;
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::music {
 
@@ -12,18 +13,12 @@ ScaleChange ScaleChange::shifting(PitchClassSet source, const Offsets& offsets) 
 }
 
 int8_t ScaleChange::offset(uint8_t degree) const {
-	if (degree >= PitchClassSet::kSize) {
-		FREEZE_WITH_ERROR("SC01");
-		return 0;
-	}
+	deluge::contract::check(degree < PitchClassSet::kSize, "SC01"_f);
 	return offsets_[degree];
 }
 
 void ScaleChange::set_offset(uint8_t degree, int8_t by) {
-	if (degree >= PitchClassSet::kSize) {
-		FREEZE_WITH_ERROR("SC01");
-		return;
-	}
+	deluge::contract::check(degree < PitchClassSet::kSize, "SC01"_f);
 	offsets_[degree] = by;
 }
 

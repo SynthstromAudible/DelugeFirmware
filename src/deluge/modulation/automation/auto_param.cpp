@@ -16,7 +16,6 @@
  */
 
 #include "modulation/automation/auto_param.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
@@ -62,6 +61,9 @@
 #include "util/c_string.h"
 #include "util/exceptions.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <math.h>
 
 #define TIME_TO_INTERPOLATE_WITHIN 6615 // 150ms
@@ -271,16 +273,12 @@ skipThat:
 		{}
 	}
 
-#if ENABLE_SEQUENTIALITY_TESTS
 	nodesRef.testSequentiality("ffff");
-#endif
 
 #if ALPHA_OR_BETA_VERSION
 	if (!nodesRef.empty()) {
 		const deluge::project::RelativeParamNode* rightmostNode = &nodesRef[std::ssize(nodesRef) - 1];
-		if (rightmostNode->pos >= effectiveLength) {
-			FREEZE_WITH_ERROR("llll");
-		}
+		deluge::contract::check(rightmostNode->pos < effectiveLength, "llll"_f);
 	}
 #endif
 }

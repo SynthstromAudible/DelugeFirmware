@@ -14,10 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-module;
-
-#include <cassert>
-
 /// @file
 /// @brief Pack<f32, 2> and Pack<f32, 4> on a NEON d or q register, as Argon's vectors, and mul_add, fused where the
 /// target can.
@@ -43,6 +39,7 @@ export module deluge.dsp.vector:pack_f32;
 import std.compat;
 import argon;
 import deluge.dsp.core;
+import deluge.base.contract;
 import :recip_estimate;
 
 namespace deluge::dsp::detail {
@@ -89,15 +86,15 @@ inline constexpr bool kFusedMulAdd = detail::has_fused_mul_add();
 /// step written over V calls. It equals ⌊x⌋ there, and is a float-to-int-to-float round trip rather than a library
 /// call.
 [[nodiscard]] [[gnu::always_inline]] inline f32 trunc_nonnegative(f32 x) {
-	assert(x >= 0.f && x < 8388608.f);
+	deluge::contract::audit(x >= 0.f && x < 8388608.f);
 	return static_cast<f32>(static_cast<int32_t>(x));
 }
 
 /// @brief @p base[@p index]: the scalar form of a pack's gather.
-/// @pre @p index is a non-negative integer held in an f32 and inside the table (asserted in debug builds up to
+/// @pre @p index is a non-negative integer held in an f32 and inside the table (audited up to
 /// non-negativity and integrality; the upper bound is the caller's).
 [[nodiscard]] [[gnu::always_inline]] inline f32 gather(const f32* base, f32 index) {
-	assert(index >= 0.f && index == std::floor(index));
+	deluge::contract::audit(index >= 0.f && index == std::floor(index));
 	return base[static_cast<std::size_t>(index)];
 }
 
@@ -147,13 +144,13 @@ inline constexpr bool kFusedMulAdd = detail::has_fused_mul_add();
 /// @brief Stores @p value at @p base[@p index]: the scalar form of a pack's scatter.
 /// @pre As @ref gather's.
 [[gnu::always_inline]] inline void scatter(f32* base, f32 index, f32 value) {
-	assert(index >= 0.f && index == std::floor(index));
+	deluge::contract::audit(index >= 0.f && index == std::floor(index));
 	base[static_cast<std::size_t>(index)] = value;
 }
 
 /// @brief @p x: the scalar form of a pack's largest lane.
 [[nodiscard]] [[gnu::always_inline]] inline f32 max_lane(f32 x) {
-	assert(!std::isnan(x));
+	deluge::contract::audit(!std::isnan(x));
 	return x;
 }
 
@@ -307,7 +304,7 @@ struct Pack<f32, N> {
 	/// and back, so the Cortex-A9 (no vrndm) needs no per-lane library call.
 	[[nodiscard]] [[gnu::always_inline]] friend Pack trunc_nonnegative(Pack a) {
 		for (std::size_t i = 0; i < N; ++i) {
-			assert(a.get(i) >= 0.f && a.get(i) < 8388608.f);
+			deluge::contract::audit(a.get(i) >= 0.f && a.get(i) < 8388608.f);
 		}
 		auto whole = a.v.template ConvertTo<int32_t>();
 		return Pack{whole.template ConvertTo<float>()};
@@ -350,7 +347,7 @@ struct Pack<f32, N> {
 		return Pack{argon::Predicate<typename ArgonU32<N>::vector_type>::FromMask(m.bits).Select(a.v, b.v)};
 	}
 	/// @brief Lane i is `base[index.get(i)]`. No float arithmetic: N scalar loads.
-	/// @pre Every index is a non-negative integer held in f32 and inside the table (asserted in debug builds up to
+	/// @pre Every index is a non-negative integer held in f32 and inside the table (audited up to
 	/// non-negativity and integrality; the upper bound is the caller's).
 	[[nodiscard]] [[gnu::always_inline]] friend Pack gather(const f32* base, Pack index) {
 		// The indices converted as one vector (vcvt) and read out as integers (vmov r, d[x]): converted lane by lane,
@@ -359,7 +356,7 @@ struct Pack<f32, N> {
 		auto at = index.v.template ConvertTo<uint32_t>();
 		std::array<f32, N> out;
 		for (std::size_t i = 0; i < N; ++i) {
-			assert(index.get(i) >= 0.f && index.get(i) == std::floor(index.get(i)));
+			deluge::contract::audit(index.get(i) >= 0.f && index.get(i) == std::floor(index.get(i)));
 			out[i] = base[at.GetLane(i).Get()];
 		}
 		return load(out.data());
@@ -370,7 +367,7 @@ struct Pack<f32, N> {
 	[[gnu::always_inline]] friend void scatter(f32* base, Pack index, Pack value) {
 		auto at = index.v.template ConvertTo<uint32_t>(); // as gather's
 		for (std::size_t i = 0; i < N; ++i) {
-			assert(index.get(i) >= 0.f && index.get(i) == std::floor(index.get(i)));
+			deluge::contract::audit(index.get(i) >= 0.f && index.get(i) == std::floor(index.get(i)));
 			base[at.GetLane(i).Get()] = value.get(i);
 		}
 	}
@@ -380,7 +377,7 @@ struct Pack<f32, N> {
 		f32 m = a.get(0);
 		for (std::size_t i = 0; i < N; ++i) {
 			const f32 x = a.get(i);
-			assert(!std::isnan(x));
+			deluge::contract::audit(!std::isnan(x));
 			m = m < x ? x : m;
 		}
 		return m;

@@ -28,4 +28,8 @@
 #define DELUGE_NOEXCEPT
 #endif
 
+/// Marks a function that never returns. The GNU spelling, in C and C++ alike: it is part of the function's type, which
+/// is where bindgen reads it to bind the function as `-> !`.
+#define DELUGE_NORETURN __attribute__((noreturn))
+
 #endif // LIBDELUGE_ABI_H

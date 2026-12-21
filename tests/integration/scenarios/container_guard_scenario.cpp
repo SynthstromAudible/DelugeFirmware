@@ -2009,7 +2009,7 @@ void printLine(bool aborted) {
 	}
 }
 
-/// Installed around an edit and the blocks after it: a freeze (FREEZE_WITH_ERROR aborts on the host BSP) or a fault
+/// Installed around an edit and the blocks after it: a contract violation (which aborts on the host) or a fault
 /// still reports the leg, marked aborted=1 with its step, before the process dies with the signal.
 /// @note Not async-signal-safe (snprintf, fflush); accepted for a host-only diagnostic that is about to die anyway.
 void reportAborted(int signal) {

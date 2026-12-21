@@ -18,7 +18,8 @@ connection, so wait (`--wait`, or `DELUGE_RIG_WAIT=1`) rather than retry. A hold
 silent for 30 seconds, lets go. Tools from a checkout without the lock neither take it nor see it.
 
 **What comes over RTT.** The device writes one binary event stream on RTT up channel 0: framed records the image's
-`.deluge.sites` section describes, Rust `log` records, text, heartbeats and panics. `tools/deluge-events` decodes it
+`.deluge.sites` section describes, Rust `log` records, text, heartbeats, panics and contract violations with their
+backtraces ([contracts.md](contracts.md)). `tools/deluge-events` decodes it
 against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats); the capture links
 (`deluge_jlink.py`, `rig_session.py`, and the tools that run them) read through it. `deluge_jlink.py --save-stream
 FILE` keeps the stream for decoding later. An image without the build-id note, built before the stream, is read as
@@ -32,9 +33,9 @@ theirs, never by matching text. Captures are saved as `.events.jsonl`, one event
 lists the events the tools read and the fields each reads, and the `device-events-contract` gate holds the sources to
 that list: to add or rename a field, change the site, `device_events.py` and the tool together.
 
-For a capture by hand, `deluge_jlink.py`'s `--until-event NAME` stops at the first event of that name,
-`--fail-on-event NAME` fails on one (`panic` names a panic), and `--save-events FILE` writes the events as JSONL;
-`--until` and `--fail-on` still match the display lines.
+For a capture by hand, `deluge_jlink.py`'s `--until-event NAME` stops at the first event of that name, `--fail-on-event
+NAME` fails on one (`panic` names a panic, `CONTRACT` a contract violation), and `--save-events FILE` writes the events
+as JSONL; `--until` and `--fail-on` still match the display lines.
 
 **Archived ELFs.** The decoder needs the ELF the device runs, found by the build id in the stream's heartbeats. CI
 uploads each firmware build's ELF as the artifact `deluge-elf-<build id>`, and a release carries it as the asset
@@ -60,6 +61,11 @@ from the ring. The device says `EVENTS-DRAIN on=true` before it starts, and `del
 The probe keeps reading the ring for 10 to 12 s after its session ends (`device_check.py --no-park`, say), so the
 cable misses what is logged in that time; a new J-Link session stops it at once.
 A DIN cable carries about 3 KB/s, so a busy stream drops frames there; the drop frames show where.
+
+**A halt on request.** Debug subcommand 5 (`F0 00 21 7B 01 03 05 F7`) makes an alpha or beta image fail a contract
+check, `SYSEX-HALT requested`, so a rig can watch a halt end to end: the `CONTRACT` event, its `BACKTRACE`, the halt
+screen and the pad report, then no more heartbeats. Subcommand 0 (`… 03 00 01 F7` on, `… 03 00 00 F7` off) turns the
+debug cable on and off, and 4 sets a channel's level (above).
 
 **Do not halt or attach to an image that booted from the app slot, or to the loader in its first seconds.** A halt there
 can leave the loader stuck with interrupts masked (it then stops serving USB), and a gdb attach

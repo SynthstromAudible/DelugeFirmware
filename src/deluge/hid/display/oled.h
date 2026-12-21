@@ -20,6 +20,7 @@
 #include "base/error.h"
 #include "board_config.h"
 #include "gui/l10n/language.h"
+#include "libdeluge/tier.h"
 import std.compat;
 #ifdef __cplusplus
 #include "display.h"
@@ -155,7 +156,7 @@ public:
 	void removeWorkingAnimation() override;
 	void timerRoutine() override;
 	void consoleText(char const* text) override;
-	void freezeWithError(char const* text) override;
+	void showHalt(std::uint32_t site, std::span<const std::uint8_t> build_id, DelugeTier context) override;
 
 	//************************ Display Interface stuff ***************************/
 

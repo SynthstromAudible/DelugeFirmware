@@ -16,7 +16,6 @@
  */
 
 #include "model/drum/midi_drum.h"
-#include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
@@ -34,6 +33,9 @@
 #include "util/string.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <string.h>
 
 // The channel (0) and note (0) defaults come from DocDrum's member initializers, applied when adoptDrum binds the
@@ -44,8 +46,8 @@ MIDIDrum::MIDIDrum() : NonAudioDrum(DrumType::MIDI) {
 // The engine's copy of the record's note (the drum is bound before any read: adopt precedes tag reads at load;
 // runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.
 uint8_t MIDIDrum::note() const {
-	if (ALPHA_OR_BETA_VERSION && model() == nullptr) {
-		FREEZE_WITH_ERROR("Dr3T");
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		deluge::contract::check(model() != nullptr, "Dr3T"_f);
 	}
 	return note_;
 }

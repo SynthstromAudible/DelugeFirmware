@@ -17,7 +17,6 @@
 #include "modulation/automation/lane_ops.h"
 
 #include "base/error.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "model/lane_change.h"
 #include "modulation/action/action_type.h"
@@ -69,6 +68,9 @@
 #include "util/notify.h"
 #include "util/played_automation.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <math.h>
 
 namespace deluge::automation {
@@ -105,23 +107,23 @@ void freeze_on_rejected_region([[maybe_unused]] const deluge::project::DocAutoPa
 #if ALPHA_OR_BETA_VERSION
 	// Chasing "E433" / "GGGG" error (probably now largely solved - except got E435).
 	if (length <= 0) {
-		FREEZE_WITH_ERROR("E427");
+		deluge::contract::fail("E427"_f);
 	}
 	else if (startPos < 0) {
-		FREEZE_WITH_ERROR("E437");
+		deluge::contract::fail("E437"_f);
 	}
 	else if (!p.nodes().empty() && p.nodes()[0].pos < 0) {
-		FREEZE_WITH_ERROR("E436");
+		deluge::contract::fail("E436"_f);
 	}
 	else if (!reversed && posAtWhichClipWillCut <= startPos) {
-		FREEZE_WITH_ERROR("E428"); // Chasing Leo's GGGG error (probably now solved).
+		deluge::contract::fail("E428"_f);
 	}
 	else if (reversed && startPos < posAtWhichClipWillCut) {
 		// Sean: potentially solved by PR https://github.com/SynthstromAudible/DelugeFirmware/pull/4445
-		FREEZE_WITH_ERROR("E445");
+		deluge::contract::fail("E445"_f);
 	}
 	else if (reversed && startPos == posAtWhichClipWillCut) {
-		FREEZE_WITH_ERROR("HHHH");
+		deluge::contract::fail("HHHH"_f);
 	}
 #endif
 }
@@ -586,12 +588,7 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 
 	// Or, normal case
 	else {
-
-#if ENABLE_SEQUENTIALITY_TESTS
-		// drbourbon got, when check was inside homogenizeRegion(). Now trying to work out where that came from.
-		// March 2022. Sven got, oddly while editing note velocity. Then again by "Adding some snares while playing".
 		doc.nodes().testSequentiality("E441");
-#endif
 
 		const bool clockActive = playbackHandler.isEitherClockActive();
 		bool inRegionNow = false;
@@ -756,8 +753,8 @@ void trim_to_length(const bridge::LaneTarget& lane, uint32_t newLength, int32_t 
 
 	int32_t newNumNodes = nodesRef.firstAtOrAfter(newLength);
 
-	if (ALPHA_OR_BETA_VERSION && newNumNodes >= std::ssize(nodesRef)) {
-		FREEZE_WITH_ERROR("E315");
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		deluge::contract::check(newNumNodes < std::ssize(nodesRef), "E315"_f);
 	}
 
 	// At least two nodes left: the rest go, and a node at 0 keeps what played there
@@ -832,7 +829,7 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 	// Nothing to paste - and nodes[0] is dereferenced below.
 	if (copiedParamAutomation->nodes == nullptr || copiedParamAutomation->numNodes == 0) {
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E453");
+			deluge::contract::fail("E453"_f);
 		}
 		return;
 	}

@@ -1,7 +1,6 @@
 #include "model/lane_changes.h"
 
 #include "arp/params.h"
-#include "base/panic.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/lane_change.h"
@@ -25,6 +24,9 @@
 #include "processing/sound/sound.h"
 #include "project/owner_key.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::model {
 namespace {
@@ -129,10 +131,8 @@ void onLaneChanged(const bridge::LaneTarget& lane, const LaneChange& change) {
 	case SetKind::EXPRESSION:
 		noteAutomatedSummary(lane, change.automated_before, change.automated_now);
 		commonEffects(lane, change);
-		if (lane.timeline == nullptr) {
-			FREEZE_WITH_ERROR("E476"); // expression lanes live only in a clip's or a note row's params
-			return;
-		}
+		// expression lanes live only in a clip's or a note row's params
+		deluge::contract::check(lane.timeline != nullptr, "E476"_f);
 		reactIfUnplayed(lane, kind, change); // (gated on the clip active, as before)
 		break;
 	case SetKind::CCS:

@@ -38,11 +38,11 @@
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
 
-#include <cassert>
 import std.compat;
 import deluge.dsp.core;
 import argon;
 import deluge.dsp.vector;
+import deluge.base.contract;
 
 /// @file
 /// @brief The modern operator four samples at a time, by the device's polynomial sine, in Argon.
@@ -126,7 +126,7 @@ struct ModernVectorOperator {
 
 	/// @brief The routing as a mode, the rest as it is. A feedback op is the scalar Operator's, never this kernel's.
 	[[nodiscard]] [[gnu::always_inline]] static constexpr Coefficients coefficients(const Settings& s) {
-		assert(s.input != Input::FEEDBACK);
+		deluge::contract::audit(s.input != Input::FEEDBACK);
 		const bool add = s.output == Output::ADD;
 		const Mode mode =
 		    s.input == Input::BUS ? (add ? Mode::BUS_ADD : Mode::BUS_SET) : (add ? Mode::NONE_ADD : Mode::NONE_SET);

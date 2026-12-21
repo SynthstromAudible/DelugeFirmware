@@ -17,7 +17,6 @@
 
 #include "playback/mode/session.h"
 #include "base/notify/dirty_set.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
@@ -66,6 +65,9 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using deluge::storage::load::songLoader;
 using deluge::ui::gfx::Color;
@@ -2190,7 +2192,7 @@ int32_t Session::getCurrentSection() {
 		// shouldn't happen - but if it does, skip the Clip rather than read or write out of bounds
 		if (clip->section() >= kMaxNumSections) {
 			if (ALPHA_OR_BETA_VERSION) {
-				FREEZE_WITH_ERROR("E243");
+				deluge::contract::fail("E243"_f);
 			}
 			continue;
 		}

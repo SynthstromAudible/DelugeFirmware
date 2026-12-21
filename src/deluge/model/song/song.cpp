@@ -20,7 +20,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -456,6 +455,9 @@ Song::~Song() {
 #include "util/structural_edit_probe.h"
 
 import deluge.music.key_change;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using deluge::storage::load::songLoader;
 
@@ -487,9 +489,8 @@ void Song::bindSongParamStore() {
 	}
 	deluge::project::DocParamSet& store = *songSlot;
 #if ALPHA_OR_BETA_VERSION
-	if (static_cast<int32_t>(store.params.size()) != unpatchedEngine->getNumParams()) {
-		FREEZE_WITH_ERROR("E4B0"); // DOM/engine song-global param-count mismatch
-	}
+	// DOM/engine song-global param-count mismatch
+	deluge::contract::check(static_cast<int32_t>(store.params.size()) == unpatchedEngine->getNumParams(), "E4B0"_f);
 #endif
 	// idempotent if the <songParams> path already bound it
 	unpatchedEngine->bindTreeStore({.model = &project, .owner = deluge::bridge::SongMaster{}});
@@ -1218,10 +1219,7 @@ Clip* Song::getNextSessionClipWithOutput(int32_t offset, Output* output, Clip* p
 void Song::writeToFile(Serializer& writer) {
 
 	// The model's parts are written only as their codecs encode them, which only a JSON writer takes.
-	if (writer.format() != deluge::storage::DocumentFormat::JSON) {
-		FREEZE_WITH_ERROR("SW01");
-		return;
-	}
+	deluge::contract::check(writer.format() == deluge::storage::DocumentFormat::JSON, "SW01"_f);
 	setupClipIndexesForSaving();
 	writer.reset();
 	writer.writeOpeningTagBeginning("song", true, false);
@@ -3514,11 +3512,7 @@ void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRe
 	if (!songBeingDestroyedToo) {
 		// Callers must remove any instances referencing this Clip first, or the arrangement is left pointing at
 		// freed memory - and pickAnActiveClipIfPossible() would pick this Clip back up mid-destruction (E411/E412).
-		if (clip->output && clip->output->clipHasInstance(*this, clip)) {
-			FREEZE_WITH_ERROR("E455");
-			// If resumed, remove them ourselves rather than leave them dangling
-			clip->output->deleteAnyInstancesOfClip(*this, clip);
-		}
+		deluge::contract::check(!(clip->output && clip->output->clipHasInstance(*this, clip)), "E455"_f);
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, this, clip);
@@ -3536,9 +3530,8 @@ void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRe
 	// From ~Song(): the whole song is unreachable, so nothing the render reads can reach the clip.
 #if ALPHA_OR_BETA_VERSION
 	if (clip->type == ClipType::AUDIO) {
-		if (((AudioClip*)clip)->recorder) {
-			FREEZE_WITH_ERROR("i001"); // Trying to diversify Qui's E278
-		}
+		// Trying to diversify Qui's E278
+		deluge::contract::check(!(((AudioClip*)clip)->recorder), "i001"_f);
 	}
 #endif
 
@@ -3922,10 +3915,10 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 	deluge::modulation::LaneOperation operation;
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		if (thisOutput == newOutput) {
-			// NOTIFY-DEFERRED: FREEZE_WITH_ERROR() on the next line never returns to the UI tick, so a
+			// NOTIFY-DEFERRED: the fail on the next line never returns to the UI tick, so a
 			// queued cancel would never drain.
 			deluge::base::notify::notice_cancel_popup();
-			FREEZE_WITH_ERROR("i009");
+			deluge::contract::fail("i009"_f);
 		}
 	}
 
@@ -4737,10 +4730,8 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 					SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 					if (!deluge::bridge::held_params(soundDrum,
 					                                 NULL)) { // If no backedUpParamManager...
-						if (!findParamManagerForDrum(kit,
-						                             soundDrum)) { // If no ParamManager with a NoteRow somewhere...
-							FREEZE_WITH_ERROR("E102");
-						}
+						// If no ParamManager with a NoteRow somewhere...
+						deluge::contract::check(findParamManagerForDrum(kit, soundDrum), "E102"_f);
 					}
 				}
 			}
@@ -4871,9 +4862,7 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 		if (getClipWithOutput(thisOutput)) {}
 
 		else {
-			if (!deluge::bridge::has_params(*this, thisOutput)) {
-				FREEZE_WITH_ERROR(errorMessageNormal);
-			}
+			deluge::contract::check(deluge::bridge::has_params(*this, thisOutput), "{}"_f, errorMessageNormal);
 		}
 	}
 
@@ -4887,13 +4876,12 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 		// If has Clip, it shouldn't!
 		if (getClipWithOutput(thisInstrument)) {
 			// gtridr got, V4.0.0-beta2. Before I fixed memory corruption issues, so hopefully could just be that.
-			FREEZE_WITH_ERROR("E056");
+			deluge::contract::fail("E056"_f);
 		}
 
 		else {
-			if (!deluge::bridge::has_params(*this, static_cast<Output*>(thisInstrument))) {
-				FREEZE_WITH_ERROR(errorMessageHibernating);
-			}
+			deluge::contract::check(deluge::bridge::has_params(*this, static_cast<Output*>(thisInstrument)), "{}"_f,
+			                        errorMessageHibernating);
 		}
 	}
 #endif

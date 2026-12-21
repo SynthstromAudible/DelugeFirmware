@@ -4,6 +4,7 @@
 #include <libdeluge/libdeluge.h>
 
 #include "deluge_base_alloc.h"
+#include "deluge_base_contract.h"
 #include "deluge_base_events.h"
 #include "deluge_storage_resource.h"
 #include "deluge_storage_sample_fill.h"

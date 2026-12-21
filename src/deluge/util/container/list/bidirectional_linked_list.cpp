@@ -16,10 +16,12 @@
  */
 
 #include "util/container/list/bidirectional_linked_list.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "io/debug/log.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 BidirectionalLinkedList::BidirectionalLinkedList() {
 	first = &endNode;
@@ -86,34 +88,26 @@ BidirectionalLinkedListNode* BidirectionalLinkedList::getNext(BidirectionalLinke
 
 void BidirectionalLinkedList::test() {
 
-	if (first == nullptr) {
-		FREEZE_WITH_ERROR("E005");
-	}
+	deluge::contract::check(first != nullptr, "E005"_f);
 
 	int32_t count = 0;
 
 	BidirectionalLinkedListNode* thisNode = first;
 	BidirectionalLinkedListNode** prevPointer = &first;
 	while (true) {
-		if (thisNode->prevPointer != prevPointer) {
-			FREEZE_WITH_ERROR("E006");
-		}
+		deluge::contract::check(thisNode->prevPointer == prevPointer, "E006"_f);
 
 		if (thisNode == &endNode) {
 			break; // We got to the end
 		}
 
 		// Check the node references its list correctly
-		if (thisNode->list != this) {
-			FREEZE_WITH_ERROR("E007");
-		}
+		deluge::contract::check(thisNode->list == this, "E007"_f);
 
 		count++;
 
 		// Check we're not spiralling around forever
-		if (count > 2048) {
-			FREEZE_WITH_ERROR("E008");
-		}
+		deluge::contract::check(count <= 2048, "E008"_f);
 
 		prevPointer = &thisNode->next;
 		thisNode = thisNode->next;
@@ -151,10 +145,7 @@ void BidirectionalLinkedListNode::remove() {
 void BidirectionalLinkedListNode::insertOtherNodeBefore(BidirectionalLinkedListNode* otherNode) {
 	// If we're not already in a list, that means we also don't have a valid prevPointer, so everything's about to
 	// break. This happened!
-	if (!list) {
-		FREEZE_WITH_ERROR("E443");
-		return; // Writing through our invalid prevPointer would corrupt memory
-	}
+	deluge::contract::check(list, "E443"_f);
 	otherNode->list = list;
 
 	otherNode->next = this;
@@ -166,9 +157,6 @@ void BidirectionalLinkedListNode::insertOtherNodeBefore(BidirectionalLinkedListN
 
 // Ok this is a little bit dangerous - you'd better make damn sure list is set before calling this!
 bool BidirectionalLinkedListNode::isLast() {
-	if (!list) {
-		FREEZE_WITH_ERROR("E444");
-		return true; // Not in any list, so nothing comes after us
-	}
+	deluge::contract::check(list, "E444"_f);
 	return (next == &list->endNode);
 }

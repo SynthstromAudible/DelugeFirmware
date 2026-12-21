@@ -601,7 +601,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 	it("refuses to open when the target cannot resolve its model", _ {
 		select_language();
 		// A kit with no drums at all: legacy's `RenameDrumUI::getCurrentName` would
-		// `FREEZE_WITH_ERROR("RN01")` here, so the port declines to open instead.
+		// freeze with `RN01` here, so the port declines to open instead.
 		spec::SongFixture f = spec::make_kit_song();
 		// The predicate itself, so removing `canRename`'s port fails as an assertion rather than as
 		// the null dereference `RenameDrumUI::getCurrentName` would then hit.

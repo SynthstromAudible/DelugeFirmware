@@ -11,6 +11,11 @@ pub const DROP: u64 = 1;
 pub const RUST_LOG: u64 = 2;
 pub const PANIC: u64 = 3;
 pub const TEXT: u64 = 4;
+pub const BACKTRACE: u64 = 5;
+/// A backtrace's flags: its PCs are a stack scan's guesses, not an unwind's frames.
+pub const BACKTRACE_SCANNED: u8 = 1;
+/// A backtrace's flags: the stack held more frames than the frame carries.
+pub const BACKTRACE_TRUNCATED: u8 = 2;
 /// The first record's offset in `.deluge.sites`: ids below it are the reserved sites.
 pub const FIRST_RECORD: usize = 16;
 /// The stream clock's rate until a heartbeat gives it: the device's embassy-time clock, in microseconds.
@@ -109,6 +114,15 @@ pub enum Event {
     Panic {
         ticks: u64,
         message: String,
+    },
+    /// The call chain of the violation, panic or fault before it: return addresses, innermost first.
+    Backtrace {
+        ticks: u64,
+        /// A stack scan's probable frames, not an unwind's.
+        scanned: bool,
+        /// The stack held more frames than these.
+        truncated: bool,
+        pcs: Vec<u32>,
     },
     /// Frames the device dropped just before this point.
     Drop {
@@ -233,10 +247,10 @@ impl Decoder {
     fn frame(&mut self, frame: &[u8]) -> Option<Vec<Event>> {
         let (id, a) = read_leb(frame)?;
         let (delta, b) = read_leb(&frame[a..])?;
-        // The reserved sites are TEXT and below; records sit at 4-byte steps in a section under 64 KiB
+        // The reserved sites are BACKTRACE and below; records sit at 4-byte steps in a section under 64 KiB
         // (`linker/sites.x`), and are the image's own once it is known.
         let record = id >= FIRST_RECORD as u64;
-        if (!record && id > TEXT)
+        if (!record && id > BACKTRACE)
             || (record && (id % 4 != 0 || id >= 1 << 16))
             || (record && self.records.as_ref().is_some_and(|r| !r.contains(&id)))
         {
@@ -285,6 +299,22 @@ impl Decoder {
                         line: String::from_utf8_lossy(&line).into_owned(),
                     });
                 }
+            }
+            BACKTRACE => {
+                // `[flags u8][count u8][pc u32 × count]`.
+                let (&flags, rest) = payload.split_first()?;
+                let (&count, rest) = rest.split_first()?;
+                (rest.len() == 4 * usize::from(count)).then_some(())?;
+                let pcs = rest
+                    .chunks_exact(4)
+                    .map(|pc| u32::from_le_bytes([pc[0], pc[1], pc[2], pc[3]]))
+                    .collect();
+                events.push(Event::Backtrace {
+                    ticks,
+                    scanned: flags & BACKTRACE_SCANNED != 0,
+                    truncated: flags & BACKTRACE_TRUNCATED != 0,
+                    pcs,
+                });
             }
             id => events.push(Event::Log {
                 ticks,
@@ -522,6 +552,33 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn a_backtrace_decodes_its_flags_and_pcs() {
+        let mut d = Decoder::new();
+        let mut p = vec![BACKTRACE_SCANNED | BACKTRACE_TRUNCATED, 2];
+        p.extend_from_slice(&0x2001_0004u32.to_le_bytes());
+        p.extend_from_slice(&0x2002_0010u32.to_le_bytes());
+        assert_eq!(
+            d.feed(&frame(5, 3, &p)),
+            vec![Event::Backtrace {
+                ticks: 3,
+                scanned: true,
+                truncated: true,
+                pcs: vec![0x2001_0004, 0x2002_0010],
+            }]
+        );
+    }
+
+    #[test]
+    fn a_backtrace_short_of_its_pcs_is_malformed() {
+        let mut d = Decoder::new();
+        let mut bytes = frame(5, 0, &[0, 2, 1, 2, 3, 4]);
+        for _ in 0..8 {
+            bytes.extend(frame(4, 0, &[2, b'y', b'\n']));
+        }
+        assert!(matches!(d.feed(&bytes).first(), Some(Event::Resync { .. })));
     }
 
     #[test]

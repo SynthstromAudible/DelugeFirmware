@@ -1,8 +1,8 @@
 # deluge_midi — the MIDI protocol library.
 #
-# Pure and dependency-free (the standard library only): the MIDI message representation and the (de)serialization
-# spec — DIN byte streams and USB-MIDI 1.0 event packets. It knows the protocol, not the hardware: the BSP/HAL move
-# opaque byte buffers and do not link it. Used by the application and by the host test build (cppspec).
+# Pure and all but dependency-free (the standard library and the base contract): the MIDI message representation and
+# the (de)serialization spec — DIN byte streams and USB-MIDI 1.0 event packets. It knows the protocol, not the hardware:
+# the BSP/HAL move opaque byte buffers and do not link it. Used by the application and by the host test build (cppspec).
 #
 # Four modules, each at the path its name gives (scripts/check_module_layout.py), layered without cycles:
 #   deluge.midi.device_id  a device's session handle (device_id.cppm)
@@ -45,6 +45,7 @@ target_sources(deluge_midi PRIVATE
 # Self-contained (not via SHARED_INCLUDE) so it builds in both the firmware and the standalone test project.
 target_include_directories(deluge_midi PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 target_compile_features(deluge_midi PUBLIC cxx_std_23)
+target_link_libraries(deluge_midi PUBLIC deluge_base_contract)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_midi)

@@ -17,9 +17,9 @@
 #pragma once
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.base.contract;
 
 /// @file
 /// @brief fp::HalfbandDecimator: 2× to 1× through a 47-tap half-band FIR.
@@ -97,8 +97,8 @@ template <class V>
 /// @pre `in.size() == 2 * out.size()`.
 template <class V>
 void halfband_decimate(HalfbandStateT<V>& state, std::span<V> stitched, std::span<const V> in, std::span<V> out) {
-	assert(in.size() == 2 * out.size());
-	assert(stitched.size() >= 2 * kHalfbandHistory);
+	deluge::contract::audit(in.size() == 2 * out.size());
+	deluge::contract::audit(stitched.size() >= 2 * kHalfbandHistory);
 	// Output m's window is inputs 2m + 1 − kHalfbandHistory … 2m + 1 of this block; it reaches before the block while
 	// 2m + 1 < kHalfbandHistory, and those windows read the stitched copy, offset by kHalfbandHistory.
 	const std::size_t head = std::min(in.size(), kHalfbandHistory);

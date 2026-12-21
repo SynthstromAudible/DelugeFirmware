@@ -5,11 +5,10 @@
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/noise/noise.h"
 #include "dsp/fixed/sync/synced_oscillator.h"
-
-#include <cassert>
 #include <cstddef>
 
 import std.compat;
+import deluge.base.contract;
 
 namespace deluge::bench {
 namespace {
@@ -613,7 +612,7 @@ class CaseArray {
 public:
 	/// @brief Appends @p c.
 	constexpr void add(Case c) {
-		assert(size_ < kCapacity);
+		deluge::contract::audit(size_ < kCapacity);
 		cases_[size_++] = c;
 	}
 	/// @return The cases added.

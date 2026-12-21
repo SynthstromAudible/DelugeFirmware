@@ -8,6 +8,8 @@ pub mod site {
     pub const RUST_LOG: u8 = 2;
     pub const PANIC: u8 = 3;
     pub const TEXT: u8 = 4;
+    /// Written by the C++ contract path (`deluge_contract_emit_backtrace`), after a violation, a panic or a fault.
+    pub const BACKTRACE: u8 = 5;
 }
 
 /// The largest frame, its length byte included.

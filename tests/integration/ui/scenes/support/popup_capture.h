@@ -18,6 +18,7 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
+#include "libdeluge/tier.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/shell/scene.h"
 
@@ -48,7 +49,6 @@ struct PopupEvent {
 		WORKING,             ///< The working animation, with its text.
 		CLEAR_WORKING,       ///< The working animation taken down.
 		CONSOLE,             ///< A console line.
-		FREEZE,              ///< `freezeWithError`.
 	};
 	/// The way it reached the screen.
 	enum class Route : uint8_t { DISPLAY, NOTICE, ACTION };
@@ -75,7 +75,8 @@ struct QuietDisplay final : deluge::hid::Display {
 	void popupText(char const* /*text*/, PopupType /*type*/) override {}
 	void popupTextTemporary(char const* /*text*/, PopupType /*type*/) override {}
 	void cancelPopup() override {}
-	void freezeWithError(char const* /*text*/) override {}
+	void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/, DelugeTier /*context*/) override {
+	}
 	void displayError(Error /*error*/) override {}
 	void removeWorkingAnimation() override {}
 	void displayLoadingAnimationText(char const* /*text*/, bool /*delayed*/, bool /*transparent*/) override {}
@@ -224,9 +225,8 @@ private:
 			shown_.reset();
 			capture_->add(PopupEvent::Kind::CANCEL, "", PopupEvent::Route::DISPLAY);
 		}
-		void freezeWithError(char const* text) override {
-			capture_->add(PopupEvent::Kind::FREEZE, text != nullptr ? text : "", PopupEvent::Route::DISPLAY);
-		}
+		void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/,
+		              DelugeTier /*context*/) override {}
 		void displayError(Error error) override {
 			shown_ = PopupType::GENERAL;
 			capture_->add(PopupEvent::Kind::ERROR_CODE, std::to_string(static_cast<int32_t>(error)),

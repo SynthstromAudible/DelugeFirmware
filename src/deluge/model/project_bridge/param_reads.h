@@ -26,9 +26,8 @@
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "project/param_automation.h"
-
-#include <cassert>
 import std.compat;
+import deluge.base.contract;
 
 namespace deluge::bridge {
 
@@ -36,7 +35,7 @@ namespace deluge::bridge {
 /// @param id One of the instrument's patched ids.
 /// @return The index into a sound's PatchedParamSet.
 [[nodiscard]] constexpr int32_t patchedIndex(plugin::ParamId id) {
-	assert(instruments::classic::kParamBlocks[0].contains(id));
+	deluge::contract::audit(instruments::classic::kParamBlocks[0].contains(id));
 	return static_cast<int32_t>(instruments::classic::flat_index(id));
 }
 
@@ -44,8 +43,9 @@ namespace deluge::bridge {
 /// @param id The owner's id: one of its unpatched ids.
 /// @return The index into the owner's UnpatchedParamSet.
 [[nodiscard]] constexpr int32_t unpatchedIndex(plugin::ParamId id) {
-	assert(id.value >= modulation::params::UNPATCHED_START
-	       && id.value < modulation::params::UNPATCHED_START + modulation::params::kMaxNumUnpatchedParams);
+	deluge::contract::audit(id.value >= modulation::params::UNPATCHED_START
+	                        && id.value
+	                               < modulation::params::UNPATCHED_START + modulation::params::kMaxNumUnpatchedParams);
 	return static_cast<int32_t>(id.value - modulation::params::UNPATCHED_START);
 }
 

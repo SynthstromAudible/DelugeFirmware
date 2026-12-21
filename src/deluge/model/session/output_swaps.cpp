@@ -2,7 +2,6 @@
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "model/action/action_logger.h"
@@ -41,6 +40,9 @@
 #include "util/outcome.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 using deluge::storage::load::presetAcquirer;
 
 namespace deluge::model::output_swaps {
@@ -191,7 +193,7 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 }
 
 #if ALPHA_OR_BETA_VERSION
-/// Freezes when a sound drum of an acquired kit has no param manager anywhere.
+/// Halts when a sound drum of an acquired kit has no param manager anywhere.
 void check_kit_params(Song& song, ::Instrument& instrument, const storage::AcquireResult& acquired) {
 	if (instrument.type != OutputType::KIT) {
 		return;
@@ -206,13 +208,13 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 			continue;
 		}
 		if (acquired.loadedFromFile) {
-			FREEZE_WITH_ERROR("E103");
+			deluge::contract::fail("E103"_f);
 		}
 		else if (acquired.alreadyInSong) {
-			FREEZE_WITH_ERROR("E104");
+			deluge::contract::fail("E104"_f);
 		}
 		else {
-			FREEZE_WITH_ERROR("E105"); // a kit that was hibernating
+			deluge::contract::fail("E105"_f); // a kit that was hibernating
 		}
 	}
 }
@@ -461,8 +463,7 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 		// Not a type change's consumer: the swap alone, with no tail.
 		return complete_change_output_type(type, clip, do_blink, acquired);
 	}
-	FREEZE_WITH_ERROR("VCTC");
-	return false;
+	deluge::contract::fail("VCTC"_f);
 }
 
 project::Channel channel_of(const ::Output& output) {

@@ -16,7 +16,6 @@
  */
 
 #include "storage/cluster/cluster.h"
-#include "base/panic.h"
 #include "board_config.h"
 #include "definitions.h"
 #include "memory/general_memory_allocator.h"
@@ -26,6 +25,9 @@
 
 #include "deluge_storage_resource.h" // resource manager: manager-owned clusters lease instead of queueing
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 // ComputedChunk must stay standard-layout + non-polymorphic: it's placement-new'd into a raw slab
 // slot (as a pure metadata header) and its payload lives, via payload_, elsewhere in the same slot.
@@ -110,8 +112,9 @@ uint32_t lease_count(uint32_t resource_slot) {
 // stays resident (cached, evictable under pressure), never enqueued/destroyed here. Only the chunk's
 // own address + resource_slot are needed, so this is role-agnostic (the two chunk types share no base).
 static void remove_reason_impl(void* chunk, uint32_t resource_slot, [[maybe_unused]] char const* error_code) {
-	if (ALPHA_OR_BETA_VERSION && lease_count(resource_slot) == 0) {
-		FREEZE_WITH_ERROR(error_code); // removing a reason that was never there
+	// removing a reason that was never there
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		deluge::contract::check(lease_count(resource_slot) != 0, "{}"_f, error_code);
 	}
 	release_lease(chunk); // unlease (backing ptr == the chunk's own address)
 }

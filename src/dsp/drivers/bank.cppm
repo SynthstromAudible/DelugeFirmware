@@ -14,10 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-module;
-
-#include <cassert>
-
 /// @file
 /// @brief Bank<K, N, Mix>: one signal into N copies of a float kernel, each with its own settings, mixed to the
 /// output: a filter, comb or allpass bank.
@@ -25,6 +21,7 @@ export module deluge.dsp.drivers:bank;
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.base.contract;
 import deluge.dsp.vector;
 import :copies;
 import :poly_kernel;
@@ -77,7 +74,7 @@ public:
 	void set_gain(std::size_t lane, f32 gain)
 	requires std::same_as<Mix, mix::Weighted>
 	{
-		assert(lane < N);
+		deluge::contract::audit(lane < N);
 		gains_.set(lane, gain);
 	}
 
@@ -85,7 +82,7 @@ public:
 	void render_block(fp::Signal in, fp::Buffer out)
 	requires(processor_kernel<K> && !std::same_as<Mix, mix::Stereo> && !stereo_output_kernel<K>)
 	{
-		assert(out.size() == in.size());
+		deluge::contract::audit(out.size() == in.size());
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run<M>(in, out.data(), nullptr); });
 	}
 
@@ -99,7 +96,7 @@ public:
 	void render_block(fp::Signal in, fp::Buffer left, fp::Buffer right)
 	requires processor_kernel<K> && std::same_as<Mix, mix::Stereo> && (!stereo_output_kernel<K>)
 	{
-		assert(left.size() == in.size() && right.size() == in.size());
+		deluge::contract::audit(left.size() == in.size() && right.size() == in.size());
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run<M>(in, left.data(), right.data()); });
 	}
 
@@ -108,7 +105,7 @@ public:
 	void render_block(fp::Signal in, fp::Buffer left, fp::Buffer right)
 	requires processor_kernel<K> && std::same_as<Mix, mix::Sum> && stereo_output_kernel<K>
 	{
-		assert(left.size() == in.size() && right.size() == in.size());
+		deluge::contract::audit(left.size() == in.size() && right.size() == in.size());
 		kernel_ops::dispatch_mode<K>(this->coefficients(),
 		                             [&]<auto M> { run_stereo<M>(in, left.data(), right.data()); });
 	}

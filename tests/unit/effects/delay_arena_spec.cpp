@@ -21,8 +21,6 @@
 
 #include "effects/delay_arena.h"
 
-#include "mock_panic.h"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -32,8 +30,11 @@
 #include <utility>
 #include <vector>
 
+#include "support/matchers/contract_matchers.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+
+using deluge::test::matchers::calling;
 
 using deluge::dsp::StereoSample;
 using deluge::effects::ArenaChange;
@@ -341,22 +342,17 @@ describe delay_arena("the delay's arena", ${
 		arena.close_slot(second);
 		maintain(arena, -2);
 	});
-	it("freezes on counting out an owner it never counted in", _ {
+	it("violates on counting out an owner it never counted in", _ {
 		fresh_memory();
-		deluge::test::clear_freeze();
 		DelayArena arena{kMemory};
-		maintain(arena, -1);
-		expect(deluge::test::last_freeze()).to_equal(std::string("DA01"));
-		expect(arena.owners_on()).to_equal(0);
+		to_violate_contract(expect(calling([&] { maintain(arena, -1); })), "DA01");
 	});
-	it("freezes on giving back storage it never handed out", _ {
+	it("violates on giving back storage it never handed out", _ {
 		fresh_memory();
-		deluge::test::clear_freeze();
 		DelayArena arena{kMemory};
 		maintain(arena, +1);
 		StereoSample foreign[4]{};
-		arena.give_back(foreign, 4);
-		expect(deluge::test::last_freeze()).to_equal(std::string("DA02"));
+		to_violate_contract(expect(calling([&] { arena.give_back(foreign, 4); })), "DA02");
 		maintain(arena, -1);
 	});
 });

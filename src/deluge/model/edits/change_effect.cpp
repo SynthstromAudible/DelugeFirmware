@@ -18,7 +18,6 @@
 #include "model/edits/change_effect.h"
 
 #include "base/error.h"
-#include "base/panic.h"
 #include "io/debug/log.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_chain_view.h"
@@ -37,6 +36,9 @@
 #include "util/functions.h"
 
 import std;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::edits {
 
@@ -44,9 +46,7 @@ namespace {
 /// @brief @p owner's effects; an owner a gesture edits the effects of always has them.
 [[nodiscard]] deluge::model::EffectsOwner effectsOf(const deluge::model::LaneOwner& owner) {
 	const std::optional<deluge::model::EffectsOwner> effects = deluge::model::effects_owner_of(owner);
-	if (!effects) {
-		FREEZE_WITH_ERROR("E475");
-	}
+	deluge::contract::check(effects.has_value(), "E475"_f);
 	return *effects;
 }
 } // namespace

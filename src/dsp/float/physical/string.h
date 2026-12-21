@@ -23,9 +23,9 @@
 #include "dsp/float/math/param_ramp.h"
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.base.contract;
 
 /// @file
 /// @brief fp::String: a Karplus-Strong string with dispersion, over delay lines its owner holds, in float, written once
@@ -285,7 +285,7 @@ struct String {
 		const V string_length{static_cast<f32>(m.string.length)};
 		// Settings::line_length bounded the period; it must not promise more line than the Memory holds, or every note
 		// below the line's lowest would play at that lowest pitch instead of taking the reduced rate.
-		assert(max_lane(c.delay) <= static_cast<f32>(m.string.length) - 4.f);
+		deluge::contract::audit(max_lane(c.delay) <= static_cast<f32>(m.string.length) - 4.f);
 		// The read delay: the period less the low-pass's delay (by the compensation) and the FIR's one step.
 		V d = (s.delay * s.compensation) - one;
 		V sample{};

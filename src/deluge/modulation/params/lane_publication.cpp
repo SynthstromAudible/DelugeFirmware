@@ -57,6 +57,9 @@
 #include "util/spsc_ring.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::modulation {
 
@@ -268,7 +271,7 @@ void noteRenderModelRead() {
 #if ALPHA_OR_BETA_VERSION
 	renderModelReads++;
 #if !defined(DELUGE_HOST)
-	FREEZE_WITH_ERROR("E485");
+	deluge::contract::fail("E485"_f);
 #endif
 #endif
 }

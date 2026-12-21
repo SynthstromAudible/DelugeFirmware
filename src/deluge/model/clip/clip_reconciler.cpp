@@ -18,7 +18,6 @@
 #include "model/clip/clip_reconciler.h"
 
 #include "base/error.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
@@ -41,6 +40,9 @@
 #include "util/notify.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::model {
 namespace {
@@ -178,10 +180,8 @@ void match_lists(::Song& song, ClipStagePending& pending, std::vector<ClipMove>&
 		}
 		const auto source = std::ranges::find(sources, id, &std::pair<ClipId, ClipId>::first);
 #if ALPHA_OR_BETA_VERSION
-		if (source == sources.end()) {
-			// The records name a clip that is neither kept nor to be cloned: a runtime list writer did not record
-			FREEZE_WITH_ERROR("E482");
-		}
+		// The records name a clip that is neither kept nor to be cloned: a runtime list writer did not record
+		deluge::contract::check(source != sources.end(), "E482"_f);
 #endif
 		::Clip* original = source != sources.end() ? find(before, source->second) : nullptr;
 		::Clip* clip = original != nullptr ? clone_of(song, *original, id) : nullptr;
@@ -259,12 +259,10 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 		    || (clip->type == ClipType::AUDIO) != (target->type == OutputType::AUDIO)) {
 			continue;
 		}
-		if (clip->type != ClipType::AUDIO && !move.copy
-		    && (left->type == OutputType::KIT || target->type == OutputType::KIT)) {
-			// A kit's rows are its drums: a clip moves to or from a kit only as a copy (edits::replace_track's swap)
-			FREEZE_WITH_ERROR("E490");
-			continue;
-		}
+		// A kit's rows are its drums: a clip moves to or from a kit only as a copy (edits::replace_track's swap)
+		deluge::contract::check(!(clip->type != ClipType::AUDIO && !move.copy
+		                          && (left->type == OutputType::KIT || target->type == OutputType::KIT)),
+		                        "E490"_f);
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStack* stack = setupModelStackWithSong(memory, &song);
 		auto* const on_clip = stack->addTimelineCounter(clip);

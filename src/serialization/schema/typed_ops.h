@@ -16,9 +16,9 @@
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
-
-#include <cassert>
 import std.compat;
+import deluge.base.contract;
+using namespace deluge::site::literals;
 
 namespace deluge::serialization::schema {
 namespace detail {
@@ -104,7 +104,8 @@ template <auto Write, auto Read>
 		        .write =
 		            [](const void* member, const ScalarRule& rule, Writer& out, const WalkContext& context) {
 			            const Context* caller = context.caller<Context>();
-			            assert(caller != nullptr && "a codec that takes a caller context is written through one");
+			            deluge::contract::audit(caller != nullptr,
+						                        "a codec that takes a caller context is written through one"_f);
 			            if (caller == nullptr) {
 				            out.null();
 				            return;
@@ -253,7 +254,7 @@ template <auto HasState, auto Write, auto Read, auto Ready = nullptr>
 	        .write =
 	            [](const void* member, Writer& out, const WalkContext& context) {
 		            const Context* caller = context.caller<Context>();
-		            assert(caller != nullptr && "a plugin node is written through its caller context");
+		            deluge::contract::audit(caller != nullptr, "a plugin node is written through its caller context"_f);
 		            if (caller == nullptr) {
 			            out.null();
 			            return;

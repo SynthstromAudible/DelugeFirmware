@@ -68,9 +68,9 @@ NM = (
 # src/deluge/memory/memory_report.h's kStackPaint.
 STACK_PAINT = 0x57ACC0DE
 
-# Text the device writes outside a site or a Rust log record when it stops: a freeze, a stack collision, a fault.
+# Text the device writes outside a site or a Rust log record when it stops: a stack collision, a fault.
 FATAL = re.compile(
-    r"panicked at|FREEZE|freezeWithError|COLLISION|HardFault|data abort|prefetch abort|undefined instr",
+    r"panicked at|COLLISION|HardFault|data abort|prefetch abort|undefined instr",
     re.IGNORECASE,
 )
 SD_STATES = ("sd: boot_init", "sd: init failed", "sd: card ready")
@@ -115,7 +115,7 @@ def analyse(events: list[dict]) -> dict:
         name = deluge_events.event_name(event)
         level = event.get("level")
         if (
-            name == "panic"
+            name in ("panic", "CONTRACT")
             or level == "error"
             or (kind == "text" and FATAL.search(text))
         ):
@@ -264,7 +264,7 @@ def check(args: argparse.Namespace, lo: int, hi: int) -> int:
         sys.executable, str(REPO / "tools" / "deluge_jlink.py"), str(args.elf),
         "--select", f"IP={rig.probe_address(args.host)}",
         "--timeout", str(args.window), "--json", "--quiet",
-        "--fail-on-event", "panic",
+        "--fail-on-event", "panic", "--fail-on-event", "CONTRACT",
         "--paint", paint_arg(lo, hi),
     ]  # fmt: skip
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)

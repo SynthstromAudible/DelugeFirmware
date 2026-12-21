@@ -1,9 +1,10 @@
 module;
 
-#include "base/panic.h"
-
 module deluge.music.core;
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::music {
 
@@ -21,8 +22,7 @@ std::optional<uint8_t> PitchClassSet::nth(uint8_t index) const {
 uint8_t PitchClassSet::at(uint8_t index) const {
 	const std::optional<uint8_t> pc = nth(index);
 	if (!pc) {
-		FREEZE_WITH_ERROR("PC02");
-		return 0;
+		deluge::contract::fail("PC02"_f);
 	}
 	return *pc;
 }

@@ -16,7 +16,6 @@
  */
 
 #include "storage/audio/audio_file_manager.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "dsp/float/wavetable/table.h"
 #include "libdeluge/channel.h"
@@ -28,6 +27,9 @@
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #include "runtime/app_loop.h"
@@ -106,9 +108,8 @@ void AudioFileManager::adoptAudioFileObject(AudioFile* audioFile) {
 	void* p = (mgr != nullptr) ? deluge_resource_adopt(mgr, audioFile, audioFile->allocatedSize(),
 	                                                   DELUGE_RESOURCE_COST_OBJECT, nullptr, audioFileEvict)
 	                           : nullptr;
-	if (p == nullptr) {
-		FREEZE_WITH_ERROR("RAF1"); // resource chunk table exhausted adopting an AudioFile object
-	}
+	// resource chunk table exhausted adopting an AudioFile object
+	deluge::contract::check(p != nullptr, "RAF1"_f);
 	// Record the slot handle so the object's reason count (leaseCount / isProjectReferenced) is O(1).
 	audioFile->resourceSlot = deluge_resource_slot_of(mgr, p);
 }
@@ -512,7 +513,7 @@ void AudioFileManager::deleteUnusedAudioFileFromMemoryIndexUnknown(AudioFile& au
 	int32_t i = audioFiles.searchForExactObject(&audioFile);
 	if (i < 0) {
 #if ALPHA_OR_BETA_VERSION
-		FREEZE_WITH_ERROR("E401"); // Leo got. And me! But now I've solved.
+		deluge::contract::fail("E401"_f);
 #endif
 	}
 	else {

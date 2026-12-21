@@ -1,7 +1,7 @@
 # Specs for src/deluge/model/instrument/slice_core.cpp: the slicer's audition through the real SliceCore, in the world
 # mock_slicer_env.cpp builds for it, so no other spec shares this binary. DEFINITIONS: libstdc++'s parallel backend
 # (oneTBB) pulls in <immintrin.h>, which collides with SIMDe's NEON names; the firmware has no TBB, so the serial
-# backend. mock_storage.cpp supplies the freezeWithError (it aborts, so a freeze fails the spec) and
+# backend. mock_storage.cpp supplies the
 # deluge::memory::dealloc that slice_core.cpp reaches; it constructs the global XML/JSON deserializers, hence
 # file_reader, the deserializers, io/file, their channel, file-io and firmware-version stand-ins, and
 # deluge_serialization. model_hooks_for_tests.cpp gives the lanes the record holds their model memory. The range Edit the audition makes reads the record through the instrument's state access.

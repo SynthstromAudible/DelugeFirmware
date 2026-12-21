@@ -32,8 +32,8 @@ next block, and the memory is freed by the first reclaim after that once two blo
 after its settle blocks, and a leg whose objects are still waiting at that point fails. Required: every leg
 destroyedWithLiveVoices=0, SL-OPPORTUNISTIC pending=1, SL-BURST violations=0 pending=0 and SL-RECLAIM pending=0. The run
 also fails when a leg's fixture could not be built or never sounded, a line is missing, or a deletion ends the process:
-a firmware freeze (E321 from Kit::removeDrum on a drum still in drumsWithRenderingActive; FREEZE_WITH_ERROR aborts on
-the host BSP) or a std::terminate, during the deletion or the deferred destruction in the settle. A leg that does still
+a contract violation (E321 from Kit::removeDrum on a drum still in drumsWithRenderingActive, which aborts on the
+host) or a std::terminate, during the deletion or the deferred destruction in the settle. A leg that does still
 prints its count first, marked aborted=1 with the step it died in, and the run's SL-RESULT.
 
 Gate sound-lifetime:

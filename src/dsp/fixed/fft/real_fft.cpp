@@ -50,19 +50,22 @@
 #include "dsp/fixed/fft/twiddles.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 namespace deluge::dsp::fixed::fft {
 
 RealFft::RealFft(const Twiddles& twiddles, std::span<Complex> scratch) : twiddles_{twiddles}, scratch_{scratch} {
-	assert(scratch.size() >= std::size_t{1} << twiddles.magnitude);
+	// Under the switch, not only inside audit: evaluated, the shift lets the compiler assume a magnitude below 32.
+	if constexpr (deluge::contract::kAudit) {
+		deluge::contract::audit(scratch.size() >= std::size_t{1} << twiddles.magnitude);
+	}
 }
 
 void RealFft::forward(std::span<const int32_t> in, std::span<Complex> out) const {
 	const int32_t ncfft = twiddles_.complex_length();
-	assert(twiddles_.magnitude >= kMinForwardMagnitude);
-	assert(in.size() >= static_cast<std::size_t>(2 * ncfft));
-	assert(out.size() >= static_cast<std::size_t>(ncfft + 1));
+	deluge::contract::audit(twiddles_.magnitude >= kMinForwardMagnitude);
+	deluge::contract::audit(in.size() >= static_cast<std::size_t>(2 * ncfft));
+	deluge::contract::audit(out.size() >= static_cast<std::size_t>(ncfft + 1));
 	// The kernels read the samples as (r, i) words through int32_t pointers; the Complex view only carries the address.
 	const auto* samples = reinterpret_cast<const Complex*>(in.data());
 
@@ -87,9 +90,9 @@ void RealFft::forward(std::span<const int32_t> in, std::span<Complex> out) const
 
 void RealFft::inverse(std::span<const Complex> in, std::span<int32_t> out) const {
 	const int32_t ncfft = twiddles_.complex_length();
-	assert(twiddles_.magnitude >= kMinMagnitude);
-	assert(in.size() >= static_cast<std::size_t>(ncfft + 1));
-	assert(out.size() >= static_cast<std::size_t>(2 * ncfft));
+	deluge::contract::audit(twiddles_.magnitude >= kMinMagnitude);
+	deluge::contract::audit(in.size() >= static_cast<std::size_t>(ncfft + 1));
+	deluge::contract::audit(out.size() >= static_cast<std::size_t>(2 * ncfft));
 	Complex* split = scratch_.data();
 	Complex* buffer = scratch_.data() + ncfft;
 	// As in forward: the larger transforms store (r, i) words through int32_t pointers.

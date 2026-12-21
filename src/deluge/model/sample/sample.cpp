@@ -16,7 +16,6 @@
  */
 
 #include "model/sample/sample.h"
-#include "base/panic.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -44,6 +43,9 @@
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 #include "deluge_storage_resource.h" // resource manager: a Sample is an Asset, its SAMPLE clusters the Chunks
 #include "synth/sources/sample/perc_fill.h"
@@ -76,9 +78,7 @@ size_t liveRecorderClusterCount(const Sample& sample) {
 
 #if SAMPLE_DO_LOCKS
 #define LOCK_ENTRY                                                                                                     \
-	if (lock) {                                                                                                        \
-		FREEZE_WITH_ERROR("i024");                                                                                     \
-	}                                                                                                                  \
+	deluge::contract::check(!lock, "i024"_f);                                                                          \
 	lock = true;
 #define LOCK_EXIT lock = false;
 #else
@@ -399,8 +399,9 @@ deluge::synth::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t e
 	deluge::synth::PercFill fill;
 	// A fill touches at most two perc chunks; a third would go unleased
 	auto touch = [&fill](deluge::synth::PercChunk chunk) {
-		if (!fill.touch(chunk) && ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("PCF3");
+		const bool leased = fill.touch(chunk);
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(leased, "PCF3"_f);
 		}
 	};
 
@@ -452,9 +453,8 @@ deluge::synth::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t e
 			                                       reinterpret_cast<void*>(static_cast<intptr_t>(reversed)),
 			                                       DELUGE_RESOURCE_COST_CPU_PERC, DELUGE_RESOURCE_BACKING_SLAB)
 			        : DELUGE_RESOURCE_NO_ASSET;
-			if (percCacheAssetId[reversed] == DELUGE_RESOURCE_NO_ASSET) {
-				FREEZE_WITH_ERROR("RPC1"); // resource asset table exhausted (raise kAssetCap)
-			}
+			// resource asset table exhausted (raise kAssetCap)
+			deluge::contract::check(percCacheAssetId[reversed] != DELUGE_RESOURCE_NO_ASSET, "RPC1"_f);
 			deluge_resource_set_construct(mgr, percCacheAssetId[reversed], percCacheConstruct);
 			deluge_resource_set_self_protect(mgr, percCacheAssetId[reversed], true);
 			// per-cluster independent (percCacheClusterStolen trims one slot) → NOT evict_tail_first
@@ -532,10 +532,7 @@ doReturnNoError:
 			if (percCacheDoneWithClusters) {
 				percClusterIndexStart =
 				    (uint32_t)startPosSamples >> (Cluster::size_magnitude + kPercBufferReductionMagnitude);
-				if (percClusterIndexStart >= numPercCacheClusters) {
-					FREEZE_WITH_ERROR("E138");
-					goto doReturnNoError; // Indexing percCacheClusters would be out of bounds
-				}
+				deluge::contract::check(percClusterIndexStart < numPercCacheClusters, "E138"_f);
 				ComputedChunk* clusterHere = percCacheClusters[reversed][percClusterIndexStart];
 #if ALPHA_OR_BETA_VERSION
 				if (!clusterHere) {
@@ -544,7 +541,7 @@ doReturnNoError:
 					if (startPosSamples & ((1 << (Cluster::size_magnitude + kPercBufferReductionMagnitude)) - 1)) {
 						// If Cluster has been stolen, the zones should have been updated, so we shouldn't be here
 						D_PRINTLN("startPosSamples: %d", startPosSamples);
-						FREEZE_WITH_ERROR("E139");
+						deluge::contract::fail("E139"_f);
 					}
 				}
 #endif
@@ -568,12 +565,12 @@ doReturnNoError:
 					                              >> (Cluster::size_magnitude + kPercBufferReductionMagnitude);
 					if (percClusterIndexEnd != percClusterIndexStart) {
 						if (percClusterIndexEnd >= numPercCacheClusters) {
-							FREEZE_WITH_ERROR("E140");
+							deluge::contract::fail("E140"_f);
 						}
 						else if (!percCacheClusters[reversed][percClusterIndexEnd]) {
 							// If Cluster has been stolen, the zones should have been updated, so we shouldn't be here
 #if ALPHA_OR_BETA_VERSION
-							FREEZE_WITH_ERROR("E141");
+							deluge::contract::fail("E141"_f);
 #endif
 						}
 						else {
@@ -684,10 +681,7 @@ doLoading:
 		int32_t percPixelCount;
 		if (percCacheDoneWithClusters) {
 			int32_t percClusterIndex = startPosSamples >> (Cluster::size_magnitude + kPercBufferReductionMagnitude);
-			if (percClusterIndex >= numPercCacheClusters) {
-				FREEZE_WITH_ERROR("E136");
-				goto getOut; // Writing to percCacheClusters would be out of bounds
-			}
+			deluge::contract::check(percClusterIndex < numPercCacheClusters, "E136"_f);
 			if (!percCacheClusters[reversed][percClusterIndex]) {
 				// D_PRINTLN("allocating perc cache Cluster!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
 				//  We tell it not to steal any other per cache Cluster from this Sample - not because those Clusters
@@ -861,7 +855,7 @@ Sample::perc_at(int32_t pixellatedPos, deluge::dsp::fixed::sample_read::Directio
 		int32_t ourCluster = pixellatedPos >> Cluster::size_magnitude;
 		if (!percCacheClusters[reversed][ourCluster]) {
 #if ALPHA_OR_BETA_VERSION
-			FREEZE_WITH_ERROR("E142");
+			deluge::contract::fail("E142"_f);
 #endif
 			return std::nullopt; // Caller treats this as "no perc cache here"
 		}
@@ -909,30 +903,18 @@ void Sample::percCacheClusterStolen(ComputedChunk* cluster) {
 	int32_t comparison = reversed ? GREATER_OR_EQUAL : LESS;
 
 #if ALPHA_OR_BETA_VERSION
-	if (cluster->type != Cluster::Type::PERC_CACHE_FORWARDS && cluster->type != Cluster::Type::PERC_CACHE_REVERSED) {
-		FREEZE_WITH_ERROR("E149");
-	}
+	deluge::contract::check(
+	    !(cluster->type != Cluster::Type::PERC_CACHE_FORWARDS && cluster->type != Cluster::Type::PERC_CACHE_REVERSED),
+	    "E149"_f);
 #endif
 	// No slot can point to this Cluster in either of these cases, so there's nothing for us to forget
-	if (!percCacheClusters[reversed]) {
-		FREEZE_WITH_ERROR("E134");
-		LOCK_EXIT
-		return;
-	}
-	if (cluster->cluster_index >= numPercCacheClusters) {
-		FREEZE_WITH_ERROR("E135");
-		LOCK_EXIT
-		return;
-	}
+	deluge::contract::check(percCacheClusters[reversed], "E134"_f);
+	deluge::contract::check(cluster->cluster_index < numPercCacheClusters, "E135"_f);
 	ComputedChunk* clusterInSlot = percCacheClusters[reversed][cluster->cluster_index];
 #if ALPHA_OR_BETA_VERSION
-	if (!clusterInSlot) {
-		FREEZE_WITH_ERROR("i034"); // Trying to track down Steven G's E133 (Feb 2021).
-	}
+	deluge::contract::check(clusterInSlot, "i034"_f);
 #endif
-	if (clusterInSlot && deluge::cluster::lease_count(clusterInSlot->resource_slot)) {
-		FREEZE_WITH_ERROR("i035"); // Trying to track down Steven G's E133 (Feb 2021).
-	}
+	deluge::contract::check(!(clusterInSlot && deluge::cluster::lease_count(clusterInSlot->resource_slot)), "i035"_f);
 
 	percCacheClusters[reversed][cluster->cluster_index] = nullptr;
 

@@ -19,6 +19,9 @@
 #include "synth/modulation/param_plane.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::bench {
 
@@ -88,9 +91,8 @@ void build(MatrixRig& r) {
 			 w.unipolar ? deluge::synth::CablePolarity::Unipolar : deluge::synth::CablePolarity::Bipolar});
 	}
 	r.cables.setupPatching(r.cables_summary, usable);
-	if (r.cables.numUsablePatchCables != mm::kCables.size()) {
-		FREEZE_WITH_ERROR("MMB1"); // the workload's cables must all route
-	}
+	// the workload's cables must all route
+	deluge::contract::check(r.cables.numUsablePatchCables == mm::kCables.size(), "MMB1"_f);
 	for (const mm::WorkloadCable& w : mm::kCables) {
 		deluge::synth::CableTarget target;
 		if (w.range_of >= 0) {

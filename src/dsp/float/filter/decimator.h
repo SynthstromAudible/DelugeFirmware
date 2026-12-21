@@ -18,8 +18,8 @@
 #pragma once
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
+import deluge.base.contract;
 
 /// @file
 /// @brief fp::Decimator: MI's 2× and 4× decimation, a helper over V that a kernel keeps in its State.
@@ -53,7 +53,7 @@ struct Decimator {
 	/// @brief Adds the oversampled value @p x, the @p j-th of the R that make one output.
 	[[gnu::always_inline]] void accumulate(std::size_t j, V x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		assert(j < R);
+		deluge::contract::audit(j < R);
 		if constexpr (M == DecimatorMode::FIR) {
 			head = head + (x * V{kFir[3 - j]});
 			tail = tail + (x * V{kFir[j]});

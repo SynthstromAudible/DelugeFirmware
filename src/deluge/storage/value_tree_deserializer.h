@@ -18,11 +18,13 @@
 #pragma once
 
 #include "base/error.h"
-#include "base/panic.h"
 #include "serialization/value.h"
 #include "storage/deserializer.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::storage {
 
@@ -204,9 +206,7 @@ private:
 /// @return The tree reader behind @p reader.
 inline ValueTreeDeserializer& treeReaderOf(Deserializer& reader) {
 	ValueTreeDeserializer* tree = reader.asTreeReader();
-	if (tree == nullptr) {
-		FREEZE_WITH_ERROR("TRE1");
-	}
+	deluge::contract::check(tree != nullptr, "TRE1"_f);
 	return *tree;
 }
 

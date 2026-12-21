@@ -19,7 +19,6 @@
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -58,6 +57,9 @@
 #include "util/outcome.h"
 #include "util/string.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace params = deluge::modulation::params;
 
@@ -390,9 +392,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		deluge::edits::settingFor(*firstDrum, "osc1/reversed", deluge::serialization::Value::make_integer(0));
 		firstDrum->sourceResources[0].invertReversed = false;
 
-		if (!firstRange->sampleHolder.audioFile) {
-			FREEZE_WITH_ERROR("i032"); // Trying to narrow down E368 that Kevin F got
-		}
+		deluge::contract::check(firstRange->sampleHolder.audioFile, "i032"_f);
 
 		// The Edit claims the clusters of a zone it moves; a zone already in place is claimed here. Slice 1 plays its
 		// own region, so the file's loop points the first range holds go (main #5401).

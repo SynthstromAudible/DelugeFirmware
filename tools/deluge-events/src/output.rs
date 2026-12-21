@@ -2,18 +2,34 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
+use std::path::PathBuf;
 
 use deluge_base_events::stream::{DeviceSite, Event};
-use deluge_base_events::{LEVEL_NAMES, event_name, json_string, render_json, render_text};
+use deluge_base_events::{
+    KIND_CONTRACT, LEVEL_NAMES, event_name, json_string, render_json, render_text,
+};
 
 use crate::elf::Elf;
+use crate::symbolize::{self, Frame};
 
-/// What an event is read against: the ELF's records, their locations, and the ELF for Rust file names.
+/// What an event is read against: the ELF's records, their locations, the ELF for Rust file names, and its path for
+/// symbolizing a backtrace.
 #[derive(Default)]
 pub struct Context {
     pub sites: BTreeMap<u64, DeviceSite>,
     pub locations: HashMap<u32, (String, u32)>,
     pub elf: Option<Elf>,
+    pub elf_path: Option<PathBuf>,
+}
+
+/// A backtrace's PC as the address to symbolize: a return address is past its call, so the call is the byte before;
+/// a scan's first PC is the fault's own.
+fn call_of(pc: u32, index: usize, scanned: bool) -> u32 {
+    if scanned && index == 0 {
+        pc
+    } else {
+        pc.saturating_sub(1)
+    }
 }
 
 fn level_upper(level: u8) -> String {
@@ -29,6 +45,50 @@ fn level_name(level: u8) -> &'static str {
 }
 
 impl Context {
+    /// Each of @p pcs's frames, innermost first; empty where the ELF does not say.
+    fn backtrace_frames(&self, pcs: &[u32], scanned: bool) -> Vec<Vec<Frame>> {
+        let calls: Vec<u32> = pcs
+            .iter()
+            .enumerate()
+            .map(|(i, &pc)| call_of(pc, i, scanned))
+            .collect();
+        let mut found = self
+            .elf_path
+            .as_deref()
+            .map_or_else(HashMap::new, |elf| symbolize::frames(elf, &calls));
+        calls
+            .iter()
+            .map(|c| found.remove(c).unwrap_or_default())
+            .collect()
+    }
+
+    /// A backtrace as text: a header line, then a line per PC and one per function inlined at it.
+    fn backtrace_text(&self, seconds: f64, scanned: bool, truncated: bool, pcs: &[u32]) -> String {
+        let mut text = format!(
+            "{seconds:.6} BACKTRACE ({}{})",
+            if scanned {
+                "probable frames, a stack scan"
+            } else {
+                "unwound"
+            },
+            if truncated { ", truncated" } else { "" }
+        );
+        for (i, (pc, frames)) in pcs
+            .iter()
+            .zip(self.backtrace_frames(pcs, scanned))
+            .enumerate()
+        {
+            let _ = write!(text, "\n  #{i} {pc:#010x}");
+            for (j, f) in frames.iter().enumerate() {
+                if j > 0 {
+                    text.push_str("\n     (inlined into)");
+                }
+                let _ = write!(text, " {} {}:{}", f.function, f.file, f.line);
+            }
+        }
+        text
+    }
+
     fn rust_file(&self, file: u32, len: u16) -> Option<String> {
         let bytes = self.elf.as_ref()?.read(file, usize::from(len))?;
         Some(String::from_utf8_lossy(bytes).into_owned())
@@ -46,14 +106,24 @@ impl Context {
                 ..
             } => format!("{:<5} [{target}] {message}", level_upper(*level)),
             Event::Panic { message, .. } => format!("PANIC: {message}"),
+            Event::Backtrace {
+                scanned,
+                truncated,
+                pcs,
+                ..
+            } => self.backtrace_text(seconds, *scanned, *truncated, pcs),
             Event::Log { id, args, .. } => match self.sites.get(id) {
                 Some(s) => {
-                    let mut line = format!(
-                        "{seconds:.6} {:<5} [{}] {}",
-                        level_upper(s.level),
-                        s.channel,
-                        render_text(&s.site(), args)
-                    );
+                    let mut line = if s.kind == KIND_CONTRACT {
+                        format!("{seconds:.6} CONTRACT {}", render_text(&s.site(), args))
+                    } else {
+                        format!(
+                            "{seconds:.6} {:<5} [{}] {}",
+                            level_upper(s.level),
+                            s.channel,
+                            render_text(&s.site(), args)
+                        )
+                    };
                     if let Some((file, l)) = self.locations.get(&s.at) {
                         let _ = write!(line, " ({file}:{l})");
                     }
@@ -86,7 +156,12 @@ impl Context {
         match event {
             Event::Log { id, args, .. } => match self.sites.get(id) {
                 Some(s) => {
-                    let _ = write!(o, ",\"kind\":\"log\",\"site\":{id}");
+                    let kind = if s.kind == KIND_CONTRACT {
+                        "contract"
+                    } else {
+                        "log"
+                    };
+                    let _ = write!(o, ",\"kind\":\"{kind}\",\"site\":{id}");
                     if let Some((file, line)) = self.locations.get(&s.at) {
                         key_str(&mut o, "file", file);
                         let _ = write!(o, ",\"line\":{line}");
@@ -128,6 +203,46 @@ impl Context {
             Event::Panic { message, .. } => {
                 o.push_str(",\"kind\":\"panic\"");
                 key_str(&mut o, "text", message);
+            }
+            Event::Backtrace {
+                scanned,
+                truncated,
+                pcs,
+                ..
+            } => {
+                let _ = write!(
+                    o,
+                    ",\"kind\":\"backtrace\",\"event\":\"BACKTRACE\",\"scanned\":{scanned},\"truncated\":{truncated},\"frames\":["
+                );
+                for (i, (pc, frames)) in pcs
+                    .iter()
+                    .zip(self.backtrace_frames(pcs, *scanned))
+                    .enumerate()
+                {
+                    if i > 0 {
+                        o.push(',');
+                    }
+                    let _ = write!(o, "{{\"pc\":{pc}");
+                    // The innermost frame is the one the PC is in; the rest are the functions it is inlined into.
+                    if let Some((first, outer)) = frames.split_first() {
+                        key_str(&mut o, "function", &first.function);
+                        key_str(&mut o, "file", &first.file);
+                        let _ = write!(o, ",\"line\":{},\"inlined_into\":[", first.line);
+                        for (j, f) in outer.iter().enumerate() {
+                            if j > 0 {
+                                o.push(',');
+                            }
+                            o.push_str("{\"function\":");
+                            json_string(&mut o, &f.function);
+                            o.push_str(",\"file\":");
+                            json_string(&mut o, &f.file);
+                            let _ = write!(o, ",\"line\":{}}}", f.line);
+                        }
+                        o.push(']');
+                    }
+                    o.push('}');
+                }
+                o.push(']');
             }
             Event::Drop { count, .. } => {
                 let _ = write!(o, ",\"kind\":\"drop\",\"count\":{count}");
@@ -258,6 +373,82 @@ mod tests {
             c.json(&e, 1.5),
             "{\"t\":1.500000,\"kind\":\"log\",\"site\":16,\"file\":\"src/a.cpp\",\"line\":12,\"channel\":\"audio\",\"level\":\"info\",\"text\":\"n=5\",\"fields\":{\"n\":5},\"display\":\"1.500000 INFO  [audio] n=5 (src/a.cpp:12)\"}"
         );
+    }
+
+    /// A function of this test binary, for the symbolizer to find.
+    #[unsafe(no_mangle)]
+    #[inline(never)]
+    extern "C" fn deluge_events_backtrace_probe() -> u32 {
+        std::hint::black_box(7)
+    }
+
+    /// The probe's address in this binary's ELF, from llvm-nm.
+    fn probe_address() -> u32 {
+        let _ = deluge_events_backtrace_probe();
+        let nm = std::env::var_os("DELUGE_LLVM_ROOT")
+            .map(|root| std::path::PathBuf::from(root).join("bin/llvm-nm"))
+            .filter(|p| p.exists())
+            .unwrap_or_else(|| "llvm-nm".into());
+        let out = std::process::Command::new(nm)
+            .arg(std::env::current_exe().unwrap())
+            .output()
+            .expect("llvm-nm runs");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text
+            .lines()
+            .find(|l| l.ends_with(" deluge_events_backtrace_probe"))
+            .expect("the probe is in the symbol table");
+        u32::from_str_radix(line.split(' ').next().unwrap(), 16).unwrap()
+    }
+
+    #[test]
+    fn a_backtrace_names_each_pcs_function_and_line() {
+        let at = probe_address();
+        let c = Context {
+            elf_path: Some(std::env::current_exe().unwrap()),
+            ..Context::default()
+        };
+        // A return address two bytes into the probe: its call is the byte before, still in the probe.
+        let e = Event::Backtrace {
+            ticks: 0,
+            scanned: false,
+            truncated: true,
+            pcs: vec![at + 2, 0xffff_fff0],
+        };
+        let text = c.text(&e, 1.0, false).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines[0], "1.000000 BACKTRACE (unwound, truncated)");
+        assert!(
+            lines[1].starts_with(&format!("  #0 {:#010x} ", at + 2)),
+            "{text}"
+        );
+        // The PC's own function or, where something is inlined at it, the last line of its frame.
+        let probe = lines[1..lines.len() - 1]
+            .iter()
+            .find(|l| l.contains(" deluge_events_backtrace_probe "))
+            .unwrap_or_else(|| panic!("{text}"));
+        assert!(probe.contains("output.rs:"), "{text}");
+        assert_eq!(lines.last(), Some(&"  #1 0xfffffff0"));
+        let json = c.json(&e, 1.0);
+        assert!(
+            json.contains(
+                r#""kind":"backtrace","event":"BACKTRACE","scanned":false,"truncated":true"#
+            ),
+            "{json}"
+        );
+        assert!(
+            json.contains(r#""function":"deluge_events_backtrace_probe","file":""#),
+            "{json}"
+        );
+        assert!(json.contains(r#""inlined_into":["#), "{json}");
+        assert!(json.contains(r#"{"pc":4294967280}]"#), "{json}");
+    }
+
+    #[test]
+    fn a_scans_first_pc_is_the_faults_own() {
+        assert_eq!(call_of(0x100, 0, true), 0x100);
+        assert_eq!(call_of(0x100, 1, true), 0xff);
+        assert_eq!(call_of(0x100, 0, false), 0xff);
     }
 
     #[test]

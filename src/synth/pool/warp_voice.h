@@ -29,9 +29,9 @@
 #include "synth/pool/tone.h"
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.base.contract;
 
 /// @file
 /// @brief The warp engine's voice source as a pool stage: two warped oscillators, noise and ratio sines, mixed at the
@@ -390,7 +390,7 @@ private:
 				shared.noise = true;
 			}
 		}
-		assert(warp::modes_allowed(modes));
+		deluge::contract::audit(warp::modes_allowed(modes));
 		shared.dry[k] = detail::without_slots(modes);
 	}
 	for (std::size_t k = 0; k < 2; ++k) {

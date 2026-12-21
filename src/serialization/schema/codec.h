@@ -12,9 +12,9 @@
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
-
-#include <cassert>
 import std;
+import deluge.base.contract;
+using namespace deluge::site::literals;
 
 namespace deluge::serialization::schema {
 
@@ -48,7 +48,10 @@ template <typename R>
 /// @param out Where it is written: a tree, or a stream.
 template <typename R>
 void encode(Schema<R> schema, const R& record, Writer& out) {
-	assert(!needs_caller(*schema.desc) && "a schema that needs a caller context is encoded through one");
+	if constexpr (deluge::contract::kAudit) { // needs_caller is out of line: evaluated even when audit is off
+		deluge::contract::audit(!needs_caller(*schema.desc),
+		                        "a schema that needs a caller context is encoded through one"_f);
+	}
 	detail::encode_in(schema, record, out, WalkContext{});
 }
 
@@ -79,7 +82,10 @@ requires(!std::same_as<C, R>)
 /// @brief The tree of @p record, a schema that needs no caller context.
 template <typename R>
 [[nodiscard]] Value encode(Schema<R> schema, const R& record) {
-	assert(!needs_caller(*schema.desc) && "a schema that needs a caller context is encoded through one");
+	if constexpr (deluge::contract::kAudit) { // needs_caller is out of line: evaluated even when audit is off
+		deluge::contract::audit(!needs_caller(*schema.desc),
+		                        "a schema that needs a caller context is encoded through one"_f);
+	}
 	return detail::encode_tree(schema, record, WalkContext{});
 }
 

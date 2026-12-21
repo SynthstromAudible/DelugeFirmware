@@ -21,10 +21,10 @@
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.base.contract;
 
 /// @file
 /// @brief fp::Envelope: an envelope of timed segments along main's curves, written once over its value type so
@@ -764,7 +764,7 @@ private:
 	[[gnu::noinline]] static void load(const CoefficientsT<V>& c, StateT<V>& s, std::size_t l, f32 i) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const auto k = static_cast<std::size_t>(i);
-		assert(k < kMaxSegments);
+		deluge::contract::audit(k < kMaxSegments);
 		const Segment<V>& g = c.segments[k];
 		const f32 target = lane_of(g.target, l);
 		const f32 curve = lane_of(g.curve, l);

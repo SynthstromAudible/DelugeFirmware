@@ -763,8 +763,8 @@ bool soundLeg() {
 }
 
 /// Installed around a deletion and the blocks after it, for SIGABRT and SIGSEGV. Every way a deletion (or a render
-/// reading what it left dangling) can end the process arrives here: a firmware freeze (FREEZE_WITH_ERROR aborts on the
-/// host BSP), a std::terminate (via the handler above) and a fault. The leg still reports its counts, marked aborted=1
+/// reading what it left dangling) can end the process arrives here: a contract violation (which aborts on the
+/// host), a std::terminate (via the handler above) and a fault. The leg still reports its counts, marked aborted=1
 /// with the step it died in, and the run its result, before the process dies with the signal it was going to die with.
 /// @note Not async-signal-safe: snprintf and fflush may run here while the signal interrupted stdio or the allocator.
 ///       Accepted for a host-only diagnostic that is about to die anyway, as in sound_lifetime_scenario.cpp; the line

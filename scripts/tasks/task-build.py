@@ -209,7 +209,13 @@ def device_cxx_env(root: Path, config: str, runtimes: str) -> dict[str, str]:
         f"-Wl,--thinlto-cache-dir={root / 'target' / Path(RUST_TARGET).stem / 'thinlto-cache'}",
         "-Wl,--thinlto-cache-policy=cache_size_bytes=1g",
     ]
-    rustflags = ["-Clinker-plugin-lto", "-Clinker-flavor=gcc"]
+    # Unwind tables for every Rust function, core's included (it is built from source), though panics abort: a halt's
+    # backtrace unwinds through them (deluge_contract_emit_backtrace).
+    rustflags = [
+        "-Clinker-plugin-lto",
+        "-Clinker-flavor=gcc",
+        "-Cforce-unwind-tables=yes",
+    ]
     for arg in link_args:
         rustflags.append(f"-Clink-arg={arg}")
     rustflags += path_remap_flags(root)

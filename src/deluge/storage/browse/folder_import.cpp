@@ -18,7 +18,6 @@
 #include "storage/browse/folder_import.h"
 #include "base/error.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "memory/heaps.h"
 #include "model/edits/setting_edit.h"
@@ -66,6 +65,9 @@
 import std.compat;
 
 import deluge.music.core;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using deluge::model::SoundTarget;
 
@@ -723,9 +725,7 @@ bool FolderImport::finishMulti() {
 			for (int32_t s = 0; s < numSamplesLoaded; s++) {
 				Sample* thisSample = samples_[s];
 #if ALPHA_OR_BETA_VERSION
-				if (!thisSample->isProjectReferenced()) {
-					FREEZE_WITH_ERROR("E215"); // I put this here to try and catch an E004 Luc got
-				}
+				deluge::contract::check(thisSample->isProjectReferenced(), "E215"_f);
 #endif
 				thisSample->removeReason("E393"); // Remove that temporary reason we added above
 			}
@@ -832,9 +832,8 @@ skipOctaveCorrection:
 			range = (MultisampleRange*)request_.target.range;
 		}
 		else {
-			if (request_.target.source->ranges.currentElementSize() != sizeof(MultisampleRange)) {
-				FREEZE_WITH_ERROR("E431");
-			}
+			deluge::contract::check(request_.target.source->ranges.currentElementSize() == sizeof(MultisampleRange),
+			                        "E431"_f);
 			range = (MultisampleRange*)request_.target.source->ranges.insertMultiRange(
 			    rangeIndex); // We know it's gonna succeed
 		}
@@ -857,8 +856,8 @@ skipOctaveCorrection:
 			numWithResultingLoopEndPoints++;
 		}
 
-		if (ALPHA_OR_BETA_VERSION && !thisSample->isProjectReferenced()) {
-			FREEZE_WITH_ERROR("E216"); // I put this here to try and catch an E004 Luc got
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(thisSample->isProjectReferenced(), "E216"_f);
 		}
 		thisSample->removeReason("E394"); // Remove that temporary reason we added above
 
@@ -1038,9 +1037,7 @@ skipNameStuff:
 			        (thisSample->getLengthInMSec() < 2002) ? SampleRepeatMode::Once : SampleRepeatMode::Cut)));
 
 #if ALPHA_OR_BETA_VERSION
-			if (!thisSample->isProjectReferenced()) {
-				FREEZE_WITH_ERROR("E217"); // I put this here to try and catch an E004 Luc got
-			}
+			deluge::contract::check(thisSample->isProjectReferenced(), "E217"_f);
 #endif
 			thisSample->removeReason("E395");
 		}
@@ -1064,9 +1061,7 @@ void FolderImport::releaseSamples() {
 	// Remove reasons from any samples we loaded in just before
 	for (Sample* thisSample : samples_) {
 #if ALPHA_OR_BETA_VERSION
-		if (!thisSample->isProjectReferenced()) {
-			FREEZE_WITH_ERROR("E213"); // I put this here to try and catch an E004 Luc got
-		}
+		deluge::contract::check(thisSample->isProjectReferenced(), "E213"_f);
 #endif
 		thisSample->removeReason("E392"); // Remove that temporary reason we added
 	}

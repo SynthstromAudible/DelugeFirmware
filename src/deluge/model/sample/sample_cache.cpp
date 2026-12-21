@@ -16,7 +16,6 @@
  */
 
 #include "model/sample/sample_cache.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/debug/log.h"
@@ -25,6 +24,9 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 #include "deluge_storage_resource.h" // resource manager: cache clusters are a construct-only Asset
 
@@ -75,9 +77,8 @@ SampleCache::SampleCache(Sample* newSample, int32_t newNumClusters, int32_t newW
 	    (mgr != nullptr) ? deluge_resource_define_asset(mgr, this, nullptr /*materialize: never*/, sampleCacheEvict,
 		                                                nullptr, DELUGE_RESOURCE_COST_CPU, DELUGE_RESOURCE_BACKING_SLAB)
 		                 : DELUGE_RESOURCE_NO_ASSET;
-	if (resourceAssetId == DELUGE_RESOURCE_NO_ASSET) {
-		FREEZE_WITH_ERROR("RSC1"); // resource asset table exhausted (raise kAssetCap)
-	}
+	// resource asset table exhausted (raise kAssetCap)
+	deluge::contract::check(resourceAssetId != DELUGE_RESOURCE_NO_ASSET, "RSC1"_f);
 	deluge_resource_set_construct(mgr, resourceAssetId, sampleCacheConstruct);
 	deluge_resource_set_self_protect(mgr, resourceAssetId, true);
 	deluge_resource_set_evict_tail_first(mgr, resourceAssetId, true);
@@ -102,10 +103,10 @@ void SampleCache::clusterStolen(int32_t clusterIndex) {
 
 #if ALPHA_OR_BETA_VERSION
 	if (clusterIndex < 0) {
-		FREEZE_WITH_ERROR("E296");
+		deluge::contract::fail("E296"_f);
 	}
 	else if (clusterIndex >= numClusters) {
-		FREEZE_WITH_ERROR("E297");
+		deluge::contract::fail("E297"_f);
 	}
 #endif
 
@@ -124,17 +125,15 @@ void SampleCache::clusterStolen(int32_t clusterIndex) {
 
 #if ALPHA_OR_BETA_VERSION
 	if (writeBytePos < 0) {
-		FREEZE_WITH_ERROR("E298");
+		deluge::contract::fail("E298"_f);
 	}
 	else if (writeBytePos >= waveformLengthBytes) {
-		FREEZE_WITH_ERROR("E299");
+		deluge::contract::fail("E299"_f);
 	}
 
 	int32_t numExistentClusters = getNumExistentClusters(writeBytePos);
 
-	if (numExistentClusters != clusterIndex) {
-		FREEZE_WITH_ERROR("E295");
-	}
+	deluge::contract::check(numExistentClusters == clusterIndex, "E295"_f);
 #endif
 	clusters[clusterIndex] = nullptr; // No need to remove this first Cluster from a queue or anything - that's already
 	                                  // all done by the thing that's stealing it
@@ -159,9 +158,7 @@ void SampleCache::unlinkClusters(int32_t startAtIndex, bool beingDestructed) {
 	int32_t numExistentClusters = getNumExistentClusters(writeBytePos);
 	DelugeResource* mgr = GeneralMemoryAllocator::get().resourceManager();
 	for (int32_t i = startAtIndex; i < numExistentClusters; i++) {
-		if (!clusters[i]) {
-			FREEZE_WITH_ERROR("E167");
-		}
+		deluge::contract::check(clusters[i], "E167"_f);
 
 		// Owner-driven drop (truncation): destruct the object and drop the chunk directly
 		// (no on_evict — we're managing our own pointer here).
@@ -175,18 +172,12 @@ void SampleCache::unlinkClusters(int32_t startAtIndex, bool beingDestructed) {
 // You must be sure before calling this that newWriteBytePos is a multiple of (sample->numChannels * CACHE_BYTE_DEPTH)
 void SampleCache::setWriteBytePos(int32_t newWriteBytePos) {
 
-	if (newWriteBytePos < 0) {
-		FREEZE_WITH_ERROR("E300");
-	}
-	if (newWriteBytePos > waveformLengthBytes) {
-		FREEZE_WITH_ERROR("E301");
-	}
+	deluge::contract::check(newWriteBytePos >= 0, "E300"_f);
+	deluge::contract::check(newWriteBytePos <= waveformLengthBytes, "E301"_f);
 
 #if ALPHA_OR_BETA_VERSION
 	uint32_t bytesPerSample = sample->numChannels * kCacheByteDepth;
-	if (newWriteBytePos != (uint32_t)newWriteBytePos / bytesPerSample * bytesPerSample) {
-		FREEZE_WITH_ERROR("E302");
-	}
+	deluge::contract::check(newWriteBytePos == (uint32_t)newWriteBytePos / bytesPerSample * bytesPerSample, "E302"_f);
 #endif
 
 	// When setting it earlier, we may have to discard some Clusters.
@@ -197,8 +188,8 @@ void SampleCache::setWriteBytePos(int32_t newWriteBytePos) {
 
 	writeBytePos = newWriteBytePos;
 
-	if (ALPHA_OR_BETA_VERSION && getNumExistentClusters(writeBytePos) != newNumExistentClusters) {
-		FREEZE_WITH_ERROR("E294");
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		deluge::contract::check(getNumExistentClusters(writeBytePos) == newNumExistentClusters, "E294"_f);
 	}
 }
 
@@ -207,12 +198,8 @@ void SampleCache::setWriteBytePos(int32_t newWriteBytePos) {
 bool SampleCache::setupNewCluster(int32_t clusterIndex) {
 	// D_PRINTLN("writing cache to new Cluster");
 
-	if (clusterIndex >= numClusters) {
-		FREEZE_WITH_ERROR("E126");
-	}
-	if (clusterIndex > getNumExistentClusters(writeBytePos)) {
-		FREEZE_WITH_ERROR("E293");
-	}
+	deluge::contract::check(clusterIndex < numClusters, "E126"_f);
+	deluge::contract::check(clusterIndex <= getNumExistentClusters(writeBytePos), "E293"_f);
 
 	// Manager-owned: request constructs the Cluster (sampleCacheConstruct sets type/cache/index)
 	// + leases it; release immediately so it's resident-but-unleased (evictable from birth).
@@ -244,13 +231,9 @@ int32_t SampleCache::getNumExistentClusters(int32_t thisWriteBytePos) {
 	int32_t numExistentClusters = (thisWriteBytePos + Cluster::size - bytesPerSample) >> Cluster::size_magnitude;
 
 #if ALPHA_OR_BETA_VERSION
-	if (numExistentClusters < 0) {
-		FREEZE_WITH_ERROR("E303");
-	}
+	deluge::contract::check(numExistentClusters >= 0, "E303"_f);
 #endif
-	if (numExistentClusters > numClusters) {
-		FREEZE_WITH_ERROR("E304");
-	}
+	deluge::contract::check(numExistentClusters <= numClusters, "E304"_f);
 
 	return numExistentClusters;
 }

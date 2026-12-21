@@ -16,7 +16,6 @@
  */
 
 #include "model/clip/audio_clip.h"
-#include "base/panic.h"
 #include "board_layout.hpp"
 #include "clip.h"
 #include "definitions.h"
@@ -76,6 +75,9 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.dsp.core;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using deluge::ui::gfx::Color;
 
@@ -122,9 +124,7 @@ AudioClip::~AudioClip() {
 		}
 	}
 
-	if (recorder) {
-		FREEZE_WITH_ERROR("E278");
-	}
+	deluge::contract::check(!recorder, "E278"_f);
 
 	// Sirhc actually got this in a V3.0.5 RC! No idea how. Also Qui got around V3.1.3.
 	// I suspect that recorder is somehow still set when this Clip gets "deleted" by being kept for an undo. Somehow
@@ -361,7 +361,7 @@ ramError:
 	// above in all builds.
 	if (!newClip->paramManager.summaries[0].paramCollection) {
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E421"); // Trying to diversify Leo's E410
+			deluge::contract::fail("E421"_f);
 		}
 		newClip->~AudioClip();
 		delugeDealloc(clipMemory);
@@ -538,9 +538,8 @@ possiblyResetEnvelopeAndGetOut:
 void AudioClip::resumePlayback(ModelStackWithTimelineCounter* modelStack, bool mayMakeSound) {
 
 #if ALPHA_OR_BETA_VERSION
-	if (!playbackHandler.isEitherClockActive() || !modelStack->song->isClipActive(this)) {
-		FREEZE_WITH_ERROR("E430");
-	}
+	deluge::contract::check(!(!playbackHandler.isEitherClockActive() || !modelStack->song->isClipActive(this)),
+	                        "E430"_f);
 #endif
 
 	if (!sampleHolder.audioFile || ((Sample*)sampleHolder.audioFile)->unplayable) {
@@ -571,7 +570,7 @@ void AudioClip::resumePlayback(ModelStackWithTimelineCounter* modelStack, bool m
 	int32_t sequenceSyncStartedNumTicksAgo = currentInternalTickCount - sequenceSyncStartedAtTickTrivialValue;
 	if (sequenceSyncStartedNumTicksAgo < 0) { // Shouldn't happen
 		if (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("nofg"); // Ron got, Nov 2021. Wait no, he didn't have playback on!
+			deluge::contract::fail("nofg"_f);
 		}
 		sequenceSyncStartedNumTicksAgo = 0; // The show must go on
 	}
@@ -1144,24 +1143,18 @@ void AudioClip::getScrollAndZoomInSamples(int32_t xScroll, int32_t xZoom, int64_
 // Attack is DOM-owned: the accessor reads/writes docAudioClip_ directly (no engine copy).
 // Bound for the whole clip lifetime (ctor→dtor), so an unbound record here is a logic error, not a runtime state.
 int32_t AudioClip::attack() const {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4A");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4A"_f);
 	return docAudioClip_->attack;
 }
 void AudioClip::setAttack(int32_t value) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4A");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4A"_f);
 	docAudioClip_->attack = value;
 }
 
 // Voice priority is DOM-owned: the accessor reads/writes docAudioClip_ directly (no engine copy).
 // Bound for the whole clip lifetime (ctor→dtor), so an unbound record here is a logic error, not a runtime state.
 VoicePriority AudioClip::voicePriority() const {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4P");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4P"_f);
 	return docAudioClip_->voice_priority;
 }
 // Voice::priority_rating() puts the VoicePriority in the top two bits, with at least one active Voice counted below
@@ -1172,32 +1165,24 @@ int32_t AudioClip::getClusterPriority() const {
 }
 
 void AudioClip::setVoicePriority(VoicePriority value) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4P");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4P"_f);
 	docAudioClip_->voice_priority = value;
 }
 
 // SampleControls descriptor fields are DOM-owned with `sampleControls` kept as a derived render cache.
 // Each setter writes the authoritative record AND re-seeds the cache; render keeps reading the cache directly.
 void AudioClip::setInterpolationMode(InterpolationMode mode) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4S");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4S"_f);
 	docAudioClip_->interpolation_mode = mode;
 	sampleControls.interpolationMode = mode;
 }
 void AudioClip::setPitchAndSpeedIndependent(bool independent) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4S");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4S"_f);
 	docAudioClip_->pitch_and_speed_independent = independent;
 	sampleControls.pitchAndSpeedAreIndependent = independent;
 }
 void AudioClip::setReversed(bool reversed) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4S");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4S"_f);
 	docAudioClip_->reversed = reversed;
 	sampleControls.reversed = reversed;
 }
@@ -1212,44 +1197,32 @@ void AudioClip::claimFromPlaybackStart() {
 }
 
 void AudioClip::setSampleStartPos(uint64_t value) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4H");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
 	docAudioClip_->start_pos = value;
 	sampleHolder.startPos = value;
 }
 void AudioClip::setSampleEndPos(uint64_t value) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4H");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
 	docAudioClip_->end_pos = value;
 	sampleHolder.endPos = value;
 }
 void AudioClip::setSampleFilePath(const char* value) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4H");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
 	docAudioClip_->file_path = value;
 	sampleHolder.filePath = value;
 }
 void AudioClip::setSampleTranspose(int32_t value) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4H");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
 	docAudioClip_->transpose = value;
 	sampleHolder.transpose = value;
 }
 void AudioClip::setSampleCents(int32_t value) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4H");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
 	docAudioClip_->cents = value;
 	sampleHolder.cents = value;
 }
 void AudioClip::setOverdubsShouldCloneOutput(bool value) {
-	if (docAudioClip_ == nullptr) {
-		FREEZE_WITH_ERROR("AC4H");
-	}
+	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
 	docAudioClip_->overdubs_should_clone = value;
 	overdubsShouldCloneOutput = value;
 }

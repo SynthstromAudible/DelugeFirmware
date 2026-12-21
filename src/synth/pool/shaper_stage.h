@@ -26,10 +26,10 @@
 #include "synth/pool/stage.h"
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.base.contract;
 
 /// @file
 /// @brief ShaperStage: a voice's shaper slot as a pool stage, one of the Macro shaping kernels or none.
@@ -349,7 +349,7 @@ private:
 	static void render_columns(const Shared& shared, const BlockT<V>& block, StateT<V>& state, std::span<V> io) {
 		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
 		const std::size_t n = io.size();
-		assert(n <= kColumn);
+		deluge::contract::audit(n <= kColumn);
 		std::array<dsp::f32, kN * kColumn> columns; // every sample written before it is read
 		const auto column = [&](std::size_t l) { return columns.data() + (l * kColumn); };
 		std::size_t i = 0;

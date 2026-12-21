@@ -166,7 +166,7 @@ bool sample_can(const menu::MenuContext& ctx) {
 	// `SampleBrowser::opened` has no refusal of its own: it walks straight into
 	// `soundEditor.getCurrentAudioFileHolder()->filePath` (in `SampleBrowser::opened`). Declining to
 	// open is the survivable spelling of that dereference, exactly as `rename::Target::can` is for
-	// `RenameDrumUI`'s `FREEZE_WITH_ERROR`.
+	// `RenameDrumUI`'s freeze.
 	return sample_path(ctx).has_value();
 }
 

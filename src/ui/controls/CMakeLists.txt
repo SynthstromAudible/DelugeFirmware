@@ -7,7 +7,7 @@ add_library(deluge_ui_controls STATIC board.cpp knob_focus.cpp page.cpp pages.cp
 # Headers are included as "ui/controls/..."; the include root is src/, two levels up.
 target_include_directories(deluge_ui_controls PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../..)
 target_compile_features(deluge_ui_controls PUBLIC cxx_std_23)
-target_link_libraries(deluge_ui_controls PUBLIC deluge_project deluge_plugin)
+target_link_libraries(deluge_ui_controls PUBLIC deluge_project deluge_plugin deluge_base_contract)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_library.cmake)
 deluge_library_target(deluge_ui_controls)
 # The sources that import a module (through project/doc_note.h) are scanned, which takes them out of the unity build.

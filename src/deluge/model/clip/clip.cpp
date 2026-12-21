@@ -17,7 +17,6 @@
 
 #include "model/clip/clip.h"
 #include "base/notify/dirty_set.h"
-#include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -66,6 +65,9 @@
 #include "util/notify.h"
 #include "util/render_model_writes.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using namespace deluge;
 
@@ -179,9 +181,7 @@ Clip::~Clip() {
 		g_clipsDestroyedWhileReferenced.fetch_add(1, std::memory_order_relaxed);
 	}
 #if ALPHA_OR_BETA_VERSION
-	if (currentSong != nullptr && currentSong->getCurrentClip() == this) {
-		FREEZE_WITH_ERROR("E471");
-	}
+	deluge::contract::check(!(currentSong != nullptr && currentSong->getCurrentClip() == this), "E471"_f);
 #endif
 	// AudioEngine::retire() already took a deleted clip out of MIDI follow's held-note table; this covers the clips
 	// destroyed without a retire (discarded during creation, a song torn down whole).
@@ -679,7 +679,7 @@ Error Clip::undoDetachmentFromOutput(ModelStackWithTimelineCounter* modelStack) 
 
 	if (!success) {
 		if (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E245");
+			deluge::contract::fail("E245"_f);
 		}
 		return Error::BUG;
 	}
@@ -999,16 +999,12 @@ trimFoundParamManager:
 
 				Error error = paramManager.cloneParamCollectionsFrom(&otherClip->paramManager, false, true);
 
-				if (error != Error::NONE) {
-					FREEZE_WITH_ERROR("E050");
-					return error;
-				}
+				deluge::contract::check(error == Error::NONE, "E050"_f);
 			}
 			// Unless I've done something wrong, there *has* to be another Clip if the Output didn't have a backed-up
 			// ParamManager. But, just in case
 			else {
-				FREEZE_WITH_ERROR("E051");
-				return Error::UNSPECIFIED;
+				deluge::contract::fail("E051"_f);
 			}
 		}
 	}

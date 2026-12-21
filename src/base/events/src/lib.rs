@@ -16,10 +16,16 @@ pub use args::{ArgType, Value, decode_args};
 pub use format::{FormatError, Hint, Piece, parse};
 pub use render::{event_name, field, json_string, render_json, render_text};
 
+/// A log line's site kind (`DELUGE_EVENTS_KIND_LOG`).
+pub const KIND_LOG: u8 = 1;
+/// A contract check's site kind (`DELUGE_EVENTS_KIND_CONTRACT`): its frame is a violation, after which the device
+/// halts.
+pub const KIND_CONTRACT: u8 = 2;
+
 /// A call site's record: what its frames' argument bytes mean.
 #[derive(Clone, Copy, Debug)]
 pub struct Site<'a> {
-    /// The event kind (1: a log line).
+    /// The event kind: KIND_LOG or KIND_CONTRACT.
     pub kind: u8,
     /// The level, 0 (trace) to 4 (error).
     pub level: u8,

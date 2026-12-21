@@ -112,9 +112,12 @@ path = "ui"
 name = "base"
 root = "src/base"
 prefix = "base/"
-may_include = ["board_config.h", "deluge_base_events.h", "libdeluge/abi.h", "libdeluge/trace.h"]
+may_include = [
+    "board_config.h", "deluge_base_contract.h", "deluge_base_events.h", "libdeluge/abi.h", "libdeluge/audio_io.h",
+    "libdeluge/system.h", "libdeluge/tier.h", "libdeluge/trace.h",
+]
 # arm_acle.h: the fixed-point operations' DSP-extension intrinsics.
-system = ["arm_acle.h", "stdbool.h", "stddef.h", "stdint.h", "string.h"]
+system = ["arm_acle.h", "stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
 
 [[library]]
 name = "plugin-types"
@@ -151,7 +154,6 @@ prefix = "plugin/"
 clean = true
 may_include = [
     "serialization/",
-    "base/panic.h",
     # an integer type's limits as constants
     "base/int_limits.h",
 ]
@@ -203,7 +205,7 @@ clean = true
 may_include = [
     "plugin/",
     "serialization/",
-    "base/panic.h",
+    "base/contract/",
     # the engine's rate, which the chain's tail converts the compressor's release with
     "base/sample_rate.h",
     # the fixed-point types the effects' states and blocks hold
@@ -229,7 +231,6 @@ may_include = [
     "effects/",
     "host/chains/",
     "serialization/",
-    "base/panic.h",
     # the synth's words, which the instrument saves by name
     "synth/types/",
     "synth/modulation/patch_source.h",
@@ -282,7 +283,7 @@ root = "src/serialization"
 prefix = "serialization/"
 clean = true
 may_include = [
-    "base/panic.h",
+    "base/contract/",
 ]
 
 [[library]]
@@ -291,7 +292,7 @@ root = "src/music/core"
 prefix = "music/core/"
 clean = true
 may_include = [
-    "base/panic.h",
+    "base/contract/",
 ]
 
 [[library]]
@@ -362,7 +363,7 @@ may_include = [
     "plugin/sync_codec.h",
     "serialization/",
     "music/",
-    "base/panic.h",
+    "base/contract/",
     # the FPU division helpers: an iterance steps its cycle with no integer divide
     "base/divide.h",
     # an integer type's limits as constants
@@ -403,7 +404,7 @@ may_include = [
     "project/",
     "plugin/",
     "serialization/",
-    "base/panic.h",
+    "base/contract/",
 ]
 
 [[library]]
@@ -423,7 +424,7 @@ may_include = [
     "music/",
     # a waveform's columns and peaks, the Waveforms port's vocabulary (header-only)
     "ui/views/waveform/peaks.h",
-    "base/panic.h",
+    "base/contract/",
     # the moved-notes list `bind/ports/note_writes.h` answers with (header-only)
     "base/fixed_vector.h",
     "gui/l10n/setting_names.h",

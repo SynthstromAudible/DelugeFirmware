@@ -19,18 +19,6 @@ use crate::{boot, boot_mem, sys};
 #[global_allocator]
 static FS_ALLOCATOR: fs_alloc::DelugeGlobalAlloc = fs_alloc::DelugeGlobalAlloc::new();
 
-unsafe extern "C" {
-    /// Draws a fault's call chain on the pads and flushes it to the PIC (`io/debug/fault_pattern.h`).
-    /// `fault_type` is a `DelugeCpuFault` (`base/panic.h`).
-    fn deluge_fault_pattern_draw(fault_pc: u32, fault_type: u32, sys_lr: u32, sys_sp: u32);
-}
-
-/// `DELUGE_CPU_FAULT_RUST_PANIC`: the commit ID is drawn orange.
-const FAULT_RUST_PANIC: u32 = 0xD;
-
-/// Set by the first panic, so a panic raised while reporting one doesn't draw over it.
-static PANICKED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
-
 /// Set while a panic's message is written: a panic raised by writing it (a message whose formatting panics) is not
 /// written, or the handler would recurse until the stack ran out.
 static REPORTING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
@@ -49,18 +37,21 @@ fn panic(_info: &PanicInfo) -> ! {
     // dropped and counted.
     if !REPORTING.swap(true, core::sync::atomic::Ordering::Relaxed) {
         crate::trace::panic(_info);
+        // Then the call chain, unwound through the image's tables from here.
+        // SAFETY: walks this context's own stack and writes a frame; it allocates nothing.
+        unsafe { sys::deluge_contract_emit_backtrace() };
         REPORTING.store(false, core::sync::atomic::Ordering::Relaxed);
     }
-    // And on the pads, like a C++ freeze or a CPU fault, so a panic is legible with no probe
-    // attached. Drawn by polling, so it works from any context, the render's included.
-    if !PANICKED.swap(true, core::sync::atomic::Ordering::Relaxed) {
-        // SAFETY: the reporter only reads the stack within the board's declared stack bounds.
-        unsafe { deluge_fault_pattern_draw(0, FAULT_RUST_PANIC, lr, sp) };
-    }
-    // The spin stalls only the context that panicked, so a thread-mode panic leaves audio playing.
-    loop {
-        core::hint::spin_loop();
-    }
+    // Then the halt every violation takes: the app's hook fades the audio, draws the pad report (the commit orange, for
+    // the panic site) and shows the halt screen, and the core stops. A panic raised inside the hook halts at once.
+    let halt = sys::DelugeContractHalt {
+        site: sys::DELUGE_EVENTS_SITE_PANIC as u32,
+        lr,
+        sp,
+        context: crate::tier::current() as u8,
+    };
+    // SAFETY: `halt` lives across the call, which does not return.
+    unsafe { sys::deluge_contract_halt(&halt) }
 }
 
 static mut EXECUTOR: MaybeUninit<Executor> = MaybeUninit::uninit();

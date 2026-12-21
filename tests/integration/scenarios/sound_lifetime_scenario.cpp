@@ -301,8 +301,8 @@ bool setupLeg() {
 	std::abort();
 }
 
-/// Installed around a deletion as the SIGABRT handler. Both ways a deletion can end the process arrive here: a firmware
-/// freeze (FREEZE_WITH_ERROR, which on the host BSP aborts) and std::terminate (via the handler above). The leg still
+/// Installed around a deletion as the SIGABRT handler. Both ways a deletion can end the process arrive here: a contract
+/// violation (which aborts on the host) and std::terminate (via the handler above). The leg still
 /// reports its count and the run its result before the process dies with the abort it was going to die with. The
 /// count is taken in ~Sound's body, before its members -- the voices -- are destroyed, so it is already in.
 void reportAbortedDeletion(int /*signal*/) {

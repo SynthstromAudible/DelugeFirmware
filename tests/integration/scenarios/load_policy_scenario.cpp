@@ -312,7 +312,7 @@ bool checkSampleBuildAbandon() {
 	//  (a) A leak that keeps the chunk LEASED (e.g. abandon() forgets to release the reason at all):
 	//      the chunk is never evictable, so churn accumulates them forever and the table genuinely
 	//      fills. Caught by the crash loop below -- the next begin()'s adopt eventually hits
-	//      AudioFileManager::adoptAudioFileObject's FREEZE_WITH_ERROR("RAF1"): a hard, unmistakable
+	//      AudioFileManager::adoptAudioFileObject's contract check "RAF1": a hard, unmistakable
 	//      stop rather than a silent pass.
 	//  (b) A leak that drops the lease but never actually destroys the object (e.g. abandon() calls removeReason() but
 	//      not destroyAudioFileObject()): the chunk sits adopted but UNLEASED, so it stays evictable, and

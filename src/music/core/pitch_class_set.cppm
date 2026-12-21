@@ -1,11 +1,12 @@
 module;
 
-#include "base/panic.h"
-
 export module deluge.music.core:pitch_class_set;
 import std.compat;
 
 import :pitch;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 export namespace deluge::music {
 
@@ -47,7 +48,7 @@ public:
 	constexpr PitchClassSet() = default;
 
 	/// @brief The set of @p pitch_classes, each 0 to kSize - 1.
-	constexpr PitchClassSet(std::initializer_list<uint8_t> pitch_classes) noexcept {
+	constexpr PitchClassSet(std::initializer_list<uint8_t> pitch_classes) {
 		for (const uint8_t pc : pitch_classes) {
 			add(pc);
 		}
@@ -64,7 +65,7 @@ public:
 	[[nodiscard]] constexpr uint16_t bits() const { return bits_; }
 
 	/// @brief Adds class @p pc, which must be 0 to kSize - 1 (reduce a note with pitch_class() first).
-	constexpr void add(uint8_t pc) noexcept {
+	constexpr void add(uint8_t pc) {
 		check(pc);
 		bits_ = (bits_ | (1U << pc)) & kMask;
 	}
@@ -140,12 +141,8 @@ public:
 	[[nodiscard]] static constexpr Iterator end() { return Iterator{}; }
 
 private:
-	/// @brief Freezes on a class outside the octave: every caller passes a reduced class.
-	static constexpr void check(uint8_t pc) noexcept {
-		if (pc >= kSize) {
-			FREEZE_WITH_ERROR("PC01");
-		}
-	}
+	/// @brief A class outside the octave is a contract violation: every caller passes a reduced class.
+	static constexpr void check(uint8_t pc) { deluge::contract::check(pc < kSize, "PC01"_f); }
 
 	static constexpr uint16_t kMask = (1U << kSize) - 1; ///< the bits the classes use
 

@@ -32,10 +32,10 @@
 #include "dsp/float/wavetable/table.h"
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.base.contract;
 
 /// @file
 /// @brief fp::warp::Osc: one oscillator with two warp slots, rendered stage-major at 1× or 2×.
@@ -724,7 +724,7 @@ struct OscRender {
 		case Shape::WAVETABLE:
 			return read_wavetable(m, c, p, y);
 		case Shape::WAVETABLE_2D: // the rotated read goes through render_rotated, never here
-			assert(false);
+			deluge::contract::audit(false);
 			return V{0.f};
 		}
 		return V{0.f};
@@ -754,7 +754,7 @@ struct OscRender {
 			read_each<Shape::PULSE>(c, out, phase);
 			break;
 		case Shape::WAVETABLE_2D: // the rotated read goes through render_rotated, never here
-			assert(false);
+			deluge::contract::audit(false);
 			std::ranges::fill(out, V{0.f});
 			break;
 		case Shape::WAVETABLE: {
@@ -855,7 +855,7 @@ struct OscRender {
 	                              bool first, PositionRamp<V> ramp, const Inputs<V>& in) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		constexpr std::size_t kSpan = 64;
-		assert(out.size() <= 65536); // WrapEvent::index
+		deluge::contract::audit(out.size() <= 65536); // WrapEvent::index
 		const WavetableReader r = wavetable_reader(m, c);
 		const bool dry = !dry_phase.empty();
 		P& prev = k == 0 ? st.rot_prev : st.super_rot_prev[k - 1];
@@ -950,7 +950,7 @@ struct OscRender {
 		case Shape::WAVETABLE: // refused beside SUPER (modes_allowed)
 			[[fallthrough]];
 		case Shape::WAVETABLE_2D:
-			assert(false);
+			deluge::contract::audit(false);
 			break;
 		}
 	}
@@ -1017,7 +1017,7 @@ struct OscRender {
 			}
 		}
 		const bool blend = any(phasor_wet < V{1.f});
-		assert(!blend || dry_phase.size() == out.size());
+		deluge::contract::audit(!blend || dry_phase.size() == out.size());
 		const std::span<P> dry = blend ? dry_phase : std::span<P>{};
 		const std::size_t count = std::clamp<std::size_t>(m.super_count, 1, kSuperCopies);
 		for (std::size_t k = 0; k < count; ++k) {
@@ -1314,8 +1314,8 @@ struct OscRender {
 		const WavetableReader r = wavetable_reader(m, c);
 		const bool dry = any(phasor_wet < V{1.f});
 		const bool fused = m.feedback_slot >= 0;
-		assert(!dry || dry_phase.size() >= out.size());
-		assert(out.size() <= 65536); // WrapEvent::index
+		deluge::contract::audit(!dry || dry_phase.size() >= out.size());
+		deluge::contract::audit(out.size() <= 65536); // WrapEvent::index
 		const std::array<bool, kSlots> partial{any(c.slot[0].wet < V{1.f}), any(c.slot[1].wet < V{1.f})};
 		const V wet_weight = dry ? phasor_wet : V{1.f};
 		const V dry_weight = V{1.f} - phasor_wet;
@@ -1451,7 +1451,7 @@ struct SuperLanes {
 		case Shape::WAVETABLE: // refused beside SUPER (modes_allowed)
 			[[fallthrough]];
 		case Shape::WAVETABLE_2D:
-			assert(false);
+			deluge::contract::audit(false);
 			break;
 		}
 		st.phase = p.phase[0].get(0);
@@ -1564,10 +1564,10 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	using R = detail::OscRender<V>;
 	using P = U32Of<V>;
-	assert(phase.size() >= out.size());
+	deluge::contract::audit(phase.size() >= out.size());
 	phase = phase.first(out.size());
 	if (!dry_phase.empty()) {
-		assert(dry_phase.size() >= out.size());
+		deluge::contract::audit(dry_phase.size() >= out.size());
 		dry_phase = dry_phase.first(out.size());
 	}
 	const bool table = modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D;
@@ -1651,7 +1651,7 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 			}
 		}
 		if (modes.shape != Shape::WAVETABLE_2D && any(phasor_wet < V{1.f})) { // 2D blends in render_rotated
-			assert(dry_phase.size() == out.size());
+			deluge::contract::audit(dry_phase.size() == out.size());
 			if (table) {
 				const typename R::WavetableReader r = R::wavetable_reader(modes, block);
 				PositionRamp<V> dry = ramp;
@@ -1702,7 +1702,7 @@ public:
 			state_.rot_held = V{0.f};
 		}
 		modes_.shape = shape;
-		assert(modes_allowed(modes_));
+		deluge::contract::audit(modes_allowed(modes_));
 	}
 	/// @brief Sets the render rate. Configure the lanes after.
 	void set_rate(Rate rate) { modes_.rate = rate; }
@@ -1712,8 +1712,8 @@ public:
 	/// @brief Sets slot @p slot's mode; @p feedback (FM_PHASE only, one slot at most) feeds it the output.
 	/// Configure the lanes after.
 	void set_slot(std::size_t slot, Mode mode, bool feedback = false) {
-		assert(slot < kSlots);
-		assert(!feedback || mode == Mode::FM_PHASE);
+		deluge::contract::audit(slot < kSlots);
+		deluge::contract::audit(!feedback || mode == Mode::FM_PHASE);
 		modes_.slot[slot] = mode;
 		if (feedback) {
 			modes_.feedback_slot = static_cast<int8_t>(slot);
@@ -1721,20 +1721,20 @@ public:
 		else if (modes_.feedback_slot == static_cast<int8_t>(slot)) {
 			modes_.feedback_slot = -1;
 		}
-		assert(modes_allowed(modes_));
+		deluge::contract::audit(modes_allowed(modes_));
 	}
 
 	/// @brief SUPER's copy count, 1 to kSuperCopies. Configure the lanes after.
 	void set_super_count(std::size_t count) {
 		modes_.super_count = static_cast<uint8_t>(count);
-		assert(modes_allowed(modes_));
+		deluge::contract::audit(modes_allowed(modes_));
 	}
 
 	/// @brief Lane @p lane's pitch, pulse width and slot amounts, for the current shape, rate and modes.
 	void configure(std::size_t lane, const OscSettings& osc, const std::array<SlotSettings, kSlots>& slots) {
 		const OscBlockT<f32> b = osc_block(modes_, osc, slots);
 		if constexpr (std::same_as<V, f32>) {
-			assert(lane == 0);
+			deluge::contract::audit(lane == 0);
 			block_ = b;
 		}
 		else {
