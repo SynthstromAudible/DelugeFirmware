@@ -427,10 +427,6 @@ bool BrowserScene::on_enter(const SceneId& id) {
 			ctx_.ports.device_actions->delete_all_logs();
 		}
 	}
-	else if (id_ == BrowserId::MidiDeviceDefinition && ctx_.ports.device_actions != nullptr) {
-		// `LoadMidiDeviceDefinitionUI::opened`: undo history ends at the browser too.
-		ctx_.ports.device_actions->delete_all_logs();
-	}
 
 	browse_.begin(
 	    FileBrowse::Config{.kinds = descriptor(id_).kinds,

@@ -108,6 +108,12 @@ struct Follow<project::DrumRecords> : FollowDefault<project::DrumRecords> {
 	static void restored(Context& ctx, const project::PairsOf<project::DrumRecords>& restored);
 };
 
+/// A clip's mode moves its rows across the pads: their colours are worked out again.
+template <>
+struct Follow<project::ClipModeRecords> : FollowDefault<project::ClipModeRecords> {
+	static void restored(Context& ctx, const project::PairsOf<project::ClipModeRecords>& restored);
+};
+
 /// A clip's own param manager goes back while its clip is there (listed, or kept unlisted for an undo); an undo refuses
 /// to bring one back for a clip that is gone. The clip's sets follow the manager (follow_param_set): each lane
 /// republished, each cable and CC that came or went patched again. A manager erased leaves them reading no lanes.

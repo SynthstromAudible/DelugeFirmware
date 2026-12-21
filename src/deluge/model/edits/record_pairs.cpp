@@ -1,5 +1,6 @@
 #include "model/edits/record_pairs.h"
 #include "model/edits/edit.h"
+#include "project/clip_mode.h"
 
 #include "base/error.h"
 #include "model/edits/record_projection.h"
@@ -105,6 +106,9 @@ template <class S>
 }
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::MappingTable::Entries>& version) {
 	return version ? sizeof(project::MappingTable::Entries) + version->capacity() * sizeof(project::Mapping) : 0;
+}
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::DocClipMode>& version) {
+	return version ? sizeof(project::DocClipMode) : 0;
 }
 
 /// @return The bytes @p pair holds that its two versions do not share.

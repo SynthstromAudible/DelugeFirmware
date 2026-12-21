@@ -1963,7 +1963,7 @@ std::vector<int32_t> melodicShape(Song* song) {
 			continue;
 		}
 		auto* ic = static_cast<InstrumentClip*>(cl);
-		shape.push_back(ic->inScaleMode ? 1 : 0);
+		shape.push_back(ic->in_scale_mode() ? 1 : 0);
 		shape.push_back(ic->yScroll);
 		for (const NoteRow& row : ic->noteRows) {
 			shape.push_back(row.y());
@@ -2382,7 +2382,7 @@ void noteRowGoneTarget(Song* song) {
 	    deluge::music::PitchClassSet{0, 7}, deluge::music::PitchClassSet{0, 2, 3, 5, 7, 8, 10}};
 	for (Clip* cl : song->live.clips.session_clips) {
 		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::KIT
-		    || cl->output->type == OutputType::AUDIO || !static_cast<InstrumentClip*>(cl)->inScaleMode) {
+		    || cl->output->type == OutputType::AUDIO || !static_cast<InstrumentClip*>(cl)->in_scale_mode()) {
 			continue;
 		}
 		auto* clip = static_cast<InstrumentClip*>(cl);
@@ -2822,10 +2822,10 @@ void transposeScreenTarget(Song* song) {
 		const int32_t y = clip->noteRows[index].y();
 		const deluge::music::Key& key = song->project.scale.key;
 		const int32_t anchor = clip->getDisplayAnchorYNote(y, song);
-		const int32_t to =
-		    (clip->inScaleMode ? key.step_in_key(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None)
-			                   : key.step_chromatic(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None))
-		    + (y - anchor);
+		const int32_t to = (clip->in_scale_mode()
+		                        ? key.step_in_key(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None)
+		                        : key.step_chromatic(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None))
+		                   + (y - anchor);
 		if (NoteRow* dest = clip->getNoteRowForYNote(to); dest == nullptr || dest->notes.empty()) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);
@@ -6989,8 +6989,8 @@ void kitNoteAcrossMoveTarget(Song* song) {
 	song->setCurrentClip(nullptr);
 }
 
-/// A song save leaves a kit as it wrote it: a row no clip plays, added and moved to the front, is dropped (its drum let
-/// go of), and the list and the records follow the first clip's rows.
+/// A song save changes nothing in the song: a row no clip plays, added at the front, keeps its drum, its record and its
+/// place; the file leaves it out.
 void kitSaveTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
 	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
@@ -7015,27 +7015,21 @@ void kitSaveTarget(Song* song) {
 	if (!added) {
 		return;
 	}
+	std::vector<const Drum*> before;
+	kit->for_each_drum([&](const Drum& drum) { before.push_back(&drum); });
 	std::vector<char> saved(16 << 20); // the largest corpus song saves to a few MB
 	song->setCurrentClip(nullptr);
-	check(deluge::scenarios::driver::saveSongCapture(*song, saved.data(), static_cast<uint32_t>(saved.size())) > 0,
-	      "kit-save: the song saves");
+	const long length =
+	    deluge::scenarios::driver::saveSongCapture(*song, saved.data(), static_cast<uint32_t>(saved.size()));
+	check(length > 0, "kit-save: the song saves");
 	check_topology("kit-save");
-	check(kit->drumWithId(std::to_underlying(*added)) == nullptr, "kit-save: the unplayed row's drum is dropped");
-	check(!song->live.drum_hibernation.holds(*added), "kit-save: and let go of");
-	check(song->project.drum_structure.find(std::to_underlying(*added)) == nullptr, "kit-save: its record goes");
-	int32_t place = 0;
-	const Drum* listed = kit->drum_at(place);
-	std::vector<const Drum*> seen;
-	bool ordered = true;
-	for (const NoteRow& row : static_cast<InstrumentClip*>(song->getClipWithOutput(kit, false, nullptr))->noteRows) {
-		if (row.drum == nullptr || std::ranges::contains(seen, row.drum)) {
-			continue;
-		}
-		seen.push_back(row.drum);
-		ordered = ordered && listed == row.drum;
-		listed = kit->drum_at(++place);
-	}
-	check(ordered, "kit-save: the kit's drums are its first clip's rows' order");
+	check(kit->drumWithId(std::to_underlying(*added)) != nullptr, "kit-save: the unplayed row's drum stays");
+	check(song->project.drum_structure.find(std::to_underlying(*added)) != nullptr, "kit-save: its record stays");
+	std::vector<const Drum*> after;
+	kit->for_each_drum([&](const Drum& drum) { after.push_back(&drum); });
+	check(after == before, "kit-save: the kit's drums keep their order");
+	const std::string_view text{saved.data(), static_cast<std::size_t>(std::max(length, 0L))};
+	check(text.find("\"UNUSED\"") == std::string_view::npos, "kit-save: the file leaves the unplayed drum out");
 }
 
 // Delete a SOUND-drum kit row via RemoveKitRow (apply-only — non-undoable by design).

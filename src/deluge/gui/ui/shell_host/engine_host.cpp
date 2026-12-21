@@ -353,7 +353,7 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 			const auto& ic = static_cast<const InstrumentClip&>(*clip);
 			shown = ::deluge::ui::scenes::services::OutputTypeClip{.instrument = true,
 			                                                       .on_keyboard = ic.onKeyboardScreen,
-			                                                       .in_scale_mode = ic.inScaleMode,
+			                                                       .in_scale_mode = ic.in_scale_mode(),
 			                                                       .kit = ic.output->type == OutputType::KIT,
 			                                                       .wrap_editing = ic.wrapEditing};
 		}

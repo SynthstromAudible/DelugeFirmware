@@ -2997,6 +2997,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/preset_rebase_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/preset_save_port_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/preset_walks_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/preview_scope_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/profile_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/publication_points_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/quantize_gesture_spec.cpp" = ["ui-scenes-spec"]

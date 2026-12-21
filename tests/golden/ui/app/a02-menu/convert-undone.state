@@ -1,0 +1,7 @@
+led AffectEntire on
+led Clip on
+led Mod0 on
+led Scale on
+led Synth on
+indicator lower 0 0 0 0
+indicator upper 255 64 0 0

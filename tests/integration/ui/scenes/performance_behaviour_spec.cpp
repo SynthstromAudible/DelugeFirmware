@@ -8,6 +8,7 @@
 
 #include "host/chains/params.h"
 #include "plugin/types/param.h"
+#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_params.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -20,10 +21,12 @@
 #include "unit/ui/widgets/support/frames.h"
 
 #include <cstdint>
+#include <format>
 #include <map>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "support/spec_main.h"
 
@@ -57,15 +60,23 @@ public:
 		const auto found = knobs.find(param.value);
 		return found == knobs.end() ? std::nullopt : std::optional<int32_t>{found->second};
 	}
+	/// Each write, step close and fold, in order: `write <param> <knob>`, `close`, `fold on`, `fold off`.
+	std::vector<std::string> calls;
+
 	bool set_knob_pos(ParamId param, int32_t knob_pos) override {
 		if (!knobs.contains(param.value)) {
 			return false;
 		}
 		knobs[param.value] = knob_pos;
 		writes.emplace_back(param.value, knob_pos);
+		calls.push_back(std::format("write {} {}", param.value, knob_pos));
 		return true;
 	}
-	void close_step() override { ++closed_steps; }
+	void close_step() override {
+		++closed_steps;
+		calls.emplace_back("close");
+	}
+	void fold_writes(bool on) override { calls.emplace_back(on ? "fold on" : "fold off"); }
 	void stutter(bool on) override { stutter_on = on; }
 	[[nodiscard]] bool stuttering() const override { return stutter_on; }
 	[[nodiscard]] std::string_view name(ParamId) const override { return "param"; }
@@ -106,10 +117,24 @@ public:
 	}
 };
 
+/// @brief The device's actions, counting the history wipes asked for.
+class FakeDeviceActions final : public bind::DeviceActions {
+public:
+	int wipes = 0;
+	void save_settings() override {}
+	void delete_all_logs() override { ++wipes; }
+	void reset_settings() override {}
+	void reset_community_features() override {}
+	void reset_midi_follow() override {}
+	void reset_midi_devices() override {}
+	void factory_reset() override {}
+};
+
 /// @brief The scene over fake params and a fake layout file, fed events at a clock it advances.
 struct Harness {
 	FakeParams params;
 	FakeLayouts layouts;
+	FakeDeviceActions device;
 	bind::Ports ports{};
 	deluge::ui::shell::ButtonSet held{};
 	deluge::ui::widgets::core::PadMask pads{};
@@ -122,6 +147,7 @@ struct Harness {
 	Harness() {
 		ports.performance = &params;
 		ports.performance_layouts = &layouts;
+		ports.device_actions = &device;
 		scene().set_ports(&ports);
 		scene().reset();
 		scene().open(std::nullopt, nullptr);
@@ -525,6 +551,25 @@ describe performance_files("performance scene: the layout file", $ {
 		expect(h.knob(gp::kReverbAmount)).to_equal(46);
 	});
 
+	it("folds a saved latched column's write on reading the file into the history, and wipes none", _ {
+		Harness h;
+		h.scene().reset();
+		h.layouts.state = bind::LayoutRead::Ready;
+		auto& c = h.layouts.file.columns[kReverb];
+		c.param = gp::kReverbAmount;
+		c.row_values = {-64, -46, -27, -9, 9, 27, 46, 64};
+		c.rows_read.fill(true);
+		c.held = true;
+		c.held_row = 6;
+		c.previous_knob_pos = 3;
+		h.params.calls.clear();
+		h.scene().open(std::nullopt, nullptr);
+		h.poll();
+		const std::vector<std::string> folded{"fold on", std::format("write {} 46", gp::kReverbAmount.value), "fold off"};
+		expect(h.params.calls).to_equal(folded);
+		expect(h.device.wipes).to_equal(0);
+	});
+
 	it("writes the layout on SAVE + KEYBOARD, says so, and clears the changes to save", _ {
 		Harness h;
 		h.walk_mode();
@@ -613,6 +658,19 @@ describe performance_files("performance scene: the layout file", $ {
 		(void)h.button(ButtonId::Load, false);
 		expect(h.state().layout[kReverb].row_values[3]).to_equal(saved);
 		expect(h.state().any_changes_to_save).to_be_false();
+	});
+
+	it("loads the saved layout as one step: the step closed before and after its writes, and no history wiped", _ {
+		Harness h;
+		h.tap(kReverb, 6); // latched
+		h.chord(ButtonId::Save);
+		h.params.calls.clear();
+		h.chord(ButtonId::Load);
+		const std::string write = std::format("write {} {}", gp::kReverbAmount.value, h.state().layout[kReverb].row_values[6]);
+		expect(h.params.calls).to_contain(write);
+		expect(h.params.calls.front()).to_equal(std::string{"close"});
+		expect(h.params.calls.back()).to_equal(std::string{"close"});
+		expect(h.device.wipes).to_equal(0);
 	});
 
 	it("says it loaded on LOAD + KEYBOARD", _ {

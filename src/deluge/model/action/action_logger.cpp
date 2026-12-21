@@ -181,6 +181,7 @@ Action* ActionLogger::open_step(ActionType type, bool keep_newest_open) {
 	}
 
 	Action* newAction = new (actionMemory) Action(type);
+	newAction->serial = ++last_serial_;
 
 	// Each instrument clip's view state, by id: no room for it, no step
 	try {
@@ -429,7 +430,11 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 
 		firstAction[time] = firstAction[time]->nextAction;
 
-		revertAction(toRevert, updateVisually, doNavigation, time);
+		{
+			const bool outer = std::exchange(reverting_, true);
+			revertAction(toRevert, updateVisually, doNavigation, time);
+			reverting_ = outer;
+		}
 		revertGeneration_++;
 
 		toRevert->nextAction = firstAction[1 - time];
@@ -884,6 +889,9 @@ void ActionLogger::closeActionUnlessCreatedJustNow(ActionType actionType) {
 void ActionLogger::deleteAllLogs() {
 	deleteLog(BEFORE);
 	deleteLog(AFTER);
+	free_redo_steps(std::exchange(redo_aside_, nullptr));
+	free_redo_steps(std::exchange(fold_redo_aside_, nullptr));
+	preview_serial_ = 0;
 	history_broken_ = false; // nothing is left that a failed record broke
 }
 
@@ -891,6 +899,48 @@ void ActionLogger::drop_newest_step_if_empty() {
 	if (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->firstConsequence == nullptr) {
 		deleteLastAction();
 	}
+}
+
+uint32_t ActionLogger::newest_serial() const noexcept {
+	return firstAction[BEFORE] != nullptr ? firstAction[BEFORE]->serial : 0;
+}
+
+void ActionLogger::open_fold() noexcept {
+	if (folding_) {
+		return;
+	}
+	folding_ = true;
+	fold_anchor_ = newest_serial();
+	fold_redo_aside_ = std::exchange(firstAction[AFTER], nullptr);
+}
+
+void ActionLogger::close_fold() {
+	if (!std::exchange(folding_, false)) {
+		return;
+	}
+	Action* const aside = std::exchange(fold_redo_aside_, nullptr);
+	bool held = false; // a step older than the writes is there to take them
+	for (const Action* step = firstAction[BEFORE]; step != nullptr && !held; step = step->nextAction) {
+		held = step->serial <= fold_anchor_;
+	}
+	while (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->serial > fold_anchor_) {
+		Action* const newest = firstAction[BEFORE];
+		Action* const into = newest->nextAction;
+		if (held && newest->firstConsequence != nullptr) {
+			Consequence* last = newest->firstConsequence;
+			while (last->next != nullptr) {
+				last = last->next;
+			}
+			last->next = into->firstConsequence;
+			into->firstConsequence = std::exchange(newest->firstConsequence, nullptr);
+		}
+		deleteLastAction();
+	}
+	if (held && firstAction[AFTER] == nullptr) {
+		firstAction[AFTER] = aside; // every write is in a step the redo history came after
+		return;
+	}
+	free_redo_steps(aside);
 }
 
 void ActionLogger::settle() {
@@ -1015,6 +1065,9 @@ const uint32_t reversionUIModes[] = {
 };
 
 bool ActionLogger::allowedToDoReversion() {
+	if (preview_open()) {
+		return false; // a browser's preview is open: its cancel is its undo
+	}
 	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
 		return false;
 	}
@@ -1064,4 +1117,36 @@ void ActionLogger::delete_step(Action** link) {
 	step->prepareForDestruction(BEFORE, currentSong);
 	step->~Action();
 	delugeDealloc(step);
+}
+
+void ActionLogger::free_redo_steps(Action* list) noexcept {
+	while (list != nullptr) {
+		Action* const next = list->nextAction;
+		list->prepareForDestruction(AFTER, currentSong);
+		list->~Action();
+		delugeDealloc(list);
+		list = next;
+	}
+}
+
+void ActionLogger::open_preview(uint32_t serial) noexcept {
+	if (preview_open()) {
+		close_preview();
+	}
+	preview_serial_ = serial;
+	preview_anchor_ = newest_serial();
+	redo_aside_ = std::exchange(firstAction[AFTER], nullptr);
+}
+
+void ActionLogger::close_preview() noexcept {
+	if (!preview_open()) {
+		return;
+	}
+	preview_serial_ = 0;
+	Action* const aside = std::exchange(redo_aside_, nullptr);
+	if (newest_serial() <= preview_anchor_ && firstAction[AFTER] == nullptr) {
+		firstAction[AFTER] = aside; // the history is as the preview found it
+		return;
+	}
+	free_redo_steps(aside);
 }

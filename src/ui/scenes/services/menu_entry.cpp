@@ -62,10 +62,7 @@ OpenPlan MenuEntry::plan_open(const menu::MenuContext& ctx, OpenRequest req) {
 	else if (req.note == NoteOpen::NoteRowEditor) {
 		plan.root = menu::MenuContext::Root::NoteRowEditor;
 	}
-	// `SoundEditor::setup` wipes the undo log only when given no item and a clip, which a named note root is not; the
-	// note editor inferred from the UI mode is `setup(clip)` with no item, so it wipes.
 	const bool named_note_root = req.note == NoteOpen::NoteEditor || req.note == NoteOpen::NoteRowEditor;
-	plan.wipe_undo = req.node == OpenNode::ContextRoot && req.has_clip && !named_note_root;
 	// Only the two named roots' callers clear a kit's affect-entire after the open.
 	plan.clear_kit_affect_entire = named_note_root && ctx.affect_entire;
 	return plan;

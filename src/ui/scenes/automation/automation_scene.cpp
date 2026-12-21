@@ -17,7 +17,6 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
-#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -862,10 +861,6 @@ Result AutomationScene::scale_button(bool on, const UiContext& ctx) {
 	// Held note pads are tied to their screen rows, which a scale change moves notes across: the presses end.
 	if (const services::NoteEditSession* s = session(); on && s != nullptr && s->count() != 0) {
 		end_note_presses(ctx);
-	}
-	// No undo reaches back past a scale change.
-	if (ports_->device_actions != nullptr) {
-		ports_->device_actions->delete_all_logs();
 	}
 	if (on) {
 		scale_press(*context_.clip, clip->in_scale_mode, ctx);

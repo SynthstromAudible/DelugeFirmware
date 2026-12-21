@@ -126,7 +126,7 @@ describe menu_entry_service("services::shortcut_overview and services::shortcut_
 		expect(svc::shortcut_press(base_facts())).to_equal(svc::ShortcutPress::OpenAtShortcut);
 	});
 
-	it("plans the open: the refusal, the note roots, and the undo wipe of an open with no item named", _ {
+	it("plans the open: the refusal and the note roots", _ {
 		using Root = deluge::ui::scenes::menu::MenuContext::Root;
 		const svc::MenuEntry e;
 		deluge::ui::scenes::menu::MenuContext ctx{};
@@ -140,24 +140,23 @@ describe menu_entry_service("services::shortcut_overview and services::shortcut_
 		    e.plan_open(ctx, {.node = svc::OpenNode::ContextRoot, .note = svc::NoteOpen::NoteRowEditor, .has_clip = true});
 		expect(row.refused).to_be_false();
 		expect(row.root).to_equal(Root::NoteRowEditor);
-		expect(row.wipe_undo).to_be_false();
 		expect(row.clear_kit_affect_entire).to_be_true();
 		const svc::OpenPlan plain =
 		    e.plan_open(ctx, {.node = svc::OpenNode::ContextRoot, .note = svc::NoteOpen::None, .has_clip = true});
 		expect(plain.root).to_equal(ctx.root);
-		expect(plain.wipe_undo).to_be_true();
 		expect(plain.clear_kit_affect_entire).to_be_false();
 		const svc::OpenPlan leaf =
 		    e.plan_open(ctx, {.node = svc::OpenNode::DxParam, .note = svc::NoteOpen::None, .has_clip = true});
-		expect(leaf.wipe_undo).to_be_false();
+		expect(leaf.refused).to_be_false();
 		const svc::OpenPlan song =
 		    e.plan_open(ctx, {.node = svc::OpenNode::ContextRoot, .note = svc::NoteOpen::None, .has_clip = false});
-		expect(song.wipe_undo).to_be_false();
+		expect(song.root).to_equal(ctx.root);
+		expect(song.clear_kit_affect_entire).to_be_false();
 	});
 
-	it("takes the note editor root from the UI mode, wiping the undo log and keeping affect-entire", _ {
-		// The automation view's notes-pressed SELECT: `setup(clip)` with no item, which wipes and then infers the
-		// note editor (`openMenu`'s `NoteMode::NoteEditorFromUiMode`).
+	it("takes the note editor root from the UI mode, keeping affect-entire", _ {
+		// The automation view's notes-pressed SELECT: `setup(clip)` with no item, which infers the note editor
+		// (`openMenu`'s `NoteMode::NoteEditorFromUiMode`).
 		const svc::MenuEntry e;
 		deluge::ui::scenes::menu::MenuContext ctx{};
 		ctx.resolved = true;
@@ -165,7 +164,6 @@ describe menu_entry_service("services::shortcut_overview and services::shortcut_
 		const svc::OpenPlan plan = e.plan_open(
 		    ctx, {.node = svc::OpenNode::ContextRoot, .note = svc::NoteOpen::NoteEditorFromUiMode, .has_clip = true});
 		expect(plan.root).to_equal(deluge::ui::scenes::menu::MenuContext::Root::NoteEditor);
-		expect(plan.wipe_undo).to_be_true();
 		expect(plan.clear_kit_affect_entire).to_be_false();
 	});
 

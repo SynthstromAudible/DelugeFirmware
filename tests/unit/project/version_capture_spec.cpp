@@ -121,6 +121,30 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		    .to_equal(std::pair{1UZ, 1UZ});
 	});
 
+	it("a clip mode write inside a frame is captured, and its restore puts the old version back", _ {
+		deluge::project::Song song;
+		{
+			const LaneWriteScope seed{LaneWrite::Fresh};
+			song.clip_modes.write(7)->in_scale_mode = true;
+		}
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			const LaneWriteScope edit{LaneWrite::Edit};
+			song.clip_modes.write(7)->in_scale_mode = false;
+			got = frame.take();
+		}
+		const auto& modes = got.of<deluge::project::ClipModeRecords>();
+		expect(modes.size()).to_equal(1UZ);
+		expect(std::pair{modes[0].before->in_scale_mode, modes[0].after->in_scale_mode})
+		    .to_equal(std::pair{true, false});
+		{
+			const LaneWriteScope undo{LaneWrite::Undo};
+			deluge::project::ClipModeRecords::restore(song, 7, modes[0].before);
+		}
+		expect(song.clip_modes.find(7)->in_scale_mode).to_be_true();
+	});
+
 	it("a versioned frame keeps a clip params pair", _ {
 		deluge::project::Song song;
 		{

@@ -223,29 +223,6 @@ std::optional<int32_t> Kit::index_of(const Drum* drum) const {
 	return at != rows.end() ? std::optional{static_cast<int32_t>(at - rows.begin())} : std::nullopt;
 }
 
-void Kit::discard_pruned_drum(Song& song, Drum* drum) {
-	if (drum->type == DrumType::SOUND) {
-		auto* soundDrum = static_cast<SoundDrum*>(drum);
-		deluge::bridge::drop_held_params(soundDrum);
-		if (std::optional<uint32_t> drumId = drum->id()) { // retire its tree stores
-			deluge::bridge::release_owner_lanes(song, deluge::project::OwnerId::drum(*drumId));
-		}
-		// No row plays the drum, so there is no note to stop: the render only reaches a drum in renderingDrums, and
-		// lets go of its voices when it lets go of the retired drum
-		renderingDrums.remove(soundDrum);
-		drumRemoved(soundDrum);
-		renderingDrums.remove(soundDrum); // a sequencer note-on between may have re-inserted it
-		soundDrum->kit = nullptr;
-		AudioEngine::retire(soundDrum);
-		return;
-	}
-	// MIDI and gate drums have no voices and are never in renderingDrums: nothing for the render to let go of
-	drumRemoved(drum);
-	void* toDealloc = dynamic_cast<void*>(drum);
-	drum->~Drum();
-	delugeDealloc(toDealloc);
-}
-
 void Kit::relink_drums(std::span<Drum* const> drums, const Song& song) {
 	if (drums.size() == pool_.size() && std::ranges::all_of(drums, [&](const Drum* drum) { return holds(drum); })) {
 		return;
@@ -342,11 +319,10 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 	int32_t selectedDrumIndex = -1;
 	int32_t drumIndex = 0;
 
-	// The order the drums are written in, which becomes the kit's: first those the first clip's rows play, in its rows'
-	// order, then the others in the kit's order. Saving the song, a drum no row of any clip plays is dropped (so it
-	// does not count in the drums' places); saving the kit alone, one no row plays is not written but stays.
+	// The order the drums are written in: first those the first clip's rows play, in its rows' order, then the others
+	// in the kit's order. Saving the song, a drum no row of any clip plays is left out of the file (so it does not
+	// count in the drums' places); the save reads the kit and changes nothing in it.
 	std::vector<Drum*> order;
-	std::vector<Drum*> pruned;
 	Clip* clipToTakeDrumOrderFrom = clipForSavingOutputOnly;
 	if (!clipToTakeDrumOrderFrom) {
 		clipToTakeDrumOrderFrom = song->getClipWithOutput(this, false, NULL);
@@ -364,7 +340,6 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 			continue;
 		}
 		if (!clipForSavingOutputOnly && activeClip && !song->findNoteRowForDrum(this, thisDrum)) {
-			pruned.push_back(thisDrum);
 			continue;
 		}
 		order.push_back(thisDrum);
@@ -400,56 +375,6 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 	}
 
 	writer.writeArrayEnding("soundSources");
-
-	// A pruned drum's deletion can no longer be undone into a row naming it: findNoteRowForDrum() does not see the
-	// deleted clips the undo log keeps, whose rows still name their drums. Discard the log first: it holds only
-	// detached clips, which the save walks none of, and discarding it hands them to the render rather than freeing
-	// them here.
-	if (!pruned.empty() && song == currentSong) {
-		actionLogger.deleteAllLogs();
-	}
-	deluge::project::Kit* rows = song != nullptr ? deluge::model::kit_record(*song, *this) : nullptr;
-	if (rows != nullptr) {
-		// The records take the new order and lose the pruned rows; the reconciler makes the list follow, and the pruned
-		// drums, hibernated by it, are let go of for good
-		{
-			deluge::model::RecordOperation operation{song};
-			rows->rows.clear();
-			for (const Drum* drum : order) {
-				if (const std::optional<uint32_t> drum_id = drum->id()) {
-					rows->rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*drum_id}});
-				}
-			}
-		}
-		deluge::model::kit_rows_reordered(*song);
-		deluge::model::reconcile_kit(*song, *this);
-		for (const Drum* drum : pruned) {
-			if (const std::optional<uint32_t> drum_id = drum->id()) {
-				song->live.drum_hibernation.let_go(*song, deluge::project::KitRowId{*drum_id});
-			}
-		}
-	}
-	else {
-		// A kit no song's records hold keeps its own rows, and its pool loses the pruned drums
-		{
-			AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
-			noteDrumListEdit(song);
-			own_rows_.rows.clear();
-			for (Drum* drum : order) {
-				if (const std::optional<uint32_t> drum_id = drum->id()) {
-					own_rows_.rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*drum_id}});
-				}
-			}
-			for (Drum* drum : pruned) {
-				if (const std::optional<uint32_t> drum_id = drum->id()) {
-					(void)pool_.take(deluge::project::KitRowId{*drum_id});
-				}
-			}
-		}
-		for (Drum* drum : pruned) {
-			discard_pruned_drum(*song, drum);
-		}
-	}
 
 	if (selectedDrumIndex != -1) {
 		writer.writeTag((char*)"selectedDrumIndex", selectedDrumIndex);

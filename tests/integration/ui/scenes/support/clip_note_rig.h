@@ -14,6 +14,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
+#include "project/lane_write_scope.h"
 #include "support/note_edit_rig.h"
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
@@ -70,7 +71,10 @@ inline constexpr uint32_t kNoiseSeed = 0x5eed;
 ///        `kAccidentalSquare`, and the view scrolled down `kScaleScroll` rows.
 inline void prepare_scale_synth() {
 	auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
-	clip->inScaleMode = true;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		clip->set_in_scale_mode(true);
+	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, clip);
 	const int32_t pitch = clip->noteRows[0].y() + 1;

@@ -878,8 +878,8 @@ describe menu_entry_refusal("openMenu refuses where SoundEditor::setup refuses",
 	});
 });
 
-describe menu_entry_undo_log("the undo-log wipe SoundEditor::setup does on every menu open", $ {
-	it("is done for a clip-rooted open and NOT for a settings-rooted one", _ {
+describe menu_entry_undo_log("the undo log across a menu open", $ {
+	it("is kept by a clip-rooted open and by a settings-rooted one", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 
 		// In `SoundEditor::setup` the undo-log wipe sits inside `if (item) ... else if (clip)`, so the wipe follows the
@@ -901,9 +901,9 @@ describe menu_entry_undo_log("the undo-log wipe SoundEditor::setup does on every
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		closeGuest();
 
-		// Same call, same process, one argument different -- the clip -- and the log goes.
+		// Same call, one argument different -- the clip -- and the log stays: opening the sound editor records nothing.
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		closeGuest();
 	});
 });
@@ -1205,7 +1205,7 @@ private:
 } // namespace
 
 describe menu_entry_automation_notes("site 7 under UI_MODE_NOTES_PRESSED: what setup(clip) infers", $ {
-	it("opens the note editor on an instrument clip, wiping the undo log as setup() does with no item", _ {
+	it("opens the note editor on an instrument clip, keeping the undo log", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		HeldPadInAutomation held;
 		// `ActionLogger::getNewAction` takes an action only while the root is the current UI, which it is here.
@@ -1217,8 +1217,7 @@ describe menu_entry_automation_notes("site 7 under UI_MODE_NOTES_PRESSED: what s
 		expect(getCurrentUI()).to_equal(&shellHostUI);
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::NoteEditor);
 		expect(deluge::ui::scenes::menu_scene().focused()).to_equal(&nodes::note_editor_root);
-		// `setup(clip)` with no item wipes before it picks `noteEditorRootMenu`, unlike `enterNoteEditor`'s named root.
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		closeGuest();
 	});
 

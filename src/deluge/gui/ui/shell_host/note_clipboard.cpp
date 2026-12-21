@@ -410,8 +410,8 @@ private:
 				// An accidental is copied with the in-scale row it shows beside.
 				accidental_offset = row.y() - clip.getDisplayAnchorYNote(row.y(), currentSong);
 				const int32_t anchor = row.y() - accidental_offset;
-				y_display =
-				    (clip.inScaleMode ? currentSong->project.scale.key.scale_position(anchor) : anchor) - clip.yScroll;
+				y_display = (clip.in_scale_mode() ? currentSong->project.scale.key.scale_position(anchor) : anchor)
+				            - clip.yScroll;
 			}
 			if (auditioned_only
 			    && (y_display < 0 || y_display >= kDisplayHeight

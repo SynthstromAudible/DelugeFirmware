@@ -92,6 +92,15 @@ public:
 		}
 	}
 
+	void fold_writes(bool on) override {
+		if (on) {
+			actionLogger.open_fold();
+		}
+		else {
+			actionLogger.close_fold();
+		}
+	}
+
 	void stutter(bool on) override {
 		(void)deluge::bridge::stutterAt(*currentSong, {.owner = deluge::project::OwnerId::song()}, on);
 	}
@@ -121,6 +130,8 @@ public:
 		return deluge::plugin::knob_display_number(info != nullptr ? info->flags : deluge::plugin::ParamFlags{},
 		                                           knob_pos + kKnobPosOffset);
 	}
+
+private:
 };
 
 } // namespace

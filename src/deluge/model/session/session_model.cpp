@@ -500,7 +500,6 @@ insert_into_arrangement(Clip& clip, int32_t pressed_pos, int32_t pressed_y,
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
 		return refuse(EditRefusal::RecordingToArrangement);
 	}
-	actionLogger.deleteAllLogs();
 	Output& output = *clip.output;
 	const int32_t row_scroll = currentSong->getOutputIndex(&output) - pressed_y;
 	currentSong->persistentView.arrangementYScroll = row_scroll;
@@ -524,7 +523,7 @@ insert_into_arrangement(Clip& clip, int32_t pressed_pos, int32_t pressed_y,
 	if (start > kMaxSequenceLength - length) {
 		return refuse(EditRefusal::BreachesMaxLength);
 	}
-	// The instance goes in whole (an error it met is reported); the insert files no undo step, the history wiped after
+	// The instance goes in whole (an error it met is reported), in an undo step of its own
 	const std::expected<project::InstanceId, ::deluge::ui::scenes::bind::InstanceRefusal> placed =
 	    arrangement.add_instance({.track = project::TrackId{output.id().value_or(0)}, .pos = start},
 		                         project::ClipId{clip.id()}, length);
@@ -534,7 +533,6 @@ insert_into_arrangement(Clip& clip, int32_t pressed_pos, int32_t pressed_y,
 		}
 		return std::unexpected{placed.error().why};
 	}
-	actionLogger.deleteAllLogs();
 	return ArrangementPlacement{
 	    .output_id = output.id().value_or(0),
 	    .instance_id = static_cast<uint32_t>(*placed),
@@ -750,11 +748,6 @@ std::expected<Clip*, EditRefusal> grid_create_clip(uint32_t section, Output* tar
 	    && (source->output->type == OutputType::AUDIO) != (target_output->type == OutputType::AUDIO)) {
 		return refuse(EditRefusal::CantConvertType);
 	}
-	// A copy that stays on its track, or makes one, is one undo step (grid_place_new_clip); one that moves to another
-	// track has no undo yet, so the history goes
-	if (target_output != nullptr && target_output != source->output) {
-		actionLogger.deleteAllLogs();
-	}
 	Clip* clip = grid_clone(*source);
 	if (clip == nullptr) {
 		return std::unexpected{EditRefusal::InsufficientRam};
@@ -797,6 +790,68 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 
 namespace {
 
+/// @brief A copy's target audio track takes its source's settings and learned knobs, as one Edit of the copy's step:
+///        its undo is the versions of the records it wrote (the source's too: a looper or sampler source becomes a
+///        player).
+class CloneAudioTrack final : public edits::ReversibleEdit {
+public:
+	CloneAudioTrack(AudioOutput& from, AudioOutput& to) : from_{from}, to_{to} {}
+	[[nodiscard]] std::expected<edits::Inverse, Error> apply(edits::Context& ctx) override {
+		to_.cloneFrom(&from_);
+		bridge::cloneOutputMappings(from_, to_, ctx.song); // the learned knobs it cloned
+		return edits::Inverse{};
+	}
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	AudioOutput& from_;
+	AudioOutput& to_;
+};
+
+/// @brief @p clip, a copy of @p source made on its track, handed in there at the session's top and moved onto
+///        @p target, as one CLIP_EDIT step: an instrument copy by edits::move_clip_to_output (onto or off a kit, as a
+///        copy of it in its place), an audio copy by a SetClipTrack after its target takes @p source's track settings.
+/// @return The clip on @p target (an instrument copy moved onto or off a kit is a copy of @p clip); refused when the
+///         hand-in failed, which let go of @p clip, or a failed move left no clip in its place.
+std::expected<Clip*, EditRefusal> copy_onto_track(Clip& clip, Clip& source, Output& target) {
+	edits::Context ctx{*currentSong, currentSong->project};
+	Action* step = nullptr;
+	if (!edits::hand_in(ctx, clip, model::ClipList::SESSION, 0,
+	                    edits::StepOpening{.type = ActionType::CLIP_EDIT,
+	                                       .addition = ActionAddition::NOT_ALLOWED,
+	                                       .break_history_without_step = true},
+	                    &step)
+	         .has_value()) {
+		return out_of_ram(); // the hand-in let go of the clip
+	}
+	if (clip.type == ClipType::INSTRUMENT) {
+		const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
+		const edits::StepOpening joining{.type = ActionType::CLIP_EDIT, .addition = ActionAddition::ALLOWED};
+		if (edits::move_clip_to_output(ctx, static_cast<InstrumentClip&>(clip), target, joining) != Error::NONE) {
+			noted(Refusal::SwitchingToTrackFailed);
+		}
+		// The clip in its place: the copy a kit move put there, or the clip itself
+		Clip* const placed = edits::clip_at(*currentSong, place);
+		if (placed == nullptr) {
+			return std::unexpected{EditRefusal::NothingThere}; // a failed move took it out and put nothing back
+		}
+		if (target.type == OutputType::KIT && placed->type == ClipType::INSTRUMENT) {
+			static_cast<InstrumentClip*>(placed)->yScroll = 0;
+		}
+		return placed;
+	}
+	if (target.type == OutputType::AUDIO && source.output->type == OutputType::AUDIO) {
+		CloneAudioTrack clone{static_cast<AudioOutput&>(*source.output), static_cast<AudioOutput&>(target)};
+		edits::SetClipTrack move{project::ClipId{clip.id()}, project::TrackId{target.id().value_or(0)}};
+		// With no step (none could open, the history broken), the edits still land, held by none
+		if (edits::apply(ctx, clone, step) != Error::NONE || edits::apply(ctx, move, step) != Error::NONE) {
+			noted(Refusal::SwitchingToTrackFailed);
+		}
+	}
+	return &clip;
+}
+
 /// @brief grid_place_new_clip(), the clip on a new track made in @p step when @p new_track (a grid new track's); a copy
 ///        onto the new-track column makes its track first, its clip joining that track's step.
 std::expected<Clip*, EditRefusal> place_new_clip(Clip* clip, uint32_t section, Output* target_output, Clip* source,
@@ -834,40 +889,22 @@ std::expected<Clip*, EditRefusal> place_new_clip(Clip* clip, uint32_t section, O
 			noted(Refusal::SwitchingToTrackFailed);
 		}
 	}
-	auto& clips = currentSong->live.clips.session_clips;
-	// A clip on a new track, or one that stays on its track, reaches the model by id, one undo step; one moving to
-	// another track goes in directly (a clip changing track comes with P5-5)
-	if (new_track || (target_output != nullptr && (source == nullptr || target_output == source->output))) {
+	// A clip on a new track, or one that stays on its track, reaches the model by id, one undo step
+	const bool other_track =
+	    !new_track && source != nullptr && target_output != nullptr && target_output != source->output;
+	if (!other_track) {
 		if (!hand_in_clip(*clip, 0, step)) {
 			return out_of_ram(); // the hand-in let go of the clip
 		}
 	}
-	else if (!clips.insertClipAt(clip, 0)) {
-		clip->~Clip();
-		delugeDealloc(clip);
-		return out_of_ram();
+	// A copy that goes to another track is handed in on its source's track, then moves there in the same step
+	else if (std::expected<Clip*, EditRefusal> moved = copy_onto_track(*clip, *source, *target_output);
+	         moved.has_value()) {
+		clip = *moved;
+		stack->setTimelineCounter(clip); // a copy in the clip's place, moved onto or off a kit
 	}
 	else {
-		deluge::model::clip_writes::adopt(*currentSong, *clip);
-	}
-	// A copy that goes to another track moves there once it is in the session.
-	if (!new_track && source != nullptr && target_output != nullptr && target_output != source->output) {
-		if (source->type == ClipType::INSTRUMENT) {
-			auto* instrument_clip = static_cast<InstrumentClip*>(clip);
-			if (instrument_clip->changeInstrument(stack, static_cast<Instrument*>(target_output), nullptr,
-			                                      InstrumentRemoval::NONE)
-			    != Error::NONE) {
-				noted(Refusal::SwitchingToTrackFailed);
-			}
-			if (target_output->type == OutputType::KIT) {
-				instrument_clip->yScroll = 0;
-			}
-		}
-		else if (target_output->type == OutputType::AUDIO) {
-			static_cast<AudioOutput*>(target_output)->cloneFrom(static_cast<AudioOutput*>(source->output));
-			bridge::cloneOutputMappings(*source->output, *target_output, *currentSong); // the learned knobs it cloned
-			static_cast<AudioClip*>(clip)->setOutput(stack, target_output);
-		}
+		return std::unexpected{moved.error()};
 	}
 	resync_new_clip(*clip, stack);
 	if (new_track && clip->output->getActiveClip() == nullptr) {

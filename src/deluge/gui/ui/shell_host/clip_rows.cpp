@@ -28,7 +28,7 @@
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "util/misc.h"
 
 import std.compat;
@@ -234,7 +234,7 @@ public:
 			return out;
 		}
 		const auto on_screen = [](int32_t y) { return y >= 0 && y < kDisplayHeight; };
-		const bool entered = clip->inScaleMode;
+		const bool entered = clip->in_scale_mode();
 		for (::NoteRow& row : clip->noteRows) {
 			const int32_t visual = currentSong->project.scale.key.scale_position(row.y());
 			// Entering: from its pitch's pad row to its scale row; leaving: back

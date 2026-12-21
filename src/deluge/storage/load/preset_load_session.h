@@ -12,6 +12,7 @@
 #include "base/error.h"
 
 #include "definitions_cxx.hpp"
+#include "model/edits/preview_scope.h"
 #include "model/edits/track_edits.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
@@ -51,12 +52,14 @@ public:
 	/// @brief Bind a visit for loading a synth into the kit row @p row of @p kit, played by @p clip; @p drum is the
 	///        row's sound, or null for a row without one. The visit keeps the row's address.
 	void bindSynthToKitRow(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, const NoteRow& row);
-	/// @brief The visit begins: remember what it started from, take the next visit serial, which keys the one undo step
-	///        its replaces record into, and back up the clip's preset slot, which no load stores between steps. A visit
-	///        is always bound to an instrument first.
+	/// @brief The visit begins: remember what it started from, open its preview, the one undo step its replaces record
+	///        into, and back up the clip's preset slot, which no load stores between steps. A visit is always bound to
+	///        an instrument first.
 	void begin();
-	/// @return The visit's serial: its replaces' undo step holds the run `preset_visit_step(visit())`.
-	[[nodiscard]] uint32_t visit() const noexcept { return visit_; }
+	/// @return The visit's serial: its replaces' undo step holds the run its preview's (`edits::PreviewScope::run`).
+	[[nodiscard]] uint32_t visit() const noexcept { return preview_.run().scope; }
+	/// @brief The visit ends on what it landed: its preview commits (one step, or nothing with nothing landed).
+	void commit();
 	/// @brief Bind the browser's listing hooks.
 	void setHooks(const PresetLoadHooks& hooks) { hooks_ = hooks; }
 
@@ -106,9 +109,11 @@ private:
 	/// @brief Follow the visit's clip to the clip now at @p place, when a kit replace or its undo swapped it for
 	///        another (the copy, or the original back) in that place.
 	void followClip(const std::optional<deluge::edits::ClipPlace>& place);
-	/// @brief Undo the visit's step if it is the newest, and drop its redo.
-	/// @return Whether it did: the track is back as the visit found it.
-	bool undoVisit();
+	/// @brief Cancel the visit's preview: its step undone while it is the newest, its redo dropped, the redo history
+	///        before the visit back.
+	/// @return Whether the step was the newest (undone, or standing where its undo was refused); false leaves the
+	///         instrument to be put back as it was found.
+	bool cancelVisit();
 	/// @return The next variation of @p oldName no listed entry has: `NAME 2`, or one past its number.
 	[[nodiscard]] std::string unusedVariation(const std::string& oldName) const;
 
@@ -127,7 +132,7 @@ private:
 	std::string initialDirPath_;
 	bool changedInstrumentForClip_{};
 	bool replacedWholeInstrument_{};
-	uint32_t visit_{};                                ///< The visit's serial (begin()).
+	deluge::edits::PreviewScope preview_;             ///< The visit's preview (begin()).
 	std::optional<deluge::project::TrackId> track_{}; ///< The track the visit started on, while it had one.
 };
 

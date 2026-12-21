@@ -113,20 +113,17 @@ if(DELUGE_LOG_HOST_SINK)
     DELUGE_CONTRACT_RENDERER=$<TARGET_EXISTS:deluge_events_c>)
   target_link_libraries(deluge_base_contract PUBLIC $<TARGET_NAME_IF_EXISTS:deluge_events_c>)
   # A host abort prints its trace symbolized through std::stacktrace, where the standard library has it (libstdc++'s
-  # needs stdc++exp); elsewhere it prints the unwinder's PCs.
-  include(CheckCXXSourceCompiles)
-  set(CMAKE_REQUIRED_LIBRARIES stdc++exp)
-  set(CMAKE_REQUIRED_FLAGS -std=c++23)
-  check_cxx_source_compiles([=[
-#include <stacktrace>
-int main() { return std::stacktrace::current().empty() ? 1 : 0; }
-]=] DELUGE_HAS_STACKTRACE)
-  unset(CMAKE_REQUIRED_LIBRARIES)
-  unset(CMAKE_REQUIRED_FLAGS)
-  if(DELUGE_HAS_STACKTRACE)
+  # needs stdc++exp); elsewhere it prints the unwinder's PCs. The compiler is asked for the library, not a test
+  # compile: a try_compile in a fresh tree runs before the std module manifest it loads is written (a deferred call).
+  execute_process(COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=libstdc++exp.a
+    OUTPUT_VARIABLE _deluge_stdcxxexp OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(IS_ABSOLUTE "${_deluge_stdcxxexp}" AND EXISTS "${_deluge_stdcxxexp}")
     target_compile_definitions(deluge_base_contract PRIVATE DELUGE_CONTRACT_STACKTRACE=1)
     target_link_libraries(deluge_base_contract PRIVATE stdc++exp)
+  else()
+    target_compile_definitions(deluge_base_contract PRIVATE DELUGE_CONTRACT_STACKTRACE=0)
   endif()
+  unset(_deluge_stdcxxexp)
 else()
   target_sources(deluge_base_contract PRIVATE contract/violation_device.cpp)
   target_compile_definitions(deluge_base_contract PUBLIC DELUGE_CONTRACT_HOST=0
