@@ -181,7 +181,7 @@ paths in the left column are the pre-relocation ones.
 
 | file | target | why |
 |---|---|---|
-| `divide.h` | `base/divide.h`, with the small-divisor reciprocal divide | the A9 has no integer divide; every layer needs the workaround |
+| `divide.h` | `base/numeric/`, with the small-divisor reciprocal divide | the A9 has no integer divide; every layer needs the workaround |
 | `peaks.h`, `view.h` | `ui/views/waveform/` | what the screen shows of a waveform: UI value types, owned by the consumer |
 | `peak_cache.h` | deleted | the sample-owned peak index (`storage/sample/peaks/`) replaced the host's cache |
 
