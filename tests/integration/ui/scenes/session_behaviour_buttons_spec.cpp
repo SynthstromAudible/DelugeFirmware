@@ -7,6 +7,7 @@
 /// `horizontalEncoderAction`, `selectEncoderAction`) and `origin/main:src/deluge/gui/views/timeline_view.cpp`.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/views/arranger_root.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
@@ -138,6 +139,28 @@ describe session_buttons("scenes/session the buttons that leave the session or c
 		p.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc);
 		expect(p.rows_scroll()).to_equal(scroll);
 		expect(static_cast<int32_t>(currentSong->project.scale.key.root)).not_().to_equal(root);
+	});
+
+	it("is the song view for an output swap's gesture while the session is the root", _ {
+		Play p;
+		expect(static_cast<int>(deluge::gui::shell_host::swap_context().from_song_view)).to_equal(1);
+	});
+
+	it("moves the master transpose interval, not the key, with SHIFT and Y_ENC held while the vertical encoder turns", _ {
+		Play p;
+		const int32_t root = currentSong->project.scale.key.root;
+		const int32_t interval = currentSong->masterTransposeInterval;
+		p.hold(ButtonId::Shift).hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc);
+		p.release(ButtonId::Shift);
+		expect(currentSong->masterTransposeInterval).to_equal(interval + 1);
+		expect(static_cast<int32_t>(currentSong->project.scale.key.root)).to_equal(root);
+	});
+
+	it("leaves the master transpose interval alone with Y_ENC held and no SHIFT", _ {
+		Play p;
+		const int32_t interval = currentSong->masterTransposeInterval;
+		p.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc);
+		expect(currentSong->masterTransposeInterval).to_equal(interval);
 	});
 
 	it("opens the song's menu from SELECT with nothing held or queued", _ {

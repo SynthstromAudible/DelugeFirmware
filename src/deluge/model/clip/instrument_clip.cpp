@@ -25,7 +25,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "io/debug/log.h"
@@ -4056,7 +4055,7 @@ int32_t InstrumentClip::getYNoteFromYDisplay(int32_t yDisplay, Song* song) {
 // Called when the user presses one of the instrument-type buttons (synth/kit/MIDI/CV). This function takes care of
 // deciding what Instrument / preset to switch to.
 Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-                                             const deluge::edits::StepOpening* opening) {
+                                             bool from_song_view, const deluge::edits::StepOpening* opening) {
 	OutputType oldOutputType = output->type;
 
 	if (oldOutputType == newOutputType) {
@@ -4064,7 +4063,8 @@ Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* mode
 	}
 
 	Availability availabilityRequirement;
-	bool canReplaceWholeInstrument = modelStack->song->shouldOldOutputBeReplaced(this, &availabilityRequirement);
+	bool canReplaceWholeInstrument =
+	    modelStack->song->shouldOldOutputBeReplaced(this, from_song_view, &availabilityRequirement);
 
 	modelStack->song->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E061", "H061");
 
@@ -4098,13 +4098,13 @@ Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* mode
 }
 
 bool InstrumentClip::beginChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-                                           deluge::storage::AcquireWalkSpec* walk) {
+                                           bool from_song_view, deluge::storage::AcquireWalkSpec* walk) {
 	if (output->type == newOutputType) {
 		return false;
 	}
 
 	Availability availabilityRequirement;
-	(void)modelStack->song->shouldOldOutputBeReplaced(this, &availabilityRequirement);
+	(void)modelStack->song->shouldOldOutputBeReplaced(this, from_song_view, &availabilityRequirement);
 
 	modelStack->song->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E061", "H061");
 
@@ -4123,12 +4123,12 @@ bool InstrumentClip::beginChangeOutputType(ModelStackWithTimelineCounter* modelS
 }
 
 Instrument* InstrumentClip::applyChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-                                                  const deluge::storage::AcquireResult& acquired) {
+                                                  bool from_song_view, const deluge::storage::AcquireResult& acquired) {
 	if (acquired.error != Error::NONE) {
 		deluge::base::notify::notice(acquired.error);
 		return nullptr;
 	}
-	bool canReplaceWholeInstrument = modelStack->song->shouldOldOutputBeReplaced(this);
+	bool canReplaceWholeInstrument = modelStack->song->shouldOldOutputBeReplaced(this, from_song_view);
 	if (acquired.wasHibernating) {
 		modelStack->song->removeInstrumentFromHibernationList(acquired.instrument);
 	}
@@ -4667,8 +4667,8 @@ void InstrumentClip::abortRecording() {
 
 // ----- PlayPositionCounter implementation -------
 
-ActiveModOwner InstrumentClip::getActiveModOwner() {
-	if (output->type == OutputType::KIT && !affectEntire && getRootUI() != &sessionView && !arrangerIs(getRootUI())) {
+ActiveModOwner InstrumentClip::getActiveModOwner(bool song_or_arranger_root) {
+	if (output->type == OutputType::KIT && !affectEntire && !song_or_arranger_root) {
 		// A kit without affect-entire: its selected sound row's, where the drum has a note row in this clip (it may
 		// have been deleted); else nothing.
 		Drum* selected = static_cast<Kit*>(output)->selected_drum();
@@ -4677,7 +4677,7 @@ ActiveModOwner InstrumentClip::getActiveModOwner() {
 		}
 		return {.timeline = this, .owner = deluge::model::owner_of(*selected)};
 	}
-	return Clip::getActiveModOwner();
+	return Clip::getActiveModOwner(song_or_arranger_root);
 }
 
 void InstrumentClip::expectEvent() {

@@ -32,29 +32,29 @@ int32_t enter(InstrumentClip& clip, Song& song, std::optional<uint8_t> pad_row) 
 }
 
 void entered() {
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_ENTER_SCALE_MODE);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_ENTER_SCALE_MODE, kColoursUnasked);
 }
 
 int32_t exit(InstrumentClip& clip, Song& song) {
 	const int32_t adjust = model::exit_scale_mode(clip, song);
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_EXIT_SCALE_MODE);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_EXIT_SCALE_MODE, kColoursUnasked);
 	return adjust;
 }
 
 void root_from_row(InstrumentClip& clip, Song& song, uint8_t y) {
 	const int32_t root = clip.getYNoteFromYVisual(y + clip.yScroll, &song);
 	(void)model::change_root_note(clip, song, root, y);
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_ROOT_NOTE);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_ROOT_NOTE, kColoursUnasked);
 }
 
 void learn(Song& song) {
 	(void)deluge::edits::change_scale(song, deluge::edits::scale::LearnUserScale{});
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE, kColoursUnasked);
 }
 
 void hold_root() {
 	(void)default_root();
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE, kColoursUnasked);
 }
 
 } // namespace deluge::gui::shell_host::scale_commands

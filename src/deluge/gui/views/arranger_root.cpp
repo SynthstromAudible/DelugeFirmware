@@ -27,6 +27,7 @@
 #include "base/divide.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
@@ -559,7 +560,7 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		deluge::gui::play_clip_transition(spec, UI_MODE_EXPLODE_ANIMATION,
 		                                  {.root = deluge::gui::clip_view_root(view), .zooms = !keyboard});
 	}
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW, kColoursUnasked);
 	return true;
 }
 
@@ -641,6 +642,7 @@ bool arrangerTransitionToArrangementEditor() {
 	deluge::gui::play_clip_transition(spec, UI_MODE_IMPLODE_ANIMATION,
 	                                  {.root = &arrangerView, .no_fade_if_following = true});
 	deluge::gui::shared_arrangement_follow().stop(); // judged again where the screen lands
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW,
+	                                 deluge::gui::ui::device_colours_follow_clip());
 	return true;
 }

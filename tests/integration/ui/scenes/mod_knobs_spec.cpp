@@ -32,6 +32,7 @@
 #include "definitions_cxx.hpp"
 #include "effects/words.h"
 #include "gui/l10n/language.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -481,7 +482,8 @@ deluge::ui::scenes::bind::KnobFocus focus_of(Song& song, TimelineCounter* counte
 	if (counter != nullptr) {
 		counter = counter->getTimelineCounterToRecordTo();
 	}
-	const ActiveModOwner active = counter != nullptr ? counter->getActiveModOwner() : ActiveModOwner{};
+	const ActiveModOwner active =
+	    counter != nullptr ? counter->getActiveModOwner(deluge::gui::ui::root_is_song_or_arranger()) : ActiveModOwner{};
 	return deluge::gui::shell_host::knob_focus_from(song, active.timeline, active.owner);
 }
 
@@ -994,6 +996,23 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			// Recorded from `View::modEncoderAction` on a kit row, the same turn.
 			expect(sole_change(before, after)).to_equal("11=167772160");
 		}
+		deluge::test::make_current(nullptr);
+	});
+
+	it("hands the knobs a kit's selected row off the song and arranger roots, and the kit on them", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		deluge::test::make_current(f.song);
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		f.clip->affectEntire = false;
+		static_cast<Kit*>(f.instrument)->select_drum(drum);
+
+		const ActiveModOwner off_roots = f.clip->getActiveModOwner(false);
+		expect(off_roots.timeline).to_equal(static_cast<TimelineCounter*>(f.clip));
+		expect(std::get_if<::Sound*>(&off_roots.owner)).not_().to_be_null("the row's sound");
+
+		const ActiveModOwner on_roots = f.clip->getActiveModOwner(true);
+		expect(on_roots.timeline).to_equal(static_cast<TimelineCounter*>(f.clip));
+		expect(std::get_if<::Kit*>(&on_roots.owner)).not_().to_be_null("the kit");
 		deluge::test::make_current(nullptr);
 	});
 

@@ -298,7 +298,7 @@ void save_done(bool ok, void* /*ctx*/) {
 /// Tells each hosted device's specific handler its settings were written, as saving the device table always has.
 void tell_hosted_devices() {
 	MIDIDeviceManager::forEachHostedDevice([](Device& device) {
-		callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE);
+		callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE, coloursFollowClipNow());
 	});
 }
 

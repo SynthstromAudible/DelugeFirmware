@@ -48,7 +48,6 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
-#include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/non_audio_drum.h"
@@ -159,10 +158,7 @@ void InstrumentClipRootHooks::focus_regained() {
 	// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
 	PadLEDs::clearTickSquares(false);
 	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
-	// A running stem export held the UI mode in `main`, which this exit waits out.
-	if (!stemExport.running()) {
-		MIDITranspose::exitScaleModeForMIDITransposeClips();
-	}
+	deluge::gui::ui::exit_midi_transpose_scale_mode_if_idle();
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, currentSong->persistentView.tripletsOn);
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 	// The clip's own LEDs, as `main`'s `focusRegained` ends: there are none to show while no clip is current.
@@ -304,17 +300,6 @@ InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* asked, Outpu
 	return clip;
 }
 
-bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, InstrumentClip* clip, bool doBlink,
-                                            const deluge::storage::AcquireResult* acquired) {
-	const bool success =
-	    deluge::model::output_swaps::complete_change_output_type(newOutputType, *clip, doBlink, acquired);
-	if (success) {
-		g_minder.InstrumentClipMinder::setLedStates();
-		redraw_scene();
-	}
-	return success;
-}
-
 void instrumentClipCancelAllAuditioning() {
 	if (!isUIModeActive(UI_MODE_AUDITIONING)) {
 		return;
@@ -328,7 +313,7 @@ void instrumentClipCancelAllAuditioning() {
 
 void instrumentClipOnScaleChanged() {
 	redraw_scene();
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE, kColoursUnasked);
 }
 
 bool instrumentClipFileBrowserShouldNotPreview() {

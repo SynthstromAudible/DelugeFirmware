@@ -1,11 +1,16 @@
 #include "gui/ui/legacy_ui_modes.h"
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
+#include "gui/views/session_root.h"
 #include "hid/led/indicator_leds.h"
+#include "io/midi/midi_transpose.h"
+#include "processing/stem_export/stem_export.h"
 #include "storage/load/song_loader.h"
 
 import std.compat;
@@ -66,6 +71,27 @@ bool automation_root_current() {
 
 bool performance_root_current() {
 	return getRootUI() == &performanceView;
+}
+
+bool root_is_session_view() {
+	return getRootUI() == &sessionView;
+}
+
+bool root_is_song_or_arranger() {
+	return root_is_session_view() || arrangerIs(getRootUI());
+}
+
+void exit_midi_transpose_scale_mode_if_idle() {
+	if (stemExport.running() || currentUIMode != UI_MODE_NONE
+	    || getRootUI()->getUIContextType() != UIType::INSTRUMENT_CLIP) {
+		return;
+	}
+	MIDITranspose::exitScaleModeForMIDITransposeClips();
+}
+
+bool device_colours_follow_clip() {
+	return isUIModeActive(UI_MODE_NONE) || isUIModeActive(UI_MODE_MIDI_LEARN)
+	       || isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW);
 }
 
 bool knob_indicator_blinking() {

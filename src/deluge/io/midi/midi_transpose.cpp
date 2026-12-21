@@ -2,7 +2,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h" // IWYU pragma: keep — host-app: member access into incomplete type 'RootUI'
 #include "memory/heaps.h"
@@ -95,16 +94,14 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 }
 
 void exitScaleModeForMIDITransposeClips() {
-	if (currentUIMode == UI_MODE_NONE && getRootUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) {
-		InstrumentClip* clip = getCurrentInstrumentClip();
+	InstrumentClip* clip = getCurrentInstrumentClip();
 
-		if (clip != nullptr) {
-			if (clip->output->type == OutputType::MIDI_OUT
-			    && MIDITranspose::controlMethod == MIDITransposeControlMethod::CHROMATIC
-			    && ((NonAudioInstrument*)clip->output)->getChannel() == MIDI_CHANNEL_TRANSPOSE) {
-				(void)deluge::model::exit_scale_mode(*clip, *currentSong);
-				deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
-			}
+	if (clip != nullptr) {
+		if (clip->output->type == OutputType::MIDI_OUT
+		    && MIDITranspose::controlMethod == MIDITransposeControlMethod::CHROMATIC
+		    && ((NonAudioInstrument*)clip->output)->getChannel() == MIDI_CHANNEL_TRANSPOSE) {
+			(void)deluge::model::exit_scale_mode(*clip, *currentSong);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
 		}
 	}
 }

@@ -4,6 +4,8 @@
 ///        undo the clip view draws each row of an undone kit row drag in its own colour.
 
 #include "definitions_cxx.hpp"
+#include "io/midi/learned_midi.h"
+#include "libdeluge/midi_io.h"
 #include "model/edits/scale_change_request.h"
 #include "project/note_params.h"
 #include "support/clip_note_rig.h"
@@ -12,14 +14,19 @@
 #include "support/scene_steps.h"
 
 #include "base/notify/dirty_set.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
+#include "integration/scenarios/support/usb_midi_capture.h"
+#include "io/midi/device_specific/specific_midi_device.h"
+#include "io/midi/usb_endpoints.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/row_colours.h"
 #include "model/edits/change_scale.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
@@ -74,6 +81,37 @@ deluge::project::RowAddress note_row() {
 	return *deluge::bridge::address_of(clip, *row);
 }
 
+/// @brief A Lumi Keys on the USB connection, learned to the current clip's instrument; what is sent it is kept.
+struct LumiLearnedToClip {
+	deluge::scenarios::usb_midi::SysexLoopback lumi{"Lumi", 5};
+	MelodicInstrument* instrument = nullptr;
+	LearnedMIDI saved;
+
+	LumiLearnedToClip() {
+		lumi.endpoint_.set_identity("Lumi", 0x2af4, 0xe00);
+		deluge_host_usb_midi_attach(true);
+		deluge::midi::usb_endpoints().poll(); // the computer's connection is seen, so a send can go
+		lumi.attach();
+		instrument =
+		    static_cast<MelodicInstrument*>(static_cast<InstrumentClip*>(currentSong->getCurrentClip())->output);
+		saved = instrument->midiInput;
+		instrument->midiInput.channelOrZone = 0;
+		instrument->midiInput.cable = &lumi.device;
+	}
+	LumiLearnedToClip(const LumiLearnedToClip&) = delete;
+	LumiLearnedToClip& operator=(const LumiLearnedToClip&) = delete;
+	~LumiLearnedToClip() { instrument->midiInput = saved; }
+
+	/// @return The colour messages the recolour hook sends with @p follows.
+	std::vector<std::string> recolour(bool follows) {
+		lumi.collect();
+		lumi.history.clear();
+		callSpecificDeviceHook(lumi.device, SpecificDeviceHook::HOOK_ON_RECALCULATE_COLOUR, follows);
+		lumi.collect();
+		return lumi.history;
+	}
+};
+
 } // namespace
 
 // clang-format off
@@ -88,6 +126,33 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 		actionLogger.undo();
 		expect(drain_row_colours()).to_be_true("the undo raised the fact");
 		expect(row_colour_hook_count()).to_equal(before + 2);
+	});
+
+	it("sends a Lumi the learned clip's colours when they follow the clip, and black when they do not", _ {
+		OnClipView on;
+		LumiLearnedToClip learned;
+		const std::vector<std::string> colours = learned.recolour(true);
+		const std::vector<std::string> black = learned.recolour(false);
+		expect(colours.size()).to_equal(size_t{2});
+		expect(black.size()).to_equal(size_t{2});
+		expect(colours).not_().to_equal(black);
+		learned.instrument->midiInput.cable = nullptr;
+		expect(learned.recolour(true)).to_equal(black);
+	});
+
+	it("takes the colours to follow the clip with no mode set, in learn, and with a clip pressed in the song view, and not in other modes", _ {
+		OnClipView on;
+		const uint32_t saved = currentUIMode;
+		currentUIMode = UI_MODE_NONE;
+		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(1);
+		currentUIMode = UI_MODE_MIDI_LEARN;
+		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(1);
+		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(1);
+		currentUIMode = UI_MODE_EXPLODE_ANIMATION;
+		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(0);
+		expect(static_cast<int>(coloursFollowClipNow())).to_equal(0, "a hook fired outside the UI asks the same");
+		currentUIMode = saved;
 	});
 
 	it("raises the fact for a row's colour shift, firing the hook only at the drain", _ {

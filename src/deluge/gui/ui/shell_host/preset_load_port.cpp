@@ -11,6 +11,7 @@
 #include "storage/browse/walks/listing_ids.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -103,7 +104,8 @@ public:
 		if (getRootUI() == &keyboardScreen) {
 			PadLEDs::skipGreyoutFade();
 		}
-		presetLoadSession.begin(); // backs the clip's preset slot up: no navigation stores it
+		presetLoadSession.begin(
+		    deluge::gui::ui::root_is_session_view()); // backs the clip's preset slot up: no navigation stores it
 	}
 
 	[[nodiscard]] deluge::ui::scenes::bind::PresetOpening opening(PresetType type) const override {

@@ -235,7 +235,7 @@ void slowRoutine() {
 
 		// A device's connect hook runs here, on the routine after it connected
 		if (device.attachment().freshly_connected) {
-			callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_CONNECTED);
+			callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_CONNECTED, coloursFollowClipNow());
 			// Must be set to false here or the hook will run forever
 			device.attachment().freshly_connected = false;
 		}

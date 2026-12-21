@@ -22,6 +22,7 @@
 #include "gui/views/keyboard_root.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_root_view.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -31,12 +32,10 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/led/pad_leds.h"
-#include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
-#include "processing/stem_export/stem_export.h"
 #include "ui/views/grid/note_keyboard.h"
 import std.compat;
 
@@ -53,10 +52,7 @@ using deluge::ui::scenes::keyboard::keyboard_scene;
 ///        and the layout made valid for the clip, are the scene's.
 void keyboardFocusRegained() {
 	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
-	// A running stem export held the UI mode in `main`, which this exit waits out.
-	if (!stemExport.running()) {
-		MIDITranspose::exitScaleModeForMIDITransposeClips();
-	}
+	deluge::gui::ui::exit_midi_transpose_scale_mode_if_idle();
 }
 
 /// @brief The keyboard redrawn, if it is the root.

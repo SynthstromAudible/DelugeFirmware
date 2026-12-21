@@ -375,6 +375,27 @@ describe automation_gestures_behaviour_spec_body("scenes/automation gestures beh
 
 	// ---- the arrangement -------------------------------------------------------------------------------------
 
+	it("moves the master transpose interval, not the key, with SHIFT and Y_ENC held while the song's vertical encoder turns", _ {
+		RootRun run{K::ARRANGEMENT};
+		run.settle();
+		const int32_t root = currentSong->project.scale.key.root;
+		const int32_t interval = currentSong->masterTransposeInterval;
+		run.feed(Steps{}.hold(ButtonId::Shift).hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1)
+		             .release(ButtonId::YEnc).release(ButtonId::Shift));
+		run.settle();
+		expect(currentSong->masterTransposeInterval).to_equal(interval + 1);
+		expect(static_cast<int32_t>(currentSong->project.scale.key.root)).to_equal(root);
+	});
+
+	it("leaves the master transpose interval alone with Y_ENC held and no SHIFT", _ {
+		RootRun run{K::ARRANGEMENT};
+		run.settle();
+		const int32_t interval = currentSong->masterTransposeInterval;
+		run.feed(Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc));
+		run.settle();
+		expect(currentSong->masterTransposeInterval).to_equal(interval);
+	});
+
 	it("mutes the track of a status pad in the arrangement's params and unmutes it on the next press, no other track", _ {
 		RootRun run{K::ARRANGEMENT};
 		run.settle();

@@ -37,6 +37,19 @@ void end_save_hold();
 /// @return Whether the current UI shows a kit's drum selection, so a change moves the knobs to it: the instrument
 ///         clip view, the automation view or the keyboard.
 [[nodiscard]] bool clip_screen_current();
+/// @brief A clip root has regained focus: a chromatic MIDI-transpose clip leaves scale mode, as `main` did when the
+/// root
+///        was idle (no UI mode on, and the root a clip view or the keyboard) and no stem export held its own mode.
+void exit_midi_transpose_scale_mode_if_idle();
+/// @return Whether the root view on screen is the song view.
+[[nodiscard]] bool root_is_session_view();
+/// @return Whether the root view on screen is the song view or the arranger: where a kit without affect-entire hands
+///         the knobs the kit, not its selected row (`TimelineCounter::getActiveModOwner`).
+[[nodiscard]] bool root_is_song_or_arranger();
+/// @return Whether a connected controller's colours follow the current clip now: no mode is on, or learn is, or a clip
+/// is
+///         pressed in the song view. A hook that recolours a Lumi Keys asks it at the moment it fires.
+[[nodiscard]] bool device_colours_follow_clip();
 /// @return Whether a gold knob's indicator blinks (`indicator_leds::isKnobIndicatorBlinking`): the automation editor's
 ///         indicators are left alone while one does.
 [[nodiscard]] bool knob_indicator_blinking();

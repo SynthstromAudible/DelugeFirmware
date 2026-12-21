@@ -54,7 +54,9 @@ public:
 	/// @brief The visit begins: remember what it started from, take the next visit serial, which keys the one undo step
 	///        its replaces record into, and back up the clip's preset slot, which no load stores between steps. A visit
 	///        is always bound to an instrument first.
-	void begin();
+	/// @param from_song_view Whether the root view the visit was opened over is the song view, where a preset change
+	///        replaces the whole instrument; the visit's loads and its revert use it.
+	void begin(bool from_song_view);
 	/// @return The visit's serial: its replaces' undo step holds the run `preset_visit_step(visit())`.
 	[[nodiscard]] uint32_t visit() const noexcept { return visit_; }
 	/// @brief Bind the browser's listing hooks.
@@ -117,6 +119,7 @@ private:
 	InstrumentClip* clip_{};            ///< Null from the arranger or session.
 	Instrument* instrumentToReplace_{}; ///< What the last load left: the next one replaces it.
 	bool loadingSynthToKitRow_{};
+	bool fromSongView_{}; ///< The visit was opened over the song view (begin()).
 	SoundDrum* soundDrumToReplace_{};
 	std::optional<deluge::project::NoteRowAddress> row_; ///< The kit row loaded into, by address.
 	Error currentError_ = Error::NONE;

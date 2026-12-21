@@ -17,7 +17,6 @@
 
 #include "io/midi/device_specific/midi_device_lumi_keys.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
@@ -164,7 +163,7 @@ void setColour(Device& device, ColourZone zone, Color rgb) {
 }
 } // namespace
 
-void on_connected(Device& device) {
+void on_connected(Device& device, bool colours_follow_clip) {
 	uint8_t upperZoneLastChannel = device.expression_config().zones(deluge::midi::Direction::In).upper_last_member();
 	uint8_t lowerZoneLastChannel = device.expression_config().zones(deluge::midi::Direction::In).lower_last_member();
 
@@ -195,12 +194,12 @@ void on_connected(Device& device) {
 	setScale(device, currentScale);
 
 	// Run colour-setting hook.
-	on_recalculate_colour(device);
+	on_recalculate_colour(device, colours_follow_clip);
 }
 
-void on_write_hosted_device_to_file(Device& device) {
+void on_write_hosted_device_to_file(Device& device, bool colours_follow_clip) {
 	// Just call hookOnConnected as the same logic applies.
-	on_connected(device);
+	on_connected(device, colours_follow_clip);
 }
 
 void on_change_root_note(Device& device) {
@@ -222,12 +221,12 @@ void on_exit_scale_mode(Device& device) {
 	setScale(device, Scale::CHROMATIC);
 }
 
-void on_midi_learn(Device& device) {
-	on_recalculate_colour(device);
+void on_midi_learn(Device& device, bool colours_follow_clip) {
+	on_recalculate_colour(device, colours_follow_clip);
 }
 
-void on_transition_to_session_view(Device& device) {
-	on_recalculate_colour(device);
+void on_transition_to_session_view(Device& device, bool colours_follow_clip) {
+	on_recalculate_colour(device, colours_follow_clip);
 }
 
 void on_transition_to_clip_view(Device& device) {
@@ -235,11 +234,11 @@ void on_transition_to_clip_view(Device& device) {
 	// on_recalculate_colour(device);
 }
 
-void on_transition_to_arranger_view(Device& device) {
-	on_recalculate_colour(device);
+void on_transition_to_arranger_view(Device& device, bool colours_follow_clip) {
+	on_recalculate_colour(device, colours_follow_clip);
 }
 
-void on_recalculate_colour(Device& device) {
+void on_recalculate_colour(Device& device, bool colours_follow_clip) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 
 	bool learnedToCurrentClip = false;
@@ -253,10 +252,7 @@ void on_recalculate_colour(Device& device) {
 			}
 		}
 
-		bool applicableUIMode = isUIModeActive(UI_MODE_NONE) || isUIModeActive(UI_MODE_MIDI_LEARN)
-		                        || isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW);
-
-		if (learnedToCurrentClip && applicableUIMode) {
+		if (learnedToCurrentClip && colours_follow_clip) {
 			uint32_t yPos = 0;
 			uint32_t offset = 0;
 			NoteRow* noteRow = clip->getNoteRowOnScreen(yPos, currentSong);

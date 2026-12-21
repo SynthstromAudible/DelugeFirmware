@@ -26,7 +26,6 @@
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/midi_engine.h"
-#include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_minder.h"
 #include "model/clip/instrument_clip.h"
@@ -159,7 +158,8 @@ InstrumentClip* InstrumentClipMinder::createNewInstrument(InstrumentClip* clip, 
 
 	OutputType oldOutputType = clip->output->type;
 
-	bool shouldReplaceWholeInstrument = currentSong->shouldOldOutputBeReplaced(clip);
+	// Only a clip screen asks for a new instrument: never the song view.
+	bool shouldReplaceWholeInstrument = currentSong->shouldOldOutputBeReplaced(clip, /*from_song_view=*/false);
 
 	std::string newName = acquired.name; // the unused slot the acquisition's walk found
 
@@ -303,7 +303,6 @@ void InstrumentClipMinder::setLedStates() {
 
 void InstrumentClipMinder::focusRegained() {
 	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
-	MIDITranspose::exitScaleModeForMIDITransposeClips();
 }
 
 ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) {
@@ -416,8 +415,9 @@ bool InstrumentClipMinder::changeOutputType(OutputType newOutputType, deluge::st
 	// setLedStates() is not run here: for Synth/Kit this bool means "dispatched", not "swapped", so it
 	// would read the OLD output type. It runs from deluge::model::output_swaps::complete_change_output_type_for()'s
 	// consumer arm instead, once the swap (if any) has actually happened.
+	// A clip screen's minder: never the song view.
 	return deluge::model::output_swaps::change_output_type(newOutputType, *getCurrentInstrumentClip(),
-	                                                       /*do_blink=*/false, consumer);
+	                                                       /*do_blink=*/false, consumer, /*from_song_view=*/false);
 }
 
 deluge::base::notify::PopupToken InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {

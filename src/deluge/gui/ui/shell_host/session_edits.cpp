@@ -228,7 +228,14 @@ public:
 		return sm::record_arrangement();
 	}
 
-	void transpose(int8_t offset) override { currentSong->commandTranspose(offset); }
+	void transpose(int8_t offset, bool master) override {
+		if (master) {
+			currentSong->adjustMasterTransposeInterval(offset);
+		}
+		else {
+			currentSong->transpose(offset);
+		}
+	}
 
 	void toggle_affect_entire() override { shell_host::toggle_affect_entire(); }
 

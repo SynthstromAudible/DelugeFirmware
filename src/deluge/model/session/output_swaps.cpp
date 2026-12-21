@@ -116,11 +116,11 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 /// channel, else moves the clip to the track there, or to a new one. Returns the instrument the clip plays on, or null
 /// when it stayed.
 ::Instrument* navigate_non_audio(::ModelStackWithTimelineCounter* stack, ::InstrumentClip& clip, int32_t offset,
-                                 bool do_blink) {
+                                 bool do_blink, bool from_song_view) {
 	Song& song = *stack->song;
 	const OutputType type = clip.output->type;
 	Availability availability = Availability::ANY;
-	const bool replaceable = song.shouldOldOutputBeReplaced(&clip, &availability);
+	const bool replaceable = song.shouldOldOutputBeReplaced(&clip, from_song_view, &availability);
 	auto& old = *static_cast<NonAudioInstrument*>(clip.output);
 
 	const std::optional<project::Channel> next = next_channel_for(song, clip, offset, availability, replaceable);
@@ -236,7 +236,7 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 /// A synth's or kit's navigation, once its preset is acquired: the whole track swaps when the navigation replaces it
 /// and the preset is not in the song yet, else the clip moves to the preset's track. Returns the instrument, or null
 /// when the acquisition failed.
-::Instrument* navigate_sound(::ModelStackWithTimelineCounter* stack, ::InstrumentClip& clip,
+::Instrument* navigate_sound(::ModelStackWithTimelineCounter* stack, ::InstrumentClip& clip, bool from_song_view,
                              const storage::AcquireResult& acquired) {
 	if (acquired.error != Error::NONE) {
 		if (acquired.error != Error::NO_ERROR_BUT_GET_OUT) {
@@ -247,7 +247,7 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 	}
 	Song& song = *stack->song;
 	const OutputType type = clip.output->type;
-	const bool replaceable = song.shouldOldOutputBeReplaced(&clip);
+	const bool replaceable = song.shouldOldOutputBeReplaced(&clip, from_song_view);
 	auto* old = static_cast<::Instrument*>(clip.output);
 	::Instrument* instrument = acquired.instrument;
 	const std::optional<edits::ClipPlace> place = edits::place_of(song, clip);
@@ -296,7 +296,7 @@ void navigate_audio_outputs(int32_t offset, ::AudioClip& clip, SwapContext conte
 		return;
 	}
 	Availability availability = Availability::ANY;
-	(void)currentSong->shouldOldOutputBeReplaced(&clip, &availability);
+	(void)currentSong->shouldOldOutputBeReplaced(&clip, context.from_song_view, &availability);
 	if (availability == Availability::INSTRUMENT_UNUSED) {
 		refuse(Refusal::ClipInArranger);
 		return;
@@ -334,7 +334,7 @@ void navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, SwapConte
 
 	// MIDI and CV read no card, so they swap at once.
 	if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
-		complete_navigate_presets_for_clip(offset, clip, do_blink);
+		complete_navigate_presets_for_clip(offset, clip, do_blink, context.from_song_view);
 		return;
 	}
 	storage::PresetRequest request{
@@ -342,6 +342,7 @@ void navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, SwapConte
 	    .outputType = type,
 	    .offset = offset,
 	    .doBlink = do_blink,
+	    .from_song_view = context.from_song_view,
 	    .oldInstrument = static_cast<::Instrument*>(clip.output),
 	    .clip = &clip,
 	};
@@ -349,7 +350,7 @@ void navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, SwapConte
 	(void)presetAcquirer.dispatch(request);
 }
 
-void complete_navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, bool do_blink,
+void complete_navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, bool do_blink, bool from_song_view,
                                         const storage::AcquireResult* acquired) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, &clip);
@@ -357,10 +358,10 @@ void complete_navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, 
 	const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
 	::Instrument* instrument = nullptr;
 	if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
-		instrument = navigate_non_audio(stack, clip, offset, do_blink);
+		instrument = navigate_non_audio(stack, clip, offset, do_blink, from_song_view);
 	}
 	else if (acquired != nullptr) {
-		instrument = navigate_sound(stack, clip, *acquired);
+		instrument = navigate_sound(stack, clip, from_song_view, *acquired);
 	}
 	if (instrument == nullptr) {
 		return;
@@ -374,7 +375,8 @@ void complete_navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, 
 	stack->song->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E058", "H058");
 }
 
-bool change_output_type(OutputType type, ::InstrumentClip& clip, bool do_blink, storage::PresetConsumer consumer) {
+bool change_output_type(OutputType type, ::InstrumentClip& clip, bool do_blink, storage::PresetConsumer consumer,
+                        bool from_song_view) {
 	const OutputType old_type = clip.output->type;
 	if (old_type == type) {
 		return false;
@@ -385,26 +387,27 @@ bool change_output_type(OutputType type, ::InstrumentClip& clip, bool do_blink, 
 	}
 	// MIDI and CV read no card, so they swap at once, through the same completion the acquisition runs.
 	if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
-		return complete_change_output_type_for(consumer, type, clip, do_blink);
+		return complete_change_output_type_for(consumer, type, clip, do_blink, from_song_view);
 	}
 	storage::PresetRequest request{
 	    .consumer = consumer,
 	    .outputType = type,
 	    .availability = Availability::ANY,
 	    .doBlink = do_blink,
+	    .from_song_view = from_song_view,
 	    .oldInstrument = static_cast<::Instrument*>(clip.output),
 	    .clip = &clip,
 	};
 	return presetAcquirer.dispatch(request);
 }
 
-bool complete_change_output_type(OutputType type, ::InstrumentClip& clip, bool do_blink,
+bool complete_change_output_type(OutputType type, ::InstrumentClip& clip, bool do_blink, bool from_song_view,
                                  const storage::AcquireResult* acquired) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, &clip);
 	const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
-	::Instrument* instrument =
-	    acquired != nullptr ? clip.applyChangeOutputType(stack, type, *acquired) : clip.changeOutputType(stack, type);
+	::Instrument* instrument = acquired != nullptr ? clip.applyChangeOutputType(stack, type, from_song_view, *acquired)
+	                                               : clip.changeOutputType(stack, type, from_song_view);
 	::Clip* const now = edits::clip_at(*currentSong, place); // the copy, when a kit swapped the clip
 	if (instrument == nullptr || now == nullptr) {
 		return false;
@@ -415,13 +418,13 @@ bool complete_change_output_type(OutputType type, ::InstrumentClip& clip, bool d
 }
 
 bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputType type, ::InstrumentClip& clip,
-                                     bool do_blink, const storage::AcquireResult* acquired) {
+                                     bool do_blink, bool from_song_view, const storage::AcquireResult* acquired) {
 	using storage::PresetConsumer;
 	// No default: a consumer added later fails to build until it is routed here.
 	switch (consumer) {
 	case PresetConsumer::ViewChangeTypeMinder: {
 		// The clip screen's minder reached directly: its LEDs only. They read only what is current.
-		const bool success = complete_change_output_type(type, clip, do_blink, acquired);
+		const bool success = complete_change_output_type(type, clip, do_blink, from_song_view, acquired);
 		if (success) {
 			outcome::follow_up(FollowUp::MinderLeds);
 		}
@@ -431,7 +434,7 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 		// The keyboard's type buttons: the clip screen's tail and the keyboard's layout, which is the current clip's,
 		// so only while the gesture's clip is still current. A kit swaps the clip for a copy in its place.
 		const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
-		const bool success = complete_change_output_type(type, clip, do_blink, acquired);
+		const bool success = complete_change_output_type(type, clip, do_blink, from_song_view, acquired);
 		if (success) {
 			outcome::follow_up(FollowUp::MinderLeds);
 			outcome::follow_up(FollowUp::ClipRootRedraw);
@@ -441,7 +444,7 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 		return success;
 	}
 	case PresetConsumer::SessionRowsChangeType: {
-		const bool success = complete_change_output_type(type, clip, do_blink, acquired);
+		const bool success = complete_change_output_type(type, clip, do_blink, from_song_view, acquired);
 		outcome::follow_up(FollowUp::SessionRows); // the row with the clip, wherever it is now
 		return success;
 	}
@@ -459,7 +462,7 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 	case PresetConsumer::ViewNewInstrument:
 	case PresetConsumer::KeyboardNewInstrument:
 		// Not a type change's consumer: the swap alone, with no tail.
-		return complete_change_output_type(type, clip, do_blink, acquired);
+		return complete_change_output_type(type, clip, do_blink, from_song_view, acquired);
 	}
 	FREEZE_WITH_ERROR("VCTC");
 	return false;

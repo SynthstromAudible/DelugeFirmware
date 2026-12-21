@@ -148,8 +148,10 @@ public:
 			if (instrument->type == type) {
 				return {};
 			}
+			// The song view and the automation view both send it, with their own roots.
 			const bool taken =
-			    change_output_type(type, *instrument_clip, true, storage::PresetConsumer::SessionRowsChangeType);
+			    change_output_type(type, *instrument_clip, true, storage::PresetConsumer::SessionRowsChangeType,
+				                   deluge::gui::ui::root_is_session_view());
 			// MIDI and CV change at once, and fail only when no channel is free; a synth or kit waits on the
 			// preset's acquisition, whose completion redraws the row.
 			if (type == OutputType::MIDI_OUT || type == OutputType::CV) {

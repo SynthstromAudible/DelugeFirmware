@@ -4,6 +4,7 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/drum_selection.h"
@@ -37,7 +38,7 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 		const Clip* clip = getCurrentClip();
 		if (clip != nullptr && clip->type == ClipType::INSTRUMENT
 		    && (instrumentClipIs(drawing) || automation_is(drawing))) {
-			deluge::model::row_colours_changed();
+			deluge::model::row_colours_changed(deluge::gui::ui::device_colours_follow_clip());
 		}
 	}
 	// The clip view peeks fill notes while fill is held.

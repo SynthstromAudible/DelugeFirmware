@@ -9,6 +9,7 @@
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/timeline_counter.h"
@@ -120,7 +121,7 @@ struct Recording final : KnobPresentation {
 
 /// @brief The knobs' focus on @p clip's sound, as legacy's view resolves it.
 bind::KnobFocus focus_of(Song& song, InstrumentClip* clip) {
-	const ActiveModOwner active = clip->getActiveModOwner();
+	const ActiveModOwner active = clip->getActiveModOwner(deluge::gui::ui::root_is_song_or_arranger());
 	return deluge::gui::shell_host::knob_focus_from(song, active.timeline, active.owner);
 }
 

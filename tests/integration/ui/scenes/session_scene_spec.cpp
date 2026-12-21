@@ -195,7 +195,7 @@ struct PendingEdits final : bind::SessionEdits {
 	bool record_arrangement() override { return false; }
 	bool end_arrangement_record() override { return false; }
 	void toggle_affect_entire() override {}
-	void transpose(int8_t) override {}
+	void transpose(int8_t, bool) override {}
 	void shift_clip_colour(ClipAddress, int8_t) override {}
 	bool move_clip(ClipAddress, int8_t) override { return false; }
 	void set_layout(bool) override {}

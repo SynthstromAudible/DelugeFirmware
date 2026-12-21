@@ -17,6 +17,7 @@
 #include "processing/sound/sound_drum.h"
 
 #include "board_controls.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
@@ -240,7 +241,8 @@ void resend_view_leds() {
 
 void focus_knobs_on(TimelineCounter* counter, bool send_midi_feedback) {
 	// A take the arrangement records is named by its session clip.
-	const ActiveModOwner active = counter != nullptr ? counter->getActiveModOwner() : ActiveModOwner{};
+	const ActiveModOwner active =
+	    counter != nullptr ? counter->getActiveModOwner(deluge::gui::ui::root_is_song_or_arranger()) : ActiveModOwner{};
 	focus_knobs_from(active.timeline, active.owner, send_midi_feedback);
 }
 

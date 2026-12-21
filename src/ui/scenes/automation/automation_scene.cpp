@@ -1073,7 +1073,7 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 		if (!ctx.held.has(ButtonId::YEnc) || ports_ == nullptr || ports_->session_edits == nullptr) {
 			return handled();
 		}
-		ports_->session_edits->transpose(offset);
+		ports_->session_edits->transpose(offset, ctx.shift);
 		return repainted();
 	case Vertical::Nothing:
 		return handled();

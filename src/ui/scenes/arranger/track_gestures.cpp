@@ -385,7 +385,7 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 Result ArrangerScene::vertical_turn(int8_t offset, const UiContext& ctx) {
 	if (ctx.held.has(ButtonId::YEnc)) {
 		if (mode() == Mode::None && !x_enc_mode_ && ports_ != nullptr && ports_->session_edits != nullptr) {
-			ports_->session_edits->transpose(offset);
+			ports_->session_edits->transpose(offset, ctx.shift);
 		}
 		return handled();
 	}

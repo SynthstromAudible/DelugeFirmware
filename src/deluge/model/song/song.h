@@ -494,7 +494,7 @@ public:
 	bool arrangementHasAnyClipInstances();
 	void resumeClipsClonedForArrangementRecording();
 	void setParamsInAutomationMode(bool newState);
-	bool shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequirement = nullptr);
+	bool shouldOldOutputBeReplaced(Clip* clip, bool from_song_view, Availability* availabilityRequirement = nullptr);
 	/// @brief Navigate a MIDI or CV output through its channels. A Synth or Kit is acquired by InstrumentLoad and
 	///        applied by applyNavigateThroughPresets(); this returns @p output unchanged for one.
 	Output* navigateThroughPresetsForInstrument(Output* output, int32_t offset,
@@ -586,7 +586,7 @@ public:
 	[[nodiscard]] bool isPlayingAutomationNow() const override;
 	[[nodiscard]] bool backtrackingCouldLoopBackToEnd() const override;
 	[[nodiscard]] int32_t getPosAtWhichPlaybackWillCut(ModelStackWithTimelineCounter const* modelStack) const override;
-	[[nodiscard]] ActiveModOwner getActiveModOwner() override;
+	[[nodiscard]] ActiveModOwner getActiveModOwner(bool song_or_arranger_root) override;
 	void expectEvent() override;
 	TimelineCounter* getTimelineCounterToRecordTo() override;
 
@@ -599,7 +599,6 @@ public:
 	// END ~ new Automation Arranger View Variables
 
 	// Song level transpose control (encoder actions)
-	void commandTranspose(int32_t interval);
 	int32_t masterTransposeInterval = 0;
 	void transpose(int32_t interval);
 	void adjustMasterTransposeInterval(int32_t interval);

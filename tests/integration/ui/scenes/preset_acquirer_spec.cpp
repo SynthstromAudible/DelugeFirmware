@@ -7,6 +7,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/engine_host.h"
 #include "model/project_bridge/param_held.h"
+#include "model/session/output_swaps.h"
 #include "storage/load/preset_follow_ups.h"
 #include "storage/preset_acquisition.h"
 #include "support/outcome_capture.h"
@@ -90,6 +91,47 @@ describe preset_acquirer("the preset acquirer", $ {
 		expect(presetAcquirer.inFlight()).to_be_false();
 		expect(PresetAcquirer::acquisitionsRun()).to_equal(runs + 1);
 		expect(scope.song.clip->output->name).to_equal(std::string{"SYNT001"});
+	});
+
+	it("walks for an unused instrument when a clip's preset turn was made in the song view, and for one free in the session otherwise", _ {
+		Scope scope;
+		PresetRequest request = scope.next_preset();
+		deluge::storage::AcquireWalkSpec walk;
+		request.from_song_view = true;
+		expect(presetAcquirer.begin(request, &walk)).to_be_true();
+		expect(static_cast<int>(walk.availability)).to_equal(static_cast<int>(Availability::INSTRUMENT_UNUSED));
+		request.from_song_view = false;
+		expect(presetAcquirer.begin(request, &walk)).to_be_true();
+		expect(static_cast<int>(walk.availability))
+		    .to_equal(static_cast<int>(Availability::INSTRUMENT_AVAILABLE_IN_SESSION));
+	});
+
+	it("walks for an unused instrument when a clip's type change was made in the song view, and for one free in the session otherwise", _ {
+		Scope scope;
+		PresetRequest request{.consumer = PresetConsumer::SessionRowsChangeType,
+		                      .outputType = OutputType::KIT,
+		                      .oldInstrument = scope.song.instrument,
+		                      .clip = scope.song.clip};
+		deluge::storage::AcquireWalkSpec walk;
+		request.from_song_view = true;
+		expect(presetAcquirer.begin(request, &walk)).to_be_true();
+		expect(static_cast<int>(walk.availability)).to_equal(static_cast<int>(Availability::INSTRUMENT_UNUSED));
+		request.from_song_view = false;
+		expect(presetAcquirer.begin(request, &walk)).to_be_true();
+		expect(static_cast<int>(walk.availability))
+		    .to_equal(static_cast<int>(Availability::INSTRUMENT_AVAILABLE_IN_SESSION));
+	});
+
+	it("refuses an audio clip's output turn in the song view, where the whole track moves, and takes it elsewhere", _ {
+		fx::AudioSongFixture audio = fx::make_audio_clip_song();
+		Song* const saved = currentSong;
+		fx::make_current(audio.song);
+		uitest::OutcomeCapture outcomes;
+		deluge::model::output_swaps::navigate_audio_outputs(1, *audio.clip, {.ui_idle = true, .from_song_view = true});
+		expect(outcomes.count(deluge::base::notify::OutcomeKind::OutputRefused)).to_equal(size_t{1});
+		deluge::model::output_swaps::navigate_audio_outputs(1, *audio.clip, {.ui_idle = true, .from_song_view = false});
+		expect(outcomes.count(deluge::base::notify::OutcomeKind::OutputRefused)).to_equal(size_t{1});
+		fx::make_current(saved);
 	});
 
 	it("asks for nothing for an instrument that is not one of the song's live outputs (a hibernating one)", _ {

@@ -754,7 +754,7 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 		}
 		// Y_ENC held with no mode up: the song transposed.
 		if (idle() && ctx.held.has(ButtonId::YEnc)) {
-			e->transpose(offset);
+			e->transpose(offset, ctx.shift);
 			return repaint();
 		}
 		// Legacy scrolls from no mode, a held clip or the arming view, and under the song menu's learn; X held, a

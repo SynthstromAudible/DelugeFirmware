@@ -12,7 +12,10 @@
 #include "support/stem_export_run.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
+#include "gui/views/keyboard_root.h"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -68,6 +71,15 @@ struct TransposeClip {
 	}
 };
 
+/// @brief A UI mode on beside the others for a scope: the root is then not idle.
+struct ModeHeld {
+	uint32_t saved = currentUIMode;
+	explicit ModeHeld(uint32_t mode) { currentUIMode = mode; }
+	ModeHeld(const ModeHeld&) = delete;
+	ModeHeld& operator=(const ModeHeld&) = delete;
+	~ModeHeld() { currentUIMode = saved; }
+};
+
 } // namespace
 
 // clang-format off
@@ -86,9 +98,51 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the export's mode closed it in main");
 		});
 
+		it("leaves scale mode from the exit itself whatever UI mode is set: the callers decide when it runs", _ {
+			TransposeClip t;
+			const ModeHeld held{UI_MODE_AUDITIONING};
+			MIDITranspose::exitScaleModeForMIDITransposeClips();
+			expect(as_int(t.clip->inScaleMode)).to_equal(0);
+		});
+
+		it("keeps a MIDI transpose clip in scale mode while a UI mode is set, from each root that regains focus", _ {
+			TransposeClip t;
+			const ModeHeld held{UI_MODE_AUDITIONING};
+			InstrumentClipRootHooks::focus_regained();
+			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the instrument clip's root");
+			KeyboardRootHooks::focus_regained();
+			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the keyboard's root");
+			AutomationRootHooks::focus_regained();
+			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the automation view's root");
+		});
+
+		it("keeps a MIDI transpose clip in scale mode while an export runs, from the keyboard's and the automation view's roots", _ {
+			TransposeClip t;
+			const deluge::ui::test::StemExportGuard guard;
+			guard.start_mixdown();
+			KeyboardRootHooks::focus_regained();
+			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the keyboard's root");
+			AutomationRootHooks::focus_regained();
+			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the automation view's root");
+		});
+
+		it("leaves scale mode on a MIDI transpose clip with no mode and no export, from the keyboard's and the automation view's roots", _ {
+			{
+				TransposeClip t;
+				KeyboardRootHooks::focus_regained();
+				expect(as_int(t.clip->inScaleMode)).to_equal(0, "the keyboard's root");
+			}
+			{
+				TransposeClip t;
+				AutomationRootHooks::focus_regained();
+				expect(as_int(t.clip->inScaleMode)).to_equal(0, "the automation view's root");
+			}
+		});
+
 		it("runs an output swap when no export runs, and refuses one while it does", _ {
 			ne::Rig rig{ne::SongKind::SYNTH};
 			expect(as_int(deluge::gui::shell_host::swap_context().ui_idle)).to_equal(1, "idle");
+			expect(as_int(deluge::gui::shell_host::swap_context().from_song_view)).to_equal(0, "a clip screen is not the song view");
 			const deluge::ui::test::StemExportGuard guard;
 			guard.start_mixdown();
 			expect(as_int(deluge::gui::shell_host::swap_context().ui_idle)).to_equal(0, "busy while exporting");

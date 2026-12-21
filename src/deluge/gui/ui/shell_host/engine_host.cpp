@@ -6,6 +6,7 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
@@ -29,6 +30,7 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
+#include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -463,7 +465,8 @@ ActionResult randomize_drum_samples() {
 model::output_swaps::SwapContext swap_context() {
 	// A running stem export held the UI mode in `main`, which no swap runs under.
 	return {.ui_idle = !stemExport.running()
-	                   && (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)};
+	                   && (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW),
+	        .from_song_view = getRootUI() == &sessionView};
 }
 
 bool root_shows_audition_pads() {
@@ -502,6 +505,8 @@ void installEngineHost() {
 	storage::load::songLoader.setSwapHost(swapHost);
 	storage::load::instrumentLoad.setLister(walkLister());
 	installPresetFollowUps();
+	// Hooks fired outside the UI (a device connecting, the device table saved) ask it whether colours follow the clip.
+	setColoursFollowClip(&deluge::gui::ui::device_colours_follow_clip);
 	// The pattern loader and saver reach the clip the view shows through these.
 	storage::load::set_pattern_io({
 	    .read =

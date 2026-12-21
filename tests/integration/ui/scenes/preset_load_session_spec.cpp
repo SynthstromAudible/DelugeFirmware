@@ -53,7 +53,7 @@ struct Scope {
 		fx::make_current(song.song);
 		presetLoadSession.bindInstrument(OutputType::SYNTH, song.instrument, song.clip);
 		presetLoadSession.setHooks({.nameListed = &listed});
-		presetLoadSession.begin();
+		presetLoadSession.begin(false);
 	}
 	~Scope() {
 		presetLoadSession.setHooks({});
@@ -138,6 +138,24 @@ describe preset_load_session("the preset browse session", $ {
 		expect(d.reuse).to_equal(static_cast<Instrument*>(nullptr));
 		expect(d.shouldReplaceWhole).to_be_true();
 		expect(d.needToAdd).to_be_true();
+	});
+
+	it("refuses a preset a track with no active clip holds when the visit opened over the song view, and reuses it from a clip screen", _ {
+		Scope scope;
+		SoundInstrument* const other = fx::add_session_synth(scope.song, "SYNT001");
+		for (Clip* const clip : scope.song.song->live.clips.session_clips) {
+			if (clip->output == other) {
+				clip->activeIfNoSolo = false;
+			}
+		}
+		presetLoadSession.begin(true);
+		InstrumentLoadDecision d = presetLoadSession.decide(Scope::browse("SYNT001", other));
+		expect(d.done).to_be_true();
+		expect(static_cast<int>(d.error)).to_equal(static_cast<int>(Error::PRESET_IN_USE));
+		presetLoadSession.begin(false);
+		d = presetLoadSession.decide(Scope::browse("SYNT001", other));
+		expect(d.done).to_be_false();
+		expect(d.reuse).to_equal(static_cast<Instrument*>(other));
 	});
 
 	it("wakes a hibernating instrument rather than reading its file", _ {

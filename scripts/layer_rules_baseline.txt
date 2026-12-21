@@ -54,7 +54,6 @@ src/deluge/gui/ui/shell_host/view_actions.cpp	host-drives-clip-root	2
 src/deluge/hid/buttons.cpp	notices-outside-ui	2
 src/deluge/hid/hid_sysex.cpp	notices-outside-ui	2
 src/deluge/hid/led/pad_leds.cpp	notices-outside-ui	2
-src/deluge/io/midi/device_specific/midi_device_lumi_keys.cpp	model-calls-ui	2
 src/deluge/io/midi/midi_engine.cpp	interaction-model-stacks	2
 src/deluge/io/midi/midi_engine.cpp	notices-outside-ui	1
 src/deluge/io/midi/midi_follow.cpp	interaction-model-stacks	21
@@ -65,7 +64,6 @@ src/deluge/io/midi/midi_follow.h	interaction-model-stacks	17
 src/deluge/io/midi/midi_follow.h	no-param-kind-outside-runtime	2
 src/deluge/io/midi/midi_settings_app.cpp	notices-outside-ui	2
 src/deluge/io/midi/midi_settings_files.cpp	notices-outside-ui	1
-src/deluge/io/midi/midi_transpose.cpp	model-calls-ui	1
 src/deluge/io/midi/usb_endpoints.cpp	notices-outside-ui	2
 src/deluge/model/action/action.cpp	interaction-model-stacks	3
 src/deluge/model/action/action.h	interaction-model-stacks	5
@@ -86,7 +84,6 @@ src/deluge/model/clip/clip_reconciler.cpp	interaction-model-stacks	11
 src/deluge/model/clip/clip_reconciler.cpp	notices-outside-ui	1
 src/deluge/model/clip/instrument_clip.cpp	interaction-cc-set-writes	2
 src/deluge/model/clip/instrument_clip.cpp	interaction-model-stacks	164
-src/deluge/model/clip/instrument_clip.cpp	model-calls-ui	1
 src/deluge/model/clip/instrument_clip.cpp	note-row-stacks	44
 src/deluge/model/clip/instrument_clip.cpp	notices-outside-ui	5
 src/deluge/model/clip/instrument_clip.h	interaction-model-stacks	65
@@ -223,7 +220,7 @@ src/deluge/model/song/clip_iterators.cpp	clip-list-writes	1
 src/deluge/model/song/song.cpp	clip-list-writes	8
 src/deluge/model/song/song.cpp	interaction-cable-set-writes	2
 src/deluge/model/song/song.cpp	interaction-model-stacks	99
-src/deluge/model/song/song.cpp	model-calls-ui	3
+src/deluge/model/song/song.cpp	model-calls-ui	2
 src/deluge/model/song/song.cpp	notices-outside-ui	23
 src/deluge/model/song/song.h	clip-list-writes	1
 src/deluge/model/song/song.h	interaction-model-stacks	9

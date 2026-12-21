@@ -168,7 +168,6 @@
 
 #include <cstring>
 #include <etl/string.h>
-#include <hid/buttons.h>
 #include <stdint.h>
 
 import std;
@@ -5084,10 +5083,10 @@ void Song::setParamsInAutomationMode(bool newState) {
 // returns false iff in clip view for a clip that does not have an instance in arranger. Or if called with no clip
 // which could happen from the arranger audition pad availability will be unused in session or arranger view,
 // available in session for active clips in clip view, and any for inactive clips
-bool Song::shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequirement) {
+bool Song::shouldOldOutputBeReplaced(Clip* clip, bool from_song_view, Availability* availabilityRequirement) {
 	// If Clip has an "instance" within its Output in arranger, then we can only change the entire Output to a
 	// different Output If in session view, change the whole instrument
-	if (!clip || clip->output->clipHasInstance(*this, clip) || getRootUI() == &sessionView) {
+	if (!clip || clip->output->clipHasInstance(*this, clip) || from_song_view) {
 		if (availabilityRequirement) {
 			*availabilityRequirement = Availability::INSTRUMENT_UNUSED;
 		}
@@ -6368,7 +6367,7 @@ int32_t Song::getPosAtWhichPlaybackWillCut(ModelStackWithTimelineCounter const* 
 	return 2147483647;
 }
 
-ActiveModOwner Song::getActiveModOwner() {
+ActiveModOwner Song::getActiveModOwner(bool /*song_or_arranger_root*/) {
 	return persistentView.affectEntire ? ActiveModOwner{.timeline = this, .owner = &live.master_channel}
 	                                   : ActiveModOwner{};
 }
@@ -6488,15 +6487,6 @@ void Song::displayCurrentRootNoteAndScaleName() {
 	deluge::outcome::raise(deluge::base::notify::OutcomeKind::ScaleShown,
 	                       deluge::base::notify::ScaleOutcome{.root = static_cast<int16_t>(project.scale.key.root),
 	                                                          .when_changed = false});
-}
-
-void Song::commandTranspose(int32_t interval) {
-	if (Buttons::isShiftButtonPressed()) {
-		adjustMasterTransposeInterval(interval);
-	}
-	else {
-		transpose(interval);
-	}
 }
 
 void Song::transpose(int32_t interval) {

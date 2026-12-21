@@ -727,7 +727,7 @@ TimelineCounter* Clip::getTimelineCounterToRecordTo() {
 	return getClipToRecordTo();
 }
 
-ActiveModOwner Clip::getActiveModOwner() {
+ActiveModOwner Clip::getActiveModOwner(bool /*song_or_arranger_root*/) {
 	return {.timeline = this, .owner = deluge::model::owner_of(*output)};
 }
 

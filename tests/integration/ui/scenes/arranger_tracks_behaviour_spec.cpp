@@ -84,6 +84,34 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 		expect(track_at(2).mutedInArrangementMode).to_be_false("unmuted");
 	});
 
+	it("moves the master transpose interval, not the key, with SHIFT and Y_ENC held while the vertical encoder turns", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		Hand hand{side};
+		const int32_t root = currentSong->project.scale.key.root;
+		const int32_t interval = currentSong->masterTransposeInterval;
+		hand.press(ButtonId::Shift);
+		hand.press(ButtonId::YEnc);
+		hand.rows(1);
+		hand.release(ButtonId::YEnc);
+		hand.release(ButtonId::Shift);
+		expect(currentSong->masterTransposeInterval).to_equal(interval + 1);
+		expect(static_cast<int32_t>(currentSong->project.scale.key.root)).to_equal(root);
+	});
+
+	it("leaves the master transpose interval alone with Y_ENC held and no SHIFT", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		Hand hand{side};
+		const int32_t interval = currentSong->masterTransposeInterval;
+		hand.press(ButtonId::YEnc);
+		hand.rows(1);
+		hand.release(ButtonId::YEnc);
+		expect(currentSong->masterTransposeInterval).to_equal(interval);
+	});
+
 	it("does nothing on a status pad past the last track", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};

@@ -940,7 +940,7 @@ bool setupLeg() {
 		// The clip becomes a MIDI clip, whose CC automation is its own store in the song's clip params.
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
-		return (g_clip->changeOutputType(ms, OutputType::MIDI_OUT) != nullptr)
+		return (g_clip->changeOutputType(ms, OutputType::MIDI_OUT, false) != nullptr)
 		           ? true
 				   : setupFailed("the clip became no MIDI clip");
 	}
