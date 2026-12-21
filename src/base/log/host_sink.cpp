@@ -4,6 +4,7 @@
 
 module;
 #include "deluge_base_events.h"
+#include "libdeluge/tier.h"
 #include "libdeluge/trace.h"
 
 module deluge.base.log;
@@ -23,11 +24,12 @@ std::atomic<std::size_t>& unexpected_error_count() {
 	return count;
 }
 
-/// The registered channels' levels, and the DELUGE_LOG rules applied to them.
+/// The registered channels' levels, the DELUGE_LOG rules applied to them, and the stats.
 struct Registry {
 	std::mutex mutex;
 	std::vector<std::pair<std::string_view, std::atomic<std::uint8_t>*>> channels;
 	std::vector<std::pair<std::string, std::uint8_t>> rules; ///< "*" names every channel; later rules win.
+	std::vector<::DelugeStat*> stats;
 };
 
 Registry& registry() {
@@ -97,11 +99,14 @@ bool print_locations() {
 	return print;
 }
 
-/// Keep @p record in the innermost capture, or print it (and count it when it is an error). @p caller is the logging
-/// call's address.
+/// Keep @p record in the innermost capture, or print it (and count it when it is an error). Spans, counters and stats
+/// are not printed: they are for captures and traces. @p caller is the logging call's address.
 void deliver(Record record, const void* caller) {
 	if (Capture* capture = innermost(); capture != nullptr) {
 		capture->push(std::move(record));
+		return;
+	}
+	if (record.kind() != site::Kind::Log && record.kind() != site::Kind::Contract) {
 		return;
 	}
 	if (record.level() >= site::Level::Error) {
@@ -116,7 +121,57 @@ void deliver(Record record, const void* caller) {
 	}
 }
 
+/// The stat's body for its report: its site id, then count, min, max and sum.
+site::Body<10 + 20> stat_body(const ::DelugeStat& stat) {
+	site::Body<10 + 20> body;
+	body.put_leb(stat.site);
+	body.put(stat.count);
+	body.put(stat.min);
+	body.put(stat.max);
+	body.put(stat.sum);
+	return body;
+}
+
+/// Copy @p stat into @p out and reset it; false when it has never been added to.
+bool take(::DelugeStat& stat, ::DelugeStat& out) {
+	if (stat.site == 0) {
+		return false;
+	}
+	out = stat;
+	stat.count = 0;
+	stat.min = std::numeric_limits<std::uint32_t>::max();
+	stat.max = 0;
+	stat.sum = 0;
+	return true;
+}
+
 } // namespace
+
+void register_stat(::DelugeStat& stat) {
+	Registry& r = registry();
+	const std::scoped_lock lock{r.mutex};
+	r.stats.push_back(&stat);
+}
+
+void report_stats() {
+	std::vector<::DelugeStat> taken;
+	{
+		Registry& r = registry();
+		const std::scoped_lock lock{r.mutex};
+		for (::DelugeStat* stat : r.stats) {
+			const auto* level = static_cast<const std::atomic<std::uint8_t>*>(stat->level);
+			::DelugeStat out{};
+			// A stat with no samples since its last report has nothing to say.
+			if (stat->count != 0 && level->load(std::memory_order_relaxed) == DELUGE_EVENTS_TRACE && take(*stat, out)) {
+				taken.push_back(out);
+			}
+		}
+	}
+	for (const ::DelugeStat& stat : taken) {
+		const auto body = stat_body(stat).view();
+		deluge_trace_emit(body.data(), body.size());
+	}
+}
 
 void register_channel(std::string_view name, std::atomic<std::uint8_t>& level) {
 	load_environment();
@@ -167,6 +222,10 @@ std::string_view Record::channel() const {
 
 site::Level Record::level() const {
 	return static_cast<site::Level>(site_->level);
+}
+
+site::Kind Record::kind() const {
+	return static_cast<site::Kind>(site_->kind);
 }
 
 std::string_view Record::format() const {
@@ -232,6 +291,42 @@ extern "C" void deluge_trace_emit(const std::uint8_t* body, std::size_t length) 
 	} catch (...) { // NOLINT(bugprone-empty-catch): a record that cannot be kept or printed is dropped, as the device
 	                // drops a frame it has no room for.
 	}
+}
+
+extern "C" void deluge_trace_emit_span(const std::uint8_t* body, std::size_t length, bool end) noexcept {
+	const auto [id, args] = deluge::log::split_site({body, length});
+	try {
+		std::vector<std::uint8_t> with_context{args.begin(), args.end()};
+		with_context.push_back(static_cast<std::uint8_t>(deluge_tier_current() | (end ? 0x80U : 0U)));
+		deluge::log::deliver(
+		    deluge::log::Record{reinterpret_cast<const deluge::site::Record*>(id), with_context, deluge_trace_now()},
+		    __builtin_return_address(0));
+	} catch (...) { // NOLINT(bugprone-empty-catch): as deluge_trace_emit, a record that cannot be kept is dropped.
+	}
+}
+
+/// The caller's tier where no platform marks one (the spec trees): interaction. The host app's platform defines it.
+extern "C" [[gnu::weak]] DelugeTier deluge_tier_current() noexcept {
+	return DELUGE_TIER_INTERACTION;
+}
+
+/// A host stat is added to by one thread; a take on another is not synchronized with that add.
+extern "C" bool deluge_stat_take(DelugeStat* stat, DelugeStat* out) noexcept {
+	if (stat == nullptr || out == nullptr) {
+		return false;
+	}
+	return deluge::log::take(*stat, *out);
+}
+
+extern "C" void deluge_stats_report_now() noexcept {
+	try {
+		deluge::log::report_stats();
+	} catch (...) { // NOLINT(bugprone-empty-catch): a report that cannot be made is dropped, as a frame is.
+	}
+}
+
+/// The host has no heartbeat: its stats are reported when asked, so there is nothing to turn off.
+extern "C" void deluge_stats_set_reporting(bool /*on*/) noexcept {
 }
 
 extern "C" void deluge_trace_set_level(std::uint32_t hash, std::uint8_t level) noexcept {

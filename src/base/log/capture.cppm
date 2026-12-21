@@ -17,6 +17,8 @@ public:
 
 	[[nodiscard]] std::string_view channel() const;
 	[[nodiscard]] site::Level level() const;
+	/// @brief What the site emits: a log line, a contract violation, a span's begin or end, a counter or a stat.
+	[[nodiscard]] site::Kind kind() const;
 	[[nodiscard]] std::string_view format() const;
 	[[nodiscard]] std::uint64_t time() const { return time_; }
 	/// @brief The rendered line.

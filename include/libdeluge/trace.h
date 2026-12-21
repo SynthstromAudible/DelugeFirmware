@@ -61,7 +61,8 @@ void deluge_trace_emit_span(const uint8_t* body, size_t length, bool end) DELUGE
 /// @return false, @p out untouched, when the stat has never been added to (its site is 0).
 bool deluge_stat_take(DelugeStat* stat, DelugeStat* out) DELUGE_NOEXCEPT;
 
-/// [task] Report every stat whose channel is at trace as a stat frame, and reset it.
+/// [task] Report every stat whose channel is at trace and that has samples since its last report as a stat frame,
+/// and reset it.
 void deluge_stats_report_now(void) DELUGE_NOEXCEPT;
 
 /// [task] Whether the platform reports the stats at each heartbeat (on at boot): a tool that takes them itself, per

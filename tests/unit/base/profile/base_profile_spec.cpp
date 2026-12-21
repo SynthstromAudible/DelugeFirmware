@@ -1,0 +1,117 @@
+// deluge.base.profile on the host sink: spans, counters and stats as records, gated by their channel's level.
+#include "deluge_base_events.h"
+#include "libdeluge/trace.h"
+#include "support/spec_main.h"
+#include <cppspec.hpp>
+
+import std;
+import deluge.base.profile;
+
+using namespace deluge;
+using namespace deluge::log::literals;
+
+namespace {
+using spec = profile::Channel<"spec_profile">;
+
+/// Puts the spec channel at trace until it goes, then back at debug.
+struct Traced {
+	Traced() { log::set_level_from("spec_profile=trace"); }
+	~Traced() { log::set_level_from("spec_profile=debug"); }
+	Traced(const Traced&) = delete;
+	Traced& operator=(const Traced&) = delete;
+	Traced(Traced&&) = delete;
+	Traced& operator=(Traced&&) = delete;
+};
+} // namespace
+
+// clang-format off
+describe profile_core("deluge.base.profile", ${
+	it("records a span's begin, named by its arguments, and its end", _ {
+		const Traced traced;
+		const log::Capture logs;
+		{
+			const auto span = spec::span("block {n}"_f, std::uint8_t{3});
+		}
+		expect(logs.records().size()).to_equal(2U);
+		if (logs.records().size() != 2) {
+			return;
+		}
+		expect(logs.records()[0].kind()).to_equal(site::Kind::Span);
+		expect(logs.records()[0].text()).to_equal("block 3");
+		expect(logs.records()[0].json()).to_contain(R"("end":false)");
+		expect(logs.records()[1].kind()).to_equal(site::Kind::Span);
+		expect(logs.records()[1].text()).to_equal("");
+		expect(logs.records()[1].json()).to_contain(R"("end":true)");
+	});
+
+	it("nests spans, each end after the ends of those it holds", _ {
+		const Traced traced;
+		const log::Capture logs;
+		{
+			const auto outer = spec::span("outer"_f);
+			const auto inner = spec::span("inner"_f);
+		}
+		std::vector<std::string> texts;
+		for (const log::Record& r : logs.records()) {
+			texts.push_back(r.text());
+		}
+		expect(texts).to_equal(std::vector<std::string>{"outer", "inner", "", ""});
+	});
+
+	it("records a counter sample with its value", _ {
+		const Traced traced;
+		const log::Capture logs;
+		spec::count("refill queue"_f, std::uint32_t{7});
+		expect(logs.text()).to_equal("refill queue 7");
+	});
+
+	it("records nothing while the channel is at its default level, debug", _ {
+		const log::Capture logs;
+		{
+			const auto span = spec::span("quiet"_f);
+		}
+		spec::count("quiet"_f, 1U);
+		expect(logs.records().size()).to_equal(0U);
+	});
+
+	it("accumulates a stat and takes it with a reset", _ {
+		profile::add<"spec_profile", "voice render">(10);
+		profile::add<"spec_profile", "voice render">(30);
+		DelugeStat got{};
+		expect(deluge_stat_take(&profile::stat<"spec_profile", "voice render">(), &got)).to_equal(true);
+		expect(got.count).to_equal(2U);
+		expect(got.min).to_equal(10U);
+		expect(got.max).to_equal(30U);
+		expect(got.sum).to_equal(std::uint64_t{40});
+		DelugeStat again{};
+		expect(deluge_stat_take(&profile::stat<"spec_profile", "voice render">(), &again)).to_equal(true);
+		expect(again.count).to_equal(0U);
+	});
+
+	it("reports a stat as a record only while its channel is at trace", _ {
+		profile::add<"spec_profile", "note on">(5);
+		{
+			const log::Capture logs;
+			deluge_stats_report_now();
+			expect(logs.records().size()).to_equal(0U);
+		}
+		const Traced traced;
+		const log::Capture logs;
+		deluge_stats_report_now();
+		expect(logs.text()).to_equal("note on count=1 min=5 max=5 mean=5");
+	});
+
+	it("prints no span to stderr outside a capture", _ {
+		const Traced traced;
+		std::ostringstream err;
+		std::streambuf* const previous = std::cerr.rdbuf(err.rdbuf());
+		{
+			const auto span = spec::span("not on stderr"_f);
+		}
+		std::cerr.rdbuf(previous);
+		expect(err.str()).to_equal("");
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(base_profile_spec, profile_core)

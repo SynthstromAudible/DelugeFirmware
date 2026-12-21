@@ -99,6 +99,18 @@ else()
 endif()
 deluge_library_warnings(deluge_base_log)
 
+# deluge_base_profile — deluge.base.profile: synchronous spans and counter samples on a log channel at trace, and stats
+# the platform reports (deluge_base_events.h's DelugeStat; in .deluge.stats on the device). The host sink keeps them
+# in captures and the stats in its list; the device's platform stamps a span's context and reports the stats.
+add_library(deluge_base_profile STATIC)
+target_sources(deluge_base_profile PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    profile.cppm
+    profile/stat.cppm
+)
+target_link_libraries(deluge_base_profile PUBLIC deluge_base_log)
+target_compile_features(deluge_base_profile PUBLIC cxx_std_23)
+deluge_library_warnings(deluge_base_profile)
+
 # deluge_base_contract — deluge.base.contract: expects, ensures, check, fail and audit, and the violation path
 # (deluge_base_contract.h). Host builds (DELUGE_LOG_HOST_SINK) render a violation and abort, or throw it to a spec;
 # the device image writes its frame, runs the halt hook and halts. Each writes the call chain after it (backtrace.cpp).

@@ -72,14 +72,17 @@ pub fn stat_body(out: &mut [u8; BODY_MAX], stat: &DelugeStat) -> usize {
     n + 8
 }
 
-/// Reports each stat in @p stats that has a site and whose channel is at trace through @p emit, and resets it;
-/// @p take copies and resets one stat (with interrupts masked, on the device).
+/// Reports each stat in @p stats that has samples since its last report and whose channel is at trace through
+/// @p emit, and resets it; @p take copies and resets one stat (with interrupts masked, on the device).
 pub fn report(
     stats: &mut [DelugeStat],
     take: &mut dyn FnMut(&mut DelugeStat) -> Option<DelugeStat>,
     emit: &mut dyn FnMut(&[u8]),
 ) {
-    for stat in stats.iter_mut().filter(|s| s.site != 0 && s.traced()) {
+    for stat in stats
+        .iter_mut()
+        .filter(|s| s.site != 0 && s.count != 0 && s.traced())
+    {
         if let Some(taken) = take(stat) {
             let mut body = [0u8; BODY_MAX];
             let n = stat_body(&mut body, &taken);
@@ -179,10 +182,14 @@ mod tests {
     }
 
     #[test]
-    fn a_stat_above_trace_or_never_added_to_is_not_reported() {
+    fn a_stat_above_trace_never_added_to_or_with_no_new_samples_is_not_reported() {
         let debug = AtomicU8::new(1);
         let trace = AtomicU8::new(0);
-        let mut stats = [stat(0x40, &debug, &[5]), stat(0, &trace, &[])];
+        let mut stats = [
+            stat(0x40, &debug, &[5]),
+            stat(0, &trace, &[]),
+            stat(0x44, &trace, &[]),
+        ];
         let mut frames = 0;
         report(&mut stats, &mut DelugeStat::take, &mut |_| frames += 1);
         assert_eq!(frames, 0);
