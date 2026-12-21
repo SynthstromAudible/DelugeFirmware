@@ -86,6 +86,10 @@ public:
 
 	int32_t filterGainLastTime;
 	bool doneFirstRender;
+	/// Set by noteOn: the initial patching ran before the envelopes were set up, so the first render must re-patch
+	/// their destinations even if the envelope output hasn't changed since noteOn (e.g. an AHD sitting in its hold
+	/// stage)
+	bool envelopesNeedPatching{false};
 	bool previouslyIgnoredNoteOff;
 	bool sustainDeferredNoteOff{false}; // Key released while the pedal was down
 
