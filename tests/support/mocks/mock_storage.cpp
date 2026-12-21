@@ -75,8 +75,6 @@ ByteIo collectStat(const char* /*path*/, uint32_t* /*outSize*/, DelugeStatus* /*
 } // namespace deluge::storage::bytes
 
 namespace AudioEngine {
-void logAudioAction(char const* /*string*/, const char* /*file*/, int /*line*/) {
-}
 // Counts staging attempts made after boot, through the channels. These specs never reach the channel arm -- this
 // mock build links no BSP and never finishes booting, so every staged open takes its synchronous arm -- but
 // openDocumentStaged

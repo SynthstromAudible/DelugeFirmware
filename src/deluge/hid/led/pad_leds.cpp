@@ -199,7 +199,6 @@ Color prepareColour(int32_t x, int32_t y, Color colourSource);
 
 // You'll want to call uartFlushToPICIfNotSending() after this
 void sortLedsForCol(int32_t x) {
-	AudioEngine::logAction("MatrixDriver::sortLedsForCol");
 
 	x &= 0b11111110;
 
@@ -412,7 +411,6 @@ void timerRoutine() {
 }
 
 void sendOutMainPadColours() {
-	AudioEngine::logAction("sendOutMainPadColours 1");
 	if (deluge_control_pad_output_space() <= kNumBytesInMainPadRedraw) {
 		sendOutMainPadColoursSoon();
 		return;
@@ -427,8 +425,6 @@ void sendOutMainPadColours() {
 	deluge_control_flush();
 
 	needToSendOutMainPadColours = false;
-
-	AudioEngine::logAction("sendOutMainPadColours 2");
 }
 
 // Sends just the pair of columns holding column x, when nothing else on the grid has changed: an eighth of the bytes of

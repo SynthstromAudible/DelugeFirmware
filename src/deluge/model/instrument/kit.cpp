@@ -532,7 +532,6 @@ Error Kit::readDrumFromFile(Deserializer& reader, Song* song, Clip* clip, DrumTy
 deluge::storage::Walk Kit::walkSampleDemands(deluge::storage::SampleLoadVisitor& visitor) {
 	// A kit read on its own also looks for its samples in its own folder. Within a song's load, in the song's.
 	visitor.beginInstrumentScope(dirPath, name, ThingType::KIT, deluge::storage::ScopeRule::WhenReading);
-	AudioEngine::logAction("Kit::loadAllSamples");
 	deluge::storage::Walk walk = deluge::storage::Walk::Continue;
 	for (Drum* thisDrum : drums()) {
 		if (visitor.drumCheckpoint() == deluge::storage::Walk::Stop
@@ -549,7 +548,6 @@ deluge::storage::Walk Kit::walkSampleDemands(deluge::storage::SampleLoadVisitor&
 // Caller must check that there is an activeClip.
 deluge::storage::Walk Kit::walkCrucialSampleDemands(deluge::storage::SampleLoadVisitor& visitor) {
 	visitor.beginInstrumentScope(dirPath, name, ThingType::KIT, deluge::storage::ScopeRule::Always);
-	AudioEngine::logAction("Kit::loadCrucialSamplesOnly");
 	for (int32_t i = 0; i < std::ssize(((InstrumentClip*)activeClip)->noteRows); i++) {
 		NoteRow* thisNoteRow = &((InstrumentClip*)activeClip)->noteRows[i];
 		if (!thisNoteRow->muted() && !thisNoteRow->hasNoNotes() && thisNoteRow->drum) {

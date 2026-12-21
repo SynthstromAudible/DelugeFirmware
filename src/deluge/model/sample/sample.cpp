@@ -423,8 +423,6 @@ deluge::synth::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t e
 
 	LOCK_ENTRY
 
-	AudioEngine::logAction("fillPercCache");
-
 	fill.filled_end = startPosSamples; // Until we find a zone
 
 	const auto layout = deluge::dsp::fixed::timestretch::perc_store_layout(lengthInSamples, Cluster::size);
@@ -815,7 +813,6 @@ getOut:
 	fill.lookahead = deluge::synth::PercFill::Lookahead::MoveTo;
 	fill.lookahead_byte = sourceBytePos;
 
-	AudioEngine::logAction("/fillPercCache");
 	return fill;
 }
 
@@ -1275,7 +1272,6 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 	// Perform the FFT
 	fftCFG->forward({fftInput, kPitchDetectWindowSize}, {fftOutput, (kPitchDetectWindowSize >> 1) + 1});
 
-	AudioEngine::logAction("bypassing culling in pitch detection");
 	AudioEngine::bypassCulling = true;
 
 	// Go through complex-number FFT result, converting to positive (pythagorassed) heights

@@ -150,7 +150,6 @@ Error WaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, uint32
 }
 
 Error WaveTable::setup(WaveTableCycleReader& reader, int32_t sourceCycleSize, uint32_t sourceLengthSamples) {
-	AudioEngine::logAction("WaveTable::setup");
 
 	// The checks no wavetable can pass; whether a file was meant as one is decided before this.
 	if (sourceCycleSize < kWavetableMinCycleSize) {
