@@ -63,6 +63,8 @@ public:
 	void fold(project::CapturedVersions newer, ::Song& song);
 	/// @return The pairs it holds.
 	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
+	/// @brief Adds to @p into each sample file its apply binds: an audio clip's that its record goes back to.
+	void files_needed(std::vector<std::string>& into) const;
 	/// @return The run its pairs are of (StepOpening::run), or none.
 	[[nodiscard]] const std::optional<RunKey>& run() const noexcept { return run_; }
 	/// @brief Names the run its pairs are of.

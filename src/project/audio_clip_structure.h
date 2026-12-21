@@ -17,41 +17,33 @@
 
 #pragma once
 
-#include "project/containers.h"
 #include "project/doc_audio_clip.h"
+#include "project/record_store.h"
+#include "project/shared.h"
 import std.compat;
 
 namespace deluge::project {
 
-/// @brief Per-AudioClip descriptor records, owned by the persistent `project` tree and keyed by the clip's stable
-/// `Clip::id`.
+/// @brief Every audio clip's descriptor record, by the clip's stable `Clip::id`: a versioned record, so an undo step
+/// holds the clip's sample (its file, window, pitch and direction) and its settings as they were.
 ///
-/// The audio-descriptor analogue of `ClipStructure`, held separately from it (DocClip is shared with InstrumentClip;
-/// DocAudioClip is AudioClip-only). Because it is keyed by the serial id, not a `Clip*` or array index, it is
-/// unaffected by clip reorders.
+/// The audio-descriptor analogue of `ClipStructure`, held separately from it (DocClip is shared with InstrumentClip,
+/// and the engine's note rows point into it; DocAudioClip is AudioClip-only and plain values). Keyed by the serial id,
+/// not a `Clip*` or array index, so it is unaffected by clip reorders.
 struct AudioClipStructure {
-	model_map<uint32_t, DocAudioClip> by_id;
+	RecordStore<uint32_t, DocAudioClip> by_id;
 
-	/// @brief Find the clip's record.
-	/// @param id The clip's stable `Clip::id`.
-	/// @return The clip's DocAudioClip, or nullptr if this clip has no tree-resident record.
-	DocAudioClip* find(uint32_t id) {
-		auto it = by_id.find(id);
-		return it == by_id.end() ? nullptr : &it->second;
-	}
-	/// @copydoc find
-	const DocAudioClip* find(uint32_t id) const {
-		auto it = by_id.find(id);
-		return it == by_id.end() ? nullptr : &it->second;
-	}
-
-	/// @brief Get the clip's record, creating an empty one if absent.
-	/// @param id The clip's stable `Clip::id`.
-	/// @return The clip's DocAudioClip.
-	DocAudioClip& getOrCreate(uint32_t id) { return by_id[id]; }
-
+	/// @return The clip's record, to read, or nullptr when it has none. Valid until the record's next write.
+	[[nodiscard]] const DocAudioClip* find(uint32_t id) const { return by_id.find(id); }
+	/// @return The clip's record, to write: made when absent, copied while anything else holds it.
+	[[nodiscard]] RecordWriter<DocAudioClip> write(uint32_t id) { return by_id.write(id); }
+	/// @return The clip's record version, shared, or none.
+	[[nodiscard]] Shared<DocAudioClip> version(uint32_t id) const { return by_id.version(id); }
+	/// @return Whether something besides the store holds @p id's version.
+	[[nodiscard]] bool held(uint32_t id) const { return by_id.held(id); }
+	/// @brief The clip's record holds @p version (none erases it).
+	void restore(uint32_t id, Shared<DocAudioClip> version) { by_id.restore(id, std::move(version)); }
 	/// @brief Drop the clip's record (on clip destruction).
-	/// @param id The clip's stable `Clip::id`.
 	void remove(uint32_t id) { by_id.erase(id); }
 };
 

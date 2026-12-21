@@ -37,6 +37,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "storage/flash_storage.h"
 #include "support/card_access.h"
@@ -507,11 +508,15 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		r.reseed(Sentinel{});
 		r.f.clip->setName("TAKE");
 		ConsequenceAudioClipSetSample undo{*r.f.clip};
-		// What a clear does after recording that consequence (`AudioClip::clearSample`).
-		r.f.clip->setSampleFilePath("");
-		r.f.clip->setName("");
+		{
+			// What a clear does after recording that consequence (`AudioClip::clearSample`).
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			r.f.clip->setSampleFilePath("");
+			r.f.clip->setName("");
+		}
 		alignas(ModelStack) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStack* stack = setupModelStackWithSong(memory, r.f.song);
+		const deluge::project::LaneWriteScope undoing{deluge::project::LaneWrite::Undo}; // as Action::revert
 		(void)undo.revert(BEFORE, stack);
 		expect(r.f.clip->name).to_equal(std::string{"TAKE"});
 		(void)undo.revert(AFTER, stack);

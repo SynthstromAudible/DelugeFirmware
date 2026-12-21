@@ -2005,7 +2005,10 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		// `SampleBrowser::opened`'s first arm: the holder's path decides where the browser opens and
 		// which entry it lands on (`SampleBrowser::opened`).
-		f.clip->setSampleFilePath("SAMPLES/CLIPS/A3.WAV");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.clip->setSampleFilePath("SAMPLES/CLIPS/A3.WAV");
+		}
 
 		Rig r;
 		r.open(context_of(f), BrowserId::Sample);

@@ -24,6 +24,9 @@
 #include "model/sample/sample_playback_guide.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
+#include "project/audio_clip_structure.h"
+#include "project/lane_write_scope.h"
+#include "project/record_store.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 import std.compat;
@@ -117,7 +120,7 @@ public:
 	///
 	/// Called at construction (model defaults) and after the DOM-first load parse. Seeds the sampleHolder +
 	/// SampleControls caches (the DOM-owned cold scalars attack/voice_priority have no cache; they read the record
-	/// directly). Does nothing when docAudioClip_ is null.
+	/// directly). Does nothing when the clip has no record.
 	void deriveEngineFromDoc();
 	char const* getXMLTag() override { return "audioClip"; }
 	int32_t nextSampleRestartPos{};
@@ -134,7 +137,7 @@ public:
 	// TODO: For looping without monitoring we'll need a second recorder plus maybe a second sample player?
 	SampleRecorder* recorder; // Will be set to NULL right at the end of the loop's recording, even though the
 	                          // SampleRecorder itself will usually persist slightly longer
-	/// @brief Attack, DOM-owned (`docAudioClip_->attack`).
+	/// @brief Attack, DOM-owned (`the record's attack`).
 	///
 	/// A cold field, read only at note-on/per-render-block envelope setup (AudioOutput::resetEnvelope +
 	/// renderContent) and save, so the accessor reads the record directly rather than keeping a
@@ -145,7 +148,7 @@ public:
 	/// @param value New attack value.
 	void setAttack(int32_t value);
 
-	/// @brief Voice priority, DOM-owned (`docAudioClip_->voice_priority`).
+	/// @brief Voice priority, DOM-owned (`the record's voice_priority`).
 	///
 	/// A cold field, read only at voice-cull time (getCullImmunity) and save, so the accessor reads the record
 	/// directly rather than keeping a derived cache. Written by the menu via the priority.h by-value seam.
@@ -157,7 +160,7 @@ public:
 
 	/// @name SampleControls descriptor setters
 	/// The descriptor fields (interpolation / pitch-speed-independence / reversed) are DOM-owned
-	/// (`docAudioClip_->{interpolation_mode,pitch_and_speed_independent,reversed}`). Unlike the cold scalars these
+	/// (`the record's {interpolation_mode,pitch_and_speed_independent,reversed}`). Unlike the cold scalars these
 	/// are HOT (read per render sample via `sampleControls`), so `sampleControls` is a derived cache: the record is
 	/// authoritative (save reads it, load seeds the cache in deriveEngineFromDoc), and every write goes through these
 	/// setters, which update the record AND re-seed the cache. `sampleControls.invertReversed` is pure runtime
@@ -181,7 +184,7 @@ public:
 	void claimFromPlaybackStart();
 
 	/// @name sampleHolder / overdubs model setters
-	/// Each writes `docAudioClip_->*` AND the engine cache (sampleHolder / overdubsShouldCloneOutput) but does NOT
+	/// Each writes `the record's *` AND the engine cache (sampleHolder / overdubsShouldCloneOutput) but does NOT
 	/// perform a reload: callers that need a reload (e.g. re-pointing the sample) do that themselves.
 	/// @{
 	/// @brief Set the sample start position.
@@ -208,17 +211,39 @@ public:
 	///
 	/// Call at the completion of a sample-load gesture (browser claim, linear-recording finish). It is the targeted
 	/// inverse of `deriveEngineFromDoc` for the load-derived window: `loadFile`/`setAudioFile` set those three on the
-	/// `sampleHolder` cache but never touch `docAudioClip_`, so without this the record would drift and save (which
-	/// reads the record) would persist a stale/empty sample. Does nothing when `docAudioClip_` is null.
+	/// `sampleHolder` cache but never touch the record, so without this the record would drift and save (which
+	/// reads the record) would persist a stale/empty sample. Does nothing when the record is null.
 	void syncSampleRecordFromEngine();
 
-	/// @brief This AudioClip's DOM-owned descriptor record, held in the project's `audio_clip_structure` keyed by id().
-	///
-	/// Bound in the AudioClip ctor under the clip's durable id (as the Clip base ctor binds `docClip_`); erased in
-	/// ~AudioClip. The load path parses into it and derives the engine cache (deriveEngineFromDoc); all persistent
-	/// fields read it directly, and the save path (writeDataToFile) reads it straight.
-	deluge::project::DocAudioClip* docAudioClip_{nullptr};
-	void bindDocAudioClip(deluge::project::DocAudioClip* d) { docAudioClip_ = d; }
+	/// @brief The clip holds no sample, as its record says: playing while the song records, it stops being active,
+	///        since an active clip with no sample starts recording again.
+	void dropSample();
+
+	/// @brief A write of this clip's record: an Edit's write unless a scope is open already (a load's, an undo's).
+	class DocWrite {
+	public:
+		DocWrite(deluge::project::AudioClipStructure& store, uint32_t id)
+		    : scope_{deluge::project::LaneWrite::Edit}, writer_{store.write(id)} {}
+		[[nodiscard]] deluge::project::DocAudioClip* operator->() const { return writer_.operator->(); }
+		[[nodiscard]] deluge::project::DocAudioClip& operator*() const { return *writer_; }
+
+	private:
+		deluge::project::DefaultWriteScope scope_;
+		deluge::project::RecordWriter<deluge::project::DocAudioClip> writer_;
+	};
+
+	/// @return This clip's descriptor record, to read; null while unbound. Valid until the record's next write.
+	[[nodiscard]] const deluge::project::DocAudioClip* doc() const {
+		return audioClips_ != nullptr ? audioClips_->find(id()) : nullptr;
+	}
+	/// @return A write of this clip's descriptor record. @pre The clip is bound.
+	[[nodiscard]] DocWrite docWrite() { return DocWrite{*audioClips_, id()}; }
+
+	/// @brief The project's audio clip records, this clip's under its durable id: a versioned record (an undo step
+	///        holds its versions), made in the AudioClip ctor (as the Clip base ctor binds `docClip_`) and erased in
+	///        ~AudioClip. The load path parses into it and derives the engine cache (deriveEngineFromDoc); every
+	///        persistent field reads it, and the save path (writeDataToFile) reads it straight.
+	deluge::project::AudioClipStructure* audioClips_{nullptr};
 
 	bool doingLateStart{};
 	bool maySetupCache{};

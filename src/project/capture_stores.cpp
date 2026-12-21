@@ -20,6 +20,7 @@
 #include "project/baselines.h"
 #include "project/clip_mode.h"
 #include "project/clip_params.h"
+#include "project/doc_audio_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
@@ -81,6 +82,16 @@ void DrumRecords::restore(Song& song, const Key& key, Shared<Record> version) {
 }
 DrumRecords::Noted DrumRecords::on_noted(Song& song, Noted noted) {
 	return song.drum_structure.by_id.on_noted(noted);
+}
+
+Shared<DocAudioClip> AudioClipRecords::live(const Song& song, const Key& key) {
+	return song.audio_clip_structure.version(key);
+}
+void AudioClipRecords::restore(Song& song, const Key& key, Shared<Record> version) {
+	song.audio_clip_structure.restore(key, std::move(version));
+}
+AudioClipRecords::Noted AudioClipRecords::on_noted(Song& song, Noted noted) {
+	return song.audio_clip_structure.by_id.on_noted(noted);
 }
 
 Shared<DocClipMode> ClipModeRecords::live(const Song& song, const Key& key) {

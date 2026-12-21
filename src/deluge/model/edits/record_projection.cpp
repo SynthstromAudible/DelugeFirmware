@@ -17,12 +17,15 @@
 
 #include "model/edits/record_projection.h"
 #include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "model/drum/drum.h"
 
 #include "model/baselines.h"
+#include "model/clip/audio_clip.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
+#include "model/edits/runtime_follow_ups.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
@@ -194,6 +197,17 @@ void Follow<project::ClipModeRecords>::restored(Context& /*ctx*/,
                                                 const project::PairsOf<project::ClipModeRecords>& restored) {
 	if (!restored.empty()) {
 		base::notify::raise(base::notify::Dirty::RowColours);
+	}
+}
+
+void Follow<project::AudioClipRecords>::restored(Context& ctx,
+                                                 const project::PairsOf<project::AudioClipRecords>& restored) {
+	for (const auto& pair : restored) {
+		::Clip* found = ctx.song.clipForId(pair.key);
+		if (found == nullptr || found->type != ClipType::AUDIO) {
+			continue; // its clip went, and its sample with it
+		}
+		runtime::sample_restored(ctx.song, *static_cast<::AudioClip*>(found));
 	}
 }
 

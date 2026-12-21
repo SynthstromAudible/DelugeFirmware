@@ -300,7 +300,10 @@ struct ClipRig {
 	    : fake(deluge::ui::shell::kDelugeBoard, deluge_profile()),
 	      shell(fake, deluge_profile(), reg, deluge::ui::shell::Services{}, ShellConfig{}) {
 		song.clip->sampleHolder.audioFile = sample;
-		song.clip->setSampleFilePath("SAMPLES/OSC_A/A1.WAV");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			song.clip->setSampleFilePath("SAMPLES/OSC_A/A1.WAV");
+		}
 		song.clip->sampleHolder.startPos = 0;
 		song.clip->sampleHolder.endPos = sample->lengthInSamples;
 	}

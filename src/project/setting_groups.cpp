@@ -1077,11 +1077,10 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 	}
 	case SettingGroupId::AUDIO_CLIP: {
 		const auto* clip = std::get_if<ClipAddress>(&address.owner);
-		DocAudioClip* record = clip != nullptr ? song.audio_clip_structure.find(clip->clip_id) : nullptr;
-		if (record == nullptr) {
+		if (clip == nullptr || song.audio_clip_structure.find(clip->clip_id) == nullptr) {
 			return false;
 		}
-		write_audio_clip(*record, path, v);
+		write_audio_clip(*song.audio_clip_structure.write(clip->clip_id), path, v);
 		return true;
 	}
 	case SettingGroupId::CLIP:

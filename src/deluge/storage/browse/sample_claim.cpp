@@ -18,6 +18,9 @@
 #include "storage/browse/sample_claim.h"
 #include "base/error.h"
 #include "base/notify/outcome.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "project/clip_address.h"
 #include "storage/browse/folder_import.h"
 #include "util/outcome.h"
 
@@ -27,6 +30,8 @@
 #include "instruments/classic/state_access.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
+#include "model/edits/clip_length.h"
+#include "model/edits/preview_scope.h"
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
@@ -45,7 +50,9 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
 #include "project/instrument_slot.h"
+#include "project/lane_write_scope.h"
 #include "project/setting_group.h"
+#include "project/version_capture.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_file_holder.h"
@@ -351,13 +358,23 @@ bool SampleClaim::stepDecideSample() {
 
 		// The load derives filePath/startPos/endPos onto the sampleHolder cache without touching the clip's record.
 		// Reflect the resolved window into the record, so save (which reads the record) persists the loaded sample
-		// rather than a stale/empty record. Instrument sources record their ranges through their Edit below.
-		audioClip->syncSampleRecordFromEngine();
-
-		// If there's a pre-margin, we want to set an attack-time
-		if (audioClip->sampleHolder.startPos) {
-			audioClip->setAttack(kAudioClipDefaultAttackIfPreMargin);
+		// rather than a stale/empty record; with the pitch, direction and attack the sample starts with, it is one
+		// write of the record, which the open visit's step holds. Instrument sources record their ranges through their
+		// Edit below.
+		deluge::project::VersionCapture frame{currentSong->project};
+		{
+			const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Edit};
+			audioClip->syncSampleRecordFromEngine();
+			// If there's a pre-margin, we want to set an attack-time
+			if (audioClip->sampleHolder.startPos) {
+				audioClip->setAttack(kAudioClipDefaultAttackIfPreMargin);
+			}
+			audioClip->setSampleTranspose(0);
+			audioClip->setSampleCents(0);
+			audioClip->setReversed(false);
 		}
+		deluge::edits::fold_into_newest(*currentSong, frame.take());
+		audioClip->sampleControls.invertReversed = false;
 
 		// load sample with time stretching
 		uint64_t lengthInSamplesAt44 = (uint64_t)audioClip->sampleHolder.getDurationInSamples(true) * kSampleRate
@@ -370,18 +387,21 @@ bool SampleClaim::stepDecideSample() {
 			newLength <<= 1;
 		}
 
-		int32_t oldLength = audioClip->loopLength();
-
-		audioClip->setLoopLength(newLength);
 		audioClip->originalLength = newLength;
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-		audioClip->lengthChanged(modelStack, oldLength);
-
-		audioClip->setSampleTranspose(0); // transpose/cents are DOM-owned: go through the setters
-		audioClip->setSampleCents(0);
-		audioClip->setReversed(false); // reversed is DOM-owned: the setter updates record and cache
-		audioClip->sampleControls.invertReversed = false;
+		if (const std::optional<deluge::edits::StepOpening> step = deluge::edits::PreviewScope::open_step()) {
+			// The length is the clip's, in the same step
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			deluge::edits::SetClipLength length{deluge::project::ClipAddress{.clip_id = audioClip->id()},
+			                                    static_cast<uint32_t>(newLength)};
+			(void)deluge::edits::apply(ctx, length, *step);
+		}
+		else {
+			int32_t oldLength = audioClip->loopLength();
+			audioClip->setLoopLength(newLength);
+			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+			audioClip->lengthChanged(modelStack, oldLength);
+		}
 
 		phase_ = Phase::Finish;
 		return true;

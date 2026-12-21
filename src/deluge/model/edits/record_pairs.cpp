@@ -13,6 +13,7 @@
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/containers.h"
+#include "project/doc_audio_clip.h"
 #include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
@@ -109,6 +110,9 @@ template <class S>
 }
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::DocClipMode>& version) {
 	return version ? sizeof(project::DocClipMode) : 0;
+}
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::DocAudioClip>& version) {
+	return version ? sizeof(project::DocAudioClip) + version->file_path.capacity() : 0;
 }
 
 /// @return The bytes @p pair holds that its two versions do not share.
@@ -269,6 +273,14 @@ void RecordPairs::hold_rows(::Song& song) {
 	}
 	held_ = std::move(named);
 	song_ = &song;
+}
+
+void RecordPairs::files_needed(std::vector<std::string>& into) const {
+	for (const auto& pair : pairs_.of<project::AudioClipRecords>()) {
+		if (pair.before && !pair.before->file_path.empty()) {
+			into.push_back(pair.before->file_path); // apply restores each pair's before
+		}
+	}
 }
 
 std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {

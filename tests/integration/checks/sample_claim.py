@@ -9,6 +9,9 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
     SC-SELECT  per leg: the item the browser was brought to, which must be the leg's.
     SC-SYNTH   the synth claim: the file bound, the oscillator type, the repeat mode and the transpose, and the
                browser closed once its claim landed.
+    SC-AUDIOCLIP-UNDO
+               the audio clip's claim is one undo step after an older one, which stays; its undo gives back the sample
+               the clip had (the record a save writes, and the clip's holder) and its length, and its redo the new.
     CLAIM-UNDO the kit and multisample imports: one undo step each since the browser opened, whose undo gives the
                kit's drums and rows, or the synth's oscillator and ranges, back as they were, and whose redo the import.
     SC-SYNTH-STEP

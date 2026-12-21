@@ -28,6 +28,7 @@
 #include "instruments/classic/words.h"
 #include "plugin/types/setting.h"
 #include "project/device_settings.h"
+#include "project/doc_audio_clip.h"
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "serialization/value.h"
@@ -143,9 +144,8 @@ std::optional<std::string> sample_path(const menu::MenuContext& ctx) {
 		if (!ctx.addresses.clip) {
 			return std::nullopt;
 		}
-		const auto& clips = ctx.model->audio_clip_structure.by_id;
-		const auto found = clips.find(ctx.addresses.clip->clip_id);
-		return found != clips.end() ? std::optional{found->second.file_path} : std::nullopt;
+		const project::DocAudioClip* found = ctx.model->audio_clip_structure.find(ctx.addresses.clip->clip_id);
+		return found != nullptr ? std::optional{found->file_path} : std::nullopt;
 	}
 	if (ctx.ports.sound == nullptr || !ctx.addresses.slot || ctx.range_index < 0 || ctx.source_index < 0
 	    || static_cast<std::size_t>(ctx.source_index) >= instruments::classic::kSourceCount) {

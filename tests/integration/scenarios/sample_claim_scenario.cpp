@@ -701,6 +701,46 @@ void checkImportUndo() {
 	}
 }
 
+/// The serial of the older step the Synth and AudioClip legs' visits open after; 0 when none could open.
+uint32_t g_olderStep = 0;
+/// The AudioClip leg's clip length before its claim.
+int32_t g_audioLengthBefore = 0;
+
+/// @return How many undo steps opened after the one numbered @p serial, and whether that one is still logged.
+std::pair<int, bool> stepsSince(uint32_t serial) {
+	int newer = 0;
+	bool kept = false;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		newer += step->serial > serial ? 1 : 0;
+		kept = kept || step->serial == serial;
+	}
+	return {newer, kept};
+}
+
+/// @return The file the song's record names for @p clip, which a save writes.
+std::string recordedSample(const AudioClip& clip) {
+	const deluge::project::DocAudioClip* record = currentSong->project.audio_clip_structure.find(clip.id());
+	return record != nullptr ? record->file_path : std::string{"<none>"};
+}
+
+/// @brief The claim is one step after an older one, which stays; its undo gives back the old sample (the record a save
+///        writes, and the clip's) and length, and its redo the new.
+void checkAudioClipUndo(AudioClip& clip) {
+	const auto [steps, olderKept] = stepsSince(g_olderStep);
+	const int32_t lengthAfter = clip.loopLength();
+	const bool reverted = actionLogger.revert(BEFORE, false, false);
+	const bool undone = reverted && recordedSample(clip) == kStereoSample && clip.sampleHolder.filePath == kStereoSample
+	                    && clip.loopLength() == g_audioLengthBefore;
+	const bool redone = reverted && actionLogger.revert(AFTER, false, false) && recordedSample(clip) == kClipSample
+	                    && clip.sampleHolder.filePath == kClipSample && clip.loopLength() == lengthAfter;
+	printf("SC-AUDIOCLIP-UNDO steps=%d olderKept=%d undone=%d redone=%d lengthBefore=%d lengthAfter=%d\n", steps,
+	       olderKept ? 1 : 0, undone ? 1 : 0, redone ? 1 : 0, g_audioLengthBefore, lengthAfter);
+	if (g_olderStep == 0 || steps != 1 || !olderKept || !undone || !redone) {
+		g_report.fail("AUDIOCLIP-UNDO the audio clip's claim was not one step after the older ones, which stay, whose "
+		              "undo gives back the old sample and length and whose redo the new");
+	}
+}
+
 ImportMark markImport() {
 	return {deluge::storage::bytes::interactionTierIo(deluge::storage::bytes::IoTier::SampleLoad)};
 }
@@ -1413,20 +1453,6 @@ void prepareLeg() {
 	}
 }
 
-/// The serial of the older step the Synth leg's visit opens after; 0 when none could open.
-uint32_t g_olderStep = 0;
-
-/// @return How many undo steps opened after the one numbered @p serial, and whether that one is still logged.
-std::pair<int, bool> stepsSince(uint32_t serial) {
-	int newer = 0;
-	bool kept = false;
-	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
-		newer += step->serial > serial ? 1 : 0;
-		kept = kept || step->serial == serial;
-	}
-	return {newer, kept};
-}
-
 bool openLeg() {
 	switch (g_leg) {
 	case Leg::Synth: {
@@ -1552,11 +1578,19 @@ bool openLeg() {
 		// A wavetable oscillator: the import makes it a sample one, and finds the range it fills again.
 		deluge::test::setOscType(*static_cast<SoundInstrument*>(g_importSynthClip->output), 0, OscType::Wavetable);
 		return openBrowser("import-multi", g_importSynthClip, &instrumentClipRootView());
-	case Leg::AudioClip:
+	case Leg::AudioClip: {
 		if (g_audioClip == nullptr || g_audioClip->type != ClipType::AUDIO) {
 			return setupFailed("audioclip", "no audio clip could be created");
 		}
+		// An older step, and a sample the claim replaces, which its undo gives back
+		Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+		g_olderStep = older != nullptr ? older->serial : 0;
+		actionLogger.closeAction(ActionType::MISC);
+		auto* clip = static_cast<AudioClip*>(g_audioClip);
+		clip->setSampleFilePath(kStereoSample);
+		g_audioLengthBefore = clip->loopLength();
 		return openBrowser("audioclip", g_audioClip, &audioClipView);
+	}
 	case Leg::Done:
 		break;
 	}
@@ -2598,6 +2632,7 @@ void checkLeg() {
 		if (!bound) {
 			g_report.fail("AUDIOCLIP the claim bound no file");
 		}
+		checkAudioClipUndo(*clip);
 		break;
 	}
 	case Leg::ShellSlice:

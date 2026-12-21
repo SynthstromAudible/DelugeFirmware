@@ -21,6 +21,9 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
+#include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/latest_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
@@ -84,6 +87,12 @@ bool Reversion::stepCollect() {
 		     consequence = consequence->next) {
 			if (const std::string* path = consequence->filePathNeededForRevert(); path != nullptr && !path->empty()) {
 				wanted_.push_back(*path);
+			}
+			if (consequence->type == Consequence::CONSEQUENCE_EDIT) {
+				const deluge::edits::ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(consequence)->inverse();
+				if (inverse != nullptr && inverse->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS) {
+					static_cast<const deluge::edits::RecordPairs*>(inverse)->files_needed(wanted_);
+				}
 			}
 		}
 	}

@@ -381,7 +381,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("round-trips the audio clip group through a clip's descriptor", _ {
 		Song song;
-		(void)song.audio_clip_structure.getOrCreate(12);
+		(void)song.audio_clip_structure.write(12);
 		expect(round_trip(song, SettingGroupId::AUDIO_CLIP, ClipAddress{.clip_id = 12})).to_equal(std::string{});
 	});
 

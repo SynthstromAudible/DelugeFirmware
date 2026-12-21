@@ -22,6 +22,7 @@
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/clip_mode.h"
+#include "project/doc_audio_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
@@ -114,6 +115,16 @@ struct ClipModeRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
+/// @brief Each audio clip's descriptor record (its sample and settings), by clip id.
+struct AudioClipRecords {
+	using Key = uint32_t;
+	using Record = DocAudioClip;
+	using Noted = RecordStore<Key, Record>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
 /// @brief Each clip's own param manager (an audio or MIDI clip's), by clip id.
 struct ClipParamRecords {
 	using Key = uint32_t;
@@ -159,6 +170,6 @@ struct MappingRecords {
 /// records.
 using CapturedStores =
     StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords, ClipModeRecords,
-	          ClipParamRecords, BackedParamRecords, MasterChainRecord, MappingRecords>;
+	          AudioClipRecords, ClipParamRecords, BackedParamRecords, MasterChainRecord, MappingRecords>;
 
 } // namespace deluge::project
