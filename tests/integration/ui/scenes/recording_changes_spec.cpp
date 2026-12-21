@@ -3,6 +3,8 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
+#include "gui/ui/undo_navigation.h"
+#include "gui/ui/undo_record.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -234,6 +236,21 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		const Action* older = newest != nullptr ? newest->nextAction : nullptr;
 		expect(older).not_().to_be_null();
 		expect(older != nullptr ? older->firstConsequence->type : 0).to_equal(Consequence::CLIP_BEGIN_LINEAR_RECORD);
+		fresh(*f.song);
+	});
+
+	it("keeps an overdub's step's clip scroll before it at the start, and after it as the take leaves the view", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.song->persistentView.xScroll[NAVIGATION_CLIP] = 96;
+		deluge::channel::note_recording_start(*f.clip, deluge::channel::RecordingStart::OVERDUB);
+		deluge::channel::record_take(*f.song);
+		const Action* step = actionLogger.firstAction[BEFORE];
+		const deluge::gui::ui::UndoView* const view = step != nullptr ? deluge::gui::ui::undo_view(*step) : nullptr;
+		expect(view).not_().to_be_null();
+		expect(view != nullptr ? view->clip_x_scroll[BEFORE] : -1).to_equal(0);
+		expect(view != nullptr ? view->clip_x_scroll[AFTER] : -1).to_equal(96);
+		f.song->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 		fresh(*f.song);
 	});
 
