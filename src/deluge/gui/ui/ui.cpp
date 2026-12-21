@@ -17,6 +17,7 @@
 
 #include "gui/ui/ui.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
@@ -154,6 +155,9 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	}
 	uiNavigationHierarchy[level] = newUI;
 	numUIsOpen = level + 1;
+	if (level == 0) {
+		deluge::gui::ui::send_play_target();
+	}
 
 	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	PadLEDs::reassessGreyout();
@@ -166,6 +170,9 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 			deluge::gui::ui::note_edit::take(*oldRootSurface); // the old root is back, with its note surface
 		}
 		PadLEDs::reassessGreyout();
+		if (level == 0) {
+			deluge::gui::ui::send_play_target();
+		}
 		oldUI->focusRegained();
 	}
 	return success;
@@ -178,6 +185,7 @@ void changeRootUI(UI* newUI) {
 	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
 	numUIsOpen = 1;
+	deluge::gui::ui::send_play_target();
 
 	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	PadLEDs::reassessGreyout();
@@ -192,6 +200,7 @@ void setRootUILowLevel(UI* newUI) {
 	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
 	numUIsOpen = 1;
+	deluge::gui::ui::send_play_target();
 	PadLEDs::reassessGreyout();
 }
 
@@ -240,6 +249,7 @@ void swapOutRootUILowLevel(UI* newUI) {
 	newUI = newUI->getUI();
 	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
+	deluge::gui::ui::send_play_target();
 }
 
 UI* getUIUpOneLevel(int32_t numLevelsUp) {
@@ -361,6 +371,7 @@ void nullifyUIs() {
 		uiTeardownHook();
 	}
 	numUIsOpen = 0;
+	deluge::gui::ui::send_play_target();
 	give_up_root_surface();
 	doesOLEDNeedRendering = false;
 }

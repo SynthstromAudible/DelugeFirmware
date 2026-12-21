@@ -46,7 +46,7 @@ describe tempo_change_timing_spec_body("Song::setTimePerTimerTick while the inte
 		const uint64_t tempo_before = fixture.song->project.transport.samples_per_timer_tick_big;
 
 		fixture.song->setTimePerTimerTick(kTenSamples, false);
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		expect(playbackHandler.isInternalClockActive()).to_be_true();
 
 		AudioEngine::audioSampleTimer = kNow;

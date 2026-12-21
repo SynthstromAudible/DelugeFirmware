@@ -8,6 +8,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -119,7 +120,7 @@ public:
 			// Only from stopped: RECORD's press is used up only then, as the view's own arm had it.
 			if (record_held && playbackHandler.playbackState == 0) {
 				Buttons::recordButtonPressUsedUp = true;
-				if (deluge::model::session_model::record_arrangement()) {
+				if (deluge::model::session_model::record_arrangement(deluge::gui::ui::play_request())) {
 					session_used_ = true;
 				}
 			}

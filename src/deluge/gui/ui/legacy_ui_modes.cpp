@@ -8,11 +8,16 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
+#include "hid/button.h"
+#include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
+#include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/play_request.h"
+#include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
 
 import std.compat;
@@ -122,6 +127,39 @@ bool knob_indicator_blinking() {
 	return indicator_leds::isKnobIndicatorBlinking(0) || indicator_leds::isKnobIndicatorBlinking(1);
 }
 
+deluge::project::PlayRequest play_request() {
+	const bool restart = FlashStorage::accessibilityShortcuts
+	                         ? Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT)
+	                         : Buttons::isButtonPressed(deluge::hid::button::X_ENC);
+	std::optional<int32_t> held;
+	if (arrangerHoldingInstance()) {
+		held = arrangerLastInteractedArrangementPos();
+	}
+	const bool idle = (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON)
+	                  && getCurrentUI() == getRootUI();
+	return {.restart_shortcut = restart, .held_pos = held, .allow_count_in = idle};
+}
+
+void send_play_target() {
+	RootUI* const root = getRootUI();
+	deluge::project::PlayTarget target{};
+	if (root == nullptr) {
+		// Between songs: the session, or the arrangement its last clip was entered from.
+	}
+	else if (arrangerIs(root)) {
+		target = {.from = deluge::project::PlayFrom::Arrangement, .arrangement_screen = true};
+	}
+	else if (root->toClipMinder() != nullptr) {
+		target.from = deluge::project::PlayFrom::CurrentClip;
+	}
+	else {
+		target.arrangement_screen = (root == &performanceView && currentSong != nullptr
+		                             && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
+		                            || (automation_is(root) && automation_on_arranger_view());
+	}
+	playbackHandler.set_play_target(target);
+}
+
 bool clip_screen_current() {
 	const UI* current = getCurrentUI();
 	return instrumentClipIs(current) || ::automation_current() || current == &keyboardScreen;
@@ -138,7 +176,8 @@ void run_loop_command(bool layering) {
 		source.held_index = sessionClipIndexForLayout();
 		source.used = [] { sessionKeepPressFromActing(); };
 	}
-	playbackHandler.loopCommand(layering ? OverDubType::ContinuousLayering : OverDubType::Normal, source);
+	playbackHandler.loopCommand(layering ? OverDubType::ContinuousLayering : OverDubType::Normal, source,
+	                            play_request());
 }
 
 } // namespace deluge::gui::ui

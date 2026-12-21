@@ -19,6 +19,7 @@
 #include "base/notify/notice_queue.h"
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/song_menus.h"
 #include "gui/views/instrument_clip_root.h"
@@ -336,6 +337,8 @@ void refreshShellRootFacts() {
 	setViewStates(guestServices());
 	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), getRootUI() == &keyboardScreen,
 	                                                automation_is(getRootUI()));
+	// After the root's scene opened: the automation view's context, which decides its target, is set there.
+	send_play_target();
 }
 
 bool routeTempoTurn(int8_t offset) {

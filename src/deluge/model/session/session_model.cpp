@@ -51,6 +51,7 @@
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 #include "project/next_free_channel.h"
+#include "project/play_request.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
 #include "storage/preset_acquisition.h"
@@ -635,7 +636,7 @@ void focus_clip(Clip* clip) {
 	outcome::follow_up(FollowUp::KnobsOnSong);
 }
 
-bool record_arrangement() {
+bool record_arrangement(const project::PlayRequest& request) {
 	if (playbackHandler.playbackState != 0) {
 		return false;
 	}
@@ -650,7 +651,7 @@ bool record_arrangement() {
 		return false;
 	}
 	playbackHandler.recording = RecordingMode::ARRANGEMENT;
-	playbackHandler.setupPlaybackUsingInternalClock();
+	playbackHandler.setupPlaybackUsingInternalClock(request);
 	arrangement.playbackStartedAtPos = start; // after playback is set up
 	outcome::raise(OutcomeKind::RecordArmChanged, base::notify::FlagOutcome{true});
 	return true;

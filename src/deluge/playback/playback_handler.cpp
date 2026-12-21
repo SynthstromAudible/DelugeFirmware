@@ -27,10 +27,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -96,6 +93,7 @@
 #include "project/device_settings.h"
 #include "project/midi_settings.h"
 #include "project/param_address.h"
+#include "project/play_request.h"
 #include "project/topology/ids.h"
 #include "project/while_recording.h"
 #include "runtime/app_loop.h"
@@ -104,7 +102,6 @@
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 #include "util/etl_string.h"
-#include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/outcome.h"
@@ -272,11 +269,11 @@ void PlaybackHandler::slowRoutine() {
 	}
 }
 
-void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency, bool allowCountIn) {
+void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency, const deluge::project::PlayRequest& request) {
 
 	// If not currently playing
 	if (!playbackState) {
-		setupPlaybackUsingInternalClock(buttonPressLatency, allowCountIn);
+		setupPlaybackUsingInternalClock(request, buttonPressLatency);
 		D_PRINTLN("Play");
 	}
 
@@ -284,20 +281,9 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency, bool allowCo
 	else {
 		D_PRINTLN("~Play");
 
-		bool accessibility = FlashStorage::accessibilityShortcuts;
-
-		RootUI* rootUI = getRootUI();
-
-		bool isArrangerView =
-		    arrangerIs(rootUI)
-		    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
-		    || (automation_is(rootUI) && automation_on_arranger_view());
-
-		bool isRestartShortcutPressed =
-		    (accessibility && Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT))
-		    || (!accessibility && Buttons::isButtonPressed(deluge::hid::button::X_ENC));
-
-		bool isArrangementPadPressed = isArrangerView && arrangerHoldingInstance();
+		const bool isArrangerView = play_target_.arrangement_screen;
+		const bool isRestartShortcutPressed = request.restart_shortcut;
+		const bool isArrangementPadPressed = isArrangerView && request.held_pos.has_value();
 		// placeholders:
 		// isSongPadPressed = restart playhead in song view
 		// isClipPadPressed = restart playhead in clip view
@@ -310,7 +296,7 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency, bool allowCo
 			// If wanting to switch into arranger...
 			if (currentPlaybackMode == &session && isArrangerView) {
 				if (isArrangementPadPressed) {
-					arrangementPosToStartAtOnSwitch = arrangerLastInteractedArrangementPos();
+					arrangementPosToStartAtOnSwitch = *request.held_pos;
 				}
 				else {
 					arrangementPosToStartAtOnSwitch = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
@@ -323,7 +309,7 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency, bool allowCo
 			// Otherwise, if internal clock, restart playback
 			else {
 				if (isInternalClockActive() && recording != RecordingMode::ARRANGEMENT) {
-					forceResetPlayPos(currentSong);
+					forceResetPlayPos(currentSong, false, request);
 				}
 				else {
 					deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_FOLLOWING_EXTERNAL_CLOCK);
@@ -395,8 +381,9 @@ void PlaybackHandler::recordButtonPressed() {
 	}
 }
 
-void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency, bool allowCountIn,
-                                                      bool restartingPlayback, bool restartingPlaybackAtBeginning) {
+void PlaybackHandler::setupPlaybackUsingInternalClock(const deluge::project::PlayRequest& request,
+                                                      int32_t buttonPressLatency, bool restartingPlayback,
+                                                      bool restartingPlaybackAtBeginning) {
 	if (!currentSong) {
 		return;
 	}
@@ -405,13 +392,8 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 
 	int32_t newPos = 0;
 
-	RootUI* rootUI = getRootUI();
-	// The arrangement's timeline on the screen: the arranger, its automation view, or the performance view entered from
-	// it. A start from the screen reads its scroll.
-	const bool isArrangerView =
-	    arrangerIs(rootUI)
-	    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
-	    || (automation_is(rootUI) && automation_on_arranger_view());
+	// The arrangement's timeline on the screen: a start from the screen reads its scroll.
+	const bool isArrangerView = play_target_.arrangement_screen;
 
 	// here we will figure out if we should start playback from the current screen or arrangement pad pressed
 	bool startFromCurrentScreen = false;
@@ -420,7 +402,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	// if we're restarting playback from beginning, do that
 	if (!restartingPlaybackAtBeginning) {
 		// second priority - if we're holding pad in arranger, play from that pad
-		isArrangementPadPressed = isArrangerView && arrangerHoldingInstance();
+		isArrangementPadPressed = isArrangerView && request.held_pos.has_value();
 
 		// if not holding arranger pad, we'll check the scenarios for starting playback from current screen
 		if (!isArrangementPadPressed) {
@@ -430,10 +412,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 			}
 			// if playback was off
 			else {
-				bool accessibility = FlashStorage::accessibilityShortcuts;
-				bool isRestartShortcutPressed =
-				    (accessibility && Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT))
-				    || (!accessibility && Buttons::isButtonPressed(deluge::hid::button::X_ENC));
+				const bool isRestartShortcutPressed = request.restart_shortcut;
 
 				bool alternativePlaybackStartBehaviour =
 				    runtimeFeatureSettings.get(RuntimeFeatureSettingType::AlternativePlaybackStartBehaviour)
@@ -465,7 +444,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	}
 	// second priority - if you're holding an arranger pad then restart from there
 	else if (isArrangementPadPressed) {
-		newPos = arrangerLastInteractedArrangementPos();
+		newPos = *request.held_pos;
 	}
 	// next is <> + play / cross screen + play, or recording into arranger - start from the current left edge scroll
 	// position this is good even for cross screen playback since the last cursor position isn't visible
@@ -481,8 +460,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	}
 
 	// See if we want a count-in
-	if (allowCountIn && !doingTempolessRecord && recording == RecordingMode::NORMAL && countInBars
-	    && (!currentUIMode || currentUIMode == UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON) && getCurrentUI() == rootUI) {
+	if (request.allow_count_in && !doingTempolessRecord && recording == RecordingMode::NORMAL && countInBars) {
 
 		ticksLeftInCountIn = currentSong->getBarLength() * countInBars;
 		currentVisualCountForCountIn = 0; // Reset it. In a moment it'll display as 4 - 12.
@@ -590,25 +568,26 @@ uint32_t PlaybackHandler::timerTicksToOutputTicks(uint32_t timerTicks) {
 }
 
 void PlaybackHandler::decideOnCurrentPlaybackMode() {
-	// If in arranger...
-	if (arrangerIs(getRootUI())
-	    || (!getRootUI() && currentSong && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)) {
-		goto useArranger;
+	using deluge::project::PlayFrom;
+	const bool enteredFromArrangement =
+	    currentSong != nullptr && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1;
+	bool useArrangement = false;
+	switch (play_target_.from) {
+	case PlayFrom::Arrangement:
+		useArrangement = true;
+		break;
+	case PlayFrom::Session:
+		useArrangement = enteredFromArrangement;
+		break;
+	case PlayFrom::CurrentClip:
+		useArrangement = enteredFromArrangement || getCurrentClip()->isArrangementOnlyClip();
+		break;
 	}
-
-	if (!rootUIIsClipMinderScreen() && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
-		goto useArranger;
-	}
-
-	if (rootUIIsClipMinderScreen()
-	    && (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1
-	        || getCurrentClip()->isArrangementOnlyClip())) {
-useArranger:
-		deluge::playback::notePositionWrite();
+	deluge::playback::notePositionWrite();
+	if (useArrangement) {
 		currentPlaybackMode = &arrangement;
 	}
 	else {
-		deluge::playback::notePositionWrite();
 		currentPlaybackMode = &session;
 	}
 }
@@ -620,7 +599,8 @@ void PlaybackHandler::setupPlayback(int32_t newPlaybackState, int32_t playFromPo
 
 	deluge::playback::begin_pass(); // play start: what is recorded from here is a take of its own
 
-	if (shouldShiftAccordingToClipInstance && currentPlaybackMode == &arrangement && rootUIIsClipMinderScreen()) {
+	if (shouldShiftAccordingToClipInstance && currentPlaybackMode == &arrangement
+	    && play_target_.from == deluge::project::PlayFrom::CurrentClip) {
 		playFromPos += currentSong->persistentView.lastClipInstanceEnteredStartPos;
 	}
 
@@ -2678,7 +2658,8 @@ void PlaybackHandler::resyncInternalTicksToInputTicks(Song* song) {
 }
 
 // This is that special MIDI command for Todd T
-void PlaybackHandler::forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning) {
+void PlaybackHandler::forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning,
+                                        const deluge::project::PlayRequest& request) {
 	if (playbackState) {
 
 		endPlayback();
@@ -2688,7 +2669,9 @@ void PlaybackHandler::forceResetPlayPos(Song* song, bool restartingPlaybackAtBeg
 		}
 
 		else {
-			setupPlaybackUsingInternalClock(0, false, true, restartingPlaybackAtBeginning);
+			setupPlaybackUsingInternalClock(
+			    {.restart_shortcut = request.restart_shortcut, .held_pos = request.held_pos, .allow_count_in = false},
+			    0, true, restartingPlaybackAtBeginning);
 		}
 	}
 }
@@ -2754,7 +2737,7 @@ uint32_t PlaybackHandler::setTempoFromAudioClipLength(uint64_t loopLengthSamples
 }
 
 void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, int32_t buttonLatencyForTempolessRecord,
-                                               bool shouldExitRecordMode) {
+                                               bool shouldExitRecordMode, const deluge::project::PlayRequest& request) {
 
 	bool foundAnyYet = false;
 	uint32_t ticksLong = 3;
@@ -2833,9 +2816,9 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 			}
 		}
 
-		setupPlaybackUsingInternalClock(0,
-		                                false); // Send 0 for buttonPressLatency - cos we know that another
-		                                        // tempoless record is not about to begin, cos we just finished one
+		// 0 for the latency: another tempoless record is not about to begin, as one just finished
+		setupPlaybackUsingInternalClock(
+		    {.restart_shortcut = request.restart_shortcut, .held_pos = request.held_pos, .allow_count_in = false});
 	}
 }
 
@@ -2879,8 +2862,8 @@ void PlaybackHandler::stopAnyRecording() {
 	}
 }
 
-void PlaybackHandler::midiPlay() {
-	playButtonPressed(kMIDIKeyInputLatency);
+void PlaybackHandler::midiPlay(const deluge::project::PlayRequest& request) {
+	playButtonPressed(kMIDIKeyInputLatency, request);
 }
 
 void PlaybackHandler::midiRestart() {
@@ -2994,7 +2977,8 @@ int32_t PlaybackHandler::getArrangementRecordPosAtLastActionedSwungTick() {
 }
 
 // Warning - this might get called during card routine!
-void PlaybackHandler::loopCommand(OverDubType overdubNature, const LoopSource& source) {
+void PlaybackHandler::loopCommand(OverDubType overdubNature, const LoopSource& source,
+                                  const deluge::project::PlayRequest& request) {
 	bool anyGotArmedToStop;
 	bool mustEndTempolessRecordingAfter = false;
 
@@ -3003,7 +2987,7 @@ void PlaybackHandler::loopCommand(OverDubType overdubNature, const LoopSource& s
 		if (recording == RecordingMode::OFF) {
 			recording = RecordingMode::NORMAL;
 		}
-		playButtonPressed(kMIDIKeyInputLatency);
+		playButtonPressed(kMIDIKeyInputLatency, request);
 	}
 
 	// Or, if doing count-in, stop that and playback altogether
@@ -3147,7 +3131,7 @@ doCreateNextOverdub:
 
 	if (mustEndTempolessRecordingAfter) {
 		bool shouldExitRecordMode = (overdubNature != OverDubType::ContinuousLayering);
-		finishTempolessRecording(true, kMIDIKeyInputLatency, shouldExitRecordMode);
+		finishTempolessRecording(true, kMIDIKeyInputLatency, shouldExitRecordMode, request);
 	}
 }
 

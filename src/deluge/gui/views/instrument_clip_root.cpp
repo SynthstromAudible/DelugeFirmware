@@ -326,7 +326,7 @@ void instrumentClipSetFileBrowserShouldNotPreview(bool quiet) {
 
 void instrumentClipPatternPreview() {
 	if (playbackHandler.playbackState == 0) {
-		playbackHandler.setupPlaybackUsingInternalClock(0, false, true, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false}, 0, true, false);
 	}
 	else {
 		playbackHandler.endPlayback();

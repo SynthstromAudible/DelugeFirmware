@@ -20,6 +20,7 @@
 #include "base/notify/notice_queue.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "project/play_request.h"
 #include "runtime/app_loop.h"
 import std.compat;
 import deluge.midi.device;
@@ -72,12 +73,23 @@ public:
 	void midiRoutine();
 	void routine();
 
-	/// @brief PLAY: start, or stop, or restart.
-	/// @param allowCountIn Whether a start may count in; a stem export's own start does not.
-	void playButtonPressed(int32_t buttonPressLatency, bool allowCountIn = true);
+	/// @brief PLAY: start, or stop, or restart, or switch a playing session into the arrangement.
+	/// @param buttonPressLatency The press's latency, which a tempoless record's start takes back.
+	/// @param request            What the press asks for: the UI fills it from what is held and open; the engine's own
+	///                           presses (a stem export, the stream bench) take the defaults.
+	void playButtonPressed(int32_t buttonPressLatency, const deluge::project::PlayRequest& request = {});
+	/// @brief The root the UI shows, as a start reads it: what it plays, and which scroll a start from the screen
+	/// reads.
+	///        The UI sends it whenever its root changes.
+	void set_play_target(deluge::project::PlayTarget target) { play_target_ = target; }
+	/// @return What the UI last sent: the session's, until it sends one.
+	[[nodiscard]] deluge::project::PlayTarget play_target() const { return play_target_; }
 	/// @brief Arm or disarm recording. Whether the UI allows it now is the caller's to ask.
 	void recordButtonPressed();
-	void setupPlaybackUsingInternalClock(int32_t buttonPressLatencyForTempolessRecord = 0, bool allowCountIn = true,
+	/// @brief Start on the internal clock, playing what the UI's target names (`play_target`).
+	/// @param request The start's request: where it begins, and whether it may count in.
+	void setupPlaybackUsingInternalClock(const deluge::project::PlayRequest& request = {},
+	                                     int32_t buttonPressLatencyForTempolessRecord = 0,
 	                                     bool restartingPlayback = false, bool restartingPlaybackAtBeginning = false);
 	void setupPlaybackUsingExternalClock(bool switchingFromInternalClock = false, bool fromContinueCommand = false);
 	/// @brief [interaction] Set up playback from @p playFromPos with the render's ticks held: the clips are positioned
@@ -94,7 +106,9 @@ public:
 	/// A received song position pointer: @p position in MIDI beats (sixteenth notes, 14 bits).
 	void positionPointerReceived(uint16_t position);
 	void doSongSwap(bool preservePlayPosition = false);
-	void forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning = false);
+	/// @brief Restart playback: from the beginning, or from the screen or the held arranger pad @p request names.
+	void forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning = false,
+	                       const deluge::project::PlayRequest& request = {});
 	void expectEvent();
 	void setMidiInClockEnabled(bool newValue);
 	int32_t getActualArrangementRecordPos();
@@ -259,7 +273,8 @@ public:
 	/// The UI's receivers (`control::UiReceivers`) decide whether a command acts, and call these when it does.
 	/// @{
 	/// @brief PLAY by MIDI: start or stop playback with the MIDI key latency.
-	void midiPlay();
+	/// @param request What the UI's held controls ask of the press, as for the PLAY button.
+	void midiPlay(const deluge::project::PlayRequest& request);
 	/// @brief PLAYBACK_RESTART: back to the start, unless the arrangement records.
 	void midiRestart();
 	/// @brief UNDO or REDO: pend it for the slow routine, which runs it when the card is free.
@@ -279,7 +294,9 @@ public:
 	/// @brief The LOOP or LAYER command, once the UI has let it by.
 	/// @param overdubNature Normal or continuous layering.
 	/// @param source        The clip the UI holds, if any.
-	void loopCommand(OverDubType overdubNature, const LoopSource& source = {});
+	/// @param request       What a start it makes asks for, as the UI's PLAY would.
+	void loopCommand(OverDubType overdubNature, const LoopSource& source = {},
+	                 const deluge::project::PlayRequest& request = {});
 	void grabTempoFromClip(Clip* clip);
 	int32_t getTimeLeftInCountIn();
 
@@ -288,8 +305,9 @@ public:
 	void getTempoParamsAtArrangementPos(int32_t pos, int32_t* magnitude, int8_t* whichValue);
 	void switchToArrangement();
 	void switchToSession();
+	/// @param request Where playback starts again: the UI's request, when a UI command ended the record.
 	void finishTempolessRecording(bool startPlaybackAgain, int32_t buttonLatencyForTempolessRecord,
-	                              bool shouldExitRecordMode = true);
+	                              bool shouldExitRecordMode = true, const deluge::project::PlayRequest& request = {});
 
 	int32_t arrangementPosToStartAtOnSwitch{};
 
@@ -411,6 +429,8 @@ private:
 	void scheduleMIDIClockOutTickParamsKnown(uint32_t midiClockOutTicksPer, uint64_t fractionLastTimerTick,
 	                                         uint64_t fractionNextMIDIClockOutTick);
 	void scheduleMIDIClockOutTickFromExternalClock();
+	/// The root the UI last sent (`set_play_target`).
+	deluge::project::PlayTarget play_target_{};
 };
 
 extern PlaybackHandler playbackHandler;

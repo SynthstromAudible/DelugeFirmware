@@ -499,7 +499,7 @@ void stepListing() {
 	deluge::test::midi_settings::learn_command(deluge::project::GlobalCommand::NEXT_SONG, nullptr, 0, kNextSongNote);
 
 	// inert_while_empty: NEXT_SONG moves on only while the song plays.
-	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	if (frontClip("INERT") == nullptr || !openUI(&g_probe) || getCurrentUI() != &g_probe) {
 		g_report.fail("INERT the probe UI could not be opened over the clip view");
 		g_stage = Stage::Report;
@@ -614,7 +614,7 @@ void stepEditorSetup() {
 	if (playbackHandler.isEitherClockActive()) {
 		playbackHandler.endPlayback();
 	}
-	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	// Site 6's open: the clip view's SELECT on a synth clip, which resolves the sound root over the clip.
 	if (!deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                               /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
@@ -738,7 +738,7 @@ void stepAuditionSetup() {
 		return;
 	}
 	if (!playbackHandler.isEitherClockActive()) {
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	}
 	g_auditioned = static_cast<Instrument*>(clip->output);
 	(void)matrixDriver.padAction(kAuditionX, 0, 64);
@@ -816,7 +816,7 @@ void stepNoteSetup() {
 		return;
 	}
 	if (!playbackHandler.isEitherClockActive()) {
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	}
 	(void)matrixDriver.padAction(kNoteX, kNoteY, 64);
 	(void)matrixDriver.padAction(kNoteX, kNoteY, 0);
@@ -885,7 +885,7 @@ void stepHoldRelease() {
 	writeSong(kSongA, kUnreadableSongText);
 	writeSong(kSongB, kUnreadableSongText);
 	if (!playbackHandler.isEitherClockActive()) {
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	}
 	g_songBefore = currentSong;
 	g_loadSeen = false;

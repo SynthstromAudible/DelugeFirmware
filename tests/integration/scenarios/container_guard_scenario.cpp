@@ -2049,7 +2049,7 @@ void runTick() {
 			g_stage = Stage::Summary;
 			break;
 		}
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		g_timerAtStart = AudioEngine::audioSampleTimer;
 		g_blocks = 0;
 		g_stage = Stage::Before;

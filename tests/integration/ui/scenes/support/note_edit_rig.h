@@ -593,7 +593,7 @@ struct Rig {
 	}
 
 	/// @brief Start the song on the internal clock, as PLAY does, with no count-in.
-	static void play() { playbackHandler.setupPlaybackUsingInternalClock(0, false); }
+	static void play() { playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false}); }
 };
 
 /// @brief The idle step: an encoder no board has (`EncoderRole::Count`), which every side of these cases ignores (the

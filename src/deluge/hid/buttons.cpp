@@ -158,7 +158,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 
 			else {
 
-				playbackHandler.playButtonPressed(kInternalButtonPressLatency);
+				playbackHandler.playButtonPressed(kInternalButtonPressLatency, deluge::gui::ui::play_request());
 
 				// Begin output-recording simultaneously with playback
 				if (isButtonPressed(RECORD) && playbackHandler.playbackState && !recordButtonPressUsedUp) {

@@ -1076,7 +1076,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		setRootUILowLevel(&instrumentClipRootView()); // the session plays, as from a clip's view
 		playbackHandler.playbackState = 0;
 		playbackHandler.recording = RecordingMode::OFF;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		const int32_t started_at = original->lastProcessedPos;
 		play_for(40);
 		expect(original->lastProcessedPos).not_().to_equal(started_at); // the song plays

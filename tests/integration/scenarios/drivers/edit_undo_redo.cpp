@@ -3192,7 +3192,7 @@ InstrumentClip* start_take(Song* song, int16_t early_note = -1, bool begin = tru
 		static_cast<MelodicInstrument*>(empty->output)->earlyNotes[early_note] = {.velocity = 80,
 		                                                                          .still_active = false};
 	}
-	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	if (!begin) {
 		empty->armedForRecording = true;
 		return empty->getCurrentlyRecordingLinearly() ? nullptr : static_cast<InstrumentClip*>(empty);
@@ -4875,7 +4875,7 @@ void fast_tempo_target(Song* song) {
 	}
 	Clip* const current_before = getCurrentClip();
 	song->setCurrentClip(song->live.clips.session_clips[0]);
-	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	const int64_t started_at = playbackHandler.lastSwungTickActioned;
 	playbackHandler.lastSwungTickActioned = started_at + 96; // the play position has moved on
 	revert_checked(BEFORE, false, false);
@@ -4915,7 +4915,7 @@ void tempo_timing_target(Song* song) {
 	Clip* const current_before = getCurrentClip();
 	song->setCurrentClip(song->live.clips.session_clips[0]);
 	song->setTimePerTimerTick(uint64_t{1000} << 32, false);
-	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 
 	// 500 samples a tick back to 1000: both gaps double.
 	const auto [last_slower, next_slower] = undo_tempo_while_playing(500.0, 300, 500);
@@ -6152,7 +6152,7 @@ void recordingStartTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		song->setCurrentClip(source);
 		playbackHandler.recording = RecordingMode::NORMAL;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		if (!overdub->getCurrentlyRecordingLinearly()) {
 			std::fprintf(io.out, "# recording-start: the overdub did not begin recording in this song\n");
 			stop();
@@ -6203,7 +6203,7 @@ void recordingStartTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		song->setCurrentClip(empty);
 		playbackHandler.recording = RecordingMode::NORMAL;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		if (empty->getCurrentlyRecordingLinearly()) {
 			const std::vector<int> found = kinds();
 			const bool clipStep = !found.empty() && found.back() == Consequence::CLIP_BEGIN_LINEAR_RECORD;
@@ -8337,7 +8337,7 @@ void regionOutsidePlayheadTarget(Song* song) {
 		Clip* const currentBefore = getCurrentClip();
 		song->setCurrentClip(clip); // playback sets up from the current clip
 		playbackHandler.recording = RecordingMode::OFF;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		{
 			AudioExcludedSection section;
 			players::playBlock(*song);
@@ -8411,7 +8411,7 @@ void overrideCarriesValueTarget(Song* song) {
 		song->persistentView.lastClipInstanceEnteredStartPos =
 		    -1; // the session plays, not a song saved in the arranger
 		playbackHandler.recording = RecordingMode::OFF;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		playbackHandler.ticksLeftInCountIn = 0; // past any count-in: the edit is made while the automation plays
 		{
 			AudioExcludedSection section;
@@ -8773,7 +8773,7 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		const int32_t arrangerPosBefore = song->persistentView.lastClipInstanceEnteredStartPos;
 		song->persistentView.lastClipInstanceEnteredStartPos = -1;
 		playbackHandler.recording = RecordingMode::OFF;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		playbackHandler.ticksLeftInCountIn = 0;
 		{
 			AudioExcludedSection section;

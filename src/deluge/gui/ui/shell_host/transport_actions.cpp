@@ -30,7 +30,9 @@ namespace {
 /// tempo, the metronome, undo and fill are `View::buttonAction`'s (`origin/main:src/deluge/gui/views/view.cpp`).
 class HostTransportActions final : public deluge::ui::scenes::bind::TransportActions {
 public:
-	void play() override { playbackHandler.playButtonPressed(kInternalButtonPressLatency); }
+	void play() override {
+		playbackHandler.playButtonPressed(kInternalButtonPressLatency, ::deluge::gui::ui::play_request());
+	}
 	void record() override { playbackHandler.recordButtonPressed(); }
 	void tap_tempo(bool normal) override { playbackHandler.tapTempoButtonPress(normal); }
 	void toggle_metronome() override { playbackHandler.toggleMetronomeStatus(); }
@@ -88,7 +90,7 @@ public:
 			currentSong->changeFillMode(on);
 		}
 	}
-	void play_by_midi() override { playbackHandler.midiPlay(); }
+	void play_by_midi() override { playbackHandler.midiPlay(::deluge::gui::ui::play_request()); }
 	void restart_playback() override { playbackHandler.midiRestart(); }
 	void request_reversion(bool redo) override { playbackHandler.midiRequestReversion(redo); }
 	void loop(bool layering) override { ::deluge::gui::ui::run_loop_command(layering); }

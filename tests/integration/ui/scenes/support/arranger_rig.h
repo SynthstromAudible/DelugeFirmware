@@ -492,7 +492,7 @@ struct Rig {
 
 	/// @brief Start the song on the internal clock, as PLAY does, with no count-in: from the arrangement's start when
 	///        the arranger is the root.
-	static void play() { playbackHandler.setupPlaybackUsingInternalClock(0, false); }
+	static void play() { playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false}); }
 	/// @brief Stop the transport, if it runs.
 	static void stop() {
 		if (playbackHandler.playbackState != 0) {

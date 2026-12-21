@@ -1,5 +1,7 @@
 #pragma once
 
+#include "project/play_request.h"
+
 /// @file
 /// @brief The legacy UI modes the shell-host adapters publish for the legacy readers that still ask
 ///        (`isUIModeActive` in the roots, the action logger, the guest's gates). One writer per mode, here; step A
@@ -40,6 +42,18 @@ void set_ui_mode(uint32_t mode);
 ///        root and holds one, and that hold's release then enters nothing; otherwise from the current clip.
 /// @param layering Continuous layering rather than a normal loop.
 void run_loop_command(bool layering);
+
+/// @brief What the UI's PLAY asks for now (`main`'s reads in `origin/main:src/deluge/playback/playback_handler.cpp`'s
+///        `playButtonPressed` and `setupPlaybackUsingInternalClock`): the restart shortcut held (X, or CROSS SCREEN
+///        with the accessibility shortcuts), the arranger's held instance's position, and a count-in only from an idle
+///        root (no UI over it, no UI mode but the horizontal encoder's hold).
+[[nodiscard]] deluge::project::PlayRequest play_request();
+
+/// @brief Send playback the target the root shows (`main`'s root reads in `decideOnCurrentPlaybackMode`,
+///        `setupPlayback` and `setupPlaybackUsingInternalClock`): the arranger plays the arrangement; a clip screen
+///        the current clip's; any other root, or none, the session; the arranger, its automation view and the
+///        performance view entered from it show the arrangement's timeline. Sent wherever the root changes.
+void send_play_target();
 /// @brief A held SAVE or LOAD used up: no mode left on, and the held button's LED off.
 void end_save_load_hold();
 /// @brief A held SAVE used up: no mode left on, and SAVE's LED off.

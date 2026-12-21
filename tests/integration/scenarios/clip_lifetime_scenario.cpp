@@ -1147,7 +1147,7 @@ void runTick() {
 		}
 		if (legPlays(g_leg)) {
 			// Playback on the internal clock, with no count-in: every active clip starts from the top.
-			playbackHandler.setupPlaybackUsingInternalClock(0, false);
+			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		}
 		else if (legFollowsExternalClock(g_leg)) {
 			// Following a MIDI clock: playback runs, though no clock message ever arrives to tick it.

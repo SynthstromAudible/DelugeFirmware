@@ -644,7 +644,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		if (automated.nodes.size() >= 2) {
 			playbackHandler.playbackState = 0;
 			playbackHandler.recording = RecordingMode::OFF;
-			playbackHandler.setupPlaybackUsingInternalClock(0, false);
+			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 			play_for(5);
 			const int32_t at_trim = deluge::players::shownValue(*f.song, lanes[0]);
 			// Short enough that one node would remain: the trim clears the lane, keeping what plays as its base
