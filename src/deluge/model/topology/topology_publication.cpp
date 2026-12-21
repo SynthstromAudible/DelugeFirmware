@@ -17,6 +17,7 @@
 
 #include "model/topology/topology_publication.h"
 
+#include "libdeluge/system.h"
 #include "model/clip/clip_array.h"
 #include "model/song/song.h"
 #include "model/topology/render_walk.h"
@@ -74,7 +75,8 @@ void swap_in(std::unique_ptr<TopologySnapshot> next) {
 	g_topology.publish(std::move(next));
 }
 
-/// Makes the spare as roomy as @p like, and the retire list room for one more; on no room the spare stays as it is.
+/// Makes the spare as roomy as @p like, and the retire list room for a publish that replaces @p like; on no room the
+/// spare stays as it is.
 void reserve_spare(const TopologySnapshot& like) noexcept {
 	try {
 		if (!spare) {
@@ -83,7 +85,7 @@ void reserve_spare(const TopologySnapshot& like) noexcept {
 		spare->tracks.reserve(like.tracks.size());
 		spare->session_clips.reserve(like.session_clips.size());
 		spare->arrangement_only_clips.reserve(like.arrangement_only_clips.size());
-		AudioEngine::reserveRetirements(1);
+		g_topology.reserve_publish(&like);
 	} catch (...) {
 		// A later retire withdraws the snapshot instead, as it would with no spare
 	}
@@ -179,7 +181,7 @@ void discard_incoming() noexcept {
 		discard_incoming_topology();
 		discard_incoming_tracks();
 	} catch (...) {
-		// No room on the retire list: what is left is let go of at the next swap's publish
+		// No room on the retire list: what is left stays, and the next stage retires it
 	}
 }
 
@@ -198,6 +200,9 @@ bool swapped_out_held() noexcept {
 #endif
 
 void republish_topology_without(const void* object) noexcept {
+	// The render held off throughout: a song swap on its tick cannot take a successor between the read of the current
+	// snapshot and the publish of the one built from it
+	const AudioExcludedSection section;
 	const TopologySnapshot* current = g_topology.current();
 	if (current == nullptr || (current->song != object && !snapshot_names(*current, object))) {
 		return; // nothing published names it
@@ -225,7 +230,7 @@ void republish_topology_without(const void* object) noexcept {
 	next->song = current->song;
 	next->complete = current->complete;
 	try {
-		g_topology.reserve_publish(next.get()); // reserve_spare made this room, unless a retire since took it
+		g_topology.reserve_publish(next.get()); // reserve_spare made this room, unless another retire since took it
 	} catch (...) {
 		// No room after all: the old snapshot is let go of, not freed
 		(void)g_topology.withdraw_unretired();
