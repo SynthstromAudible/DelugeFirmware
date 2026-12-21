@@ -1364,10 +1364,29 @@ void prepareLeg() {
 	}
 }
 
+/// The serial of the older step the Synth leg's visit opens after; 0 when none could open.
+uint32_t g_olderStep = 0;
+
+/// @return How many undo steps opened after the one numbered @p serial, and whether that one is still logged.
+std::pair<int, bool> stepsSince(uint32_t serial) {
+	int newer = 0;
+	bool kept = false;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		newer += step->serial > serial ? 1 : 0;
+		kept = kept || step->serial == serial;
+	}
+	return {newer, kept};
+}
+
 bool openLeg() {
 	switch (g_leg) {
-	case Leg::Synth:
+	case Leg::Synth: {
+		// An older step, which the visit's claim keeps
+		Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+		g_olderStep = older != nullptr ? older->serial : 0;
+		actionLogger.closeAction(ActionType::MISC);
 		return openBrowserOnSynth("synth", OscType::Sample);
+	}
 	case Leg::WaveTable:
 		return openBrowserOnSynth("wavetable", OscType::Sample);
 	case Leg::WaveTableResident:
@@ -2293,6 +2312,11 @@ void checkLeg() {
 		}
 		if (!browserClosed) {
 			g_report.fail("SYNTH the browser stayed open after its claim");
+		}
+		const auto [steps, olderKept] = stepsSince(g_olderStep);
+		printf("SC-SYNTH-STEP steps=%d olderKept=%d\n", steps, olderKept ? 1 : 0);
+		if (g_olderStep == 0 || steps != 1 || !olderKept) {
+			g_report.fail("SYNTH-STEP the Select was not one undo step after the older ones, which stay");
 		}
 		break;
 	}

@@ -756,9 +756,10 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		    std::format("delete_unused_kit_rows {}", current_clip().clip_id)});
 	});
 
-	it("has the drum creator's discard on leaving with no file remove its new drum", _ {
+	it("has the drum creator's discard on leaving with no file undo its new drum, with no edit of its own", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::pad(kAudition, 2, true), Step::pad(kAudition, 2, false)});
+		const int32_t steps = ne::undo_steps();
 		expect(deluge::gui::shell_host::clip_edits().add_kit_row(current_clip()).value_or(false)).to_be_true();
 		const std::optional<uint32_t> made = selected_drum();
 		RecordingClipEdits fake;
@@ -766,8 +767,10 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 
 		deluge::gui::ui::discardShellDrumCreatorBeforeClose();
 
-		expect(fake.calls).to_equal(std::vector<std::string>{
-		    std::format("remove_drum {} k{}", current_clip().clip_id, made.value_or(0))});
+		expect(fake.calls).to_equal(std::vector<std::string>{});
+		const auto* kit = static_cast<const Kit*>(getCurrentInstrumentClip()->output);
+		expect(kit->drumWithId(made.value_or(0))).to_be_null();
+		expect(ne::undo_steps()).to_equal(steps);
 	});
 
 	// The host builds each kit-row, scale and instrument edit from the model, so its object names no instrument clip

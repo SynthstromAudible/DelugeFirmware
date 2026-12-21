@@ -24,6 +24,7 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/sample_visit.h"
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/fx/master_channel.h"
@@ -51,6 +52,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/sample/last_file_path_loaded.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
@@ -84,6 +86,7 @@ using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserChoice;
 using deluge::ui::scenes::browser::BrowserId;
 using deluge::ui::scenes::browser::PreviewRequest;
+using deluge::ui::scenes::browser::VisitEnd;
 
 namespace {
 
@@ -750,6 +753,10 @@ public:
 			return;
 		}
 		previewer.request(request.path, request.direction);
+	}
+	bool open_visit() override { return open_sample_visit(ActionType::SETTING_EDIT); }
+	void close_visit(VisitEnd end) override {
+		(void)close_sample_visit(end == VisitEnd::Chosen ? SampleVisitEnd::Chosen : SampleVisitEnd::Left);
 	}
 };
 

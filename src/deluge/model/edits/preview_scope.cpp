@@ -41,7 +41,7 @@ void PreviewScope::open(ActionType type) {
 	type_ = type;
 	serial_ = serial;
 	opened_ = true;
-	actionLogger.open_preview(serial_);
+	actionLogger.open_preview(serial_, type_);
 }
 
 bool PreviewScope::is_open() const noexcept {
@@ -62,11 +62,10 @@ bool PreviewScope::landed() const {
 }
 
 void PreviewScope::commit() {
+	opened_ = false;
 	if (is_open()) {
 		actionLogger.close_preview();
-	}
-	if (std::exchange(opened_, false)) {
-		settle();
+		settle(); // a wipe that let go of it settled already, or the song it opened over is gone
 	}
 }
 

@@ -380,6 +380,8 @@ class NullBrowserHost final : public BrowserHost {
 public:
 	void perform(const BrowserChoice& /*choice*/) override {}
 	void preview(const PreviewRequest& /*request*/) override {}
+	bool open_visit() override { return false; }
+	void close_visit(VisitEnd /*end*/) override {}
 };
 } // namespace
 
@@ -422,10 +424,9 @@ bool BrowserScene::on_enter(const SceneId& id) {
 		if (ctx_.ports.view_actions != nullptr) {
 			ctx_.ports.view_actions->end_audition(bind::AuditionEnd::ClipViewWhenAuditioning);
 		}
-		// `SampleBrowser::opened`: undo history ends at the browser.
-		if (ctx_.ports.device_actions != nullptr) {
-			ctx_.ports.device_actions->delete_all_logs();
-		}
+		// What the visit claims is one undo step once it closes; the history before it stays.
+		owns_visit_ = host().open_visit();
+		chosen_ = false;
 	}
 
 	browse_.begin(
@@ -488,6 +489,9 @@ void BrowserScene::on_exit() {
 		preview_direction_ = 0;
 		favourites_.close(); // `Browser::close`
 		host().preview(PreviewRequest{.id = id_});
+		if (std::exchange(owns_visit_, false)) {
+			host().close_visit(std::exchange(chosen_, false) ? VisitEnd::Chosen : VisitEnd::Left);
+		}
 	}
 	xenc_held_ = false;
 	slides_.finish();
@@ -799,6 +803,7 @@ Result BrowserScene::enter_key_press(bool shift) {
 		// One load at a time: each legacy browser's load refuses a second Enter until it ends.
 		if (!awaiting_deferred_) {
 			awaiting_deferred_ = true;
+			chosen_ = chosen_ || id_ == BrowserId::Sample;
 			host().perform(BrowserChoice{.id = id_, .path = std::move(path)});
 		}
 		Result r;
@@ -1583,6 +1588,10 @@ void BrowserScene::request_operation(BrowserChoice::Op op, BrowserChoice::ClaimA
 	                     .is_folder = item->folder};
 	choice.path = choice.dir.empty() ? choice.filename : choice.dir + "/" + choice.filename;
 	awaiting_load_ = op != BrowserChoice::Op::Enter && op != BrowserChoice::Op::DeleteFile;
+	chosen_ = chosen_
+	          || (id_ == BrowserId::Sample
+	              && (op == BrowserChoice::Op::Claim || op == BrowserChoice::Op::ImportKit
+	                  || op == BrowserChoice::Op::ImportMultisamples));
 	slice_out_ = op == BrowserChoice::Op::Slice;
 	slice_from_shift_ = false;
 	host().perform(choice);

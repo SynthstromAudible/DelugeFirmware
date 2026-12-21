@@ -1134,11 +1134,12 @@ void ActionLogger::free_redo_steps(Action* list) noexcept {
 	}
 }
 
-void ActionLogger::open_preview(uint32_t serial) noexcept {
+void ActionLogger::open_preview(uint32_t serial, ActionType type) noexcept {
 	if (preview_open()) {
 		close_preview();
 	}
 	preview_serial_ = serial;
+	preview_type_ = type;
 	preview_anchor_ = newest_serial();
 	redo_aside_ = std::exchange(firstAction[AFTER], nullptr);
 }

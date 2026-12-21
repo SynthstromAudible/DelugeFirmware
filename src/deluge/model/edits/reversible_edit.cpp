@@ -130,6 +130,20 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 	if (captured.empty()) {
 		return;
 	}
+	if (actionLogger.preview_open()) {
+		// What a preview's work writes (a claim landing, a render's mapping) is the preview's: its step, opened by
+		// the first such write when nothing has landed yet, rather than an older gesture's
+		const RunKey run{.key = MergeKey::Preview, .scope = actionLogger.preview_serial()};
+		Action* step = actionLogger.firstAction[BEFORE];
+		if (step == nullptr || !holds_run(*step, run)) {
+			actionLogger.closeAction(actionLogger.preview_type());
+			step = actionLogger.getNewAction(actionLogger.preview_type(), ActionAddition::NOT_ALLOWED);
+		}
+		if (step != nullptr) {
+			record_pairs(*step, song, std::move(captured), run);
+			return;
+		}
+	}
 	Action* const newest = actionLogger.firstAction[BEFORE];
 	if (newest == nullptr) {
 		actionLogger.deleteLog(AFTER);                  // a redo would find the records changed behind it

@@ -9,6 +9,8 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
     SC-SELECT  per leg: the item the browser was brought to, which must be the leg's.
     SC-SYNTH   the synth claim: the file bound, the oscillator type, the repeat mode and the transpose, and the
                browser closed once its claim landed.
+    SC-SYNTH-STEP
+               the Select's claim is one undo step after an older one, which stays.
     SC-WAVETABLE
                the synth context menu's WaveTable claim of a single-cycle file: bound, as a wavetable oscillator.
     SC-FALLBACK
