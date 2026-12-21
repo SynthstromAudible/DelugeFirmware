@@ -139,6 +139,13 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 	}
 	actionLogger.deleteLog(AFTER);
 	record_pairs(*newest, song, std::move(captured));
+	settle_kept_drums(song);
+}
+
+void settle_kept_drums(::Song& song) {
+	if (!project::capture_open() && !actionLogger.reverting() && !actionLogger.preview_open()) {
+		song.live.drum_hibernation.settle(song);
+	}
 }
 
 bool land_render_mapping_writes(::Song& song, bridge::OverflowReconcile reconcile) {
@@ -203,7 +210,7 @@ private:
 };
 
 /// Applies @p edit and records its inverse in @p step; the caller holds the dispatch frame.
-Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, std::optional<RunKey> run = std::nullopt) {
+Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std::optional<RunKey> run) {
 	Action* const outer_step = ctx.step;
 	ctx.step = step;
 	// With no step the history cannot hold the write: a lane it writes clears the history (LaneWrite::Unrecorded)
@@ -257,6 +264,14 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, std::op
 	}
 	add_inverse(*step, std::move(*inverse));
 	return Error::NONE;
+}
+
+/// apply_and_record_in, then the history settles: an outermost edit's step holds what it will (an edit inside another's
+/// capture leaves that to the outer one).
+Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, std::optional<RunKey> run = std::nullopt) {
+	const Error error = apply_and_record_in(ctx, edit, step, run);
+	settle_kept_drums(ctx.song);
+	return error;
 }
 
 } // namespace

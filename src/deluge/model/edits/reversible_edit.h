@@ -199,6 +199,11 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
 ///        records.
 void fold_into_newest(::Song& song, project::CapturedVersions captured);
 
+/// @brief [interaction] The history settled (an edit recorded, a fold, an undo or a redo done): the drums the
+///        hibernation keeps are retired, the records of those whose rows a step names staying for its undo to rebuild
+///        them. Nothing while an edit's capture, an undo or a preview is still open: its step may yet hold them.
+void settle_kept_drums(::Song& song);
+
 /// @brief Lands the mapping table writes the render queued for @p song (`bridge::applyPendingMappingOps`), which no
 ///        gesture made: in a frame of their own as edits, folded into the newest step, unless a frame is open (they are
 ///        part of its edit) or a lane write scope says how the history holds them.

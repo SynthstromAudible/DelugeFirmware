@@ -22,7 +22,6 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/arp_record.h"
-#include "project/controller_mapping.h"
 #include "project/lane_write_scope.h"
 
 #include "model/clip/instrument_clip.h"
@@ -175,16 +174,6 @@ namespace {
 	return false;
 }
 
-/// The heap a kit row's record holds beyond its own bytes: its strings, its controls and what its arp generated.
-[[nodiscard]] std::size_t record_heap_bytes(const project::DocDrum& drum) noexcept {
-	std::size_t bytes = drum.identity->name.capacity() + drum.identity->path.capacity()
-	                    + drum.controls->capacity() * sizeof(project::ControllerMapping);
-	if (drum.arp && drum.arp->generated.has_value()) {
-		bytes += sizeof(project::ArpGenerated);
-	}
-	return bytes;
-}
-
 /// The heap a held row's notes and expression set hold: the notes, the set and its lanes' nodes.
 [[nodiscard]] std::size_t held_row_bytes(NoteRow& row) noexcept {
 	std::size_t bytes = sizeof(NoteRow) + row.notes.size() * sizeof(Note);
@@ -215,7 +204,7 @@ std::expected<Inverse, Error> AddKitRow::apply(Context& ctx) {
 }
 
 std::size_t AddKitRow::memory_bytes() const noexcept {
-	return sizeof(*this) + record_heap_bytes(drum_);
+	return sizeof(*this) + drum_.heap_bytes();
 }
 
 std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {

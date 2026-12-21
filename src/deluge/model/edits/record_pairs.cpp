@@ -380,9 +380,9 @@ void RecordPairs::count() noexcept {
 
 std::size_t RecordPairs::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + pair_bytes_;
-	// A hibernated drum a row it holds keeps: the drum stays while this does
+	// The records of a drum a row it holds names: they stay while this does (the drum itself is not kept)
 	for (const project::KitRowId id : held_) {
-		bytes += sizeof(id) + song_->live.drum_hibernation.memory_bytes(id);
+		bytes += sizeof(id) + song_->live.drum_hibernation.record_bytes(*song_, id);
 	}
 	// An output a track it makes or erases names: it stays while this does
 	for (const project::TrackId id : held_outputs_) {

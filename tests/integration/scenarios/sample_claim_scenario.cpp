@@ -34,6 +34,7 @@
 #include "model/project_bridge/param_held.h"
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
+#include "project/topology/ids.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
@@ -57,16 +58,19 @@
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/audio_load.h"       // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_directory.h"   // deluge_file_directory_set_latency_ms
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
+#include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/edit.h"
+#include "model/edits/kit_row_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/slice_core.h"
@@ -78,6 +82,7 @@
 #include "model/sample/sample_holder_for_voice.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
@@ -134,6 +139,7 @@
 #include "model/instrument/sound_target.h"
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
+#include "project/topology/ids.h"
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
 #include "util/misc.h"
@@ -884,6 +890,61 @@ SoundDrum* kitDrum() {
 	}
 	Drum* drum = static_cast<Kit*>(g_kitClip->output)->drum_at(0);
 	return (drum != nullptr && drum->type == DrumType::SOUND) ? static_cast<SoundDrum*>(drum) : nullptr;
+}
+
+/// How many holders keep the sample at @p path loaded, or -1 when it is not resident.
+int64_t leasesOn(const std::string& path) {
+	for (AudioFile* file : audioFileManager.audioFiles) {
+		if (file != nullptr && file->filePath == path) {
+			return file->leaseCount();
+		}
+	}
+	return -1;
+}
+
+/// The kit drum's row removed in one step, then undone: while the step names the row the history leases none of its
+/// sample (the step holds the drum's records, not the drum), and the undo's drum, rebuilt from them, leases it again.
+void checkKitRowUndoLeases(SoundDrum& drum, const std::string& path) {
+	// From the clip view, where a kit-row gesture opens its step
+	guestClose();
+	currentSong->setCurrentClip(g_kitClip);
+	changeRootUI(&instrumentClipRootView());
+	auto& kit = *static_cast<Kit*>(g_kitClip->output);
+	auto& clip = *static_cast<InstrumentClip*>(g_kitClip);
+	const deluge::project::KitRowId row{*drum.id()};
+	const int64_t before = leasesOn(path);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	Action* step = nullptr;
+	const deluge::edits::StepOpening opening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::NOT_ALLOWED};
+	Error error = Error::NONE;
+	for (NoteRow& noteRow : clip.noteRows) {
+		if (noteRow.drum != &drum || !noteRow.row_id()) {
+			continue;
+		}
+		deluge::edits::SetNoteRowKitRow unlink{deluge::project::ClipId{clip.id()}, *noteRow.row_id(), std::nullopt};
+		error = step == nullptr ? deluge::edits::apply(ctx, unlink, opening, &step)
+		                        : deluge::edits::apply(ctx, unlink, step);
+	}
+	deluge::edits::RemoveKitRow remove{deluge::project::TrackId{*kit.id()}, row};
+	if (error == Error::NONE) {
+		error = step == nullptr ? deluge::edits::apply(ctx, remove, opening, &step)
+		                        : deluge::edits::apply(ctx, remove, step);
+	}
+	AudioEngine::awaitRetired(); // the retired drum freed, as the render lets go of it
+	const int64_t held = leasesOn(path);
+	(void)actionLogger.revert(BEFORE, false, false);
+	const bool rebuilt = kit.drumWithId(std::to_underlying(row)) != nullptr;
+	printf("SC-KIT-UNDO removed=%d leasesBefore=%lld leasesHeld=%lld rebuilt=%d\n", error == Error::NONE ? 1 : 0,
+	       static_cast<long long>(before), static_cast<long long>(held), rebuilt ? 1 : 0);
+	if (error != Error::NONE) {
+		g_report.fail("KIT-UNDO the row's removal was refused");
+	}
+	else if (held >= before) {
+		g_report.fail("KIT-UNDO the history keeps a lease on a removed row's sample");
+	}
+	else if (!rebuilt) {
+		g_report.fail("KIT-UNDO the undo did not rebuild the row's drum");
+	}
 }
 
 /// The randomizer kit's clip current under the clip view, with @p drum selected when one is given. No browser: the
@@ -2448,6 +2509,9 @@ void checkLeg() {
 		       g_wait.ticks());
 		if (!bound) {
 			g_report.fail("KIT the claim bound no file");
+		}
+		else {
+			checkKitRowUndoLeases(*drum, holder->filePath);
 		}
 		break;
 	}

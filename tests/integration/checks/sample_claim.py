@@ -40,6 +40,9 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
                alone, the claim finished.
     SC-TIER    per leg: no sample was read from the card on the interaction tier.
     SC-KIT     the kit drum claim: the file bound, the repeat mode, the drum's name and its side-chain send.
+    SC-KIT-UNDO
+               that drum's row removed in one step and undone: while the step names the row, the history leases
+               none of its sample (it holds the drum's records, not the drum); the undo rebuilds the drum.
     SC-AUDIOCLIP
                the audio clip claim: the file bound, and the clip's loop length and attack.
     SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL, SC-SHELL-SLICE-WAVETABLE

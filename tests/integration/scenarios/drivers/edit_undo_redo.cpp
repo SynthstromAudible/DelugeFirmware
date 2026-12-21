@@ -6785,10 +6785,12 @@ void kitRowEditsTarget(Song* song) {
 	check_topology("kit-add");
 	check(drum != nullptr, "kit-add: the reconciler built its drum");
 	revert_checked(BEFORE, false, false);
-	check(kit->drumWithId(drumId) == nullptr && song->live.drum_hibernation.holds(kitRow),
-	      "kit-add: undone, it hibernates");
+	check(kit->drumWithId(drumId) == nullptr && !song->live.drum_hibernation.holds(kitRow)
+	          && song->project.drum_structure.find(drumId) != nullptr,
+	      "kit-add: undone, no drum is kept and its records stay");
 	revert_checked(AFTER, false, false);
-	check(kit->drumWithId(drumId) == drum, "kit-add: redone, the same drum");
+	drum = kit->drumWithId(drumId);
+	check(drum != nullptr, "kit-add: redone, a drum built from its records");
 
 	deluge::edits::AddNoteRow addRow{clipId, static_cast<int32_t>(std::ssize(clip->noteRows)), kitRow};
 	step(
@@ -6850,24 +6852,28 @@ void kitRowEditsTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 	// Moved to the front first, so its place is one an undo must restore
 	deluge::edits::writes::move_kit_row(ctx, *kit, kitRow, 0);
-	std::vector<const Drum*> order;
+	std::vector<std::optional<uint32_t>> order;
 	for (const Drum* d : kit->drums()) {
-		order.push_back(d);
+		order.push_back(d->id());
 	}
 	const auto kit_order = [&] {
-		std::vector<const Drum*> now;
+		std::vector<std::optional<uint32_t>> now;
 		for (const Drum* d : kit->drums()) {
-			now.push_back(d);
+			now.push_back(d->id());
 		}
 		return now;
 	};
 	deluge::edits::RemoveKitRow removeKit{track, kitRow};
 	step(
 	    removeKit, "kit-remove",
-	    [&] { return kit->drumWithId(drumId) == nullptr && song->live.drum_hibernation.holds(kitRow); },
+	    [&] {
+		    return kit->drumWithId(drumId) == nullptr && !song->live.drum_hibernation.holds(kitRow)
+		           && song->project.drum_structure.find(drumId) != nullptr;
+	    },
 	    [&] { return kit_order() == order; });
 	actionLogger.deleteAllLogs();
-	check(!song->live.drum_hibernation.holds(kitRow), "kit-remove: let go of once no record can re-add it");
+	check(!song->live.drum_hibernation.holds(kitRow) && song->project.drum_structure.find(drumId) == nullptr,
+	      "kit-remove: its records let go of once no step can re-add it");
 	check_topology("kit-remove let go");
 	song->setCurrentClip(nullptr);
 }

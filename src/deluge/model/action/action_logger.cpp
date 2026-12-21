@@ -39,6 +39,7 @@
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/consequence/consequence_tempo_change.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -434,6 +435,9 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 			const bool outer = std::exchange(reverting_, true);
 			revertAction(toRevert, updateVisually, doNavigation, time);
 			reverting_ = outer;
+		}
+		if (currentSong != nullptr) {
+			deluge::edits::settle_kept_drums(*currentSong); // the step that went across holds its rows now
 		}
 		revertGeneration_++;
 
