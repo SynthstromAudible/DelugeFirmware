@@ -171,7 +171,8 @@ params), its own params numbered from 0, the per-part block controls it writes e
 it books (`engine_row.h`, concept `float_engine_row`). The warp engine is the first row (`rows/warp_row.h`); Wavetable
 FM is the second (`rows/wfm_row.h`: six wavetable or sine operators, each heard at its output level and sending at its
 mod amount through a phase-and-position grid, `synth/pool/wfm_voice.h`); the resonator engine is the third
-(`rows/resonator_row.h`: an exciter into a per-voice resonator, below). A layer's table paths are up to six, one per
+(`rows/resonator_row.h`: an exciter into a per-voice resonator, below; its kernels' spike measurements are in
+[resonator_spikes.md](resonator_spikes.md)). A layer's table paths are up to six, one per
 operator that reads a table, and the row params a host addresses are layer 1's row's. A Deluge-style voice is a generator stage before the shared SVF and amplifier; a drum or modal engine owns its whole
 chain. A delay-line kernel may be a pool stage when its line belongs to the part's **slot**, not its lane (below,
 "Per-voice lines"); a layer-wide resonator is still a slot after the voices are summed.
