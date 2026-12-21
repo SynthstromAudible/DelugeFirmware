@@ -4,6 +4,7 @@
 ///        track members mute, solo and arm as the arranger's status pad does: the literals below are what the base's
 ///        arranger's status pad left (before it called the host).
 
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
@@ -26,6 +27,7 @@
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 
@@ -473,4 +475,54 @@ describe arrangement_rows_rehosted("scenes/arranger ArrangementRows over the son
 });
 // clang-format on
 
-DELUGE_SPEC(arrangement_rows_spec, arrangement_launch_actions, arrangement_rows, arrangement_rows_rehosted)
+namespace {
+
+/// @brief The facts raised since the last drain, taken.
+deluge::base::notify::DirtySet drained() {
+	return deluge::base::notify::dirty().drain();
+}
+
+/// @return 1 when @p fact is in @p set: the matcher's number.
+int32_t has(const deluge::base::notify::DirtySet& set, deluge::base::notify::Dirty fact) {
+	return set.has(fact) ? 1 : 0;
+}
+
+/// @brief One tick of the arrangement playing, @p before ticks into the song, and the facts it raised. The song's
+///        tracks' clip instances are at their own places; the tick lands on the one that starts at @p before + 1.
+deluge::base::notify::DirtySet tick_arrangement(int32_t before) {
+	(void)drained();
+	{
+		ArrangementPlaying playing{before};
+		playbackHandler.swungTicksTilNextEvent = 2147483646;
+		arrangement.doTickForward(1);
+	}
+	return drained();
+}
+
+} // namespace
+
+// clang-format off
+describe arrangement_playback_facts("playback::Arrangement raises facts, whatever view is up", $ {
+	it("tells the knobs a clip instance began, and asks no view for a structural redraw", _ {
+		ArrangedSong song;
+		const deluge::base::notify::DirtySet raised = tick_arrangement(-1);
+		expect(has(raised, deluge::base::notify::Dirty::ActiveClipChanged)).to_equal(1);
+		expect(has(raised, deluge::base::notify::Dirty::OutputChanged)).to_equal(0);
+	});
+
+	it("leaves an automation view's held press screen as it is when a clip instance begins", _ {
+		ArrangedSong song;
+		const deluge::base::notify::DirtySet raised = tick_arrangement(-1);
+		expect(deluge::ui::scenes::automation::AutomationScene::keeps_held_screen(raised) ? 1 : 0).to_equal(1);
+	});
+
+	it("asks for the sidebar when a session clip's instance begins, not for an arrangement-only clip's", _ {
+		ArrangedSong song;
+		expect(has(tick_arrangement(-1), deluge::base::notify::Dirty::GridSidebar)).to_equal(1);
+		expect(has(tick_arrangement(4 * song.loop - 1), deluge::base::notify::Dirty::GridSidebar)).to_equal(0);
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(arrangement_rows_spec, arrangement_launch_actions, arrangement_rows, arrangement_rows_rehosted,
+            arrangement_playback_facts)

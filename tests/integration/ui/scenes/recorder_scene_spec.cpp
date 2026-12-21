@@ -78,6 +78,7 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/led_frame.h"
 
+#include "base/notify/dirty_set.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -122,6 +123,7 @@
 #include "instruments/classic/state_access.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -447,6 +449,26 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
 		expect(recorder_scene().next_timer().has_value()).to_be_false();
+	});
+
+	// --- the finished sample, as a fact ---------------------------------------------------------
+
+	it("tells the views its sample is ready once the capture finishes, whatever view is up", _ {
+		Guards g;
+		Rig r;
+		r.open();
+		r.tick(0);
+		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		// Everything it was asked for is captured: the next block it is fed ends the capture.
+		rec->numSamplesToRunBeforeBeginningCapturing = 0;
+		rec->numSamplesCaptured = 0;
+		rec->sample->lengthInSamples = 0;
+		rec->status = RecorderStatus::CAPTURING_DATA_WAITING_TO_STOP;
+		(void)deluge::base::notify::dirty().drain();
+		std::array<StereoSample, 4> block{};
+		rec->feedAudio(block);
+		const int32_t raised = deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::SampleReady) ? 1 : 0;
+		expect(raised).to_equal(1);
 	});
 
 	// --- stopping -----------------------------------------------------------------------------

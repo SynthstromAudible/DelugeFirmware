@@ -3,16 +3,24 @@
 ///        the view was in, and the rows follow the arrangement's row scroll an undo puts back.
 
 #include "base/notify/dirty_set.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
 #include "project/topology/ids.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
+#include "support/note_edit_fakes.h"
 #include "support/song_fixture.h"
+
+#include "fakes.h"
 
 #include "ui/scenes/arranger/arranger_scene.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <string>
+
+#include "ui/scenes/bind/ports/ports.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -31,6 +39,27 @@ deluge::ui::scenes::arranger::ArrangerScene& scene() {
 	return deluge::ui::scenes::arranger::arranger_scene();
 }
 
+/// @brief The host's ports with a recording track audition and a UI that says whether the arranger is the one on
+///        screen, given to the arranger scene for the scope; the host's put back after.
+struct FakedPorts {
+	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	spec::RecordingTrackAudition audition;
+	deluge::ui::scenes::bind::test::FakeUiFacts ui;
+	explicit FakedPorts(bool arranger_on_screen) {
+		ui.root_is_current = arranger_on_screen;
+		ports.track_audition = &audition;
+		ports.ui = &ui;
+		scene().set_ports(&ports);
+	}
+	~FakedPorts() { scene().set_ports(&deluge::gui::shell_host::host_ports()); }
+	FakedPorts(const FakedPorts&) = delete;
+	FakedPorts& operator=(const FakedPorts&) = delete;
+	/// @return How many times the knobs' stutter was asked to end.
+	[[nodiscard]] std::ptrdiff_t stutter_ends() const {
+		return std::ranges::count(audition.calls, std::string{"end_knobs_stutter"});
+	}
+};
+
 /// @return A set holding @p fact alone.
 DirtySet only(Dirty fact) {
 	DirtySet set;
@@ -48,10 +77,46 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 1);
-		expect(scene().held_track().has_value()).to_be_true("held");
+		expect(scene().held_track().has_value() ? 1 : 0).to_equal(1, "held");
 		(void)spec::add_session_synth(rig.f, "TAKE");
 		scene().on_model_changed(only(Dirty::OutputChanged));
-		expect(scene().held_track().has_value()).to_be_false("the hold ended");
+		expect(scene().held_track().has_value() ? 1 : 0).to_equal(0, "the hold ended");
+		hand.up(kAudition, 1);
+	});
+
+	it("ends the stutter the knobs hold, with the hold, when a take makes a new output", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		Hand hand{side};
+		hand.down(kAudition, 1);
+		FakedPorts faked{true};
+		(void)spec::add_session_synth(rig.f, "TAKE");
+		scene().on_model_changed(only(Dirty::OutputChanged));
+		expect(faked.stutter_ends()).to_equal(std::ptrdiff_t{1});
+		hand.up(kAudition, 1);
+	});
+
+	it("leaves the stutter alone when the change makes no new track", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		FakedPorts faked{true};
+		scene().on_model_changed(only(Dirty::OutputChanged));
+		expect(faked.stutter_ends()).to_equal(std::ptrdiff_t{0});
+	});
+
+	it("leaves the hold and the stutter to the UI over the view", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		Hand hand{side};
+		hand.down(kAudition, 1);
+		FakedPorts faked{false};
+		(void)spec::add_session_synth(rig.f, "TAKE");
+		scene().on_model_changed(only(Dirty::OutputChanged));
+		expect(faked.stutter_ends()).to_equal(std::ptrdiff_t{0});
+		expect(scene().held_track().has_value() ? 1 : 0).to_equal(1, "still held");
 		hand.up(kAudition, 1);
 	});
 
@@ -62,7 +127,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 		Hand hand{side};
 		hand.down(kAudition, 1);
 		scene().on_model_changed(only(Dirty::OutputChanged));
-		expect(scene().held_track().has_value()).to_be_true("still held");
+		expect(scene().held_track().has_value() ? 1 : 0).to_equal(1, "still held");
 		hand.up(kAudition, 1);
 	});
 

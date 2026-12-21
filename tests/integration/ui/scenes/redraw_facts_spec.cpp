@@ -5,25 +5,36 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "io/midi/mapping_index.h"
+#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/edits/edit.h"
+#include "model/edits/learn_mapping.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_swing.h"
 #include "model/favourite/favourite_manager.h"
+#include "model/instrument/kit.h"
+#include "model/instrument/midi_instrument.h"
+#include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "processing/sound/sound_drum.h"
 #include "project/mapping_table.h"
+#include "project/owner_plugin.h"
+#include "support/midi_live_group.h"
 
 #include "gui/ui/ui.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
+#include <utility>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -47,8 +58,8 @@ int32_t has(const DirtySet& set, Dirty fact) {
 
 /// @brief A synth song current, no UI open, no facts pending, the playback state as a fresh run has it.
 struct Fresh {
-	spec::SongFixture fixture = spec::make_synth_song();
-	Fresh() {
+	spec::SongFixture fixture;
+	explicit Fresh(spec::SongFixture song = spec::make_synth_song()) : fixture(std::move(song)) {
 		spec::make_current(fixture.song);
 		nullifyUIs();
 		currentUIMode = UI_MODE_NONE;
@@ -113,6 +124,35 @@ describe session_redraws("playback::Session redraws as dirty facts", $ {
 		f.fixture.clip->setArmState(ArmState::ON_TO_RECORD);
 		(void)drained();
 		(void)session.endPlayback();
+		const DirtySet raised = drained();
+		expect(has(raised, Dirty::GridMain)).to_equal(1);
+		expect(has(raised, Dirty::GridSidebar)).to_equal(1);
+	});
+
+	it("asks for the grid when disarming a recording clip deletes its pending overdub", _ {
+		Fresh f;
+		play_session();
+		(void)f.fixture.song->createPendingNextOverdubBelowClip(f.fixture.clip, 0, OverDubType::Normal);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		(void)f.fixture.clip->beginLinearRecording(
+		    setupModelStackWithTimelineCounter(memory, f.fixture.song, f.fixture.clip), 0);
+		f.fixture.clip->setArmState(ArmState::ON_NORMAL);
+		int32_t index = 0;
+		(void)drained();
+		session.toggleClipStatus(f.fixture.clip, &index, false, 0);
+		f.fixture.clip->abortRecording();
+		const DirtySet raised = drained();
+		expect(has(raised, Dirty::GridMain)).to_equal(1);
+		expect(has(raised, Dirty::GridSidebar)).to_equal(1);
+	});
+
+	it("asks for the grid when soloing a clip deletes the pending overdubs", _ {
+		Fresh f;
+		play_session();
+		(void)f.fixture.song->createPendingNextOverdubBelowClip(f.fixture.clip, 0, OverDubType::Normal);
+		playbackHandler.playbackState = 0;
+		(void)drained();
+		session.soloClipAction(f.fixture.clip, false, 0);
 		const DirtySet raised = drained();
 		expect(has(raised, Dirty::GridMain)).to_equal(1);
 		expect(has(raised, Dirty::GridSidebar)).to_equal(1);
@@ -210,6 +250,48 @@ describe undo_redraws("ActionLogger redraws as dirty facts", $ {
 	});
 });
 
+describe instrument_redraws("Instruments redraw as dirty facts", $ {
+	it("asks for the sidebar when a learned note mutes a kit row", _ {
+		Fresh f{spec::make_kit_song()};
+		SoundDrum* const drum = spec::add_drum<SoundDrum>(f.fixture);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		(void)f.fixture.instrument->setActiveClip(
+		    setupModelStackWithTimelineCounter(memory, f.fixture.song, f.fixture.clip), PgmChangeSend::NEVER);
+		const deluge::project::MappingTarget mute = deluge::project::DrumMuteTarget{*drum->id()};
+		constexpr uint8_t kNote = 40;
+		deluge::edits::learnMappingFor({.channel_or_zone = 0, .note_or_cc = kNote}, mute);
+		deluge::midi::rebuildMappingIndex(*f.fixture.song);
+		(void)drained();
+		bool thru = false;
+		auto& kit = *static_cast<Kit*>(f.fixture.instrument);
+		kit.offerReceivedNote(setupModelStackWithTimelineCounter(memory, f.fixture.song, f.fixture.clip),
+		                      deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), true, 0, kNote, 90, false,
+		                      &thru);
+		expect(has(drained(), Dirty::GridSidebar)).to_equal(1);
+	});
+
+	it("asks for the grid when a learned CC moves the param a MIDI clip's editor shows, and not for another", _ {
+		Fresh f{spec::make_midi_song()};
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		(void)f.fixture.instrument->setActiveClip(
+		    setupModelStackWithTimelineCounter(memory, f.fixture.song, f.fixture.clip), PgmChangeSend::NEVER);
+		f.fixture.clip->selectedParam = deluge::project::midi_cc_param(7);
+		auto& midi = *static_cast<MIDIInstrument*>(f.fixture.instrument);
+		bool thru = false;
+		const auto cc = [&](uint8_t number) {
+			(void)drained();
+			midi.receivedCC(setupModelStackWithTimelineCounter(memory, f.fixture.song, f.fixture.clip),
+			                deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), MIDIMatchType::CHANNEL, 0, number,
+			                100, &thru);
+			return drained();
+		};
+		const DirtySet shown = cc(7);
+		expect(has(shown, Dirty::GridMain)).to_equal(1);
+		expect(has(shown, Dirty::GridSidebar)).to_equal(1);
+		expect(has(cc(8), Dirty::GridMain)).to_equal(0);
+	});
+});
+
 describe midi_redraws("MIDI transpose and the favourites redraw as dirty facts", $ {
 	it("asks for the grid when a transpose note moves the song's key", _ {
 		Fresh f;
@@ -237,4 +319,5 @@ describe midi_redraws("MIDI transpose and the favourites redraw as dirty facts",
 });
 // clang-format on
 
-DELUGE_SPEC(redraw_facts_spec, session_redraws, playback_redraws, song_redraws, undo_redraws, midi_redraws)
+DELUGE_SPEC(redraw_facts_spec, session_redraws, playback_redraws, song_redraws, undo_redraws, instrument_redraws,
+            midi_redraws)
