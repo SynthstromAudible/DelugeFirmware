@@ -18,7 +18,6 @@
 #include "model/sample/sample_cache.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file_manager.h"
@@ -29,6 +28,9 @@ import deluge.base.contract;
 using namespace deluge::site::literals;
 
 #include "deluge_storage_resource.h" // resource manager: cache clusters are a construct-only Asset
+#include "model/sample/sample_log.h"
+
+using deluge::sample::sample_log;
 
 // === Resource-manager Source for a SampleCache's clusters =====================
 // A cache cluster is written incrementally during playback (not read from disk), so the
@@ -110,7 +112,7 @@ void SampleCache::clusterStolen(int32_t clusterIndex) {
 	}
 #endif
 
-	D_PRINTLN("cache Cluster stolen");
+	sample_log::debug("cache Cluster stolen"_f);
 
 	// There's now no point in having any further Clusters
 	unlinkClusters(clusterIndex + 1, false); // Must do this before changing writeBytePos
@@ -196,7 +198,6 @@ void SampleCache::setWriteBytePos(int32_t newWriteBytePos) {
 // Does not move the new Cluster to the appropriate "availability queue", because it's expected that the caller is just
 // about to call getCluster(), to get it, which will call prioritizeNotStealingCluster(), and that'll do it
 bool SampleCache::setupNewCluster(int32_t clusterIndex) {
-	// D_PRINTLN("writing cache to new Cluster");
 
 	deluge::contract::check(clusterIndex < numClusters, "E126"_f);
 	deluge::contract::check(clusterIndex <= getNumExistentClusters(writeBytePos), "E293"_f);
@@ -207,7 +208,7 @@ bool SampleCache::setupNewCluster(int32_t clusterIndex) {
 	DelugeResource* mgr = GeneralMemoryAllocator::get().resourceManager();
 	void* p = deluge_resource_request(mgr, resourceAssetId, clusterIndex, kSlabBackedSizeIgnored);
 	if (p == nullptr) {
-		D_PRINTLN("allocation fail");
+		sample_log::warn("allocation fail"_f);
 		return false;
 	}
 	deluge_resource_release(mgr, p);

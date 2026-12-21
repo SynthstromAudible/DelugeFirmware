@@ -171,7 +171,6 @@ target_link_libraries(deluge_app PRIVATE $<LINK_ONLY:deluge_ui_scenes> $<LINK_ON
 
 target_compile_definitions(deluge_app PUBLIC
     $<$<CONFIG:DEBUG,RELWITHDEBINFO>:IN_HARDWARE_DEBUG=1>
-    $<$<CONFIG:DEBUG,RELWITHDEBINFO>:ENABLE_TEXT_OUTPUT=1>
 )
 
 # The share of a block period the render may spend before a new voice steals the lowest-priority one
@@ -204,7 +203,7 @@ if(_dsp_bench_on)
     target_compile_options(deluge_bench_dsp_fixed_cases PRIVATE
       ${DELUGE_COMMON_COMPILE_OPTIONS} -fno-lto -finline-functions -marm)
     target_compile_definitions(deluge_bench_dsp_fixed_cases PRIVATE DELUGE_DSP_BENCH=1
-      $<$<CONFIG:DEBUG,RELWITHDEBINFO>:IN_HARDWARE_DEBUG=1> $<$<CONFIG:DEBUG,RELWITHDEBINFO>:ENABLE_TEXT_OUTPUT=1>)
+      $<$<CONFIG:DEBUG,RELWITHDEBINFO>:IN_HARDWARE_DEBUG=1>)
     # The app's include roots and the libraries the cases render, as the bench spec builds them
     # (tests/unit/deluge/bench); linking deluge_app itself would make a cycle with an OBJECT library.
     target_include_directories(deluge_bench_dsp_fixed_cases PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/..)

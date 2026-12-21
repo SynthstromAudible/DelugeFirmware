@@ -120,15 +120,19 @@ def main() -> int:
         ranges = None if options.all_lines else staged_lines(path)
         if ranges != []:
             checked.append((path, ranges))
-    # Compiled as the include gate's device config compiles it, so the three gates read one pass.
+    # Compiled as the include gate's device config compiles it, so the three gates read one pass. Every file's modules
+    # are built before any is judged, and each file's flags are read once they are: a borrowed entry's flags name the
+    # modules built when they are read.
+    problem = build_modules(
+        [shared_inputs(REPO, config, database, path).entry for path, _ in checked]
+    )
+    if problem:
+        print(f"check_tidy: {problem}", file=sys.stderr)
+        return 1
     jobs = [
         (path, shared_inputs(REPO, config, database, path), ranges)
         for path, ranges in checked
     ]
-    problem = build_modules([inputs.entry for _, inputs, _ in jobs])
-    if problem:
-        print(f"check_tidy: {problem}", file=sys.stderr)
-        return 1
 
     def check(job: tuple[str, SharedInputs, list[list[int]] | None]) -> list[str]:
         path, inputs, ranges = job

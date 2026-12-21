@@ -20,11 +20,11 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "hid/hid_sysex.h"
-#include "io/debug/log.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_log.h"
 #include "io/midi/sysex.h"
 #include "io/midi/usb_endpoints.h"
 #include "libdeluge/midi_io.h"
@@ -43,6 +43,9 @@ import std.compat;
 import deluge.midi.device;
 import deluge.midi.protocol;
 import deluge.midi.wire;
+
+using namespace deluge::log::literals;
+using deluge::midi::midi_log;
 
 using deluge::midi::Kind;
 using deluge::midi::Message;
@@ -514,7 +517,7 @@ void MidiEngine::midiSysexReceived(deluge::midi::GroupRef from, const deluge::mi
 		break;
 
 	case SysEx::SysexCommands::Pong: // PONG, reserved
-		D_PRINTLN("Pong");
+		midi_log::debug("Pong"_f);
 	default:
 		break;
 	}

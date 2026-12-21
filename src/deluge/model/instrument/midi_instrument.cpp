@@ -21,7 +21,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "io/debug/log.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
@@ -60,10 +59,14 @@
 #include "util/misc.h"
 import std.compat;
 import deluge.midi.protocol;
+#include "model/model_log.h"
 #include <cstring>
 #include <etl/string.h>
 #include <strings.h>
 import deluge.dsp.core;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 int16_t lastNoteOffOrder = 1;
 
@@ -269,7 +272,8 @@ std::vector<std::pair<uint8_t, int32_t>> MIDIInstrument::givePresetCcValues(MIDI
 		}
 		std::vector<deluge::project::DocMidiParam>* list = ccs.domMidi();
 		if (list == nullptr) {
-			D_PRINTLN("MIDI clip's CC collection reads no model list: preset CCs not given"); // a missed bind
+			model_log::debug(
+			    "the MIDI clip's CC collection reads no model list: preset CCs not given"_f); // a missed bind
 			return given;
 		}
 		// The model's list is what the collection reads: the lane is made there, an offset from the CC's baseline

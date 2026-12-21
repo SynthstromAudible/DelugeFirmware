@@ -23,7 +23,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "io/debug/log.h"
 #include "io/midi/midi_follow.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -58,6 +57,7 @@ import std.compat;
 #include "model/model_stack.h"
 #include "model/topology/render_walk.h"
 #include "playback/mode/arrangement.h"
+#include "playback/playback_log.h"
 #include "project/topology/ids.h"
 #include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
@@ -68,6 +68,8 @@ import deluge.ui.gfx.palette;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+
+using deluge::playback::playback_log;
 
 using deluge::storage::load::songLoader;
 using deluge::ui::gfx::Color;
@@ -1684,7 +1686,7 @@ LaunchStatus Session::investigateSyncedLaunch(Clip* waitForClip, uint32_t* curre
 
 // Returns whether we are now armed. If not, it means it's just done the swap already in this function
 bool Session::armForSongSwap() {
-	D_PRINTLN("Session::armForSongSwap()");
+	playback_log::debug("Session::armForSongSwap()"_f);
 
 	Clip* waitForClip = currentSong->getLongestClip(false, true);
 
@@ -1705,7 +1707,7 @@ bool Session::armForSongSwap() {
 		int32_t pos = currentPosWithinQuantization % quantization;
 		int32_t ticksTilSwap = quantization - pos;
 		scheduleLaunchTiming(launchReadAtTick_ + ticksTilSwap, 1, quantization);
-		D_PRINTLN("ticksTilSwap:  %d", ticksTilSwap);
+		playback_log::debug("ticksTilSwap:  {}"_f, ticksTilSwap);
 	}
 	else if (launchStatus == LaunchStatus::LAUNCH_ALONG_WITH_EXISTING_LAUNCHING) {
 		// Nothing to do!

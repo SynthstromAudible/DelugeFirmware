@@ -22,7 +22,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "io/debug/log.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
@@ -98,9 +97,12 @@ import deluge.midi.protocol;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+#include "model/model_log.h"
 #include <cstddef>
 #include <cstring>
 import deluge.dsp.core;
+
+using deluge::model::model_log;
 
 namespace params = deluge::modulation::params;
 
@@ -1037,7 +1039,7 @@ void Kit::resyncLFOs(bool reset_state) {
 // newName must be allowed to be edited by this function
 Error Kit::makeDrumNameUnique(std::string* name, int32_t startAtNumber) {
 
-	D_PRINTLN("making unique newName:");
+	model_log::debug("making unique newName:"_f);
 
 	int32_t originalLength = name->size();
 

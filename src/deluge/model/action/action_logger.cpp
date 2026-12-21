@@ -26,7 +26,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -41,6 +40,7 @@
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/edits/reversible_edit.h"
 #include "model/instrument/kit.h"
+#include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/clip_iterators.h"
@@ -69,6 +69,9 @@
 #include "util/pattern_load_open.h"
 #include "util/scale_list_open.h"
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 ActionLogger actionLogger{};
 
@@ -180,7 +183,7 @@ Action* ActionLogger::open_step(ActionType type, bool keep_newest_open) {
 	void* actionMemory = deluge::memory::alloc_sdram(sizeof(Action));
 
 	if (!actionMemory) {
-		D_PRINTLN("no ram to create new Action");
+		model_log::debug("no ram to create new Action"_f);
 		return nullptr;
 	}
 
@@ -401,7 +404,7 @@ void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePer
 // doNavigation and updateVisually are only false when doing one of those undo-Clip-resize things as part of another
 // Clip resize.
 bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation) {
-	D_PRINTLN("ActionLogger::revert");
+	model_log::debug("ActionLogger::revert"_f);
 	deluge::modulation::LaneOperation operation; // its lanes published for the render once it is whole
 	if (currentSong != nullptr) {
 		deluge::channel::remove_dropped_clips(*currentSong); // no gesture holds a clip or a place here

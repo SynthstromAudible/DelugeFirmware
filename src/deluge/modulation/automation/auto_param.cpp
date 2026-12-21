@@ -24,7 +24,6 @@
 #include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -64,7 +63,10 @@ import std.compat;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+#include "model/model_log.h"
 #include <math.h>
+
+using deluge::model::model_log;
 
 #define TIME_TO_INTERPOLATE_WITHIN 6615 // 150ms
 
@@ -177,8 +179,8 @@ deluge::project::DocAutoParam* deluge::bridge::doc_of(const LaneTarget& lane) {
 	// collection reaching docParamForId is legitimate lazy create-on-demand into the bound tree vector (a cc/cable
 	// not yet mirrored), not an engine fallback, so it does not count against the totality gate.
 	if (!collection.domStoreIsExternal() && deluge::edits::docFallbackHits++ == 0) {
-		D_PRINTLN("doc() engine fallback hit (kind=%d) — an owner is not id-addressed",
-		          static_cast<int32_t>(collection.getParamKind()));
+		model_log::debug("doc() engine fallback hit (kind={}) — an owner is not id-addressed"_f,
+		                 static_cast<int32_t>(collection.getParamKind()));
 	}
 #endif
 	return collection.docParamForId(lane.param_id);

@@ -75,6 +75,17 @@ describe log_core("deluge.base.log", ${
 		expect(logs.text()).to_equal("shown again");
 	});
 
+	it("prints to stderr, outside a capture, only what reaches the channel's level", _ {
+		log::set_level_from("spec_storage=warn");
+		std::ostringstream err;
+		std::streambuf* const previous = std::cerr.rdbuf(err.rdbuf());
+		spec_storage::debug("quiet"_f);
+		spec_storage::warn("loud"_f);
+		std::cerr.rdbuf(previous);
+		log::set_level_from("spec_storage=trace");
+		expect(err.str()).to_equal("[warn spec_storage] loud\n");
+	});
+
 	it("takes a level by the channel name's hash, as a device's level command names it", _ {
 		const log::Capture logs;
 		deluge_trace_set_level(deluge::site::channel_hash("spec_quiet"), 4);

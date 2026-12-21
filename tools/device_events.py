@@ -110,6 +110,24 @@ DECLARED: tuple[Event, ...] = (
         "sram sram_free sram_min frunk frunk_free frunk_min sdram_free sdram_min stack stack_hw",
     ),
     _event("STACK", "used free", "at"),
+    # The stack guard's collision (src/deluge/memory/stack_guard.cpp), just before its halt; tools/device_check.py
+    # fails a run on it.
+    _event("COLLISION", "at"),
+    # The playhead and automation edits' render holds (src/deluge/playback/move_section.cpp) at each stop, which the
+    # device ui-scripts d02 and d04 report: each masked section site's longest hold, and the published lanes' bytes.
+    _event("PM-SPAN", "site longest_us count"),
+    _event("LANES-MEM", "bytes"),
+    # The wavetable load bench (src/deluge/bench/wavetable_load_bench.cpp): one WT-LOAD per kind and pass, ok=0 with
+    # the error, ok=1 with the table's note, frames and phase times.
+    _event("WT-LOAD-BEGIN", "source"),
+    _event(
+        "WT-LOAD",
+        "kind pass ok total_us",
+        "error note frames hash_us read_us build_us store_us",
+    ),
+    _event("WT-LOAD-BOTH", "distinct"),
+    _event("WT-LOAD-FAIL", "what"),
+    _event("WT-LOAD-DONE", "failures"),
     # The audio-timing probes' records (src/platform/device/src/audio), read by tools/audio_timing.py.
     _event("AUDIO-TIMING", rust=True),
     _event("CHANNEL-LEVEL", rust=True),

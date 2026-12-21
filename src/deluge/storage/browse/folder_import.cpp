@@ -36,7 +36,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "io/debug/log.h"
 #include "io/file.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
@@ -67,6 +66,7 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/browse/sample_claim.h"
 #include "storage/multi_range/multisample_range.h"
+#include "storage/storage_log.h"
 #include "util/functions.h"
 
 import std.compat;
@@ -75,6 +75,8 @@ import deluge.music.core;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+
+using deluge::storage::storage_log;
 
 using deluge::model::SoundTarget;
 
@@ -188,7 +190,7 @@ int32_t getNumTimesIncorrectSampleOrderSeen(int32_t numSamples, Sample** samples
 		}
 	}
 
-	D_PRINT("timesIncorrectOrderSeen: %d", timesIncorrectOrderSeen);
+	storage_log::debug("timesIncorrectOrderSeen: {}"_f, timesIncorrectOrderSeen);
 
 	return timesIncorrectOrderSeen;
 }
@@ -321,7 +323,7 @@ bool FolderImport::step() {
 		if (pitchSample_->midiNote == MIDI_NOTE_ERROR) {
 			pitchLimits_.minFreqHz *= 2;
 			pitchLimits_.maxFreqHz *= 2;
-			D_PRINTLN("pretending an octave up...");
+			storage_log::debug("pretending an octave up..."_f);
 			startPitch(*pitchSample_, pitchLimits_);
 			phase_ = Phase::AwaitOctaveUp;
 			return true;
@@ -399,7 +401,7 @@ bool FolderImport::stepAwaitList() {
 bool FolderImport::stepLoadFile() {
 	if (cursor_ >= std::ssize(names_)) {
 		// Ok, the samples are now all in memory.
-		D_PRINT("loaded from folder: %d", static_cast<int32_t>(samples_.size()));
+		storage_log::debug("loaded from folder: {}"_f, static_cast<int32_t>(samples_.size()));
 		phase_ = Phase::Prepare;
 		return true;
 	}
@@ -540,7 +542,7 @@ bool FolderImport::stepSort() {
 	}
 
 	// Ok, we're here, the samples are optimally ordered by file, but, the pitch is out.
-	D_PRINTLN("sample order by file finalized");
+	storage_log::debug("sample order by file finalized"_f);
 
 	float prevNote = sortAreas_[readArea_][0]->midiNote; // May be MIDI_NOTE_ERROR
 
@@ -688,7 +690,7 @@ bool FolderImport::stepRedetect() {
 		return true;
 	}
 
-	D_PRINT("redoing, limited to %d to %d", minFreqHz, maxFreqHz);
+	storage_log::debug("redoing, limited to {} to {}"_f, minFreqHz, maxFreqHz);
 
 	startPitch(*thisSample, {.minFreqHz = minFreqHz, .maxFreqHz = maxFreqHz, .doPrimeTest = false});
 	phase_ = Phase::AwaitRedetect;
@@ -708,7 +710,7 @@ bool FolderImport::finishMulti() {
 	Sample** sortArea = sortArea_;
 	const bool doingSingleCycle = doingSingleCycle_;
 
-	D_PRINTLN("loaded and sorted samples");
+	storage_log::debug("loaded and sorted samples"_f);
 
 	// Delete all but first pre-existing range
 	int32_t oldNumRanges = std::ssize(request_.target.source->ranges);
@@ -764,8 +766,8 @@ bool FolderImport::finishMulti() {
 				// If there are other intervals of more than a semitone, we can't really take it for granted what's
 				// going on, so get out
 				if (noteHere >= prevNote + 1.85) {
-					D_PRINTLN("aaa");
-					D_PRINTLN("%.2f", noteHere - prevNote);
+					storage_log::debug("aaa"_f);
+					storage_log::debug("{}"_f, noteHere - prevNote);
 					goto skipOctaveCorrection;
 				}
 			}
@@ -774,7 +776,7 @@ bool FolderImport::finishMulti() {
 		}
 
 		if (whichSampleIsAnOctaveUp) {
-			D_PRINTLN("correcting octaves");
+			storage_log::debug("correcting octaves"_f);
 			// Correct earlier ones?
 			if (whichSampleIsAnOctaveUp * 2 < numSamples) {
 				for (int32_t s = 0; s < whichSampleIsAnOctaveUp; s++) {
@@ -808,14 +810,14 @@ skipOctaveCorrection:
 		setOscTypeFor(request_.target, OscType::Sample);
 	}
 
-	D_PRINTLN("creating ranges");
+	storage_log::debug("creating ranges"_f);
 
 	for (int32_t s = 0; s < numSamples; s++) {
 
 		Sample* thisSample = sortArea[s];
 
 		if (thisSample->midiNote == MIDI_NOTE_ERROR) {
-			D_PRINTLN("dismissing 1 sample for which pitch couldn't be detected");
+			storage_log::warn("dismissing 1 sample for which pitch couldn't be detected"_f);
 			thisSample->removeReason("E394"); // the temporary reason added above: no range holds it
 			continue;
 		}
@@ -828,7 +830,7 @@ skipOctaveCorrection:
 			float midPoint = (thisSample->midiNote + nextSample->midiNote) * 0.5;
 			topNote = midPoint; // Round down
 			if (topNote <= lastTopNote) {
-				D_PRINTLN("skipping sample cos %d <= %d", topNote, lastTopNote);
+				storage_log::debug("skipping sample cos {} <= {}"_f, topNote, lastTopNote);
 				thisSample->removeReason("E394"); // the temporary reason added above: no range holds it (main #4996)
 				continue;
 			}
@@ -845,7 +847,7 @@ skipOctaveCorrection:
 			    rangeIndex); // We know it's gonna succeed
 		}
 
-		D_PRINT("top note:  %d", topNote);
+		storage_log::debug("top note:  {}"_f, topNote);
 
 		range->topNote = topNote;
 
@@ -880,7 +882,7 @@ skipOctaveCorrection:
 		return false;
 	}
 
-	D_PRINTLN("distinct ranges: %d", numSamples);
+	storage_log::debug("distinct ranges: {}"_f, numSamples);
 
 	// The builder above rebuilt the whole range collection: record it.
 	deluge::edits::recordRanges(*request_.target.sound, request_.target.sourceIndex);

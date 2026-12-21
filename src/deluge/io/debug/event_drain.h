@@ -5,9 +5,14 @@
 ///        level command's hash as sysex carries it.
 
 import std;
+import deluge.midi.device;
 import deluge.midi.seven_bit;
 
 namespace deluge::debug {
+
+/// @brief The device the MIDI debug cable drains the event ring to (the debug sysex command turns it on and off); null
+///        while it is off.
+extern deluge::midi::Device* debug_cable;
 
 /// @brief One sysex message carrying @p frames: the debug namespace's event-frames command (`03 41`), the frames
 ///        packed 8 bits to 7 in groups of seven (a byte of high bits, then each byte's low 7 bits).

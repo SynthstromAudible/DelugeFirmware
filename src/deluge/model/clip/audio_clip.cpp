@@ -20,7 +20,6 @@
 #include "clip.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -32,6 +31,7 @@
 #include "model/edits/clip_address_for.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
+#include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_build.h"
@@ -78,6 +78,8 @@ import deluge.dsp.core;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+
+using deluge::model::model_log;
 
 using deluge::ui::gfx::Color;
 
@@ -755,7 +757,7 @@ justDontTimeStretch:
 						goto justDontTimeStretch;
 					}
 					else {
-						D_PRINTLN("sync:  %d", numSamplesDrift);
+						model_log::debug("sync:  {}"_f, numSamplesDrift);
 					}
 				}
 			}
@@ -827,8 +829,6 @@ justDontTimeStretch:
 					}
 
 					if (numSamplesOfPreMarginAvailable > 2) {
-						// D_PRINTLN("");
-						// D_PRINTLN("might attempt fudge");
 
 						int32_t crossfadeLength = std::min(numSamplesOfPreMarginAvailable, kAntiClickCrossfadeLength);
 
@@ -1004,8 +1004,7 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 	// If recording from session to arranger...
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT && isArrangementOnlyClip()) {
 
-		D_PRINTLN("");
-		D_PRINTLN("AudioClip::posReachedEnd, at pos:  %d", playbackHandler.getActualArrangementRecordPos());
+		model_log::debug("AudioClip::posReachedEnd, at pos:  {}"_f, playbackHandler.getActualArrangementRecordPos());
 
 		if (!deluge::channel::has_made_clip_room()) {
 			return;

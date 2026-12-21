@@ -36,7 +36,6 @@ function(deluge_library_target target)
   )
   target_compile_definitions(${target} PUBLIC
     $<$<CONFIG:DEBUG,RELWITHDEBINFO>:IN_HARDWARE_DEBUG=1>
-    $<$<CONFIG:DEBUG,RELWITHDEBINFO>:ENABLE_TEXT_OUTPUT=1>
   )
   deluge_library_warnings(${target})
   target_compile_options(${target} PRIVATE

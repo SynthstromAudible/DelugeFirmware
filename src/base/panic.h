@@ -26,8 +26,8 @@
 /// libdeluge boundary path — can pull it in).
 ///
 /// The fault entry points, and the fault kinds they draw: the board's fault vectors call rza1_cpu_fault_report(), which
-/// draws the fault's call chain on the pads (io/debug/fault_pattern.c) through the board's libdeluge/fault.h hooks and
-/// halts. An impossible state in the app is a contract violation (deluge.base.contract), whose halt hook draws the
+/// draws the fault's call chain on the pads (io/debug/fault_pattern.cpp) through the board's libdeluge/fault.h hooks
+/// and halts. An impossible state in the app is a contract violation (deluge.base.contract), whose halt hook draws the
 /// same report.
 
 #include <stdint.h>

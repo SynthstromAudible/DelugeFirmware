@@ -36,7 +36,6 @@
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
-#include "io/debug/log.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
@@ -116,6 +115,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
+#include "playback/playback_log.h"
 
 import std.compat;
 import deluge.midi.protocol;
@@ -124,6 +124,8 @@ import deluge.dsp.core;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+
+using deluge::playback::playback_log;
 
 PlaybackHandler playbackHandler{};
 
@@ -244,7 +246,7 @@ void PlaybackHandler::slowRoutine() {
 	}
 	if (pendingGlobalMIDICommand != GlobalMIDICommand::NONE) {
 
-		D_PRINTLN("actioning pending command -----------------------------------------");
+		playback_log::debug("actioning pending command -----------------------------------------"_f);
 
 		// Snapshot which command (UNDO vs REDO) and clear the pending flag now, before handing it over. A
 		// reversion whose samples have to be loaded outlives this call, and slowRoutine() can be re-entered
@@ -277,12 +279,12 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 	// If not currently playing
 	if (!playbackState) {
 		setupPlaybackUsingInternalClock(buttonPressLatency);
-		D_PRINTLN("Play");
+		playback_log::debug("Play"_f);
 	}
 
 	// Or if currently playing...
 	else {
-		D_PRINTLN("~Play");
+		playback_log::debug("~Play"_f);
 
 		bool accessibility = FlashStorage::accessibilityShortcuts;
 
@@ -1795,7 +1797,7 @@ void PlaybackHandler::setupPlaybackUsingExternalClock(bool switchingFromInternal
 }
 
 void PlaybackHandler::positionPointerReceived(uint16_t position) {
-	D_PRINTLN("position");
+	playback_log::debug("position"_f);
 	uint32_t pos = static_cast<uint32_t>(position) * 6;
 
 	if (currentSong->project.transport.inside_world_tick_magnitude >= 0) {
@@ -1832,7 +1834,7 @@ void PlaybackHandler::startMessageReceived() {
 	if (ignoringMidiClockInput || !midiInClockEnabled) {
 		return;
 	}
-	D_PRINTLN("start");
+	playback_log::debug("start"_f);
 	// If we already are playing
 	if (playbackState) {
 
@@ -1855,7 +1857,7 @@ bool PlaybackHandler::startIgnoringMidiClockInputIfNecessary() {
 
 	if (isInternalClockActive()
 	    && (int32_t)(AudioEngine::audioSampleTimer - timeLastMIDIStartOrContinueMessageSent) < 50 * 44) {
-		D_PRINTLN("ignoring midi clock input");
+		playback_log::debug("ignoring midi clock input"_f);
 		ignoringMidiClockInput = true;
 		return true;
 	}
@@ -1870,7 +1872,7 @@ void PlaybackHandler::continueMessageReceived() {
 		return;
 	}
 
-	D_PRINTLN("continue");
+	playback_log::debug("continue"_f);
 	// If we already are playing
 	if (playbackState) {
 
@@ -1907,7 +1909,6 @@ void PlaybackHandler::clockMessageReceived(uint32_t time) {
 	if (ignoringMidiClockInput || !midiInClockEnabled) {
 		return;
 	}
-	// D_PRINTLN("clock");
 
 	if (playbackState) {
 		inputTick(false, time);
@@ -2057,8 +2058,8 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 			// If we've done this enough times, don't do it again
 			if (lastInputTickReceived >= kNumInputTicksToAllowTempoTargeting) {
 				tempoMagnitudeMatchingActiveNow = false;
-				D_PRINTLN("finished tempo magnitude matching. magnitude =  %d",
-				          currentSong->project.transport.inside_world_tick_magnitude);
+				playback_log::debug("finished tempo magnitude matching. magnitude =  {}"_f,
+				                    currentSong->project.transport.inside_world_tick_magnitude);
 			}
 		}
 	}
@@ -2069,7 +2070,7 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 	if (lastInputTickReceived != 0) {
 		uint32_t timeLastInputTickTook = timeThisInputTick - timeLastInputTicks[0];
 
-		D_PRINTLN("time since last:  %d", timeLastInputTickTook);
+		playback_log::debug("time since last:  {}"_f, timeLastInputTickTook);
 
 		uint32_t internalTicksPer;
 		uint32_t inputTicksPer;
@@ -2104,8 +2105,6 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 		if ((lowpassedTimePerInternalTick >> 2) > quarter_raised(deluge::dsp::q<30>(1.05), stickyTimePerInternalTick)
 		    || (stickyTimePerInternalTick >> 2)
 		           > quarter_raised(deluge::dsp::q<30>(1.05), lowpassedTimePerInternalTick)) {
-			// D_PRINTLN("5% tempo jump");
-			// D_PRINTLN(lowpassedTimePerInternalTick);
 			slowpassedTimePerInternalTick = lowpassedTimePerInternalTick << slowpassedTimePerInternalTickSlowness;
 			stickyTimePerInternalTick = lowpassedTimePerInternalTick;
 
@@ -2117,7 +2116,6 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 		         || (stickyTimePerInternalTick >> 2)
 		                > quarter_raised(deluge::dsp::q<30>(1.01),
 		                                 slowpassedTimePerInternalTick >> slowpassedTimePerInternalTickSlowness)) {
-			// D_PRINTLN("1% tempo jump");
 			stickyTimePerInternalTick = lowpassedTimePerInternalTick =
 			    slowpassedTimePerInternalTick >> slowpassedTimePerInternalTickSlowness;
 
