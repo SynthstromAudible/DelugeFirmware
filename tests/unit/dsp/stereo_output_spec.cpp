@@ -38,7 +38,7 @@ import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 
-// The spec's own float arithmetic rounds as written, as the kernels' does, so its unsafe-math twin compares against
+// The spec's own float arithmetic rounds as written, as the kernels' does, so its fused twin (-mfma) compares against
 // IEEE order. The headers above pin themselves.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 

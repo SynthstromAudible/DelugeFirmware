@@ -154,12 +154,11 @@ function(deluge_test_library_variant library suffix)
   target_compile_options(${variant} PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:${arg_OPTIONS}>")
 endfunction()
 
-# The flag sets the dsp specs are held to beside the tree's own: unsafe-math float flags, and the fused multiply-add an
-# FMA target runs (x86 only: the A9 has none and an arm64 host rejects -mfma).
+# The flag sets specs are held to beside the tree's own: unsafe-math float flags (divide.h's specs), and the fused
+# multiply-add an FMA target runs (x86 only: the A9 has none and an arm64 host rejects -mfma), which the float library's
+# variant is built with.
 set(DELUGE_TEST_UNSAFE_MATH_OPTIONS -O2 -funsafe-math-optimizations)
 set(DELUGE_TEST_FMA_OPTIONS -mfma)
-deluge_test_library_variant(deluge_dsp_fixed unsafe_math OPTIONS ${DELUGE_TEST_UNSAFE_MATH_OPTIONS})
-deluge_test_library_variant(deluge_dsp_float unsafe_math OPTIONS ${DELUGE_TEST_UNSAFE_MATH_OPTIONS})
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|i[3-6]86")
   deluge_test_library_variant(deluge_dsp_float fma OPTIONS ${DELUGE_TEST_FMA_OPTIONS})
 endif()

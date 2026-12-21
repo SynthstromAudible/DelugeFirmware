@@ -62,8 +62,7 @@ import deluge.dsp.vector;
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;
 
-// The spec's own float arithmetic rounds as written, as the stage's does, so its twin built with unsafe-math float
-// flags (warp_osc_unsafe_math_spec) holds the stage to the same results.
+// The spec's own float arithmetic rounds as written, as the stage's does, whatever float flags it is built with.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 namespace {

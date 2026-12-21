@@ -1364,17 +1364,17 @@ These rules bind every kernel that runs across lanes, and every component rewrit
 
 Two rules on the arithmetic itself, because a float kernel's result depends on how the compiler rounds it:
 
-- **Fusion is explicit.** A multiply-add is written `mul_add(a, b, c)` (`vector/pack_f32.cppm`), which is fused where the
-  target has a fused float multiply-add (`kFusedMulAdd`: AArch64, ARMv7 with VFPv4, an x86 host built with `-mfma`) and
-  unfused on the Cortex-A9. The `f32` overload follows the same constant, so `Mono` and every lane fuse together. A
+- **Fusion is explicit.** A multiply-add is written `mul_add(a, b, c)` (`vector/pack_f32.cppm`), which is fused where
+  the target has a fused float multiply-add (`kFusedMulAdd`: AArch64, ARMv7 with VFPv4, an x86 host built with `-mfma`)
+  and unfused on the Cortex-A9. The `f32` overload follows the same constant, so `Mono` and every lane fuse together. A
   step, a `prepare` and a `coefficients` function open with `#pragma clang fp contract(off) reassociate(off)
   reciprocal(off)`, and so does each of `Pack<f32, N>`'s operations: `vector/pack_f32.cppm` builds the pack on Argon's
-  vectors, whose float operator bodies open with the same pragma (`ARGON_STRICT_FLOAT`). Clang fixes an operation's float semantics where its body is compiled, so the compiler
-  neither fuses, reorders nor takes a reciprocal on its own, whatever flags the including translation unit has (a
-  `-funsafe-math-optimizations` build's among them). Their `_unsafe_math` spec twins hold every lane to `Mono`
-  under those flags. No-signed-zeros stays set under them (`#pragma float_control(precise, on)` is ignored on 32-bit
-  ARM); it can change at most the sign of a zero. Output is bit-identical across machines per fusion policy (the
-  unfused host build equals the A9); fused against unfused is held to a tolerance spec.
+  vectors, whose float operator bodies open with the same pragma (`ARGON_STRICT_FLOAT`). Clang fixes an operation's
+  float semantics where its body is compiled, so the compiler neither fuses, reorders nor takes a reciprocal on its own,
+  whatever flags the including translation unit has (a `-funsafe-math-optimizations` build's among them).
+  No-signed-zeros stays set under such flags (`#pragma float_control(precise, on)` is ignored on 32-bit ARM); it can
+  change at most the sign of a zero. Output is bit-identical across machines per fusion policy (the unfused host build
+  equals the A9); fused against unfused is held to a tolerance spec.
 - **Flush-to-zero everywhere.** ARMv7 NEON always flushes denormals; scalar VFP, AArch64 NEON and x86 SSE do only when
   told. `fp::FlushToZero` (`float/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
   scalar reference and the float instrument hold it, so every lane agrees with the reference.
@@ -1853,7 +1853,7 @@ audio tier, by `build_macro_curves()` (`float/shaping/macro_curves.{h,cpp}`, SDR
 equal MI's tables exactly.
 
 **Checks.** Each kernel's spec holds lane = Mono bit for bit (Poly at 2 and 4, blocks of 128 and 7), NaN and clamp
-behaviour, digest records (`tests/unit/dsp/float_kernel_records.h`), and its fused and unsafe-math twins. Character is
+behaviour, digest records (`tests/unit/dsp/float_kernel_records.h`), and its fused twin. Character is
 checked against vendored MI code (`tests/unit/dsp/reference_mi_macro.h`): sample by sample from a matched start where the
 arithmetic allows (event orderings, phase output, grain oscillators, the gate), by harmonic levels and alias floor
 otherwise. Those spectral checks and the 10^7-sample tail checks run on the host only (`DSP_SPEC_ON_QEMU`).
@@ -1918,7 +1918,7 @@ resonators) or 24 kHz (the voices) and converted through seconds. The string rin
 1.99·fs/D; the voicing leaves D uncorrected.
 
 **Checks.** Each kernel's spec holds lane = Mono bit for bit, NaN and clamp behaviour, a reused lane starting silent,
-digest records and the fused and unsafe-math twins.
+digest records and the fused twins.
 
 **What the layer above will need** (recorded, not designed here): a layered-drum voice selecting its modulator per
 block; `TzfmOscillator` or noise into `ChamberlinSvf` by SOURCE (cutoff = PITCH + 1.1·A³·m); `Folder` PARABOLIC →
@@ -2272,13 +2272,13 @@ them on x86, ARM and under UBSan.
 
 - **`Twiddles`** (`twiddles.h`): the factor list and the stage and real-split twiddles, laid out over one block the
   caller lends (`storage_bytes`, `lay_out`), generated in three stages (`factor`, `generate_stage_twiddles`,
-  `generate_super_twiddles`) so a loader can yield between them. The phase is float arithmetic and cos/sin take it as
-  a double, in NE10's operand order, because the tables differ when that order changes: under `-funsafe-math-optimizations` NE10's
-  tables differ from the plain build's from 32 points up, and `twiddles_unsafe_math_spec` holds the tables at those
-  flags to the records made at them; the firmware builds without it, so `twiddles_spec`'s plain records are the
-  device's tables. Under that flag both generators compile to NE10's float sequence: the same reciprocal of the length, multiply order, conversions and
-  cos, floor, sin, floor calls (NE10's `vmla.f64` is a `vmul.f64` and a `vadd.f64` here, which round the same: the
-  A9's VFPv3 has no fused multiply-add).
+  `generate_super_twiddles`) so a loader can yield between them. The phase is float arithmetic and cos/sin take it as a
+  double, in NE10's operand order, because the tables differ when that order changes: under
+  `-funsafe-math-optimizations` NE10's tables differ from the plain build's from 32 points up; the firmware builds
+  without it, so `twiddles_spec`'s records are the device's tables. Under that flag both generators compile to NE10's
+  float sequence: the same reciprocal of the length, multiply order, conversions and cos, floor, sin, floor calls
+  (NE10's `vmla.f64` is a `vmul.f64` and a `vadd.f64` here, which round the same: the A9's VFPv3 has no fused
+  multiply-add).
 - **`RealFft`** (`real_fft.h`): forward from 2^m samples to 2^(m−1)+1 bins and inverse back, over lent tables and
   scratch, no state between calls. NE10's radix-8 and radix-4 stages and real splits are in `radix.h`: every sum and
   difference wraps, every vector product is the saturating doubling high half (`MultiplyFixedQMax`, `vqdmulh`) except

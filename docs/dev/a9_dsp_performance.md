@@ -839,12 +839,12 @@ the rig, against the reader, cycles per sample:
 ## Float kernels across lanes
 
 The `float_filters` list (`DELUGE_DSP_BENCH_CASES=float_filters`) times the float kernels in `Mono`, `Poly` (2 and 4
-independent streams, one per NEON lane), `Linked` (2 lanes through one configuration) and an SVF `Bank` (one input
-into four band-pass copies, summed). Every case runs under flush-to-zero, as the float instrument will, in the
-device's `-funsafe-math-optimizations` build, over 128-sample blocks of seeded noise scaled to ±1. The smoother is
-configured again every block (the target alternates ±0.5), inside the timed region. Medians of three runs of one image
-on the rig (2026-11-08), n = 128, cycles per channel-sample; the bank is per input sample, and does four filters' work
-on each. At n = 128 the three runs agree exactly on every case.
+independent streams, one per NEON lane), `Linked` (2 lanes through one configuration) and an SVF `Bank` (one input into
+four band-pass copies, summed). Every case runs under flush-to-zero, as the float instrument will, in the device's build
+of the time (`-funsafe-math-optimizations`, which the firmware has since dropped), over 128-sample blocks of seeded
+noise scaled to ±1. The smoother is configured again every block (the target alternates ±0.5), inside the timed region.
+Medians of three runs of one image on the rig (2026-11-08), n = 128, cycles per channel-sample; the bank is per input
+sample, and does four filters' work on each. At n = 128 the three runs agree exactly on every case.
 
 | case | cycles per channel-sample | Poly over Mono |
 |---|---:|---:|
@@ -904,13 +904,13 @@ in blocks of one sample. The same shapes with a float level measured 244 to 279 
 
 The `float_voice` list (`DELUGE_DSP_BENCH_CASES=float_voice`) times the float oscillators (`fp::BlepOscillator` and
 `fp::TableOscillator`, both sawtooth), `fp::Envelope`, and a whole voice, `Chain<oscillator, fp::Svf,
-fp::Vca<fp::Envelope>>`, in `Mono`, `Poly` (2 and 4 independent voices, one per NEON lane) and `Linked` (2 lanes
-through one configuration). Every case is a generator, run under flush-to-zero in the device's
-`-funsafe-math-optimizations` build. Lane l's pitch is 0.0041 + 0.0137·l of the sample rate, and the voice's SVF is a
-low-pass at cutoff 0.03 + 0.05·l, Q 0.8 + l. The envelope and voice cases come in two regimes. The **moving** cases are
-gated: lane l gets a gate-on once in 8 blocks and a gate-off 4 blocks later, 2·l blocks behind lane 0, and the lane
-programs differ (ADSR, four-segment, ASR), so the lanes sit in different stages; their stages last 25 to about 1,070
-samples, and the gate events are inside the timed region. The **sustain** cases gate every lane on once at setup,
+fp::Vca<fp::Envelope>>`, in `Mono`, `Poly` (2 and 4 independent voices, one per NEON lane) and `Linked` (2 lanes through
+one configuration). Every case is a generator, run under flush-to-zero in the device's build of the time
+(`-funsafe-math-optimizations`, since dropped). Lane l's pitch is 0.0041 + 0.0137·l of the sample rate, and the voice's
+SVF is a low-pass at cutoff 0.03 + 0.05·l, Q 0.8 + l. The envelope and voice cases come in two regimes. The **moving**
+cases are gated: lane l gets a gate-on once in 8 blocks and a gate-off 4 blocks later, 2·l blocks behind lane 0, and the
+lane programs differ (ADSR, four-segment, ASR), so the lanes sit in different stages; their stages last 25 to about
+1,070 samples, and the gate events are inside the timed region. The **sustain** cases gate every lane on once at setup,
 render 8192 samples, and time blocks with no gate event and no stage change. The **fade** case starts a fade of 128
 samples in every lane as the last one ends. One run of one image on the rig (2026-11-25), cycles per channel-sample:
 
@@ -1866,8 +1866,8 @@ list with the case state in SRAM read within 0.8% on every case.
 
 Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.92, `delay_feedback_chain_digital` 12.38.
 
-**Stack.** Measured with `-fstack-usage` at the device's flags (clang, `-O2 -funsafe-math-optimizations`): the
-deepest frame of `Poly<ModalBank<64>, 4>::render_block` is 1,168 bytes (14,600 before it stepped in place),
+**Stack.** Measured with `-fstack-usage` at the device's flags of the time (clang, `-O2 -funsafe-math-optimizations`):
+the deepest frame of `Poly<ModalBank<64>, 4>::render_block` is 1,168 bytes (14,600 before it stepped in place),
 `Mono<ModalBank<64>>` 2,352 bytes (its 1.3 KB Block and 1 KB state copy), `Poly<String, 4>` 880 bytes. The program stack
 is 32 KB.
 
