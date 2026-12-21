@@ -18,7 +18,8 @@ connection, so wait (`--wait`, or `DELUGE_RIG_WAIT=1`) rather than retry. A hold
 silent for 30 seconds, lets go. Tools from a checkout without the lock neither take it nor see it.
 
 **What comes over RTT.** The device writes one binary event stream on RTT up channel 0: framed records the image's
-`.deluge.sites` section describes, Rust `log` records, text, heartbeats and panics. `tools/deluge-events` decodes it
+`.deluge.sites` section describes, Rust `log` records, text, heartbeats, panics and contract violations with their
+backtraces ([contracts.md](contracts.md)). `tools/deluge-events` decodes it
 against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats); the capture links
 (`deluge_jlink.py`, `rig_session.py`, and the tools that run them) read through it. `deluge_jlink.py --save-stream
 FILE` keeps the stream for decoding later. An image without the build-id note, built before the stream, is read as
@@ -32,9 +33,9 @@ theirs, never by matching text. Captures are saved as `.events.jsonl`, one event
 lists the events the tools read and the fields each reads, and the `device-events-contract` gate holds the sources to
 that list: to add or rename a field, change the site, `device_events.py` and the tool together.
 
-For a capture by hand, `deluge_jlink.py`'s `--until-event NAME` stops at the first event of that name,
-`--fail-on-event NAME` fails on one (`panic` names a panic), and `--save-events FILE` writes the events as JSONL;
-`--until` and `--fail-on` still match the display lines.
+For a capture by hand, `deluge_jlink.py`'s `--until-event NAME` stops at the first event of that name, `--fail-on-event
+NAME` fails on one (`panic` names a panic, `CONTRACT` a contract violation), and `--save-events FILE` writes the events
+as JSONL; `--until` and `--fail-on` still match the display lines.
 
 **Archived ELFs.** The decoder needs the ELF the device runs, found by the build id in the stream's heartbeats. CI
 uploads each firmware build's ELF as the artifact `deluge-elf-<build id>`, and a release carries it as the asset
