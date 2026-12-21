@@ -1154,6 +1154,11 @@ bool ActionLogger::allowedToDoReversion() {
 	if (preview_open()) {
 		return false; // a browser's preview is open: its cancel is its undo
 	}
+	for (const deluge::edits::VersionVisit* visit = open_visits_; visit != nullptr; visit = visit->next_open_) {
+		if (visit->refuses_reversion()) {
+			return false; // a running take's: its sound, source and range stay as it began on them
+		}
+	}
 	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
 		return false;
 	}

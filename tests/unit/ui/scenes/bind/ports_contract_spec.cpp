@@ -165,6 +165,8 @@ public:
 	[[nodiscard]] bool take_clipped() override { return false; }
 	void finish() override { audio_.take = InputTake{.channels = 1}; }
 	void orphan() override {}
+	bool open_visit() override { return false; }
+	void close_visit(bool /*kept*/) override {}
 
 private:
 	test::FakeAudioFacts& audio_;
@@ -180,6 +182,8 @@ public:
 	[[nodiscard]] bool take_clipped() override { return clipped_; }
 	void finish() override {}
 	void orphan() override {}
+	bool open_visit() override { return false; }
+	void close_visit(bool /*kept*/) override {}
 
 private:
 	bool clipped_;

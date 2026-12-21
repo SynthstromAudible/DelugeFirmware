@@ -9,6 +9,7 @@
 #include "gui/ui/shell_host/control_facts.h"
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/ports.h"
+#include "gui/ui/take_visit.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
@@ -39,6 +40,7 @@
 #include "model/edits/set_patch_cable.h"
 #include "model/edits/set_setting.h"
 #include "model/edits/setting_step.h"
+#include "model/edits/version_visit.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
@@ -444,6 +446,15 @@ bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, co
 	}
 	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::make_text(std::string{text})};
 	if (cause == deluge::ui::scenes::bind::WriteCause::Setup) {
+		if (edits::VersionVisit* take = ui::take_visit(); take != nullptr) {
+			// The recorder's setup (the row's REC name) is the take's: in its visit
+			edits::Context ctx{*currentSong, currentSong->project};
+			if (take->write(ctx, edit) != Error::NONE) {
+				refusals_++;
+				return false;
+			}
+			return true;
+		}
 		return counted_apply(edit); // a scene's setup: no gesture's step, it folds into the newest
 	}
 	return counted_setting(edit, setting_run(std::pair{*address, std::string{target.path}}));

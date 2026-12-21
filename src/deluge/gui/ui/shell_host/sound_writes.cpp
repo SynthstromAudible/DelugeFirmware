@@ -4,6 +4,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host/sound_writes.h"
+#include "gui/ui/take_visit.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
@@ -17,6 +18,7 @@
 #include "model/edits/set_velocity_to_level.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/setting_step.h"
+#include "model/edits/version_visit.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/setting_apply.h"
@@ -143,6 +145,10 @@ public:
 			return false;
 		}
 		edits::AttachRecordedSample edit{slot, source, range, std::string{path}};
+		if (edits::VersionVisit* take = ui::take_visit(); take != nullptr) {
+			edits::Context ctx{*currentSong, currentSong->project};
+			return take->write(ctx, edit) == Error::NONE; // the take's visit: one step with its name, once kept
+		}
 		return applied(edit, edits::setting_step(edits::next_setting_run())); // the user's take: a step of its own
 	}
 

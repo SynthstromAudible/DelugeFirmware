@@ -310,6 +310,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/gui/ui/song_browsers.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/song_menus.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/stutter_ui.cpp" = ["clear-song-undo", "clip-clone-roundtrip", "clip-lifetime", "container-guard", "drum-rebuild", "edit-substrate", "edit-undo-redo", "engine-settings", "golden-synth", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-cancel", "mapping-dispatch", "model-decode-diff", "param-dump", "preset-load", "recorder-take", "render-kit-fx-rebuilt", "render-song-corpus-rebuilt", "render-stutter-audio", "render-stutter-handoff", "render-stutter-kit", "render-stutter-master", "render-stutter-rate", "render-stutter-synth", "sample-claim", "sample-load-tree", "serializer-check", "song-edit-roundtrip", "song-preview-ab", "song-settings", "sound-lifetime", "ui-scenes-spec", "ui-scripts"]
+"src/deluge/gui/ui/take_visit.cpp" = ["sample-claim", "ui-scenes-spec", "ui-scripts"]
+"src/deluge/gui/ui/take_visit.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/ui.cpp" = "all"
 "src/deluge/gui/ui/ui.h" = "all"
 "src/deluge/gui/ui_log.h" = { except = ["corpus-guard"] }
@@ -3009,6 +3011,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/preset_save_port_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/preset_walks_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/preview_scope_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/take_visit_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/version_visit_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/profile_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/publication_points_spec.cpp" = ["ui-scenes-spec"]

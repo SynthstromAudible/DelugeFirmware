@@ -1,0 +1,63 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#include "gui/ui/take_visit.h"
+#include "model/edits/version_visit.h"
+#include "model/song/song.h"
+#include "modulation/action/action_type.h"
+
+import std.compat;
+
+namespace deluge::gui::ui {
+
+namespace {
+
+deluge::edits::VersionVisit& visit() {
+	// Undo and redo wait for the take: its sound, source and range must not change under it
+	static deluge::edits::VersionVisit take{ActionType::SETTING_EDIT, deluge::edits::VisitReversion::Refused};
+	return take;
+}
+
+} // namespace
+
+bool open_take_visit() {
+	if (visit().is_open() || currentSong == nullptr) {
+		return false;
+	}
+	return visit().open(*currentSong);
+}
+
+deluge::edits::VersionVisit* take_visit() {
+	return visit().is_open() ? &visit() : nullptr;
+}
+
+void close_take_visit(TakeVisitEnd end) {
+	if (!visit().is_open()) {
+		return; // never opened, or a history wipe (a song load) let go of it
+	}
+	if (end == TakeVisitEnd::Kept) {
+		visit().commit();
+	}
+	else {
+		(void)visit().cancel();
+	}
+}
+
+bool take_running() {
+	return visit().is_open();
+}
+
+} // namespace deluge::gui::ui

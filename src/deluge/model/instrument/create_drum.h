@@ -5,6 +5,7 @@
 
 #include "base/error.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/version_visit.h"
 
 import std;
 
@@ -21,9 +22,9 @@ namespace deluge::model {
 /// @param clip          A clip playing a kit.
 /// @param row           One of @p clip's rows.
 /// @param for_recording Whether the drum is for a take.
-/// @param step          The undo step its row and drum go in; none files no undo step.
+/// @param step          Where its row and drum land: an undo step, or a visit's held step; none files no undo step.
 /// @return The error: INSUFFICIENT_RAM when the drum or its params cannot be had; nothing is changed then.
 Error create_drum(Song& song, InstrumentClip& clip, NoteRow& row, bool for_recording,
-                  const std::optional<edits::StepOpening>& step = std::nullopt);
+                  const std::optional<edits::Landing>& step = std::nullopt);
 
 } // namespace deluge::model

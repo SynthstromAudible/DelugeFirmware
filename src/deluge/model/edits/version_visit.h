@@ -36,15 +36,22 @@ enum class VisitCancel : uint8_t {
 	Dropped, ///< A history wipe let go of the visit: nothing was put back, and nothing is held.
 };
 
+/// Whether undo and redo may run while a visit is open.
+enum class VisitReversion : uint8_t {
+	Allowed, ///< They run; the visit's put-back meets what they changed part by part.
+	Refused, ///< Refused while it is open: its owner's target must not change under it (a running take's).
+};
+
 /// @brief A visit's undo step, held off the history while the visit is open: what the visit writes goes into it, and
 ///        the steps other gestures make meanwhile stand as their own. A commit links it as the history's newest step,
 ///        after those; a cancel puts back what it holds part by part, a part changed since standing.
 ///
 /// Only the visit's own writes are noted: write() and noting() open a capture frame for their call alone. Undo and
-/// redo are not refused while a visit is open.
+/// redo are not refused while a visit is open, unless it was opened as one that refuses them (VisitReversion).
 class VersionVisit {
 public:
-	explicit VersionVisit(ActionType type) : type_{type} {}
+	explicit VersionVisit(ActionType type, VisitReversion reversion = VisitReversion::Allowed)
+	    : type_{type}, reversion_{reversion} {}
 	VersionVisit(const VersionVisit&) = delete;
 	VersionVisit& operator=(const VersionVisit&) = delete;
 	VersionVisit(VersionVisit&&) = delete;
@@ -57,6 +64,8 @@ public:
 	bool open(::Song& song);
 	/// @return Whether the visit is open: opened, neither committed nor cancelled, and no history wipe since.
 	[[nodiscard]] bool is_open() const noexcept { return held_ != nullptr; }
+	/// @return Whether undo and redo are refused while it is open.
+	[[nodiscard]] bool refuses_reversion() const noexcept { return reversion_ == VisitReversion::Refused; }
 
 	/// @brief Applies @p edit, a forward write, now, recorded in the held step rather than the history.
 	/// @return The edit's error; Error::UNSPECIFIED with the visit not open.
@@ -87,10 +96,18 @@ private:
 	void drop() noexcept;
 
 	ActionType type_;
+	VisitReversion reversion_;
 	::Song* song_{nullptr};
 	Action* held_{nullptr};
 	bool dropped_{false};
 	VersionVisit* next_open_{nullptr}; ///< The next open visit, in the history's list of them.
 };
+
+/// Where a gesture's reversible edit lands: a step it opens or joins, or an open visit's held step.
+using Landing = std::variant<StepOpening, VersionVisit*>;
+
+/// @brief Applies @p edit where @p where says: in the step a StepOpening opens or joins, or in a visit's held step.
+/// @return The edit's error; Error::UNSPECIFIED for a null visit or one not open.
+[[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, const Landing& where);
 
 } // namespace deluge::edits

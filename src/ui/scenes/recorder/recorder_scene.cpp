@@ -105,7 +105,7 @@ bool RecorderScene::name_drum() {
 		if (own && own->str() == candidate) {
 			continue;
 		}
-		// The take's name is the recorder's setup, no step of the user's: the logs were just wiped for the take
+		// The take's name is the recorder's setup, in the take's visit: no step of its own
 		if (ctx_.ports.writes->write_text(name, ctx_.addresses, candidate, bind::WriteCause::Setup)) {
 			return true;
 		}
@@ -145,13 +145,15 @@ bind::TakeActions* RecorderScene::takes() const {
 bool RecorderScene::on_enter(const SceneId& id) {
 	(void)id;                   // No instance argument: there is exactly one recorder screen.
 	last_enter_refused_ = true; // until the take has begun
-	// `opened()`'s first refusal, ahead of the undo-log wipe so a refused take leaves the history intact: a load is
-	// running that may swap out what the take would attach to.
+	// `opened()`'s first refusal: a load is running that may swap out what the take would attach to. A refused take
+	// leaves no trace: a visit a drum creator opened for the row it made is closed, the row going with it.
 	if (ctx_.ports.card != nullptr && ctx_.ports.card->output_may_be_replaced()) {
 		base::notify::notice_text(kLoading);
+		refuse_visit();
 		return false;
 	}
 	if (!can(ctx_)) {
+		refuse_visit();
 		return false;
 	}
 	if (armed_) {
@@ -164,14 +166,12 @@ bool RecorderScene::on_enter(const SceneId& id) {
 	blink_anchor_ms_.reset();
 	blink_fired_step_ = base::numeric::kMaxOf<uint32_t>;
 
-	// `opened()`'s first two statements. `updatedRecordingStatus` has no member here
-	// (see the class docstring); the log wipe does, because the recording is about to make every
-	// undo step meaningless.
-	if (auto* d = ctx_.ports.device_actions) {
-		d->delete_all_logs();
-	}
+	// `opened()`'s first two statements. `updatedRecordingStatus` has no member here (see the class docstring); where
+	// legacy wiped the undo log, the take opens its visit: what it changes is one step once kept, and nothing if not.
+	visiting_ = takes() != nullptr && takes()->open_visit();
 
 	if (!name_drum()) {
+		close_visit(false);
 		return false;
 	}
 	// `AudioRecorder::opened`'s `PadLEDs::clearTickSquares(true)`.
@@ -182,6 +182,9 @@ bool RecorderScene::on_enter(const SceneId& id) {
 	blink_restart_ = setup_recording();
 	if (blink_restart_) {
 		target_ = take_target();
+	}
+	if (!blink_restart_) {
+		close_visit(false); // no take: what the entry changed goes
 	}
 	// `opened()`'s last statement, whether the take began or not.
 	if (auto* v = ctx_.ports.view_actions) {
@@ -214,6 +217,7 @@ void RecorderScene::orphan_take() {
 	if (armed_ && takes() != nullptr) {
 		takes()->orphan();
 	}
+	close_visit(false); // a take left unfinished is not kept
 	armed_ = false;
 	target_ = {};
 	stopping_ = false;
@@ -244,11 +248,23 @@ void RecorderScene::end_recording_soon() {
 	takes()->end_soon();
 }
 
-void RecorderScene::attach_sample() {
+void RecorderScene::close_visit(bool kept) {
+	if (std::exchange(visiting_, false) && takes() != nullptr) {
+		takes()->close_visit(kept);
+	}
+}
+
+void RecorderScene::refuse_visit() {
+	if (takes() != nullptr) {
+		takes()->close_visit(false);
+	}
+}
+
+bool RecorderScene::attach_sample() {
 	// `process()`'s success arm, as one request: the app stops the sound's voices, makes the
 	// source a sample source and puts the take, found in memory by its path, on the range.
 	if (ctx_.ports.sound_writes == nullptr) {
-		return;
+		return false;
 	}
 	// `SoundFacts::take_range`: the take lands only on the range it began on, wherever that range now sits, and only
 	// while the same clip of the same song still plays its sound. Otherwise it stays on the card, attached to nothing,
@@ -256,17 +272,19 @@ void RecorderScene::attach_sample() {
 	const std::optional<uint16_t> range =
 	    ctx_.ports.sound != nullptr ? ctx_.ports.sound->take_range(target_) : std::nullopt;
 	if (!range) {
-		return;
+		return false;
 	}
 	const std::optional<std::string> path =
 	    ctx_.ports.audio != nullptr ? ctx_.ports.audio->input_take_path() : std::nullopt;
 	if (!path) {
-		return;
+		return false;
 	}
 	if (!ctx_.ports.sound_writes->attach_recording(target_.slot, target_.source, *range, path->c_str())) {
 		// The take is on the card, but the sound did not get it.
 		base::notify::notice_error_code(static_cast<int16_t>(Error::UNSPECIFIED));
+		return false;
 	}
+	return true;
 }
 
 bind::TakeTarget RecorderScene::take_target() const {
@@ -317,10 +335,9 @@ Result RecorderScene::after_render() {
 	if (now && now->settled) {
 		// The `if (status == ABORTED || hadCardError) {}` empty arm is legacy's way of
 		// saying "attach nothing"; spelled as the condition on the attach instead.
-		if (!now->aborted && !now->card_error) {
-			attach_sample();
-		}
+		const bool kept = !now->aborted && !now->card_error && attach_sample();
 		finish_recording();
+		close_visit(kept); // a kept take is one step, the newest; one not kept leaves no trace
 		// `close()`. `Remove` and not `Pop`: a `Working` or `Popup` overlay can legally be
 		// on top of this scene by the time the router applies the action -- the `Working` this very
 		// scene raised on the way to stopping, in fact -- and a blind `Pop` would take that instead.

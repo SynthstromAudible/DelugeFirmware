@@ -275,7 +275,12 @@ private:
 	/// @return False on the error legacy shows and refuses on.
 	bool name_drum();
 	/// @brief `process()`'s success arm: hand the finished sample to the source.
-	void attach_sample();
+	/// @return Whether the take attached: the take is kept.
+	bool attach_sample();
+	/// @brief Close the take's visit, @p kept or not, if this scene holds one open.
+	void close_visit(bool kept);
+	/// @brief A refused entry: close the visit a drum creator opened for the take's row, which goes with it.
+	void refuse_visit();
 	/// @brief `opened()`'s `target_`: what the take is for, each part by its identity.
 	bind::TakeTarget take_target() const;
 
@@ -284,6 +289,8 @@ private:
 	/// Whether a take is held: `TakeActions::begin` succeeded and neither `finish` nor `orphan` has run since -- see
 	/// the class docstring.
 	bool armed_ = false;
+	/// Whether this scene holds the take's visit open (`TakeActions::open_visit`) until the take is kept or not.
+	bool visiting_ = false;
 
 	/// Legacy has no member for this: `endRecordingSoon` is idempotent by testing
 	/// `recorder->status == CAPTURING_DATA`. Kept here only so `stopping()` can be

@@ -179,4 +179,12 @@ void VersionVisit::drop() noexcept {
 	dropped_ = true;
 }
 
+Error apply(Context& ctx, ReversibleEdit& edit, const Landing& where) {
+	if (const StepOpening* opening = std::get_if<StepOpening>(&where); opening != nullptr) {
+		return apply(ctx, edit, *opening);
+	}
+	VersionVisit* visit = std::get<VersionVisit*>(where);
+	return visit != nullptr ? visit->apply(ctx, edit) : Error::UNSPECIFIED;
+}
+
 } // namespace deluge::edits
