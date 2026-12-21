@@ -19,6 +19,7 @@
 #include "base/function_ref.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "base/panic.h"
 #include "control/midi_dispatch.h"
 #include "definitions.h"
@@ -31,7 +32,6 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
@@ -106,6 +106,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 #include "util/shell_slice_out.h"
 #include <cassert>
 #include <etl/string.h>
@@ -2674,24 +2675,11 @@ void PlaybackHandler::getTempoStringForOLED(float tempoBPM, etl::istring& buffer
 }
 
 void PlaybackHandler::displayTempoBPM(float tempoBPM) {
-	// The 7-seg needs to work so much harder there's no point trying to share the code.
-	etl::string<27> text;
-	UI* currentUI = getCurrentUI();
-	// if we're currently in song or arranger view, we'll render tempo on the display instead of a popup
-	// except: if you're in arranger view and hodling a pad, show popup for tempo at the pad's position
-	if ((currentUI == &sessionView || arrangerShowsSongScreen(currentUI))
-	    && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
-		// The session's own screen draws the tempo as it moves (its graphics routine). The arranger's song screen
-		// is the session's resting screen, which draws the tempo as it stands.
-		if (currentUI != &sessionView) {
-			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		}
-	}
-	else {
-		text.append("Tempo: ");
-		getTempoStringForOLED(tempoBPM, text);
-		tempo_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::TEMPO), false);
-	}
+	// The popup's token is taken here, and `tempoEncoderAction` asks about it at once: whether the scenes show the
+	// tempo on a screen or in a popup is theirs.
+	tempo_popup_ = deluge::base::notify::notices().next_token();
+	deluge::outcome::raise(deluge::base::notify::OutcomeKind::TempoShown,
+	                       deluge::base::notify::TempoOutcome{.bpm = tempoBPM, .token = tempo_popup_});
 }
 
 void PlaybackHandler::setLedStates() {

@@ -53,6 +53,10 @@ enum class OutcomeKind : uint8_t {
 	SessionEditNoted,   ///< RefusalOutcome (why = Refusal::SwitchingToTrackFailed / Refusal::Copied)
 	SyncScalingChanged, ///< the sync-scaling clip refused an edit (no payload)
 	RecordArmChanged,   ///< FlagOutcome
+	// Readouts of the song
+	TempoShown, ///< TempoOutcome: the tempo was set or asked for; the screen on top shows it, or a popup does
+	ScaleShown, ///< ScaleOutcome: the song's key was asked for or may have moved; the screen on top shows it, or a
+	            ///< popup
 	// Card files
 	FileDeleteEnded, ///< FlagOutcome: on = the card removed the file, off = it refused or stalled
 	// Failure
@@ -157,6 +161,16 @@ struct RandomizedOutcome {
 struct FlagOutcome {
 	bool on;
 };
+/// A tempo to show. The popup's wording and the choice of screen or popup are the scenes'.
+struct TempoOutcome {
+	float bpm;      ///< beats per minute, as the engine would show it (an arranger's held position included)
+	uint16_t token; ///< the popup's token (`NoticeQueue::next_token`), which the raiser asks `popup_up` about
+};
+/// The song's key, to show. Its wording depends on the song's note spelling, so the host reads the name from the song.
+struct ScaleOutcome {
+	int16_t root;      ///< the song's root note now
+	bool when_changed; ///< shown only when the root is not the one a song screen last showed (a transposing MIDI note)
+};
 struct FailureOutcome {
 	int16_t error_code;
 	Where where;
@@ -165,7 +179,7 @@ struct FailureOutcome {
 
 using Payload = std::variant<std::monostate, DocumentOutcome, LoopsOutcome, ArmOutcome, GateOutcome, RefusalOutcome,
                              InstrumentOutcome, ChannelOutcome, BlinkOutcome, FollowUpOutcome, RandomizedOutcome,
-                             FlagOutcome, FailureOutcome>;
+                             FlagOutcome, TempoOutcome, ScaleOutcome, FailureOutcome>;
 
 struct Outcome {
 	OutcomeKind kind = OutcomeKind::Failed;

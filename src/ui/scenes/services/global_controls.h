@@ -543,6 +543,10 @@ private:
 	/// @return True when the LED is declared `Blink` rather than solid.
 	bool blinking_sync_scaling() const;
 
+	/// @brief Whether the SYNC_SCALING button's action is fill and fill is held: the LED shows it lit, whatever the
+	///        view would show.
+	[[nodiscard]] bool fill_held_on_button() const;
+
 	/// @name Reads and actions through the installed ports, each answering an idle device with none
 	/// @{
 	[[nodiscard]] bool playing() const;                                           ///< the transport's, false with none
@@ -570,6 +574,9 @@ private:
 	/// as
 	///        each `blinkLed` does.
 	uint16_t last_tap_presses_ = 0;
+	/// @brief Whether the last frame saw the device's own output being recorded: RECORD's blink starts again from lit
+	///        when it begins.
+	bool last_recording_output_ = false;
 	/// `View::timeSaveButtonPressed` -- **one** member, shared by both arms exactly as legacy shares
 	/// it: `View::buttonAction`'s LOAD arm writes the same variable on a press that its SAVE arm
 	/// does. They can never both be held, because each arm's press branch requires `UI_MODE_NONE`.

@@ -93,6 +93,12 @@ public:
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kArrangerSceneKind; }
 	[[nodiscard]] bool is_root() const override { return true; }
+	/// @brief The song's screen draws the root note and scale always, and the tempo except under an instance held
+	/// alone,
+	///        where the tempo is the held position's and shows as a popup.
+	[[nodiscard]] bool draws_song_readout(shell::SongReadout what) const override {
+		return what == shell::SongReadout::KeyAndScale || !holding_instance_alone() || entering_clip();
+	}
 	/// @brief The status column: a mute, solo or arm lands at the press.
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;

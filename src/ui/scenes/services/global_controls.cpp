@@ -660,13 +660,23 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// `PlaybackHandler::setLedStates` (`playback/playback_handler.cpp`).
 	(void)frame.set(led(ButtonId::Play), playing() ? kOn : kOff);
 
-	// The guard is legacy's: while an internal (resample/output) recording is live,
-	// or while recording to the arrangement, the RECORD LED is owned by whoever set it -- so
-	// legacy declares nothing and neither does this.
+	// The device's own output being recorded blinks RECORD fast from the recording's start to the recorder's settling
+	// (`origin/main:src/deluge/gui/ui/audio_recorder.cpp`: `beginOutputRecording` blinks it, the settling sets it to
+	// the record mode), starting lit as each `blinkLed` does. Recording to the arrangement is the other owner: legacy
+	// declares nothing then, and neither does this.
 	const bind::TransportRecording mode = recording();
-	if (foreground() != bind::ForegroundRecording::INTERNAL && mode != bind::TransportRecording::ARRANGEMENT) {
+	const bool recording_output = foreground() == bind::ForegroundRecording::INTERNAL;
+	if (recording_output) {
+		if (!last_recording_output_) {
+			frame.restart(deluge::ui::widgets::core::BlinkRate::Fast);
+		}
+		(void)frame.set(led(ButtonId::Record),
+		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
+	}
+	else if (mode != bind::TransportRecording::ARRANGEMENT) {
 		(void)frame.set(led(ButtonId::Record), mode == bind::TransportRecording::NORMAL ? kOn : kOff);
 	}
+	last_recording_output_ = recording_output;
 	// The tail's `deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, ...)` has no `LedId`; see the
 	// class doc.
 	const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);
@@ -687,7 +697,12 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 
 	// `View::setTimeBaseScaleLedState`, which is the whole of
 	// `View::setLedStates`.
-	if (blinking_sync_scaling()) {
+	if (fill_held_on_button()) {
+		// `Song::changeFillMode` in `origin/main:src/deluge/model/song/song.cpp` sets the LED to the fill state when
+		// the button's action is fill, over whatever the view showed.
+		(void)frame.set(led(ButtonId::SyncScaling), kOn);
+	}
+	else if (blinking_sync_scaling()) {
 		// `indicator_leds::blinkLed(IndicatorLED::SYNC_SCALING)` -- the defaults are
 		// `numBlinks` 255 (forever) on the normal blink every `blinkingType` 0 LED shares.
 		//
@@ -857,6 +872,15 @@ std::optional<uint32_t> GlobalControls::next_timer() const {
 	}
 	// The two blinks it declares need no wake of their own: a declared blink is one of the shell's.
 	return next;
+}
+
+bool GlobalControls::fill_held_on_button() const {
+	const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);
+	return t != nullptr && t->fill_held()
+	       && bind::read_device<project::SyncScalingAction>(
+	              bind::port_of(ports_, &bind::Ports::device),
+	              project::device_path::feature(project::Feature::SYNC_SCALING_ACTION))
+	              == project::SyncScalingAction::FILL;
 }
 
 bool GlobalControls::blinking_sync_scaling() const {

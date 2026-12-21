@@ -20,7 +20,6 @@
 #include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "hid/led/indicator_leds.h"
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
 #include "util/notify.h"
@@ -79,11 +78,9 @@ void finishRecording() {
 
 bool beginOutputRecording(AudioRecordingFolder folder, AudioInputChannel channel, bool writeLoopPoints,
                           bool shouldNormalize) {
+	// RECORD blinks fast from here to the recorder's settling: the global controls declare it while the foreground
+	// recording is the device's own output.
 	bool success = setupRecordingToFile(channel, 2, folder, writeLoopPoints, shouldNormalize);
-
-	if (success) {
-		indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
-	}
 
 	// Rohan: Not 100% sure if this will help. Leo was getting culled voices right on beginning resampling
 	// via an audition pad. But I'd more expect it to happen after the first render-window, which this

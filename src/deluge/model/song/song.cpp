@@ -31,7 +31,6 @@
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "instruments/classic/deluge_synth.h"
@@ -1046,13 +1045,9 @@ bool allowResyncingDuringClipLengthChange = true;
 void Song::changeFillMode(bool on) {
 	runtimeView.fillModeActive = on;
 
-	// A clip view peeks fill notes while fill is held: its rows draw again.
+	// A clip view peeks fill notes while fill is held: its rows draw again, and the global controls' SYNC_SCALING LED
+	// shows it when that button is the fill action.
 	deluge::base::notify::raise(deluge::base::notify::Dirty::FillMode);
-
-	if ((runtimeFeatureSettings.get(RuntimeFeatureSettingType::SyncScalingAction)
-	     == RuntimeFeatureStateSyncScalingAction::Fill)) {
-		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, on);
-	}
 }
 
 void Song::loadNextSong() {
@@ -6490,19 +6485,9 @@ void Song::getCurrentRootNoteAndScaleName(etl::istring& buffer) {
 }
 
 void Song::displayCurrentRootNoteAndScaleName() {
-	etl::string<40> popupMsg;
-	getCurrentRootNoteAndScaleName(popupMsg);
-	{
-		UI* currentUI = getCurrentUI();
-		bool isSessionView = (currentUI == &sessionView || arrangerIs(currentUI));
-		// only display pop-up if we're using 7SEG or we're not currently in Song / Arranger View
-		if (isSessionView && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
-			// The session's and the arranger's resting screen show the root note and scale as they stand.
-			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-			return;
-		}
-	}
-	deluge::base::notify::notice(std::string_view(popupMsg));
+	deluge::outcome::raise(deluge::base::notify::OutcomeKind::ScaleShown,
+	                       deluge::base::notify::ScaleOutcome{.root = static_cast<int16_t>(project.scale.key.root),
+	                                                          .when_changed = false});
 }
 
 void Song::commandTranspose(int32_t interval) {

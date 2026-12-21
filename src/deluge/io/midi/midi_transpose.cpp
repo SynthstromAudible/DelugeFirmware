@@ -1,9 +1,10 @@
 #include "midi_transpose.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h"
+#include "gui/views/session_root.h" // IWYU pragma: keep — host-app: member access into incomplete type 'RootUI'
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -15,6 +16,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/render_requests.h"
+#include "util/outcome.h"
 
 import std.compat;
 import deluge.music.core;
@@ -84,16 +86,12 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 		// held notes in a chord.
 	}
 
-	UI* currentUI = getCurrentUI();
-	bool isOLEDSessionView = (currentUI == &sessionView || arrangerIs(currentUI));
-	if (isOLEDSessionView) {
-		// The root note the song or arranger view last showed (legacy's `SessionView::lastDisplayedRootNote`).
-		static int16_t lastDisplayedRootNote = 0;
-		if (currentSong->project.scale.key.root != lastDisplayedRootNote) {
-			currentSong->displayCurrentRootNoteAndScaleName();
-			lastDisplayedRootNote = static_cast<int16_t>(currentSong->project.scale.key.root);
-		}
-	}
+	// A song's screen shows the new key once per root, which the scenes decide: a screen that does not show it leaves
+	// it alone.
+	deluge::outcome::raise(
+	    deluge::base::notify::OutcomeKind::ScaleShown,
+	    deluge::base::notify::ScaleOutcome{.root = static_cast<int16_t>(currentSong->project.scale.key.root),
+		                                   .when_changed = true});
 }
 
 void exitScaleModeForMIDITransposeClips() {

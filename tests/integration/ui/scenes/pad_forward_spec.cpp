@@ -887,7 +887,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		                           RuntimeFeatureStateSyncScalingAction::Fill);
 		expect(shellHostUI.buttonAction(deluge::hid::button::SYNC_SCALING, true)).to_equal(ActionResult::DEALT_WITH);
 		expect(fx.song->runtimeView.fillModeActive).to_be_true();
-		expect(led_on(IndicatorLED::SYNC_SCALING)).to_be_true();
+		// The LED is the global controls' declaration from the fill (global_controls_spec), not a legacy write.
 		expect(shellHostUI.buttonAction(deluge::hid::button::SYNC_SCALING, false)).to_equal(ActionResult::DEALT_WITH);
 		expect(fx.song->runtimeView.fillModeActive).to_be_false();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction, saved);

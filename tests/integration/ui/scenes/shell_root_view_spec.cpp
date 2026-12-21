@@ -43,6 +43,7 @@
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
+#include "io/midi/midi_transpose.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -105,6 +106,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <etl/string.h>
 #include <format>
 #include <optional>
 #include <string>
@@ -2776,8 +2778,154 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 	});
 
 });
+
+describe shell_root_view_readouts("the tempo and the song's key, shown by the scene on top", $ {
+	using deluge::base::notify::Dirty;
+	namespace ar = deluge::ui::test::arranger;
+	namespace diff = deluge::ui::test::differential;
+
+	/// What an action raised: whether it asked the song's screen to draw again, and the text of each popup.
+	struct Shown {
+		int32_t redraws = 0;
+		std::vector<std::string> popups;
+		/// The first popup's text, empty with none.
+		[[nodiscard]] std::string first() const { return popups.empty() ? std::string{} : popups.front(); }
+	};
+	const auto showing = [](const auto& action) {
+		(void)deluge::base::notify::dirty().drain();
+		deluge::base::notify::Notice drop;
+		while (deluge::base::notify::notices().pop(drop)) {}
+		action();
+		Shown shown;
+		shown.redraws = deluge::base::notify::dirty().drain().has(Dirty::Oled) ? 1 : 0;
+		while (deluge::base::notify::notices().pop(drop)) {
+			shown.popups.emplace_back(drop.text);
+		}
+		return shown;
+	};
+	const auto tempo = [showing] { return showing([] { playbackHandler.commandDisplayTempo(); }); };
+	const auto key = [showing] { return showing([] { currentSong->displayCurrentRootNoteAndScaleName(); }); };
+	const auto key_name = [] {
+		etl::string<40> name;
+		currentSong->getCurrentRootNoteAndScaleName(name);
+		return std::string{name.c_str()};
+	};
+	/// The arranger's song, the scene's root view its root.
+	const auto open_arranger = [](ar::ShimSide& side) {
+		side.song = ar::SongKind::ARRANGED;
+		side.playing = false;
+		side.enter();
+		(void)side.frame(diff::kFirstFrameMs);
+	};
+
+	it("shows both on the session's screen, with no popup", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(1);
+		expect(t.popups.size()).to_equal(size_t{0});
+		const Shown k = key();
+		expect(k.redraws).to_equal(1);
+		expect(k.popups.size()).to_equal(size_t{0});
+	});
+
+	it("shows both on the arranger's song screen, with no popup", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		open_arranger(side);
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(1);
+		expect(t.popups.size()).to_equal(size_t{0});
+		const Shown k = key();
+		expect(k.redraws).to_equal(1);
+		expect(k.popups.size()).to_equal(size_t{0});
+	});
+
+	it("shows the key on the arranger's screen and the tempo in a popup while an instance is held alone", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		open_arranger(side);
+		(void)arrangerView.padAction(1, 0, 64);
+		(void)arrangerView.timerCallback();
+		expect(static_cast<int32_t>(deluge::ui::scenes::arranger::arranger_scene().holding_instance_alone())).to_equal(1);
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(0);
+		expect(t.popups.size()).to_equal(size_t{1});
+		expect(t.first().substr(0, 7)).to_equal(std::string{"Tempo: "});
+		const Shown k = key();
+		expect(k.redraws).to_equal(1);
+		expect(k.popups.size()).to_equal(size_t{0});
+		(void)arrangerView.padAction(1, 0, 0);
+	});
+
+	it("pops both up over an instrument clip's screen", _ {
+		Guard guard;
+		ClipHostGuard host;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_instrument_clip_root(r)).to_be_true();
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(0);
+		expect(t.popups.size()).to_equal(size_t{1});
+		expect(t.first().substr(0, 7)).to_equal(std::string{"Tempo: "});
+		const Shown k = key();
+		expect(k.redraws).to_equal(0);
+		expect(k.popups.size()).to_equal(size_t{1});
+		expect(k.first()).to_equal(key_name());
+	});
+
+	it("pops both up over the session while a menu is open over it", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(0);
+		expect(t.popups.size()).to_equal(size_t{1});
+		const Shown k = key();
+		expect(k.redraws).to_equal(0);
+		expect(k.popups.size()).to_equal(size_t{1});
+		expect(k.first()).to_equal(key_name());
+		shellHostUI.closeNow();
+	});
+
+	it("pops both up over a permanent popup, on the session as on the arranger", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		deluge::hid::display::OLED::drawPermanentPopupLookingText("EXPORTING");
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(0);
+		expect(t.popups.size()).to_equal(size_t{1});
+		const Shown k = key();
+		expect(k.redraws).to_equal(0);
+		expect(k.popups.size()).to_equal(size_t{1});
+		deluge::hid::display::OLED::clearMainImage();
+	});
+
+	it("shows a transposing note's key once, and only on a song screen", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
+		const auto transpose = [showing](int32_t note) {
+			return showing([note] { MIDITranspose::doTranspose(true, note); });
+		};
+		(void)transpose(62);
+		expect(transpose(64).redraws).to_equal(1); // another root than the last shown
+		expect(transpose(64).redraws).to_equal(0); // the same one
+		expect(transpose(62).redraws).to_equal(1);
+		// Under a menu it shows nothing and records nothing, so the root it passed by shows on the way back.
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		const Shown over = transpose(64);
+		expect(over.redraws).to_equal(0);
+		expect(over.popups.size()).to_equal(size_t{0});
+		shellHostUI.closeNow();
+		expect(transpose(64).redraws).to_equal(1);
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance, shell_root_view_keyboard,
             shell_root_view_instrument_clip, shell_root_view_session, shell_root_view_arranger,
-            shell_root_view_automation)
+            shell_root_view_automation, shell_root_view_readouts)

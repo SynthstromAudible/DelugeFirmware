@@ -37,6 +37,7 @@
 #include "model/output.h"
 #include "model/session/output_swaps.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/instrument_slot.h"
 #include "storage/deserializer.h"
@@ -52,6 +53,8 @@
 #include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/output_type_leds.h"
+#include "ui/scenes/services/song_readouts.h"
+#include "ui/shell/scene.h"
 #include "util/functions.h"
 #include <etl/string.h>
 
@@ -262,6 +265,53 @@ void installPresetFollowUps() {
 	    });
 }
 
+/// @brief The root note a song screen last showed, for a transposing MIDI note to compare the song's with.
+::deluge::ui::scenes::services::KeyShown keyShown;
+
+/// @return Where @p what shows now: on the screen of the scene on top, or in a popup.
+::deluge::ui::scenes::services::ReadoutPlace readoutPlace(::deluge::ui::shell::SongReadout what, bool permanentPopup) {
+	return ::deluge::ui::scenes::services::place_of(
+	    ui::shellRuntime().shell().stack().input_top(), what,
+	    {.root_current = getCurrentUI() == getRootUI(), .permanent_popup = permanentPopup});
+}
+
+/// @brief A tempo was set or asked for: the song's screen draws it as it stands when the scene on top shows it, and a
+///        popup under the token the raiser took shows it otherwise.
+void showTempo(const base::notify::TempoOutcome& tempo) {
+	using ::deluge::ui::scenes::services::ReadoutPlace;
+	if (readoutPlace(::deluge::ui::shell::SongReadout::Tempo, hid::display::OLED::isPermanentPopupPresent())
+	    == ReadoutPlace::Screen) {
+		base::notify::raise(base::notify::Dirty::Oled);
+		return;
+	}
+	etl::string<27> number;
+	playbackHandler.getTempoStringForOLED(tempo.bpm, number);
+	(void)base::notify::notice_popup_as(tempo.token, ::deluge::ui::scenes::services::tempo_popup_text(number.c_str()),
+	                                    static_cast<uint8_t>(PopupType::TEMPO));
+}
+
+/// @brief The song's key was asked for, or a transposing MIDI note may have moved it: the song's screen draws it as it
+///        stands when the scene on top shows it, and a popup shows it otherwise. A transposing note shows a root only
+///        on a song screen, and once.
+void showKey(const base::notify::ScaleOutcome& key) {
+	using ::deluge::ui::scenes::services::ReadoutPlace;
+	using ::deluge::ui::shell::SongReadout;
+	if (currentSong == nullptr) {
+		return;
+	}
+	if (key.when_changed
+	    && (readoutPlace(SongReadout::KeyAndScale, false) != ReadoutPlace::Screen || !keyShown.take(key.root))) {
+		return;
+	}
+	if (readoutPlace(SongReadout::KeyAndScale, hid::display::OLED::isPermanentPopupPresent()) == ReadoutPlace::Screen) {
+		base::notify::raise(base::notify::Dirty::Oled);
+		return;
+	}
+	etl::string<40> name;
+	currentSong->getCurrentRootNoteAndScaleName(name);
+	base::notify::notice_text(std::string_view{name.c_str()});
+}
+
 } // namespace
 
 void handleOutcome(const base::notify::Outcome& outcome) {
@@ -340,6 +390,16 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 		if (const auto* armed = base::notify::payload_of<base::notify::FlagOutcome>(outcome);
 		    armed != nullptr && armed->on) {
 			indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
+		}
+		return;
+	case OutcomeKind::TempoShown:
+		if (const auto* tempo = base::notify::payload_of<base::notify::TempoOutcome>(outcome)) {
+			showTempo(*tempo);
+		}
+		return;
+	case OutcomeKind::ScaleShown:
+		if (const auto* key = base::notify::payload_of<base::notify::ScaleOutcome>(outcome)) {
+			showKey(*key);
 		}
 		return;
 	case OutcomeKind::ViewFollowUp:

@@ -65,7 +65,7 @@ src/deluge/io/midi/midi_follow.h	interaction-model-stacks	17
 src/deluge/io/midi/midi_follow.h	no-param-kind-outside-runtime	2
 src/deluge/io/midi/midi_settings_app.cpp	notices-outside-ui	2
 src/deluge/io/midi/midi_settings_files.cpp	notices-outside-ui	1
-src/deluge/io/midi/midi_transpose.cpp	model-calls-ui	2
+src/deluge/io/midi/midi_transpose.cpp	model-calls-ui	1
 src/deluge/io/midi/usb_endpoints.cpp	notices-outside-ui	2
 src/deluge/model/action/action.cpp	interaction-model-stacks	3
 src/deluge/model/action/action.h	interaction-model-stacks	5
@@ -223,8 +223,8 @@ src/deluge/model/song/clip_iterators.cpp	clip-list-writes	1
 src/deluge/model/song/song.cpp	clip-list-writes	8
 src/deluge/model/song/song.cpp	interaction-cable-set-writes	2
 src/deluge/model/song/song.cpp	interaction-model-stacks	99
-src/deluge/model/song/song.cpp	model-calls-ui	5
-src/deluge/model/song/song.cpp	notices-outside-ui	24
+src/deluge/model/song/song.cpp	model-calls-ui	3
+src/deluge/model/song/song.cpp	notices-outside-ui	23
 src/deluge/model/song/song.h	clip-list-writes	1
 src/deluge/model/song/song.h	interaction-model-stacks	9
 src/deluge/model/timeline_counter.h	interaction-model-stacks	3
@@ -255,12 +255,11 @@ src/deluge/modulation/patch/patch_cable_set.cpp	no-new-model-stack-in-params	12
 src/deluge/modulation/patch/patch_cable_set.h	no-new-model-stack-in-params	10
 src/deluge/playback/mode/arrangement.cpp	notices-outside-ui	1
 src/deluge/playback/mode/session.cpp	model-calls-ui	3
-src/deluge/playback/playback_handler.cpp	model-calls-ui	19
-src/deluge/playback/playback_handler.cpp	notices-outside-ui	12
+src/deluge/playback/playback_handler.cpp	model-calls-ui	18
+src/deluge/playback/playback_handler.cpp	notices-outside-ui	11
 src/deluge/playback/render_requests.cpp	notices-outside-ui	1
 src/deluge/processing/engines/audio_engine.cpp	notices-outside-ui	2
 src/deluge/processing/players/unplayed_reactions.cpp	lane-target-engine-manager	1
-src/deluge/processing/recording/foreground_recording.cpp	model-calls-ui	1
 src/deluge/processing/recording/foreground_recording.cpp	notices-outside-ui	3
 src/deluge/processing/sound/sound.cpp	interaction-cable-set-writes	6
 src/deluge/processing/stem_export/stem_export.cpp	launch-by-pointer	5

@@ -44,6 +44,7 @@ public:
 	[[nodiscard]] int32_t count_in_visual() const override { return playbackHandler.count_in_visual(); }
 	[[nodiscard]] bool count_in_active() const override { return playbackHandler.count_in_active(); }
 	[[nodiscard]] uint16_t tap_presses() const override { return playbackHandler.tap_presses(); }
+	[[nodiscard]] bool fill_held() const override { return currentSong != nullptr && currentSong->isFillModeActive(); }
 	[[nodiscard]] bool arrangement_mode() const override { return currentPlaybackMode == &arrangement; }
 	[[nodiscard]] std::optional<int32_t> arrangement_playback_start() const override {
 		return arrangement_mode() ? std::optional{arrangement.playbackStartedAtPos} : std::nullopt;

@@ -41,6 +41,8 @@ public:
 	/// @brief The taps made in the run in progress, whatever made them (the button or a MIDI command); 0 when no run is
 	///        in progress. The TAP TEMPO LED blinks while it is above 0 and starts its blink again whenever it changes.
 	[[nodiscard]] virtual uint16_t tap_presses() const = 0;
+	/// @brief Whether fill is held: the FILL action's button, or a MIDI FILL command, has turned it on and not yet off.
+	[[nodiscard]] virtual bool fill_held() const = 0;
 	/// @brief Whether the playback mode is the arrangement's.
 	[[nodiscard]] virtual bool arrangement_mode() const = 0;
 	/// @brief Where the last playback started, while that playback is the arrangement's (also once it has stopped);
