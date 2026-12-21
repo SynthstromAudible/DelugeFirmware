@@ -44,6 +44,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
+#include "project/parts.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -251,7 +252,14 @@ std::size_t DrumHibernation::record_bytes(const ::Song& song, project::KitRowId 
 		return 0;
 	}
 	const project::DocDrum* record = song.project.drum_structure.find(std::to_underlying(id));
-	return record != nullptr ? sizeof(*record) + record->heap_bytes() : 0;
+	std::size_t bytes = record != nullptr ? sizeof(*record) + record->heap_bytes() : 0;
+	// Its param managers, each clip's and its own, stay with it
+	for (const auto& [key, manager] : song.project.backed_params.by_owner) {
+		if (key.owner == project::OwnerId::drum(std::to_underlying(id))) {
+			bytes += project::record_bytes(manager);
+		}
+	}
+	return bytes;
 }
 
 std::optional<project::TrackId> seed_kit_rows(::Song& song, const ::Kit& kit) {

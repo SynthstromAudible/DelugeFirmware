@@ -259,6 +259,20 @@ public:
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
 		return sizeof(*this) + rows_.capacity() * sizeof(Row);
 	}
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::KitRowRelink; }
+	/// @return Whether @p other is the relink of a later replacement of the row this one's undo leaves: the same
+	///         clips' rows, moved on from the kit row this one goes back from.
+	[[nodiscard]] bool same_target(const ReversibleEdit& other) const noexcept override {
+		const auto& newer = static_cast<const RelinkNoteRows&>(other); // only a RelinkNoteRows has its merge key
+		return newer.to_ == back_ && std::ranges::equal(newer.rows_, rows_, [](const Row& a, const Row& b) {
+			       return a.clip == b.clip && a.row == b.row;
+		       });
+	}
+	/// @brief The rows still go back to where the run started; a redo takes them on to where it ended.
+	[[nodiscard]] bool absorb(ReversibleEdit& newer) override {
+		back_ = static_cast<RelinkNoteRows&>(newer).back_;
+		return true;
+	}
 
 private:
 	std::vector<Row> rows_;

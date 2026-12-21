@@ -71,7 +71,7 @@ struct DocDrum {
 		std::size_t bytes =
 		    identity->name.capacity() + identity->path.capacity() + controls->capacity() * sizeof(ControllerMapping);
 		if (instrument) {
-			bytes += sizeof(InstrumentSlot);
+			bytes += sizeof(InstrumentSlot) + instrument->heap_bytes();
 		}
 		if (arp && arp->generated.has_value()) {
 			bytes += sizeof(*arp->generated);

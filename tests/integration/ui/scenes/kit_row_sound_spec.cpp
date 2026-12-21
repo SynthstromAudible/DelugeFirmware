@@ -251,6 +251,37 @@ describe kit_row_sound("a kit row's sound", ${
 		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
 	});
 
+	it("a commit after three scroll-loads keeps none of the drums scrolled past", _ {
+		RowVisit visit;
+		const std::size_t records = currentSong->project.drum_structure.by_id.size();
+		visit.open();
+		for (const std::string_view name : {"SYNT001", "SYNT002", "BASS"}) {
+			visit.land(name);
+		}
+		visit.commit("BASS");
+		AudioEngine::awaitRetired();
+		// The row's old drum, which the step holds, and the one it lands on: nothing of SYNT001 or SYNT002
+		expect(currentSong->project.drum_structure.by_id.size()).to_equal(records + 1);
+		expect(undo()).to_be_true();
+		expect(visit.drum_id()).to_equal(visit.old_id);
+		expect(redo()).to_be_true();
+		expect(currentSong->project.drum_structure.by_id.size()).to_equal(records + 1);
+	});
+
+	it("a step holding a swapped-out drum counts its param managers with its record", _ {
+		RowVisit visit;
+		visit.open();
+		visit.land("SYNT001");
+		visit.commit("SYNT001");
+		const project::KitRowId old_row{visit.old_id};
+		const project::OwnerId owner = project::OwnerId::drum(visit.old_id);
+		expect(currentSong->project.backed_params.holds_owner(owner)).to_be_true();
+		const project::DocDrum* record = currentSong->project.drum_structure.find(visit.old_id);
+		expect(record).not_().to_be_null();
+		const std::size_t record_alone = sizeof(*record) + record->heap_bytes();
+		expect(currentSong->live.drum_hibernation.record_bytes(*currentSong, old_row)).to_be_greater_than(record_alone);
+	});
+
 	it("a swap moves every clip's row on the drum, and its undo moves them back", _ {
 		RowVisit visit{true};
 		expect(visit.drum_id(second_clip())).to_equal(visit.old_id);

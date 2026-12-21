@@ -242,6 +242,21 @@ void RecordPairs::hold_outputs(::Song& song) {
 	held_outputs_ = std::move(named);
 }
 
+void RecordPairs::drop_passed_drums(const ::Song& song) {
+	const auto named_by_tracks = [&](project::KitRowId id) {
+		return std::ranges::any_of(pairs_.of<project::TrackRecords>(), [&](const auto& pair) {
+			return std::ranges::any_of(std::array{&pair.before, &pair.after}, [&](const auto* version) {
+				return *version && (*version)->device.kit
+				       && std::ranges::contains((*version)->device.kit->rows, id, &project::KitRow::id);
+			});
+		});
+	};
+	std::erase_if(pairs_.of<project::DrumRecords>(), [&](const auto& pair) {
+		const project::KitRowId id{pair.key};
+		return !pair.before && song.live.drum_hibernation.holds(id) && !named_by_tracks(id);
+	});
+}
+
 void RecordPairs::hold_rows(::Song& song) {
 	project::model_vector<project::KitRowId> named;
 	for (const auto& pair : pairs_.of<project::TrackRecords>()) {
@@ -420,6 +435,7 @@ bool RecordPairs::absorb(ReversibleEdit& newer) {
 void RecordPairs::fold(project::CapturedVersions newer, ::Song& song) {
 	project::for_each_store(project::CapturedStores{},
 	                        [&]<class S>(S /*store*/) { fold_into(pairs_.of<S>(), newer.of<S>()); });
+	drop_passed_drums(song);
 	count();
 	hold_rows(song);
 	hold_outputs(song);

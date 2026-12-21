@@ -652,6 +652,14 @@ template <class T>
 	return bytes == 0 ? 0 : bytes + sizeof(T);
 }
 
+/// @return The bytes a copy of @p record would take: the record itself, and the heap each of its parts holds.
+template <class T>
+[[nodiscard]] std::size_t record_bytes(const T& record) {
+	std::size_t bytes = sizeof(T);
+	std::apply([&](const auto&... part) { ((bytes += parts_detail::heap_bytes(part)), ...); }, record.parts());
+	return bytes;
+}
+
 /// @return Whether T's parts() names every member: as many parts as members (where the compiler counts them), and,
 ///         laid out in declaration order, they make up sizeof(T).
 template <class T>
