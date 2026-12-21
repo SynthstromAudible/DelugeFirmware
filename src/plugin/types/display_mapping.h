@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "plugin/types/param_mapping.h"
 #include "plugin/types/sync.h"
 
 import std.compat;
@@ -244,20 +245,14 @@ inline constexpr int32_t kMaxKnobPosition = 128;
 /// @param stored The Q31.
 /// @return 0..kMaxMenuSteps.
 [[nodiscard]] constexpr int32_t standard_menu(int32_t stored) {
-	return static_cast<int32_t>(((int64_t{stored} + 2147483648) * kMaxMenuSteps + 2147483648) >> 32);
+	return to_menu(MappingKind::Standard, stored);
 }
 
 /// @brief The signed Q31 Standard menu value @p menu stores: the extremes at either end, else steps of 2³²/50.
 /// @param menu 0..kMaxMenuSteps.
 /// @return The Q31.
 [[nodiscard]] constexpr int32_t standard_stored(int32_t menu) {
-	if (menu == kMaxMenuSteps) {
-		return 2147483647;
-	}
-	if (menu == 0) {
-		return -2147483647 - 1;
-	}
-	return static_cast<int32_t>(static_cast<uint32_t>(menu) * 85899345u - 2147483648u);
+	return from_menu(MappingKind::Standard, menu);
 }
 
 /// @brief The Unsigned menu's value for a stored fraction, rounded to the nearest step.
@@ -278,27 +273,21 @@ inline constexpr int32_t kMaxKnobPosition = 128;
 /// @param stored The Q31.
 /// @return −kMaxPanSteps..kMaxPanSteps.
 [[nodiscard]] constexpr int32_t pan_menu(int32_t stored) {
-	return static_cast<int32_t>((int64_t{stored} * (kMaxPanSteps * 2) + 2147483648) >> 32);
+	return to_menu(MappingKind::Pan, stored);
 }
 
 /// @brief The signed Q31 Pan menu value @p menu stores: the extremes at either end, else steps of 2³¹/25.
 /// @param menu −kMaxPanSteps..kMaxPanSteps.
 /// @return The Q31.
 [[nodiscard]] constexpr int32_t pan_stored(int32_t menu) {
-	if (menu == kMaxPanSteps) {
-		return 2147483647;
-	}
-	if (menu == -kMaxPanSteps) {
-		return -2147483647 - 1;
-	}
-	return static_cast<int32_t>(menu * (2147483648 / (kMaxPanSteps * 2)) * 2);
+	return from_menu(MappingKind::Pan, menu);
 }
 
 /// @brief The Fiftieths menu's value for a Q31 fraction, rounded to the nearest fiftieth of 2³¹.
 /// @param stored The fraction, 0..2³¹−1.
 /// @return 0..kMaxMenuSteps.
 [[nodiscard]] constexpr int32_t fiftieths_menu(int32_t stored) {
-	return static_cast<int32_t>((int64_t{stored} * kMaxMenuSteps + 1073741824) >> 31);
+	return to_menu(MappingKind::Unipolar, stored);
 }
 
 /// @brief The Q31 fraction Fiftieths menu value @p menu stores: 2³¹−1 at the top, else steps of ⌈2³¹/50⌉.

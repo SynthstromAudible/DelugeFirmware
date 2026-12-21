@@ -121,6 +121,8 @@ name = "plugin-types"
 root = "src/plugin/types"
 prefix = "plugin/types/"
 clean = true
+# a menu number is a Q31 word times its steps
+may_include = ["base/fixed_point.cppm"]
 
 # The L0 DSP library: the kernels reach only the base, the plugin contract's types, the board's config and the SIMD
 # headers.
@@ -365,6 +367,8 @@ may_include = [
     "base/divide.h",
     # an integer type's limits as constants
     "base/int_limits.h",
+    # a song file's fractions are Q31 words
+    "base/fixed_point.cppm",
 ]
 
 # What a control does: the MIDI dispatcher, over the MIDI library's message and the project's target types.
