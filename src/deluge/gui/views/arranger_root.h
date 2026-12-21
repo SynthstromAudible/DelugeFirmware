@@ -111,9 +111,6 @@ void arrangerExitSubModeWithoutAction();
 /// @brief The rows read again from the arrangement's row scroll, and drawn again when @p redraw (an undo, a new
 ///        output made under the arranger).
 void arrangerRefreshRows(bool redraw);
-/// @brief The arrangement at the left edge, its rows scrolled to @p y_scroll and read again: a stem export's next track
-///        in view.
-void arrangerScrollToTopLeft(int32_t y_scroll);
 /// @brief The held track's row now plays another clip: the knobs go to the row's track again.
 void arrangerRefreshHeldRowModTarget();
 

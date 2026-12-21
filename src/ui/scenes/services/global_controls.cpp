@@ -693,6 +693,15 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	(void)frame.set(led(ButtonId::Save), holding_save_ ? kOn : kOff);
 	(void)frame.set(led(ButtonId::Load), holding_load_ ? kOn : kOff);
 
+	// A running stem export blinks BACK, the way out of it, until it ends
+	// (`origin/main:src/deluge/processing/stem_export/stem_export.cpp` blinks it from the start to the cancel or
+	// finish).
+	if (const bind::AudioFacts* const audio = bind::port_of(ports_, &bind::Ports::audio);
+	    audio != nullptr && audio->stem_export().has_value()) {
+		(void)frame.set(led(ButtonId::Back),
+		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal));
+	}
+
 	// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`View::buttonAction`) =
 	// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`): FIVE half-periods of
 	// `kFastFlashTime` -- see `kAlertMs`, and the spec pins it against legacy's own countdown --

@@ -3033,7 +3033,8 @@ void PlaybackHandler::midiCommandPressed(GlobalMIDICommand command, int32_t note
 	// case GlobalMIDICommand::TAP:
 	default:
 		if (getCurrentUI() == getRootUI()) {
-			if (currentUIMode == UI_MODE_NONE) {
+			// A stem export in flight takes no tap, as it took none under the mode it once held.
+			if (currentUIMode == UI_MODE_NONE && !stemExport.running()) {
 				tapTempoButtonPress(true);
 			}
 		}

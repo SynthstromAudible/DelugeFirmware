@@ -88,6 +88,10 @@ const bind::ArrangementTrack* ArrangerScene::track_facts(project::TrackId track)
 
 void ArrangerScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	tracks_now_.reset();
+	// A stem export puts the arrangement's scroll back at the top left as it ends: the rows are read again from there.
+	if (const bool exporting = stem_export_running(); std::exchange(export_seen_, exporting) && !exporting) {
+		refresh_rows();
+	}
 	reconcile_tracks();
 	// The squares go at once when the pad driver's are cleared (a keyboard or a waveform over the view), and when
 	// playback stops, as `PlaybackHandler::endPlayback` clears them.

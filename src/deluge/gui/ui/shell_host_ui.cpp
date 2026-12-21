@@ -1367,13 +1367,10 @@ void ShellHostUI::closeGuest() {
 	close();
 
 	// `exitCompletely`'s last statement, after its `close()`: the modes the menu was left under end with it (a held
-	// AFFECT ENTIRE, the audition the note-row editor keeps, a browser scroll). Two cases keep `main`'s value instead.
-	// A stem export a menu item started has engaged its own mode before this close, where `main` resets first and
-	// engages after, so that mode is what is left. A visit `main` runs with no editor open (`markVisitWithoutEditor`)
-	// ends as `main`'s browser's and recorder's exits do, with the mode untouched.
+	// AFFECT ENTIRE, the audition the note-row editor keeps, a browser scroll). A visit `main` runs with no editor open
+	// (`markVisitWithoutEditor`) ends as `main`'s browser's and recorder's exits do, with the mode untouched.
 	if (!std::exchange(visitWithoutEditor_, false)) {
-		currentUIMode =
-		    (currentUIMode & EXCLUSIVE_UI_MODES_MASK) == UI_MODE_STEM_EXPORT ? UI_MODE_STEM_EXPORT : UI_MODE_NONE;
+		currentUIMode = UI_MODE_NONE;
 		// The audition pads still held stay held, out of the audition mode: a main pad then edits notes again.
 		note_edit::leave_audition_mode();
 	}

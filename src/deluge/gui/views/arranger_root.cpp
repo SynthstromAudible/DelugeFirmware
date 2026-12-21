@@ -161,9 +161,8 @@ void graphics_routine_following(bool follow) {
 
 /// @brief The UI modes under which the arranger follows the play cursor under another root, none held included; 0
 ///        ends the list.
-constexpr std::array<uint32_t, 5> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
-                                                 UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM,
-                                                 UI_MODE_STEM_EXPORT, 0};
+constexpr std::array<uint32_t, 4> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
+                                                 UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM, 0};
 
 /// @return Whether the arranger takes an audition pad's press under another root in the UI mode now.
 [[nodiscard]] bool audition_press_taken() {
@@ -456,12 +455,6 @@ void arrangerRefreshRows(bool redraw) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	}
-}
-
-void arrangerScrollToTopLeft(int32_t y_scroll) {
-	deluge::gui::shell_host::set_arrangement_navigation(0, currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT],
-	                                                    y_scroll);
-	arrangerRefreshRows(false);
 }
 
 void arrangerRefreshHeldRowModTarget() {

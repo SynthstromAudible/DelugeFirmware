@@ -1256,6 +1256,32 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		fixture.song->setInputTickScaleClip(nullptr);
 	});
 
+	it("LEDs: BACK blinks while a stem export runs, and nothing declares it otherwise", _ {
+		// `origin/main:src/deluge/processing/stem_export/stem_export.cpp` blinks BACK from the export's start to its
+		// cancel or finish; the scene declares it from the export's published progress.
+		using deluge::ui::widgets::core::BlinkRate;
+		using deluge::ui::widgets::core::LedState;
+		GcRig rig;
+		deluge::ui::scenes::bind::test::FakeAudioFacts audio;
+		rig.ports.audio = &audio;
+
+		deluge::ui::widgets::core::LedFrame idle;
+		rig.gc.leds(idle);
+		expect(led_state(idle, ButtonId::Back).value_or(LedState{}).kind).to_equal(LedState{}.kind);
+
+		audio.export_progress = deluge::ui::scenes::bind::StemExportProgress{.done = 0, .total = 3, .mixdown = false};
+		deluge::ui::widgets::core::LedFrame running;
+		rig.gc.leds(running);
+		const LedState back = led_state(running, ButtonId::Back).value_or(LedState{});
+		expect(back.kind).to_equal(LedState::Kind::Shared);
+		expect(back.rate).to_equal(BlinkRate::Normal);
+
+		audio.export_progress.reset();
+		deluge::ui::widgets::core::LedFrame ended;
+		rig.gc.leds(ended);
+		expect(led_state(ended, ButtonId::Back).value_or(LedState{}).kind).to_equal(LedState{}.kind);
+	});
+
 	it("LEDs: blinks the CLIP_VIEW LED for the sync-scaling alert, then hands it back", _ {
 		// Main's `SYNC_SCALING` arm (`origin/main:src/deluge/gui/views/view.cpp`) calls `indicateAlertOnLed`, which is
 		// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`).

@@ -60,6 +60,12 @@ public:
 	bool checkForLoopEnd();
 	bool checkForSilence();
 	bool processStarted;
+
+	/// @brief True from @ref startStemExportProcess until the export is cancelled or finished.
+	///
+	/// Not @ref processStarted, which stays up through the teardown that follows a cancel: this goes off the moment
+	/// the user cancels, which is what the element walk and the recording's stop test.
+	[[nodiscard]] bool running() const { return running_; }
 	bool stopRecording;
 	StemExportType currentStemExportType;
 	uint32_t timePlaybackStopped;
@@ -107,7 +113,7 @@ public:
 	/// @param index   The element's position, as counted by @ref prepareElements.
 	/// @param element The element fetched by @ref fetchElement.
 	/// @return false if the element is skipped, or if the export was aborted while starting it - the
-	///         two are told apart by whether UI_MODE_STEM_EXPORT is still active.
+	///         two are told apart by whether the export is still @ref running.
 	bool startElement(int32_t index, const StemElement& element);
 
 	/// @brief Mutes the element again and counts it. Runs once its recording has finished.
@@ -304,6 +310,8 @@ public:
 	void setProgressPopupHeld(bool (*held)()) { progressPopupHeld_ = held; }
 
 private:
+	/// What @ref running answers.
+	bool running_ = false;
 	/// What `setProgressPopupHeld` installed; null holds no popup.
 	bool (*progressPopupHeld_)() = nullptr;
 };

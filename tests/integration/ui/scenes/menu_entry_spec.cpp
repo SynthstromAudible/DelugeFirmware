@@ -1302,20 +1302,6 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
-	it("keeps a stem export the menu started, and only its mode: legacy resets first and the export engages after", _ {
-		RootUIGuard root_guard;
-		deluge::ui::scenes::spec::UiModeGuard mode;
-		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
-		root_input::open();
-		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
-		// What `startStemExport` leaves before the tick's close: the export engaged over a latched audition.
-		currentUIMode = UI_MODE_STEM_EXPORT | UI_MODE_AUDITIONING;
-
-		(void)shellHostUI.exitUI();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_STEM_EXPORT});
-	});
-
 	it("ends the mode after a refused take, where legacy falls back to its editor on the file selector", _ {
 		// A take already running: the recorder refuses, and the menu lands on the file selector, whose hook pushes the
 		// browser, as main's `openUI(&soundEditor)` does. That is an editor visit: its exit is `exitCompletely`.
