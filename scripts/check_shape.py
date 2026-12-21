@@ -205,29 +205,36 @@ def write_baseline(path: Path, counts: Counts) -> None:
     )
 
 
-def default_runner(repo: Path, config: check_layers.Config) -> Runner | str:
-    """clang-tidy over one file with the shape checks only, or why it cannot run."""
+def default_runner(
+    repo: Path, config: check_layers.Config, files: list[str]
+) -> Runner | str:
+    """clang-tidy over one of @p files with the shape checks only, or why it cannot run. Every file's modules are built
+    first, as the tidy and includes gates build theirs: a build during the parallel pass would rewrite a module (BMI)
+    that another file's clang-tidy is reading."""
     database = current_database(repo / "build" / "compile_commands.json")
     if isinstance(database, str):
         return f"check_shape: {database}"
     problem = version_problem(tidy_binary(), build_compiler())
     if problem:
         return f"check_shape: {problem}"
+    problem = build_modules(
+        [shared_inputs(repo, config, database, path).entry for path in files]
+    )
+    if problem:
+        return f"check_shape: {problem}"
     # The pass is the one the clang-tidy and includes gates share (shared_pass()): its other checks' findings count
-    # nothing here (shape_counts()).
+    # nothing here (shape_counts()). Each file's flags are read again now the build has made the modules a borrowed
+    # entry's flags name.
 
     def run(path: str) -> tuple[list[Finding], list[str]]:
-        inputs = shared_inputs(repo, config, database, path)
-        problem = build_modules([inputs.entry])
-        if problem:
-            return [], [f"check_shape: {problem}"]
+        judged = shared_inputs(repo, config, database, path)
         shared = shared_pass(
             repo,
             path,
-            inputs.directory,
-            inputs.flags,
-            inputs.language,
-            inputs.ignore_headers,
+            judged.directory,
+            judged.flags,
+            judged.language,
+            judged.ignore_headers,
             tidy_binary(),
             full=True,
             tree=staged_tree(),
@@ -311,7 +318,7 @@ def main(argv: list[str] | None = None, run: Runner | None = None) -> int:
     if not files:
         return 0
     if run is None:
-        runner = default_runner(repo, config)
+        runner = default_runner(repo, config, files)
         if isinstance(runner, str):
             print(runner, file=sys.stderr)
             return 1
