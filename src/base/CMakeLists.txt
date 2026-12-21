@@ -26,6 +26,7 @@ target_sources(deluge_base_modules PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE
     concurrency/retire_list.cppm
     concurrency/snapshot_domain.cppm
     concurrency/spsc_ring.cppm
+    containers/segmented_vector.cppm
     fixed_point.cppm
 )
 target_compile_features(deluge_base_modules PUBLIC cxx_std_23)

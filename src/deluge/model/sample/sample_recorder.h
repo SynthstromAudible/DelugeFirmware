@@ -29,10 +29,11 @@
 #include "io/stream.hpp"
 #include "memory/fast_allocator.h"
 #include "util/functions.h"
-#include "util/segmented_vector.h"
+#include <gsl/gsl>
+
 import std.compat;
 import deluge.base.concurrency.spsc_ring;
-#include <gsl/gsl>
+import deluge.base.containers.segmented_vector;
 
 enum class MonitoringAction {
 	NONE = 0,
@@ -434,7 +435,7 @@ private:
 	/// @note Growth (audio-thread-only, single-writer) is pre-`reserve`d up front in setup() so it
 	///       never reallocates the segment-pointer index concurrently with the card routine's `operator[]`
 	///       reads -- same B2 discipline the shared table used to require.
-	deluge::SegmentedVector<std::byte*, 256, deluge::memory::fast_allocator> bufferTable_{};
+	deluge::base::containers::SegmentedVector<std::byte*, 256, deluge::memory::fast_allocator> bufferTable_{};
 
 	/// The take's peaks, folded from each cluster as it is written.
 	DelugePeaksTake* takePeaks_{nullptr};

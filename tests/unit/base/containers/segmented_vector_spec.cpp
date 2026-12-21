@@ -1,11 +1,10 @@
-#include "util/segmented_vector.h"
+// deluge.base.containers.segmented_vector: the growable vector whose elements never move.
+#include <cppspec.hpp>
 
-#include <cstddef>
-#include <new>
+import std;
+import deluge.base.containers.segmented_vector;
 
-#include "cppspec.hpp"
-
-using deluge::SegmentedVector;
+using deluge::base::containers::SegmentedVector;
 
 namespace {
 /// Lifetime-counting, move-only element: proves the container constructs on
@@ -46,10 +45,13 @@ struct MinimalAlloc {
 		return false;
 	}
 };
+
+template <class T, std::size_t N>
+concept vector_ok = requires { typename SegmentedVector<T, N>; };
 } // namespace
 
 // clang-format off
-describe segmented_vector("SegmentedVector<T, N>", $ {
+describe segmented_vector("deluge.base.containers.SegmentedVector<T, N>", $ {
 	it("default-constructs empty", _{
 		Tracked::live = 0;
 		SegmentedVector<Tracked, 4> v;
@@ -162,6 +164,11 @@ describe segmented_vector("SegmentedVector<T, N>", $ {
 			expect(Tracked::live).to_equal(3);
 		}
 		expect(Tracked::live).to_equal(0); // destructor freed the rest via MinimalAlloc too
+	});
+
+	it("rejects at compile time a segment size that is not a power of two", _ {
+		static_assert(!vector_ok<int, 3>);
+		static_assert(vector_ok<int, 4>);
 	});
 });
 // clang-format on

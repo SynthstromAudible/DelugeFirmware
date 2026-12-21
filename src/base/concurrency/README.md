@@ -8,7 +8,7 @@ and free of any thread library, so they build for the device and the host alike.
   render can no longer read a retired object (its stamp plus two).
 - `retire_list.cppm` — `RetireList`: deferred destruction against that epoch; `reserve` then `retire_reserved` for a
   retire that cannot fail.
-- `publication.cppm` — `Publication<T, Retire>`: mechanism 1, the publication slot. The current value the render
+- `publication.cppm` — `Publication<T, Retire, Delete>`: mechanism 1, the publication slot. The current value the render
   reads, a staged successor the render takes at its own moment, and the value a take displaced, parked for the
   interaction tier to retire; every replaced value retired through a `retire_policy` into room reserved first.
 - `spsc_ring.cppm` — `SpscRing<E, N>`: a bounded queue from one producer to one consumer (mechanism 2, the event

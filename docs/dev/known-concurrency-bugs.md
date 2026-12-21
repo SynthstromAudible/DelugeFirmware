@@ -56,8 +56,9 @@ touches that asset's chunks during teardown.
   masks on every context except the audio render. Fixed: `a04e1a2d5`, `521a01d65`, `c1fc2b1cf`, `41ef30dcd`,
   `ac3cfeb78`.
 - **B2 — recorder cluster table reallocated under a concurrent reader.** Now `SampleRecorder::bufferTable_`, a
-  stable-address `deluge::SegmentedVector` (`src/deluge/util/segmented_vector.h`), with `currentRecordClusterIndex` a
-  release/acquire `std::atomic` (`src/deluge/model/sample/sample_recorder.h`). Fixed: `4be0286ae`, `f557d41e4`.
+  stable-address `deluge::base::containers::SegmentedVector` (`src/base/containers/segmented_vector.cppm`), with
+  `currentRecordClusterIndex` a release/acquire `std::atomic` (`src/deluge/model/sample/sample_recorder.h`). Fixed:
+  `4be0286ae`, `f557d41e4`.
 - **B3 — record payload buffer written by audio while the card write read it.** The B2 index hand-off orders each
   completed buffer's payload before the write that drains it; `status` is atomic for the finalize hand-over. Fixed:
   `17f4a692d`, `086584360`.
