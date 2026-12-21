@@ -19,6 +19,8 @@ public:
 	virtual void end_audition(project::TrackId track) = 0;
 	/// @brief The gold knobs pointed at @p track: its active clip, or with none its own params.
 	virtual void point_knobs(project::TrackId track) = 0;
+	/// @brief The stutter the knobs hold ends, as every hold's end ends it. Nothing when none plays.
+	virtual void end_knobs_stutter() = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

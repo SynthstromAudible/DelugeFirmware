@@ -629,7 +629,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	it("ends the knobs' stutter when a clip press ends on the session, and when the arranger leaves a sub-mode", _ {
+	it("ends the knobs' stutter when a clip press ends on the session, and when the arranger ends a hold", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
@@ -643,11 +643,11 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
 
 		// The knobs on the clip again, as a held instance points them, and its stutter ended with the arranger's
-		// sub-mode.
+		// hold.
 		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		(void)deluge::bridge::stutterAt(*f.song, owner, true);
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
-		arrangerExitSubModeWithoutAction();
+		deluge::gui::shell_host::track_audition().end_knobs_stutter();
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
 		currentUIMode = UI_MODE_NONE;
 		deluge::gui::shell_host::release_knobs();

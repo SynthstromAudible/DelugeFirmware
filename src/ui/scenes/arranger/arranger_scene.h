@@ -304,8 +304,9 @@ private:
 	/// @param from_output_changed The change comes with `Dirty::OutputChanged`: a track that appears alone, one no
 	///        pad made, is a take's new output, and the hold the view was in ends and MIDI learn with it.
 	void reconcile_tracks(bool from_output_changed = false);
-	/// @brief A take's new output ends the hold the view was in, and MIDI learn: a track that appeared alone, with
-	///        no pad having made it (`pending_track_`), while `Dirty::OutputChanged` came.
+	/// @brief A take's new output ends the stutter the knobs hold, the hold the view was in, and MIDI learn: a track
+	///        that appeared alone, with no pad having made it (`pending_track_`), while `Dirty::OutputChanged` came and
+	///        the view is the one on screen.
 	/// @param from_output_changed `Dirty::OutputChanged` is among the facts.
 	/// @param none_gone No track went away with the new one.
 	void end_hold_for_new_output(bool from_output_changed, bool none_gone);

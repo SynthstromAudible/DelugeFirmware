@@ -154,8 +154,14 @@ Result ArrangerScene::audition_pad(uint8_t y, bool on) {
 }
 
 void ArrangerScene::end_hold_for_new_output(bool from_output_changed, bool none_gone) {
-	if (!from_output_changed || !none_gone || pending_track_) {
+	// Only while the view is the one on screen: under a menu or a browser the hold is the UI's.
+	const bool on_screen = ports_ == nullptr || ports_->ui == nullptr || ports_->ui->root_current();
+	if (!from_output_changed || !none_gone || pending_track_ || !on_screen) {
 		return;
+	}
+	// The knobs' stutter first, then the hold, then MIDI learn.
+	if (bind::TrackAudition* const audition = ports_ != nullptr ? ports_->track_audition : nullptr) {
+		audition->end_knobs_stutter();
 	}
 	exit_sub_mode();
 	if (learn_ != nullptr && learn_->active()) {

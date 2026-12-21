@@ -440,16 +440,6 @@ void arrangerPlaybackStartedWithScroll(int32_t x_scroll) {
 	deluge::gui::shared_arrangement_follow().playback_started(x_scroll);
 }
 
-void arrangerExitSubModeWithoutAction() {
-	if (isUIModeActive(UI_MODE_STUTTERING)) {
-		deluge::gui::shell_host::end_knobs_stutter();
-	}
-	arranger_scene().exit_sub_mode();
-	if (isUIModeActive(UI_MODE_MIDI_LEARN)) {
-		deluge::gui::ui::sharedMidiLearn().end();
-	}
-}
-
 void arrangerRefreshRows(bool redraw) {
 	arranger_scene().refresh_rows();
 	if (redraw) {

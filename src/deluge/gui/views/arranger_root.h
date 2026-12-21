@@ -105,9 +105,6 @@ void arrangerKeepPressFromActing();
 /// @brief Playback began with the arrangement scrolled to @p x_scroll: the shared follow's start scroll, for the
 ///        playback side, which may not include the follow's header.
 void arrangerPlaybackStartedWithScroll(int32_t x_scroll);
-/// @brief Every hold ends as a release that does nothing ends it (a track's audition, an instance's hold), with the
-///        knobs' stutter and MIDI learn: a new output made under the arranger.
-void arrangerExitSubModeWithoutAction();
 /// @brief The rows read again from the arrangement's row scroll, and drawn again when @p redraw (an undo, a new
 ///        output made under the arranger).
 void arrangerRefreshRows(bool redraw);
