@@ -23,7 +23,6 @@ root_files = [
     "board_layout.hpp",
     "definitions.h",
     "definitions_cxx.hpp",
-    "mem_functions.h",
 ]
 
 # Files that leave the legacy tree as they are, which the move gate lets through (scripts/check_moves.py). Only a
@@ -117,13 +116,16 @@ may_include = [
     "board_config.h", "deluge_base_contract.h", "deluge_base_events.h", "libdeluge/abi.h", "libdeluge/audio_io.h",
     "libdeluge/system.h", "libdeluge/tier.h", "libdeluge/trace.h",
 ]
-system = ["stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
+# arm_acle.h: the fixed-point operations' DSP-extension intrinsics.
+system = ["arm_acle.h", "stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
 
 [[library]]
 name = "plugin-types"
 root = "src/plugin/types"
 prefix = "plugin/types/"
 clean = true
+# a menu number is a Q31 word times its steps
+may_include = ["base/fixed_point.cppm"]
 
 # The L0 DSP library: the kernels reach only the base, the plugin contract's types, the board's config and the SIMD
 # headers.
@@ -135,18 +137,15 @@ may_include = [
     "base/",
     "plugin/types/",
     "board_config.h",
-    # Argon, which one header names in quotes
-    "argon.hpp",
 ]
 system = [
-    "argon.hpp",
-    "argon/vectorize/first_n.hpp",
-    "argon/vectorize/for_each.hpp",
     "arm_acle.h",
     "arm_neon.h",
     "math.h",
     "xmmintrin.h",
 ]
+# Argon, which the kernels import as the named module `argon`.
+modules = ["argon"]
 
 [[library]]
 name = "plugin"
@@ -209,6 +208,8 @@ may_include = [
     "base/contract/",
     # the engine's rate, which the chain's tail converts the compressor's release with
     "base/sample_rate.h",
+    # the fixed-point types the effects' states and blocks hold
+    "base/fixed_point.cppm",
     "dsp/",
 ]
 # The slot chain hosts its effects across CLAP's ABI.
@@ -239,7 +240,7 @@ may_include = [
     "synth/voice/unison.h",
     "dsp/fixed/pitch/",
     # the fixed-point types its state holds, and the filter slots' modes its block facts name
-    "dsp/core/fixed_point.h",
+    "base/fixed_point.cppm",
     "dsp/fixed/filter/filter_modes.h",
     # the components' states, which the instrument's state is composed of
     "synth/sources/source_state.h",
@@ -367,6 +368,8 @@ may_include = [
     "base/divide.h",
     # an integer type's limits as constants
     "base/int_limits.h",
+    # a song file's fractions are Q31 words
+    "base/fixed_point.cppm",
 ]
 
 # What a control does: the MIDI dispatcher, over the MIDI library's message and the project's target types.

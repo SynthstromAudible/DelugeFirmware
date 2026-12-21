@@ -49,9 +49,9 @@ These numbers explain the cost of a streaming q31 loop:
 ## What follows for kernels
 
 1. **Fuse before anything else.** Each kernel run as its own pass over a buffer pays a load and a store of every
-   sample, and a NEON store is the dearest step. `Chain<K1, …, Kn>` (`core/chain.h`) steps the kernels one after
-   another on each sample in one pass, keeping the intermediate values in registers, so the block is loaded and stored
-   once. A gain, pan or mix stage belongs in the chain beside the kernel that produces or consumes the signal, as
+   sample, and a NEON store is the dearest step. `Chain<K1, …, Kn>` (`deluge.dsp.drivers:chain`) steps the kernels one
+   after another on each sample in one pass, keeping the intermediate values in registers, so the block is loaded and
+   stored once. A gain, pan or mix stage belongs in the chain beside the kernel that produces or consumes the signal, as
    `Amplitude` multiplies and accumulates into its output in one pass. A standalone gain pass costs about 3.4 cycles
    per sample, almost all of it memory traffic. On scalar integer kernels a removed pass saves one to four cycles per
    sample ([Chain](#chain)); fusing never turns one kernel's slow loop into a fast one.
@@ -167,12 +167,12 @@ the in-place digital chain.
 | Case | Form | n=32 | n=64 | n=128 |
 |---|---|---:|---:|---:|
 | `delay_feedback_legacy_analog` | stereo response (partial sums, both channels per tap), then a tanh loop, then a high-pass loop | 261.41 | 261.03 | 260.85 |
-| `delay_feedback_passes_analog` | `Stereo<FeedbackShaper>`, then `Stereo<Pinned<ShiftTracker<11>, REMOVE>>` | 171.96 | 166.85 | 164.41 |
-| `delay_feedback_chain_analog` | `Stereo<Chain<FeedbackShaper, Pinned<ShiftTracker<11>, REMOVE>>>` | 170.23 | 165.12 | 162.56 |
+| `delay_feedback_passes_analog` | `Stereo<FeedbackShaper>`, then `Stereo<WithMode<ShiftTracker<11>, REMOVE>>` | 171.96 | 166.85 | 164.41 |
+| `delay_feedback_chain_analog` | `Stereo<Chain<FeedbackShaper, WithMode<ShiftTracker<11>, REMOVE>>>` | 170.23 | 165.12 | 162.56 |
 | `delay_feedback_passes_digital` | the two passes, DIGITAL | 21.97 | 16.99 | 14.49 |
 | `delay_feedback_chain_digital` | the chain, DIGITAL | 18.25 | 13.38 | 10.94 |
 | `delay_feedback_chain_digital_out_of_place` | the chain, DIGITAL, from the input block into the output block | 18.63 | 13.55 | 11.02 |
-| `chain3_passes` | `Tanh<3>`, `Pinned<OnePole, LOW_PASS>`, `Pinned<ShiftTracker<11>, REMOVE>`: three `Mono` passes | 34.05 | 32.27 | 31.39 |
+| `chain3_passes` | `Tanh<3>`, `WithMode<OnePole, LOW_PASS>`, `WithMode<ShiftTracker<11>, REMOVE>`: three `Mono` passes | 34.05 | 32.27 | 31.39 |
 | `chain3_fused` | `Mono<Chain<…>>` of the same three | 31.16 | 30.60 | 30.29 |
 | `tanh3`, `one_pole_lp`, `shift_tracker` | each stage alone, `Mono` (sum) | 34.15 | 32.32 | 31.41 |
 
@@ -231,7 +231,7 @@ the in-place digital chain.
   frame's `strd`, and four spills: the frame pointer and the next one, the right input, and the left shaped sample,
   which the left high-pass output needs after the right channel's tap loop. Nothing else is stored between the two
   stages; the spills are register pressure from the tap loop's two accumulators, four pipelined loads and two
-  pointers. The digital loop keeps both memories in registers. Likewise `Stereo<Chain<OnePole, Pinned<ShiftTracker<11>,
+  pointers. The digital loop keeps both memories in registers. Likewise `Stereo<Chain<OnePole, WithMode<ShiftTracker<11>,
   REMOVE>>>` in HIGH_PASS and ALL_PASS stores the two channels' outputs separately (`str [r10, #4]`, then
   `str [r10], #8`) where LOW_PASS and a bare `Stereo<OnePole>` store one `strd`: one store more per frame, from the
   chain's register pressure (four state registers and a coefficient across both channels).
@@ -1798,8 +1798,8 @@ do not. Like for like, T1b's builds are about 334 M (plain) and 547 M (rotating)
 
 The voice's per-block ramp steps (a level's change over the block, divided by the block's length) and the time-stretch
 ratio that undoes a pitch change called the software divide: the A9 has no integer divide instruction. From upstream's
-#5256, the ramps divide by a reciprocal from a table (`dsp::divide_by_small`, `dsp/core/divide.h`, exact for every
-dividend and divisors up to 256), and the sample source keeps the last time-stretch ratio, whose 64-bit divide reruns
+#5256, the ramps divide by a reciprocal from a table (`base::divide_by_small`, `base/divide.h`, exact for every
+dividend and divisors up to 256, the FPU past them; a ramp's step is `dsp::ramp_step`), and the sample source keeps the last time-stretch ratio, whose 64-bit divide reruns
 only when the pitch changes. Measured on 2026-11-11 with the stream bench (Cordae playing, then Glitchy_2 loaded while
 it plays), three interleaved runs of each image, cycles per voice block from `STREAM-BENCH-RENDER`:
 

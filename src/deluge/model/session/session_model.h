@@ -19,6 +19,9 @@ class Instrument;
 class InstrumentClip;
 class Output;
 
+namespace deluge::edits {
+struct StepOpening;
+}
 namespace deluge::storage {
 struct AcquireResult;
 }
@@ -97,12 +100,15 @@ void scroll_grid(int32_t dx, int32_t dy);
 void complete_new_track(OutputType type, int32_t index, const storage::AcquireResult* acquired);
 /// @brief A held clip's track changed to @p type (`completeChangeOutputType`): MIDI and CV at once (null
 ///        @p acquired), a synth or kit onto the preset @p acquired holds; the knobs and the track's name follow.
-void complete_change_output_type(OutputType type, Instrument* old, const storage::AcquireResult* acquired);
+/// @param opening The step the replace or re-channel records into (edits::kTrackStep).
+void complete_change_output_type(OutputType type, Instrument* old, const storage::AcquireResult* acquired,
+                                 const edits::StepOpening& opening);
 /// @brief A held clip's track stepped @p offset presets (`completeNavigate`): MIDI and CV re-channelled at once (null
 ///        @p acquired), a synth or kit onto the preset @p acquired holds.
 /// @param held The clip the session holds, whose type blinks when a MIDI or CV track moves channel; null for none.
+/// @param opening The step the replace or re-channel records into (edits::preset_step_on).
 void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired,
-                       const ::Clip* held = nullptr);
+                       const edits::StepOpening& opening, const ::Clip* held = nullptr);
 /// @brief A clip copied onto the grid's new-track column (`completeNewTrackClone`): its new track's preset landed.
 void complete_new_track_clone(uint32_t section, Clip* source, const storage::AcquireResult* acquired);
 /// @}

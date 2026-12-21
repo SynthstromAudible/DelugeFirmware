@@ -1,13 +1,13 @@
 #pragma once
 /// @file
-/// @brief The arranger's differential rig: a song of the case's kind with an arrangement on it, the side that drives
-///        the arranger's root view through the device's own input paths, and the digests its frames are compared on.
+/// @brief The arranger's rig: a song of the case's kind with an arrangement on it, the side that drives the
+///        arranger's root view through the device's own input paths, and the digests its frames carry.
 ///
 /// The model digest reads the song, the arranger's interaction memory the playback reads, and the undo log, never a
 /// frame: each track's kind, name, arrangement mute, solo, arming and arrangement-record wish, and its instances with
 /// their clips; the arrangement-only clips; the arrangement's scroll, zoom and row scroll; the follow mode; the
 /// transport. A frame's model adds the view (which root, which UI, the animation under way), the tick squares the
-/// view last sent beside the frame, and the LEDs. The frozen oracle carries all of it.
+/// view last sent beside the frame, and the LEDs.
 
 #include "base/error.h"
 #include "board_layout.hpp"
@@ -25,10 +25,10 @@
 #include "playback/mode/playback_mode.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
-#include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
 #include "support/root_input.h"
+#include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
@@ -707,7 +707,7 @@ public:
 		if (getRootUI() == &root()) {
 			root().graphicsRoutine();
 			if (getCurrentUI() == &root()) {
-				// A slide ends at once: the oracle's frames are drawn settled.
+				// A slide ends at once, so a frame reads the settled view.
 				deluge::ui::scenes::arranger::arranger_scene().finish_slides();
 				// The graphics routine's whole-screen render, which the view's root hears of.
 				::doAnyPendingOLEDRendering();
@@ -739,16 +739,16 @@ public:
 			(void)root->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		}
 		PadLEDs::skipGreyoutFade();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
 		// The LEDs the scene declares blink on the shell, which turns the indicator on and off while it ticks: while
-		// the arranger's view is the current UI, or the rename over it, whose BACK and the renamed track's type the
-		// frozen frames hold as legacy's blinkers.
+		// the arranger's view is the current UI, or the rename over it, whose BACK and the renamed track's type
+		// blink as the arranger's blinkers do.
 		auto& stack = deluge::gui::ui::shellRuntime().shell().stack();
 		session::g_digest_shell_blinks =
 		    getCurrentUI() == &this->root()

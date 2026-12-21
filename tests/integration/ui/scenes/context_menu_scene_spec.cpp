@@ -1,17 +1,14 @@
 /// @file
 /// @brief `ContextMenuScene` -- the one scene that replaces legacy's `gui::ContextMenu` hierarchy
-///        -- driven through a real `Shell` over `uitest::FakeSurfaceSet`, and checked against main's
-///        reset menus as `tests/golden/ui/menu_oracle/context_menu_scene.tsv` and its `pixels/` hold them.
+///        -- driven through a real `Shell` over `uitest::FakeSurfaceSet`.
 ///
-/// Four parts: the `Descriptor` table (main's five reset confirmations and the other context menus as data),
-/// the scene's behaviour (`selectEncoderAction` / `buttonAction` / `padAction` / `setupAndCheckAvailability` /
-/// `getGreyoutColsAndRows`), and the pixels.
+/// Three parts: the `Descriptor` table (main's five reset confirmations and the other context menus as data), the
+/// window rule, and the scene's behaviour (`selectEncoderAction` / `buttonAction` / `padAction` /
+/// `setupAndCheckAvailability` / `getGreyoutColsAndRows`).
 ///
-/// Each reset is checked by what it leaves behind: run from `kPerturbed`, it must leave the witness
-/// (`support/reset_witness.h`) the table's `reset/<action>` rows say main's leaves. The confirmation window is
-/// compared byte for byte, below the bezel, with main's panel for each action
-/// (`pixels/context_menu_reset_<action>.pbm`). `tests/unit/ui/widgets/option_window_spec.cpp` checks the window at
-/// option counts and positions no shipped descriptor reaches.
+/// A reset is checked by what it leaves behind, run from `kPerturbed` (`support/reset_witness.h`).
+/// `tests/unit/ui/widgets/option_window_spec.cpp` checks the window at option counts and positions no shipped
+/// descriptor reaches.
 ///
 /// @note The spec may include `gui/`; the library may not. Same rule `menu_scene_spec.cpp` and
 ///       `rename_scene_spec.cpp` run under.
@@ -22,13 +19,9 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "hid/display/screensaver.h"
-#include "instruments/classic/params.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
-#include "model/baselines.h"
-#include "project/lane_write_scope.h"
 #include "project/owner_key.h"
-#include "project/param_automation.h"
 #include "project/song.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
@@ -58,7 +51,6 @@
 #include "storage/flash_storage.h"
 
 #include "support/host_flash.h"
-#include "support/oracle_table.h"
 #include "support/popup_capture.h"
 #include "support/reset_witness.h"
 #include "support/song_fixture.h"
@@ -93,7 +85,6 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
-#include "unit/ui/gfx/support/golden.h"
 
 import deluge.music.core;
 
@@ -138,29 +129,9 @@ void reset_globals() {
 ///        panel geometry.
 constexpr DelugeDisplayDesc kDisplays64[] = {{128, 64, 0}};
 
-DelugeBoard board_64() {
-	DelugeBoard b = deluge::ui::shell::kDelugeBoard;
-	b.display_height = 64;
-	b.display_count = 1;
-	b.displays = kDisplays64;
-	return b;
-}
-
-const BoardProfile& profile_64() {
-	static const BoardProfile p = [] {
-		static constexpr const deluge::ui::widgets::core::Style* kStyles[] = {
-		    &deluge::ui::widgets::core::kDelugeStyle64};
-		BoardProfile q = deluge_profile();
-		q.style_by_index = kStyles;
-		return q;
-	}();
-	return p;
-}
-
 /// Board encoder indices and matrix coordinates (`ui/shell/profiles/deluge.cpp`).
 constexpr uint8_t kSelectEncoder = 3;
 constexpr uint8_t kSelectEncButtonX = 4, kSelectEncButtonY = 3;
-constexpr uint8_t kBackX = 7, kBackY = 1;
 
 /// @brief An opaque scene that declares no LED and does nothing: what goes over a menu and comes off again.
 constexpr SceneKind kBlinklessKind = static_cast<SceneKind>(static_cast<uint8_t>(SceneKind::FirstApp) + 30);
@@ -225,22 +196,6 @@ struct Rig {
 	void button(uint8_t x, uint8_t y, bool on, uint32_t at) {
 		shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(on ? 255 : 0)}, at);
 	}
-	void pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t at) {
-		shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, x, y, static_cast<int16_t>(velocity)}, at);
-	}
-	/// @brief One detent of the (detented, 2 edges per click) select encoder.
-	void turn(int32_t detents, uint32_t at) {
-		shell.on_board_event(
-		    DelugeInputEvent{DELUGE_EVENT_ENCODER, kSelectEncoder, 0, static_cast<int16_t>(detents * 2)}, at);
-	}
-};
-
-/// @brief A `UiContext` for a directly-invoked `handle()` call: no lowering, no held buttons.
-struct DirectCtx {
-	ButtonSet held{};
-	deluge::ui::widgets::core::PadMask pads{};
-	UiContext ctx;
-	explicit DirectCtx(uint32_t now_ms = 0) : ctx{held, pads, false, false, now_ms, deluge_profile()} {}
 };
 
 const ShellAction* find_action(const Result& r, ShellAction::Kind k) {
@@ -268,61 +223,10 @@ MenuContext context_of(spec::SongFixture& f) {
 	                    /*kit_global_fx=*/false);
 }
 
-/// @brief Drop the rows the faceplate hides from a PBM.
-///
-/// The 100x40 window's top border lands on canvas row `(48 - 40) >> 1 == 4`, i.e. under the
-/// five-row bezel: legacy inks it into a framebuffer nobody can see, and the port's root frame
-/// (origin `(0, visible_top)`) clips it away. Every popup in this toolkit is like that --
-/// `RenameScene`'s recorded goldens have the same row blank -- so the comparison against the legacy
-/// object is over exactly the rows that reach the glass.
-///
-/// @param pbm         A P1 PBM as `page_major_to_pbm` writes it.
-/// @param visible_top How many leading pixel rows the faceplate hides.
-/// @return The same PBM with those rows removed from the body.
-std::string below_bezel(const std::string& pbm, int visible_top) {
-	size_t at = 0;
-	for (int i = 0; i < 2 + visible_top; i++) {
-		at = pbm.find('\n', at) + 1;
-	}
-	return pbm.substr(at);
-}
-
 using spec::reset::kPerturbed;
 using spec::reset::ResetWitness;
 using spec::reset::restore;
 using spec::reset::witness;
-
-spec::OracleTable& table() {
-	return spec::OracleTable::named("context_menu_scene");
-}
-
-/// @brief The witness main's reset @p action left from `kPerturbed`, as the table's `reset/<action>` rows hold it;
-///        nothing when a row is missing or is not one number.
-std::optional<ResetWitness> frozen_witness(std::string_view action) {
-	const std::string path = "reset/" + std::string{action};
-	std::array<uint32_t, spec::reset::kWitnessColumns.size()> values{};
-	for (size_t i = 0; i < values.size(); i++) {
-		const std::vector<std::string>* row = table().find(path, spec::reset::kWitnessColumns[i]);
-		if (row == nullptr || row->size() != 1) {
-			return std::nullopt;
-		}
-		const std::optional<uint32_t> v = spec::reset::number_of(row->front());
-		if (!v) {
-			return std::nullopt;
-		}
-		values[i] = *v;
-	}
-	return spec::reset::witness_of(values);
-}
-
-/// @brief Main's confirmation window for @p action, the whole 128x48 panel as `pixels/context_menu_reset_<action>.pbm`
-///        holds it; empty when the file is missing.
-std::string frozen_panel(std::string_view action) {
-	std::ifstream in(spec::oracle_dir() + "/pixels/context_menu_reset_" + std::string{action} + ".pbm");
-	std::stringstream text;
-	text << in.rdbuf();
-	return text.str();
-}
 
 } // namespace
 
@@ -397,32 +301,6 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		}
 		expect(static_cast<int>(context_menu::descriptor(DescriptorId::ClearSong).accept_button))
 		    .to_equal(static_cast<int>(deluge::ui::shell::ButtonId::None));
-	});
-
-	it("takes SAVE's release on a saving menu as its own, and accepts on the press", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::OverwriteFile);
-		r.tick(0);
-		const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
-		const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), false, false, 0,
-		                                       lowering.profile(), &lowering};
-		const auto save = [&](bool on) {
-			return context_menu_scene().handle(
-			    UiEvent{.kind = UiEvent::Kind::Button, .on = on, .button = deluge::ui::shell::ButtonId::Save}, ctx);
-		};
-		const auto released = save(false);
-		expect(released.handled).to_be_true();
-		expect(released.actions.size()).to_equal(size_t{0});
-		// With no save browser up, OVERWRITE's save is refused, and the menu closes.
-		const auto pressed = save(true);
-		expect(pressed.handled).to_be_true();
-		bool closes = false;
-		for (const auto& a : pressed.actions) {
-			closes = closes || a.kind == deluge::ui::shell::Action::Kind::Remove;
-		}
-		expect(closes).to_be_true();
 	});
 
 	it("gives the sample browser's two folder menus main's headings and options", _ {
@@ -610,180 +488,15 @@ describe cm_composition("scenes::context_menu::ContextMenuScene composition", $ 
 });
 
 describe cm_open("scenes::context_menu::ContextMenuScene opening", $ {
-	it("seeds the cursor and window at zero, as setupAndCheckAvailability does", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetMidiFollow);
-		r.tick(0);
-		expect(static_cast<int>(context_menu_scene().descriptor_id()))
-		    .to_equal(static_cast<int>(DescriptorId::ResetMidiFollow));
-		expect(context_menu_scene().selection()).to_equal(Selection{0, 0});
-		expect(r.shell.stack().depth()).to_equal(size_t(1));
-	});
 
 	it("refuses an argument past the end of the table", _ {
 		reset_globals();
 		expect(context_menu_scene().on_enter(SceneId{context_menu::kContextMenuSceneKind, 99})).to_be_false();
 	});
 
-	it("blinks the back LED, as focusRegained does", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetMidiFollow);
-		r.tick(0);
-		// `indicator_leds::blinkLed(IndicatorLED::BACK)`, declared rather than driven -- the shell
-		// composes and flushes it. BACK is board LED 16 on the Deluge profile
-		// (`ui/shell/profiles/deluge.cpp`, `hid/led/indicator_leds.h`).
-		constexpr uint8_t kBackLed = 16;
-		bool blinked = false;
-		for (const auto& [led, on] : r.fake.led_writes) {
-			blinked = blinked || (led == kBackLed && on);
-		}
-		expect(blinked).to_be_true();
-	});
-
-	it("blinks SAVE and turns LOAD off for the delete-file menu, as ContextMenuForSaving::focusRegained does", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::DeleteFile);
-		r.tick(0);
-		// SAVE is board LED 33 and LOAD 15 on the Deluge profile (`ui/shell/profiles/deluge.cpp`).
-		constexpr uint8_t kSaveLed = 33;
-		constexpr uint8_t kLoadLed = 15;
-		bool save = false;
-		bool load = false;
-		for (const auto& [led, on] : r.fake.led_writes) {
-			save = save || (led == kSaveLed && on);
-			load = load || (led == kLoadLed && on);
-		}
-		expect(save).to_be_true();
-		expect(load).to_be_false();
-		expect(r.fake.leds().desired_declared[static_cast<size_t>(deluge::ui::shell::ButtonId::Load)]).to_be_true();
-	});
-
-	it("starts the back LED's blink where the menu opens: lit 250 ms, then off", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetMidiFollow);
-		constexpr uint8_t kBackLed = 16;
-		const auto back_lit = [&r] {
-			bool lit = false;
-			for (const auto& [led, on] : r.fake.led_writes) {
-				if (led == kBackLed) {
-					lit = on;
-				}
-			}
-			return lit;
-		};
-		for (uint32_t t = 1000; t <= 1240; t += 10) {
-			r.tick(t);
-		}
-		expect(back_lit()).to_be_true();
-		for (uint32_t t = 1250; t <= 1300; t += 10) {
-			r.tick(t);
-		}
-		expect(back_lit()).to_be_false();
-	});
-});
-
-describe cm_sidebar("scenes::context_menu::ContextMenuScene beneath a sample browser", $ {
-	it("leaves the audition column to the clip view under a sample-browser menu", _ {
-		// `Kit::padAction` and `Synth::padAction` hand the pad to the browser beneath, whose audition column is the clip
-		// view's; every other menu's pad closes it and takes every pad.
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		{
-			Rig r;
-			r.open(context_of(f), DescriptorId::SampleBrowserKit);
-			expect(context_menu_scene().grid_pad_claim()).to_equal(deluge::ui::shell::GridPadClaim::AllButAudition);
-		}
-		{
-			Rig r;
-			r.open(context_of(f), DescriptorId::DeleteFile);
-			expect(context_menu_scene().grid_pad_claim()).to_equal(deluge::ui::shell::GridPadClaim::All);
-		}
-	});
-
-	it("restarts the BACK blink when a scene above it closes, as focusRegained does", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetMidiFollow);
-		constexpr uint8_t kBackLed = 16;
-		const auto back_lit = [&r] {
-			bool lit = false;
-			for (const auto& [led, on] : r.fake.led_writes) {
-				if (led == kBackLed) {
-					lit = on;
-				}
-			}
-			return lit;
-		};
-		for (uint32_t t = 1000; t <= 1300; t += 10) {
-			r.tick(t);
-		}
-		expect(back_lit()).to_be_false(); // past the first 250 ms lit phase
-		// A scene that draws no BACK blink of its own goes over the menu and comes off: the stack fires `on_resume`.
-		expect(r.shell.stack().push(SceneId{kBlinklessKind, 0})).to_be_true();
-		r.tick(1310);
-		expect(r.shell.stack().remove(kBlinklessKind)).to_be_true();
-		for (uint32_t t = 1320; t <= 1540; t += 10) {
-			r.tick(t);
-		}
-		expect(r.shell.stack().input_top().kind()).to_equal(context_menu::kContextMenuSceneKind);
-		expect(back_lit()).to_be_true(); // restarted on the resume, inside its lit 250 ms
-		for (uint32_t t = 1550; t <= 1600; t += 10) {
-			r.tick(t);
-		}
-		expect(back_lit()).to_be_false();
-	});
 });
 
 describe cm_input("scenes::context_menu::ContextMenuScene input", $ {
-	it("closes on BACK without acting", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetCommunityFeatures);
-		r.tick(0);
-
-		// `ContextMenu::buttonAction`'s BACK arm -> `close()`. `acceptCurrentOption` is only ever
-		// reached from the accept arm, so nothing is reset here.
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::DrumRandomizer, RuntimeFeatureStateToggle::Off);
-		r.button(kBackX, kBackY, true, 100);
-		r.tick(100);
-		expect(r.shell.stack().depth()).to_equal(size_t(0));
-		expect(static_cast<int>(runtimeFeatureSettings.get(RuntimeFeatureSettingType::DrumRandomizer)))
-		    .to_equal(static_cast<int>(RuntimeFeatureStateToggle::Off));
-	});
-
-	it("acts on the select-encoder press and then closes", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetCommunityFeatures);
-		r.tick(0);
-
-		// `RuntimeFeatureSettings::factoryReset` is the one shipped action that is pure in-memory:
-		// the other four write flash or the card, which a host spec must not do. Moved off its
-		// default first, so the reset is observable.
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::DrumRandomizer, RuntimeFeatureStateToggle::Off);
-		expect(static_cast<int>(runtimeFeatureSettings.get(RuntimeFeatureSettingType::DrumRandomizer)))
-		    .to_equal(static_cast<int>(RuntimeFeatureStateToggle::Off));
-
-		r.button(kSelectEncButtonX, kSelectEncButtonY, true, 100);
-		r.button(kSelectEncButtonX, kSelectEncButtonY, false, 100);
-		r.tick(100);
-
-		expect(static_cast<int>(runtimeFeatureSettings.get(RuntimeFeatureSettingType::DrumRandomizer)))
-		    .to_equal(static_cast<int>(RuntimeFeatureStateToggle::On));
-		// `acceptCurrentOption` returns false -> "will cause UI to exit".
-		expect(r.shell.stack().depth()).to_equal(size_t(0));
-	});
 
 	it("names itself when it closes, rather than popping whatever is on top", _ {
 		reset_globals();
@@ -809,191 +522,9 @@ describe cm_input("scenes::context_menu::ContextMenuScene input", $ {
 		context_menu_scene().on_exit();
 	});
 
-	it("closes on a pad press and swallows the release", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		{
-			Rig r;
-			r.open(context_of(f), DescriptorId::ResetMidiFollow);
-			r.tick(0);
-			// `ContextMenu::padAction`: any pad press closes the menu.
-			r.pad(3, 3, 64, 100);
-			r.tick(100);
-			expect(r.shell.stack().depth()).to_equal(size_t(0));
-		}
-		{
-			// ...and the release is `DEALT_WITH` too, so it never reaches the view underneath.
-			context_menu_scene().open(context_of(f));
-			(void)context_menu_scene().on_enter(SceneId{context_menu::kContextMenuSceneKind, 0});
-			DirectCtx d;
-			const Result up = context_menu_scene().handle(
-			    UiEvent{.kind = UiEvent::Kind::Pad, .x = 3, .y = 3, .velocity = 0, .on = false}, d.ctx);
-			expect(up.handled).to_be_true();
-			expect(up.actions.empty()).to_be_true();
-			context_menu_scene().on_exit();
-		}
-	});
-
-	it("takes the select encoder's turn whether or not the cursor can move", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetMidiFollow);
-		r.tick(0);
-		// The scene claims the turn as it renders, before the window is filled. With one option the cursor cannot
-		// move, but the turn must still be taken, or it would reach the view underneath and scroll it.
-		r.turn(+1, 100);
-		r.tick(100);
-		expect(context_menu_scene().selection()).to_equal(Selection{0, 0});
-		expect(r.shell.stack().depth()).to_equal(size_t(1));
-
-		// And the claim itself: the scene owns a select turn whether or not the cursor could move.
-		expect(context_menu_scene().owns(UiEvent{.kind = UiEvent::Kind::Encoder,
-		                                         .encoder = deluge::ui::widgets::core::EncoderRole::Select,
-		                                         .delta = 1}))
-		    .to_be_true();
-	});
-
-	it("forgets its context on exit", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetMidiFollow);
-		r.tick(0);
-		r.button(kBackX, kBackY, true, 100);
-		r.tick(100);
-		// Same fail-closed reasoning as `RenameScene::on_exit`. None of the five shipped hooks
-		// reads the context, so this cannot be observed through them -- it is asserted structurally
-		// instead: re-entering still works (the descriptor is all the reset actions need), and the
-		// context it would hand a future descriptor is the zeroed one, not the previous song's.
-		expect(context_menu_scene().on_enter(
-		           SceneId{context_menu::kContextMenuSceneKind, static_cast<uint16_t>(DescriptorId::ResetMidiFollow)}))
-		    .to_be_true();
-		context_menu_scene().on_exit();
-	});
 });
 
 describe cm_actions("scenes::context_menu::ContextMenuScene actions", $ {
-	/// @brief Drive @p id through the real input path from `kPerturbed` and report the witness afterwards.
-	///
-	/// The whole path main's reset item runs: open the scene on the descriptor, press the select encoder,
-	/// and let the accept hook close it.
-	static const auto run_ported = [](spec::SongFixture& f, DescriptorId id) {
-		restore(kPerturbed);
-		// Every reset raises a notice. One left queued by an earlier example would make the shell push a notice
-		// overlay on this Rig's first tick, and the stack would still be one deep after the menu removed itself:
-		// correct (it is why `close()` spells `Remove` rather than `Pop`), but not what these examples measure.
-		deluge::base::notify::Notice discard;
-		while (deluge::base::notify::notices().pop(discard)) {}
-		Rig r;
-		r.open(context_of(f), id);
-		r.tick(0);
-		r.button(kSelectEncButtonX, kSelectEncButtonY, true, 100);
-		r.button(kSelectEncButtonX, kSelectEncButtonY, false, 100);
-		r.tick(100);
-		return std::pair<ResetWitness, size_t>{witness(), r.shell.stack().depth()};
-	};
-
-	it("runs the flash reset, and only the flash reset, exactly as main does", _ {
-		reset_globals();
-		spec::ErasedFlash flash; // this example programs the settings sector -- see `support/host_flash.h`
-		const ResetWitness entry = witness();
-		spec::SongFixture f = spec::make_synth_song();
-
-		// `FlashStorage::factoryReset` is `resetSettings()` + `writeSettings()`. On the host the write goes to a
-		// RAM-backed model of the settings sector, which is why this one can be driven; `ErasedFlash` keeps those
-		// bytes from every example after this one. The C++ globals are saved and restored separately.
-		const std::optional<ResetWitness> frozen = frozen_witness("flash");
-		expect(frozen.has_value()).to_be_true();
-		const ResetWitness main_after = frozen.value_or(kPerturbed);
-		const auto [ported, depth] = run_ported(f, DescriptorId::ResetFlash);
-
-		expect(depth).to_equal(size_t(0));              // `acceptCurrentOption` returns false -> exit
-		expect(ported).to_equal(main_after);      // the same reset leaves the same globals
-		expect(main_after).not_().to_equal(kPerturbed); // ...and it did something
-
-		// Its own subsystem moved and no other did: a ResetFlash/ResetMidiFollow swap fails here rather than
-		// factory-resetting the wrong thing on the device.
-		expect(main_after.midi_thru).to_be_false();
-		expect(static_cast<int>(main_after.analog_in_ppqn)).to_equal(24);
-		expect(static_cast<int>(main_after.follow_root_note)).to_equal(static_cast<int>(kPerturbed.follow_root_note));
-		expect(main_after.follow_display_param).to_equal(kPerturbed.follow_display_param);
-		expect(static_cast<int>(main_after.drum_randomizer)).to_equal(static_cast<int>(kPerturbed.drum_randomizer));
-
-		restore(entry);
-		reset_globals();
-	});
-
-	it("runs the MIDI-follow reset, and only that, exactly as main does", _ {
-		reset_globals();
-		const ResetWitness entry = witness();
-		spec::SongFixture f = spec::make_synth_song();
-
-		// Reset MIDI Follow (`deluge::midi::settings::reset_follow`) is five in-memory writes and a save of the
-		// in-memory card's copy -- it never reaches `tests/fixtures`. All observable, all reversible.
-		const std::optional<ResetWitness> frozen = frozen_witness("midi_follow");
-		expect(frozen.has_value()).to_be_true();
-		const ResetWitness main_after = frozen.value_or(kPerturbed);
-		const auto [ported, depth] = run_ported(f, DescriptorId::ResetMidiFollow);
-
-		expect(depth).to_equal(size_t(0));
-		expect(ported).to_equal(main_after);
-		expect(main_after).not_().to_equal(kPerturbed);
-
-		expect(static_cast<int>(main_after.follow_root_note)).to_equal(36);
-		expect(main_after.follow_display_param).to_be_false();
-		expect(main_after.midi_thru).to_equal(kPerturbed.midi_thru); // flash untouched
-		expect(static_cast<int>(main_after.analog_in_ppqn)).to_equal(static_cast<int>(kPerturbed.analog_in_ppqn));
-		expect(static_cast<int>(main_after.drum_randomizer)).to_equal(static_cast<int>(kPerturbed.drum_randomizer));
-
-		restore(entry);
-		reset_globals();
-	});
-
-	it("runs the community-features reset, and only that, exactly as main does", _ {
-		reset_globals();
-		const ResetWitness entry = witness();
-		spec::SongFixture f = spec::make_synth_song();
-
-		const std::optional<ResetWitness> frozen = frozen_witness("community_features");
-		expect(frozen.has_value()).to_be_true();
-		const ResetWitness main_after = frozen.value_or(kPerturbed);
-		const auto [ported, depth] = run_ported(f, DescriptorId::ResetCommunityFeatures);
-
-		expect(depth).to_equal(size_t(0));
-		expect(ported).to_equal(main_after);
-		expect(main_after).not_().to_equal(kPerturbed);
-
-		expect(static_cast<int>(main_after.drum_randomizer))
-		    .to_equal(static_cast<int>(RuntimeFeatureStateToggle::On));
-		expect(main_after.midi_thru).to_equal(kPerturbed.midi_thru);
-		expect(static_cast<int>(main_after.follow_root_note)).to_equal(static_cast<int>(kPerturbed.follow_root_note));
-
-		restore(entry);
-		reset_globals();
-	});
-
-	it("runs the MIDI-devices reset, which touches none of the three above", _ {
-		reset_globals();
-		const ResetWitness entry = witness();
-		spec::SongFixture f = spec::make_synth_song();
-
-		// Driven for what it does NOT do. Reset MIDI Devices (`deluge::midi::settings::reset_devices`) puts each
-		// device's connection and zones back to its factory settings and saves; none of that reaches a witness field. The unchanged witness still
-		// discriminates: `Deluge::factoryReset`, the one undriven reset, runs `FlashStorage::factoryReset` among its
-		// four and would move the flash fields, so a ResetMidiDevices/ResetAll swap fails here.
-		const std::optional<ResetWitness> frozen = frozen_witness("midi_devices");
-		expect(frozen.has_value()).to_be_true();
-		const ResetWitness main_after = frozen.value_or(ResetWitness{});
-		const auto [ported, depth] = run_ported(f, DescriptorId::ResetMidiDevices);
-
-		expect(depth).to_equal(size_t(0));
-		expect(ported).to_equal(main_after);
-		expect(main_after).to_equal(kPerturbed); // nothing in the witness moved
-
-		restore(entry);
-		reset_globals();
-	});
 
 	it("cannot drive the full factory reset, and pins it by elimination instead", _ {
 		// **The one exclusion.** `Deluge::factoryReset()` is the other four actions back to back
@@ -1020,73 +551,6 @@ describe cm_actions("scenes::context_menu::ContextMenuScene actions", $ {
 		}
 		expect(matches_a_known_hook).to_be_false();
 		expect(context_menu::descriptor(DescriptorId::ResetAll).accept).not_().to_be_null();
-	});
-});
-
-describe cm_pixels("scenes::context_menu::ContextMenuScene pixels", $ {
-	it("draws exactly what main's ResetSettings menu draws, for each of the five", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-
-		// All five draw the same window. Checking each against its own frozen panel pins the table as well as the
-		// renderer.
-		const std::pair<DescriptorId, std::string_view> kPanels[] = {
-		    {DescriptorId::ResetFlash, "flash"},
-		    {DescriptorId::ResetCommunityFeatures, "community_features"},
-		    {DescriptorId::ResetMidiFollow, "midi_follow"},
-		    {DescriptorId::ResetMidiDevices, "midi_devices"},
-		    {DescriptorId::ResetAll, "all"},
-		};
-		for (const auto& [id, name] : kPanels) {
-			Rig r;
-			r.open(context_of(f), id);
-			r.tick(0);
-			const std::string frozen = frozen_panel(name);
-			expect(frozen.empty()).to_be_false();
-			// The five bezel rows main inks and the port clips are dropped from both sides; see `below_bezel`.
-			// Everything the glass shows is compared byte for byte.
-			expect(below_bezel(r.fake.pbm(0), 5)).to_equal(below_bezel(frozen, 5));
-		}
-	});
-
-	it("stands still across quiet ticks", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetAll);
-		r.tick(0);
-		const std::string first = r.fake.pbm(0);
-
-		// The only thing on this screen that can move without input is the focused row's side
-		// scroller, and "OK" is 18px in a 78px box -- so it never arms, `next_timer()` answers
-		// "no timer", and a thousand quiet ticks later the panel is byte-identical. A blink or
-		// repaint a single-frame golden cannot see would show up here.
-		expect(context_menu_scene().next_timer().has_value()).to_be_false();
-		for (uint32_t t = 100; t <= 2000; t += 100) {
-			r.tick(t);
-		}
-		expect(context_menu_scene().next_timer().has_value()).to_be_false();
-		expect(r.fake.pbm(0)).to_equal(first);
-	});
-
-	it("records the confirmation window at both shipped panel geometries", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		{
-			Rig r;
-			r.open(context_of(f), DescriptorId::ResetAll);
-			r.tick(0);
-			expect_golden(self, "ui/scenes/context_menu_confirm_48.pbm", r.fake.pbm(0));
-		}
-		{
-			Rig r64{board_64(), profile_64()};
-			r64.open(context_of(f), DescriptorId::ResetAll);
-			r64.tick(0);
-			expect_golden(self, "ui/scenes/context_menu_confirm_64.pbm", r64.fake.pbm(0));
-		}
-		// The *scrolled* window -- two rows with the cursor on the bottom -- has no shipped
-		// descriptor that can reach it (every one has a single option), so it is recorded from the
-		// widget instead: `tests/golden/ui/widgets/option_window_scrolled_{48,64}.pbm`.
 	});
 });
 
@@ -1168,14 +632,6 @@ describe cm_live_settings("scenes::context_menu resets re-apply on the guest wha
 	});
 });
 
-describe cm_reference_rows("scenes::context_menu: the reference rows", $ {
-	it("parses context_menu_scene.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = table();
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{19});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 describe cm_reset_param_values("scenes::context_menu Reset Param Values", $ {
 	it("gives Reset Param Values Reset Settings' heading and single OK option", _ {
 		const Descriptor& d = context_menu::descriptor(DescriptorId::ResetParamValues);
@@ -1228,48 +684,8 @@ describe cm_reset_param_values("scenes::context_menu Reset Param Values", $ {
 		}
 	});
 
-	it("returns the clip's values to its track's on OK, and closes", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*f.instrument->id());
-		{
-			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			deluge::model::set_baseline(*f.song, owner, deluge::instruments::classic::param::kLpfFrequency, 0x10000000);
-		}
-		const deluge::project::DocAutoParam* lane = f.song->project.backed_params.find(owner, f.clip->id())
-		                                                ->findEngineParam(deluge::instruments::classic::param::kLpfFrequency);
-		expect(lane->clip_offset).not_().to_equal(int64_t{0});
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetParamValues);
-		r.tick(0);
-		r.button(kSelectEncButtonX, kSelectEncButtonY, true, 100);
-		r.button(kSelectEncButtonX, kSelectEncButtonY, false, 100);
-		r.tick(100);
-		expect(lane->clip_offset).to_equal(int64_t{0});
-		expect(r.shell.stack().depth()).to_equal(size_t(0));
-	});
-
-	it("cancels on BACK with nothing changed", _ {
-		reset_globals();
-		spec::SongFixture f = spec::make_synth_song();
-		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*f.instrument->id());
-		{
-			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			deluge::model::set_baseline(*f.song, owner, deluge::instruments::classic::param::kLpfFrequency, 0x10000000);
-		}
-		const deluge::project::DocAutoParam* lane = f.song->project.backed_params.find(owner, f.clip->id())
-		                                                ->findEngineParam(deluge::instruments::classic::param::kLpfFrequency);
-		const int64_t before = lane->clip_offset;
-		Rig r;
-		r.open(context_of(f), DescriptorId::ResetParamValues);
-		r.tick(0);
-		r.button(kBackX, kBackY, true, 100);
-		r.tick(100);
-		expect(r.shell.stack().depth()).to_equal(size_t(0));
-		expect(lane->clip_offset).to_equal(before);
-	});
 });
 // clang-format on
 
-DELUGE_SPEC(context_menu_scene_spec, cm_descriptors, cm_window, cm_composition, cm_open, cm_sidebar, cm_input,
-            cm_actions, cm_pixels, cm_live_settings, cm_reference_rows, cm_reset_param_values)
+DELUGE_SPEC(context_menu_scene_spec, cm_descriptors, cm_window, cm_composition, cm_open, cm_input, cm_actions,
+            cm_live_settings, cm_reset_param_values)

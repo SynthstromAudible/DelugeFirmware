@@ -16,10 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/stereo_sample.h"         // deluge::dsp::StereoSample
 #include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
-#include <argon.hpp>
 import std.compat;
+import deluge.dsp.core;
+import argon;
 
 namespace deluge::dsp::fixed {
 

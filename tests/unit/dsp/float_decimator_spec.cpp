@@ -19,12 +19,10 @@
 // rejects above the new Nyquist as it does; the 2× average halves; each lane of a pack equals the scalar.
 
 // The spec's arithmetic and the reference's round in their written order under every twin.
-#include "dsp/core/sample.h"
 #include <algorithm>
 #include <array>
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/filter/decimator.h"
 
 #include "reference_mi_macro.h"
@@ -40,6 +38,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

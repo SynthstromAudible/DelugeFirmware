@@ -19,10 +19,10 @@
 /// @file
 /// @brief A synced LFO's arithmetic: its phase increment, its period in ticks, and the phase a resync moves it to.
 
-#include "dsp/core/fixed_point.h"
 #include "plugin/types/sync.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

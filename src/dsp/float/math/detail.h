@@ -20,10 +20,9 @@
 /// @brief Library-free coefficient math for the float kernels: plain double arithmetic in a fixed order, so every
 /// target computes the same bits (a library exp or tan may differ between libms).
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 import deluge.base.contract;
 
 namespace deluge::dsp::fp::detail {

@@ -138,7 +138,7 @@ std::optional<bridge::LaneTarget> lane_of(const ParamAddress& address) {
 /// Whether @p address is a cable its sound does not hold yet, which the view offers as an unautomated depth of zero.
 bool awaits_cable(const ParamAddress& address) {
 	return currentSong != nullptr && address.space == ParamSpace::ENGINE && classic::is_cable_depth(address.id)
-	       && plugin_of(address) == OwnerPlugin::INSTRUMENT
+	       && plugin_of(address) == project::OwnerPlugin::INSTRUMENT
 	       && bridge::sound_lane_exact(*currentSong, address).has_value();
 }
 
@@ -522,16 +522,20 @@ public:
 
 	[[nodiscard]] LaneOwner owner_of(std::optional<project::ClipAddress> clip, bool arrangement) const override {
 		if (arrangement || currentSong == nullptr) {
-			return {.owner = OwnerId::song(), .plugin = OwnerPlugin::GLOBAL_EFFECTABLE, .source = ParamSource::Song};
+			return {.owner = OwnerId::song(),
+			        .plugin = project::OwnerPlugin::GLOBAL_EFFECTABLE,
+			        .source = ParamSource::Song};
 		}
 		::Clip* const at = clip ? currentSong->clipForId(clip->clip_id) : currentSong->getCurrentClip();
 		if (at == nullptr || at->output == nullptr) {
-			return {.owner = OwnerId::song(), .plugin = OwnerPlugin::GLOBAL_EFFECTABLE, .source = ParamSource::Song};
+			return {.owner = OwnerId::song(),
+			        .plugin = project::OwnerPlugin::GLOBAL_EFFECTABLE,
+			        .source = ParamSource::Song};
 		}
 		::Output& output = *at->output;
 		if (at->type == ClipType::AUDIO) {
 			return {.owner = OwnerId::clip(at->id()),
-			        .plugin = OwnerPlugin::GLOBAL_EFFECTABLE,
+			        .plugin = project::OwnerPlugin::GLOBAL_EFFECTABLE,
 			        .source = ParamSource::AudioClip};
 		}
 		switch (output.type) {
@@ -551,7 +555,7 @@ public:
 		case OutputType::KIT: {
 			if (affect_entire(*at)) {
 				return {.owner = OwnerId::instrument(output_id),
-				        .plugin = OwnerPlugin::GLOBAL_EFFECTABLE,
+				        .plugin = project::OwnerPlugin::GLOBAL_EFFECTABLE,
 				        .clip_id = at->id(),
 				        .source = ParamSource::KitAffectEntire};
 			}
@@ -583,7 +587,7 @@ public:
 			    address.space == ParamSpace::EXPRESSION ? cc_of_expression(address.id.value) : address.id.value;
 			return {.name = cc_text(*midi, static_cast<int32_t>(cc))};
 		}
-		const OwnerPlugin plugin = plugin_of(address);
+		const project::OwnerPlugin plugin = plugin_of(address);
 		const std::optional<bridge::RuntimeParam> runtime = bridge::runtimeParamOf(plugin, address.target());
 		if (!runtime) {
 			return {};
@@ -688,7 +692,7 @@ private:
 		    sound_cell && sound != nullptr ? offered(*sound, *sound_cell) : sound_cell;
 		// An arp param, as every other, by the grid its owner's params are in: main's getLastSelectedParamShortcut
 		// searches the global grid alone for a global owner.
-		return owner.plugin == OwnerPlugin::INSTRUMENT ? offered_cell == target : global == target;
+		return owner.plugin == project::OwnerPlugin::INSTRUMENT ? offered_cell == target : global == target;
 	}
 };
 

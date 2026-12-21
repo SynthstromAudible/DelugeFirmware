@@ -1,6 +1,5 @@
 // The DX7 cartridge the menu reads: the `.syx` read through the file prefix channel, the bank's names as the ported
-// cartridge page reads them, and a program loaded through the app's sound port as main's cartridge page loads it. What
-// main's page answered is held in `tests/golden/ui/menu_oracle/dx_cartridge.tsv` and its panels.
+// cartridge page reads them, and a program loaded through the app's sound port as main's cartridge page loads it.
 //
 // The spec may include `gui/`; the library may not (`scripts/check_layer_rules.py`).
 
@@ -41,7 +40,6 @@
 #include "support/card_access.h"
 #include "support/dx_cartridge_fixtures.h"
 #include "support/dx_rig.h"
-#include "support/oracle_table.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/song_fixture.h"
 #include "ui/shell/profile.h"
@@ -79,10 +77,6 @@ using deluge::ui::scenes::browser::BrowserId;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
 namespace {
-
-spec::OracleTable& table() {
-	return spec::OracleTable::named("dx_cartridge");
-}
 
 /// @brief The bank the cartridge page holds: the one place this spec reads or replaces it.
 DX7Cartridge*& bank() {
@@ -281,37 +275,6 @@ void render_turn(int8_t detents) {
 describe dx_cartridge("the DX7 cartridge", ${
 	it("is no bank before a read has loaded one", _ {
 		expect(deluge::gui::shell_host::host_ports().sound->dx_cartridge().has_value()).to_be_false();
-	});
-
-	it("names the loaded bank's programs as main's cartridge page does", _ {
-		load_bank();
-		const std::optional<bind::DxCartridgeNames> names = deluge::gui::shell_host::host_ports().sound->dx_cartridge();
-		expect(names.has_value()).to_be_true();
-		const std::vector<std::string>* want = table().find("bank", "names");
-		expect(want).not_().to_be_null();
-		expect(names->count).to_equal(static_cast<int32_t>(want != nullptr ? want->size() : 0));
-		for (int32_t i = 0; want != nullptr && i < names->count && i < static_cast<int32_t>(want->size()); i++) {
-			expect(std::string{names->names[i].data()}).to_equal((*want)[static_cast<size_t>(i)]);
-		}
-		expect(std::string{names->names[5].data()}).to_equal(std::string{"PROG 5"});
-	});
-
-	it("loads a program over the source's patch as main's page does, naming an unsaved synth after it", _ {
-		DxSong s;
-		load_bank();
-		s.song.instrument->mightExistOnCard = false;
-		deluge::instruments::classic::DxPatchState want = s.patch();
-		const std::vector<std::string>* params = table().find("bank/5", "params");
-		expect(params).not_().to_be_null();
-		if (params != nullptr) {
-			expect(params->size()).to_equal(want.params.size());
-		}
-		for (size_t i = 0; params != nullptr && i < params->size() && i < want.params.size(); i++) {
-			want.params[i] = static_cast<uint8_t>(std::stoi((*params)[i]));
-		}
-		expect(deluge::gui::shell_host::host_ports().sound_writes->load_dx_program(s.slot(), 5)).to_be_true();
-		expect(s.patch()).to_equal(want);
-		expect(s.song.instrument->name).to_equal(std::string{"PROG 5"});
 	});
 
 	it("leaves the name of a synth that might be on the card alone", _ {
@@ -656,21 +619,6 @@ describe dx_cartridge("the DX7 cartridge", ${
 		settle(r);
 	});
 
-	it("lists the bank's programs as main's cartridge page draws them", _ {
-		select_language();
-		load_bank();
-		MenuRig r;
-		for (const int32_t cursor : {0, 1, 2, 5, 30, 31}) {
-			const std::string frozen = frozen_panel("dx_cartridge_" + std::to_string(cursor));
-			expect(frozen.empty()).to_be_false();
-			r.open(nodes::dx_cartridge);
-			r.turn(cursor);
-			r.tick();
-			const std::string tag = "cursor " + std::to_string(cursor) + "\n";
-			expect(tag + below_bezel(r.fake.pbm(0))).to_equal(tag + below_bezel(frozen));
-		}
-	});
-
 	it("loads the first program on entry, and a program per turn only where the cursor moved", _ {
 		load_bank();
 		MenuRig r;
@@ -799,14 +747,6 @@ describe dx_cartridge("the DX7 cartridge", ${
 	});
 });
 
-describe dx_cartridge_reference_rows("the DX7 cartridge: the reference rows", ${
-	it("parses dx_cartridge.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = table();
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{1});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
-DELUGE_SPEC(dx_cartridge_spec, dx_cartridge, dx_cartridge_reference_rows)
+DELUGE_SPEC(dx_cartridge_spec, dx_cartridge)

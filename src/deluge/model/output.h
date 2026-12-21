@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
@@ -34,6 +33,7 @@
 #include "util/container/ordered_pos_vector.h"
 import std.compat;
 import deluge.midi.device;
+import deluge.dsp.core;
 
 class InstrumentClip;
 class Song;
@@ -41,9 +41,6 @@ class Clip;
 class ParamManagerForTimeline;
 class Kit;
 class Sound;
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 class TimelineCounter;
 class ModelStack;
@@ -182,9 +179,6 @@ public:
 	/// The Track Link flag a song file or a replaced instrument gave this output before it had a record, until
 	/// Song::adoptOutput puts it there: the record alone holds the flag after that.
 	bool trackLinkPending{false};
-	/// @brief Take @p replaced's Track Link, leaving it off there: the flag is the track's, and this output now plays
-	///        the track (Song::replaceInstrument, replaceOutputLowLevel).
-	void takeTrackLink(Output& replaced);
 
 	/// @name "Record-authoritative identity"
 	/// The 6 base Output identity scalars (name/colour/modKnobMode/mutedInArrangementMode/

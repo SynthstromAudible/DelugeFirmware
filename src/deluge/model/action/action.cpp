@@ -156,9 +156,9 @@ Error Action::revert_refusal(Song& song) const {
 		// Judged in the order revert() takes them, each lane as the records before leave it
 		deluge::edits::LaneStates lane_states;
 		deluge::edits::RecordStates record_states;
-		for (const bool pass : {true, false}) {
+		for (const uint8_t pass : {0, 1, 2}) {
 			for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-				if (c->reverts_first() != pass) {
+				if (c->revert_pass() != pass) {
 					continue;
 				}
 				if (const Error error = c->revert_refusal(song, &step_end, &lane_states, &record_states);
@@ -177,20 +177,21 @@ Error Action::revert_refusal(Song& song) const {
 Error Action::revert(TimeType time, ModelStack* modelStack) {
 	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
 	Error error = Error::NONE;
-	// Records freeing what others need (a route's slot) go first, the rest after, each pass in the list's order. Which
-	// pass a record is in is read before any reverts: a reverted record holds its way back, which may not free.
-	bool two_passes = false;
+	// Records freeing what others need (a route's slot) go first, records reading what the step's versions put back go
+	// last, the rest between, each pass in the list's order. Which pass a record is in is read before any reverts: a
+	// reverted record holds its way back, which may not free.
+	std::array<bool, 3> passes{};
 	for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-		c->reverts_in_first_pass = c->reverts_first();
-		two_passes = two_passes || c->reverts_in_first_pass;
+		c->reverts_in_pass = c->revert_pass();
+		passes[c->reverts_in_pass] = true;
 	}
-	for (const bool pass : {true, false}) {
-		if (pass && !two_passes) {
+	for (const uint8_t pass : {0, 1, 2}) {
+		if (!passes[pass]) {
 			continue;
 		}
 		for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
 			// After an error it is too late to stop: call no more reverts
-			if (error == Error::NONE && (!two_passes || c->reverts_in_first_pass == pass)) {
+			if (error == Error::NONE && c->reverts_in_pass == pass) {
 				error = c->revert(time, modelStack);
 			}
 		}

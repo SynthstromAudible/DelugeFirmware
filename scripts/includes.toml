@@ -54,7 +54,7 @@ pattern = "tests/unit/dsp/arm/*"
 reason = "built only in the ARM unit tree"
 
 [[exclude]]
-pattern = "tests/unit/dsp/core/*"
+pattern = "tests/unit/base/fixed_point/*"
 reason = "built only in the ARM unit tree (the A9 instruction specs and probes)"
 
 [[exclude]]

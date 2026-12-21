@@ -1,10 +1,10 @@
 #pragma once
 /// @file
-/// @brief The performance view's differential rig: a song with the view over it, legacy's side of the differential
-///        driver, and the model digest both sides are compared on.
+/// @brief The performance view's rig: a song with the view over it, the sides that drive the scene on its own shell
+///        and through its root view, and the model digest their frames carry.
 ///
 /// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
-/// and the undo log's depth, never through either side, so it stays valid when the legacy view is gone.
+/// and the undo log's depth, never through either side.
 
 #include "board_config.h"
 #include "board_layout.hpp"
@@ -18,10 +18,10 @@
 #include "project/param_address.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
-#include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/scene_steps.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 
@@ -136,8 +136,8 @@ inline std::optional<int32_t> song_knob_pos(deluge::plugin::ParamId id) {
 	return deluge::modulation::params::knob_pos_for(param->kind, param->param_id, value);
 }
 
-/// @brief How many steps the undo log holds. (Legacy's frozen frames left out the steps holding only its column-press
-///        records, which the scene never makes.)
+/// @brief How many steps the undo log holds. (Steps holding only legacy's column-press records are not counted; the
+///        scene never makes them.)
 inline int32_t undo_steps() {
 	int32_t n = 0;
 	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
@@ -434,8 +434,8 @@ public:
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)getRootUI()->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
 		(void)getRootUI()->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};
@@ -575,8 +575,8 @@ public:
 		diff::Frame out;
 		out.oled = fake_.pbm(0);
 		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}

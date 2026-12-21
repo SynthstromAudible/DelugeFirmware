@@ -16,19 +16,13 @@
  */
 
 // Pack<T, N>: every operation is its scalar counterpart applied lane by lane: Pack's own on raw int32_t lanes,
-// and fixed_point_lanes.h's Q31 arithmetic on Pack<Q<31>, N> against the raw Q31 functions. Each is pinned against
+// and deluge.dsp.core:lanes's Q31 arithmetic on Pack<Q<31>, N> against the raw Q31 functions. Each is pinned against
 // that counterpart at N = 1, 2, 3, 4 and 8, over every pairing (and, for the accumulate, every triple) of Q31's
 // extremes, with each lane given a different pairing, and over full-scale seeded noise. The extremes include the pairs
 // whose sum or difference leaves Q31, and the products at INT32_MIN. Then one generic expression each of OnePole's
 // step and ShiftTracker's step, written once over V, compiles for Q<31> and for the pack, and AntialiasedTanh's clamp
 // does for a raw word and for the pack of them, each lane given the scalar result.
 
-#include "dsp/core/pack.h"
-
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_lanes.h"
-#include "dsp/core/frame.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 #include "dsp/fixed/noise/noise.h"
@@ -45,6 +39,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

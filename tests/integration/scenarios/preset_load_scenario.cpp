@@ -67,6 +67,7 @@
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
 #include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
@@ -478,6 +479,8 @@ void startWait(const char* what, int32_t budgetTicks) {
 SoundInstrument* g_synth = nullptr;
 Clip* g_synthClip = nullptr;
 Clip* g_kitClip = nullptr;
+/// The clip AQ-NEW's new-track gesture makes, which AQ-CHANGE, AQ-NAVIGATE, AQ-SUPERSEDE and AQ-CLONE act on.
+Clip* g_aqClip = nullptr;
 int32_t g_outputsBefore = 0;
 /// The kit row leg's NoteRow index, recorded when it opens: loading into a row replaces that row's drum, which the kit
 /// then keeps at the end of its list rather than first.
@@ -1201,6 +1204,29 @@ void checkRevert() {
 	}
 }
 
+/// @brief Keeps each clip the legs follow current: a replace with a kit on either side swaps a track's clips for
+/// copies,
+///        each in its original's place in the session list (P5-5 2b-ii-b), so a followed clip no longer listed is
+///        followed to the clip now in its place, where it was last seen.
+void followSwappedClips() {
+	static std::array<int32_t, 3> places{-1, -1, -1};
+	const ClipArray& list = currentSong->live.clips.session_clips;
+	std::array<Clip**, 3> followed{&g_kitClip, &g_synthClip, &g_aqClip};
+	for (std::size_t i = 0; i < followed.size(); ++i) {
+		Clip*& clip = *followed[i];
+		if (clip == nullptr) {
+			places[i] = -1;
+			continue;
+		}
+		if (currentSong->clipForId(clip->id()) != nullptr) {
+			places[i] = list.getIndexForClip(clip);
+		}
+		else if (places[i] >= 0 && static_cast<std::size_t>(places[i]) < list.size()) {
+			clip = list[places[i]];
+		}
+	}
+}
+
 /// MD-BROWSER: the definition the browser loaded, and who staged it.
 void checkMidiDefinition() {
 	auto* output = g_synthClip->output;
@@ -1218,6 +1244,7 @@ void checkMidiDefinition() {
 }
 
 void checkLeg() {
+	followSwappedClips();
 	// What loading made of each sound is what its record and slot say.
 	g_report.count(deluge::harness::expectSongCoherent(*currentSong, "preset", {.parked = true}));
 	if (g_leg == Leg::MidiDef) {
@@ -1479,8 +1506,6 @@ int32_t g_navRequestsBefore = 0;
 /// What AQ-CHANGE-TIER reads around AQ-CHANGE's KIT press.
 int32_t g_changeRunBefore = 0;
 int32_t g_changeRequestsBefore = 0;
-/// The clip AQ-NEW's new-track gesture makes, which AQ-CHANGE, AQ-NAVIGATE, AQ-SUPERSEDE and AQ-CLONE act on.
-Clip* g_aqClip = nullptr;
 /// What AQ-SLOT-STALL's clip held before the gesture.
 Output* g_slotStallOutputBefore = nullptr;
 /// The session's clips, the clip's instrument name, the acquisition runs, supersessions, give-ups and orphaned param
@@ -2204,6 +2229,7 @@ bool synthBoundTo(Output* output, const char* sample) {
 
 /// Check the gesture's outcome, once its acquisition has ended.
 void checkAcquireAct() {
+	followSwappedClips();
 	const std::vector<Clip*> added = clipsAdded();
 	const int32_t runs = deluge::storage::load::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore;
 	Output* output = (g_aqClip != nullptr) ? g_aqClip->output : nullptr;
@@ -3034,6 +3060,7 @@ void nextLeg() {
 }
 
 void runTick() {
+	followSwappedClips();
 	if (g_leg == Leg::Done) {
 		// PL-LISTING-TIER: each leg's browser, from its open to its first folder landed, made no card call on the
 		// interaction tier: the folder was listed through the directory channel.

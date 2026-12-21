@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/pack.h"
+import deluge.dsp.core;
 
 /// @file
 /// @brief The phase step the float oscillators share.

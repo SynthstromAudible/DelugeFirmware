@@ -19,7 +19,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
-#include "mem_functions.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"

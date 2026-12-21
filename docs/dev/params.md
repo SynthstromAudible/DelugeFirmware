@@ -24,7 +24,7 @@ The host names a param without its owner as a `project::ParamTarget{ParamSpace s
 the owner's plugin table, a sound's cable depth being the instrument's depth id (`instruments/classic/cables.h`); a
 MIDI_CC id is the CC number, an EXPRESSION id the MPE dimension. Ids are per plugin (116 is portamento in the
 instrument's table and mod FX rate in the global effectable's), so a target is read only together with its owner's
-`bridge::OwnerPlugin`, which the code reading it knows from its owner (a sound is the instrument; a global effectable,
+`project::OwnerPlugin`, which the code reading it knows from its owner (a sound is the instrument; a global effectable,
 the song, a kit's affect-entire or an audio clip, is the global effectable).
 
 `bridge::runtimeParamOf(owner, target)` and `bridge::targetOf(owner, kind, index)` (`model/project_bridge/param_ids.h`)

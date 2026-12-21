@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief The DX7 cartridge the specs and the menu oracle freezer read: a 32-program bank built in memory.
+/// @brief The DX7 cartridge the specs read: a 32-program bank built in memory.
 
 #include "storage/DX7Cartridge.h"
 

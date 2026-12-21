@@ -649,7 +649,7 @@ expect_golden(self, tall ? "ui/menu/a.pbm"
 uitest::expect_script_goldens(self, "../../x", reg, Services{});
 load(wavetable_fixture::golden_root() / "render" / record.file);
 load(wavetable_fixture::golden_root() / "ui/../x");
-return std::string{GOLDEN_ROOT} + "/ui/menu_oracle";
+return std::string{GOLDEN_ROOT} + "/ui/menu";
 log("../elsewhere");
 """
         self.assertEqual(

@@ -1,8 +1,7 @@
 /// @file
 /// @brief `TrackEdits`' track-addressed members over the running app, on a song of four tracks: a type change, a
 ///        preset step, a conversion to audio, a move, a deletion and a new track, each leaving the literals below,
-///        which the base's arranger's own gestures (before its arms called the host) left too; the gestures on the
-///        arranger are pinned by its frozen frames (`arranger_differential_spec`). On
+///        which the base's arranger's own gestures (before its arms called the host) left too. On
 ///        `tests/fixtures/card-preset-load.card`.
 
 #include "board_layout.hpp"
@@ -21,12 +20,16 @@
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/track_edits.h"
+#include "model/instrument/instrument.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "processing/audio_output.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "storage/load/instrument_load.h"
@@ -43,6 +46,7 @@
 #include "support/preset_card.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
+#include "support/track_digests.h"
 
 #include <cstdint>
 #include <expected>
@@ -206,14 +210,19 @@ constexpr int kDone = -1;
 
 // clang-format off
 describe arranger_track_edits("scenes/arranger TrackEdits' track members over the running app", $ {
-	it("refuses a kit with a note becoming a synth, as the arranger does, and changes an empty synth to MIDI", _ {
+	it("refuses a kit with a note becoming a synth, as the arranger does, and changes an empty synth to MIDI as an undo "
+	   "step, the older step kept", _ {
 		FourTracks song;
 		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		expect(with_an_undo_step(song)).to_equal(1);
 		expect(refusal_of(tracks.change_track_type(song.track(2), TrackKind::SYNTH)))
 		    .to_equal(static_cast<int>(EditRefusal::NotEmpty));
 		expect(song.order()).to_equal(std::string{kFour});
 		expect(refusal_of(tracks.change_track_type(song.track(3), TrackKind::MIDI_OUT))).to_equal(kDone);
 		expect(song.order()).to_equal(std::string{kSynthToMidi});
+		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT, ActionType::CLIP_INSTANCE_EDIT});
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(song.order()).to_equal(std::string{kFour});
 	});
 
 	it("refuses an audio track's type change, and a type change to audio", _ {
@@ -243,6 +252,63 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(song.f.song->persistentView.arrangementYScroll).to_equal(0);
 		expect(refusal_of(tracks.convert_track_to_audio(song.track(3))))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
+	});
+
+	it("an arranger convert to audio of an empty synth with one clip is one step; undo gives the synth, its clip, its place and its state", _ {
+		FourTracks song;
+		Output* const synth = song.at(3);
+		Clip* const clip = song.f.clip;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			synth->setColour(40);
+			synth->mutedInArrangementMode = true;
+			synth->seedDocOutputIdentity(); // the mute is the record's
+		}
+		const uint32_t id = synth->id().value_or(0);
+		const std::string state = spec::track_state_digest(*song.f.song, id);
+		const int32_t index = song.f.song->live.clips.session_clips.getIndexForClip(clip);
+		expect(refusal_of(deluge::gui::shell_host::track_edits().convert_track_to_audio(song.track(3)))).to_equal(kDone);
+		expect(song.order()).to_equal(std::string{kConverted});
+		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT});
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(song.order()).to_equal(std::string{kFour});
+		expect(song.at(3)).to_equal(synth);
+		expect(clip->output).to_equal(synth);
+		expect(song.f.song->live.clips.session_clips.getIndexForClip(clip)).to_equal(index);
+		expect(spec::track_state_digest(*song.f.song, id)).to_equal(state);
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(song.order()).to_equal(std::string{kConverted});
+	});
+
+	it("a convert of a track an audio track records from: undo gives the recording source back", _ {
+		FourTracks song;
+		Output* const synth = song.at(3); // the empty synth, with its one clip
+		AudioOutput* const sampler = song.f.song->createNewAudioOutput(nullptr, false);
+		expect(sampler).not_().to_be_null();
+		if (sampler == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*song.f.song, song.f.song->project};
+		deluge::edits::CreateTrack create{deluge::edits::park_new_output(*song.f.song, *sampler), 4};
+		expect(deluge::edits::apply(ctx, create, nullptr)).to_equal(Error::NONE);
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load}; // the song as given
+			sampler->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
+			sampler->setOutputRecordingFrom(synth);
+		}
+		expect(sampler->getOutputRecordingFrom()).to_equal(synth);
+		actionLogger.deleteAllLogs();
+		expect(refusal_of(deluge::gui::shell_host::track_edits().convert_track_to_audio(song.track(3)))).to_equal(kDone);
+		Output* const converted = song.at(3);
+		expect(converted->type).to_equal(OutputType::AUDIO);
+		expect(sampler->getOutputRecordingFrom()).to_equal(converted);
+		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT});
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(song.at(3)).to_equal(synth);
+		expect(sampler->getOutputRecordingFrom()).to_equal(synth);
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(sampler->getOutputRecordingFrom()).to_equal(song.at(3));
+		expect(song.at(3)->type).to_equal(OutputType::AUDIO);
 	});
 
 	it("keeps the row scroll and every track's row when a track in the lower half of the rows converts to audio", _ {

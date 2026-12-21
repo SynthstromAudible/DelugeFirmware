@@ -19,15 +19,11 @@
 // a low-pass gate; LpgStrike a struck vactrol into the gate; each finishes when it should and stays finite on wild
 // blocks; MI's vactrol rates.
 
-#include "dsp/core/flush_to_zero.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/envelope/vactrol.h"
 #include "dsp/float/filter/low_pass_gate.h"
 #include "dsp/float/filter/svf.h"
+#include "dsp/float/flush_to_zero.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
 
@@ -47,6 +43,9 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

@@ -138,7 +138,7 @@ target_link_libraries(deluge_app PUBLIC
     eyalroz_printf
     deluge_dsp # the clean L0 library primitives migrate into (synth untangling Phase 1)
     deluge_synth # the synth library: sources and the modulation core
-    argon
+    argon_module # Argon, imported as the module argon
     etl::etl
     deluge_base
     deluge_midi

@@ -90,6 +90,7 @@
 #include "model/edits/shift_clip.h"
 #include "model/edits/shift_note_row.h"
 #include "model/edits/square.h"
+#include "model/edits/track_edits.h"
 #include "model/fx/chain_params.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/song_stutter.h"
@@ -133,7 +134,6 @@
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -168,6 +168,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "project/param_node.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "scenarios/drivers/tree_load.h"
@@ -505,7 +506,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 
 	// Load via the record-first Value tree: parse the whole XML to a Value, then
 	// replay it to readFromFile through ValueTreeDeserializer -- bit-identical to the streaming load.
-	std::optional<deluge::storage::Value> tree =
+	std::optional<deluge::serialization::Value> tree =
 	    parseDocument(std::string_view(reinterpret_cast<const char*>(xml), static_cast<size_t>(xmlLen)), format);
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
@@ -529,7 +530,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 struct Snapshot {
 	int32_t currentValue;
 	int32_t base;
-	std::vector<ParamNode> nodes;
+	std::vector<deluge::project::ParamNode> nodes;
 };
 Snapshot snapshotOf(ModelStackWithAutoParam* msap) {
 	Snapshot s;
@@ -830,7 +831,7 @@ void laneOpsMatchMembersTarget(Song* song) {
 		// Each edit as the member, its nodes taken, the lane put back, then as the free function
 		const auto both = [&](const char* what, auto&& member, auto&& free) {
 			member();
-			const std::vector<ParamNode> byMember = deluge::test::resolved_nodes(*stack->doc());
+			const std::vector<deluge::project::ParamNode> byMember = deluge::test::resolved_nodes(*stack->doc());
 			const int32_t baseByMember = base_of(*stack);
 			restore();
 			free();
@@ -1556,6 +1557,48 @@ void ccRecordsInTreeTarget(Song* song) {
 		checked++;
 	}
 	std::fprintf(io.out, "# target cc-records-in-tree n=%d\n", checked);
+}
+
+/// A MIDI clip's play position set on the render, as a song swapped in at a launch event sets its clips': the
+/// automated CCs a load left unsent go out, read from the lanes published to the render, none read in the model.
+void ccStartOnRenderTarget(Song* song) {
+	InstrumentClip* clip = nullptr;
+	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
+		Clip* candidate = song->live.clips.session_clips[c];
+		if (candidate->type == ClipType::INSTRUMENT && candidate->output != nullptr
+		    && candidate->output->type == OutputType::MIDI_OUT && candidate->isActiveOnOutput()
+		    && candidate->paramManager.getMIDIParamCollection()->params.size() != 0) {
+			clip = static_cast<InstrumentClip*>(candidate);
+		}
+	}
+	if (clip == nullptr) {
+		return;
+	}
+	std::fprintf(io.out, "# target cc-start-on-render\n");
+	MIDIParamCollection& ccs = *clip->paramManager.getMIDIParamCollection();
+	deluge::project::DocAutoParam& lane = *ccs.docForParam(0);
+	const bool wasAutomated = !lane.nodes().empty();
+	if (!wasAutomated) {
+		(void)lane.write_nodes().insertSorted(0);
+	}
+	check(deluge::modulation::publishParamManager(clip->paramManager), "cc-start-on-render: the lane is published");
+	ccs.noteLaneRead();
+	const uint32_t modelReads = deluge::modulation::renderModelReads;
+	{
+		AudioExcludedSection section;
+		const deluge::memory::RenderBlock render;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+		ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
+		    memory, song, deluge::model::owner_of(*clip->output), clip, &clip->paramManager);
+		ccs.setPlayPos(0, owner->addParamCollection(&ccs, clip->paramManager.getMIDIParamCollectionSummary()), false);
+	}
+	check(deluge::modulation::renderModelReads == modelReads,
+	      "cc-start-on-render: the render reads no CC lane in the model");
+	check(!ccs.sendsEveryValueAtNextStart(), "cc-start-on-render: the automated CCs are sent");
+	if (!wasAutomated) {
+		ccs.docForParam(0)->write_nodes().clear();
+	}
+	(void)deluge::modulation::publishParamManager(clip->paramManager);
 }
 
 /// A CC made by a write is recorded in the write's Action: one undo takes back the write and the CC, one redo brings
@@ -10277,7 +10320,7 @@ void newShapesTarget(Song* song) {
 			continue;
 		}
 		auto* cv = static_cast<Instrument*>(output);
-		Instrument* made = song->changeOutputType(cv, OutputType::CV);
+		Instrument* made = song->changeOutputType(cv, OutputType::CV, deluge::edits::kTrackStep);
 		if (made == nullptr) {
 			std::fprintf(io.out, "# no-cv-instrument\n");
 			break;
@@ -11299,7 +11342,7 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		const auto doc = [&] { return bridge::doc_of(*bridge::lane_at(*song, volume)); };
 		const int32_t base = base_value(0, *doc());
 		const auto nodes = [&] { return deluge::test::resolved_nodes(*doc()); };
-		const std::vector<ParamNode> nodesBefore = nodes();
+		const std::vector<deluge::project::ParamNode> nodesBefore = nodes();
 
 		// A value edit
 		deluge::edits::SetParamValue value{volume, base ^ 0x10000000};
@@ -11318,7 +11361,7 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		check(deluge::edits::apply(ctx, region) == Error::NONE, "param-undo-by-lane: the region edit applies");
 		actionLogger.closeAction(actionLogger.firstAction[BEFORE] != nullptr ? actionLogger.firstAction[BEFORE]->type
 		                                                                     : ActionType::NOTE_EDIT);
-		const std::vector<ParamNode> nodesEdited = nodes();
+		const std::vector<deluge::project::ParamNode> nodesEdited = nodes();
 		revert_checked(BEFORE, false, false);
 		check(std::ranges::equal(nodes(), nodesBefore) && base_value(0, *doc()) == base,
 		      "param-undo-by-lane: a region edit undoes");
@@ -11802,6 +11845,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	sectionTarget(song);
 	cableTarget(song);
 	ccTarget(song);
+	ccStartOnRenderTarget(song);
 	knobMoveTarget(song);
 	undoAcrossClipDeleteTarget(song);
 	recordExpressionTarget(song);

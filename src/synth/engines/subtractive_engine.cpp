@@ -15,14 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/engines/subtractive_engine.h"
-#include "dsp/core/divide.h"
-#include "dsp/core/fixed_point.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/source_levels.h"
 #include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 
@@ -105,10 +104,8 @@ SubtractiveEngine::Pass SubtractiveEngine::begin(const EngineBlock& block,
 	}
 	Pass pass{.amplitudes = levels.amplitudes_last_time};
 	for (int32_t s = 0; s < kNumSources; s++) {
-		// Raw: the increment is an integer division of the levels' difference
-		pass.amplitude_increments[s] = dsp::Q<31>::from_raw(dsp::divide_by_small(
-		    static_cast<int32_t>(source_amplitudes[s].raw() - levels.amplitudes_last_time[s].raw()),
-		    block.num_samples));
+		pass.amplitude_increments[s] =
+		    dsp::ramp_step(levels.amplitudes_last_time[s], source_amplitudes[s], block.num_samples);
 	}
 
 	pass.wave_index_increments = wave_index_increments(block);

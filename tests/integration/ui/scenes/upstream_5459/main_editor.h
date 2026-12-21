@@ -39,7 +39,7 @@
 #include <string>
 #include <variant>
 
-#include "support/automation_ledger.h"
+#include "support/automation_steps.h"
 
 namespace deluge::ui::test::upstream_5459 {
 
@@ -51,8 +51,8 @@ namespace sa = deluge::ui::scenes::automation;
 namespace mp = deluge::modulation::params;
 namespace ip = deluge::instruments::classic::param;
 using am::RootRun;
-using automation_ledger::K;
-using automation_ledger::Steps;
+using automation_steps::K;
+using automation_steps::Steps;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 

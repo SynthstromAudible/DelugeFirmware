@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/envelope/block_envelope.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/osc/u32_pack.h"
@@ -40,6 +39,7 @@
 
 import std.compat;
 #include <clap/host.h>
+import deluge.dsp.vector;
 
 /// @file
 /// @brief A generation of the float instrument: a state with what it holds (its layers' pools and leases), built on

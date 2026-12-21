@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/sine.h"
 #include "dsp/float/physical/modal_resonator.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 import deluge.base.contract;
 
 /// @file

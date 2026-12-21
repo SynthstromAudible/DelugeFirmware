@@ -17,17 +17,14 @@
 
 #pragma once
 
-#include "dsp/core/chain.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief Delay: the delay as one fused frame kernel that reads the tape, runs the feedback, mixes and writes the tape.
@@ -35,7 +32,7 @@ namespace deluge::dsp::fixed {
 
 /// @brief The delay's feedback stages, Q31: shaped by the amount and saturated (@ref FeedbackShaper), then
 /// high-passed by a one-pole low-pass at a 1/2048 step taken out of it, so repeats don't build up sub-bass.
-using DelayFeedbackChain = Chain<FeedbackShaper, Pinned<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>>;
+using DelayFeedbackChain = Chain<FeedbackShaper, WithMode<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>>;
 
 /// @brief The delay over tapes it is handed, as a processor kernel of stereo frames: each frame reads the primary tape,
 /// runs the feedback, mixes and writes both tapes before the next frame is read. Rendered in place as
@@ -376,7 +373,7 @@ struct Delay {
 };
 
 static_assert(processor_kernel<Delay>);
-static_assert(dsp::detail::state_in_place_v<Delay>);
+static_assert(dsp::state_in_place_v<Delay>);
 static_assert(!std::is_polymorphic_v<Delay>);
 
 } // namespace deluge::dsp::fixed

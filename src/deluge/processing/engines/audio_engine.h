@@ -33,11 +33,9 @@
 #include "util/containers.h"
 import std.compat;
 #include <clap/plugin.h>
+import deluge.dsp.core;
 
 class Song;
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 class Instrument;
 class Sound;

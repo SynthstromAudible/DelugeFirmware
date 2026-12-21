@@ -28,7 +28,6 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
-#include "dsp/core/fixed_point.h"
 #include "effects/chain_core.h"
 #include "extern.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -57,8 +56,6 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_base_alloc.h"
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
 #include "effects/delay.h"
 #include "effects/granular.h"
 #include "effects/mod_fx.h"
@@ -107,7 +104,6 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
@@ -153,6 +149,7 @@
 #include <unistd.h>
 #include <utility>
 #include <vector>
+import deluge.dsp.core;
 
 extern void setUIForLoadedSong(Song* song);
 
@@ -1225,8 +1222,9 @@ void editLeg() {
 		// nodes there and placing a node either side so the automation around it is kept.
 		g_step = "paste";
 		const int32_t loop = g_clip->loopLength();
-		std::array<ParamNode, 2> nodes{ParamNode{.pos = 0, .value = 0x30000000, .interpolated = false},
-		                               ParamNode{.pos = loop / 8, .value = -0x30000000, .interpolated = true}};
+		std::array<deluge::project::ParamNode, 2> nodes{
+		    deluge::project::ParamNode{.pos = 0, .value = 0x30000000, .interpolated = false},
+		    deluge::project::ParamNode{.pos = loop / 8, .value = -0x30000000, .interpolated = true}};
 		CopiedParamAutomation copied;
 		copied.width = loop / 4;
 		copied.nodes = nodes.data();

@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::Drift: per-voice slow noise at block rate, for wandering a voice's cutoff and pitch.

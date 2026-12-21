@@ -17,7 +17,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "effects/words.h"
 #include "instruments/classic/source_constants.h"
@@ -55,7 +54,6 @@
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "plugin/types/setting.h"
 #include "project/controller_mapping.h"
@@ -67,6 +65,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h" // setNodeAtPos
 #include "project/param_layers.h"
+#include "project/param_node.h"
 #include "project/shared.h"
 #include "project/song.h" // deluge::project::Song::resolveParam (equivalence spec)
 #include "project/topology/ids.h"
@@ -124,11 +123,11 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
+#include "serialization/parse_xml.h"
 #include "serialization/tree.h"
 #include "storage/document_format.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multisample_range.h"
-#include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "storage/value_serializer.h"
@@ -140,6 +139,7 @@
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "util/misc.h"
+import deluge.dsp.core;
 
 using deluge::effects::LpfMode;
 
@@ -429,7 +429,7 @@ void testPasteParamAutomation(deluge::edits::Context& ctx) {
 	ModelStackWithAutoParam* ms = clipStack(buf, ctx.song, kParam);
 
 	// Clipboard: two nodes on their own timeline; the first MUST be at pos 0.
-	ParamNode copiedNodes[2];
+	deluge::project::ParamNode copiedNodes[2];
 	copiedNodes[0].pos = 0;
 	copiedNodes[0].value = 500000000;
 	copiedNodes[0].interpolated = false;
@@ -1390,7 +1390,7 @@ Song* readFixtureSong(const char* path) {
 		}
 		std::fclose(f);
 	}
-	std::optional<deluge::serialization::Value> tree = deluge::storage::parse_xml(text);
+	std::optional<deluge::serialization::Value> tree = deluge::serialization::parse_xml(text);
 	check(tree.has_value(), "read ids: the document parses");
 	if (!tree) {
 		return nullptr;

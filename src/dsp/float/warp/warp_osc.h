@@ -16,10 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
-#include "dsp/core/supersaw_tuning.h"
+#include "dsp/fixed/osc/supersaw_tuning.h"
 #include "dsp/float/filter/allpass_halfband.h"
 #include "dsp/float/math/blep.h"
 #include "dsp/float/math/param_ramp.h"
@@ -35,6 +32,9 @@
 #include "dsp/float/wavetable/table.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 import deluge.base.contract;
 
 /// @file

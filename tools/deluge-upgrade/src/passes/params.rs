@@ -92,7 +92,7 @@ const DB_INTERVALS: [f32; 16] = [
     24.0, 12.1, 7.0, 5.0, 3.9, 3.2, 2.6, 2.4, 2.0, 1.8, 1.7, 1.5, 1.4, 1.3, 1.2, 1.1,
 ];
 
-/// `shiftVolumeByDB` (`util/db_shift.h`), in single precision as the firmware computes it: the value's position is
+/// The community firmware's `shiftVolumeByDB`, in single precision as it computes it: the value's position is
 /// linear in decibels within each interval, and the shift saturates both ways.
 fn shift_volume_by_db(old: i32, mut offset: f32) -> i32 {
     let positive = (old as u32).wrapping_add(2_147_483_648);

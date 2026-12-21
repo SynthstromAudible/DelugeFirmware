@@ -6,13 +6,13 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
 #include "project/clip_address.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
+#include "project/owner_plugin.h"
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
 #include "synth/modulation/cable.h"
@@ -120,10 +120,10 @@ std::optional<uint32_t> feedback_stamp(spec::SongFixture& synth, const std::func
 	deluge::gui::shell_host::focus_knobs_on(synth.clip, false);
 	deluge::ui::scenes::spec::make_current(saved_song);
 	const std::optional<deluge::project::ParamTarget> target =
-	    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, deluge::modulation::params::Kind::Patched,
+	    deluge::bridge::targetOf(deluge::project::OwnerPlugin::INSTRUMENT, deluge::modulation::params::Kind::Patched,
 		                         deluge::modulation::params::LOCAL_LPF_FREQ);
 	const std::optional<uint8_t> follows =
-	    target ? midiFollow.ccOf(deluge::bridge::OwnerPlugin::INSTRUMENT, *target) : std::nullopt;
+	    target ? midiFollow.ccOf(deluge::project::OwnerPlugin::INSTRUMENT, *target) : std::nullopt;
 	const int32_t cc = follows ? *follows : MIDI_CC_NONE;
 	const uint32_t timer = AudioEngine::audioSampleTimer;
 	AudioEngine::audioSampleTimer = 987654;

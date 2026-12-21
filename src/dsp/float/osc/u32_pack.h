@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/pack.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import argon;
 import deluge.base.contract;
 
 /// @file
@@ -36,7 +35,7 @@ namespace deluge::dsp::fp {
 template <std::size_t N>
 requires(N == 2 || N == 4)
 struct U32Pack {
-	using Vector = dsp::detail::ArgonU32<N>; ///< The Argon vector.
+	using Vector = dsp::ArgonU32<N>;         ///< The Argon vector.
 	static constexpr std::size_t kLanes = N; ///< The lanes.
 	Vector v;                                ///< The lanes.
 

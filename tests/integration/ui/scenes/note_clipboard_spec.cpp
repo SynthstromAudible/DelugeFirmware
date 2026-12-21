@@ -1,7 +1,7 @@
 /// @file
 /// @brief `bind::NoteClipboard` and the pattern files: the host's clipboard on the live instrument clip view's synth
 ///        song, each copy's and paste's notes, popups and undo step asserted on literal values that `main`'s
-///        `InstrumentClipView` gave for the same gestures (frozen before the clipboard moved); the pattern file written
+///        `InstrumentClipView` gave for the same gestures; the pattern file written
 ///        compared byte for byte with the one `main` wrote, and read back over the window, on top, in its own width
 ///        (the clip shortened or lengthened to it), onto a kit's selected drum alone, and as a preview; a kit's rows
 ///        pasted each onto its own; the automation view's editor's clipboard; and the clip view's gestures asserted
@@ -43,10 +43,10 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "support/clip_note_rig.h"
-#include "support/differential/differential.h"
 #include "support/lane_values.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include <array>
 #include <cstddef>

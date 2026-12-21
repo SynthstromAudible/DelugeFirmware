@@ -34,21 +34,6 @@
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
 #include "bench/serialization_cases.h"
-#include "dsp/core/bank.h"
-#include "dsp/core/chain.h"
-#include "dsp/core/control.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/flush_to_zero.h"
-#include "dsp/core/frame.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/linked.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/phasor.h"
-#include "dsp/core/poly.h"
-#include "dsp/core/ramp.h"
-#include "dsp/core/stereo.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
@@ -69,6 +54,7 @@
 #include "dsp/fixed/shaping/tanh_kernel.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "dsp/fixed/vca/crude_amplitude.h"
+#include "dsp/fixed/vca/ramp.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "dsp/float/envelope/envelope.h"
@@ -78,6 +64,7 @@
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
 #include "dsp/float/filter/svf.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/mod/drift.h"
 #include "dsp/float/osc/blep_oscillator.h"
 #include "dsp/float/osc/saw_bands.h"
@@ -93,9 +80,11 @@
 #include "synth/pool/wfm_topology.h"
 #include "synth/pool/wfm_voice.h"
 
-#include <argon.hpp>
-
 import std.compat;
+import deluge.dsp.core;
+import argon;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 namespace deluge::bench {
 
@@ -160,7 +149,7 @@ inline constexpr std::size_t kMaxLanes = 8;
 
 /// @brief The lanes blocks' first n frames of N lanes: the spans a lanes case's component renders between.
 /// @details Built at setup, as BlockSpans are. The blocks are q31 storage viewed as frames, whose layout is N q31 in
-/// lane order (frame.h), as `as_frames` views the app's interleaved buffers.
+/// lane order (deluge.dsp.core's Frame), as `as_frames` views the app's interleaved buffers.
 template <class F>
 struct FrameSpans {
 	dsp::Signal<F> in;  ///< lanes_input's first n frames.
@@ -906,7 +895,7 @@ void fill_delay_input();
 [[nodiscard]] FrameSpans<StereoSample> stereo_frame_spans(std::size_t n);
 
 /// @brief The delay's high-pass, as its feedback chain pins it: the shift tracker taking its memory out.
-using DelayHighPass = dsp::Pinned<ShiftTrackerCase::Tracker, ShiftTrackerCase::Tracker::Mode::REMOVE>;
+using DelayHighPass = dsp::WithMode<ShiftTrackerCase::Tracker, ShiftTrackerCase::Tracker::Mode::REMOVE>;
 /// @brief The delay's feedback chain, as the delay processor builds it: shaped, then high-passed.
 using DelayFeedbackChain = dsp::Chain<dsp::fixed::FeedbackShaper, DelayHighPass>;
 
@@ -1049,7 +1038,7 @@ private:
 };
 
 /// @brief The chain3 cases' low-pass, pinned: the one-pole at the granular moveability.
-using Chain3LowPass = dsp::Pinned<dsp::fixed::OnePole, dsp::fixed::OnePole::Mode::LOW_PASS>;
+using Chain3LowPass = dsp::WithMode<dsp::fixed::OnePole, dsp::fixed::OnePole::Mode::LOW_PASS>;
 /// @brief Three stages as one kernel: tanh at drive 3, the low-pass, then the delay's high-pass.
 using Chain3 = dsp::Chain<Tanh3Case::Kernel, Chain3LowPass, DelayHighPass>;
 

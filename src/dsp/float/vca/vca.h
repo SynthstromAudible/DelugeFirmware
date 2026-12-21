@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
-
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief fp::Vca<E>: a signal scaled by an envelope part and a gain, in float, written once over its value type so
@@ -38,7 +37,7 @@ template <class E>
 struct Vca {
 	static_assert(generator_kernel<E> && poly_kernel<E>, "a Vca's envelope part is a float generator kernel");
 	static_assert(runs_kernel<E>, "a Vca's envelope part has runs");
-	static_assert(!deluge::dsp::detail::has_modes<E> && std::same_as<kernel_block_t<E>, EmptyBlock>,
+	static_assert(!deluge::dsp::has_modes<E> && std::same_as<kernel_block_t<E>, EmptyBlock>,
 	              "a Vca's envelope part has no modes and no per-block values");
 
 	using value_type = f32; ///< A sample.

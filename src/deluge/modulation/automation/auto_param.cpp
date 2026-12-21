@@ -494,7 +494,7 @@ void AutoParam::transposeCCValuesToChannelPressureValues(deluge::project::LaneFr
 
 /*
     for (int32_t i = 0; i < std::ssize(nodes); i++) {
-        ParamNode* thisNode = &nodes[i];
+        deluge::project::ParamNode* thisNode = &nodes[i];
 
     }
  */

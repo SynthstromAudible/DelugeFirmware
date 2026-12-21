@@ -36,11 +36,10 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
 #include "dsp/fixed/dx7/tables.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The DX7 LFO delay: the LFO's depth fading in after a note starts, as one control kernel.

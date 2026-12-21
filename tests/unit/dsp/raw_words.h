@@ -17,32 +17,32 @@
 
 /// @file
 /// @brief The raw references' vocabulary: the raw word helpers, by their own names, and the full-scale words the
-/// references were written with. The typed operations are checked against these; new specs use fixed_point.h's
-/// operations.
+/// references were written with. The typed operations are checked against these; new specs use
+/// deluge.base.fixed_point's operations.
 
 #pragma once
 
-#include "dsp/core/detail/raw_ops.h"
+#include "bench/raw_ops.h"
 
 #include <cstdint>
 
-using deluge::dsp::detail::add_saturate;
-using deluge::dsp::detail::clz;
-using deluge::dsp::detail::increase_magnitude_and_saturate;
-using deluge::dsp::detail::lshift_and_saturate;
-using deluge::dsp::detail::lshift_and_saturate_unknown;
-using deluge::dsp::detail::multiply_32x32_rshift32;
-using deluge::dsp::detail::multiply_32x32_rshift32_rounded;
-using deluge::dsp::detail::multiply_accumulate_32x32_rshift32;
-using deluge::dsp::detail::multiply_accumulate_32x32_rshift32_rounded;
-using deluge::dsp::detail::multiply_subtract_32x32_rshift32_rounded;
-using deluge::dsp::detail::q31_from_float;
-using deluge::dsp::detail::q31_mult;
-using deluge::dsp::detail::q31_to_float;
-using deluge::dsp::detail::q31t_rescale;
-using deluge::dsp::detail::signed_saturate;
-using deluge::dsp::detail::signed_saturate_operand_unknown;
-using deluge::dsp::detail::subtract_saturate;
+using deluge::bench::raw::add_saturate;
+using deluge::bench::raw::clz;
+using deluge::bench::raw::increase_magnitude_and_saturate;
+using deluge::bench::raw::lshift_and_saturate;
+using deluge::bench::raw::lshift_and_saturate_unknown;
+using deluge::bench::raw::multiply_32x32_rshift32;
+using deluge::bench::raw::multiply_32x32_rshift32_rounded;
+using deluge::bench::raw::multiply_accumulate_32x32_rshift32;
+using deluge::bench::raw::multiply_accumulate_32x32_rshift32_rounded;
+using deluge::bench::raw::multiply_subtract_32x32_rshift32_rounded;
+using deluge::bench::raw::q31_from_float;
+using deluge::bench::raw::q31_mult;
+using deluge::bench::raw::q31_to_float;
+using deluge::bench::raw::q31t_rescale;
+using deluge::bench::raw::signed_saturate;
+using deluge::bench::raw::signed_saturate_operand_unknown;
+using deluge::bench::raw::subtract_saturate;
 
 inline constexpr int32_t kOneQ31 = INT32_MAX;           ///< Full scale, 2^31 − 1.
 inline constexpr float kOneQ31f = 2147483647.0F;        ///< Full scale as a float: 2^31, the float nearest.

@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "util/lookuptables/lookuptables.h"
 
 #include <algorithm>
 #include <cstdint>
+import deluge.dsp.core;
 
 namespace deluge::test::oracle {
 

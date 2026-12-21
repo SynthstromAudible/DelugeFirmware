@@ -17,10 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
-
 import std;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::DcBlocker: a one-pole, one-zero DC blocker, in float, written once over its value type.

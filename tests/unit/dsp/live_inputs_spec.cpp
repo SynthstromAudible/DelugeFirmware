@@ -18,8 +18,6 @@
 // The live histories an input oscillator owns (synth/sources/input/live/live_inputs.h): what each type holds, kept or
 // remade on a type change, handed over by swap and freed with the store.
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_input.h"
 #include "synth/sources/input/live/live_inputs.h"
@@ -31,6 +29,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::synth::InputChannel;

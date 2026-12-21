@@ -26,6 +26,7 @@
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
@@ -83,7 +84,12 @@ bool Follow<project::TrackRecords>::admits(const Context& ctx, const project::Tr
 
 void Follow<project::OutputRecords>::restored(Context& ctx, const project::PairsOf<project::OutputRecords>& restored) {
 	for (const auto& pair : restored) {
-		if (Output* output = ctx.song.outputForId(pair.key); output != nullptr && output->doc() != nullptr) {
+		// A parked output follows its record too: the track list re-lists it as it is
+		Output* output = ctx.song.outputForId(pair.key);
+		if (output == nullptr) {
+			output = ctx.song.live.parked.find(project::TrackId{pair.key});
+		}
+		if (output != nullptr && output->doc() != nullptr) {
 			output->projectRecord(ctx.song);
 		}
 	}
@@ -195,17 +201,13 @@ void Follow<project::MappingRecords>::restored(Context& ctx,
 }
 
 void restore_and_follow(Context& ctx, const project::CapturedVersions& restored) {
-	// The tracks and their order go back in one operation: the list follows both at its end, once
-	std::optional<model::RecordOperation> tracks;
-	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
-		if constexpr (std::is_same_v<S, project::TrackRecords>) {
-			tracks.emplace(ctx.song);
-		}
-		Follow<S>::restore(ctx, restored.template of<S>());
-		if constexpr (std::is_same_v<S, project::TrackOrderRecord>) {
-			tracks.reset();
-		}
-	});
+	// The records go back in one operation: the list follows them at its end, once, an output it wakes finding its
+	// lanes back already
+	{
+		const model::RecordOperation operation{ctx.song};
+		project::for_each_store(project::CapturedStores{},
+		                        [&]<class S>(S /*store*/) { Follow<S>::restore(ctx, restored.template of<S>()); });
+	}
 	project_restored(ctx, restored);
 }
 

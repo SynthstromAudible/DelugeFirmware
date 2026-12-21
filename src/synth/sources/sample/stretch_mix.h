@@ -17,10 +17,10 @@
 #pragma once
 
 #include "base/int_limits.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

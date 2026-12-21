@@ -13,6 +13,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/instrument/drum_pool.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
@@ -169,11 +170,14 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 			}
 			instrument->setDefaultVelocity(old.defaultVelocity);
 		}
-		(void)clip.changeInstrument(stack, instrument, nullptr, InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED,
-		                            nullptr, true);
-		if (!already_in_song) {
-			song.addOutput(instrument);
+		// The clip moves to the channel's track, one step of the clip's run of preset steps
+		edits::Context ctx{song, song.project};
+		const edits::StepOpening opening = edits::preset_step_on(project::TrackId{old.id().value_or(0)});
+		if (const Error error = edits::move_clip_to_output(ctx, clip, *instrument, opening); error != Error::NONE) {
+			outcome::failed(error, Where::OutputSwap);
+			return nullptr;
 		}
+		edits::preset_run_landed(opening, project::TrackId{instrument->id().value_or(0)});
 	}
 
 	show_output(type, clip, do_blink);
@@ -216,6 +220,21 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 }
 #endif
 
+/// @brief A clip's preset step's tail, @p instrument now on its track: a kit's clip, in @p place, scrolled within its
+///        rows, and the screen's row colours.
+::Instrument* finish_navigate_sound(::Song& song, OutputType type, const std::optional<edits::ClipPlace>& place,
+                                    ::Instrument& instrument) {
+	if (type == OutputType::KIT) {
+		if (auto* const now = static_cast<::InstrumentClip*>(edits::clip_at(song, place)); now != nullptr) {
+			now->ensureScrollWithinKitBounds();
+		}
+	}
+	// A clip or automation screen shows the new instrument's row colours.
+	outcome::follow_up(FollowUp::RowColoursIfClipRoot);
+	outcome::follow_up(FollowUp::ClearLoadingNow);
+	return &instrument;
+}
+
 /// A synth's or kit's navigation, once its preset is acquired: the whole track swaps when the navigation replaces it
 /// and the preset is not in the song yet, else the clip moves to the preset's track. Returns the instrument, or null
 /// when the acquisition failed.
@@ -233,6 +252,12 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 	const bool replaceable = song.shouldOldOutputBeReplaced(&clip);
 	auto* old = static_cast<::Instrument*>(clip.output);
 	::Instrument* instrument = acquired.instrument;
+	const std::optional<edits::ClipPlace> place = edits::place_of(song, clip);
+	// Back on the device the run started from, which its step holds: the run's undo lists it again (a kit's
+	// originals in their copies' places)
+	if (edits::step_back_to_run_origin(*instrument, project::TrackId{old->id().value_or(0)})) {
+		return finish_navigate_sound(song, type, place, *instrument);
+	}
 	if (acquired.wasHibernating) {
 		song.removeInstrumentFromHibernationList(instrument);
 	}
@@ -240,28 +265,29 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 	check_kit_params(song, *instrument, acquired);
 #endif
 
-	if (replaceable && !acquired.alreadyInSong) {
-		song.replaceInstrument(old, instrument);
-	}
-	else {
-		// The clip has no arrangement instance here, so it moves alone.
-		instrument->setDefaultVelocity(old->defaultVelocity);
-		(void)clip.changeInstrument(stack, instrument, nullptr, InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED,
-		                            nullptr, true);
-		if (!acquired.alreadyInSong) {
-			song.addOutput(instrument);
-		}
-	}
-
-	if (type == OutputType::KIT) {
-		clip.ensureScrollWithinKitBounds();
+	// One step of the clip's run of preset steps: the whole track replaced, or the clip alone moved (it has no
+	// arrangement instance here). A kit swaps the clip for a copy in its place, which what follows touches.
+	edits::Context ctx{song, song.project};
+	const edits::StepOpening opening = edits::preset_step_on(project::TrackId{old->id().value_or(0)});
+	// A kit comes with no row selected: chosen before the swap, so the step holds the kit's record as it leaves it
+	if (type == OutputType::KIT && static_cast<Kit*>(instrument)->selected_drum() != nullptr) {
 		static_cast<Kit*>(instrument)->select_drum(nullptr);
 	}
-
-	// A clip or automation screen shows the new instrument's row colours.
-	outcome::follow_up(FollowUp::RowColoursIfClipRoot);
-	outcome::follow_up(FollowUp::ClearLoadingNow);
-	return instrument;
+	Error error = Error::NONE;
+	if (replaceable && !acquired.alreadyInSong) {
+		error = edits::replace_track(ctx, *old, *instrument, opening);
+	}
+	else {
+		instrument->setDefaultVelocity(old->defaultVelocity);
+		error = edits::move_clip_to_output(ctx, clip, *instrument, opening);
+	}
+	if (error != Error::NONE) {
+		outcome::failed(error, Where::OutputSwap);
+		outcome::follow_up(FollowUp::ClearLoadingNow);
+		return nullptr;
+	}
+	edits::preset_run_landed(opening, project::TrackId{instrument->id().value_or(0)});
+	return finish_navigate_sound(song, type, place, *instrument);
 }
 
 } // namespace
@@ -305,7 +331,6 @@ void navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, SwapConte
 	if (!context.ui_idle) {
 		return;
 	}
-	actionLogger.deleteAllLogs(); // the swap is not undoable
 	const OutputType type = clip.output->type;
 	currentSong->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E057", "H057");
 
@@ -331,6 +356,7 @@ void complete_navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, 
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, &clip);
 	const OutputType type = clip.output->type;
+	const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
 	::Instrument* instrument = nullptr;
 	if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
 		instrument = navigate_non_audio(stack, clip, offset, do_blink);
@@ -340,6 +366,10 @@ void complete_navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, 
 	}
 	if (instrument == nullptr) {
 		return;
+	}
+	// A kit swapped the clip for a copy in its place: the stack's timeline counter is the copy
+	if (::Clip* const now = edits::clip_at(*currentSong, place); now != nullptr) {
+		stack->setTimelineCounter(now);
 	}
 	instrument_changed(stack, instrument);
 	// Seen in limited-RAM testing, when a param manager or its backup could not be made.
@@ -374,13 +404,15 @@ bool complete_change_output_type(OutputType type, ::InstrumentClip& clip, bool d
                                  const storage::AcquireResult* acquired) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, &clip);
+	const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
 	::Instrument* instrument =
 	    acquired != nullptr ? clip.applyChangeOutputType(stack, type, *acquired) : clip.changeOutputType(stack, type);
-	if (instrument == nullptr) {
+	::Clip* const now = edits::clip_at(*currentSong, place); // the copy, when a kit swapped the clip
+	if (instrument == nullptr || now == nullptr) {
 		return false;
 	}
-	outcome::follow_up(FollowUp::KnobsOnClip, clip.id());
-	show_output(instrument->type, clip, do_blink);
+	outcome::follow_up(FollowUp::KnobsOnClip, now->id());
+	show_output(instrument->type, *now, do_blink);
 	return true;
 }
 
@@ -399,12 +431,14 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 	}
 	case PresetConsumer::KeyboardChangeType: {
 		// The keyboard's type buttons: the clip screen's tail and the keyboard's layout, which is the current clip's,
-		// so only while the gesture's clip is still current.
+		// so only while the gesture's clip is still current. A kit swaps the clip for a copy in its place.
+		const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
 		const bool success = complete_change_output_type(type, clip, do_blink, acquired);
 		if (success) {
 			outcome::follow_up(FollowUp::MinderLeds);
 			outcome::follow_up(FollowUp::ClipRootRedraw);
-			outcome::follow_up(FollowUp::KeyboardLayout, clip.id());
+			const ::Clip* const now = edits::clip_at(*currentSong, place);
+			outcome::follow_up(FollowUp::KeyboardLayout, now != nullptr ? now->id() : clip.id());
 		}
 		return success;
 	}

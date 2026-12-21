@@ -18,10 +18,10 @@
 #include "dsp/float/shaping/macro_curves.h"
 
 #include "board_config.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fp {
 

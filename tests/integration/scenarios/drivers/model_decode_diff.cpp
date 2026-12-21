@@ -112,7 +112,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 	Song* song = new (mem) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	std::optional<deluge::storage::Value> tree = parseDocument(std::string_view(xml, xmlLen), format);
+	std::optional<deluge::serialization::Value> tree = parseDocument(std::string_view(xml, xmlLen), format);
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
 		deluge::storage::ValueTreeDeserializer adapter(*tree, sourceFormatOf(format));

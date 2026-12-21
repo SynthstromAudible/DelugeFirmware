@@ -18,7 +18,6 @@
 #include "model/project_bridge/param_selection.h"
 
 #include "definitions_cxx.hpp"
-#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
@@ -47,8 +46,8 @@ std::optional<PluginParam> pluginParamOf(params::Kind kind, int32_t index) {
 	if (kind == params::Kind::None) {
 		return std::nullopt;
 	}
-	const OwnerPlugin plugin =
-	    kind == params::Kind::UnpatchedGlobal ? OwnerPlugin::GLOBAL_EFFECTABLE : OwnerPlugin::INSTRUMENT;
+	const project::OwnerPlugin plugin = kind == params::Kind::UnpatchedGlobal ? project::OwnerPlugin::GLOBAL_EFFECTABLE
+	                                                                          : project::OwnerPlugin::INSTRUMENT;
 	const std::optional<deluge::project::ParamTarget> target = targetOf(plugin, kind, index);
 	if (!target) {
 		return std::nullopt;

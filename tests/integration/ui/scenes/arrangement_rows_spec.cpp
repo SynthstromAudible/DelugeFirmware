@@ -2,8 +2,7 @@
 /// @brief The arrangement's ports over the running app: `ArrangementRows` reads the song's tracks, instances, play
 ///        position and navigation; `ArrangementScroll` writes the navigation and follow mode; the `LaunchActions`
 ///        track members mute, solo and arm as the arranger's status pad does: the literals below are what the base's
-///        arranger's status pad left (before it called the host), and the pad's own gesture on the arranger is pinned
-///        by the arranger's frozen frames (`arranger_differential_spec`).
+///        arranger's status pad left (before it called the host).
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_rows.h"

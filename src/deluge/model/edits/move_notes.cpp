@@ -69,7 +69,7 @@ bool move_mpe(Context& ctx, ::InstrumentClip& clip, ModelStackWithNoteRow& stack
 	std::ranges::move(recorded, std::back_inserter(entries));
 	// The stolen nodes' positions are relative to the note; the put-back keeps those before its gap's end
 	return !steal && std::ranges::any_of(stolen.dimensions(), [&](const project::StolenNodes& nodes) {
-		return std::ranges::any_of(nodes, [&](const ParamNode& node) { return node.pos >= distance; });
+		return std::ranges::any_of(nodes, [&](const project::ParamNode& node) { return node.pos >= distance; });
 	});
 }
 
@@ -123,7 +123,7 @@ bool StolenExpression::empty() const noexcept {
 std::size_t StolenExpression::node_bytes() const noexcept {
 	std::size_t bytes = 0;
 	for (const project::StolenNodes& stolen : dimensions_) {
-		bytes += stolen.capacity() * sizeof(ParamNode);
+		bytes += stolen.capacity() * sizeof(project::ParamNode);
 	}
 	return bytes;
 }

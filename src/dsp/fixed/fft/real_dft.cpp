@@ -16,11 +16,10 @@
  */
 
 #include "dsp/fixed/fft/real_dft.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/tables/sine_small.h"
 import std.compat;
+import deluge.dsp.core;
 import deluge.base.contract;
 
 namespace deluge::dsp::fixed::fft {

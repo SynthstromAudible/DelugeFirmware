@@ -1,0 +1,9 @@
+# deluge_ui_views_waveform
+
+A pure view model of a waveform that no timeline drives: scroll and zoom over a sample's markers, its slicer and its
+preview (`ui/views/waveform/view.h`), and what each column shows: its peak, or why it has none, and the bars a renderer
+draws from a peak (`ui/views/waveform/peaks.h`).
+
+Rules:
+- Include only `base/divide.h` and the standard library (`scripts/layers.toml`): no drawing, no sample, no card.
+- Integer division goes through `base/divide.h` (the device has no integer divide).

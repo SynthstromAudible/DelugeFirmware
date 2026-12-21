@@ -120,17 +120,19 @@ private:
 	int32_t index_;
 };
 
-/// @brief Moves an audio clip to another audio track. The records name the track; the clips stage moves the runtime
-///        clip, its params with it.
+/// @brief Moves a clip to another track of its kind: an audio clip to an audio track, an instrument clip to a synth,
+///        MIDI or CV track (to or from a kit it moves only as a copy: edits::move_clip_to_output). The records name the
+///        track; the clips stage moves the runtime clip, its params with it.
 class SetClipTrack final : public ReversibleEdit {
 public:
-	/// @param clip  An audio clip of either list.
-	/// @param track An audio track.
+	/// @param clip  A clip of either list.
+	/// @param track A track of its kind.
 	SetClipTrack(project::ClipId clip, project::TrackId track) : clip_(clip), track_(track) {}
 
 	/// @return A SetClipTrack back to the track it was on; for a move to where it is, the same move, so the step it
 	///         records undoes nothing. Error::BUG for a clip or track the records lack, Error::UNSPECIFIED for a clip
-	///         or track that is not audio or a clip recording linearly, each with nothing changed.
+	///         and track of different kinds, a kit on either side, or a clip recording linearly, each with nothing
+	///         changed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }

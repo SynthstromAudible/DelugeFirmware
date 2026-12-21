@@ -2,7 +2,7 @@
 
 /// @file
 /// @brief The fixtures and port-side predicates of the third menu tables: the ten roots, each with the context it is
-///        opened over, and the facts the spec and the menu oracle freezer both need to decide what to ask.
+///        opened over, and the facts the spec needs to decide what to ask.
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
@@ -47,7 +47,6 @@
 #include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/menu_engine.h"
-#include "support/oracle_tree.h"
 #include "support/song_fixture.h"
 #include "support/spec_device.h"
 
@@ -215,33 +214,8 @@ inline std::string shown(uint16_t id, const Node& node, const MenuContext& ctx) 
 	return std::string{menu::node_text(id, node, ctx, scratch)};
 }
 
-/// @brief Nodes whose name or title is built at render time rather than being the l10n id the node was given, so one
-///        static `Node::name` cannot match it.
-inline bool has_dynamic_name(const Node& node) {
-	static const std::set<const Node*> kDynamic = {
-	    &nodes::lpf_morph,    &nodes::hpf_morph,           &nodes::source0,          &nodes::source1,
-	    &nodes::mod_fx_depth, &nodes::mod_fx_feedback,     &nodes::mod_fx_offset,    &nodes::reverb_room_size,
-	    &nodes::reverb_width, &nodes::global_mod_fx_depth, &nodes::global_lpf_morph, &nodes::global_hpf_morph,
-	};
-	return kDynamic.contains(&node);
-}
-
-/// @brief The two nodes whose relevance is a root-UI fact rather than a model one: `song_midi_learn` and
-///        `configure_song_macros` show in the session view only. By identity, so a third node acquiring
-///        `relevance::is_session_view` is a visible edit.
-inline bool relevance_reads_root_ui(const Node& node) {
-	return &node == &nodes::configure_song_macros || &node == &nodes::song_midi_learn;
-}
-
-/// @brief A sample recorder on a root with no sound (a MIDI or gate drum row): the item the menu this replaces would
-///        have asked a null sound; the port answers hidden.
-inline bool recorder_on_soundless_row(const TreeEntry& e, const TablesRoot& root) {
-	return menu_engine(root.ctx, *root.song).sound == nullptr
-	       && (e.node == &nodes::sample0_recorder || e.node == &nodes::sample1_recorder);
-}
-
-/// @brief Nodes whose write is not driven through a reference item, because each reaches a `gui/` or `hid/` global that
-///        only a booted app has. Every one has its port hook driven on its own in the writes group.
+/// @brief Nodes whose write reaches a `gui/` or `hid/` global a `bindings::read` cannot see. Every one has its hook
+///        driven on its own in the writes group, and its effect asserted.
 inline constexpr const Node* kWritesNeedingBootedUi[] = {
     &nodes::synth_mode,
     &nodes::arp_mode,
@@ -258,43 +232,6 @@ inline constexpr const Node* kWritesNeedingBootedUi[] = {
     &nodes::feature_sticky_shift,
     &nodes::feature_rounded_corners,
 };
-
-inline bool write_needs_booted_ui(const Node& node) {
-	return std::ranges::find(kWritesNeedingBootedUi, &node) != std::end(kWritesNeedingBootedUi);
-}
-
-/// @brief The one node whose value does not live in shared storage: the shortcuts version is the port's own copy.
-inline bool value_is_port_owned(const Node& node) {
-	return &node == &nodes::shortcuts_version;
-}
-
-/// @brief The nodes whose value is a pair, so the one-integer comparisons have nothing to compare.
-inline bool value_is_two_ended(const Node& node) {
-	return node.kind == menu::Kind::Range;
-}
-
-/// @brief Is @p node on screen in @p root's own context? A menu is on the current song, so the fixture is installed.
-inline bool relevant_here(const TablesRoot& root, const Node& node) {
-	install(root.ctx, root.song);
-	return menu::bindings::relevant(node, root.ctx);
-}
-
-/// @brief A node pointer as a name the failure message can print: the three chain-only settings pages by identity.
-inline std::string chain_name(const Node* n) {
-	if (n == nullptr) {
-		return "<ascend>";
-	}
-	if (n == &nodes::cv_submenu) {
-		return "cv_submenu";
-	}
-	if (n == &nodes::gate_mode) {
-		return "gate_mode";
-	}
-	if (n == &nodes::gate_off_time) {
-		return "gate_off_time";
-	}
-	return "UNMAPPED:" + text_of(n->name);
-}
 
 /// @brief A concrete `deluge::midi::Device` to learn against: only its address and display name are ever read.
 struct FakeCable final : deluge::ui::test::SpecDevice {
@@ -341,6 +278,17 @@ struct CommandSlots {
 		}
 		return out.empty() ? std::string{"(all clear)"} : out;
 	}
+};
+
+/// @brief Inputs told apart by device for one example, and the setting put back after it. A learned binding keeps its
+///        device only then: with the setting off it lands on the shared mappings, which name none, and the readout
+///        says ANY MIDI DEVICE.
+struct InputsByDevice {
+	bool was = MIDIDeviceManager::differentiatingInputsByDevice;
+	InputsByDevice() { MIDIDeviceManager::differentiatingInputsByDevice = true; }
+	~InputsByDevice() { MIDIDeviceManager::differentiatingInputsByDevice = was; }
+	InputsByDevice(const InputsByDevice&) = delete;
+	InputsByDevice& operator=(const InputsByDevice&) = delete;
 };
 
 /// @brief The MIDI follow channels and kit root note, saved for one example and put back after it.

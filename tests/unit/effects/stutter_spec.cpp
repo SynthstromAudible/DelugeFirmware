@@ -19,13 +19,11 @@
 // begun and ended as its owner hands the tape over, with a counting allocator over two static blocks: each workload as
 // recorded; a failed allocation; a second begin while one plays; and each tape freed once.
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
 
-#include "dsp/core/stereo_sample.h"
 #include "raw_frame.h"
 #include "stutter_workload_records.h"
 #include "stutter_workloads.h"
@@ -38,6 +36,7 @@
 #include <tuple>
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;

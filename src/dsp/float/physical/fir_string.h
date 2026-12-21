@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::FirString: a Karplus-Strong string whose loop is FIR only, so one voice steps four samples at a time

@@ -15,13 +15,17 @@ add_library(deluge_base STATIC
 
 target_include_directories(deluge_base PUBLIC ${SHARED_INCLUDE})
 
-# deluge_base_modules — the base tier's C++ modules: deluge.base.bits (bit and shift helpers), and, through
-# deluge_base_contract, deluge.base.contract. Separate from deluge_base, which is C and reaches the BSP and HAL.
+# deluge_base_modules — the base tier's C++ modules: deluge.base.bits (bit and shift helpers), deluge.base.fixed_point
+# (the fixed-point formats and their operations) and, through deluge_base_contract, deluge.base.contract. Separate
+# from deluge_base, which is C and reaches the BSP and HAL.
 add_library(deluge_base_modules STATIC)
 target_sources(deluge_base_modules PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     bits.cppm
+    fixed_point.cppm
 )
 target_compile_features(deluge_base_modules PUBLIC cxx_std_23)
+# deluge.base.fixed_point includes the base headers it is written over (base/divide.h, base/high_word_asm.h).
+target_include_directories(deluge_base_modules PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 
 # deluge_base_site — deluge.base.site: format text as a type ("…"_f), the format grammar, argument encoding and the
 # call-site record a trace frame names. Under deluge.base.log and deluge.base.contract.

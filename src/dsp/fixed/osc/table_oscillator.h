@@ -16,13 +16,12 @@
  */
 #pragma once
 
-#include "dsp/core/constexpr_for.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/kernel.h"
+#include "base/constexpr_for.h"
 #include "dsp/fixed/bandlimited/table.h"
-#include <argon.hpp>
 import std.compat;
+import deluge.dsp.core;
+import argon;
+import deluge.dsp.vector;
 
 namespace deluge::dsp::fixed {
 
@@ -68,7 +67,7 @@ struct TableOscillator {
 		Argon<uint32_t> value_pair = 0U;
 		ArgonHalf<uint16_t> fraction = 0U;
 
-		dsp::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] {
+		base::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] {
 			s.phase = add_wrap(s.phase, c.increment);
 			uint32_t phase = s.phase.raw();
 			fraction[i] = phase >> (32 - 16 - c.magnitude);

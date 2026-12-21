@@ -17,12 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/math/param_ramp.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::BitCrush: the layered drum's BIT stage, a quantiser to a whole number of levels.

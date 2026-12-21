@@ -1,7 +1,6 @@
 // dx7::Lfo through Control, against the reference patch's LFO for every waveform at four rates over 2000 blocks of
 // every length, with key sync at block 500 and a rate change at block 1000; then the waveform quirks.
 
-#include "dsp/core/control.h"
 #include "dsp/fixed/dx7/lfo.h"
 #include "dsp/fixed/dx7/tables.h"
 #include "dx7_workloads.h"
@@ -14,6 +13,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Control;

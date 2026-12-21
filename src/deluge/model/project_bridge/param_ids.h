@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "model/project_bridge/owner_plugin.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
@@ -43,7 +43,8 @@ struct RuntimeParam {
 /// @param owner  The owner's plugin.
 /// @param target The param.
 /// @return The runtime collection kind and index, or nullopt when the owner's plugin has no such param.
-[[nodiscard]] std::optional<RuntimeParam> runtimeParamOf(OwnerPlugin owner, deluge::project::ParamTarget target);
+[[nodiscard]] std::optional<RuntimeParam> runtimeParamOf(project::OwnerPlugin owner,
+                                                         deluge::project::ParamTarget target);
 
 /// @brief The target of the runtime's param at @p index of a @p kind collection, owned by an owner of @p owner's
 /// plugin; the inverse of runtimeParamOf. An unpatched set its owner's init has not named yet (kind NONE) is numbered
@@ -54,7 +55,7 @@ struct RuntimeParam {
 /// @param index The param's runtime index (the packed cable word for a patch cable).
 /// @return The target, or nullopt when the owner's plugin has no such param.
 [[nodiscard]] std::optional<deluge::project::ParamTarget>
-targetOf(OwnerPlugin owner, deluge::modulation::params::Kind kind, int32_t index);
+targetOf(project::OwnerPlugin owner, deluge::modulation::params::Kind kind, int32_t index);
 
 // UI-facing code names params through targetOf / runtimeParamOf; the functions below are the bridge's numbering,
 // used by the edit path and addressOf.

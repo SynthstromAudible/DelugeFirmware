@@ -18,7 +18,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/melodic_instrument.h"
 #include "modulation/arpeggiator.h"
@@ -27,6 +26,7 @@
 #include "storage/flash_storage.h"
 #include <cstddef>
 import std.compat;
+import deluge.dsp.core;
 
 class ModelStack;
 class ModelStackWithSoundFlags;

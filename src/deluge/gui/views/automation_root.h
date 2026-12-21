@@ -129,6 +129,9 @@ void automation_select_param(const deluge::project::PluginParam& param, bool cli
 void automation_follow_selection();
 /// @brief The song's clip scroll or zoom changed under the view (an undo): the scene reads its lanes over them.
 void automation_navigation_restored();
+/// @brief The automation view opens on the current clip when it is open on another (followCurrentClip).
+/// @return Whether it opened again.
+bool automation_follow_current_clip();
 /// @brief Back to the overview, the selection cleared (`initParameterSelection`): the menu leaving its param.
 void automation_show_overview();
 /// @brief Whether the param editor holds a range of two columns (`multiPadPressSelected`).

@@ -17,12 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/math/clamp.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::ChamberlinSvf: a Chamberlin state-variable filter whose cutoff is an input, swept per sample.

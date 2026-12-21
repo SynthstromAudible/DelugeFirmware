@@ -16,7 +16,7 @@
 #include <variant>
 #include <vector>
 
-#include "support/automation_ledger.h"
+#include "support/automation_steps.h"
 #include "upstream_5459/main_editor.h"
 
 #include "cppspec.hpp"
@@ -30,7 +30,7 @@ namespace {
 /// @brief The synth's editor on the low-pass filter, the clip @p length ticks long, as `main`'s `ParamEditor` opens it.
 void on_lpf(RootRun& run, int32_t length = 192) {
 	main_clip(length);
-	run.feed(deluge::ui::test::automation_ledger::editor(K::SYNTH));
+	run.feed(deluge::ui::test::automation_steps::editor(K::SYNTH));
 	run.settle();
 }
 

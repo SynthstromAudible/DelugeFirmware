@@ -17,9 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief EnvelopeCurve: main's normalised envelope curve (`modulation/envelope_curve.h` there) in integers.

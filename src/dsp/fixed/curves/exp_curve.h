@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 
@@ -46,8 +46,8 @@ alignas(16) inline constexpr std::array<uint16_t, 257> kExpTable = {
 65535, };
 // clang-format on
 
-/// @brief The most octaves @ref scale_pow2_sat scales by: past 20 its saturation narrows no further,
-/// so a larger shift wraps.
+/// @brief The most octaves @ref exp_curve scales through @ref scale_pow2_sat, which saturates to the multiples of
+/// 2^octaves; past it the curve saturates to the whole q31 range instead.
 inline constexpr int32_t kExpSaturatingOctaves = 20;
 
 /// @brief The exponential curve every param is shaped by: @p preset scaled by 2^(adjustment / 2^26 + 2), saturating.

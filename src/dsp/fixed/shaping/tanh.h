@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/shaping/tanh_small_table.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 
@@ -46,17 +46,16 @@ namespace detail {
 /// full scale undriven), and callers scale it back as their home needs.
 /// @param sample The input, Q31.
 /// @param drive The drive as a power of two, 0 to 29: the output shift, drive + 2, must stay below 32. Saturation is
-/// at 32 - drive bits for drives 1 to 20 and at 12 bits for drives past 20; see the compile-time overload for those.
+/// at 32 - drive bits.
 /// @return The saturated sample, Q31.
 [[nodiscard]] [[gnu::always_inline]] inline Q<31> tanh(Q<31> sample, uint32_t drive) {
 	// The table's position is the driven sample's word, unsigned, about the centre
-	const Q<31> driven = drive != 0u ? scale_shl_clamp_then_shift(sample, static_cast<int>(drive)) : sample;
+	const Q<31> driven = scale_shl_clamp_then_shift(sample, static_cast<int>(drive));
 	const uint32_t position = static_cast<uint32_t>(driven.raw()) + kTanhCentre;
 	return detail::tanh_lookup(position, drive);
 }
 
-/// @brief @ref tanh with the drive fixed at compile time: saturation is at exactly 32 - @p Drive bits for every drive
-/// (the runtime form's saturation stops narrowing at 12 bits, so the two differ past a drive of 20).
+/// @brief @ref tanh with the drive fixed at compile time: saturation is at 32 - @p Drive bits, as the runtime form's.
 /// @tparam Drive The drive as a power of two, 0 to 29: the output shift, Drive + 2, must stay below 32.
 /// @param sample The input, Q31.
 /// @return The saturated sample, Q31, shifted down by Drive + 2.

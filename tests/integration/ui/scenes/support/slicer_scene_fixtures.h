@@ -1,8 +1,8 @@
 #pragma once
 
 /// @file
-/// @brief The slicer's fixtures, which `slicer_scene_spec` and the menu oracle freezer share: a sample whose every
-///        display column is an answered from its peak index, a `Shell` over the scene opened through the app's slicer
+/// @brief The slicer's fixtures, which `slicer_scene_spec` holds: a sample whose every
+///        display column is answered from its peak index, a `Shell` over the scene opened through the app's slicer
 ///        host, a `SliceOps` that records rather than acts (`fake_slice_ops.h`), and the port's own front door for a
 ///        seeded slice table.
 ///

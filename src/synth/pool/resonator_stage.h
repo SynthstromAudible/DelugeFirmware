@@ -16,8 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/physical/bowed_string.h"
 #include "dsp/float/physical/exciters.h"
@@ -29,6 +27,8 @@
 #include "synth/pool/stage.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 import deluge.base.contract;
 
 /// @file

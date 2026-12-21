@@ -19,6 +19,9 @@
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "model/edits/track_edits.h"
+#include "model/instrument/instrument.h"
+#include "project/topology/ids.h"
 #include "storage/browse/walks/listing_ids.h"
 #include "storage/browse/walks/walk_listing.h"
 #include "storage/preset_acquisition.h"
@@ -36,6 +39,7 @@ namespace deluge::storage::browse {
 
 using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::ListerPoll;
+using deluge::ui::scenes::bind::ListingSpec;
 
 void PresetNavigation::arm(deluge::ui::scenes::bind::Lister& lister, const deluge::storage::AcquireWalkSpec& spec) {
 	lister_ = &lister;
@@ -46,8 +50,15 @@ void PresetNavigation::arm(deluge::ui::scenes::bind::Lister& lister, const delug
 	pile_ = spec.pile;
 	landing_.reset();
 	result_ = std::unexpected{Error::UNSPECIFIED};
-	lister_->request(walk_spec(pile_.has_value() ? pile_->dirPath : spec.dirPath, spec.outputType,
-	                           /*folders=*/false, /*songInstruments=*/true));
+	ListingSpec listing = walk_spec(pile_.has_value() ? pile_->dirPath : spec.dirPath, spec.outputType,
+	                                /*folders=*/false, /*songInstruments=*/true);
+	// A step back in a preset run wakes the device it started from, which its step holds (spec decision 7)
+	if (oldInstrument_ != nullptr && oldInstrument_->id().has_value()) {
+		listing.wake_track = deluge::edits::preset_run_origin(deluge::project::TrackId{*oldInstrument_->id()})
+		                         .transform([](deluge::project::TrackId id) { return std::to_underlying(id); })
+		                         .value_or(0);
+	}
+	lister_->request(std::move(listing));
 	phase_ = Phase::Read;
 }
 

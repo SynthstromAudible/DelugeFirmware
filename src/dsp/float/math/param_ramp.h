@@ -17,9 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Per-sample parameter ramps over V (f32 or Pack<f32, N>): the replacement for stmlib's ParameterInterpolator.

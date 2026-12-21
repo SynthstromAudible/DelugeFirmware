@@ -22,16 +22,15 @@
 /// kernel is checked against, and the response the bench's legacy analog case runs. Its arithmetic stays raw on
 /// purpose: a reference written independently of the code it checks.
 
-#include "dsp/core/detail/raw_ops.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/wrapping.h"
+#include "bench/raw_ops.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::bench::reference {
 
 // A raw reference: the response multiplies are rounded high-word products of words.
-using deluge::dsp::detail::multiply_32x32_rshift32_rounded;
+using deluge::bench::raw::multiply_32x32_rshift32_rounded;
 
 using dsp::StereoSample;
 

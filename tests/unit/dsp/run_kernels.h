@@ -15,18 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include "dsp/core/sample.h"
 #include <type_traits>
 #pragma once
-
-#include "dsp/core/kernel.h"
-#include "dsp/core/pack.h"
-#include "dsp/core/pack_f32.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <tuple>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 // Kernels that ask to be prepared again within a block, for the specs of the wrappers that split it.
 

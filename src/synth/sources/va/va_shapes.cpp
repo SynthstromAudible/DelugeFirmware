@@ -15,10 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/va/va_shapes.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/phasor.h"
-#include "dsp/core/ramp.h"
 #include "dsp/fixed/bandlimited/analog_saw.h"
 #include "dsp/fixed/bandlimited/analog_square.h"
 #include "dsp/fixed/bandlimited/band_limited_table.h"
@@ -34,9 +30,12 @@
 #include "dsp/fixed/tables/sine_small.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "dsp/fixed/vca/crude_amplitude.h"
+#include "dsp/fixed/vca/ramp.h"
 #include "synth/sources/source.h"
 #include "synth/types/osc_type.h"
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::synth::va_shape {
 namespace {

@@ -24,10 +24,6 @@
 // delay's first blocks as the dry signal while the secondary fills.
 
 #include "delay_workloads.h"
-#include "dsp/core/chain.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_kernel.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
@@ -47,6 +43,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using deluge::dsp::Mono;
 using deluge::dsp::StereoSample;
@@ -57,11 +55,11 @@ using deluge::dsp::fixed::DelayProcessor;
 using deluge::dsp::fixed::DelayTape;
 using deluge::dsp::fixed::FeedbackShaper;
 
-static_assert(deluge::dsp::detail::plain_value<Delay::Settings>);
-static_assert(deluge::dsp::detail::plain_value<Delay::Coefficients>);
-static_assert(deluge::dsp::detail::plain_value<Delay::State>);
-static_assert(deluge::dsp::detail::plain_value<Delay::Block>);
-static_assert(deluge::dsp::detail::state_in_place_v<Delay>);
+static_assert(deluge::dsp::plain_value<Delay::Settings>);
+static_assert(deluge::dsp::plain_value<Delay::Coefficients>);
+static_assert(deluge::dsp::plain_value<Delay::State>);
+static_assert(deluge::dsp::plain_value<Delay::Block>);
+static_assert(deluge::dsp::state_in_place_v<Delay>);
 static_assert(deluge::dsp::processor_kernel<Delay>);
 static_assert(deluge::dsp::moded_kernel<Delay>);
 

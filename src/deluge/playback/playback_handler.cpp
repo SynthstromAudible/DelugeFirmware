@@ -22,7 +22,6 @@
 #include "control/midi_dispatch.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
@@ -121,6 +120,7 @@
 import std.compat;
 import deluge.midi.protocol;
 import deluge.midi.wire;
+import deluge.dsp.core;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;

@@ -70,8 +70,8 @@
 #include "project/param_address.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "serialization/value.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/c_string.h"
 #include "util/container/ordered_pos_vector.h"
@@ -2751,9 +2751,9 @@ Error NoteRow::readSoundParams(Deserializer& reader, InstrumentClip* parentClip,
 // The model reads a note's missing lift as the engine defaults it.
 static_assert(kDefaultLiftValue == deluge::project::kDefaultLift);
 
-Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& node, int32_t* minY,
+Error NoteRow::readFromTree(Deserializer& reader, const deluge::serialization::Value& node, int32_t* minY,
                             InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos) {
-	using deluge::storage::Value;
+	using deluge::serialization::Value;
 	auto& treeReader = deluge::storage::treeReaderOf(reader);
 	drum = nullptr; // a kit row's drum is resolved by the clip's load, from the id read below
 	int32_t newBendRange = -1;

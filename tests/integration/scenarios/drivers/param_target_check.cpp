@@ -79,8 +79,8 @@
 namespace {
 
 namespace params = deluge::modulation::params;
-using deluge::bridge::OwnerPlugin;
 using deluge::bridge::RuntimeParam;
+using deluge::project::OwnerPlugin;
 using deluge::project::ParamTarget;
 using deluge::scenarios::driver::Io;
 

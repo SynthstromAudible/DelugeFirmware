@@ -23,8 +23,8 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 
-#include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include <array>
 #include <cstdint>

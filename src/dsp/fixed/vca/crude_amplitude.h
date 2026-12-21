@@ -16,11 +16,9 @@
  */
 #pragma once
 
-#include "dsp/core/concepts.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/ramp.h"
-#include "dsp/core/types.h"
+#include "dsp/fixed/vca/ramp.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 

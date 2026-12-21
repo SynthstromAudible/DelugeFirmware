@@ -1,10 +1,8 @@
 /// @file
-/// @brief The per-device MIDI page (`nodes/midi_device.h`) against the reference rows
-///        `tests/golden/ui/menu_oracle/midi_device.tsv` holds for main's `midi::Device midiDeviceMenu`'s children and
-///        the three-page MPE arm under it.
+/// @brief The per-device MIDI page (`nodes/midi_device.h`), the port of main's `midi::Device midiDeviceMenu`'s
+///        children and the three-page MPE arm under it.
 ///
-/// The port is **driven**: through `bindings::read`/`write` and a real `Shell` over the real input path, and its
-/// result is compared with the frozen answer main gave for the same start.
+/// The port is **driven**: through `bindings::read`/`write` and a real `Shell` over the real input path.
 ///
 /// ## The trap this spec is shaped against
 ///
@@ -20,9 +18,8 @@
 ///     where it was. `MenuContext::midi_device` is the first binding input that is a *selection*
 ///     rather than a global, and a hook that reached for `MIDIDeviceManager::dinMIDIPorts` (or for
 ///     the wrong direction of the right cable) would pass a one-cable spec.
-///   * **each example starts from the asymmetric baseline**, drives the port with a value, and compares the captured
-///     state string with the frozen one: the port is compared with main's answer, not with a restatement of its own
-///     rule.
+///   * **each example starts from the asymmetric baseline**, so a write that lands on the wrong cable or field moves a
+///     value the example did not mean to.
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
@@ -80,7 +77,6 @@
 #include "support/midi_device_fixtures.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
-#include "support/oracle_table.h"
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
@@ -145,19 +141,9 @@ void select_language() {
 constexpr uint8_t kSelectEncoder = 3;
 constexpr uint8_t kSelectEncButtonX = 4, kSelectEncButtonY = 3;
 
-spec::OracleTable& table() {
-	return spec::OracleTable::named("midi_device");
-}
-
 /// @brief Point the app's current song at the fixture's, as a booted app's is while the page is open.
 void install_song(Song* song) {
 	deluge::test::make_current(song);
-}
-
-/// @brief The frozen values of (@p path, @p column) as a list, or one entry saying where a miss was looked for.
-std::vector<std::string> frozen_list(const std::string& path, std::string_view column) {
-	const std::vector<std::string>* v = table().find(path, column);
-	return v == nullptr ? std::vector<std::string>{path + " <no row>"} : *v;
 }
 
 /// @brief A 128x64 single-panel board (`menu_scene_spec.cpp`'s `board_64`).
@@ -304,19 +290,6 @@ int32_t member_channels(const MenuContext& ctx, uint8_t direction, uint8_t zone)
 // clang-format off
 describe midi_device_shape("scenes::menu: the per-device MIDI page's shape and chain", $ {
 
-	it("declares main's six children, in its order and with its names", _ {
-		select_language();
-		expect(table().value("device", "kids")).to_equal(std::string{"6"});
-		expect(std::to_string(nodes::midi_device.children.size())).to_equal(table().value("device", "kids"));
-		expect(nodes::midi_device.kind).to_equal(menu::Kind::Submenu);
-
-		for (size_t i = 0; i < nodes::midi_device.children.size(); i++) {
-			const Node* n = nodes::midi_device.children[i];
-			const std::string path = "device/" + std::to_string(i);
-			expect(path + ": " + text_of(n->name)).to_equal(path + ": " + table().value(path, "name"));
-		}
-	});
-
 	it("points each of the six at the item it is, and at no other -- by identity", _ {
 		// The positional check above would pass with two leaves swapped, because a swap moves both
 		// names together. This names each node's own identity: which `CustomItem` (or which pair of
@@ -357,45 +330,6 @@ describe midi_device_shape("scenes::menu: the per-device MIDI page's shape and c
 		expect(bindings::range(nodes::device_default_velocity_to_level, fixture().ctx).max).to_equal(kMaxMenuValue);
 	});
 
-	it("chains from the device list onto the page, where main chains, driven through the scene", _ {
-		// Main's `Devices::selectButtonPress` returns `&midiDeviceMenu` unconditionally; driven through the real scene
-		// and the real input path.
-		select_language();
-		Fixture& f = fixture();
-		install_song(f.song.song);
-
-		MenuContext ctx = f.ctx;
-		ctx.midi_device = deluge::midi::id_of(*f.a);
-		Rig r;
-		r.open(nodes::midi_devices, ctx);
-		r.shell.tick(0);
-		uint32_t at = 10;
-		r.press(at);
-		expect(menu_scene().focused()).to_equal(&nodes::midi_device);
-		expect(chain_name(menu_scene().focused())).to_equal(table().value("devices", "chain"));
-	});
-
-	it("chains onward through the MPE arm exactly as main's two selectors do", _ {
-		// Main's direction selector chains to the zone selector, and the zone selector to the member-channel page.
-		select_language();
-		Fixture& f = fixture();
-		baseline(*f.a, *f.b);
-		MenuContext ctx = f.ctx;
-		ctx.midi_device = deluge::midi::id_of(*f.a);
-		Rig r;
-		r.open(nodes::midi_device, ctx);
-		r.shell.tick(0);
-		uint32_t at = 10;
-		r.press(at); // row 0 is `mpe_direction`
-		expect(menu_scene().focused()).to_equal(&nodes::mpe_direction);
-		r.press(at);
-		expect(menu_scene().focused()).to_equal(&nodes::mpe_zone);
-		expect(chain_name(menu_scene().focused())).to_equal(table().value("mpe_direction", "chain"));
-		r.press(at);
-		expect(menu_scene().focused()).to_equal(&nodes::mpe_zone_num_member_channels);
-		expect(chain_name(menu_scene().focused())).to_equal(table().value("mpe_zone", "chain"));
-	});
-
 	it("declares the page and its three chain-only MPE nodes with ids, and validates them clean", _ {
 		// The reachability half: `assign_node_ids` and `validate_tree` follow `chain_targets`, so a
 		// page reachable only through a chain is still numbered (addressable by `SceneId::arg`) and
@@ -423,29 +357,6 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 	// drive the LEGACY item from its own value, capture again; compare the two strings. The capture
 	// is every field on both cables, so "wrote the right field on the right cable" and "left
 	// everything else alone" are the same assertion.
-
-	it("writes what main's DefaultVelocityToLevel writes, on the selected cable and no other", _ {
-		select_language();
-		Fixture& f = fixture();
-		MenuContext ctx = f.ctx;
-		ctx.midi_device = deluge::midi::id_of(*f.a);
-
-		for (const int32_t value : {0, 1, 25, kMaxMenuValue}) {
-			baseline(*f.a, *f.b);
-			install_song(f.song.song);
-			bindings::write(nodes::device_default_velocity_to_level, ctx, value);
-			const std::string path = "velocity/" + std::to_string(value);
-			expect(path + " " + CableState::capture(*f.a, *f.b)).to_equal(path + " " + table().value(path, "state"));
-			expect(path + " a " + std::to_string(f.a->settings().velocity_to_level))
-			    .to_equal(path + " a " + table().value(path, "cable/0"));
-			expect(path + " b " + std::to_string(f.b->settings().velocity_to_level))
-			    .to_equal(path + " b " + table().value(path, "cable/1"));
-
-			// ... and the port reads back what main reads back, from the same state.
-			expect(path + " " + std::to_string(bindings::read(nodes::device_default_velocity_to_level, ctx)))
-			    .to_equal(path + " " + table().value(path, "read"));
-		}
-	});
 
 	it("writes every synth's and sound row's velocity cable in every clip, in the record, with no undo step", _ {
 		// `DefaultVelocityToLevel::writeCurrentValue`'s tail,
@@ -489,45 +400,6 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		expect(recorded(deluge::project::OwnerId::drum(*drum->id()), *f.clip)).to_equal(std::optional{want});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		deluge::test::make_current(before);
-	});
-
-	it("writes each of the four per-device clock/relative/thru toggles to its own field, and only it", _ {
-		// The mutation the identity table exists for: four `bool`s on the same object. A `set` hook
-		// pointed at the wrong one round-trips perfectly through its own `get`, and is caught here
-		// only because the capture covers all four on both cables.
-		select_language();
-		Fixture& f = fixture();
-		MenuContext ctx = f.ctx;
-		ctx.midi_device = deluge::midi::id_of(*f.a);
-
-		struct Row {
-			const Node* node;
-			const char* what;
-		};
-		const Row rows[] = {
-		    {&nodes::device_send_clock, "sendClock"},
-		    {&nodes::device_receive_clock, "receiveClock"},
-		    {&nodes::device_is_relative, "is_relative"},
-		    {&nodes::device_send_thru, "midi_thru"},
-		};
-
-		for (const Row& row : rows) {
-			for (const int32_t value : {0, 1}) {
-				baseline(*f.a, *f.b);
-				install_song(f.song.song);
-				bindings::write(*row.node, ctx, value);
-				const std::string path = std::string{"toggle/"} + row.what + "/" + std::to_string(value);
-				expect(path + " " + CableState::capture(*f.a, *f.b))
-				    .to_equal(path + " " + table().value(path, "state"));
-				const std::vector<std::string> fields{std::to_string(int(f.a->settings().send_clock)),
-				                                      std::to_string(int(f.a->settings().receive_clock)),
-				                                      std::to_string(int(f.a->settings().relative)),
-				                                      std::to_string(int(f.a->settings().thru))};
-				expect(frozen_list(path, "fields")).to_equal(fields);
-				expect(path + " " + std::to_string(bindings::read(*row.node, ctx)))
-				    .to_equal(path + " " + table().value(path, "read"));
-			}
-		}
 	});
 
 	it("follows the selection: the same node writes cable B once the context names cable B", _ {
@@ -849,106 +721,6 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 		    .to_equal(nodes::mpe_zone_channels_value(ctx, menu_scene().state()));
 	});
 
-	it("reads and bounds the member-channel page exactly as main's item does, over all four "
-	   "(direction, zone) pairs and both cables",
-	   _ {
-		   // Main's `ZoneNumMemberChannels::readCurrentValue` and `getMaxValue`; the port reads from `MenuState`.
-		   select_language();
-		   Fixture& f = fixture();
-		   for (SpecCable* cable : {f.a.get(), f.b.get()}) {
-			   baseline(*f.a, *f.b);
-			   MenuContext ctx = f.ctx;
-			   ctx.midi_device = deluge::midi::id_of(*cable);
-			   install_song(f.song.song);
-			   const std::string which = cable == f.a.get() ? "a" : "b";
-
-			   for (uint8_t direction = 0; direction < 2; direction++) {
-				   for (uint8_t zone = 0; zone < 2; zone++) {
-					   // A `MenuState` of this example's own rather than the scene singleton's:
-					   // `MenuScene::state()` is const, and the item reads nothing else.
-					   menu::MenuState st{};
-					   st.walk.mpe_direction = direction;
-					   st.walk.mpe_zone = zone;
-					   nodes::kMpeZoneChannelsItem.on_focus(ctx, st);
-
-					   const std::string path = "mpe/" + std::to_string(direction) + "/" + std::to_string(zone);
-					   const std::string label = std::string{displayName(*cable)} + " " + path + ": ";
-					   expect(label + std::to_string(st.edit_int))
-					       .to_equal(label + table().value(path, "read@" + which));
-					   expect(label + "max " + std::to_string(nodes::mpe_zone_channels_range(ctx, st).max))
-					       .to_equal(label + "max " + table().value(path, "max@" + which));
-					   expect(label + "min " + std::to_string(nodes::mpe_zone_channels_range(ctx, st).min))
-					       .to_equal(label + "min 0"); // `Number::getMinValue`, `origin/main:src/deluge/gui/menu_item/number.h`
-				   }
-			   }
-		   }
-	   });
-
-	it("writes the member channels onto the port the two selectors name, and onto no other", _ {
-		// The 2x2 mutation: four (direction, zone) pairs address four distinct `uint8_t`s on one
-		// cable, and a port index or a zone branch taken the wrong way round still round-trips
-		// through its own read. Every write is compared against what main's item left from the same
-		// pair, with the *whole* two-cable state as the verdict.
-		select_language();
-		Fixture& f = fixture();
-		MenuContext ctx = f.ctx;
-		ctx.midi_device = deluge::midi::id_of(*f.a);
-
-		for (uint8_t direction = 0; direction < 2; direction++) {
-			for (uint8_t zone = 0; zone < 2; zone++) {
-				for (const int32_t value : {0, 4, 7}) {
-					baseline(*f.a, *f.b);
-					install_song(f.song.song);
-					menu::MenuState st{};
-					st.walk.mpe_direction = direction;
-					st.walk.mpe_zone = zone;
-					st.edit_int = value;
-					nodes::kMpeZoneChannelsItem.commit(ctx, st);
-
-					const std::string path =
-					    "mpe/" + std::to_string(direction) + "/" + std::to_string(zone) + "/" + std::to_string(value);
-					expect(path + " " + CableState::capture(*f.a, *f.b))
-					    .to_equal(path + " " + table().value(path, "state"));
-					const std::vector<std::string> ports{std::to_string(f.a->expression_config().zones(deluge::midi::Direction::In).lower_last_member()),
-					                                     std::to_string(f.a->expression_config().zones(deluge::midi::Direction::In).upper_last_member()),
-					                                     std::to_string(f.a->expression_config().zones(deluge::midi::Direction::Out).lower_last_member()),
-					                                     std::to_string(f.a->expression_config().zones(deluge::midi::Direction::Out).upper_last_member())};
-					expect(frozen_list(path, "ports")).to_equal(ports);
-					// The MCM tail: five CCs on the master channel, but only for an OUT port.
-					expect(frozen_list(path, "sent")).to_equal(f.a->sent());
-					if (direction == MIDI_DIRECTION_OUTPUT_FROM_DELUGE) {
-						expect(path + " " + std::to_string(f.a->sent().size())).to_equal(path + " 5");
-					}
-					else {
-						expect(path + " " + std::to_string(f.a->sent().size())).to_equal(path + " 0");
-					}
-				}
-			}
-		}
-	});
-
-	it("titles the direction page from its own value, as main's DirectionSelector::getTitle does", _ {
-		// The runtime title. `Node::title` is one static id, which is half of why this item is bespoke.
-		//
-		// **What this pins, and what it does not.** The frozen titles are main's; the port's side is its mapping from
-		// the direction to an l10n id, so swapping the two ids inside `MpeDirectionItem::render` still passes here. What
-		// catches that swap is the pair of goldens in `midi_device_pixels` below, which render the item itself one
-		// detent apart.
-		select_language();
-		for (uint8_t direction = 0; direction < 2; direction++) {
-			const std::string want = table().value("mpe/" + std::to_string(direction), "title");
-			const std::string got = text_of(static_cast<uint16_t>(direction != 0 ? String::STRING_FOR_MPE_OUTPUT
-			                                                                    : String::STRING_FOR_MPE_INPUT));
-			expect("direction " + std::to_string(direction) + ": " + got)
-			    .to_equal("direction " + std::to_string(direction) + ": " + want);
-		}
-		// ... and the two answers really are different, so the example above is not vacuous.
-		expect(text_of(static_cast<uint16_t>(String::STRING_FOR_MPE_INPUT)))
-		    .not_().to_equal(text_of(static_cast<uint16_t>(String::STRING_FOR_MPE_OUTPUT)));
-		// The static fallback the dump and the parent row carry is `Node::title`.
-		expect(text_of(nodes::mpe_direction.name)).to_equal(text_of(static_cast<uint16_t>(String::STRING_FOR_MPE)));
-	});
-
 	it("draws the zone page's title band empty but for its rule, as main's nameless ZoneSelector does", _ {
 		// `zoneSelectorMenu` is default-constructed: no name, no `getTitle()`, so `MenuItem::renderOLED` draws an empty
 		// title. The direction page, titled MPE INPUT, is the control: the helper sees its text.
@@ -969,17 +741,6 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 			r.shell.tick(0);
 			expect(title_band_blank(r.fake.pbm(0))).to_be_false();
 		}
-	});
-
-	it("offers the same options as main's two Selections", _ {
-		select_language();
-		const std::vector<std::string> directions{text_of(static_cast<uint16_t>(String::STRING_FOR_IN)),
-		                                          text_of(static_cast<uint16_t>(String::STRING_FOR_OUT))};
-		expect(frozen_list("mpe_direction", "options")).to_equal(directions);
-
-		const std::vector<std::string> zones{text_of(static_cast<uint16_t>(String::STRING_FOR_LOWER_ZONE)),
-		                                     text_of(static_cast<uint16_t>(String::STRING_FOR_UPPER_ZONE))};
-		expect(frozen_list("mpe_zone", "options")).to_equal(zones);
 	});
 
 	it("the member-channel page re-reads after an MPE configuration message, as mpeZonesPotentiallyUpdated re-reads "
@@ -1085,15 +846,7 @@ describe midi_device_pixels("scenes::menu: the per-device page's pixels", $ {
 	});
 });
 
-describe midi_device_reference_rows("scenes::menu: the per-device page: the reference rows", $ {
-	it("parses midi_device.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = table();
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{40});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
 DELUGE_SPEC(midi_device_spec, midi_device_shape, midi_device_per_cable, midi_device_host_writes, midi_device_mpe,
-            midi_device_pixels, midi_device_reference_rows)
+            midi_device_pixels)

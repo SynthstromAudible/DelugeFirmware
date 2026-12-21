@@ -18,10 +18,7 @@
 // Pack<f32, N>: every operation equals its scalar counterpart lane by lane, bit for bit, at N = 2 and 4, under
 // flush-to-zero; mul_add fuses exactly when kFusedMulAdd says so; the transpose is its own inverse.
 
-#include "dsp/core/flush_to_zero.h"
-#include "dsp/core/pack.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/recip_estimate.h"
+#include "dsp/float/flush_to_zero.h"
 
 #include <array>
 #include <bit>
@@ -31,11 +28,11 @@
 #include <limits>
 #include <random>
 
-#include "dsp/core/sample.h"
-
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 

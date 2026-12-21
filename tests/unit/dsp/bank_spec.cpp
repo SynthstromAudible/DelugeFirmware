@@ -1,19 +1,14 @@
 // Bank<K, N, Mix>: one input into N copies, each with its own settings, mixed: Sum equals the Mono outputs summed in
-// lane order, Weighted the same with each lane's gain, StereoPair the even lanes to left and the odd to right, bit for
+// lane order, Weighted the same with each lane's gain, Stereo the even lanes to left and the odd to right, bit for
 // bit, at N = 2 and 4, over whole groups of N samples and a tail; a Smoother bank (which prepares each block) equals
 // the summed Monos, and so do OnePole and Svf banks decaying from an impulse through the flush-to-zero range; reset
 // and state act on one lane; configure between blocks takes effect at the next block.
 
-#include "dsp/core/bank.h"
-#include "dsp/core/flush_to_zero.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/sample.h"
-#include "dsp/core/types.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
 #include "dsp/float/filter/svf.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/osc/blep_oscillator.h"
 #include "dsp/float/vca/vca.h"
 
@@ -31,6 +26,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 
@@ -223,7 +220,7 @@ void bank_specs(auto& self) {
 		for (const std::size_t n : {kBlock * 2, kBlock - 1}) {
 			const auto in = input(n);
 			const auto ref = mono_outputs<N>(in);
-			Bank<fp::Svf, N, mix::StereoPair> bank;
+			Bank<fp::Svf, N, mix::Stereo> bank;
 			for (std::size_t l = 0; l < N; ++l) {
 				bank.configure(l, band(l));
 			}
@@ -389,6 +386,10 @@ void bank_specs(auto& self) {
 } // namespace
 
 // clang-format off
+// One signal into the copies, their mix out: a block processor.
+static_assert(block_processor<Bank<fp::Svf, 4, mix::Sum>>);
+static_assert(block_processor<Bank<fp::Svf, 4, mix::Weighted>>);
+
 describe bank_spec_body("Bank<K, N, Mix>", ${
 	context("at N = 2", _ { bank_specs<2>(self); });
 	context("at N = 4", _ { bank_specs<4>(self); });

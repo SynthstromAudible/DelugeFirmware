@@ -35,15 +35,13 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
 
-#include <argon.hpp>
 import std.compat;
+import deluge.dsp.core;
+import argon;
+import deluge.dsp.vector;
 import deluge.base.contract;
 
 /// @file

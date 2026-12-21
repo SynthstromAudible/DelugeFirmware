@@ -73,7 +73,7 @@ Song* loadSong(std::string_view bytes, deluge::storage::DocumentFormat format) {
 	Song* song = new (memory) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	std::optional<deluge::storage::Value> tree = parseDocument(bytes, format);
+	std::optional<deluge::serialization::Value> tree = parseDocument(bytes, format);
 	if (!tree) {
 		return nullptr;
 	}

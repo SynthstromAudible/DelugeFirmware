@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/phasor.h"      // deluge::dsp::Phasor
 #include "synth/sources/source.h" // BlockControls
 #include "synth/types/osc_type.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth::va_shape {
 

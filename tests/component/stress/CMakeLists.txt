@@ -15,7 +15,7 @@ add_executable(container_exclusion_stress container_exclusion_stress.cpp
 target_include_directories(container_exclusion_stress BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/stubs)
 target_include_directories(container_exclusion_stress PRIVATE
   ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/include)
-target_link_libraries(container_exclusion_stress PRIVATE etl::etl Threads::Threads deluge_base_contract)
+target_link_libraries(container_exclusion_stress PRIVATE etl::etl Threads::Threads deluge_base_modules)
 list(APPEND _stress container_exclusion_stress)
 foreach(name IN LISTS _stress)
   add_test(NAME ${name} COMMAND ${name})

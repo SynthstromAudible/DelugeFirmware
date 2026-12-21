@@ -15,21 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/chain.h"
-#include "dsp/core/concepts.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/frame.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/linked.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
-#include "dsp/core/stereo.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
@@ -39,7 +24,6 @@
 #include "loop_state_kernels.h"
 
 #include <algorithm>
-#include <argon.hpp>
 #include <array>
 #include <bit>
 #include <concepts>
@@ -51,12 +35,15 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/core/poly.h"
 #include "dsp/float/filter/smoother.h"
 #include "run_kernels.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import argon;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 
@@ -77,23 +64,23 @@ using fixed::OnePole;
 using fixed::SeededNoise;
 using Tracker = fixed::ShiftTracker<11>;
 /// The shift tracker as a high-pass, its mode fixed at compile time.
-using Remove = Pinned<Tracker, Tracker::Mode::REMOVE>;
+using Remove = WithMode<Tracker, Tracker::Mode::REMOVE>;
 
 /// A processor adding a fixed offset to each sample, counting its steps.
 struct AddK {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {
-		q31 offset; ///< Q31.
+		Q<31> offset; ///< Q31.
 	};
 	struct Coefficients {
-		q31 offset; ///< Q31.
+		Q<31> offset; ///< Q31.
 	};
 	struct State {
 		int32_t steps; ///< How many samples this part has stepped.
 	};
 	static Coefficients coefficients(const Settings& s) { return {.offset = s.offset}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& c, const EmptyBlock& /*b*/, State& s, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& s, Q<31> x) {
 		++s.steps;
 		return add_wrap(x, c.offset);
 	}
@@ -106,21 +93,21 @@ std::vector<int> prepare_log;
 /// sum of its outputs' eighths. A part stepped with the wrong Block, or prepared on the wrong State, gives another
 /// gain.
 struct ScaleK {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	static constexpr int kLogId = 4; ///< What its prepare logs.
 	struct Settings {
-		q31 base; ///< The gain on a silent history, Q1.31 scaled ×2.
+		Q<31> base; ///< The gain on a silent history, Q1.31 scaled ×2.
 	};
 	struct Coefficients {
-		q31 base; ///< As set.
+		Q<31> base; ///< As set.
 	};
 	struct State {
-		q31 acc;          ///< The running sum of each output's eighth.
+		Q<31> acc;        ///< The running sum of each output's eighth.
 		int32_t prepares; ///< How many blocks this part has prepared.
 	};
 	struct Block {
-		q31 gain; ///< This block's gain, Q1.31 scaled ×2.
+		Q<31> gain; ///< This block's gain, Q1.31 scaled ×2.
 	};
 	static Coefficients coefficients(const Settings& s) { return {.base = s.base}; }
 	static Block prepare(const Coefficients& c, State& s, std::size_t /*n*/) {
@@ -128,8 +115,8 @@ struct ScaleK {
 		++s.prepares;
 		return {.gain = add_wrap(c.base, scale_shr_floor<4>(s.acc))};
 	}
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const Block& b, State& s, q31 x) {
-		const q31 y = mul_as_wrap<q31>(x, b.gain);
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const Block& b, State& s, Q<31> x) {
+		const Q<31> y = mul_as_wrap<Q<31>>(x, b.gain);
 		s.acc = add_wrap(s.acc, scale_shr_floor<3>(y));
 		return y;
 	}
@@ -138,8 +125,8 @@ struct ScaleK {
 /// A pass-through whose prepare logs @p Id.
 template <int Id>
 struct PrepLog {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
@@ -148,26 +135,27 @@ struct PrepLog {
 		prepare_log.push_back(Id);
 		return {};
 	}
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
 
 /// A generator counting up by its step, wrapping.
 struct RampGen {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {
-		q31 by; ///< The increment per sample.
+		Q<31> by; ///< The increment per sample.
 	};
 	struct Coefficients {
-		q31 by; ///< The increment per sample.
+		Q<31> by; ///< The increment per sample.
 	};
 	struct State {
-		q31 v; ///< The last value.
+		Q<31> v; ///< The last value.
 	};
 	static Coefficients coefficients(const Settings& s) { return {.by = s.by}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& c, const EmptyBlock& /*b*/, State& s) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& s) {
 		s.v = add_wrap(s.v, c.by);
 		return s.v;
 	}
@@ -175,15 +163,16 @@ struct RampGen {
 
 /// A mixer with memory: a leaky sum of a minus half of b.
 struct SumMix {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 acc; ///< The leaky sum.
+		Q<31> acc; ///< The leaky sum.
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s, q31 a, q31 b) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s, Q<31> a,
+	                                         Q<31> b) {
 		s.acc = add_wrap(scale_shr_floor<1>(s.acc), sub_wrap(a, scale_shr_floor<1>(b)));
 		return s.acc;
 	}
@@ -191,16 +180,16 @@ struct SumMix {
 
 /// A processor whose reset quirk starts its memory at 7, not 0.
 struct QuirkK {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 z; ///< The running sum of each input's quarter.
+		Q<31> z; ///< The running sum of each input's quarter.
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static void reset(State& s) { s.z = q31::from_raw(7); }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s, q31 x) {
+	static void reset(State& s) { s.z = Q<31>::from_raw(7); }
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s, Q<31> x) {
 		s.z = add_wrap(s.z, scale_shr_floor<2>(x));
 		return s.z;
 	}
@@ -208,13 +197,13 @@ struct QuirkK {
 
 /// A staged kernel: a block-wise copy.
 struct StagedK {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<q31> in, Buffer<q31> out) {
+	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<Q<31>> in, Buffer<Q<31>> out) {
 		for (std::size_t i = 0; i < out.size(); ++i) {
 			out[i] = in[i];
 		}
@@ -223,7 +212,7 @@ struct StagedK {
 
 /// A vector processor: a pass-through over QVec<31>.
 struct VecK {
-	using value_type = q31;
+	using value_type = Q<31>;
 	using step_type = QVec<31>;
 	struct Settings {};
 	struct Coefficients {};
@@ -252,8 +241,8 @@ enum class Pick : uint8_t { FIRST, SECOND };
 /// @tparam List Its modes, in the order it lists them: the first is its default.
 template <int32_t First, int32_t Second, typename List>
 struct Picker {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	using Modes = List;
 	struct Settings {
 		Pick mode = detail::first_mode_v<List>; ///< What a step adds.
@@ -266,9 +255,9 @@ struct Picker {
 	};
 	static constexpr Coefficients coefficients(const Settings& s) { return {.mode = s.mode}; }
 	template <Pick M>
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s, Q<31> x) {
 		++s.steps;
-		return add_wrap(x, q31::from_raw(M == Pick::FIRST ? First : Second));
+		return add_wrap(x, Q<31>::from_raw(M == Pick::FIRST ? First : Second));
 	}
 };
 
@@ -289,8 +278,8 @@ using Generated = Chain<RampGen, Tanh3>;
 using Mixed = Chain<SumMix, AddK>;
 using Quirky = Chain<AddK, QuirkK, ScaleK>;
 
-// Pinned: the kernel at one mode, with no modes of its own.
-static_assert(processor_kernel<Remove> && !moded_kernel<Remove> && !detail::has_modes<Remove>);
+// WithMode: the kernel at one mode, with no modes of its own.
+static_assert(processor_kernel<Remove> && !moded_kernel<Remove> && !has_modes<Remove>);
 static_assert(!lane_packable<Remove>, "a pinned kernel steps lane by lane");
 static_assert(std::same_as<Remove::Settings, Tracker::Settings> && std::same_as<Remove::State, Tracker::State>
               && std::same_as<Remove::Coefficients, Tracker::Coefficients>
@@ -301,7 +290,7 @@ static_assert(!detail::declares_prepare<Remove> && !detail::declares_reset<Remov
 static_assert(processor_kernel<Three> && generator_kernel<Generated> && mixer_kernel<Mixed>);
 static_assert(processor_kernel<Nested> && processor_kernel<Flat>);
 static_assert(processor<Mono<Three>> && processor<Stereo<Three>> && generator<Mono<Generated>> && mixer<Mono<Mixed>>);
-static_assert(std::same_as<Three::value_type, q31> && std::same_as<Three::step_type, q31>);
+static_assert(std::same_as<Three::value_type, Q<31>> && std::same_as<Three::step_type, Q<31>>);
 static_assert(std::same_as<Three::part_t<0>, AddK> && std::same_as<Three::part_t<1>, ScaleK>
               && std::same_as<Three::part_t<2>, Remove>);
 
@@ -314,10 +303,10 @@ static_assert(detail::declares_reset<Quirky> && detail::resets_exactly<Quirky>);
 static_assert(detail::declares_reset<Chain<Quirky, Tanh3>>, "a nested chain's reset quirk is the outer chain's");
 
 // Every aggregate of a three-part chain is a plain value.
-static_assert(detail::plain_value<Three::Settings> && detail::plain_value<Three::Coefficients>
-              && detail::plain_value<Three::State> && detail::plain_value<Three::Block>);
-static_assert(detail::plain_value<Nested::Settings> && detail::plain_value<Nested::Coefficients>
-              && detail::plain_value<Nested::State> && detail::plain_value<Nested::Block>);
+static_assert(plain_value<Three::Settings> && plain_value<Three::Coefficients> && plain_value<Three::State>
+              && plain_value<Three::Block>);
+static_assert(plain_value<Nested::Settings> && plain_value<Nested::Coefficients> && plain_value<Nested::State>
+              && plain_value<Nested::Block>);
 
 // What a chain rejects.
 static_assert(chainable<AddK, ScaleK> && chainable<VecK, VecK>);
@@ -338,10 +327,9 @@ using FilteredBoth = Chain<OnePole, Tracker>;
 // A chain's mode is its moded parts' modes; a chain of unmoded parts stays unmoded.
 static_assert(moded_kernel<Picked> && processor_kernel<Picked> && moded_kernel<PickedAround>);
 static_assert(moded_kernel<Filtered> && moded_kernel<FilteredBoth> && moded_kernel<Chain<Filtered, fixed::Tanh<3>>>);
-static_assert(!detail::has_modes<Three> && !detail::has_modes<Nested> && !detail::has_modes<Chain<Remove, Remove>>);
+static_assert(!has_modes<Three> && !has_modes<Nested> && !has_modes<Chain<Remove, Remove>>);
 static_assert(std::same_as<std::remove_cv_t<decltype(Picked::Coefficients{}.mode)>, Picked::Mode>);
-static_assert(detail::plain_value<Picked::Coefficients> && detail::plain_value<Filtered::Coefficients>
-              && detail::plain_value<Filtered::State>);
+static_assert(plain_value<Picked::Coefficients> && plain_value<Filtered::Coefficients> && plain_value<Filtered::State>);
 static_assert(std::is_aggregate_v<Picked::Mode>, "a chain's mode is a structural aggregate");
 
 /// How many modes a ModeList lists.
@@ -367,7 +355,7 @@ constexpr std::size_t kPickLength = 3;
 
 /// Coefficients shaped as a feedback shaper's: their last byte leaves three bytes of tail padding.
 struct ShaperLike {
-	q31 feedback{};
+	Q<31> feedback{};
 	uint32_t drive{};
 	uint8_t mode{};
 };
@@ -379,9 +367,9 @@ struct ModeOnly {
 // A part holding bytes is a whole object of its own; only empty parts take no space.
 static_assert(sizeof(Parts<ShaperLike, ModeOnly>) >= sizeof(ShaperLike) + sizeof(ModeOnly),
               "no part sits in another's tail padding");
-static_assert(sizeof(Parts<q31, EmptyBlock>) == sizeof(q31) && sizeof(Parts<EmptyBlock, q31>) == sizeof(q31)
-                  && sizeof(Parts<EmptyBlock, q31, Tanh3::State, AddK::Settings>) == 2 * sizeof(q31)
-                  && sizeof(Parts<q31, EmptyBlock, Tanh3::State>) == sizeof(q31),
+static_assert(sizeof(Parts<Q<31>, EmptyBlock>) == sizeof(Q<31>) && sizeof(Parts<EmptyBlock, Q<31>>) == sizeof(Q<31>)
+                  && sizeof(Parts<EmptyBlock, Q<31>, Tanh3::State, AddK::Settings>) == 2 * sizeof(Q<31>)
+                  && sizeof(Parts<Q<31>, EmptyBlock, Tanh3::State>) == sizeof(Q<31>),
               "an empty part takes no space beside parts holding bytes");
 
 /// The block lengths every case runs.
@@ -410,10 +398,10 @@ std::vector<unsigned char> bytes_of(const T& v) {
 	}
 }
 
-/// The three-part chain's settings: an offset, a gain and the tracker (whose mode Pinned ignores).
+/// The three-part chain's settings: an offset, a gain and the tracker (whose mode WithMode ignores).
 Three::Settings three_settings() {
-	return Three::Settings{AddK::Settings{.offset = q31::from_raw(0x01234567)},
-	                       ScaleK::Settings{.base = q31::from_raw(0x50000000)},
+	return Three::Settings{AddK::Settings{.offset = Q<31>::from_raw(0x01234567)},
+	                       ScaleK::Settings{.base = Q<31>::from_raw(0x50000000)},
 	                       Remove::Settings{.mode = Tracker::Mode::TRACK}};
 }
 
@@ -531,12 +519,12 @@ LanesRun run_lanes_and_monos() {
 
 using SplitPair = Chain<loop_state_test::SplitLoop, loop_state_test::SplitWhole>;
 using WholePair = Chain<loop_state_test::SplitWhole, loop_state_test::SplitWhole>;
-using PinnedSplit = Pinned<loop_state_test::SplitLoop, loop_state_test::Mode::XOR>;
+using WithModeSplit = WithMode<loop_state_test::SplitLoop, loop_state_test::Mode::XOR>;
 
 static_assert(processor_kernel<SplitPair> && !detail::declares_loop_state<SplitPair>);
-static_assert(processor_kernel<PinnedSplit> && std::same_as<loop_state_t<PinnedSplit>, loop_state_test::Loop>);
-using PinnedSplitInPlace = Pinned<loop_state_test::SplitLoopInPlace, loop_state_test::Mode::XOR>;
-static_assert(detail::state_in_place_v<PinnedSplitInPlace> && !detail::state_in_place_v<PinnedSplit>);
+static_assert(processor_kernel<WithModeSplit> && std::same_as<loop_state_t<WithModeSplit>, loop_state_test::Loop>);
+using WithModeSplitInPlace = WithMode<loop_state_test::SplitLoopInPlace, loop_state_test::Mode::XOR>;
+static_assert(state_in_place_v<WithModeSplitInPlace> && !state_in_place_v<WithModeSplit>);
 
 /// Three @p n-sample blocks through Mono<K>, configured with @p first then, from the third block, @p third. Returns
 /// the outputs, with the final State's bytes appended as words.
@@ -609,7 +597,7 @@ describe chain("Chain", ${
 
 	it("starts from a generator", _ {
 		for (std::size_t n = 1; n <= kMaxLength; ++n) {
-			const RampGen::Settings ramp{.by = q31::from_raw(0x01300000)};
+			const RampGen::Settings ramp{.by = Q<31>::from_raw(0x01300000)};
 			Mono<Generated> fused{Generated::Settings{ramp, Tanh3::Settings{}}};
 			Mono<RampGen> gen{ramp};
 			Mono<Tanh3> shape;
@@ -627,7 +615,7 @@ describe chain("Chain", ${
 
 	it("starts from a mixer", _ {
 		for (std::size_t n = 1; n <= kMaxLength; ++n) {
-			const AddK::Settings add_settings{.offset = q31::from_raw(-0x00700000)};
+			const AddK::Settings add_settings{.offset = Q<31>::from_raw(-0x00700000)};
 			Mono<Mixed> fused{Mixed::Settings{SumMix::Settings{}, add_settings}};
 			Mono<SumMix> mix;
 			Mono<AddK> add{add_settings};
@@ -659,8 +647,8 @@ describe chain("Chain", ${
 	});
 
 	it("resets through a part's reset quirk, every other part to State{}", _ {
-		Mono<Quirky> chain{Quirky::Settings{AddK::Settings{.offset = q31::from_raw(3)}, QuirkK::Settings{},
-		                                     ScaleK::Settings{.base = q31::from_raw(0x40000000)}}};
+		Mono<Quirky> chain{Quirky::Settings{AddK::Settings{.offset = Q<31>::from_raw(3)}, QuirkK::Settings{},
+		                                     ScaleK::Settings{.base = Q<31>::from_raw(0x40000000)}}};
 		std::vector<int32_t> buffer = noise(6, 7);
 		chain.render_block(typed(buffer), typed(buffer));
 		expect(get<0>(chain.state()).steps).to_equal(6);
@@ -741,7 +729,7 @@ describe chain("Chain", ${
 	});
 
 	it("nests: a chain as a part equals the flat chain", _ {
-		const Inner::Settings inner{AddK::Settings{.offset = q31::from_raw(0x00abcdef)}, ScaleK::Settings{.base = q31::from_raw(0x60000000)}};
+		const Inner::Settings inner{AddK::Settings{.offset = Q<31>::from_raw(0x00abcdef)}, ScaleK::Settings{.base = Q<31>::from_raw(0x60000000)}};
 		for (std::size_t n = 1; n <= kMaxLength; ++n) {
 			Mono<Nested> nested{Nested::Settings{inner, Tanh3::Settings{}}};
 			Mono<Flat> flat{Flat::Settings{get<0>(inner), get<1>(inner), Tanh3::Settings{}}};
@@ -785,7 +773,7 @@ describe chain("Chain", ${
 	});
 	it("dispatches every combination of its parts' modes to that combination's steps, block by block", _ {
 		Mono<Picked> picked;
-		Mono<PickedAround> around{PickedAround::Settings{PickA::Settings{}, AddK::Settings{.offset = q31::from_raw(100)}, PickB::Settings{}}};
+		Mono<PickedAround> around{PickedAround::Settings{PickA::Settings{}, AddK::Settings{.offset = Q<31>::from_raw(100)}, PickB::Settings{}}};
 		std::vector<std::vector<int32_t>> got;
 		std::vector<std::vector<int32_t>> got_around;
 		std::vector<std::pair<int, int>> modes;
@@ -794,7 +782,7 @@ describe chain("Chain", ${
 		std::vector<std::vector<int32_t>> want_around;
 		for (const auto& [a, b] : kPickCombos) {
 			picked.configure(Picked::Settings{PickA::Settings{.mode = a}, PickB::Settings{.mode = b}});
-			around.configure(PickedAround::Settings{PickA::Settings{.mode = a}, AddK::Settings{.offset = q31::from_raw(100)},
+			around.configure(PickedAround::Settings{PickA::Settings{.mode = a}, AddK::Settings{.offset = Q<31>::from_raw(100)},
 			                                        PickB::Settings{.mode = b}});
 			modes.emplace_back(std::to_underlying(get<0>(picked.coefficients().mode)),
 			                   std::to_underlying(get<1>(picked.coefficients().mode)));
@@ -929,9 +917,9 @@ describe chain("Chain", ${
 			for (std::size_t block = 0; block < kPickCombos.size(); ++block) {
 				const auto& [a, b] = kPickCombos[block];
 				nested.configure(NestedPick::Settings{
-				    PickInner::Settings{PickA::Settings{.mode = a}, AddK::Settings{.offset = q31::from_raw(100)}},
+				    PickInner::Settings{PickA::Settings{.mode = a}, AddK::Settings{.offset = Q<31>::from_raw(100)}},
 				    PickB::Settings{.mode = b}});
-				flat.configure(PickedAround::Settings{PickA::Settings{.mode = a}, AddK::Settings{.offset = q31::from_raw(100)},
+				flat.configure(PickedAround::Settings{PickA::Settings{.mode = a}, AddK::Settings{.offset = Q<31>::from_raw(100)},
 				                                      PickB::Settings{.mode = b}});
 				expect(get<0>(get<0>(nested.coefficients().mode))).to_equal(a);
 				expect(get<1>(nested.coefficients().mode)).to_equal(b);
@@ -1032,9 +1020,9 @@ describe chain("Chain", ${
 		const loop_state_test::SplitCore::Settings add{.mode = loop_state_test::Mode::ADD};
 		const loop_state_test::SplitCore::Settings xor_mode{.mode = loop_state_test::Mode::XOR};
 		for (std::size_t n = 1; n <= 9; ++n) {
-			expect(run_split_chain<PinnedSplit>(n, add, add))
+			expect(run_split_chain<WithModeSplit>(n, add, add))
 			    .to_equal(run_split_chain<loop_state_test::SplitWhole>(n, xor_mode, xor_mode));
-			expect(run_split_chain<PinnedSplitInPlace>(n, add, add))
+			expect(run_split_chain<WithModeSplitInPlace>(n, add, add))
 			    .to_equal(run_split_chain<loop_state_test::SplitWhole>(n, xor_mode, xor_mode));
 		}
 	});

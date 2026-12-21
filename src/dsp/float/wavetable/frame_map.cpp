@@ -16,11 +16,11 @@
  */
 
 #include "dsp/float/wavetable/frame_map.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/vectorize.h"
 
 import std.compat;
-#include <argon.hpp>
+import deluge.dsp.core;
+import argon;
 import deluge.base.contract;
 
 namespace deluge::dsp::fp::wavetable {

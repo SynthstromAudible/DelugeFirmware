@@ -70,9 +70,9 @@
  */
 
 #include "dsp/float/fft/twiddles.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/fft/complex.h"
 import std.compat;
+import deluge.dsp.core;
 import deluge.base.contract;
 
 namespace deluge::dsp::fp::fft {

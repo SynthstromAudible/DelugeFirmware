@@ -16,10 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/sample.h"
 #include "dsp/float/osc/saw_bands.h"
 
 import std.compat;
+import deluge.dsp.core;
 import deluge.base.contract;
 
 /// @file

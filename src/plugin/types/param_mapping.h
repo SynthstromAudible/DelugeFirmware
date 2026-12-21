@@ -18,6 +18,7 @@
 #pragma once
 
 import std.compat;
+import deluge.base.fixed_point;
 
 namespace deluge::plugin {
 
@@ -86,6 +87,18 @@ constexpr int64_t kHalfWordSpan = int64_t{1} << 31;
 /// 2^32 / 50, rounded down: one Standard menu step in words.
 constexpr uint32_t kMenuStep = 85899345;
 constexpr int32_t kCableDepthOne = 1 << 30;
+
+/// @brief A Q<F> word's value times @p steps, rounded half up (`smmulr`).
+/// @tparam F     The word's fractional bits.
+/// @param word   The word.
+/// @param steps  The menu's top; steps × 2^(32−F) must fit 31 bits.
+/// @return The menu number.
+template <int F>
+[[nodiscard]] constexpr int32_t times_steps(int32_t word, int32_t steps) {
+	// A param's stored word is a raw Q<F>, the steps a whole number, and the menu number a plain integer: the
+	// contract's types hold words, not fixed-point types.
+	return base::mul_r(base::Q<F>::from_raw(word), base::Q<32 - F>::from_raw(steps << (32 - F))).raw();
+}
 } // namespace mapping_detail
 
 /// @brief The knob position (−64..+64) that shows @p word.
@@ -136,14 +149,15 @@ constexpr int32_t kCableDepthOne = 1 << 30;
 	using namespace mapping_detail;
 	switch (kind) {
 	case MappingKind::Unipolar:
-		return static_cast<int32_t>((int64_t{word} * (int64_t{kMenuMax} * 2) + kHalfWordSpan) >> 32);
+		return times_steps<31>(word, kMenuMax);
 	case MappingKind::Pan:
-		return static_cast<int32_t>((int64_t{word} * (int64_t{kPanMenuMax} * 2) + kHalfWordSpan) >> 32);
+		return times_steps<31>(word, kPanMenuMax);
 	case MappingKind::CableDepth:
-		return static_cast<int32_t>((int64_t{word} * kCableMenuMax + (1 << 29)) >> 30);
+		return times_steps<30>(word, kCableMenuMax);
 	case MappingKind::Standard:
 	default:
-		return static_cast<int32_t>(((int64_t{word} + kHalfWordSpan) * kMenuMax + kHalfWordSpan) >> 32);
+		// −1..1 shown as 0..50: (value + 1) × 25
+		return times_steps<31>(word, kMenuMax / 2) + (kMenuMax / 2);
 	}
 }
 

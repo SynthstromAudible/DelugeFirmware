@@ -1,0 +1,17 @@
+# deluge_instruments_classic
+
+The Deluge synth as an instrument plugin (L3), on the fixed-point (q31) backend: its state composed of its
+components' states (`composed_state.h`, `sound_state.h`, `flat_sound_state.h`), its params, setting rows and pages
+(`params.h`, `engine_params.h`, `setting_rows.h`, `pages.h`), its cables and mod matrix (`cables.h`,
+`cable_acceptance.h`, `mod_matrix.h` — the `deluge.mod_matrix/1` extension), its file codec and the names files use
+(`codec.h`, `cable_codec.h`, `naming.h`, `element_names.h`, `route_key.h`, `set_layout.h`, `schema/`), the edits to a
+sound's record (`record_edit.h`), what its voices read each block (`block_facts.h`) and its voice pool
+(`voice_pool.h`). `deluge_synth.h` is the plugin.
+
+Rules:
+- Include only `plugin/`, `effects/`, `host/chains/`, `serialization/`, `base/panic.h`, `base/fixed_point.cppm`, the
+  `synth/` and `dsp/` headers its `scripts/layers.toml` row names one by one, and the standard library.
+- Only instruments include `synth/`, and no instrument includes another: a piece both instruments need moves down
+  into `synth/` or `dsp/` (`docs/dev/code_layout_north_star.md`).
+- Param ids are pinned forever by `tests/unit/instruments/classic/params_spec.cpp`: an id never changes, is never
+  reused, and a new param appends.

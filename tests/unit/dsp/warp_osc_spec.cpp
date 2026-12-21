@@ -19,10 +19,8 @@
 // master's period; a noise sync resets on its crossing), slot order, bounded feedback, the 2x path's fundamental, and
 // every lane of a pack equal to the scalar stage in every mode.
 
-#include "dsp/core/flush_to_zero.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-#include "dsp/core/supersaw_tuning.h"
+#include "dsp/fixed/osc/supersaw_tuning.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/math/blep.h"
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/math/sine.h"
@@ -58,6 +56,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

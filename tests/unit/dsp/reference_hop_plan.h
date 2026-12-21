@@ -23,7 +23,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
@@ -33,6 +32,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+import deluge.dsp.core;
 
 // The legacy arithmetic, verbatim.
 // NOLINTBEGIN

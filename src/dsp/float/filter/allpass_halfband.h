@@ -16,10 +16,9 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 import deluge.base.contract;
 
 /// @file

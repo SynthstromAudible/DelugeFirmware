@@ -17,11 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The dry/wet blend: the arithmetic the filters' fade runs and the compressor writes out by hand, and

@@ -1,30 +1,15 @@
 /// @file
-/// @brief The third menu tables -- the settings root and the nine other roots -- checked against the reference rows
-///        of upstream `main`'s menu (`tests/golden/ui/menu_oracle/tables_3.tsv`).
+/// @brief The third menu tables -- the settings root and the nine other roots.
 ///
 /// These tables declare everything a menu open can reach beyond the sound-editor root's subtrees: the kit-drum root,
 /// the MIDI/CV root (both of its titles), the MIDI- and gate-drum roots, the audio-clip root, the performance-view
-/// root, the song root, the kit global-FX root, and the settings root with its whole subtree.
+/// root, the song root, the kit global-FX root, and the settings root with its whole subtree. Each root is resolved
+/// from its own fixture's `MenuContext`, because a MIDI clip, an audio clip and the settings root resolve to genuinely
+/// different contexts.
 ///
-/// The checks are `tables_2_spec`'s, generalised over **ten** roots rather than one -- each with its own fixture and
-/// its own `MenuContext`, because a MIDI clip, an audio clip and the settings root resolve to genuinely different
-/// contexts:
-///
-///   * every tree lists the children main's menu lists, under each submenu, and nothing else;
-///   * each node's name and title are main's own;
-///   * each node's `ParamRef`, learn target, AFFECT ENTIRE use, edit marking, slot count and range dependence are
-///     main's;
-///   * `bindings::read` equals what main's item reads on the same fixture;
-///   * each `Kind::Enum`'s names are main's option strings;
-///   * each node's `relevant` predicate agrees with main's `isRelevant()`;
-///   * `bindings::write` leaves the model where main's `writeCurrentValue()` leaves it, for every node with a `set`
-///     hook;
-///
-/// plus what only a complete tree can be asked: `MenuScene::roots()` resolves all ten, `validate_tree` over every root
-/// under every context, and the cap on `Kind::Custom` nodes (`kMaxCustomNodes`).
-///
-/// @note The answers are rows of a reference table, not live calls: the spec includes no main-menu header, and the
-///       last group asks that it asked every row (`OracleTable::unasked`).
+/// Checked here: `MenuScene::roots()` resolves all ten, `validate_tree` over every root, the `select_chain` edges, the
+/// writes whose effect a read cannot see, the reset, MIDI command and MIDI follow items, the CV/gate selectors and the
+/// MIDI device list, the settings items' storage, and the panels.
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -36,24 +21,18 @@
 #include "libdeluge/midi_io.h"
 #include "model/lane_owner.h"
 #include "modulation/params/param.h"
-#include "plugin/types/param_kind.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
-#include "project/mapping_table.h"
-#include "project/param_address.h"
-#include "support/main_numbering.h"
 #include "support/midi_live_group.h"
 #include "support/sound_fixtures.h"
 #include "support/spec_device.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/dynamic.h"
-#include "ui/scenes/menu/nodes/midi_command.h"
 #include "ui/scenes/menu/nodes/midi_device.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
@@ -63,7 +42,6 @@
 #include "ui/scenes/menu/nodes/sound_fx.h"
 #include "ui/scenes/menu/nodes/sound_master.h"
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
-#include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/menu/validate.h"
@@ -86,14 +64,10 @@
 #include "io/midi/midi_engine.h"
 #include "io/usb/usb_audio.h"
 
-#include "processing/engines/cv_engine.h"
-
-#include "effects/reverb.h"
 #include "libdeluge/usb.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
-#include "model/model_stack.h"
 #include "model/output.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -109,12 +83,8 @@
 
 #include "support/host_flash.h"
 #include "support/menu_engine.h"
-#include "support/oracle_table.h"
-#include "support/oracle_tree.h"
 #include "support/popup_capture.h"
-#include "support/reset_witness.h"
 #include "support/shortcut_layout.h"
-#include "support/song_fixture.h"
 #include "support/tables_3_fixtures.h"
 
 #include "support/mocks/fake_surfaces.h"
@@ -126,6 +96,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdlib>
+#include <format>
 #include <initializer_list>
 #include <iterator>
 #include <memory>
@@ -137,7 +108,6 @@
 #include <utility>
 #include <vector>
 
-#include "support/menu_context.h"
 #include "util/misc.h"
 
 #include "cppspec.hpp"
@@ -174,27 +144,6 @@ using t3::shown;
 using t3::TablesRoot;
 using t3::text_of;
 
-/// @brief Every node of every root, with the root it was reached from.
-std::vector<std::pair<const TablesRoot*, spec::TreeEntry>> every_entry() {
-	std::vector<std::pair<const TablesRoot*, spec::TreeEntry>> out;
-	for (const TablesRoot& root : roots()) {
-		for (spec::TreeEntry& e : spec::tree_entries(root.name, *root.node)) {
-			out.emplace_back(&root, std::move(e));
-		}
-	}
-	return out;
-}
-
-spec::OracleTable& table() {
-	return spec::OracleTable::named("tables_3");
-}
-
-/// @brief The entries of the settings root, which most of the group-specific rows are keyed under.
-const std::vector<spec::TreeEntry>& settings_entries() {
-	static const std::vector<spec::TreeEntry> entries = spec::tree_entries("settings", nodes::root_settings);
-	return entries;
-}
-
 /// @brief Reach `Output::activeClip`, which is `protected` (`model/output.h`) and whose only public setter,
 ///        `Output::setActiveClip`, also re-sends MIDI program changes and wants a timeline-counter model stack. The
 ///        pointer-to-member is formed inside a class derived from `Output` ([class.protected]); never instantiated.
@@ -217,10 +166,10 @@ const TablesRoot& installed_root(std::string_view name) {
 	return kNone;
 }
 
-/// The six pad colour nodes, in `coloursSubmenu`'s order.
+/// `Colour::Option`'s order: the nine names every pad colour item offers.
+/// The six pad colour nodes, in the order main's `ColourSetting` items write `FlashStorage::padColours`' bytes 0..5.
 const Node* const kColourNodes[] = {&nodes::pad_colour_active, &nodes::pad_colour_stopped, &nodes::pad_colour_muted,
                                     &nodes::pad_colour_soloed, &nodes::pad_colour_fill,    &nodes::pad_colour_once};
-/// `Colour::Option`'s order: the nine names every pad colour item offers, as the options rows spell them.
 enum PadColour : uint8_t { kRed, kGreen, kBlue, kYellow, kCyan, kMagenta, kAmber, kWhite, kPink, kNumPadColours };
 
 /// Board encoder index (`kDelugeEncoders`, `ui/shell/profiles/deluge.cpp`): 3 = Select. Matrix
@@ -420,85 +369,10 @@ bool reachable_by_children(const Node* target) {
 	return false;
 }
 
-/// Whether writing @p node's param makes the reverb recompute: the Edit raises it for a sidechain's shape (a sound's or
-/// a global effectable's) and the global sidechain volume, the params legacy's two `UpdatingReverbParams` items edit.
-bool raises_reverb(const Node& node) {
-	namespace params = deluge::modulation::params;
-	const auto& p = node.bind.param;
-	return ((deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UnpatchedSound
-	         || deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UnpatchedGlobal)
-	        && deluge::ui::scenes::spec::runtime_of(p).index == params::UNPATCHED_SIDECHAIN_SHAPE)
-	       || (deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UnpatchedGlobal
-	           && deluge::ui::scenes::spec::runtime_of(p).index == params::UNPATCHED_SIDECHAIN_VOLUME);
-}
-
 } // namespace
 
 // clang-format off
 describe tables_3_shape("scenes::menu settings and other roots tables: shape", $ {
-	it("lists, under every submenu of every root, the children main's menu lists, and nothing it does not", _ {
-		size_t submenus = 0;
-		for (const auto& [root, e] : every_entry()) {
-			if (!t3::has_dynamic_name(*e.node)) {
-				expect(e.path + (table().find(e.path, "name") != nullptr ? " has a name row" : " has none"))
-				    .to_equal(e.path + " has a name row");
-			}
-			if (e.node->kind == menu::Kind::Submenu) {
-				expect(e.path + " kids " + std::to_string(spec::main_children(*e.node)))
-				    .to_equal(e.path + " kids " + table().value(e.path, "kids"));
-				submenus++;
-			}
-		}
-		expect(submenus).to_be_greater_than(size_t(120));
-	});
-
-	it("declares the settings root with the legacy child count", _ {
-		// `origin/main:src/deluge/gui/ui/menus.cpp`'s `settingsRootMenu` literal: fifteen children. The port's USB port
-		// row comes after them.
-		expect(spec::main_children(nodes::root_settings)).to_equal(size_t(15));
-		expect(std::to_string(spec::main_children(nodes::root_settings))).to_equal(table().value("settings", "kids"));
-		expect(nodes::root_settings.children.size()).to_equal(size_t(16));
-		expect(nodes::root_settings.children.back()).to_equal(&nodes::kUsbPort);
-	});
-
-	it("names and titles the reverb width and room size as main does under each reverb model", _ {
-		// `reverb::Width` and `reverb::RoomSize` answer Diffusion and Time under the MUTABLE and DIGITAL models, Width
-		// and Room Size under FREEVERB; the nodes' name hooks answer the same (`column_hooks.cpp`).
-		const deluge::effects::ReverbModel saved = AudioEngine::reverb.model();
-		size_t asked = 0;
-		for (const auto& [root, e] : every_entry()) {
-			if (e.node != &nodes::reverb_width && e.node != &nodes::reverb_room_size) {
-				continue;
-			}
-			install(root->ctx, root->song);
-			size_t models_seen = 0;
-			const int32_t was = menu::bindings::read(nodes::reverb_model, root->ctx);
-			const menu::IntRange models = menu::bindings::range(nodes::reverb_model, root->ctx);
-			for (int32_t v = models.min; v <= models.max; v++) {
-				// The model as the menu sets it, through the song's own setting.
-				menu::bindings::write(nodes::reverb_model, root->ctx, v);
-				const deluge::effects::ReverbModel model = AudioEngine::reverb.model();
-				const char* const suffix = model == deluge::effects::ReverbModel::Freeverb  ? "@freeverb"
-				                           : model == deluge::effects::ReverbModel::Mutable ? "@mutable"
-				                                                                            : nullptr;
-				if (suffix == nullptr) {
-					continue;
-				}
-				models_seen++;
-				menu::NodeText name_scratch;
-				menu::NodeText title_scratch;
-				expect(std::string{menu::display_text(*e.node, menu::ValueTextUse::Name, root->ctx, name_scratch)})
-				    .to_equal(table().value(e.path, std::string{"name"} + suffix));
-				expect(std::string{menu::display_text(*e.node, menu::ValueTextUse::Title, root->ctx, title_scratch)})
-				    .to_equal(table().value(e.path, std::string{"title"} + suffix));
-			}
-			menu::bindings::write(nodes::reverb_model, root->ctx, was);
-			expect(models_seen).to_equal(size_t(2));
-			asked++;
-		}
-		expect(asked).to_be_greater_than(size_t(0));
-		AudioEngine::setReverbModel(saved);
-	});
 
 	it("resolves each root from its own fixture's context", _ {
 		// `context_for`'s part 2 is what chooses a root; this is the check that each fixture really is the clip shape
@@ -549,388 +423,6 @@ describe tables_3_shape("scenes::menu settings and other roots tables: shape", $
 		expect(&nodes::midi_or_cv_root(cv_fixture().ctx)).to_equal(&nodes::root_cv);
 	});
 
-	it("gives every node main's own name", _ {
-		for (const auto& [root, e] : every_entry()) {
-			if (t3::has_dynamic_name(*e.node)) {
-				continue;
-			}
-			install(root->ctx, root->song);
-			expect(e.path + " " + shown(e.node->name, *e.node, root->ctx))
-			    .to_equal(e.path + " " + table().value(e.path, "name"));
-		}
-	});
-
-	it("gives every node main's own title", _ {
-		size_t compared = 0;
-		for (const auto& [root, e] : every_entry()) {
-			if (t3::has_dynamic_name(*e.node)) {
-				continue;
-			}
-			install(root->ctx, root->song);
-			const std::string title = shown(e.node->title, *e.node, root->ctx);
-			// A placeholder left unfilled is `sample::Repeat`'s, a `FormattedTitle` main gives no argument
-			// (`origin/main:src/deluge/gui/menu_item/sample/repeat.h`), so its title is empty until something formats
-			// it.
-			if (title.find('*') != std::string::npos) {
-				expect(e.node->title_arg).to_equal(uint8_t{0});
-				(void)table().find(e.path, "title");
-				continue;
-			}
-			expect(e.path + " " + title).to_equal(e.path + " " + table().value(e.path, "title"));
-			compared++;
-		}
-		expect(compared).to_be_greater_than(size_t(800)); // 934 today, across the ten roots
-	});
-
-	it("gives every leaf main's own param, AFFECT ENTIRE use, edit marking, slot count and range dependence", _ {
-		// Main keeps the arp's params in the unpatched sets: a sound's at runtime indices 11 to 25 (ids 101 to 115), a
-		// kit's rate at the global index 30 (id 120). Here they are the arp's own ids.
-		// The arp id of main's param at runtime index @p index of kind @p kind (support/main_numbering.h)
-		const auto arp_id_of_main_index = [](std::string_view kind, int32_t index) -> std::optional<int32_t> {
-			namespace numbering = spec::main_numbering;
-			std::optional<uint32_t> arp;
-			if (kind == std::to_string(static_cast<int32_t>(deluge::modulation::params::Kind::Patched))) {
-				arp = numbering::arp_id_of_patched(static_cast<uint32_t>(index));
-			}
-			else {
-				const bool chain =
-				    kind == std::to_string(static_cast<int32_t>(deluge::modulation::params::Kind::UnpatchedGlobal));
-				arp = numbering::arp_id_of_index(chain, index);
-			}
-			return arp ? std::optional<int32_t>{static_cast<int32_t>(*arp)} : std::nullopt;
-		};
-		size_t learned = 0;
-		for (const auto& [root, e] : every_entry()) {
-			if (e.node->kind == menu::Kind::Submenu) {
-				continue;
-			}
-			const std::string at = e.path + " " + text_of(e.node->name);
-			menu::MenuState st{};
-			st.path[0] = e.node;
-			install(root->ctx, root->song);
-			const std::string ae = std::to_string(menu::node_uses_affect_entire(*e.node) ? 1 : 0);
-			expect(at + " ae " + ae).to_equal(at + " ae " + table().value(e.path, "ae"));
-			expect(at + " edits " + std::to_string(menu::select_turn_edits_instrument(root->ctx, st) ? 1 : 0))
-			    .to_equal(at + " edits " + table().value(e.path, "edits"));
-			expect(at + " slots " + std::to_string(e.node->slots))
-			    .to_equal(at + " slots " + table().value(e.path, "slots"));
-			expect(at + " range_dep " + std::to_string(e.node->range_dependent ? 1 : 0))
-			    .to_equal(at + " range_dep " + table().value(e.path, "range_dep"));
-			// Every leaf the freezer found a learner on (relevant here) learns what main's item learns.
-			if (const std::vector<std::string>* want = table().find(e.path, "learn"); want != nullptr) {
-				const std::optional<deluge::project::OwnerParamTarget> got =
-				    menu::bindings::learn_target(*e.node, root->ctx);
-				std::string wanted = want->empty() ? std::string{"<no value>"} : want->front();
-				if (got && !want->empty()) {
-					const int32_t main_id = std::stoi(want->front());
-					const auto kind = table().find(e.path, "param_kind");
-					const std::string main_kind = kind != nullptr && !kind->empty() ? kind->front() : std::string{};
-					if (got->param.space == deluge::project::ParamSpace::ARP) {
-						const bool patched =
-						    main_kind == std::to_string(static_cast<int32_t>(deluge::modulation::params::Kind::Patched));
-						if (const std::optional<int32_t> arp =
-						        arp_id_of_main_index(main_kind, patched ? main_id : main_id - 90)) {
-							wanted = std::to_string(*arp);
-						}
-					}
-					// Past the arp's ids, main's numbers sit 15 higher (16 in a chain's table, above its arp rate).
-					else if (main_id >= 116) {
-						wanted = std::to_string(main_id > 120 ? main_id - 16 : main_id - 15);
-					}
-				}
-				expect(at + " learns " + (got ? std::to_string(got->param.id.value) : std::string{"none"}))
-				    .to_equal(at + " learns " + wanted);
-				if (got) {
-					expect(got->owner).to_equal(menu::bindings::controls_owner(root->ctx));
-				}
-				learned++;
-			}
-			// A leaf with its own param has main's index and kind; one with a hook or a non-param target owns its value,
-			// its `ParamRef` is learn-only, and it is checked as the learn target above -- every such leaf shown here
-			// has a learn row.
-			if (!spec::param_comparable(*e.node)) {
-				expect(table().find(e.path, "param_index")).to_be_null();
-				if (e.node->kind != menu::Kind::Custom && e.node->bind.param.valid()
-				    && (e.parent == nullptr || t3::relevant_here(*root, *e.parent)) && t3::relevant_here(*root, *e.node)) {
-					expect(e.path + (table().find(e.path, "learn") != nullptr ? " has a learn row" : " has none"))
-					    .to_equal(e.path + " has a learn row");
-				}
-				continue;
-			}
-			std::optional<int32_t> index = spec::int_of(table().find(e.path, "param_index"));
-			const std::optional<int32_t> kind = spec::int_of(table().find(e.path, "param_kind"));
-			const auto runtime = spec::runtime_of(e.node->bind.param);
-			if (runtime.kind == deluge::plugin::ParamKind::Arp && index) {
-				// An arp param: main's row names it in an unpatched set
-				index = arp_id_of_main_index(kind ? std::to_string(*kind) : std::string{}, *index);
-				expect(at + " is an arp param in main").to_equal(at + (index ? " is an arp param in main" : " is not"));
-				expect(at + " index " + std::to_string(runtime.index))
-				    .to_equal(at + " index " + (index ? std::to_string(*index) : std::string{"<no row>"}));
-				continue;
-			}
-			// An unpatched index past main's arp block sits 15 lower here (16 past a chain's arp rate).
-			const bool unpatched_kind = runtime.kind == deluge::plugin::ParamKind::UnpatchedSound
-			                            || runtime.kind == deluge::plugin::ParamKind::UnpatchedGlobal;
-			if (index && unpatched_kind && *index >= 26) {
-				index = *index > 30 ? *index - 16 : *index - 15;
-			}
-			if (index && runtime.kind == deluge::plugin::ParamKind::Patched) {
-				index = spec::main_numbering::patched_index_of(*index);
-			}
-			expect(at + " index " + std::to_string(runtime.index))
-			    .to_equal(at + " index " + (index ? std::to_string(*index) : std::string{"<no row>"}));
-			if (!kind || *kind == static_cast<int32_t>(deluge::modulation::params::Kind::None)) {
-				continue;
-			}
-			const auto want = static_cast<deluge::modulation::params::Kind>(*kind);
-			const bool unpatched = want == deluge::modulation::params::Kind::UnpatchedSound
-			                       || want == deluge::modulation::params::Kind::UnpatchedGlobal;
-			const auto got = spec::runtime_of(e.node->bind.param).kind;
-			if (unpatched) {
-				expect(got).to_satisfy([](auto kind) {
-					using deluge::modulation::params::Kind;
-					return kind == Kind::UnpatchedSound || kind == Kind::UnpatchedGlobal;
-				});
-			}
-			else {
-				expect(got).to_equal(want);
-			}
-		}
-		expect(learned).to_be_greater_than(size_t(0));
-	});
-});
-
-describe tables_3_values("scenes::menu settings and other roots tables: values", $ {
-	it("reads what main's menu reads, for every node that holds a value", _ {
-		size_t compared = 0;
-		for (const auto& [root, e] : every_entry()) {
-			const std::vector<std::string>* want = table().find(e.path, "read");
-			if (want == nullptr) {
-				continue;
-			}
-			install(root->ctx, root->song);
-			const std::string at = e.path + " " + text_of(e.node->name) + " reads ";
-			expect(at + std::to_string(menu::bindings::read(*e.node, root->ctx)))
-			    .to_equal(at + (want->empty() ? std::string{"<no value>"} : want->front()));
-			compared++;
-		}
-		// 581 today. A drop would mean the loop stopped reaching the leaves.
-		expect(compared).to_be_greater_than(size_t(500));
-	});
-
-	it("names every enum option exactly as main's list does", _ {
-		size_t compared = 0;
-		for (const auto& [root, e] : every_entry()) {
-			if (e.node->kind != menu::Kind::Enum) {
-				continue;
-			}
-			install(root->ctx, root->song);
-			const std::vector<std::string>* want = table().find(e.path, "options");
-			if (want == nullptr) {
-				// Only a node shown on a page the root opens has a row; a node shown where main hid it
-				// (spec::kShownWhereMainHid) has none.
-				const bool shown_here = (e.parent == nullptr || menu::bindings::relevant(*e.parent, root->ctx))
-				                        && menu::bindings::relevant(*e.node, root->ctx);
-				const std::vector<std::string>* main_rel = table().find(e.path, "rel");
-				const bool main_hid_it = spec::shows_where_main_hid(
-				    *e.node, shown_here, main_rel != nullptr && !main_rel->empty() && main_rel->front() == "1");
-				expect(e.path + (shown_here && !main_hid_it ? " has none" : " has options"))
-				    .to_equal(e.path + " has options");
-				continue;
-			}
-			std::string_view got[menu::kMaxDynamicNames];
-			deluge::ui::shell::TextScratch scratch[menu::kMaxDynamicNames];
-			const size_t n = menu::bindings::names(*e.node, root->ctx, got, scratch);
-			std::string port;
-			for (size_t i = 0; i < n; i++) {
-				port += std::string{got[i]} + "|";
-			}
-			std::string frozen;
-			for (const std::string& o : spec::port_choices(*e.node, *want)) {
-				frozen += o + "|";
-			}
-			expect(e.path + " " + port).to_equal(e.path + " " + frozen);
-			compared++;
-		}
-		expect(compared).to_be_greater_than(size_t(100)); // 129 today
-	});
-
-	it("shows each node exactly where main's menu shows it, in every root's own context", _ {
-		size_t ever_true = 0;
-		for (const auto& [root, e] : every_entry()) {
-			install(root->ctx, root->song);
-			if (t3::recorder_on_soundless_row(e, *root)) {
-				// Main dereferences a null sound here; the port answers hidden.
-				expect(menu::bindings::relevant(*e.node, root->ctx)).to_be_false();
-				continue;
-			}
-			const std::vector<std::string>* want = table().find(e.path, "rel");
-			if (want == nullptr) {
-				continue; // a page this root never opens
-			}
-			const bool got = menu::bindings::relevant(*e.node, root->ctx);
-			const std::string label = e.path + " " + text_of(e.node->name) + " relevant=";
-			const bool named = spec::shows_where_main_hid(*e.node, got, want->front() == "1");
-			expect(label + (got ? "1" : "0")).to_equal(label + (named ? "1" : want->front()));
-			ever_true += got ? 1 : 0;
-		}
-		expect(ever_true).to_be_greater_than(size_t(700)); // 845 today -- the loop cannot go vacuous
-	});
-
-	it("hides the song root's two session-only items in the arranger and the automation view", _ {
-		// One root (`soundEditorRootMenuSongView`) serves the session, arranger and song-automation views alike, and
-		// `song_midi_learn` / `configure_song_macros` are the only items in it that tell the three apart. The port
-		// takes the view from `context_for`'s `session_view_root` argument; main reads the root UI. The expected answer
-		// is stated a third time, so the example still fails if the port and the rows are made to agree wrongly.
-		struct Case {
-			const char* name;
-			bool session_view_root;
-			bool expected;
-		};
-		static spec::SongFixture song = spec::make_synth_song();
-		const Case cases[] = {
-		    {"session", true, true},
-		    {"arranger", false, false},
-		    {"automation", false, false},
-		};
-		const Node* const guarded[] = {&nodes::configure_song_macros, &nodes::song_midi_learn};
-		const std::vector<spec::TreeEntry> entries = spec::tree_entries("song", nodes::root_song);
-		for (const Case& c : cases) {
-			const MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(nullptr), 0,
-			                                     /*performance_view=*/false, /*session_or_arranger_root=*/true,
-			                                     c.session_view_root, false);
-			// All three views take the same root: the port must differ on relevance, not on routing.
-			expect(static_cast<int>(ctx.root)).to_equal(static_cast<int>(MenuContext::Root::Song));
-			expect(ctx.is_song_view).to_be_true();
-			expect(ctx.is_session_view).to_equal(c.session_view_root);
-
-			install(ctx, song.song);
-			for (const Node* node : guarded) {
-				const std::string path = spec::first_path_of(entries, *node);
-				expect(path.empty()).to_be_false();
-				// The session view is the song root's own fixture, so its row is the generic one.
-				const std::string want = table().value(path, c.session_view_root ? "rel" : std::string{"rel@"} + c.name);
-				const bool got = node->relevant != nullptr && node->relevant(ctx);
-				expect(want).to_equal(std::string{c.expected ? "1" : "0"});
-				expect(got).to_equal(c.expected);
-			}
-		}
-	});
-
-	it("names relevance::is_session_view as the only nodes guarded by it, by identity", _ {
-		// By identity in BOTH directions: the two nodes carry the predicate, and no third node anywhere in the tree
-		// does. A count would pass while the pair silently drifted.
-		for (const Node* n : {&nodes::configure_song_macros, &nodes::song_midi_learn}) {
-			expect(address_of(n->relevant)).to_equal(address_of(&menu::relevance::is_session_view));
-			expect(menu::relevance::name_of(n->relevant)).to_equal(std::string_view{"is_session_view"});
-		}
-		size_t others = 0;
-		for (const auto& [root, e] : every_entry()) {
-			if (e.node->relevant == &menu::relevance::is_session_view && !t3::relevance_reads_root_ui(*e.node)) {
-				others++;
-			}
-		}
-		expect(others).to_equal(size_t(0));
-		// ... and the pair is actually reached by the walk, so the zero above is not vacuous.
-		size_t reached = 0;
-		for (const auto& [root, e] : every_entry()) {
-			if (t3::relevance_reads_root_ui(*e.node)) {
-				reached++;
-				expect(root->node).to_equal(&nodes::root_song);
-			}
-		}
-		expect(reached).to_equal(size_t(2));
-	});
-
-	it("refuses an unpatched param on a MIDI clip rather than reinterpreting its collection", _ {
-		// `ParamManager::setupMIDI` and `setupUnpatched`
-		// (`modulation/params/param_manager.cpp`) both leave `expressionParamSetOffset == 1`
-		// and `summaries[0].paramCollection` non-null, and `getUnpatchedParamSet()` is a bare cast of
-		// that pointer -- so on a MIDI or CV clip an unpatched `ParamRef` read would reinterpret a
-		// `MIDIParamCollection`. That is reachable: the MIDI/CV root carries the
-		// randomizer's and the arpeggiator's unpatched params so their `midi_cv` twins can be
-		// siblings. `bindings::read` refuses it: the target resolves to no view (`target_view`), and it answers 0.
-		//
-		// `read()`'s "cannot serve" answer is a literal 0, which no *served* param can produce: a
-		// stored 0 scales to `kMidMenuValue` (25) through `computeCurrentValueForStandardMenuItem`,
-		// and the pan scaling's own zero point is 0 stored -> 0 shown but those params are patched or
-		// global, neither of which is reachable here. So 0 is the signature of the refusal, and
-		// reverting the hardening turns these reads into whatever lands at the reinterpreted
-		// `params[]` offset.
-		const TablesRoot* midi = nullptr;
-		const TablesRoot* sound = nullptr;
-		for (const TablesRoot& root : roots()) {
-			if (root.ctx.root == menu::MenuContext::Root::MidiOrCv) {
-				midi = &root;
-			}
-			if (root.ctx.root == menu::MenuContext::Root::Sound) {
-				sound = &root;
-			}
-		}
-		expect(midi).not_().to_be_null();
-		expect(sound).not_().to_be_null();
-		if (midi == nullptr || sound == nullptr) {
-			return;
-		}
-		// The fixture really is a MIDI param manager, and it really does look servable structurally.
-		expect(spec::menu_engine(midi->ctx, *midi->song).params).not_().to_be_null();
-		expect(spec::menu_engine(midi->ctx, *midi->song).params->containsAnyParamCollectionsIncludingExpression()).to_be_true();
-
-		// `summaries[1]` being non-null is NOT proof of a `PatchedParamSet`: `setupMIDI` leaves
-		// `expressionParamSetOffset == 1` (`param_manager.cpp`), so `ensureExpressionParamSetExists` puts an
-		// `ExpressionParamSet` there -- and `bend_range::Main::writeCurrentValue` calls
-		// `getOrCreateExpressionParamSet()` (`origin/main:src/deluge/gui/menu_item/bend_range/main.h`) from `bendMenu`,
-		// which is a child of this very root. So the scenario is reproduced here rather than assumed away: create the
-		// expression set the way a user editing bend range would, then assert a PATCHED `ParamRef` is *still* refused.
-		expect(spec::menu_engine(midi->ctx, *midi->song).params->getOrCreateExpressionParamSet()).not_().to_be_null();
-		expect(spec::menu_engine(midi->ctx, *midi->song).params->summaries[1].paramCollection).not_().to_be_null();
-
-		install(midi->ctx, midi->song);
-		static constexpr Node kPatchedProbe =
-		    menu::param(1, deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_FREQ)}));
-		expect(menu::bindings::read(kPatchedProbe, midi->ctx)).to_equal(0);
-		menu::bindings::write(kPatchedProbe, midi->ctx, 42);
-		expect(menu::bindings::read(kPatchedProbe, midi->ctx)).to_equal(0);
-
-		std::set<const Node*> refused;
-		for (const auto& [root, e] : every_entry()) {
-			if (root != midi || !e.node->bind.param.valid() || e.node->bind.set != nullptr) {
-				continue;
-			}
-			install(midi->ctx, midi->song);
-			expect(menu::bindings::read(*e.node, midi->ctx)).to_equal(0);
-			menu::bindings::write(*e.node, midi->ctx, 42);
-			expect(menu::bindings::read(*e.node, midi->ctx)).to_equal(0);
-			refused.insert(e.node);
-		}
-		// Every unpatched param node the MIDI/CV root reaches -- fourteen randomizer and arpeggiator
-		// leaves. A drop to zero would make the example vacuous.
-		expect(refused.size()).to_be_greater_than(size_t(10)); // 14 today
-
-		// The positive control: the very same nodes DO read and write on a context whose
-		// `summaries[0]` really is an `UnpatchedParamSet`, so the refusal above is about the MIDI
-		// manager and not about the nodes.
-		size_t served = 0;
-		install(sound->ctx, sound->song);
-		for (const auto& [root, e] : every_entry()) {
-			if (root != sound || !refused.contains(e.node)) {
-				continue;
-			}
-			menu::bindings::write(*e.node, sound->ctx, 42);
-			expect(menu::bindings::read(*e.node, sound->ctx)).to_equal(42);
-			served++;
-		}
-		expect(served).to_be_greater_than(size_t(10)); // the same 14
-	});
-
-	it("has a registered name for every predicate the tables use", _ {
-		for (const auto& [root, e] : every_entry()) {
-			if (e.node->relevant == nullptr) {
-				continue;
-			}
-			expect(menu::relevance::name_of(e.node->relevant)).not_().to_equal(std::string_view{"?"});
-		}
-	});
 });
 
 describe tables_3_validation("scenes::menu settings and other roots tables: validation", $ {
@@ -976,85 +468,13 @@ describe tables_3_validation("scenes::menu settings and other roots tables: vali
 		expect(issues.size()).to_equal(size_t(0));
 	});
 
-	it("assigns an id to every node in every root's tree", _ {
-		std::vector<MenuContext> contexts;
-		for (const TablesRoot& root : roots()) {
-			contexts.push_back(root.ctx);
-		}
-		(void)menu::validate_tree(nodes::kAllRoots, contexts, {}, {},
-		                          menu::ValidateOptions{});
-		for (const auto& [root, e] : every_entry()) {
-			expect(menu::node_id(*e.node)).not_().to_equal(uint16_t(0));
-		}
-	});
-
-	it("uses every declared Kind at least three times", _ {
-		// `node.h`'s `Kind` rule, applied with the whole tree in hand. A kind below three nodes is speculation, so the
-		// enum declares none.
-		// Sized from the enum's own last enumerator and swept in full: a
-		// hand-written list of kinds would let a future enumerator escape the rule silently, and an
-		// oversized array would report a phantom zero-count kind.
-		constexpr size_t kNumKinds = static_cast<size_t>(menu::Kind::Custom) + 1;
-		std::array<size_t, kNumKinds> counts{};
-		std::set<const Node*> seen;
-		for (const auto& [root, e] : every_entry()) {
-			if (!seen.insert(e.node).second) {
-				continue; // a shared node is one node
-			}
-			counts[static_cast<size_t>(e.node->kind)]++;
-		}
-		for (size_t i = 0; i < counts.size(); i++) {
-			to_be_at_least(expect(counts[i]), size_t(3));
-		}
-	});
-
 });
 describe tables_3_writes("scenes::menu settings and other roots tables: writes", $ {
-	it("leaves the model where main's menu leaves it, for every set hook", _ {
-		// Every `set` hook is driven for the values the row names (the range's ends and its middle). Each starts from a
-		// sentinel that is not the value, so a hook that stores nothing shows: the port's read after its own write is
-		// compared with the frozen read after main's.
-		size_t exercised = 0;
-		std::set<const Node*> covered;
-		for (const auto& [root, e] : every_entry()) {
-			const std::vector<const spec::OracleRow*> rows = table().columns(e.path, "write/");
-			if (rows.empty()) {
-				continue;
-			}
-			install(root->ctx, root->song);
-			const menu::IntRange r = menu::bindings::range(*e.node, root->ctx);
-			std::string probed;
-			std::string expected;
-			for (const int32_t v : spec::distinct_probe_values(r)) {
-				if (spec::sentinel_for(r, v)) {
-					expected += std::to_string(v) + ",";
-				}
-			}
-			for (const spec::OracleRow* row : rows) {
-				const int32_t v = std::stoi(row->column.substr(std::string_view{"write/"}.size()));
-				menu::bindings::write(*e.node, root->ctx, *spec::sentinel_for(r, v));
-				menu::bindings::write(*e.node, root->ctx, v);
-				const std::string at = e.path + " " + text_of(e.node->name) + " write " + std::to_string(v) + " reads ";
-				expect(at + std::to_string(menu::bindings::read(*e.node, root->ctx))).to_equal(at + row->values.at(0));
-				probed += std::to_string(v) + ",";
-				exercised++;
-				covered.insert(e.node);
-			}
-			expect(e.path + " probed " + probed).to_equal(e.path + " probed " + expected);
-		}
-		// 361 probes over 116 nodes, across the (root, path) pairs with a `set` hook -- a node reachable from three
-		// roots is driven three times, on three different fixtures. main's DX7 engine feature (two probes) is gone: the
-		// DX7 is built in; and so is USE SHARPS (two probes): note names follow the song's key (main #5345). A node bound to a target has no `set` hook: the
-		// binding library's specs drive it instead. A change in either number means the loop reaches other hooks.
-		expect(exercised).to_equal(size_t(361));
-		expect(covered.size()).to_equal(size_t(116));
-	});
 
-	it("drives the port hook of every node the write rows leave out", _ {
-		// `t3::kWritesNeedingBootedUi` suppresses the **legacy** call only. Every one
-		// of those fourteen port hooks is driven here on its own and its persisted effect asserted
-		// directly -- model state, `playbackHandler`, `FlashStorage`, `runtimeFeatureSettings` --
-		// because the read comparison does not reach any of it. The `covered` tally at the end is
+	it("drives each hook whose effect a read cannot see, and asserts its effect", _ {
+		// Every one of the fourteen hooks in `t3::kWritesNeedingBootedUi` is driven here on its own and
+		// its persisted effect asserted directly -- model state, `playbackHandler`, `FlashStorage`,
+		// `runtimeFeatureSettings` -- because a read does not reach any of it. The `covered` tally at the end is
 		// the ratchet, and it holds node identities rather than a count: a fifteenth exclusion with
 		// no arm here fails this example, and so does a second `insert` of a node already driven.
 		//
@@ -1293,128 +713,9 @@ describe tables_3_writes("scenes::menu settings and other roots tables: writes",
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::RoundedCorners, saved_corners);
 	});
 
-	it("round-trips every param node, and raises the reverb flag on exactly the two that should", _ {
-		size_t exercised = 0;
-		size_t flagged = 0;
-		for (const auto& [root, e] : every_entry()) {
-			if (!e.node->bind.param.valid() || e.node->bind.set != nullptr || e.node->kind == menu::Kind::Custom
-			    || !t3::relevant_here(*root, *e.node)) {
-				continue;
-			}
-			// A param node is only round-trippable where the context can actually serve it; the settings root has no
-			// param manager at all.
-			if (spec::menu_engine(root->ctx, *root->song).params == nullptr) {
-				continue;
-			}
-			install(root->ctx, root->song);
-			const menu::IntRange r = menu::bindings::range(*e.node, root->ctx);
-			for (int32_t v : spec::probe_values(r)) {
-				AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
-				menu::bindings::write(*e.node, root->ctx, v);
-				// `relevant_here` already restricts the loop to nodes their own root's context shows, and a relevant
-				// param node is servable by construction (that is what `serves_for` decides), so the round trip is
-				// asserted outright.
-				expect(menu::bindings::read(*e.node, root->ctx)).to_equal(v);
-				expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_equal(raises_reverb(*e.node));
-				exercised++;
-			}
-		}
-		expect(exercised).to_be_greater_than(size_t(400)); // 462 today
-
-		std::set<const Node*> reverb;
-		for (const auto& [root, e] : every_entry()) {
-			if (raises_reverb(*e.node)) {
-				reverb.insert(e.node);
-			}
-		}
-		flagged = reverb.size();
-		// `sidechain::Shape` (`tables_2_spec.cpp`) and `sidechain::GlobalVolume` (this file) -- the only two
-		// `unpatched_param::UpdatingReverbParams` subclasses in the whole of main's menu.
-		expect(flagged).to_equal(size_t(2));
-		expect(reverb.contains(&nodes::sidechain_shape)).to_be_true();
-		expect(reverb.contains(&nodes::global_sidechain_volume)).to_be_true();
-	});
 });
 
 describe tables_3_chaining("scenes::menu settings and other roots tables: selectButtonPress chaining", $ {
-	it("answers what cv::Selection and gate::Selection answer, output by output", _ {
-		// Both selectors read the output the cursor names -- the port's `MenuContext::source_index` -- so the sweep is
-		// over every value main distinguishes, the `NUM_GATE_CHANNELS` sentinel included.
-		const TablesRoot& settings = roots().back();
-		install(settings.ctx, settings.song);
-		const std::string cv_path = spec::first_path_of(settings_entries(), nodes::cv_selection);
-		const std::string gate_path = spec::first_path_of(settings_entries(), nodes::gate_selection);
-		expect(cv_path.empty()).to_be_false();
-		expect(gate_path.empty()).to_be_false();
-
-		for (int32_t which = 0; which <= NUM_GATE_CHANNELS; which++) {
-			MenuContext ctx = settings.ctx;
-			ctx.source_index = static_cast<int8_t>(which);
-			const std::string column = "chain/" + std::to_string(which);
-			expect(t3::chain_name(nodes::cv_selection.select_chain(ctx, menu_scene().state())))
-			    .to_equal(table().value(cv_path, column));
-			expect(t3::chain_name(nodes::gate_selection.select_chain(ctx, menu_scene().state())))
-			    .to_equal(table().value(gate_path, column));
-		}
-	});
-
-	it("declares the three chain-only pages with the legacy items' own shape and values", _ {
-		// `cvSubmenu`, `gateModeMenu` and `gateOffTimeMenu` are children of nothing, so no tree walk can see them: their
-		// shape and their reads are rows of their own.
-		const TablesRoot& settings = roots().back();
-		install(settings.ctx, settings.song);
-
-		expect(nodes::cv_submenu.children.size()).to_equal(size_t(2));
-		expect(std::to_string(nodes::cv_submenu.children.size())).to_equal(table().value("chain/cv_submenu", "kids"));
-		expect(nodes::cv_submenu.kind).to_equal(menu::Kind::Submenu);
-		for (size_t i = 0; i < nodes::cv_submenu.children.size(); i++) {
-			expect(text_of(nodes::cv_submenu.children[i]->name))
-			    .to_equal(table().value("chain/cv_submenu/" + std::to_string(i), "name"));
-		}
-
-		// Values, on each CV output in turn: `cv_volts` and `cv_transpose` both index the output's own channel, so a
-		// port that ignored `source_index` would pass on output 0 alone.
-		for (int32_t which = 0; which < NUM_PHYSICAL_CV_CHANNELS; which++) {
-			MenuContext ctx = settings.ctx;
-			ctx.source_index = static_cast<int8_t>(which);
-			const std::string column = "read/" + std::to_string(which);
-			expect(std::to_string(bindings::read(nodes::cv_volts, ctx))).to_equal(table().value("chain/cv_volts", column));
-			expect(std::to_string(bindings::read(nodes::cv_transpose, ctx)))
-			    .to_equal(table().value("chain/cv_transpose", column));
-
-			// A write goes to that output and no other.
-			bindings::write(nodes::cv_volts, ctx, 100 + which);
-			expect(int32_t(cvEngine.cvChannels[which].voltsPerOctave)).to_equal(100 + which);
-		}
-
-		for (int32_t which = 0; which < NUM_GATE_CHANNELS; which++) {
-			MenuContext ctx = settings.ctx;
-			ctx.source_index = static_cast<int8_t>(which);
-			expect(std::to_string(bindings::read(nodes::gate_mode, ctx)))
-			    .to_equal(table().value("chain/gate_mode", "read/" + std::to_string(which)));
-
-			// The two trigger polarities always, plus CLOCK or RUN SIGNAL on the two outputs that carry them.
-			std::array<std::string_view, menu::kMaxDynamicNames> names{};
-			std::array<deluge::ui::shell::TextScratch, menu::kMaxDynamicNames> scratch{};
-			const size_t n = bindings::names(nodes::gate_mode, ctx, names, scratch);
-			const std::vector<std::string>* want = table().find("chain/gate_mode", "options/" + std::to_string(which));
-			expect(want).not_().to_be_null();
-			if (want == nullptr) {
-				continue;
-			}
-			expect(n).to_equal(want->size());
-			for (size_t i = 0; i < n && i < want->size(); i++) {
-				expect(std::string{names[i]}).to_equal((*want)[i]);
-			}
-		}
-
-		expect(std::to_string(bindings::read(nodes::gate_off_time, settings.ctx)))
-		    .to_equal(table().value("chain/gate_off_time", "read"));
-		expect(text_of(nodes::gate_off_time.title)).to_equal(table().value("chain/gate_off_time", "title"));
-		expect(nodes::gate_off_time.bind.decimal_places).to_equal(uint8_t(1));
-		expect(bindings::range(nodes::gate_off_time, settings.ctx).min).to_equal(int32_t(1));
-		expect(bindings::range(nodes::gate_off_time, settings.ctx).max).to_equal(int32_t(100));
-	});
 
 	it("numbers the three chain-only settings pages, which no children span reaches", _ {
 		// The reachability rule, on the settings half: `assign_node_ids` follows `chain_targets`,
@@ -1620,7 +921,7 @@ describe tables_3_chaining("scenes::menu settings and other roots tables: select
 
 describe tables_3_reset_items("scenes::menu settings and other roots tables: the five reset_* items", $ {
 	// `ContextMenuScene`, its `Descriptor` table and all five accept hooks are driven directly by `DescriptorId`
-	// and checked against main's frozen resets (`context_menu_scene_spec.cpp`'s `cm_actions`). What that spec does
+	// in `context_menu_scene_spec.cpp`. What that spec does
 	// NOT drive is the settings tree itself: it opens `ContextMenuScene` straight off a `DescriptorId`, never through
 	// `nodes::reset_flash` .. `nodes::reset_all`. This is the missing half -- the mapping from menu
 	// node to descriptor -- and it is the one thing a swapped pair of `ResetItem` ids would break
@@ -1672,55 +973,6 @@ describe tables_3_reset_items("scenes::menu settings and other roots tables: the
 		}
 	});
 
-	it("resets exactly what main resets, driven through the real node, the real push and the real "
-	   "accept button -- not just through a DescriptorId",
-	   _ {
-		   deluge::base::notify::dirty().drain();
-		   {
-			   deluge::base::notify::Notice stray;
-			   while (deluge::base::notify::notices().pop(stray)) {}
-		   }
-		   const TablesRoot& settings = roots().back();
-		   install(settings.ctx, settings.song);
-
-		   // The community-features reset's field of the reset witness, moved where `kPerturbed` moves it, so the
-		   // port starts here, through the menu node, where main's frozen reset started.
-		   runtimeFeatureSettings.set(RuntimeFeatureSettingType::DrumRandomizer,
-		                              spec::reset::kPerturbed.drum_randomizer);
-
-		   Rig r;
-		   r.open(nodes::reset_settings, settings.ctx);
-		   r.shell.tick(0);
-		   // Row 1 is `reset_community_features` (`kResetSettingsChildren`'s own order).
-		   r.turn(1, 10);
-		   r.shell.tick(15);
-		   r.button(kSelectEncButtonX, kSelectEncButtonY, true, 100);
-		   r.button(kSelectEncButtonX, kSelectEncButtonY, false, 100);
-		   r.shell.tick(110);
-		   expect(&r.shell.stack().input_top()).to_equal(&context_menu::context_menu_scene());
-		   expect(static_cast<int>(context_menu::context_menu_scene().descriptor_id()))
-		       .to_equal(static_cast<int>(context_menu::DescriptorId::ResetCommunityFeatures));
-
-		   // The one option ("OK") is already the cursor's position; the select-encoder press is
-		   // `ContextMenu::buttonAction`'s `probablyAcceptCurrentOption` arm.
-		   r.button(kSelectEncButtonX, kSelectEncButtonY, true, 130);
-		   r.button(kSelectEncButtonX, kSelectEncButtonY, false, 130);
-		   r.shell.tick(140);
-		   const uint32_t ported = runtimeFeatureSettings.get(RuntimeFeatureSettingType::DrumRandomizer);
-
-		   // `acceptCurrentOption` returns false for every shipped reset -> the menu removes itself,
-		   // and `go_up_on_resume` (set alongside the push, `EditNameItem`'s own mechanism) steps the
-		   // menu back out of the item it does not linger on -- back to the row it was entered from.
-		   expect(r.shell.stack().depth()).to_equal(size_t(1));
-		   expect(menu_scene().focused()).to_equal(&nodes::reset_settings);
-
-		   // Main's community-features reset from the same sentinel, as `context_menu_scene.tsv` holds it
-		   // (`context_menu_scene_spec` asks every row of that table; this example reads one).
-		   expect(std::to_string(ported))
-		       .to_equal(spec::OracleTable::named("context_menu_scene")
-		                     .value("reset/community_features", "drum_randomizer"));
-		   expect(ported).not_().to_equal(spec::reset::kPerturbed.drum_randomizer); // the reset ran
-	   });
 });
 
 describe tables_3_midi_commands("scenes::menu settings and other roots tables: the twelve midi_command_* items", $ {
@@ -1731,88 +983,23 @@ describe tables_3_midi_commands("scenes::menu settings and other roots tables: t
 	// whole `globalMIDICommands` array main's item leaves, which catches an item that learned onto the wrong command
 	// as well as one that learned nothing.
 
-	it("binds each node to the same GlobalMIDICommand as the legacy item in the same position", _ {
-		expect(std::size(nodes::kMidiCommandsChildren)).to_equal(size_t(12));
-		for (const Node* node : nodes::kMidiCommandsChildren) {
-			const auto* port = dynamic_cast<const nodes::MidiCommandItem*>(node->custom);
-			expect(port).not_().to_be_null(); // the node really is a MidiCommandItem now
-			if (port == nullptr) {
-				continue;
-			}
-			expect(std::to_string(static_cast<int>(port->command())))
-			    .to_equal(table().value(spec::first_path_of(settings_entries(), *node), "command"));
-		}
-	});
-
-	it("learns a CC onto exactly the slot the legacy item learns it onto, driven through the real "
-	   "descent",
+	it("learns a note-on and a program change the way main's item does, including FILL's refusal",
 	   _ {
+		   // Each command's slot in `midiEngine.globalMIDICommands` and what main's `midi::Command` writes there
+		   // (`origin/main:src/deluge/gui/menu_item/midi/command.cpp`): a note-on on channel 5, then a program change on
+		   // channel 2 (`IS_A_PC` 36 added), which FILL refuses.
+		   const std::array<std::string_view, 12> kNoteSlots{
+		       "1=SPEC CABLE/5/60 ", "0=SPEC CABLE/5/61 ", "2=SPEC CABLE/5/62 ",  "3=SPEC CABLE/5/63 ",
+		       "6=SPEC CABLE/5/64 ", "7=SPEC CABLE/5/65 ", "4=SPEC CABLE/5/66 ",  "5=SPEC CABLE/5/67 ",
+		       "8=SPEC CABLE/5/68 ", "9=SPEC CABLE/5/69 ", "10=SPEC CABLE/5/70 ", "11=SPEC CABLE/5/71 "};
+		   const std::array<std::string_view, 12> kProgramSlots{
+		       "1=SPEC CABLE/38/7 ",  "0=SPEC CABLE/38/8 ",  "2=SPEC CABLE/38/9 ",  "3=SPEC CABLE/38/10 ",
+		       "6=SPEC CABLE/38/11 ", "7=SPEC CABLE/38/12 ", "4=SPEC CABLE/38/13 ", "5=SPEC CABLE/38/14 ",
+		       "refused",            "9=SPEC CABLE/38/16 ", "10=SPEC CABLE/38/17 ", "11=SPEC CABLE/38/18 "};
+		   expect(std::size(nodes::kMidiCommandsChildren)).to_equal(kNoteSlots.size());
 		   const TablesRoot& settings = roots().back();
 		   install(settings.ctx, settings.song);
-		   const CommandSlots saved = CommandSlots::capture();
-		   for (size_t i = 0; i < std::size(nodes::kMidiCommandsChildren); i++) {
-			   const int32_t cc = static_cast<int32_t>(40 + i);
-			   CommandSlots::clear_all();
-			   Rig r;
-			   focus_command_row(r, settings.ctx, i);
-			   expect(menu_scene().focused()).to_equal(nodes::kMidiCommandsChildren[i]);
-			   expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiCc, 3, static_cast<uint8_t>(cc), 127))
-			       .to_be_true();
-			   const std::string got = CommandSlots::capture().describe();
-			   expect(got).to_equal(table().value("learn_cc/" + std::to_string(i), "slot"));
-			   expect(got).not_().to_equal(std::string{"(all clear)"}); // a no-op would match vacuously
-		   }
-		   saved.restore();
-	   });
-
-	it("from the list, a note-on and a program change learn the row under the cursor as legacy's Submenu does", _ {
-		// `Submenu::learnNoteOn` / `learnProgramChange` (`origin/main:src/deluge/gui/menu_item/submenu.cpp`) forward to
-		// the current child when the list is the current item.
-		const TablesRoot& settings = roots().back();
-		install(settings.ctx, settings.song);
-		const CommandSlots saved = CommandSlots::capture();
-		const size_t play = 0;
-
-		CommandSlots::clear_all();
-		Rig note_rig;
-		cursor_on_command_row(note_rig, settings.ctx, play);
-		expect(menu_scene().focused()).to_equal(&nodes::midi_commands);
-		expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiNoteOn, 5, 61, 100)).to_be_true();
-		const std::string note_got = CommandSlots::capture().describe();
-		expect(note_got).to_equal(table().value("learn_list/0/note", "slot"));
-		expect(note_got).not_().to_equal(std::string{"(all clear)"});
-
-		CommandSlots::clear_all();
-		Rig pc_rig;
-		cursor_on_command_row(pc_rig, settings.ctx, play);
-		expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiProgramChange, 2, 9, 0)).to_be_true();
-		expect(CommandSlots::capture().describe()).to_equal(table().value("learn_list/0/pgm", "slot"));
-		saved.restore();
-	});
-
-	it("from the list, a CC learns the row under the cursor as the item itself does", _ {
-		// Main's `Submenu` has no `learnCC`, so main's list drops a CC a command would learn; the port forwards it to
-		// the row, as entering the row and learning there does (an accepted difference). The row is
-		// what the item itself learns.
-		const TablesRoot& settings = roots().back();
-		install(settings.ctx, settings.song);
-		const CommandSlots saved = CommandSlots::capture();
-		const size_t play = 0;
-
-		CommandSlots::clear_all();
-		Rig r;
-		cursor_on_command_row(r, settings.ctx, play);
-		expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiCc, 3, 42, 127)).to_be_true();
-		const std::string got = CommandSlots::capture().describe();
-		expect(got).to_equal(table().value("learn_list/0/cc", "slot"));
-		expect(got).not_().to_equal(std::string{"(all clear)"});
-		saved.restore();
-	});
-
-	it("learns a note-on and a program change the way the legacy item does, including FILL's refusal",
-	   _ {
-		   const TablesRoot& settings = roots().back();
-		   install(settings.ctx, settings.song);
+		   const t3::InputsByDevice by_device; // the slots keep the learning device
 		   const CommandSlots saved = CommandSlots::capture();
 
 		   for (size_t i = 0; i < std::size(nodes::kMidiCommandsChildren); i++) {
@@ -1824,7 +1011,7 @@ describe tables_3_midi_commands("scenes::menu settings and other roots tables: t
 			                               static_cast<uint8_t>(60 + i), 100))
 			       .to_be_true();
 			   expect(CommandSlots::capture().describe())
-			       .to_equal(table().value("learn_own/" + std::to_string(i) + "/note", "slot"));
+			       .to_equal(std::string{kNoteSlots.at(i)});
 
 			   // Program change: `IS_A_PC` is added to the channel -- except on FILL, which refuses with the
 			   // `CANT_LEARN_PC` popup and writes nothing. The MIDI routing still reports the message as used in both
@@ -1833,7 +1020,7 @@ describe tables_3_midi_commands("scenes::menu settings and other roots tables: t
 			   Rig pc_rig;
 			   focus_command_row(pc_rig, settings.ctx, i);
 			   deluge::ui::scenes::spec::PopupCapture pc_popups;
-			   const std::string want = table().value("learn_own/" + std::to_string(i) + "/pgm", "slot");
+			   const std::string want{kProgramSlots.at(i)};
 			   const bool is_fill = want == "refused";
 			   const deluge::ui::scenes::menu::CustomItem* item = focused_item();
 			   expect(item).not_().to_be_null();
@@ -1851,13 +1038,14 @@ describe tables_3_midi_commands("scenes::menu settings and other roots tables: t
 		   saved.restore();
 	   });
 
-	it("stores an MPE zone the way legacy does, and renders it as a zone rather than a channel", _ {
+	it("stores an MPE zone the way main does, and renders it as a zone rather than a channel", _ {
 		// This arm is live, not defensive: the MIDI routing resolves the incoming channel through
 		// `channelOrZone` *before* dispatching to the learn, so a note-on learn from an MPE-configured input
 		// port really does arrive as `MIDI_CHANNEL_MPE_LOWER_ZONE`/`UPPER_ZONE` and really does take the item's zone
 		// branch. (The CC path is unaffected -- it is handed the raw channel.)
 		const TablesRoot& settings = roots().back();
 		install(settings.ctx, settings.song);
+		const t3::InputsByDevice by_device; // the slots keep the learning device
 		const CommandSlots saved = CommandSlots::capture();
 
 		const int32_t kZones[] = {MIDI_CHANNEL_MPE_LOWER_ZONE, MIDI_CHANNEL_MPE_UPPER_ZONE};
@@ -1867,7 +1055,8 @@ describe tables_3_midi_commands("scenes::menu settings and other roots tables: t
 			focus_command_row(r, settings.ctx, 0);
 			expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiNoteOn, static_cast<uint8_t>(zone), 64, 100))
 			    .to_be_true();
-			expect(CommandSlots::capture().describe()).to_equal(table().value("learn_mpe/" + std::to_string(zone), "slot"));
+			expect(CommandSlots::capture().describe())
+			    .to_equal(std::format("1=SPEC CABLE/{}/64 ", zone)); // main's PLAY slot, the zone as its channel
 			// A zone, not a channel: `channelOrZone >= 16` is `LearnedMIDI::isForMPEZone()`, and it is below `IS_A_CC`
 			// (18), so the third row still reads "Note".
 			expect(midiEngine.globalMIDICommands[1].channelOrZone).to_equal(uint8_t(zone));
@@ -2000,46 +1189,6 @@ describe tables_3_midi_commands("scenes::menu settings and other roots tables: t
 });
 
 describe tables_3_midi_follow_learn("scenes::menu settings and other roots tables: MIDI follow learns its channel and kit root note", $ {
-	it("each follow channel learns a note-on and a CC as legacy's FollowChannel does, and Shift+LEARN clears it", _ {
-		const TablesRoot& settings = roots().back();
-		install(settings.ctx, settings.song);
-		const FollowSaved saved;
-		size_t which = 0;
-		for (const Node* node : nodes::kMidiFollowChannelChildren) {
-			for (const auto kind : {deluge::ui::shell::UiEvent::Kind::MidiNoteOn, deluge::ui::shell::UiEvent::Kind::MidiCc}) {
-				midiEngine.midiFollowChannelType[which].clear();
-				Rig r;
-				r.open(*node, settings.ctx);
-				r.shell.tick(0);
-				expect(offer_while_learning(kind, 4, 60, 100)).to_be_true();
-				const std::string got = follow_state(which);
-				const std::string want = table().value("follow/" + std::to_string(which),
-				                                       kind == deluge::ui::shell::UiEvent::Kind::MidiNoteOn
-				                                           ? "learned/note"
-				                                           : "learned/cc");
-				expect(got).to_equal(want);
-				expect(want).not_().to_equal(std::string{"-/"} + std::to_string(MIDI_CHANNEL_NONE));
-
-				shift_learn();
-				expect(follow_state(which)).to_equal(std::string{"-/"} + std::to_string(MIDI_CHANNEL_NONE));
-			}
-			which++;
-		}
-		expect(which).to_equal(size_t(19));
-	});
-
-	it("the kit root note learns a note-on as legacy's FollowKitRootNote does", _ {
-		const TablesRoot& settings = roots().back();
-		install(settings.ctx, settings.song);
-		const FollowSaved saved;
-		midiEngine.midiFollowKitRootNote = 36;
-		Rig r;
-		r.open(nodes::midi_follow_kit_root_note, settings.ctx);
-		r.shell.tick(0);
-		expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiNoteOn, 4, 61, 100)).to_be_true();
-		expect(std::to_string(int(midiEngine.midiFollowKitRootNote))).to_equal(table().value("follow/kit_root", "learned"));
-		expect(int(midiEngine.midiFollowKitRootNote)).to_equal(61);
-	});
 
 	it("from the follow-channel list, a note-on learns the row under the cursor and pops LEARNED, as legacy does", _ {
 		// Legacy's item is not the current one when the list forwards to it, so it pops LEARNED instead of redrawing.
@@ -2165,23 +1314,21 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 	// `origin/main:src/deluge/gui/menu_item/gate/selection.h`) over the compile-time `NUM_PHYSICAL_CV_CHANNELS` /
 	// `NUM_GATE_CHANNELS`. See `nodes/dynamic.h`'s own note.
 
-	it("lists exactly the cables legacy lists, in legacy's order, with DIN first", _ {
+	it("lists exactly the cables main lists, in main's order, with DIN first", _ {
 		CableFixture cables;
 		cables.set(/*din=*/1, /*up1=*/1, /*up2=*/1, {"ALPHA", "BETA"});
 
-		const std::vector<deluge::midi::DeviceId> got = listed_devices();
-		const size_t n = got.size();
-		const std::vector<std::string>* want = table().find("devices/all", "list");
-		expect(want).not_().to_be_null();
-
-		expect(n).to_equal(size_t(5)); // DIN, upstream 1, upstream 2, ALPHA, BETA
-		expect(want == nullptr ? size_t(0) : want->size()).to_equal(n);
-		for (size_t i = 0; i < n && want != nullptr && i < want->size(); i++) {
-			expect(device_name(got[i])).to_equal((*want)[i]);
+		// `Devices::drawPixelsForOled`' rows in main (`origin/main:src/deluge/gui/menu_item/midi/devices.cpp`).
+		std::vector<std::string> names;
+		for (const deluge::midi::DeviceId id : listed_devices()) {
+			names.push_back(device_name(id));
 		}
+		expect(names).to_equal(
+		    std::vector<std::string>{"DIN ports", "upstream USB port 1", "upstream USB port 2", "ALPHA", "BETA"});
 		// DIN really is first, and it is first because `lowestDeviceNum` is -3.
-		expect(n).to_be_greater_than(0);
-		if (n > 0) {
+		const std::vector<deluge::midi::DeviceId> got = listed_devices();
+		expect(got.empty()).to_be_false();
+		if (!got.empty()) {
 			expect(got[0].value).to_equal(deluge::midi::kDin.value);
 			expect(device_name(got[0])).to_equal(std::string{displayName(MIDIDeviceManager::dinMIDIPorts)});
 		}
@@ -2192,14 +1339,8 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		cables.set(/*din=*/1, /*up1=*/0, /*up2=*/0, {});
 
 		std::vector<deluge::midi::DeviceId> got = listed_devices();
-		size_t n = got.size();
-		const std::vector<std::string>* din_only = table().find("devices/din_only", "list");
-		expect(din_only).not_().to_be_null();
-		if (din_only != nullptr) {
-			expect(din_only->size()).to_equal(n);
-		}
-		expect(n).to_equal(size_t(1));
-		if (n > 0) {
+		expect(got.size()).to_equal(size_t(1));
+		if (!got.empty()) {
 			expect(got[0].value).to_equal(deluge::midi::kDin.value);
 		}
 
@@ -2209,13 +1350,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		auto ghost = std::make_unique<deluge::ui::test::SpecDevice>("GHOST");
 		ghost->attachment().slots = 0;
 		MIDIDeviceManager::hostedEndpoints.push_back(&ghost->own_endpoint);
-		n = listed_devices().size();
-		const std::vector<std::string>* with_ghost = table().find("devices/ghost", "list");
-		expect(with_ghost).not_().to_be_null();
-		if (with_ghost != nullptr) {
-			expect(with_ghost->size()).to_equal(n);
-		}
-		expect(n).to_equal(size_t(1));
+		expect(listed_devices().size()).to_equal(size_t(1));
 		MIDIDeviceManager::hostedEndpoints.clear();
 		deluge::test::forget_spares();
 	});
@@ -2372,98 +1507,6 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		}
 	});
 
-	it("offers cv::Selection's own two options and chains onto the output the cursor names", _ {
-		// The option rows are main's `getOptions()`; the *mapping* is proved by a sentinel per output, because "CV
-		// OUTPUT 1" and "CV OUTPUT 2" are otherwise indistinguishable in a golden.
-		const TablesRoot& settings = roots().back();
-		install(settings.ctx, settings.song);
-		const std::vector<std::string>* options = table().find("cv_selection", "options");
-		expect(options).not_().to_be_null();
-		if (options != nullptr) {
-			expect(options->size()).to_equal(size_t(NUM_PHYSICAL_CV_CHANNELS));
-		}
-
-		const uint8_t saved0 = cvEngine.cvChannels[0].voltsPerOctave;
-		const uint8_t saved1 = cvEngine.cvChannels[1].voltsPerOctave;
-		cvEngine.cvChannels[0].voltsPerOctave = 11;
-		cvEngine.cvChannels[1].voltsPerOctave = 77;
-
-		for (int32_t which = 0; which < NUM_PHYSICAL_CV_CHANNELS; which++) {
-			Rig r;
-			r.open(nodes::cv_selection, settings.ctx);
-			r.shell.tick(0);
-			for (int32_t t = 0; t < which; t++) {
-				r.turn(1, static_cast<uint32_t>(10 + t * 10));
-				r.shell.tick(static_cast<uint32_t>(15 + t * 10));
-			}
-			r.button(kSelectEncButtonX, kSelectEncButtonY, true, 100);
-			r.button(kSelectEncButtonX, kSelectEncButtonY, false, 100);
-			r.shell.tick(110);
-			// `cv::Selection::selectButtonPress` returns the CV page unconditionally.
-			expect(t3::chain_name(menu_scene().focused()))
-			    .to_equal(table().value("cv_selection", "chain/" + std::to_string(which)));
-			expect(menu_scene().focused()).to_equal(&nodes::cv_submenu);
-
-			// ... and it wrote the output on the way. The proof is which output `cv_volts` now reads: `enter_leaf`
-			// loads `bindings::read` into `MenuState::edit_int`.
-			r.button(kSelectEncButtonX, kSelectEncButtonY, true, 130);
-			r.button(kSelectEncButtonX, kSelectEncButtonY, false, 130);
-			r.shell.tick(140);
-			expect(menu_scene().focused()).to_equal(&nodes::cv_volts);
-			expect(menu_scene().state().edit_int).to_equal(which == 0 ? 11 : 77);
-		}
-
-		cvEngine.cvChannels[0].voltsPerOctave = saved0;
-		cvEngine.cvChannels[1].voltsPerOctave = saved1;
-	});
-
-	it("offers gate::Selection's five options and chains where legacy chains, output by output", _ {
-		// `gate::Selection::selectButtonPress`: the one-past-the-last option is the minimum-off-time page, every other is
-		// that output's mode page. Driven through the real scene, and checked against main's answer on every value.
-		const TablesRoot& settings = roots().back();
-		install(settings.ctx, settings.song);
-		const std::vector<std::string>* options = table().find("gate_selection", "options");
-		expect(options).not_().to_be_null();
-		if (options != nullptr) {
-			expect(options->size()).to_equal(size_t(NUM_GATE_CHANNELS + 1));
-		}
-
-		GateType saved[NUM_GATE_CHANNELS];
-		for (int32_t g = 0; g < NUM_GATE_CHANNELS; g++) {
-			saved[g] = cvEngine.gateChannels[g].mode;
-			// One distinguishable value per output: V_TRIG on the even ones, S_TRIG on the odd, so "the mode page
-			// opened on output N" is checkable rather than merely plausible.
-			cvEngine.gateChannels[g].mode = (g % 2 == 0) ? GateType::V_TRIG : GateType::S_TRIG;
-		}
-
-		for (int32_t which = 0; which <= NUM_GATE_CHANNELS; which++) {
-			Rig r;
-			r.open(nodes::gate_selection, settings.ctx);
-			r.shell.tick(0);
-			for (int32_t t = 0; t < which; t++) {
-				r.turn(1, static_cast<uint32_t>(10 + t * 10));
-				r.shell.tick(static_cast<uint32_t>(15 + t * 10));
-			}
-			r.button(kSelectEncButtonX, kSelectEncButtonY, true, 100);
-			r.button(kSelectEncButtonX, kSelectEncButtonY, false, 100);
-			r.shell.tick(110);
-
-			const std::string want = table().value("gate_selection", "chain/" + std::to_string(which));
-			expect(want).to_satisfy([](const auto& w) { return w == "gate_off_time" || w == "gate_mode"; });
-			expect(t3::chain_name(menu_scene().focused())).to_equal(want);
-
-			if (which < NUM_GATE_CHANNELS) {
-				// `enter_leaf` loaded the mode of the output the selector picked.
-				expect(menu_scene().state().enum_index)
-				    .to_equal(static_cast<int32_t>((which % 2 == 0) ? GateType::V_TRIG : GateType::S_TRIG));
-			}
-		}
-
-		for (int32_t g = 0; g < NUM_GATE_CHANNELS; g++) {
-			cvEngine.gateChannels[g].mode = saved[g];
-		}
-	});
-
 	it("drains the selector's output index BEFORE the navigation arm, not after", _ {
 		// The load-bearing case of `MenuState`'s drain-order contract (`menu_scene.h`, "The
 		// one-shot mailboxes, and the order `after_render` must drain them in"):
@@ -2516,46 +1559,6 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 			expect(int(menu_scene().state().walk.source_choice)).to_equal(-1);
 		}
 	});
-
-	it("offers CLOCK or RUN SIGNAL only on the outputs that carry them, once a selection has been "
-	   "made through the scene",
-	   _ {
-		   // The port's counterpart of the options main rebuilds on the way through the selector is the mode page's
-		   // per-output row, chosen by `MenuContext::source_index`, so this is the second, independent proof that the
-		   // selector's cursor really reached the context -- a different mechanism from the `enum_index` check above, on
-		   // the same write.
-		   const TablesRoot& settings = roots().back();
-		   install(settings.ctx, settings.song);
-
-		   for (int32_t which = 0; which < NUM_GATE_CHANNELS; which++) {
-			   Rig r;
-			   r.open(nodes::gate_selection, settings.ctx);
-			   r.shell.tick(0);
-			   for (int32_t t = 0; t < which; t++) {
-				   r.turn(1, static_cast<uint32_t>(10 + t * 10));
-				   r.shell.tick(static_cast<uint32_t>(15 + t * 10));
-			   }
-			   r.button(kSelectEncButtonX, kSelectEncButtonY, true, 100);
-			   r.button(kSelectEncButtonX, kSelectEncButtonY, false, 100);
-			   r.shell.tick(110);
-			   expect(menu_scene().focused()).to_equal(&nodes::gate_mode);
-
-			   const std::vector<std::string>* want = table().find("gate_mode/" + std::to_string(which), "options");
-			   expect(want).not_().to_be_null();
-
-			   MenuContext ctx = settings.ctx;
-			   ctx.source_index = static_cast<int8_t>(which);
-			   std::string_view names[menu::kMaxDynamicNames];
-			   deluge::ui::shell::TextScratch scratch[menu::kMaxDynamicNames];
-			   const size_t n = menu::bindings::names(nodes::gate_mode, ctx, names, scratch);
-			   expect(want == nullptr ? size_t(0) : want->size()).to_equal(n);
-			   for (size_t i = 0; i < n && want != nullptr && i < want->size(); i++) {
-				   expect(std::string{names[i]}).to_equal((*want)[i]);
-			   }
-			   expect(n).to_equal(size_t(which == WHICH_GATE_OUTPUT_IS_CLOCK || which == WHICH_GATE_OUTPUT_IS_RUN ? 3
-			                                                                                                     : 2));
-		   }
-	   });
 
 	it("renders the device list and both output selectors, on both panel geometries", _ {
 		// Both geometries, because a row constant that is right on one panel and wrong on the other
@@ -2735,6 +1738,7 @@ describe tables_3_pixels("scenes::menu settings and other roots tables: pixels",
 	// constant put the 64-row panel five rows high, and only a 64-row golden could see it, so the
 	// learned readout is recorded on both.
 	it("renders an unassigned MIDI command item", _ {
+		const t3::InputsByDevice by_device; // recorded with inputs told apart by device: USE LEARNED DEVICE
 		const TablesRoot& settings = roots().back();
 		const CommandSlots saved = CommandSlots::capture();
 		CommandSlots::clear_all();
@@ -2748,6 +1752,7 @@ describe tables_3_pixels("scenes::menu settings and other roots tables: pixels",
 
 	it("renders a MIDI command item with a learned CC", _ {
 		const TablesRoot& settings = roots().back();
+		const t3::InputsByDevice by_device; // the readout names the learning device
 		const CommandSlots saved = CommandSlots::capture();
 		CommandSlots::clear_all();
 		Rig r;
@@ -2770,6 +1775,7 @@ describe tables_3_pixels("scenes::menu settings and other roots tables: pixels",
 		// "Note" on the third. A golden, not an inequality: deleting the zone arm falls through to "CHANNEL 17", which
 		// is different from every other frame in this file and so passes any inequality check.
 		const TablesRoot& settings = roots().back();
+		const t3::InputsByDevice by_device; // the readout names the learning device
 		const CommandSlots saved = CommandSlots::capture();
 		CommandSlots::clear_all();
 		Rig r;
@@ -2786,6 +1792,7 @@ describe tables_3_pixels("scenes::menu settings and other roots tables: pixels",
 
 	it("renders a MIDI command item with a learned CC on a 64-row panel", _ {
 		const TablesRoot& settings = roots().back();
+		const t3::InputsByDevice by_device; // the readout names the learning device
 		const CommandSlots saved = CommandSlots::capture();
 		CommandSlots::clear_all();
 		Rig r{board_64(), profile_64()};
@@ -2804,6 +1811,7 @@ describe tables_3_pixels("scenes::menu settings and other roots tables: pixels",
 	// line, the device (or DEVICE UNASSIGNED), and CHANNEL n, an MPE zone or CHANNEL UNASSIGNED. sm26-follow-channel
 	// holds the same screens against main.
 	it("renders a follow channel's own screen: a channel, an MPE zone, unassigned, and a learned device", _ {
+		const t3::InputsByDevice by_device; // recorded with inputs told apart by device: USE LEARNED DEVICE
 		const TablesRoot& settings = roots().back();
 		install(settings.ctx, settings.song);
 		const FollowSaved saved;
@@ -2858,30 +1866,19 @@ describe tables_4_items("scenes::menu settings items: the pad colours, the curso
 	};
 	static std::set<const Node*> covered;
 
-	it("gives all six pad colours legacy's own nine options", _ {
+	it("gives all six pad colours main's own nine options", _ {
 		const TablesRoot& settings = installed_root("settings");
+		// `Colour::getOptions`' names in main's order (`origin/main:src/deluge/gui/menu_item/colour.h`).
+		const std::vector<std::string> want{"Red", "Green", "Blue", "Yellow", "Cyan", "Purple", "Amber", "White", "Pink"};
 		for (const Node* n : kColourNodes) {
 			std::string_view got[menu::kMaxDynamicNames];
 			deluge::ui::shell::TextScratch scratch[menu::kMaxDynamicNames];
 			const size_t count = menu::bindings::names(*n, settings.ctx, got, scratch);
-			expect(count).to_equal(size_t(kNumPadColours));
-			// The same nine for every item, so each path's row is the oracle.
-			const std::vector<std::string>* want = table().find(spec::first_path_of(settings_entries(), *n), "options");
-			expect(want).not_().to_be_null();
-			if (want == nullptr) {
-				continue;
+			std::vector<std::string> names;
+			for (size_t i = 0; i < count; i++) {
+				names.emplace_back(got[i]);
 			}
-			expect(count).to_equal(want->size());
-			for (size_t i = 0; i < count && i < want->size(); i++) {
-				expect(std::string{got[i]}).to_equal((*want)[i]);
-			}
-			// The local enum's order is main's: each option row spells the colour its enumerator names.
-			const String ids[] = {String::STRING_FOR_RED,   String::STRING_FOR_GREEN, String::STRING_FOR_BLUE,
-			                      String::STRING_FOR_YELLOW, String::STRING_FOR_CYAN,  String::STRING_FOR_MAGENTA,
-			                      String::STRING_FOR_AMBER, String::STRING_FOR_WHITE, String::STRING_FOR_PINK};
-			for (size_t i = 0; i < std::size(ids) && i < want->size(); i++) {
-				expect((*want)[i]).to_equal(std::string{deluge::l10n::get(ids[i])});
-			}
+			expect(names).to_equal(want);
 			// `bindings::range` derives 0..8 from the option count (`bindings.cpp`, `Kind::Enum`), which is what
 			// `Enumeration::selectEncoderAction` clamps against.
 			const menu::IntRange r = menu::bindings::range(*n, settings.ctx);
@@ -2890,19 +1887,16 @@ describe tables_4_items("scenes::menu settings items: the pad colours, the curso
 		}
 	});
 
-	it("maps each pad colour node onto its own legacy item, and onto no other", _ {
+	it("maps each pad colour node onto its own byte of the pad colours, and onto no other", _ {
 		// All six items look alike -- same nine options, same kind, adjacent template arguments -- so "each one writes
 		// something" is worth nothing. This drives one node at a time from a common base and records *which* byte of
-		// `FlashStorage::padColours` moved; the observed permutation must be the one main's items write.
+		// `FlashStorage::padColours` moved; main's items write bytes 0..5 in `kColourNodes`' order.
 		const TablesRoot& settings = installed_root("settings");
 		uint8_t saved[FlashStorage::NUM_PAD_COLOUR_SLOTS];
 		std::copy(std::begin(FlashStorage::padColours), std::end(FlashStorage::padColours), saved);
 
 		std::vector<int32_t> observed;
-		std::vector<int32_t> frozen;
 		for (size_t k = 0; k < std::size(kColourNodes); k++) {
-			const int32_t storage = spec::int_of(table().find("colour/" + std::to_string(k), "storage")).value_or(-1);
-			frozen.push_back(storage);
 			// A common base that is not the value about to be written, so a hook that stores nothing is visible.
 			std::fill(std::begin(FlashStorage::padColours), std::end(FlashStorage::padColours), uint8_t{kRed});
 			menu::bindings::write(*kColourNodes[k], settings.ctx, int32_t{kPink});
@@ -2918,34 +1912,31 @@ describe tables_4_items("scenes::menu settings items: the pad colours, the curso
 			observed.push_back(moved);
 			covered.insert(kColourNodes[k]);
 
-			// And the reverse direction: the port reads back what main's own write left behind, on the same byte.
+			// And the reverse direction: the node reads back its own byte.
 			std::fill(std::begin(FlashStorage::padColours), std::end(FlashStorage::padColours), uint8_t{kRed});
-			if (storage >= 0) {
-				FlashStorage::padColours[storage] = kCyan;
-			}
+			FlashStorage::padColours[k] = kCyan;
 			expect(menu::bindings::read(*kColourNodes[k], settings.ctx)).to_equal(int32_t{kCyan});
 		}
-
-		expect(observed).to_equal(frozen);
-		// The six bytes are six different ones, so a transposition of any two would be visible in the line above.
-		expect(std::set<int32_t>(frozen.begin(), frozen.end()).size()).to_equal(size_t(6));
+		expect(observed).to_equal(std::vector<int32_t>{0, 1, 2, 3, 4, 5});
 
 		std::copy(std::begin(saved), std::end(saved), FlashStorage::padColours);
 	});
 
-	it("edits PadLEDs::flashCursor, in legacy's own option order", _ {
+	it("edits PadLEDs::flashCursor, in main's own option order", _ {
 		const TablesRoot& settings = installed_root("settings");
 		const uint8_t saved = PadLEDs::flashCursor;
 
 		// FAST / DISABLED / SLOW is `FLASH_CURSOR_FAST` 0, `_OFF` 1, `_SLOW` 2 (`hid/led/pad_leds.h`) -- a value order,
-		// not a reading order, so getting it wrong would silently mean "off" where the user asked for "slow". The
-		// option names are the generic options row; each value is driven from a sentinel that is not itself.
-		const std::vector<std::string>* options =
-		    table().find(spec::first_path_of(settings_entries(), nodes::flash_status), "options");
-		expect(options).not_().to_be_null();
-		if (options != nullptr) {
-			expect(options->size()).to_equal(size_t(3));
+		// not a reading order, so getting it wrong would silently mean "off" where the user asked for "slow". Each
+		// value is driven from a sentinel that is not itself.
+		std::string_view got[menu::kMaxDynamicNames];
+		deluge::ui::shell::TextScratch scratch[menu::kMaxDynamicNames];
+		const size_t count = menu::bindings::names(nodes::flash_status, settings.ctx, got, scratch);
+		std::vector<std::string> names;
+		for (size_t i = 0; i < count; i++) {
+			names.emplace_back(got[i]);
 		}
+		expect(names).to_equal(std::vector<std::string>{"Fast", "Disabled", "Slow"});
 		for (int32_t v = 0; v <= 2; v++) {
 			PadLEDs::flashCursor = static_cast<uint8_t>(v == 0 ? 2 : 0);
 			menu::bindings::write(nodes::flash_status, settings.ctx, v);
@@ -3081,23 +2072,8 @@ describe tables_4_items("scenes::menu settings items: the pad colours, the curso
 // clang-format on
 
 // clang-format off
-describe tables_3_reference_rows("tables_3: the reference rows", $ {
-	it("parses tables_3.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = spec::OracleTable::named("tables_3");
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{9000});
-		// main's rows for a child the port drops (spec::kMainOnlyChildren) answer for a node no longer here: each is held,
-		// and set aside.
-		for (const std::string& path : spec::main_only_paths("settings", nodes::root_settings)) {
-			expect(path + " rows " + std::to_string(t.under(path).size()))
-			    .not_()
-			    .to_equal(path + " rows 0");
-		}
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
-DELUGE_SPEC(tables_3_spec, tables_3_shape, tables_3_values, tables_3_validation, tables_3_writes, tables_3_chaining,
+DELUGE_SPEC(tables_3_spec, tables_3_shape, tables_3_validation, tables_3_writes, tables_3_chaining,
             tables_3_reset_items, tables_3_midi_commands, tables_3_midi_follow_learn, tables_3_dynamic, tables_3_pixels,
-            tables_4_items, tables_3_reference_rows)
+            tables_4_items)

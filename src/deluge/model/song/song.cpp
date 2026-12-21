@@ -19,10 +19,10 @@
 #include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/master_chain.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
@@ -90,6 +90,7 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/note_spelling.h"
 #include "model/song/track_reconciler.h"
+#include "model/song/track_state.h"
 #include "model/timeline_counter.h"
 #include "model/topology/render_instances.h"
 #include "model/voice/voice_sample.h"
@@ -143,8 +144,10 @@
 #include "project/sequence_direction.h"
 #include "project/song_codec.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "serialization/release_version.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
@@ -152,7 +155,6 @@
 #include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/audio_format_helpers.h"
 #include "util/c_string.h"
@@ -161,6 +163,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 #include "util/string.h"
 
 #include <cstring>
@@ -169,6 +172,7 @@
 #include <stdint.h>
 
 import std;
+import deluge.dsp.core;
 
 extern "C" {}
 
@@ -1752,7 +1756,7 @@ Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 
 	char const* tagName;
 
-	const deluge::storage::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
+	const deluge::serialization::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	if (element == nullptr || !reader.match('{')) {
 		return Error::FILE_CORRUPTED;
 	}
@@ -2565,10 +2569,10 @@ readClip:
 			// Read the clip's shell (id + the three pure DocClip fields) tree-natively from the Value node, construct
 			// the clip with its file id (the ctor binds clip_structure[id]), then delegate the rest to the streaming
 			// readFromFile, which has no handlers for the shell tags and skips them.
-			const deluge::storage::Value* clipNode = deluge::storage::treeReaderOf(reader).currentValue();
+			const deluge::serialization::Value* clipNode = deluge::storage::treeReaderOf(reader).currentValue();
 			uint32_t loadedId = 0;
 			if (clipNode != nullptr) {
-				if (const deluge::storage::Value* n = clipNode->find("id")) {
+				if (const deluge::serialization::Value* n = clipNode->find("id")) {
 					loadedId = static_cast<uint32_t>(stringToInt(n->str().c_str()));
 				}
 			}
@@ -2583,20 +2587,20 @@ readClip:
 
 			// Shell fields: pure setters on the bound store.
 			if (clipNode != nullptr) {
-				if (const deluge::storage::Value* n = clipNode->find("section")) {
+				if (const deluge::serialization::Value* n = clipNode->find("section")) {
 					newClip->setSection(
 					    std::min<uint8_t>(stringToInt(n->str().c_str()), (uint8_t)(kMaxNumSections - 1)));
 				}
-				if (const deluge::storage::Value* n = clipNode->find("colourOffset")) {
+				if (const deluge::serialization::Value* n = clipNode->find("colourOffset")) {
 					newClip->setColourOffset(stringToInt(n->str().c_str()));
 				}
-				if (const deluge::storage::Value* n = clipNode->find("launchStyle")) {
+				if (const deluge::serialization::Value* n = clipNode->find("launchStyle")) {
 					newClip->setLaunchStyle(
 					    deluge::project::parse_launch_style(n->str()).value_or(LaunchStyle::DEFAULT));
 				}
 				// loopLength: "length" is the current attribute name, "trackLength" the legacy alias. Clamp to >=1 and
 				// seed originalLength.
-				const deluge::storage::Value* lenNode = clipNode->find("length");
+				const deluge::serialization::Value* lenNode = clipNode->find("length");
 				if (lenNode == nullptr) {
 					lenNode = clipNode->find("trackLength");
 				}
@@ -2606,21 +2610,21 @@ readClip:
 				}
 
 				// Plain base-clip attributes: pure field writes.
-				if (const deluge::storage::Value* n = clipNode->find("isPlaying")) {
+				if (const deluge::serialization::Value* n = clipNode->find("isPlaying")) {
 					newClip->activeIfNoSolo = (stringToInt(n->str().c_str()) != 0);
 				}
-				if (const deluge::storage::Value* n = clipNode->find("isSoloing")) {
+				if (const deluge::serialization::Value* n = clipNode->find("isSoloing")) {
 					newClip->soloingInSessionMode = (stringToInt(n->str().c_str()) != 0);
 				}
-				if (const deluge::storage::Value* n = clipNode->find("isArmedForRecording")) {
+				if (const deluge::serialization::Value* n = clipNode->find("isArmedForRecording")) {
 					newClip->armedForRecording = (stringToInt(n->str().c_str()) != 0);
 				}
 				// "status" is the legacy back-compat form of isPlaying/isSoloing (status==2 -> playing, never soloing).
-				if (const deluge::storage::Value* n = clipNode->find("status")) {
+				if (const deluge::serialization::Value* n = clipNode->find("status")) {
 					newClip->soloingInSessionMode = false;
 					newClip->activeIfNoSolo = (stringToInt(n->str().c_str()) == 2);
 				}
-				if (const deluge::storage::Value* n = clipNode->find("sequenceDirection")) {
+				if (const deluge::serialization::Value* n = clipNode->find("sequenceDirection")) {
 					newClip->setSequenceDirectionModeRaw(
 					    deluge::project::parse_sequence_direction(n->str()).value_or(SequenceDirection::FORWARD));
 				}
@@ -2628,19 +2632,19 @@ readClip:
 				// Selection / sync-scale hints: read the flag, then perform the Song-state side effect. Clips are
 				// processed in file order, so these last-wins singletons resolve the same as if fired mid-readFromFile.
 				// isSyncScaleClip is guarded by synthetic/syncscale.XML.
-				if (const deluge::storage::Value* n = clipNode->find("beingEdited")) {
+				if (const deluge::serialization::Value* n = clipNode->find("beingEdited")) {
 					if (stringToInt(n->str().c_str())) {
 						setCurrentClip(newClip);
 						runtimeView.inClipMinderViewOnLoad = true;
 					}
 				}
-				if (const deluge::storage::Value* n = clipNode->find("selected")) {
+				if (const deluge::serialization::Value* n = clipNode->find("selected")) {
 					if (stringToInt(n->str().c_str())) {
 						setCurrentClip(newClip);
 						runtimeView.inClipMinderViewOnLoad = false;
 					}
 				}
-				const deluge::storage::Value* syncNode = clipNode->find("isSyncScaleClip");
+				const deluge::serialization::Value* syncNode = clipNode->find("isSyncScaleClip");
 				if (syncNode == nullptr) {
 					syncNode = clipNode->find("isSyncScaleTrack"); // legacy alias
 				}
@@ -2650,7 +2654,7 @@ readClip:
 
 				// muteMidiCommand: a nested <note> object, read tree-natively via LearnedMIDI::readFromTree. Covered by
 				// the corpus song carrying a muteMidiCommand (song_roundtrip + json_roundtrip).
-				if (const deluge::storage::Value* muteNode = clipNode->find("muteMidiCommand")) {
+				if (const deluge::serialization::Value* muteNode = clipNode->find("muteMidiCommand")) {
 					newClip->muteMIDICommand.readNoteFromTree(*muteNode, reader);
 				}
 
@@ -3887,15 +3891,22 @@ void Song::followReplacement(Output& old, Output& replacement, int32_t place) {
 	if (old.id() && old.id() != replacement.id()) {
 		topology.remove_track(deluge::project::TrackId{*old.id()});
 	}
-	if (topology.track(id) != nullptr) {
-		topology.move_track(id, static_cast<std::size_t>(place)); // made by the instances' swap
+	if (const deluge::project::Track* made = topology.track(id); made != nullptr) {
+		// Made by the instances' swap, with no device yet: it takes the replacement's, in the step that replaces
+		if (deluge::project::Device device = deluge::bridge::track_of(replacement).device; made->device != device) {
+			if (auto written = topology.write_track(id)) {
+				(*written)->device = std::move(device);
+			}
+		}
+		topology.move_track(id, static_cast<std::size_t>(place));
 	}
 	else {
 		(void)topology.add_track(deluge::bridge::track_of(replacement), static_cast<std::size_t>(place));
 	}
 }
 
-void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool keepNoteRowsWithMIDIInput) {
+void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool keepNoteRowsWithMIDIInput,
+                             ReplacedOutput replaced) {
 	// The list held as this splices it: the records follow below, before the list's reconcile when the hold ends
 	deluge::model::TrackListHold hold{*this};
 	const deluge::project::DefaultWriteScope record_scope{
@@ -4045,33 +4056,19 @@ traverseClips:
 
 	arrangementClipsMayLackInstances = false;
 
-	// Copy default velocity
-	newOutput->defaultVelocity = oldOutput->defaultVelocity;
-
-	newOutput->colour = oldOutput->colour;
-	oldOutput->colour = 0;
-
-	newOutput->mutedInArrangementMode = oldOutput->mutedInArrangementMode;
-	oldOutput->mutedInArrangementMode = false;
-
-	newOutput->soloingInArrangementMode = oldOutput->soloingInArrangementMode;
-	oldOutput->soloingInArrangementMode = false;
-
-	newOutput->armedForRecording = oldOutput->armedForRecording;
-	oldOutput->armedForRecording = false;
-
-	// Track Link is the track's setting, not the instrument's: the replacement takes it over (#5425).
-	newOutput->takeTrackLink(*oldOutput);
-
-	// The field copies above (colour/mutedInArrangementMode/soloingInArrangementMode/armedForRecording) bypass the
-	// setters for a bulk cross-Output copy and reset, so reseed both records from their final native values so
-	// neither is stale at save (oldOutput may only be hibernated, not destroyed, below).
-	newOutput->seedDocOutputIdentity();
-	oldOutput->seedDocOutputIdentity();
+	// The track's own state (its colour, arranger flags, Track Link, default velocity) goes with the track: taken from
+	// the old instrument's record while it has one, given to the new one's once it has its own
+	const deluge::model::TrackState trackState = deluge::model::take_track_state(*this, *oldOutput);
+	oldOutput->seedDocOutputIdentity(); // the name and knob mode are the instrument's: its record follows them
 	retargetRecordingFromReferences(oldOutput, newOutput);
 
-	// Properly do away with the oldInstrument
-	deleteOrAddToHibernationListOutput(oldOutput);
+	// Properly do away with the oldInstrument: a step holding the replace keeps it in the pool
+	if (replaced == ReplacedOutput::HandedIn && !readingFromFile_) {
+		live.parked.hand_in(*oldOutput);
+	}
+	else {
+		deleteOrAddToHibernationListOutput(oldOutput);
+	}
 
 	// Put the newInstrument into the master list, and its track in the records in the old one's place
 	hold.put_in(*newOutput, place);
@@ -4081,6 +4078,8 @@ traverseClips:
 	if (!readingFromFile_) {
 		adoptOutput(newOutput);
 	}
+	deluge::model::give_track_state(*this, *newOutput, trackState);
+	newOutput->seedDocOutputIdentity();
 	if (tableFollows) {
 		// A hibernating instrument woken here was bound already: what it brings the table lacks goes in all the same.
 		deluge::bridge::recordArrivingOutput(*newOutput, *this);
@@ -5107,14 +5106,13 @@ bool Song::shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequi
 	}
 }
 
-Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset) {
+Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset,
+                                                  const deluge::edits::StepOpening& opening) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // a preset step: the records take what it reads
 	if (output->type == OutputType::AUDIO) {
 		return output;
 	}
-
-	actionLogger.deleteAllLogs();
 
 	Instrument* oldInstrument = (Instrument*)output;
 
@@ -5205,11 +5203,12 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 
 		// Because these are just MIDI / CV instruments and we're changing them for all Clips, we can just change
 		// the existing Instrument object!
+		// The re-channel is the gesture's step (a preset run's, which its turns join)
 		deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channel",
-		                               deluge::serialization::Value::make_integer(newChannel));
+		                               deluge::serialization::Value::make_integer(newChannel), opening);
 		if (outputType == OutputType::MIDI_OUT) {
 			deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channelSuffix",
-			                               deluge::serialization::Value::make_integer(newChannelSuffix));
+			                               deluge::serialization::Value::make_integer(newChannelSuffix), opening);
 		}
 	}
 
@@ -5225,7 +5224,8 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 	return oldInstrument;
 }
 
-Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired) {
+Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired,
+                                          const deluge::edits::StepOpening& opening) {
 	// Every turn that stays where it is leaves through here: `main`'s `removeWorkingAnimationAndGetOut`
 	// (`origin/main:src/deluge/model/song/song.cpp`'s `Song::navigateThroughPresetsForInstrument`).
 	const auto removeWorkingAnimationAndGetOut = [oldInstrument]() -> Output* {
@@ -5247,14 +5247,24 @@ Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const delug
 		return removeWorkingAnimationAndGetOut();
 	}
 	Instrument* newInstrument = acquired.instrument;
+	// Back on the device the run started from, which its step holds: the run's undo lists it again
+	if (deluge::edits::step_back_to_run_origin(*newInstrument,
+	                                           deluge::project::TrackId{oldInstrument->id().value_or(0)})) {
+		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorkingNow);
+		return newInstrument;
+	}
 	if (acquired.wasHibernating) {
 		removeInstrumentFromHibernationList(newInstrument);
 	}
 
-	replaceInstrument(oldInstrument, newInstrument);
+	deluge::edits::Context ctx{*this, project};
+	const Error replaced = deluge::edits::replace_track(ctx, *oldInstrument, *newInstrument, opening);
 	deluge::base::notify::notice_clear_working();
-
-	instrumentSwapped(newInstrument);
+	if (replaced != Error::NONE) {
+		deluge::outcome::failed(replaced, deluge::outcome::Where::OutputSwap);
+		return oldInstrument;
+	}
+	deluge::edits::preset_run_landed(opening, deluge::project::TrackId{newInstrument->id().value_or(0)});
 
 	ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E064", "H064");
 
@@ -5322,7 +5332,8 @@ tryAgain:
 	newInstrument->pickAnActiveClipIfPossible(modelStack);
 }
 
-Instrument* Song::changeOutputType(Instrument* oldInstrument, OutputType newOutputType) {
+Instrument* Song::changeOutputType(Instrument* oldInstrument, OutputType newOutputType,
+                                   const deluge::edits::StepOpening& opening) {
 
 	int16_t newSlot = 0;
 	int8_t newSubSlot = -1;
@@ -5373,14 +5384,22 @@ gotAnInstrument:
 		return nullptr;
 	}
 
-	replaceInstrument(oldInstrument, newInstrument);
-
-	instrumentSwapped(newInstrument);
-
-	return newInstrument;
+	return replaceForTypeChange(*oldInstrument, *newInstrument, opening);
 }
 
-Instrument* Song::applyChangeOutputType(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired) {
+Instrument* Song::replaceForTypeChange(Instrument& oldInstrument, Instrument& newInstrument,
+                                       const deluge::edits::StepOpening& opening) {
+	deluge::edits::Context ctx{*this, project};
+	if (const Error error = deluge::edits::replace_track(ctx, oldInstrument, newInstrument, opening);
+	    error != Error::NONE) {
+		deluge::outcome::failed(error, deluge::outcome::Where::OutputSwap);
+		return nullptr;
+	}
+	return &newInstrument;
+}
+
+Instrument* Song::applyChangeOutputType(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired,
+                                        const deluge::edits::StepOpening& opening) {
 	if (acquired.error != Error::NONE) {
 		deluge::base::notify::notice(acquired.error);
 		return nullptr;
@@ -5390,11 +5409,7 @@ Instrument* Song::applyChangeOutputType(Instrument* oldInstrument, const deluge:
 		removeInstrumentFromHibernationList(newInstrument);
 	}
 
-	replaceInstrument(oldInstrument, newInstrument);
-
-	instrumentSwapped(newInstrument);
-
-	return newInstrument;
+	return replaceForTypeChange(*oldInstrument, *newInstrument, opening);
 }
 
 void Song::setupClipIndexesForSaving() {
@@ -5551,7 +5566,7 @@ Output* Song::getNextAudioOutput(int32_t offset, Output* oldOutput, Availability
 }
 
 // Unassign all Voices first
-void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
+void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput, ReplacedOutput replaced) {
 	// The list held as this splices it: the records follow below, before the list's reconcile when the hold ends
 	deluge::model::TrackListHold hold{*this};
 	// One structural change: no refresh runs while the old output is off the list and still holds the instances
@@ -5572,35 +5587,26 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 		deluge::edits::writes::swap(ctx, *newOutput, *oldOutput);
 	}
 
-	newOutput->colour = oldOutput->colour;
-	oldOutput->colour = 0;
-
-	newOutput->mutedInArrangementMode = oldOutput->mutedInArrangementMode;
-	oldOutput->mutedInArrangementMode = false;
-
-	newOutput->soloingInArrangementMode = oldOutput->soloingInArrangementMode;
-	oldOutput->soloingInArrangementMode = false;
-
-	newOutput->armedForRecording = oldOutput->armedForRecording;
-	oldOutput->armedForRecording = false;
-
-	// Track Link is the track's setting, not the instrument's: the replacement takes it over (#5425).
-	newOutput->takeTrackLink(*oldOutput);
-
-	// Reseed both records from their final native values (see the matching comment in the sibling clone block
-	// above); oldOutput may only be hibernated, not destroyed.
-	newOutput->seedDocOutputIdentity();
-	oldOutput->seedDocOutputIdentity();
+	// The track's own state goes with the track (as replaceInstrument's does)
+	const deluge::model::TrackState trackState = deluge::model::take_track_state(*this, *oldOutput);
+	oldOutput->seedDocOutputIdentity(); // the name and knob mode are the instrument's: its record follows them
 	retargetRecordingFromReferences(oldOutput, newOutput);
 	// The new output joins the model now, as addOutput's does: its record, and its backups under its id.
 	if (!readingFromFile_) {
 		adoptOutput(newOutput);
 	}
+	deluge::model::give_track_state(*this, *newOutput, trackState);
+	newOutput->seedDocOutputIdentity();
 
 	followReplacement(*oldOutput, *newOutput, place);
 
-	// Properly do away with the oldInstrument
-	deleteOrAddToHibernationListOutput(oldOutput);
+	// Properly do away with the oldInstrument: a step holding the replace keeps it in the pool
+	if (replaced == ReplacedOutput::HandedIn && !readingFromFile_) {
+		live.parked.hand_in(*oldOutput);
+	}
+	else {
+		deleteOrAddToHibernationListOutput(oldOutput);
+	}
 
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 }
@@ -6233,41 +6239,47 @@ void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
 Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the records follow a clip's new audio output
+	AudioOutput* newOutput = createNewAudioOutput();
+	if (!newOutput) {
+		return nullptr;
+	}
+	AudioClip* newClip = makeAudioClipFrom(*oldClip, *newOutput);
+	if (newClip == nullptr) {
+		return nullptr;
+	}
+	// Must unsolo the Clip before we delete it, in case its play-pos needs to be grabbed for another Clip
+	if (playbackHandler.playbackState && isClipActive(oldClip) && oldClip->soloingInSessionMode) {
+		session.unsoloClip(oldClip);
+	}
+	swapClips(newClip, oldClip, clipIndex);
+	return newClip;
+}
 
-	// Allocate memory for audio clip
+AudioClip* Song::makeAudioClipFrom(Clip& oldClip, AudioOutput& output, bool copyMute) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a clip's new audio output
 	void* clipMemory = deluge::memory::alloc_fast(sizeof(AudioClip));
 	if (!clipMemory) {
 		return nullptr;
 	}
+	output.setColour(oldClip.output->colour);
 
-	// Suss output
-	AudioOutput* newOutput = createNewAudioOutput();
-	if (!newOutput) {
-		delugeDealloc(clipMemory);
-		return nullptr;
+	auto* newClip = new (clipMemory) AudioClip(*this);
+	newClip->cloneFrom(&oldClip);
+	if (copyMute) {
+		deluge::bridge::applyPendingMappingOps(*this);                // the render's writes land first
+		project.mappings.copy_clip_mute(oldClip.id(), newClip->id()); // the mute command it took
+		deluge::markMappingIndexStale();
 	}
-
-	newOutput->setColour(oldClip->output->colour);
-
-	// Create the audio clip and ParamManager
-	AudioClip* newClip = new (clipMemory) AudioClip(*this);
-
-	// Give the new clip its stuff
-	newClip->cloneFrom(oldClip);
-	deluge::bridge::applyPendingMappingOps(*this);                 // the render's writes land first
-	project.mappings.copy_clip_mute(oldClip->id(), newClip->id()); // the mute command it took
-	deluge::markMappingIndexStale();
 	newClip->setColourOffset(new_clip_colour(*this, *newClip));
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
-	newClip->setOutput(modelStack->addTimelineCounter(newClip), newOutput);
+	newClip->setOutput(modelStack->addTimelineCounter(newClip), &output);
 
 	if (defaultAudioClipOverdubOutputCloning == -1) {
 		defaultAudioClipOverdubOutputCloning = 1;
-		// For each Clip in session
 		for (int32_t c = 0; c < std::ssize(live.clips.session_clips); c++) {
 			Clip* clip = live.clips.session_clips[c];
-
 			if (clip->type == ClipType::AUDIO && clip->armedForRecording) {
 				defaultAudioClipOverdubOutputCloning = ((AudioClip*)clip)->overdubsShouldCloneOutput;
 				break;
@@ -6276,18 +6288,10 @@ Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex)
 	}
 	newClip->setOverdubsShouldCloneOutput(defaultAudioClipOverdubOutputCloning);
 
-	// Might want to prevent new audio clip from being active if playback is on
-	if (playbackHandler.playbackState && isClipActive(oldClip)) {
+	// Not active while playing when the clip it replaces plays
+	if (playbackHandler.playbackState && isClipActive(&oldClip)) {
 		newClip->activeIfNoSolo = false;
-
-		// Must unsolo the Clip before we delete it, in case its play-pos needs to be grabbed for another Clip
-		if (oldClip->soloingInSessionMode) {
-			session.unsoloClip(oldClip);
-		}
 	}
-
-	swapClips(newClip, oldClip, clipIndex);
-
 	return newClip;
 }
 

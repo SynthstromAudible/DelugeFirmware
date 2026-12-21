@@ -16,11 +16,11 @@
  */
 
 #include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/sample_format.h"
 
 import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 
@@ -36,6 +36,7 @@ constexpr uint32_t kMinSpinRate = 512;
 DelayTape::DelayTape(std::span<StereoSample> storage, size_t size, uint32_t native_rate)
     : native_rate_{native_rate}, start_{storage.data()}, end_{storage.data() + storage.size()}, size_{size},
       size_including_extra_{storage.size()} {
+	deluge::contract::expects(size <= storage.size());
 	clear();
 }
 

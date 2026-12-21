@@ -22,7 +22,6 @@ import std.compat;
 namespace deluge::project {
 struct ParamNode;
 }
-using deluge::project::ParamNode;
 
 /// Copied automation nodes. Nodes here are on their own timeline with the length determined by "width" and node
 /// positions relative to node 0 starting at time 0.
@@ -39,7 +38,7 @@ public:
 	/// Copied nodes.
 	///
 	/// Must be sorted by nodes[i]->pos, and the first node must have pos == 0.
-	ParamNode* nodes = nullptr;
+	deluge::project::ParamNode* nodes = nullptr;
 
 	/// Number of nodes allocated at `nodes`.
 	int32_t numNodes = 0;

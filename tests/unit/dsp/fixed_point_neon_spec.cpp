@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_neon.h"
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -28,6 +26,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import argon;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 
@@ -172,7 +173,7 @@ std::size_t arithmetic_mismatches() {
 	                    [](auto a, auto, auto) { return clamp_bits<27>(Q<26>::from_raw(a)).raw(); });
 	bad += mismatches32(
 	    [](auto a, auto, auto) {
-		    const auto phase = UQVec<32>::from_raw(vreinterpretq_u32_s32(a));
+		    const auto phase = UQVec<32>::from_raw(neon::reinterpret<uint32x4_t>(a));
 		    return out(reinterpret_bits<QVec<31>>(phase));
 	    },
 	    [](auto a, auto, auto) {

@@ -17,7 +17,6 @@
 
 #include "dsp/float/wavetable/table_builder.h"
 
-#include "dsp/core/sample.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_dft.h"
 #include "dsp/float/fft/real_fft.h"
@@ -27,6 +26,7 @@
 #include "dsp/float/wavetable/table.h"
 
 import std.compat;
+import deluge.dsp.core;
 import deluge.base.contract;
 
 namespace deluge::dsp::fp::wavetable {

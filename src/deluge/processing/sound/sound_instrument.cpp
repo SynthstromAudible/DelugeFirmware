@@ -17,7 +17,6 @@
 
 #include "processing/sound/sound_instrument.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "libdeluge/system.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/reverb_candidate.h"
@@ -53,6 +52,7 @@
 #include "util/misc.h"
 #include <cstddef>
 import std.compat;
+import deluge.dsp.core;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;

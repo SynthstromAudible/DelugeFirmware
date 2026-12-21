@@ -19,7 +19,6 @@
 #include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/master_chain.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
@@ -44,10 +43,14 @@
 import std.compat;
 
 import deluge.music.key_change;
+import deluge.dsp.core;
 
 class MidiCommand;
 namespace deluge::storage {
 struct AcquireResult;
+}
+namespace deluge::edits {
+struct StepOpening;
 }
 class Clip;
 class AudioClip;
@@ -219,7 +222,13 @@ public:
 	                                        bool searchNonHibernating = true);
 	AudioOutput* getAudioOutputFromName(std::string_view name);
 	void setupPatchingForAllParamManagers();
-	void replaceInstrument(Instrument* oldInstrument, Instrument* newInstrument, bool keepNoteRowsWithMIDIInput = true);
+	/// What a replace does with the instrument it replaced.
+	enum class ReplacedOutput : uint8_t {
+		DeletedOrHibernated, ///< deleted, or kept for the browser to wake when edited (a replace no step holds)
+		HandedIn, ///< handed in to the pool, for the step that replaced it to hold (model::replace_track_records)
+	};
+	void replaceInstrument(Instrument* oldInstrument, Instrument* newInstrument, bool keepNoteRowsWithMIDIInput = true,
+	                       ReplacedOutput replaced = ReplacedOutput::DeletedOrHibernated);
 	/// Move @p output one place along the output list: towards the end if @p direction >= 0, else towards the start.
 	/// The caller has checked there is an output to swap with. (The arranger's output drag.)
 	void moveOutput(Output* output, int32_t direction);
@@ -488,18 +497,27 @@ public:
 	bool shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequirement = nullptr);
 	/// @brief Navigate a MIDI or CV output through its channels. A Synth or Kit is acquired by InstrumentLoad and
 	///        applied by applyNavigateThroughPresets(); this returns @p output unchanged for one.
-	Output* navigateThroughPresetsForInstrument(Output* output, int32_t offset);
+	Output* navigateThroughPresetsForInstrument(Output* output, int32_t offset,
+	                                            const deluge::edits::StepOpening& opening);
 	/// @brief Swap in the Synth or Kit a navigate acquired for @p oldInstrument.
 	/// @return The new Instrument, or @p oldInstrument when the acquisition found nothing (its error shown) or landed
 	///         on an Instrument already in the song.
-	Output* applyNavigateThroughPresets(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired);
+	Output* applyNavigateThroughPresets(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired,
+	                                    const deluge::edits::StepOpening& opening);
 	void instrumentSwapped(Instrument* newInstrument);
 	/// @brief Change @p oldInstrument to a MIDI or CV Instrument. A Synth or Kit is acquired by InstrumentLoad and
 	///        applied by applyChangeOutputType(); this returns nullptr for one.
-	Instrument* changeOutputType(Instrument* oldInstrument, OutputType newOutputType);
+	Instrument* changeOutputType(Instrument* oldInstrument, OutputType newOutputType,
+	                             const deluge::edits::StepOpening& opening);
 	/// @brief Swap in the Synth or Kit a change-type acquired for @p oldInstrument.
 	/// @return The new Instrument, or nullptr when the acquisition failed (its error shown).
-	Instrument* applyChangeOutputType(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired);
+	Instrument* applyChangeOutputType(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired,
+	                                  const deluge::edits::StepOpening& opening);
+	/// @brief Replaces @p oldInstrument by @p newInstrument for a type change, in the step @p opening opens or joins
+	///        (edits::replace_track).
+	/// @return @p newInstrument, or nullptr when the replace was refused (its error shown).
+	Instrument* replaceForTypeChange(Instrument& oldInstrument, Instrument& newInstrument,
+	                                 const deluge::edits::StepOpening& opening);
 	AudioOutput* getFirstAudioOutput();
 	/// @brief A new audio output named after the song's highest AUDIOn, listed in @p replaceOutput's place, or first;
 	///        unlisted when @p list is false (a new track's, which a CreateTrack lists).
@@ -507,7 +525,10 @@ public:
 	/// buffer must have at least 5 characters on 7seg, or 30 for OLED
 	void getNoteLengthName(etl::istring& buffer, uint32_t noteLength, char const* notesString = "-notes",
 	                       bool clarifyPerColumn = false) const;
-	void replaceOutputLowLevel(Output* newOutput, Output* oldOutput);
+	/// @brief Puts @p newOutput in @p oldOutput's place on the list, with the track's state and its instances; @p
+	///        oldOutput, off the list, goes as @p replaced says.
+	void replaceOutputLowLevel(Output* newOutput, Output* oldOutput,
+	                           ReplacedOutput replaced = ReplacedOutput::DeletedOrHibernated);
 	/// @brief The engine half of @p output leaving the list: no auditioning (unless @p stopAuditioning is false: a read
 	///        dropping invalid data), and a kit's rows its own.
 	void releaseFromList(Output& output, bool stopAuditioning);
@@ -542,6 +563,11 @@ public:
 	void scrollArrangementAfterTrackLeft(int32_t outputIndex);
 	void swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex);
 	Clip* replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex);
+	/// @brief An audio clip made from @p oldClip (its timing, colour and, with @p copyMute, mute command), on @p
+	/// output,
+	///        listed nowhere: not active while playing when @p oldClip plays. Null when there is no room for it.
+	/// @param copyMute The clip takes @p oldClip's learned mute command now; false for a caller whose step copies it.
+	AudioClip* makeAudioClipFrom(Clip& oldClip, AudioOutput& output, bool copyMute = true);
 	void setDefaultVelocityForAllInstruments(uint8_t newDefaultVelocity);
 	void midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::midi::GroupRef from, int32_t channelOrZone,
 	                                         int32_t whichBendRange, int32_t bendSemitones);

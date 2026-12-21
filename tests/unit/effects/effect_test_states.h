@@ -3,7 +3,6 @@
 // The effect states the effects specs share: a state with every setting away from its default, and the printers a
 // failing comparison uses.
 
-#include "dsp/core/fixed_point.h"
 #include "effects/state.h"
 #include "effects/words.h"
 #include "plugin/plugin.h"
@@ -11,6 +10,7 @@
 #include "support/printers/effect_states_printer.h"
 
 #include <ostream>
+import deluge.dsp.core;
 
 namespace deluge::effects::testing {
 

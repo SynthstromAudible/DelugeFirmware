@@ -13,9 +13,10 @@ namespace deluge::edits {
 /// @brief Resize an audio clip by one of its length gestures: the gesture's arithmetic (the sample's markers and the
 ///        length each kind gives), applied as SetAudioClipLength.
 ///
-/// A marker drag (END, START, NO_STRETCH's marker) is one undo step of its own. A length turn (STRETCH, NO_STRETCH's
-/// length, TO_SAMPLE_LENGTH) goes through apply_clip_length: a lengthening resumes a shortening run of the clip,
-/// successive turns coalesce by clip, a paste being built absorbs either. An undo restores marker and length together.
+/// A marker drag (END, START, and NO_STRETCH with a sample) is one undo step of its own, whose undo restores marker and
+/// length together. A length turn (STRETCH, NO_STRETCH without a sample, TO_SAMPLE_LENGTH) goes through
+/// apply_clip_length: a lengthening resumes a shortening run of the clip, successive turns coalesce by clip, a paste
+/// being built absorbs either.
 class ResizeAudioClip final : public Edit {
 public:
 	/// @brief What the gesture moves.
@@ -39,8 +40,8 @@ public:
 	/// sample to measure, or NO_STRETCH asks for no length or more than kMaxSequenceLength.
 	Error apply(Context& ctx) override;
 
-	/// @brief The undo step the clip's length change was logged in (not a marker drag's), or null: what a redo of it
-	/// scrolls the view back to, which the view learns only after it scrolls.
+	/// @brief The undo step a length turn or NO_STRETCH was logged in (not an END or START drag's), or null: what a
+	/// redo of it scrolls the view back to, which the view learns only after it scrolls.
 	[[nodiscard]] ::Action* lengthAction() const { return length_action_; }
 
 private:

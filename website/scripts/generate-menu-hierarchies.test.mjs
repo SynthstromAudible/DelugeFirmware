@@ -60,6 +60,19 @@ test("siblings of the same shape are one row", () => {
   ])
 })
 
+test("siblings that differ only in their bounds, spelling or pads are one row", () => {
+  const root = submenu(1, "Arpeggiator", [
+    leaf(2, "Rhythm", { range: { max: 50, min: 0, step: 1 } }),
+    leaf(3, "Rhythm", {
+      format: { text: ["0", "60"] },
+      range: { max: 60, min: 0, step: 1 },
+    }),
+    submenu(4, "Sound", [], { shortcuts: [{ cells: [], layer: 1, version: 3 }] }),
+    submenu(5, "Sound", []),
+  ])
+  assert.deepEqual(labels(convertTree(root, "s", noTags)), ["Rhythm", "Sound"])
+})
+
 test("a page a select press opens is a row of the first item that opens it", () => {
   const depth = leaf(9, "Modulate depth")
   const opener = (id, name) =>

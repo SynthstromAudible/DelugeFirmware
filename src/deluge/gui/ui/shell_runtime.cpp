@@ -45,7 +45,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/input.h"
-#include "util/finally.h"
 
 import std.compat;
 
@@ -112,8 +111,12 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 	{
 		// Restored however the tick leaves, a host violation's unwind included, so a spec's teardown that runs
 		// between ticks is not taken for one inside it.
-		const bool outer = std::exchange(ticking_, true);
-		const auto restore = util::finally([this, outer] { ticking_ = outer; });
+		struct Restore {
+			bool& flag;
+			bool outer;
+			~Restore() { flag = outer; }
+		};
+		const Restore restore{.flag = ticking_, .outer = std::exchange(ticking_, true)};
 		shell_.tick(now_ms);
 	}
 	mirrorShellLearnUiMode();

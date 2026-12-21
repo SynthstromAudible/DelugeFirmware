@@ -8,7 +8,6 @@
 // Exit: 0 every check holds; 1 the file does not load; 2 usage/IO; 3 a check fails.
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/mod_fx.h"
 #include "effects/plugin.h"
 #include "effects/settings.h"
@@ -37,9 +36,9 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
+#include "serialization/value.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 
 #include "support/current_song.h"
@@ -53,6 +52,7 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+import deluge.dsp.core;
 
 using deluge::effects::LpfMode;
 
@@ -81,7 +81,7 @@ Song* freshSong() {
 /// The song in @p bytes (of @p format), loaded as the app loads a song; nullptr on a load failure.
 Song* loadSong(std::string_view bytes, deluge::storage::DocumentFormat format) {
 	Song* song = freshSong();
-	std::optional<deluge::storage::Value> tree = parseDocument(bytes, format);
+	std::optional<deluge::serialization::Value> tree = parseDocument(bytes, format);
 	if (!tree) {
 		return nullptr;
 	}

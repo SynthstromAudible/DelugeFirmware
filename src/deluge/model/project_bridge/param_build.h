@@ -47,6 +47,10 @@ namespace deluge::bridge {
 /// drum parking its defaults for the row that takes them at once).  [interaction]
 void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& manager, bool view = true);
 
+/// @brief @p owner, with no clip and no clipless set, gets a view of its first parked lanes (park_params' view; an
+/// output woken from the pool with its lanes all keyed by clips that are away).  [interaction]
+void show_parked_lanes(::Song& song, const ParamOwner& owner);
+
 /// @brief @p into (holding at most an expression set) takes the params @p clip parks on @p owner, in main's order: its
 /// own parked lanes; else the owner's clipless set, moved in; else the first parked lanes of another of the owner's
 /// clips, moved to this clip's key. Built from the model, bound to the clip's key; not trimmed.

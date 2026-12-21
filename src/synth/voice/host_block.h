@@ -16,8 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief What the host's engine tells each sound's render about one block.

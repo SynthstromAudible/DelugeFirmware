@@ -17,10 +17,10 @@
 
 #include "dsp/float/physical/voicing.h"
 
-#include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 
 import std.compat;
+import deluge.dsp.core;
 import deluge.base.contract;
 
 namespace deluge::dsp::fp::voicing {

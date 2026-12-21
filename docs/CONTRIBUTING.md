@@ -108,37 +108,8 @@ When introducing a new feature or behavior modification that should be toggleabl
 4. **Create the Associated Menu Item**:
    - In `src/ui/scenes/menu/nodes/settings.h`, in the "Community features" section, declare the node: `feature_item(sid(String::STRING_FOR_COMMUNITY_FEATURE_...), project::Feature::YOUR_SETTING)`, with `Kind::Enum` as a third argument for a setting with more states (see `feature_shortcut_overlay`). A setting that must take effect the moment it is written does so in the host's store, `store_feature` in `src/deluge/gui/ui/shell_host/device_settings.cpp` (see sticky shift); one the open menu lays itself out by also takes `with_after_write` (see `feature_horizontal_menus`).
    - Add a pointer to the node at the end of `kRuntimeFeatureChildren`, the list the Community Features menu shows.
-   - The menu's specs check every node against upstream `main`'s menu, recorded in `tests/golden/ui/menu_oracle/tables_3.tsv`: the Community Features rows are those whose path starts `settings/11/`, and `settings/11`'s `kids` row counts them. Its rows hold what `main`'s source answers (`tests/golden/README.md`, "Menu reference tables"), never what the scenes' menu renders, except the rows that README lists as accepted differences.
-   - A setting `main` also has: write its rows from `main`'s item (`git show origin/main:src/deluge/gui/menu_item/runtime_feature/settings.cpp`) under `settings/11/N`, `N` being the node's index in `kRuntimeFeatureChildren` (the paths count the scenes' menu's children, which leave two short of `main`'s: the community features `next` removed). Copy a neighbouring toggle's rows (every row whose path is `settings/11/0`), give them the item's own name and title, and raise the `kids` row by one.
-   - A setting `main` does not have is an accepted difference from `main`, recorded in three places:
-     1. The setting's doc comment says that `main` has no such setting.
-     2. Port-only rows in `tables_3.tsv`, written as for a setting `main` has but from the scenes' node, with the `kids` row raised by one.
-     3. A pin in `tests/integration/ui/scenes/support/known_differences.h`, which names each excused node by identity and their number by count, so a difference that is fixed, or one added without its pin, turns a spec red. Add the node to `port_only_setting` and raise `kPortOnlySettings` by one. The first such setting adds both, in a `@name` group of their own, in the shape of `shortcut_name_is_placeholder` and `kShortcutPlaceholderNameCells`:
-
-       ```cpp
-       /// @brief Community Features nodes `main`'s menu does not have: their `tables_3` rows are the port's own, each an
-       ///        accepted difference.
-       inline bool port_only_setting(const menu::Node& node) {
-       	namespace nodes = deluge::ui::scenes::menu::nodes;
-       	return &node == &nodes::feature_your_setting;
-       }
-
-       /// @brief How many nodes `port_only_setting` names.
-       inline constexpr size_t kPortOnlySettings = 1;
-       ```
-
-       and adds this example to `tables_3_spec.cpp`'s `tables_3_shape` group (`known_differences.h` is already included there):
-
-       ```cpp
-       	it("pins the community features main's menu does not have, by identity and by count", _ {
-       		size_t port_only = 0;
-       		for (const menu::Node* node : nodes::kRuntimeFeatureChildren) {
-       			port_only += spec::port_only_setting(*node) ? 1 : 0;
-       		}
-       		expect(port_only).to_equal(spec::kPortOnlySettings);
-       	});
-       ```
-   - Then run `./dbt test ui-scenes-spec`, and `./dbt test --update ui-menu-dump` to regenerate `website/src/data/generated/menu-tree.json`.
+   - A setting `main` does not have is an accepted difference from `main`: say so in the setting's doc comment.
+   - Then run `./dbt test ui-scenes-spec`, and `./dbt test --update ui-menu-dump` to regenerate `website/src/data/generated/menu-tree.json`: its diff shows the new node with its name, range and display format.
 
 5. **Guard the Feature in Code**:
    - Include `model/settings/runtime_feature_settings.h` where needed and check `runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::YourSetting)` or `runtimeFeatureSettings.get(RuntimeFeatureSettingType::YourSetting)`.

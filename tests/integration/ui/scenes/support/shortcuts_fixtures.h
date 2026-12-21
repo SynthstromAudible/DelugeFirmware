@@ -1,9 +1,8 @@
 #pragma once
 
 /// @file
-/// @brief The fixtures the shortcut layout spec and the menu oracle freezer share: the synth song the shortcut tables
-/// are
-///        read over, the cables the source blinks find on it, and the names that make two blink plans compare as text.
+/// @brief The fixtures of the shortcut layout spec: the synth song the shortcut tables are read over, the cables the
+/// source blinks find on it, and the names that make two blink plans compare as text.
 
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"

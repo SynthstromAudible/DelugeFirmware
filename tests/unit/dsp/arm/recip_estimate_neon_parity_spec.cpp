@@ -24,14 +24,13 @@
 // is checked over 10^7 seeded bit-pattern pairs (every class: NaN, ±inf, ±0, denormals, products that underflow) and
 // the pairs a reciprocal's refinement makes, (x, estimate(x)).
 
-#include "dsp/core/recip_estimate.h"
-
 #include <arm_neon.h>
 #include <bit>
 #include <cppspec.hpp>
 #include <cstdint>
 #include <cstdio>
 #include <random>
+import deluge.dsp.vector;
 
 namespace {
 

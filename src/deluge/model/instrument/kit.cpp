@@ -21,7 +21,6 @@
 #include "base/notify/dirty_set.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "gui/ui/ui.h"
 #include "io/debug/log.h"
 #include "io/midi/learned_midi.h"
@@ -84,10 +83,10 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "serialization/value.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/c_string.h"
 #include "util/functions.h" // stringToInt (id-first drum peek)
@@ -101,6 +100,7 @@ import deluge.base.contract;
 using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
+import deluge.dsp.core;
 
 namespace params = deluge::modulation::params;
 
@@ -476,7 +476,7 @@ void Kit::writeDrumToFile(Serializer& writer, Drum* thisDrum, ParamManager* para
 
 Error Kit::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
 	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
-	const deluge::storage::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
+	const deluge::serialization::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	if (element == nullptr) {
 		return Error::FILE_CORRUPTED;
 	}
@@ -577,8 +577,8 @@ Error Kit::readDrumFromFile(Deserializer& reader, Song* song, Clip* clip, DrumTy
 	// the element is the one a JSON reader has entered as well as the one an XML reader has just named. A drum with
 	// no id (old song / standalone) mints one in adoptDrum.
 	if (song != nullptr) {
-		if (const deluge::storage::Value* drumNode = deluge::storage::treeReaderOf(reader).currentElement()) {
-			if (const deluge::storage::Value* idNode = drumNode->find("id")) {
+		if (const deluge::serialization::Value* drumNode = deluge::storage::treeReaderOf(reader).currentElement()) {
+			if (const deluge::serialization::Value* idNode = drumNode->find("id")) {
 				newDrum->setId(static_cast<uint32_t>(stringToInt(idNode->str().c_str())));
 			}
 		}

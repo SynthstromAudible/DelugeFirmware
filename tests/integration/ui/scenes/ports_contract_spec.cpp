@@ -1,6 +1,5 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
@@ -55,7 +54,6 @@
 #include "project/device_settings.h"
 #include "storage/flash_storage.h"
 
-#include "dsp/core/stereo_sample.h"
 #include "libdeluge/usb.h"
 #include "model/clip/audio_clip.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -100,7 +98,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "memory/heaps.h"
 #include "plugin/types/setting.h"
 #include "project/clip_address.h"
@@ -136,6 +133,7 @@ import deluge.midi.device_id;
 import deluge.music.core;
 import deluge.serialization.display_version;
 import deluge.ui.gfx.color;
+import deluge.dsp.core;
 
 using deluge::ui::gfx::Color;
 

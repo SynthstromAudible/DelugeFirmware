@@ -1,15 +1,14 @@
 #pragma once
 /// @file
-/// @brief The note-editing views' differential rig: a song of the case's kind with notes on three rows, the live side
-///        that drives the instrument clip view and the automation view through their legacy hooks, and the digests
-///        every side is compared on.
+/// @brief The note-editing views' rig: a song of the case's kind with notes on three rows, the live side that drives
+///        the instrument clip view and the automation view through the shell's input path, and the digests its frames
+///        carry.
 ///
 /// The digests read the song, the undo log and the views' public state, never a frame: each instrument clip's rows and
 /// notes with every per-note and per-row parameter, the row count (so a row an editor makes shows), the undo depth and
 /// the last step's type (`model_digest`); the press count, the held audition rows, the selected row, the UI mode and
 /// which views are up (`ui_digest`); and the transition store's rows 0-9 (`store_digest`), which a transition case
-/// records after each step. The frozen oracle carries all three as the frame's model, so a later task that moves the
-/// press or audition state compares against what legacy showed.
+/// records after each step.
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -25,9 +24,9 @@
 #include "project/lane_write_scope.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "support/differential/differential.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
@@ -145,6 +144,15 @@ enum class Start : uint8_t { CLIP, AUTOMATION, SESSION_ROWS, SESSION_GRID, ARRAN
 ///        view.
 enum class ClipOpensIn : uint8_t { INSTRUMENT_CLIP, KEYBOARD, AUTOMATION };
 
+/// @brief A root view's notice popups left out of the frames' screens while in scope: the shell still shows, times and
+///        replaces them, and the popup capture is where examples read them.
+struct RootNoticePopupsHidden {
+	RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(false); }
+	~RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(true); }
+	RootNoticePopupsHidden(const RootNoticePopupsHidden&) = delete;
+	RootNoticePopupsHidden& operator=(const RootNoticePopupsHidden&) = delete;
+};
+
 /// @brief Seed the two legacy globals a main pad's create-or-select press on the clip's root needs outside a booted
 ///        UI, place and select one note through it, and undo all of it on scope exit.
 ///
@@ -153,15 +161,6 @@ enum class ClipOpensIn : uint8_t { INSTRUMENT_CLIP, KEYBOARD, AUTOMATION };
 /// the real `session`, and `display` with an `OLED` of its own, both restored on scope exit so no example leaks either
 /// global into the next. Releasing the press in the destructor (the pad-up a user makes) leaves the session's presses
 /// as the next example expects them.
-/// @brief A root view's notice popups left out of the frames while in scope, as legacy's frames left them: its display
-///        drew them on a layer of their own. The shell still shows, times and replaces them; the capture compares them.
-struct RootNoticePopupsHidden {
-	RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(false); }
-	~RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(true); }
-	RootNoticePopupsHidden(const RootNoticePopupsHidden&) = delete;
-	RootNoticePopupsHidden& operator=(const RootNoticePopupsHidden&) = delete;
-};
-
 struct RealNoteSelectionGuard {
 	deluge::hid::display::OLED oled_display;
 	PlaybackMode* saved_playback_mode = currentPlaybackMode;
@@ -348,7 +347,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 			drum = std::format("{}", *selected->id());
 		}
 	}
-	// Legacy's arranger held an instance in a UI mode of its own, which the frozen frames record.
+	// Legacy's arranger held an instance in a UI mode of its own, which the digest carries as this value.
 	constexpr uint32_t kLegacyArrangerInstanceHold = 42;
 	uint32_t mode = currentUIMode;
 	if (getRootUI() == &arrangerView && arrangerHoldingInstance() && (mode & EXCLUSIVE_UI_MODES_MASK) == 0) {
@@ -465,7 +464,7 @@ struct Rig {
 	/// Whether each frame's model carries the transition store's rows (`store_digest`).
 	bool record_store = false;
 	/// Whether a TEMPO press the view leaves runs the tempo button's own arm, as `Buttons::buttonAction` does on the
-	/// device. Off where frozen frames recorded without it are compared.
+	/// device. Off for the cases that run without it.
 	bool tempo_button_arm = false;
 	/// The play cursor setting (`PadLEDs::flashCursor`) a case runs under while the clip scene is the root, when it
 	/// sets one: frames recorded without a tick column are compared with the cursor off. Unset leaves the setting as
@@ -849,8 +848,8 @@ public:
 		UI* const ui = getCurrentUI();
 		RootUI* const root = getRootUI();
 		if (ui == &arrangerView) {
-			// The whole-screen render the frozen frames are read through, which the arranger's root hears of, then
-			// its shell's frame drawn.
+			// The whole-screen render the frame is read through, which the arranger's root hears of, then its
+			// shell's frame drawn.
 			ui->renderOLED(deluge::hid::display::OLED::main);
 			(void)ui->timerCallback();
 		}
@@ -865,8 +864,8 @@ public:
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
 		if (root == &instrumentClipView
 		    && deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
-			// A scene over the clip view (the menu) draws its own pads on the shell; the frozen frames hold the clip
-			// view's, which it draws alone.
+			// A scene over the clip view (the menu) draws its own pads on the shell; the frame holds the clip view's,
+			// which it draws alone.
 			deluge::ui::test::GridRig g;
 			g.begin_tick(deluge::gui::ui::shellRuntime().nowMs());
 			deluge::ui::scenes::instrument_clip::instrument_clip_scene().render_grid(g.frame);
@@ -882,8 +881,8 @@ public:
 			(void)root->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		}
 		PadLEDs::skipGreyoutFade();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};
@@ -993,7 +992,7 @@ private:
 	}
 
 	/// @brief A scroll or zoom slide the clip scene began on the frame's tick ended at once and the pads drawn again,
-	///        as the frozen frames hold the settled view.
+	///        so the frame holds the settled view.
 	static void finish_clip_slides() {
 		auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene();
 		if (!scene.sliding()) {

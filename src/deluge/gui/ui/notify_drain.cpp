@@ -16,6 +16,7 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
+#include "gui/views/keyboard_root.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/row_colours.h"
 #include "model/song/song.h"
@@ -42,6 +43,19 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	// The clip view peeks fill notes while fill is held.
 	if (d.has(Dirty::FillMode) && instrumentClipIs(getRootUI())) {
 		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
+	}
+	// The current clip was handed to another (a kit swap's copy, or its undo's original): the clip view open on the one
+	// it left opens on it, and draws it whole.
+	if (d.has(Dirty::CurrentClip)) {
+		RootUI* const root = getRootUI();
+		const bool opened = instrumentClipIs(root)    ? instrumentClipFollowCurrentClip()
+		                    : automation_is(root)     ? automation_follow_current_clip()
+		                    : root == &keyboardScreen ? keyboard_follow_current_clip()
+		                                              : false;
+		if (opened) {
+			uiNeedsRendering(root, 0xFFFFFFFF, 0xFFFFFFFF);
+			raise(Dirty::Oled);
+		}
 	}
 	// The view LEDs are set again (`ModKnobs` restarts their blink on the shell's side of the fact).
 	if (d.has(Dirty::ViewLeds)) {

@@ -287,7 +287,11 @@ std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 		// history)
 		return Inverse{};
 	}
-	return make_inverse<RecordPairs>(std::move(next), &ctx.song);
+	Inverse back = make_inverse<RecordPairs>(std::move(next), &ctx.song);
+	if (back && leads_) {
+		static_cast<RecordPairs&>(*back).set_leads(); // first again the other way
+	}
+	return back;
 }
 
 void RecordPairs::end_baselines(const project::Baselines& from, project::Baselines& into) const {

@@ -38,7 +38,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/vca/pan.h"
 #include "raw_curves.h"
 #include "raw_frame.h"
@@ -55,6 +54,7 @@
 /// off in its body (and only there), wherever it is inlined.
 #define DELUGE_REFERENCE_EFFECTS_LEGACY_ARITHMETIC __attribute__((no_sanitize("signed-integer-overflow", "shift")))
 #endif
+import deluge.dsp.core;
 
 namespace reference {
 

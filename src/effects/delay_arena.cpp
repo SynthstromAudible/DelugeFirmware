@@ -17,9 +17,8 @@
 
 #include "effects/delay_arena.h"
 
-#include "dsp/core/stereo_sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;

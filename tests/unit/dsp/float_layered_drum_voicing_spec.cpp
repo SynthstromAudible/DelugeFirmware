@@ -20,8 +20,6 @@
 // and scales with the rate; the string's comb delay follows BODY and TUNE; the tube's poles stay inside the unit
 // circle; every setting is finite across the knobs' range.
 
-#include "dsp/core/mono.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/chamberlin_svf.h"
 #include "dsp/float/physical/layered_drum_voicing.h"
@@ -36,6 +34,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 namespace vv = deluge::dsp::fp::voicing;

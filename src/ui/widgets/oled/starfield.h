@@ -20,9 +20,8 @@
 /// @file
 /// @brief The starfield screensaver animation, and the one call that paints it onto a frame.
 ///
-/// The arithmetic is legacy's `hid/display/starfield` unchanged -- see `ui/widgets/oled/rainfall.h`'s file
-/// doc for why it lives here. The oracle this class is compared against frame by frame is
-/// `tests/integration/ui/scenes/support/oracle_starfield.{h,cpp}`.
+/// The arithmetic is legacy's `hid/display/starfield` unchanged (`origin/main:src/deluge/hid/display/starfield.cpp`)
+/// -- see `ui/widgets/oled/rainfall.h`'s file doc for why it lives here.
 
 import std.compat;
 

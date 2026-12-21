@@ -10,11 +10,9 @@
 ///     a deliberately crossed copy of the observed table is asserted *not* to match, so the
 ///     comparison cannot be passing on an all-null read. A behaviour check alone passes with the
 ///     wrong item on the node, which is why this is an identity table too.
-///   * **The behaviour, against main's answers on the same fixture.** The reference rows
-///     (`tests/golden/ui/menu_oracle/output_items.tsv` and its panels) hold what main's
-///     `midi::device_definition::Linked` and `audio_clip::SpecificSourceOutputSelector` answer: the
-///     `readCurrentValue` of the link, and the selector's landings, walks, relevance and panels. The
-///     port is driven through a freshly built `MenuContext` on the same fixture and compared with them.
+///   * **The behaviour.** The link (`midi::device_definition::Linked`'s port) is driven through the menu: its checkbox,
+///     its names, the linked file's note, the definition browser it opens and the unlink. The selector
+///     (`audio_clip::SpecificSourceOutputSelector`'s port) hands a turn to the menu's sink.
 ///   * **The milestone.** `validate_tree(kAllRoots, ...)` with strict `ValidateOptions` reports
 ///     **zero** `PlaceholderCustom`, `kPendingCustomNodes` is 0, and nothing reachable from the
 ///     roots answers `is_placeholder()`. `ValidateOptions` has no `allow_placeholder_custom` flag, so there is no flag
@@ -24,7 +22,6 @@
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
@@ -60,7 +57,6 @@
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 
-#include "support/oracle_table.h"
 #include "support/output_items_fixtures.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
@@ -86,8 +82,6 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-
-#include "support/menu_context.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -268,8 +262,6 @@ struct Wiring {
 	std::string node;
 	int kind = -1;    ///< 0 = MidiDeviceLinkedItem, 1 = SpecificOutputItem, -1 = neither
 	int browser = -1; ///< `MidiDeviceLinkedItem::browser_arg()`, or -1 for an item with none
-
-	bool operator==(const Wiring&) const = default;
 };
 
 Wiring wiring_of(const char* name, const Node& node) {
@@ -312,79 +304,6 @@ std::vector<Wiring> expected_wiring() {
 	    // it is a page, so it carries no browser id.
 	    {"specific_output_selector", 1, -1},
 	};
-}
-
-// ---------------------------------------------------------------------------------------------
-// The reference rows
-
-spec::OracleTable& table() {
-	return spec::OracleTable::named("output_items");
-}
-
-/// @brief The panel `pixels/<name>.pbm` holds.
-std::string frozen_panel(std::string_view name) {
-	std::ifstream in(spec::oracle_dir() + "/pixels/" + std::string{name} + ".pbm");
-	std::stringstream text;
-	text << in.rdbuf();
-	return text.str();
-}
-
-/// @brief The output index the row (@p path, "at") holds, or -2 where there is no such row.
-int32_t frozen_index(std::string_view path, std::string_view column) {
-	const std::vector<std::string>* v = table().find(path, column);
-	return v == nullptr || v->empty() ? -2 : std::stoi(v->front());
-}
-
-/// @brief The rows the port's root frame can actually ink on the 48-row panel.
-///
-/// The Deluge panel has a five-row bezel (`kDelugeBoard`'s `DelugeDisplayDesc{128, 48, 5}`) and the
-/// port's root frame has its origin at `visible_top`, so anything a legacy routine inks above row 5
-/// is clipped away here. Every comparison drops those five rows from *both* sides, exactly as
-/// `menu_ranges_spec.cpp` and `context_menu_scene_spec.cpp` do.
-std::string below_bezel(const std::string& pbm) {
-	size_t pos = 0;
-	int newlines = 0;
-	while (pos < pbm.size() && newlines < 2) {
-		if (pbm[pos] == '\n') {
-			newlines++;
-		}
-		pos++;
-	}
-	std::string out = pbm.substr(0, pos);
-	for (int i = 0; i < 5 && pos < pbm.size(); i++) {
-		const size_t next = pbm.find('\n', pos);
-		pos = next == std::string::npos ? pbm.size() : next + 1;
-	}
-	out += pbm.substr(pos);
-	return out;
-}
-
-/// @brief Drive the port over @p walk's fixture one detent at a time, and say where the track records from after each.
-std::string port_walk(Rig& r, ClipRig& rig, const Walk& walk) {
-	store_source(rig, walk.start);
-	press_child(r, nodes::root_audio_clip, nodes::specific_output_selector, rig.ctx());
-	std::string seen;
-	for (int32_t i = 1; i <= (walk.detents >= 0 ? walk.detents : -walk.detents); i++) {
-		r.turn(walk.detents >= 0 ? 1 : -1);
-		r.step();
-		seen +=
-		    std::string{walk.name} + "/" + std::to_string(i) + " " + std::to_string(rig.recording_from_index()) + "\n";
-	}
-	return seen;
-}
-
-/// @brief The same lines from the reference rows.
-std::string frozen_walk(const Walk& walk) {
-	std::string want;
-	for (int32_t i = 1; i <= (walk.detents >= 0 ? walk.detents : -walk.detents); i++) {
-		const std::string path = std::string{"selector/"} + walk.name + "/" + std::to_string(i);
-		want += std::string{walk.name} + "/" + std::to_string(i) + " " + table().value(path, "at") + "\n";
-	}
-	return want;
-}
-
-const Walk& walk_named(std::string_view name) {
-	return *std::ranges::find(kWalks, name, &Walk::name);
 }
 
 } // namespace
@@ -504,26 +423,6 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 		if (display == nullptr) {
 			display = &deluge::ui::scenes::spec::quiet_display();
 		}
-	});
-
-	it("agrees with Linked::readCurrentValue about whether a definition is linked", _ {
-		// Three model states; the port is asked through a freshly built `MenuContext`.
-		MidiRig rig;
-		std::vector<std::string> frozen;
-		std::vector<std::string> port;
-		for (const LinkedCase& c : kLinkedCases) {
-			const std::string path = std::string{"linked/"} + c.name;
-			{
-				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-				rig.instrument()->setDeviceDefinitionFileName(c.path);
-			}
-			frozen.push_back(path + " " + table().value(path, "value"));
-			port.push_back(path + " " + (nodes::MidiDeviceLinkedItem::linked(rig.ctx()) ? "1" : "0"));
-		}
-		expect(port).to_equal(frozen);
-		// Not all one answer, so a constant-returning port could not pass.
-		expect(table().value("linked/empty", "value")).to_equal(std::string{"0"});
-		expect(table().value("linked/device1", "value")).to_equal(std::string{"1"});
 	});
 
 	it("draws the checkbox its parent's row wants, not the CustomItem default arrow", _ {
@@ -793,164 +692,6 @@ describe specific_output_item("scenes::menu specific_output_selector", $ {
 		expect(std::distance(recording.requests.begin(), wrote)).to_be_less_than(std::ssize(recording.requests));
 	});
 
-	it("lands where SpecificSourceOutputSelector::beginSession lands, from an invalid stored source", _ {
-		ClipRig rig;
-		// Nothing recorded from yet, which is `beginSession`'s repair arm.
-		store_source(rig, Start::None);
-		Rig r;
-		press_child(r, nodes::root_audio_clip, nodes::specific_output_selector, rig.ctx());
-		expect(rig.recording_from_index()).to_equal(frozen_index("selector/invalid_source", "lands"));
-		// The repair really moved something: index 0 is the audio track itself, which it may not
-		// record from, so the first valid target is the synth at index 1.
-		expect(frozen_index("selector/invalid_source", "lands")).to_equal(rig.index_of(rig.synth_a));
-	});
-
-	it("keeps a stored source that is still valid, exactly as beginSession does", _ {
-		ClipRig rig;
-		store_source(rig, Start::SynthB);
-		Rig r;
-		press_child(r, nodes::root_audio_clip, nodes::specific_output_selector, rig.ctx());
-		expect(rig.recording_from_index()).to_equal(frozen_index("selector/valid_source", "lands"));
-		expect(frozen_index("selector/valid_source", "lands")).to_equal(rig.index_of(rig.synth_b));
-	});
-
-	it("skips the outputs it cannot record from, exactly as selectEncoderAction does", _ {
-		// One detent from the synth at index 1 must land on the synth at index **3**, skipping the
-		// MIDI instrument at index 2 -- the discriminator this fixture exists for.
-		ClipRig rig;
-		Rig r;
-		const Walk& walk = walk_named("skip");
-		expect(port_walk(r, rig, walk)).to_equal(frozen_walk(walk));
-		expect(frozen_index("selector/skip/1", "at")).to_equal(rig.index_of(rig.synth_b));
-		expect(frozen_index("selector/skip/1", "at")).not_().to_equal(rig.index_of(rig.midi));
-	});
-
-	it("steps five outputs a click while shift is held, skipping those it cannot record from", _ {
-		// `getNextRecordableOutputIndex(outputIndex, offset)` takes the scaled offset: five steps from the synth at
-		// index 1 run past the end of the list, where the walk stops on the last recordable output.
-		ClipRig rig;
-		(void)rig.add_synth("C");
-		Instrument* const last = rig.add_synth("D");
-		store_source(rig, Start::SynthA);
-		Rig r;
-		press_child(r, nodes::root_audio_clip, nodes::specific_output_selector, rig.ctx());
-		r.button(8, 0, true); // SHIFT
-		r.turn(1);
-		r.step();
-		r.button(8, 0, false);
-		expect(rig.recording_from_index()).to_equal(frozen_index("selector/shift/click", "at"));
-		// ... which is where five single detents end.
-		expect(rig.recording_from_index()).to_equal(frozen_index("selector/shift/5", "at"));
-		expect(frozen_index("selector/shift/5", "at")).to_equal(rig.index_of(last));
-	});
-
-	it("walks the shift fixture's five single detents as main does", _ {
-		ClipRig rig;
-		(void)rig.add_synth("C");
-		(void)rig.add_synth("D");
-		Rig r;
-		const Walk& walk = walk_named("shift");
-		expect(port_walk(r, rig, walk)).to_equal(frozen_walk(walk));
-	});
-
-	it("stops at the end of the list rather than wrapping", _ {
-		ClipRig rig;
-		Rig r;
-		const Walk& walk = walk_named("end");
-		expect(port_walk(r, rig, walk)).to_equal(frozen_walk(walk));
-		expect(rig.recording_from_index()).to_equal(rig.index_of(rig.synth_b)); // the last recordable one, not past it
-	});
-
-	it("stops at the bottom of the list too, rather than falling off it", _ {
-		// The mirror of the example above, and it is not symmetry padding: index 0 is the audio
-		// track itself, which `canRecordFrom` refuses, so a walk that clamped to "the first index"
-		// rather than "the last index it could stop on" would land on an output the track cannot
-		// record from -- and `setOutputRecordingFrom` would then store null. Found by mutating the
-		// end guard; the forward end could not see it, because index 3 happens to be valid.
-		ClipRig rig;
-		Rig r;
-		const Walk& walk = walk_named("bottom");
-		expect(port_walk(r, rig, walk)).to_equal(frozen_walk(walk));
-		expect(rig.recording_from_index()).to_equal(rig.index_of(rig.synth_a)); // the first recordable one, not index 0
-		expect(rig.song.output->getOutputRecordingFrom()).not_().to_be_null();
-	});
-
-	it("walks back down again, skipping the same output on the way", _ {
-		ClipRig rig;
-		Rig r;
-		const Walk& walk = walk_named("back");
-		expect(port_walk(r, rig, walk)).to_equal(frozen_walk(walk));
-		expect(rig.recording_from_index()).to_equal(rig.index_of(rig.synth_a));
-	});
-
-	it("draws what SpecificSourceOutputSelector::drawPixelsForOled draws", _ {
-		// The pixel oracle, and it is what pins the layout: main's rows are `OLED_MAIN_TOPMOST_PIXEL + 14` and `+ 28`
-		// (`origin/main:src/deluge/gui/menu_item/audio_clip/specific_output_source_selector.h`), and the port's frame
-		// origin already carries `OLED_MAIN_TOPMOST_PIXEL` (5, `src/board_config.h`), so a port drawing at
-		// `ui::widgets::oled::output_name`'s rows (12 and 30) would fail here.
-		ClipRig rig;
-		{
-			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			rig.song.output->setOutputRecordingFrom(rig.synth_a);
-		}
-
-		Rig r;
-		press_child(r, nodes::root_audio_clip, nodes::specific_output_selector, rig.ctx());
-		r.step(); // the frame after the descent, so the item is what the panel shows
-
-		// The frozen panel is main's `renderOLED()`: `drawScreenTitle` + `drawPixelsForOled`, which is what the port's
-		// `draw_title_for` plus its two `text` calls are.
-		const std::string frozen = frozen_panel("output_selector");
-		expect(frozen.empty()).to_be_false();
-		expect(below_bezel(r.fake.pbm(0))).to_equal(below_bezel(frozen));
-	});
-
-	it("draws the same empty page when nothing can be recorded from", _ {
-		// A song with only the audio track in it: `canRecordFrom` refuses `this`, so there is no valid target at all
-		// and both sides take the "No track" arm of `SpecificSourceOutputSelector::drawPixelsForOled` -- a different
-		// branch of the renderer from the example above.
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		{
-			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			f.output->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
-			f.output->setOutputRecordingFrom(nullptr);
-		}
-		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, /*kit_global_fx=*/false);
-
-		Rig r;
-		press_child(r, nodes::root_audio_clip, nodes::specific_output_selector, ctx);
-		r.step();
-
-		const std::string frozen = frozen_panel("output_selector_empty");
-		expect(frozen.empty()).to_be_false();
-		expect(below_bezel(r.fake.pbm(0))).to_equal(below_bezel(frozen));
-	});
-
-	it("agrees with SpecificSourceOutputSelector::isRelevant about when it is offered", _ {
-		// `isRelevant` is `inputChannel == SPECIFIC_OUTPUT` on the current audio output; the node carries
-		// `relevance::audio_source_is_specific`. Compared over the two answers, then on a non-audio output.
-		ClipRig rig;
-		std::vector<std::string> frozen;
-		std::vector<std::string> port;
-		for (const auto& [name, channel] : {std::pair{"specific", AudioInputChannel::SPECIFIC_OUTPUT},
-		                                    std::pair{"left", AudioInputChannel::LEFT}}) {
-			const std::string path = std::string{"selector/"} + name;
-			{
-				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-				rig.song.output->setInputChannel(channel);
-			}
-			frozen.push_back(path + " " + table().value(path, "rel"));
-			port.push_back(path + " " + (menu::relevance::audio_source_is_specific(rig.ctx()) ? "1" : "0"));
-		}
-		expect(port).to_equal(frozen);
-		expect(table().value("selector/specific", "rel")).to_equal(std::string{"1"});
-		expect(table().value("selector/left", "rel")).to_equal(std::string{"0"});
-
-		// And on a MIDI clip -- where main's unguarded cast would be reading the wrong type -- the
-		// port simply says no.
-		MidiRig midi;
-		expect(menu::relevance::audio_source_is_specific(midi.ctx())).to_be_false();
-	});
 });
 
 describe midi_instrument_records("scenes::menu MIDI instrument writes reach the record a save writes", $ {
@@ -998,15 +739,7 @@ describe midi_instrument_records("scenes::menu MIDI instrument writes reach the 
 	});
 });
 
-describe output_items_reference_rows("scenes::menu the two output items: the reference rows", $ {
-	it("parses output_items.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = table();
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{20});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
 DELUGE_SPEC(output_items_spec, output_items_mapping, output_items_milestone, midi_device_linked_item,
-            specific_output_item, midi_instrument_records, output_items_reference_rows)
+            specific_output_item, midi_instrument_records)

@@ -19,6 +19,7 @@
 #include "arp/params.h"
 #include "arp/values.h"
 #include "base/function_ref.h"
+#include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -41,6 +42,7 @@
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
@@ -99,10 +101,10 @@
 #include "project/schema/values_schema.h"
 #include "project/topology/ids.h"
 #include "serialization/firmware_version.h"
+#include "serialization/value.h"
 #include "storage/flash_storage.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/c_string.h"
 #include "util/const_functions.h"
@@ -111,6 +113,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 #include "util/render_model_writes.h"
 #include "util/string.h"
 import std.compat;
@@ -2762,9 +2765,9 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	}
 }
 
-void InstrumentClip::readShellFromTree(const deluge::storage::Value& clipNode) {
+void InstrumentClip::readShellFromTree(const deluge::serialization::Value& clipNode) {
 	Clip::readShellFromTree(clipNode);
-	using deluge::storage::Value;
+	using deluge::serialization::Value;
 	if (const Value* n = clipNode.find("clipName")) {
 		setName(n->str());
 	}
@@ -3107,14 +3110,14 @@ loadInstrument:
 			// repeated "noteRow" keys; parse_json gives an Array of {noteRow:{…}} boxes -- handle both. The trailing
 			// reader.exitTag() below skips the streaming noteRows element.
 			int32_t minY = -32768;
-			const deluge::storage::Value* rowsNode = deluge::storage::treeReaderOf(reader).currentValue();
+			const deluge::serialization::Value* rowsNode = deluge::storage::treeReaderOf(reader).currentValue();
 			if (rowsNode != nullptr) {
 				const bool asArray = rowsNode->is_array();
 				const size_t count = asArray ? rowsNode->items().size() : rowsNode->entries().size();
 				for (size_t idx = 0; idx < count; idx++) {
-					const deluge::storage::Value* rowNode;
+					const deluge::serialization::Value* rowNode;
 					if (asArray) {
-						const deluge::storage::Value& item = rowsNode->items()[idx];
+						const deluge::serialization::Value& item = rowsNode->items()[idx];
 						rowNode = item.is_map() ? item.find("noteRow") : nullptr;
 					}
 					else {
@@ -4041,14 +4044,13 @@ int32_t InstrumentClip::getYNoteFromYDisplay(int32_t yDisplay, Song* song) {
 
 // Called when the user presses one of the instrument-type buttons (synth/kit/MIDI/CV). This function takes care of
 // deciding what Instrument / preset to switch to.
-Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType) {
+Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
+                                             const deluge::edits::StepOpening* opening) {
 	OutputType oldOutputType = output->type;
 
 	if (oldOutputType == newOutputType) {
 		return nullptr;
 	}
-
-	actionLogger.deleteAllLogs(); // Can't undo past this!
 
 	Availability availabilityRequirement;
 	bool canReplaceWholeInstrument = modelStack->song->shouldOldOutputBeReplaced(this, &availabilityRequirement);
@@ -4081,7 +4083,7 @@ Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* mode
 	}
 
 	return finishChangeOutputType(modelStack, newOutputType, newInstrument, instrumentAlreadyInSong,
-	                              canReplaceWholeInstrument);
+	                              canReplaceWholeInstrument, opening != nullptr ? *opening : deluge::edits::kTrackStep);
 }
 
 bool InstrumentClip::beginChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
@@ -4089,8 +4091,6 @@ bool InstrumentClip::beginChangeOutputType(ModelStackWithTimelineCounter* modelS
 	if (output->type == newOutputType) {
 		return false;
 	}
-
-	actionLogger.deleteAllLogs(); // Can't undo past this!
 
 	Availability availabilityRequirement;
 	(void)modelStack->song->shouldOldOutputBeReplaced(this, &availabilityRequirement);
@@ -4122,41 +4122,45 @@ Instrument* InstrumentClip::applyChangeOutputType(ModelStackWithTimelineCounter*
 		modelStack->song->removeInstrumentFromHibernationList(acquired.instrument);
 	}
 	return finishChangeOutputType(modelStack, newOutputType, acquired.instrument, acquired.alreadyInSong,
-	                              canReplaceWholeInstrument);
+	                              canReplaceWholeInstrument, deluge::edits::kTrackStep);
 }
 
 Instrument* InstrumentClip::finishChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
                                                    Instrument* newInstrument, bool instrumentAlreadyInSong,
-                                                   bool canReplaceWholeInstrument) {
-	bool shouldReplaceWholeInstrument = (canReplaceWholeInstrument && !instrumentAlreadyInSong);
-
-	// If replacing whole Instrument
-	if (shouldReplaceWholeInstrument) {
-		modelStack->song->replaceInstrument((Instrument*)output, newInstrument);
+                                                   bool canReplaceWholeInstrument,
+                                                   const deluge::edits::StepOpening& opening) {
+	Song& song = *modelStack->song;
+	deluge::edits::Context ctx{song, song.project};
+	// A kit on either side swaps this clip for a copy in its place: from the swap on, only the copy is touched
+	const std::optional<deluge::edits::ClipPlace> place = deluge::edits::place_of(song, *this);
+	// A kit comes with no row selected: chosen before the swap, so the step holds the kit's record as it leaves it (a
+	// selection is a write no step holds, which would leave the step's record refused)
+	if (newOutputType == OutputType::KIT && static_cast<Kit*>(newInstrument)->selected_drum() != nullptr) {
+		static_cast<Kit*>(newInstrument)->select_drum(nullptr);
 	}
-
-	else {
-		Error error = changeInstrument(modelStack, newInstrument, nullptr,
-		                               InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED, nullptr, true);
-		// TODO: deal with errors
-
-		if (!instrumentAlreadyInSong) {
-			modelStack->song->addOutput(newInstrument);
-		}
+	const Error error =
+	    canReplaceWholeInstrument && !instrumentAlreadyInSong
+	        ? deluge::edits::replace_track(ctx, *static_cast<Instrument*>(output), *newInstrument, opening)
+	        : deluge::edits::move_clip_to_output(ctx, *this, *newInstrument, opening);
+	auto* const clip = static_cast<InstrumentClip*>(deluge::edits::clip_at(song, place));
+	if (error != Error::NONE || clip == nullptr) {
+		deluge::outcome::failed(error != Error::NONE ? error : Error::BUG, deluge::outcome::Where::OutputSwap);
+		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorkingNow);
+		return nullptr;
 	}
+	modelStack->setTimelineCounter(clip); // the copy, when a kit swap made one
 
 	// Turning into Kit
 	if (newOutputType == OutputType::KIT) {
 		// Make sure we're not scrolled too far up (this has to happen amongst this code down here - NoteRows are
 		// deleted in the functions called above)
-		int32_t maxScroll = (int32_t)getNumNoteRows() - kDisplayHeight;
+		int32_t maxScroll = (int32_t)clip->getNumNoteRows() - kDisplayHeight;
 		maxScroll = std::max(0_i32, maxScroll);
-		yScroll = std::min(yScroll, maxScroll);
-		((Kit*)newInstrument)->select_drum(nullptr);
+		clip->yScroll = std::min(clip->yScroll, maxScroll);
 	}
 
-	outputChanged(modelStack, newInstrument);
-	modelStack->song->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E062", "H062");
+	clip->outputChanged(modelStack, newInstrument);
+	song.ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E062", "H062");
 
 	// NOTIFY-DEFERRED: the working animation has no notice mapping yet, so it stays a direct
 	// display call.

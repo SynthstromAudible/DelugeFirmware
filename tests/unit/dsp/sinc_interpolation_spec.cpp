@@ -21,7 +21,6 @@
 // on both x86 (SIMDe) and ARM/QEMU. (The raw-NEON reference here is the verbatim apply from the
 // legacy WaveTable::doRenderingLoop.)
 
-#include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/interpolation/sinc_interpolation.h"
 #include <array>
 #include <cstdint>
@@ -29,6 +28,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.vector;
 
 namespace {
 using deluge::dsp::Q16Vec;
@@ -44,26 +44,26 @@ constexpr int32_t kWindow = 16;
 int32_t reference_apply(const int16_t* kernel_row, int16_t row_blend, const int16_t* samples) {
 	int16x8_t kernelVector[2];
 	for (int32_t i = 0; i < 2; i++) {
-		int16x8_t value1 = vld1q_s16(kernel_row + (i << 3));
-		int16x8_t value2 = vld1q_s16(kernel_row + 16 + (i << 3));
-		int16x8_t difference = vsubq_s16(value2, value1);
-		int16x8_t multipliedDifference = vqdmulhq_n_s16(difference, row_blend);
-		kernelVector[i] = vaddq_s16(value1, multipliedDifference);
+		int16x8_t value1 = neon::load1<int16x8_t>(kernel_row + (i << 3));
+		int16x8_t value2 = neon::load1<int16x8_t>(kernel_row + 16 + (i << 3));
+		int16x8_t difference = neon::subtract(value2, value1);
+		int16x8_t multipliedDifference = neon::multiply_double_saturate_high(difference, row_blend);
+		kernelVector[i] = neon::add(value1, multipliedDifference);
 	}
 	int32x4_t multiplied;
 	for (int32_t i = 0; i < 2; i++) {
-		int16x8_t s = vld1q_s16(samples + (i << 3));
+		int16x8_t s = neon::load1<int16x8_t>(samples + (i << 3));
 		if (i == 0) {
-			multiplied = vmull_s16(vget_low_s16(kernelVector[i]), vget_low_s16(s));
+			multiplied = neon::multiply_long(neon::get_low(kernelVector[i]), neon::get_low(s));
 		}
 		else {
-			multiplied = vmlal_s16(multiplied, vget_low_s16(kernelVector[i]), vget_low_s16(s));
+			multiplied = neon::multiply_add_long(multiplied, neon::get_low(kernelVector[i]), neon::get_low(s));
 		}
-		multiplied = vmlal_s16(multiplied, vget_high_s16(kernelVector[i]), vget_high_s16(s));
+		multiplied = neon::multiply_add_long(multiplied, neon::get_high(kernelVector[i]), neon::get_high(s));
 	}
-	int32x2_t twosies = vadd_s32(vget_high_s32(multiplied), vget_low_s32(multiplied));
-	int32x2_t onesie = vpadd_s32(twosies, twosies);
-	return vget_lane_s32(onesie, 0);
+	int32x2_t twosies = neon::add(neon::get_high(multiplied), neon::get_low(multiplied));
+	int32x2_t onesie = neon::pairwise_add(twosies, twosies);
+	return neon::get_lane<0>(onesie);
 }
 
 int32_t argon_apply(const int16_t* kernel_row, int16_t row_blend, const int16_t* samples) {

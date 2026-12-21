@@ -17,9 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 import deluge.base.contract;
 
 /// @file

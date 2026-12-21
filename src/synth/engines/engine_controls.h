@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "synth/types/limits.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

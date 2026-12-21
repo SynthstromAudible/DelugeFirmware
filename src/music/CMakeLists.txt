@@ -45,6 +45,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/optimise_for_size.cmake)
 deluge_optimise_target_for_size(deluge_music)
 # Its own sources include base/ and plugin/ headers from src/ (this directory's parent).
 target_include_directories(deluge_music PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
+# note_length reads the sync vocabulary in plugin/types, whose headers import deluge.base.fixed_point.
+target_link_libraries(deluge_music PUBLIC deluge_plugin_types)
 target_compile_features(deluge_music PUBLIC cxx_std_23)
 target_link_libraries(deluge_music PUBLIC deluge_base_contract)
 
