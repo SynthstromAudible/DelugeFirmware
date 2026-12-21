@@ -501,11 +501,11 @@ static void recoverStalledSpiBus()
     RSPI(SPI_CHANNEL_OLED_MAIN).SPBFCR.BYTE |= (1 << 7) | (1 << 6);
     // NOLINTEND(performance-no-int-to-ptr,readability-math-missing-parentheses)
 
-    // A CV word that never completed is sent again. Its value is still in cv_pending_data, and
-    // its gate is released once it actually reaches the DAC.
+    // A CV word that never completed is sent again. Its value is still in cvPriorityData, unless a
+    // newer word has already replaced it there, which is the one to send anyway (latest wins).
     if (cv_sending)
     {
-        cv_pending_channels |= 1u << cv_sending_channel;
+        cvPriorityPending = true;
     }
     cv_sending = false;
 
