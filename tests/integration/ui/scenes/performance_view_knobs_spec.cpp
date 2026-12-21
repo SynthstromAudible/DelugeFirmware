@@ -19,6 +19,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/performance/performance_scene.h"
@@ -131,6 +132,47 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		expect(params.set_knob_pos(gp::kReverbAmount, 20)).to_be_true();
 		params.fold_writes(false);
 		expect(undo_steps()).to_equal(0);
+	});
+
+	it("folds into the step under an empty record step the writes' first step drops", _ {
+		PerformanceRig rig;
+		namespace gp = deluge::host::chains::param;
+		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::gui::shell_host::host_ports().performance;
+		actionLogger.deleteAllLogs();
+		const std::optional<int32_t> lpf = params.knob_pos(gp::kLpfFrequency);
+		const std::optional<int32_t> reverb = params.knob_pos(gp::kReverbAmount);
+		expect(params.set_knob_pos(gp::kLpfFrequency, -20)).to_be_true(); // an older step
+		params.close_step();
+		(void)actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED); // armed, nothing taken
+		expect(undo_steps()).to_equal(2);
+
+		params.fold_writes(true);
+		expect(params.set_knob_pos(gp::kReverbAmount, 20)).to_be_true();
+		params.fold_writes(false);
+
+		expect(undo_steps()).to_equal(1);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(params.knob_pos(gp::kReverbAmount)).to_equal(reverb);
+		expect(params.knob_pos(gp::kLpfFrequency)).to_equal(lpf);
+	});
+
+	it("keeps the redo history across folded writes", _ {
+		PerformanceRig rig;
+		namespace gp = deluge::host::chains::param;
+		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::gui::shell_host::host_ports().performance;
+		actionLogger.deleteAllLogs();
+		expect(params.set_knob_pos(gp::kLpfFrequency, -20)).to_be_true(); // an older step
+		params.close_step();
+		expect(params.set_knob_pos(gp::kHpfFrequency, 20)).to_be_true(); // a step undone
+		params.close_step();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+
+		params.fold_writes(true);
+		expect(params.set_knob_pos(gp::kReverbAmount, 20)).to_be_true();
+		params.fold_writes(false);
+
+		expect(undo_steps()).to_equal(1);
+		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
 	});
 
 	it("stutters while a stutter column is held and ends it on release", _ {

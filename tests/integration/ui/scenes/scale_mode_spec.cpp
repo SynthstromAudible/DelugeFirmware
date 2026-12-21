@@ -261,6 +261,42 @@ describe scale_mode_group("model/clip scale mode", $ {
 		expect(root_back).to_equal(root, "the transposes kept");
 		expect(rows_back).to_equal(rows, "the transposed rows kept");
 	});
+
+	it("leaves a MIDI transpose clip in scale mode while an undo runs, so the redo stays", _ {
+		ne::Rig rig{ne::SongKind::MIDI};
+		cn::LiveSide live{rig};
+		live.enter();
+		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
+		auto& midi = *static_cast<NonAudioInstrument*>(clip.output);
+		if (!clip.in_scale_mode()) {
+			(void)deluge::gui::shell_host::clip_edits().enter_scale_mode(current_address(),
+			                                                              bind::ScaleEntry::clip_screen_on(std::nullopt));
+		}
+		const int32_t channel = midi.getChannel();
+		const MIDITransposeControlMethod method = MIDITranspose::controlMethod;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			midi.setChannel(MIDI_CHANNEL_TRANSPOSE);
+		}
+		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
+		actionLogger.deleteAllLogs();
+		MIDITranspose::doTranspose(true, 62);
+		MIDITranspose::doTranspose(true, 64);
+		MIDITranspose::exitScaleModeForMIDITransposeClips();
+		(void)actionLogger.undo();
+		actionLogger.set_reverting_for_test(true); // the view's focus comes back inside the undo
+		MIDITranspose::exitScaleModeForMIDITransposeClips();
+		actionLogger.set_reverting_for_test(false);
+		const Action* const redo = actionLogger.firstAction[AFTER];
+		const bool back = clip.in_scale_mode();
+		MIDITranspose::controlMethod = method;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			midi.setChannel(channel);
+		}
+		expect(back).to_be_true();
+		expect(redo).not_().to_be_null();
+	});
 });
 
 describe scale_mode_host("shell_host ClipEdits scale commands", $ {

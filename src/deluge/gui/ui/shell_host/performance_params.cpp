@@ -94,12 +94,10 @@ public:
 
 	void fold_writes(bool on) override {
 		if (on) {
-			fold_from_ = actionLogger.firstAction[BEFORE];
-			folding_ = true;
-			return;
+			actionLogger.open_fold();
 		}
-		if (std::exchange(folding_, false)) {
-			actionLogger.fold_steps_since(fold_from_);
+		else {
+			actionLogger.close_fold();
 		}
 	}
 
@@ -134,8 +132,6 @@ public:
 	}
 
 private:
-	const Action* fold_from_ = nullptr; ///< The newest step when fold_writes was turned on
-	bool folding_ = false;
 };
 
 } // namespace

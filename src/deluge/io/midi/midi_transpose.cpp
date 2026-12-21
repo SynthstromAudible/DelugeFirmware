@@ -114,6 +114,9 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 }
 
 void exitScaleModeForMIDITransposeClips() {
+	if (actionLogger.reverting()) {
+		return; // an undo brought the clip's scale mode back: the view's focus coming back inside it leaves it so
+	}
 	if (currentUIMode == UI_MODE_NONE && getRootUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) {
 		InstrumentClip* clip = getCurrentInstrumentClip();
 

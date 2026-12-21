@@ -71,27 +71,35 @@ public:
 	/// @brief Drops both lists, and lets go of an open preview with the redo history it set aside.
 	void deleteAllLogs();
 
+	/// @return The newest undo step's serial (Action::serial), or 0 with none: steps with a larger one opened after.
+	[[nodiscard]] uint32_t newest_serial() const noexcept;
+
 	/// @brief [interaction] A preview (edits::PreviewScope) numbered @p serial opens: the redo history is set aside
 	///        until it closes, and undo and redo are refused meanwhile. One already open is closed first, as committed.
 	void open_preview(uint32_t serial) noexcept;
-	/// @brief [interaction] The open preview closes. The set-aside redo history comes back when no step opened since
-	/// the
-	///        preview did, beyond the @p own_steps_undone of its own a cancel took back; else it goes, as after any new
-	///        step.
-	void close_preview(uint32_t own_steps_undone) noexcept;
+	/// @brief [interaction] The open preview closes. The set-aside redo history comes back when the undo history
+	///        holds no step opened since the preview did (a cancel took its own back, a failed load dropped its own);
+	///        else it goes, as after any new step.
+	void close_preview() noexcept;
 	/// @return The open preview's serial, or 0 with none open.
 	[[nodiscard]] uint32_t preview_serial() const noexcept { return preview_serial_; }
 	/// @return Whether a preview is open.
 	[[nodiscard]] bool preview_open() const noexcept { return preview_serial_ != 0; }
-	/// @return The steps opened since the open preview did.
-	[[nodiscard]] uint32_t steps_opened_in_preview() const noexcept { return steps_opened_ - steps_at_preview_; }
+	/// @return The newest step's serial when the open preview opened: its own steps have larger ones.
+	[[nodiscard]] uint32_t preview_anchor() const noexcept { return preview_anchor_; }
 	/// @brief [interaction] Drops the newest undo step if it holds no record: one opened for an edit that failed.
 	void drop_newest_step_if_empty();
-	/// @brief [interaction] Folds the steps opened since @p older was the newest into it, as writes no gesture made:
-	///        their records, newest first, go ahead of its own, so its undo takes them back with it. With no older
-	///        step, or one the history does not hold (dropped for room), they go and nothing holds what they replaced.
-	/// @param older The newest step when the writes began; compared, never read, so it may be one since freed.
-	void fold_steps_since(const Action* older);
+	/// @brief [interaction] Writes no gesture made begin: the redo history is set aside until close_fold().
+	void open_fold() noexcept;
+	/// @brief [interaction] The writes since open_fold() end. The steps they opened fold into the newest step older
+	///        than them, their records, newest first, ahead of its own, so its undo takes them back with it, and the
+	///        redo history comes back. With no older step they go, nothing holding what they replaced, and the redo
+	///        history goes with them.
+	void close_fold();
+
+	/// @return Whether an undo or redo is running: what a view does inside one (its focus coming back) is part of it,
+	///         not a gesture.
+	[[nodiscard]] bool reverting() const noexcept { return reverting_; }
 
 	/// @brief [interaction] A record the open step needed could not be made. A step missing a record would undo into
 	///        a state that never existed, so the history is dropped at the next safe point (settle()). Not at once: the
@@ -125,6 +133,8 @@ public:
 	void set_budget_for_test(std::size_t bytes) noexcept { budget_bytes_ = bytes; }
 	/// @brief Host-only: puts the budget back to kUndoBudgetBytes.
 	void reset_budget_for_test() noexcept { budget_bytes_ = kUndoBudgetBytes; }
+	/// @brief Host-only: as though an undo or redo were running, for what a view does inside one.
+	void set_reverting_for_test(bool on) noexcept { reverting_ = on; }
 #endif
 	void deleteLog(int32_t time);
 	bool revert(TimeType time, bool updateVisually = true, bool doNavigation = true);
@@ -161,11 +171,15 @@ private:
 	static void free_redo_steps(Action* list) noexcept;
 
 	std::size_t budget_bytes_{kUndoBudgetBytes}; ///< What enforce_budget() keeps to.
-	uint32_t steps_opened_{0};                   ///< Steps open_step() has made, for a preview's close.
+	uint32_t last_serial_{0};                    ///< The serial open_step() gave its latest step.
 	uint32_t preview_serial_{0};                 ///< The open preview's serial, or 0.
-	uint32_t steps_at_preview_{0};               ///< steps_opened_ when the open preview opened.
+	uint32_t preview_anchor_{0};                 ///< newest_serial() when the open preview opened.
 	Action* redo_aside_{nullptr};                ///< The redo history the open preview set aside.
+	bool folding_{false};                        ///< Writes no gesture made are running (open_fold()).
+	uint32_t fold_anchor_{0};                    ///< newest_serial() when they began.
+	Action* fold_redo_aside_{nullptr};           ///< The redo history set aside while they run.
 	bool history_broken_{false};                 ///< A failed record broke the history: settle() drops it.
+	bool reverting_{false};                      ///< An undo or redo is running.
 };
 
 extern ActionLogger actionLogger;

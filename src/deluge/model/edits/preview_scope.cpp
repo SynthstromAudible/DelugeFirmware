@@ -17,10 +17,12 @@
 
 #include "model/edits/preview_scope.h"
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/edits/reversible_edit.h"
+#include "model/song/song.h"
 #include "modulation/action/action_type.h"
 
 import std.compat;
@@ -38,6 +40,7 @@ void PreviewScope::open(ActionType type) {
 	}
 	type_ = type;
 	serial_ = serial;
+	opened_ = true;
 	actionLogger.open_preview(serial_);
 }
 
@@ -60,26 +63,46 @@ bool PreviewScope::landed() const {
 
 void PreviewScope::commit() {
 	if (is_open()) {
-		actionLogger.close_preview(0);
+		actionLogger.close_preview();
 	}
+	opened_ = false;
 }
 
-bool PreviewScope::cancel() {
-	if (!is_open()) {
-		return true; // a history wipe let it go: nothing holds what it landed
-	}
-	if (landed()) {
-		if (actionLogger.revert(BEFORE, false, false)) {
-			actionLogger.deleteLog(AFTER); // the preview's own step, which a cancel leaves nothing to redo
-			actionLogger.close_preview(1);
-			return true;
+bool PreviewScope::undo_own_steps(uint32_t anchor) const {
+	std::size_t own = 0;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr && step->serial > anchor;
+	     step = step->nextAction) {
+		if (!holds_run(*step, run())) {
+			return false; // another gesture's step came among them
 		}
-		actionLogger.close_preview(0);
-		return false; // refused (and noticed): it stands as a step
+		// Each undo after the newest's is judged before any is made: none is made unless all can be
+		if (own++ > 0 && currentSong != nullptr && step->revert_refusal(*currentSong) != Error::NONE) {
+			return false;
+		}
 	}
-	const bool landed_nothing = actionLogger.steps_opened_in_preview() == 0;
-	actionLogger.close_preview(0);
-	return landed_nothing;
+	for (std::size_t i = 0; i < own; ++i) {
+		if (!actionLogger.revert(BEFORE, false, false)) {
+			return false; // only the newest can refuse here, which revert() notices: nothing was undone
+		}
+	}
+	actionLogger.deleteLog(AFTER); // the preview's own steps, which a cancel leaves nothing to redo
+	return true;
+}
+
+PreviewCancel PreviewScope::cancel() {
+	if (!std::exchange(opened_, false)) {
+		return PreviewCancel::Restored;
+	}
+	if (actionLogger.preview_serial() == 0) {
+		// A history wipe let it go: what it landed since is undone while nothing else came among it
+		return undo_own_steps(0) ? PreviewCancel::PutBack : PreviewCancel::Stands;
+	}
+	if (actionLogger.preview_serial() != serial_) {
+		return PreviewCancel::Stands; // another preview opened, which committed this one
+	}
+	const bool undone = undo_own_steps(actionLogger.preview_anchor());
+	actionLogger.close_preview();
+	return undone ? PreviewCancel::Restored : PreviewCancel::Stands;
 }
 
 } // namespace deluge::edits

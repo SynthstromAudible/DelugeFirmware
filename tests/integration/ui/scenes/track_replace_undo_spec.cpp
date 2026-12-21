@@ -264,6 +264,16 @@ struct Visit {
 	Visit(const Visit&) = delete;
 	Visit& operator=(const Visit&) = delete;
 
+	/// @brief Another gesture's step: an instance of the visit's track at @p pos.
+	Error other_step(int32_t pos) {
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const TrackId on{on_track()->id().value_or(0)};
+		deluge::edits::AddInstance add{on, {.clip = std::nullopt, .pos = pos, .length = 96}};
+		return deluge::edits::apply(ctx, add,
+		                            deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
+		                                                       .addition = ActionAddition::NOT_ALLOWED});
+	}
+
 	/// @brief The visit opens on SYNTHS.
 	void open() {
 		port.begin();
@@ -1209,6 +1219,31 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		expect(undo_steps()).to_equal(steps + 1);
 		expect(undo()).to_be_true();
 		expect(visit.on_track()).to_equal(static_cast<Output*>(visit.song.instrument));
+	});
+
+	it("a visit another gesture's step came after stands as its step on Back, on the preset it landed", _ {
+		Visit visit{false};
+		const int32_t steps = undo_steps();
+		visit.open();
+		visit.land("SYNT001");
+		expect(visit.other_step(384)).to_equal(Error::NONE);
+		visit.port.revert(Visit::at("SYNT001"));
+		run_out();
+		expect(visit.on_track()->name).to_equal(std::string{"SYNT001"});
+		expect(undo_steps()).to_equal(steps + 2);
+	});
+
+	it("a visit another gesture's step came between two of its landings stands as its steps on Back", _ {
+		Visit visit{false};
+		const int32_t steps = undo_steps();
+		visit.open();
+		visit.land("SYNT001");
+		expect(visit.other_step(384)).to_equal(Error::NONE);
+		visit.land("SYNT002");
+		visit.port.revert(Visit::at("SYNT002"));
+		run_out();
+		expect(visit.on_track()->name).to_equal(std::string{"SYNT002"});
+		expect(undo_steps()).to_equal(steps + 3);
 	});
 });
 // clang-format on

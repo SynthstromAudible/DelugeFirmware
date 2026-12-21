@@ -40,6 +40,7 @@
 
 namespace spec = deluge::ui::scenes::spec;
 namespace bind = deluge::ui::scenes::bind;
+using deluge::edits::PreviewCancel;
 using deluge::effects::DelayType;
 using deluge::project::SlotAddress;
 
@@ -143,7 +144,7 @@ describe preview_scope("a preview scope", ${
 		scope.open(ActionType::TRACK_EDIT);
 		expect(r.land(scope, "analog")).to_equal(Error::NONE);
 		expect(scope.landed()).to_be_true();
-		expect(scope.cancel()).to_be_true();
+		expect(scope.cancel()).to_equal(PreviewCancel::Restored);
 		expect(r.delay()).to_equal(before);
 		expect(steps()).to_equal(std::size_t{1});
 		expect(steps(AFTER)).to_equal(std::size_t{1});
@@ -193,8 +194,49 @@ describe preview_scope("a preview scope", ${
 		scope.open(ActionType::TRACK_EDIT);
 		actionLogger.deleteAllLogs(); // a song load's
 		expect(actionLogger.preview_open()).to_be_false();
-		expect(scope.cancel()).to_be_true();
+		expect(scope.cancel()).to_equal(PreviewCancel::PutBack);
 		expect(steps(AFTER)).to_equal(std::size_t{0});
+	});
+
+	it("undoes on cancel what it landed after a history wipe, and leaves the rest to be put back", _ {
+		const ViewUp view;
+		SynthRig r;
+		deluge::edits::PreviewScope scope;
+		scope.open(ActionType::TRACK_EDIT);
+		expect(r.land(scope, "analog")).to_equal(Error::NONE);
+		const DelayType wiped_on = r.delay();
+		actionLogger.deleteAllLogs(); // a failed record's
+		expect(r.land(scope, "digital")).to_equal(Error::NONE);
+		expect(scope.cancel()).to_equal(PreviewCancel::PutBack);
+		expect(r.delay()).to_equal(wiped_on);
+		expect(steps()).to_equal(std::size_t{0});
+	});
+
+	it("gives the redo history back on cancel when a landing that changed nothing left no step", _ {
+		const ViewUp view;
+		SynthRig r;
+		r.history_with_redo();
+		deluge::edits::PreviewScope scope;
+		scope.open(ActionType::TRACK_EDIT);
+		(void)actionLogger.getNewAction(ActionType::TRACK_EDIT, ActionAddition::NOT_ALLOWED);
+		actionLogger.drop_newest_step_if_empty(); // a load that failed
+		expect(scope.cancel()).to_equal(PreviewCancel::Restored);
+		expect(steps()).to_equal(std::size_t{1});
+		expect(steps(AFTER)).to_equal(std::size_t{1});
+	});
+
+	it("stands as its steps when another gesture's step came between two of its landings", _ {
+		const ViewUp view;
+		SynthRig r;
+		deluge::edits::PreviewScope scope;
+		scope.open(ActionType::TRACK_EDIT);
+		expect(r.land(scope, "analog")).to_equal(Error::NONE);
+		expect(r.toggle_ping_pong()).to_be_true();
+		expect(r.land(scope, "digital")).to_equal(Error::NONE);
+		const DelayType landed = r.delay();
+		expect(scope.cancel()).to_equal(PreviewCancel::Stands);
+		expect(r.delay()).to_equal(landed);
+		expect(steps()).to_equal(std::size_t{3});
 	});
 
 	it("puts back on cancel a write no gesture made while it was open", _ {
@@ -215,7 +257,7 @@ describe preview_scope("a preview scope", ${
 			captured = frame.take();
 		}
 		deluge::edits::fold_into_newest(*r.f.song, std::move(captured));
-		expect(scope.cancel()).to_be_true();
+		expect(scope.cancel()).to_equal(PreviewCancel::Restored);
 		expect(r.delay()).to_equal(delay);
 		expect(r.ping_pong()).to_equal(ping_pong);
 	});
@@ -228,7 +270,7 @@ describe preview_scope("a preview scope", ${
 		scope.open(ActionType::TRACK_EDIT);
 		expect(r.land(scope, "analog")).to_equal(Error::NONE);
 		expect(r.toggle_ping_pong()).to_be_true();
-		expect(scope.cancel()).to_be_false();
+		expect(scope.cancel()).to_equal(PreviewCancel::Stands);
 		expect(steps()).to_equal(std::size_t{3});
 		expect(steps(AFTER)).to_equal(std::size_t{0});
 	});

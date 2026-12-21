@@ -7,6 +7,7 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
+#include "model/edits/preview_scope.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/track_edits.h"
@@ -275,13 +276,18 @@ void PresetLoadSession::followClip(const std::optional<deluge::edits::ClipPlace>
 }
 
 bool PresetLoadSession::cancelVisit() {
-	if (!preview_.landed() || !track_) {
+	if (!track_) {
 		(void)preview_.cancel(); // closes it: what follows puts the instrument back as it was found
 		return false;
 	}
 	const std::optional<deluge::edits::ClipPlace> place = clipPlace();
-	if (!preview_.cancel()) {
-		return true; // refused (and noticed): the visit stands as its step, on the preset it landed
+	switch (preview_.cancel()) {
+	case deluge::edits::PreviewCancel::Stands:
+		return true; // another gesture's step came among its own, or its undo was refused: it stands, as it landed
+	case deluge::edits::PreviewCancel::PutBack:
+		return false; // a history wipe let go of what it landed: what follows puts the instrument back
+	case deluge::edits::PreviewCancel::Restored:
+		break;
 	}
 	followClip(place); // a kit replace's undo lists the original clip again in its copy's place
 	replacedWholeInstrument_ = false;

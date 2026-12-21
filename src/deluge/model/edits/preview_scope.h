@@ -24,6 +24,13 @@ import std.compat;
 
 namespace deluge::edits {
 
+/// What a preview's cancel left.
+enum class PreviewCancel : uint8_t {
+	Restored, ///< The song and its history as the preview found them, the redo history back.
+	Stands,   ///< What it landed stands as steps (another gesture's step came after, or an undo was refused).
+	PutBack,  ///< A history wipe let go of what it landed before it: whoever opened it puts that back.
+};
+
 /// @brief A browser's preview: what it lands while open is one undo step once it commits, and nothing once it is
 ///        cancelled. Its step is the history's newest, held by the preview's run; the redo history is set aside while
 ///        it is open (ActionLogger::open_preview), so a cancel gives it back as the browser found it.
@@ -52,15 +59,21 @@ public:
 	/// @brief [interaction] The selection stands: what landed is one step, which ends the redo history; with nothing
 	///        landed the redo history comes back. Closes the preview; nothing when it is not open.
 	void commit();
-	/// @brief [interaction] Nothing was chosen: the preview's step is undone while it is the newest, its redo dropped,
-	///        and the set-aside redo history comes back. Closes the preview.
-	/// @return False when the step could not be undone (another step came after it, or its undo was refused): it
-	///         stands as a step, and the redo history goes, as after any new step.
-	bool cancel();
+	/// @brief [interaction] Nothing was chosen: the steps the preview opened are undone when they are all the history
+	///        holds since it opened, their redo dropped, and the set-aside redo history comes back. Closes the preview.
+	/// @return Restored, Stands when another gesture's step came among them or an undo was refused (they stand as
+	///         steps, and the redo history goes, as after any new step), or PutBack when a history wipe let go of the
+	///         preview: what it landed after the wipe is undone, what it landed before is the opener's to put back.
+	PreviewCancel cancel();
 
 private:
+	/// @brief Undoes the preview's steps newer than @p anchor, newest first.
+	/// @return False, with nothing undone, when one of them is another gesture's or its undo is refused.
+	bool undo_own_steps(uint32_t anchor) const;
+
 	ActionType type_{};
 	uint32_t serial_{};
+	bool opened_{false}; ///< Opened, and neither committed nor cancelled since.
 };
 
 } // namespace deluge::edits

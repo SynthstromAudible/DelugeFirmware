@@ -812,9 +812,9 @@ private:
 /// @brief @p clip, a copy of @p source made on its track, handed in there at the session's top and moved onto
 ///        @p target, as one CLIP_EDIT step: an instrument copy by edits::move_clip_to_output (onto or off a kit, as a
 ///        copy of it in its place), an audio copy by a SetClipTrack after its target takes @p source's track settings.
-/// @return The clip on @p target (an instrument copy moved onto or off a kit is a copy of @p clip); none when the
-///         hand-in failed, which let go of @p clip.
-std::optional<Clip*> copy_onto_track(Clip& clip, Clip& source, Output& target) {
+/// @return The clip on @p target (an instrument copy moved onto or off a kit is a copy of @p clip); refused when the
+///         hand-in failed, which let go of @p clip, or a failed move left no clip in its place.
+std::expected<Clip*, EditRefusal> copy_onto_track(Clip& clip, Clip& source, Output& target) {
 	edits::Context ctx{*currentSong, currentSong->project};
 	Action* step = nullptr;
 	if (!edits::hand_in(ctx, clip, model::ClipList::SESSION, 0,
@@ -823,7 +823,7 @@ std::optional<Clip*> copy_onto_track(Clip& clip, Clip& source, Output& target) {
 	                                       .break_history_without_step = true},
 	                    &step)
 	         .has_value()) {
-		return std::nullopt;
+		return out_of_ram(); // the hand-in let go of the clip
 	}
 	if (clip.type == ClipType::INSTRUMENT) {
 		const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
@@ -831,8 +831,11 @@ std::optional<Clip*> copy_onto_track(Clip& clip, Clip& source, Output& target) {
 		if (edits::move_clip_to_output(ctx, static_cast<InstrumentClip&>(clip), target, joining) != Error::NONE) {
 			noted(Refusal::SwitchingToTrackFailed);
 		}
-		Clip* const moved = edits::clip_at(*currentSong, place);
-		Clip* const placed = moved != nullptr ? moved : &clip;
+		// The clip in its place: the copy a kit move put there, or the clip itself
+		Clip* const placed = edits::clip_at(*currentSong, place);
+		if (placed == nullptr) {
+			return std::unexpected{EditRefusal::NothingThere}; // a failed move took it out and put nothing back
+		}
 		if (target.type == OutputType::KIT && placed->type == ClipType::INSTRUMENT) {
 			static_cast<InstrumentClip*>(placed)->yScroll = 0;
 		}
@@ -895,12 +898,13 @@ std::expected<Clip*, EditRefusal> place_new_clip(Clip* clip, uint32_t section, O
 		}
 	}
 	// A copy that goes to another track is handed in on its source's track, then moves there in the same step
-	else if (std::optional<Clip*> moved = copy_onto_track(*clip, *source, *target_output); moved.has_value()) {
+	else if (std::expected<Clip*, EditRefusal> moved = copy_onto_track(*clip, *source, *target_output);
+	         moved.has_value()) {
 		clip = *moved;
 		stack->setTimelineCounter(clip); // a copy in the clip's place, moved onto or off a kit
 	}
 	else {
-		return out_of_ram(); // the hand-in let go of the clip
+		return std::unexpected{moved.error()};
 	}
 	resync_new_clip(*clip, stack);
 	if (new_track && clip->output->getActiveClip() == nullptr) {
