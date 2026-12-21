@@ -29,7 +29,6 @@
 #include "io/midi/usb_endpoints.h"
 #include "libdeluge/midi_io.h"
 #include "libdeluge/timed_output.h"
-#include "mem_functions.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"

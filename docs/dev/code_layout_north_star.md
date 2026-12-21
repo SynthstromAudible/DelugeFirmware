@@ -153,7 +153,7 @@ paths in the left column are the pre-relocation ones.
 | `src/bsp/rust/harness` | `tests/harness/` |
 | `sim` | `platform/host/` |
 | `sim/scenes_spec` | `tests/integration/ui/scenes/` |
-| `src/*.h`, `src/*.hpp` (board config and layout, `definitions*`, the NEON shim, `mem_functions.h`) | dissolved into their owners: `ui/shell/` profiles, `platform/`, `third_party/`, `base/` |
+| `src/*.h`, `src/*.hpp` (board config and layout, `definitions*`, the NEON shim) | dissolved into their owners: `ui/shell/` profiles, `platform/`, `third_party/`, `base/` |
 
 `sample-view` was three things and sits in two places; the third is gone:
 

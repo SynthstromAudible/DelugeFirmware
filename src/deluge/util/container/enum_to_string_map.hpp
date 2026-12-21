@@ -2,7 +2,6 @@
 #pragma once
 
 #include "io/debug/log.h"
-#include "mem_functions.h"
 import std.compat;
 template <class Enum, std::size_t N>
 class EnumStringMap {
