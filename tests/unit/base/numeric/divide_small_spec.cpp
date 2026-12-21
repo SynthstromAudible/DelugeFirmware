@@ -14,14 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "base/divide.h"
 #include <cstdint>
 #include <limits>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.base.numeric.divide;
 
-using deluge::base::divide_by_small;
+using deluge::base::numeric::divide_by_small;
 
 namespace {
 // The first divisor and dividend where divide_by_small and the operator differ, or {0, 0} if none.
@@ -61,7 +61,7 @@ Mismatch first_mismatch(int32_t max_divisor) {
 } // namespace
 
 // clang-format off
-describe divide_small("deluge::base::divide_by_small", ${
+describe divide_small("deluge::base::numeric::divide_by_small", ${
 	it("matches the operator, rounding towards zero, for divisors up to 256 and past them", _ {
 		const Mismatch m = first_mismatch(300);
 		expect(m.divisor).to_equal(0);

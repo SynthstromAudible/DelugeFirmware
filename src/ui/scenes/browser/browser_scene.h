@@ -57,7 +57,6 @@
 ///      the warning on `Action` in `ui/shell/scene.h`.
 ///
 #include "base/error.h"
-#include "base/int_limits.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/favourites.h"
@@ -93,6 +92,7 @@
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::ui::scenes::browser {
 
@@ -313,6 +313,12 @@ struct BrowserChoice {
 	bool keep_open = false;
 };
 
+/// @brief How a sample browser's visit ended.
+enum class VisitEnd : uint8_t {
+	Chosen, ///< A file was chosen (Select): what the visit landed is one undo step.
+	Left,   ///< The browser was left: what an auto-load landed stays as one step, else the visit leaves nothing.
+};
+
 /// @brief The application's half of the file browser: the loads, claims, imports, slices, deletions and previews that
 ///        reach objects this layer may not name (`Descriptor::accept`).
 ///
@@ -323,6 +329,12 @@ struct BrowserChoice {
 class BrowserHost {
 public:
 	virtual ~BrowserHost() = default;
+	/// @brief The sample browser opens: its visit, whose claims are one undo step once it closes, opens unless one is
+	///        open already (the drum creator's, which closes it itself).
+	/// @return Whether this call opened the visit.
+	virtual bool open_visit() = 0;
+	/// @brief The visit open_visit() opened closes, as @p end says.
+	virtual void close_visit(VisitEnd end) = 0;
 	/// @brief Perform @p choice: the claim, import, slice or deletion it names (the sample browser), the MIDI device
 	///        definition's load, or the `.syx` bank's read or deletion.
 	/// @param choice What the browser asks for, and on which item.
@@ -697,6 +709,10 @@ private:
 	bool keyboard_led_touched_ = false;
 	bool load_led_touched_ = false;
 	bool auto_load_ = false;
+	/// The sample browser opened its visit (`BrowserHost::open_visit`), which its exit closes.
+	bool owns_visit_ = false;
+	/// A file was chosen with Select during the visit.
+	bool chosen_ = false;
 	/// X_ENC is held: legacy's `UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`, entered only with no other mode.
 	bool xenc_held_ = false;
 	/// The file the outstanding preview names (empty for a stop) and its direction, which its answer acts on.
@@ -729,7 +745,7 @@ private:
 	/// flashed.
 	BrowseBlink browse_blink_ = BrowseBlink::Off;
 	std::optional<uint32_t> blink_anchor_ms_{};
-	uint32_t blink_fired_step_ = base::kMaxOf<uint32_t>;
+	uint32_t blink_fired_step_ = base::numeric::kMaxOf<uint32_t>;
 	/// No preview has been asked for since the browser opened.
 	bool first_preview_ = false;
 	/// The preview in hand is the open's first, which on `main` landed before the file selector's blink was armed.

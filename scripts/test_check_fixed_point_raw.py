@@ -9,8 +9,8 @@ Gate fixed-point-raw-selftest:
     or __asm__, any instruction of the template), buffer_view.cppm's typed_view/raw_view seam views, and typed-boundary
     crossings (from_raw, .raw(), ->raw(), reinterpret_bits), each apart, outside comments but not inside strings;
     exempts the core files that define them (fixed_point.cppm, vector/fixed_point.cppm, buffer_view.cppm,
-    high_word_asm.h and bench/raw_ops.h); fails on a raw site, a view or a crossing in an unlisted file, a grown count,
-    or an entry with headroom left; and refuses to rewrite a count upward
+    numeric/high_word.cppm and bench/raw_ops.h); fails on a raw site, a view or a crossing in an unlisted file, a grown
+    count, or an entry with headroom left; and refuses to rewrite a count upward
 """
 
 from __future__ import annotations
@@ -141,7 +141,7 @@ class ScanTest(unittest.TestCase):
     def test_the_asm_header_is_not_counted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            asm = root / "src/base/high_word_asm.h"
+            asm = root / "src/base/numeric/high_word.cppm"
             asm.parent.mkdir(parents=True)
             asm.write_text('asm("smmul %0, %1, %2" : "=r"(out) : "r"(a), "r"(b));\n')
             self.assertEqual(scan(root), {})

@@ -101,7 +101,6 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "util/c_string.h"
 #include "util/etl_string.h"
 #include "util/functions.h"
 #include "util/misc.h"
@@ -122,6 +121,7 @@ import deluge.midi.protocol;
 import deluge.midi.wire;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.base.text.number_format;
 
 using namespace deluge::site::literals;
 
@@ -259,9 +259,9 @@ void PlaybackHandler::slowRoutine() {
 		if (actionLogger.allowedToDoReversion()) {
 
 			if (ALPHA_OR_BETA_VERSION && pendingGlobalMIDICommandNumClustersWritten) {
-				char buffer[12];
-				intToString(pendingGlobalMIDICommandNumClustersWritten, buffer);
-				deluge::base::notify::notice(std::string_view(buffer));
+				std::array<char, 12> buffer{};
+				deluge::base::notify::notice(
+				    deluge::base::text::format_int(buffer, pendingGlobalMIDICommandNumClustersWritten));
 			}
 
 			// The reversion runs on the interaction tier: it loads the files its consequences will bind

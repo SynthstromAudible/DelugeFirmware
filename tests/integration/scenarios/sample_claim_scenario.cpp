@@ -34,6 +34,7 @@
 #include "model/project_bridge/param_held.h"
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
+#include "project/topology/ids.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
@@ -57,16 +58,20 @@
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/audio_load.h"       // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_directory.h"   // deluge_file_directory_set_latency_ms
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
+#include "model/action/action_logger.h"
+#include "model/action/rebuilt_drum_loads.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/edit.h"
+#include "model/edits/kit_row_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/slice_core.h"
@@ -78,6 +83,7 @@
 #include "model/sample/sample_holder_for_voice.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
@@ -134,6 +140,7 @@
 #include "model/instrument/sound_target.h"
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
+#include "project/topology/ids.h"
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
 #include "util/misc.h"
@@ -646,6 +653,95 @@ bool runPendingFixture() {
 	return true;
 }
 
+/// @return What an import leg's undo must give back: for the kit, each drum's name and each clip row's drum; for the
+///         synth, its oscillator type and each range's file.
+std::string importShape() {
+	std::string out;
+	if (g_leg == Leg::ImportKit && g_importKitClip != nullptr) {
+		auto* kit = static_cast<Kit*>(g_importKitClip->output);
+		int32_t n = 0;
+		for (Drum* drum = kit->drum_at(n); drum != nullptr; drum = kit->drum_at(++n)) {
+			out += std::string{drum->getDrumName()} + ",";
+		}
+		out += "|";
+		for (const NoteRow& row : static_cast<InstrumentClip*>(g_importKitClip)->noteRows) {
+			out += row.drum != nullptr ? std::string{row.drum->getDrumName()} + "," : std::string{"-,"};
+		}
+	}
+	else if (g_leg == Leg::ImportMulti && g_importSynthClip != nullptr) {
+		auto* synth = static_cast<SoundInstrument*>(g_importSynthClip->output);
+		out += std::to_string(static_cast<int>(synth->oscType(0))) + "|";
+		SourceResources& source = synth->sourceResources[0];
+		for (int32_t i = 0; i < std::ssize(source.ranges); i++) {
+			out += static_cast<MultisampleRange*>(source.ranges.getElement(i))->sampleHolder.filePath + ",";
+		}
+	}
+	return out;
+}
+
+/// The newest undo step's serial, and importShape(), as an import leg's browser opened.
+uint32_t g_importStepMark = 0;
+std::string g_importShapeBefore;
+
+/// @brief The import is one undo step since its browser opened, and one undo gives back what it changed; a redo
+///        puts it back for the legs after.
+void checkImportUndo() {
+	int32_t steps = 0;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		steps += step->serial > g_importStepMark ? 1 : 0;
+	}
+	const std::string after = importShape();
+	const bool reverted = actionLogger.revert(BEFORE, false, false);
+	const bool undone = reverted && importShape() == g_importShapeBefore;
+	const bool redone = reverted && actionLogger.revert(AFTER, false, false) && importShape() == after;
+	printf("CLAIM-UNDO leg=%s steps=%d undone=%d redone=%d\n", legName(g_leg), steps, undone ? 1 : 0, redone ? 1 : 0);
+	if (steps != 1 || !undone || !redone) {
+		g_report.fail("CLAIM-UNDO leg=%s the import was not one undo step whose undo gives back the %s as it was, "
+		              "and whose redo the import",
+		              legName(g_leg), g_leg == Leg::ImportKit ? "kit" : "synth");
+	}
+}
+
+/// The serial of the older step the Synth and AudioClip legs' visits open after; 0 when none could open.
+uint32_t g_olderStep = 0;
+/// The AudioClip leg's clip length before its claim.
+int32_t g_audioLengthBefore = 0;
+
+/// @return How many undo steps opened after the one numbered @p serial, and whether that one is still logged.
+std::pair<int, bool> stepsSince(uint32_t serial) {
+	int newer = 0;
+	bool kept = false;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		newer += step->serial > serial ? 1 : 0;
+		kept = kept || step->serial == serial;
+	}
+	return {newer, kept};
+}
+
+/// @return The file the song's record names for @p clip, which a save writes.
+std::string recordedSample(const AudioClip& clip) {
+	const deluge::project::DocAudioClip* record = currentSong->project.audio_clip_structure.find(clip.id());
+	return record != nullptr ? record->file_path : std::string{"<none>"};
+}
+
+/// @brief The claim is one step after an older one, which stays; its undo gives back the old sample (the record a save
+///        writes, and the clip's) and length, and its redo the new.
+void checkAudioClipUndo(AudioClip& clip) {
+	const auto [steps, olderKept] = stepsSince(g_olderStep);
+	const int32_t lengthAfter = clip.loopLength();
+	const bool reverted = actionLogger.revert(BEFORE, false, false);
+	const bool undone = reverted && recordedSample(clip) == kStereoSample && clip.sampleHolder.filePath == kStereoSample
+	                    && clip.loopLength() == g_audioLengthBefore;
+	const bool redone = reverted && actionLogger.revert(AFTER, false, false) && recordedSample(clip) == kClipSample
+	                    && clip.sampleHolder.filePath == kClipSample && clip.loopLength() == lengthAfter;
+	printf("SC-AUDIOCLIP-UNDO steps=%d olderKept=%d undone=%d redone=%d lengthBefore=%d lengthAfter=%d\n", steps,
+	       olderKept ? 1 : 0, undone ? 1 : 0, redone ? 1 : 0, g_audioLengthBefore, lengthAfter);
+	if (g_olderStep == 0 || steps != 1 || !olderKept || !undone || !redone) {
+		g_report.fail("AUDIOCLIP-UNDO the audio clip's claim was not one step after the older ones, which stay, whose "
+		              "undo gives back the old sample and length and whose redo the new");
+	}
+}
+
 ImportMark markImport() {
 	return {deluge::storage::bytes::interactionTierIo(deluge::storage::bytes::IoTier::SampleLoad)};
 }
@@ -884,6 +980,110 @@ SoundDrum* kitDrum() {
 	}
 	Drum* drum = static_cast<Kit*>(g_kitClip->output)->drum_at(0);
 	return (drum != nullptr && drum->type == DrumType::SOUND) ? static_cast<SoundDrum*>(drum) : nullptr;
+}
+
+/// How many holders keep the sample at @p path loaded, or -1 when it is not resident.
+extern "C" uint64_t deluge_sim_card_reads(void);
+
+/// The kit row undo's sample, read in after the undo (checkKitUndoLoad), and the ticks it has waited.
+struct KitUndoLoad {
+	std::string path;
+	int32_t ticks;
+};
+std::optional<KitUndoLoad> g_kitUndoLoad;
+constexpr int32_t kMaxKitUndoLoadTicks = 2000;
+
+int64_t leasesOn(const std::string& path) {
+	for (AudioFile* file : audioFileManager.audioFiles) {
+		if (file != nullptr && file->filePath == path) {
+			return file->leaseCount();
+		}
+	}
+	return -1;
+}
+
+/// The kit drum's row removed in one step, then undone: while the step names the row the history leases none of its
+/// sample (the step holds the drum's records, not the drum), and the undo's drum, rebuilt from them, leases it again.
+void checkKitRowUndoLeases(SoundDrum& drum, const std::string path) { // a copy: the drum goes, and its holder
+	// From the clip view, where a kit-row gesture opens its step
+	guestClose();
+	currentSong->setCurrentClip(g_kitClip);
+	changeRootUI(&instrumentClipRootView());
+	auto& kit = *static_cast<Kit*>(g_kitClip->output);
+	auto& clip = *static_cast<InstrumentClip*>(g_kitClip);
+	const deluge::project::KitRowId row{*drum.id()};
+	const int64_t before = leasesOn(path);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	Action* step = nullptr;
+	const deluge::edits::StepOpening opening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::NOT_ALLOWED};
+	Error error = Error::NONE;
+	for (NoteRow& noteRow : clip.noteRows) {
+		if (noteRow.drum != &drum || !noteRow.row_id()) {
+			continue;
+		}
+		deluge::edits::SetNoteRowKitRow unlink{deluge::project::ClipId{clip.id()}, *noteRow.row_id(), std::nullopt};
+		error = step == nullptr ? deluge::edits::apply(ctx, unlink, opening, &step)
+		                        : deluge::edits::apply(ctx, unlink, step);
+	}
+	deluge::edits::RemoveKitRow remove{deluge::project::TrackId{*kit.id()}, row};
+	if (error == Error::NONE) {
+		error = step == nullptr ? deluge::edits::apply(ctx, remove, opening, &step)
+		                        : deluge::edits::apply(ctx, remove, step);
+	}
+	AudioEngine::awaitRetired(); // the retired drum freed, as the render lets go of it
+	const int64_t held = leasesOn(path);
+	// Nothing leases the sample now: memory pressure may take it, as here, before the user undoes
+	(void)audioFileManager.releaseUnleasedAudioFiles();
+	const bool evicted = leasesOn(path) < 0;
+	const uint64_t readsBefore = deluge_sim_card_reads();
+	(void)actionLogger.revert(BEFORE, false, false);
+	const uint64_t revertReads = deluge_sim_card_reads() - readsBefore;
+	const bool rebuilt = kit.drumWithId(std::to_underlying(row)) != nullptr;
+	// The rebuilt drum plays once its sample is read in after the undo, by the reversion's job: checked in the ticks
+	// that follow (checkKitUndoLoad)
+	const bool owed = deluge::model::rebuiltDrumLoads.pending();
+	printf("SC-KIT-UNDO removed=%d leasesBefore=%lld leasesHeld=%lld evicted=%d revertReads=%llu rebuilt=%d owed=%d\n",
+	       error == Error::NONE ? 1 : 0, static_cast<long long>(before), static_cast<long long>(held), evicted ? 1 : 0,
+	       static_cast<unsigned long long>(revertReads), rebuilt ? 1 : 0, owed ? 1 : 0);
+	if (error != Error::NONE) {
+		g_report.fail("KIT-UNDO the row's removal was refused");
+	}
+	else if (held >= before) {
+		g_report.fail("KIT-UNDO the history keeps a lease on a removed row's sample");
+	}
+	else if (!evicted) {
+		g_report.fail("KIT-UNDO the removed row's sample stayed in memory, so the undo's card reads go unseen");
+	}
+	else if (revertReads != 0) {
+		g_report.fail("KIT-UNDO the undo read the card: it waits on it rather than loading the sample after");
+	}
+	else if (!rebuilt) {
+		g_report.fail("KIT-UNDO the undo did not rebuild the row's drum");
+	}
+	else if (!owed) {
+		g_report.fail("KIT-UNDO the undo left the rebuilt drum's sample unread, and nothing to read it in after");
+	}
+	else {
+		g_kitUndoLoad = {.path = path, .ticks = 0};
+	}
+}
+
+/// The ticks after the kit row's undo: the rebuilt drum's sample, read in after it, leases its file.
+/// @return Whether the check still waits, holding the legs back.
+bool checkKitUndoLoad() {
+	if (!g_kitUndoLoad) {
+		return false;
+	}
+	const int64_t leases = leasesOn(g_kitUndoLoad->path);
+	if (leases <= 0 && ++g_kitUndoLoad->ticks < kMaxKitUndoLoadTicks) {
+		return true;
+	}
+	printf("SC-KIT-UNDO-LOAD leases=%lld ticks=%d\n", static_cast<long long>(leases), g_kitUndoLoad->ticks);
+	if (leases <= 0) {
+		g_report.fail("KIT-UNDO-LOAD the rebuilt drum's sample was never read in after the undo");
+	}
+	g_kitUndoLoad.reset();
+	return false;
 }
 
 /// The randomizer kit's clip current under the clip view, with @p drum selected when one is given. No browser: the
@@ -1305,8 +1505,13 @@ void prepareLeg() {
 
 bool openLeg() {
 	switch (g_leg) {
-	case Leg::Synth:
+	case Leg::Synth: {
+		// An older step, which the visit's claim keeps
+		Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+		g_olderStep = older != nullptr ? older->serial : 0;
+		actionLogger.closeAction(ActionType::MISC);
 		return openBrowserOnSynth("synth", OscType::Sample);
+	}
 	case Leg::WaveTable:
 		return openBrowserOnSynth("wavetable", OscType::Sample);
 	case Leg::WaveTableResident:
@@ -1423,11 +1628,19 @@ bool openLeg() {
 		// A wavetable oscillator: the import makes it a sample one, and finds the range it fills again.
 		deluge::test::setOscType(*static_cast<SoundInstrument*>(g_importSynthClip->output), 0, OscType::Wavetable);
 		return openBrowser("import-multi", g_importSynthClip, &instrumentClipRootView());
-	case Leg::AudioClip:
+	case Leg::AudioClip: {
 		if (g_audioClip == nullptr || g_audioClip->type != ClipType::AUDIO) {
 			return setupFailed("audioclip", "no audio clip could be created");
 		}
+		// An older step, and a sample the claim replaces, which its undo gives back
+		Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+		g_olderStep = older != nullptr ? older->serial : 0;
+		actionLogger.closeAction(ActionType::MISC);
+		auto* clip = static_cast<AudioClip*>(g_audioClip);
+		clip->setSampleFilePath(kStereoSample);
+		g_audioLengthBefore = clip->loopLength();
 		return openBrowser("audioclip", g_audioClip, &audioClipView);
+	}
 	case Leg::Done:
 		break;
 	}
@@ -2024,6 +2237,8 @@ void actLeg() {
 	}
 	if (isImport()) {
 		g_importMark = markImport();
+		g_importStepMark = actionLogger.newest_serial();
+		g_importShapeBefore = importShape();
 		g_imGateTried = false;
 		g_imGateWhileRunning = false;
 		g_imGateSecondRefused = false;
@@ -2232,6 +2447,11 @@ void checkLeg() {
 		}
 		if (!browserClosed) {
 			g_report.fail("SYNTH the browser stayed open after its claim");
+		}
+		const auto [steps, olderKept] = stepsSince(g_olderStep);
+		printf("SC-SYNTH-STEP steps=%d olderKept=%d\n", steps, olderKept ? 1 : 0);
+		if (g_olderStep == 0 || steps != 1 || !olderKept) {
+			g_report.fail("SYNTH-STEP the Select was not one undo step after the older ones, which stay");
 		}
 		break;
 	}
@@ -2449,6 +2669,9 @@ void checkLeg() {
 		if (!bound) {
 			g_report.fail("KIT the claim bound no file");
 		}
+		else {
+			checkKitRowUndoLeases(*drum, holder->filePath);
+		}
 		break;
 	}
 	case Leg::AudioClip: {
@@ -2459,6 +2682,7 @@ void checkLeg() {
 		if (!bound) {
 			g_report.fail("AUDIOCLIP the claim bound no file");
 		}
+		checkAudioClipUndo(*clip);
 		break;
 	}
 	case Leg::ShellSlice:
@@ -2721,6 +2945,7 @@ void checkLeg() {
 				    "the browser closed");
 			}
 		}
+		checkImportUndo();
 		break;
 	}
 	case Leg::RandomizeGate: {
@@ -3025,6 +3250,9 @@ WaitState pollBoot() {
 }
 
 void runTick() {
+	if (checkKitUndoLoad()) {
+		return;
+	}
 	if (g_leg == Leg::Synth && g_step == Step::Prepare) {
 		// Only the first leg starts on the boot clip; later legs leave the loader alone for their own waits.
 		switch (pollBoot()) {

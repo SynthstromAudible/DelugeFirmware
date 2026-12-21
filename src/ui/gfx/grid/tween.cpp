@@ -1,12 +1,10 @@
-module;
-#include "base/divide.h"
-#include "base/small_tables.h"
-
 module deluge.ui.gfx.grid.tween;
 import std.compat;
 
-import deluge.base.bits;
+import deluge.base.numeric.bits;
 import deluge.base.contract;
+import deluge.base.numeric.divide;
+import deluge.base.numeric.small_tables;
 
 namespace deluge::ui::gfx::grid {
 
@@ -56,12 +54,12 @@ Color draw_square(Color square_colour, int32_t intensity, Color square, uint8_t*
 	int32_t max_old_occupancy = (65536 - modified_intensity) >> 10;
 	if (*occupancy_mask != 0 && *occupancy_mask > max_old_occupancy) {
 		// The occupancy is a byte, so the divisor is 1 to 255: a table reciprocal, no integer divide.
-		colour_remaining_amount = deluge::base::divide_by_small(max_old_occupancy << 16, *occupancy_mask);
+		colour_remaining_amount = deluge::base::numeric::divide_by_small(max_old_occupancy << 16, *occupancy_mask);
 	}
 	int32_t new_occupancy_mask_value =
-	    static_cast<int32_t>(deluge::base::rshift_round(
+	    static_cast<int32_t>(deluge::base::numeric::rshift_round(
 	        static_cast<uint32_t>(*occupancy_mask) * static_cast<uint32_t>(colour_remaining_amount), 16))
-	    + static_cast<int32_t>(deluge::base::rshift_round(static_cast<uint32_t>(modified_intensity), 10));
+	    + static_cast<int32_t>(deluge::base::numeric::rshift_round(static_cast<uint32_t>(modified_intensity), 10));
 	*occupancy_mask = static_cast<uint8_t>(std::min<int32_t>(64, new_occupancy_mask_value));
 	return Color::blend2(square, square_colour, static_cast<uint32_t>(colour_remaining_amount),
 	                     static_cast<uint32_t>(modified_intensity));
@@ -257,15 +255,16 @@ void zoom(const PadGrid& from, const PadGrid& to, ZoomParams params, PadGrid& ou
 	}
 
 	const uint32_t sine_value = static_cast<uint32_t>(
-	    (deluge::base::sine_at(static_cast<uint32_t>(transition_progress + 98304) & 131071, 17) >> 16) + 32768);
+	    (deluge::base::numeric::sine_at(static_cast<uint32_t>(transition_progress + 98304) & 131071, 17) >> 16)
+	    + 32768);
 
 	const int32_t powers_of_two = ((transition_progress >> 7) - 512) << zoom_magnitude;
 	const int32_t fine = powers_of_two & 1023;
 	const int32_t coarse = powers_of_two >> 10;
 
-	int32_t in_image_times_bigger =
-	    deluge::base::interpolate_table(static_cast<uint32_t>(fine), 10, deluge::base::kExpTableSmall.data());
-	in_image_times_bigger = deluge::base::increase_magnitude(in_image_times_bigger, coarse - 14);
+	int32_t in_image_times_bigger = deluge::base::numeric::interpolate_table(
+	    static_cast<uint32_t>(fine), 10, deluge::base::numeric::kExpTableSmall.data());
+	in_image_times_bigger = deluge::base::numeric::increase_magnitude(in_image_times_bigger, coarse - 14);
 
 	// --- renderZoomWithProgress -------------------------------------------------------------
 	const PadGrid& inner = zooming_in ? to : from;
@@ -333,8 +332,8 @@ void zoom(const PadGrid& from, const PadGrid& to, ZoomParams params, PadGrid& ou
 			Color result{};
 			if (drawing_anything) {
 				for (int32_t colour = 0; colour < 3; colour++) {
-					result[static_cast<size_t>(colour)] = static_cast<Color::channel_type>(
-					    std::min<uint32_t>(Color::kChannelMax, deluge::base::rshift_round(out_value[colour], 16)));
+					result[static_cast<size_t>(colour)] = static_cast<Color::channel_type>(std::min<uint32_t>(
+					    Color::kChannelMax, deluge::base::numeric::rshift_round(out_value[colour], 16)));
 				}
 			}
 			out.at(static_cast<uint8_t>(x), y) = result;

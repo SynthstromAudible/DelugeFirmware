@@ -1,7 +1,7 @@
 #pragma once
 
 import std.compat;
-import deluge.base.fixed_point;
+import deluge.base.numeric.fixed_point;
 
 namespace deluge::project {
 
@@ -10,7 +10,7 @@ namespace deluge::project {
 /// @return Its Q31.
 [[nodiscard]] inline int32_t q31_of(float fraction) {
 	// A song file holds the word, not the type.
-	return base::from_float<31>(fraction).raw();
+	return base::numeric::from_float<31>(fraction).raw();
 }
 
 /// @brief A file's Q31 as the [0, 1] fraction a record holds.
@@ -18,7 +18,7 @@ namespace deluge::project {
 /// @return Its fraction.
 [[nodiscard]] inline float fraction_of(int32_t q31) {
 	// A song file's word, read as the type.
-	return base::to_float(base::Q<31>::from_raw(q31));
+	return base::numeric::to_float(base::numeric::Q<31>::from_raw(q31));
 }
 
 } // namespace deluge::project

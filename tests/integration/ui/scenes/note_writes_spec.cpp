@@ -54,7 +54,6 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
-#include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "modulation/action/action_type.h"
 #include "project/note_address.h"
@@ -63,6 +62,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.base.containers.fixed_vector;
 
 namespace bind = deluge::ui::scenes::bind;
 namespace diff = deluge::ui::test::differential;

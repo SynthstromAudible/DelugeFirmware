@@ -6,8 +6,8 @@ master chain; the slot chain and its kinds (`kinds/`: ladder, SVF, modal, string
 CLAP's ABI; and the effects' params, setting rows and codec.
 
 Rules:
-- Include only `plugin/`, `serialization/`, `dsp/`, `base/panic.h`, `base/sample_rate.h`,
-  `base/fixed_point.cppm`, the CLAP headers it hosts its slot kinds through, and the standard library
+- Include only `plugin/`, `serialization/`, `dsp/`, `base/panic.h`, `base/sample_rate.h`, `base/numeric/` (the
+  fixed-point types), the CLAP headers it hosts its slot kinds through, and the standard library
   (`scripts/layers.toml`). It names no instrument, `synth/`, model or host type.
 - An effect follows `plugin/effect.h`: activate, deactivate and set_state run on the interaction tier and may
   allocate through the host; process runs on the audio tier and never allocates. A param changed between blocks

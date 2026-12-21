@@ -181,7 +181,7 @@ std::optional<Result> handle_page_button(MenuCore core, MenuWalk& walk, ValueSes
 			}
 
 			if (repaint) {
-				(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+				(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 			}
 			return r;
 		}

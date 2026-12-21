@@ -2,7 +2,6 @@
 /// @brief What the slicer's two surfaces show, as the plain structs the views draw. Const members: nothing here writes
 ///        the scene or reads a frame.
 
-#include "base/divide.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -14,12 +13,13 @@
 #include "ui/views/waveform/peaks.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/waveform.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.divide;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::slicing {
 
@@ -46,8 +46,7 @@ views::oled::SlicerCount SlicerScene::present_count(SlicerCountText& text) const
 	// `intToString(slicerMode == SLICER_MODE_REGION ? numClips : numManualSlice, buffer)`, into legacy's own 12-byte
 	// buffer.
 	const int32_t value = (mode_ == Mode::Region) ? num_clips_ : num_manual_slices_;
-	return {.label = kNumSlicesLabel,
-	        .digits = deluge::ui::widgets::oled::detail::int_to_string(value, 1, std::span<char>{text.digits})};
+	return {.label = kNumSlicesLabel, .digits = base::text::format_int(std::span<char>{text.digits}, value)};
 }
 
 std::array<deluge::ui::widgets::grid::PeakCol, views::waveform::kColumns>
@@ -87,7 +86,7 @@ views::grid::Playhead SlicerScene::present_playhead(std::optional<int32_t> pos) 
 	                        .flash = true,
 	                        .fast = cursor == deluge::project::FlashCursor::FAST};
 	if (pos.has_value() && *pos >= view_.scroll()) {
-		const int64_t col = base::floor_div(*pos - view_.scroll(), view_.zoom());
+		const int64_t col = base::numeric::floor_div(*pos - view_.scroll(), view_.zoom());
 		if (col < kMainCols) {
 			for (int32_t y = kRows - 4; y < kRows; y++) {
 				d.per_row[static_cast<size_t>(y)] = deluge::ui::widgets::grid::TickSquare{

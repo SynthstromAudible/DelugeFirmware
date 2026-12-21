@@ -8,7 +8,7 @@ plugin's stable id (`plugin_id.h`), and the words a host and its plugins share a
 (`voice_priority.h`, `cull_kind.h`, `interpolation_mode.h`, `mod_space.h`, `rate_tables.h`).
 
 Rules:
-- Include only `base/fixed_point.cppm` (a menu number is a Q31 word times its steps) and the standard library
+- Include only `base/numeric/` (fixed point: a menu number is a Q31 word times its steps) and the standard library
   (`scripts/layers.toml`).
 - Header-only vocabulary: values and pure functions, no state.
 - A param's id is stable: a plugin never reuses one, and a new param takes a new one.

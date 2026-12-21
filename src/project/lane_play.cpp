@@ -23,7 +23,7 @@
 #include "project/param_layers.h"
 
 import std.compat;
-import deluge.base.fixed_point;
+import deluge.base.numeric.fixed_point;
 
 namespace deluge::project::lane_play {
 
@@ -103,8 +103,8 @@ int64_t sample_increment(int64_t increment_per_half_tick, uint32_t time_per_tick
 	                    && samples >= 0 && samples <= kMaxNarrowSamples;
 	if (narrow) [[likely]] {
 		// |a 32-bit rate| × 6 × at most 2^24 samples is below 2^58: no overflow to check, only the block's limit
-		const int64_t increment = int64_t{base::high_word_r(static_cast<int32_t>(increment_per_half_tick),
-		                                                    static_cast<int32_t>(time_per_tick_inverse))}
+		const int64_t increment = int64_t{base::numeric::high_word_r(static_cast<int32_t>(increment_per_half_tick),
+		                                                             static_cast<int32_t>(time_per_tick_inverse))}
 		                          * half_ticks;
 		return std::clamp(increment, -kMaxBlockIncrement, kMaxBlockIncrement);
 	}

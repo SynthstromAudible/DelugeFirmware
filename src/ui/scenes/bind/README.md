@@ -9,7 +9,7 @@ arrangement, automation, the card, clips, auditions, …), which the app impleme
 Rules:
 - Include only what its `scripts/layers.toml` row names: `project/`, `arp/`, `ui/controls/`, `plugin/`,
   `instruments/classic/`, `effects/`, `host/chains/`, `serialization/`, `midi/device_id.cppm`, `music/`,
-  `ui/views/waveform/peaks.h`, `base/panic.h`, `base/fixed_vector.h`, `gui/l10n/setting_names.h`,
+  `ui/views/waveform/peaks.h`, `base/panic.h`, `base/containers/`, `gui/l10n/setting_names.h`,
   `gui/l10n/strings.h`, and the standard library.
 - A port is an interface: the scenes name it, the app's `ports/` implement it (`docs/dev/code_layout_north_star.md`).
 - The two `gui/l10n/` headers are legacy's string tables, until they move to `ui/l10n/`.

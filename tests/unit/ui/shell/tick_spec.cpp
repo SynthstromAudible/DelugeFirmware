@@ -146,14 +146,14 @@ public:
 			emit_repaint_from_handle = false;
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 			return r;
 		}
 		if (push_overlay_from_handle) {
 			push_overlay_from_handle = false;
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Push, .id = SceneId{kOverlay, 0}});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Push, .id = SceneId{kOverlay, 0}});
 			return r;
 		}
 		if (!emit_popup) {
@@ -162,7 +162,7 @@ public:
 		emit_popup = false;
 		Result r;
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Popup, .popup_string = 42, .popup_type = 1});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup, .popup_string = 42, .popup_type = 1});
 		return r;
 	}
 	Result after_render() override {
@@ -177,7 +177,7 @@ public:
 		}
 		emit_repaint_from_after_render = false;
 		Result r;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 		return r;
 	}
 	void tick(uint32_t) override {

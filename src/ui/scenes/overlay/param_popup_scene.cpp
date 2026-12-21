@@ -427,7 +427,7 @@ Result ParamPopupScene::after_render() {
 	Result r;
 	if (was_showing_ && remaining_ms_ == 0) {
 		was_showing_ = false;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kParamPopupSceneKind});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kParamPopupSceneKind});
 	}
 	return r;
 }

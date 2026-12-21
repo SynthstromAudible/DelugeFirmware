@@ -7,7 +7,6 @@
 #include "board_layout.hpp"
 #include "gui/ui/root_knobs.h"
 
-#include "base/string_format.h"
 #include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
 #include "model/clip/clip.h"
@@ -33,6 +32,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.base.text.number_format;
 
 namespace deluge::gui::shell_host {
 
@@ -229,9 +229,9 @@ std::string output_display_name(::Output& output) {
 	if (output.type == OutputType::MIDI_OUT) {
 		const int32_t channel = static_cast<::NonAudioInstrument&>(output).getChannel();
 		if (channel < 16) {
-			char buffer[12];
-			slotToString(channel + 1, static_cast<::MIDIInstrument&>(output).channelSuffix, buffer, 1);
-			return buffer;
+			std::array<char, 12> buffer{};
+			return std::string{deluge::base::text::format_slot(buffer, channel + 1,
+			                                                   static_cast<::MIDIInstrument&>(output).channelSuffix)};
 		}
 		return channel == MIDI_CHANNEL_MPE_LOWER_ZONE   ? "Lower"
 		       : channel == MIDI_CHANNEL_MPE_UPPER_ZONE ? "Upper"

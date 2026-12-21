@@ -195,6 +195,14 @@ describe parts_spec_body("a record of shared parts", ${
 		expect(copy.identity->name).to_equal(std::string{});
 	});
 
+	it("a drum record counts the heap its instrument holds", _ {
+		deluge::project::DocDrum drum;
+		drum.instrument.write().emplace();
+		const std::size_t bare = drum.heap_bytes();
+		drum.instrument.write()->plugin = std::string(96, 'x');
+		expect(drum.heap_bytes()).to_equal(bare + drum.instrument->plugin.capacity());
+	});
+
 	it("restores a drum part by part", _ {
 		deluge::project::DocDrum before;
 		before.identity.write().name = "A";

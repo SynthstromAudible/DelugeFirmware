@@ -3,7 +3,6 @@
 
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "base/error.h"
-#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/setting_group.h"
@@ -25,6 +24,7 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::ui::scenes::recorder {
 
@@ -162,7 +162,7 @@ bool RecorderScene::on_enter(const SceneId& id) {
 
 	stopping_ = false;
 	blink_anchor_ms_.reset();
-	blink_fired_step_ = base::kMaxOf<uint32_t>;
+	blink_fired_step_ = base::numeric::kMaxOf<uint32_t>;
 
 	// `opened()`'s first two statements. `updatedRecordingStatus` has no member here
 	// (see the class docstring); the log wipe does, because the recording is about to make every
@@ -326,17 +326,17 @@ Result RecorderScene::after_render() {
 		// scene raised on the way to stopping, in fact -- and a blind `Pop` would take that instead.
 		// See the note on `Action::Kind::Pop` in `ui/shell/scene.h`.
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kRecorderSceneKind});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kRecorderSceneKind});
 		return r;
 	}
 
 	// `AudioRecorder::process`'s ongoing arm. `popup_if_free` is the `!display->hasPopup()` gate: the flag clears
 	// whether or not the popup shows.
 	if (takes() != nullptr && takes()->take_clipped()) {
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
-		                                 .surface = SurfaceRole::Main,
-		                                 .popup_string = sid(String::STRING_FOR_CLIPPING_OCCURRED),
-		                                 .popup_if_free = true});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
+		                                     .surface = SurfaceRole::Main,
+		                                     .popup_string = sid(String::STRING_FOR_CLIPPING_OCCURRED),
+		                                     .popup_if_free = true});
 	}
 	// The `Waiting` -> `Recording` flip is legacy's third arm. Nothing to do here:
 	// `render_oled` reads `capturing()` on every frame, and the repaint gate it arms is what makes

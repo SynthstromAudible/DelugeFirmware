@@ -14,7 +14,6 @@
 ///
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` runs under.
 
-#include "base/divide.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -132,6 +131,7 @@
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.divide;
 
 using deluge::ui::gfx::Color;
 
@@ -246,9 +246,9 @@ struct PadDiff {
 /// @param length The length the fake answers in place of the host's, when given.
 bind::test::FakeWaveforms host_fake(const bind::WaveformAddress& at, std::optional<uint64_t> length = std::nullopt) {
 	const bind::Waveforms& host = *deluge::gui::shell_host::host_ports().waveforms;
-	const int64_t whole =
-	    deluge::base::ceil_div(static_cast<int64_t>(host.info(at).value_or(bind::WaveformInfo{}).length_samples),
-		                       deluge::ui::views::waveform::kColumns);
+	const int64_t whole = deluge::base::numeric::ceil_div(
+	    static_cast<int64_t>(host.info(at).value_or(bind::WaveformInfo{}).length_samples),
+	    deluge::ui::views::waveform::kColumns);
 	const deluge::ui::views::waveform::PeakRead read =
 	    host.peaks(at, {.scroll = 0, .zoom = std::max<int64_t>(1, whole)});
 	bind::test::FakeWaveforms::Entry entry{.at = at, .info = host.info(at).value_or(bind::WaveformInfo{})};
@@ -329,7 +329,10 @@ struct FakeMarkerRig {
 		    {deluge::synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
 			                            .file_path = "SAMPLES/a.wav",
 			                            .zone = {.start = 0, .end = 1000}}}));
-		fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip).end_pos = 1000;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip)->end_pos = 1000;
+		}
 		fakes.host.waveforms.waveforms.push_back({.at = kRange, .info = kInfo});
 		bind::WaveformInfo clip = kInfo;
 		clip.identity = 2; // another file than the range's
@@ -469,7 +472,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			r.open(r.range_context(), SampleMarker::START);
 			r.tick(0);
 			const deluge::ui::views::waveform::Window window{.scroll = marker_scene().x_scroll(), .zoom = marker_scene().x_zoom()};
-			expect(window.zoom).to_equal(deluge::base::ceil_div(1000, deluge::ui::views::waveform::kColumns));
+			expect(window.zoom).to_equal(deluge::base::numeric::ceil_div(1000, deluge::ui::views::waveform::kColumns));
 			expect(r.fakes.host.waveforms.reads.size()).to_equal(size_t{1});
 			if (!r.fakes.host.waveforms.reads.empty()) {
 				expect(r.fakes.host.waveforms.reads[0])
@@ -487,7 +490,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			FakeMarkerRig r;
 			r.open(r.range_context(), SampleMarker::START);
 			r.tick(0);
-			expect(marker_scene().x_zoom()).to_equal(deluge::base::ceil_div(1000, deluge::ui::views::waveform::kColumns));
+			expect(marker_scene().x_zoom()).to_equal(deluge::base::numeric::ceil_div(1000, deluge::ui::views::waveform::kColumns));
 			bind::WaveformInfo& info = r.fakes.host.waveforms.waveforms[0].info;
 			info.length_samples = 160;
 			info.identity = 7; // another file
@@ -1784,7 +1787,10 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.waveforms = &long_file;
 		bind::test::RecordingClipWrites clip_writes;
 		constexpr int64_t kZoom = int64_t{1} << 20;
-		r.f.clip->setSampleStartPos((uint64_t{1} << 31) - kZoom + 9); // column 2047 at a scroll of 9
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			r.f.clip->setSampleStartPos((uint64_t{1} << 31) - kZoom + 9); // column 2047 at a scroll of 9
+		}
 		services::view_state().forget_unless(r.f.song->project.identity());
 		services::view_state().set_sample_view(
 		    {.kind = services::ViewKey::Kind::AUDIO_CLIP, .id = deluge::project::ClipAddress{r.f.clip->id()}.clip_id},

@@ -1,10 +1,10 @@
 /// @file
 /// @brief Bit and shift helpers the leaf libraries share.
 
-export module deluge.base.bits;
+export module deluge.base.numeric.bits;
 import std.compat;
 
-export namespace deluge::base {
+export namespace deluge::base::numeric {
 
 /// @brief The value with only bit @p n set.
 template <std::size_t n, typename T = int32_t>
@@ -23,11 +23,13 @@ template <typename T>
 inline constexpr T median_value_v = (std::numeric_limits<T>::max() / 2) + (std::numeric_limits<T>::min() / 2) + 1;
 
 /// @brief @p value shifted right by @p rshift, rounded to nearest (halves up).
+/// @details The bit below the cut says whether the dropped part is at least a half, so nothing is added to @p value
+/// and the top of the range cannot wrap.
 /// @param value The value to shift.
 /// @param rshift The shift, 1 to 31.
 /// @return The rounded quotient.
 constexpr uint32_t rshift_round(uint32_t value, uint32_t rshift) {
-	return (value + (1 << (rshift - 1))) >> rshift;
+	return (value >> rshift) + ((value >> (rshift - 1)) & 1u);
 }
 
 /// @brief @p number shifted left by @p magnitude, or right by its negation when negative.
@@ -41,4 +43,4 @@ constexpr int32_t increase_magnitude(int32_t number, int32_t magnitude) {
 	return number >> (-magnitude);
 }
 
-} // namespace deluge::base
+} // namespace deluge::base::numeric

@@ -3,7 +3,6 @@
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text.h"
@@ -12,6 +11,7 @@
 import std.compat;
 
 import deluge.ui.gfx.oled.geometry;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::views::oled {
 
@@ -57,15 +57,14 @@ widgets::core::Response menu_midi_command(widgets::oled::OledFrame& f, const Men
 		// Row 1: the channel word, and for a plain channel its number eight columns in.
 		if (m.channel_number) {
 			std::array<char, 12> digits{};
-			widgets::oled::text(f, row(1, spacing * 8),
-			                    widgets::oled::detail::int_to_string(*m.channel_number, 1, digits), ts);
+			widgets::oled::text(f, row(1, spacing * 8), base::text::format_int(digits, *m.channel_number), ts);
 		}
 		widgets::oled::text(f, row(1, 0), m.channel, ts);
 
 		// Row 2: the kind, and its number five columns in.
 		widgets::oled::text(f, row(2, 0), m.kind, ts);
 		std::array<char, 12> digits{};
-		widgets::oled::text(f, row(2, spacing * 5), widgets::oled::detail::int_to_string(m.number, 1, digits), ts);
+		widgets::oled::text(f, row(2, spacing * 5), base::text::format_int(digits, m.number), ts);
 	}
 
 	// A leaf's select press leaves the item: `MenuItem::selectButtonPress`'s `return nullptr`

@@ -6,7 +6,7 @@
 /// CC or expression lane made where missing, and each column's value at the column's middle. The lane's stored word
 /// (Q31, Q30 for a cable's depth) is converted here, through the param's knob mapping, to the display
 /// position the port answers (an integer, the knob position plus 64). Nothing on the column reads divides: the window's
-/// positions are sums and shifts, and a triplets view's divides through the FPU (`base::divide`).
+/// positions are sums and shifts, and a triplets view's divides through the FPU (`base::numeric::divide`).
 
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/legacy_ui_modes.h"

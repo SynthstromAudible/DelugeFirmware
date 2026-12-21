@@ -38,7 +38,6 @@
 #include "ui/views/oled/menu.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/response.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 
@@ -48,6 +47,7 @@ import std.compat;
 
 import deluge.music.western;
 import deluge.ui.gfx.oled.font;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -84,7 +84,7 @@ void append_note_name(char* out, size_t& len, size_t cap, int32_t note_code, boo
 	}
 	// The octave as `intToString(octave, buffer, 1)` writes it: at least one digit, '-' first when negative.
 	std::array<char, 12> octave{};
-	append(out, len, cap, deluge::ui::widgets::oled::detail::int_to_string(name.octave, 1, octave));
+	append(out, len, cap, base::text::format_int(octave, name.octave));
 }
 
 size_t depth_of(const MenuState& state) {

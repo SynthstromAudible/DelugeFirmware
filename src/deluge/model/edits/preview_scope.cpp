@@ -41,7 +41,7 @@ void PreviewScope::open(ActionType type) {
 	type_ = type;
 	serial_ = serial;
 	opened_ = true;
-	actionLogger.open_preview(serial_);
+	actionLogger.open_preview(serial_, type_);
 }
 
 bool PreviewScope::is_open() const noexcept {
@@ -56,16 +56,34 @@ StepOpening PreviewScope::step() const noexcept {
 	                   .run = run()};
 }
 
+std::optional<StepOpening> PreviewScope::open_step() noexcept {
+	if (!actionLogger.preview_open()) {
+		return std::nullopt;
+	}
+	return StepOpening{.type = actionLogger.preview_type(),
+	                   .addition = ActionAddition::ALLOWED,
+	                   .break_history_without_step = true,
+	                   .join_same_scope_only = true,
+	                   .run = RunKey{.key = MergeKey::Preview, .scope = actionLogger.preview_serial()}};
+}
+
 bool PreviewScope::landed() const {
 	const Action* const newest = actionLogger.firstAction[BEFORE];
 	return newest != nullptr && holds_run(*newest, run());
 }
 
 void PreviewScope::commit() {
+	opened_ = false;
 	if (is_open()) {
 		actionLogger.close_preview();
+		settle(); // a wipe that let go of it settled already, or the song it opened over is gone
 	}
-	opened_ = false;
+}
+
+void PreviewScope::settle() {
+	if (currentSong != nullptr) {
+		settle_kept_drums(*currentSong); // what the preview's drums wait on is decided now
+	}
 }
 
 bool PreviewScope::undo_own_steps(uint32_t anchor) const {
@@ -93,6 +111,12 @@ PreviewCancel PreviewScope::cancel() {
 	if (!std::exchange(opened_, false)) {
 		return PreviewCancel::Restored;
 	}
+	const PreviewCancel left = cancel_steps();
+	settle();
+	return left;
+}
+
+PreviewCancel PreviewScope::cancel_steps() {
 	if (actionLogger.preview_serial() == 0) {
 		// A history wipe let it go: what it landed since is undone while nothing else came among it
 		return undo_own_steps(0) ? PreviewCancel::PutBack : PreviewCancel::Stands;

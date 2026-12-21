@@ -116,9 +116,9 @@ static bool checkDocMatchesEngine(Song* song) {
 			continue;
 		}
 		AudioClip* c = static_cast<AudioClip*>(arr[i]);
-		const deluge::project::DocAudioClip* d = c->docAudioClip_;
+		const deluge::project::DocAudioClip* d = c->doc();
 		if (d == nullptr) {
-			std::fprintf(io.err, "DOC-CHECK clip[%d]: docAudioClip_ is null\n", i);
+			std::fprintf(io.err, "DOC-CHECK clip[%d]: the clip has no record\n", i);
 			ok = false;
 			continue;
 		}

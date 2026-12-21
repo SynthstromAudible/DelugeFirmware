@@ -37,7 +37,7 @@ Result handled() {
 
 Result repainted() {
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -137,7 +137,7 @@ Result AutomationScene::select_push(bool on, const UiContext& ctx) {
 	to_overview();
 	Result r = repainted();
 	if (ports_->transport != nullptr && ports_->transport->recording() == bind::TransportRecording::ARRANGEMENT) {
-		(void)r.actions.push_back(
+		(void)r.actions.try_push_back(
 		    shell::Action{.kind = shell::Action::Kind::Popup,
 			              .surface = shell::SurfaceRole::Main,
 			              .popup_string = static_cast<uint16_t>(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT)});

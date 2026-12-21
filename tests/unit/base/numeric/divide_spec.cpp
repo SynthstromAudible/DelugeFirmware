@@ -1,6 +1,5 @@
 // divide.h against the integer operators, which are exact on the host and on qemu. unsafe_math/ runs it again under
 // unsafe-math float flags.
-#include "base/divide.h"
 
 #include <algorithm>
 #include <array>
@@ -15,8 +14,9 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.base.numeric.divide;
 
-using namespace deluge::base;
+using namespace deluge::base::numeric;
 
 namespace {
 

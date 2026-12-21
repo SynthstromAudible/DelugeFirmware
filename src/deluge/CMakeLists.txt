@@ -164,6 +164,10 @@ target_link_libraries(deluge_app PUBLIC
     deluge_base_notify # the model->UI notification channel
     deluge_base_log # log sites (deluge.base.log)
     deluge_base_profile # spans, counters and stats (deluge.base.profile)
+    deluge_base_numeric # bits, division, limits, fixed point
+    deluge_base_containers # FixedVector, SegmentedVector
+    deluge_base_concurrency # the render's publication, retirement and event lane
+    deluge_base_text # numbers as text
 )
 # The UI layers above the app that its entry points and legacy views call into: linked, not compiled against (their
 # headers come through SHARED_INCLUDE), so the app's own compiles take nothing from them. The link closure

@@ -9,6 +9,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
@@ -17,6 +18,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "plugin/types/setting.h"
 #include "processing/sound/sound.h"
 #include "project/instrument_slot.h"
@@ -54,6 +56,27 @@ struct ViewUp {
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;
 	ViewUp& operator=(ViewUp&&) = delete;
+};
+
+/// @brief A UI over the view, as a browser is: it takes nothing.
+class OverUI final : public UI {
+public:
+	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
+	UIType getUIType() override { return UIType::NONE; }
+};
+
+/// @brief The session view as the root UI with @ref OverUI up over it, for the leg's life.
+struct BrowserUp {
+	OverUI over;
+	BrowserUp() {
+		setRootUILowLevel(&sessionView);
+		(void)openUI(&over);
+	}
+	~BrowserUp() { nullifyUIs(); }
+	BrowserUp(const BrowserUp&) = delete;
+	BrowserUp& operator=(const BrowserUp&) = delete;
+	BrowserUp(BrowserUp&&) = delete;
+	BrowserUp& operator=(BrowserUp&&) = delete;
 };
 
 /// @brief Runs a write; its undo is the versions of the records it writes.
@@ -260,6 +283,40 @@ describe preview_scope("a preview scope", ${
 		expect(scope.cancel()).to_equal(PreviewCancel::Restored);
 		expect(r.delay()).to_equal(delay);
 		expect(r.ping_pong()).to_equal(ping_pong);
+	});
+
+	it("opens its own steps over the view, and no other kind", _ {
+		SynthRig r;
+		BrowserUp browser;
+		expect(getCurrentUI()).to_equal(static_cast<UI*>(&browser.over));
+		deluge::edits::PreviewScope scope;
+		scope.open(ActionType::TRACK_EDIT);
+		expect(actionLogger.may_open_step(ActionType::TRACK_EDIT, false)).to_be_true();
+		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, false)).to_be_false();
+		expect(scope.cancel()).to_equal(PreviewCancel::Restored);
+	});
+
+	it("breaks the history for a write its step cannot open for, rather than giving it to an older step", _ {
+		const ViewUp view;
+		SynthRig r;
+		(void)delay_type(r.where, "digital");
+		expect(steps()).to_equal(std::size_t{1});
+		deluge::edits::PreviewScope scope;
+		scope.open(ActionType::TRACK_EDIT);
+		playbackHandler.recording = RecordingMode::ARRANGEMENT; // no step opens while the arrangement records
+		deluge::project::CapturedVersions captured;
+		{
+			deluge::project::VersionCapture frame{r.f.song->project};
+			{
+				const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Edit};
+				(void)r.toggle_ping_pong();
+			}
+			captured = frame.take();
+		}
+		deluge::edits::fold_into_newest(*r.f.song, std::move(captured));
+		playbackHandler.recording = RecordingMode::OFF;
+		expect(actionLogger.history_broken()).to_be_true();
+		(void)scope.cancel();
 	});
 
 	it("stands as a step when another gesture's step came after it", _ {

@@ -4779,9 +4779,9 @@ void audioClipResizeTarget(Song* song) {
 // AudioClip::finishLinearRecording performs (`model/clip/audio_clip.cpp`: record the consequence *before* mutating
 // filePath/endPos, then set them) -- i.e. simulate "a sample got set onto a blank clip". Undoing that action makes
 // filePathToRevertTo == "" at revert time, landing in the empty branch, which still round-trips filePath/endPos
-// through setSampleFilePath/setSampleEndPos back to docAudioClip_ + sampleHolder. That's a genuine regression
+// through setSampleFilePath/setSampleEndPos back to the record + sampleHolder. That's a genuine regression
 // guard on the revert: if the setter routing broke (e.g. reverted to the wrong record, or stopped writing
-// docAudioClip_), this fails.
+// the record), this fails.
 void audioClipSetSampleTarget(Song* song) {
 	AudioClip* clip = nullptr;
 	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
@@ -4792,7 +4792,7 @@ void audioClipSetSampleTarget(Song* song) {
 		auto* ac = (AudioClip*)cl;
 		// Need a clip with NO sample assigned, so the consequence's filePathToRevertTo captures "" and revert()
 		// takes the empty branch (no loadFile call) -- see the comment above.
-		if (!ac->sampleHolder.filePath.empty() || ac->docAudioClip_ == nullptr) {
+		if (!ac->sampleHolder.filePath.empty() || ac->doc() == nullptr) {
 			continue;
 		}
 		clip = ac;
@@ -4804,9 +4804,9 @@ void audioClipSetSampleTarget(Song* song) {
 	std::fprintf(io.out, "# target audio-clip-set-sample\n");
 
 	check(clip->sampleHolder.filePath.empty(), "set-sample: baseline clip has no sample (sampleHolder)");
-	check(clip->docAudioClip_->file_path.empty(), "set-sample: baseline clip has no sample (docAudioClip_)");
+	check(clip->doc()->file_path.empty(), "set-sample: baseline clip has no sample (the record)");
 	uint64_t oldEndPos = clip->sampleHolder.endPos;
-	check(clip->docAudioClip_->end_pos == oldEndPos, "set-sample: baseline endPos in sync");
+	check(clip->doc()->end_pos == oldEndPos, "set-sample: baseline endPos in sync");
 
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
@@ -4826,9 +4826,9 @@ void audioClipSetSampleTarget(Song* song) {
 	actionLogger.closeAction(ActionType::RECORD);
 
 	check(clip->sampleHolder.filePath == newFilePath, "set-sample: filePath set (sampleHolder)");
-	check(clip->docAudioClip_->file_path == newFilePath, "set-sample: filePath set (docAudioClip_)");
+	check(clip->doc()->file_path == newFilePath, "set-sample: filePath set (the record)");
 	check(clip->sampleHolder.endPos == newEndPos, "set-sample: endPos set (sampleHolder)");
-	check(clip->docAudioClip_->end_pos == newEndPos, "set-sample: endPos set (docAudioClip_)");
+	check(clip->doc()->end_pos == newEndPos, "set-sample: endPos set (the record)");
 
 	// The record names its clip: another clip current and the clip moved in the list, undo still finds it
 	ClipArray& session = song->live.clips.session_clips;
@@ -4845,10 +4845,9 @@ void audioClipSetSampleTarget(Song* song) {
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(clip->sampleHolder.filePath.empty(), "set-sample: undo restores empty filePath (sampleHolder)");
-	check(clip->docAudioClip_->file_path.empty(),
-	      "set-sample: undo restores empty filePath (docAudioClip_ round-trip)");
+	check(clip->doc()->file_path.empty(), "set-sample: undo restores empty filePath (the record round-trip)");
 	check(clip->sampleHolder.endPos == oldEndPos, "set-sample: undo restores endPos (sampleHolder)");
-	check(clip->docAudioClip_->end_pos == oldEndPos, "set-sample: undo restores endPos (docAudioClip_ round-trip)");
+	check(clip->doc()->end_pos == oldEndPos, "set-sample: undo restores endPos (the record round-trip)");
 	revert_checked(AFTER, false, false);
 	check(clip->sampleHolder.filePath == newFilePath, "set-sample: redo sets the filePath again");
 	check(clip->sampleHolder.endPos == newEndPos, "set-sample: redo sets the endPos again");
@@ -6785,10 +6784,12 @@ void kitRowEditsTarget(Song* song) {
 	check_topology("kit-add");
 	check(drum != nullptr, "kit-add: the reconciler built its drum");
 	revert_checked(BEFORE, false, false);
-	check(kit->drumWithId(drumId) == nullptr && song->live.drum_hibernation.holds(kitRow),
-	      "kit-add: undone, it hibernates");
+	check(kit->drumWithId(drumId) == nullptr && !song->live.drum_hibernation.holds(kitRow)
+	          && song->project.drum_structure.find(drumId) != nullptr,
+	      "kit-add: undone, no drum is kept and its records stay");
 	revert_checked(AFTER, false, false);
-	check(kit->drumWithId(drumId) == drum, "kit-add: redone, the same drum");
+	drum = kit->drumWithId(drumId);
+	check(drum != nullptr, "kit-add: redone, a drum built from its records");
 
 	deluge::edits::AddNoteRow addRow{clipId, static_cast<int32_t>(std::ssize(clip->noteRows)), kitRow};
 	step(
@@ -6850,24 +6851,28 @@ void kitRowEditsTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 	// Moved to the front first, so its place is one an undo must restore
 	deluge::edits::writes::move_kit_row(ctx, *kit, kitRow, 0);
-	std::vector<const Drum*> order;
+	std::vector<std::optional<uint32_t>> order;
 	for (const Drum* d : kit->drums()) {
-		order.push_back(d);
+		order.push_back(d->id());
 	}
 	const auto kit_order = [&] {
-		std::vector<const Drum*> now;
+		std::vector<std::optional<uint32_t>> now;
 		for (const Drum* d : kit->drums()) {
-			now.push_back(d);
+			now.push_back(d->id());
 		}
 		return now;
 	};
 	deluge::edits::RemoveKitRow removeKit{track, kitRow};
 	step(
 	    removeKit, "kit-remove",
-	    [&] { return kit->drumWithId(drumId) == nullptr && song->live.drum_hibernation.holds(kitRow); },
+	    [&] {
+		    return kit->drumWithId(drumId) == nullptr && !song->live.drum_hibernation.holds(kitRow)
+		           && song->project.drum_structure.find(drumId) != nullptr;
+	    },
 	    [&] { return kit_order() == order; });
 	actionLogger.deleteAllLogs();
-	check(!song->live.drum_hibernation.holds(kitRow), "kit-remove: let go of once no record can re-add it");
+	check(!song->live.drum_hibernation.holds(kitRow) && song->project.drum_structure.find(drumId) == nullptr,
+	      "kit-remove: its records let go of once no step can re-add it");
 	check_topology("kit-remove let go");
 	song->setCurrentClip(nullptr);
 }

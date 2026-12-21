@@ -1,6 +1,5 @@
 #pragma once
-#include "fixed_vector.h"
-#include "ui_script.h" // UI_SCRIPT_STATE_LINE_BYTES -- see kStateLineBytes's static_assert below
+#include "harness/ui_script_abi.h" // UI_SCRIPT_STATE_LINE_BYTES -- see kStateLineBytes's static_assert below
 
 #include <array>
 #include <cstddef>
@@ -8,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::harness {
 
@@ -33,7 +33,7 @@ std::string oled_pbm(std::span<const uint8_t> page_major, uint16_t w, uint16_t h
 /// distinguishing two different screens -- the one thing this harness exists to prevent.
 ///
 /// Shared with the C snapshot writer (`tests/harness/level3/host_snapshot.h`) through
-/// `UI_SCRIPT_STATE_LINE_BYTES` (`ui_script.h`, C-compatible) rather than two separately-chosen
+/// `UI_SCRIPT_STATE_LINE_BYTES` (`ui_script_abi.h`, C-compatible) rather than two separately-chosen
 /// numbers that could silently drift apart: both this constant and the C writer's line
 /// buffers are exactly that one macro's value, so widening one widens both, and this
 /// `static_assert` is only a belt-and-braces check that nothing redefines the macro underneath
@@ -44,7 +44,7 @@ static_assert(kStateLineBytes == UI_SCRIPT_STATE_LINE_BYTES);
 
 /// @brief The lines of a `.state` snapshot, formatted and sorted on demand.
 struct StateLines {
-	FixedVector<std::array<char, kStateLineBytes>, 256> lines;
+	base::containers::FixedVector<std::array<char, kStateLineBytes>, 256> lines;
 
 	/// @brief True once `add` has had to drop a line because `lines` was already full.
 	///
@@ -52,8 +52,7 @@ struct StateLines {
 	/// describes -- that note is about one line's own *width*, where the harness controls the
 	/// content and a longer line is still readable in a diff. Losing a whole line is losing a
 	/// fact (an LED, a pad, a notice) with nothing left in the `.state` file to say so, which is
-	/// exactly what this harness exists to catch (see the file-level rationale on the `256`
-	/// capacity itself, `tests/harness/fixed_vector.h`). So `add` reports it via its return value, and a
+	/// exactly what this harness exists to catch. So `add` reports it via its return value, and a
 	/// snapshot that sets this flag must fail the run rather than record a truncated golden --
 	/// mirroring level 3's own hard failure on the same overflow (`host_script.c`'s
 	/// `HOST_SCRIPT_STATE_MAX_LINES`/`script_fail`).

@@ -4,7 +4,6 @@
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
@@ -14,6 +13,7 @@ import std.compat;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.oled.icons;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::widgets::oled {
 
@@ -179,7 +179,7 @@ core::Response show_cable_strength(OledFrame& f, Rect rect, int32_t value, int8_
 	const int32_t hidden = std::clamp<int32_t>(2 - non_zero_decimals(value), 0, edit_pos);
 	const int32_t shown_pos = edit_pos - hidden;
 	std::array<char, 12> buf{};
-	const std::string_view digits = detail::int_to_string(value / place_value(hidden), 3 - hidden, std::span{buf});
+	const std::string_view digits = base::text::format_int(std::span{buf}, value / place_value(hidden), 3 - hidden);
 
 	constexpr int32_t kDigitWidth = core::kTextBigSpacingX;
 	constexpr int32_t kDigitHeight = gfx::oled::kTextBigSizeY;

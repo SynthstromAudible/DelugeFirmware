@@ -77,7 +77,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
@@ -92,6 +91,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.base.containers.fixed_vector;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

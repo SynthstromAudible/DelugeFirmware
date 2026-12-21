@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "base/int_limits.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "synth/sources/sample/stretch_context.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::synth {
 
@@ -56,7 +56,7 @@ public:
 		return after(200 + (static_cast<int8_t>(draw >> 24) >> 2));
 	}
 	/// @brief A fudge's clock (S2): its hop never comes.
-	[[nodiscard]] static constexpr HopClock never() { return after(base::kMaxOf<int32_t>); }
+	[[nodiscard]] static constexpr HopClock never() { return after(base::numeric::kMaxOf<int32_t>); }
 	/// @brief A failed hop's clock (S4): try again in 500 frames.
 	[[nodiscard]] static constexpr HopClock retry() { return after(500); }
 	/// @brief A hop's clock: the next hop @p hop_frames output frames on.

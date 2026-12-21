@@ -17,11 +17,11 @@
 module;
 
 /// @file
-/// @brief NEON vectors of the deluge.base.fixed_point formats, and the named operations on them.
+/// @brief NEON vectors of the deluge.base.numeric.fixed_point formats, and the named operations on them.
 ///
-/// `FixedVec<Lane, N>` holds N lanes of one deluge.base.fixed_point type in one NEON register, with Argon as its
-/// storage. As with the scalars, there are no arithmetic operators: each operation has the name of the scalar operation
-/// with the same per-lane meaning, and compiles to the NEON instructions its comment names, mostly one
+/// `FixedVec<Lane, N>` holds N lanes of one deluge.base.numeric.fixed_point type in one NEON register, with Argon as
+/// its storage. As with the scalars, there are no arithmetic operators: each operation has the name of the scalar
+/// operation with the same per-lane meaning, and compiles to the NEON instructions its comment names, mostly one
 /// (tests/unit/base/fixed_point checks them). Kernels keep `Argon` at their interfaces and convert with from_raw() and
 /// raw(); helpers private to one family of kernels, such as the windowed sinc's SincWindow, may pass the vectors
 /// between themselves. load() and store() move lanes between a vector and an array of its lane type.
@@ -97,7 +97,7 @@ inline constexpr bool kIsQ16<Q16<F>> = true;
 
 export namespace deluge::dsp {
 
-/// @brief N lanes of @p Lane, a deluge.base.fixed_point type, in one NEON register.
+/// @brief N lanes of @p Lane, a deluge.base.numeric.fixed_point type, in one NEON register.
 /// @tparam Lane each lane's type: Q<F>, UQ<F> or Q16x2<F> with N = 4; Q16<F> with N = 8 (a full register) or 4 (half).
 /// @tparam N the lane count.
 template <class Lane, std::size_t N>
@@ -346,20 +346,20 @@ requires std::is_same_v<typename FixedVec<Lane, 4>::register_type, Argon<std::in
 
 /// @brief x × 2^N per lane in the same format, wrapping (`vshl.i32 #N`).
 template <int N, int F>
-requires base::detail::shift_amount<N, std::int32_t>
+requires base::numeric::detail::shift_amount<N, std::int32_t>
 [[gnu::always_inline, nodiscard]] inline QVec<F> scale_shl_wrap(QVec<F> x) noexcept {
 	return QVec<F>::from_raw(neon::shift_left<N>(x.raw()));
 }
 /// @brief x / 2^N per lane in the same format, rounding toward −∞ (`vshr.s32 #N`).
 template <int N, int F>
-requires base::detail::shift_amount<N, std::int32_t>
+requires base::numeric::detail::shift_amount<N, std::int32_t>
 [[gnu::always_inline, nodiscard]] inline QVec<F> scale_shr_floor(QVec<F> x) noexcept {
 	return QVec<F>::from_raw(neon::shift_right<N>(x.raw()));
 }
 
 /// @brief acc + x / 2^N per lane in the same format: the shift rounds toward −∞, the add wraps (`vsra.s32 #N`).
 template <int N, int F>
-requires base::detail::shift_amount<N, std::int32_t>
+requires base::numeric::detail::shift_amount<N, std::int32_t>
 [[gnu::always_inline, nodiscard]] inline QVec<F> add_scale_shr_floor(QVec<F> acc, QVec<F> x) noexcept {
 	return QVec<F>::from_raw(neon::shift_right_accumulate<N>(acc.raw(), x.raw()));
 }
