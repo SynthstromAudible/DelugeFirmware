@@ -31,7 +31,6 @@
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
 #include "dsp/fixed/osc/crude_oscillators.h"
 #include "dsp/fixed/osc/synced_phasor.h"
-#include "dsp/fixed/tables/sine_small.h"
 #include "oscillator_kernels.h"
 #include <array>
 #include <cstddef>
@@ -42,6 +41,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.tables;
 
 namespace {
 using deluge::dsp::Phasor;

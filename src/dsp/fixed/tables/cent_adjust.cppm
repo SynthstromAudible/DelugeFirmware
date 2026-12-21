@@ -14,14 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
 
 /// @file
 /// @brief The pitch ratios across ±50 cents, the table a fine tune reads.
+export module deluge.dsp.fixed.tables:cent_adjust;
 
-namespace deluge::dsp::fixed::tables {
+import std.compat;
+
+export namespace deluge::dsp::fixed::tables {
 
 /// @brief 2^(c/1200) for c from −50 to +50 cents in 256 steps, plus the end entry an interpolating read at step 255
 /// blends toward.

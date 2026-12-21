@@ -16,8 +16,8 @@
  */
 
 #include "dsp/fixed/interpolation/table_interpolation.h"
-#include "dsp/fixed/tables/decay_small.h"
 import std.compat;
+import deluge.dsp.fixed.tables;
 
 namespace deluge::dsp::fixed {
 

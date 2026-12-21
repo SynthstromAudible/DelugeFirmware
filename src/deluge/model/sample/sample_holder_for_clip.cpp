@@ -22,8 +22,8 @@
 #include "model/sample/clip_increment.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file.h"
-#include "util/lookuptables/lookuptables.h"
 import std.compat;
+import deluge.dsp.fixed.tables;
 
 using deluge::dsp::fixed::kLinearTableInterpolator;
 
@@ -50,8 +50,9 @@ void SampleHolderForClip::recalculateNeutralPhaseIncrement() {
 		neutralPhaseIncrement = transposed_neutral(transpose, ((Sample*)audioFile)->sampleRate, kSampleRate);
 
 		if (cents) {
-			int32_t multiplier = kLinearTableInterpolator.interpolate(
-			    2147483648u + deluge::dsp::fixed::FineTune::step_of(cents), 32, centAdjustTableSmall);
+			int32_t multiplier =
+			    kLinearTableInterpolator.interpolate(2147483648u + deluge::dsp::fixed::FineTune::step_of(cents), 32,
+				                                     deluge::dsp::fixed::tables::kCentAdjust.data());
 			neutralPhaseIncrement = cents_scaled(neutralPhaseIncrement, multiplier);
 		}
 	}

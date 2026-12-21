@@ -21,10 +21,10 @@
 
 #include "dsp/fixed/interpolation/table_interpolation.h" // get_decay4/8, kLinearTableInterpolator
 #include "dsp/fixed/osc/sine_table.h"                    // kSineTable (sine-shaped fast-release)
-#include "dsp/fixed/tables/decay_small.h"
 #include <algorithm>
 #include <cstdint>
 import deluge.dsp.core;
+import deluge.dsp.fixed.tables;
 
 namespace deluge::test {
 

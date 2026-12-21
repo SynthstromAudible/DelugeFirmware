@@ -17,8 +17,8 @@
 #pragma once
 
 #include "dsp/fixed/interpolation/table_interpolation.h"
-#include "dsp/fixed/tables/sine_small.h"
 import std.compat;
+import deluge.dsp.fixed.tables;
 
 namespace deluge::dsp::fixed {
 

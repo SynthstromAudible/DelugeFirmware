@@ -14,14 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
 
 /// @file
 /// @brief The release-rate table envelope decays, releases and portamento read.
+export module deluge.dsp.fixed.tables:release_rate;
 
-namespace deluge::dsp::fixed::tables {
+import std.compat;
+
+export namespace deluge::dsp::fixed::tables {
 
 /// @brief Envelope stage speeds for a release-table param: entry i is the rate at combination (i − 32) · 2^24 (Q24
 /// steps), 65 entries with the endpoint. 16-byte aligned.

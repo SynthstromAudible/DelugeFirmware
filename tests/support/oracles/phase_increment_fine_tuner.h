@@ -18,11 +18,11 @@
 #pragma once
 
 #include "dsp/fixed/interpolation/table_interpolation.h"
-#include "util/lookuptables/lookuptables.h"
 
 #include <algorithm>
 #include <cstdint>
 import deluge.dsp.core;
+import deluge.dsp.fixed.tables;
 
 namespace deluge::test::oracle {
 
@@ -33,8 +33,8 @@ public:
 	PhaseIncrementFineTuner() { setNoDetune(); }
 
 	void setup(int32_t detuneScaled) {
-		multiplier = deluge::dsp::fixed::kLinearTableInterpolator.interpolate(2147483648u + detuneScaled, 32,
-		                                                                      centAdjustTableSmall);
+		multiplier = deluge::dsp::fixed::kLinearTableInterpolator.interpolate(
+		    2147483648u + detuneScaled, 32, deluge::dsp::fixed::tables::kCentAdjust.data());
 	}
 	void setup_cents(int32_t cents) { setup(cents_step(cents)); }
 	[[nodiscard]] static int32_t cents_step(int32_t cents) {

@@ -17,10 +17,10 @@
 #pragma once
 
 #include "dsp/fixed/curves/exp_curve.h"
-#include "dsp/fixed/tables/release_rate.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.tables;
 
 /// @file
 /// @brief The curves that turn a param's combination into its final value around the param's neutral value.

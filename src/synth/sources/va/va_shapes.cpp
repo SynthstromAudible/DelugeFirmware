@@ -27,7 +27,6 @@
 #include "dsp/fixed/osc/sync_windower.h"
 #include "dsp/fixed/osc/synced_oscillator.h"
 #include "dsp/fixed/osc/synced_phasor.h"
-#include "dsp/fixed/tables/sine_small.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "dsp/fixed/vca/crude_amplitude.h"
 #include "dsp/fixed/vca/ramp.h"
@@ -36,6 +35,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.tables;
 
 namespace deluge::synth::va_shape {
 namespace {

@@ -40,7 +40,8 @@ endif()
 # to scripts/check_layers.py's transitive synth-boundary rule. The source set is the `nm -u` closure of the synth
 # objects: param-math (param_functions), the numeric LUTs, interpolation, the noise stream (synth_noise), the routing
 # compile (patch_routing) and the matrix (compiler, evaluator). It is listed by hand, not linked from the libraries:
-# the list is what the proof states.
+# the list is what the proof states. The fixed backend is linked for its modules' interfaces, which the listed sources
+# import.
 if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
   add_executable(synth_link_test
     ${CMAKE_CURRENT_LIST_DIR}/synth_link_main.cpp
@@ -54,7 +55,7 @@ if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
     ${DELUGE_REPO_ROOT}/src/deluge/util/lookuptables/lookuptables.cpp
     ${DELUGE_REPO_ROOT}/src/synth/modulation/patch_routing.cpp
   )
-  target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_vector deluge_dsp_drivers)
+  target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed)
   deluge_test_neon(synth_link_test)
   target_include_directories(synth_link_test PRIVATE
     ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)

@@ -18,10 +18,10 @@
 #pragma once
 
 #include "dsp/fixed/interpolation/table_interpolation.h"
-#include "dsp/fixed/tables/cent_adjust.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.tables;
 
 /// @file
 /// @brief A small pitch offset applied to a phase increment.

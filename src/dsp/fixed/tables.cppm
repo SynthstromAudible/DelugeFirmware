@@ -14,14 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "base/small_tables.h"
 
 /// @file
-/// @brief One turn of sine, the table the control-rate sine, the real DFT and the sine band read: base's, by its DSP
-/// name.
+/// @brief deluge.dsp.fixed.tables: the small lookup tables the fixed kernels share: sine, decay, release rates and cent
+/// adjustment.
+export module deluge.dsp.fixed.tables;
 
-namespace deluge::dsp::fixed::tables {
-using deluge::base::kSineSmall;
-} // namespace deluge::dsp::fixed::tables
+export import :cent_adjust;
+export import :decay_small;
+export import :expo_decay_curve;
+export import :release_rate;
+export import :sine_small;

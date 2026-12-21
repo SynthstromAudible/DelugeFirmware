@@ -127,13 +127,16 @@ endforeach()
 #
 # <library>_<suffix>: <library> built again from its own sources, with its own properties and usage requirements, plus
 # OPTIONS. A spec driver that holds code to other compile flags links the variant, so the library code it reaches is
-# built under those flags too.
+# built under those flags too. A module library's interfaces are its own alone: the variant links the library for them.
 function(deluge_test_library_variant library suffix)
   cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "OPTIONS")
   set(variant ${library}_${suffix})
   get_target_property(sources ${library} SOURCES)
   get_target_property(source_dir ${library} SOURCE_DIR)
   list(TRANSFORM sources PREPEND ${source_dir}/ REGEX "^[^/$]")
+  # A module has one home: the variant compiles the library's other sources (its implementation units among them)
+  # under its options, and takes the interfaces from the library itself.
+  list(FILTER sources EXCLUDE REGEX "\\.cppm$")
   add_library(${variant} STATIC EXCLUDE_FROM_ALL ${sources})
   foreach(property COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES INCLUDE_DIRECTORIES LINK_LIBRARIES
                    INTERFACE_COMPILE_DEFINITIONS INTERFACE_COMPILE_OPTIONS INTERFACE_INCLUDE_DIRECTORIES
@@ -144,6 +147,10 @@ function(deluge_test_library_variant library suffix)
       set_property(TARGET ${variant} PROPERTY ${property} ${value})
     endif()
   endforeach()
+  get_target_property(module_sets ${library} CXX_MODULE_SETS)
+  if(module_sets)
+    target_link_libraries(${variant} PUBLIC ${library})
+  endif()
   target_compile_options(${variant} PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:${arg_OPTIONS}>")
 endfunction()
 

@@ -31,13 +31,13 @@
  * SOFTWARE.
  */
 
-#pragma once
+/// @file
+/// @brief MI's FM drum envelope curve, the level after each 256th of the decay.
+export module deluge.dsp.fixed.tables:expo_decay_curve;
 
 import std.compat;
 
-/// @file
-/// @brief MI's FM drum envelope curve, the level after each 256th of the decay.
-namespace deluge::dsp::fixed::tables {
+export namespace deluge::dsp::fixed::tables {
 
 /// @brief 65535 − MI's lut_env_expo: entry i is the level after i/256 of the decay, UQ16 (65535 is 1.0), 257
 /// entries with the endpoint. MI generated it (resources/lookup_tables.py) as

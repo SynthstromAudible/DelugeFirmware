@@ -14,14 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
 
 /// @file
 /// @brief The two decay curves the envelope and the table interpolator read.
+export module deluge.dsp.fixed.tables:decay_small;
 
-namespace deluge::dsp::fixed::tables {
+import std.compat;
+
+export namespace deluge::dsp::fixed::tables {
 
 /// @brief The steeper decay curve (8): entry i is the level after i/256 of the decay, UQ16 (65535 is 1.0), 257 entries
 /// with the endpoint. 16-byte aligned.
