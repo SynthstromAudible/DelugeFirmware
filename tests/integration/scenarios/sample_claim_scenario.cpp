@@ -49,6 +49,7 @@
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
 #include "gui/ui/browser_host.h"
+#include "gui/ui/sample_visit.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_host_ui.h"
@@ -1617,6 +1618,58 @@ void prepareLeg() {
 	}
 }
 
+/// The kit's drums and its clip's rows before the slice legs' visit opened, and the older step it opens after.
+int32_t g_sliceDrumsBefore = 0;
+int32_t g_sliceRowsBefore = 0;
+uint32_t g_sliceOlderStep = 0;
+
+/// @return How many drums the kit clip's kit holds.
+int32_t kitDrumCount() {
+	int32_t n = 0;
+	for (const Drum* drum : static_cast<Kit*>(g_kitClip->output)->drums()) {
+		n += drum != nullptr ? 1 : 0;
+	}
+	return n;
+}
+
+/// An older step, and the sample browser's visit the slicer opens over (SLICE): what the slicer lands is the visit's.
+void openSliceVisit() {
+	g_sliceDrumsBefore = kitDrumCount();
+	g_sliceRowsBefore = static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(g_kitClip)->noteRows));
+	Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+	g_sliceOlderStep = older != nullptr ? older->serial : 0;
+	actionLogger.closeAction(ActionType::MISC);
+	(void)deluge::gui::ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
+}
+
+/// The landed region slice is the browser's one step after the older one, which stays; one undo gives the kit its
+/// drums and rows as they were.
+void checkSliceStep() {
+	(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::Chosen);
+	const auto [steps, olderKept] = stepsSince(g_sliceOlderStep);
+	(void)actionLogger.revert(BEFORE, false, false);
+	const bool undone =
+	    kitDrumCount() == g_sliceDrumsBefore
+	    && static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(g_kitClip)->noteRows)) == g_sliceRowsBefore;
+	const bool older =
+	    actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->serial == g_sliceOlderStep;
+	printf("SC-SLICE steps=%d undone=%d older=%d olderKept=%d\n", steps, undone ? 1 : 0, older ? 1 : 0,
+	       olderKept ? 1 : 0);
+	if (g_sliceOlderStep == 0 || steps != 1 || !olderKept || !undone || !older) {
+		g_report.fail("SLICE the landed slice was not one step after the older one, whose undo gives the kit back");
+	}
+}
+
+/// The slicer backed out of: the browser's visit, left, leaves no step.
+void checkSliceBack() {
+	(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::Left);
+	const auto [steps, olderKept] = stepsSince(g_sliceOlderStep);
+	printf("SC-SLICE-BACK zone=%d steps=%d olderKept=%d\n", g_shellBackKept ? 1 : 0, steps, olderKept ? 1 : 0);
+	if (g_sliceOlderStep == 0 || steps != 0 || !olderKept) {
+		g_report.fail("SLICE-BACK backing out of the slicer left a step, or lost the older one");
+	}
+}
+
 bool openLeg() {
 	switch (g_leg) {
 	case Leg::Synth: {
@@ -1674,6 +1727,9 @@ bool openLeg() {
 			return setupFailed(legName(g_leg), "the kit clip has no sound drum");
 		}
 		frontClip(legName(g_leg), g_kitClip, &instrumentClipRootView(), drum);
+		if (g_leg == Leg::ShellSlice || g_leg == Leg::ShellSliceBack) {
+			openSliceVisit();
+		}
 		return true;
 	}
 	case Leg::RandomizeOne:
@@ -2826,6 +2882,7 @@ void checkLeg() {
 			g_report.fail("SHELL-SLICE a next-song held back for the slice did not wait for it to land, then go");
 		}
 		playbackHandler.nextSongPending_ = false;
+		checkSliceStep();
 		break;
 	case Leg::ShellSliceManual:
 		checkManualSlice("SHELL-SLICE-MANUAL");
@@ -2844,6 +2901,7 @@ void checkLeg() {
 		if (!g_shellBackNoContextRefused) {
 			g_report.fail("SHELL-SLICE-BACK a slice commit with no menu context was not refused");
 		}
+		checkSliceBack();
 		break;
 	case Leg::ShellSliceFail: {
 		deluge_audio_load_set_latency_ms(0);

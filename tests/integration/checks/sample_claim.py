@@ -66,6 +66,10 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
                points as they were at Select, each drum bound to the sliced sample with a NoteRow; the region slice's
                first drum, which held a file's loop points, plays slice 1 with none (main #5401); the wavetable leg
                slices a first drum whose oscillator 1 is a wavetable.
+    SC-SLICE   the region slice in the sample browser's visit, over an older step: one step after it, which stays,
+               and whose undo gives the kit its drums and rows as they were.
+    SC-SLICE-BACK
+               the slicer backed out of in the browser's visit: the first drum kept, and no step left.
     RD-ONE     the Drum Randomizer on one selected drum: it must end on a file from the folder its sample sat in,
                named after that file, with every other row untouched.
     RD-ALL     the same gesture with affect-entire held: every unmuted row that has notes must end on a file from
