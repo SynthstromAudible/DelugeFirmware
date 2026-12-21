@@ -406,8 +406,12 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	int32_t newPos = 0;
 
 	RootUI* rootUI = getRootUI();
-	// The arranger as the root, whichever view hosts it.
-	const bool arrangerRoot = arrangerIs(rootUI);
+	// The arrangement's timeline on the screen: the arranger, its automation view, or the performance view entered from
+	// it. A start from the screen reads its scroll.
+	const bool isArrangerView =
+	    arrangerIs(rootUI)
+	    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
+	    || (automation_is(rootUI) && automation_on_arranger_view());
 
 	// here we will figure out if we should start playback from the current screen or arrangement pad pressed
 	bool startFromCurrentScreen = false;
@@ -415,11 +419,6 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 
 	// if we're restarting playback from beginning, do that
 	if (!restartingPlaybackAtBeginning) {
-		bool isArrangerView =
-		    arrangerRoot
-		    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
-		    || (automation_is(rootUI) && automation_on_arranger_view());
-
 		// second priority - if we're holding pad in arranger, play from that pad
 		isArrangementPadPressed = isArrangerView && arrangerHoldingInstance();
 
@@ -457,14 +456,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 		}
 	}
 
-	int32_t navSys;
-	// we might not need this but just always grab it for simplicity
-	if (arrangerRoot) {
-		navSys = NAVIGATION_ARRANGEMENT;
-	}
-	else {
-		navSys = NAVIGATION_CLIP;
-	}
+	const int32_t navSys = isArrangerView ? NAVIGATION_ARRANGEMENT : NAVIGATION_CLIP;
 
 	// playback restart command - restart should always restart, regardless of what else you're doing. playback
 	// restart command follows play button logic
