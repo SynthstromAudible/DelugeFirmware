@@ -76,7 +76,6 @@ src/deluge/model/clip/audio_clip.cpp	note-row-stacks	2
 src/deluge/model/clip/audio_clip.cpp	notices-outside-ui	1
 src/deluge/model/clip/audio_clip.h	interaction-model-stacks	21
 src/deluge/model/clip/clip.cpp	interaction-model-stacks	36
-src/deluge/model/clip/clip.cpp	model-calls-ui	1
 src/deluge/model/clip/clip.cpp	notices-outside-ui	1
 src/deluge/model/clip/clip.h	interaction-model-stacks	34
 src/deluge/model/clip/clip_reconciler.cpp	interaction-model-stacks	11
@@ -218,7 +217,6 @@ src/deluge/model/song/clip_iterators.cpp	clip-list-writes	1
 src/deluge/model/song/song.cpp	clip-list-writes	8
 src/deluge/model/song/song.cpp	interaction-cable-set-writes	2
 src/deluge/model/song/song.cpp	interaction-model-stacks	99
-src/deluge/model/song/song.cpp	model-calls-ui	2
 src/deluge/model/song/song.cpp	notices-outside-ui	23
 src/deluge/model/song/song.h	clip-list-writes	1
 src/deluge/model/song/song.h	interaction-model-stacks	9

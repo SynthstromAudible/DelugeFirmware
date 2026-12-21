@@ -26,12 +26,10 @@
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
-#include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "instruments/classic/deluge_synth.h"
 #include "io/debug/log.h"
@@ -154,6 +152,7 @@
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
+#include "storage/save/view_record.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
@@ -1238,18 +1237,19 @@ void Song::writeToFile(Serializer& writer) {
 	writer.writeTagNameAndSeperator("preview");
 	writer.write("\"");
 
+	deluge::storage::save::SavedView view = deluge::storage::save::saved_view();
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 			for (int32_t colour = 0; colour < 3; colour++) {
 				char buffer[3];
-				byteToHex(PadLEDs::imageStore[y][x][colour], buffer);
+				byteToHex(view.preview[y][x][colour], buffer);
 				writer.write(buffer);
 			}
 		}
 	}
 	writer.write("\"");
 
-	if (arrangerIs(getRootUI())) {
+	if (view.in_arrangement_view) {
 		writer.writeAttribute("inArrangementView", 1);
 		goto weAreInArrangementEditorOrInClipInstance;
 	}

@@ -23,7 +23,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_follow.h"
 #include "memory/heaps.h"
@@ -61,6 +60,7 @@
 #include "project/mapping_table.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "storage/save/view_record.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "util/functions.h"
@@ -771,9 +771,9 @@ void Clip::writeDataToFile(Serializer& writer, Song* song) {
 	// writer.writeTag("activeModFunction", modKnobMode);
 
 	if (getCurrentClip() == this) {
-		// With no UI (a save made off the device, e.g. the upgrader's), the view the song was loaded in
-		RootUI* root = getRootUI();
-		if (root != nullptr ? root->toClipMinder() != nullptr : song->runtimeView.inClipMinderViewOnLoad) {
+		// With no root view (a save made off the device, e.g. the upgrader's), the view the song was loaded in
+		const std::optional<bool> clip_view_root = deluge::storage::save::saved_view().clip_view_root;
+		if (clip_view_root.value_or(song->runtimeView.inClipMinderViewOnLoad)) {
 			writer.writeAttribute("beingEdited", 1);
 		}
 		else {

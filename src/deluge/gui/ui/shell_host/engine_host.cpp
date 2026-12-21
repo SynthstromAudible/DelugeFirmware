@@ -10,6 +10,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/saved_view.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/indicators.h"
@@ -566,6 +567,7 @@ void show_pattern_read(const PatternRead& read, bool preview_only) {
 void installEngineHost() {
 	base::notify::set_outcome_host(&handleOutcome);
 	::deluge::gui::ui::installUndoNavigation();
+	::deluge::gui::ui::installSavedView();
 	static ButtonSwapHost swapHost;
 	storage::load::songLoader.setLister(nextSongLister());
 	storage::load::songLoader.setSwapHost(swapHost);
