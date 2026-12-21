@@ -378,7 +378,6 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 				    project::device_path::feature(project::Feature::ALTERNATIVE_TAP_TEMPO_BEHAVIOUR));
 				if (a != nullptr) {
 					a->tap_tempo(use_normal_tap_tempo_behaviour);
-					tap_pressed_ = true;
 				}
 			}
 		}
@@ -673,9 +672,9 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);
 	// A tap blinks the LED fast until its run of taps ends, then the metronome's state shows again
 	// (`origin/main:src/deluge/playback/playback_handler.cpp`, `tapTempoButtonPress` and its switch-off).
-	const bool tapping = t != nullptr && t->tapping();
-	if (tapping) {
-		if (tap_pressed_ || !was_tapping_) {
+	const uint16_t tap_presses = t != nullptr ? t->tap_presses() : uint16_t{0};
+	if (tap_presses != 0) {
+		if (tap_presses != last_tap_presses_) {
 			frame.restart(deluge::ui::widgets::core::BlinkRate::Fast);
 		}
 		(void)frame.set(led(ButtonId::TapTempo),
@@ -684,8 +683,7 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	else {
 		(void)frame.set(led(ButtonId::TapTempo), t != nullptr && t->metronome_on() ? kOn : kOff);
 	}
-	was_tapping_ = tapping;
-	tap_pressed_ = false;
+	last_tap_presses_ = tap_presses;
 
 	// `View::setTimeBaseScaleLedState`, which is the whole of
 	// `View::setLedStates`.

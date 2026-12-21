@@ -566,10 +566,10 @@ private:
 	/// `origin/main:src/deluge/gui/views/view.cpp`).
 	bool holding_save_ = false;
 	bool holding_load_ = false;
-	/// @brief A tap was made since the last frame: TAP_TEMPO's blink starts again from lit, as each `blinkLed` does.
-	bool tap_pressed_ = false;
-	/// @brief Whether the last frame found a run of taps in progress.
-	bool was_tapping_ = false;
+	/// @brief The run's taps the last frame saw: a change is a tap since, and TAP_TEMPO's blink starts again from lit,
+	/// as
+	///        each `blinkLed` does.
+	uint16_t last_tap_presses_ = 0;
 	/// `View::timeSaveButtonPressed` -- **one** member, shared by both arms exactly as legacy shares
 	/// it: `View::buttonAction`'s LOAD arm writes the same variable on a press that its SAVE arm
 	/// does. They can never both be held, because each arm's press branch requires `UI_MODE_NONE`.

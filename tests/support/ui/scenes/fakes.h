@@ -442,7 +442,7 @@ struct FakeTransport final : Transport {
 	bool undo_ok{false};                              ///< what `undo_allowed` answers
 	bool overdubs{false};                             ///< what `overdubs_pending` answers
 	int32_t count_in{0};                              ///< what `count_in_visual` answers
-	bool tap_run{false};                              ///< what `tapping` answers
+	uint16_t taps{0};                                 ///< what `tap_presses` answers
 	bool arrangement{false};                          ///< what `arrangement_mode` answers
 	std::optional<int32_t> playback_start;            ///< what `arrangement_playback_start` answers
 	[[nodiscard]] bool playing() const override { return is_playing; }
@@ -453,7 +453,7 @@ struct FakeTransport final : Transport {
 	[[nodiscard]] bool overdubs_pending() const override { return overdubs; }
 	[[nodiscard]] int32_t count_in_visual() const override { return count_in; }
 	[[nodiscard]] bool count_in_active() const override { return count_in > 0; }
-	[[nodiscard]] bool tapping() const override { return tap_run; }
+	[[nodiscard]] uint16_t tap_presses() const override { return taps; }
 	[[nodiscard]] bool arrangement_mode() const override { return arrangement; }
 	[[nodiscard]] std::optional<int32_t> arrangement_playback_start() const override { return playback_start; }
 };

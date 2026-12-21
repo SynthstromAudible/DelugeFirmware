@@ -212,6 +212,8 @@ public:
 	/// @brief Whether a run of tempo taps is in progress: a tap was made and the run has not yet ended 1100 ms after
 	///        its last tap.
 	bool tapping() const { return tapTempoNumPresses != 0; }
+	/// @brief The taps made in the run in progress; 0 when none.
+	uint16_t tap_presses() const { return tapTempoNumPresses; }
 	/// @brief Ends the run of taps once its deadline has passed, otherwise asks for the next check. @ref slowRoutine
 	///        runs it.
 	void endTapTempoRunWhenDue();

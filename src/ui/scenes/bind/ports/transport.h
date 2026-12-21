@@ -38,8 +38,9 @@ public:
 	[[nodiscard]] virtual int32_t count_in_visual() const = 0;
 	/// @brief Whether a recording is counting in.
 	[[nodiscard]] virtual bool count_in_active() const = 0;
-	/// @brief Whether a run of tempo taps is in progress, which the TAP TEMPO LED blinks for.
-	[[nodiscard]] virtual bool tapping() const = 0;
+	/// @brief The taps made in the run in progress, whatever made them (the button or a MIDI command); 0 when no run is
+	///        in progress. The TAP TEMPO LED blinks while it is above 0 and starts its blink again whenever it changes.
+	[[nodiscard]] virtual uint16_t tap_presses() const = 0;
 	/// @brief Whether the playback mode is the arrangement's.
 	[[nodiscard]] virtual bool arrangement_mode() const = 0;
 	/// @brief Where the last playback started, while that playback is the arrangement's (also once it has stopped);
