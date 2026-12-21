@@ -243,6 +243,11 @@ public:
 	void on_resume() override;
 	/// @brief A change other than a param's write (the transport's, a clip's) draws a held press's screen afresh.
 	void on_model_changed(const base::notify::DirtySet& dirty) override;
+	/// @brief Does a held press's screen outlast @p dirty? It does when every fact in it is a write's, a redraw's or a
+	///        service's: the screen is not drawn afresh for those.
+	/// @param dirty The facts a tick took.
+	/// @return True when the held screen, its press and its rings stay as they are.
+	[[nodiscard]] static bool keeps_held_screen(const base::notify::DirtySet& dirty);
 	/// @brief RECORD's hold and the record-arming view end with the view: the root that comes next times its own.
 	void on_exit() override;
 	/// @brief The next deadline: KIT's alert blink ending, and in the arrangement context the record-arming view's

@@ -522,21 +522,29 @@ void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	        && !ports_->transport->playing())) {
 		shown_ticks_ = {};
 	}
+	if (!keeps_held_screen(dirty)) {
+		held_screen_.reset();
+		rings_by_input_ = false;
+		press_screen_.reset();
+	}
+}
+
+bool AutomationScene::keeps_held_screen(const base::notify::DirtySet& dirty) {
+	using base::notify::Dirty;
 	// `main` draws its screen afresh on most changes (`renderUIsForOled` → `displayAutomation(true)`, which a held pad
 	// passes), but a param's write alone only through the gated `displayAutomation`: a held press's screen stays as it
-	// was through a write, through the redraws a write asks for, and through the knobs' notice of it.
-	constexpr std::array kWriteOnly{Dirty::GridMain,        Dirty::GridSidebar, Dirty::Oled,
-	                                Dirty::ParamAutomation, Dirty::ModTarget,   Dirty::PlayedAutomation,
-	                                Dirty::TickSquares};
+	// was through a write, through the redraws a write asks for, through the knobs' notice of it, and through the
+	// play cursor's start of an arrangement clip instance (which `main` answers only for the arranger's held row).
+	constexpr std::array kWriteOnly{Dirty::GridMain,        Dirty::GridSidebar,      Dirty::Oled,
+	                                Dirty::ParamAutomation, Dirty::ModTarget,        Dirty::PlayedAutomation,
+	                                Dirty::TickSquares,     Dirty::ActiveClipChanged};
 	for (uint8_t i = 0; i < std::to_underlying(Dirty::Count); ++i) {
 		const auto fact = static_cast<Dirty>(i);
 		if (dirty.has(fact) && std::ranges::find(kWriteOnly, fact) == kWriteOnly.end()) {
-			held_screen_.reset();
-			rings_by_input_ = false;
-			press_screen_.reset();
-			return;
+			return false;
 		}
 	}
+	return true;
 }
 
 void AutomationScene::on_resume() {

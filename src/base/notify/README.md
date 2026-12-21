@@ -76,7 +76,7 @@ pass. Besides draining `DirtySet` and `NoticeQueue`, every pass it also:
 - for `Dirty::CurrentClip` (a kit swap, or its undo, handed the current clip to another), opens the clip view, the
   automation view or the keyboard open on the clip it left on the current clip, and redraws it whole;
 - points the knobs at the arranger's held track again (`arrangerRefreshHeldRowModTarget()`) when
-  `Dirty::OutputChanged` is set and the arranger is the root UI;
+  `Dirty::OutputChanged` or `Dirty::ActiveClipChanged` is set and the arranger is the root UI;
 - for `Dirty::ClipContent`, folds the fact into both main and sidebar rows (the audio clip view's scene takes the fact
   itself through the shell's own consumer, scroll-back included).
 

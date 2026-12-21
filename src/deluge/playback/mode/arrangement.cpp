@@ -280,7 +280,8 @@ notRecording:
 							anyChangeToSessionClipsPlaying = true;
 						}
 
-						deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
+						// The knobs on a held arranger track follow the clip that is now active on it.
+						deluge::base::notify::raise(deluge::base::notify::Dirty::ActiveClipChanged);
 
 						// Make sure we come back here when the clipInstance ends
 						playbackHandler.swungTicksTilNextEvent =

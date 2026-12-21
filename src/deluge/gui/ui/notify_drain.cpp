@@ -78,9 +78,9 @@ void drain_notifications() {
 		const LegacyRedraw r = legacy_redraw_for(d);
 		RootUI* root = getRootUI();
 
-		// The held track's row may now play another clip: the knobs follow it. Dirty::OutputChanged carries no
-		// output identity, so the held row's own track is read again.
-		if (d.has(Dirty::OutputChanged) && arrangerIs(root)) {
+		// The held track's row may now play another clip: the knobs follow it. Neither fact carries an output
+		// identity, so the held row's own track is read again.
+		if ((d.has(Dirty::OutputChanged) || d.has(Dirty::ActiveClipChanged)) && arrangerIs(root)) {
 			arrangerRefreshHeldRowModTarget();
 		}
 
