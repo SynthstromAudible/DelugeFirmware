@@ -272,11 +272,11 @@ void PlaybackHandler::slowRoutine() {
 	}
 }
 
-void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
+void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency, bool allowCountIn) {
 
 	// If not currently playing
 	if (!playbackState) {
-		setupPlaybackUsingInternalClock(buttonPressLatency);
+		setupPlaybackUsingInternalClock(buttonPressLatency, allowCountIn);
 		D_PRINTLN("Play");
 	}
 

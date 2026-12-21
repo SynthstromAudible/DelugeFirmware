@@ -342,7 +342,8 @@ void StemExport::abortStemExportProcess(deluge::l10n::String reason) {
 void StemExport::startOutputRecordingUntilLoopEndAndSilence() {
 	timePlaybackStopped = 0xFFFFFFFF;
 	timeThereWasLastSomeActivity = 0xFFFFFFFF;
-	playbackHandler.playButtonPressed(kInternalButtonPressLatency);
+	// RECORD is armed, but the export's start counts in nothing.
+	playbackHandler.playButtonPressed(kInternalButtonPressLatency, false);
 	if (playbackHandler.isEitherClockActive()) {
 		// default - record the MIX (before SongFX)
 		AudioInputChannel channel = AudioInputChannel::MIX;

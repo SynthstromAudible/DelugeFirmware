@@ -72,7 +72,9 @@ public:
 	void midiRoutine();
 	void routine();
 
-	void playButtonPressed(int32_t buttonPressLatency);
+	/// @brief PLAY: start, or stop, or restart.
+	/// @param allowCountIn Whether a start may count in; a stem export's own start does not.
+	void playButtonPressed(int32_t buttonPressLatency, bool allowCountIn = true);
 	/// @brief Arm or disarm recording. Whether the UI allows it now is the caller's to ask.
 	void recordButtonPressed();
 	void setupPlaybackUsingInternalClock(int32_t buttonPressLatencyForTempolessRecord = 0, bool allowCountIn = true,
