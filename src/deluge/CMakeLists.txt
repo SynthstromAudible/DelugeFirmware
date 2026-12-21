@@ -163,6 +163,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_ui_shell # surfaces, scene stack, input lowering, services, tick, flush
     deluge_base_notify # the model->UI notification channel
     deluge_base_log # log sites (deluge.base.log)
+    deluge_base_profile # spans, counters and stats (deluge.base.profile)
 )
 # The UI layers above the app that its entry points and legacy views call into: linked, not compiled against (their
 # headers come through SHARED_INCLUDE), so the app's own compiles take nothing from them. The link closure
@@ -239,6 +240,9 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FFT_INVERSE=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "mod_matrix")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_MOD_MATRIX=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "profile")
+        # No cases: what a log frame, a span and a stat add cost (app_bench.cpp). Build at DELUGE_LOG_FLOOR=trace.
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_PROFILE=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "va_shapes")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_VA_SHAPES=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "pitch_shift")

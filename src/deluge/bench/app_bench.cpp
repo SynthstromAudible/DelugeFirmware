@@ -21,10 +21,16 @@
 #if defined(DELUGE_DSP_BENCH_FLOAT_WAVETABLE)
 #include "dsp/float/wavetable/table.h"
 #endif
+#if defined(DELUGE_DSP_BENCH_PROFILE)
+#include "libdeluge/trace.h"
+#endif
 
 import std.compat;
 import deluge.base.log;
 import deluge.base.site;
+#if defined(DELUGE_DSP_BENCH_PROFILE)
+import deluge.base.profile;
+#endif
 
 namespace {
 
@@ -76,6 +82,47 @@ void log_dbgauthstatus() {
 	bench_log::info("BENCH-STEP reading debug authentication"_f);
 	info("dbgauthstatus", deluge::bench::read_dbgauthstatus());
 }
+
+#if defined(DELUGE_DSP_BENCH_PROFILE)
+/// @brief What the event stream's calls cost a caller: each timed over kCalls calls, less an empty loop of as many,
+///        reported as BENCH-INFO cycles for all kCalls. A span is its begin and its end. The audio channel is at trace
+///        for the written paths and at info for the gated ones. The stat is reported at the end, so its count shows
+///        the adds landed.
+void time_emits(deluge::bench::PmuA9& pmu) {
+	static_assert(deluge::profile::kCompiled, "build the profile bench at DELUGE_LOG_FLOOR=trace");
+	constexpr uint32_t kCalls = 200;
+	using audio_log = deluge::log::Channel<"audio">;
+	const auto timed = [&](std::string_view key, auto&& call) {
+		const deluge::bench::Sample before = pmu.read();
+		for (uint32_t i = 0; i < kCalls; ++i) {
+			call(i);
+		}
+		const deluge::bench::Sample after = pmu.read();
+		info(key, after.cycles - before.cycles);
+	};
+	pmu.start();
+	timed("emit_empty_x200_cycles", [](uint32_t i) { asm volatile("" ::"r"(i)); });
+	timed("trace_now_x200_cycles", [](uint32_t /*i*/) {
+		const uint64_t now = deluge_trace_now();
+		asm volatile("" ::"r"(static_cast<uint32_t>(now)));
+	});
+	const uint8_t was = audio_log::level().load();
+	// Gated: a log line below the runtime level, and a span below trace.
+	audio_log::level().store(std::to_underlying(deluge::log::Level::Info));
+	timed("emit_log_gated_x200_cycles", [](uint32_t i) { audio_log::debug("bench gated {n}"_f, i); });
+	timed("emit_span_gated_x200_cycles",
+	      [](uint32_t /*i*/) { const auto span = deluge::profile::audio::span("bench gated"_f); });
+	// Written.
+	audio_log::level().store(std::to_underlying(deluge::log::Level::Trace));
+	timed("emit_log_x200_cycles", [](uint32_t i) { audio_log::debug("bench log {n}"_f, i); });
+	timed("emit_span_x200_cycles",
+	      [](uint32_t /*i*/) { const auto span = deluge::profile::audio::span("bench span"_f); });
+	timed("emit_counter_x200_cycles", [](uint32_t i) { deluge::profile::audio::count("bench counter"_f, i); });
+	timed("stat_add_x200_cycles", [](uint32_t i) { deluge::profile::add<"audio", "bench stat">(i); });
+	deluge_stats_report_now();
+	audio_log::level().store(was);
+}
+#endif
 
 } // namespace
 
@@ -142,8 +189,13 @@ extern "C" bool deluge_app_bench(void) noexcept {
 		timed("wavetable_inverse_2048_x256_cycles", [] { deluge::bench::float_wavetable_transforms(true, 256); });
 	}
 #endif
+#if defined(DELUGE_DSP_BENCH_PROFILE)
+	time_emits(pmu);
+	const std::size_t results = 0;
+#else
 	const std::size_t results = deluge::bench::run(deluge::bench::cases(deluge::bench::kBenchCaseList),
 	                                               {.block_sizes = deluge::bench::kBlockSizes}, pmu, report);
+#endif
 	bench_log::info("BENCH-DONE cases={cases}"_f, static_cast<uint32_t>(results));
 	if (!were_masked) {
 		asm volatile("cpsie i" ::: "memory");
