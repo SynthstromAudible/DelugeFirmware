@@ -852,6 +852,31 @@ class ModuleBuild(unittest.TestCase):
             calls.index(interfaces), calls.index(build_ + ["--target", "m"])
         )
 
+    def test_the_interfaces_are_compiled_when_the_checked_maps_import_nothing(self):
+        # A file that borrows an entry whose own source imports nothing may still import any module of its
+        # configuration.
+        with tempfile.TemporaryDirectory() as build:
+            self.tree(build)
+            x = self.entry(
+                build, "/r/src/lib/x.cpp", "lib/CMakeFiles/lib.dir/Debug/x.cpp.o"
+            )
+            calls = []
+
+            def run(command, **kwargs):
+                calls.append(command)
+                out = ""
+                if command[-1].endswith(".modmap"):
+                    path = Path(build) / command[-1]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text("")
+                if command[-3:] == ["-t", "targets", "all"]:
+                    out = "m/CMakeFiles/m.dir/Debug/m.cppm.o: CXX_COMPILER\n"
+                return subprocess.CompletedProcess(command, 0, out, "")
+
+            self.assertIsNone(ts.build_modules([x], run))
+        build_ = ["/tools/cmake", "--build", build, "--config", "Debug"]
+        self.assertIn(build_ + ["--", "m/CMakeFiles/m.dir/Debug/m.cppm.o"], calls)
+
     def test_what_is_built_is_not_built_again(self):
         with tempfile.TemporaryDirectory() as build:
             self.tree(build)
@@ -869,8 +894,9 @@ class ModuleBuild(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, "", "")
 
             ts.build_modules([x], run)
+            first = len(calls)
             ts.build_modules([x], run)
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), first)
 
     def test_a_single_configuration_tree_is_built_without_a_configuration(self):
         with tempfile.TemporaryDirectory() as build:
@@ -892,7 +918,8 @@ class ModuleBuild(unittest.TestCase):
                     build,
                     "--",
                     "lib/CMakeFiles/lib.dir/x.cpp.o.modmap",
-                ]
+                ],
+                ["/tools/cmake", "--build", build, "--", "-t", "targets", "all"],
             ],
         )
 
