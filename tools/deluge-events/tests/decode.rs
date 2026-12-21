@@ -403,3 +403,29 @@ fn a_stream_that_carries_its_records_decodes_without_an_elf() {
     assert_eq!(out, "0.000002 INFO  [audio] n=9\n", "stderr: {err}");
     assert_eq!(err, "");
 }
+
+#[test]
+fn perfetto_writes_a_spans_slice_on_its_contexts_track() {
+    let mut s = self_describing_stream();
+    // Record 0x40, a span on "audio" named "block"; its begin then its end, in the audio context (2).
+    let mut record = vec![6, 0, 0x40, 3, 0, 0, 5];
+    record.extend_from_slice(b"audio");
+    record.extend_from_slice(&5u16.to_le_bytes());
+    record.extend_from_slice(b"block");
+    s.push(record.len() as u8);
+    s.extend_from_slice(&record);
+    s.extend_from_slice(&[3, 0x40, 10, 2, 3, 0x40, 10, 0x82]);
+    let dir = std::env::temp_dir().join(format!("deluge-events-perfetto-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("trace.pftrace");
+    let args = Args {
+        perfetto: Some(path.clone()),
+        ..Args::default()
+    };
+    let (out, _) = decoded_from(&args, &s[..]);
+    assert_eq!(out, "0.000002 INFO  [audio] n=9\n");
+    let trace = std::fs::read(&path).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let has = |needle: &[u8]| trace.windows(needle.len()).any(|w| w == needle);
+    assert!(has(b"audio") && has(b"block") && has(b"n=9"), "{trace:?}");
+}

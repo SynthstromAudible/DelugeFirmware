@@ -2,6 +2,7 @@
 
 pub mod elf;
 pub mod output;
+pub mod perfetto;
 pub mod symbolize;
 
 use std::io::{Read, Write};
@@ -36,6 +37,10 @@ pub struct Args {
     /// and exit: the site id a halt screen shows, in hex (`0x` optional).
     #[arg(long)]
     pub site: Option<String>,
+    /// Also write a Perfetto trace of the capture to PATH: spans as slices on their context's track, counters and
+    /// stats (mean and max) as counter tracks, log lines as instants on a `log` track.
+    #[arg(long, value_name = "PATH")]
+    pub perfetto: Option<PathBuf>,
     /// The capture to read; standard input when absent or `-`.
     pub input: Option<PathBuf>,
 }
@@ -87,7 +92,7 @@ pub fn channels(ctx: &Context) -> Vec<(u32, String)> {
     let mut names: std::collections::BTreeSet<String> = ctx
         .sites
         .values()
-        .filter(|s| s.kind == deluge_base_events::KIND_LOG)
+        .filter(|s| s.kind != deluge_base_events::KIND_CONTRACT)
         .map(|s| s.site().channel.to_string())
         .collect();
     names.insert("rust".into());
@@ -125,11 +130,7 @@ fn parse_id(text: &str) -> Option<u64> {
 /// Site @p id's record as one line: `<id> <kind> <channel> <level> <file>:<line> <format>`.
 fn site_line(ctx: &Context, id: u64) -> Option<String> {
     let s = ctx.sites.get(&id)?;
-    let kind = if s.kind == deluge_base_events::KIND_CONTRACT {
-        "contract"
-    } else {
-        "log"
-    };
+    let kind = output::kind_name(s.kind);
     let level = deluge_base_events::LEVEL_NAMES
         .get(usize::from(s.level))
         .copied()
@@ -196,6 +197,7 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
     // The build id the stream last named: a heartbeat naming another means another image is running.
     let mut stream_id: Option<Vec<u8>> = None;
     let no_elf = Context::default();
+    let mut trace = args.perfetto.as_ref().map(|_| perfetto::Writer::new());
     let mut buf = [0u8; 4096];
     loop {
         let n = match input.read(&mut buf) {
@@ -263,6 +265,9 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
             }
             let c = ctx.as_ref().unwrap_or(&no_elf);
             for e in waiting.drain(..).chain(std::iter::once(event)) {
+                if let Some(t) = &mut trace {
+                    trace_event(t, c, &decoder, &e);
+                }
                 if let Err(e) = print(args, c, &decoder, &e, &mut out, &mut err) {
                     // A reader that has gone (a closed pipe) ends the run.
                     return if e.kind() == std::io::ErrorKind::BrokenPipe {
@@ -279,11 +284,73 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
     }
     // A stream that ended before naming its ELF still prints what it had, without records.
     for e in waiting {
+        if let Some(t) = &mut trace {
+            trace_event(t, &no_elf, &decoder, &e);
+        }
         if print(args, &no_elf, &decoder, &e, &mut out, &mut err).is_err() {
             break;
         }
     }
+    if let (Some(t), Some(path)) = (trace, &args.perfetto)
+        && let Err(e) = std::fs::write(path, t.finish())
+    {
+        let _ = writeln!(err, "deluge-events: {}: {e}", path.display());
+        return 1;
+    }
     0
+}
+
+/// Adds @p e to the Perfetto trace @p t: a span's frame as a slice's begin or end, a counter's or stat's as samples,
+/// a log line, text line, Rust log or panic as an instant.
+fn trace_event(t: &mut perfetto::Writer, c: &Context, decoder: &Decoder, e: &Event) {
+    use deluge_base_events::render::{span_parts, stat_parts};
+    use deluge_base_events::{KIND_COUNTER, KIND_SPAN, KIND_STAT, Value, decode_args, render_text};
+    let ns = |ticks: u64| {
+        (u128::from(ticks) * 1_000_000_000 / u128::from(decoder.tick_hz.max(1))) as u64
+    };
+    match e {
+        Event::Log { ticks, id, args } => {
+            let Some(s) = c.sites.get(id) else {
+                return;
+            };
+            let site = s.site();
+            match s.kind {
+                KIND_SPAN => match span_parts(args) {
+                    Some((_, context, true)) => t.slice_end(context, ns(*ticks)),
+                    Some((_, context, false)) => {
+                        t.slice_begin(context, ns(*ticks), &render_text(&site, args));
+                    }
+                    None => {}
+                },
+                KIND_COUNTER => {
+                    let value = match decode_args(&s.arg_types, args).as_deref() {
+                        Some([Value::U(n)]) => *n,
+                        Some([Value::I(n)]) => *n as u64,
+                        Some([Value::F(f)]) => *f as u64,
+                        Some([Value::Bool(b)]) => u64::from(*b),
+                        _ => return,
+                    };
+                    t.counter(&s.format, ns(*ticks), value);
+                }
+                KIND_STAT => {
+                    if let Some((count, _, max, sum)) = stat_parts(args) {
+                        let mean = if count == 0 {
+                            0
+                        } else {
+                            sum / u64::from(count)
+                        };
+                        t.counter(&format!("{} mean", s.format), ns(*ticks), mean);
+                        t.counter(&format!("{} max", s.format), ns(*ticks), u64::from(max));
+                    }
+                }
+                _ => t.instant(ns(*ticks), &render_text(&site, args)),
+            }
+        }
+        Event::Text { ticks, line } => t.instant(ns(*ticks), line),
+        Event::RustLog { ticks, message, .. } => t.instant(ns(*ticks), message),
+        Event::Panic { ticks, message } => t.instant(ns(*ticks), &format!("PANIC: {message}")),
+        _ => {}
+    }
 }
 
 /// Writes @p e as @p args asks: JSON, a text line, or (a drop in text mode) a note on @p err.

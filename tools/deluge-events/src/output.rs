@@ -6,7 +6,8 @@ use std::path::PathBuf;
 
 use deluge_base_events::stream::{DeviceSite, Event};
 use deluge_base_events::{
-    KIND_CONTRACT, LEVEL_NAMES, event_name, json_string, render_json, render_text,
+    KIND_CONTRACT, KIND_COUNTER, KIND_SPAN, KIND_STAT, LEVEL_NAMES, event_name, json_string,
+    render_json, render_text,
 };
 
 use crate::elf::Elf;
@@ -38,6 +39,17 @@ fn level_upper(level: u8) -> String {
         .copied()
         .unwrap_or("?")
         .to_ascii_uppercase()
+}
+
+/// A site kind's name in JSON's `kind`: tools count log lines by `"log"`, so every other kind has its own.
+pub fn kind_name(kind: u8) -> &'static str {
+    match kind {
+        KIND_CONTRACT => "contract",
+        KIND_SPAN => "span",
+        KIND_COUNTER => "counter",
+        KIND_STAT => "stat",
+        _ => "log",
+    }
 }
 
 fn level_name(level: u8) -> &'static str {
@@ -113,6 +125,32 @@ impl Context {
                 ..
             } => self.backtrace_text(seconds, *scanned, *truncated, pcs),
             Event::Log { id, args, .. } => match self.sites.get(id) {
+                // A span's frames come two per slice: text shows them only with `meta`.
+                Some(s) if s.kind == KIND_SPAN => {
+                    if !meta {
+                        return None;
+                    }
+                    let end = deluge_base_events::render::span_parts(args).is_some_and(|p| p.2);
+                    if end {
+                        format!("{seconds:.6} SPAN  [{}] <", s.channel)
+                    } else {
+                        format!(
+                            "{seconds:.6} SPAN  [{}] {} >",
+                            s.channel,
+                            render_text(&s.site(), args)
+                        )
+                    }
+                }
+                Some(s) if s.kind == KIND_COUNTER || s.kind == KIND_STAT => format!(
+                    "{seconds:.6} {:<5} [{}] {}",
+                    if s.kind == KIND_COUNTER {
+                        "COUNT"
+                    } else {
+                        "STAT"
+                    },
+                    s.channel,
+                    render_text(&s.site(), args)
+                ),
                 Some(s) => {
                     let mut line = if s.kind == KIND_CONTRACT {
                         format!("{seconds:.6} CONTRACT {}", render_text(&s.site(), args))
@@ -165,11 +203,7 @@ impl Context {
         match event {
             Event::Log { id, args, .. } => match self.sites.get(id) {
                 Some(s) => {
-                    let kind = if s.kind == KIND_CONTRACT {
-                        "contract"
-                    } else {
-                        "log"
-                    };
+                    let kind = kind_name(s.kind);
                     let _ = write!(o, ",\"kind\":\"{kind}\",\"site\":{id}");
                     if let Some((file, line)) = self.locations.get(&s.at) {
                         key_str(&mut o, "file", file);
@@ -483,6 +517,70 @@ mod tests {
                 0.0
             ),
             "{\"t\":0.000000,\"kind\":\"heartbeat\",\"build_id\":\"ab\",\"tick_hz\":9,\"drops\":0}"
+        );
+    }
+
+    fn profile_context() -> Context {
+        let mut c = Context::default();
+        let site = |kind: u8, format: &str, arg_types: Vec<u8>| DeviceSite {
+            at: 0,
+            kind,
+            level: 0,
+            arg_types,
+            channel: "audio".into(),
+            format: format.into(),
+        };
+        c.sites.insert(32, site(3, "block", vec![]));
+        c.sites.insert(36, site(4, "refill queue", vec![3]));
+        c.sites
+            .insert(40, site(5, "voice render", vec![3, 3, 3, 4]));
+        c
+    }
+
+    fn log(id: u64, args: Vec<u8>) -> Event {
+        Event::Log { ticks: 0, id, args }
+    }
+
+    #[test]
+    fn a_span_is_its_own_kind_and_shows_in_text_only_with_meta() {
+        let c = profile_context();
+        let begin = log(32, vec![2]);
+        let end = log(32, vec![0x82]);
+        assert_eq!(c.text(&begin, 0.0, false), None);
+        assert_eq!(
+            c.text(&begin, 0.0, true).unwrap(),
+            "0.000000 SPAN  [audio] block >"
+        );
+        assert_eq!(c.text(&end, 0.0, true).unwrap(), "0.000000 SPAN  [audio] <");
+        let json = c.json(&begin, 0.0);
+        assert!(json.contains(r#""kind":"span""#), "{json}");
+        assert!(json.contains(r#""context":2,"end":false"#), "{json}");
+        assert!(!json.contains("display"), "{json}");
+    }
+
+    #[test]
+    fn counters_and_stats_are_their_own_kinds() {
+        let c = profile_context();
+        let counter = log(36, 7u32.to_le_bytes().to_vec());
+        assert_eq!(
+            c.text(&counter, 0.0, false).unwrap(),
+            "0.000000 COUNT [audio] refill queue 7"
+        );
+        assert!(c.json(&counter, 0.0).contains(r#""kind":"counter""#));
+        let mut p = Vec::new();
+        for v in [2u32, 10, 30] {
+            p.extend_from_slice(&v.to_le_bytes());
+        }
+        p.extend_from_slice(&40u64.to_le_bytes());
+        let stat = log(40, p);
+        assert_eq!(
+            c.text(&stat, 0.0, false).unwrap(),
+            "0.000000 STAT  [audio] voice render count=2 min=10 max=30 mean=20"
+        );
+        let json = c.json(&stat, 0.0);
+        assert!(
+            json.contains(r#""kind":"stat""#) && json.contains(r#""sum":40"#),
+            "{json}"
         );
     }
 }
