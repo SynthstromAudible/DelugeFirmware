@@ -360,6 +360,9 @@ public:
 		holding_save_ = false;
 		holding_load_ = false;
 	}
+	/// @brief End a SAVE hold without acting on it, so the button's release does nothing: a stem export started
+	///        from the hold ends it, as `origin/main:src/deluge/processing/stem_export/stem_export.cpp` ends the mode.
+	void end_save_hold() { holding_save_ = false; }
 	/// @brief Stop the flash with its phase off.
 	void flash_play_disable();
 	/// @return The phase armed clips blink at: on, they show dark.

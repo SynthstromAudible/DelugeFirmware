@@ -3,6 +3,7 @@
 ///        kit clip starts it, as `main`'s `InstrumentClipView::buttonAction` does, and BACK while an export runs offers
 ///        its cancel. The export and the views it would open are recorded, not run.
 
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_rig.h"
@@ -15,6 +16,7 @@
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/services/global_controls.h"
 
 #include "ui/shell/profile.h"
 #include <cstdint>
@@ -93,6 +95,17 @@ describe drum_stem_export("the clip view's drum stem export", $ {
 			feed(r.live, cn::Steps{}.hold(ButtonId::Save).tap(ButtonId::Record), r.at);
 			expect(r.actions.drum_stem_exports).to_equal(0);
 			expect(playbackHandler.recording).to_equal(RecordingMode::OFF, "RECORD started no recording");
+		});
+
+		it("ends the SAVE hold when it starts, so the release opens no save browser", _ {
+			using deluge::ui::scenes::services::GlobalControls;
+			ExportRig r{ne::SongKind::KIT, ic::SongKind::KIT};
+			GlobalControls& controls = deluge::gui::ui::sharedGlobalControls();
+			const uint32_t opened_before = controls.song_opens(GlobalControls::SongOpen::SaveSong);
+			feed(r.live, cn::Steps{}.hold(ButtonId::Save).tap(ButtonId::Record).wait(50).release(ButtonId::Save), r.at);
+			expect(r.actions.drum_stem_exports).to_equal(1);
+			const uint32_t opened = controls.song_opens(GlobalControls::SongOpen::SaveSong) - opened_before;
+			expect(opened).to_equal(uint32_t(0), "a short SAVE release after the export started opened no browser");
 		});
 
 		it("offers the export's cancel on BACK while one runs", _ {

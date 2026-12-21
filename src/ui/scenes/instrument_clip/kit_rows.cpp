@@ -222,6 +222,8 @@ bool InstrumentClipScene::stem_export_button(ButtonId button, bool on) {
 	}
 	else if (ports_->song_actions != nullptr) {
 		ports_->song_actions->start_drum_stem_export();
+		// The export took the SAVE hold: its release opens no save browser.
+		controls_->end_save_hold();
 	}
 	return true;
 }
