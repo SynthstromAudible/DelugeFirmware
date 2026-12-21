@@ -36,8 +36,9 @@ Check a change with `tools/compare_codegen.py` against the image before it: a DS
 
 1. The violation's event, `CONTRACT <message>`, goes into the event stream, then a `BACKTRACE` event: the call chain,
    unwound through the image's unwind tables (every function has one: the device builds with `-funwind-tables`).
-2. The halt hook fades the audio out, draws the pad report (yellow for a violation; a Rust panic and a CPU fault have
-   their own colours) and puts the halt screen on the OLED:
+2. Interrupts are masked, for good: nothing renders audio or draws behind the report. The halt hook then fades the
+   audio out, draws the pad report (yellow for a violation; a Rust panic and a CPU fault have their own colours) and
+   puts the halt screen on the OLED:
 
    ```
    Halted: site 5f0
@@ -46,7 +47,8 @@ Check a change with `tools/compare_codegen.py` against the image before it: a DS
    Note both, reboot.
    ```
 
-   The tier is the one the violation ran on (ui, storage or audio).
+   The tier is the one the violation ran on (ui, storage or audio). A Rust panic's first line reads
+   `Halted: Rust panic`: its message is in the stream, and it has no site record.
 3. The core stops. Heartbeats stop with it; a probe can still read the RTT ring.
 
 A violation raised while halting (inside the hook) halts at once, so the first report is the one that stays. A Rust
@@ -54,11 +56,12 @@ panic and a UBSan report halt through the same hook; a CPU fault fades the audio
 fault vector.
 
 **Decoding a halt from the screen.** The build id finds the ELF (`--elf-dir` or `$DELUGE_ELF_ARCHIVE`, see
-[device_benchmarking.md](device_benchmarking.md)), and the site id finds the check:
+[device_benchmarking.md](device_benchmarking.md)), and the site id, hex as the screen shows it (`0x` optional), finds
+the check:
 
 ```
-tools/deluge-events --site 0x5f0 --elf <the image's ELF>
-0x5f0 contract contract error src/deluge/io/midi/sysex.cpp:97 SYSEX-HALT requested
+tools/deluge-events --site 5f0 --elf <the image's ELF>
+0x5f0 contract contract error sysex.cpp:97 SYSEX-HALT requested
 ```
 
 With a capture, `deluge-events` prints the event and the backtrace symbolized. `device_check.py` counts a `CONTRACT`

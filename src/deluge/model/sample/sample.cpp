@@ -912,10 +912,8 @@ void Sample::percCacheClusterStolen(ComputedChunk* cluster) {
 	deluge::contract::check(cluster->cluster_index < numPercCacheClusters, "E135"_f);
 	ComputedChunk* clusterInSlot = percCacheClusters[reversed][cluster->cluster_index];
 #if ALPHA_OR_BETA_VERSION
-	// Trying to track down Steven G's E133 (Feb 2021).
 	deluge::contract::check(clusterInSlot, "i034"_f);
 #endif
-	// Trying to track down Steven G's E133 (Feb 2021).
 	deluge::contract::check(!(clusterInSlot && deluge::cluster::lease_count(clusterInSlot->resource_slot)), "i035"_f);
 
 	percCacheClusters[reversed][cluster->cluster_index] = nullptr;

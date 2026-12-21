@@ -36,7 +36,6 @@ static void init_engine() {
 	// get ourselves an aligned pointer to use placement new with
 	// todo: this should be a part of the allocator but not sure what the api should look like, easy bugfix for now
 	void* engineMem = allocMaxSpeed(sizeof(DxEngine) + alignof(DxEngine) - 1);
-	// The freeze screen lets the user resume, so leave dxEngine null for getDxEngine()'s callers to handle
 	deluge::contract::check(engineMem != nullptr, "E456"_f);
 	const auto address = reinterpret_cast<std::uintptr_t>(engineMem);
 	engineMem = reinterpret_cast<void*>((address + alignof(DxEngine) - 1) & ~(std::uintptr_t{alignof(DxEngine)} - 1));
@@ -59,7 +58,6 @@ void DxEngine::dxVoiceUnassigned(gsl::owner<DxPoolVoice*> dxVoice) {
 
 DxPatch* DxEngine::newPatch() {
 	void* memory = allocLowSpeed(sizeof(DxPatch));
-	// The freeze screen lets the user resume, so HeldDxPatch::ensure()'s callers have to handle nullptr
 	deluge::contract::check(memory != nullptr, "E457"_f);
 	return new (memory) DxPatch;
 }

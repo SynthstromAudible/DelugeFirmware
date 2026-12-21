@@ -55,7 +55,6 @@ SampleHolder::~SampleHolder() {
 	if ((Sample*)audioFile) {
 		unassignAllClusterReasons(true);
 #if ALPHA_OR_BETA_VERSION
-		// I put this here to try and catch an E004 Luc got
 		deluge::contract::check(audioFile->isProjectReferenced(), "E219"_f);
 #endif
 		audioFile->removeReason("E396");
@@ -147,7 +146,6 @@ void SampleHolder::setAudioFile(AudioFile* newSample, bool reversed, bool manual
 
 		sampleBeenSet(reversed, manuallySelected);
 
-		// Trying to narrow down E368 that Kevin F got
 		deluge::contract::check(audioFile, "i031"_f);
 
 		claimClusterReasons(reversed, clusterLoadInstruction);

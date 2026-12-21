@@ -18,8 +18,9 @@
 // Freestanding UndefinedBehaviorSanitizer runtime. Enabled by the DELUGE_UBSAN CMake option, which adds
 // -fsanitize=undefined to the deluge target. GCC then emits calls to these __ubsan_handle_* hooks at each potential UB
 // site (out-of-bounds indexing, signed overflow, bad shifts, null/misaligned derefs, ...). There is no libubsan on bare
-// metal, so we supply our own hooks; each one prints the source location UBSAN handed us and freezes. This catches the
-// undefined behaviour that frequently *causes* the heap corruption the MEM_GUARD allocator checks hunt for.
+// metal, so we supply our own hooks; each one reports the source location UBSAN handed us as a contract violation,
+// which halts. This catches the undefined behaviour that frequently *causes* the heap corruption the MEM_GUARD
+// allocator checks hunt for.
 
 #if DELUGE_UBSAN
 

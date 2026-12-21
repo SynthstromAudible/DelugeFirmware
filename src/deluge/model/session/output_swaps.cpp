@@ -189,7 +189,7 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 }
 
 #if ALPHA_OR_BETA_VERSION
-/// Freezes when a sound drum of an acquired kit has no param manager anywhere.
+/// Halts when a sound drum of an acquired kit has no param manager anywhere.
 void check_kit_params(Song& song, ::Instrument& instrument, const storage::AcquireResult& acquired) {
 	if (instrument.type != OutputType::KIT) {
 		return;

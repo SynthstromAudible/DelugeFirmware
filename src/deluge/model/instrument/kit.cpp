@@ -2044,7 +2044,6 @@ void Kit::audition_on(Song& song, InstrumentClip* clip, deluge::project::KitRowI
 		if (noteRow->isDroning(stack->getLoopLength()) && noteRow->sequenced) {
 			return;
 		}
-		// Vinz got this!
 		deluge::contract::check(
 		    !(!noteRow->paramManager.containsAnyMainParamCollections() && drum->type == DrumType::SOUND), "E313"_f);
 	}

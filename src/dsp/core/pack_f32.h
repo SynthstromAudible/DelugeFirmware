@@ -95,7 +95,7 @@ inline constexpr bool kFusedMulAdd = detail::has_fused_mul_add();
 }
 
 /// @brief @p base[@p index]: the scalar form of a pack's gather.
-/// @pre @p index is a non-negative integer held in an f32 and inside the table (asserted in debug builds up to
+/// @pre @p index is a non-negative integer held in an f32 and inside the table (audited up to
 /// non-negativity and integrality; the upper bound is the caller's).
 [[nodiscard]] [[gnu::always_inline]] inline f32 gather(const f32* base, f32 index) {
 	deluge::contract::audit(index >= 0.f && index == std::floor(index));
@@ -346,7 +346,7 @@ struct Pack<f32, N> {
 		return Pack{argon::Predicate<typename detail::ArgonU32<N>::vector_type>::FromMask(m.bits).Select(a.v, b.v)};
 	}
 	/// @brief Lane i is `base[index.get(i)]`. No float arithmetic: N scalar loads.
-	/// @pre Every index is a non-negative integer held in f32 and inside the table (asserted in debug builds up to
+	/// @pre Every index is a non-negative integer held in f32 and inside the table (audited up to
 	/// non-negativity and integrality; the upper bound is the caller's).
 	[[nodiscard]] [[gnu::always_inline]] friend Pack gather(const f32* base, Pack index) {
 		// The indices converted as one vector (vcvt) and read out as integers (vmov r, d[x]): converted lane by lane,

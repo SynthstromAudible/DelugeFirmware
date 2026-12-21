@@ -216,7 +216,6 @@ LateStartAttemptStatus VoiceSample::attemptLateSampleStart(SamplePlaybackGuide* 
 	// insanely high rawSamplesSinceStart being supplied due to some other bug.
 	// This was a problem around V3.1.0 release, so currently keeping this check
 	// even outside of ALPHA_OR_BETA_VERSION.
-	// Sven got! 4.0.0-beta4.
 	deluge::contract::check(startAtClusterIndex < sample->getFirstClusterIndexWithNoAudioData(), "E366"_f);
 
 	int32_t finalClusterIndex = voiceSource->getFinalClusterIndex(sample, cache); // Think this is right...

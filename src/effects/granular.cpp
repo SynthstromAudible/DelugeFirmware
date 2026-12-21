@@ -109,7 +109,7 @@ void Granular::finish(GranularBlockChange& change) {
 
 void Granular::render(std::span<dsp::StereoSample> block, const GranularInputs& in, dsp::Q<27>& post_fx_volume,
                       std::span<dsp::Q<31>> reverb_send, dsp::fixed::Cong& noise) {
-	// Checked in debug builds only: release builds define NDEBUG, so the @pre is the caller's to keep there.
+	// Checked where audits run; elsewhere the @pre is the caller's to keep.
 	deluge::contract::audit(reverb_send.size() >= block.size());
 	if (mono_ == nullptr || ring_ == nullptr) {
 		return;

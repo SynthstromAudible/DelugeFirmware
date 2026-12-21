@@ -392,7 +392,6 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		deluge::edits::settingFor(*firstDrum, "osc1/reversed", deluge::serialization::Value::make_integer(0));
 		firstDrum->sourceResources[0].invertReversed = false;
 
-		// Trying to narrow down E368 that Kevin F got
 		deluge::contract::check(firstRange->sampleHolder.audioFile, "i032"_f);
 
 		// The Edit claims the clusters of a zone it moves; a zone already in place is claimed here. Slice 1 plays its

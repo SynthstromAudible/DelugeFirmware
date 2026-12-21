@@ -180,7 +180,6 @@ bool drum_on(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, const N
 		clip->recordNoteOn(with_row, on.velocity, false, on.record_mpe ? on.mpe.data() : nullptr);
 		notify_recorded(*clip);
 	}
-	// Trying to catch an E313 that Vinz got
 	deluge::contract::check(
 	    !(row != nullptr && drum.type == DrumType::SOUND && !row->paramManager.containsAnyMainParamCollections()),
 	    "E326"_f);

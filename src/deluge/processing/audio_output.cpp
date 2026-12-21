@@ -594,7 +594,6 @@ Clip* AudioOutput::createNewClipForArrangementRecording(ModelStack* modelStack) 
 	// caller handles NULL as insufficient RAM.
 	if (error != Error::NONE || !newClip->paramManager.summaries[0].paramCollection) {
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			// Trying to diversify Leo's E410
 			deluge::contract::check(error != Error::NONE, "E422"_f);
 		}
 		newClip->~AudioClip();

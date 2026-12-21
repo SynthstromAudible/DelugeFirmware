@@ -1458,8 +1458,6 @@ int64_t PlaybackHandler::getCurrentInternalTickCount(uint32_t* timeRemainder) {
 	}
 
 #if ALPHA_OR_BETA_VERSION
-	// Trying to narrow down "nofg" error, which Ron got most recently (Nov 2021). Wait no, he didn't have
-	// playback on!
 	deluge::contract::check(internalTickCount >= 0, "E429"_f);
 #endif
 

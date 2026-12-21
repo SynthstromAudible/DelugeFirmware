@@ -153,7 +153,8 @@ Error WaveTableCycleReader::load_sample_cluster() {
 }
 
 Error WaveTableCycleReader::read_cycle(std::span<int32_t> cycle) {
-	if constexpr (deluge::contract::kAudit) { // evaluated, the read moves the code around it
+	if constexpr (deluge::contract::kAudit) { // audit evaluates its condition even when off, and this read reschedules
+	                                          // the loop
 		deluge::contract::audit(cycle.size() == static_cast<std::size_t>(format_.cycle_size));
 	}
 	const int32_t byte_depth = format_.byte_depth;

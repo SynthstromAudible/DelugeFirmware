@@ -725,7 +725,6 @@ bool FolderImport::finishMulti() {
 			for (int32_t s = 0; s < numSamplesLoaded; s++) {
 				Sample* thisSample = samples_[s];
 #if ALPHA_OR_BETA_VERSION
-				// I put this here to try and catch an E004 Luc got
 				deluge::contract::check(thisSample->isProjectReferenced(), "E215"_f);
 #endif
 				thisSample->removeReason("E393"); // Remove that temporary reason we added above
@@ -857,7 +856,6 @@ skipOctaveCorrection:
 			numWithResultingLoopEndPoints++;
 		}
 
-		// I put this here to try and catch an E004 Luc got
 		if constexpr (ALPHA_OR_BETA_VERSION) {
 			deluge::contract::check(thisSample->isProjectReferenced(), "E216"_f);
 		}
@@ -1039,7 +1037,6 @@ skipNameStuff:
 			        (thisSample->getLengthInMSec() < 2002) ? SampleRepeatMode::Once : SampleRepeatMode::Cut)));
 
 #if ALPHA_OR_BETA_VERSION
-			// I put this here to try and catch an E004 Luc got
 			deluge::contract::check(thisSample->isProjectReferenced(), "E217"_f);
 #endif
 			thisSample->removeReason("E395");
@@ -1064,7 +1061,6 @@ void FolderImport::releaseSamples() {
 	// Remove reasons from any samples we loaded in just before
 	for (Sample* thisSample : samples_) {
 #if ALPHA_OR_BETA_VERSION
-		// I put this here to try and catch an E004 Luc got
 		deluge::contract::check(thisSample->isProjectReferenced(), "E213"_f);
 #endif
 		thisSample->removeReason("E392"); // Remove that temporary reason we added

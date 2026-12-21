@@ -62,7 +62,7 @@ void SampleHolderForVoice::claimClusterReasons(bool reversed, int32_t clusterLoa
 
 	if (!audioFile) {
 		if (ALPHA_OR_BETA_VERSION) {
-			deluge::contract::fail("i030"_f); // Trying to narrow down E368 that Kevin F got
+			deluge::contract::fail("i030"_f);
 		}
 		return; // No Sample, so no Clusters to claim
 	}

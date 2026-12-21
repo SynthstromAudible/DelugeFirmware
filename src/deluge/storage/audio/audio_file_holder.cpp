@@ -83,7 +83,6 @@ void AudioFileHolder::setAudioFile(AudioFile* newAudioFile, bool reversed, bool 
 	if (audioFile) {
 		unassignAllClusterReasons();
 #if ALPHA_OR_BETA_VERSION
-		// I put this here to try and catch an E004 Luc got
 		deluge::contract::check(audioFile->isProjectReferenced(), "E220"_f);
 #endif
 		audioFile->removeReason("E391");

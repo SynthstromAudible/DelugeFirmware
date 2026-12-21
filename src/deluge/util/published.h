@@ -174,8 +174,8 @@ public:
 		// Debug-only guard: republishing the pointer that is already current would
 		// immediately retire it while [audio] may still be reading it through the
 		// prior load() -- a caller bug ("free of still-current"), not something this
-		// class can make safe. Compiled out under NDEBUG; does not affect the
-		// exchange's semantics or ordering below.
+		// class can make safe. Checked where audits run (DELUGE_CONTRACT_AUDIT); does
+		// not affect the exchange's semantics or ordering below.
 		deluge::contract::audit(next != cur_.load(std::memory_order_relaxed),
 		                        "publish() called with the already-current pointer"_f);
 		// acq_rel: acquire so this exchange is ordered after any prior publish (not

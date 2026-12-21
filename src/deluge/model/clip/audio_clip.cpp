@@ -361,7 +361,7 @@ ramError:
 	// above in all builds.
 	if (!newClip->paramManager.summaries[0].paramCollection) {
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			deluge::contract::fail("E421"_f); // Trying to diversify Leo's E410
+			deluge::contract::fail("E421"_f);
 		}
 		newClip->~AudioClip();
 		delugeDealloc(clipMemory);
@@ -570,7 +570,7 @@ void AudioClip::resumePlayback(ModelStackWithTimelineCounter* modelStack, bool m
 	int32_t sequenceSyncStartedNumTicksAgo = currentInternalTickCount - sequenceSyncStartedAtTickTrivialValue;
 	if (sequenceSyncStartedNumTicksAgo < 0) { // Shouldn't happen
 		if (ALPHA_OR_BETA_VERSION) {
-			deluge::contract::fail("nofg"_f); // Ron got, Nov 2021. Wait no, he didn't have playback on!
+			deluge::contract::fail("nofg"_f);
 		}
 		sequenceSyncStartedNumTicksAgo = 0; // The show must go on
 	}

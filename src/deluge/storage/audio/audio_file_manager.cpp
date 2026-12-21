@@ -513,7 +513,7 @@ void AudioFileManager::deleteUnusedAudioFileFromMemoryIndexUnknown(AudioFile& au
 	int32_t i = audioFiles.searchForExactObject(&audioFile);
 	if (i < 0) {
 #if ALPHA_OR_BETA_VERSION
-		deluge::contract::fail("E401"_f); // Leo got. And me! But now I've solved.
+		deluge::contract::fail("E401"_f);
 #endif
 	}
 	else {
