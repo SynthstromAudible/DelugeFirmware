@@ -175,7 +175,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 	deluge::model::initGlobalParams(&song->paramManager);
 
 	// Through the Value tree, as a song load is: parse the whole XML, then replay it.
-	std::optional<deluge::storage::Value> tree =
+	std::optional<deluge::serialization::Value> tree =
 	    parseDocument(std::string_view(reinterpret_cast<const char*>(xml), xmlLen), format);
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {

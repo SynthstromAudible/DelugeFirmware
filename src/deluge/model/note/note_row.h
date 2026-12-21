@@ -193,7 +193,7 @@ public:
 	void forgetStaleMainKeys();
 	/// @return @p note as the row's record holds a note.
 	static deluge::project::DocNote docNoteOf(Note& note);
-	Error readFromTree(Deserializer& reader, const deluge::storage::Value& node, int32_t* minY,
+	Error readFromTree(Deserializer& reader, const deluge::serialization::Value& node, int32_t* minY,
 	                   InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
 	inline int32_t getNoteCode() const { return y(); }
 	void writeToFlash();

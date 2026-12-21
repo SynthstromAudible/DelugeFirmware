@@ -43,7 +43,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
-#include "storage/parse_xml.h"
+#include "serialization/parse_xml.h"
 #include "storage/storage_manager.h"
 #include "support/param_values.h"
 #include <cstdint>
@@ -804,7 +804,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		rtBuf[rtLen] = '\0';
 
 		// Read back as the app loads cables: the Deluge instrument's decoder, then the bridge.
-		std::optional<deluge::serialization::Value> tree = deluge::storage::parse_xml(std::string_view(rtBuf, rtLen));
+		std::optional<deluge::serialization::Value> tree =
+		    deluge::serialization::parse_xml(std::string_view(rtBuf, rtLen));
 		check(tree && tree->find("song") && tree->find("song")->find("patchCables"), "patch-cable round-trip parses");
 		ParamManagerForTimeline readBack;
 		check(readBack.setupWithPatching() == Error::NONE, "pc-rt setup");

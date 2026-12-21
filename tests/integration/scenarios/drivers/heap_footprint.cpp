@@ -134,7 +134,7 @@ int heap_footprint_main(int argc, char** argv, Io io) {
 		return 2;
 	}
 	const deluge::storage::DocumentFormat format = deluge::storage::formatOfPath(path);
-	std::optional<deluge::storage::Value> tree = parseDocument(*text, format);
+	std::optional<deluge::serialization::Value> tree = parseDocument(*text, format);
 	text.reset();
 	if (!tree) {
 		std::fprintf(io.err, "heap_footprint: %s does not parse\n", path);

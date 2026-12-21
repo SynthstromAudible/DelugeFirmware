@@ -123,11 +123,11 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
+#include "serialization/parse_xml.h"
 #include "serialization/tree.h"
 #include "storage/document_format.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multisample_range.h"
-#include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "storage/value_serializer.h"
@@ -1390,7 +1390,7 @@ Song* readFixtureSong(const char* path) {
 		}
 		std::fclose(f);
 	}
-	std::optional<deluge::serialization::Value> tree = deluge::storage::parse_xml(text);
+	std::optional<deluge::serialization::Value> tree = deluge::serialization::parse_xml(text);
 	check(tree.has_value(), "read ids: the document parses");
 	if (!tree) {
 		return nullptr;

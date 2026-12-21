@@ -506,7 +506,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 
 	// Load via the record-first Value tree: parse the whole XML to a Value, then
 	// replay it to readFromFile through ValueTreeDeserializer -- bit-identical to the streaming load.
-	std::optional<deluge::storage::Value> tree =
+	std::optional<deluge::serialization::Value> tree =
 	    parseDocument(std::string_view(reinterpret_cast<const char*>(xml), static_cast<size_t>(xmlLen)), format);
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {

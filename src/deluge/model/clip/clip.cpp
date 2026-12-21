@@ -60,8 +60,8 @@
 #include "project/mapping_table.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "serialization/value.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/render_model_writes.h"
@@ -800,8 +800,8 @@ void Clip::writeMidiCommandsToFile(Serializer& writer, Song* song) {
 // Reads the pure per-type view-state from the clip's Value node: the fields below have no construction/song
 // coupling, so readClipsFromFile calls this right after construction and the subclass readFromFile loops do not
 // handle them. Base reads the fields shared by both clip types.
-void Clip::readShellFromTree(const deluge::storage::Value& clipNode) {
-	using deluge::storage::Value;
+void Clip::readShellFromTree(const deluge::serialization::Value& clipNode) {
+	using deluge::serialization::Value;
 	if (const Value* n = clipNode.find("onAutomationInstrumentClipView")) {
 		onAutomationClipView = stringToInt(n->str().c_str());
 	}

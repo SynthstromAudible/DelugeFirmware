@@ -19,10 +19,10 @@
 
 #include "base/error.h"
 #include "processing/engines/audio_engine.h"
-#include "storage/parse_json.h"
-#include "storage/parse_xml.h"
+#include "serialization/parse_json.h"
+#include "serialization/parse_xml.h"
+#include "serialization/value.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 
 import std.compat;
@@ -41,11 +41,11 @@ Error TreeDocument::open(std::span<const uint8_t> bytes, bool isJson, char const
 
 	const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
 	if (isJson) {
-		auto parsed = parse_json(text);
-		tree_ = parsed ? std::optional<Value>{std::move(*parsed)} : std::nullopt;
+		auto parsed = serialization::parse_json(text);
+		tree_ = parsed ? std::optional<serialization::Value>{std::move(*parsed)} : std::nullopt;
 	}
 	else {
-		tree_ = parse_xml(text);
+		tree_ = serialization::parse_xml(text);
 	}
 	if (!tree_) {
 		return Error::FILE_CORRUPTED;

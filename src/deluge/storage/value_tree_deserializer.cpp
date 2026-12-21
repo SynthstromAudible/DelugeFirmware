@@ -69,7 +69,7 @@ void ValueTreeDeserializer::reset() {
 	}
 }
 
-void ValueTreeDeserializer::enterChildObject(const Value& childObject) {
+void ValueTreeDeserializer::enterChildObject(const serialization::Value& childObject) {
 	// Root a fresh, self-consistent sub-cursor at childObject (mirrors reset() with childObject as the root
 	// frame): it becomes the sole frame, callerDepth starts at 0, and pending is clear. The sub-reader's
 	// readNextTagOrAttributeName() loop then reads childObject's children directly and terminates when they
@@ -204,7 +204,7 @@ bool ValueTreeDeserializer::match(char const ch) {
 			Frame& top = stack_.back();
 			const auto& items = top.node->items();
 			if (top.index < items.size()) {
-				const Value* item = &items[top.index];
+				const serialization::Value* item = &items[top.index];
 				if (wantMap ? item->is_map() : item->is_array()) {
 					++top.index;
 					stack_.push_back(Frame{item, 0});

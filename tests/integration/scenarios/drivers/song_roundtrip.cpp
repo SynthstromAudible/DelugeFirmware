@@ -97,7 +97,7 @@ long load_then_save(char* xml, size_t xmlLen, deluge::storage::DocumentFormat fo
 	// Load via the Value tree: parse the whole document to a Value, then replay it to readFromFile through
 	// ValueTreeDeserializer instead of streaming the bytes. Must be bit-identical to the streaming load (the golden
 	// baselines are stream-made).
-	std::optional<deluge::storage::Value> tree =
+	std::optional<deluge::serialization::Value> tree =
 	    parseDocument(std::string_view(reinterpret_cast<const char*>(xml), static_cast<size_t>(xmlLen)), format);
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
