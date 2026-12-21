@@ -4,13 +4,14 @@
 pub mod channels;
 pub mod drain;
 pub mod log_backend;
+pub mod stats;
 pub mod truncate;
 pub mod writer;
 
 #[cfg(all(target_os = "none", feature = "rtt"))]
 mod device;
 #[cfg(all(target_os = "none", feature = "rtt"))]
-pub use device::{drain, emit, heartbeat, init, now, ready};
+pub use device::{Masked, drain, emit, heartbeat, init, now, ready};
 
 /// Without a ring (host builds, or a device build without `rtt`), frames go nowhere.
 #[cfg(not(all(target_os = "none", feature = "rtt")))]
@@ -26,6 +27,18 @@ pub fn drain(_out: &mut [u8]) -> usize {
 #[cfg(not(all(target_os = "none", feature = "rtt")))]
 pub fn now() -> u64 {
     0
+}
+
+/// A span frame's body: @p body with the caller's context id appended (its tier, its top bit set on the end frame).
+/// None when @p body leaves no room for it.
+pub fn span_body(body: &[u8], end: bool) -> Option<([u8; writer::MAX_FRAME], usize)> {
+    let mut out = [0u8; writer::MAX_FRAME];
+    if body.len() >= out.len() {
+        return None;
+    }
+    out[..body.len()].copy_from_slice(body);
+    out[body.len()] = crate::tier::current() as u8 | if end { 0x80 } else { 0 };
+    Some((out, body.len() + 1))
 }
 
 /// Writes @p bytes as text frames: lines the decoder rebuilds and prints as they are. Text written here and by
@@ -62,6 +75,19 @@ pub fn panic(info: &core::panic::PanicInfo) {
 #[cfg(test)]
 mod tests {
     use deluge_base_events::stream::{Decoder, Event};
+
+    #[test]
+    fn a_span_body_ends_with_the_callers_tier_and_its_end_bit() {
+        let _audio = crate::tier::enter(crate::tier::Tier::Audio);
+        let (body, n) = super::span_body(&[0x40], false).unwrap();
+        assert_eq!(&body[..n], &[0x40, 2]);
+        let (body, n) = super::span_body(&[0x40], true).unwrap();
+        assert_eq!(&body[..n], &[0x40, 0x82]);
+        drop(_audio);
+        let (body, n) = super::span_body(&[0x40], false).unwrap();
+        assert_eq!(&body[..n], &[0x40, 0]);
+        assert!(super::span_body(&[0; super::writer::MAX_FRAME], false).is_none());
+    }
 
     use super::log_backend::{BODY_MAX, rust_log_body};
     use super::writer::{MESSAGE_MAX, TEXT_CHUNK, Writer, heartbeat_body, text_body};

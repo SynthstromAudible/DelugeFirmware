@@ -21,7 +21,6 @@
 // behind it.
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "processing/engines/audio_engine.h"
 #include "serialization/release_version.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
@@ -279,7 +278,6 @@ char const* XMLDeserializer::readNextTagOrAttributeName() {
 
 	if (*toReturn) {
 		tagDepthCaller++;
-		AudioEngine::logAction(toReturn);
 	}
 
 	return toReturn;
@@ -810,8 +808,6 @@ void XMLDeserializer::exitTag(char const* exitTagName, bool closeObject) {
 }
 
 Error XMLDeserializer::openXMLFile(char const* firstTagName, char const* altTagName, bool ignoreIncorrectFirmware) {
-
-	AudioEngine::logAction("openXMLFile");
 
 	reset();
 

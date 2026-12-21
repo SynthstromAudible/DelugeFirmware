@@ -293,7 +293,6 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 } // namespace
 
 void navigate_audio_outputs(int32_t offset, ::AudioClip& clip, SwapContext context, bool do_blink) {
-	AudioEngine::logAction("navigateThroughPresets");
 	if (!context.ui_idle) {
 		return;
 	}
@@ -327,7 +326,6 @@ void navigate_audio_outputs(int32_t offset, ::AudioClip& clip, SwapContext conte
 void navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, SwapContext context, bool do_blink) {
 	const project::DefaultWriteScope record_scope{project::LaneWrite::Load}; // a preset step: the records take what it
 	                                                                         // reads
-	AudioEngine::logAction("navigateThroughPresets");
 	if (!context.ui_idle) {
 		return;
 	}

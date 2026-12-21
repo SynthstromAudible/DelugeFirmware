@@ -5,7 +5,6 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "modulation/action/action_type.h"
-#include "processing/engines/audio_engine.h"
 #include "runtime/app_loop.h"
 #include "storage/load/pattern_io.h"
 #include "storage/storage_manager.h"
@@ -114,7 +113,6 @@ void PatternLoader::routine() {
 	const Active read = *active_;
 	Error error = Error::FILE_NOT_FOUND;
 	if (opened == StorageManager::StagedOpen::Opened) {
-		AudioEngine::logAction("readPatternFile");
 		error = deluge::storage::load::pattern_io().read(*activeDeserializer, read.overwriteExisting, read.noScaling,
 		                                                 read.read.preview_only, read.selectedDrumOnly);
 		if (!activeDeserializer->closeWriter()) {

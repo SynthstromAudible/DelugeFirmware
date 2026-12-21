@@ -28,6 +28,10 @@ inline constexpr std::size_t kArgsCapacity = 119;
 ///        the platform owns the event stream, it does nothing.
 void register_channel(std::string_view name, std::atomic<std::uint8_t>& level);
 
+/// @brief Register a stat with the host sink, so `deluge_stats_report_now` reports it. Where the platform owns the
+///        event stream, it does nothing: the device finds its stats in `.deluge.stats`.
+void register_stat(::DelugeStat& stat);
+
 /// @brief A named source of log lines. Name one per area, beside its code, then log through it:
 ///        `using storage = log::Channel<"storage">;` and `storage::info("loaded {count} samples"_f, n)`.
 /// @tparam Name    The channel's name, as `DELUGE_LOG` and the decoder show it.
@@ -65,8 +69,24 @@ public:
 	/// @brief The runtime level: calls below it return after one relaxed load.
 	static std::atomic<std::uint8_t>& level() { return runtime_level; }
 
+	/// @brief Whether a call at @p l gets past the runtime level. The channel is registered (and, on the device, its
+	///        record kept) by any code that asks: `deluge.base.profile` gates its spans and counters here.
+	[[gnu::always_inline]] static bool admits(Level l) {
+		static_cast<void>(kRegistered);
+#if DELUGE_SITE_DEVICE_RECORDS
+		static_cast<void>(&kChannelRecord);
+#endif
+		return std::to_underlying(l) >= runtime_level.load(std::memory_order_relaxed);
+	}
+
 private:
 	static inline std::atomic<std::uint8_t> runtime_level{std::to_underlying(Default)};
+
+public:
+	/// @brief The runtime level's address, for a record that names it at compile time (a stat's).
+	static constexpr std::atomic<std::uint8_t>* kLevel = &runtime_level;
+
+private:
 	static inline const bool kRegistered = (register_channel(Name.view(), runtime_level), true);
 #if DELUGE_SITE_DEVICE_RECORDS
 	/// @brief The channel's record in `.deluge.channels`: its name's hash and its level, which a host's level command
@@ -85,11 +105,7 @@ private:
 			              "the format's placeholders and the arguments differ in number");
 			constexpr std::size_t kArgBytes = (site::max_encoded_size<A>() + ... + 0);
 			static_assert(kArgBytes <= kArgsCapacity, "the arguments can take more than a frame's 119 bytes");
-			static_cast<void>(kRegistered);
-#if DELUGE_SITE_DEVICE_RECORDS
-			static_cast<void>(&kChannelRecord);
-#endif
-			if (std::to_underlying(L) < runtime_level.load(std::memory_order_relaxed)) {
+			if (!admits(L)) {
 				return;
 			}
 			site::Body<10 + kArgBytes> body;

@@ -425,8 +425,6 @@ Song::~Song() {
 		deleteClipObject(clip, true, InstrumentRemoval::NONE);
 	}
 
-	AudioEngine::logAction("s4");
-
 	// Free all ParamManagers which are backed up
 	deleteAllBackedUpParamManagers();
 
@@ -456,6 +454,7 @@ Song::~Song() {
 import deluge.music.key_change;
 import deluge.base.contract;
 import deluge.base.numeric.int_limits;
+import deluge.base.profile;
 
 using namespace deluge::site::literals;
 
@@ -569,7 +568,6 @@ void ClipArray::noteEdit() const {
 void Song::deleteAllOutputs(Output** prevPointer) {
 
 	while (*prevPointer) {
-		AudioEngine::logAction("s6");
 		Output* toDelete = *prevPointer;
 		{
 			AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
@@ -2199,8 +2197,6 @@ loadOutput:
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
-	int32_t count = 0;
-
 	// Match all Clips up with their Output
 	// For each Clip in session and arranger
 	std::array<ClipArray*, 2> const arrays{
@@ -2210,11 +2206,6 @@ loadOutput:
 	for (ClipArray* clipArray : arrays) {
 		for (int32_t c = 0; c < std::ssize(*clipArray); c++) {
 			Clip* thisClip = (*clipArray)[c]; // TODO: deal with other Clips too!
-
-			if (!(count & 31)) {
-				AudioEngine::logAction("aaa0");
-			}
-			count++;
 
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(thisClip);
 
@@ -2335,8 +2326,6 @@ loadOutput:
 		}
 	}
 
-	AudioEngine::logAction("matched up");
-
 	anyOutputsSoloingInArrangement = false;
 
 	model_log::debug("aaa1"_f);
@@ -2453,15 +2442,11 @@ loadOutput:
 	}
 
 	model_log::debug("aaa3"_f);
-	AudioEngine::logAction("aaa3.1");
 
 	reassessWhetherAnyClipsSoloing();
 
-	AudioEngine::logAction("aaa4.2");
-
 	setupPatchingForAllParamManagers();
 	deluge::model::settleLoadedDelays(*this);
-	AudioEngine::logAction("aaa4.3");
 
 	// The DOM is the sole owner of the song-global unpatched automation node storage (project.master_params'
 	// global-effectable block); the engine set owner-resolves to it, so every edit and undo operates on DOM-owned data
@@ -2532,9 +2517,7 @@ loadOutput:
 	int32_t playbackWillStartInArrangerAtPos =
 	    playbackHandler.playbackState ? persistentView.lastClipInstanceEnteredStartPos : -1;
 
-	AudioEngine::logAction("aaa5.1");
 	sortOutWhichClipsAreActiveWithoutSendingPGMs(modelStack, playbackWillStartInArrangerAtPos);
-	AudioEngine::logAction("aaa5.2");
 
 	// Advance the serial-id counters past every id restored from the file, so any object created
 	// after load gets a fresh, non-colliding id.
@@ -2796,7 +2779,6 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
-	AudioEngine::logAction("Start output render");
 	deluge::model::for_each_output(*this, [&](Output& output) {
 		if (!output.inValidState) {
 			return;
@@ -2809,16 +2791,12 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 			// (control requests and MIDI) must not wait that long. Offline export renders on the interaction tier,
 			// where this is what keeps the other tiers out.
 			AudioExcludedSection renderSection;
+			const auto profiled =
+			    deluge::profile::audio_detail::span("output {name}"_f, deluge::site::capped<24>(output.name));
 			output.renderOutput(modelStack, outputBuffer, reverbBuffer, reverbAmountAdjust, sideChainHitPending,
 			                    !isClipActiveNow, isClipActiveNow);
 		}
-#if DO_AUDIO_LOG
-		char buf[64];
-		snprintf(buf, sizeof(buf), "complete: %s", output.name.c_str());
-		AudioEngine::logAction(buf);
-#endif
 	});
-	AudioEngine::logAction("done rendering outputs");
 	// If recording the "MIX", this is the place where we want to grab it - before any master FX or volume applied
 	// Go through each SampleRecorder, feeding them audio
 	for (SampleRecorder* recorder = AudioEngine::firstRecorder; recorder; recorder = recorder->next) {
@@ -2831,7 +2809,6 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 			recorder->feedAudio(outputBuffer, true);
 		}
 	}
-	AudioEngine::logAction("done recorders");
 
 	// The master's inputs are read before the tick below; its chain renders in the engine, around the reverb.
 	const deluge::effects::MasterChainInputs master = deluge::model::masterChainInputs(*this, volumePostFX);
@@ -2841,7 +2818,6 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 		// The song's track player ticks its params
 		trackPlayer_.tick_samples(static_cast<int32_t>(outputBuffer.size()));
 	}
-	AudioEngine::logAction("done render");
 	return master;
 }
 
@@ -4395,14 +4371,11 @@ void Song::setupPatchingForAllParamManagers() {
 
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(instrumentClip);
 
-		AudioEngine::logAction("aaa4.26");
 		((Instrument*)instrumentClip->output)->setupPatching(modelStackWithTimelineCounter);
-		AudioEngine::logAction("aaa4.27");
 	}
 }
 
 void Song::deleteBackedUpParamManagersForClip(Clip* clip) {
-	AudioEngine::logAction("Song::deleteBackedUpParamManagersForClip");
 	deluge::bridge::clip_destroyed(*this, *clip); // each owner's lanes for it become the owner's clipless lanes
 }
 
@@ -4595,8 +4568,6 @@ void Song::sendAllMIDIPGMs() {
 void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
                                                         int32_t playbackWillStartInArrangerAtPos) {
 
-	AudioEngine::logAction("aaa5.11");
-
 	// If beginning playback in arranger, that's where we figure out which Clips are active - on their Outputs, and
 	// generally
 	if (playbackWillStartInArrangerAtPos != -1) {
@@ -4617,15 +4588,8 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 	// their Output
 	else {
 
-		int32_t count = 0;
-
 		for (int32_t c = 0; c < std::ssize(live.clips.session_clips); c++) {
 			Clip* clip = live.clips.session_clips[c];
-
-			if (!(count & 3)) {
-				AudioEngine::logAction("aaa5.114");
-			}
-			count++;
 
 			// If Clip is supposedly active...
 			if (isClipActive(clip)) {
@@ -4647,8 +4611,6 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 			}
 		}
 
-		AudioEngine::logAction("aaa5.115");
-
 		// We still want as many Outputs as possible to have activeClips, even if those Clips are not "active".
 		// First, try arranger-only Clips
 		for (Output* output = live.media.first_output; output; output = output->next) {
@@ -4658,17 +4620,10 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 			output->pickAnActiveClipIfPossible(modelStack, false, PgmChangeSend::NEVER, false);
 		}
 	}
-	AudioEngine::logAction("aaa5.12");
-
-	int32_t count = 0;
 
 	// And finally, go through session Clips again, giving any more to Instruments that can be given
 	for (int32_t c = 0; c < std::ssize(live.clips.session_clips); c++) {
 		Clip* clip = live.clips.session_clips[c];
-		if (!(count & 7)) {
-			AudioEngine::logAction("aaa5.125");
-		}
-		count++;
 
 		// And if beginning arranger playback, some additional setting up to do at the same time
 		if (playbackWillStartInArrangerAtPos != -1) {
@@ -4683,8 +4638,6 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 			clip->output->setActiveClip(modelStack->addTimelineCounter(clip), PgmChangeSend::NEVER);
 		}
 	}
-
-	AudioEngine::logAction("aaa5.13");
 
 	// Now, we want to ensure (in case of bad song file data) that any Output that doesn't have an activeClip (aka
 	// doesn't have ANY Clip) definitely does have a backedUpParamManager. Only for audio Instruments
@@ -4741,8 +4694,6 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 getOut:
 		output = nextOutput;
 	}
-
-	AudioEngine::logAction("aaa5.14");
 }
 
 // Can assume that no soloing when this is called, i.e. any Clips in here which say they're active actually are

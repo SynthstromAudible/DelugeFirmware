@@ -88,7 +88,7 @@ deluge_library_warnings(deluge_base_site)
 # stream's sink: captures, stderr and DELUGE_LOG. The device image turns DELUGE_LOG_HOST_SINK off: its platform
 # implements libdeluge/trace.h.
 set(DELUGE_LOG_FLOOR "" CACHE STRING
-    "The lowest log level compiled in: trace, debug, info, warn, error or off (empty: off in Release, debug otherwise)")
+    "The lowest log level compiled in: trace, debug, info, warn, error or off (empty: off in Release; otherwise debug on the device, trace on a host)")
 option(DELUGE_LOG_HOST_SINK "Build the host event sink (captures, stderr, DELUGE_LOG) into deluge_base_log" ON)
 add_library(deluge_base_log STATIC)
 target_sources(deluge_base_log PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
@@ -106,8 +106,13 @@ if(NOT DELUGE_LOG_FLOOR STREQUAL "")
     message(FATAL_ERROR "DELUGE_LOG_FLOOR=${DELUGE_LOG_FLOOR}: use one of ${_deluge_log_levels}")
   endif()
   target_compile_definitions(deluge_base_log PUBLIC DELUGE_LOG_FLOOR=${_deluge_log_floor})
-else()
+elseif(NOT DELUGE_LOG_HOST_SINK)
+  # The device image: its platform is the sink.
   target_compile_definitions(deluge_base_log PUBLIC DELUGE_LOG_FLOOR=$<IF:$<CONFIG:Release>,5,1>)
+else()
+  # A host (x86, or ARM under qemu) has the room: every level is compiled in, so DELUGE_LOG and a capture's trace spans reach them all. The
+  # runtime levels still start at debug.
+  target_compile_definitions(deluge_base_log PUBLIC DELUGE_LOG_FLOOR=$<IF:$<CONFIG:Release>,5,0>)
 endif()
 if(DELUGE_LOG_HOST_SINK)
   target_sources(deluge_base_log PRIVATE log/host_sink.cpp)
@@ -117,6 +122,18 @@ else()
   target_sources(deluge_base_log PRIVATE log/no_sink.cpp)
 endif()
 deluge_library_warnings(deluge_base_log)
+
+# deluge_base_profile — deluge.base.profile: synchronous spans and counter samples on a log channel at trace, and stats
+# the platform reports (deluge_base_events.h's DelugeStat; in .deluge.stats on the device). The host sink keeps them
+# in captures and the stats in its list; the device's platform stamps a span's context and reports the stats.
+add_library(deluge_base_profile STATIC)
+target_sources(deluge_base_profile PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    profile.cppm
+    profile/stat.cppm
+)
+target_link_libraries(deluge_base_profile PUBLIC deluge_base_log)
+target_compile_features(deluge_base_profile PUBLIC cxx_std_23)
+deluge_library_warnings(deluge_base_profile)
 
 # deluge_base_contract — deluge.base.contract: expects, ensures, check, fail and audit, and the violation path
 # (deluge_base_contract.h). Host builds (DELUGE_LOG_HOST_SINK) render a violation and abort, or throw it to a spec;

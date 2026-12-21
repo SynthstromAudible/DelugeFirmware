@@ -22,6 +22,8 @@
 #define LIBDELUGE_TRACE_H
 
 #include "abi.h"
+#include "deluge_base_events.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -48,6 +50,25 @@ void deluge_trace_set_level(uint32_t hash, uint8_t level) DELUGE_NOEXCEPT;
 /// ends.
 /// @return the bytes written to @p out; 0 when the ring is empty, and in host builds.
 size_t deluge_trace_drain(uint8_t* out, size_t capacity) DELUGE_NOEXCEPT;
+
+/// [task] [audio] [isr] Hand a span frame's body (its site id as LEB128, then, on its begin frame, the packed
+/// arguments) to the event stream, which appends the caller's context id (its tier, DELUGE_TIER_*; ids 16 to 127 are
+/// reserved for interrupt contexts) with the top bit set when @p end, then stamps and frames it as deluge_trace_emit
+/// does. A span inside an interrupt handler is on the track of the tier it interrupted.
+void deluge_trace_emit_span(const uint8_t* body, size_t length, bool end) DELUGE_NOEXCEPT;
+
+/// [task] [audio] Copy @p stat into @p out and reset it (count, max and sum to 0, min to UINT32_MAX), interrupts
+/// masked for the copy so an audio-tier add is never torn.
+/// @return false, @p out untouched, when the stat has never been added to (its site is 0).
+bool deluge_stat_take(DelugeStat* stat, DelugeStat* out) DELUGE_NOEXCEPT;
+
+/// [task] Report every stat whose channel is at trace and that has samples since its last report as a stat frame,
+/// and reset it.
+void deluge_stats_report_now(void) DELUGE_NOEXCEPT;
+
+/// [task] Whether the platform reports the stats at each heartbeat (on at boot): a tool that takes them itself, per
+/// phase, turns it off.
+void deluge_stats_set_reporting(bool on) DELUGE_NOEXCEPT;
 
 #ifdef __cplusplus
 }

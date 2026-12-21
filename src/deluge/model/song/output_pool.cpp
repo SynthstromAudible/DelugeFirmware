@@ -224,7 +224,6 @@ void OutputPool::let_go_all(::Song& song) {
 		destroy(*output);
 	}
 	while (first_ != nullptr) {
-		AudioEngine::logAction("s6");
 		Output& output = *first_;
 		{
 			AudioExcludedSection section; // the render walks the chain: see noteOutputListEdit()

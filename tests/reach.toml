@@ -87,7 +87,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/control/midi_dispatch.h" = "all"
 "src/definitions.h" = "all"
 "src/definitions_cxx.hpp" = "all"
-"src/deluge/bench/render_profile.h" = "all"
 "src/deluge/boot_log.h" = { except = ["corpus-guard"] }
 "src/deluge/deluge.cpp" = { except = ["corpus-guard"] }
 "src/deluge/deluge.h" = "all"

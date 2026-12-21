@@ -1572,7 +1572,6 @@ int32_t PlaybackHandler::getInternalTickTime(int64_t internalTickCount) {
 
 // Caller must remove OLED working animation.
 void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
-	AudioEngine::logAction("PlaybackHandler::doSongSwap start");
 
 	if (currentSong) {
 
@@ -1702,7 +1701,6 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	// What the swap changes that only the interaction tier writes -- the knobs, MIDI follow's stored clips, the load's
 	// mode and animation: done at once on the interaction tier, asked for on the render (an armed launch).
 	deluge::playback::songSwappedOut(outgoing);
-	AudioEngine::logAction("PlaybackHandler::doSongSwap end");
 }
 
 void PlaybackHandler::analogClockRisingEdge(uint32_t time) {

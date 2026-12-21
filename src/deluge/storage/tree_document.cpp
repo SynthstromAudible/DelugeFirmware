@@ -18,7 +18,6 @@
 #include "storage/tree_document.h"
 
 #include "base/error.h"
-#include "processing/engines/audio_engine.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/value.h"
@@ -33,7 +32,6 @@ namespace deluge::storage {
 
 Error TreeDocument::open(std::span<const uint8_t> bytes, bool isJson, char const* firstTagName, char const* altTagName,
                          bool ignoreIncorrectFirmware) {
-	AudioEngine::logAction("TreeDocument::open");
 	release();
 	// The document is read as its own stamp says, or as the oldest official firmware when it has none: never as
 	// whatever was read before it, which would skip an unstamped file's old-file rules.

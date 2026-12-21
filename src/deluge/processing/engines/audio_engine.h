@@ -145,12 +145,7 @@ struct ReverbSettings;
  * any that improve overall performance.
  */
 
-/// For advanced debugging printouts.
-#define DO_AUDIO_LOG 0
-
 namespace AudioEngine {
-#define logAction(string) logAudioAction(string, __FILE__, __LINE__)
-
 using VoicePool = deluge::memory::ObjectPool<SoundVoice, deluge::memory::fast_allocator>;
 using VoiceSamplePool = deluge::memory::ObjectPool<VoiceSample, deluge::memory::fast_allocator>;
 using SampleStretcherPool = deluge::memory::ObjectPool<deluge::synth::SampleStretcher, deluge::memory::fast_allocator>;
@@ -221,7 +216,6 @@ void stopAnyPreviewing();
 
 void songSwapAboutToHappen();
 void killAllVoices(bool deletingSong = false);
-void logAudioAction(char const* string, const char* file, int line);
 
 void getReverbParamsFromSong(Song* song);
 

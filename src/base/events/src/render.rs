@@ -4,7 +4,7 @@ use std::fmt::Write;
 
 use crate::args::{Value, decode_args};
 use crate::format::{Hint, Piece, parse};
-use crate::{KIND_CONTRACT, LEVEL_NAMES, Site};
+use crate::{KIND_CONTRACT, KIND_COUNTER, KIND_SPAN, KIND_STAT, LEVEL_NAMES, Site};
 
 fn write_value(out: &mut String, value: &Value, hint: Hint) {
     let _ = match (value, hint) {
@@ -26,8 +26,68 @@ fn write_value(out: &mut String, value: &Value, hint: Hint) {
     };
 }
 
-/// The event as one line of text.
+/// A span frame's payload as (its arguments, its context id, whether it ends the span): the platform appends the
+/// context byte, its top bit set on the end frame, which carries no arguments.
+pub fn span_parts(bytes: &[u8]) -> Option<(&[u8], u8, bool)> {
+    let (&last, args) = bytes.split_last()?;
+    let end = last & 0x80 != 0;
+    if end && !args.is_empty() {
+        return None;
+    }
+    Some((args, last & 0x7f, end))
+}
+
+/// A stat frame's payload: count, min, max, sum.
+pub fn stat_parts(bytes: &[u8]) -> Option<(u32, u32, u32, u64)> {
+    if bytes.len() != 20 {
+        return None;
+    }
+    let word = |i: usize| u32::from_le_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]);
+    let mut sum = [0u8; 8];
+    sum.copy_from_slice(&bytes[12..20]);
+    Some((word(0), word(4), word(8), u64::from_le_bytes(sum)))
+}
+
+/// A stat's mean, 0 when it has no samples.
+fn mean(count: u32, sum: u64) -> u64 {
+    if count == 0 {
+        0
+    } else {
+        sum / u64::from(count)
+    }
+}
+
+/// The event as one line of text: a span's begin its slice name and its end nothing, a counter its name and value, a
+/// stat its name and summary, anything else its format with its arguments.
 pub fn render_text(site: &Site, bytes: &[u8]) -> String {
+    match site.kind {
+        KIND_SPAN => match span_parts(bytes) {
+            Some((_, _, true)) => String::new(),
+            Some((args, _, false)) => format_text(site, args),
+            None => format!("<malformed span> {}", site.format),
+        },
+        KIND_COUNTER => match decode_args(site.arg_types, bytes).as_deref() {
+            Some([value]) => {
+                let mut out = format!("{} ", site.format);
+                write_value(&mut out, value, Hint::None);
+                out
+            }
+            _ => format!("<malformed counter> {}", site.format),
+        },
+        KIND_STAT => match stat_parts(bytes) {
+            Some((count, min, max, sum)) => format!(
+                "{} count={count} min={min} max={max} mean={}",
+                site.format,
+                mean(count, sum)
+            ),
+            None => format!("<malformed stat> {}", site.format),
+        },
+        _ => format_text(site, bytes),
+    }
+}
+
+/// The site's format with @p bytes' arguments in its placeholders.
+fn format_text(site: &Site, bytes: &[u8]) -> String {
     let Ok(pieces) = parse(site.format) else {
         return format!("<bad format> {}", site.format);
     };
@@ -48,10 +108,16 @@ pub fn render_text(site: &Site, bytes: &[u8]) -> String {
     out
 }
 
-/// The argument a placeholder named @p name (or numbered @p name, for an unnamed one) carries.
+/// The argument a placeholder named @p name (or numbered @p name, for an unnamed one) carries; a span's begin frame
+/// answers from its arguments, before its context byte.
 pub fn field<'a>(site: &Site, bytes: &'a [u8], name: &str) -> Option<Value<'a>> {
     let pieces = parse(site.format).ok()?;
-    let values = decode_args(site.arg_types, bytes)?;
+    let args = if site.kind == KIND_SPAN {
+        span_parts(bytes)?.0
+    } else {
+        bytes
+    };
+    let values = decode_args(site.arg_types, args)?;
     let index = pieces
         .iter()
         .filter_map(|p| match p {
@@ -125,8 +191,38 @@ pub fn render_json(site: &Site, bytes: &[u8]) -> String {
     }
     out.push_str(",\"text\":");
     json_string(&mut out, &render_text(site, bytes));
+    let mut args = bytes;
+    match site.kind {
+        KIND_SPAN => {
+            if let Some((span_args, context, end)) = span_parts(bytes) {
+                let _ = write!(out, ",\"context\":{context},\"end\":{end}");
+                args = span_args;
+            }
+        }
+        KIND_COUNTER => {
+            out.push_str(",\"fields\":{");
+            if let Some([value]) = decode_args(site.arg_types, bytes).as_deref() {
+                out.push_str("\"value\":");
+                json_value(&mut out, value);
+            }
+            out.push_str("}}");
+            return out;
+        }
+        KIND_STAT => {
+            out.push_str(",\"fields\":{");
+            if let Some((count, min, max, sum)) = stat_parts(bytes) {
+                let _ = write!(
+                    out,
+                    "\"count\":{count},\"min\":{min},\"max\":{max},\"sum\":{sum}"
+                );
+            }
+            out.push_str("}}");
+            return out;
+        }
+        _ => {}
+    }
     out.push_str(",\"fields\":{");
-    if let (Ok(pieces), Some(values)) = (parse(site.format), decode_args(site.arg_types, bytes)) {
+    if let (Ok(pieces), Some(values)) = (parse(site.format), decode_args(site.arg_types, args)) {
         let names = pieces.iter().filter_map(|p| match p {
             Piece::Arg { name, .. } => Some(*name),
             Piece::Text(_) => None,

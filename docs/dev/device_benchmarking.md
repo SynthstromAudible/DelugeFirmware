@@ -303,6 +303,48 @@ function instead.
 What the trace, the PMU and the L2 cache's counters can each see, how they connect on the chip, and how to combine
 them for a cache question: [debug_and_trace.md](debug_and_trace.md).
 
+### Profiling: spans, counters and stats in Perfetto
+
+`deluge.base.profile` (`src/base/profile.cppm`) marks where time goes, in the event stream the log uses. A channel
+type gives `span("name {arg}"_f, args…)`, whose result ends the span when it leaves scope, and `count("name"_f,
+value)`, a counter track's sample. `profile::add<"channel", "name">(value)` adds a sample to a stat: count, min, max
+and sum. All three are at trace level on their channel. Below the image's `DELUGE_LOG_FLOOR` they are nothing, and
+the default floor on the device is debug, so a profiling image is built with `-DDELUGE_LOG_FLOOR=trace`. Below a
+channel's runtime level a span costs about 12 cycles.
+
+The channels:
+
+| channel | what it marks |
+| --- | --- |
+| `audio` | each block (`block`), the players' block work (`players`), the master chain (`master`); the render stats (below) |
+| `audio_detail` | each output (`output {name}`), track chain (`track chain`) and sound's effects (`sound fx`) |
+| `ui` | the pad pass (`grid`) and the OLED pass (`oled`) that draw |
+
+What it costs at trace, measured on the rig (`DELUGE_DSP_BENCH_CASES=profile`, A9 at 396.77 MHz): a log line or a
+counter about 1,430 cycles (3.6 µs), a span (its begin and its end) about 3,400 (8.6 µs), a stat add 14. Reading the
+clock is 570 of a frame's cycles. `audio`'s three spans a block are under 1% of a 128-frame block; `audio_detail`
+has a span per output and per chain, a few percent of a block, so turn it on only to look inside a block.
+
+Capture with the channels at trace, then write the trace:
+
+```sh
+tools/bench_image.py --out .superpowers/profile.elf   # the stream bench, at DELUGE_LOG_FLOOR=trace
+python3 tools/deluge_jlink.py .superpowers/profile.elf --select IP=pi-top --timeout 120 --quiet \
+    --level audio=trace --level ui=trace --save-stream play.stream --until-event STREAM-BENCH-DONE
+cargo run -q --release -p deluge-events -- --elf .superpowers/profile.elf --perfetto play.pftrace play.stream
+```
+
+and open `play.pftrace` at ui.perfetto.dev. Each execution context is a track: `audio` (the audio tier),
+`storage` and `interaction`; a span sits on the track of the context it ran in. Counters and stats are counter tracks named by channel and name (a stat's mean and max are two), and log lines are instants on a `log` track. The stream's heartbeats carry its drop count: a capture with the
+audio channel at trace drops nothing over the probe's RTT link.
+
+A stat on a channel at trace is reported at each heartbeat, then reset. The render's stats
+(`src/deluge/processing/engines/render_stats.h`) are voice render cycles and frames by voice kind, Sound patching,
+note-ons, the players' block work, the voices the cull and the voice budget took, and the CPU direness. The stream
+bench turns the heartbeat's reports off (`deluge_stats_set_reporting`) and takes the stats per phase for its
+`STREAM-BENCH-RENDER` and `STREAM-BENCH-VOICEKIND` lines, so a stream-bench capture has no stat counter tracks: its
+render stats are in those lines.
+
 Main's own A/B bench lives in a shared clone of `main` (see the memory notes). An image built there before the
 event stream writes text lines, which this checkout's tools do not parse: read its captures with that clone's own
 `tools/stream_bench.py`.

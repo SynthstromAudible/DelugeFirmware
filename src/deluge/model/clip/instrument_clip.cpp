@@ -2064,7 +2064,6 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 	// Can safely call audio routine again now
 	hold.reset();
 	AudioEngine::bypassCulling = true;
-	AudioEngine::logAction("bypassing culling in change instrument");
 
 	// If now a Kit, match NoteRows back up to Drums
 	if (newInstrument->type == OutputType::KIT) {
@@ -2454,7 +2453,6 @@ void InstrumentClip::unassignAllNoteRowsFromDrums(ModelStackWithTimelineCounter*
 			if (shouldRememberDrumNames) {
 				thisNoteRow->rememberDrumName();
 			}
-			AudioEngine::logAction("InstrumentClip::unassignAllNoteRowsFromDrums");
 
 			// If we're retaining links to Sounds, like if we're undo-ably "deleting" a Clip, just backup (and remove
 			// link to) the paramManager
@@ -4284,10 +4282,6 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
-
-			if (!(noteRowCount & 15)) {
-				AudioEngine::logAction("nlkr");
-			}
 
 			bool paramManagerCloned = false;
 

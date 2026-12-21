@@ -45,8 +45,21 @@ enum {
 	DELUGE_EVENTS_STR = 12,
 };
 
-/// Event kinds: a log line, or a contract violation (which halts the device after its frame).
-enum { DELUGE_EVENTS_KIND_LOG = 1, DELUGE_EVENTS_KIND_CONTRACT = 2 };
+/// Event kinds, by what a frame's payload holds after its site id and time.
+enum {
+	/// A log line: its arguments.
+	DELUGE_EVENTS_KIND_LOG = 1,
+	/// A contract violation, after which the device halts: its arguments.
+	DELUGE_EVENTS_KIND_CONTRACT = 2,
+	/// A synchronous span. Its begin frame holds its arguments (the slice's name) then the context id; its end frame
+	/// holds only the context id, its top bit set. Context ids: the tier (0 interaction, 1 storage, 2 audio); 16 to 127
+	/// are reserved for interrupt contexts.
+	DELUGE_EVENTS_KIND_SPAN = 3,
+	/// One sample of a counter track: its single value.
+	DELUGE_EVENTS_KIND_COUNTER = 4,
+	/// A stat's report: count, min and max (each uint32), then sum (uint64).
+	DELUGE_EVENTS_KIND_STAT = 5,
+};
 
 /// Levels, lowest first.
 enum {
@@ -65,6 +78,19 @@ typedef struct DelugeEventsChannel {
 	uint32_t hash;
 	void* level;
 } DelugeEventsChannel;
+
+/// A stat's accumulator: in `.deluge.stats` on the device (loaded, and walked at each heartbeat), in the host sink's
+/// list on a host. One context adds to it in place; the platform reports it as a stat frame (its site id, then count,
+/// min, max and sum) and resets it.
+typedef struct DelugeStat {
+	uintptr_t site;    ///< The stat's site id, set by its first add; 0 until then, and such a stat is not reported.
+	void* level;       ///< Its channel's runtime level (one byte, a DELUGE_EVENTS_* level): reported only at trace.
+	uint32_t count;    ///< Samples added since the last report.
+	uint32_t min;      ///< The least sample; UINT32_MAX when count is 0.
+	uint32_t max;      ///< The greatest sample.
+	uint32_t reserved; ///< Zero: puts sum on its 8-byte boundary on every target.
+	uint64_t sum;      ///< The samples' sum.
+} DelugeStat;
 
 /// One call site's record in host form: what a frame's argument bytes mean.
 typedef struct DelugeEventsSite {
@@ -87,6 +113,9 @@ enum {
 	DELUGE_EVENTS_SITE_PANIC = 3,
 	DELUGE_EVENTS_SITE_TEXT = 4,
 	DELUGE_EVENTS_SITE_BACKTRACE = 5,
+	/// An inline site record, for a stream read with no ELF: `[id LEB128][kind u8][level u8][arg_count u8][arg types…]
+	/// [channel_len u8][channel…][format_len u16 LE][format…]`.
+	DELUGE_EVENTS_SITE_RECORD = 6,
 	DELUGE_EVENTS_FIRST_RECORD = 16,
 };
 
