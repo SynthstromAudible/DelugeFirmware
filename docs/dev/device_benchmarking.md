@@ -44,8 +44,10 @@ or the release asset) and give `tools/deluge-events` the directory with `--elf-d
 looks for `<build id>.elf` there before scanning the directory's ELFs.
 
 **Channel levels.** Each log channel has a runtime level, set by the hash of its name (32-bit FNV-1a).
-`tools/deluge-events --elf X --channels` lists an image's channels with their hashes. The Rust `log` calls are one
-channel, `rust`. To set a level over RTT, give `deluge_jlink.py` `--level storage=warn` (repeatable; the levels are
+`tools/deluge-events --elf X --channels` lists an image's channels with their hashes. The app logs on one channel per
+area, each declared in a `<area>_log.h` beside its code: `storage`, `sample`, `model`, `playback`, `audio`, `midi`,
+`hid`, `ui`, `util`, `fault`, `memory`, `runtime`, `boot`, `bench` and `debug`. A line's level follows its text: a
+failure is warn, a refused edit info, the rest debug. The Rust `log` calls are one channel, `rust`. To set a level over RTT, give `deluge_jlink.py` `--level storage=warn` (repeatable; the levels are
 trace, debug, info, warn, error and off), or type `L <hash> <level>` on the J-Link RTT telnet port, with the level as
 a digit from 0 (trace) to 5 (off). The rig harness reads the same lines among its gestures, and
 `DeviceSession.set_level` sends one. The device answers with `CHANNEL-LEVEL hash=… level=… records=N`, N being the
@@ -265,7 +267,7 @@ Per image, each metric's mean ± standard deviation [min–max]; with `--compare
 whether the two images' ranges are **apart** or overlap. Metrics come from the phase histograms, the
 underruns, every `STREAM-BENCH-<TAG>` event with a `phase` field, the load phases and the arm time,
 any other named event's numeric fields, and any Rust log message or text line of the form `TAG key=value ...` (so a
-temporary site, `log::info!` or `D_PRINTLN` with that shape is summarised with no parser change).
+temporary site or `log::info!` with that shape is summarised with no parser change).
 
 `tools/stream_bench.py --from-capture FILE --out DIR` re-reads a saved capture (its `.events.jsonl`).
 
@@ -282,7 +284,7 @@ tools/deluge_trace/deluge_trace.py run --elf IMAGE.elf --text --profile \
 tools/deluge_trace/deluge_trace.py profile RUN_DIR --elf IMAGE.elf --focus REGEX
 ```
 
-with a temporary `D_PRINTLN("TRACE-STOP")` where the trace should end. The capture reads the stream undecoded on the
+with a temporary `deluge::runtime_log::info("TRACE-STOP"_f)` where the trace should end. The capture reads the stream undecoded on the
 Pi, so `--until` and `--fail-on` match the text a text record, a Rust log record or a panic carries; a site carries
 only its arguments, so no pattern matches one (the bench's own events among them).
 

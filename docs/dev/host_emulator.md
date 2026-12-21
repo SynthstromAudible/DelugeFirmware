@@ -57,6 +57,14 @@ exists and leaves the root `Cargo.lock` as it found it.
 | `--hardware [port]` | Mirror the panel onto a Deluge connected over USB |
 | `--headless <script> --out <dir>` | Run without a window, for tests: see below |
 
+## Logging
+
+The emulator prints each log record at or above its channel's level to stderr, as `[level channel] text`. Every channel
+starts at its own floor (debug for most). `DELUGE_LOG` sets levels by channel name, later rules winning, with `*` for
+every channel: `DELUGE_LOG='*=warn,storage=debug'` keeps storage's debug lines and only warnings elsewhere.
+`DELUGE_LOG_LOCATIONS=1` ends each line with the logging call's address, which `llvm-symbolizer` turns into a file and
+line. The device's channel list and levels are in `device_benchmarking.md`.
+
 ## Headless
 
 `--headless` replays a script against the panel and writes snapshots; the audio is paced by a clock at the codec's
