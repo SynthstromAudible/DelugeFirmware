@@ -109,7 +109,7 @@ Song* load_fixture() {
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
 	const auto format = deluge::storage::formatOfPath(kFixture);
-	std::optional<deluge::storage::Value> tree = parseDocument(xml, format);
+	std::optional<deluge::serialization::Value> tree = parseDocument(xml, format);
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
 		deluge::storage::ValueTreeDeserializer adapter(*tree, sourceFormatOf(format));

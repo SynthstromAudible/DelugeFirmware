@@ -2,7 +2,7 @@
 
 /// @file
 /// @brief Encoder acceleration: how fast a turn moves a value, from how quickly the turns come. One curve,
-///        shared by the legacy encoders (`hid/encoder_acceleration.h`), the shell's gold knobs and the menu's
+///        shared by the legacy encoders (`hid/encoders.h`), the shell's gold knobs and the menu's
 ///        horizontal pages.
 
 import std.compat;

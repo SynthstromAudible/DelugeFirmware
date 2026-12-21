@@ -47,7 +47,6 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
@@ -65,6 +64,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
 #include "project/param_layers.h"
+#include "project/param_node.h"
 #include "util/container/ordered_pos_vector.h"
 #include "util/notify.h"
 #include "util/played_automation.h"
@@ -883,7 +883,8 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 			}
 
 			// If the final node does not match the value at the end position, we need to insert a node.
-			ParamNode const& finalNode = copiedParamAutomation->nodes[copiedParamAutomation->numNodes - 1];
+			deluge::project::ParamNode const& finalNode =
+			    copiedParamAutomation->nodes[copiedParamAutomation->numNodes - 1];
 			if (endValue != finalNode.value) {
 				int32_t resetPos = 0;
 				// The copied automation has a node that will overlap, need to insert 1-past-the-end
@@ -922,7 +923,7 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 
 		for (int32_t n = 0; n < copiedParamAutomation->numNodes; n++) {
 
-			ParamNode* nodeSource = &copiedParamAutomation->nodes[n];
+			deluge::project::ParamNode* nodeSource = &copiedParamAutomation->nodes[n];
 
 			int32_t newPos = startPos + (int32_t)roundf((float)nodeSource->pos * scaleFactor);
 
@@ -984,8 +985,8 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 			deluge::memory::dealloc(copiedParamAutomation->nodes);
 		}
 
-		copiedParamAutomation->nodes =
-		    (ParamNode*)deluge::memory::alloc_sdram(sizeof(ParamNode) * copiedParamAutomation->numNodes);
+		copiedParamAutomation->nodes = (deluge::project::ParamNode*)deluge::memory::alloc_sdram(
+		    sizeof(deluge::project::ParamNode) * copiedParamAutomation->numNodes);
 
 		if (!copiedParamAutomation->nodes) {
 			copiedParamAutomation->numNodes = 0;
@@ -996,7 +997,7 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 		int32_t n = 0;
 
 		if (insertingExtraNodeAtStart) {
-			ParamNode* newNode = &copiedParamAutomation->nodes[n];
+			deluge::project::ParamNode* newNode = &copiedParamAutomation->nodes[n];
 			newNode->pos = 0;
 			newNode->value = project::wide_value_at_pos(lane_view_of(lane), startPos, loop_length);
 			newNode->interpolated = false;
@@ -1013,7 +1014,7 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 
 		for (; n < copiedParamAutomation->numNodes; n++) {
 			const deluge::project::RelativeParamNode& nodeToCopy = nodesRef[readingNodeI];
-			ParamNode* newNode = &copiedParamAutomation->nodes[n];
+			deluge::project::ParamNode* newNode = &copiedParamAutomation->nodes[n];
 
 			*newNode = {.pos = nodeToCopy.pos - startPos,
 			            .value = deluge::project::node_value(deluge::bridge::frame_of(lane).baseline,

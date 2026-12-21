@@ -11,9 +11,9 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-using deluge::hid::encoders::EncoderAcceleration;
-using deluge::hid::encoders::kGoldEncoderAcceleration;
-using deluge::hid::encoders::kHorizontalMenuAcceleration;
+using deluge::ui::widgets::core::EncoderAcceleration;
+using deluge::ui::widgets::core::kGoldEncoderAcceleration;
+using deluge::ui::widgets::core::kHorizontalMenuAcceleration;
 
 namespace {
 

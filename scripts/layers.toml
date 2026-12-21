@@ -23,7 +23,6 @@ root_files = [
     "board_layout.hpp",
     "definitions.h",
     "definitions_cxx.hpp",
-    "mem_functions.h",
 ]
 
 # Files that leave the legacy tree as they are, which the move gate lets through (scripts/check_moves.py). Only a

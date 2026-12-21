@@ -130,7 +130,7 @@ struct TagParams {
 /// sound param took the name; else an unpatched global param.
 TagParams tag_params(const std::string& tag) {
 	namespace params = deluge::modulation::params;
-	using deluge::bridge::OwnerPlugin;
+	using deluge::project::OwnerPlugin;
 	TagParams found;
 	for (uint8_t id = 0; id < params::GLOBAL_NONE && !found.sound; id++) {
 		const deluge::plugin::ParamInfo* row = deluge::plugin::find_param(

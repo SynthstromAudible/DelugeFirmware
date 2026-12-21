@@ -15,9 +15,9 @@
 #include "model/song/song.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
+#include "serialization/value.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
 
@@ -46,7 +46,7 @@ Error convert(std::string_view text, deluge::storage::DocumentFormat format, std
 	deluge::model::initGlobalParams(&song->paramManager);
 
 	// currentSong stays the booted song until the load is done, as the firmware's load leaves it
-	std::optional<deluge::storage::Value> tree = parseDocument(text, format);
+	std::optional<deluge::serialization::Value> tree = parseDocument(text, format);
 	if (!tree) {
 		return Error::FILE_CORRUPTED;
 	}

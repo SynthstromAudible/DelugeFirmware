@@ -148,6 +148,7 @@
 #include "project/topology/topology.h"
 #include "serialization/release_version.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
@@ -155,7 +156,6 @@
 #include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/audio_format_helpers.h"
 #include "util/c_string.h"
@@ -1758,7 +1758,7 @@ Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 
 	char const* tagName;
 
-	const deluge::storage::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
+	const deluge::serialization::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	if (element == nullptr || !reader.match('{')) {
 		return Error::FILE_CORRUPTED;
 	}
@@ -2571,10 +2571,10 @@ readClip:
 			// Read the clip's shell (id + the three pure DocClip fields) tree-natively from the Value node, construct
 			// the clip with its file id (the ctor binds clip_structure[id]), then delegate the rest to the streaming
 			// readFromFile, which has no handlers for the shell tags and skips them.
-			const deluge::storage::Value* clipNode = deluge::storage::treeReaderOf(reader).currentValue();
+			const deluge::serialization::Value* clipNode = deluge::storage::treeReaderOf(reader).currentValue();
 			uint32_t loadedId = 0;
 			if (clipNode != nullptr) {
-				if (const deluge::storage::Value* n = clipNode->find("id")) {
+				if (const deluge::serialization::Value* n = clipNode->find("id")) {
 					loadedId = static_cast<uint32_t>(stringToInt(n->str().c_str()));
 				}
 			}
@@ -2589,20 +2589,20 @@ readClip:
 
 			// Shell fields: pure setters on the bound store.
 			if (clipNode != nullptr) {
-				if (const deluge::storage::Value* n = clipNode->find("section")) {
+				if (const deluge::serialization::Value* n = clipNode->find("section")) {
 					newClip->setSection(
 					    std::min<uint8_t>(stringToInt(n->str().c_str()), (uint8_t)(kMaxNumSections - 1)));
 				}
-				if (const deluge::storage::Value* n = clipNode->find("colourOffset")) {
+				if (const deluge::serialization::Value* n = clipNode->find("colourOffset")) {
 					newClip->setColourOffset(stringToInt(n->str().c_str()));
 				}
-				if (const deluge::storage::Value* n = clipNode->find("launchStyle")) {
+				if (const deluge::serialization::Value* n = clipNode->find("launchStyle")) {
 					newClip->setLaunchStyle(
 					    deluge::project::parse_launch_style(n->str()).value_or(LaunchStyle::DEFAULT));
 				}
 				// loopLength: "length" is the current attribute name, "trackLength" the legacy alias. Clamp to >=1 and
 				// seed originalLength.
-				const deluge::storage::Value* lenNode = clipNode->find("length");
+				const deluge::serialization::Value* lenNode = clipNode->find("length");
 				if (lenNode == nullptr) {
 					lenNode = clipNode->find("trackLength");
 				}
@@ -2612,21 +2612,21 @@ readClip:
 				}
 
 				// Plain base-clip attributes: pure field writes.
-				if (const deluge::storage::Value* n = clipNode->find("isPlaying")) {
+				if (const deluge::serialization::Value* n = clipNode->find("isPlaying")) {
 					newClip->activeIfNoSolo = (stringToInt(n->str().c_str()) != 0);
 				}
-				if (const deluge::storage::Value* n = clipNode->find("isSoloing")) {
+				if (const deluge::serialization::Value* n = clipNode->find("isSoloing")) {
 					newClip->soloingInSessionMode = (stringToInt(n->str().c_str()) != 0);
 				}
-				if (const deluge::storage::Value* n = clipNode->find("isArmedForRecording")) {
+				if (const deluge::serialization::Value* n = clipNode->find("isArmedForRecording")) {
 					newClip->armedForRecording = (stringToInt(n->str().c_str()) != 0);
 				}
 				// "status" is the legacy back-compat form of isPlaying/isSoloing (status==2 -> playing, never soloing).
-				if (const deluge::storage::Value* n = clipNode->find("status")) {
+				if (const deluge::serialization::Value* n = clipNode->find("status")) {
 					newClip->soloingInSessionMode = false;
 					newClip->activeIfNoSolo = (stringToInt(n->str().c_str()) == 2);
 				}
-				if (const deluge::storage::Value* n = clipNode->find("sequenceDirection")) {
+				if (const deluge::serialization::Value* n = clipNode->find("sequenceDirection")) {
 					newClip->setSequenceDirectionModeRaw(
 					    deluge::project::parse_sequence_direction(n->str()).value_or(SequenceDirection::FORWARD));
 				}
@@ -2634,19 +2634,19 @@ readClip:
 				// Selection / sync-scale hints: read the flag, then perform the Song-state side effect. Clips are
 				// processed in file order, so these last-wins singletons resolve the same as if fired mid-readFromFile.
 				// isSyncScaleClip is guarded by synthetic/syncscale.XML.
-				if (const deluge::storage::Value* n = clipNode->find("beingEdited")) {
+				if (const deluge::serialization::Value* n = clipNode->find("beingEdited")) {
 					if (stringToInt(n->str().c_str())) {
 						setCurrentClip(newClip);
 						runtimeView.inClipMinderViewOnLoad = true;
 					}
 				}
-				if (const deluge::storage::Value* n = clipNode->find("selected")) {
+				if (const deluge::serialization::Value* n = clipNode->find("selected")) {
 					if (stringToInt(n->str().c_str())) {
 						setCurrentClip(newClip);
 						runtimeView.inClipMinderViewOnLoad = false;
 					}
 				}
-				const deluge::storage::Value* syncNode = clipNode->find("isSyncScaleClip");
+				const deluge::serialization::Value* syncNode = clipNode->find("isSyncScaleClip");
 				if (syncNode == nullptr) {
 					syncNode = clipNode->find("isSyncScaleTrack"); // legacy alias
 				}
@@ -2656,7 +2656,7 @@ readClip:
 
 				// muteMidiCommand: a nested <note> object, read tree-natively via LearnedMIDI::readFromTree. Covered by
 				// the corpus song carrying a muteMidiCommand (song_roundtrip + json_roundtrip).
-				if (const deluge::storage::Value* muteNode = clipNode->find("muteMidiCommand")) {
+				if (const deluge::serialization::Value* muteNode = clipNode->find("muteMidiCommand")) {
 					newClip->muteMIDICommand.readNoteFromTree(*muteNode, reader);
 				}
 

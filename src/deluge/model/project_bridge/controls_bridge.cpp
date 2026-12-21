@@ -44,7 +44,6 @@
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/clean_entries.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
@@ -56,6 +55,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/controller_mapping.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
@@ -84,9 +84,9 @@ deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarge
 	return deluge::project::engine_target(paramIdOf(params::Kind::Patched, p).value);
 }
 
-deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarget& knob, OwnerPlugin owner) {
-	return controlTargetOf(knob, owner == OwnerPlugin::INSTRUMENT ? params::Kind::UnpatchedSound
-	                                                              : params::Kind::UnpatchedGlobal);
+deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarget& knob, project::OwnerPlugin owner) {
+	return controlTargetOf(knob, owner == project::OwnerPlugin::INSTRUMENT ? params::Kind::UnpatchedSound
+	                                                                       : params::Kind::UnpatchedGlobal);
 }
 
 std::vector<ControllerMapping> controlsOf(::Sound& sound) {

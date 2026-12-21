@@ -14,8 +14,8 @@
 //     script, run against both, must return the same transcript token for token
 
 #include "serialization/parse_xml.h"
+#include "serialization/parse_xml.h" // IWYU pragma: keep — deluge::serialization::parse_xml, named by a using-declaration
 #include "storage/deserializer.h"
-#include "storage/parse_xml.h" // IWYU pragma: keep — deluge::storage::parse_xml, named by a using-declaration
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include <cstdint>
@@ -33,7 +33,7 @@ using deluge::scenarios::driver::Io;
 /// Where this driver's prints go: what its process wrote to stdout and stderr.
 Io io{};
 
-using deluge::storage::parse_xml;
+using deluge::serialization::parse_xml;
 using deluge::storage::SourceFormat;
 using deluge::storage::ValueTreeDeserializer;
 

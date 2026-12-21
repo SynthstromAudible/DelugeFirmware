@@ -19,9 +19,9 @@
 
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
-#include "model/project_bridge/owner_plugin.h"
 #include "modulation/params/param.h"
 #include "project/midi_settings.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
 import std.compat;
 import deluge.midi.device;
@@ -69,7 +69,7 @@ public:
 
 	// midi CC mappings
 	/// @brief The CC that follows @p target for an owner of @p owner's plugin, or nullopt.
-	[[nodiscard]] std::optional<uint8_t> ccOf(deluge::bridge::OwnerPlugin owner,
+	[[nodiscard]] std::optional<uint8_t> ccOf(deluge::project::OwnerPlugin owner,
 	                                          deluge::project::ParamTarget target) const;
 	bool isGlobalEffectableContext();
 

@@ -59,7 +59,7 @@
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 
-#include "storage/value.h"
+#include "serialization/value.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
@@ -200,8 +200,8 @@ Loaded load_json(std::string_view json) {
 }
 
 /// Every map named @p key in @p value, in document order.
-void maps_named(const deluge::storage::Value& value, std::string_view key,
-                std::vector<const deluge::storage::Value*>& out) {
+void maps_named(const deluge::serialization::Value& value, std::string_view key,
+                std::vector<const deluge::serialization::Value*>& out) {
 	if (value.is_map()) {
 		for (const auto& [name, member] : value.entries()) {
 			if (name == key && member.is_map()) {
@@ -211,15 +211,15 @@ void maps_named(const deluge::storage::Value& value, std::string_view key,
 		}
 	}
 	else if (value.is_array()) {
-		for (const deluge::storage::Value& item : value.items()) {
+		for (const deluge::serialization::Value& item : value.items()) {
 			maps_named(item, key, out);
 		}
 	}
 }
 
 /// The clips' `soundParams` maps of the saved @p json, in session order.
-std::vector<const deluge::storage::Value*> clip_params_of(const deluge::storage::Value& tree) {
-	std::vector<const deluge::storage::Value*> out;
+std::vector<const deluge::serialization::Value*> clip_params_of(const deluge::serialization::Value& tree) {
+	std::vector<const deluge::serialization::Value*> out;
 	maps_named(tree, "soundParams", out);
 	return out;
 }
@@ -732,25 +732,25 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			return;
 		}
-		const std::optional<deluge::storage::Value> tree =
+		const std::optional<deluge::serialization::Value> tree =
 		    parseDocument(saved(*loaded.song), deluge::storage::DocumentFormat::JSON);
 		expect(tree.has_value()).to_equal(true);
 		if (!tree) {
 			return;
 		}
-		const std::vector<const deluge::storage::Value*> clips = clip_params_of(*tree);
+		const std::vector<const deluge::serialization::Value*> clips = clip_params_of(*tree);
 		expect(clips.size()).to_equal(std::size_t{3});
 		if (clips.size() != 3) {
 			return;
 		}
 		expect(clips[0]->find("lpfFrequency")).to_be_null();
-		const deluge::storage::Value* held = clips[1]->find("lpfFrequency");
+		const deluge::serialization::Value* held = clips[1]->find("lpfFrequency");
 		expect(held).not_().to_be_null();
 		if (held != nullptr) {
 			expect(held->is_map()).to_be_true();
 		}
 		if (held != nullptr && held->is_map()) {
-			const deluge::storage::Value* offset = held->find("clipOffset");
+			const deluge::serialization::Value* offset = held->find("clipOffset");
 			expect(offset).not_().to_be_null();
 			if (offset != nullptr) {
 				expect(offset->str()).to_equal(std::string{"100"});

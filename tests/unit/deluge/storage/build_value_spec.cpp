@@ -9,7 +9,7 @@
 
 // clang-format off
 describe build_value("deluge::storage::buildValue", ${
-	using deluge::storage::Value;
+	using deluge::serialization::Value;
 	using deluge::storage::ValueTreeDeserializer;
 	using deluge::storage::buildValue;
 	it("round-trips a tree through the adapter", _{

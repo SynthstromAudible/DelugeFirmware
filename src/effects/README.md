@@ -1,0 +1,17 @@
+# deluge_effects
+
+The built-in effects, for the instruments' FX sections and the host's chains: delay (and the delay arena that lends
+its tapes SDRAM), reverb, compressor, mod FX, granular, bitcrush, equalizer and filters; the sound FX section and the
+master chain; the slot chain and its kinds (`kinds/`: ladder, SVF, modal, string, sympathetic), each hosted across
+CLAP's ABI; and the effects' params, setting rows and codec.
+
+Rules:
+- Include only `plugin/`, `serialization/`, `dsp/`, `base/panic.h`, `base/sample_rate.h`,
+  `base/fixed_point.cppm`, the CLAP headers it hosts its slot kinds through, and the standard library
+  (`scripts/layers.toml`). It names no instrument, `synth/`, model or host type.
+- An effect follows `plugin/effect.h`: activate, deactivate and set_state run on the interaction tier and may
+  allocate through the host; process runs on the audio tier and never allocates. A param changed between blocks
+  glides across the next block.
+- It reaches no allocator, heap or app loop itself: the app hands the delay arena its SDRAM regions and its wake
+  (`delay_arena.h`), and an owner hands mod FX its memory.
+- Adding a slot kind is one entry in `kinds/kinds.h` and one case in `kinds/kinds.cpp`.

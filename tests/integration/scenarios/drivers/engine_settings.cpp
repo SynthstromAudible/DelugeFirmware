@@ -59,10 +59,10 @@
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
-#include "storage/value.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
@@ -111,7 +111,7 @@ Song* freshSong() {
 /// The song in @p bytes (of @p format), loaded as the app loads a song; nullptr on a load failure.
 Song* loadSong(std::string_view bytes, deluge::storage::DocumentFormat format) {
 	Song* song = freshSong();
-	std::optional<deluge::storage::Value> tree = parseDocument(bytes, format);
+	std::optional<deluge::serialization::Value> tree = parseDocument(bytes, format);
 	if (!tree) {
 		return nullptr;
 	}
@@ -1084,8 +1084,8 @@ int sharedDrumIdLeg(std::string_view bytes, deluge::storage::DocumentFormat form
 /// A synth preset loaded into a song keeps the arp its file holds as the track's own, which a new clip on it starts
 /// from, and the song saves it; a preset with none saves none.
 int presetArpLeg(std::string_view bytes, deluge::storage::DocumentFormat format, Instrument& synth, Song& song) {
-	std::optional<deluge::storage::Value> tree = parseDocument(bytes, format);
-	const deluge::storage::Value* element = tree ? tree->find("sound") : nullptr;
+	std::optional<deluge::serialization::Value> tree = parseDocument(bytes, format);
+	const deluge::serialization::Value* element = tree ? tree->find("sound") : nullptr;
 	const bool held = element != nullptr && element->find("arpeggiator") != nullptr;
 	const bool recorded = synth.doc() != nullptr && synth.doc()->arp.has_value();
 	ValueSerializer writer(ValueSerializer::Writes::ITEMS);
