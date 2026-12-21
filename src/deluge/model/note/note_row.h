@@ -58,9 +58,6 @@ class Sound;
 namespace deluge::serialization {
 class Value;
 }
-namespace deluge::storage {
-using deluge::serialization::Value;
-}
 
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;

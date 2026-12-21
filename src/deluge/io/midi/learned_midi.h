@@ -30,9 +30,6 @@ import deluge.midi.device;
 namespace deluge::serialization {
 class Value;
 }
-namespace deluge::storage {
-using deluge::serialization::Value;
-}
 enum class MIDIMatchType { NO_MATCH, CHANNEL, MPE_MEMBER, MPE_MASTER };
 class LearnedMIDI {
 public:

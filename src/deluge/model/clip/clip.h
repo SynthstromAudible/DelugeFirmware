@@ -42,9 +42,6 @@ class Deserializer;
 namespace deluge::serialization {
 class Value;
 }
-namespace deluge::storage {
-using deluge::serialization::Value;
-}
 
 class Clip : public TimelineCounter {
 
