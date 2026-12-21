@@ -92,6 +92,25 @@ describe tap_tempo_run("a run of tempo taps", $ {
 		expect(tapping()).to_equal(0);
 	});
 
+	it("counts a tap on a later sample and not a second tap on the sample of the last", _ {
+		reset();
+		playbackHandler.tapTempoButtonPress(true);
+		playbackHandler.tapTempoButtonPress(true);
+		expect(static_cast<int32_t>(playbackHandler.tap_presses())).to_equal(1);
+		AudioEngine::audioSampleTimer += 100 * kSamplesPerMs;
+		playbackHandler.tapTempoButtonPress(true);
+		expect(static_cast<int32_t>(playbackHandler.tap_presses())).to_equal(2);
+	});
+
+	it("keeps the song's tempo a number the clock can divide by after two taps on one sample", _ {
+		reset();
+		currentSong->setTimePerTimerTick(uint64_t{5000} << 32, false);
+		playbackHandler.tapTempoButtonPress(true);
+		playbackHandler.tapTempoButtonPress(true);
+		const bool divisible = currentSong->project.transport.inverse_samples_per_timer_tick != 0;
+		expect(static_cast<int32_t>(divisible)).to_equal(1);
+	});
+
 	it("starts a run that ends 1100 ms after its tap once an earlier run has ended", _ {
 		reset();
 		playbackHandler.tapTempoButtonPress(false);

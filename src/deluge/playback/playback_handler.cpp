@@ -2965,6 +2965,12 @@ void PlaybackHandler::stopAnyRecording() {
 }
 
 void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
+	// A second tap on the sample of the last one has no time between it and the run's taps: the tempo it would set is
+	// 0, whose inverse divides by zero (`origin/main:src/deluge/model/song/song.cpp`, `setTimePerTimerTick`). The tap
+	// is the same tap, so it is not counted.
+	if (tapTempoNumPresses != 0 && AudioEngine::audioSampleTimer == tapTempoRunEndsAt_ - kTapTempoRunSamples) {
+		return;
+	}
 	if (tapTempoNumPresses == 0) {
 		tapTempoFirstPressTime = AudioEngine::audioSampleTimer;
 	}
