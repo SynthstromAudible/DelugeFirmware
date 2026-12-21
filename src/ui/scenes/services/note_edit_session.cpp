@@ -300,6 +300,7 @@ std::optional<project::NoteSpan> NoteEditSession::leftmost_target() const {
 
 void NoteEditSession::take(NoteSurface surface) {
 	(is_menu_surface(surface) ? menu_ : root_) = surface;
+	notify_owner_changed();
 }
 
 void NoteEditSession::give_up(NoteSurface surface) {
@@ -307,6 +308,7 @@ void NoteEditSession::give_up(NoteSurface surface) {
 	if (slot == surface) {
 		slot.reset();
 	}
+	notify_owner_changed();
 }
 
 std::optional<NoteSurface> NoteEditSession::owner() const {
@@ -320,8 +322,11 @@ std::optional<NoteSurface> NoteEditSession::root_surface() const {
 void NoteEditSession::reset() {
 	// A popup up across a song change is still its owner's
 	const NoteReadout readout = readout_;
+	void (*const observer)() = owner_observer_;
 	*this = NoteEditSession{};
 	readout_ = readout;
+	owner_observer_ = observer;
+	notify_owner_changed();
 }
 
 } // namespace deluge::ui::scenes::services

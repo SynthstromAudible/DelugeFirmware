@@ -24,7 +24,6 @@
 #include "control/midi_dispatch.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
@@ -2822,11 +2821,8 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 	}
 }
 
-static const uint32_t noteRecordingUIModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING,
-                                                0};
-
 bool PlaybackHandler::shouldRecordNotesNow() {
-	return (isEitherClockActive() && recording != RecordingMode::OFF && isUIModeWithinRange(noteRecordingUIModes)
+	return (isEitherClockActive() && recording != RecordingMode::OFF && note_recording_allowed_
 	        && !stemExport.running() // a stem export records no notes: it held a mode no recording list holds
 	        && (!playbackHandler.ticksLeftInCountIn
 	            || getTimeLeftInCountIn()

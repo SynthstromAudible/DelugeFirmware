@@ -47,6 +47,13 @@ public:
 	///        first, as an edit made without a step goes ahead; an edit refused without one asks this first and keeps
 	///        it.
 	[[nodiscard]] bool may_open_step(ActionType type, bool from_menu) const;
+	/// @brief The UI's decision that undo steps may open now: false while it has an overlay up that no step is meant
+	///        for (the screens whose edits are undoable, and a recording's or a menu's own edit, are `may_open_step`'s
+	///        to allow). The UI sends it each time what it is made of changes. True until a UI says otherwise: with no
+	///        UI there is no overlay.
+	void set_steps_allowed(bool allowed) noexcept { steps_allowed_ = allowed; }
+	/// @return The UI's last decision, true before it sends one.
+	[[nodiscard]] bool steps_allowed() const noexcept { return steps_allowed_; }
 	// warning - super not thread safe
 	/// @param from_menu An Edit a menu makes: its step opens with the menu up, which a legacy menu edit's does not.
 	Action* getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible = ActionAddition::NOT_ALLOWED,
@@ -138,6 +145,7 @@ private:
 
 	std::size_t budget_bytes_{kUndoBudgetBytes}; ///< What enforce_budget() keeps to.
 	bool history_broken_{false};                 ///< A failed record broke the history: settle() drops it.
+	bool steps_allowed_{true};                   ///< The UI's decision: see set_steps_allowed().
 };
 
 extern ActionLogger actionLogger;

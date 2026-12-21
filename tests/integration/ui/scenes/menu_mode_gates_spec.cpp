@@ -466,7 +466,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		expect(std::ranges::any_of(shellHostUI.shell().lowering().held_pads().cols,
 		                           [](uint32_t col) { return col != 0; }))
 		    .to_be_true();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
 		(void)shellHostUI.timerCallback();
 		expect(menu_scene().menu_context().model->mappings.find(*target)).to_be_null();

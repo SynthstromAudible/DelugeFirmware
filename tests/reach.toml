@@ -1267,20 +1267,17 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/util/model_retire_queue.h" = "all"
 "src/deluge/util/name_compare.cpp" = ["audio-load-ab", "load-cancel", "path-operations", "preset-load", "recorder-take", "sample-claim", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/util/name_compare.h" = "all"
-"src/deluge/util/note_editor_open.h" = "all"
 "src/deluge/util/notify.h" = "all"
 "src/deluge/util/outcome.h" = { except = ["corpus-guard"] }
 "src/deluge/util/output_trace.h" = "all"
 "src/deluge/util/pack.c" = ["offset-io"]
 "src/deluge/util/pack.h" = { except = ["corpus-guard"] }
-"src/deluge/util/pattern_load_open.h" = "all"
 "src/deluge/util/played_automation.h" = { except = ["corpus-guard"] }
 "src/deluge/util/published.h" = { except = ["corpus-guard"] }
 "src/deluge/util/render_model_writes.cpp" = { except = ["corpus-guard"] }
 "src/deluge/util/render_model_writes.h" = "all"
 "src/deluge/util/retire_list.h" = "all"
 "src/deluge/util/sample_preview_open.h" = { except = ["corpus-guard"] }
-"src/deluge/util/scale_list_open.h" = "all"
 "src/deluge/util/segmented_vector.h" = "all"
 "src/deluge/util/shell_slice_out.h" = "all"
 "src/deluge/util/sound_menu_open.h" = "all"

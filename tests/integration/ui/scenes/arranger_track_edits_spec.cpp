@@ -480,7 +480,7 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		expect(currentSong->getNumOutputs()).to_equal(7);
 		expect(static_cast<int>(deluge::gui::shell_host::arrangement_rows().tracks()[6].kind))
 		    .to_equal(static_cast<int>(TrackKind::SYNTH));
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
 	it("moves a track up the song's order with +1, keeping the history: the move a step above the older one", _ {

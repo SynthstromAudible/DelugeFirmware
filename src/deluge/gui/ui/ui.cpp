@@ -155,6 +155,7 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	}
 	uiNavigationHierarchy[level] = newUI;
 	numUIsOpen = level + 1;
+	deluge::gui::ui::send_engine_decisions();
 	if (level == 0) {
 		deluge::gui::ui::send_play_target();
 	}
@@ -166,6 +167,7 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	if (!success) {
 		numUIsOpen = oldNumUIs;
 		uiNavigationHierarchy[level] = oldRootUI;
+		deluge::gui::ui::send_engine_decisions();
 		if (level == 0 && oldRootSurface.has_value()) {
 			deluge::gui::ui::note_edit::take(*oldRootSurface); // the old root is back, with its note surface
 		}
@@ -185,6 +187,7 @@ void changeRootUI(UI* newUI) {
 	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
 	numUIsOpen = 1;
+	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
 
 	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
@@ -200,6 +203,7 @@ void setRootUILowLevel(UI* newUI) {
 	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
 	numUIsOpen = 1;
+	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
 	PadLEDs::reassessGreyout();
 }
@@ -249,6 +253,7 @@ void swapOutRootUILowLevel(UI* newUI) {
 	newUI = newUI->getUI();
 	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
+	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
 }
 
@@ -289,6 +294,7 @@ void closeUI(UI* uiToClose) {
 
 	UI* newUI = uiNavigationHierarchy[u - 1];
 	numUIsOpen = u;
+	deluge::gui::ui::send_engine_decisions();
 
 	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	PadLEDs::reassessGreyout();
@@ -325,6 +331,7 @@ bool openUI(UI* newUI) {
 	UI* oldUI = getCurrentUI();
 	uiNavigationHierarchy[numUIsOpen] = newUI;
 	numUIsOpen++;
+	deluge::gui::ui::send_engine_decisions();
 
 	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	PadLEDs::reassessGreyout();
@@ -332,6 +339,7 @@ bool openUI(UI* newUI) {
 
 	if (!success) {
 		numUIsOpen--;
+		deluge::gui::ui::send_engine_decisions();
 		PadLEDs::reassessGreyout();
 		oldUI->focusRegained(); // Or maybe we should instead let the caller deal with this failure, and call this if
 		                        // they wish?
@@ -373,6 +381,7 @@ void nullifyUIs() {
 	numUIsOpen = 0;
 	deluge::gui::ui::send_play_target();
 	give_up_root_surface();
+	deluge::gui::ui::send_engine_decisions();
 	doesOLEDNeedRendering = false;
 }
 
@@ -520,7 +529,7 @@ void doAnyPendingUIRendering() {
 	}
 }
 
-uint32_t currentUIMode = 0;
+UiModeWord currentUIMode;
 
 bool isUIModeActive(uint32_t uiMode) {
 	if (uiMode > EXCLUSIVE_UI_MODES_MASK) {

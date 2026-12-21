@@ -63,10 +63,7 @@
 #include "project/topology/ids.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
-#include "util/note_editor_open.h"
 #include "util/notify.h"
-#include "util/pattern_load_open.h"
-#include "util/scale_list_open.h"
 import std.compat;
 
 ActionLogger actionLogger{};
@@ -108,16 +105,11 @@ bool ActionLogger::may_open_step(ActionType type, bool from_menu) const {
 	if (!currentSong) {
 		return false;
 	}
-	// If not on a View, not allowed!
-	// Exception for sound editor note editor UI which can edit notes on the grid
-	// Exception for sound editor note row editor UI which can edit note rows on the grid
-	// Exception for the pattern load browser, which pastes into the clip's note rows
-	// Exception for the scale list, whose change of scale moves the clips' notes
+	// If the UI is not on a View, not allowed (steps_allowed_: the UI sends it, and names the exceptions: the note
+	// editor, the note-row editor, the pattern load browser and the scale list, whose edits are undoable)
 	// Exception for a menu's Edit, made with the menu up: undoable as any Edit is
 	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
-	if ((getCurrentUI() != getRootUI()) && type != ActionType::RECORD && !from_menu
-	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
-	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()) {
+	if (!steps_allowed_ && type != ActionType::RECORD && !from_menu) {
 		return false;
 	}
 	// Recording the arrangement records no undo

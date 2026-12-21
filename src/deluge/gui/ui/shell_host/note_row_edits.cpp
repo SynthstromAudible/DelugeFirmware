@@ -24,6 +24,7 @@
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
+#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -51,7 +52,6 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
-#include "util/note_editor_open.h"
 #include "util/outcome.h"
 #include "util/sound_menu_open.h"
 

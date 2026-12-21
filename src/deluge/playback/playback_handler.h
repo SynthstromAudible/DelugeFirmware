@@ -242,7 +242,15 @@ public:
 	void endTapTempoRunWhenDue();
 	void reassessInputTickScaling();
 	void resyncInternalTicksToInputTicks(Song* song);
+	/// @brief Whether notes played now are recorded: a clock runs, recording is on, the UI allows it, no stem export
+	///        runs, and a count-in is no more than 100 ms from its end. [interaction]
 	bool shouldRecordNotesNow();
+	/// @brief The UI's decision that notes may record now: false while a UI mode is up that no recording is meant
+	///        for (the UI sends it each time the mode changes). True until a UI says otherwise: with no UI there is
+	///        no mode.
+	void set_note_recording_allowed(bool allowed) { note_recording_allowed_ = allowed; }
+	/// @return The UI's last decision, true before it sends one.
+	[[nodiscard]] bool note_recording_allowed() const { return note_recording_allowed_; }
 	/// @brief Switches record off from the record button, the stop, a loop command's exit or an aborted audio take: it
 	///        ends the recording pass, so a take armed again is one of its own.  [interaction] [audio]
 	void switch_recording_off();
@@ -353,6 +361,7 @@ public:
 	float calculateBPMForDisplay();
 
 private:
+	bool note_recording_allowed_ = true; ///< The UI's decision: see set_note_recording_allowed().
 	/// The swing readout the tempo encoder raised: a turn while it is up edits the swing it shows.
 	deluge::base::notify::PopupToken swing_popup_ = 0;
 	/// The tempo readout the tempo encoder raised: a turn while it is up edits the tempo.

@@ -273,6 +273,8 @@ deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
 	// Who holds what for note editing: the clip views' edit pads, through `note_edit_seam.h`. Only the UI tier reads
 	// it, so it sits in SDRAM, off the audio tier's SRAM budget; it is constant-initialised to all zeros there.
 	PLACE_SDRAM_BSS static deluge::ui::scenes::services::NoteEditSession session;
+	// Which note surface owns edits is part of what the engine's decisions are made of (a menu's note editor).
+	session.set_owner_observer(&send_engine_decisions);
 	return session;
 }
 

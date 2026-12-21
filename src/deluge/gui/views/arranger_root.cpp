@@ -28,6 +28,7 @@
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
+#include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
@@ -70,7 +71,6 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/widgets/grid/waveform_collapse.h"
 #include "util/outcome.h"
-#include "util/pattern_load_open.h"
 
 #include "board_config.h"
 #include "board_layout.hpp"

@@ -1240,14 +1240,14 @@ describe menu_action_dispatch("gui::ui::dispatchShellActions over the real outbo
 		currentUIMode = UI_MODE_AUDITIONING;
 		menu::MenuState state{};
 		nodes::file0_selector.custom->on_focus(ctx, state);
-		expect(currentUIMode).not_().to_equal(UI_MODE_AUDITIONING);
+		expect(static_cast<uint32_t>(currentUIMode)).not_().to_equal(UI_MODE_AUDITIONING);
 		expect(state.walk.pending_action.engaged()).to_be_false();
 
 		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_AUDITIONING;
 		menu::MenuState other{};
 		nodes::file0_selector.custom->on_focus(ctx, other);
-		expect(currentUIMode).to_equal(UI_MODE_AUDITIONING);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_AUDITIONING);
 		currentUIMode = UI_MODE_NONE;
 	});
 

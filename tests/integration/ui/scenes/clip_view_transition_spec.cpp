@@ -160,7 +160,7 @@ struct Walk {
 		                              : root == &automation_root_view() ? "automation"
 		                              : root == &arrangerView           ? "arranger"
 		                                                                : "other";
-		out += std::format("landed on {}, mode {}, {}\n", root_name, currentUIMode,
+		out += std::format("landed on {}, mode {}, {}\n", root_name, static_cast<uint32_t>(currentUIMode),
 		                   deluge::ui::scenes::services::clip_transition().running() ? "still playing" : "done");
 		return out;
 	}

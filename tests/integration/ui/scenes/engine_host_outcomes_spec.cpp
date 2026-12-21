@@ -60,13 +60,13 @@ describe engine_host_outcomes("the engine host's arms", $ {
 	it("closes the loading gate for an import and opens only its own mode again", _ {
 		using notify::GateOwner;
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{true, GateOwner::FolderImport});
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{false, GateOwner::FolderImport});
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 
 		currentUIMode = UI_MODE_STUTTERING;
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{false, GateOwner::SampleClaim});
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_STUTTERING});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_STUTTERING});
 	});
 
 	it("leaves the output's change unraised under a UI that is not the shell's", _ {
@@ -84,7 +84,7 @@ describe engine_host_outcomes("the engine host's arms", $ {
 		handle(OutcomeKind::RecordArmChanged);
 		handle(OutcomeKind::ViewFollowUp);
 		handle(OutcomeKind::OutputTypeBlink);
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_STUTTERING});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_STUTTERING});
 		expect(blinking(IndicatorLED::RECORD)).to_be_false();
 	});
 });

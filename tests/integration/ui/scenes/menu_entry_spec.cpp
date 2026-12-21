@@ -1266,11 +1266,11 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		expect(entry::openMenuAtShortcut(kit.clip, 8, 7, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().takes_affect_entire()).to_be_true();
 		expect(entry::forwardMenuAffectEntire(deluge::hid::button::AFFECT_ENTIRE, true).has_value()).to_be_true();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR});
 
 		expect(shellHostUI.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
 	it("clears it when a short BACK at the menu's root closes it, which legacy accepts with AFFECT ENTIRE held", _ {
@@ -1286,7 +1286,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		(void)shellHostUI.buttonAction(deluge::hid::button::BACK, true);
 		(void)shellHostUI.timerCallback();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
 	it("clears the non-exclusive modes too: an audition the menu was opened under", _ {
@@ -1299,7 +1299,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 
 		(void)shellHostUI.exitUI();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
 	it("ends the mode after a refused take, where legacy falls back to its editor on the file selector", _ {
@@ -1335,7 +1335,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 			(void)shellHostUI.exitUI(); // the editor, on the file selector, if its resume kept it
 		}
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
 	it("leaves the mode alone when the drum creator's browser ends the visit: legacy opened no editor there", _ {
@@ -1360,7 +1360,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 			(void)shellHostUI.timerCallback();
 		}
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_AUDITIONING});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_AUDITIONING});
 	});
 
 	it("forgets that mark when the visit is torn down without its close: the next visit's close resets", _ {
@@ -1383,7 +1383,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
 		currentUIMode = UI_MODE_AUDITIONING;
 		(void)shellHostUI.exitUI();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 });
 
@@ -2299,7 +2299,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		expect(entry::openMenu(f.clip, 0, false, false, false, false, entry::MenuNode::Osc0Recorder))
 		    .to_be_true();
 		(void)shellHostUI.timerCallback();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
 	it("ends it as the sample browser opens", _ {
@@ -2311,7 +2311,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		currentUIMode = UI_MODE_AUDITIONING;
 		expect(entry::openMenuAtShortcut(f.clip, 0, 5, false, false, false, false)).to_be_true(); // BROWSE
 		(void)shellHostUI.timerCallback();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
 	it("ends it as the drum rename opens on an instrument clip, held", _ {
@@ -2323,7 +2323,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		currentUIMode = UI_MODE_AUDITIONING;
 		expect(entry::openMenuAtShortcut(kit.clip, 11, 5, false, false, false, false)).to_be_true(); // drum name
 		(void)shellHostUI.timerCallback();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
 	it("leaves a pad's audition state alone as the drum rename opens with nothing held", _ {
@@ -2336,7 +2336,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		deluge::gui::ui::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
 		expect(entry::openMenuAtShortcut(kit.clip, 11, 5, false, false, false, false)).to_be_true();
 		(void)shellHostUI.timerCallback();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 		expect(deluge::gui::ui::note_edit::row_auditioned(0)).to_be_true();
 		deluge::gui::ui::note_edit::audition_release(0);
 	});
@@ -2353,7 +2353,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		instrumentClipCancelAllAuditioning();
 		expect(deluge::gui::ui::note_edit::row_auditioned(0)).to_equal(false);
 		expect(deluge::gui::ui::note_edit::row_velocity(0)).to_equal(std::optional<uint8_t>{});
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
 	it("leaves an audition alone as the clip rename opens on an audio clip", _ {
@@ -2373,7 +2373,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 			(void)shellHostUI.timerCallback();
 		}
 		expect(shellHostUI.shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::rename::kRenameSceneKind);
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_AUDITIONING});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_AUDITIONING});
 	});
 
 	it("ends the keyboard's audition as a sound's marker editor opens over the keyboard", _ {
@@ -2387,7 +2387,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		currentUIMode = UI_MODE_AUDITIONING;
 		expect(entry::openMenuAtShortcut(f.clip, 0, 7, false, false, false, false)).to_be_true(); // START
 		(void)shellHostUI.timerCallback();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
 	it("leaves an audition alone when the marker editor opens over the clip view", _ {
@@ -2401,7 +2401,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		currentUIMode = UI_MODE_AUDITIONING;
 		expect(entry::openMenuAtShortcut(f.clip, 0, 7, false, false, false, false)).to_be_true();
 		(void)shellHostUI.timerCallback();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_AUDITIONING});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_AUDITIONING});
 	});
 });
 

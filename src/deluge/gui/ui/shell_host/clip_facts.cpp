@@ -3,6 +3,7 @@
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/clip_facts.h"
+#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/audio_clip.h"
@@ -20,9 +21,8 @@
 #include "project/keyboard_state.h"
 #include "project/mapping_table.h"
 #include "storage/flash_storage.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/services/midi_learn.h"
-#include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
 
 import std.compat;

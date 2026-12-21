@@ -353,7 +353,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 
 		expect(guest_top()).to_equal(std::format("kind={} save=true",
 		                                         static_cast<int32_t>(deluge::ui::scenes::save::kSaveSceneKind)));
-		expect(currentUIMode).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
 	});
 
 	it("saves no row of a melodic clip", _ {

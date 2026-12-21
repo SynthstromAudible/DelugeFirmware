@@ -77,7 +77,7 @@ describe song_arm_state("the song load owns its arm", $ {
 		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		songLoader.set_arm_state(Arm::Armed);
 		deluge::playback::songSwappedOut(nullptr);
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
 	});
 
 	it("swaps a load still waiting on its arm when playback stops", _ {

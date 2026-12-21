@@ -1,6 +1,9 @@
 #include "gui/ui/legacy_ui_modes.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/load_browsers.h"
+#include "gui/ui/shell_note_mode.h"
+#include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
@@ -23,6 +26,26 @@
 import std.compat;
 
 namespace deluge::gui::ui {
+
+namespace {
+/// The UI modes notes record in, besides none: what `origin/main:src/deluge/playback/playback_handler.cpp`'s
+/// `noteRecordingUIModes` lists but for the count-in and the stem export, which are no UI mode here (the engine reads
+/// them itself).
+constexpr uint32_t kNoteRecordingModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING, 0};
+
+/// Whether the UI has no overlay up that an undo step is not meant for: it shows the root; or the note editor, the
+/// note-row editor, the pattern load or the scale list is up, whose edits are undoable. An empty stack (a song load)
+/// has no root: `getRootUI()` answers null against the empty-stack UI.
+bool steps_allowed_by_ui() {
+	return getCurrentUI() == getRootUI() || noteEditorOpen() || noteRowEditorOpen() || patternLoadOpen()
+	       || scaleListOpen();
+}
+} // namespace
+
+void send_engine_decisions() {
+	playbackHandler.set_note_recording_allowed(isUIModeWithinRange(kNoteRecordingModes));
+	actionLogger.set_steps_allowed(steps_allowed_by_ui());
+}
 
 void publish_ui_mode(uint32_t mode, bool on) {
 	if (on) {
