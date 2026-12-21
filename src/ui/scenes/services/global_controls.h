@@ -229,7 +229,8 @@ public:
 	enum class UiMode : uint8_t {
 		None,          ///< `UI_MODE_NONE` (`gui/ui/ui.h`, which is 0).
 		MidiLearn,     ///< `UI_MODE_MIDI_LEARN`. Never set through `ViewState`; see `LearnMode`.
-		RecordCountIn, ///< `UI_MODE_RECORD_COUNT_IN` -- read by the `TAP_TEMPO` arm (`View::buttonAction`).
+		RecordCountIn, ///< The retired count-in mode (playback's `count_in_active` now) -- read by the `TAP_TEMPO` arm
+		               ///< (`View::buttonAction`).
 		Auditioning,   ///< `UI_MODE_AUDITIONING` -- read by the `LOAD` release arm of `View::buttonAction`.
 		HoldingSave,   ///< `UI_MODE_HOLDING_SAVE_BUTTON` (`View::buttonAction` in
 		               ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.

@@ -1667,7 +1667,7 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, deluge:
 		deluge::model::live_note::NoteOn noteOn{.velocity = velocity,
 		                                        .record_mpe = mpeInput,
 		                                        .midi_channel = channel,
-		                                        .in_count_in = currentUIMode == UI_MODE_RECORD_COUNT_IN};
+		                                        .in_count_in = playbackHandler.count_in_active()};
 		thisDrum->getCombinedExpressionInputs(noteOn.mpe.data());
 		(void)deluge::model::live_note::drum_on(*modelStack, *this, *thisDrum, noteOn, shouldRecordNotes);
 

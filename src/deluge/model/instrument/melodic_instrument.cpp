@@ -204,7 +204,7 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			deluge::model::live_note::NoteOn noteOn{.velocity = velocity,
 			                                        .record_mpe = mpeValuesOrNull != nullptr,
 			                                        .midi_channel = midiChannel,
-			                                        .in_count_in = currentUIMode == UI_MODE_RECORD_COUNT_IN};
+			                                        .in_count_in = playbackHandler.count_in_active()};
 			std::copy_n(mpeValues, kNumExpressionDimensions, noteOn.mpe.begin());
 			(void)deluge::model::live_note::melodic_on(*modelStack, *this, note, noteOn, shouldRecordNotes);
 		}

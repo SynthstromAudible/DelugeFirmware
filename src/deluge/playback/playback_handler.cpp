@@ -348,8 +348,8 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 	}
 }
 
-static const uint32_t recordButtonUIModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL,
-                                               UI_MODE_RECORD_COUNT_IN, UI_MODE_AUDITIONING, 0};
+static const uint32_t recordButtonUIModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING,
+                                               0};
 
 void PlaybackHandler::recordButtonPressed() {
 
@@ -498,7 +498,6 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 
 		ticksLeftInCountIn = currentSong->getBarLength() * countInBars;
 		currentVisualCountForCountIn = 0; // Reset it. In a moment it'll display as 4 - 12.
-		currentUIMode = UI_MODE_RECORD_COUNT_IN;
 	}
 	else {
 		ticksLeftInCountIn = 0;
@@ -707,9 +706,6 @@ void PlaybackHandler::endPlayback() {
 	}
 
 	ignoringMidiClockInput = false;
-	if (currentUIMode == UI_MODE_RECORD_COUNT_IN) {
-		currentUIMode = UI_MODE_NONE;
-	}
 
 	bool wasRecordingArrangement = (recording == RecordingMode::ARRANGEMENT);
 
@@ -2906,7 +2902,7 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 }
 
 static const uint32_t noteRecordingUIModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING,
-                                                UI_MODE_RECORD_COUNT_IN, 0};
+                                                0};
 
 bool PlaybackHandler::shouldRecordNotesNow() {
 	return (isEitherClockActive() && recording != RecordingMode::OFF && isUIModeWithinRange(noteRecordingUIModes)
@@ -3048,7 +3044,7 @@ void PlaybackHandler::midiCommandPressed(GlobalMIDICommand command, int32_t note
 void PlaybackHandler::tryLoopCommand(GlobalMIDICommand command) {
 	if (actionLogger.allowedToDoReversion()
 	    // Not quite sure if this describes exactly what we want but it'll do...
-	    || currentUIMode == UI_MODE_RECORD_COUNT_IN) {
+	    || count_in_active()) {
 		OverDubType overdubNature =
 		    (command == GlobalMIDICommand::LOOP) ? OverDubType::Normal : OverDubType::ContinuousLayering;
 		loopCommand(overdubNature);

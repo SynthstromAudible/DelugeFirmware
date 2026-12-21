@@ -97,19 +97,6 @@ void drain_notifications() {
 		}
 	}
 
-	// A count-in's end clears its mode (the global controls show and cancel its popup). Only the count-in mode is
-	// meaningfully set during a count-in. Must be the masked compare: UI_MODE_RECORD_COUNT_IN is exclusive (45) while
-	// UI_MODE_AUDITIONING is the (1 << 30) flag ORed on top, so during an audition-pad or keyboard take currentUIMode
-	// is 0x4000002D and an exact compare would leave the count-in mode set.
-	static int32_t cleared_count_in = 0;
-	const int32_t count_in = playbackHandler.count_in_visual();
-	if (count_in != cleared_count_in) {
-		if (count_in == 0 && isUIModeActive(UI_MODE_RECORD_COUNT_IN)) {
-			currentUIMode &= UI_MODE_AUDITIONING;
-		}
-		cleared_count_in = count_in;
-	}
-
 	// Voice culling asked for PLAY's alert; the global controls start it on their next tick. exchange(false), not a
 	// load then a store: the audio path can set the flag again between the two.
 	if (AudioEngine::cull_alert_pending.exchange(false, std::memory_order_relaxed)) {
