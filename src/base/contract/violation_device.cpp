@@ -41,7 +41,8 @@ extern "C" void deluge_contract_set_hook(DelugeContractHook hook) noexcept {
 	hook_slot().store(hook, std::memory_order_release);
 }
 
-extern "C" void deluge_contract_emit_backtrace() noexcept {
+// Not inlined, so the first frame the walk returns is always this one's, which it drops.
+extern "C" [[gnu::noinline]] void deluge_contract_emit_backtrace() noexcept {
 	// One more than a frame carries, so a deeper stack shows as truncated; the first is this function's own.
 	std::array<std::uintptr_t, deluge::contract::kBacktraceMax + 2> walked{};
 	const std::size_t n = deluge::contract::capture_backtrace(walked);

@@ -269,6 +269,9 @@ add_compile_options(
         $<$<AND:$<CONFIG:RELEASE,RELWITHDEBINFO>,$<CXX_COMPILER_ID:Clang>,$<COMPILE_LANGUAGE:C,CXX>>:-flto=thin>
     -ffunction-sections
     -fdata-sections
+    # An unwind entry for every function, the nounwind ones (C, noexcept) included: without it they get EXIDX_CANTUNWIND,
+    # and a contract violation's backtrace stops at the first of them.
+    $<$<COMPILE_LANGUAGE:C,CXX>:-funwind-tables>
 
     # C++ stuff
     $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>
