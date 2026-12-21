@@ -458,7 +458,7 @@ Stated once, applying to all seventeen libraries.
 
 - **Exceptions never cross a public library API.** Internally a library may
   use what it likes; surfaces speak `Error` (the existing enum) or
-  `Try`/expected-style returns (`util/try.h` formalized into base).
+  `std::expected` returns, checked where they arrive.
 - Unrecoverable faults go to the diagnostics sink → freeze path with flight-
   recorder dump (§4.5); they do not render UI from deep code.
 - The current mixed regime (Error returns + `exceptions.h` + scattered

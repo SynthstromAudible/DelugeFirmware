@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "util/const_functions.h"
 import std.compat;
 
+import deluge.base.bits;
 import deluge.ui.gfx.color;
 
 // The pad grid's compositing step, in its own header so the pad animations and their tests share it; util/functions.h
@@ -45,8 +45,8 @@ import deluge.ui.gfx.color;
 	}
 
 	// Add the new colour, reducing the old if that's what we're doing
-	int32_t newOccupancyMaskValue =
-	    rshift_round(*occupancyMask * colourRemainingAmount, 16) + rshift_round(modifiedIntensity, 10);
+	int32_t newOccupancyMaskValue = deluge::base::rshift_round(*occupancyMask * colourRemainingAmount, 16)
+	                                + deluge::base::rshift_round(modifiedIntensity, 10);
 	*occupancyMask = std::min<int32_t>(64, newOccupancyMaskValue);
 
 	return deluge::ui::gfx::Color::blend2(square, squareColour, colourRemainingAmount, modifiedIntensity);
