@@ -93,10 +93,6 @@ bool InstrumentClipScene::reorder_auditioned_kit_rows() {
 		}
 		const project::NoteRowAddress from = *moved;
 		const project::NoteRowAddress to = *onto;
-		// No undo reaches back past a reorder, which the audition's end leaves
-		if (ports_->device_actions != nullptr) {
-			ports_->device_actions->delete_all_logs();
-		}
 		services::Auditions{*s, *ports_->audition_voices}.cancel_all(*clip_);
 		if (ports_->clip_notes != nullptr) {
 			ports_->clip_notes->set_auditioning(false);

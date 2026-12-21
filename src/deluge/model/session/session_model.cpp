@@ -500,7 +500,6 @@ insert_into_arrangement(Clip& clip, int32_t pressed_pos, int32_t pressed_y,
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
 		return refuse(EditRefusal::RecordingToArrangement);
 	}
-	actionLogger.deleteAllLogs();
 	Output& output = *clip.output;
 	const int32_t row_scroll = currentSong->getOutputIndex(&output) - pressed_y;
 	currentSong->persistentView.arrangementYScroll = row_scroll;
@@ -524,7 +523,7 @@ insert_into_arrangement(Clip& clip, int32_t pressed_pos, int32_t pressed_y,
 	if (start > kMaxSequenceLength - length) {
 		return refuse(EditRefusal::BreachesMaxLength);
 	}
-	// The instance goes in whole (an error it met is reported); the insert files no undo step, the history wiped after
+	// The instance goes in whole (an error it met is reported), in an undo step of its own
 	const std::expected<project::InstanceId, ::deluge::ui::scenes::bind::InstanceRefusal> placed =
 	    arrangement.add_instance({.track = project::TrackId{output.id().value_or(0)}, .pos = start},
 		                         project::ClipId{clip.id()}, length);
@@ -534,7 +533,6 @@ insert_into_arrangement(Clip& clip, int32_t pressed_pos, int32_t pressed_y,
 		}
 		return std::unexpected{placed.error().why};
 	}
-	actionLogger.deleteAllLogs();
 	return ArrangementPlacement{
 	    .output_id = output.id().value_or(0),
 	    .instance_id = static_cast<uint32_t>(*placed),

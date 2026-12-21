@@ -16,6 +16,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "model/topology/render_instances.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "util/outcome.h"
@@ -25,11 +26,13 @@
 #include <string>
 
 #include "cppspec.hpp"
+#include "support/matchers/contract_matchers.h"
 #include "support/spec_main.h"
 
 namespace ss = deluge::ui::test::session;
 using deluge::project::ClipAddress;
 using deluge::project::TrackKind;
+using deluge::test::matchers::calling;
 using deluge::ui::scenes::bind::ClipPlace;
 using deluge::ui::scenes::bind::EditRefusal;
 using deluge::ui::scenes::spec::PopupCapture;
@@ -126,6 +129,13 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 		expect(capture.seen_text()).to_equal(popup_of(deluge::l10n::String::STRING_FOR_CANT_REMOVE_FINAL_CLIP));
 	});
 
+	it("halts on a gesture's delete of the song's last clip, which the refusal above leaves no gesture to reach", _ {
+		ss::Rig rig{ss::SongKind::Boot};
+		Clip* const clip = currentSong->live.clips.session_clips[0];
+		to_violate_contract(expect(calling([clip] { currentSong->removeSessionClip(clip, 0, false, true); })),
+		                    "a gesture deleted the song's last clip");
+	});
+
 	it("refuses the sync-scaling clip, the sync-scaling LED's alert saying why", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
 		currentSong->setSyncScalingClipRaw(currentSong->live.clips.session_clips[3]);
@@ -184,6 +194,23 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 			expect(second->pos).to_equal(first->length);
 			expect(second->later_by).to_equal(first->length);
 		}
+	});
+
+	it("an insert into the arrangement keeps older steps, and its undo removes the instance", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		auto& edits = deluge::gui::shell_host::session_edits();
+		Output& output = *currentSong->live.clips.session_clips[2]->output;
+		expect(edits.delete_clip(clip_at(7)).has_value()).to_equal(true); // an older step
+		const int32_t instances = deluge::model::instances_of(*currentSong, output).size();
+		expect(ss::undo_steps()).to_equal(1);
+
+		expect(refusal_of(edits.insert_into_arrangement(clip_at(2), 0, 0))).to_equal(-1);
+
+		expect(deluge::model::instances_of(*currentSong, output).size()).to_equal(instances + 1);
+		expect(ss::undo_steps()).to_equal(2);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(deluge::model::instances_of(*currentSong, output).size()).to_equal(instances);
+		expect(ss::undo_steps()).to_equal(1);
 	});
 
 	it("moves a clip's colour", _ {

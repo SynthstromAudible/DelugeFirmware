@@ -5680,15 +5680,17 @@ void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAbove
 	// arrangement-only list when instances play it), is one undo step of Edits: the merge of an instance's back-to-back
 	// repeats, a unique clone handed in for each further instance, then the RemoveClip, which keeps the clip unlisted
 	// or moves it to the arrangement-only list. A track's last clip takes its track with it, by a DeleteTrack in the
-	// same step; the song's last track cannot go, so a gesture's delete of its last clip, which records nothing, clears
-	// the history instead.
+	// same step. The song's last track cannot go, and no gesture reaches its last clip (session_model::remove_clip
+	// refuses the final clip). A pending overdub's delete records nothing, and clears the history.
 	bool track_keeps_another = false;
 	for (Clip* other : AllClips::everywhere(this)) {
 		track_keeps_another = track_keeps_another || (other != clip && other->output == clip->output);
 	}
 	const bool takes_track = !track_keeps_another && !clip->output->clipHasInstance(*this, clip);
-	const bool by_edit = undoable && !clip->isPendingOverdub && (!takes_track || getNumOutputs() > 1);
-	if (undoable && !by_edit) {
+	deluge::contract::check(!(undoable && !clip->isPendingOverdub && takes_track && getNumOutputs() <= 1),
+	                        "a gesture deleted the song's last clip"_f);
+	const bool by_edit = undoable && !clip->isPendingOverdub;
+	if (undoable && clip->isPendingOverdub) {
 		actionLogger.deleteAllLogs();
 	}
 	// The gesture's step: opened by its first Edit, then joined by the rest

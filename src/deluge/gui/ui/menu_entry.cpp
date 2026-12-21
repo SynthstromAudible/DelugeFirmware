@@ -35,7 +35,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
-#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
@@ -329,9 +328,6 @@ bool openMenu(Clip* clip, int32_t sourceIndex, bool performanceView, bool sessio
 	const menu::Node* root = rootNodeFor(ctx);
 	if (root == nullptr) {
 		return false;
-	}
-	if (plan.wipe_undo) {
-		actionLogger.deleteAllLogs();
 	}
 	if (plan.clear_kit_affect_entire) {
 		clearKitAffectEntireForNoteMode(ctx, clip);

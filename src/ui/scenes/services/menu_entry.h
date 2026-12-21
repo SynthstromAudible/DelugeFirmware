@@ -88,7 +88,6 @@ struct OpenRequest {
 struct OpenPlan {
 	bool refused = false; ///< `setup()`'s refusals, ahead of every side effect: nothing opens
 	menu::MenuContext::Root root = menu::MenuContext::Root::Sound; ///< the root the menu opens on
-	bool wipe_undo = false;                                        ///< `setup()` given no item wipes the undo log
 	bool clear_kit_affect_entire = false; ///< a named note root clears the kit's affect-entire after the open
 };
 

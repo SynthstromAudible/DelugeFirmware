@@ -677,6 +677,22 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		expect(fake.calls).to_equal(std::vector<std::string>{line("reorder_kit_row", {0, 2})});
 	});
 
+	it("a kit row reorder through the clip view keeps older steps, and one undo gives the rows' order back", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		(void)add_gate_row(); // an older step
+		const std::string before = rows();
+		expect(ne::undo_steps()).to_equal(1);
+
+		run.feed({Step::pad(kAudition, 0, true), Step::pad(kAudition, 2, true), Step::press(ButtonId::YEnc, true)});
+
+		expect(rows()).not_().to_equal(before);
+		expect(ne::undo_steps()).to_equal(2);
+		undo();
+		expect(rows()).to_equal(before);
+		expect(ne::undo_steps()).to_equal(1);
+	});
+
 	it("has the clip view's SELECT turn with two auditions held flip the selected row's drum", _ {
 		RecordingClipEdits fake;
 		ne::TwinRun run{ne::SongKind::KIT};
