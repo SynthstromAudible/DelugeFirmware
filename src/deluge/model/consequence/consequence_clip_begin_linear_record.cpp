@@ -66,8 +66,8 @@ Error ConsequenceClipBeginLinearRecord::revert(TimeType time, ModelStack* modelS
 
 			// Or if we're viewing the Clip, don't deactivate it, cos it's a massive hassle, and confusing, for user to
 			// go out and reactivate it. Whether it is viewed is the UI's: it keeps the current clip active when it
-			// shows it, and deactivates it otherwise.
-			if (modelStack->song->getCurrentClip() == clip) {
+			// shows it, and deactivates it otherwise. With no host nothing views it, so it is deactivated below.
+			if (modelStack->song->getCurrentClip() == clip && deluge::base::notify::outcome_host_installed()) {
 				deluge::outcome::raise(deluge::base::notify::OutcomeKind::TakeUndone,
 				                       deluge::base::notify::ClipOutcome{clip->id()});
 				return Error::NONE;

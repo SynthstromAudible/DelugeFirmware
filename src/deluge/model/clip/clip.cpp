@@ -1059,7 +1059,13 @@ Error Clip::beginLinearRecording(ModelStackWithTimelineCounter* modelStack, int3
 
 	// Outside a clip view the UI makes the clip that's starting linear recording the current one.
 	// todo: this should probably only happen if a single clip is recording linearly, but that's not tracked
-	deluge::outcome::raise(deluge::base::notify::OutcomeKind::TakeBegan, deluge::base::notify::ClipOutcome{id()});
+	// With no host (a render or export with no UI) nothing is a clip view: the clip becomes current at once.
+	if (deluge::base::notify::outcome_host_installed()) {
+		deluge::outcome::raise(deluge::base::notify::OutcomeKind::TakeBegan, deluge::base::notify::ClipOutcome{id()});
+	}
+	else {
+		modelStack->song->setCurrentClip(this);
+	}
 	return Error::NONE;
 }
 

@@ -9,6 +9,7 @@
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
@@ -20,6 +21,7 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/automation_facts.h"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/keyboard_facts.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -3196,6 +3198,34 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 		Undo undo{clip_at(2)};
 		undo.revert();
 		expect(yes(currentSong->isClipActive(clip_at(2)))).to_equal(0);
+	});
+	/// With no host (a render or export with no UI) a take is handled as main handled it with nothing on the UI stack.
+	struct NoHost {
+		NoHost() { deluge::base::notify::set_outcome_host(nullptr); }
+		~NoHost() { deluge::base::notify::set_outcome_host(&deluge::gui::shell_host::handleOutcome); }
+		NoHost(const NoHost&) = delete;
+		NoHost& operator=(const NoHost&) = delete;
+	};
+
+	it("makes a take's clip current with no host, as main did with no root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		nullifyUIs();
+		currentSong->setCurrentClip(clip_at(0));
+		NoHost no_host;
+		begin_take(clip_at(2));
+		expect(yes(current_is(clip_at(2)))).to_equal(1);
+	});
+
+	it("stops the current clip when its take's start is undone with no host, as main did with an empty UI stack", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		nullifyUIs();
+		currentSong->setCurrentClip(clip_at(0));
+		NoHost no_host;
+		Undo undo{clip_at(0)};
+		undo.revert();
+		expect(yes(currentSong->isClipActive(clip_at(0)))).to_equal(0);
 	});
 });
 // clang-format on

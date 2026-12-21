@@ -209,6 +209,11 @@ template <class T>
 	return std::get_if<T>(&outcome.payload);
 }
 
+/// @return Whether @p kind is acted on only by the host, at the raise: no service reads it, so it takes no ring slot.
+[[nodiscard]] constexpr bool host_only(OutcomeKind kind) {
+	return kind == OutcomeKind::TakeBegan || kind == OutcomeKind::SessionTakeBegan || kind == OutcomeKind::TakeUndone;
+}
+
 /// Room for a load's or swap's whole burst, the host-only kinds included, so none pushes out a presenter's
 /// begin before the shell drains.
 inline constexpr size_t kOutcomeCapacity = 32;
@@ -237,6 +242,9 @@ OutcomeQueue& outcomes();
 using OutcomeHost = void (*)(const Outcome&);
 /// The shell-host's synchronous handler; called on the raising tier just after the ring takes the outcome.
 void set_outcome_host(OutcomeHost host);
+/// @return Whether a host is installed: the raiser of an outcome whose act is the host's takes its own no-UI branch
+///         when none is (a render or export with no UI).
+[[nodiscard]] bool outcome_host_installed();
 /// A spec's observer, called before the host.
 void set_outcome_observer(OutcomeHost observer);
 

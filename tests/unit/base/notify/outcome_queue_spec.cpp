@@ -72,6 +72,30 @@ describe outcome_queue("notify::OutcomeQueue", $ {
 		raise_outcome({OutcomeKind::LoadEnded, DocumentOutcome{Document::Song, 0}});
 		while (outcomes().pop(out)) {}
 	});
+
+	it("keeps an earlier outcome through a tick that begins more takes than the ring holds", _ {
+		Outcome out{};
+		while (outcomes().pop(out)) {}
+		const uint32_t dropped_before = dropped_outcomes();
+		raise_outcome({OutcomeKind::Failed, FailureOutcome{3, Where::Cartridge, 0}});
+		// The host handles a take at the raise and no service reads it, so a launch of many armed clips leaves the ring alone.
+		for (size_t i = 0; i < 4 * kOutcomeCapacity; i++) {
+			raise_outcome({OutcomeKind::TakeBegan, ClipOutcome{uint32_t(i)}});
+			raise_outcome({OutcomeKind::SessionTakeBegan, SessionTakeOutcome{uint32_t(i), false}});
+		}
+		expect(dropped_outcomes() - dropped_before).to_equal(uint32_t{0});
+		expect(outcomes().size()).to_equal(size_t{1});
+		expect(outcomes().pop(out) ? int(out.kind) : -1).to_equal(int(OutcomeKind::Failed));
+	});
+
+	it("says whether a host is installed", _ {
+		set_outcome_host(&host);
+		const int with = outcome_host_installed() ? 1 : 0;
+		set_outcome_host(nullptr);
+		const int without = outcome_host_installed() ? 1 : 0;
+		expect(with).to_equal(1);
+		expect(without).to_equal(0);
+	});
 });
 // clang-format on
 
