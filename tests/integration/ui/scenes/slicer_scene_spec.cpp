@@ -76,7 +76,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -88,6 +87,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.containers.fixed_vector;
 
 using deluge::ui::gfx::Color;
 

@@ -53,7 +53,7 @@ constexpr int32_t kBlendOffsetDim = 50;
 
 [[nodiscard]] Result repaint() {
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 

@@ -15,7 +15,6 @@
 #include "gui/ui/shell_host/note_writes.h"
 #include "model/song/note_spelling.h"
 
-#include "base/fixed_vector.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
@@ -68,6 +67,7 @@
 import std.compat;
 
 import deluge.music.western;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::gui::shell_host {
 
@@ -327,7 +327,7 @@ public:
 	std::optional<bind::SemitoneMove> move_by_semitone(std::span<const project::NoteSpan> notes,
 	                                                   int8_t offset) override {
 		::InstrumentClip* clip = current_melodic_clip();
-		const std::optional<base::FixedVector<uint8_t, bind::kMaxMovedNotes>> slots = held_slots(notes);
+		const std::optional<base::containers::FixedVector<uint8_t, bind::kMaxMovedNotes>> slots = held_slots(notes);
 		if (clip == nullptr || !slots.has_value()) {
 			return std::nullopt;
 		}
@@ -569,7 +569,7 @@ private:
 			if (stack == nullptr || stack->getNoteRowAllowNull() == nullptr) {
 				continue;
 			}
-			const base::FixedVector<uint8_t, note_edit::kSlots> slots = slots_on(span);
+			const base::containers::FixedVector<uint8_t, note_edit::kSlots> slots = slots_on(span);
 			turn_presses(slots, offset != 0);
 			const NoteNudge nudged = nudge_note(*stack, span.row, static_cast<int32_t>(span.pos), offset);
 			if (nudged.error != Error::NONE) {
@@ -632,8 +632,8 @@ private:
 		if (offset == 0) {
 			return std::nullopt;
 		}
-		base::FixedVector<music::western::HeldNote, note_edit::kSlots> held;
-		base::FixedVector<uint8_t, note_edit::kSlots> slots;
+		base::containers::FixedVector<music::western::HeldNote, note_edit::kSlots> held;
+		base::containers::FixedVector<uint8_t, note_edit::kSlots> slots;
 		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
 			const std::optional<note_edit::Press> press = note_edit::at(slot);
 			if (!press.has_value()) {
@@ -646,10 +646,10 @@ private:
 			if (!row.has_value() || row->clip != &clip) {
 				return std::nullopt;
 			}
-			(void)held.push_back({.pitch = row->row->y(),
-			                      .pos = static_cast<int32_t>(press->pos),
-			                      .length = static_cast<int32_t>(press->length)});
-			(void)slots.push_back(slot);
+			(void)held.try_push_back({.pitch = row->row->y(),
+			                          .pos = static_cast<int32_t>(press->pos),
+			                          .length = static_cast<int32_t>(press->length)});
+			(void)slots.try_push_back(slot);
 		}
 		if (held.empty()) {
 			return std::nullopt;
@@ -850,12 +850,12 @@ private:
 
 	/// @brief The press slots holding @p notes, one each and in the order given; none unless @p notes are every held
 	///        press's note, each once.
-	[[nodiscard]] static std::optional<base::FixedVector<uint8_t, bind::kMaxMovedNotes>>
+	[[nodiscard]] static std::optional<base::containers::FixedVector<uint8_t, bind::kMaxMovedNotes>>
 	held_slots(std::span<const project::NoteSpan> notes) {
 		if (notes.empty() || notes.size() != note_edit::count()) {
 			return std::nullopt;
 		}
-		base::FixedVector<uint8_t, bind::kMaxMovedNotes> slots;
+		base::containers::FixedVector<uint8_t, bind::kMaxMovedNotes> slots;
 		for (const project::NoteSpan& span : notes) {
 			std::optional<uint8_t> found;
 			for (uint8_t slot = 0; slot < note_edit::kSlots && !found.has_value(); slot++) {
@@ -865,7 +865,7 @@ private:
 					found = slot;
 				}
 			}
-			if (!found.has_value() || !slots.push_back(*found)) {
+			if (!found.has_value() || slots.try_push_back(*found) == nullptr) {
 				return std::nullopt;
 			}
 		}
@@ -873,11 +873,12 @@ private:
 	}
 
 	/// @brief The notes the presses in @p slots hold, in that order.
-	[[nodiscard]] static bind::MovedNotes notes_in(const base::FixedVector<uint8_t, bind::kMaxMovedNotes>& slots) {
+	[[nodiscard]] static bind::MovedNotes
+	notes_in(const base::containers::FixedVector<uint8_t, bind::kMaxMovedNotes>& slots) {
 		bind::MovedNotes notes;
 		for (const uint8_t slot : slots) {
 			if (const std::optional<note_edit::Press> press = note_edit::at(slot)) {
-				(void)notes.push_back(note_edit::span_of(*press));
+				(void)notes.try_push_back(note_edit::span_of(*press));
 			}
 		}
 		return notes;
@@ -889,7 +890,7 @@ private:
 	// does not).
 	template <typename Move>
 	[[nodiscard]] static std::optional<bind::MovedNotes>
-	moved_by(const base::FixedVector<uint8_t, bind::kMaxMovedNotes>& slots, Move&& move) {
+	moved_by(const base::containers::FixedVector<uint8_t, bind::kMaxMovedNotes>& slots, Move&& move) {
 		const bind::MovedNotes before = notes_in(slots);
 		move();
 		const bind::MovedNotes after = notes_in(slots);
@@ -911,12 +912,13 @@ private:
 	}
 
 	/// @return The slots of the held presses on @p span.
-	[[nodiscard]] static base::FixedVector<uint8_t, note_edit::kSlots> slots_on(const project::NoteSpan& span) {
-		base::FixedVector<uint8_t, note_edit::kSlots> slots;
+	[[nodiscard]] static base::containers::FixedVector<uint8_t, note_edit::kSlots>
+	slots_on(const project::NoteSpan& span) {
+		base::containers::FixedVector<uint8_t, note_edit::kSlots> slots;
 		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
 			if (const std::optional<note_edit::Press> press = note_edit::at(slot);
 			    press.has_value() && note_edit::span_of(*press) == span) {
-				(void)slots.push_back(slot);
+				(void)slots.try_push_back(slot);
 			}
 		}
 		return slots;
@@ -924,7 +926,7 @@ private:
 
 	/// @brief The presses in @p slots turned, so a release keeps their notes; a square from now on when @p blur, so a
 	///        scroll leaves them.
-	static void turn_presses(const base::FixedVector<uint8_t, note_edit::kSlots>& slots, bool blur) {
+	static void turn_presses(const base::containers::FixedVector<uint8_t, note_edit::kSlots>& slots, bool blur) {
 		for (const uint8_t slot : slots) {
 			if (std::optional<note_edit::Press> press = note_edit::at(slot)) {
 				press->delete_on_release = false;
@@ -935,7 +937,7 @@ private:
 	}
 
 	/// @brief The presses in @p slots carried to their nudged note at @p pos.
-	static void move_presses(const base::FixedVector<uint8_t, note_edit::kSlots>& slots, int32_t pos) {
+	static void move_presses(const base::containers::FixedVector<uint8_t, note_edit::kSlots>& slots, int32_t pos) {
 		for (const uint8_t slot : slots) {
 			if (std::optional<note_edit::Press> press = note_edit::at(slot)) {
 				press->pos = static_cast<uint32_t>(pos);
@@ -1107,10 +1109,10 @@ std::optional<int32_t> press_tail(project::NoteRowAddress row, bool blurred, int
 }
 
 std::expected<bool, Error> nudge_held_notes(int32_t offset) {
-	base::FixedVector<project::NoteSpan, note_edit::kSlots> held;
+	base::containers::FixedVector<project::NoteSpan, note_edit::kSlots> held;
 	for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
 		if (const std::optional<note_edit::Press> press = note_edit::at(slot)) {
-			(void)held.push_back(note_edit::span_of(*press));
+			(void)held.try_push_back(note_edit::span_of(*press));
 		}
 	}
 	const HostNoteWrites::Nudged nudged = HostNoteWrites::nudge_spans(std::span{held.begin(), held.end()}, offset);

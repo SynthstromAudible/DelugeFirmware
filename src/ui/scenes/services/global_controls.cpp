@@ -103,7 +103,7 @@ constexpr deluge::ui::widgets::core::LedId led(ButtonId b) {
 /// @param r The result to append to.
 /// @param s The string to show.
 void popup(Result& r, String s) {
-	(void)r.actions.push_back(
+	(void)r.actions.try_push_back(
 	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = sid(s)});
 }
 
@@ -347,7 +347,7 @@ void GlobalControls::handle_settings_menu(Result& result) {
 	menu_scene().open(*roots[i], menu_ctx);
 	// `SoundEditor::setup` cancels whatever popup the display holds once it has found its item.
 	deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);
-	(void)result.actions.push_back(Action{.kind = Action::Kind::Push, .id = SceneId{.kind = SceneKind::FirstApp}});
+	(void)result.actions.try_push_back(Action{.kind = Action::Kind::Push, .id = SceneId{.kind = SceneKind::FirstApp}});
 }
 
 GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool on, const UiContext& ctx, Result& r) {

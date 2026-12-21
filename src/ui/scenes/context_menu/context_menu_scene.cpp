@@ -459,7 +459,7 @@ Result overwrite_pad(const menu::MenuContext& /*menu_ctx*/, const UiEvent& event
 		(void)save::save_scene().overwrite_confirmed(); // a refused save still takes the press, the menu left up
 		return r;
 	}
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
 	return r;
 }
 
@@ -632,7 +632,7 @@ Result clip_settings_pad(const menu::MenuContext& ctx, const UiEvent& event, con
 	}
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
 	return r;
 }
 
@@ -699,7 +699,7 @@ Result session_mode_pad(const menu::MenuContext& ctx, const UiEvent& event, cons
 	r.handled = true;
 	if (event.on && event.x == deluge::ui::gfx::grid::kDelugeGrid.main_cols + 1) {
 		Exit(ctx);
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
 	}
 	return r;
 }
@@ -1043,7 +1043,7 @@ Result ContextMenuScene::after_render() {
 			refresh_available();
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 			return r;
 		}
 		return close();
@@ -1138,7 +1138,7 @@ Result ContextMenuScene::accept_current_option() {
 				(void)switch_to(from.first);
 				sel_ = from.second;
 			}
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 			return r;
 		}
 	}
@@ -1147,13 +1147,13 @@ Result ContextMenuScene::accept_current_option() {
 			if (scene->kind == rename::kRenameSceneKind) {
 				rename::rename_scene().open(ctx_);
 			}
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Push, .id = *scene});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Push, .id = *scene});
 			return r;
 		}
 	}
 	switch (d.accept(ctx_, option)) {
 	case AfterAccept::StayOpen:
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	case AfterAccept::Close:
 		break;
@@ -1186,7 +1186,7 @@ Result ContextMenuScene::close() {
 	// `Action::Kind::Pop`).
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
 	return r;
 }
 

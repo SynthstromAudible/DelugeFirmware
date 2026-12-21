@@ -169,7 +169,7 @@ constexpr uint32_t kPollMs = browser::kListingPollMs;
 Result repaint_all() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -181,7 +181,7 @@ Result handled() {
 
 Result popup(String text) {
 	Result r = handled();
-	(void)r.actions.push_back(
+	(void)r.actions.try_push_back(
 	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
 	return r;
 }
@@ -505,7 +505,7 @@ void SaveScene::file_delete_done(std::string_view path, bind::FileDeleteOutcome 
 Result SaveScene::push_menu(uint16_t id) {
 	context_menu::context_menu_scene().open(ctx_);
 	Result r = handled();
-	(void)r.actions.push_back(
+	(void)r.actions.try_push_back(
 	    Action{.kind = Action::Kind::Push, .id = SceneId{context_menu::kContextMenuSceneKind, id}});
 	return r;
 }
@@ -521,8 +521,8 @@ Result SaveScene::long_press() {
 Result SaveScene::close() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSaveSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSaveSceneKind});
 	return r;
 }
 
@@ -598,7 +598,7 @@ Result SaveScene::handle(const UiEvent& event, const UiContext& ctx) {
 		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Horizontal) {
 			Result r = handled();
 			if (browse_.cursor_turn(event.delta)) {
-				(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+				(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 			}
 			return r;
 		}
@@ -651,9 +651,9 @@ Result SaveScene::after_render() {
 			return push_menu(std::to_underlying(context_menu::DescriptorId::OverwriteFile));
 		case bind::SaveResult::Failed: {
 			Result r = handled();
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(
 			    Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 			return r;
 		}
 		}

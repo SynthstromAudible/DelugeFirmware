@@ -461,7 +461,7 @@ Result AudioClipScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 			Result r;
 			r.handled = true;
 			if (select_encoder_action(event.delta, ctx.shift)) {
-				(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+				(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			}
 			return r;
 		}
@@ -576,7 +576,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 				// SESSION while the mode holds it.
 				// The `uiNeedsRendering(this, 0, 0xFFFFFFFF)` after it is the SIDEBAR only; `RepaintAll`
 				// is the only `Action` that reaches the grid at all (`ui/shell/scene.h`'s table).
-				(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+				(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			}
 			return r;
 		}
@@ -585,7 +585,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 		}
 		exit_ui_mode(kUiModeHoldingSongButton);
 		if (static_cast<uint32_t>(ctx.now_ms - song_button_pressed_ms_) > timeline::kShortPressMs) {
-			(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+			(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			return r;
 		}
 		// `uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC)` and `ClipMinder::transitionToArrangerOrSession()`, both
@@ -625,7 +625,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 		if (ctx.held.has(ButtonId::YEnc)) {
 			if (on && ui_mode_ == kUiModeNone) {
 				clip_length_to_sample_length();
-				(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+				(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			}
 			return r;
 		}
@@ -683,10 +683,10 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 		if (on) {
 			const uint16_t popup = clear_clip();
 			if (popup != 0) {
-				(void)r.actions.push_back(
+				(void)r.actions.try_push_back(
 				    ShellAction{.kind = ShellAction::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = popup});
 			}
-			(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+			(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 		}
 		return r;
 	}
@@ -709,7 +709,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	// `if (result == NOT_DEALT_WITH)` call to `ClipView::buttonAction`, so it runs whether or not the arm above claimed
 	// the button.
 	if (deactivate_marker_if_necessary()) {
-		(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+		(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -734,7 +734,7 @@ Result AudioClipScene::pad_action(const UiEvent& event, const UiContext& ctx) {
 					m->activate(event.y, {.affect_entire = ctx.held.has(ButtonId::AffectEntire), .shift = ctx.shift});
 				}
 			}
-			(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+			(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 		}
 		return r;
 	}
@@ -759,7 +759,7 @@ Result AudioClipScene::pad_action(const UiEvent& event, const UiContext& ctx) {
 	    v != nullptr && v->menu_shortcut_pad(event.x, event.y, on)) {
 		set_end_marker_visible(false);
 		set_start_marker_visible(false);
-		(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+		(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 		return r;
 	}
 
@@ -776,7 +776,7 @@ Result AudioClipScene::pad_action(const UiEvent& event, const UiContext& ctx) {
 	const int32_t end_square = timeline::divide_round_negative(loop_length() - timeline_.x_scroll - 1, zoom);
 	const int32_t start_square = timeline::divide_round_negative(0 - timeline_.x_scroll, zoom);
 
-	const auto repaint = [&r] { (void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll}); };
+	const auto repaint = [&r] { (void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll}); };
 
 	if (end_marker_visible_) {
 		if (x == end_square || x == start_square) {
@@ -878,7 +878,7 @@ Result AudioClipScene::vertical_encoder_action(int32_t offset, const UiContext& 
 		// `pad_action`).
 		if (deluge::ui::scenes::bind::ClipWrites* edits = clip_writes(); clip_ && edits != nullptr) {
 			(void)edits->recolour_clip(*clip_, offset);
-			(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+			(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 		}
 	}
 	return r;
@@ -901,7 +901,7 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 	// `origin/main:src/deluge/gui/views/clip_view.cpp`) ----
 	if (no_ui_mode_active() && !ctx.held.has(ButtonId::YEnc) && ctx.shift) {
 		if (!scrollable_and_zoomable()) {
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(
 			    ShellAction{.kind = ShellAction::Kind::Popup,
 				            .surface = SurfaceRole::Main,
 				            .popup_string = sid(deluge::l10n::String::STRING_FOR_CANT_EDIT_LENGTH)});
@@ -909,14 +909,14 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 		}
 		const auto old_length = static_cast<uint32_t>(loop_length());
 		if (timeline_.scroll_right_to_end_of_length_if_necessary(static_cast<int32_t>(old_length))) {
-			(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+			(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			return r;
 		}
 		// `main`'s SD defer in `ClipView::horizontalEncoderAction`: none, as above.
 		const uint32_t new_length = change_clip_length(offset, old_length, ResizeKind::STRETCH);
 		show_bars_and_beats(new_length, /*count_from_one=*/false);
 		note_undo_scroll();
-		(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+		(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 		return r;
 	}
 
@@ -930,7 +930,7 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 		const int32_t square = timeline_.pos_from_square(1) - timeline_.pos_from_square(0);
 		if (deluge::ui::scenes::bind::ClipWrites* edits = clip_writes(); clip_ && edits != nullptr) {
 			if (edits->shift_clip_horizontally(*clip_, offset * square)) {
-				(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+				(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			}
 		}
 		return r;
@@ -977,7 +977,7 @@ Result AudioClipScene::nav_horizontal_encoder_action(int32_t offset, const UiCon
 			const timeline::ZoomOutcome outcome = timeline_.zoom(offset, max_zoom(), ctx.now_ms);
 			if (outcome == timeline::ZoomOutcome::Zoomed) {
 				show_zoom_level();
-				(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+				(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			}
 		}
 		return r;
@@ -988,7 +988,7 @@ Result AudioClipScene::nav_horizontal_encoder_action(int32_t offset, const UiCon
 		if (!ctx.shift) {
 			const bool moved = timeline_.scroll(offset, max_length());
 			if (moved) {
-				(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+				(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			}
 			// `displayScrollPos()` in `TimelineView::horizontalEncoderAction` sits OUTSIDE the
 			// `if (newXScroll != ...)`, so legacy shows the position even on a turn that moved nothing.
@@ -1053,13 +1053,14 @@ Result AudioClipScene::edit_clip_length_without_timestretching(int32_t offset) {
 		return r;
 	}
 	if (!scrollable_and_zoomable()) {
-		(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::Popup,
-		                                      .surface = SurfaceRole::Main,
-		                                      .popup_string = sid(deluge::l10n::String::STRING_FOR_CANT_EDIT_LENGTH)});
+		(void)r.actions.try_push_back(
+		    ShellAction{.kind = ShellAction::Kind::Popup,
+			            .surface = SurfaceRole::Main,
+			            .popup_string = sid(deluge::l10n::String::STRING_FOR_CANT_EDIT_LENGTH)});
 		return r;
 	}
 	if (timeline_.scroll_right_to_end_of_length_if_necessary(loop_length())) {
-		(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+		(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 		return r;
 	}
 	// `main`'s SD defer in `AudioClipView::editClipLengthWithoutTimestretching`: none, as everywhere else in this file.
@@ -1070,7 +1071,7 @@ Result AudioClipScene::edit_clip_length_without_timestretching(int32_t offset) {
 
 	show_bars_and_beats(new_length, /*count_from_one=*/false);
 	note_undo_scroll();
-	(void)r.actions.push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
+	(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 	return r;
 }
 

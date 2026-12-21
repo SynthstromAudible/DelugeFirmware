@@ -137,7 +137,7 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 				if (!spans.empty() && std::max(spans[spans.size() - 1].head, 0) >= std::max(span.head, 0)) {
 					spans.pop_back();
 				}
-				(void)spans.push_back(span);
+				(void)spans.try_push_back(span);
 			}
 		}
 		d.rows[y].spans = std::span<const InstanceSpan>{spans.begin(), spans.end()};

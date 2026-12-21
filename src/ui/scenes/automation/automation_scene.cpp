@@ -68,7 +68,7 @@ Result grid_only(const Result& r) {
 			base::notify::raise(base::notify::Dirty::GridSidebar);
 			continue;
 		}
-		(void)out.actions.push_back(a);
+		(void)out.actions.try_push_back(a);
 	}
 	return out;
 }
@@ -87,7 +87,7 @@ Result handled() {
 /// @brief Handled, with every surface drawn again: a gesture can change the pads, the sidebar and the screen.
 Result repainted() {
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -800,7 +800,7 @@ Result AutomationScene::open_cc_rename() {
 	}
 	rename::rename_scene().open(ctx, true);
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{
+	(void)r.actions.try_push_back(shell::Action{
 	    .kind = shell::Action::Kind::Push,
 	    .id = shell::SceneId{.kind = rename::kRenameSceneKind, .arg = std::to_underlying(rename::TargetId::MidiCc)}});
 	return r;

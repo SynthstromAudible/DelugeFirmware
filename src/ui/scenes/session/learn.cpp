@@ -29,7 +29,7 @@ using widgets::grid::GridMode;
 
 [[nodiscard]] Result repaint() {
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -190,7 +190,7 @@ Result SessionScene::learn_track_input(const bind::SessionClipFact& clip, bool o
 	context_menu::context_menu_scene().open(ctx);
 	context_menu::context_menu_scene().grey_rows(rows_not_showing(project::TrackId{clip.output_id}));
 	Result r = handled();
-	(void)r.actions.push_back(
+	(void)r.actions.try_push_back(
 	    shell::Action{.kind = shell::Action::Kind::Push,
 		              .id = shell::SceneId{.kind = context_menu::kContextMenuSceneKind,
 		                                   .arg = static_cast<uint16_t>(context_menu::DescriptorId::AudioSource)}});

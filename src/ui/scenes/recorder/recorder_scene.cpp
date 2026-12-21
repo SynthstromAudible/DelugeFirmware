@@ -326,17 +326,17 @@ Result RecorderScene::after_render() {
 		// scene raised on the way to stopping, in fact -- and a blind `Pop` would take that instead.
 		// See the note on `Action::Kind::Pop` in `ui/shell/scene.h`.
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kRecorderSceneKind});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kRecorderSceneKind});
 		return r;
 	}
 
 	// `AudioRecorder::process`'s ongoing arm. `popup_if_free` is the `!display->hasPopup()` gate: the flag clears
 	// whether or not the popup shows.
 	if (takes() != nullptr && takes()->take_clipped()) {
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
-		                                 .surface = SurfaceRole::Main,
-		                                 .popup_string = sid(String::STRING_FOR_CLIPPING_OCCURRED),
-		                                 .popup_if_free = true});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
+		                                     .surface = SurfaceRole::Main,
+		                                     .popup_string = sid(String::STRING_FOR_CLIPPING_OCCURRED),
+		                                     .popup_if_free = true});
 	}
 	// The `Waiting` -> `Recording` flip is legacy's third arm. Nothing to do here:
 	// `render_oled` reads `capturing()` on every frame, and the repaint gate it arms is what makes

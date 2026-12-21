@@ -152,7 +152,7 @@ paths in the left column are the pre-relocation ones.
 |---|---|
 | `src/foundation` | `base/` |
 | `src/notify` | `base/notify/` |
-| `src/shell/fixed_vector.h` | `base/` |
+| `src/shell/fixed_vector.h` | `base/containers/` |
 | `src/plugin-api` | `plugin/` |
 | `src/deluge-project` | `project/` |
 | `src/music-theory` | `music/` |

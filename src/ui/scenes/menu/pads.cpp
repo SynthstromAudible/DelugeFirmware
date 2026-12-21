@@ -180,7 +180,8 @@ std::optional<Result> MenuPads::source_press(MenuCore core, MenuWalk& walk, Valu
 		if (answer == SourcePress::GoUp) {
 			if (d == 0) {
 				// `exitCompletely()`.
-				(void)handled.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
+				(void)handled.actions.try_push_back(
+				    Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
 				return handled;
 			}
 			continue;
@@ -193,7 +194,7 @@ std::optional<Result> MenuPads::source_press(MenuCore core, MenuWalk& walk, Valu
 		}
 		st.depth = static_cast<uint8_t>(d);
 		walk.descend_to(core, session, *open);
-		(void)handled.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)handled.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return handled;
 	}
 }
@@ -223,7 +224,7 @@ std::optional<Result> MenuPads::handle_pad(MenuCore core, MenuWalk& walk, ValueS
 		                                    && page->custom->shortcut_pad(ctx, st, event.x, event.y)) {
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 			return r;
 		}
 		// The patching-source column patches a source to the focused item before it is a shortcut at all.
@@ -290,7 +291,8 @@ std::optional<Result> MenuPads::handle_pad(MenuCore core, MenuWalk& walk, ValueS
 			// the way back in, and `save_state`/`restore_state` carry what should survive.
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Replace, .id = SceneId{SceneKind::FirstApp, id}});
+			(void)r.actions.try_push_back(
+			    Action{.kind = Action::Kind::Replace, .id = SceneId{.kind = SceneKind::FirstApp, .arg = id}});
 			return r;
 		}
 		return Result::unhandled();

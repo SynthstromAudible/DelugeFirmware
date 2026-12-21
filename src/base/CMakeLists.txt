@@ -29,19 +29,28 @@ target_sources(deluge_base_numeric PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE
 )
 target_compile_features(deluge_base_numeric PUBLIC cxx_std_23)
 
-# deluge_base_modules — deluge.base.concurrency.* (the render's publication, retirement and event lane) and
-# deluge.base.containers.segmented_vector, with deluge_base_numeric and deluge_base_contract behind them.
+# deluge_base_containers — deluge.base.containers.*: FixedVector (capacity in the type, nothing allocated) and
+# SegmentedVector (grows by segments, elements never move). Imports the contract.
+add_library(deluge_base_containers STATIC)
+target_sources(deluge_base_containers PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    containers/fixed_vector.cppm
+    containers/segmented_vector.cppm
+)
+target_compile_features(deluge_base_containers PUBLIC cxx_std_23)
+target_link_libraries(deluge_base_containers PUBLIC deluge_base_contract)
+
+# deluge_base_modules — deluge.base.concurrency.* (the render's publication, retirement and event lane), with
+# deluge_base_numeric, deluge_base_containers and deluge_base_contract behind them.
 add_library(deluge_base_modules STATIC)
 target_sources(deluge_base_modules PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     concurrency/publication.cppm
     concurrency/retire_list.cppm
     concurrency/snapshot_domain.cppm
     concurrency/spsc_ring.cppm
-    containers/segmented_vector.cppm
 )
 target_compile_features(deluge_base_modules PUBLIC cxx_std_23)
 target_include_directories(deluge_base_modules PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
-target_link_libraries(deluge_base_modules PUBLIC deluge_base_numeric)
+target_link_libraries(deluge_base_modules PUBLIC deluge_base_numeric deluge_base_containers)
 
 # deluge_base_site — deluge.base.site: format text as a type ("…"_f), the format grammar, argument encoding and the
 # call-site record a trace frame names. Under deluge.base.log and deluge.base.contract.
@@ -74,6 +83,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_base)
 deluge_library_warnings(deluge_base_modules)
 deluge_library_warnings(deluge_base_numeric)
+deluge_library_warnings(deluge_base_containers)
 deluge_library_warnings(deluge_base_site)
 
 # deluge_base_log — deluge.base.log: channels, the compile-time floor, the runtime level, and (host builds) the event

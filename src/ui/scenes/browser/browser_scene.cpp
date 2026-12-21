@@ -361,7 +361,7 @@ std::string join_path(std::string_view dir, std::string_view name) {
 Result repaint_all() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -655,16 +655,17 @@ Result BrowserScene::favourite_press(uint8_t position) {
 	const FavouritesRow::Press pressed = favourites_.press(position, shift_, file);
 	pads_changed_ = favourites_.take_dirty() || pads_changed_;
 	if (const auto* refused = std::get_if<FavouritesRow::Refused>(&pressed)) {
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
-		                                 .surface = SurfaceRole::Main,
-		                                 .popup_string = static_cast<uint16_t>(refused->popup)});
+		(void)r.actions.try_push_back(
+		    Action{.kind = Action::Kind::Popup,
+			       .surface = SurfaceRole::Main,
+			       .popup_string = static_cast<uint16_t>(std::to_underlying(refused->popup))});
 		return r;
 	}
 	if (const auto* recall = std::get_if<FavouritesRow::Recall>(&pressed)) {
 		// `setFileByFullPath`: list the favourite's folder and land on it.
 		arrive_in_new_folder();
 		browse_.by_path(recall->path);
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -749,7 +750,7 @@ Result BrowserScene::enter_key_press(bool shift) {
 		if (refusal != 0) {
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(
 			    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = refusal});
 			return r;
 		}
@@ -766,7 +767,7 @@ Result BrowserScene::enter_key_press(bool shift) {
 		Result r;
 		r.handled = true;
 		if (!fresh_kit()) {
-			(void)r.actions.push_back(Action{
+			(void)r.actions.try_push_back(Action{
 			    .kind = Action::Kind::Popup,
 			    .surface = SurfaceRole::Main,
 			    .popup_string = static_cast<uint16_t>(String::STRING_FOR_CAN_ONLY_USE_SLICER_FOR_BRAND_NEW_KIT)});
@@ -833,8 +834,8 @@ Result BrowserScene::close() {
 	// A folder menu over this browser goes with it: in `main` the closing browser takes the UIs above it.
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
 	return r;
 }
 
@@ -1084,7 +1085,7 @@ Result BrowserScene::after_render() {
 	if (pads_changed_) {
 		pads_changed_ = false;
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 
 	// 1. **No input lock, deliberately -- see `handle()`.** Filing `Action::Kind::LockInput` while
@@ -1097,11 +1098,12 @@ Result BrowserScene::after_render() {
 		const bool success = *long_press_done_;
 		long_press_done_.reset();
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
+		(void)r.actions.try_push_back(
+		    Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
 		if (success) {
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
 		}
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	}
 
@@ -1112,11 +1114,11 @@ Result BrowserScene::after_render() {
 		deferred_done_.reset();
 		r.handled = true;
 		if (success) {
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(
 			    Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
 		}
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	}
 
@@ -1130,7 +1132,7 @@ Result BrowserScene::after_render() {
 			if (std::exchange(slice_from_shift_, false)) {
 				base::notify::notice_text("SLICER");
 			}
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(
 			    Action{.kind = Action::Kind::Push, .id = SceneId{.kind = slicing::kSlicerSceneKind, .arg = 0}});
 		}
 		slice_from_shift_ = false;
@@ -1142,7 +1144,7 @@ Result BrowserScene::after_render() {
 		const Result applied = answer(browse_.collect());
 		r.handled = true;
 		for (const Action& a : applied.actions) {
-			(void)r.actions.push_back(a);
+			(void)r.actions.try_push_back(a);
 		}
 		return r;
 	}
@@ -1173,7 +1175,7 @@ Result BrowserScene::after_render() {
 			(void)answer(browse_.backspace());
 			backspace_due_ms_ = last_render_ms_ + deluge::ui::widgets::grid::kBackspaceRepeatMs;
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		}
 	}
 
@@ -1196,7 +1198,7 @@ Result BrowserScene::after_render() {
 		const Result pressed = favourite_press(*favourite);
 		r.handled = true;
 		for (const Action& a : pressed.actions) {
-			(void)r.actions.push_back(a);
+			(void)r.actions.try_push_back(a);
 		}
 		return r;
 	}
@@ -1212,7 +1214,7 @@ Result BrowserScene::after_render() {
 		const Result pressed = favourite_press(static_cast<uint8_t>(reveal->x));
 		r.handled = true;
 		for (const Action& a : pressed.actions) {
-			(void)r.actions.push_back(a);
+			(void)r.actions.try_push_back(a);
 		}
 		return r;
 	}
@@ -1232,7 +1234,7 @@ Result BrowserScene::after_render() {
 		}
 		r.handled = true;
 		for (const Action& a : typed.actions) {
-			(void)r.actions.push_back(a);
+			(void)r.actions.try_push_back(a);
 		}
 		return r;
 	}
@@ -1243,7 +1245,7 @@ Result BrowserScene::after_render() {
 			const Result done = press_key(c);
 			r.handled = true;
 			for (const Action& a : done.actions) {
-				(void)r.actions.push_back(a);
+				(void)r.actions.try_push_back(a);
 			}
 			return r;
 		}
@@ -1256,7 +1258,7 @@ Result BrowserScene::after_render() {
 
 	if (changed) {
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -1322,14 +1324,14 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 				return r;
 			}
 			if (item->folder) {
-				(void)r.actions.push_back(Action{
+				(void)r.actions.try_push_back(Action{
 				    .kind = Action::Kind::Popup,
 				    .surface = SurfaceRole::Main,
 				    .popup_string = static_cast<uint16_t>(String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE)});
 				return r;
 			}
 			context_menu::context_menu_scene().open(ctx_);
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(
 			    Action{.kind = Action::Kind::Push,
 				       .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
 				                     .arg = static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
@@ -1413,7 +1415,7 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			(void)answer(browse_.step(event.delta));
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 			return r;
 		}
 		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Horizontal) {
@@ -1424,9 +1426,10 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			Result r;
 			r.handled = true;
 			if (const std::optional<String> popup = favourites_.recolour(event.delta)) {
-				(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
-				                                 .surface = SurfaceRole::Main,
-				                                 .popup_string = static_cast<uint16_t>(*popup)});
+				(void)r.actions.try_push_back(
+				    Action{.kind = Action::Kind::Popup,
+					       .surface = SurfaceRole::Main,
+					       .popup_string = static_cast<uint16_t>(std::to_underlying(*popup))});
 			}
 			pads_changed_ = favourites_.take_dirty() || pads_changed_;
 			return r;
@@ -1469,7 +1472,7 @@ Result BrowserScene::horizontal_turn(int32_t delta) {
 		if (moved) {
 			view_ = *moved;
 			pads_ = BrowserPads::Waveform;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		}
 		return r;
 	}
@@ -1477,7 +1480,7 @@ Result BrowserScene::horizontal_turn(int32_t delta) {
 		// Otherwise the keys are drawn, and the turn walks the cursor.
 		reveal_keyboard();
 		browse_blink_ = BrowseBlink::Off; // `horizontalEncoderAction`'s reveal unsets the timer
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 	// `QwertyUI::horizontalEncoderAction`: walk the cursor, and at either end do nothing. Legacy's two
 	// `predictExtendedText()` calls at the ends are what extend a prediction further; here the search runs on every
@@ -1485,7 +1488,7 @@ Result BrowserScene::horizontal_turn(int32_t delta) {
 	if (!browse_.cursor_turn(delta)) {
 		return r;
 	}
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 	return r;
 }
 
@@ -1520,8 +1523,8 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 			// `changeUISideways(&audioRecorder)`: the browser goes (by kind, as `close` removes it, so a notice above
 			// it is not what leaves) and the recorder takes its place.
 			recorder::recorder_scene().open(ctx_);
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
+			(void)r.actions.try_push_back(
 			    Action{.kind = Action::Kind::Push, .id = SceneId{.kind = recorder::kRecorderSceneKind, .arg = 0}});
 		}
 		return r;
@@ -1540,14 +1543,14 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 		const std::string path = join_path(dir, item->name);
 		// With no card actions the file counts as in use: nothing frees it, so it may not be deleted.
 		if (ctx_.ports.card_actions == nullptr || !ctx_.ports.card_actions->release_sample_file(path)) {
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(
 			    Action{.kind = Action::Kind::Popup,
 				       .surface = SurfaceRole::Main,
 				       .popup_string = static_cast<uint16_t>(String::STRING_FOR_AUDIO_FILE_IS_USED_IN_CURRENT_SONG)});
 			return r;
 		}
 		context_menu::context_menu_scene().open(ctx_);
-		(void)r.actions.push_back(
+		(void)r.actions.try_push_back(
 		    Action{.kind = Action::Kind::Push,
 			       .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
 			                     .arg = static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
@@ -1563,7 +1566,7 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 		if (keyboard_visible_) {
 			reveal_keyboard();
 		}
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	default:
 		return std::nullopt;
@@ -1659,13 +1662,13 @@ Result BrowserScene::long_press() {
 		return r;
 	}
 	const auto popup = [&r](String text) {
-		(void)r.actions.push_back(Action{
+		(void)r.actions.try_push_back(Action{
 		    .kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
 		return r;
 	};
 	const auto menu = [&r, this](context_menu::DescriptorId id) {
 		context_menu::context_menu_scene().open(ctx_);
-		(void)r.actions.push_back(
+		(void)r.actions.try_push_back(
 		    Action{.kind = Action::Kind::Push,
 			       .id = SceneId{.kind = context_menu::kContextMenuSceneKind, .arg = static_cast<uint16_t>(id)}});
 		return r;

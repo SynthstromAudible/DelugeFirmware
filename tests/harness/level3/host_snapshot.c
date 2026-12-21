@@ -22,7 +22,7 @@
 /// `UI_SCRIPT_STATE_LINE_BYTES` constant.
 
 #include "host_snapshot.h"
-#include "harness/ui_script.h"
+#include "harness/ui_script_abi.h"
 
 #include <stdarg.h>
 #include <stdint.h>

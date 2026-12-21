@@ -119,6 +119,12 @@ may_include = [
 system = ["stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
 
 [[library]]
+name = "base-containers"
+root = "src/base/containers"
+prefix = "base/containers/"
+may_include = ["base/contract/"]
+
+[[library]]
 name = "base-numeric"
 root = "src/base/numeric"
 prefix = "base/numeric/"
@@ -429,8 +435,8 @@ may_include = [
     # a waveform's columns and peaks, the Waveforms port's vocabulary (header-only)
     "ui/views/waveform/peaks.h",
     "base/contract/",
-    # the moved-notes list `bind/ports/note_writes.h` answers with (header-only)
-    "base/fixed_vector.h",
+    # the moved-notes list `bind/ports/note_writes.h` answers with
+    "base/containers/",
     "gui/l10n/setting_names.h",
     "gui/l10n/strings.h",
 ]

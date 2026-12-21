@@ -15,7 +15,6 @@
 #include "gui/ui/shell_host/note_writes.h"
 #include "ui/scenes/bind/ports/error_code.h"
 
-#include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
@@ -62,6 +61,7 @@
 #include "ui/scenes/bind/ports/note_row_edits.h"
 import std.compat;
 import deluge.base.numeric.divide;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -162,7 +162,7 @@ public:
 			stretches_.pop_back();
 			forgot_oldest_ = true;
 		}
-		(void)stretches_.push_back(Stretch{.first = count_before, .change = change, .turns = 1});
+		(void)stretches_.try_push_back(Stretch{.first = count_before, .change = change, .turns = 1});
 	}
 	/// @brief No run.
 	void forget() {
@@ -193,7 +193,7 @@ private:
 	project::NoteRowAddress row_{};
 	int32_t square_ = 0;
 	int32_t last_offset_ = 0;
-	base::FixedVector<Stretch, kStretches> stretches_{};
+	base::containers::FixedVector<Stretch, kStretches> stretches_{};
 	bool forgot_oldest_ = false;
 };
 

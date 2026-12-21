@@ -2,7 +2,6 @@
 src/arp/params.h	house-enumerator-case	4
 src/base/error.h	house-enumerator-case	3
 src/base/error.h	readability-identifier-naming	34
-src/base/fixed_vector.h	modernize-avoid-c-arrays	1
 src/base/notify/dirty_set.cpp	cppcoreguidelines-avoid-non-const-global-variables	1
 src/base/notify/dirty_set.cpp	modernize-avoid-c-arrays	1
 src/base/notify/dirty_set.h	modernize-avoid-c-arrays	4

@@ -67,7 +67,7 @@ constexpr uint8_t kMuteColumn = gfx::grid::kDelugeGrid.main_cols;
 Result repaint_all() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -78,7 +78,7 @@ Result handled() {
 }
 
 Result popup(Result r, String text) {
-	(void)r.actions.push_back(
+	(void)r.actions.try_push_back(
 	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
 	return r;
 }
@@ -155,8 +155,8 @@ Result PatternLoadScene::close() {
 	ctx_.ports.pattern_load->cancel_preview();
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kPatternLoadSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kPatternLoadSceneKind});
 	return r;
 }
 
@@ -263,7 +263,7 @@ Result PatternLoadScene::favourite_press(uint8_t position) {
 	else if (const auto* recall = std::get_if<browser::FavouritesRow::Recall>(&pressed)) {
 		// `setFileByFullPath`: list the favourite's folder and land on it.
 		browse_.by_path(recall->path);
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -304,7 +304,7 @@ Result PatternLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			}
 			context_menu::context_menu_scene().open(ctx_);
 			Result r = handled();
-			(void)r.actions.push_back(Action{
+			(void)r.actions.try_push_back(Action{
 			    .kind = Action::Kind::Push,
 			    .id = SceneId{context_menu::kContextMenuSceneKind,
 				              static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
@@ -350,7 +350,7 @@ Result PatternLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 					r = popup(r, *recoloured);
 				}
 				if (favourites_.take_dirty()) {
-					(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+					(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 				}
 			}
 			return r;
@@ -358,7 +358,7 @@ Result PatternLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 		case deluge::ui::widgets::core::EncoderRole::Horizontal: {
 			Result r = handled();
 			if (!load.ui_mode_set() && browse_.cursor_turn(event.delta)) {
-				(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+				(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 			}
 			return r;
 		}

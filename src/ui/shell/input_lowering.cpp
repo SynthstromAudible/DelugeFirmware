@@ -151,7 +151,8 @@ void InputLowering::begin_tick(uint32_t now_ms) {
 			}
 			break;
 		case UiEvent::Kind::Pad:
-			(void)pad_events_.push_back(ui::widgets::core::PadEvent{e.x, e.y, e.velocity, e.on});
+			(void)pad_events_.try_push_back(
+			    ui::widgets::core::PadEvent{.x = e.x, .y = e.y, .velocity = e.velocity, .pressed = e.on});
 			break;
 		default:
 			break;
@@ -319,7 +320,7 @@ void InputLowering::on_encoder_edges(uint8_t index, int8_t edges, uint32_t now_m
 
 void InputLowering::add_turn(int8_t detents, uint64_t time_us) {
 	if (turns_.size() < kTurnCapacity) {
-		(void)turns_.push_back(ui::widgets::core::TimedTurn{.detents = detents, .time_us = time_us});
+		(void)turns_.try_push_back(ui::widgets::core::TimedTurn{.detents = detents, .time_us = time_us});
 		return;
 	}
 	ui::widgets::core::TimedTurn& last = turns_[turns_.size() - 1];
@@ -411,7 +412,7 @@ void InputLowering::on_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut
 	}
 	const bool down = velocity != 0;
 	held_pads_.set(x, y, down);
-	pad_events_.push_back(ui::widgets::core::PadEvent{x, y, velocity, down});
+	pad_events_.try_push_back(ui::widgets::core::PadEvent{.x = x, .y = y, .velocity = velocity, .pressed = down});
 
 	UiEvent e{UiEvent::Kind::Pad};
 	e.x = x;

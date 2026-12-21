@@ -212,7 +212,7 @@ Result SlicerScene::horizontal_encoder(int32_t offset, bool shift) {
 	// `Action::Kind::RepaintAll` is the one action that reaches the grid at all (`ui/shell/scene.h`'s
 	// `Action` table). The cost is one extra OLED blit per detent of a knob the user is turning --
 	// bounded by input, unlike the timer-armed blits `Scene::timer_repaints()` warns about.
-	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -274,13 +274,13 @@ Result SlicerScene::select_encoder(int32_t offset) {
 		if (current_slice_ >= num_manual_slices_ - 1) {
 			current_slice_ = num_manual_slices_ - 1;
 		}
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	}
 
 	// `renderUIsForOled()` -- REGION mode redraws the OLED only, since its pads do not
 	// depend on the count.
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 	return r;
 }
 
@@ -314,8 +314,8 @@ Result SlicerScene::after_render() {
 		if (ops_ != nullptr) {
 			ops_->closed();
 		}
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -436,7 +436,7 @@ Result SlicerScene::pad_action(int32_t x, int32_t y, int32_t velocity) {
 		// The tail of the press arm, inside the outer `if` and therefore fired by BOTH branches above --
 		// including a "do slice" that placed nothing.
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	}
 
@@ -469,8 +469,8 @@ Result SlicerScene::pad_action(int32_t x, int32_t y, int32_t velocity) {
 			ops_->stop_previewing();
 			ops_->closed();
 		}
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
-		(void)r.actions.push_back(
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
+		(void)r.actions.try_push_back(
 		    Action{.kind = Action::Kind::Remove, .pop_to = deluge::ui::scenes::browser::kBrowserSceneKind});
 	}
 	return r;
@@ -516,7 +516,7 @@ Result SlicerScene::button_action(ButtonId b, const UiContext& ctx) {
 		// `renderUIsForOled()` and `uiNeedsRendering(this, ...)` together are
 		// `RepaintAll`.
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	}
 
@@ -542,7 +542,7 @@ Result SlicerScene::button_action(ButtonId b, const UiContext& ctx) {
 		    && current_slice_ < num_manual_slices_) {
 			delete_current_slice();
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 			return r;
 		}
 		return Result::unhandled();
@@ -594,7 +594,7 @@ Result SlicerScene::button_action(ButtonId b, const UiContext& ctx) {
 			ops_->closed();
 		}
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
 		return r;
 	}
 
