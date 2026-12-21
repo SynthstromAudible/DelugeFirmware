@@ -118,13 +118,13 @@
 
 import std.compat;
 import deluge.base.contract;
+import deluge.base.concurrency.spsc_ring;
 
 using namespace deluge::site::literals;
 
 // Last, after every other header: these declare namespace deluge::util, which would shadow the global ::util for
 // the headers above that name util:: from inside namespace deluge.
 #include "deluge/util/retire_list.h"
-#include "deluge/util/spsc_ring.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
@@ -178,7 +178,7 @@ struct RetireRequest {
 	Song* song = nullptr;      ///< a retired song, no longer currentSong
 	uint64_t sequence = 0;     ///< its place in the order requests reach the render (see retireSequenceLetGo)
 };
-deluge::util::SpscRing<RetireRequest, 64> retireRing;
+deluge::base::concurrency::SpscRing<RetireRequest, 64> retireRing;
 std::vector<RetireRequest> retireOverflow; ///< [interaction] requests the ring had no room for, re-pushed at reclaim
 /// [interaction] The sequence of the last request handed over. Requests reach the render in this order (the overflow
 /// list is only ever appended to while it is non-empty, and re-pushed from its front), so "every request up to N has

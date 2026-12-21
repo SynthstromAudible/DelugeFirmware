@@ -54,10 +54,10 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
-#include "util/spsc_ring.h"
 
 import std.compat;
 import deluge.base.contract;
+import deluge.base.concurrency.spsc_ring;
 
 using namespace deluge::site::literals;
 
@@ -178,7 +178,7 @@ struct LaneRequest {
 /// again the next time the render reaches it; a dropped base is left as it was. The render posts a base only when it
 /// changes, so a run of stops posts only the expression it must clear.
 constexpr size_t kLaneRequests = 64;
-deluge::util::SpscRing<LaneRequest, kLaneRequests> g_laneRequests;
+deluge::base::concurrency::SpscRing<LaneRequest, kLaneRequests> g_laneRequests;
 
 void postLaneRequest(const LaneRequest& request) {
 	if (!g_laneRequests.try_push(request)) {
@@ -224,8 +224,12 @@ void requestStrayNodeErased(ParamCollection& collection, int32_t paramId, int32_
 void applyLaneRequests() {
 	std::array<LaneRequest, kLaneRequests> requests;
 	size_t count = 0;
-	while (count < requests.size() && g_laneRequests.try_pop(requests[count])) {
-		count++;
+	while (count < requests.size()) {
+		std::optional<LaneRequest> request = g_laneRequests.try_pop();
+		if (!request) {
+			break;
+		}
+		requests[count++] = std::move(*request);
 	}
 	if (count == 0 || currentSong == nullptr) {
 		return;

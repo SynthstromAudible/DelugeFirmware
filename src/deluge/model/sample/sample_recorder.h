@@ -31,6 +31,7 @@
 #include "util/functions.h"
 #include "util/segmented_vector.h"
 import std.compat;
+import deluge.base.concurrency.spsc_ring;
 #include <gsl/gsl>
 
 enum class MonitoringAction {
@@ -425,56 +426,6 @@ private:
 	void detachSample();
 	Error writeOneCompletedCluster(bool mayUseChannel);
 
-	/// @brief Minimal fixed-capacity lock-free SPSC ring of recycled buffer pointers.
-	///
-	/// Private to SampleRecorder rather than deluge::util::SpscRing -- that header declares `namespace
-	/// deluge::util`, which collides with this codebase's separate top-level `namespace util`
-	/// (util/misc.h) wherever both become visible in the same translation unit, and sample_recorder.h
-	/// is included far too widely to risk that.
-	/// @note Same release/acquire discipline as deluge::util::SpscRing (see that header's doc for the
-	///       full reasoning): the producer (card routine, recycleBuffer()) release-stores tail_ after writing
-	///       a slot; the consumer (audio thread, allocateBuffer()) acquire-loads tail_ before reading a
-	///       slot and release-stores head_ after freeing it, which the producer acquire-loads to know
-	///       the slot is free again.
-	class RecycleRing {
-	public:
-		static constexpr std::size_t kCapacity = 16; // must be a power of two
-
-		/// @brief Push @p value onto the ring.
-		/// @param value The buffer pointer to recycle.
-		/// @return True on success; false if the ring is full.
-		[[nodiscard]] bool try_push(std::byte* value) {
-			const std::size_t tail = tail_.load(std::memory_order_relaxed);
-			const std::size_t head = head_.load(std::memory_order_acquire);
-			if (tail - head == kCapacity) {
-				return false; // full
-			}
-			slots_[tail & kMask] = value;
-			tail_.store(tail + 1, std::memory_order_release);
-			return true;
-		}
-
-		/// @brief Pop the oldest recycled buffer off the ring.
-		/// @param out Set to the popped buffer pointer on success; left untouched on failure.
-		/// @return True on success; false if the ring is empty.
-		[[nodiscard]] bool try_pop(std::byte*& out) {
-			const std::size_t head = head_.load(std::memory_order_relaxed);
-			const std::size_t tail = tail_.load(std::memory_order_acquire);
-			if (head == tail) {
-				return false; // empty
-			}
-			out = slots_[head & kMask];
-			head_.store(head + 1, std::memory_order_release);
-			return true;
-		}
-
-	private:
-		static constexpr std::size_t kMask = kCapacity - 1;
-		std::array<std::byte*, kCapacity> slots_{};
-		std::atomic<std::size_t> head_{0};
-		std::atomic<std::size_t> tail_{0};
-	};
-
 	/// @brief The recorder's own private capture buffers -- Cluster::size (+ trailing overshoot slack)
 	///        plain allocations, never registered with the shared residency table.
 	///
@@ -495,7 +446,7 @@ private:
 	///       the buffer outright, an empty pop just allocates fresh -- so buffer *reuse* is
 	///       best-effort while buffer *availability* (the audio thread never blocks/drops) is
 	///       unconditional.
-	RecycleRing freeBuffers_{};
+	deluge::base::concurrency::SpscRing<std::byte*, 16> freeBuffers_{};
 	std::byte* currentRecordBuffer = nullptr; ///< the buffer at bufferTable_[currentRecordClusterIndex]
 
 	[[nodiscard]] std::byte* allocateBuffer();

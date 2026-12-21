@@ -33,7 +33,6 @@
 // halt_on_error=1, aborts the process).
 
 #include "deluge/util/published.h"
-#include "deluge/util/spsc_ring.h"
 
 #include <atomic>
 #include <chrono>
@@ -41,12 +40,13 @@
 #include <cstdio>
 #include <cstring>
 #include <thread>
+import deluge.base.concurrency.spsc_ring;
 
 namespace {
 
+using deluge::base::concurrency::SpscRing;
 using deluge::util::Published;
 using deluge::util::SnapshotDomain;
-using deluge::util::SpscRing;
 
 constexpr std::uint64_t kSnapshotMagic = 0x9E3779B97F4A7C15ull;
 constexpr std::uint64_t kEventMagic = 0xD1B54A32D192ED03ull;
