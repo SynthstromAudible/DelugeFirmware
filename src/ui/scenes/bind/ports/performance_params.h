@@ -22,6 +22,10 @@ public:
 	virtual bool set_knob_pos(deluge::plugin::ParamId param, int32_t knob_pos) = 0;
 	/// @brief End the undo step a column press's writes went into, so the next press starts its own.
 	virtual void close_step() = 0;
+	/// @brief Fold the writes made while @p on into the history's newest step, as no gesture's: they open no step of
+	///        their own, and the newest step's undo takes them back with it. Turned off, the writes since it was turned
+	///        on are folded; with no step to fold into, they are held by none.
+	virtual void fold_writes(bool on) = 0;
 	/// @brief Start or stop the song's stutter.
 	virtual void stutter(bool on) = 0;
 	/// @brief Whether the song's stutter is running.

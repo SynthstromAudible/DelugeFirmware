@@ -16,6 +16,8 @@
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "host/chains/params.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
@@ -24,6 +26,7 @@
 #include "ui/widgets/core/led_frame.h"
 
 #include "support/popup_capture.h"
+#include "support/printers/optional_printer.h"
 #include "support/song_fixture.h"
 
 #include "ui/scenes/session/session_scene.h"
@@ -45,6 +48,15 @@ namespace {
 
 /// The default layout's stutter column.
 constexpr int32_t kStutterColumn = 15;
+
+/// @return How many steps the undo history holds.
+int32_t undo_steps() {
+	int32_t steps = 0;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		++steps;
+	}
+	return steps;
+}
 
 deluge::ui::scenes::performance::PerformanceScene& scene() {
 	return deluge::ui::scenes::performance::performance_scene();
@@ -88,6 +100,39 @@ struct PerformanceRig {
 
 // clang-format off
 describe performance_view_knobs("the performance view's FX columns, on the song", ${
+	it("folds the writes made between fold_writes on and off into the newest step, which one undo takes back", _ {
+		PerformanceRig rig;
+		namespace gp = deluge::host::chains::param;
+		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::gui::shell_host::host_ports().performance;
+		actionLogger.deleteAllLogs();
+		const std::optional<int32_t> lpf = params.knob_pos(gp::kLpfFrequency);
+		const std::optional<int32_t> reverb = params.knob_pos(gp::kReverbAmount);
+		expect(params.set_knob_pos(gp::kLpfFrequency, -20)).to_be_true(); // an older step
+		params.close_step();
+		expect(undo_steps()).to_equal(1);
+
+		params.fold_writes(true);
+		expect(params.set_knob_pos(gp::kReverbAmount, 20)).to_be_true();
+		params.fold_writes(false);
+
+		expect(undo_steps()).to_equal(1);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(params.knob_pos(gp::kReverbAmount)).to_equal(reverb);
+		expect(params.knob_pos(gp::kLpfFrequency)).to_equal(lpf);
+		expect(undo_steps()).to_equal(0);
+	});
+
+	it("leaves no step for folded writes when the history has none", _ {
+		PerformanceRig rig;
+		namespace gp = deluge::host::chains::param;
+		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::gui::shell_host::host_ports().performance;
+		actionLogger.deleteAllLogs();
+		params.fold_writes(true);
+		expect(params.set_knob_pos(gp::kReverbAmount, 20)).to_be_true();
+		params.fold_writes(false);
+		expect(undo_steps()).to_equal(0);
+	});
+
 	it("stutters while a stutter column is held and ends it on release", _ {
 		PerformanceRig rig;
 		PerformanceRig::pad(kStutterColumn, 3, 127);

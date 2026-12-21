@@ -87,6 +87,11 @@ public:
 	[[nodiscard]] uint32_t steps_opened_in_preview() const noexcept { return steps_opened_ - steps_at_preview_; }
 	/// @brief [interaction] Drops the newest undo step if it holds no record: one opened for an edit that failed.
 	void drop_newest_step_if_empty();
+	/// @brief [interaction] Folds the steps opened since @p older was the newest into it, as writes no gesture made:
+	///        their records, newest first, go ahead of its own, so its undo takes them back with it. With no older
+	///        step, or one the history no longer holds, they go and nothing holds what they replaced.
+	/// @param older The newest step when the writes began; compared, never read, so it may be one since freed.
+	void fold_steps_since(const Action* older);
 
 	/// @brief [interaction] A record the open step needed could not be made. A step missing a record would undo into
 	///        a state that never existed, so the history is dropped at the next safe point (settle()). Not at once: the

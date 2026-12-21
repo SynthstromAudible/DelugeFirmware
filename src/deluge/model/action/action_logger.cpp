@@ -896,6 +896,26 @@ void ActionLogger::drop_newest_step_if_empty() {
 	}
 }
 
+void ActionLogger::fold_steps_since(const Action* older) {
+	bool held = false;
+	for (const Action* step = firstAction[BEFORE]; step != nullptr && !held; step = step->nextAction) {
+		held = step == older;
+	}
+	while (firstAction[BEFORE] != nullptr && firstAction[BEFORE] != older) {
+		Action* const newest = firstAction[BEFORE];
+		Action* const into = newest->nextAction;
+		if (held && newest->firstConsequence != nullptr) {
+			Consequence* last = newest->firstConsequence;
+			while (last->next != nullptr) {
+				last = last->next;
+			}
+			last->next = into->firstConsequence;
+			into->firstConsequence = std::exchange(newest->firstConsequence, nullptr);
+		}
+		deleteLastAction();
+	}
+}
+
 void ActionLogger::settle() {
 	if (history_broken_) {
 		deleteAllLogs();

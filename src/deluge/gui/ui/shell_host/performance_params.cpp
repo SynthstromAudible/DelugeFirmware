@@ -92,6 +92,17 @@ public:
 		}
 	}
 
+	void fold_writes(bool on) override {
+		if (on) {
+			fold_from_ = actionLogger.firstAction[BEFORE];
+			folding_ = true;
+			return;
+		}
+		if (std::exchange(folding_, false)) {
+			actionLogger.fold_steps_since(fold_from_);
+		}
+	}
+
 	void stutter(bool on) override {
 		(void)deluge::bridge::stutterAt(*currentSong, {.owner = deluge::project::OwnerId::song()}, on);
 	}
@@ -121,6 +132,10 @@ public:
 		return deluge::plugin::knob_display_number(info != nullptr ? info->flags : deluge::plugin::ParamFlags{},
 		                                           knob_pos + kKnobPosOffset);
 	}
+
+private:
+	const Action* fold_from_ = nullptr; ///< The newest step when fold_writes was turned on
+	bool folding_ = false;
 };
 
 } // namespace
