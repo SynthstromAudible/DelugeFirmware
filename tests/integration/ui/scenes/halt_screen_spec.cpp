@@ -1,5 +1,7 @@
-// The halt screen: what a violation, a fault or a Rust panic leaves on the OLED once the device has stopped.
+// The halt screen: what a contract violation or a Rust panic leaves on the OLED once the device has stopped.
 
+#include "base/panic.h"
+#include "deluge_base_events.h"
 #include "hid/display/halt_screen.h"
 #include "hid/display/oled.h"
 #include "libdeluge/tier.h"
@@ -14,6 +16,7 @@
 
 namespace {
 
+using deluge::hid::display::halt_fault_kind;
 using deluge::hid::display::halt_lines;
 using deluge::hid::display::OLED;
 
@@ -41,6 +44,16 @@ describe halt_screen_spec_body("the halt screen", ${
 	it("names each tier in a word", _ {
 		expect(std::string_view{halt_lines(1, kBuildId, DELUGE_TIER_INTERACTION)[2].data()}).to_equal("Tier: ui");
 		expect(std::string_view{halt_lines(1, kBuildId, DELUGE_TIER_STORAGE)[2].data()}).to_equal("Tier: storage");
+	});
+
+	it("calls a Rust panic a panic, not a site id the ELF has no record for", _ {
+		const auto lines = halt_lines(DELUGE_EVENTS_SITE_PANIC, kBuildId, DELUGE_TIER_INTERACTION);
+		expect(std::string_view{lines[0].data()}).to_equal("Halted: Rust panic");
+	});
+
+	it("draws a Rust panic's pads as a panic and every other site's as a contract violation", _ {
+		expect(halt_fault_kind(DELUGE_EVENTS_SITE_PANIC)).to_equal(DELUGE_CPU_FAULT_RUST_PANIC);
+		expect(halt_fault_kind(0x5f0)).to_equal(DELUGE_CPU_FAULT_CONTRACT);
 	});
 
 	it("says so when the image has no build id", _ {

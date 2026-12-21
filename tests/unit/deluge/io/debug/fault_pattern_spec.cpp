@@ -316,6 +316,28 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 		expect(pointerAt(pairs, 2).value).to_equal(uint32_t{0x2fff});
 		expect(pointerAt(pairs, 3).value).to_equal(uint32_t{0});
 	});
+
+	it("lists, for the stream, the faulting instruction, the interrupted code's return address, then the stack's", _{
+		stack = deviceStack({0x3001, 0, 0, 0x4001, 0, 0, 0, 0});
+		std::array<uint32_t, 8> pcs{};
+		const uint32_t count = deluge_fault_collect_pcs(0x1234, 0x2001, address(stack[0]), pcs.data(), pcs.size());
+		expect(std::vector(pcs.begin(), pcs.begin() + count))
+		    .to_equal(std::vector<uint32_t>{0x1234, 0x2001, 0x3001, 0x4001});
+	});
+
+	it("keeps the stream's first slot for the faulting instruction even when it is not code", _{
+		std::array<uint32_t, 8> pcs{};
+		const uint32_t count = deluge_fault_collect_pcs(0x4, 0x2001, 0, pcs.data(), pcs.size());
+		expect(std::vector(pcs.begin(), pcs.begin() + count)).to_equal(std::vector<uint32_t>{0x4, 0x2001});
+	});
+
+	it("stops the stream's chain at the room it is given", _{
+		stack = deviceStack({0x3001, 0, 0, 0x4001, 0, 0, 0x5001, 0});
+		std::array<uint32_t, 3> pcs{};
+		expect(deluge_fault_collect_pcs(0x1234, 0x2001, address(stack[0]), pcs.data(), pcs.size()))
+		    .to_equal(uint32_t{3});
+		expect(pcs[2]).to_equal(uint32_t{0x3001});
+	});
 });
 
 CPPSPEC_SPEC(fault_pattern)

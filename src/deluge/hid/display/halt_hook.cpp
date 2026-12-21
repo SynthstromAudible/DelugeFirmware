@@ -2,10 +2,9 @@
 /// @brief The app's halt hook: silence, then the pad report, then the halt screen.
 
 #include "hid/display/halt_hook.h"
-#include "base/panic.h"
 #include "deluge_base_contract.h"
-#include "deluge_base_events.h"
 #include "hid/display/display.h"
+#include "hid/display/halt_screen.h"
 #include "io/debug/fault_pattern.h"
 #include "libdeluge/audio_io.h"
 #include "libdeluge/build_identity.h"
@@ -18,10 +17,8 @@ namespace {
 void on_halt(const DelugeContractHalt* halt) {
 	// Silence first: the rest can take milliseconds, and the codec would loop the last block meanwhile.
 	deluge_audio_fade_out();
-	// The pad report, legible with no probe attached: a Rust panic's commit drawn orange, a violation's yellow.
-	const DelugeCpuFault kind =
-	    halt->site == DELUGE_EVENTS_SITE_PANIC ? DELUGE_CPU_FAULT_RUST_PANIC : DELUGE_CPU_FAULT_CONTRACT;
-	deluge_fault_pattern_draw(0, kind, halt->lr, halt->sp);
+	// The pad report, legible with no probe attached.
+	deluge_fault_pattern_draw(0, deluge::hid::display::halt_fault_kind(halt->site), halt->lr, halt->sp);
 	if (display != nullptr) {
 		const std::uint8_t* id = nullptr;
 		const std::size_t n = deluge_build_id(&id);

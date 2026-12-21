@@ -17,8 +17,8 @@
 
 #pragma once
 
-/// Stack-overflow guard: compares the live stack pointer against `program_stack_start` and FREEZEs (E338)
+/// Stack-overflow guard: compares the live stack pointer against `program_stack_start` and halts (E338)
 /// if headroom drops below a threshold, logging the closest approach seen. ALPHA/BETA only; a no-op
-/// otherwise (and on BSPs that don't describe a stack region, e.g. the host sim). This is a runtime/stack
-/// concern, not an allocator one — it lived on the GeneralMemoryAllocator historically; it stands alone now.
+/// otherwise (and on BSPs that don't describe a stack region, e.g. the host sim). A runtime/stack concern, not
+/// an allocator one.
 void checkStack(char const* caller);

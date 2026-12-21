@@ -303,6 +303,18 @@ void deluge_fault_pattern_draw(uint32_t fault_pc, DelugeCpuFault fault_type, uin
 	printPointers(fault_pc, fault_type, dataAddress, sys_lr, sys_sp);
 }
 
+uint32_t deluge_fault_collect_pcs(uint32_t fault_pc, uint32_t sys_lr, uint32_t sys_sp, uint32_t* out, uint32_t max) {
+	deluge_fault_ranges(&s_ranges);
+	uint32_t count = 0;
+	if (count < max) {
+		out[count++] = fault_pc;
+	}
+	if (count < max && isCodePointer(sys_lr) && sys_lr != fault_pc) {
+		out[count++] = sys_lr;
+	}
+	return count + scanCodePointers(sys_sp, sys_lr, fault_pc, out + count, max - count);
+}
+
 extern void rza1_cpu_fault_report(uint32_t fault_pc, DelugeCpuFault fault_type, uint32_t sys_lr, uint32_t sys_sp) {
 	// Re-entry guard. Drawing the pattern touches the pad transport, so a fault raised
 	// from inside that path (or a second fault while reporting the first) would recurse
@@ -314,18 +326,10 @@ extern void rza1_cpu_fault_report(uint32_t fault_pc, DelugeCpuFault fault_type, 
 		// Silence first: drawing takes milliseconds, and the codec would loop the last block meanwhile.
 		deluge_audio_fade_out();
 		deluge_fault_pattern_draw(fault_pc, fault_type, sys_lr, sys_sp);
-		// The stream's copy of the call chain: a fault cannot unwind from its saved registers, so it is the scan's,
-		// whole, after the fault's own PC and the interrupted code's LR.
+		// The stream's copy of the call chain: a fault cannot unwind from its saved registers, so it is the scan's.
 		uint32_t pcs[DELUGE_EVENTS_BACKTRACE_MAX];
-		uint32_t count = 0;
-		if (isCodePointer(fault_pc)) {
-			pcs[count++] = fault_pc;
-		}
-		if (isCodePointer(sys_lr) && sys_lr != fault_pc) {
-			pcs[count++] = sys_lr;
-		}
-		count += scanCodePointers(sys_sp, sys_lr, fault_pc, pcs + count, DELUGE_EVENTS_BACKTRACE_MAX - count);
-		deluge_contract_emit_scan(pcs, count);
+		deluge_contract_emit_scan(pcs,
+		                          deluge_fault_collect_pcs(fault_pc, sys_lr, sys_sp, pcs, DELUGE_EVENTS_BACKTRACE_MAX));
 	}
 
 	while (1) {

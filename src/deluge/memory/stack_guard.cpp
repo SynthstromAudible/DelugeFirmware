@@ -65,9 +65,12 @@ void checkStack(char const* caller) {
 
 	int32_t distance = (int32_t)((uintptr_t)&a - (uintptr_t)&program_stack_start);
 
-	// A stack collision silently corrupts whatever lives below the stack, so this freezes in every build. Kept to a
-	// single compare since it's called from the audio render path.
-	if (distance < 200) {
+	// A stack collision silently corrupts whatever lives below the stack, so this halts in every build. Kept to a
+	// single compare since it's called from the audio render path. The margin is what the halt itself needs below
+	// here: its backtrace walk takes about 1.6 KB (the unwinder's own frame is 880 bytes), then the halt screen's
+	// draw about 1 KB, measured from the image's prologues.
+	constexpr int32_t kHaltPathBytes = 2048;
+	if (distance < kHaltPathBytes) {
 		D_PRINTLN("COLLISION at %s", caller);
 		deluge::contract::fail("E338"_f);
 	}

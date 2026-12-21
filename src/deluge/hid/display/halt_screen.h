@@ -1,9 +1,11 @@
 #pragma once
 
 /// @file
-/// @brief The halt screen's text: what a violation, a fault or a Rust panic leaves on the OLED once the device has
+/// @brief The halt screen's text: what a contract violation or a Rust panic leaves on the OLED once the device has
 ///        stopped, so that a user can report the site and the build it halted in.
 
+#include "base/panic.h"
+#include "deluge_base_events.h"
 #include "libdeluge/tier.h"
 import std;
 
@@ -15,8 +17,14 @@ inline constexpr std::size_t kHaltLineChars = 21;
 /// @brief One line of the halt screen, NUL-terminated.
 using HaltLine = std::array<char, kHaltLineChars + 1>;
 
-/// @brief The halt screen's lines: the site (in hex, as `deluge-events --site` takes it), the build (its id's first
-///        four bytes, as the ELF archive names it), the tier that halted, and what to do.
+/// @brief How the pad report draws a halt at @p site: a Rust panic's commit orange, a contract violation's yellow.
+constexpr DelugeCpuFault halt_fault_kind(std::uint32_t site) noexcept {
+	return site == DELUGE_EVENTS_SITE_PANIC ? DELUGE_CPU_FAULT_RUST_PANIC : DELUGE_CPU_FAULT_CONTRACT;
+}
+
+/// @brief The halt screen's lines: the site (in hex, as `deluge-events --site` takes it; a Rust panic, which has no
+///        site record, by name), the build (its id's first four bytes, as the ELF archive names it), the tier that
+///        halted, and what to do.
 /// @param site The violated site's id; a Rust panic's is the reserved panic site.
 /// @param build_id The image's linker build id; empty on an image without one.
 /// @param context The tier the violation ran on.
@@ -29,13 +37,18 @@ inline std::array<HaltLine, 4> halt_lines(std::uint32_t site, std::span<const st
 		std::ranges::copy(text.substr(0, n), line.begin());
 		line[n] = '\0';
 	};
-	std::array<char, 8> hex{};
-	auto [end, _] = std::to_chars(hex.data(), hex.data() + hex.size(), site, 16);
-	const std::string_view site_hex{hex.data(), end};
 	std::array<char, kHaltLineChars> text{};
-	auto at = std::ranges::copy(std::string_view{"Halted: site "}, text.begin()).out;
-	at = std::ranges::copy(site_hex, at).out;
-	put(lines[0], {text.data(), static_cast<std::size_t>(at - text.begin())});
+	auto at = text.begin();
+	if (site == DELUGE_EVENTS_SITE_PANIC) {
+		put(lines[0], "Halted: Rust panic");
+	}
+	else {
+		std::array<char, 8> hex{};
+		auto [end, _] = std::to_chars(hex.data(), hex.data() + hex.size(), site, 16);
+		at = std::ranges::copy(std::string_view{"Halted: site "}, text.begin()).out;
+		at = std::ranges::copy(std::string_view{hex.data(), end}, at).out;
+		put(lines[0], {text.data(), static_cast<std::size_t>(at - text.begin())});
+	}
 
 	if (build_id.size() < 4) {
 		put(lines[1], "Build unknown");

@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief The app's halt hook: what a contract violation, a CPU fault or a Rust panic does once it has reported.
+/// @brief The app's halt hook: what a contract violation or a Rust panic does once it has reported.
 
 namespace deluge::hid::display {
 

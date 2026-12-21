@@ -11,9 +11,12 @@ using namespace deluge::contract;
 
 namespace {
 
-constexpr int checked_seven() {
+constexpr int checked_seven(bool reached = true) {
 	check(1 + 1 == 2, "never"_f);
 	expects(true);
+	if (!reached) {
+		fail("unreachable"_f);
+	}
 	return 7;
 }
 

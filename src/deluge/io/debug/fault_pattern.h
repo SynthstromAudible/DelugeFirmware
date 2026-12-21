@@ -38,6 +38,13 @@ extern "C" {
 /// @param sys_sp     The interrupted code's stack pointer, where the call chain is walked from.
 void deluge_fault_pattern_draw(uint32_t fault_pc, DelugeCpuFault fault_type, uint32_t sys_lr, uint32_t sys_sp);
 
+/// @brief A fault's call chain for the event stream, innermost first: @p fault_pc always (the decoder reads the first
+/// entry as the faulting instruction itself, so it holds that slot even when it is not code), then @p sys_lr when it
+/// is code, then the return addresses the stack @p sys_sp is on holds.
+/// @param out Where the chain goes: at most @p max entries.
+/// @return How many it wrote.
+uint32_t deluge_fault_collect_pcs(uint32_t fault_pc, uint32_t sys_lr, uint32_t sys_sp, uint32_t* out, uint32_t max);
+
 #ifdef __cplusplus
 }
 #endif

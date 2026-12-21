@@ -76,9 +76,10 @@ template <site::fixed_string F, class... A>
 	}
 }
 
-/// @brief A state that must not be reached: `fail("unknown chain kind {}"_f, kind)`.
+/// @brief A state that must not be reached: `fail("unknown chain kind {}"_f, kind)`. Reached in a constant expression,
+///        a compile error.
 template <site::fixed_string F, class... A>
-[[gnu::always_inline, noreturn]] inline void fail(site::fmt<F> /*format*/, const A&... args) {
+[[gnu::always_inline, noreturn]] constexpr void fail(site::fmt<F> /*format*/, const A&... args) {
 	detail::violated<F>(detail::site_of<F, A...>(), args...);
 }
 
