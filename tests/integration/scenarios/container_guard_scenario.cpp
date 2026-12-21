@@ -104,7 +104,6 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
@@ -1223,8 +1222,9 @@ void editLeg() {
 		// nodes there and placing a node either side so the automation around it is kept.
 		g_step = "paste";
 		const int32_t loop = g_clip->loopLength();
-		std::array<ParamNode, 2> nodes{ParamNode{.pos = 0, .value = 0x30000000, .interpolated = false},
-		                               ParamNode{.pos = loop / 8, .value = -0x30000000, .interpolated = true}};
+		std::array<deluge::project::ParamNode, 2> nodes{
+		    deluge::project::ParamNode{.pos = 0, .value = 0x30000000, .interpolated = false},
+		    deluge::project::ParamNode{.pos = loop / 8, .value = -0x30000000, .interpolated = true}};
 		CopiedParamAutomation copied;
 		copied.width = loop / 4;
 		copied.nodes = nodes.data();

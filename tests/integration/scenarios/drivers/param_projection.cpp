@@ -31,7 +31,6 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -43,6 +42,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "project/param_node.h"
 #include "serialization/parse_xml.h"
 #include "storage/storage_manager.h"
 #include "support/param_values.h"
@@ -666,8 +666,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(pcs2->patchCables[0].polarity == Polarity::Bipolar, "pm2 cable polarity");
 		check(base_value(0, *pcs2->docForParam(0)) == base_value(0, *pcs->docForParam(0)), "pm2 cable amount value");
 		{
-			const std::vector<ParamNode> n2 = deluge::test::resolved_nodes(*pcs2->docForParam(0));
-			const std::vector<ParamNode> n1 = deluge::test::resolved_nodes(*pcs->docForParam(0));
+			const std::vector<deluge::project::ParamNode> n2 = deluge::test::resolved_nodes(*pcs2->docForParam(0));
+			const std::vector<deluge::project::ParamNode> n1 = deluge::test::resolved_nodes(*pcs->docForParam(0));
 			check(n2.size() == n1.size(), "pm2 cable amount node count");
 			for (size_t i = 0; i < n1.size() && i < n2.size(); i++) {
 				check(n2[i].pos == n1[i].pos && n2[i].value == n1[i].value && n2[i].interpolated == n1[i].interpolated,

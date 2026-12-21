@@ -15,7 +15,6 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/snapshot/param_snapshot.h" // ParamSnapshot::applyPatch
@@ -80,7 +79,7 @@ bool copiedByReverbSidechain(const bridge::LaneTarget& lane) {
 		return false;
 	}
 	const plugin::ParamId id = param->target.id;
-	if (param->plugin == bridge::OwnerPlugin::GLOBAL_EFFECTABLE) {
+	if (param->plugin == project::OwnerPlugin::GLOBAL_EFFECTABLE) {
 		return id == chains::param::kCompressorShape || id == chains::param::kSidechainCompressorVolume;
 	}
 	if (const std::optional<classic::CableRoute> route = classic::cable_route(id)) {

@@ -22,11 +22,11 @@
 #include "instruments/classic/words.h"
 #include "model/fx/effects_owner.h"
 #include "model/lane_owner.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "project/controller_mapping.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
 
 import std.compat;
@@ -53,7 +53,7 @@ namespace deluge::bridge {
 /// @param owner The owner's plugin.
 /// @return The target.
 [[nodiscard]] deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarget& knob,
-                                                           OwnerPlugin owner);
+                                                           project::OwnerPlugin owner);
 
 /// @brief A sound's controls as the model holds them: its 16 mod knobs (button by button, knob 0 then 1).
 /// @param sound The sound.

@@ -17,7 +17,6 @@
 
 #include "model/project_bridge/param_ids.h"
 
-#include "model/project_bridge/owner_plugin.h"
 #include "modulation/params/param.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -237,7 +236,7 @@ std::optional<int32_t> runtimeIndexOf(params::Kind kind, deluge::plugin::ParamId
 	}
 }
 
-std::optional<RuntimeParam> runtimeParamOf(OwnerPlugin owner, deluge::project::ParamTarget target) {
+std::optional<RuntimeParam> runtimeParamOf(project::OwnerPlugin owner, deluge::project::ParamTarget target) {
 	switch (target.space) {
 	case deluge::project::ParamSpace::MIDI_CC:
 		return RuntimeParam{params::Kind::Midi, static_cast<int32_t>(target.id.value)};
@@ -251,7 +250,7 @@ std::optional<RuntimeParam> runtimeParamOf(OwnerPlugin owner, deluge::project::P
 	case deluge::project::ParamSpace::ENGINE:
 		break;
 	}
-	if (owner == OwnerPlugin::GLOBAL_EFFECTABLE) {
+	if (owner == project::OwnerPlugin::GLOBAL_EFFECTABLE) {
 		std::optional<uint8_t> index = host_chain::find_runtime_index(target.id);
 		if (!index) {
 			return std::nullopt;
@@ -270,9 +269,9 @@ std::optional<RuntimeParam> runtimeParamOf(OwnerPlugin owner, deluge::project::P
 	                    slot->index};
 }
 
-std::optional<deluge::project::ParamTarget> targetOf(OwnerPlugin owner, params::Kind kind, int32_t index) {
+std::optional<deluge::project::ParamTarget> targetOf(project::OwnerPlugin owner, params::Kind kind, int32_t index) {
 	if (kind == params::Kind::None) { // an unpatched set its owner's init has not named yet
-		kind = owner == OwnerPlugin::INSTRUMENT ? params::Kind::UnpatchedSound : params::Kind::UnpatchedGlobal;
+		kind = owner == project::OwnerPlugin::INSTRUMENT ? params::Kind::UnpatchedSound : params::Kind::UnpatchedGlobal;
 	}
 	const deluge::plugin::ParamId id = paramIdOf(kind, index);
 	deluge::project::PluginParam turned{.target = deluge::project::engine_target(id.value)};
@@ -288,13 +287,13 @@ std::optional<deluge::project::ParamTarget> targetOf(OwnerPlugin owner, params::
 		break;
 	case params::Kind::PatchCable:
 		// A cable is the instrument's, and its depth is in no table: what the word names is the target as it stands.
-		return owner == OwnerPlugin::INSTRUMENT ? std::optional{turned.target} : std::nullopt;
+		return owner == project::OwnerPlugin::INSTRUMENT ? std::optional{turned.target} : std::nullopt;
 	case params::Kind::Patched:
 	case params::Kind::UnpatchedSound:
-		turned.plugin = OwnerPlugin::INSTRUMENT;
+		turned.plugin = project::OwnerPlugin::INSTRUMENT;
 		break;
 	case params::Kind::UnpatchedGlobal:
-		turned.plugin = OwnerPlugin::GLOBAL_EFFECTABLE;
+		turned.plugin = project::OwnerPlugin::GLOBAL_EFFECTABLE;
 		break;
 	case params::Kind::None:
 	case params::Kind::Static:

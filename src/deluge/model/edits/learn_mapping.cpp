@@ -24,7 +24,6 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
@@ -34,6 +33,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "synth/modulation/cable.h"
 
@@ -84,8 +84,8 @@ std::optional<deluge::project::OwnerParamTarget> knobTargetIn(const deluge::mode
 	}
 	const bool isSound = effects->sound != nullptr;
 	return deluge::project::OwnerParamTarget{
-	    *address, deluge::bridge::controlTargetOf(param, isSound ? deluge::bridge::OwnerPlugin::INSTRUMENT
-		                                                         : deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE)};
+	    *address, deluge::bridge::controlTargetOf(param, isSound ? deluge::project::OwnerPlugin::INSTRUMENT
+		                                                         : deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE)};
 }
 
 /// The kit whose row @p drum is.

@@ -134,7 +134,6 @@
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -169,6 +168,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "project/param_node.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "scenarios/drivers/tree_load.h"
@@ -530,7 +530,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 struct Snapshot {
 	int32_t currentValue;
 	int32_t base;
-	std::vector<ParamNode> nodes;
+	std::vector<deluge::project::ParamNode> nodes;
 };
 Snapshot snapshotOf(ModelStackWithAutoParam* msap) {
 	Snapshot s;
@@ -831,7 +831,7 @@ void laneOpsMatchMembersTarget(Song* song) {
 		// Each edit as the member, its nodes taken, the lane put back, then as the free function
 		const auto both = [&](const char* what, auto&& member, auto&& free) {
 			member();
-			const std::vector<ParamNode> byMember = deluge::test::resolved_nodes(*stack->doc());
+			const std::vector<deluge::project::ParamNode> byMember = deluge::test::resolved_nodes(*stack->doc());
 			const int32_t baseByMember = base_of(*stack);
 			restore();
 			free();
@@ -11300,7 +11300,7 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		const auto doc = [&] { return bridge::doc_of(*bridge::lane_at(*song, volume)); };
 		const int32_t base = base_value(0, *doc());
 		const auto nodes = [&] { return deluge::test::resolved_nodes(*doc()); };
-		const std::vector<ParamNode> nodesBefore = nodes();
+		const std::vector<deluge::project::ParamNode> nodesBefore = nodes();
 
 		// A value edit
 		deluge::edits::SetParamValue value{volume, base ^ 0x10000000};
@@ -11319,7 +11319,7 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		check(deluge::edits::apply(ctx, region) == Error::NONE, "param-undo-by-lane: the region edit applies");
 		actionLogger.closeAction(actionLogger.firstAction[BEFORE] != nullptr ? actionLogger.firstAction[BEFORE]->type
 		                                                                     : ActionType::NOTE_EDIT);
-		const std::vector<ParamNode> nodesEdited = nodes();
+		const std::vector<deluge::project::ParamNode> nodesEdited = nodes();
 		revert_checked(BEFORE, false, false);
 		check(std::ranges::equal(nodes(), nodesBefore) && base_value(0, *doc()) == base,
 		      "param-undo-by-lane: a region edit undoes");

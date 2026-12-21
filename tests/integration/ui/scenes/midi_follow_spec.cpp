@@ -10,7 +10,6 @@
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/cables.h"
 #include "io/midi/learned_midi.h"
@@ -27,7 +26,6 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
@@ -45,6 +43,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/midi_settings.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "support/lane_stacks.h"
 #include "support/midi_live_group.h"
@@ -352,11 +351,11 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		deluge::test::midi_settings::follow_cc(kShared, hpf_sound);
 		deluge::test::midi_settings::follow_cc(kShared, hpf_global, project::ParamScope::Global);
 		expect(midiFollow.ccToSoundTarget[kShared].value_or(project::ParamTarget{})).to_equal(hpf_sound, "the CC's sound param");
-		expect(midiFollow.ccOf(bridge::OwnerPlugin::INSTRUMENT, lpf_sound)).to_equal(std::optional<uint8_t>{}, "the sound LPF's CC");
-		expect(midiFollow.ccOf(bridge::OwnerPlugin::INSTRUMENT, hpf_sound)).to_equal(std::optional<uint8_t>{kShared}, "the sound HPF's CC");
+		expect(midiFollow.ccOf(project::OwnerPlugin::INSTRUMENT, lpf_sound)).to_equal(std::optional<uint8_t>{}, "the sound LPF's CC");
+		expect(midiFollow.ccOf(project::OwnerPlugin::INSTRUMENT, hpf_sound)).to_equal(std::optional<uint8_t>{kShared}, "the sound HPF's CC");
 		expect(midiFollow.ccToGlobalTarget[kShared].value_or(project::ParamTarget{})).to_equal(hpf_global, "the CC's global param");
-		expect(midiFollow.ccOf(bridge::OwnerPlugin::GLOBAL_EFFECTABLE, lpf_global)).to_equal(std::optional<uint8_t>{}, "the global LPF's CC");
-		expect(midiFollow.ccOf(bridge::OwnerPlugin::GLOBAL_EFFECTABLE, hpf_global)).to_equal(std::optional<uint8_t>{kShared}, "the global HPF's CC");
+		expect(midiFollow.ccOf(project::OwnerPlugin::GLOBAL_EFFECTABLE, lpf_global)).to_equal(std::optional<uint8_t>{}, "the global LPF's CC");
+		expect(midiFollow.ccOf(project::OwnerPlugin::GLOBAL_EFFECTABLE, hpf_global)).to_equal(std::optional<uint8_t>{kShared}, "the global HPF's CC");
 	});
 
 	it("one param on two CCs reports the last-written CC, and both CCs move it", _ {
@@ -366,7 +365,7 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		deluge::test::midi_settings::follow_cc(21, lpf);
 		expect(midiFollow.ccToSoundTarget[20].value_or(project::ParamTarget{})).to_equal(lpf, "CC 20's param");
 		expect(midiFollow.ccToSoundTarget[21].value_or(project::ParamTarget{})).to_equal(lpf, "CC 21's param");
-		expect(midiFollow.ccOf(bridge::OwnerPlugin::INSTRUMENT, lpf)).to_equal(std::optional<uint8_t>{21}, "the LPF's CC");
+		expect(midiFollow.ccOf(project::OwnerPlugin::INSTRUMENT, lpf)).to_equal(std::optional<uint8_t>{21}, "the LPF's CC");
 	});
 
 	it("moves the param a synth's CC names, in one undo step, and marks no instrument edited", _ {
@@ -650,7 +649,7 @@ describe midi_follow_descriptors("the controls' knob arithmetic for every param 
 		std::string mismatches;
 		int compared = 0;
 		int params_checked = 0;
-		const auto each = [&](deluge::bridge::OwnerPlugin owner, params::Kind kind, int32_t count) {
+		const auto each = [&](deluge::project::OwnerPlugin owner, params::Kind kind, int32_t count) {
 			for (int32_t index = 0; index < count; index++) {
 				const std::optional<project::ParamTarget> target = deluge::bridge::targetOf(owner, kind, index);
 				if (!target) {
@@ -658,7 +657,7 @@ describe midi_follow_descriptors("the controls' knob arithmetic for every param 
 				}
 				const std::string name = std::to_string(static_cast<int>(kind)) + "/" + std::to_string(index);
 				params_checked++;
-				if (owner == deluge::bridge::OwnerPlugin::INSTRUMENT) {
+				if (owner == deluge::project::OwnerPlugin::INSTRUMENT) {
 					check(*s.song, addressOf(OwnerId::instrument(*s.synth.instrument->id()), *target, s.synth.clip),
 					      plugin::kDelugeInstrument, "synth " + name, mismatches, compared);
 					check(*s.song, addressOf(OwnerId::drum(*s.rowA->id()), *target, s.kit.clip),
@@ -670,9 +669,9 @@ describe midi_follow_descriptors("the controls' knob arithmetic for every param 
 				}
 			}
 		};
-		each(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::Patched, params::GLOBAL_NONE);
-		each(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedSound, params::UNPATCHED_SOUND_MAX_NUM);
-		each(deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::UnpatchedGlobal,
+		each(deluge::project::OwnerPlugin::INSTRUMENT, params::Kind::Patched, params::GLOBAL_NONE);
+		each(deluge::project::OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedSound, params::UNPATCHED_SOUND_MAX_NUM);
+		each(deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::UnpatchedGlobal,
 		     params::UNPATCHED_GLOBAL_MAX_NUM);
 		expect(params_checked).to_be_greater_than(60, "the params checked");
 		expect(compared).to_be_greater_than(10000, "the values compared");
@@ -681,14 +680,14 @@ describe midi_follow_descriptors("the controls' knob arithmetic for every param 
 
 	it("maps no cable depth: a CC's targets are the sound's patched and unpatched params and the global effectable's", _ {
 		for (int32_t index = 0; index < params::GLOBAL_NONE; index++) {
-			const auto target = deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::Patched, index);
+			const auto target = deluge::bridge::targetOf(deluge::project::OwnerPlugin::INSTRUMENT, params::Kind::Patched, index);
 			if (target) {
 				expect(deluge::instruments::classic::is_cable_depth(target->id)).to_be_false("param " + std::to_string(index) + "'s target");
 			}
 		}
 		for (int32_t index = 0; index < params::UNPATCHED_SOUND_MAX_NUM; index++) {
 			const auto target =
-			    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedSound, index);
+			    deluge::bridge::targetOf(deluge::project::OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedSound, index);
 			if (target) {
 				expect(deluge::instruments::classic::is_cable_depth(target->id)).to_be_false("param " + std::to_string(index) + "'s target");
 			}
