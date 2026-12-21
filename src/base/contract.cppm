@@ -82,8 +82,9 @@ template <site::fixed_string F, class... A>
 	detail::violated<F>(detail::site_of<F, A...>(), args...);
 }
 
-/// @brief A check too costly for device images: compiled only where kAudit, and nothing (not even its arguments)
-///        where not.
+/// @brief A check too costly for device images: compiled only where kAudit. Where not, the call still evaluates its
+///        condition and arguments, which compile away when they have no side effects; a condition that calls out of
+///        line or writes belongs under `if constexpr (kAudit)`.
 template <site::fixed_string F, class... A>
 [[gnu::always_inline]] constexpr void audit(bool condition, site::fmt<F> format, const A&... args) {
 	if constexpr (kAudit) {

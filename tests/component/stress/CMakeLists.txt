@@ -4,7 +4,7 @@ set(_stress snapshot_primitive_stress sound_registry_stress retire_list_stress)
 foreach(name IN LISTS _stress)
   add_executable(${name} ${name}.cpp)
   target_include_directories(${name} PRIVATE ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)
-  target_link_libraries(${name} PRIVATE Threads::Threads)
+  target_link_libraries(${name} PRIVATE Threads::Threads deluge_base_contract)
 endforeach()
 # The real OrderedPosVector with the app's real model hooks (model_hooks.cpp: the render exclusion and the heap, whose
 # allocator the source stubs), and the real RenderingDrums against a stub SoundDrum (stubs/ comes first on the include

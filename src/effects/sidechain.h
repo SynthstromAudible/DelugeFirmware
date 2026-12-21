@@ -22,9 +22,8 @@
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "dsp/fixed/dynamics/duck_gain.h"
 #include "effects/state.h"
-
-#include <cassert>
 import std.compat;
+import deluge.base.contract;
 
 namespace deluge::effects {
 
@@ -98,8 +97,8 @@ public:
 		}
 		const dsp::Q<31> duck = render(b.frames, b.shape, b.state, b.tick_inverse);
 		// The ranges duck_gain's square stays in range for (see its Wrapping note).
-		assert(duck <= dsp::Q<31>{} && dsp::Q<31>::min() < duck);
-		assert(b.depth >= dsp::q<29>(-2.0) && b.depth <= dsp::q<29>(2.0));
+		deluge::contract::audit(duck <= dsp::Q<31>{} && dsp::Q<31>::min() < duck);
+		deluge::contract::audit(b.depth >= dsp::q<29>(-2.0) && b.depth <= dsp::q<29>(2.0));
 		return dsp::fixed::duck_gain<S>(duck, b.depth);
 	}
 

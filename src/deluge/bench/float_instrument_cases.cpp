@@ -32,8 +32,9 @@
 #include <clap/version.h>
 
 import std.compat;
-#include <cassert>
 #include <libdeluge/system.h>
+import deluge.base.contract;
+using namespace deluge::site::literals;
 
 namespace deluge::bench {
 
@@ -313,7 +314,7 @@ void FloatInstrumentCase<kParts, kViaClap, kLoad>::setup(std::size_t n) {
 		hosted_storage.emplace(
 		    *plugin::clap::Hosted::adopt(plugin::clap::make_plugin<WarpInstrument>(&kBenchClapHost, &kDescriptor)));
 		plugin::clap::ClapPlugin<WarpInstrument>::of(hosted_storage->plugin()).instrument().set_state(state);
-		assert(ifp::matrix_takes<ifp::WarpRow>(state) && "the matrix takes the case's cables");
+		deluge::contract::audit(ifp::matrix_takes<ifp::WarpRow>(state), "the matrix takes the case's cables"_f);
 		std::ignore = hosted_storage->activate(44100.0, 1, static_cast<uint32_t>(n));
 		std::ignore = hosted_storage->start();
 		std::ignore = hosted_storage->process(static_cast<uint32_t>(n), events.events(), std::span{out_left}.first(n),
@@ -327,7 +328,7 @@ void FloatInstrumentCase<kParts, kViaClap, kLoad>::setup(std::size_t n) {
 		hosted_storage.reset();
 		Direct& inst = make_direct();
 		const bool taken = inst.set_state(state);
-		assert(taken && "the matrix takes the case's cables");
+		deluge::contract::audit(taken, "the matrix takes the case's cables"_f);
 		std::ignore = taken;
 		std::ignore = inst.activate({.sample_rate = 44100.f, .max_block = static_cast<uint32_t>(n)}, bench_host);
 		inst.start_processing();

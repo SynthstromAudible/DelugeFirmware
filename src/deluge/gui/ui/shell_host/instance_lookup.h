@@ -11,9 +11,9 @@
 #include "model/topology/render_instances.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
-
-#include <cassert>
 import std.compat;
+import deluge.base.contract;
+using namespace deluge::site::literals;
 
 namespace deluge::gui::shell_host {
 
@@ -22,7 +22,7 @@ namespace deluge::gui::shell_host {
 ///         (`Song::adoptOutput`, or a minted id), and a song being read gets its ids (`Song::assignMissingIds`, in
 ///         `Song::readFromFile`) before it is current.
 [[nodiscard]] inline project::TrackId track_of(const ::Output& output) {
-	assert(output.id().has_value() && "an output on the song's list has its id");
+	deluge::contract::audit(output.id().has_value(), "an output on the song's list has its id"_f);
 	return project::TrackId{output.id().value_or(0)};
 }
 

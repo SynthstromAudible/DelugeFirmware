@@ -30,7 +30,8 @@
 #include "memory/heaps.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
+using namespace deluge::site::literals;
 
 namespace deluge::bench {
 
@@ -140,7 +141,7 @@ public:
 	P& emplace() {
 		reset();
 		void* memory = memory::alloc_fast(sizeof(P), alignof(P));
-		assert(memory != nullptr && "the bench image's heap holds the pool");
+		deluge::contract::audit(memory != nullptr, "the bench image's heap holds the pool"_f);
 		pool_ = std::construct_at(static_cast<P*>(memory));
 		return *pool_;
 	}

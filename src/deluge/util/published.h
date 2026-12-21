@@ -12,7 +12,8 @@
 // metal/no-OS device build, not just the host sim).
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
+using namespace deluge::site::literals;
 
 namespace deluge::util {
 
@@ -175,7 +176,8 @@ public:
 		// prior load() -- a caller bug ("free of still-current"), not something this
 		// class can make safe. Compiled out under NDEBUG; does not affect the
 		// exchange's semantics or ordering below.
-		assert(next != cur_.load(std::memory_order_relaxed) && "publish() called with the already-current pointer");
+		deluge::contract::audit(next != cur_.load(std::memory_order_relaxed),
+		                        "publish() called with the already-current pointer"_f);
 		// acq_rel: acquire so this exchange is ordered after any prior publish (not
 		// load-bearing for correctness since [task] is single-writer, but keeps the
 		// modification order intuitive); release so [audio]'s subsequent acquire
