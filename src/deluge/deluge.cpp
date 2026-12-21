@@ -718,7 +718,7 @@ static void deluge_boot(const DelugeBoard* board) {
 	//   * **The menu highlighting** (flash byte 175) is pushed by `gui::ui::pushShellHighlighting`, from the
 	//     settings item, a factory reset, the device port's store for the `ui/menuHighlighting` row and the call
 	//     below.
-	//   * **The play-cursor flash** (flash byte 36) needs no push: the scenes read `PadLEDs::flashCursor` through
+	//   * **The play-cursor flash** (flash byte 36) needs no push: the scenes read `FlashStorage::flashCursor` through
 	//     the device port's `pads/playCursor` row where they draw it.
 
 	// Number the menu tree. Idempotent (a function-local static), and normally already done by

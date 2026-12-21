@@ -16,7 +16,7 @@
 /// @note **No `Kind::Custom` placeholder remains here.** Every item whose state or action sits behind the
 ///       `hid/`/`gui/` wall this layer may not cross has a real node:
 ///
-///         * **`hid/` state.** `flash_status` (`PadLEDs::flashCursor`, `Status::readCurrentValue` and
+///         * **`hid/` state.** `flash_status` (`FlashStorage::flashCursor`, `Status::readCurrentValue` and
 ///         `Status::writeCurrentValue` in `origin/main:src/deluge/gui/menu_item/flash/status.h`), `shortcuts_version`
 ///           and the six `pad_colour_*` (`menu_item::Colour::value`) are DEVICE rows' nodes, which the device port
 ///           reads and writes. `pads/shortcutsVersion` selects a shortcut *layer* of this layer's own tables

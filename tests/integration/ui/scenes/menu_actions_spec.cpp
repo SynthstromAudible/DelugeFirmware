@@ -2241,7 +2241,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		on_device.ports = deluge::gui::shell_host::host_ports();
 		const uint8_t saved_brightness = FlashStorage::defaultPadBrightness;
 		const MenuHighlighting saved_highlighting = FlashStorage::accessibilityMenuHighlighting;
-		const uint8_t saved_flash = PadLEDs::flashCursor;
+		const uint8_t saved_flash = FlashStorage::flashCursor;
 		const uint8_t saved_colour = FlashStorage::padColours[0];
 
 		// `PadBrightness::writeCurrentValue`: the pads' dimmer takes the stored level at once, a quarter of what the
@@ -2272,7 +2272,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		const Color saved_pad = PadLEDs::image[2][2];
 		currentUIMode = UI_MODE_NONE;
 		PadLEDs::needToSendOutMainPadColours = false;
-		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
 		PadLEDs::slowFlashSquares[2] = 3; // row 2's square on column 3: columns 2 and 3 go out as one pair
 		const int32_t before = sent();
 		// A colour the shadow does not hold, so a send of column 2 changes it.
@@ -2300,7 +2300,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 
 		FlashStorage::padColours[0] = saved_colour;
 		PadLEDs::slowFlashSquares[2] = 255;
-		PadLEDs::flashCursor = saved_flash;
+		FlashStorage::flashCursor = saved_flash;
 		FlashStorage::accessibilityMenuHighlighting = saved_highlighting;
 		deluge::gui::ui::pushShellHighlighting();
 		FlashStorage::defaultPadBrightness = saved_brightness;

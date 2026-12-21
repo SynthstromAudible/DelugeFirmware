@@ -133,15 +133,9 @@ LEGACY_HID_DRIVERS = (
 )
 # ...and the matching regex, which is not mechanically derivable from the names above because
 # each is spelled with a different suffix (a call, a namespace qualifier, a member access).
-#
-# `PadLEDs::flashCursor` is excluded BY NAME: it is not a driver call, it is the persisted SETTING BYTE that
-# `flash::Status::readCurrentValue`/`writeCurrentValue`
-# read and write, ported as a value in `menu/nodes/settings.cpp` and recorded there
-# (the `hid/` state note in `nodes/settings.h`). Excluding the spelling rather than the file keeps the other four
-# drivers -- and every other `PadLEDs::` member -- gated inside `menu/nodes/settings.cpp` too.
 LEGACY_HID_DRIVER_RE = (
     r"\b(uiNeedsRendering\(|renderUIsForOled\(|indicator_leds::|"
-    r"PadLEDs::(?!flashCursor\b)|uiTimerManager\.)"
+    r"PadLEDs::|uiTimerManager\.)"
 )
 # The UI-stack entry points (declared in `gui/ui/ui.h`), matched with a following `(`.
 UI_STACK_CALLS = (
@@ -355,7 +349,7 @@ SHELL_HOST_GLUE = (
 )
 # A notice raised, the display or the OLED driven, an LED, the pads, a UI timer, a redraw asked for.
 ADAPTER_PRESENTATION_RX = (
-    r"\bnotify::notice\w*\(|\bdisplay->|\bOLED::|\bindicator_leds::|\bPadLEDs::(?!flashCursor\b)"
+    r"\bnotify::notice\w*\(|\bdisplay->|\bOLED::|\bindicator_leds::|\bPadLEDs::"
     r"|\buiTimerManager\.|\buiNeedsRendering\(|\brenderUIsForOled\("
 )
 # The UI stack read or changed, or the legacy UI mode read or written.
@@ -979,8 +973,8 @@ RULES = [
     ),
     (
         # The services' boundary, stated as a rule. See `LEGACY_HID_DRIVERS` above for what the
-        # five spellings are, why the other seven of `model-calls-ui`'s alternatives are not
-        # repeated here, and why `PadLEDs::flashCursor` is excluded by name.
+        # five spellings are, and why the other seven of `model-calls-ui`'s alternatives are not
+        # repeated here.
         #
         # Same ratchet-not-proof caveat as every symbol row: it sees these spellings, not every
         # possible one, and `is_comment_line` skips only whole-line comments.

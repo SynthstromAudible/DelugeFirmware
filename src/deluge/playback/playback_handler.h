@@ -209,7 +209,12 @@ public:
 	int32_t metronomeOffset{};
 
 	void setLedStates();
-	void tapTempoAutoSwitchOff();
+	/// @brief Whether a run of tempo taps is in progress: a tap was made and the run has not yet ended 1100 ms after
+	///        its last tap.
+	bool tapping() const { return tapTempoNumPresses != 0; }
+	/// @brief Ends the run of taps once its deadline has passed, otherwise asks for the next check. @ref slowRoutine
+	///        runs it.
+	void endTapTempoRunWhenDue();
 	void reassessInputTickScaling();
 	void resyncInternalTicksToInputTicks(Song* song);
 	bool shouldRecordNotesNow();
@@ -344,6 +349,13 @@ private:
 
 	uint16_t tapTempoNumPresses;
 	uint32_t tapTempoFirstPressTime{};
+	/// @brief The sample time a run of taps ends at if no tap comes sooner: @ref kTapTempoRunSamples after the last.
+	uint32_t tapTempoRunEndsAt_{};
+	/// @brief How long a run of taps lasts after its last tap: 1100 ms at 44 samples a ms, the rate the UI timer
+	///        counted it at.
+	static constexpr int32_t kTapTempoRunSamples = 1100 * 44;
+	/// @brief Asks for @ref slowRoutine to run again when @p remainingSamples of the sample clock have passed.
+	void askForTapTempoCheck(int32_t remainingSamples);
 
 	int32_t numOutputClocksWaitingToBeSent{};
 	int32_t numInputTicksToSkip{};

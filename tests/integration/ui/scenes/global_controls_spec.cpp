@@ -340,6 +340,9 @@ struct GcRig {
 	playbackHandler.playbackState = 0;
 	playbackHandler.metronomeOn = false;
 	Buttons::recordButtonPressUsedUp = false;
+	// A tap an earlier example made would blink TAP_TEMPO until the run ends 1100 ms later.
+	AudioEngine::audioSampleTimer += 2000 * 44;
+	playbackHandler.endTapTempoRunWhenDue();
 	AudioEngine::audioSampleTimer = sample_timer;
 	preLoadedSong = nullptr;
 	// Legacy's own record combo really does start an output recording -- `buttonAction` (`hid/buttons.cpp`),
@@ -1254,6 +1257,48 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(led_state(f4, ButtonId::SyncScaling).value_or(deluge::ui::widgets::core::LedState{}).rate)
 		    .to_equal(deluge::ui::widgets::core::BlinkRate::Normal);
 		fixture.song->setInputTickScaleClip(nullptr);
+	});
+
+	it("LEDs: TAP_TEMPO blinks fast while a run of taps is in progress, then shows the metronome again", _ {
+		// `origin/main:src/deluge/playback/playback_handler.cpp` blinks TAP_TEMPO (fast, until stopped) from a tap
+		// and puts the metronome's state back 1100 ms after the last one.
+		using deluge::ui::widgets::core::BlinkRate;
+		using deluge::ui::widgets::core::LedState;
+		GcRig rig;
+		deluge::ui::scenes::bind::test::FakeTransport transport;
+		rig.ports.transport = &transport;
+		bind::test::RecordingTransportActions recorder; // a tap here is only recorded
+		rig.ports.transport_actions = &recorder;
+		transport.metronome = true;
+
+		deluge::ui::widgets::core::LedFrame before;
+		rig.gc.leds(before);
+		expect(led_state(before, ButtonId::TapTempo).value_or(LedState{}).kind).to_equal(LedState::Kind::On);
+
+		transport.tap_run = true;
+		deluge::ui::widgets::core::LedFrame tapping;
+		rig.gc.leds(tapping);
+		const LedState blink = led_state(tapping, ButtonId::TapTempo).value_or(LedState{});
+		expect(blink.kind).to_equal(LedState::Kind::Shared);
+		expect(blink.rate).to_equal(BlinkRate::Fast);
+		expect(tapping.restart_requested(BlinkRate::Fast)).to_have_value(); // the blink starts lit with the run
+
+		// The run goes on with no new tap: the blink goes on from where it is.
+		deluge::ui::widgets::core::LedFrame later;
+		rig.gc.leds(later);
+		expect(static_cast<int32_t>(later.restart_requested(BlinkRate::Fast).has_value())).to_equal(0);
+
+		// A tap starts it again from lit, as each `blinkLed` does.
+		rig.press(ButtonId::TapTempo, true, 9'000);
+		rig.press(ButtonId::TapTempo, false, 9'010);
+		deluge::ui::widgets::core::LedFrame tapped_again;
+		rig.gc.leds(tapped_again);
+		expect(tapped_again.restart_requested(BlinkRate::Fast)).to_have_value();
+
+		transport.tap_run = false;
+		deluge::ui::widgets::core::LedFrame after;
+		rig.gc.leds(after);
+		expect(led_state(after, ButtonId::TapTempo).value_or(LedState{}).kind).to_equal(LedState::Kind::On);
 	});
 
 	it("LEDs: BACK blinks while a stem export runs, and nothing declares it otherwise", _ {

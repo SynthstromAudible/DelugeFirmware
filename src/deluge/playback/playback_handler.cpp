@@ -24,7 +24,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
@@ -48,6 +47,7 @@
 #include "libdeluge/audio_io.h"
 #include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
+#include "libdeluge/tier.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -221,6 +221,8 @@ bool PlaybackHandler::holdNextSongIfBusy() {
 }
 
 void PlaybackHandler::slowRoutine() {
+	endTapTempoRunWhenDue();
+
 	// A next-song held back by an input take goes once the take is over: clearing the foreground recording asks for
 	// this job's run (AudioEngine::setForegroundRecording). One held back by a slice is tried again until the slice is
 	// in: nothing publishes its end.
@@ -601,9 +603,30 @@ uint32_t PlaybackHandler::timerTicksToOutputTicks(uint32_t timerTicks) {
 	return timerTicks;
 }
 
-void PlaybackHandler::tapTempoAutoSwitchOff() {
-	tapTempoNumPresses = 0;
-	setLedStates();
+void PlaybackHandler::endTapTempoRunWhenDue() {
+	if (tapTempoNumPresses == 0) {
+		return;
+	}
+	const int32_t remaining = static_cast<int32_t>(tapTempoRunEndsAt_ - AudioEngine::audioSampleTimer);
+	if (remaining <= 0) {
+		tapTempoNumPresses = 0;
+		return;
+	}
+	askForTapTempoCheck(remaining);
+}
+
+void PlaybackHandler::askForTapTempoCheck(int32_t remainingSamples) {
+	// requestAt() is for the interaction tier only: another tier asks for a run now, and the job asks for its own
+	// deadline then.
+	if (deluge_tier_current() != DELUGE_TIER_INTERACTION) {
+		deluge::runtime::appLoop.request(slowJob);
+		return;
+	}
+	// At least 1 ms so a deadline that has not quite passed does not spin; at most 100 ms because the sample clock
+	// stops when the render does, so a long wait is read against it again.
+	const int64_t us =
+	    std::clamp<int64_t>(static_cast<int64_t>(remainingSamples) * 1'000'000 / kSampleRate, 1'000, 100'000);
+	deluge::runtime::appLoop.requestAt(slowJob, deluge::runtime::nowUs() + static_cast<deluge::runtime::Micros>(us));
 }
 
 void PlaybackHandler::decideOnCurrentPlaybackMode() {
@@ -2972,9 +2995,8 @@ void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
 	}
 	tapTempoNumPresses++;
 
-	indicator_leds::blinkLed(IndicatorLED::TAP_TEMPO, 255, 1);
-
-	uiTimerManager.setTimer(TimerName::TAP_TEMPO_SWITCH_OFF, 1100);
+	tapTempoRunEndsAt_ = AudioEngine::audioSampleTimer + kTapTempoRunSamples;
+	askForTapTempoCheck(kTapTempoRunSamples);
 }
 
 void PlaybackHandler::midiCommandPressed(GlobalMIDICommand command, int32_t note) {

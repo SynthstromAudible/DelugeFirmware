@@ -573,12 +573,12 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		}
 
 		// The legacy sources themselves, each put back.
-		const uint8_t cursor = PadLEDs::flashCursor;
-		PadLEDs::flashCursor = FLASH_CURSOR_FAST;
+		const uint8_t cursor = FlashStorage::flashCursor;
+		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
 		expect(p.device->read(device_path::kPlayCursor).value_or(-1)).to_equal(0);
 		// A flash byte past the choices reads clamped to the last, and the page shows it as Slow, as a choice item's
 		// widget clamps it.
-		PadLEDs::flashCursor = 5;
+		FlashStorage::flashCursor = 5;
 		expect(p.device->read(device_path::kPlayCursor).value_or(-1)).to_equal(2);
 		menu::MenuContext on_device{};
 		on_device.ports = deluge::gui::shell_host::host_ports();
@@ -591,8 +591,8 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		if (shown >= 0 && static_cast<size_t>(shown) < count) {
 			expect(std::string{names[static_cast<size_t>(shown)]}).to_equal(std::string{"Slow"});
 		}
-		expect(static_cast<int>(PadLEDs::flashCursor)).to_equal(5); // reading heals nothing
-		PadLEDs::flashCursor = cursor;
+		expect(static_cast<int>(FlashStorage::flashCursor)).to_equal(5); // reading heals nothing
+		FlashStorage::flashCursor = cursor;
 		const deluge::instruments::classic::Polarity polarity = FlashStorage::defaultPatchCablePolarity;
 		expect(static_cast<int>(p.device->write(device_path::kPatchCablePolarity, 0)))
 		    .to_equal(static_cast<int>(bind::DeviceWrite::STORED));

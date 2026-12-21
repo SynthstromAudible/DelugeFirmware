@@ -46,6 +46,7 @@
 #include "project/doc_output.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "storage/flash_storage.h"
 #include "support/global_guest_menu.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -982,12 +983,12 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		// `AudioRecorder::opened`'s `PadLEDs::clearTickSquares(true)`.
 		Guards g;
 		Rig r;
-		const uint8_t saved_cursor = PadLEDs::flashCursor;
-		PadLEDs::flashCursor = FLASH_CURSOR_FAST; // nothing to send to the pads
+		const uint8_t saved_cursor = FlashStorage::flashCursor;
+		FlashStorage::flashCursor = FLASH_CURSOR_FAST; // nothing to send to the pads
 		PadLEDs::slowFlashSquares[2] = 3;
 		r.open();
 		expect(static_cast<int32_t>(PadLEDs::slowFlashSquares[2])).to_equal(255);
-		PadLEDs::flashCursor = saved_cursor;
+		FlashStorage::flashCursor = saved_cursor;
 	});
 
 	it("clears the clipping flag when it reports it, so one clip is one popup", _ {
