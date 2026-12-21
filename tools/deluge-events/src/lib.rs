@@ -208,7 +208,14 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
             }
         };
         for event in decoder.feed(&buf[..n]) {
+            // A stream that carries its records (the simulator's) needs no ELF: a heartbeat with no build id names
+            // none, and each record joins the context before the frames that name it.
             if let Event::Heartbeat { build_id, .. } = &event
+                && build_id.is_empty()
+                && args.elf.is_none()
+            {
+                ctx.get_or_insert_with(Context::default);
+            } else if let Event::Heartbeat { build_id, .. } = &event
                 && stream_id.as_deref() != Some(build_id)
             {
                 stream_id = Some(build_id.clone());
@@ -242,6 +249,11 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
                         }
                     });
                 }
+            }
+            if let Event::Record { id, site, .. } = &event {
+                ctx.get_or_insert_with(Context::default)
+                    .sites
+                    .insert(*id, site.clone());
             }
             let ready =
                 ctx.is_some() || (waiting.is_empty() && !matches!(event, Event::Log { .. }));
@@ -291,6 +303,7 @@ fn print(
         | Event::Backtrace { ticks, .. }
         | Event::Drop { ticks, .. }
         | Event::Heartbeat { ticks, .. }
+        | Event::Record { ticks, .. }
         | Event::Resync { ticks, .. } => *ticks,
     });
     if args.json {

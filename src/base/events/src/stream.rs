@@ -12,11 +12,15 @@ pub const RUST_LOG: u64 = 2;
 pub const PANIC: u64 = 3;
 pub const TEXT: u64 = 4;
 pub const BACKTRACE: u64 = 5;
+/// An inline site record, for a stream read with no ELF (the simulator's): `[id LEB128][kind u8][level u8]
+/// [arg_count u8][arg types…][channel_len u8][channel…][format_len u16 LE][format…]`. Once a stream has carried one,
+/// a frame's site id is valid when a record declared it.
+pub const RECORD: u64 = 6;
 /// A backtrace's flags: its PCs are a stack scan's guesses, not an unwind's frames.
 pub const BACKTRACE_SCANNED: u8 = 1;
 /// A backtrace's flags: the stack held more frames than the frame carries.
 pub const BACKTRACE_TRUNCATED: u8 = 2;
-/// The first record's offset in `.deluge.sites`: ids below it are the reserved sites.
+/// The first record's offset in `.deluge.sites`: ids below it are the reserved sites (those after RECORD unused).
 pub const FIRST_RECORD: usize = 16;
 /// The stream clock's rate until a heartbeat gives it: the device's embassy-time clock, in microseconds.
 pub const DEFAULT_TICK_HZ: u32 = 1_000_000;
@@ -135,6 +139,12 @@ pub enum Event {
         tick_hz: u32,
         drops: u32,
     },
+    /// A site record the stream carries itself: the frames after it may name @p id.
+    Record {
+        ticks: u64,
+        id: u64,
+        site: DeviceSite,
+    },
     /// The stream was out of step (bytes lost or garbled): @p bytes were passed over to find the next whole frame.
     Resync {
         ticks: u64,
@@ -153,6 +163,8 @@ pub struct Decoder {
     skipped: u64,
     /// The image's record ids, once known: a frame naming another is out of step.
     records: Option<std::collections::BTreeSet<u64>>,
+    /// The ids the stream's own records declared, once it has carried one: a frame naming another is out of step.
+    inline: Option<std::collections::BTreeSet<u64>>,
     /// The tick rate: DEFAULT_TICK_HZ until a heartbeat gives it.
     pub tick_hz: u32,
 }
@@ -185,6 +197,7 @@ impl Decoder {
             broken_line: false,
             skipped: 0,
             records: None,
+            inline: None,
             tick_hz: DEFAULT_TICK_HZ,
         }
     }
@@ -247,13 +260,21 @@ impl Decoder {
     fn frame(&mut self, frame: &[u8]) -> Option<Vec<Event>> {
         let (id, a) = read_leb(frame)?;
         let (delta, b) = read_leb(&frame[a..])?;
-        // The reserved sites are BACKTRACE and below; records sit at 4-byte steps in a section under 64 KiB
+        // The reserved sites are RECORD and below. A stream with inline records names only the sites they declared
+        // (a host's ids are its records' addresses); otherwise records sit at 4-byte steps in a section under 64 KiB
         // (`linker/sites.x`), and are the image's own once it is known.
-        let record = id >= FIRST_RECORD as u64;
-        if (!record && id > BACKTRACE)
-            || (record && (id % 4 != 0 || id >= 1 << 16))
-            || (record && self.records.as_ref().is_some_and(|r| !r.contains(&id)))
-        {
+        let record = id > RECORD;
+        let valid = match (&self.inline, record) {
+            (_, false) => true,
+            (Some(declared), true) => declared.contains(&id),
+            (None, true) => {
+                id >= FIRST_RECORD as u64
+                    && id % 4 == 0
+                    && id < 1 << 16
+                    && self.records.as_ref().is_none_or(|r| r.contains(&id))
+            }
+        };
+        if !valid {
             return None;
         }
         let ticks = self.ticks.wrapping_add(delta);
@@ -306,14 +327,25 @@ impl Decoder {
                 let (&count, rest) = rest.split_first()?;
                 (rest.len() == 4 * usize::from(count)).then_some(())?;
                 let pcs = rest
-                    .chunks_exact(4)
-                    .map(|pc| u32::from_le_bytes([pc[0], pc[1], pc[2], pc[3]]))
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|pc| u32::from_le_bytes(*pc))
                     .collect();
                 events.push(Event::Backtrace {
                     ticks,
                     scanned: flags & BACKTRACE_SCANNED != 0,
                     truncated: flags & BACKTRACE_TRUNCATED != 0,
                     pcs,
+                });
+            }
+            RECORD => {
+                let (declared, site) = inline_record(payload)?;
+                self.inline.get_or_insert_default().insert(declared);
+                events.push(Event::Record {
+                    ticks,
+                    id: declared,
+                    site,
                 });
             }
             id => events.push(Event::Log {
@@ -351,6 +383,31 @@ impl Decoder {
     }
 }
 
+/// An inline record's payload: its site id and record.
+fn inline_record(payload: &[u8]) -> Option<(u64, DeviceSite)> {
+    let (id, n) = read_leb(payload)?;
+    let rest = &payload[n..];
+    let (&kind, rest) = rest.split_first()?;
+    let (&level, rest) = rest.split_first()?;
+    let (&arg_count, rest) = rest.split_first()?;
+    let (arg_types, rest) = rest.split_at_checked(usize::from(arg_count))?;
+    let (channel, rest) = take_str(rest)?;
+    let format_len = usize::from(u16::from_le_bytes(rest.get(..2)?.try_into().ok()?));
+    let format = rest.get(2..)?;
+    (format.len() == format_len && id > RECORD).then_some(())?;
+    Some((
+        id,
+        DeviceSite {
+            at: 0,
+            kind,
+            level,
+            arg_types: arg_types.to_vec(),
+            channel,
+            format: String::from_utf8_lossy(format).into_owned(),
+        },
+    ))
+}
+
 fn rust_log(ticks: u64, payload: &[u8]) -> Option<Event> {
     let (&level, rest) = payload.split_first()?;
     let (target, rest) = take_str(rest)?;
@@ -378,6 +435,80 @@ mod tests {
         let mut f = vec![(2 + payload.len()) as u8, site, delta];
         f.extend_from_slice(payload);
         f
+    }
+
+    fn leb(mut v: u64) -> Vec<u8> {
+        let mut out = Vec::new();
+        loop {
+            let b = (v & 0x7f) as u8;
+            v >>= 7;
+            if v == 0 {
+                out.push(b);
+                return out;
+            }
+            out.push(b | 0x80);
+        }
+    }
+
+    fn record_payload(id: u64, kind: u8, format: &str) -> Vec<u8> {
+        let mut p = leb(id);
+        p.extend_from_slice(&[kind, 2, 0, 5]);
+        p.extend_from_slice(b"audio");
+        p.extend_from_slice(&(format.len() as u16).to_le_bytes());
+        p.extend_from_slice(format.as_bytes());
+        p
+    }
+
+    fn site_frame(id: u64, delta: u8, payload: &[u8]) -> Vec<u8> {
+        let mut body = leb(id);
+        body.push(delta);
+        body.extend_from_slice(payload);
+        let mut f = vec![body.len() as u8];
+        f.extend(body);
+        f
+    }
+
+    #[test]
+    fn an_inline_record_declares_a_site_the_next_frames_may_name() {
+        // A host record's address: wide and unaligned.
+        let id = 0x7f12_3456_7891u64;
+        let mut bytes = frame(RECORD as u8, 0, &record_payload(id, 1, "hello"));
+        bytes.extend(site_frame(id, 5, &[]));
+        let events = Decoder::new().feed(&bytes);
+        assert!(
+            matches!(&events[0], Event::Record { id: i, site, .. } if *i == id && site.format == "hello" && site.channel == "audio"),
+            "{events:?}"
+        );
+        assert_eq!(
+            events[1],
+            Event::Log {
+                ticks: 5,
+                id,
+                args: vec![]
+            }
+        );
+    }
+
+    #[test]
+    fn a_frame_naming_an_undeclared_site_after_inline_records_is_passed_over() {
+        let mut bytes = frame(RECORD as u8, 0, &record_payload(0x1001, 1, "a"));
+        bytes.extend(site_frame(0x1019, 1, &[]));
+        let events = Decoder::new().feed(&bytes);
+        assert!(
+            events.iter().all(|e| !matches!(e, Event::Log { .. })),
+            "{events:?}"
+        );
+    }
+
+    #[test]
+    fn a_short_inline_record_is_malformed() {
+        let mut payload = record_payload(0x1001, 1, "abc");
+        payload.pop();
+        let events = Decoder::new().feed(&frame(RECORD as u8, 0, &payload));
+        assert!(
+            events.iter().all(|e| !matches!(e, Event::Record { .. })),
+            "{events:?}"
+        );
     }
 
     #[test]

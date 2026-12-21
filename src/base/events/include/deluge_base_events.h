@@ -100,6 +100,9 @@ enum {
 	DELUGE_EVENTS_SITE_PANIC = 3,
 	DELUGE_EVENTS_SITE_TEXT = 4,
 	DELUGE_EVENTS_SITE_BACKTRACE = 5,
+	/// An inline site record, for a stream read with no ELF: `[id LEB128][kind u8][level u8][arg_count u8][arg types…]
+	/// [channel_len u8][channel…][format_len u16 LE][format…]`.
+	DELUGE_EVENTS_SITE_RECORD = 6,
 	DELUGE_EVENTS_FIRST_RECORD = 16,
 };
 

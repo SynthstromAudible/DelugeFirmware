@@ -142,7 +142,16 @@ impl Context {
                     hex(build_id)
                 )
             }
-            Event::Heartbeat { .. } | Event::Drop { .. } | Event::Resync { .. } => return None,
+            Event::Record { id, site, .. } if meta => {
+                format!(
+                    "{seconds:.6} record {id:#x} [{}] {}",
+                    site.channel, site.format
+                )
+            }
+            Event::Heartbeat { .. }
+            | Event::Drop { .. }
+            | Event::Resync { .. }
+            | Event::Record { .. } => return None,
         })
     }
 
@@ -261,6 +270,11 @@ impl Context {
             }
             Event::Resync { bytes, .. } => {
                 let _ = write!(o, ",\"kind\":\"resync\",\"bytes\":{bytes}");
+            }
+            Event::Record { id, site, .. } => {
+                let _ = write!(o, ",\"kind\":\"record\",\"site\":{id}");
+                key_str(&mut o, "channel", &site.channel);
+                key_str(&mut o, "format", &site.format);
             }
         }
         // The text-mode line, so a reader shows an event without rendering it again.
