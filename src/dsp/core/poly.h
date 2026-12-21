@@ -25,7 +25,7 @@
 #include "dsp/core/types.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 /// @file
 /// @brief Poly<K, N>: N copies of a float kernel (processor, mixer or generator), one per NEON lane, each with its own
@@ -191,10 +191,10 @@ private:
 	void render(const Inputs& in, const Outputs& out) {
 		const std::size_t n = block_length(out[0]);
 		for ([[maybe_unused]] const auto& spans : in) {
-			assert(block_length(spans) == n);
+			deluge::contract::audit(block_length(spans) == n);
 		}
 		for ([[maybe_unused]] const auto& spans : out) {
-			assert(block_length(spans) == n);
+			deluge::contract::audit(block_length(spans) == n);
 		}
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run<M>(in, out, n); });
 	}
@@ -210,14 +210,14 @@ private:
 					n = spans[l].size();
 					first = false;
 				}
-				assert(spans[l].size() == n);
+				deluge::contract::audit(spans[l].size() == n);
 			}
 		}
 		return n;
 	}
 
 	[[nodiscard]] static constexpr LaneMask bit(std::size_t lane) {
-		assert(lane < N);
+		deluge::contract::audit(lane < N);
 		return LaneMask{1} << lane;
 	}
 

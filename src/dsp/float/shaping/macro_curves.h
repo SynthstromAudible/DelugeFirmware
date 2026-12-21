@@ -20,7 +20,7 @@
 #include "dsp/core/sample.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 /// @file
 /// @brief MI's waveshaper and wavefolder curves, regenerated from their formulas once, off the audio tier.
@@ -59,28 +59,28 @@ void build_macro_curves();
 /// @brief The waveshaper curves, @ref kWsCurves of @ref kWsCurveSize points one after another, for a gather.
 /// @pre build_macro_curves() has run.
 [[nodiscard]] inline const f32* ws_curves() {
-	assert(detail::macro_curves_built);
+	deluge::contract::audit(detail::macro_curves_built);
 	return detail::ws_curve_storage.data();
 }
 
 /// @brief Waveshaper curve @p i (0 … 4: inverse tan, inverse sin, linear, bump, double bump).
 /// @pre build_macro_curves() has run.
 [[nodiscard]] inline std::span<const f32, kWsCurveSize> ws_curve(std::size_t i) {
-	assert(i < kWsCurves);
+	deluge::contract::audit(i < kWsCurves);
 	return std::span<const f32, kWsCurveSize>{ws_curves() + (i * kWsCurveSize), kWsCurveSize};
 }
 
 /// @brief The wavefolder curves, @ref kFoldCurves of @ref kFoldCurveSize points one after another, for a gather.
 /// @pre build_macro_curves() has run.
 [[nodiscard]] inline const f32* fold_curves() {
-	assert(detail::macro_curves_built);
+	deluge::contract::audit(detail::macro_curves_built);
 	return detail::fold_curve_storage.data();
 }
 
 /// @brief Wavefolder curve @p i (0: lut_fold, 1: lut_fold_2).
 /// @pre build_macro_curves() has run.
 [[nodiscard]] inline std::span<const f32, kFoldCurveSize> fold_curve(std::size_t i) {
-	assert(i < kFoldCurves);
+	deluge::contract::audit(i < kFoldCurves);
 	return std::span<const f32, kFoldCurveSize>{fold_curves() + (i * kFoldCurveSize), kFoldCurveSize};
 }
 

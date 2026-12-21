@@ -21,7 +21,7 @@
 
 import std.compat;
 #include <argon.hpp>
-#include <cassert>
+import deluge.base.contract;
 
 namespace deluge::dsp::fp::wavetable {
 
@@ -61,10 +61,10 @@ uint32_t frame_rank(uint32_t in_frames, f32 cutoff_cycles) {
 
 void frame_factors(uint32_t in_frames, uint32_t out_frames, f32 cutoff_cycles, std::span<f32> analysis,
                    std::span<f32> synthesis) {
-	assert(in_frames >= 2 && out_frames >= 2);
+	deluge::contract::audit(in_frames >= 2 && out_frames >= 2);
 	const uint32_t rank = frame_rank(in_frames, cutoff_cycles);
-	assert(analysis.size() >= static_cast<std::size_t>(rank) * in_frames);
-	assert(synthesis.size() >= static_cast<std::size_t>(out_frames) * rank);
+	deluge::contract::audit(analysis.size() >= static_cast<std::size_t>(rank) * in_frames);
+	deluge::contract::audit(synthesis.size() >= static_cast<std::size_t>(out_frames) * rank);
 	const auto cutoff = static_cast<double>(cutoff_cycles);
 	const uint32_t span_in = in_frames - 1;
 	const uint32_t span_out = out_frames - 1;
@@ -139,9 +139,9 @@ void block_product(const f32* matrix, uint32_t rows, uint32_t inner, Columns src
 void apply_frame_factors(std::span<const f32> analysis, std::span<const f32> synthesis, uint32_t rank,
                          uint32_t in_frames, uint32_t out_frames, std::span<const f32> in, std::span<f32> out,
                          std::size_t in_stride, std::size_t out_stride, std::size_t count, std::span<f32> block) {
-	assert(analysis.size() >= static_cast<std::size_t>(rank) * in_frames);
-	assert(synthesis.size() >= static_cast<std::size_t>(out_frames) * rank);
-	assert(block.size() >= frame_block_floats(rank, in_frames));
+	deluge::contract::audit(analysis.size() >= static_cast<std::size_t>(rank) * in_frames);
+	deluge::contract::audit(synthesis.size() >= static_cast<std::size_t>(out_frames) * rank);
+	deluge::contract::audit(block.size() >= frame_block_floats(rank, in_frames));
 	f32* coefficients = block.data();                                           // rank × kFrameBlock
 	f32* panel = coefficients + (static_cast<std::size_t>(rank) * kFrameBlock); // in_frames × kFrameBlock
 	// Per column block: its source columns are copied once into a contiguous panel (frames a power-of-two stride

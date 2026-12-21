@@ -24,7 +24,7 @@
 #include "dsp/core/sample.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 namespace deluge::dsp::fp::detail {
 
@@ -34,7 +34,7 @@ namespace deluge::dsp::fp::detail {
 /// ln2 split in two so k·ln2_hi is exact, the same series gives e^(-r) on [0, ln2), and 2^-k is built from its bits.
 [[nodiscard]] inline double exp_negative(double x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	assert(x >= 0.0);
+	deluge::contract::audit(x >= 0.0);
 	double r = x;
 	int k = 0;
 	if (x > 1.0) {
@@ -67,7 +67,7 @@ namespace deluge::dsp::fp::detail {
 /// is ever summed near a zero and the quotient keeps its relative accuracy.
 [[nodiscard]] inline double tan_pi(double fc) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	assert(fc > 0.0 && fc <= 0.4900001); // 0.49 as an f32 is just above 0.49
+	deluge::contract::audit(fc > 0.0 && fc <= 0.4900001); // 0.49 as an f32 is just above 0.49
 	constexpr double kPi = std::numbers::pi;
 	const bool upper = fc > 0.25;
 	const double x = kPi * (upper ? 0.5 - fc : fc);

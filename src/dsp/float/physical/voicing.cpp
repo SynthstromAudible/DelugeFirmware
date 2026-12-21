@@ -21,7 +21,7 @@
 #include "dsp/float/math/detail.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 namespace deluge::dsp::fp::voicing {
 
@@ -153,17 +153,17 @@ void build_tables() {
 }
 
 f32 stiffness_curve(f32 structure) {
-	assert(tables_built);
+	deluge::contract::audit(tables_built);
 	return interpolate(stiffness_table, structure, 256.f);
 }
 
 f32 four_decades(f32 x) {
-	assert(tables_built);
+	deluge::contract::audit(tables_built);
 	return interpolate(four_decades_table, x, 256.f);
 }
 
 f32 svf_shift(f32 cutoff_semitones) {
-	assert(tables_built);
+	deluge::contract::audit(tables_built);
 	return interpolate(svf_shift_table, cutoff_semitones / 256.f, 256.f);
 }
 

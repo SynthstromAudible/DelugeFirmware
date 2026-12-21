@@ -50,21 +50,23 @@
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/radix.h"
 #include "dsp/float/fft/twiddles.h"
-
-#include <cassert>
 import std.compat;
+import deluge.base.contract;
 
 namespace deluge::dsp::fp::fft {
 
 RealFft::RealFft(const Twiddles& twiddles, std::span<Complex> scratch) : twiddles_{twiddles}, scratch_{scratch} {
-	assert(scratch.size() >= std::size_t{1} << twiddles.magnitude);
+	// Under the switch, not only inside audit: evaluated, the shift lets the compiler assume a magnitude below 32.
+	if constexpr (deluge::contract::kAudit) {
+		deluge::contract::audit(scratch.size() >= std::size_t{1} << twiddles.magnitude);
+	}
 }
 
 void RealFft::forward(std::span<const f32> in, std::span<Complex> out) const {
 	const int32_t ncfft = twiddles_.complex_length();
-	assert(twiddles_.magnitude >= kMinMagnitude);
-	assert(in.size() >= static_cast<std::size_t>(2 * ncfft));
-	assert(out.size() >= static_cast<std::size_t>(ncfft + 1));
+	deluge::contract::audit(twiddles_.magnitude >= kMinMagnitude);
+	deluge::contract::audit(in.size() >= static_cast<std::size_t>(2 * ncfft));
+	deluge::contract::audit(out.size() >= static_cast<std::size_t>(ncfft + 1));
 	// The kernels read the samples as (r, i) pairs: the even samples are the half-length transform's real parts.
 	const auto* samples = reinterpret_cast<const Complex*>(in.data());
 	Complex* transformed = scratch_.data();
@@ -75,9 +77,9 @@ void RealFft::forward(std::span<const f32> in, std::span<Complex> out) const {
 
 void RealFft::inverse(std::span<const Complex> in, std::span<f32> out) const {
 	const int32_t ncfft = twiddles_.complex_length();
-	assert(twiddles_.magnitude >= kMinMagnitude);
-	assert(in.size() >= static_cast<std::size_t>(ncfft + 1));
-	assert(out.size() >= static_cast<std::size_t>(2 * ncfft));
+	deluge::contract::audit(twiddles_.magnitude >= kMinMagnitude);
+	deluge::contract::audit(in.size() >= static_cast<std::size_t>(ncfft + 1));
+	deluge::contract::audit(out.size() >= static_cast<std::size_t>(2 * ncfft));
 	Complex* split = scratch_.data();
 	Complex* buffer = scratch_.data() + ncfft;
 	detail::split_inverse(split, in.data(), twiddles_.super.data(), ncfft);

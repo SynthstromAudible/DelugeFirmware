@@ -21,7 +21,7 @@
 #include "dsp/core/sample.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 /// @file
 /// @brief Delay lines over V (f32 or Pack<f32, N>) in owner-held memory: integer, linear and Hermite reads, writes, and
@@ -155,7 +155,7 @@ template <Layout L, class V>
 				value = x.get(l);
 				i = static_cast<std::size_t>(write_index.get(l));
 			}
-			assert(i < line.length);
+			deluge::contract::audit(i < line.length);
 			f32* lane = line.data + (l * stride);
 			lane[i] = value;
 			if (i < kGuard) {

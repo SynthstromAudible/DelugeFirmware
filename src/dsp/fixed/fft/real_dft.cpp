@@ -20,9 +20,8 @@
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/tables/sine_small.h"
-
-#include <cassert>
 import std.compat;
+import deluge.base.contract;
 
 namespace deluge::dsp::fixed::fft {
 
@@ -38,7 +37,7 @@ constexpr int32_t kFractionShift = 16 + kTableSizeBits - kAngleBits; // brings t
 // Accurate for N up to 65536, and probably a little past it.
 void real_dft(std::span<const int32_t> in, std::span<Complex> out) {
 	const auto n = static_cast<uint32_t>(in.size());
-	assert(out.size() >= (n >> 1) + 1);
+	deluge::contract::audit(out.size() >= (n >> 1) + 1);
 	for (uint32_t i = 0; i <= (n >> 1); i++) {
 		Q<30> sum_real{};
 		Q<30> sum_imaginary{};

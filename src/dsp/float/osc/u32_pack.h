@@ -21,7 +21,7 @@
 #include "dsp/core/sample.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 /// @file
 /// @brief fp::U32Pack: N u32 lanes on one NEON register, the float oscillators' phase and table-index type, and the
@@ -232,7 +232,7 @@ template <class V>
 [[nodiscard]] inline U32Of<V> increment_of(V cycles) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	if constexpr (std::same_as<V, f32>) {
-		assert(cycles >= 0.f && cycles < 1.f);
+		deluge::contract::audit(cycles >= 0.f && cycles < 1.f);
 	}
 	return truncate_to_u32(cycles * V{4294967296.f});
 }
@@ -264,7 +264,7 @@ template <std::size_t N>
 
 /// @brief Sets lane @p lane of @p v to @p x; for a scalar, @p lane is 0.
 inline void put_lane(f32& v, [[maybe_unused]] std::size_t lane, f32 x) {
-	assert(lane == 0);
+	deluge::contract::audit(lane == 0);
 	v = x;
 }
 /// @brief Sets lane @p lane of @p v to @p x.
@@ -274,7 +274,7 @@ void put_lane(Pack<f32, N>& v, std::size_t lane, f32 x) {
 }
 /// @brief Sets lane @p lane of @p v to @p x; for a scalar, @p lane is 0.
 inline void put_lane(uint32_t& v, [[maybe_unused]] std::size_t lane, uint32_t x) {
-	assert(lane == 0);
+	deluge::contract::audit(lane == 0);
 	v = x;
 }
 /// @brief Sets lane @p lane of @p v to @p x.

@@ -26,7 +26,7 @@
 #include "dsp/core/types.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 /// @file
 /// @brief Bank<K, N, Mix>: one signal into N copies of a float kernel, each with its own settings, mixed to the
@@ -78,7 +78,7 @@ public:
 	void set_gain(std::size_t lane, f32 gain)
 	requires std::same_as<Mix, mix::Weighted>
 	{
-		assert(lane < N);
+		deluge::contract::audit(lane < N);
 		gains_.set(lane, gain);
 	}
 
@@ -86,7 +86,7 @@ public:
 	void render_block(fp::Signal in, fp::Buffer out)
 	requires(processor_kernel<K> && !std::same_as<Mix, mix::StereoPair> && !stereo_output_kernel<K>)
 	{
-		assert(out.size() == in.size());
+		deluge::contract::audit(out.size() == in.size());
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run<M>(in, out.data(), nullptr); });
 	}
 
@@ -100,7 +100,7 @@ public:
 	void render_block(fp::Signal in, fp::Buffer left, fp::Buffer right)
 	requires processor_kernel<K> && std::same_as<Mix, mix::StereoPair> && (!stereo_output_kernel<K>)
 	{
-		assert(left.size() == in.size() && right.size() == in.size());
+		deluge::contract::audit(left.size() == in.size() && right.size() == in.size());
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run<M>(in, left.data(), right.data()); });
 	}
 
@@ -109,7 +109,7 @@ public:
 	void render_block(fp::Signal in, fp::Buffer left, fp::Buffer right)
 	requires processor_kernel<K> && std::same_as<Mix, mix::Sum> && stereo_output_kernel<K>
 	{
-		assert(left.size() == in.size() && right.size() == in.size());
+		deluge::contract::audit(left.size() == in.size() && right.size() == in.size());
 		kernel_ops::dispatch_mode<K>(this->coefficients(),
 		                             [&]<auto M> { run_stereo<M>(in, left.data(), right.data()); });
 	}

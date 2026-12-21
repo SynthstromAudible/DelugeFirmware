@@ -26,7 +26,7 @@
 #include "dsp/float/physical/modal_bank.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 /// @file
 /// @brief fp::ModalResonator: one 64-mode resonator as four lanes of ModalBank<16>, its block rendered modes outer and
@@ -83,7 +83,7 @@ public:
 	void render_block(Signal in, Buffer left, Buffer right) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const std::size_t n = in.size();
-		assert(n <= kMaxBlock && left.size() == n && right.size() == n);
+		deluge::contract::audit(n <= kMaxBlock && left.size() == n && right.size() == n);
 		if (n == 0) {
 			return; // nothing to render: a pending change waits for the next block
 		}

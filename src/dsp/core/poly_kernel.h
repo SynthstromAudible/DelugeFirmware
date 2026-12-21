@@ -21,7 +21,7 @@
 #include "dsp/core/sample.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 /// @file
 /// @brief poly_kernel: a float processor, generator or mixer kernel written once over its value type, so Poly and Bank
@@ -243,7 +243,7 @@ void set_lane(P& packed, std::size_t lane, const S& scalar) {
 template <class P, class S>
 void place_lane(P& packed, std::size_t lane, const S& scalar) {
 	if constexpr (std::same_as<P, S>) {
-		assert(lane == 0);
+		deluge::contract::audit(lane == 0);
 		static_cast<void>(lane);
 		packed = scalar;
 	}

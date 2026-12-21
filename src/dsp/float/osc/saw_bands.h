@@ -19,7 +19,7 @@
 #include "dsp/core/sample.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 /// @file
 /// @brief The band-limited saw wavetable set the float table oscillator reads.
@@ -76,7 +76,7 @@ void build_saw_bands();
 /// @brief The saw bands: @ref kSawBands bands of `band_size(b) + 1` samples, one after another (band_offset).
 /// @pre build_saw_bands() has run.
 [[nodiscard]] [[gnu::always_inline]] inline const f32* saw_bands() {
-	assert(detail::saw_bands_built);
+	deluge::contract::audit(detail::saw_bands_built);
 	return detail::saw_band_storage.data();
 }
 

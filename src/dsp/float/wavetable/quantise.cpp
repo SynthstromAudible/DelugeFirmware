@@ -20,7 +20,7 @@
 
 import std.compat;
 #include <argon.hpp>
-#include <cassert>
+import deluge.base.contract;
 
 namespace deluge::dsp::fp::wavetable {
 
@@ -59,7 +59,7 @@ f32 peak_abs(std::span<const f32> samples) {
 void quantise(std::span<const f32> samples, f32 scale, std::span<int16_t> out) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	using V = Argon<float>;
-	assert(out.size() == samples.size());
+	deluge::contract::audit(out.size() == samples.size());
 	const std::size_t whole = samples.size() & ~std::size_t{3};
 	const V low{-kFullScale};
 	const V high{kFullScale};

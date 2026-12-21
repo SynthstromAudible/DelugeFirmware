@@ -24,7 +24,7 @@
 import std.compat;
 #include <argon.hpp>
 #include <argon/vectorize/for_each.hpp>
-#include <cassert>
+import deluge.base.contract;
 
 /// @file
 /// @brief Mono<K>: a kernel as a mono component, and the only loop a kernel runs in.
@@ -324,7 +324,7 @@ private:
 		static_assert(detail::scalar_step_kernel<K>, "a stereo-output kernel steps one f32 per channel");
 		static_assert(!runs_kernel<K>, "a stereo-output block is prepared once: it does not split at runs");
 		static_assert(!has_mono_block<K>, "mono_block is for a one-output scalar kernel");
-		assert(right.size() == left.size());
+		deluge::contract::audit(right.size() == left.size());
 		if (!memory_ready()) {
 			std::fill(left.begin(), left.end(), value_type{});
 			std::fill(right.begin(), right.end(), value_type{});

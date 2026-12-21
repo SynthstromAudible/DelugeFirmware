@@ -24,7 +24,7 @@
 #include "dsp/fixed/wavetable/wave_table_data.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 namespace deluge::dsp::fixed {
 
@@ -65,9 +65,12 @@ namespace {
 
 BandBuilder::BandBuilder(Settings settings, std::span<int32_t> cycle, std::span<fft::Complex> spectrum)
     : settings_{settings}, cycle_{cycle}, spectrum_{spectrum} {
-	assert(cycle.size()
-	       >= static_cast<std::size_t>(std::max(settings.source_cycle_size, 1 << settings.band0_magnitude)));
-	assert(spectrum.size() >= (std::size_t{1} << (settings.band0_magnitude - 1)) + 1);
+	// Under the switch, not only inside audit: evaluated, the shifts let the compiler assume a magnitude below 32.
+	if constexpr (deluge::contract::kAudit) {
+		deluge::contract::audit(cycle.size() >= static_cast<std::size_t>(
+		                            std::max(settings.source_cycle_size, 1 << settings.band0_magnitude)));
+		deluge::contract::audit(spectrum.size() >= (std::size_t{1} << (settings.band0_magnitude - 1)) + 1);
+	}
 }
 
 void BandBuilder::copy_band0(BandTarget band0, int32_t cycle_index) {

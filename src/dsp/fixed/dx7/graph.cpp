@@ -68,7 +68,7 @@
 #include "dsp/fixed/dx7/operator.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 #ifdef DELUGE_DX7_NEON_KERNEL
 /// The device's NEON modern operator (neon_fm_kernel.s, or a test-local copy under another name).
@@ -132,7 +132,7 @@ void Graph::render_op(const Operator::Settings& settings, [[maybe_unused]] const
 // device). NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void Graph::render_block(const Settings& s, dsp::Buffer<Q<24>> out, Buses& lent) {
 	const std::size_t n = out.size();
-	assert(n > 0 && n <= kMaxBlock);
+	deluge::contract::audit(n > 0 && n <= kMaxBlock);
 	const bool mki = s.engine == Engine::MKI;
 	constexpr int32_t kFeedbackBits = 8;
 	const int32_t shift = s.feedback != 0 ? kFeedbackBits - s.feedback : 16;
