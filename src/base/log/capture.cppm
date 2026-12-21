@@ -59,6 +59,11 @@ private:
 ///        channels, and keep it for channels registered later. Later rules win.
 void set_level_from(std::string_view text);
 
+/// @brief Write every frame from now on to @p path as the device's event stream, self-describing: a heartbeat at a
+///        1 GHz clock, then each site's record inline before its first frame, so `deluge-events` decodes it with no
+///        ELF. An empty path closes the file. `DELUGE_EVENTS_FILE` names one at startup.
+void write_events_to(const std::filesystem::path& path);
+
 /// @brief Errors logged outside any capture since the process started. The spec runner fails a run with any.
 [[nodiscard]] std::size_t unexpected_errors();
 

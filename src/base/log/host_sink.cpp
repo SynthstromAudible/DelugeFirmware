@@ -121,6 +121,123 @@ void deliver(Record record, const void* caller) {
 	}
 }
 
+/// The event file DELUGE_EVENTS_FILE or write_events_to names: every frame, as the device writes its stream.
+class EventFile {
+public:
+	/// Close the current file, if any, and open @p path (none when empty), starting it with a heartbeat.
+	void open(const std::filesystem::path& path) {
+		const std::scoped_lock lock{mutex_};
+		close_locked();
+		if (path.empty()) {
+			return;
+		}
+		out_.open(path, std::ios::binary | std::ios::trunc);
+		if (!out_) {
+			std::println(std::cerr, "deluge: cannot write the event file {}", path.string());
+			return;
+		}
+		last_ = deluge_trace_now();
+		// The heartbeat: version 1, no build id, a 1 GHz clock (deluge_trace_now's nanoseconds), its time, no drops.
+		std::vector<std::uint8_t> payload{1, 0};
+		append(payload, std::uint32_t{1'000'000'000});
+		append(payload, last_);
+		append(payload, std::uint32_t{0});
+		write_frame(DELUGE_EVENTS_SITE_HEARTBEAT, 0, payload);
+	}
+
+	/// Write the frame of site @p id with @p payload, its record before it the first time the file names it.
+	void write(std::uintptr_t id, std::span<const std::uint8_t> payload) {
+		const std::scoped_lock lock{mutex_};
+		if (!out_.is_open()) {
+			return;
+		}
+		if (written_.insert(id).second) {
+			write_frame(DELUGE_EVENTS_SITE_RECORD, 0, record_payload(id));
+		}
+		const std::uint64_t now = deluge_trace_now();
+		write_frame(id, now - last_, payload);
+		last_ = now;
+	}
+
+	void close() {
+		const std::scoped_lock lock{mutex_};
+		close_locked();
+	}
+
+private:
+	template <class T>
+	static void append(std::vector<std::uint8_t>& out, T value) {
+		const auto raw = std::bit_cast<std::array<std::uint8_t, sizeof(T)>>(value);
+		out.insert(out.end(), raw.begin(), raw.end());
+	}
+
+	static void append_leb(std::vector<std::uint8_t>& out, std::uint64_t value) {
+		do {
+			auto byte = static_cast<std::uint8_t>(value & 0x7fU);
+			value >>= 7;
+			out.push_back(value != 0 ? byte | 0x80U : byte);
+		} while (value != 0);
+	}
+
+	/// Site @p id's record, its format cut to keep the frame within the stream's 255-byte frames.
+	static std::vector<std::uint8_t> record_payload(std::uintptr_t id) {
+		const auto* site = reinterpret_cast<const site::Record*>(id);
+		std::vector<std::uint8_t> out;
+		append_leb(out, id);
+		out.push_back(site->kind);
+		out.push_back(site->level);
+		out.push_back(site->arg_count);
+		out.insert(out.end(), site->arg_types, site->arg_types + site->arg_count);
+		const std::size_t channel_len = std::min<std::size_t>(site->channel_len, 32);
+		out.push_back(static_cast<std::uint8_t>(channel_len));
+		out.insert(out.end(), site->channel, site->channel + channel_len);
+		// The frame's length byte, its site (one byte) and Δt (one byte, 0) come before the payload.
+		const std::size_t room = 255 - 2 - out.size() - 2;
+		const std::size_t format_len = std::min<std::size_t>(site->format_len, room);
+		append(out, static_cast<std::uint16_t>(format_len));
+		out.insert(out.end(), site->format, site->format + format_len);
+		return out;
+	}
+
+	void write_frame(std::uint64_t site, std::uint64_t delta, std::span<const std::uint8_t> payload) {
+		std::vector<std::uint8_t> frame{0};
+		append_leb(frame, site);
+		append_leb(frame, delta);
+		frame.insert(frame.end(), payload.begin(), payload.end());
+		if (frame.size() - 1 > 255) {
+			return;
+		}
+		frame[0] = static_cast<std::uint8_t>(frame.size() - 1);
+		out_.write(reinterpret_cast<const char*>(frame.data()), static_cast<std::streamsize>(frame.size()));
+	}
+
+	void close_locked() {
+		if (out_.is_open()) {
+			out_.close();
+		}
+		written_.clear();
+	}
+
+	std::mutex mutex_;
+	std::ofstream out_;
+	std::uint64_t last_ = 0;
+	std::unordered_set<std::uintptr_t> written_;
+};
+
+/// The process's event file: opened from DELUGE_EVENTS_FILE on first use, closed at exit. Never destroyed, so a frame
+/// written during another static's destruction finds it closed rather than gone.
+EventFile& event_file() {
+	static EventFile* const file = [] {
+		auto* f = new EventFile; // NOLINT(cppcoreguidelines-owning-memory): lives for the process, closed at exit.
+		if (const char* path = std::getenv("DELUGE_EVENTS_FILE"); path != nullptr) { // NOLINT(concurrency-mt-unsafe)
+			f->open(path);
+		}
+		std::atexit([] { event_file().close(); });
+		return f;
+	}();
+	return *file;
+}
+
 /// The stat's body for its report: its site id, then count, min, max and sum.
 site::Body<10 + 20> stat_body(const ::DelugeStat& stat) {
 	site::Body<10 + 20> body;
@@ -146,6 +263,10 @@ bool take(::DelugeStat& stat, ::DelugeStat& out) {
 }
 
 } // namespace
+
+void write_events_to(const std::filesystem::path& path) {
+	event_file().open(path);
+}
 
 void register_stat(::DelugeStat& stat) {
 	Registry& r = registry();
@@ -285,6 +406,7 @@ std::string Capture::text() const {
 extern "C" void deluge_trace_emit(const std::uint8_t* body, std::size_t length) noexcept {
 	const auto [id, args] = deluge::log::split_site({body, length});
 	try {
+		deluge::log::event_file().write(id, args);
 		deluge::log::deliver(
 		    deluge::log::Record{reinterpret_cast<const deluge::site::Record*>(id), args, deluge_trace_now()},
 		    __builtin_return_address(0));
@@ -298,6 +420,7 @@ extern "C" void deluge_trace_emit_span(const std::uint8_t* body, std::size_t len
 	try {
 		std::vector<std::uint8_t> with_context{args.begin(), args.end()};
 		with_context.push_back(static_cast<std::uint8_t>(deluge_tier_current() | (end ? 0x80U : 0U)));
+		deluge::log::event_file().write(id, with_context);
 		deluge::log::deliver(
 		    deluge::log::Record{reinterpret_cast<const deluge::site::Record*>(id), with_context, deluge_trace_now()},
 		    __builtin_return_address(0));

@@ -101,6 +101,44 @@ describe profile_core("deluge.base.profile", ${
 		expect(logs.text()).to_equal("note on count=1 min=5 max=5 mean=5");
 	});
 
+	it("writes an event file whose frames carry their records", _ {
+		const auto path = std::filesystem::temp_directory_path()
+		                  / std::format("base_profile_spec_{}.events", std::chrono::steady_clock::now().time_since_epoch().count());
+		{
+			const Traced traced;
+			log::write_events_to(path);
+			{
+				const auto span = spec::span("file span"_f);
+			}
+			log::write_events_to({});
+		}
+		std::ifstream in(path, std::ios::binary);
+		const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
+		in.close();
+		std::filesystem::remove(path);
+		// Each frame's site id: [len][site LEB128][Δt LEB128][payload].
+		std::vector<std::uint64_t> sites;
+		for (std::size_t at = 0; at < bytes.size(); at += 1 + bytes[at]) {
+			std::uint64_t site = 0;
+			for (std::size_t i = at + 1, shift = 0; i < bytes.size(); ++i, shift += 7) {
+				site |= std::uint64_t{bytes[i] & 0x7fU} << shift;
+				if ((bytes[i] & 0x80U) == 0) {
+					break;
+				}
+			}
+			sites.push_back(site);
+		}
+		// A heartbeat, the span's record, its begin and its end.
+		expect(sites.size()).to_equal(4U);
+		if (sites.size() != 4) {
+			return;
+		}
+		expect(sites[0]).to_equal(std::uint64_t{DELUGE_EVENTS_SITE_HEARTBEAT});
+		expect(sites[1]).to_equal(std::uint64_t{DELUGE_EVENTS_SITE_RECORD});
+		expect(sites[2]).to_equal(sites[3]);
+		expect(sites[2]).to_be_greater_than(std::uint64_t{DELUGE_EVENTS_SITE_RECORD});
+	});
+
 	it("prints no span to stderr outside a capture", _ {
 		const Traced traced;
 		std::ostringstream err;
