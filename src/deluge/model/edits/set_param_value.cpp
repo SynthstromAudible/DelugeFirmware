@@ -238,7 +238,7 @@ void SetParamValue::emitEvent(Context& ctx) {
 	// The store write is owned by apply() (model-first via ParamSnapshot::applyPatch where the lane resolves;
 	// lanes not yet in the tree keep the in-line poke), so emitEvent does not patch.
 	if (ctx.model.read_param(address_) == nullptr) {
-		model_log::warn("event feed: SetParamValue's address resolves to no DOM param"_f);
+		model_log::debug("event feed: SetParamValue's address resolves to no DOM param"_f);
 	}
 #else
 	(void)ctx;

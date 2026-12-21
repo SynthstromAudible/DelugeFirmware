@@ -272,7 +272,7 @@ std::vector<std::pair<uint8_t, int32_t>> MIDIInstrument::givePresetCcValues(MIDI
 		}
 		std::vector<deluge::project::DocMidiParam>* list = ccs.domMidi();
 		if (list == nullptr) {
-			model_log::info(
+			model_log::debug(
 			    "the MIDI clip's CC collection reads no model list: preset CCs not given"_f); // a missed bind
 			return given;
 		}

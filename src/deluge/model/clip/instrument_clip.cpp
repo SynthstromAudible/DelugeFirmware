@@ -334,7 +334,7 @@ deleteClipAndGetOut:
 				// Invariant: a live source row is always bound. Its values live only in the DOM, so an
 				// unbound source is unrecoverable — loudly flag it (beta) and skip rather than emit wrong clone data.
 				if (ALPHA_OR_BETA_VERSION) {
-					model_log::warn("clone: source note row unbound, so its DOM record isn't copied"_f);
+					model_log::debug("clone: source note row unbound, so its DOM record isn't copied"_f);
 				}
 				continue;
 			}
