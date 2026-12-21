@@ -52,6 +52,9 @@ public:
 	/// @return The step the preview's edits open, or join while it is the newest: with none to open, the history
 	///         breaks, as a track gesture's does.
 	[[nodiscard]] StepOpening step() const noexcept;
+	/// @return The step of the preview open now, for work it runs that holds no scope of its own (a folder import);
+	///         none with none open.
+	[[nodiscard]] static std::optional<StepOpening> open_step() noexcept;
 	/// @return The run the preview's step holds.
 	[[nodiscard]] RunKey run() const noexcept { return RunKey{.key = MergeKey::Preview, .scope = serial_}; }
 	/// @return Whether the history's newest step is the preview's: something landed, and nothing came after it.

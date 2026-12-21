@@ -652,6 +652,55 @@ bool runPendingFixture() {
 	return true;
 }
 
+/// @return What an import leg's undo must give back: for the kit, each drum's name and each clip row's drum; for the
+///         synth, its oscillator type and each range's file.
+std::string importShape() {
+	std::string out;
+	if (g_leg == Leg::ImportKit && g_importKitClip != nullptr) {
+		auto* kit = static_cast<Kit*>(g_importKitClip->output);
+		int32_t n = 0;
+		for (Drum* drum = kit->drum_at(n); drum != nullptr; drum = kit->drum_at(++n)) {
+			out += std::string{drum->getDrumName()} + ",";
+		}
+		out += "|";
+		for (const NoteRow& row : static_cast<InstrumentClip*>(g_importKitClip)->noteRows) {
+			out += row.drum != nullptr ? std::string{row.drum->getDrumName()} + "," : std::string{"-,"};
+		}
+	}
+	else if (g_leg == Leg::ImportMulti && g_importSynthClip != nullptr) {
+		auto* synth = static_cast<SoundInstrument*>(g_importSynthClip->output);
+		out += std::to_string(static_cast<int>(synth->oscType(0))) + "|";
+		SourceResources& source = synth->sourceResources[0];
+		for (int32_t i = 0; i < std::ssize(source.ranges); i++) {
+			out += static_cast<MultisampleRange*>(source.ranges.getElement(i))->sampleHolder.filePath + ",";
+		}
+	}
+	return out;
+}
+
+/// The newest undo step's serial, and importShape(), as an import leg's browser opened.
+uint32_t g_importStepMark = 0;
+std::string g_importShapeBefore;
+
+/// @brief The import is one undo step since its browser opened, and one undo gives back what it changed; a redo
+///        puts it back for the legs after.
+void checkImportUndo() {
+	int32_t steps = 0;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		steps += step->serial > g_importStepMark ? 1 : 0;
+	}
+	const std::string after = importShape();
+	const bool reverted = actionLogger.revert(BEFORE, false, false);
+	const bool undone = reverted && importShape() == g_importShapeBefore;
+	const bool redone = reverted && actionLogger.revert(AFTER, false, false) && importShape() == after;
+	printf("CLAIM-UNDO leg=%s steps=%d undone=%d redone=%d\n", legName(g_leg), steps, undone ? 1 : 0, redone ? 1 : 0);
+	if (steps != 1 || !undone || !redone) {
+		g_report.fail("CLAIM-UNDO leg=%s the import was not one undo step whose undo gives back the %s as it was, "
+		              "and whose redo the import",
+		              legName(g_leg), g_leg == Leg::ImportKit ? "kit" : "synth");
+	}
+}
+
 ImportMark markImport() {
 	return {deluge::storage::bytes::interactionTierIo(deluge::storage::bytes::IoTier::SampleLoad)};
 }
@@ -2104,6 +2153,8 @@ void actLeg() {
 	}
 	if (isImport()) {
 		g_importMark = markImport();
+		g_importStepMark = actionLogger.newest_serial();
+		g_importShapeBefore = importShape();
 		g_imGateTried = false;
 		g_imGateWhileRunning = false;
 		g_imGateSecondRefused = false;
@@ -2809,6 +2860,7 @@ void checkLeg() {
 				    "the browser closed");
 			}
 		}
+		checkImportUndo();
 		break;
 	}
 	case Leg::RandomizeGate: {

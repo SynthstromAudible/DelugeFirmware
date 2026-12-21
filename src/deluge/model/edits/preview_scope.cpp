@@ -56,6 +56,17 @@ StepOpening PreviewScope::step() const noexcept {
 	                   .run = run()};
 }
 
+std::optional<StepOpening> PreviewScope::open_step() noexcept {
+	if (!actionLogger.preview_open()) {
+		return std::nullopt;
+	}
+	return StepOpening{.type = actionLogger.preview_type(),
+	                   .addition = ActionAddition::ALLOWED,
+	                   .break_history_without_step = true,
+	                   .join_same_scope_only = true,
+	                   .run = RunKey{.key = MergeKey::Preview, .scope = actionLogger.preview_serial()}};
+}
+
 bool PreviewScope::landed() const {
 	const Action* const newest = actionLogger.firstAction[BEFORE];
 	return newest != nullptr && holds_run(*newest, run());
