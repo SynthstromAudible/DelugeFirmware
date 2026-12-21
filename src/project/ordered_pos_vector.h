@@ -368,16 +368,16 @@ public:
 	}
 
 	/// @brief Test that the keys in this array are sorted in ascending order. Used in assert-like fashion.
-	/// @param errorCode The violation's message when the order is broken (debug builds only).
+	/// @param errorCode The violation's message when the order is broken (where audits run).
 	void testSequentiality([[maybe_unused]] char const* errorCode) const {
-#if !defined(NDEBUG)
-		int32_t lastKey = -2147483648;
-		for (int32_t i = 0; i < static_cast<int32_t>(elements_.size()); i++) {
-			int32_t key = std::invoke(keyMember, elements_[i]);
-			deluge::contract::check(key > lastKey, "{}"_f, errorCode);
-			lastKey = key;
+		if constexpr (deluge::contract::kAudit) {
+			std::optional<int32_t> last;
+			for (const auto& element : elements_) {
+				const int32_t key = std::invoke(keyMember, element);
+				deluge::contract::check(!last || key > *last, "{}"_f, errorCode);
+				last = key;
+			}
 		}
-#endif
 	}
 
 protected:

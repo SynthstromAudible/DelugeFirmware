@@ -86,11 +86,11 @@ void Topology::restore_order(Shared<TrackOrder> version) {
 		const auto named = std::ranges::find(order, track.get()->id);
 		return static_cast<std::size_t>(named - order.begin()); // an id the order omits ranks after every one it names
 	};
-#ifndef NDEBUG
-	// an order naming a track the topology lacks: its track's restore did not run first
-	deluge::contract::check(
-	    std::ranges::all_of(order, [&](TrackId id) { return find_track(tracks_, id) != tracks_.end(); }), "E487"_f);
-#endif
+	if constexpr (deluge::contract::kAudit) {
+		// an order naming a track the topology lacks: its track's restore did not run first
+		deluge::contract::check(
+		    std::ranges::all_of(order, [&](TrackId id) { return find_track(tracks_, id) != tracks_.end(); }), "E487"_f);
+	}
 	{
 		const EditGuard guard{ModelEdit::Records};
 		std::ranges::stable_sort(tracks_, {}, rank);

@@ -340,9 +340,9 @@ public:
 		});
 		run_entries(n, controls, [](const Part& /*part*/) { return Discard{}; });
 		end_block();
-#ifndef NDEBUG
-		outputs_current_ = true;
-#endif
+		if constexpr (deluge::contract::kAudit) {
+			outputs_current_ = true;
+		}
 	}
 
 	/// @brief Renders one block of @p n samples and adds every live part, times its gains, into @p left and @p right:
@@ -370,15 +370,13 @@ public:
 			                          .left = left.data() + part.entry,
 			                          .right = right.data() + part.entry};
 		});
-#ifndef NDEBUG
-		// Only a chain with no fused tail keeps its block, and only while no lane ramped or crossed: the ramps and the
-		// old side are applied as the block leaves for the mix.
-		outputs_current_ = kFusedFrom == sizeof...(Stages) && !ramped_;
-		ramped_ = false;
-#endif
+		if constexpr (deluge::contract::kAudit) {
+			// Only a chain with no fused tail keeps its block, and only while no lane ramped or crossed: the ramps and
+			// the old side are applied as the block leaves for the mix.
+			outputs_current_ = kFusedFrom == sizeof...(Stages) && !ramped_;
+			ramped_ = false;
+		}
 		end_block();
-#ifndef NDEBUG
-#endif
 	}
 
 	/// @brief Releases @p voice's parts on sample @p at of the next block: each stage's release hook, at once for a
@@ -471,9 +469,7 @@ public:
 
 	/// @brief Sample @p i of the last block of the part in @p slot: the block render kept (render_into keeps none).
 	[[nodiscard]] dsp::f32 output(std::size_t slot, std::size_t i) const {
-#ifndef NDEBUG
 		deluge::contract::audit(outputs_current_); // render_into does not keep a fused bank's block
-#endif
 		const Address at = parts_[slot].at;
 		switch (at.width) {
 		case Width::Poly4:
@@ -1522,9 +1518,9 @@ private:
 	/// are not the pool's.
 	template <class B, class Sink>
 	[[gnu::noinline]] void render_ramped(B& bank, std::size_t n, Sink sink, const Shared& shared, bool advance) {
-#ifndef NDEBUG
-		ramped_ = true;
-#endif
+		if constexpr (deluge::contract::kAudit) {
+			ramped_ = true;
+		}
 		if constexpr (Sink::kKeepsBuffer) {
 			render_bank_into(bank, n, Ramped<B, ToBuffer<B>>{.bank = &bank, .sink = ToBuffer<B>{&bank}}, shared);
 		}
@@ -1795,10 +1791,10 @@ private:
 		Poly2Bank poly2;
 		MonoBank mono;
 	} scratch_{.poly4 = {}};
-#ifndef NDEBUG
+	// The audit's bookkeeping, kept and read only where audits run; present in every build so the pool's layout does
+	// not depend on the switch.
 	bool outputs_current_ = true; ///< Whether the banks hold the last block, for output().
 	bool ramped_ = false;         ///< A bank rendered through its ramps this block.
-#endif
 };
 
 } // namespace deluge::synth::fp

@@ -1,7 +1,6 @@
 #include "model/edits/set_euclidean_events.h"
 
 #include "base/error.h"
-#include "definitions.h"
 #include "definitions_cxx.hpp" // kDefaultLiftValue
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
@@ -86,9 +85,7 @@ std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
 		    stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(mpeParams, mpeParamsSummary));
 	}
 	row->notes.swap(newNotes);
-#if ENABLE_SEQUENTIALITY_TESTS
 	row->notes.testSequentiality("E376");
-#endif
 	clip->expectEvent(); // play it
 	return inverse;
 }

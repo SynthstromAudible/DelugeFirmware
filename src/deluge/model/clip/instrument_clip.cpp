@@ -4914,11 +4914,9 @@ doNormal: // Wrap it back to the start.
 
 		else if (reversed) {
 doHomogenize:
-#if ENABLE_SEQUENTIALITY_TESTS
-			mpeParams->docForParam(m)->nodes().testSequentiality(
-			    "E442"); // drbourbon got, when check was inside homogenizeRegion(). Now
-				         // trying to work out where that came from. March 2022.
-#endif
+			if constexpr (deluge::contract::kAudit) { // docForParam is out of line: evaluated even with audits off
+				mpeParams->docForParam(m)->nodes().testSequentiality("E442");
+			}
 
 			param->homogenizeRegion(deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt), quantizedPos,
 			                        distanceToNextNote, value, reversed, reversed, effectiveLength, reversed,

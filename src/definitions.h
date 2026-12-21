@@ -38,12 +38,6 @@
 // How many AudioEngine::routine() calls between full periodic heap walks.
 #define MEM_GUARD_WALK_INTERVAL 1024u
 
-#if !defined(NDEBUG)
-#define ENABLE_SEQUENTIALITY_TESTS 1
-#else
-#define ENABLE_SEQUENTIALITY_TESTS 0
-#endif
-
 #define RUNTIME_FEATURE_SETTING_MAX_OPTIONS 9
 
 // Board-specific values (audio/MIDI buffer sizes, CACHE_LINE_SIZE, PLACE_SDRAM_*, XTAL,

@@ -273,9 +273,7 @@ skipThat:
 		{}
 	}
 
-#if ENABLE_SEQUENTIALITY_TESTS
 	nodesRef.testSequentiality("ffff");
-#endif
 
 #if ALPHA_OR_BETA_VERSION
 	if (!nodesRef.empty()) {

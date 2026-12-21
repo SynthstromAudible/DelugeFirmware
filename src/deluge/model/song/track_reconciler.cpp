@@ -90,9 +90,9 @@ void reconcile_tracks(::Song& song) {
 	if (listed != state.built) {
 		// Spliced behind the records' back: the records win, and the splice is undone below
 		++state.desyncs;
-#ifndef NDEBUG
-		deluge::contract::fail("E488"_f);
-#endif
+		if constexpr (deluge::contract::kAudit) {
+			deluge::contract::fail("E488"_f);
+		}
 	}
 	std::vector<Output*> wanted;
 	wanted.reserve(song.project.topology.track_count() + listed.size());
@@ -101,9 +101,9 @@ void reconcile_tracks(::Song& song) {
 		Output* output = at != listed.end() ? *at : song.live.parked.find(track.id);
 		if (output == nullptr) {
 			// A track whose output the song holds nowhere: a step's hold keeps this from happening
-#ifndef NDEBUG
-			deluge::contract::fail("E489"_f);
-#endif
+			if constexpr (deluge::contract::kAudit) {
+				deluge::contract::fail("E489"_f);
+			}
 			continue;
 		}
 		wanted.push_back(output);

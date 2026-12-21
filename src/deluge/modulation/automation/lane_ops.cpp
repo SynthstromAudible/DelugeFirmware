@@ -116,7 +116,7 @@ void freeze_on_rejected_region([[maybe_unused]] const deluge::project::DocAutoPa
 		deluge::contract::fail("E436"_f);
 	}
 	else if (!reversed && posAtWhichClipWillCut <= startPos) {
-		deluge::contract::fail("E428"_f); // Chasing Leo's GGGG error (probably now solved).
+		deluge::contract::fail("E428"_f);
 	}
 	else if (reversed && startPos < posAtWhichClipWillCut) {
 		// Sean: potentially solved by PR https://github.com/SynthstromAudible/DelugeFirmware/pull/4445
@@ -588,12 +588,7 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 
 	// Or, normal case
 	else {
-
-#if ENABLE_SEQUENTIALITY_TESTS
-		// drbourbon got, when check was inside homogenizeRegion(). Now trying to work out where that came from.
-		// March 2022. Sven got, oddly while editing note velocity. Then again by "Adding some snares while playing".
 		doc.nodes().testSequentiality("E441");
-#endif
 
 		const bool clockActive = playbackHandler.isEitherClockActive();
 		bool inRegionNow = false;
