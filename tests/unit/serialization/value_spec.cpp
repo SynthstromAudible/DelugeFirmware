@@ -36,6 +36,12 @@ describe value("deluge::serialization::Value", ${
 		expect(a.items().size()).to_equal(std::size_t{2});
 		expect(a.items()[1].str()).to_equal(std::string("b"));
 	});
+	it("gives a message text for any shape: a scalar's own, a mark for a map or array", _{
+		expect(Value::make_text("kick").scalar_text()).to_equal(std::string_view("kick"));
+		expect(Value::make_bool(true).scalar_text()).to_equal(std::string_view("true"));
+		expect(Value::make_map().scalar_text()).to_equal(std::string_view("{map}"));
+		expect(Value::make_array().scalar_text()).to_equal(std::string_view("[array]"));
+	});
 	it("compares structure, order, text and kind", _{
 		Value a = Value::make_map();
 		a.set("x", Value::make_integer(96));

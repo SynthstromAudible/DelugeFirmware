@@ -24,7 +24,10 @@ import std.compat;
 
 #if MEM_GUARD
 
-#include "io/debug/log.h"
+#include "memory/memory_log.h"
+
+using namespace deluge::log::literals;
+using deluge::memory::memory_log;
 
 namespace mem_guard {
 namespace {
@@ -101,7 +104,7 @@ void recordAllocWithEpoch(uintptr_t key, uint32_t requestedSize, uintptr_t calls
 	// allocation just won't be attributed) rather than freezing.
 	if (!warnedFull) {
 		warnedFull = true;
-		D_PRINTLN("MEM_GUARD alloc metadata table full (%d live) - attribution degraded", liveCount);
+		memory_log::warn("mem guard: alloc metadata table full ({} live), attribution degraded"_f, liveCount);
 	}
 }
 
@@ -282,13 +285,13 @@ void reportOutstanding(Snapshot since) {
 	}
 
 	if (totalCount == 0) {
-		D_PRINTLN("MEM_GUARD leak report: nothing outstanding since snapshot %d", since);
+		memory_log::info("mem guard leak report: nothing outstanding since snapshot {}"_f, since);
 		return;
 	}
 
-	D_PRINTLN("MEM_GUARD leak report: %d blocks, %d bytes outstanding since snapshot %d (by call-site, resolve with "
-	          "addr2line):",
-	          totalCount, totalBytes, since);
+	memory_log::info("mem guard leak report: {} blocks, {} bytes outstanding since snapshot {} (by call site, resolve "
+	                 "with addr2line):"_f,
+	                 totalCount, totalBytes, since);
 
 	// Selection-sort the buckets by bytes descending so the worst offenders print first. numBuckets is small.
 	for (uint32_t a = 0; a < numBuckets; a++) {
@@ -303,11 +306,11 @@ void reportOutstanding(Snapshot since) {
 			buckets[a] = buckets[best];
 			buckets[best] = tmp;
 		}
-		D_PRINTLN("  callsite %zx : %d blocks, %d bytes", (size_t)buckets[a].callsite, buckets[a].count,
-		          buckets[a].bytes);
+		memory_log::info("  callsite {:x} : {} blocks, {} bytes"_f, (size_t)buckets[a].callsite, buckets[a].count,
+		                 buckets[a].bytes);
 	}
 	if (overflowCount) {
-		D_PRINTLN("  (+%d more blocks, %d bytes across additional call-sites)", overflowCount, overflowBytes);
+		memory_log::info("  (+{} more blocks, {} bytes across additional call-sites)"_f, overflowCount, overflowBytes);
 	}
 }
 

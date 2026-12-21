@@ -41,7 +41,6 @@
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "io/debug/event_drain.h"
-#include "io/debug/log.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -119,8 +118,11 @@ using namespace deluge::site::literals;
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "runtime_log.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/notices.h"
+
+using deluge::runtime_log;
 
 using deluge::storage::load::songLoader;
 
@@ -153,14 +155,14 @@ void inputRoutine() {
 
 	bool headphoneNow = deluge_signal_read(DELUGE_SIGNAL_HEADPHONE_DETECT);
 	if (headphoneNow != AudioEngine::headphonesPluggedIn) {
-		D_PRINT("headphone %d", headphoneNow);
+		runtime_log::debug("headphone {}"_f, headphoneNow);
 		AudioEngine::headphonesPluggedIn = headphoneNow;
 	}
 
 	// Mic detect is active-low on this board.
 	bool micNow = !deluge_signal_read(DELUGE_SIGNAL_MIC_DETECT);
 	if (micNow != AudioEngine::micPluggedIn) {
-		D_PRINT("mic %d", micNow);
+		runtime_log::debug("mic {}"_f, micNow);
 		AudioEngine::micPluggedIn = micNow;
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 	}
@@ -173,7 +175,7 @@ void inputRoutine() {
 
 	bool lineInNow = deluge_signal_read(DELUGE_SIGNAL_LINE_IN_DETECT);
 	if (lineInNow != AudioEngine::lineInPluggedIn) {
-		D_PRINTLN("line in %d", lineInNow);
+		runtime_log::debug("line in {}"_f, lineInNow);
 		AudioEngine::lineInPluggedIn = lineInNow;
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 	}
@@ -192,8 +194,6 @@ void inputRoutine() {
 		// We only >> by 15 so that we intentionally double the value, because the incoming voltage is halved by a
 		// resistive divider already
 		batteryMV = (voltageReadingLastTime) >> 15;
-		// D_PRINT("batt mV: ");
-		// D_PRINTLN(batteryMV);
 
 		// See if we've reached threshold to change verdict on battery level
 
@@ -424,21 +424,21 @@ constexpr Micros us(double seconds) {
 
 deluge::runtime::JobId startupJob = deluge::runtime::kNoJob;
 
-#if ENABLE_TEXT_OUTPUT && !DELUGE_STREAM_BENCH
+#if !DELUGE_STREAM_BENCH && !DELUGE_WAVETABLE_LOAD_BENCH
 /// Jobs whose worst run is at least this long are reported: this long is how late a single run
 /// can make every other job, the playback and MIDI routines included.
 constexpr Micros kReportRunAtLeast = 1000;
 
 /// Prints each job whose worst run since the last report reached kReportRunAtLeast or that threw,
-/// then starts a new window. Debug builds only; its output goes wherever D_PRINTLN does (RTT on the
-/// device).
+/// then starts a new window: a statistics line, so debug even when it counts failures. Registered only where the
+/// runtime channel compiles debug lines in.
 void reportJobStats() {
 	for (deluge::runtime::JobId id = 0; id < appLoop.size(); ++id) {
 		const auto s = appLoop.stats(id);
 		if (s.maxRun >= kReportRunAtLeast || s.failures != 0) {
-			D_PRINTLN("job %s: worst %llu us over %lu runs, %lu failed (last %llu us)", s.name,
-			          static_cast<unsigned long long>(s.maxRun), static_cast<unsigned long>(s.runs),
-			          static_cast<unsigned long>(s.failures), static_cast<unsigned long long>(s.lastRun));
+			runtime_log::debug("job {}: worst {} us over {} runs, {} failed (last {} us)"_f, s.name,
+			                   static_cast<unsigned long long>(s.maxRun), static_cast<unsigned long>(s.runs),
+			                   static_cast<unsigned long>(s.failures), static_cast<unsigned long long>(s.lastRun));
 		}
 	}
 	appLoop.resetStats();
@@ -586,8 +586,10 @@ void registerJobs() {
 	deluge::bench::registerStreamBench();
 #elif DELUGE_WAVETABLE_LOAD_BENCH
 	deluge::bench::registerWavetableLoadBench();
-#elif ENABLE_TEXT_OUTPUT
-	appLoop.add("job stats", &reportJobStats, us(10.0), 0);
+#else
+	if constexpr (runtime_log::kFloor <= deluge::log::Level::Debug) {
+		appLoop.add("job stats", &reportJobStats, us(10.0), 0);
+	}
 #endif
 }
 // One-time bring-up: everything up to (but not including) registering the tasks.
@@ -662,7 +664,7 @@ static void deluge_boot(const DelugeBoard* board) {
 	deluge_control_read_boot_info(&bootInfo);
 	picFirmwareVersion = bootInfo.pic_firmware_version;
 	picSaysOLEDPresent = bootInfo.oled_present;
-	D_PRINTLN("PIC firmware version reported: %d", picFirmwareVersion);
+	runtime_log::debug("pic firmware version {}"_f, picFirmwareVersion);
 
 	if (bootInfo.factory_reset_requested) {
 		Deluge::factoryReset();

@@ -24,7 +24,6 @@
 
 #if DELUGE_UBSAN
 
-#include "io/debug/log.h"
 import std.compat;
 import deluge.base.contract;
 
@@ -41,12 +40,6 @@ struct SourceLocation {
 };
 
 [[noreturn]] void ubsanReport(const SourceLocation* loc, const char* kind) {
-	if (loc != nullptr && loc->filename != nullptr) {
-		D_PRINTLN("UBSAN: %s at %s:%d:%d", kind, loc->filename, loc->line, loc->column);
-	}
-	else {
-		D_PRINTLN("UBSAN: %s (no source location)", kind);
-	}
 	if (loc != nullptr && loc->filename != nullptr) {
 		deluge::contract::fail("UBSN {} at {}:{}:{}"_f, kind, deluge::site::capped<40>(loc->filename), loc->line,
 		                       loc->column);

@@ -29,8 +29,6 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h"
 #include "hid/hid_sysex.h"
-#include "io/debug/log.h"
-#include "libdeluge/clock.h"
 #include "libdeluge/display.h"
 #include "libdeluge/tier.h"
 #include "playback/playback_handler.h"
@@ -43,8 +41,11 @@ import deluge.base.log;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+#include "hid/hid_log.h"
 #include <etl/string.h>
 #include <string.h>
+
+using deluge::hid::hid_log;
 
 extern "C" {
 extern void v7_dma_flush_range(uint32_t start, uint32_t end);
@@ -68,17 +69,9 @@ static bool loading;
 
 int32_t sideScrollerDirection; // 0 means none active
 
-#if ENABLE_TEXT_OUTPUT
-uint16_t renderStartTime;
-#endif
-
 bool drawnPermanentPopup = false;
 
 void OLED::clearMainImage() {
-#if ENABLE_TEXT_OUTPUT
-	renderStartTime = deluge_clock_now();
-#endif
-
 	stopBlink();
 	stopScrollingAnimation();
 	main.clear();
@@ -417,10 +410,6 @@ void OLED::sendMainImage() {
 		}
 	}
 
-#if OLED_LOG_TIMING
-	uint16_t renderStopTime = deluge_clock_now();
-	D_PRINTLN("oled render time: %d", (uint16_t)(renderStopTime - renderStartTime));
-#endif
 	// Boot timing (tools/device_check.py): when the app first hands the panel a frame.
 	static bool firstFrameSent = false;
 	if (!firstFrameSent) {
@@ -1251,8 +1240,8 @@ void OLED::displayError(Error error) {
 		// and nothing else: no sound, no waveform, no error -- indistinguishable from the user not
 		// having asked for anything. Returning SILENTLY is what made the missing re-drive invisible
 		// through nine gates; the next one to forget gets a line in the log instead.
-		D_PRINTLN("displayError(LOAD_IN_PROGRESS): a deferred load reached the display -- its caller "
-		          "is reporting the deferral instead of asking again");
+		hid_log::warn(
+		    "displayError(LOAD_IN_PROGRESS): a deferred load reached the display -- its caller is reporting the deferral instead of asking again"_f);
 #endif
 		return;
 	default:
@@ -1260,7 +1249,7 @@ void OLED::displayError(Error error) {
 		break;
 	}
 	displayPopup(message);
-	D_PRINTLN(message);
+	hid_log::warn("error popup: {}"_f, message);
 }
 
 } // namespace deluge::hid::display

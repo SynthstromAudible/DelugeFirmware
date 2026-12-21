@@ -17,11 +17,13 @@
 
 #include "util/container/list/bidirectional_linked_list.h"
 #include "definitions.h"
-#include "io/debug/log.h"
+#include "util/util_log.h"
 import std.compat;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+
+using deluge::util_log;
 
 BidirectionalLinkedList::BidirectionalLinkedList() {
 	first = &endNode;
@@ -113,7 +115,7 @@ void BidirectionalLinkedList::test() {
 		thisNode = thisNode->next;
 	}
 
-	D_PRINTLN("list size:  %d", count);
+	util_log::debug("list size:  {}"_f, count);
 }
 
 BidirectionalLinkedListNode::BidirectionalLinkedListNode() {
