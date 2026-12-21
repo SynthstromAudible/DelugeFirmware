@@ -17,13 +17,13 @@
 
 #include "synth/sources/sample/sample_stretcher.h"
 
+#include "dsp/fixed/head_search/waveform_search.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/cache_tail.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"
 #include "dsp/fixed/timestretch/waveform_aligner.h"
-#include "dsp/fixed/timestretch/waveform_search.h"
 #include "synth/sources/sample/hop_clock.h"
 #include "synth/sources/sample/perc_fill.h"
 #include "synth/sources/sample/sample_stretch_port.h"
@@ -293,7 +293,7 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 	if (plan.align && older_reads && old.play_byte >= facts.data_start_byte) {
 		const PortFrames frames(port, facts);
 		const ts::AlignSetup setup = ts::align_setup(m.increment, plan.crossfade_frames);
-		const std::optional<ts::Averages> old_totals = ts::moving_averages(
+		const std::optional<dsp::fixed::head_search::Averages> old_totals = ts::moving_averages(
 		    frames, frame_of(facts, old.play_byte), setup.crossfade_source_frames, m.direction, setup.each);
 		if (old_totals) {
 			const std::optional<ts::Alignment> aligned = ts::align(

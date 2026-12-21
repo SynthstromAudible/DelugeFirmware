@@ -48,7 +48,15 @@ import deluge.dsp.core;
 /// seconds, Hz and levels. MI's code ran at 48 kHz, so its sample counts and per-sample ratios are converted at 48 kHz;
 /// the sample rate given here enters only the kernels' `coefficients()`. Every kernel is set to truncate to MI's
 /// 16-bit word (truncate_bits 12), which is part of how MI's drums decay; clear it for the precise kernels.
-namespace deluge::dsp::fixed::analog_drum {
+namespace deluge::bench::analog_drum {
+
+using dsp::f32;
+using dsp::Q;
+using dsp::fixed::ChamberlinSvf;
+using dsp::fixed::ExpoDecay;
+using dsp::fixed::LeakyIntegrator;
+using dsp::fixed::SquareCluster;
+using dsp::fixed::Strike;
 
 /// @brief A MIDI note (fractional) in Hz: 440 · 2^((note − 69)/12).
 [[nodiscard]] f32 note_hz(f32 note);
@@ -140,4 +148,4 @@ struct FmDrumSettings {
 /// interpolation.
 [[nodiscard]] std::array<uint16_t, 4> morph(uint16_t x, uint16_t y, bool sd_range);
 
-} // namespace deluge::dsp::fixed::analog_drum
+} // namespace deluge::bench::analog_drum

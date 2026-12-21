@@ -21,6 +21,7 @@
 #include "board_config.h"
 #include "board_layout.hpp" // board pad/indicator/numeric dimensions (HAL-free, shared with the BSP)
 #include "definitions.h"
+#include "dsp/fixed/head_search/limits.h"
 #include "dsp/fixed/interpolation/limits.h"
 #include "dsp/fixed/pitch_shift/limits.h"
 #include "dsp/fixed/sample_format.h"
@@ -674,7 +675,7 @@ constexpr int32_t kMaxUnisonStereoSpread = 50;
 // The DSP library's pitch-shift and interpolation sizes, by their app names
 using deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 constexpr int32_t kPercBufferReductionSize = (1 << kPercBufferReductionMagnitude);
-using deluge::dsp::fixed::pitch_shift::kDifferenceLPFPoles;
+using deluge::dsp::fixed::head_search::kDifferenceLPFPoles;
 
 using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 using deluge::dsp::fixed::kInterpolationMaxNumSamplesMagnitude;
@@ -696,8 +697,8 @@ namespace TimeStretch {
 constexpr int32_t kDefaultFirstHopLength = 200;
 
 namespace Crossfade {
-using deluge::dsp::fixed::pitch_shift::kMovingAverageLength;
-using deluge::dsp::fixed::pitch_shift::kNumMovingAverages;
+using deluge::dsp::fixed::head_search::kMovingAverageLength;
+using deluge::dsp::fixed::head_search::kNumMovingAverages;
 } // namespace Crossfade
 
 constexpr int32_t kBufferSize = TIME_STRETCH_ENABLE_BUFFER ? 4096 : 256;

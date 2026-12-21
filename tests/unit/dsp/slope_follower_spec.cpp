@@ -15,12 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live input's slope follower and percussiveness (dsp/fixed/pitch_shift/slope_follower.h) against the
+// The live input's slope follower and percussiveness (dsp/fixed/head_search/slope_follower.h) against the
 // loop the pitch shifter's input buffer ran, copied below over words: every step's slope and memory, over random and
 // full-scale inputs, and the measure over the cases its integer arithmetic turns on.
 
-#include "dsp/fixed/pitch_shift/limits.h"
-#include "dsp/fixed/pitch_shift/slope_follower.h"
+#include "dsp/fixed/head_search/limits.h"
+#include "dsp/fixed/head_search/slope_follower.h"
 
 #include <algorithm>
 #include <array>
@@ -43,9 +43,9 @@ import deluge.dsp.drivers;
 namespace {
 using deluge::dsp::Mono;
 using deluge::dsp::Q;
-using deluge::dsp::fixed::pitch_shift::kDifferenceLPFPoles;
-using deluge::dsp::fixed::pitch_shift::percussiveness;
-using deluge::dsp::fixed::pitch_shift::SlopeFollower;
+using deluge::dsp::fixed::head_search::kDifferenceLPFPoles;
+using deluge::dsp::fixed::head_search::percussiveness;
+using deluge::dsp::fixed::head_search::SlopeFollower;
 
 // The input buffer's follower over words, as it ran per sample
 struct ReferenceFollower {
@@ -98,7 +98,7 @@ std::vector<int32_t> inputs(uint32_t seed, int32_t low, int32_t high, std::size_
 } // namespace
 
 // clang-format off
-describe slope_follower("deluge::dsp::fixed::pitch_shift::SlopeFollower", ${
+describe slope_follower("deluge::dsp::fixed::head_search::SlopeFollower", ${
 	it("follows the slope as the input buffer did, sample by sample, over a quarter-scale fold", _ {
 		for (const std::size_t block : {std::size_t{1}, std::size_t{7}, std::size_t{128}}) {
 			const auto x = inputs(0x51u + block, -(1 << 29), (1 << 29) - 1, 20000);

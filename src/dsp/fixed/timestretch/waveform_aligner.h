@@ -16,8 +16,8 @@
  */
 #pragma once
 
+#include "dsp/fixed/head_search/waveform_search.h"
 #include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/timestretch/waveform_search.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -58,7 +58,7 @@ struct AlignSetup {
                                               int32_t each) {
 	const auto d = static_cast<int32_t>(direction);
 	const int32_t middle = start_frame + (crossfade_source_frames >> 1) * d;
-	return middle - ((each * static_cast<int32_t>(std::tuple_size_v<Averages>)) >> 1) * d;
+	return middle - ((each * static_cast<int32_t>(std::tuple_size_v<head_search::Averages>)) >> 1) * d;
 }
 
 /// @brief A frame's channels' high words, summed, read from @p source through the run it last gave: a frame outside
@@ -106,9 +106,9 @@ private:
 /// reversed has no such margin); refused where the averages would run off the waveform (in bytes, with one byte of
 /// slack before the data) or a frame is not resident.
 template <sample_read::frame_source S>
-[[nodiscard]] std::optional<Averages> moving_averages(const S& source, int32_t start_frame,
-                                                      int32_t crossfade_source_frames, Direction direction,
-                                                      int32_t each) {
+[[nodiscard]] std::optional<head_search::Averages> moving_averages(const S& source, int32_t start_frame,
+                                                                   int32_t crossfade_source_frames, Direction direction,
+                                                                   int32_t each) {
 	const auto d = static_cast<int32_t>(direction);
 	const int32_t length = source.length_frames();
 	const int32_t half = crossfade_source_frames >> 1;
@@ -123,12 +123,12 @@ template <sample_read::frame_source S>
 		return std::nullopt;
 	}
 	const int32_t frame_bytes = first->channels * first->byte_depth;
-	const int32_t end = read + each * static_cast<int32_t>(std::tuple_size_v<Averages>) * d;
+	const int32_t end = read + each * static_cast<int32_t>(std::tuple_size_v<head_search::Averages>) * d;
 	if (end * frame_bytes < -1 || end > length) {
 		return std::nullopt;
 	}
 	const FoldedFrames<S> folded(source);
-	Averages totals{};
+	head_search::Averages totals{};
 	int32_t frame = read;
 	for (int32_t& total : totals) {
 		if (frame * frame_bytes < -1 || frame >= length) {
@@ -160,7 +160,7 @@ struct AlignRequest {
 	Increment increment{};
 	AlignSetup setup{};
 	int32_t limit{};
-	Averages old_totals{};
+	head_search::Averages old_totals{};
 	UQ<24> older_phase{}; ///< The older head's phase, which a repitched alignment adds to (A5).
 };
 
@@ -196,7 +196,7 @@ private:
 /// whole frame. An abandoned search starts the head where it was planned, at phase 0 (decision 7).
 template <sample_read::frame_source S>
 [[nodiscard]] std::optional<Alignment> align(const S& source, const AlignRequest& request) {
-	const std::optional<Averages> new_totals = moving_averages(
+	const std::optional<head_search::Averages> new_totals = moving_averages(
 	    source, request.start_frame, request.setup.crossfade_source_frames, request.direction, request.setup.each);
 	if (!new_totals) {
 		return std::nullopt;
@@ -206,9 +206,10 @@ template <sample_read::frame_source S>
 	                                averages_read(request.start_frame, request.setup.crossfade_source_frames,
 	                                              request.direction, request.setup.each),
 	                                request.direction);
-	const SearchShape shape{.flips_to_stop = 4, .first_direction = 1, .turns = true, .sub_sample = repitched};
-	const SearchResult found =
-	    search(reader, shape, request.old_totals, *new_totals, request.setup.each, request.limit);
+	const head_search::SearchShape shape{
+	    .flips_to_stop = 4, .first_direction = 1, .turns = true, .sub_sample = repitched};
+	const head_search::SearchResult found =
+	    head_search::search(reader, shape, request.old_totals, *new_totals, request.setup.each, request.limit);
 	if (found.abandoned) {
 		return Alignment{.offset_frames = 0, .phase = UQ<24>::from_raw(0)};
 	}

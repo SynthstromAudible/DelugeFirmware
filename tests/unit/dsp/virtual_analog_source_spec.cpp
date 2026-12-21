@@ -30,7 +30,7 @@
 #include "dsp/fixed/bandlimited/band_limited_table.h"
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
 #include "dsp/fixed/osc/crude_oscillators.h"
-#include "dsp/fixed/sync/synced_phasor.h"
+#include "dsp/fixed/osc/synced_phasor.h"
 #include "dsp/fixed/tables/sine_small.h"
 #include "oscillator_kernels.h"
 #include <array>

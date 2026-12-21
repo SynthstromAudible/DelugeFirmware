@@ -31,14 +31,17 @@
  * SOFTWARE.
  */
 
-#include "dsp/fixed/voicing/analog_drum_voicing.h"
+#include "bench/analog_drum_voicing.h"
 #include "dsp/fixed/envelope/strike.h"
 #include "dsp/fixed/filter/chamberlin_svf.h"
 
 import std.compat;
 import deluge.dsp.core;
 
-namespace deluge::dsp::fixed::analog_drum {
+namespace deluge::bench::analog_drum {
+
+using dsp::from_float_round;
+using dsp::fixed::ChamberlinSvfMode;
 
 namespace {
 
@@ -287,4 +290,4 @@ FmDrumSettings fm_drum(std::array<uint16_t, 4> knobs, bool half_mode, bool sd_ra
 	return s;
 }
 
-} // namespace deluge::dsp::fixed::analog_drum
+} // namespace deluge::bench::analog_drum

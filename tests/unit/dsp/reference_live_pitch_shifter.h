@@ -26,12 +26,12 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/curves/quick_log.h"
+#include "dsp/fixed/head_search/window_metrics.h"
 #include "dsp/fixed/interpolation/sinc_interpolation.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/shaping/tanh.h"
-#include "dsp/fixed/timestretch/crossfade.h"
 #include "synth/sources/input/input_channel.h"
 #include <algorithm>
 #include <array>
@@ -1167,10 +1167,11 @@ stopPercSearch:
 		live_input_buffer->get_averages_for_crossfade(new_head_totals, averages_start_pos_new_head,
 		                                              length_per_moving_average, num_channels);
 
-		int32_t best_difference_abs = deluge::dsp::fixed::totalDifferenceAbs(old_head_totals, new_head_totals);
+		int32_t best_difference_abs =
+		    deluge::dsp::fixed::head_search::total_difference_abs(old_head_totals, new_head_totals);
 		int32_t times_sign_flipped = 0;
 
-		int32_t initial_total_change = deluge::dsp::fixed::totalChange(old_head_totals, new_head_totals);
+		int32_t initial_total_change = deluge::dsp::fixed::head_search::total_change(old_head_totals, new_head_totals);
 
 startSearch:
 		int32_t last_total_change = initial_total_change;
@@ -1241,7 +1242,8 @@ startSearch:
 				}
 			}
 
-			int32_t difference_abs = deluge::dsp::fixed::totalDifferenceAbs(old_head_totals, new_head_running_totals);
+			int32_t difference_abs =
+			    deluge::dsp::fixed::head_search::total_difference_abs(old_head_totals, new_head_running_totals);
 
 			// If our very first read is worse, let's switch search direction right now - that'll improve our odds
 			if (offset_now == 0 && search_direction == 1 && !num_full_directions_searched
@@ -1260,7 +1262,8 @@ startSearch:
 				best_offset = new_offset_now;
 			}
 
-			int32_t this_total_change = deluge::dsp::fixed::totalChange(old_head_totals, new_head_running_totals);
+			int32_t this_total_change =
+			    deluge::dsp::fixed::head_search::total_change(old_head_totals, new_head_running_totals);
 
 			// If sign just flipped...
 			if ((this_total_change >= 0) != (last_total_change >= 0)) {

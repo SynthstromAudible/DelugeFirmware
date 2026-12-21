@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/fixed/pitch_shift/limits.h" // kDifferenceLPFPoles
+#include "dsp/fixed/head_search/limits.h"
 #include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
@@ -25,7 +25,7 @@ import deluge.dsp.core;
 /// @file
 /// @brief The live input's slope follower and the percussiveness read from it: the pitch shifter's onset measure.
 
-namespace deluge::dsp::fixed::pitch_shift {
+namespace deluge::dsp::fixed::head_search {
 
 /// @brief The input's slope, followed: the magnitude of each sample's change, smoothed by low-passes in series.
 /// @details A processor kernel of Q31 samples. Each step takes the input folded to one channel (a quarter of each
@@ -103,4 +103,4 @@ inline constexpr uint64_t kPercussivenessGain = 262144;
 	return static_cast<uint8_t>(tanh<23>(Q<31>::from_raw(ratio)).raw()); // A byte of the shifted-down tanh's word
 }
 
-} // namespace deluge::dsp::fixed::pitch_shift
+} // namespace deluge::dsp::fixed::head_search

@@ -33,6 +33,7 @@
 
 #pragma once
 
+#include "bench/analog_drum_voicing.h"
 #include "dsp/fixed/envelope/expo_decay.h"
 #include "dsp/fixed/envelope/strike.h"
 #include "dsp/fixed/filter/chamberlin_svf.h"
@@ -43,7 +44,6 @@
 #include "dsp/fixed/shaping/analog_drum_overdrive.h"
 #include "dsp/fixed/shaping/clip.h"
 #include "dsp/fixed/vca/multiply.h"
-#include "dsp/fixed/voicing/analog_drum_voicing.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -93,7 +93,7 @@ template <fixed::ClipMode M>
 } // namespace detail
 
 /// @brief Every truncate_bits in @p s cleared: the precise kernels, for the tier-1 checks.
-inline fixed::analog_drum::BassDrumSettings precise(fixed::analog_drum::BassDrumSettings s) {
+inline BassDrumSettings precise(BassDrumSettings s) {
 	for (auto* k : {&s.pulse_up, &s.pulse_down, &s.pedestal_gate, &s.attack_gate}) {
 		k->truncate_bits = 0;
 	}
@@ -102,7 +102,7 @@ inline fixed::analog_drum::BassDrumSettings precise(fixed::analog_drum::BassDrum
 	s.tone.truncate_bits = 0;
 	return s;
 }
-inline fixed::analog_drum::SnareDrumSettings precise(fixed::analog_drum::SnareDrumSettings s) {
+inline SnareDrumSettings precise(SnareDrumSettings s) {
 	for (auto* k : {&s.ex1_up, &s.ex1_down, &s.ex2, &s.noise_env}) {
 		k->truncate_bits = 0;
 	}
@@ -111,7 +111,7 @@ inline fixed::analog_drum::SnareDrumSettings precise(fixed::analog_drum::SnareDr
 	}
 	return s;
 }
-inline fixed::analog_drum::HatSettings precise(fixed::analog_drum::HatSettings s) {
+inline HatSettings precise(HatSettings s) {
 	s.vca.truncate_bits = 0;
 	s.noise.truncate_bits = 0;
 	s.coloration.truncate_bits = 0;
@@ -122,7 +122,7 @@ inline fixed::analog_drum::HatSettings precise(fixed::analog_drum::HatSettings s
 /// attack's 4 ms, then the tone filter.
 class BassDrum {
 public:
-	explicit BassDrum(const fixed::analog_drum::BassDrumSettings& s)
+	explicit BassDrum(const BassDrumSettings& s)
 	    : up_{fixed::Strike::coefficients(s.pulse_up)}, down_{fixed::Strike::coefficients(s.pulse_down)},
 	      pedestal_{fixed::Strike::coefficients(s.pedestal_gate)}, attack_{fixed::Strike::coefficients(s.attack_gate)},
 	      body_{fixed::ChamberlinSvf<1>::coefficients(s.resonator)},
@@ -169,7 +169,7 @@ private:
 /// @brief MI's snare: two struck bodies an octave apart and a band of the owner's noise under its own envelope.
 class SnareDrum {
 public:
-	explicit SnareDrum(const fixed::analog_drum::SnareDrumSettings& s)
+	explicit SnareDrum(const SnareDrumSettings& s)
 	    : ex1_up_{fixed::Strike::coefficients(s.ex1_up)}, ex1_down_{fixed::Strike::coefficients(s.ex1_down)},
 	      ex2_{fixed::Strike::coefficients(s.ex2)}, noise_env_{fixed::Strike::coefficients(s.noise_env)},
 	      body1_{fixed::ChamberlinSvf<1>::coefficients(s.body1)},
@@ -211,7 +211,7 @@ public:
 private:
 	fixed::Strike::Coefficients ex1_up_, ex1_down_, ex2_, noise_env_;
 	fixed::ChamberlinSvf<1>::Coefficients body1_, body2_, noise_;
-	fixed::analog_drum::SnareDrumSettings settings_;
+	SnareDrumSettings settings_;
 	fixed::Strike::State ex1_up_state_{}, ex1_down_state_{}, ex2_state_{}, noise_env_state_{};
 	fixed::ChamberlinSvf<1>::State body1_state_{}, body2_state_{}, noise_state_{};
 };
@@ -219,7 +219,7 @@ private:
 /// @brief MI's hat: six squares through a band-pass, a one-sided VCA, and a high-pass.
 class Hat {
 public:
-	explicit Hat(const fixed::analog_drum::HatSettings& s)
+	explicit Hat(const HatSettings& s)
 	    : metal_{fixed::SquareCluster<6>::coefficients(s.metal)},
 	      noise_{fixed::ChamberlinSvf<2>::coefficients(s.noise)},
 	      coloration_{fixed::ChamberlinSvf<2>::coefficients(s.coloration)}, vca_{fixed::Strike::coefficients(s.vca)},
@@ -264,7 +264,7 @@ private:
 /// own. A trigger restarts the envelopes and the phase on its sample; the pitch waits for the grid.
 class FmDrum {
 public:
-	explicit FmDrum(const fixed::analog_drum::FmDrumSettings& s)
+	explicit FmDrum(const FmDrumSettings& s)
 	    : am_{fixed::ExpoDecay::coefficients(s.am)}, fm_{fixed::ExpoDecay::coefficients(s.fm)},
 	      aux_{fixed::ExpoDecay::coefficients(s.aux)}, noise_{fixed::DryWetBlend::coefficients({.level = s.noise})},
 	      overdrive_{fixed::DryWetBlend::coefficients({.level = s.overdrive})}, settings_{s}, rate_{s.am.sample_rate} {}
@@ -361,13 +361,13 @@ private:
 		const int32_t pitch = base + ((fm16 * amount) >> 16) + ((aux16 * strength) >> 15) + (previous16 >> 6);
 		const f32 note = static_cast<f32>(std::min(pitch, 16383)) / 128.F;
 		// Held to Nyquist: at rates below MI's top note (13.3 kHz) the turn per sample would pass the word.
-		const f32 turns = std::min(fixed::analog_drum::note_hz(note) / rate_, 0.5F);
+		const f32 turns = std::min(note_hz(note) / rate_, 0.5F);
 		increment_ = static_cast<uint32_t>(turns * 4294967296.F);
 	}
 
 	fixed::ExpoDecay::Coefficients am_, fm_, aux_;
 	fixed::DryWetBlend::Coefficients noise_, overdrive_;
-	fixed::analog_drum::FmDrumSettings settings_;
+	FmDrumSettings settings_;
 	f32 rate_;
 	fixed::ExpoDecay::State am_state_{}, fm_state_{}, aux_state_{};
 	std::array<uint32_t, 2> reset_in_{};

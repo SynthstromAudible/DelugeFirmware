@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/fixed/sync/resetter.h" // resetter_reciprocal
+#include "dsp/fixed/osc/resetter.h" // resetter_reciprocal
 import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {

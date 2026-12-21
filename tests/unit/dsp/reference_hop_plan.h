@@ -23,11 +23,11 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "dsp/fixed/head_search/window_metrics.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
-#include "dsp/fixed/timestretch/crossfade.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -288,10 +288,11 @@ stopPercSearch:
 		std::ranges::copy(live_input.moving_averages(averages_start_pos_new_head, length_per_moving_average),
 		                  new_head_totals);
 
-		int32_t best_difference_abs = deluge::dsp::fixed::totalDifferenceAbs(old_head_totals, new_head_totals);
+		int32_t best_difference_abs =
+		    deluge::dsp::fixed::head_search::total_difference_abs(old_head_totals, new_head_totals);
 		int32_t times_sign_flipped = 0;
 
-		int32_t initial_total_change = deluge::dsp::fixed::totalChange(old_head_totals, new_head_totals);
+		int32_t initial_total_change = deluge::dsp::fixed::head_search::total_change(old_head_totals, new_head_totals);
 
 startSearch:
 		int32_t last_total_change = initial_total_change;
@@ -359,7 +360,8 @@ startSearch:
 				}
 			}
 
-			int32_t difference_abs = deluge::dsp::fixed::totalDifferenceAbs(old_head_totals, new_head_running_totals);
+			int32_t difference_abs =
+			    deluge::dsp::fixed::head_search::total_difference_abs(old_head_totals, new_head_running_totals);
 
 			// If our very first read is worse, let's switch search direction right now - that'll improve our odds
 			if (offset_now == 0 && search_direction == 1 && !num_full_directions_searched
@@ -377,7 +379,8 @@ startSearch:
 				best_offset = new_offset_now;
 			}
 
-			int32_t this_total_change = deluge::dsp::fixed::totalChange(old_head_totals, new_head_running_totals);
+			int32_t this_total_change =
+			    deluge::dsp::fixed::head_search::total_change(old_head_totals, new_head_running_totals);
 
 			// If sign just flipped...
 			if ((this_total_change >= 0) != (last_total_change >= 0)) {
@@ -530,10 +533,11 @@ reference_align(const dsp::fixed::pitch_shift::InputHistory<Frame>& history, int
 		std::ranges::copy(live_input.moving_averages(averages_start_pos_new_head, length_per_moving_average),
 		                  new_head_totals);
 
-		int32_t best_difference_abs = deluge::dsp::fixed::totalDifferenceAbs(old_head_totals, new_head_totals);
+		int32_t best_difference_abs =
+		    deluge::dsp::fixed::head_search::total_difference_abs(old_head_totals, new_head_totals);
 		int32_t times_sign_flipped = 0;
 
-		int32_t initial_total_change = deluge::dsp::fixed::totalChange(old_head_totals, new_head_totals);
+		int32_t initial_total_change = deluge::dsp::fixed::head_search::total_change(old_head_totals, new_head_totals);
 
 startSearch:
 		int32_t last_total_change = initial_total_change;
@@ -601,7 +605,8 @@ startSearch:
 				}
 			}
 
-			int32_t difference_abs = deluge::dsp::fixed::totalDifferenceAbs(old_head_totals, new_head_running_totals);
+			int32_t difference_abs =
+			    deluge::dsp::fixed::head_search::total_difference_abs(old_head_totals, new_head_running_totals);
 
 			// If our very first read is worse, let's switch search direction right now - that'll improve our odds
 			if (offset_now == 0 && search_direction == 1 && !num_full_directions_searched
@@ -619,7 +624,8 @@ startSearch:
 				best_offset = new_offset_now;
 			}
 
-			int32_t this_total_change = deluge::dsp::fixed::totalChange(old_head_totals, new_head_running_totals);
+			int32_t this_total_change =
+			    deluge::dsp::fixed::head_search::total_change(old_head_totals, new_head_running_totals);
 
 			// If sign just flipped...
 			if ((this_total_change >= 0) != (last_total_change >= 0)) {

@@ -16,8 +16,9 @@
  */
 #pragma once
 
+#include "dsp/fixed/head_search/limits.h"
+#include "dsp/fixed/head_search/slope_follower.h"
 #include "dsp/fixed/pitch_shift/limits.h" // kInputRawBufferSize, kInputPercBufferSize, kPercBufferReductionMagnitude, kNumMovingAverages
-#include "dsp/fixed/pitch_shift/slope_follower.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -34,7 +35,7 @@ inline constexpr int kPercussivenessStepMagnitude = kPercBufferReductionMagnitud
 /// Percussiveness entries kept: one per 128 frames of the ring.
 inline constexpr uint32_t kPercussivenessEntries = kInputPercBufferSize;
 /// The moving averages a hop's alignment compares.
-inline constexpr std::size_t kMovingAverages = kNumMovingAverages;
+inline constexpr std::size_t kMovingAverages = head_search::kNumMovingAverages;
 
 /// @brief A position in the history's ring, wrapping at its length.
 class RingPosition {
@@ -67,8 +68,9 @@ using MovingAverages = std::array<int32_t, kMovingAverages>;
 
 /// @brief The live input's recent history: its frames, and how percussive it was.
 /// @details Holds the last kHistoryFrames frames in a ring and, every 128 frames, the percussiveness (0 to 63) of the
-/// input's smoothed slope there, read from a @ref SlopeFollower stepped over the input folded to one channel (a quarter
-/// of each channel, summed). The count of frames written runs on past the ring's length, wrapping at 2^32.
+/// input's smoothed slope there, read from a @ref head_search::SlopeFollower stepped over the input folded to one
+/// channel (a quarter of each channel, summed). The count of frames written runs on past the ring's length, wrapping at
+/// 2^32.
 /// @tparam Frame Q<31> for one channel, StereoSample for two.
 template <typename Frame>
 requires std::is_same_v<Frame, Q<31>> || std::is_same_v<Frame, StereoSample>
@@ -89,15 +91,15 @@ public:
 	/// @tparam Source An object whose `next()` gives the next frame.
 	template <typename Source>
 	void write(Source& source, uint32_t n) {
-		Q<31> previous = SlopeFollower::slope(follower_);
+		Q<31> previous = head_search::SlopeFollower::slope(follower_);
 		for (uint32_t i = 0; i < n; ++i) {
 			const Frame frame = source.next();
 			frames_[frames_written_ & (kHistoryFrames - 1)] = frame;
-			const Q<31> slope = kernel_ops::step_at<SlopeFollower, kernel_ops::NoMode::NONE>({}, EmptyBlock{},
-			                                                                                 follower_, folded(frame));
+			const Q<31> slope = kernel_ops::step_at<head_search::SlopeFollower, kernel_ops::NoMode::NONE>(
+			    {}, EmptyBlock{}, follower_, folded(frame));
 			if ((frames_written_ & ((1U << kPercussivenessStepMagnitude) - 1)) == 0) {
 				percussiveness_[(frames_written_ >> kPercussivenessStepMagnitude) & (kPercussivenessEntries - 1)] =
-				    percussiveness(slope, previous);
+				    head_search::percussiveness(slope, previous);
 			}
 			previous = slope;
 			++frames_written_;
@@ -193,7 +195,7 @@ private:
 	std::array<Frame, kHistoryFrames> frames_{};
 	/// Zeroed: a hop reads entries ahead of what has been written while the input warms up.
 	std::array<uint8_t, kPercussivenessEntries> percussiveness_{};
-	SlopeFollower::State follower_{};
+	head_search::SlopeFollower::State follower_{};
 	uint32_t frames_written_ = 0;
 };
 

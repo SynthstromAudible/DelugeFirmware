@@ -16,9 +16,9 @@
  */
 #pragma once
 
+#include "dsp/fixed/head_search/limits.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
-#include "dsp/fixed/pitch_shift/limits.h" // kMovingAverageLength
 #include "dsp/fixed/pitch_shift/percussive_search.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
@@ -67,8 +67,9 @@ public:
 		const auto averages = static_cast<int32_t>(kMovingAverages);
 
 		// The moving averages' length, at the shift's rate, then fitted to the input written ahead of the old head
-		auto length = static_cast<int32_t>((static_cast<uint64_t>(phase_increment) * kMovingAverageLength) >> 24);
-		length = std::clamp<int32_t>(length, 1, kMovingAverageLength * 2);
+		auto length =
+		    static_cast<int32_t>((static_cast<uint64_t>(phase_increment) * head_search::kMovingAverageLength) >> 24);
+		length = std::clamp<int32_t>(length, 1, head_search::kMovingAverageLength * 2);
 		const auto crossfade_source =
 		    static_cast<int32_t>((static_cast<uint64_t>(this_crossfade) * phase_increment) >> 24);
 		const auto room =
@@ -160,7 +161,7 @@ public:
 
 private:
 	/// The moving averages' length at no shift, in input frames.
-	static constexpr int32_t kMovingAverageLength = pitch_shift::kMovingAverageLength;
+	static constexpr int32_t kMovingAverageLength = head_search::kMovingAverageLength;
 	/// The shortest pitched-up hop, in output samples (quirk Q5).
 	static constexpr int32_t kMinHop = 100;
 	/// The alignment's reach each way, in input frames: down to about 45 Hz.

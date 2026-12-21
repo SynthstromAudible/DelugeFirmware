@@ -21,9 +21,9 @@
 // renderOscSync on the real band-limited tables is the golden harness's job.
 
 #include "dsp/fixed/bandlimited/table.h"
+#include "dsp/fixed/osc/sync_windower.h"
+#include "dsp/fixed/osc/synced_oscillator.h"
 #include "dsp/fixed/osc/table_oscillator.h"
-#include "dsp/fixed/sync/sync_windower.h"
-#include "dsp/fixed/sync/synced_oscillator.h"
 #include "oscillator_kernels.h"
 #include "phase_words.h"
 #include <array>

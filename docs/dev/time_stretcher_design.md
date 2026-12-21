@@ -214,7 +214,7 @@ Home: src/dsp/fixed/timestretch/waveform_aligner.h. Moves a planned start by who
 new head's waveform lines up with the old head's at the crossfade's middle. It reads frames through a source concept,
 so it never sees a cluster; the playback side supplies runs of resident frames. The pitch shifter's
 `deluge::dsp::fixed::pitch_shift::WaveformAligner` runs the same search over a ring history, and the two share one
-search core, src/dsp/fixed/timestretch/waveform_search.h, templated on the frame reader and parameterised by the flip
+search core, src/dsp/fixed/head_search/waveform_search.h, templated on the frame reader and parameterised by the flip
 count, the first pass's direction and whether the search turns (decision 9). The frame source below lives in
 src/dsp/fixed/sample_read/frame_source.h, shared with the perc analysis (2.6) and the read head (2.8).
 
@@ -240,8 +240,9 @@ template <FrameSource S>
 
 ### 2.4 Crossfader (DSP)
 
-Home: `src/dsp/fixed/timestretch/crossfade.h`, extended. It already holds the window metrics `totalDifferenceAbs` and
-`totalChange`. It gains the ramp and each segment's head gains.
+Home: `src/dsp/fixed/timestretch/crossfade.h`, extended: it gains the ramp and each segment's head gains. The window
+metrics `total_difference_abs` and `total_change` live with the head search
+(`src/dsp/fixed/head_search/window_metrics.h`).
 
 ```cpp
 /// The crossfade's progress, Q24 of 1.0 (2^24 = done), and its step per output frame.
@@ -281,7 +282,7 @@ public:
 Home: src/dsp/fixed/timestretch/perc_analysis.h. The per-pixel analysis of a run of frames. The sample keeps the bytes
 and its zones (which stretches of source are filled); this component only computes them. The per-frame slope follower
 and the per-pixel byte are the pitch shifter's own, `SlopeFollower` and `percussiveness`
-(src/dsp/fixed/pitch_shift/slope_follower.h), shared (decision 6): one follower and one byte exist, and the follower
+(src/dsp/fixed/head_search/slope_follower.h), shared (decision 6): one follower and one byte exist, and the follower
 rounds each pole's step where the legacy's floors, a difference accepted by name (P2). No layering rule between the
 DSP library's directories forbids `timestretch/` including `pitch_shift/`, as the shifter already includes
 `timestretch/crossfade.h`.
@@ -289,7 +290,7 @@ DSP library's directories forbids `timestretch/` including `pitch_shift/`, as th
 ```cpp
 /// The source's slope, followed: the shifter's follower, over folded frames (a quarter of each channel's word, summed
 /// for stereo: `(left >> 2) + (right >> 2)`; `word >> 2` for mono).
-using SlopeFollower = deluge::dsp::fixed::pitch_shift::SlopeFollower; // contract P2
+using SlopeFollower = deluge::dsp::fixed::head_search::SlopeFollower; // contract P2
 /// The follower's state and the slope one frame back, which P3 compares against; kept per perc zone (P5).
 struct PercState { SlopeFollower::State follower; Q<31> previous_slope; };
 /// Analyse a run of frames from `first_frame`, writing `percussiveness` at each pixel's middle frame. Contract P3.
@@ -831,7 +832,7 @@ Each is a decision, its options kept as the rationale; the chosen one is marked.
 6. **The slope follower and the percussiveness byte, shared with the pitch shifter.** The byte (P3) is the same
    arithmetic as the shifter's `percussiveness`; the legacy follower (P2) floors each pole's step where the shifter's
    `SlopeFollower` rounds it.
-   - (a) **Decided:** the stretcher uses the shifter's own `SlopeFollower` (src/dsp/fixed/pitch_shift/slope_follower.h)
+   - (a) **Decided:** the stretcher uses the shifter's own `SlopeFollower` (src/dsp/fixed/head_search/slope_follower.h)
      and `percussiveness`, a difference accepted by name. One follower and one byte then exist, with one set of unit
      specs, and the floor, which only the legacy's arithmetic gave, goes with it. The perc bytes rank hop widths
      (B3); rounded, they rank them by the same measure, but each byte can move, and so can where a hop lands. Step 4
@@ -871,7 +872,7 @@ Each is a decision, its options kept as the rationale; the chosen one is marked.
    `docs/dev/live_pitch_shifter_quirks.md`; the stretcher resident runs, abandoning the search at a frame not
    resident), and in the shifter's backward-first search when pitching down, which searches one way and never turns
    (its quirk Q10), a case the stretcher never has.
-   - (a) **Decided:** one search core, src/dsp/fixed/timestretch/waveform_search.h, templated on the frame reader
+   - (a) **Decided:** one search core, src/dsp/fixed/head_search/waveform_search.h, templated on the frame reader
      (how far it reaches, and whether a frame is readable) and parameterised by the flip count, the first pass's
      direction and whether the search turns (the shifter's pitch-down search is one way); the shifter's
      `WaveformAligner` and the stretcher's aligner become its two users, each keeping its own set-up and, for the

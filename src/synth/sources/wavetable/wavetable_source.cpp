@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/wavetable/wavetable_source.h"
-#include "dsp/fixed/sync/sync_windower.h"
+#include "dsp/fixed/osc/sync_windower.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "dsp/fixed/vca/ramp.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"

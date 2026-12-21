@@ -65,8 +65,8 @@ src/dsp/fixed/timestretch/crossfade.h	readability-identifier-naming	2
 src/dsp/fixed/timestretch/hop_planner.h	house-enumerator-case	4
 src/dsp/fixed/timestretch/hop_planner.h	readability-identifier-naming	2
 src/dsp/fixed/timestretch/perc_analysis.h	house-enumerator-case	2
-src/dsp/fixed/timestretch/waveform_search.h	house-enumerator-case	3
-src/dsp/fixed/timestretch/waveform_search.h	readability-identifier-naming	1
+src/dsp/fixed/head_search/waveform_search.h	house-enumerator-case	3
+src/dsp/fixed/head_search/waveform_search.h	readability-identifier-naming	1
 src/dsp/fixed/vca/send_and_volume.h	house-enumerator-case	2
 src/dsp/fixed/vca/send_and_volume.h	readability-identifier-naming	2
 src/dsp/float/delay/delay_line.h	house-enumerator-case	2

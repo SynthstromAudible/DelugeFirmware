@@ -15,11 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// fixed::analog_drum voicing: every setting it derives from MI's knobs, turned back into MI's own words, equals what
+// bench::analog_drum voicing: every setting it derives from MI's knobs, turned back into MI's own words, equals what
 // MI's setters compute; the FM drum's morph maps; and the same knobs at 44.1 kHz give the same seconds and Hz.
 
+#include "bench/analog_drum_voicing.h"
 #include "dsp/fixed/envelope/strike.h"
-#include "dsp/fixed/voicing/analog_drum_voicing.h"
 
 #include "analog_drum_exact_models.h"
 #include "analog_drum_spec_helpers.h"
@@ -41,7 +41,7 @@ using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;
 using namespace deluge::dsp::test::analog_drum;
 namespace ref = deluge::dsp::test::mi_drums_ref;
-namespace voice = deluge::dsp::fixed::analog_drum;
+namespace voice = deluge::bench::analog_drum;
 
 namespace {
 
@@ -83,7 +83,7 @@ double env_time(uint16_t decay) {
 } // namespace
 
 // clang-format off
-describe fixed_analog_drum_voicing_spec_body("fixed::analog_drum voicing", ${
+describe fixed_analog_drum_voicing_spec_body("bench::analog_drum voicing", ${
 	it("knob curves reproduce MI's bass drum setters", _ {
 		for (const bool half : {false, true}) {
 			for (const uint16_t k : sweep()) {

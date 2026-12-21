@@ -31,7 +31,7 @@
 
 #include "analog_drum_exact_models.h"
 #include "analog_drum_spec_helpers.h"
-#include "dsp/fixed/voicing/analog_drum_voicing.h"
+#include "bench/analog_drum_voicing.h"
 #include "reference_mi_drums.h"
 
 #include <algorithm>
@@ -55,7 +55,7 @@ using namespace deluge::dsp;
 using namespace deluge::dsp::test::analog_drum;
 using namespace deluge::bench::analog_drum;
 namespace ref = deluge::dsp::test::mi_drums_ref;
-namespace voice = deluge::dsp::fixed::analog_drum;
+namespace voice = deluge::bench::analog_drum;
 
 namespace {
 

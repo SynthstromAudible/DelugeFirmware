@@ -19,7 +19,7 @@
 // the perc store's size (P1), the shared slope follower over the words the legacy fill read (P2), each pixel's byte
 // (P3), whole recorded runs whole and split, and the zones a fill continues or opens (P5).
 
-#include "dsp/fixed/pitch_shift/slope_follower.h"
+#include "dsp/fixed/head_search/slope_follower.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/perc_analysis.h"
 
@@ -39,7 +39,7 @@ import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::Q;
-using deluge::dsp::fixed::pitch_shift::percussiveness;
+using deluge::dsp::fixed::head_search::percussiveness;
 using deluge::dsp::fixed::sample_read::Direction;
 using deluge::dsp::fixed::sample_read::FrameRun;
 namespace ts = deluge::dsp::fixed::timestretch;

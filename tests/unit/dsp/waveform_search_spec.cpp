@@ -16,11 +16,11 @@
  */
 
 // The waveform search shared by the time stretcher's and the pitch shifter's aligners
-// (dsp/fixed/timestretch/waveform_search.h): that it stops after its shape's sign flips, and abandons where a frame
+// (dsp/fixed/head_search/waveform_search.h): that it stops after its shape's sign flips, and abandons where a frame
 // cannot be read. The pitch shifter's aligner runs on it, so waveform_aligner_spec and the shifter's workload specs pin
 // it against the shifter's reference too.
 
-#include "dsp/fixed/timestretch/waveform_search.h"
+#include "dsp/fixed/head_search/waveform_search.h"
 
 #include <cstdint>
 #include <optional>
@@ -30,7 +30,7 @@
 #include <cppspec.hpp>
 
 namespace {
-namespace ts = deluge::dsp::fixed::timestretch;
+namespace hs = deluge::dsp::fixed::head_search;
 
 // Frame values that flip the window's summed change from the old totals (all zero) at every slide forward.
 struct FlippingReader {
@@ -57,18 +57,18 @@ struct FlippingReader {
 		return direction == 1 ? 64 - first_read : first_read + 1;
 	}
 };
-static_assert(ts::search_reader<FlippingReader>);
+static_assert(hs::search_reader<FlippingReader>);
 
 int32_t reads_until_stop(int32_t flips) {
 	FlippingReader reader;
-	const ts::SearchShape shape{.flips_to_stop = flips, .first_direction = 1, .turns = false, .sub_sample = false};
-	(void)ts::search(reader, shape, ts::Averages{}, ts::Averages{}, 1, 40);
+	const hs::SearchShape shape{.flips_to_stop = flips, .first_direction = 1, .turns = false, .sub_sample = false};
+	(void)hs::search(reader, shape, hs::Averages{}, hs::Averages{}, 1, 40);
 	return reader.reads;
 }
 } // namespace
 
 // clang-format off
-describe waveform_search_spec_body("deluge::dsp::fixed::timestretch::search", ${
+describe waveform_search_spec_body("deluge::dsp::fixed::head_search::search", ${
 	it("stops after the shape's flip count: one slide, four reads, per flip", _ {
 		expect(reads_until_stop(2)).to_equal(2 * 4);
 		expect(reads_until_stop(4)).to_equal(4 * 4);
@@ -77,15 +77,15 @@ describe waveform_search_spec_body("deluge::dsp::fixed::timestretch::search", ${
 	it("abandons where a frame cannot be read", _ {
 		FlippingReader reader;
 		reader.missing_from = 5;
-		const ts::SearchShape shape{.flips_to_stop = 40, .first_direction = 1, .turns = false, .sub_sample = false};
-		const ts::SearchResult r = ts::search(reader, shape, ts::Averages{}, ts::Averages{}, 1, 40);
+		const hs::SearchShape shape{.flips_to_stop = 40, .first_direction = 1, .turns = false, .sub_sample = false};
+		const hs::SearchResult r = hs::search(reader, shape, hs::Averages{}, hs::Averages{}, 1, 40);
 		expect(r.abandoned ? 1 : 0).to_equal(1);
 	});
 
 	it("searches nothing with a limit of 0 (decision 3's range)", _ {
 		FlippingReader reader;
-		const ts::SearchShape shape{.flips_to_stop = 4, .first_direction = 1, .turns = true, .sub_sample = true};
-		const ts::SearchResult r = ts::search(reader, shape, ts::Averages{}, ts::Averages{}, 1, 0);
+		const hs::SearchShape shape{.flips_to_stop = 4, .first_direction = 1, .turns = true, .sub_sample = true};
+		const hs::SearchResult r = hs::search(reader, shape, hs::Averages{}, hs::Averages{}, 1, 0);
 		expect(reader.reads).to_equal(0);
 		expect(r.offset).to_equal(0);
 		expect(r.phase).to_equal(0);
@@ -94,8 +94,8 @@ describe waveform_search_spec_body("deluge::dsp::fixed::timestretch::search", ${
 
 	it("searches no further than the reader's reach", _ {
 		FlippingReader reader;
-		const ts::SearchShape shape{.flips_to_stop = 1000, .first_direction = 1, .turns = false, .sub_sample = false};
-		const ts::SearchResult r = ts::search(reader, shape, ts::Averages{}, ts::Averages{}, 1, 1000);
+		const hs::SearchShape shape{.flips_to_stop = 1000, .first_direction = 1, .turns = false, .sub_sample = false};
+		const hs::SearchResult r = hs::search(reader, shape, hs::Averages{}, hs::Averages{}, 1, 1000);
 		expect(r.abandoned ? 1 : 0).to_equal(0);
 		expect(reader.reads).to_equal((64 - 3) * 4);
 	});

@@ -16,8 +16,8 @@
  */
 #pragma once
 
+#include "dsp/fixed/head_search/waveform_search.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
-#include "dsp/fixed/timestretch/waveform_search.h"
 
 import std.compat;
 
@@ -70,11 +70,11 @@ public:
 			return {};
 		}
 		const RingReader<Frame> reader{&history, search, latest_frames};
-		const timestretch::SearchShape shape{.flips_to_stop = 2,
+		const head_search::SearchShape shape{.flips_to_stop = 2,
 		                                     .first_direction = search.direction,
 		                                     .turns = search.directions_searched == 0,
 		                                     .sub_sample = search.sub_sample};
-		const timestretch::SearchResult found = timestretch::search(
+		const head_search::SearchResult found = head_search::search(
 		    reader, shape, old_totals, history.moving_averages(RingPosition{search.start}, search.length),
 		    search.length, search.size);
 		return {.offset = found.offset, .phase = found.phase};
@@ -106,7 +106,7 @@ private:
 			return search.size;
 		}
 	};
-	static_assert(std::is_same_v<MovingAverages, timestretch::Averages>);
+	static_assert(std::is_same_v<MovingAverages, head_search::Averages>);
 };
 
 } // namespace deluge::dsp::fixed::pitch_shift

@@ -37,7 +37,7 @@ SCOPE: dict[str, tuple[str, ...] | None] = {
     "src/dsp/fixed/timestretch/hop_tuning.h": None,
     "src/dsp/fixed/timestretch/perc_analysis.h": None,
     "src/dsp/fixed/timestretch/waveform_aligner.h": None,
-    "src/dsp/fixed/timestretch/waveform_search.h": None,
+    "src/dsp/fixed/head_search/waveform_search.h": None,
     "src/dsp/fixed/sample_read/frame_source.h": None,
     "src/dsp/fixed/sample_read/gather.h": None,
     "src/dsp/fixed/sample_read/mixed_in.h": None,

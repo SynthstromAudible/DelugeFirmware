@@ -16,8 +16,8 @@
  */
 #pragma once
 
+#include "dsp/fixed/osc/resetter.h"   // resetter_reciprocal
 #include "dsp/fixed/osc/sine_table.h" // kSineTable
-#include "dsp/fixed/sync/resetter.h"  // resetter_reciprocal
 import std.compat;
 import deluge.dsp.core;
 

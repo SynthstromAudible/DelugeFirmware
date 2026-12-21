@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/fixed/timestretch/crossfade.h" // totalDifferenceAbs, totalChange
+#include "dsp/fixed/head_search/window_metrics.h"
 
 import std.compat;
 
-namespace deluge::dsp::fixed::timestretch {
+namespace deluge::dsp::fixed::head_search {
 
 /// @file
 /// @brief The waveform search the time stretcher's and the pitch shifter's aligners share: where a new head's waveform
@@ -55,7 +55,7 @@ concept search_reader = requires(const R& r, int32_t frame, int32_t direction, i
 	{ r.reach(direction, first_read) } -> std::same_as<int32_t>;
 };
 
-namespace search_detail {
+namespace detail {
 inline constexpr int32_t kOneFrame = 1 << 24;
 inline constexpr std::size_t kAverages = std::tuple_size_v<Averages>;
 
@@ -66,8 +66,8 @@ public:
 	Run(const R& reader, const SearchShape& shape, const Averages& old_totals, const Averages& new_totals,
 	    int32_t length, int32_t size)
 	    : reader_(&reader), shape_(shape), old_(old_totals), new_(new_totals), length_(length), size_(size),
-	      best_difference_(totalDifferenceAbs(old_totals, new_totals)),
-	      initial_change_(totalChange(old_totals, new_totals)), direction_(shape.first_direction),
+	      best_difference_(total_difference_abs(old_totals, new_totals)),
+	      initial_change_(total_change(old_totals, new_totals)), direction_(shape.first_direction),
 	      directions_searched_(shape.turns ? 0 : 1) {}
 
 	[[nodiscard]] SearchResult result() {
@@ -114,7 +114,7 @@ private:
 			if (!slide(read, running)) {
 				return Outcome::ABANDON;
 			}
-			const int32_t difference = totalDifferenceAbs(old_, running);
+			const int32_t difference = total_difference_abs(old_, running);
 			if (offset == 0 && direction_ == 1 && directions_searched_ == 0 && difference > best_difference_) {
 				return Outcome::TURN;
 			}
@@ -124,7 +124,7 @@ private:
 				best_difference_ = difference;
 				found_.offset = next;
 			}
-			const int32_t change = totalChange(old_, running);
+			const int32_t change = total_change(old_, running);
 			if ((change >= 0) != (last_change >= 0) && flipped(change, last_change, best_here, offset)) {
 				return Outcome::STOP;
 			}
@@ -184,7 +184,7 @@ private:
 	int32_t sign_flips_ = 0;
 	SearchResult found_{};
 };
-} // namespace search_detail
+} // namespace detail
 
 /// @brief Slides a window of @p length-frame averages up to @p size frames each way (as @p shape says) from its start,
 /// keeping running totals, and settles on the offset whose totals differ least from @p old_totals (A4, A5 of
@@ -193,7 +193,7 @@ private:
 template <search_reader R>
 [[nodiscard]] SearchResult search(const R& reader, const SearchShape& shape, const Averages& old_totals,
                                   const Averages& new_totals, int32_t length, int32_t size) {
-	return search_detail::Run<R>(reader, shape, old_totals, new_totals, length, size).result();
+	return detail::Run<R>(reader, shape, old_totals, new_totals, length, size).result();
 }
 
-} // namespace deluge::dsp::fixed::timestretch
+} // namespace deluge::dsp::fixed::head_search

@@ -1720,7 +1720,7 @@ keeps the shared members of the coefficients that are not fields (every part's m
 
 ## Voicing and the engine boundary
 
-A voicing (`float/physical/voicing`, `float/physical/layered_drum_voicing`, `fixed/voicing/analog_drum_voicing`) turns
+A voicing (`float/physical/voicing`, `float/physical/layered_drum_voicing`, the bench's `analog_drum_voicing`) turns
 a model's knobs into its kernels' settings, once per block. It does two different jobs, and they belong at different
 layers:
 
@@ -1952,10 +1952,10 @@ for its sine. Noise is never a kernel's: the snare and FM drum take it as an inp
 pulses up to 8.4 × full scale. Each assembled drum converts to Q31 once, after MI's final clip. The FM drum never
 leaves full scale and is Q31 throughout.
 
-**Physical units.** Settings take seconds, Hz and levels; MI's 48 kHz sample counts and per-sample ratios are
-converted in the voicing (`voicing/analog_drum_voicing.{h,cpp}`), whose functions copy MI's setter arithmetic on its
-16-bit knob words (and the FM drum's morph maps and integer bilinear interpolation) before converting. The voicing
-keeps each Strike pulse's area in time (its level scaled by ((1 − r)·fs)/((1 − r₄₈)·48000), exactly 1 at 48 kHz), since a
+**Physical units.** Settings take seconds, Hz and levels; MI's 48 kHz sample counts and per-sample ratios are converted
+in the voicing (`src/deluge/bench/analog_drum_voicing.{h,cpp}`), whose functions copy MI's setter arithmetic on its
+16-bit knob words (and the FM drum's morph maps and integer bilinear interpolation) before converting. The voicing keeps
+each Strike pulse's area in time (its level scaled by ((1 − r)·fs)/((1 − r₄₈)·48000), exactly 1 at 48 kHz), since a
 pulse that decays within a sample would strike a resonator up to 5 % harder at 44.1 kHz.
 
 **MI's word.** MI's drums truncate every product to a 16-bit word, and that changes how they decay (a slow
@@ -2019,7 +2019,7 @@ Each oscillator is a **stateful generator** that owns its phase:
   reader (`WaveTableCycleReader`) and the yields between cycles and bands.
 
 Cross-cutting pieces are components too, not per-type branches:
-- `SyncedOscillator<Osc>` (`fixed/sync/`): hard sync as a generator that wraps a
+- `SyncedOscillator<Osc>` (`fixed/osc/`): hard sync as a generator that wraps a
   generator, taken by template parameter. It owns the resetter and seam state,
   restarts the wrapped oscillator at each resetter crossover, crossfades the
   seam, and fills each window to its exact length with the wrapped oscillator's

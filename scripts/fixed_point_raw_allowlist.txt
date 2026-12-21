@@ -114,7 +114,7 @@ src/dsp/fixed/pitch_shift/hop_scheduler.h raw=0 boundary=17
 src/dsp/fixed/pitch_shift/input_history.h raw=0 boundary=3
 src/dsp/fixed/pitch_shift/percussive_search.h raw=0 boundary=4
 src/dsp/fixed/pitch_shift/play_head.h raw=0 boundary=2
-src/dsp/fixed/pitch_shift/slope_follower.h raw=0 boundary=5
+src/dsp/fixed/head_search/slope_follower.h raw=0 boundary=5
 src/dsp/fixed/reverb/freeverb.h raw=0 boundary=7
 src/dsp/fixed/sample_read/gather.h raw=5 boundary=1
 src/dsp/fixed/sample_read/mixed_in.h raw=0 boundary=2
@@ -128,8 +128,8 @@ src/dsp/fixed/shaping/sample_rate_reducer.h raw=0 boundary=16
 src/dsp/fixed/shaping/tanh.h raw=0 boundary=4
 src/dsp/fixed/shaping/wavefolder.h raw=0 boundary=6
 src/dsp/fixed/stutter/stutter_kernel.h raw=0 boundary=2
-src/dsp/fixed/sync/sync_windower.h raw=0 boundary=18
-src/dsp/fixed/sync/synced_phasor.h raw=0 boundary=8
+src/dsp/fixed/osc/sync_windower.h raw=0 boundary=18
+src/dsp/fixed/osc/synced_phasor.h raw=0 boundary=8
 src/dsp/fixed/timestretch/cache_tail.h raw=0 boundary=3
 src/dsp/fixed/timestretch/crossfade.h raw=0 boundary=2
 src/dsp/fixed/timestretch/hop_planner.h raw=0 boundary=15

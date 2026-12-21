@@ -63,8 +63,8 @@ meaning gives it.
 | File (under `src/`) | Function | Calls | Lines run | Branch sides taken |
 |---|---|---|---|---|
 | `dsp/fixed/sample_read/frame_source.h` | deluge::dsp::fixed::sample_read::frame_word | 62152370 | 5/5 | 0/0 |
-| `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::totalDifferenceAbs | 4851041 | 8/8 | 4/4 |
-| `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::totalChange | 4846868 | 7/7 | 2/2 |
+| `dsp/fixed/head_search/window_metrics.h` | deluge::dsp::fixed::head_search::total_difference_abs | 4851041 | 8/8 | 4/4 |
+| `dsp/fixed/head_search/window_metrics.h` | deluge::dsp::fixed::head_search::total_change | 4846868 | 7/7 | 2/2 |
 | `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_hop | 8824 | 3/3 | 0/0 |
 | `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_loop | 161 | 4/4 | 0/0 |
 | `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_fudge | 112 | 3/3 | 0/0 |
@@ -299,27 +299,27 @@ meaning gives it.
 | `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::FoldedFrames<deluge::synth::PortFrames>::operator | 20784751 | 18/22 | 19/20 |
 | `dsp/fixed/timestretch/waveform_aligner.h` | std::optional<deluge::dsp::fixed::timestretch::Alignment> deluge::dsp::fixed::timestretch::align<deluge::synth::PortFrames> | 8068 | 27/29 | 7/8 |
 | `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>::PlayOrderReader | 7869 | 1/1 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::SearchResult deluge::dsp::fixed::timestretch::search<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>> | 7869 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::Run | 7869 | 4/4 | 1/2 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::result | 7869 | 18/20 | 8/10 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::pass | 18991 | 35/37 | 24/26 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::SearchResult deluge::dsp::fixed::head_search::search<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>> | 7869 | 3/3 | 0/0 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::Run | 7869 | 4/4 | 1/2 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::result | 7869 | 18/20 | 8/10 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::pass | 18991 | 35/37 | 24/26 |
 | `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>::reach | 18991 | 5/5 | 2/2 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::slide | 4776247 | 14/16 | 7/8 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::slide | 4776247 | 14/16 | 7/8 |
 | `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>::folded | 19104988 | 1/1 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::flipped | 20339 | 15/15 | 10/10 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::flipped | 20339 | 15/15 | 10/10 |
 | `synth/sources/sample/sample_stretcher.cpp` | deluge::synth::PortFrames::channels | 0 | 0/1 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::SearchResult deluge::dsp::fixed::timestretch::search<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>> | 539 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::Run | 539 | 4/4 | 2/2 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::result | 539 | 18/20 | 8/10 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::pass | 775 | 35/37 | 25/26 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::slide | 61945 | 14/16 | 7/8 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::flipped | 1055 | 15/15 | 10/10 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::SearchResult deluge::dsp::fixed::timestretch::search<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>> | 35 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::Run | 35 | 4/4 | 1/2 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::result | 35 | 18/20 | 5/10 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::pass | 51 | 35/37 | 22/26 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::slide | 4406 | 14/16 | 7/8 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::flipped | 70 | 15/15 | 9/10 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::SearchResult deluge::dsp::fixed::head_search::search<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>> | 539 | 3/3 | 0/0 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::Run | 539 | 4/4 | 2/2 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::result | 539 | 18/20 | 8/10 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::pass | 775 | 35/37 | 25/26 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::slide | 61945 | 14/16 | 7/8 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::flipped | 1055 | 15/15 | 10/10 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::SearchResult deluge::dsp::fixed::head_search::search<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>> | 35 | 3/3 | 0/0 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::Run | 35 | 4/4 | 1/2 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::result | 35 | 18/20 | 5/10 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::pass | 51 | 35/37 | 22/26 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::slide | 4406 | 14/16 | 7/8 |
+| `dsp/fixed/head_search/waveform_search.h` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::flipped | 70 | 15/15 | 9/10 |
 
 `AudioEngine::cullVoices`'s counts after its early return read as a wrapped 64-bit value: the profile counters are not
 atomic, and the harness renders on more than one thread, so a counter computed as a difference went below 0. Its
@@ -964,28 +964,28 @@ lines there count as run in the table above; they never ran (the render always f
 |---|---|---|---|---|---|
 | `found.abandoned` | true | 0 / 7869 | RES | a frame of the search's slide not resident (FoldedFrames finds no run): the search abandons (A4; phase 0, decision 7). Only the aligner spec's hand-built source takes it; kAlignFaults' frames are missing inside the head's own averages, refused before the search | stretch_waveform_aligner_spec ("starts an abandoned search at phase 0 (decision 7)") |
 
-### `src/dsp/fixed/timestretch/waveform_search.h`
+### `src/dsp/fixed/head_search/waveform_search.h`
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::Run**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::Run**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `shape.turns` | false | 35 / 0 | NS | the pitch shifter's stereo search pitching down, which searches one way (its quirk Q10); not a stretcher path, the shifter's goldens own it |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::Run**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::Run**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `shape.turns` | false | 7869 / 0 | CON | align's SearchShape sets turns = true |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::result**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::result**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `true` | false | 775 / 0 | CON | while (true) |  |
 | `outcome == Outcome::ABANDON` | true | 0 / 775 | CON | RingReader::folded always returns a value: InputHistory::folded_high_word reads the ring and cannot fail |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::result**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::result**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
@@ -994,14 +994,14 @@ lines there count as run in the table above; they never ran (the render always f
 | `outcome == Outcome::TURN` | false | 16 / 0 | NS | the pitch shifter's stereo search (pitch_shift::WaveformAligner over RingReader<StereoSample>); not a stretcher path, the shifter's goldens own it |  |
 | `++directions_searched_ >= 2` | both | 0 / 0 | NS | the pitch shifter's stereo search (pitch_shift::WaveformAligner over RingReader<StereoSample>); not a stretcher path, the shifter's goldens own it |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::result**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::result**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `true` | false | 18991 / 0 | CON | while (true) |  |
 | `outcome == Outcome::ABANDON` | true | 0 / 18991 | RES | a frame of the search's slide not resident (FoldedFrames finds no run): the search abandons (A4; phase 0, decision 7). Only the aligner spec's hand-built source takes it; kAlignFaults' frames are missing inside the head's own averages, refused before the search | waveform_search_spec ("abandons where a frame cannot be read") |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::pass**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::pass**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
@@ -1010,38 +1010,38 @@ lines there count as run in the table above; they never ran (the render always f
 | `directions_searched_ == 0` | false | 35 / 0 | NS | the pitch shifter's stereo search (pitch_shift::WaveformAligner over RingReader<StereoSample>); not a stretcher path, the shifter's goldens own it |  |
 | `offset != end` | false | 4355 / 0 | NS | the pitch shifter's stereo search (pitch_shift::WaveformAligner over RingReader<StereoSample>); not a stretcher path, the shifter's goldens own it |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::pass**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::pass**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `here <= 0` | true | 0 / 18991 | OPEN | a search with no room: a limit of 0 (A3: a hop of a few frames or a ratio far below the root), or the averages' window ending exactly on the waveform's edge in the search's direction (forwards, its end on the last frame; reversed, its first frame the last frame, or its end at frame -1 of an 8-bit mono sample) | waveform_search_spec ("searches nothing with a limit of 0 (decision 3's range)") |
 | `!slide(read, running)` | true | 0 / 4776247 | RES | a frame of the search's slide not resident (FoldedFrames finds no run): the search abandons (A4; phase 0, decision 7). Only the aligner spec's hand-built source takes it; kAlignFaults' frames are missing inside the head's own averages, refused before the search | waveform_search_spec ("abandons where a frame cannot be read") |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::pass**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::pass**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `!slide(read, running)` | true | 0 / 61945 | CON | RingReader::folded always returns a value: InputHistory::folded_high_word reads the ring and cannot fail |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::slide**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::slide**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `!value` | true | 0 / 247780 | CON | RingReader::folded always returns a value: InputHistory::folded_high_word reads the ring and cannot fail |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::slide**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::slide**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `!value` | true | 0 / 17624 | CON | RingReader::folded always returns a value: InputHistory::folded_high_word reads the ring and cannot fail |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::slide**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::slide**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `!value` | true | 0 / 19104988 | RES | a frame of the search's slide not resident (FoldedFrames finds no run): the search abandons (A4; phase 0, decision 7). Only the aligner spec's hand-built source takes it; kAlignFaults' frames are missing inside the head's own averages, refused before the search | waveform_search_spec ("abandons where a frame cannot be read") |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::flipped**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::flipped**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|

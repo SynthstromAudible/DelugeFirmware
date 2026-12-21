@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/fixed/pitch_shift/slope_follower.h"
+#include "dsp/fixed/head_search/slope_follower.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 
 import std.compat;
@@ -29,7 +29,7 @@ namespace deluge::dsp::fixed::timestretch {
 /// which the hop planner reads to place hops on transients (P1 to P3, P5 of docs/dev/time_stretcher_contracts.md). Its
 /// slope follower and percussiveness are the pitch shifter's, shared (decision 6).
 
-using pitch_shift::SlopeFollower;
+using head_search::SlopeFollower;
 using sample_read::Direction;
 using sample_read::FrameRun;
 using sample_read::Increment;
@@ -83,7 +83,7 @@ inline void analyse(const FrameRun& run, int32_t first_frame, int32_t frames, Di
 		if ((after & (kPercPixelFrames - 1)) == middle) {
 			const int32_t index = (after >> kPercPixelShift) - pixel_origin;
 			if (index >= 0 && index < static_cast<int32_t>(pixels.size())) {
-				pixels[index] = pitch_shift::percussiveness(slope, previous);
+				pixels[index] = head_search::percussiveness(slope, previous);
 			}
 		}
 		state.previous_slope = slope;
