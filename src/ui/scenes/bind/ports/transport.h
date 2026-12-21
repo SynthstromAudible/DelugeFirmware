@@ -36,6 +36,8 @@ public:
 	/// @brief The count-in's digit while a recording counts in.
 	/// @return The digit; 0 when no count-in shows.
 	[[nodiscard]] virtual int32_t count_in_visual() const = 0;
+	/// @brief Whether a recording is counting in.
+	[[nodiscard]] virtual bool count_in_active() const = 0;
 	/// @brief Whether the playback mode is the arrangement's.
 	[[nodiscard]] virtual bool arrangement_mode() const = 0;
 	/// @brief Where the last playback started, while that playback is the arrangement's (also once it has stopped);

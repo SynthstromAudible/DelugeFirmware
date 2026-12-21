@@ -363,22 +363,21 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 			// tail, because legacy's arm reaches the closing `DEALT_WITH` return and so suppresses it.
 			return ViewArm::LearnOwns;
 		}
-		if (mode == UiMode::None || mode == UiMode::RecordCountIn) {
-			if (on) {
-				bind::TransportActions* const a = actions();
-				if (ctx.shift) {
-					if (a != nullptr) {
-						a->toggle_metronome();
-					}
+		if (mode == UiMode::None && on) {
+			bind::TransportActions* const a = actions();
+			const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);
+			if (ctx.shift) {
+				if (a != nullptr) {
+					a->toggle_metronome();
 				}
-				else if (mode == UiMode::None) {
-					// Tap tempo, but not during a record count-in.
-					const bool use_normal_tap_tempo_behaviour = !bind::read_device_flag(
-					    bind::port_of(ports_, &bind::Ports::device),
-					    project::device_path::feature(project::Feature::ALTERNATIVE_TAP_TEMPO_BEHAVIOUR));
-					if (a != nullptr) {
-						a->tap_tempo(use_normal_tap_tempo_behaviour);
-					}
+			}
+			else if (t == nullptr || !t->count_in_active()) {
+				// Tap tempo, but not during a record count-in.
+				const bool use_normal_tap_tempo_behaviour = !bind::read_device_flag(
+				    bind::port_of(ports_, &bind::Ports::device),
+				    project::device_path::feature(project::Feature::ALTERNATIVE_TAP_TEMPO_BEHAVIOUR));
+				if (a != nullptr) {
+					a->tap_tempo(use_normal_tap_tempo_behaviour);
 				}
 			}
 		}

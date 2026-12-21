@@ -450,6 +450,7 @@ struct FakeTransport final : Transport {
 	[[nodiscard]] bool undo_allowed() const override { return undo_ok; }
 	[[nodiscard]] bool overdubs_pending() const override { return overdubs; }
 	[[nodiscard]] int32_t count_in_visual() const override { return count_in; }
+	[[nodiscard]] bool count_in_active() const override { return count_in > 0; }
 	[[nodiscard]] bool arrangement_mode() const override { return arrangement; }
 	[[nodiscard]] std::optional<int32_t> arrangement_playback_start() const override { return playback_start; }
 };

@@ -810,7 +810,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// admits both `UI_MODE_NONE` and `UI_MODE_RECORD_COUNT_IN`; the tap
 		// itself admits only `UI_MODE_NONE`. Reading the braces: the shift test is inside the
 		// `if (on)`, which is inside the mode test -- so during a count-in the
-		// metronome toggle still runs and the tap does not.
+		// metronome toggle still runs and the tap does not. The count-in is playback's.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		release_all_legacy_buttons();
 		GcRig rig;
@@ -818,15 +818,33 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(reset_transport(100'000)).to_be_true();
 
 		GlobalControls::ViewState vs;
-		vs.ui_mode = GlobalControls::UiMode::RecordCountIn;
 		rig.gc.set_view_state(vs);
-		expect(rig.gc.effective_ui_mode()).to_equal(GlobalControls::UiMode::RecordCountIn);
+		struct CountIn {
+			int32_t kept = playbackHandler.ticksLeftInCountIn;
+			~CountIn() { playbackHandler.ticksLeftInCountIn = kept; }
+		} count_in;
+		playbackHandler.ticksLeftInCountIn = 96;
 
 		rig.press(ButtonId::Shift, true, 8'000);
 		const Result r = rig.press(ButtonId::TapTempo, true, 8'005);
 		expect(r.handled).to_be_true();
 		expect(playbackHandler.metronomeOn).to_be_true();
 		rig.press(ButtonId::Shift, false, 8'010);
+		(void)rig.press(ButtonId::TapTempo, false, 8'012);
+
+		using Call = bind::test::RecordingTransportActions::Call;
+		bind::test::RecordingTransportActions recorder;
+		rig.ports.transport_actions = &recorder;
+		const auto taps = [&recorder] { return std::ranges::count(recorder.calls, Call::Kind::TAP_TEMPO, &Call::kind); };
+		(void)rig.press(ButtonId::TapTempo, true, 8'014);
+		(void)rig.press(ButtonId::TapTempo, false, 8'016);
+		expect(taps()).to_equal(0);
+
+		// Once the count-in ends, the same tap taps.
+		playbackHandler.ticksLeftInCountIn = 0;
+		(void)rig.press(ButtonId::TapTempo, true, 8'018);
+		(void)rig.press(ButtonId::TapTempo, false, 8'019);
+		expect(taps()).to_equal(1);
 
 		// And a mode outside both is refused entirely.
 		vs.ui_mode = GlobalControls::UiMode::Other;

@@ -227,16 +227,14 @@ public:
 	/// to grow a name for it: every test here is against a *specific* mode, so `Other` correctly
 	/// fails all of them.
 	enum class UiMode : uint8_t {
-		None,          ///< `UI_MODE_NONE` (`gui/ui/ui.h`, which is 0).
-		MidiLearn,     ///< `UI_MODE_MIDI_LEARN`. Never set through `ViewState`; see `LearnMode`.
-		RecordCountIn, ///< The retired count-in mode (playback's `count_in_active` now) -- read by the `TAP_TEMPO` arm
-		               ///< (`View::buttonAction`).
-		Auditioning,   ///< `UI_MODE_AUDITIONING` -- read by the `LOAD` release arm of `View::buttonAction`.
-		HoldingSave,   ///< `UI_MODE_HOLDING_SAVE_BUTTON` (`View::buttonAction` in
-		               ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
-		HoldingLoad,   ///< `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in
-		               ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
-		Other,         ///< Any other mode: active, and none of the above.
+		None,        ///< `UI_MODE_NONE` (`gui/ui/ui.h`, which is 0).
+		MidiLearn,   ///< `UI_MODE_MIDI_LEARN`. Never set through `ViewState`; see `LearnMode`.
+		Auditioning, ///< `UI_MODE_AUDITIONING` -- read by the `LOAD` release arm of `View::buttonAction`.
+		HoldingSave, ///< `UI_MODE_HOLDING_SAVE_BUTTON` (`View::buttonAction` in
+		             ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
+		HoldingLoad, ///< `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in
+		             ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
+		Other,       ///< Any other mode: active, and none of the above.
 	};
 
 	/// @brief The root-UI facts this service cannot read for itself, injected exactly as
