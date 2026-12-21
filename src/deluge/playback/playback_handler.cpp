@@ -2919,14 +2919,14 @@ void PlaybackHandler::midiMappingPressed(const deluge::project::SectionLaunchTar
 	session.armSection(target.section, kMIDIKeyInputLatency);
 }
 
-void PlaybackHandler::midiMappingPressed(const deluge::project::ClipMuteTarget& target) {
+void PlaybackHandler::midiMappingPressed(const deluge::project::ClipMuteTarget& target, bool immediate) {
 	if (arrangement.hasPlaybackActive()) {
 		switchToSession();
 	}
 
 	session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
 	               .clip = deluge::project::ClipId{target.clip_id},
-	               .immediate = Buttons::isShiftButtonPressed(),
+	               .immediate = immediate,
 	               .button_latency = kMIDIKeyInputLatency});
 
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
@@ -3277,14 +3277,8 @@ public:
 	}
 
 	void mapping(const Target& target, Edge edge) override {
-		if (edge != Edge::Press) {
-			return;
-		}
-		if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&target)) {
-			playbackHandler.midiMappingPressed(*section);
-		}
-		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&target)) {
-			playbackHandler.midiMappingPressed(*mute);
+		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+			ui->mapping(target, edge);
 		}
 	}
 

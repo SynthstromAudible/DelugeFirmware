@@ -27,7 +27,34 @@ import deluge.midi.device;
 /// @brief What of a received MIDI message is user input: the UI installs the receivers, and the app's receivers hand
 /// them learn offers and global commands, so one gate answers a press on the panel and a press by MIDI alike.
 
+class Clip;
+
+namespace deluge::project {
+struct ParamAddress;
+}
+
 namespace deluge::control {
+
+/// @brief What MIDI follow asks of the screen: which clip the UI is holding or showing, whether SHIFT is held, and
+/// whether a written param is already on screen.
+class FollowView {
+public:
+	virtual ~FollowView() = default;
+	/// @brief The clip the UI is holding or showing: a song pad or an arranger row held, or the clip being edited.
+	/// @return The clip, or nullptr when a held arranger row has none or no clip is current.
+	[[nodiscard]] virtual Clip* selected_clip() = 0;
+	/// @return Whether an arranger row is held, so that no other output is controlled instead.
+	[[nodiscard]] virtual bool holding_row() = 0;
+	/// @return Whether SHIFT is held: a followed mute or solo takes effect at once.
+	[[nodiscard]] virtual bool immediate() = 0;
+	/// @brief A followed CC wrote @p address; the view refreshes what shows it.
+	/// @param clip     The clip written.
+	/// @param address  The param written.
+	/// @param knob_pos The value now, as a knob position.
+	/// @return Whether the screen shows that very param, so no popup names it.
+	[[nodiscard]] virtual bool shows_written_param(Clip* clip, const project::ParamAddress& address,
+	                                               int32_t knob_pos) = 0;
+};
 
 /// @brief The UI's half of what a received MIDI message reaches.
 class UiReceivers {
@@ -44,6 +71,13 @@ public:
 	/// @param edge    Press or release.
 	/// @param control The control that hit it (TRANSPOSE reads its note).
 	virtual void command(project::GlobalCommand command, Edge edge, const Control& control) = 0;
+	/// @brief Press or let go a mapped target (a section launch, a clip mute): the UI says whether SHIFT makes it
+	/// immediate.
+	/// @param target The target.
+	/// @param edge   Press or release.
+	virtual void mapping(const Target& target, Edge edge) = 0;
+	/// @return What MIDI follow reads of the screen.
+	[[nodiscard]] virtual FollowView& follow_view() = 0;
 };
 
 /// @brief Install the UI's receivers.

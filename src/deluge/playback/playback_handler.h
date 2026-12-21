@@ -273,7 +273,7 @@ public:
 	/// @brief A session clip's mute pressed by received MIDI: the clip is toggled (from the arrangement, the session
 	/// first).
 	/// @param target The clip.
-	void midiMappingPressed(const deluge::project::ClipMuteTarget& target);
+	void midiMappingPressed(const deluge::project::ClipMuteTarget& target, bool immediate);
 	/// @brief The LOOP or LAYER command, once the UI has let it by.
 	/// @param overdubNature Normal or continuous layering.
 	/// @param source        The clip the UI holds, if any.

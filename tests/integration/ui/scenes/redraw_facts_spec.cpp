@@ -185,7 +185,7 @@ describe playback_redraws("playback::PlaybackHandler redraws as dirty facts", $ 
 
 	it("asks for the sidebar when a learned clip toggle runs", _ {
 		Fresh f;
-		playbackHandler.midiMappingPressed(deluge::project::ClipMuteTarget{.clip_id = 0xFFFFFF});
+		playbackHandler.midiMappingPressed(deluge::project::ClipMuteTarget{.clip_id = 0xFFFFFF}, false);
 		expect(has(drained(), Dirty::GridSidebar)).to_equal(1);
 	});
 

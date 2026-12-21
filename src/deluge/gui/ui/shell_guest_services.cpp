@@ -56,11 +56,16 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/owner_plugin.h"
+#include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "project/device_settings.h"
+#include "project/param_address.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -727,11 +732,65 @@ namespace {
 using deluge::control::Arrival;
 using deluge::control::Control;
 using deluge::control::Edge;
+using deluge::control::Target;
 using deluge::midi::Kind;
 using deluge::project::GlobalCommand;
 
 /// What of a received MIDI message is the user's input: MIDI learn goes to the current UI, which routes it through the
 /// shell's scenes and falls back to legacy's own learn; a global command goes to the shell's `GlobalControls`.
+/// What MIDI follow reads of the screen, as the song, arranger, performance and automation views show it.
+class HostFollowView final : public deluge::control::FollowView {
+public:
+	Clip* selected_clip() override {
+		RootUI* rootUI = getRootUI();
+		UIType uiType = UIType::NONE;
+		if (rootUI) {
+			uiType = rootUI->getUIType();
+		}
+		switch (uiType) {
+		case UIType::SESSION:
+			// in the song view, a clip pad held controls that clip
+			return sessionClipForLayout();
+		case UIType::ARRANGER:
+			return arrangerClipForSelection();
+		case UIType::PERFORMANCE:
+			// in the arranger performance view, a held audition pad controls its row's clip
+			if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
+				return arrangerClipForSelection();
+			}
+			return nullptr;
+		case UIType::AUTOMATION:
+			if (automation_on_arranger_view()) {
+				return arrangerClipForSelection();
+			}
+			return getCurrentClip();
+		default:
+			return getCurrentClip();
+		}
+	}
+	bool holding_row() override { return arrangerHoldingRow(); }
+	bool immediate() override { return shellRuntime().shell().lowering().shift(); }
+	bool shows_written_param(Clip* clip, const deluge::project::ParamAddress& address, int32_t knob_pos) override {
+		const std::optional<deluge::bridge::ParamLane> lane =
+		    deluge::bridge::paramLaneFollowingTake(*currentSong, address);
+		if (!lane) {
+			return false;
+		}
+		RootUI* rootUI = getRootUI();
+		if (automation_is(rootUI)) {
+			// the clip written is the one the automation view must be editing, for the same param
+			return automation_possibly_refresh_editor_grid(clip, address);
+		}
+		if (rootUI == &performanceView) {
+			const auto [kind, id] = *lane;
+			const std::optional<deluge::project::ParamTarget> target =
+			    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, kind, id);
+			return target && performanceViewShowsParam(target->id, knob_pos);
+		}
+		return false;
+	}
+};
+
 class HostUiReceivers final : public deluge::control::UiReceivers {
 public:
 	bool learn(deluge::midi::GroupRef from, const Arrival& arrival) override {
@@ -752,6 +811,21 @@ public:
 		}
 	}
 
+	void mapping(const Target& target, Edge edge) override {
+		if (edge != Edge::Press) {
+			return;
+		}
+		const bool shift = shellRuntime().shell().lowering().shift();
+		if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&target)) {
+			playbackHandler.midiMappingPressed(*section);
+		}
+		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&target)) {
+			playbackHandler.midiMappingPressed(*mute, shift);
+		}
+	}
+
+	deluge::control::FollowView& follow_view() override { return follow_; }
+
 	void command(GlobalCommand command, Edge edge, const Control& control) override {
 		const bool on = edge == Edge::Press;
 		sharedGlobalControls().midi_command(command, on, control.number, shellRuntime().nowMs());
@@ -761,6 +835,9 @@ public:
 			indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
 		}
 	}
+
+private:
+	HostFollowView follow_;
 };
 
 } // namespace
