@@ -55,7 +55,19 @@ describe publication_points("the render's publication points", ${
 		expect(deluge::model::render_topology(*incoming.song)).not_().to_be_null();
 		deluge::bridge::refresh_topology_if_dirty(*incoming.song);
 		expect(deluge::model::swapped_out_held()).to_equal(false);
-		expect(deluge::model::swaps_let_go()).to_equal(0U);
+		deluge::test::make_current(nullptr);
+	});
+
+	it("takes an incoming snapshot only for the song swapped in", _ {
+		spec::SongFixture current = spec::make_synth_song();
+		spec::SongFixture other = spec::make_synth_song();
+		deluge::test::make_current(current.song);
+		expect(deluge::bridge::publish_incoming(*other.song)).to_equal(true);
+		deluge::model::promote_incoming(*current.song); // not the incoming song: nothing taken
+		expect(deluge::model::incoming_held()).to_equal(true);
+		expect(deluge::model::swapped_out_held()).to_equal(false);
+		deluge::model::discard_incoming();
+		expect(deluge::model::incoming_held()).to_equal(false);
 		deluge::test::make_current(nullptr);
 	});
 

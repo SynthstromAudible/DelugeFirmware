@@ -101,8 +101,6 @@ void retire_swapped_out_tracks();
 [[nodiscard]] bool incoming_tracks_held() noexcept;
 /// @brief Whether a table a swap moved out waits for the interaction tier to retire it.
 [[nodiscard]] bool swapped_out_tracks_held() noexcept;
-/// @brief Tables a swap let go of unretired: the slot still held an earlier swap's.
-[[nodiscard]] uint32_t track_swaps_let_go() noexcept;
 #endif
 
 /// @brief [audio] [interaction] The drums @p kit's rows play, in the records' order: on the render tier
