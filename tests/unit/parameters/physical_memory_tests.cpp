@@ -275,4 +275,38 @@ TEST(PhysicalVoiceMemoryTests, LiveSelectionAttemptsOnceAndRetriesOnAConfigurati
 	CHECK_EQUAL(3, parameter_test::allocationAttempts());
 	checkLine(memory.line(0, 0));
 }
+
+// A string the routing feeds from the other exciter takes its line at the note's start, though its own exciter isn't
+// part of the note: Voice::noteOn() asks for it as active (physicalResonatorNeeded())
+TEST(PhysicalVoiceMemoryTests, AStringFedByTheOtherExciterTakesItsLine) {
+	PhysicalVoiceMemory::SourceRequests requests{};
+	requests[0] = {.active = true, .baseIncrement = 0x10000000u, .stringSelected = false};
+	requests[1] = {.active = true, .baseIncrement = 0x20000000u, .stringSelected = true};
+	PhysicalVoiceMemory memory;
+	CHECK_EQUAL(1, memory.prepare(requests));
+	CHECK_EQUAL(2, parameter_test::allocationAttempts());
+	CHECK(memory.line(0, 0) == nullptr);
+	checkLine(memory.line(0, 1));
+	checkUnclean(memory.source(0, 1));
+}
+
+// A string whose source isn't asked for at the note's start isn't selected: a routing change while the note's held
+// that comes to need it is a transition, which takes a line once
+TEST(PhysicalVoiceMemoryTests, AStringARoutingComesToNeedTakesALineOnce) {
+	PhysicalVoiceMemory::SourceRequests requests = oneString();
+	requests[1] = {.active = false, .baseIncrement = 0x20000000u, .stringSelected = true};
+	PhysicalVoiceMemory memory;
+	CHECK_EQUAL(1, memory.prepare(requests));
+	CHECK_EQUAL(2, parameter_test::allocationAttempts()); // the part and string 1's line
+	CHECK(memory.line(0, 1) == nullptr);
+
+	memory.selectString(0, 1, true);
+	CHECK_EQUAL(3, parameter_test::allocationAttempts());
+	float* line = memory.line(0, 1);
+	checkLine(line);
+	checkUnclean(memory.source(0, 1));
+	memory.selectString(0, 1, true);
+	CHECK_EQUAL(3, parameter_test::allocationAttempts());
+	CHECK(memory.line(0, 1) == line);
+}
 // NOLINTEND(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)

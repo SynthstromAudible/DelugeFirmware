@@ -644,6 +644,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				}
 				reader.exitTag("toModulator1");
 			}
+			else if (!strcmp(tagName, "routing")) {
+				physicalRouting = stringToPhysicalRouting(reader.readTagOrAttributeValue());
+				reader.exitTag("routing");
+			}
 			else {
 				reader.exitTag(tagName);
 			}
@@ -1449,8 +1453,8 @@ PatchCableAcceptance Sound::modulatorCableAcceptance(int32_t modulator, WarperCo
 		return PatchCableAcceptance::DISALLOWED;
 	}
 	if (synth_mode::usesPhysicalModels(synthMode)) {
-		// A resonator's damping, ratio and stiffness or structure act at any value, and the lowest damping rings
-		// longest: a cable to one never waits for the level or the feedback
+		// A resonator's level, ratio and stiffness or structure act at any value: a cable to one never waits for the
+		// level or the feedback
 		return PatchCableAcceptance::ALLOWED;
 	}
 	// A modulator at the bottom of its level does nothing (an FM mode modulator, and a complex warper that reads its
@@ -3435,11 +3439,26 @@ bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSo
 
 Error Sound::setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack) {
 	// Position off: struck at the end, the plainest sound, and the cheapest (no comb). It's the virtual analog mode's
-	// shape and FM's carrier feedback too, which a sound switched in from there would otherwise bring along
-	for (const int32_t p : {params::LOCAL_CARRIER_0_FEEDBACK, params::LOCAL_CARRIER_1_FEEDBACK}) {
+	// shape and FM's carrier feedback too, which a sound switched in from there would otherwise bring along. Each
+	// resonator undamped, its modulator's pulse width at its menu's bottom, so a note rings as long as it can, and at
+	// full level (1), its modulator's level at 50 in its menu. Each through its control, as the menu sets it: with
+	// Track Link in every clip sharing the sound
+	struct ParamSetting {
+		int32_t p;
+		int32_t value;
+	};
+	const std::array<ParamSetting, 6> settings{{
+	    {params::LOCAL_CARRIER_0_FEEDBACK, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_CARRIER_1_FEEDBACK, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_MODULATOR_0_PHASE_WIDTH, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_MODULATOR_1_PHASE_WIDTH, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_MODULATOR_0_VOLUME, std::numeric_limits<int32_t>::max()},
+	    {params::LOCAL_MODULATOR_1_VOLUME, std::numeric_limits<int32_t>::max()},
+	}};
+	for (const auto [p, value] : settings) {
 		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
 		if (modelStackWithParam->autoParam != nullptr) {
-			modelStackWithParam->paramCollection->setValueFromControl(-2147483648, modelStackWithParam);
+			modelStackWithParam->paramCollection->setValueFromControl(value, modelStackWithParam);
 		}
 	}
 
@@ -3580,6 +3599,8 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			sources[1].setOscType(OscType::SINE); // strike
 			analogWarpTypes = {AnalogWarpType::STRING, AnalogWarpType::BAR};
 			analogWarpRatios.fill(100); // 1.00
+			// Each exciter into its own resonator. A saved sound reads its routing without coming through here
+			physicalRouting = PhysicalRouting::PAIRS;
 			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
 			// No unison yet: a physical voice's parts cost far more than a subtractive one's (the voices are killed)
@@ -5001,6 +5022,9 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[1]));
 			writer.writeAttribute("ratio",
 			                      warpRatioHundredths(analogWarpRatios[1], modulatorTranspose[1], modulatorCents[1]));
+		}
+		if (synth_mode::usesPhysicalModels(synthMode)) {
+			writer.writeAttribute("routing", physicalRoutingToString(physicalRouting));
 		}
 		writer.closeTag();
 	}

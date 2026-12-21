@@ -170,14 +170,14 @@ describe physical_exciter(
 		        expect(unbroken).to_be_true();
 		        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f};
 		        engine::Scratch scratch{};
-		        scratch.excitation.fill(123.f);
+		        scratch.blocks[0].fill(123.f);
 		        alignas(16) std::array<int32_t, engine::kMaxBlock> output{};
 		        engine::render_part(
-		            {&voice.setup, nullptr},
+		            {&voice.setup, nullptr}, engine::Routing::PAIRS,
 		            std::span{reinterpret_cast<deluge::dsp::q31*>(output.data()), static_cast<size_t>(37)},
 		            engine::Output::REPLACE, scratch);
 		        for (int i = 37; i < 40; i++) {
-			        same = same && scratch.excitation[i] == 0.f;
+			        same = same && scratch.blocks[0][i] == 0.f;
 		        }
 		        expect(same).to_be_true();
 	        });

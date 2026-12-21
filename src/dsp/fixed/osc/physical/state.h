@@ -202,6 +202,16 @@ struct ResonatorState {
 	/// (part.cpp's string_stretch()). A string's is 0 once it has settled under kStretchFloor with nothing coming in,
 	/// and stays 0 until it's struck again (part.cpp's render_string_source()).
 	float stretch;
+	/// A bowed resonator's twang energy, in its stretch's energy units (part.cpp's bowed_twang()): which stretches it
+	/// while a bow feeds it, in place of its energy. Its energy as of the last block a strike or pluck came in, falling
+	/// from there as its energy falls, and at least as fast as the resonator's slowest natural rate. Kept as its energy
+	/// while no bow feeds it. 0 as it starts; a note on leaves it
+	float twang_energy;
+	/// The energy in the same units as the last block worked its stretch out, which the twang's fall is measured from
+	float measured_energy;
+	/// The output level its last block ended at (part.h's SourceSetup::level), which the next block steps on from.
+	/// Below 0 before its first block, which starts at its own
+	float output_level;
 	/// The resonator's level fell far enough below how loud it was struck, with nothing coming in: it's skipped until
 	/// it's excited again
 	bool quiet;
@@ -300,6 +310,7 @@ struct SourceState {
 			state.exciter.noise[lane] = ((seed + lane) * 0x9E3779B9u) | 1u; // odd, for the full period
 		}
 		state.resonator.quiet = true;
+		state.resonator.output_level = -1.f;               // its first block starts at its own level
 		state.resonator.string.comb.since = kStringLength; // a new line's silent: nothing kept to keep off
 		state.resonator.string.clean = 0;
 		return state;

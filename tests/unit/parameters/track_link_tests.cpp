@@ -4025,6 +4025,30 @@ TEST(TrackLinkTests, PhysicalRoutesAreUnipolarWithoutTrackLink) {
 	}
 }
 
+// Switching into the physical mode leaves each resonator undamped (its modulator's pulse width at its menu's bottom)
+// and at full level (its modulator's level at 50), with Track Link in every clip sharing the sound, and without it in
+// the edited one
+TEST(TrackLinkTests, PhysicalResonatorsStartUndampedAtFullLevel) {
+	constexpr std::array kDamping{params::LOCAL_MODULATOR_0_PHASE_WIDTH, params::LOCAL_MODULATOR_1_PHASE_WIDTH};
+	constexpr std::array kLevel{params::LOCAL_MODULATOR_0_VOLUME, params::LOCAL_MODULATOR_1_VOLUME};
+	for (const bool linked : {true, false}) {
+		LinkedWorld world;
+		world.output.trackLink = linked;
+		CHECK(switchToPhysical(world) == Error::NONE);
+		for (InstrumentClip* clip : world.clips()) {
+			if (!linked && clip != &world.a) {
+				continue;
+			}
+			for (const int32_t p : kDamping) {
+				CHECK_EQUAL(std::numeric_limits<int32_t>::min(), clip->paramManager.getPatchedValueForRender(p));
+			}
+			for (const int32_t p : kLevel) {
+				CHECK_EQUAL(std::numeric_limits<int32_t>::max(), clip->paramManager.getPatchedValueForRender(p));
+			}
+		}
+	}
+}
+
 namespace {
 // The stack the synth's menu edits it through, in clip a
 ModelStackWithThreeMainThings* stackForClipA(LinkedWorld& world, std::array<char, MODEL_STACK_MAX_SIZE>& memory) {
@@ -4088,9 +4112,8 @@ TEST(TrackLinkTests, ChangingIntoAnotherModeAddsNoPhysicalCables) {
 	CHECK(LinkedWorld::routesOf(world.a.paramManager) == before);
 }
 
-// A physical sound's modulators are its resonators: their damping (whose minimum rings longest), tone or structure,
-// and pitch are heard at every level, so they take cables at their defaults, where the virtual analog mode's warpers,
-// silent at a level of 0, only offer them.
+// A physical sound's modulators are its resonators: their level, tone or structure, and pitch act at every value, so
+// they take cables at their defaults, where the virtual analog mode's warpers, silent at a level of 0, only offer them.
 TEST(TrackLinkTests, PhysicalResonatorsTakeCablesAtTheirDefaults) {
 	LinkedWorld world;
 	constexpr std::array kResonatorParams{

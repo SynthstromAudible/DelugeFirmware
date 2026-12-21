@@ -22,15 +22,19 @@
 #include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::source::patched_param {
-/// In SynthMode::VIRTUAL_ANALOG and PHYSICAL this is the warper's colour. A virtual analog FM warper's is its depth;
-/// a resonator's is its damping
+/// In SynthMode::VIRTUAL_ANALOG this is the warper's colour; a virtual analog FM warper's is its depth. In
+/// SynthMode::PHYSICAL it's the resonator's level
 class ModulatorLevel final : public PatchedParam, public FormattedTitle {
 public:
 	ModulatorLevel(l10n::String name, int32_t newP, uint8_t source_id)
 	    : PatchedParam(name, newP, source_id), FormattedTitle(name, source_id + 1),
-	      paired_title_(l10n::String::STRING_FOR_MOD_COLOUR_MENU_TITLE, source_id + 1) {}
+	      paired_title_(l10n::String::STRING_FOR_MOD_COLOUR_MENU_TITLE, source_id + 1),
+	      physical_title_(l10n::String::STRING_FOR_MOD_LEVEL_MENU_TITLE, source_id + 1) {}
 
 	[[nodiscard]] std::string_view getTitle() const override {
+		if (editingPhysicalSound()) {
+			return physical_title_.title();
+		}
 		return editingPairedSound() ? paired_title_.title() : FormattedTitle::title();
 	}
 	[[nodiscard]] std::string_view getName() const override { return getTitle(); }
@@ -50,6 +54,7 @@ public:
 
 private:
 	FormattedTitle paired_title_;
+	FormattedTitle physical_title_;
 };
 
 } // namespace deluge::gui::menu_item::source::patched_param
