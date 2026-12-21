@@ -39,6 +39,14 @@
 
 int16_t lastNoteOffOrder = 1;
 
+// SELECT cycles channels 1 to 16 and the MPE zones only. Transpose is set from the clip's Actions menu.
+static_assert(MIDIInstrument::navigateChannels(MIDI_CHANNEL_MPE_UPPER_ZONE, 1) == 0);
+static_assert(MIDIInstrument::navigateChannels(0, -1) == MIDI_CHANNEL_MPE_UPPER_ZONE);
+static_assert(MIDIInstrument::navigateChannels(15, 1) == MIDI_CHANNEL_MPE_LOWER_ZONE);
+static_assert(MIDIInstrument::navigateChannels(MIDI_CHANNEL_MPE_LOWER_ZONE, -1) == 15);
+static_assert(MIDIInstrument::navigateChannels(MIDI_CHANNEL_TRANSPOSE, 1) == 0);
+static_assert(MIDIInstrument::navigateChannels(MIDI_CHANNEL_TRANSPOSE, -1) == MIDI_CHANNEL_MPE_UPPER_ZONE);
+
 MIDIInstrument::MIDIInstrument()
     : NonAudioInstrument(OutputType::MIDI_OUT), mpeOutputMemberChannels(),
       ratio(float(cachedBendRanges[BEND_RANGE_FINGER_LEVEL]) / float(cachedBendRanges[BEND_RANGE_MAIN])),
