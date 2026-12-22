@@ -11,7 +11,10 @@
 #include "controls.h"
 #include "firmware_host.h"
 #include "gestures.h"
+#include "gui/menu_item/stem_export/start.h"
+#include "gui/menu_item/submenu.h"
 #include "gui/ui/browser/browser.h"
+#include "gui/ui/menus.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -40,6 +43,11 @@
 #include <sstream>
 #include <string>
 #include <vector>
+
+// The kit's own stem export menu, which menus.h doesn't declare.
+namespace deluge::gui {
+extern menu_item::Submenu kitGlobalFXStemExportMenu;
+} // namespace deluge::gui
 
 using gestures::Args;
 using gestures::Gesture;
@@ -204,6 +212,16 @@ ViewGestures menus() {
 	             .weight = 3,
 	             .make =
 	                 [](const Args&) {
+		                 // Stem export writes to the card, which isn't built, and waits for it
+		                 // (StemExport::exportDrumStems()). Its menus' select starts it from the item they have
+		                 // highlighted, so none of them is selected.
+		                 if (getCurrentUI() == &soundEditor) {
+			                 const MenuItem* item = soundEditor.getCurrentMenuItem();
+			                 if (item == &startStemExportMenu || item == &stemExportMenu
+			                     || item == &deluge::gui::kitGlobalFXStemExportMenu) {
+				                 return;
+			                 }
+		                 }
 		                 panel::pressButton(button::SELECT_ENC);
 		                 panel::settle();
 	                 }},
