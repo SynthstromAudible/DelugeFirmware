@@ -18,11 +18,11 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/timestretch/cache_tail.h"
 #include "model/sample/sample_read_lease.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 
 enum class LateStartAttemptStatus {
 	SUCCESS = 0,

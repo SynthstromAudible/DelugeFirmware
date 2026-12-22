@@ -41,6 +41,24 @@ inline constexpr int32_t kSincKernelVariants = 7;    ///< Oversampling-ratio sha
 inline constexpr int32_t kSincKernelPhaseSteps = 17; ///< 16 sub-sample phase rows + 1 wrap row.
 inline constexpr int32_t kSincKernelTaps = 16;       ///< Taps per sample (== kInterpolationMaxNumSamples).
 
+} // namespace deluge::dsp::fixed
+
+namespace deluge::dsp::fixed::detail {
+
+/// A NEON quadword-load cache line is 32 bytes; the table keeps to it so the renderer's vector loads stay on a line.
+inline constexpr int32_t kSincKernelAlignment = 32;
+
+/// The windowed-sinc taps, defined in windowed_sinc_kernel.cpp: declared here so a variant's base inlines into its
+/// readers, the per-sample interpolator among them, with the table's alignment known.
+// NOLINTBEGIN(*-avoid-c-arrays): the declaration of the .cpp's table, whose type it repeats
+alignas(kSincKernelAlignment) extern const int16_t
+    kWindowedSincTaps[kSincKernelVariants][kSincKernelPhaseSteps][kSincKernelTaps];
+// NOLINTEND(*-avoid-c-arrays)
+
+} // namespace deluge::dsp::fixed::detail
+
+export namespace deluge::dsp::fixed {
+
 class WindowedSincKernel {
 public:
 	/// @brief Pick the kernel variant for a play rate against the chosen band's pitch limit
@@ -96,7 +114,9 @@ public:
 	/// directly from the absolute phase increment (@ref variant_for) rather than a band ratio.
 	/// @returns the base of that variant's `[kSincKernelPhaseSteps][kSincKernelTaps]` block; the
 	/// consumer offsets in by `phaseStep * kSincKernelTaps` to reach the row.
-	[[nodiscard]] const int16_t* variant(int32_t which) const;
+	[[nodiscard]] static constexpr const int16_t* variant(int32_t which) {
+		return &detail::kWindowedSincTaps[which][0][0];
+	}
 };
 
 /// The single shared windowed-sinc kernel table (stateless; both DSP consumers use this instance).

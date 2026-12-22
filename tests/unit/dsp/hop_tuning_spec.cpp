@@ -19,8 +19,6 @@
 // ratio the goldens' hops asked for, and a sweep of the whole range, each knot and both sides of each band edge (T1 to
 // T3 of docs/dev/time_stretcher_contracts.md).
 
-#include "dsp/fixed/timestretch/hop_tuning.h"
-
 #include "time_stretcher_records.h"
 
 #include <cstdint>
@@ -28,6 +26,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.timestretch;
 
 namespace {
 using deluge::dsp::fixed::timestretch::hop_shape;

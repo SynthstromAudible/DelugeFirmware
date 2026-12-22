@@ -37,7 +37,6 @@
 
 #pragma once
 
-#include "dsp/fixed/filter/filter_modes.h"
 #include "reference_filters.h"
 #include "util/synth_noise.h"
 
@@ -56,6 +55,7 @@
 #include <vector>
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.filter;
 
 namespace filter_workloads {
 

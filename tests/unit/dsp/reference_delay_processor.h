@@ -26,7 +26,6 @@
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
-#include "dsp/fixed/filter/shift_tracker.h"
 #include "raw_frame.h"
 #include "raw_words.h"
 
@@ -47,6 +46,7 @@
 #endif
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.filter;
 
 namespace delay_reference {
 

@@ -22,7 +22,6 @@
 // draws compared word for word. And each runtime's order against chain.h's, and the master's between: once per block,
 // after the send and volume, before the filter.
 
-#include "dsp/fixed/filter/filter_set.h"
 #include "effects/chain.h"
 #include "effects/chain_core.h"
 #include "effects/delay_arena.h"
@@ -55,6 +54,7 @@ using deluge::dsp::StereoSample;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.filter;
 
 namespace {
 

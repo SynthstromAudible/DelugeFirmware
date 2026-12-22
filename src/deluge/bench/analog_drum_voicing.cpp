@@ -32,11 +32,11 @@
  */
 
 #include "bench/analog_drum_voicing.h"
-#include "dsp/fixed/filter/chamberlin_svf.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.envelope;
+import deluge.dsp.fixed.filter;
 
 namespace deluge::bench::analog_drum {
 

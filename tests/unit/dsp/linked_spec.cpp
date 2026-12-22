@@ -15,9 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/filter/one_pole.h"
-#include "dsp/fixed/filter/shift_tracker.h"
-
 #include "loop_state_kernels.h"
 
 #include <array>
@@ -40,6 +37,7 @@ import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 

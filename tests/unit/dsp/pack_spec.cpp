@@ -23,8 +23,6 @@
 // step and ShiftTracker's step, written once over V, compiles for Q<31> and for the pack, and AntialiasedTanh's clamp
 // does for a raw word and for the pack of them, each lane given the scalar result.
 
-#include "dsp/fixed/filter/one_pole.h"
-#include "dsp/fixed/filter/shift_tracker.h"
 #include "raw_words.h"
 
 #include <array>
@@ -40,6 +38,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 

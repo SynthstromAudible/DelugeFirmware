@@ -19,8 +19,6 @@
 // the perc store's size (P1), the shared slope follower over the words the legacy fill read (P2), each pixel's byte
 // (P3), whole recorded runs whole and split, and the zones a fill continues or opens (P5).
 
-#include "dsp/fixed/timestretch/perc_analysis.h"
-
 #include "time_stretcher_frames.h"
 #include "time_stretcher_records.h"
 
@@ -36,6 +34,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
 import deluge.dsp.fixed.head_search;
+import deluge.dsp.fixed.timestretch;
 
 namespace {
 using deluge::dsp::Q;

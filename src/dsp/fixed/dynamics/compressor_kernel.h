@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "dsp/fixed/filter/one_pole.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.filter;
 
 /// @file
 /// @brief Compressor: the RMS feedback compressor as one fused frame kernel, its knobs, and their mappings.

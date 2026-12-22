@@ -23,8 +23,6 @@
 // leave and at the extremes, are pinned against the class's expressions computed through uint32_t, wrapping as the
 // hardware does. Then Mono<OnePole> against a hand loop over the kernel, across a mode switch.
 
-#include "dsp/fixed/filter/one_pole.h"
-
 #include "raw_words.h"
 #include "reference_filters.h"
 
@@ -43,6 +41,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

@@ -17,7 +17,6 @@
 
 #include "instruments/classic/deluge_synth.h"
 
-#include "dsp/fixed/filter/filter_modes.h"
 #include "effects/filter_slots.h"
 #include "effects/words.h"
 #include "instruments/classic/block_facts.h"
@@ -34,6 +33,7 @@
 
 import std.compat;
 import deluge.dsp.fixed.pitch;
+import deluge.dsp.fixed.filter;
 
 namespace deluge::instruments::classic {
 namespace {

@@ -5,7 +5,6 @@
 #include "gui/ui/shell_host/keyboard_columns.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/dx7/algorithms.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/source_constants.h"
 #include "model/clip/instrument_clip.h"
@@ -24,6 +23,7 @@
 
 import std.compat;
 import deluge.music.core;
+import deluge.dsp.fixed.dx7;
 
 namespace deluge::gui::shell_host {
 

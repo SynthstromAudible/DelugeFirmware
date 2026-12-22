@@ -20,7 +20,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "dsp/fixed/timestretch/cache_tail.h"
 #include "harness/streaming_underrun.h"
 #include "libdeluge/memory.h"
 #include "memory/stack_guard.h"
@@ -46,6 +45,7 @@ import deluge.base.contract;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 
 using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 using deluge::dsp::fixed::kMaxSampleValue;

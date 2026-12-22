@@ -35,7 +35,6 @@
 
 #pragma once
 
-#include "dsp/fixed/filter/filter_modes.h"
 #include "raw_curves.h"
 #include "raw_frame.h"
 #include "raw_shaping.h"
@@ -61,6 +60,7 @@ import deluge.dsp.fixed.mix;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.curves;
 import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.filter;
 
 namespace filters_reference {
 

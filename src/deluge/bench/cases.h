@@ -39,12 +39,6 @@
 #include "dsp/fixed/delay/feedback_shaper.h"
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h"
-#include "dsp/fixed/filter/filter_modes.h"
-#include "dsp/fixed/filter/filter_set.h"
-#include "dsp/fixed/filter/one_pole.h"
-#include "dsp/fixed/filter/shift_tracker.h"
-#include "dsp/fixed/wavetable/wave_table_data.h"
-#include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/allpass_halfband.h"
 #include "dsp/float/filter/halfband.h"
@@ -78,6 +72,8 @@ import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.shaping;
 import deluge.dsp.fixed.osc;
+import deluge.dsp.fixed.filter;
+import deluge.dsp.fixed.wavetable;
 
 namespace deluge::bench {
 

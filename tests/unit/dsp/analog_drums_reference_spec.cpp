@@ -25,8 +25,6 @@
 
 #include "bench/analog_drums.h"
 
-#include "dsp/fixed/filter/chamberlin_svf.h"
-
 #include "analog_drum_exact_models.h"
 #include "analog_drum_spec_helpers.h"
 #include "bench/analog_drum_voicing.h"
@@ -50,6 +48,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fixed.envelope;
 import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::analog_drum;

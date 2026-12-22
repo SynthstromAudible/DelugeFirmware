@@ -20,14 +20,10 @@
 import std.compat;
 #include <gsl/gsl>
 import deluge.dsp.core;
+import deluge.dsp.fixed.dx7;
 import deluge.dsp.fixed.noise;
 
 class DxPatch;
-
-namespace deluge::dsp::fixed::dx7 {
-template <noise_stream Noise>
-class Voice;
-} // namespace deluge::dsp::fixed::dx7
 
 namespace deluge::dsp {
 

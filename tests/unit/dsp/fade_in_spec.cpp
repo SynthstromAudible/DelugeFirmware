@@ -21,8 +21,6 @@
 // workloads (filter_workloads.h), begun, zeroed, begun again and restarted mid-fade; the events; and the end of the
 // fade, the dry level compared with 0.001 as a double.
 
-#include "dsp/fixed/filter/fade_in.h"
-
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
 #include "kernel_filters.h"
@@ -42,6 +40,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

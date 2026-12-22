@@ -33,13 +33,11 @@
 
 #pragma once
 
-#include "dsp/fixed/filter/chamberlin_svf.h"
-#include "dsp/fixed/filter/leaky_integrator.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.envelope;
 import deluge.dsp.fixed.osc;
+import deluge.dsp.fixed.filter;
 
 /// @file
 /// @brief MI's voicing: its four drums' knobs turned into the drum kernels' physical settings.

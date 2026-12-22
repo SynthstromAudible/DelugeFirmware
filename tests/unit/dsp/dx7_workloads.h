@@ -24,9 +24,6 @@
 
 #pragma once
 
-#include "dsp/fixed/dx7/modern_vector_operator.h"
-#include "dsp/fixed/dx7/operator.h"
-#include "dsp/fixed/dx7/tables.h"
 #include "instruments/classic/dx7_init_voice.h"
 #include "reference_dx7.h"
 
@@ -43,6 +40,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.dx7;
 
 namespace dx7_workloads {
 

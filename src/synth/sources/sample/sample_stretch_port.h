@@ -16,13 +16,13 @@
  */
 #pragma once
 
-#include "dsp/fixed/timestretch/hop_planner.h"
 #include "synth/sources/sample/perc_fill.h"
 #include "synth/types/loop_type.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 
 namespace deluge::synth {
 

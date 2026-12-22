@@ -16,10 +16,9 @@
  */
 #pragma once
 
-#include "dsp/fixed/timestretch/hop_tuning.h"
-
 import std.compat;
 import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 
 namespace deluge::synth {
 

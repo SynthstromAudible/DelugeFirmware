@@ -16,8 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fixed/timestretch/cache_tail.h"
-#include "dsp/fixed/timestretch/crossfade.h"
 #include "synth/sources/sample/hop_clock.h"
 #include "synth/sources/sample/perc_fill.h"
 #include "synth/sources/sample/sample_stretch_port.h"
@@ -29,6 +27,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.timestretch;
 
 namespace deluge::synth {
 

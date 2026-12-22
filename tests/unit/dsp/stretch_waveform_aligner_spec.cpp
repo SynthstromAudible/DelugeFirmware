@@ -20,8 +20,6 @@
 // (A4 to A6), whole and with its frames split at chunk boundaries; and an abandoned search starting at phase 0
 // (decision 7).
 
-#include "dsp/fixed/timestretch/waveform_aligner.h"
-
 #include "time_stretcher_frames.h"
 #include "time_stretcher_records.h"
 
@@ -35,6 +33,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 
 namespace {
 using deluge::dsp::UQ;

@@ -18,8 +18,6 @@
 // The analog drums' small stages: fixed::Clip, fixed::Multiply and fixed::LeakyIntegrator, and fixed::DryWetBlend as
 // MI's Mix.
 
-#include "dsp/fixed/filter/leaky_integrator.h"
-
 #include "analog_drum_kernel_records.h"
 #include "analog_drum_spec_helpers.h"
 #include "reference_mi_drums.h"
@@ -42,6 +40,7 @@ import deluge.dsp.drivers;
 import deluge.dsp.fixed.mix;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

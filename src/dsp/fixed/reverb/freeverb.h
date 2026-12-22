@@ -21,12 +21,11 @@
 
 #pragma once
 
-#include "dsp/fixed/filter/shift_tracker.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.filter;
 
 /// @file
 /// @brief Freeverb: eight combs and four allpasses per channel, as one block-staged kernel of stereo frames.

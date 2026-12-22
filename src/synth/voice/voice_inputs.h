@@ -16,8 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fixed/filter/filter_set.h"
-#include "dsp/fixed/wavetable/wave_table_data.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix/matrix_block.h"
 #include "synth/modulation/patch_source.h"
@@ -30,6 +28,8 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.pitch;
+import deluge.dsp.fixed.filter;
+import deluge.dsp.fixed.wavetable;
 
 namespace deluge::synth {
 

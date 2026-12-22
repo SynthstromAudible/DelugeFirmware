@@ -20,11 +20,11 @@
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
-#include "dsp/fixed/filter/shift_tracker.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.filter;
 
 /// @file
 /// @brief Delay: the delay as one fused frame kernel that reads the tape, runs the feedback, mixes and writes the tape.

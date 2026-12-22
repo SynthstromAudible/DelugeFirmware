@@ -19,7 +19,6 @@
 // The time stretcher specs' sample port: a synthetic 16-bit stereo saw of a given length, every frame resident unless
 // missing_from is set, with scripted seats and a log of every call the stretcher makes.
 
-#include "dsp/fixed/timestretch/hop_planner.h"
 #include "synth/sources/sample/perc_fill.h"
 #include "synth/sources/sample/sample_stretch_port.h"
 #include "synth/types/loop_type.h"
@@ -32,6 +31,7 @@
 #include <vector>
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 
 namespace fake_stretch_port {
 

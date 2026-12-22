@@ -21,18 +21,13 @@ import std.compat;
 import :windowed_sinc_kernel;
 
 namespace deluge::dsp::fixed {
-namespace {
-
-// A NEON quadword-load cache line is 32 bytes; keep the table aligned so the renderer's vector
-// loads stay on a line (matches the legacy `aligned(CACHE_LINE_SIZE)`). Purely a layout hint —
-// it does not affect the values, which the wavetable/ + sample/ golden fixtures pin end-to-end.
-inline constexpr int32_t kSincKernelAlignment = 32;
+namespace detail {
 
 // The one windowed-sinc table (was duplicated as the legacy dsp/interpolate `windowedSincKernel`
 // and a private copy in the DSP library; now the single source for both the wavetable renderer and sample
 // playback). Values verbatim from the original.
 // clang-format off
-alignas(kSincKernelAlignment) constexpr int16_t
+alignas(kSincKernelAlignment) const int16_t
     kWindowedSincTaps[kSincKernelVariants][kSincKernelPhaseSteps][kSincKernelTaps] = {
 	{
 		{0, 0, 0, 0, 0, 0, 0, -1, 32767, -1, 0, 0, 0, 0, 0, 0, },
@@ -170,7 +165,7 @@ alignas(kSincKernelAlignment) constexpr int16_t
 };
 // clang-format on
 
-} // namespace
+} // namespace detail
 
 const int16_t* WindowedSincKernel::select(uint32_t phase_increment, uint32_t band_max_phase_increment) const {
 	// Each variant covers half an octave of oversampling. Drop an octave (halving the rate) per two
@@ -190,10 +185,6 @@ const int16_t* WindowedSincKernel::select(uint32_t phase_increment, uint32_t ban
 		which++;
 	}
 	return variant(which);
-}
-
-const int16_t* WindowedSincKernel::variant(int32_t which) const {
-	return &kWindowedSincTaps[which][0][0];
 }
 
 } // namespace deluge::dsp::fixed

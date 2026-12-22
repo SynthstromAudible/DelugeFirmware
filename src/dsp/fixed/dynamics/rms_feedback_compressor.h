@@ -18,12 +18,12 @@
 #pragma once
 
 #include "dsp/fixed/dynamics/compressor_kernel.h" // CompressorKnobs and their mappings
-#include "dsp/fixed/filter/one_pole.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.filter;
 
 namespace deluge::dsp::fixed {
 
