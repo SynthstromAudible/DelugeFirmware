@@ -163,6 +163,14 @@ public:
 	/// The clock plays them composed with what plays on its own. Public, as every other part of the song.
 	NotedRecord<SongSettings> settings{// NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 	                                   Shared<SongSettings>::make()};
+	/// What matching an external clock adds to the clock scale while the song plays: the clock's, published for what
+	/// shows; never saved, never undone.
+	int32_t clock_match = 0; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
+
+	/// @return The input tick magnitude the clock plays: the settings' with the clock's match.
+	[[nodiscard]] int32_t playing_input_tick_magnitude() const {
+		return settings.get()->input_tick_magnitude() + clock_match;
+	}
 	/// Each instrument clip's mode (scale mode), keyed by Clip::id. Public, as every other part of the song.
 	ClipModes clip_modes; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 	/// The song's tracks, their devices and arrangement instances, and its clip lists, in order.

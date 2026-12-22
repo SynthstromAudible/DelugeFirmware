@@ -257,6 +257,8 @@ public:
 	void setSongFullPath(const char* fullPath);
 	/// @return The input tick magnitude the clock plays: the clock scale with its match and sync scaling's offset.
 	int32_t getInputTickMagnitude() const { return timing().input_tick_magnitude(); }
+	/// @return The input tick magnitude a save writes sync levels against: the settings' as set, with no match.
+	[[nodiscard]] int32_t getSavedInputTickMagnitude() const { return settings().input_tick_magnitude(); }
 	/// @return The song's settings as set.
 	[[nodiscard]] const deluge::project::SongSettings& settings() const { return *project.settings.get(); }
 	/// @return What the clock plays for this song: the playback handler's clock for the current song, its settings'

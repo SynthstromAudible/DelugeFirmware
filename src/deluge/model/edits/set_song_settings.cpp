@@ -42,8 +42,7 @@ Error set_sync_scaling_clip(::Song& song, std::optional<uint32_t> clip_id, StepO
 		if (clip_id && clip == nullptr) {
 			return Error::UNSPECIFIED; // the clip has gone: nothing changed
 		}
-		each.setInputTickScaleClip(clip);
-		playbackHandler.resyncInternalTicksToInputTicks(&each);
+		each.setInputTickScaleClip(clip); // the projection resyncs the clock to its input
 		return Error::NONE;
 	}};
 	return apply(ctx, edit, opening);

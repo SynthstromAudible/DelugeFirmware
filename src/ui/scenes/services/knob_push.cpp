@@ -95,9 +95,9 @@ const char* text(String s) {
 	return deluge::l10n::get(s);
 }
 
-/// The song's input tick magnitude, as its transport records it.
+/// The input tick magnitude the song plays at: its settings with the clock's match.
 int32_t tick_magnitude(const project::Song& song) {
-	return song.settings.get()->input_tick_magnitude();
+	return song.playing_input_tick_magnitude();
 }
 
 const char* filter_type_name(effects::FilterType type) {

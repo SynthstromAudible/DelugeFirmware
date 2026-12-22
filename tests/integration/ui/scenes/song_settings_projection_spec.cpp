@@ -12,6 +12,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -28,7 +29,10 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/present.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <format>
@@ -105,11 +109,27 @@ void play_tempo_lane(Song& song, float bpm) {
 	song.updateBPMFromAutomation();
 }
 
-/// @return The number @p song saves under @p key, none when its save says none.
-std::optional<int64_t> saved_number(Song& song, std::string_view key) {
+/// @return What a save of @p song writes; empty when the save fails.
+std::string saved_text(Song& song) {
 	std::vector<char> buffer(1u << 20);
 	const long length = deluge::scenarios::driver::saveSongCapture(song, buffer.data(), buffer.size());
-	const std::string text = length > 0 ? std::string(buffer.data(), static_cast<size_t>(length)) : std::string{};
+	return length > 0 ? std::string(buffer.data(), static_cast<size_t>(length)) : std::string{};
+}
+
+/// @return Where @p a and @p b first differ, with a little of each; none when they are the same.
+std::optional<std::string> first_difference(const std::string& a, const std::string& b) {
+	const auto [at_a, at_b] = std::ranges::mismatch(a, b);
+	if (at_a == a.end() && at_b == b.end()) {
+		return std::nullopt;
+	}
+	const auto from = static_cast<size_t>(at_a - a.begin());
+	const size_t start = from > 40 ? from - 40 : 0;
+	return std::format("at {}: {} | {}", from, a.substr(start, 80), b.substr(start, 80));
+}
+
+/// @return The number @p song saves under @p key, none when its save says none.
+std::optional<int64_t> saved_number(Song& song, std::string_view key) {
+	const std::string text = saved_text(song);
 	for (const std::string& head : {std::format("\"{}\": ", key), std::format("{}=\"", key)}) {
 		if (const size_t at = text.find(head); at != std::string::npos) {
 			return std::strtoll(text.c_str() + at + head.size(), nullptr, 10);
@@ -327,11 +347,20 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		const bool matching_before = playbackHandler.tempoMagnitudeMatchingEnabled;
 		playbackHandler.tempoMagnitudeMatchingEnabled = true;
 		const int32_t scale = settings_of(*song).clock_scale;
+		const std::string unmatched = saved_text(*song);
 		const int32_t steps_before = steps();
 		feed_double_rate_ticks();
 		expect(playbackHandler.clock().match_adjustment).to_equal(-1);
 		expect(settings_of(*song).clock_scale).to_equal(scale);
 		expect(steps()).to_equal(steps_before);
+		// A save writes the song as set, its sync levels included: the same as with no match
+		expect(first_difference(saved_text(*song), unmatched)).to_equal(std::nullopt);
+		{
+			// The menus name sync levels by the magnitude the clock plays
+			deluge::ui::scenes::menu::MenuContext ctx{};
+			ctx.model = &song->project;
+			expect(deluge::ui::scenes::menu::input_tick_magnitude(ctx)).to_equal(song->getInputTickMagnitude());
+		}
 		expect(saved_number(*song, "inputTickMagnitude"))
 		    .to_equal(std::optional<int64_t>{settings_of(*song).input_tick_magnitude()});
 		playbackHandler.commandEditClockOutScale(1);
@@ -386,6 +415,64 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		playbackHandler.songSwapShouldPreserveTempo = preserve_before;
 		playbackHandler.tempoMagnitudeMatchingEnabled = matching_before;
 		deluge::test::make_current(before);
+	});
+
+	it("plays the tempo an undo under automation restores, until the automation's next value takes the clock again", _ {
+		Song* song = fresh_song();
+		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		const uint64_t set = settings_of(*song).samples_per_timer_tick_big;
+		const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
+		play_tempo_lane(*song, bpm + 20.0F);
+		expect(deluge::edits::set_tempo_bpm(*song, bpm + 5.0F,
+		                                    {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::ALLOWED}))
+		    .to_equal(Error::NONE);
+		actionLogger.closeAction(ActionType::TEMPO_CHANGE);
+		expect(actionLogger.revert(BEFORE)).to_be_true();
+		expect(settings_of(*song).samples_per_timer_tick_big).to_equal(set);
+		{
+			const auto [have, want] = clocks_of(*song);
+			expect(have).to_equal(want);
+		}
+		play_tempo_lane(*song, bpm + 30.0F);
+		expect(playbackHandler.clock().tempo_from_automation).to_be_true();
+		expect(playbackHandler.clock().samples_per_timer_tick_big).not_().to_equal(set);
+		expect(settings_of(*song).samples_per_timer_tick_big).to_equal(set);
+		playbackHandler.end_automated_tempo();
+		nullifyUIs();
+		actionLogger.deleteAllLogs();
+	});
+
+	it("keeps the play position on an undo that leaves a set tempo of 1000 BPM or more while automation plays", _ {
+		Song* song = fresh_song();
+		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		spec::QuietAudio quiet;
+		const uint64_t set = settings_of(*song).samples_per_timer_tick_big;
+		const int8_t swing = settings_of(*song).groove.swing_amount;
+		const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed
+			song->setTimePerTimerTick(static_cast<uint64_t>(static_cast<double>(set) * bpm / 1500.0));
+		}
+		actionLogger.deleteAllLogs();
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		play_tempo_lane(*song, 120.0F);
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetSongSettings change{[swing](::Song& each) { each.setSwingAmount(swing + 1); }};
+		expect(deluge::edits::apply(ctx, change, deluge::edits::setting_step(deluge::edits::next_setting_run())))
+		    .to_equal(Error::NONE);
+		expect(steps()).to_equal(1);
+		const int64_t started_at = playbackHandler.lastSwungTickActioned;
+		playbackHandler.lastSwungTickActioned = started_at + 96; // the play position has moved on
+		expect(actionLogger.revert(BEFORE)).to_be_true();
+		expect(playbackHandler.lastSwungTickActioned).to_equal(started_at + 96);
+		playbackHandler.end_automated_tempo();
+		playbackHandler.endPlayback();
+		nullifyUIs();
+		actionLogger.deleteAllLogs();
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed
+			song->setTimePerTimerTick(set);
+		}
 	});
 });
 // clang-format on

@@ -100,8 +100,7 @@ void ArrangerScene::show_bars_and_beats(int32_t ticks) const {
 		return;
 	}
 	// Bars, beats and sixteenths counted from one.
-	const int32_t bar =
-	    deluge::base::numeric::increase_magnitude(kBarTicks, model_->settings.get()->input_tick_magnitude());
+	const int32_t bar = deluge::base::numeric::increase_magnitude(kBarTicks, model_->playing_input_tick_magnitude());
 	if (bar < 16) {
 		return;
 	}
@@ -127,7 +126,7 @@ void ArrangerScene::show_zoom() const {
 	}
 	// The zoom as a note length a column, up until X is let go.
 	const music::NoteLengthName name = music::note_length_name(
-	    music::note_magnitude(r->navigation().x_zoom, model_->settings.get()->input_tick_magnitude()), "-notes", true);
+	    music::note_magnitude(r->navigation().x_zoom, model_->playing_input_tick_magnitude()), "-notes", true);
 	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .persistent = true};
 	const std::string_view text = name.view();
 	std::copy_n(text.data(), std::min(text.size(), sizeof(n.text) - 1), n.text);

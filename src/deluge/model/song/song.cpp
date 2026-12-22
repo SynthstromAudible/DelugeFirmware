@@ -6324,7 +6324,7 @@ int32_t Song::convertSyncLevelFromFileValueToInternalValue(int32_t fileValue) {
 }
 
 int32_t Song::convertSyncLevelFromInternalValueToFileValue(int32_t internalValue) {
-	return deluge::project::sync_level_to_file(internalValue, getInputTickMagnitude());
+	return deluge::project::sync_level_to_file(internalValue, getSavedInputTickMagnitude());
 }
 
 std::string Song::getSongFullPath() {

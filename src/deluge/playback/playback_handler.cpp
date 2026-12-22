@@ -1578,9 +1578,10 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 				// current, and no history holds it. The two songs might have different magnitudes, so the
 				// difference is applied to the tick length before it is copied or compared.
 				const deluge::project::DefaultWriteScope swap_scope{deluge::project::LaneWrite::Load};
-				deluge::project::SongSettings incoming = preLoadedSong->settings();
+				const deluge::project::SongSettings& incoming = preLoadedSong->settings();
+				int32_t clock_scale = incoming.clock_scale;
 				uint64_t playing = clock_.samples_per_timer_tick_big;
-				const int32_t magnitudeDifference = incoming.clock_scale - clock_.inside_world_tick_magnitude();
+				const int32_t magnitudeDifference = clock_scale - clock_.inside_world_tick_magnitude();
 				if (magnitudeDifference >= 0) {
 					playing >>= magnitudeDifference;
 				}
@@ -1593,16 +1594,17 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 				if (tempoMagnitudeMatchingEnabled) {
 					while (incoming.samples_per_timer_tick_big > playing * 1.414) {
 						playing <<= 1;
-						incoming.clock_scale--;
+						clock_scale--;
 					}
 					while (incoming.samples_per_timer_tick_big < playing * 0.707) {
 						playing >>= 1;
-						incoming.clock_scale++;
+						clock_scale++;
 					}
 				}
 
-				incoming.samples_per_timer_tick_big = playing;
-				*preLoadedSong->project.settings.write() = std::move(incoming);
+				auto written = preLoadedSong->project.settings.write();
+				written->clock_scale = clock_scale;
+				written->samples_per_timer_tick_big = playing;
 			}
 
 			// Any MIDI or gate notes wouldn't be stopped by our killAllVoices() call below
@@ -1740,6 +1742,7 @@ void PlaybackHandler::setupPlaybackUsingExternalClock(bool switchingFromInternal
 	                                   && tempoMagnitudeMatchingEnabled && !usingAnalogClockInput);
 	if (tempoMagnitudeMatchingActiveNow) {
 		clock_.match_adjustment = 0; // a match starts from the clock scale as set
+		publish_match();
 	}
 	// Tempo magnitude matching just wouldn't really make sense if playing from a "continue" command, because each
 	// time we realise the tempo is actually double or half, that'd mean we'd have to re-interpret the
@@ -2034,6 +2037,7 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 			while (expectedTimeSinceVeryFirst < 2147483648uL
 			       && timeSinceVeryFirst > expectedTimeSinceVeryFirst * 1.46) {
 				clock_.match_adjustment++; // the clock alone: the clock scale as set stays
+				publish_match();
 				expectedTimeSinceVeryFirst <<= 1;
 				targetedTimePerInputTick <<= 1;
 			}
@@ -2041,6 +2045,7 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 			// If input ticks coming in too fast (and not about to make any numbers 0)...
 			while (targetedTimePerInputTick > 1 && timeSinceVeryFirst < expectedTimeSinceVeryFirst * 0.68) {
 				clock_.match_adjustment--;
+				publish_match();
 				expectedTimeSinceVeryFirst >>= 1;
 				targetedTimePerInputTick >>= 1;
 			}
@@ -3594,6 +3599,15 @@ uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_
 void PlaybackHandler::adopt_clock(const Song& song) {
 	clock_ = deluge::playback::ClockTiming::of(song.settings());
 	followed_tick_ = clock_.samples_per_timer_tick_big;
+	if (&song == currentSong) {
+		currentSong->project.clock_match = 0;
+	}
+}
+
+void PlaybackHandler::publish_match() {
+	if (currentSong != nullptr) {
+		currentSong->project.clock_match = clock_.match_adjustment;
+	}
 }
 
 void PlaybackHandler::follow_settings(const Song& song) {

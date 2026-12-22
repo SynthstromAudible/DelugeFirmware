@@ -308,6 +308,8 @@ public:
 	[[nodiscard]] const deluge::playback::ClockTiming& clock() const { return clock_; }
 	/// @brief [interaction] The clock plays @p song's settings as set, nothing playing on its own: a song made current.
 	void adopt_clock(const Song& song);
+	/// The clock's match, published on the current song's model for what shows.
+	void publish_match();
 	/// @brief [interaction] The clock follows the current song's settings where they differ from what it follows:
 	///        the set tempo (ending automation's), the clock scale and sync offset (resyncing the ticks they scale),
 	///        and the swing. An external clock's match stays.

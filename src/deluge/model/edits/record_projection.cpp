@@ -229,13 +229,16 @@ bool Follow<project::SongSettingsRecord>::admits(const Context& ctx, const std::
 
 void Follow<project::SongSettingsRecord>::restored(Context& ctx,
                                                    const project::PairsOf<project::SongSettingsRecord>& restored) {
+	const auto bpm_of = [&](uint64_t samples_per_timer_tick_big) {
+		return ctx.song.calculateBPM(static_cast<float>(samples_per_timer_tick_big) / 4294967296.0F);
+	};
 	for (const auto& pair : restored) {
 		const project::SongSettings& before = *pair.before;
-		const float bpm_before =
-		    ctx.song.calculateBPM(static_cast<float>(before.samples_per_timer_tick_big) / 4294967296.0F);
 		bridge::project_song_settings(ctx.song, before);
-		const float bpm_now = ctx.song.calculateBPM();
-		if (&ctx.song == currentSong && bpm_before >= 1000 && bpm_now < 1000
+		// The set tempo the undo leaves and the one it restores: what tempo automation plays is not the undo's
+		const uint64_t left = before.samples_per_timer_tick_big;
+		const uint64_t now = ctx.song.settings().samples_per_timer_tick_big;
+		if (&ctx.song == currentSong && left != now && bpm_of(left) >= 1000 && bpm_of(now) < 1000
 		    && playbackHandler.recording != RecordingMode::ARRANGEMENT) {
 			playbackHandler.forceResetPlayPos(&ctx.song);
 		}
