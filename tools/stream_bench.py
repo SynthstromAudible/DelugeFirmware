@@ -6,7 +6,8 @@ Usage:
                           [--out .superpowers/estate/bench] [--from-capture FILE]
                           [--select IP=HOST]
 
-The ELF is built with `./dbt configure -DDELUGE_STREAM_BENCH=ON` (and the songs it plays with
+The ELF is built with `./dbt configure -DDELUGE_STREAM_BENCH=ON -DDELUGE_LOG_FLOOR=trace` (tools/bench_image.py
+does both; and the songs it plays with
 -DDELUGE_STREAM_BENCH_SONG_A=... / _B=..., paths as on the card). The image boots the app, loads the
 first song, and measures three phases: `idle` (loaded, stopped), `steady` (playing) and
 `load-while-playing` (the second song loaded while the first plays). src/deluge/bench/stream_bench.h

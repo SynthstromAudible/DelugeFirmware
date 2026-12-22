@@ -29,8 +29,7 @@ constexpr int32_t kSpacingX = deluge::ui::gfx::oled::kTextSpacingX; // legacy's 
 constexpr deluge::ui::gfx::oled::FontId kFont =
     deluge::ui::gfx::oled::FontId::Apple7Padded; // legacy's smallTextSizeY, 9
 
-// `intToString(number, buffer, minNumDigits)` (base/string_format.c), for the reference
-// render only.
+// Legacy's `intToString(number, buffer, minNumDigits)`, written out for the reference render only.
 void int_to_string(uint32_t number, char* buffer, int32_t min_digits) {
 	int32_t digits = 1;
 	for (uint32_t probe = number; probe >= 10; probe /= 10) {

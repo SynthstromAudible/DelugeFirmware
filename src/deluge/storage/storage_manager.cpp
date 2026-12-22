@@ -320,7 +320,6 @@ void StorageManager::instrumentDocumentTags(OutputType outputType, char const** 
 Error StorageManager::parseInstrumentDocument(deluge::storage::TreeDocument& document, Song* song, InstrumentClip* clip,
                                               OutputType outputType, bool mayReadSamplesFromFiles,
                                               Instrument** getInstrument, std::string* name, std::string* dirPath) {
-	AudioEngine::logAction("loadInstrumentFromFile");
 	Instrument* newInstrument = createNewInstrument(outputType);
 
 	if (!newInstrument) {
@@ -395,7 +394,6 @@ Error StorageManager::parseMidiDeviceDefinitionDocument(deluge::storage::TreeDoc
                                                         MIDIInstrument* midiInstrument, std::string* fileName,
                                                         bool updateFileName) {
 	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Load}; // a read
-	AudioEngine::logAction("readMidiDeviceDefinitionFile");
 
 	Error error = midiInstrument->readDeviceDefinitionFile(document.reader());
 	// The definition's labels and hide flag are the track's record's too.
@@ -420,7 +418,6 @@ Error StorageManager::parseMidiDeviceDefinitionDocument(deluge::storage::TreeDoc
 
 Error StorageManager::openFavouriteFile(char const* path) {
 
-	AudioEngine::logAction("openFavouriteFile");
 	char const* firstTagName = "favourites";
 	char const* altTagName = "";
 
@@ -438,8 +435,6 @@ Error StorageManager::parseSynthDrumDocument(deluge::storage::TreeDocument& docu
 	if (!newDrum) {
 		return Error::INSUFFICIENT_RAM;
 	}
-
-	AudioEngine::logAction("loadInstrumentFromFile");
 
 	document.reader().match('{'); // into the preset's object: needed for JSON, a no-op in XML
 	Error error = Error::NONE;
@@ -592,7 +587,6 @@ Drum* StorageManager::createNewDrum(DrumType drumType) {
 StorageManager::StagedOpen StorageManager::openDocumentStagedTree(char const* path, char const* firstTagName,
                                                                   char const* altTagName, StagingState* state,
                                                                   deluge::storage::TreeDocument& document) {
-	AudioEngine::logAction("openDocumentStagedTree");
 	const StagedOpen staged = stageDocument(path, state);
 	if (staged != StagedOpen::Opened) {
 		return staged;
@@ -606,7 +600,6 @@ StorageManager::StagedOpen StorageManager::openDocumentStagedTree(char const* pa
 
 Error StorageManager::openDocumentTreeSynchronously(char const* path, char const* firstTagName, char const* altTagName,
                                                     deluge::storage::TreeDocument& document) {
-	AudioEngine::logAction("openDocumentTreeSynchronously");
 	StagingState staging{};
 	const Error staged = readWholeFileSynchronously(path, &staging);
 	if (staged != Error::NONE) {

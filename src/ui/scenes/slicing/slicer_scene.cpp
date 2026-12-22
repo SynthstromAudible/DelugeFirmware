@@ -21,7 +21,6 @@
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 
 #include "base/notify/notice_queue.h"
 #include "ui/widgets/oled/frame.h"
@@ -29,6 +28,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::slicing {
 
@@ -52,8 +52,8 @@ namespace {
 ///
 /// Not `std::snprintf`: the firmware's own `third_party/printf/printf.h` `#define`s `snprintf` to
 /// `snprintf_` wherever it is visible, so `std::snprintf` does not compile where it is. The same
-/// substitution is what `tests/integration/scenarios/menu_dump.cpp` records. `int_to_string(v, 1, ...)` is
-/// `intToString(v, buf)` exactly (`ui/widgets/oled/detail/int_to_string.h`), and for the one call site
+/// substitution is what `tests/integration/scenarios/menu_dump.cpp` records. `base::text::format_int(..., v)` is
+/// `intToString(v, buf)` exactly, and for the one call site
 /// legacy spells with `snprintf("%d")` instead (`Slicer::verticalEncoderAction`) the two agree on
 /// every value: `%d` and `intToString` differ only in zero-padding, which neither asks for.
 ///
@@ -64,8 +64,8 @@ namespace {
 std::string_view prefixed_int(std::string_view prefix, int32_t value, std::span<char> buf) {
 	const size_t head = std::min(prefix.size(), buf.size());
 	std::copy_n(prefix.begin(), head, buf.begin());
-	const std::string_view digits = deluge::ui::widgets::oled::detail::int_to_string(
-	    value, 1, std::span<char>{buf.data() + head, buf.size() - head});
+	const std::string_view digits =
+	    base::text::format_int(std::span<char>{buf.data() + head, buf.size() - head}, value);
 	return std::string_view{buf.data(), head + digits.size()};
 }
 
@@ -126,9 +126,7 @@ bool SlicerScene::on_enter(const SceneId& id) {
 }
 
 void SlicerScene::reset_state() {
-	if (auto* d = bind::port_of(ports_, &bind::Ports::device_actions)) {
-		d->delete_all_logs();
-	}
+	// The history stays: what a slicing lands is the sample browser's visit's one step
 	num_clips_ = 16;
 	num_manual_slices_ = 1;
 	current_slice_ = 0;
@@ -211,7 +209,7 @@ Result SlicerScene::horizontal_encoder(int32_t offset, bool shift) {
 	// `Action::Kind::RepaintAll` is the one action that reaches the grid at all (`ui/shell/scene.h`'s
 	// `Action` table). The cost is one extra OLED blit per detent of a knob the user is turning --
 	// bounded by input, unlike the timer-armed blits `Scene::timer_repaints()` warns about.
-	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -273,13 +271,13 @@ Result SlicerScene::select_encoder(int32_t offset) {
 		if (current_slice_ >= num_manual_slices_ - 1) {
 			current_slice_ = num_manual_slices_ - 1;
 		}
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	}
 
 	// `renderUIsForOled()` -- REGION mode redraws the OLED only, since its pads do not
 	// depend on the count.
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 	return r;
 }
 
@@ -313,8 +311,8 @@ Result SlicerScene::after_render() {
 		if (ops_ != nullptr) {
 			ops_->closed();
 		}
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -435,7 +433,7 @@ Result SlicerScene::pad_action(int32_t x, int32_t y, int32_t velocity) {
 		// The tail of the press arm, inside the outer `if` and therefore fired by BOTH branches above --
 		// including a "do slice" that placed nothing.
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	}
 
@@ -468,8 +466,8 @@ Result SlicerScene::pad_action(int32_t x, int32_t y, int32_t velocity) {
 			ops_->stop_previewing();
 			ops_->closed();
 		}
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
-		(void)r.actions.push_back(
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
+		(void)r.actions.try_push_back(
 		    Action{.kind = Action::Kind::Remove, .pop_to = deluge::ui::scenes::browser::kBrowserSceneKind});
 	}
 	return r;
@@ -515,7 +513,7 @@ Result SlicerScene::button_action(ButtonId b, const UiContext& ctx) {
 		// `renderUIsForOled()` and `uiNeedsRendering(this, ...)` together are
 		// `RepaintAll`.
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
 	}
 
@@ -541,7 +539,7 @@ Result SlicerScene::button_action(ButtonId b, const UiContext& ctx) {
 		    && current_slice_ < num_manual_slices_) {
 			delete_current_slice();
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 			return r;
 		}
 		return Result::unhandled();
@@ -593,7 +591,7 @@ Result SlicerScene::button_action(ButtonId b, const UiContext& ctx) {
 			ops_->closed();
 		}
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSlicerSceneKind});
 		return r;
 	}
 

@@ -15,4 +15,4 @@ Rules:
   NEON-register asm out of `src/` except `dsp/vector/fixed_point.cppm`; an operation Argon lacks is added to Argon.
 - Kernels run on the audio tier. Tables a component builds (the band-limited oscillators') are built once, off the
   audio tier.
-- Fixed-point formats are `deluge.base.fixed_point`'s, spelled as `deluge::dsp` names (`core/fixed_point.cppm`).
+- Fixed-point formats are `deluge.base.numeric.fixed_point`'s, spelled as `deluge::dsp` names (`core/fixed_point.cppm`).

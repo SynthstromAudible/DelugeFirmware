@@ -9,7 +9,7 @@ sound's record (`record_edit.h`), what its voices read each block (`block_facts.
 (`voice_pool.h`). `deluge_synth.h` is the plugin.
 
 Rules:
-- Include only `plugin/`, `effects/`, `host/chains/`, `serialization/`, `base/panic.h`, `base/fixed_point.cppm`, the
+- Include only `plugin/`, `effects/`, `host/chains/`, `serialization/`, `base/panic.h`, `base/numeric/`, the
   `synth/` and `dsp/` headers its `scripts/layers.toml` row names one by one, and the standard library.
 - Only instruments include `synth/`, and no instrument includes another: a piece both instruments need moves down
   into `synth/` or `dsp/` (`docs/dev/code_layout_north_star.md`).

@@ -21,9 +21,8 @@ namespace deluge::ui::widgets::oled {
 ///     `0.00 msec`); past a minute the seconds are drawn only when they are non-zero; and
 ///   * `(<n> smpl)`.
 ///
-/// @note **No `printf`, no `std::to_string`, no allocation.** Legacy formats through
-///       `intToString`/`memmove` into a stack buffer (`util/cfunctions.h`, which `src/ui` may not
-///       include); this reimplements the same digits-plus-inserted-point shape locally.
+/// @note **No `printf`, no `std::to_string`, no allocation.** The digits come from
+///       `deluge::base::text::format_int` into a stack buffer, with the point inserted in place.
 
 /// @brief The vertical distance between the duration line and the sample-count line.
 ///

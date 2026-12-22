@@ -1,5 +1,4 @@
 #pragma once
-#include "base/fixed_vector.h"
 #include "libdeluge/control_surface.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -9,6 +8,7 @@
 #include "ui/widgets/core/repaint_gate.h"
 
 import std.compat;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::shell {
 
@@ -517,8 +517,8 @@ private:
 
 	/// @name Per-tick state, reset by `begin_tick`
 	/// @{
-	base::FixedVector<ui::widgets::core::PadEvent, kPadEventCapacity> pad_events_;
-	base::FixedVector<ui::widgets::core::TimedTurn, kTurnCapacity>
+	base::containers::FixedVector<ui::widgets::core::PadEvent, kPadEventCapacity> pad_events_;
+	base::containers::FixedVector<ui::widgets::core::TimedTurn, kTurnCapacity>
 	    turns_; ///< The tick's Select turns (`ui::InputSnapshot::turns`).
 	/// The first of @ref turns_ still in the snapshot: the ones before it were routed (`withdraw`).
 	uint8_t turns_first_ = 0;

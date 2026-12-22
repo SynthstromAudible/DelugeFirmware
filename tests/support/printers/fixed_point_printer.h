@@ -21,7 +21,7 @@
 #include <format>
 #include <ostream>
 
-import deluge.base.fixed_point;
+import deluge.base.numeric.fixed_point;
 
 /// @file
 /// @brief Prints fixed-point values in a failed CppSpec comparison, alone or as container elements.
@@ -30,7 +30,7 @@ import deluge.base.fixed_point;
 /// as its address. The operators live in the values' own namespace so that lookup finds them from inside CppSpec.
 /// Every spec that compares these types includes this header: whether a type streams is decided once per type in a
 /// binary, so a spec linked with others that print the same type must agree with them.
-namespace deluge::base {
+namespace deluge::base::numeric {
 
 /// @brief Prints a fixed-point value as its raw word and the real value it stands for, e.g. `1073741824 (0.5)`.
 /// @param os The stream to print to.
@@ -51,4 +51,4 @@ std::ostream& operator<<(std::ostream& os, Q16x2<F> v) {
 	return os << std::format("0x{:08x}", v.raw());
 }
 
-} // namespace deluge::base
+} // namespace deluge::base::numeric

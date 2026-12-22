@@ -230,8 +230,8 @@ void Song::removeDocClip(const ClipAddress& address) {
 
 // The AudioClip's descriptor record is tree-resident by its durable id, in a store separate from clip_structure
 // (DocClip is shared with InstrumentClip; DocAudioClip is AudioClip-only).
-DocAudioClip& Song::getOrCreateDocAudioClip(const ClipAddress& address) {
-	return audio_clip_structure.getOrCreate(address.clip_id);
+RecordWriter<DocAudioClip> Song::getOrCreateDocAudioClip(const ClipAddress& address) {
+	return audio_clip_structure.write(address.clip_id);
 }
 
 void Song::removeDocAudioClip(const ClipAddress& address) {

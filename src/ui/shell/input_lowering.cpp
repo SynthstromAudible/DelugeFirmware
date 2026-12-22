@@ -1,5 +1,4 @@
 #include "ui/shell/input_lowering.h"
-#include "base/int_limits.h"
 #include "libdeluge/control_surface.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -8,6 +7,7 @@
 #include "ui/widgets/core/input.h"
 
 import std;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::ui::shell {
 
@@ -151,7 +151,8 @@ void InputLowering::begin_tick(uint32_t now_ms) {
 			}
 			break;
 		case UiEvent::Kind::Pad:
-			(void)pad_events_.push_back(ui::widgets::core::PadEvent{e.x, e.y, e.velocity, e.on});
+			(void)pad_events_.try_push_back(
+			    ui::widgets::core::PadEvent{.x = e.x, .y = e.y, .velocity = e.velocity, .pressed = e.on});
 			break;
 		default:
 			break;
@@ -304,7 +305,7 @@ void InputLowering::on_encoder_edges(uint8_t index, int8_t edges, uint32_t now_m
 			DeferredEvent& last = deferred_[(deferred_head_ + deferred_count_ - 1) % kDeferredCapacity];
 			const int32_t sum = last.ev.value + edges;
 			if (last.ev.kind == DELUGE_EVENT_ENCODER && last.ev.x == index
-			    && sum >= base::kMinOf<int8_t> && sum <= base::kMaxOf<int8_t>) {
+			    && sum >= base::numeric::kMinOf<int8_t> && sum <= base::numeric::kMaxOf<int8_t>) {
 				last.ev.value = static_cast<int16_t>(sum);
 				last.now_ms = now_ms;
 				last.time_us = time_us;
@@ -319,7 +320,7 @@ void InputLowering::on_encoder_edges(uint8_t index, int8_t edges, uint32_t now_m
 
 void InputLowering::add_turn(int8_t detents, uint64_t time_us) {
 	if (turns_.size() < kTurnCapacity) {
-		(void)turns_.push_back(ui::widgets::core::TimedTurn{.detents = detents, .time_us = time_us});
+		(void)turns_.try_push_back(ui::widgets::core::TimedTurn{.detents = detents, .time_us = time_us});
 		return;
 	}
 	ui::widgets::core::TimedTurn& last = turns_[turns_.size() - 1];
@@ -411,7 +412,7 @@ void InputLowering::on_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut
 	}
 	const bool down = velocity != 0;
 	held_pads_.set(x, y, down);
-	pad_events_.push_back(ui::widgets::core::PadEvent{x, y, velocity, down});
+	pad_events_.try_push_back(ui::widgets::core::PadEvent{.x = x, .y = y, .velocity = velocity, .pressed = down});
 
 	UiEvent e{UiEvent::Kind::Pad};
 	e.x = x;

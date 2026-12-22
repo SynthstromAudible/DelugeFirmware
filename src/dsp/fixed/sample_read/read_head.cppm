@@ -15,13 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include "base/int_limits.h"
-
 export module deluge.dsp.fixed.sample_read:read_head;
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 import deluge.dsp.core;
 import deluge.dsp.fixed.interpolation;
 import :frame_source;
@@ -84,7 +81,7 @@ struct ReadHead {
 		Interpolator window{};
 	};
 	/// A seat that is not ready leaves the head ended with a count past every width, as the legacy's stale cursor did.
-	static constexpr int32_t kStaleZeroTaps = base::kMaxOf<int32_t>;
+	static constexpr int32_t kStaleZeroTaps = base::numeric::kMaxOf<int32_t>;
 
 	/// @brief Seats @p state at @p frame (R10): outside the data unavailable, the state unchanged; else the source
 	/// moves to the frame's chunk, answering its residency, and a ready one places the cursor there with @p phase and

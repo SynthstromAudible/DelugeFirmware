@@ -293,7 +293,7 @@ struct Rig {
 };
 
 /// @brief An audio clip holding the sample, its markers set through the clip's own setters, with a `Shell` for the
-///        scene. An audio clip's markers live in its descriptor record (`AudioClip::docAudioClip_`), which a save
+///        scene. An audio clip's markers live in its descriptor record (`AudioClip::the record`), which a save
 ///        writes.
 struct AudioRig {
 	spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -315,8 +315,11 @@ struct AudioRig {
 		    f.song); // the app's ports and waveforms resolve addresses in the current song
 		f.clip->sampleHolder.audioFile = sample;
 		f.clip->sampleHolder.neutralPhaseIncrement = deluge::dsp::fixed::kMaxSampleValue;
-		f.clip->setSampleStartPos(0);
-		f.clip->setSampleEndPos(kSampleLength);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.clip->setSampleStartPos(0);
+			f.clip->setSampleEndPos(kSampleLength);
+		}
 		f.clip->sampleControls.reversed = false;
 	}
 	~AudioRig() {
@@ -352,7 +355,7 @@ struct AudioRig {
 
 	/// @brief The descriptor record's markers, as a save writes them.
 	[[nodiscard]] std::pair<uint64_t, uint64_t> recorded() const {
-		return {f.clip->docAudioClip_->start_pos, f.clip->docAudioClip_->end_pos};
+		return {f.clip->doc()->start_pos, f.clip->doc()->end_pos};
 	}
 	/// @brief The holder's markers, as playback reads them.
 	[[nodiscard]] std::pair<uint64_t, uint64_t> played() const {

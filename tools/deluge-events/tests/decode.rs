@@ -369,3 +369,63 @@ fn a_violation_is_followed_by_its_backtrace() {
         "0.500000 CONTRACT E380 voice 7 gone\n0.500000 BACKTRACE (unwound)\n  #0 0x20010004\n  #1 0x20020010\n"
     );
 }
+
+/// The simulator's stream: a heartbeat with no build id (a 1 GHz clock), then a record at a host address, then a
+/// frame naming it with a u32 argument.
+fn self_describing_stream() -> Vec<u8> {
+    let mut hb = vec![0u8, 0, 1, 0];
+    hb.extend_from_slice(&1_000_000_000u32.to_le_bytes());
+    hb.extend_from_slice(&0u64.to_le_bytes());
+    hb.extend_from_slice(&0u32.to_le_bytes());
+    let mut s = vec![hb.len() as u8];
+    s.extend_from_slice(&hb);
+    // Record 0x5555_0000 (LEB128), log, info, one u32, channel "audio", format "n={}".
+    let id = [0x80, 0x80, 0xd4, 0xaa, 0x05];
+    let mut record = vec![6, 0];
+    record.extend_from_slice(&id);
+    record.extend_from_slice(&[1, 2, 1, 3, 5]);
+    record.extend_from_slice(b"audio");
+    record.extend_from_slice(&4u16.to_le_bytes());
+    record.extend_from_slice(b"n={}");
+    s.push(record.len() as u8);
+    s.extend_from_slice(&record);
+    // The frame, 2000 ns later, argument 9.
+    let mut frame = id.to_vec();
+    frame.extend_from_slice(&[0xd0, 0x0f, 9, 0, 0, 0]);
+    s.push(frame.len() as u8);
+    s.extend_from_slice(&frame);
+    s
+}
+
+#[test]
+fn a_stream_that_carries_its_records_decodes_without_an_elf() {
+    let (out, err) = decoded_from(&Args::default(), &self_describing_stream()[..]);
+    assert_eq!(out, "0.000002 INFO  [audio] n=9\n", "stderr: {err}");
+    assert_eq!(err, "");
+}
+
+#[test]
+fn perfetto_writes_a_spans_slice_on_its_contexts_track() {
+    let mut s = self_describing_stream();
+    // Record 0x40, a span on "audio" named "block"; its begin then its end, in the audio context (2).
+    let mut record = vec![6, 0, 0x40, 3, 0, 0, 5];
+    record.extend_from_slice(b"audio");
+    record.extend_from_slice(&5u16.to_le_bytes());
+    record.extend_from_slice(b"block");
+    s.push(record.len() as u8);
+    s.extend_from_slice(&record);
+    s.extend_from_slice(&[3, 0x40, 10, 2, 3, 0x40, 10, 0x82]);
+    let dir = std::env::temp_dir().join(format!("deluge-events-perfetto-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("trace.pftrace");
+    let args = Args {
+        perfetto: Some(path.clone()),
+        ..Args::default()
+    };
+    let (out, _) = decoded_from(&args, &s[..]);
+    assert_eq!(out, "0.000002 INFO  [audio] n=9\n");
+    let trace = std::fs::read(&path).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let has = |needle: &[u8]| trace.windows(needle.len()).any(|w| w == needle);
+    assert!(has(b"audio") && has(b"block") && has(b"n=9"), "{trace:?}");
+}

@@ -3,7 +3,6 @@
 #include "ui/views/oled/clip_name.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/scroll_text.h"
@@ -11,6 +10,7 @@
 import std.compat;
 
 import deluge.ui.gfx.oled.font;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::views::oled {
 
@@ -64,13 +64,12 @@ void session_main(widgets::oled::OledFrame& f, const SessionMain& d, widgets::co
 }
 
 std::string launch_countdown_text(int32_t remaining) {
-	using widgets::oled::detail::int_text;
-	return remaining > 16 ? "Bars Remaining: " + int_text(((remaining - 1) >> 4) + 1)
-	                      : "Beats Remaining: " + int_text(((remaining - 1) >> 2) + 1);
+	return remaining > 16 ? "Bars Remaining: " + base::text::int_text(((remaining - 1) >> 4) + 1)
+	                      : "Beats Remaining: " + base::text::int_text(((remaining - 1) >> 2) + 1);
 }
 
 std::string loops_remaining_text(int32_t repeats) {
-	return "Loops remaining: " + widgets::oled::detail::int_text(repeats);
+	return "Loops remaining: " + base::text::int_text(repeats);
 }
 
 } // namespace deluge::ui::views::oled

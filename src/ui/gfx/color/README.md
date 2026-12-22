@@ -9,5 +9,5 @@ The module's interface is `src/ui/gfx/color.cppm`; this directory holds its part
 `src/ui/gfx/color.cpp` defines the hue wheels.
 
 Rules (enforced by `scripts/check_layers.py`, as the `ui-gfx-color` library in `scripts/layers.toml`):
-- May import only `deluge.base.bits`, include `base/small_tables.h` and the C/C++ standard library.
+- May import only `deluge.base.numeric.*` and the C/C++ standard library.
 - Includes nothing else of gfx: `grid` imports color, never the other way round.

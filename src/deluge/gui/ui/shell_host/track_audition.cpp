@@ -3,7 +3,6 @@
 ///        pad and its landings call the same functions, so each has one copy.
 
 #include "gui/ui/shell_host/track_audition.h"
-#include "base/divide.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
@@ -26,6 +25,7 @@
 
 import std.compat;
 import deluge.music.core;
+import deluge.base.numeric.divide;
 
 namespace deluge::gui::shell_host {
 
@@ -36,7 +36,7 @@ constexpr int32_t kAuditionOctaveBase = 60;
 
 /// @brief The note a melodic track auditions: the song key's root in the octave from middle C.
 int32_t audition_note() {
-	return static_cast<int32_t>(base::divide(currentSong->project.scale.key.root + 120, 12).remainder)
+	return static_cast<int32_t>(base::numeric::divide(currentSong->project.scale.key.root + 120, 12).remainder)
 	       + kAuditionOctaveBase;
 }
 

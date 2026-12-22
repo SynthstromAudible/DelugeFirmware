@@ -65,7 +65,6 @@
 #include "ui/scenes/menu/validate.h"
 
 #include "arp/params.h"
-#include "base/fixed_vector.h"
 #include "plugin/types/param.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/target.h"
@@ -80,15 +79,16 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::scenes::menu {
 
 namespace {
 
-using Issues = deluge::base::FixedVector<Issue, 64>;
+using Issues = deluge::base::containers::FixedVector<Issue, 64>;
 
 void add(Issues& out, Issue::Kind kind, const Node* node, uint16_t detail = 0) {
-	(void)out.push_back(Issue{kind, node, detail});
+	(void)out.try_push_back(Issue{.kind = kind, .node = node, .detail = detail});
 }
 
 /// @brief The reachable set, in `assign_node_ids`' own pre-order.
@@ -261,11 +261,11 @@ bool flag_half_precision(const Node& n) {
 
 } // namespace
 
-deluge::base::FixedVector<Issue, 64> validate_tree(std::span<const Node* const> roots,
-                                                   std::span<const MenuContext> contexts,
-                                                   std::span<const Node* const> expected_range_specific,
-                                                   std::span<const Node* const> expected_half_precision,
-                                                   ValidateOptions options) {
+// The rules run one after another over the one collection of reachable nodes, each a short section: the length is
+// the rule list's. NOLINTNEXTLINE(readability-function-cognitive-complexity)
+Issues validate_tree(std::span<const Node* const> roots, std::span<const MenuContext> contexts,
+                     std::span<const Node* const> expected_range_specific,
+                     std::span<const Node* const> expected_half_precision, ValidateOptions options) {
 	Issues out;
 
 	// Ids first, so everything downstream (and the `Unreachable` rule below) has them.

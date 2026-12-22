@@ -87,7 +87,6 @@ against drift, not a proof.
 | `kSamplePositionLineGap`, `sample_position` | `sample_position.h` |
 | `Rainfall`, `draw_block`, `draw_rainfall` | `rainfall.h` |
 | `Starfield`, `draw_starfield` | `starfield.h` |
-| `detail::int_to_string` (internal number formatting) | `detail/int_to_string.h` |
 
 ### Grid (`grid/`)
 

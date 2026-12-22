@@ -6,6 +6,7 @@
 
 import std.compat;
 
+class AudioClip;
 class Clip;
 class InstrumentClip;
 class NoteRow;
@@ -20,5 +21,9 @@ void note_placed(Song& song, ::InstrumentClip& clip, ::NoteRow& row, int32_t pos
 /// @brief @p clip's length changed from @p old_length: its output follows, and while it plays it resyncs (when
 ///        @p may_resync and the song allows it) or expects an event, then resumes.
 void clip_length_changed(Song& song, ::Clip& clip, uint32_t old_length, bool may_resync);
+/// @brief @p clip follows the record a restore left: its engine cache derived again, and a sample the record names that
+///        the clip does not hold bound from memory (the undo has read it in first, so this reads nothing from the
+///        card) and resumed while the clip plays.
+void sample_restored(Song& song, ::AudioClip& clip);
 
 } // namespace deluge::edits::runtime

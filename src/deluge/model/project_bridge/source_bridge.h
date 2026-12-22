@@ -26,6 +26,8 @@ import std.compat;
 class Sound;
 class SourceResources;
 
+class Sample;
+
 namespace deluge::bridge {
 
 /// @brief Source @p source's ranges as the record holds them: what the runtime plays.
@@ -34,18 +36,23 @@ namespace deluge::bridge {
 /// @return The source's ranges.
 [[nodiscard]] std::vector<synth::SourceRange> rangesOf(const ::SourceResources& source);
 
+/// @brief The take a recorder holds at @p path, or else the sample in memory there, or null: a lookup that never reads
+///        the card. A recorder's own take wins over any other sample a file of that path left in memory.
+[[nodiscard]] ::Sample* residentSample(std::string_view path);
+
 /// @brief Make source @p s of @p sound play @p ranges, changing ranges in place: top notes, a sample range's zone,
 /// loop points, transpose and cents (kept by sample ranges whatever the source's type). When they equal the source's
 /// own, only the record is reseeded: a gesture that loaded files or reshaped the list itself records its result this
 /// way. Kills no voices: a zone moves under a sounding note, as the marker editor moves it. A source with no range
-/// takes one range with no file: its first, which an editor of its zone makes.
+/// takes one range with no file: its first, which an editor of its zone makes. A sample range given another file in
+/// memory (residentSample) plays it, with the zone given (clamped to the file), its voices killed first.
 ///
 /// @param sound  The sound.
 /// @param s      The source index.
 /// @param ranges The ranges to play.
-/// @return Error::UNSPECIFIED when the list has another length or another file in any range (assigning a file is its
-/// gesture's own load), or a top note it moves does not rise between its neighbours; Error::INSUFFICIENT_RAM when a
-/// first range could not be made.
+/// @return Error::UNSPECIFIED when the list has another length, another file in a range that is not a sample range or
+/// whose file is not in memory (a file read from the card is its gesture's own load), or a top note it moves does not
+/// rise between its neighbours; Error::INSUFFICIENT_RAM when a first range could not be made.
 Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRange>& ranges);
 
 /// @brief Give @p sound's DX7 the patch @p patch: its 156 voice bytes, its engine mode and its random detune. Its

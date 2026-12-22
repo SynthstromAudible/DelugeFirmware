@@ -115,3 +115,106 @@ fn json_names_the_event_after_its_level() {
         r#"{"channel":"storage","level":"info","event":"BENCH-DONE","text":"BENCH-DONE cases=7","fields":{"cases":7}}"#
     );
 }
+
+mod profile_kinds {
+    use deluge_base_events::{KIND_COUNTER, KIND_SPAN, KIND_STAT, Site, render};
+
+    const U32: u8 = 3;
+    const U64: u8 = 4;
+    const STR: u8 = 12;
+
+    fn site<'a>(kind: u8, format: &'a str, arg_types: &'a [u8]) -> Site<'a> {
+        Site {
+            kind,
+            level: 0,
+            channel: "audio",
+            format,
+            arg_types,
+        }
+    }
+
+    fn stat_payload(count: u32, min: u32, max: u32, sum: u64) -> Vec<u8> {
+        let mut p = Vec::new();
+        for v in [count, min, max] {
+            p.extend_from_slice(&v.to_le_bytes());
+        }
+        p.extend_from_slice(&sum.to_le_bytes());
+        p
+    }
+
+    #[test]
+    fn a_span_begin_names_its_slice_from_its_arguments_and_ends_with_the_context() {
+        let s = site(KIND_SPAN, "output {name}", &[STR]);
+        let payload = [4, b'K', b'i', b'c', b'k', 2];
+        assert_eq!(
+            render::span_parts(&payload),
+            Some((&payload[..5], 2, false))
+        );
+        assert_eq!(render::render_text(&s, &payload), "output Kick");
+        assert_eq!(
+            deluge_base_events::field(&s, &payload, "name"),
+            Some(deluge_base_events::Value::Str("Kick".into()))
+        );
+    }
+
+    #[test]
+    fn a_span_end_is_its_context_byte_with_the_top_bit_set() {
+        let s = site(KIND_SPAN, "block", &[]);
+        assert_eq!(render::span_parts(&[0x82]), Some((&[][..], 2, true)));
+        assert_eq!(render::render_text(&s, &[0x82]), "");
+    }
+
+    #[test]
+    fn a_span_end_with_arguments_is_malformed() {
+        assert_eq!(render::span_parts(&[1, 0x82]), None);
+        assert_eq!(render::span_parts(&[]), None);
+    }
+
+    #[test]
+    fn a_span_renders_its_context_and_end_in_json() {
+        let s = site(KIND_SPAN, "block", &[]);
+        let begin = render::render_json(&s, &[2]);
+        assert!(
+            begin.contains(r#""context":2"#) && begin.contains(r#""end":false"#),
+            "{begin}"
+        );
+        assert!(begin.contains(r#""text":"block""#), "{begin}");
+        let end = render::render_json(&s, &[0x82]);
+        assert!(end.contains(r#""end":true"#), "{end}");
+    }
+
+    #[test]
+    fn a_counter_renders_its_name_and_value() {
+        let s = site(KIND_COUNTER, "refill queue", &[U32]);
+        assert_eq!(
+            render::render_text(&s, &7u32.to_le_bytes()),
+            "refill queue 7"
+        );
+        let json = render::render_json(&s, &7u32.to_le_bytes());
+        assert!(json.contains(r#""fields":{"value":7}"#), "{json}");
+    }
+
+    #[test]
+    fn a_stat_renders_count_min_max_and_mean() {
+        let s = site(KIND_STAT, "voice render", &[U32, U32, U32, U64]);
+        let p = stat_payload(4, 10, 40, 100);
+        assert_eq!(
+            render::render_text(&s, &p),
+            "voice render count=4 min=10 max=40 mean=25"
+        );
+        let json = render::render_json(&s, &p);
+        assert!(
+            json.contains(r#""fields":{"count":4,"min":10,"max":40,"sum":100}"#),
+            "{json}"
+        );
+    }
+
+    #[test]
+    fn a_stat_with_no_samples_has_a_zero_mean() {
+        let s = site(KIND_STAT, "voice render", &[U32, U32, U32, U64]);
+        assert_eq!(
+            render::render_text(&s, &stat_payload(0, 0, 0, 0)),
+            "voice render count=0 min=0 max=0 mean=0"
+        );
+    }
+}

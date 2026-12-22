@@ -75,6 +75,7 @@
 #include "processing/engines/cull_participants.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/engines/input_monitor.h"
+#include "processing/engines/render_stats.h"
 #include "processing/engines/voice_budget.h"
 #include "processing/metronome/metronome.h"
 #include "processing/players/param_reads.h"
@@ -111,6 +112,7 @@
 
 import std.compat;
 import deluge.base.contract;
+import deluge.base.profile;
 import deluge.base.concurrency.retire_list;
 import deluge.base.concurrency.snapshot_domain;
 import deluge.base.concurrency.spsc_ring;
@@ -584,9 +586,6 @@ bool micPluggedIn;
 bool lineInPluggedIn;
 InputMonitoringMode inputMonitoringMode = InputMonitoringMode::SMART;
 
-// For debugging
-double lastRoutineTime;
-
 alignas(CACHE_LINE_SIZE) std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> renderingMemory;
 alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::Q<31>, 2 * SSI_TX_BUFFER_NUM_SAMPLES> reverbMemory;
 // The reverb's own output, before it is mixed into renderingMemory, so the engine can tell when its tail has died away
@@ -669,24 +668,11 @@ void songSwapAboutToHappen() {
 	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipArming);
 	// Before the deletion, so the render's reverb update never walks the outputs while they go.
 	currentSong->soundsDeletedForSwap.store(true, std::memory_order_release);
-	logAction("a1");
 	currentSong->deleteSoundsWhichWontSound();
-	logAction("a2");
 	playbackHandler.stopAnyRecording();
 }
 
 enum CullType { HARD, FORCE, SOFT_ALWAYS, SOFT };
-
-#define AUDIO_LOG_SIZE 64
-#if DO_AUDIO_LOG
-
-double audioLogTimes[AUDIO_LOG_SIZE];
-char audioLogStrings[AUDIO_LOG_SIZE][64];
-const char* audioLogFiles[AUDIO_LOG_SIZE];
-int audioLogLines[AUDIO_LOG_SIZE];
-
-int32_t numAudioLogItems = 0;
-#endif
 
 namespace {
 /// The sound whose voice the cull takes: the first with the strictly highest cullRating(), or null when no sound has
@@ -787,7 +773,6 @@ void unregisterBudgetParticipant(const clap_plugin_t* plugin) {
 /// Force a voice to stop within this render window. Will click slightly, especially if multiple are stopped in the
 /// same render. Will stop an audio clip if there are no voices to kill
 void killOneVoice(size_t num_samples) {
-	logAction("kill");
 	if (!cullOne(false, deluge::plugin::CullKind::Immediate)) {
 		// no active voices found, try to cull an audio clip instead
 		if (currentSong) {
@@ -799,7 +784,6 @@ void killOneVoice(size_t num_samples) {
 
 /// Force a voice to release very quickly - will be almost instant but not click
 void terminateOneVoice(size_t numSamples) {
-	logAction("terminate");
 	// Voices already fading at the cull rate are passed over, so one already fast-releasing does not absorb every cull
 	// in the window.
 	cullOne(true, deluge::plugin::CullKind::FastRelease);
@@ -807,7 +791,6 @@ void terminateOneVoice(size_t numSamples) {
 
 /// Force a voice to release, or speed up its release if the oldest voice is already releasing
 void forceReleaseOneVoice(size_t num_samples) {
-	logAction("force release");
 	// Don't spend another soft cull on a voice that's already disappearing at the cull fade rate. FAST_RELEASE has a
 	// high priority rating, so without this filter repeated soft culls can chase the same fading voice while long
 	// musical-release tails keep stacking up. A voice fading more slowly than the cull rate stays eligible: its release
@@ -846,9 +829,7 @@ void admitVoice(uint32_t cost) {
 	// Over budget: the newest note sounds, and the voice the cull would pick goes instead, so a block is never
 	// planned past what it can render.
 	terminateOneVoice(0);
-#if defined(DELUGE_STREAM_BENCH)
-	deluge::bench::render_profile::g_totals.stolen_voices += 1;
-#endif
+	deluge::render_stats::stolen();
 	voiceBudget.commit(cost);
 }
 
@@ -872,7 +853,6 @@ void cullVoices(bool bypassed) {
 	}
 	if (bypassed) {
 		audio_log::debug("numSamples {}"_f, voiceBudget.last_samples());
-		logAction("skipped cull");
 		return;
 	}
 
@@ -890,15 +870,10 @@ void cullVoices(bool bypassed) {
 	for (int32_t i = 0; i < plan.force_release; i++) {
 		forceReleaseOneVoice(logged); // soft
 	}
-#if ALPHA_OR_BETA_VERSION
-	if (plan.kill + plan.terminate > 0) {
-		logAction("hard cull");
-	}
-#endif
 	const int32_t culled = plan.kill + plan.terminate + plan.force_release;
-#if defined(DELUGE_STREAM_BENCH)
-	deluge::bench::render_profile::g_totals.culled_voices += culled;
-#endif
+	if (culled != 0) {
+		deluge::render_stats::culled(culled);
+	}
 
 	// blink LED to alert the user
 	if (culled != 0 && FlashStorage::highCPUUsageIndicator) {
@@ -925,10 +900,7 @@ inline void setDireness() {
 		if (newDireness >= cpuDireness) {
 			cpuDireness = newDireness;
 			timeDirenessChanged = audioSampleTimer;
-#if defined(DELUGE_STREAM_BENCH)
-			deluge::bench::render_profile::g_totals.direness_max =
-			    std::max(deluge::bench::render_profile::g_totals.direness_max, cpuDireness);
-#endif
+			deluge::render_stats::direness(cpuDireness);
 		}
 	}
 	// otherwise lower it (with some hysteresis to avoid jittering
@@ -1001,6 +973,7 @@ constexpr int32_t kMasterVolumeWithoutSong = deluge::effects::kMasterVolume.raw(
 template <typename Between>
 void renderMaster(std::span<StereoSample> renderingBuffer, const deluge::effects::MasterChainInputs& master,
                   Between&& between) {
+	const auto profiled = deluge::profile::audio::span("master"_f);
 	bool post = false;
 	auto tracked = [&](bool sent) -> std::optional<deluge::effects::MasterPostInputs> {
 		if (sent) {
@@ -1042,7 +1015,6 @@ WindowSinks stemExportSinks();
 void stepWindow(size_t& numSamples, const WindowSinks& sinks);
 
 } // namespace
-void dumpAudioLog();
 
 static uint32_t outputStage(DelugeStereoSample* out, uint32_t produced, uint32_t frames);
 
@@ -1086,6 +1058,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 	// The caller is the render tier for the block: onRenderTier() reads it, and the host counts the render's heap
 	// allocations by it (it must make none).
 	deluge::memory::RenderBlock renderBlock;
+	const auto profiled = deluge::profile::audio::span("block"_f);
 	const uint32_t blockStart = deluge_cycle_count();
 	static double last_call_time = getSystemTime();
 	double current_time = getSystemTime();
@@ -1184,10 +1157,6 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 		// monitoring. Latches true and stays true, so audioSampleTimer wrapping around can't mute monitoring again.
 		inputMonitor.advance_time(audioSampleTimer);
 	}
-
-#if DO_AUDIO_LOG
-	dumpAudioLog();
-#endif
 
 	if (!offline) {
 		voiceBudget.end_block(deluge_cycle_count() - blockStart + platformCycles);
@@ -1400,13 +1369,14 @@ WindowSinks stemExportSinks() {
 void stepWindow(size_t& numSamples, const WindowSinks& sinks) {
 	if (currentSong != nullptr) {
 		deluge::modulation::applyRecordEvents(*currentSong);
-#if defined(DELUGE_STREAM_BENCH)
-		const uint32_t playersStart = deluge::bench::render_profile::cycles();
-#endif
-		deluge::players::playBlock(*currentSong);
-#if defined(DELUGE_STREAM_BENCH)
-		deluge::bench::render_profile::g_totals.players += deluge::bench::render_profile::cycles() - playersStart;
-#endif
+		const uint32_t playersStart = deluge::render_stats::cycles();
+		{
+			const auto profiled = deluge::profile::audio::span("players"_f);
+			deluge::players::playBlock(*currentSong);
+		}
+		if constexpr (deluge::render_stats::kCompiled) {
+			deluge::render_stats::players(deluge::render_stats::cycles() - playersStart);
+		}
 	}
 	if (sinks.immediate_output_stamps) {
 		useImmediateOutputStamps();
@@ -1571,7 +1541,6 @@ void renderReverb(size_t numSamples) {
 	if (deluge::dsp::fixed::mix_in_peak(reverbOutput, renderingBuffer) > kReverbAudibleLevel) {
 		timeReverbLastAudible = audioSampleTimer;
 	}
-	logAction("Reverb complete");
 }
 void renderSamplePreview(size_t numSamples) { // Previewing sample
 	std::span renderingBuffer{renderingMemory.data(), numSamples};
@@ -1684,7 +1653,6 @@ bool routine_task() {
 		return false;
 	}
 	if (audioTicksHeld()) {
-		logAction("AudioDriver::routine locked");
 		return false;
 	}
 	return routine() > 0;
@@ -1737,10 +1705,7 @@ void setRoutineInjection(void (*hook)()) {
 
 uint32_t routine() {
 
-	logAction("AudioDriver::routine");
-
 	if (inRoutine.load(std::memory_order_relaxed) || audioTicksHeld()) {
-		logAction("AudioDriver::routine locked");
 		return 0; // Prevents this from being called again from inside any e.g. memory allocation routines that get
 		          // called from within this!
 	}
@@ -2024,38 +1989,6 @@ static uint32_t outputStage(DelugeStereoSample* out, uint32_t produced, uint32_t
 	}
 
 	return numSamplesOutputted;
-}
-
-void logAudioAction(char const* string, const char* file, int line) {
-#if DO_AUDIO_LOG
-	if (numAudioLogItems >= AUDIO_LOG_SIZE)
-		return;
-	audioLogTimes[numAudioLogItems] = getSystemTime();
-	strcpy(audioLogStrings[numAudioLogItems], string);
-	audioLogFiles[numAudioLogItems] = file;
-	audioLogLines[numAudioLogItems] = line;
-	numAudioLogItems++;
-#endif
-}
-
-void dumpAudioLog() {
-#if DO_AUDIO_LOG
-	double currentTime = getSystemTime();
-	uint32_t timePassedUSA = (uint32_t)((currentTime - lastRoutineTime) * 1e6);
-	if (timePassedUSA > (2500)) {
-
-		audio_log::debug("Audio log dump"_f);
-		for (int32_t i = 0; i < numAudioLogItems; i++) {
-			uint32_t timePassedUS = (uint32_t)((audioLogTimes[i] - lastRoutineTime) * 1e6);
-			audio_log::debug("\t {} us: {} ({}:{})"_f, timePassedUS, deluge::site::capped<48>(audioLogStrings[i]),
-			                 deluge::site::capped<48>(getFileNameFromEndOfPath(audioLogFiles[i])), audioLogLines[i]);
-		}
-
-		audio_log::debug("{}: end"_f, timePassedUSA);
-	}
-	lastRoutineTime = getSystemTime();
-	numAudioLogItems = 0;
-#endif
 }
 
 void updateReverbParams() {

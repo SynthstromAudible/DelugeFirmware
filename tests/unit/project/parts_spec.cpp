@@ -25,6 +25,7 @@ using deluge::project::model_map;
 using deluge::project::Part;
 using deluge::project::PartArray;
 using deluge::project::parts_cover;
+using deluge::project::put_back3;
 using deluge::project::restore3;
 using deluge::project::test::counts;
 
@@ -195,6 +196,14 @@ describe parts_spec_body("a record of shared parts", ${
 		expect(copy.identity->name).to_equal(std::string{});
 	});
 
+	it("a drum record counts the heap its instrument holds", _ {
+		deluge::project::DocDrum drum;
+		drum.instrument.write().emplace();
+		const std::size_t bare = drum.heap_bytes();
+		drum.instrument.write()->plugin = std::string(96, 'x');
+		expect(drum.heap_bytes()).to_equal(bare + drum.instrument->plugin.capacity());
+	});
+
 	it("restores a drum part by part", _ {
 		deluge::project::DocDrum before;
 		before.identity.write().name = "A";
@@ -335,6 +344,41 @@ describe parts_spec_body("a record of shared parts", ${
 			sum += v;
 		}
 		expect(sum).to_equal(4);
+	});
+	it("put_back3 puts back every part nothing changed since", _ {
+		const R before = made("a", 1);
+		R after = before;
+		after.name.write().text = "b";
+		after.level.write().value = 2;
+		const R back = put_back3(before, after, after);
+		expect(std::pair{back.name->text, back.level->value}).to_equal(std::pair{std::string{"a"}, 1});
+	});
+
+	it("put_back3 keeps a part changed since and puts back the rest", _ {
+		const R before = made("a", 1);
+		R after = before;
+		after.name.write().text = "b";
+		after.level.write().value = 2;
+		R current = after;
+		current.name.write().text = "c";
+		const R back = put_back3(before, after, current);
+		expect(std::pair{back.name->text, back.level->value}).to_equal(std::pair{std::string{"c"}, 1});
+	});
+
+	it("put_back3 keeps a whole-value record changed since", _ {
+		expect(put_back3(Level{.value = 1}, Level{.value = 2}, Level{.value = 3}).value).to_equal(3);
+		expect(put_back3(Level{.value = 1}, Level{.value = 2}, Level{.value = 2}).value).to_equal(1);
+	});
+
+	it("put_back3 puts back a keyed entry added by the step, unless it changed since", _ {
+		const R before = made("a", 1);
+		R after = before;
+		after.items.insert(Item{.id = 3, .pos = 30});
+		after.items.insert(Item{.id = 4, .pos = 40});
+		R current = after;
+		current.items.write(4)->length = 5;
+		const R back = put_back3(before, after, current);
+		expect(std::pair{back.items.find(3U) == nullptr, back.items.find(4U) != nullptr}).to_equal(std::pair{true, true});
 	});
 });
 // clang-format on

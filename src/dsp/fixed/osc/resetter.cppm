@@ -15,13 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include "base/int_limits.h"
-
 export module deluge.dsp.fixed.osc:resetter;
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 export namespace deluge::dsp::fixed {
 
@@ -50,7 +47,7 @@ export namespace deluge::dsp::fixed {
 	// can produce one: it only rejects results at or above 2^32)
 	const uint32_t rounded_up = (resetter_increment >> 16) + ((resetter_increment & 65535) != 0 ? 1 : 0);
 	if (rounded_up == 1) {
-		return base::kMaxOf<int32_t>;
+		return base::numeric::kMaxOf<int32_t>;
 	}
 	// In double, 2^31 / rounded_up is exact when it is a whole number and otherwise at least 2^-16 from one, far more
 	// than its rounding, so truncating it gives the integer quotient; and the A9 divides doubles in hardware but not

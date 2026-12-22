@@ -1,4 +1,4 @@
-# Raw fixed-point arithmetic per file (scripts/check_fixed_point_raw.py), outside base/fixed_point.cppm and
+# Raw fixed-point arithmetic per file (scripts/check_fixed_point_raw.py), outside base/numeric/fixed_point.cppm and
 # bench/raw_ops.h. `raw`: raw_ops.h helper calls, DSP-instruction inline asm, NEON arithmetic intrinsics and Argon's
 # fixed-point methods. `view`: buffer_view.cppm's typed_view()/raw_view() calls, written only where there are any.
 # `boundary`: from_raw()/.raw()/reinterpret_bits<> crossings, each with its reason at the crossing.

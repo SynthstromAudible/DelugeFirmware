@@ -173,7 +173,7 @@ timing, ARM code generation and the PIC.
   not offered.
 - **The division rule's reach.** The legacy code R2c-2 did not rewrite still divides by runtime divisors: the
   renderer's collapse arithmetic, `pad_leds`' `divide_round_negative`, the timeline's `divide_round_negative` and the
-  audio clip scene's bar formatting. Each moves onto `base/divide.h` when its code is rewritten.
+  audio clip scene's bar formatting. Each moves onto `deluge.base.numeric.divide` when its code is rewritten.
 
 Stage placement is **(proposed)**. Exit for R2: the scene specs run against fake ports, and no file in
 `src/ui/scenes` outside `bind/` includes `model/`, `modulation/`, `io/`, `processing/`, `storage/` or `playback/`.

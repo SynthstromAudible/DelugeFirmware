@@ -25,7 +25,6 @@
 #include "project/param_address.h"
 #include "ui/controls/board.h"
 
-#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
@@ -52,6 +51,7 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.int_limits;
 
 using deluge::storage::load::songLoader;
 using deluge::ui::gfx::Color;
@@ -144,7 +144,7 @@ ModKnobs* knobs_now() {
 } // namespace
 
 void turn(int32_t knob, int32_t offset) {
-	if (knob < 0 || knob > base::kMaxOf<uint8_t>) {
+	if (knob < 0 || knob > base::numeric::kMaxOf<uint8_t>) {
 		return;
 	}
 	const std::optional<deluge::ui::controls::Logical> slot = deluge::ui::controls::map_input(

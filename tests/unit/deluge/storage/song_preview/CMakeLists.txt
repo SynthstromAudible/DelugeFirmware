@@ -22,7 +22,9 @@ deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
     etl::etl
     deluge_serialization
     deluge_base
-    deluge_base_modules
+    deluge_base_numeric
+    deluge_base_containers
+    deluge_base_concurrency
     deluge_ui_gfx_grid
     deluge_ui_gfx_oled
     deluge_music

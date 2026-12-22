@@ -23,7 +23,6 @@
 
 #include "bench/cases.h"
 
-#include "base/int_limits.h"
 #include "board_config.h" // PLACE_SDRAM_BSS, the codec ring's size
 #include "definitions_cxx.hpp"
 #include "model/sample/sample.h"
@@ -38,6 +37,7 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.sample_read;
+import deluge.base.numeric.int_limits;
 
 using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 
@@ -129,7 +129,7 @@ constexpr uint32_t hash32(uint32_t x) {
 /// The harness's percussive test signal on one channel at frame @p n (src/platform/device/src/audio/host.rs).
 constexpr int32_t percussive_channel(uint32_t n, const std::array<uint32_t, 5>& periods, uint32_t seed) {
 	const uint32_t period = periods[(n / 4096) % 5];
-	const int32_t saw = static_cast<int32_t>(((n % 4096) % period) * (base::kMaxOf<uint32_t> / period)) >> 1;
+	const int32_t saw = static_cast<int32_t>(((n % 4096) % period) * (base::numeric::kMaxOf<uint32_t> / period)) >> 1;
 	const uint32_t window = n / 6000;
 	const uint32_t start = window * 6000 + hash32(window ^ seed) % 3000;
 	int32_t burst = 0;

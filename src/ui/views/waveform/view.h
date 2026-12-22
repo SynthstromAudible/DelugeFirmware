@@ -3,10 +3,10 @@
 /// @file
 /// @brief Scroll and zoom over a waveform that no timeline drives: a sample's markers, its slicer and its preview.
 
-#include "base/divide.h"
 #include "ui/views/waveform/peaks.h"
 
 import std.compat;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::views::waveform {
 
@@ -163,7 +163,8 @@ constexpr std::optional<WaveformView> WaveformView::zoomed(int32_t offset, std::
 	const int64_t unaligned = pin_frame - new_zoom * pin_point;
 	// A right-edge pin keeps its column's right edge on a column boundary, so its scroll rounds up.
 	const int64_t scroll =
-	    (pin_right ? base::ceil_div(unaligned, new_zoom) : base::floor_div(unaligned, new_zoom)) * new_zoom;
+	    (pin_right ? base::numeric::ceil_div(unaligned, new_zoom) : base::numeric::floor_div(unaligned, new_zoom))
+	    * new_zoom;
 	return WaveformView{length_, scroll, new_zoom}.clamped(extra_right);
 }
 
@@ -196,7 +197,8 @@ constexpr WaveformView WaveformView::clamped(bool extra_right) const {
 	if (extra_right) {
 		return *this;
 	}
-	const int64_t columns = base::ceil_div(static_cast<int64_t>(length_), zoom_); // the waveform's columns at this zoom
+	const int64_t columns =
+	    base::numeric::ceil_div(static_cast<int64_t>(length_), zoom_); // the waveform's columns at this zoom
 	const int64_t limit = std::max<int64_t>(0, (columns - kColumns) * zoom_);
 	return {length_, std::min(scroll_, limit), zoom_};
 }

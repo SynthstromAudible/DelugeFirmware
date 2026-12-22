@@ -47,7 +47,8 @@ BRANCH = re.compile(
     r"^\s*[0-9a-f]+:\s+(?:bl|blx|b|b\.w|b(?:eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le)(?:\.w)?)"
     r"\s+0x[0-9a-f]+ <([^>]+)>"
 )
-WORD = re.compile(r"^\s*[0-9a-f]+:\s+\.word\s+0x([0-9a-f]+)")
+# A literal pool word, its raw bytes printed before it (objdump shows them for data even with --no-show-raw-insn).
+WORD = re.compile(r"^\s*[0-9a-f]+:\s+(?:[0-9a-f]{2} )*\s*\.word\s+0x([0-9a-f]+)")
 MOVW = re.compile(r"^\s*[0-9a-f]+:\s+movw\s+(\w+), #0x([0-9a-f]+)")
 MOVT = re.compile(r"^\s*[0-9a-f]+:\s+movt\s+(\w+), #0x([0-9a-f]+)")
 DISAMBIGUATOR = re.compile(r"\[[0-9a-f]+\]")

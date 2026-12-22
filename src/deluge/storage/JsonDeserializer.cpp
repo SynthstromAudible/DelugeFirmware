@@ -20,7 +20,6 @@
 // itself -- which is what lets a host test link the parser without linking the instrument model
 // behind it.
 #include "definitions_cxx.hpp"
-#include "processing/engines/audio_engine.h"
 #include "serialization/release_version.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
@@ -544,8 +543,6 @@ void JsonDeserializer::exitTag(char const* exitTagName, bool closeObject) {
 }
 
 Error JsonDeserializer::openJsonFile(char const* firstTagName, char const* altTagName, bool ignoreIncorrectFirmware) {
-
-	AudioEngine::logAction("openJsonFile");
 
 	reset();
 

@@ -181,7 +181,8 @@ function(deluge_specs_driver name)
   # The base and DSP modules (deluge_dsp_vector brings deluge_dsp_core): the spec printers and the fixed-point and
   # sample types every layer's headers name import them, the DSP specs import the drivers, and the DSP specs and the app
   # headers the specs compile (the voice, the engines, the effects) import the fixed backend's modules.
-  target_link_libraries(${name} PRIVATE deluge_spec_main c++spec deluge_base_modules deluge_dsp_vector deluge_dsp_drivers
+  target_link_libraries(${name} PRIVATE deluge_spec_main c++spec deluge_base_numeric deluge_base_containers
+                                        deluge_base_concurrency deluge_base_text deluge_dsp_vector deluge_dsp_drivers
                                         deluge_dsp_fixed ${arg_LIBRARIES})
   # deluge_base_log: the area channel headers the code under test includes import it. Only trees with the event
   # renderer its host sink calls link it (the ARM tree's specs compile no code that logs).

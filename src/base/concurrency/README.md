@@ -14,5 +14,6 @@ and free of any thread library, so they build for the device and the host alike.
 - `spsc_ring.cppm` — `SpscRing<E, N>`: a bounded queue from one producer to one consumer (mechanism 2, the event
   lane).
 
-Built into `deluge_base_modules` (`src/base/CMakeLists.txt`) until the base concerns get their own libraries; specs in
-`tests/unit/base/concurrency/`, races in `tests/component/stress/` (the `snapshot-primitive-tsan` gate).
+Built into `deluge_base_concurrency` (`src/base/CMakeLists.txt`; row `base-concurrency` in `scripts/layers.toml`:
+the contract and the standard library); specs in `tests/unit/base/concurrency/`, races in `tests/component/stress/`
+(the `snapshot-primitive-tsan` gate).

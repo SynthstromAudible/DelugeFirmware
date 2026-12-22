@@ -18,7 +18,6 @@
 #include "model/clip/instrument_clip.h"
 #include "arp/params.h"
 #include "arp/values.h"
-#include "base/divide.h"
 #include "base/function_ref.h"
 #include "base/notify/outcome.h"
 #include "board_layout.hpp"
@@ -131,6 +130,7 @@ import deluge.midi.protocol;
 import deluge.music.key_change;
 import deluge.ui.gfx.color;
 import deluge.base.contract;
+import deluge.base.numeric.divide;
 
 using namespace deluge::site::literals;
 
@@ -1710,7 +1710,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 			}
 			int32_t newDegree = *degree + change;
 			// A degree outside the scale's bounds wraps into the octave above or below.
-			const auto octaves = static_cast<int32_t>(deluge::base::floor_div(newDegree, numModeNotes));
+			const auto octaves = static_cast<int32_t>(deluge::base::numeric::floor_div(newDegree, numModeNotes));
 			const int32_t wrappedDegree = newDegree - (octaves * numModeNotes);
 			shiftForInterval[interval] = key.mode.at(wrappedDegree) + deluge::music::octave_steps(octaves) - interval;
 		}
@@ -2064,7 +2064,6 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 	// Can safely call audio routine again now
 	hold.reset();
 	AudioEngine::bypassCulling = true;
-	AudioEngine::logAction("bypassing culling in change instrument");
 
 	// If now a Kit, match NoteRows back up to Drums
 	if (newInstrument->type == OutputType::KIT) {
@@ -2454,7 +2453,6 @@ void InstrumentClip::unassignAllNoteRowsFromDrums(ModelStackWithTimelineCounter*
 			if (shouldRememberDrumNames) {
 				thisNoteRow->rememberDrumName();
 			}
-			AudioEngine::logAction("InstrumentClip::unassignAllNoteRowsFromDrums");
 
 			// If we're retaining links to Sounds, like if we're undo-ably "deleting" a Clip, just backup (and remove
 			// link to) the paramManager
@@ -4284,10 +4282,6 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
-
-			if (!(noteRowCount & 15)) {
-				AudioEngine::logAction("nlkr");
-			}
 
 			bool paramManagerCloned = false;
 

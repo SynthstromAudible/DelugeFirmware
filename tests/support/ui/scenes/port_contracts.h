@@ -4,7 +4,6 @@
 /// @brief Cases every implementation of a port must pass, the fake and the host's alike. Each takes the port under
 ///        test and returns whether it holds; a spec states the case and expects true.
 
-#include "base/divide.h"
 #include "instruments/classic/source_constants.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/setting.h"
@@ -28,7 +27,6 @@
 #include "ui/scenes/bind/ports/card_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
-#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
@@ -59,6 +57,7 @@
 #include <vector>
 
 import deluge.midi.device_id;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::bind::contract {
 
@@ -335,15 +334,6 @@ namespace deluge::ui::scenes::bind::contract {
 	       || f == ForegroundRecording::INTERNAL;
 }
 
-/// @brief Forgetting the undo history leaves the transport as it was.
-[[nodiscard]] inline bool forgetting_undo_keeps_the_transport(DeviceActions& actions, const Transport& t) {
-	const bool playing = t.playing();
-	const TransportRecording recording = t.recording();
-	const bool metronome = t.metronome_on();
-	actions.delete_all_logs();
-	return t.playing() == playing && t.recording() == recording && t.metronome_on() == metronome;
-}
-
 /// @name The device port's cases. A write case puts back every value it wrote: the host spec shares its process with
 ///       other specs.
 /// @{
@@ -494,7 +484,7 @@ namespace deluge::ui::scenes::bind::contract {
 	}
 	const auto length = static_cast<int64_t>(info->length_samples);
 	// Twice the whole-waveform zoom, so about half the columns lie past the end.
-	const int64_t zoom = std::max<int64_t>(1, base::ceil_div(length, views::waveform::kColumns) << 1);
+	const int64_t zoom = std::max<int64_t>(1, base::numeric::ceil_div(length, views::waveform::kColumns) << 1);
 	const views::waveform::PeakRead read = w.peaks(at, {.scroll = 0, .zoom = zoom});
 	for (int32_t c = 0; c < views::waveform::kColumns; c++) {
 		// Past the end exactly where the column starts at or past the length.
@@ -516,7 +506,7 @@ namespace deluge::ui::scenes::bind::contract {
 	const views::waveform::Window window{
 	    .scroll = 0,
 	    .zoom = std::max<int64_t>(
-	        1, base::ceil_div(static_cast<int64_t>(info->length_samples), views::waveform::kColumns))};
+	        1, base::numeric::ceil_div(static_cast<int64_t>(info->length_samples), views::waveform::kColumns))};
 	const views::waveform::PeakRead first = w.peaks(at, window);
 	const views::waveform::PeakRead second = w.peaks(at, window);
 	bool drawn = false;

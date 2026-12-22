@@ -28,6 +28,9 @@ import std.compat;
 class ParamCollection;
 class Sound;
 class ModelStack;
+namespace deluge::edits {
+class VersionVisit;
+}
 namespace deluge::bridge {
 struct LaneTarget;
 }
@@ -70,13 +73,30 @@ public:
 	void closeActionUnlessCreatedJustNow(ActionType actionType);
 	/// @brief Drops both lists, and lets go of an open preview with the redo history it set aside.
 	void deleteAllLogs();
+	/// @return A step made as open_step() makes one, linked into no history: a visit's held step (VersionVisit).
+	[[nodiscard]] Action* make_held_step(ActionType type);
+	/// @brief Links @p step, a held step, as the history's newest, closed: the redo history ends.
+	void link_step(Action* step);
+	/// @brief Unlinks the history's newest step, for a visit to hold; null with none.
+	[[nodiscard]] Action* detach_newest_step();
+	/// @brief Frees @p step, a step no history holds.
+	void free_held_step(Action* step) noexcept;
+	/// @brief Puts back what @p step, a held step, holds, as an undo does, but part by part: a part changed since
+	///        stands, and nothing is refused.
+	/// @return Whether a part changed since stood.
+	bool put_back_held(Action& step);
+	/// @brief [interaction] @p visit is open: a history wipe lets go of it.
+	void note_visit(deluge::edits::VersionVisit& visit) noexcept;
+	/// @brief [interaction] @p visit is closed; nothing when it is not noted.
+	void forget_visit(deluge::edits::VersionVisit& visit) noexcept;
 
 	/// @return The newest undo step's serial (Action::serial), or 0 with none: steps with a larger one opened after.
 	[[nodiscard]] uint32_t newest_serial() const noexcept;
 
 	/// @brief [interaction] A preview (edits::PreviewScope) numbered @p serial opens: the redo history is set aside
 	///        until it closes, and undo and redo are refused meanwhile. One already open is closed first, as committed.
-	void open_preview(uint32_t serial) noexcept;
+	///        Its steps are of @p type.
+	void open_preview(uint32_t serial, ActionType type) noexcept;
 	/// @brief [interaction] The open preview closes. The set-aside redo history comes back when the undo history
 	///        holds no step opened since the preview did (a cancel took its own back, a failed load dropped its own);
 	///        else it goes, as after any new step.
@@ -85,6 +105,8 @@ public:
 	[[nodiscard]] uint32_t preview_serial() const noexcept { return preview_serial_; }
 	/// @return Whether a preview is open.
 	[[nodiscard]] bool preview_open() const noexcept { return preview_serial_ != 0; }
+	/// @return The type of the open preview's steps.
+	[[nodiscard]] ActionType preview_type() const noexcept { return preview_type_; }
 	/// @return The newest step's serial when the open preview opened: its own steps have larger ones.
 	[[nodiscard]] uint32_t preview_anchor() const noexcept { return preview_anchor_; }
 	/// @brief [interaction] Drops the newest undo step if it holds no record: one opened for an edit that failed.
@@ -163,6 +185,8 @@ private:
 	/// @param keep_newest_open Leave the step it goes in front of open (the caller closes it or not); else close it.
 	/// @return The step, or null when there is no room for it.
 	Action* open_step(ActionType type, bool keep_newest_open);
+	/// @brief A new step, its view as the song stands now, in no list: null with no room.
+	Action* make_step(ActionType type);
 	/// @brief Unlinks and frees the undo step @p link points at.
 	void delete_step(Action** link);
 	void deleteLastAction();
@@ -170,16 +194,19 @@ private:
 	/// @brief Frees the redo-side steps of the list starting at @p list.
 	static void free_redo_steps(Action* list) noexcept;
 
-	std::size_t budget_bytes_{kUndoBudgetBytes}; ///< What enforce_budget() keeps to.
-	uint32_t last_serial_{0};                    ///< The serial open_step() gave its latest step.
-	uint32_t preview_serial_{0};                 ///< The open preview's serial, or 0.
-	uint32_t preview_anchor_{0};                 ///< newest_serial() when the open preview opened.
-	Action* redo_aside_{nullptr};                ///< The redo history the open preview set aside.
-	bool folding_{false};                        ///< Writes no gesture made are running (open_fold()).
-	uint32_t fold_anchor_{0};                    ///< newest_serial() when they began.
-	Action* fold_redo_aside_{nullptr};           ///< The redo history set aside while they run.
-	bool history_broken_{false};                 ///< A failed record broke the history: settle() drops it.
-	bool reverting_{false};                      ///< An undo or redo is running.
+	std::size_t budget_bytes_{kUndoBudgetBytes};        ///< What enforce_budget() keeps to.
+	uint32_t last_serial_{0};                           ///< The serial open_step() gave its latest step.
+	deluge::edits::VersionVisit* open_visits_{nullptr}; ///< The open visits, newest first.
+	uint32_t preview_serial_{0};                        ///< The open preview's serial, or 0.
+	uint32_t preview_anchor_{0};                        ///< newest_serial() when the open preview opened.
+	ActionType preview_type_{};                         ///< The open preview's steps' type.
+	Action* redo_aside_{nullptr};                       ///< The redo history the open preview set aside.
+	bool folding_{false};                               ///< Writes no gesture made are running (open_fold()).
+	uint32_t fold_anchor_{0};                           ///< newest_serial() when they began.
+	Action* fold_redo_aside_{nullptr};                  ///< The redo history set aside while they run.
+	bool history_broken_{false};                        ///< A failed record broke the history: settle() drops it.
+	bool reverting_{false};                             ///< An undo or redo is running.
+	bool putting_back_{false};                          ///< A visit's held step is being put back.
 };
 
 extern ActionLogger actionLogger;

@@ -23,9 +23,11 @@
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/take_visit.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/sample_visit.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
@@ -35,6 +37,8 @@
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/kit_row_edits.h"
+#include "model/edits/version_visit.h"
 #include "model/instrument/create_drum.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
@@ -58,6 +62,9 @@
 
 #include "base/error.h"
 #include "board_layout.hpp"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_params.h"
@@ -66,6 +73,16 @@ import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {
+
+/// Where a take's row and drum land: the take's visit, opened for them; none when it could not be opened (they then
+/// file no undo step).
+std::optional<edits::Landing> take_landing() {
+	(void)ui::open_take_visit();
+	if (edits::VersionVisit* take = ui::take_visit(); take != nullptr) {
+		return edits::Landing{take};
+	}
+	return std::nullopt;
+}
 
 namespace bind = deluge::ui::scenes::bind;
 
@@ -258,13 +275,23 @@ public:
 		if (ic == nullptr || (record && (counting_in() || !may_record()))) {
 			return false;
 		}
-		const std::optional<project::NoteRowAddress> row = shell_host::empty_kit_row(y);
+		// The browser's new row is the sample visit's first edit, in its step; a take's, the take visit's
+		const bool visit = !record && ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
+		const int32_t rows_before = std::ssize(ic->noteRows);
+		const std::optional<project::NoteRowAddress> row = shell_host::empty_kit_row(
+		    y, record ? take_landing() : std::optional<edits::Landing>{ui::sample_visit_step()});
 		if (!row.has_value()) {
+			if (visit) {
+				(void)ui::close_sample_visit(ui::SampleVisitEnd::Dropped);
+			}
+			if (record) {
+				ui::close_take_visit(ui::TakeVisitEnd::NotKept);
+			}
 			return std::unexpected(error_code(Error::INSUFFICIENT_RAM));
 		}
 		instrumentClipSetFileBrowserShouldNotPreview(quiet);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		return opened(shell_host::enter_drum_creator(*row, record));
+		return opened(shell_host::enter_drum_creator(*row, record, std::ssize(ic->noteRows) > rows_before));
 	}
 
 	std::expected<bool, bind::ErrorCode> open_on_audition(project::ClipAddress clip, bool record) override {
@@ -366,27 +393,51 @@ public:
 
 } // namespace
 
-Error enter_drum_creator(project::NoteRowAddress address, bool record) {
+Error enter_drum_creator(project::NoteRowAddress address, bool record, bool row_is_new) {
 	const std::optional<bridge::RowTarget> target = bridge::row_target(*currentSong, address);
 	::InstrumentClip* ic = target.has_value() ? current_kit_clip({.clip_id = target->clip->id()}) : nullptr;
 	if (ic == nullptr) {
+		if (record) {
+			ui::close_take_visit(ui::TakeVisitEnd::NotKept); // no take: the visit its row opened goes
+		}
 		return Error::NO_ERROR_BUT_GET_OUT;
 	}
-	if (const Error error = model::create_drum(*currentSong, *ic, *target->row, record); error != Error::NONE) {
-		return error;
+	// Back with no file undoes the visit when that leaves no trace: the row it made goes, or the row's drum comes back
+	const bool undo_on_back = row_is_new || target->row->drum != nullptr;
+	// The browser's drum is the sample visit's; a take's, the take visit's, which the recorder closes
+	if (!record) {
+		(void)ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
+	}
+	const Error made =
+	    model::create_drum(*currentSong, *ic, *target->row, record,
+		                   record ? take_landing() : std::optional<edits::Landing>{ui::sample_visit_step()});
+	if (made != Error::NONE) {
+		if (!record) {
+			(void)ui::close_sample_visit(ui::SampleVisitEnd::Dropped);
+		}
+		else {
+			ui::close_take_visit(ui::TakeVisitEnd::NotKept);
+		}
+		return made;
 	}
 	auto* drum = static_cast<::SoundDrum*>(target->row->drum);
 	select_drum(drum);
 	// The creator edits the new drum, not the kit's FX a grid gesture under AFFECT ENTIRE may have left it on
 	ui::clearMenuKitGlobalFx();
 	// The ported browser, or for a take the ported recorder, on the new drum (`gui/ui/shell_drum_creator.h`)
-	if (!(record ? ui::openShellDrumRecorder(ic) : ui::openShellDrumCreator(ic, drum))) {
+	if (!(record ? ui::openShellDrumRecorder(ic) : ui::openShellDrumCreator(ic, drum, undo_on_back))) {
+		if (!record) {
+			(void)ui::close_sample_visit(ui::SampleVisitEnd::Chosen); // the drum stays, an ordinary empty one
+		}
+		else {
+			ui::close_take_visit(ui::TakeVisitEnd::NotKept); // no take: its row and drum go
+		}
 		return Error::UNSPECIFIED;
 	}
 	return Error::NONE;
 }
 
-std::optional<project::NoteRowAddress> empty_kit_row(int32_t y) {
+std::optional<project::NoteRowAddress> empty_kit_row(int32_t y, const std::optional<deluge::edits::Landing>& step) {
 	::InstrumentClip* ic = getCurrentInstrumentClip();
 	if (ic == nullptr || ic->output == nullptr || ic->output->type != OutputType::KIT) {
 		return std::nullopt;
@@ -395,9 +446,27 @@ std::optional<project::NoteRowAddress> empty_kit_row(int32_t y) {
 	::NoteRow* row = ic->getNoteRowOnScreen(y, currentSong);
 	if (row == nullptr || row->drum != nullptr) {
 		row = nullptr;
-		bridge::with_clip_stack(*currentSong, *ic, [&](auto* clip_stack) {
-			row = ic->createNewNoteRowForKit(clip_stack, y < -ic->yScroll);
-		});
+		const bool lowest = y < -ic->yScroll;
+		if (step) {
+			// It plays the kit's first drum no row plays, as a row made outside a step does
+			const Drum* unplayed = static_cast<::Kit*>(ic->output)->getFirstUnassignedDrum(ic);
+			deluge::edits::AddNoteRow add{
+			    project::ClipId{ic->id()}, lowest ? 0 : std::numeric_limits<int32_t>::max(),
+			    unplayed != nullptr && unplayed->id() ? std::optional{project::KitRowId{*unplayed->id()}}
+				                                      : std::nullopt,
+			    std::nullopt, lowest ? std::optional{static_cast<int16_t>(ic->colourOffset() - 1)} : std::nullopt};
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			if (deluge::edits::apply(ctx, add, *step) == Error::NONE && add.id()) {
+				if (lowest) {
+					ic->yScroll++;
+				}
+				row = bridge::row_at(*currentSong, {.clip = project::ClipId{ic->id()}, .row = *add.id()});
+			}
+		}
+		else {
+			bridge::with_clip_stack(*currentSong, *ic,
+			                        [&](auto* clip_stack) { row = ic->createNewNoteRowForKit(clip_stack, lowest); });
+		}
 		reselect_shown_row(); // a new lowest row moves every row up
 	}
 	deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);

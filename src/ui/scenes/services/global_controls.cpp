@@ -31,7 +31,6 @@
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
-#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/transport.h"
@@ -103,7 +102,7 @@ constexpr deluge::ui::widgets::core::LedId led(ButtonId b) {
 /// @param r The result to append to.
 /// @param s The string to show.
 void popup(Result& r, String s) {
-	(void)r.actions.push_back(
+	(void)r.actions.try_push_back(
 	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = sid(s)});
 }
 
@@ -304,10 +303,7 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 		write_sync_scaling(writes, -1);
 	}
 
-	// Undo cannot reach past this. `setTimeBaseScaleLedState()` has no port: `leds()` recomputes it every tick.
-	if (bind::DeviceActions* const device = bind::port_of(ports_, &bind::Ports::device_actions); device != nullptr) {
-		device->delete_all_logs();
-	}
+	// The write is an undo step. `setTimeBaseScaleLedState()` has no port: `leds()` recomputes it every tick.
 }
 
 void GlobalControls::handle_settings_menu(Result& result) {
@@ -347,7 +343,7 @@ void GlobalControls::handle_settings_menu(Result& result) {
 	menu_scene().open(*roots[i], menu_ctx);
 	// `SoundEditor::setup` cancels whatever popup the display holds once it has found its item.
 	deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);
-	(void)result.actions.push_back(Action{.kind = Action::Kind::Push, .id = SceneId{.kind = SceneKind::FirstApp}});
+	(void)result.actions.try_push_back(Action{.kind = Action::Kind::Push, .id = SceneId{.kind = SceneKind::FirstApp}});
 }
 
 GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool on, const UiContext& ctx, Result& r) {

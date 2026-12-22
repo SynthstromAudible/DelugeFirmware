@@ -4,39 +4,11 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
-
-namespace {
-
-/// @brief `intToString(number, buffer, min_digits)` (`base/string_format.c`), locally.
-///
-/// `src/ui` may include neither `base/` nor `util/` (`ui-includes-outside`), and this is the
-/// only thing either was wanted for. Non-negative only -- every value on this screen is a sample
-/// position or a unit count.
-/// @param number     Value to write.
-/// @param buffer     At least 21 bytes: the most digits a `uint64_t` has, and the terminator.
-/// @param min_digits Pad with leading zeros to at least this many digits.
-/// @return The number of characters written, not counting the terminator.
-size_t int_to_chars(uint64_t number, char* buffer, int32_t min_digits) {
-	size_t digits = 1;
-	for (uint64_t probe = number; probe >= 10; probe /= 10) {
-		digits++;
-	}
-	if (digits < static_cast<size_t>(min_digits)) {
-		digits = static_cast<size_t>(min_digits);
-	}
-	buffer[digits] = 0;
-	for (size_t pos = digits; pos-- > 0;) {
-		buffer[pos] = static_cast<char>('0' + (number % 10));
-		number /= 10;
-	}
-	return digits;
-}
-
-} // namespace
 
 void sample_position(OledFrame& f, gfx::oled::Rect rect, uint64_t samples, uint32_t sample_rate) {
 	const int32_t sx = gfx::oled::kTextSpacingX;
@@ -63,15 +35,15 @@ void sample_position(OledFrame& f, gfx::oled::Rect rect, uint64_t samples, uint3
 			minutes = static_cast<uint32_t>(hundredmilliseconds / 6000000);
 			hundredmilliseconds -= static_cast<uint64_t>(minutes) * 6000000;
 
-			char buffer[21];
+			std::array<char, 21> buffer{};
 
 			if (minutes >= 60) {
 				hours = minutes / 60;
 				minutes -= hours * 60;
 
-				const size_t length = int_to_chars(hours, buffer, 1);
-				f.glyphs(std::string_view{buffer, length}, x, y, kFont);
-				x += static_cast<int32_t>(length) * sx;
+				const std::string_view hours_text = base::text::format_int(buffer, hours);
+				f.glyphs(hours_text, x, y, kFont);
+				x += static_cast<int32_t>(hours_text.size()) * sx;
 
 				// DIVERGENCE FROM LEGACY, deliberate: `SampleMarkerEditor::renderOLED` passes
 				// `smallTextSpacingX` as the *x coordinate* of this glyph, not `xPixel` -- so on
@@ -86,9 +58,9 @@ void sample_position(OledFrame& f, gfx::oled::Rect rect, uint64_t samples, uint3
 				x += sx * 2;
 			}
 
-			const size_t length = int_to_chars(minutes, buffer, 1);
-			f.glyphs(std::string_view{buffer, length}, x, y, kFont);
-			x += static_cast<int32_t>(length) * sx;
+			const std::string_view minutes_text = base::text::format_int(buffer, minutes);
+			f.glyphs(minutes_text, x, y, kFont);
+			x += static_cast<int32_t>(minutes_text.size()) * sx;
 
 			f.glyph('m', x, y, kFont, sx); // Same divergence as the 'h' above.
 			x += sx * 2;
@@ -109,18 +81,18 @@ void sample_position(OledFrame& f, gfx::oled::Rect rect, uint64_t samples, uint3
 				decimal_places = 2;
 			}
 
-			// `intToString` to at least `decimal_places + 1` digits, then push the last
-			// `decimal_places` of them one place right and drop a '.' into the gap
-			// (the `memmove` after `intToString` in main's `SampleMarkerEditor::renderOLED`).
-			char buffer[14];
-			const size_t length = int_to_chars(static_cast<uint32_t>(hundredmilliseconds), buffer, decimal_places + 1);
+			// At least `decimal_places + 1` digits, then the last `decimal_places` of them pushed one
+			// place right and a '.' dropped into the gap.
+			std::array<char, 14> buffer{};
+			const size_t length =
+			    base::text::format_int(buffer, static_cast<uint32_t>(hundredmilliseconds), decimal_places + 1).size();
 			const size_t point = length - static_cast<size_t>(decimal_places);
 			for (size_t i = length + 1; i > point; i--) {
 				buffer[i] = buffer[i - 1];
 			}
 			buffer[point] = '.';
 
-			f.glyphs(std::string_view{buffer, length + 1}, x, y, kFont);
+			f.glyphs(std::string_view{buffer.data(), length + 1}, x, y, kFont);
 			x += static_cast<int32_t>(length + 1) * sx;
 
 			if (hours != 0 || minutes != 0) {
@@ -140,10 +112,10 @@ void sample_position(OledFrame& f, gfx::oled::Rect rect, uint64_t samples, uint3
 	f.glyph('(', x, count_y, kFont, sx);
 	x += sx;
 
-	char buffer[21];
-	const size_t length = int_to_chars(samples, buffer, 1);
-	f.glyphs(std::string_view{buffer, length}, x, count_y, kFont);
-	x += sx * static_cast<int32_t>(length + 1);
+	std::array<char, 21> buffer{};
+	const std::string_view count = base::text::format_int(buffer, samples);
+	f.glyphs(count, x, count_y, kFont);
+	x += sx * static_cast<int32_t>(count.size() + 1);
 
 	f.glyphs(std::string_view{"smpl)"}, x, count_y, kFont);
 }

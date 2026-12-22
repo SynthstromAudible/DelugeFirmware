@@ -17,7 +17,6 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/grid/grid_cell.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 
 #include "project/device_settings.h"
 #include "project/track_kind.h"
@@ -45,12 +44,11 @@ import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::session {
 
 namespace {
-
-using widgets::oled::detail::int_text;
 
 gfx::Color rgb(bind::PadColour c) {
 	return gfx::Color{.r = c.r, .g = c.g, .b = c.b};
@@ -248,8 +246,8 @@ views::oled::SessionMain SessionScene::present_oled() const {
 				continue;
 			}
 			w.track_name = c.track_name;
-			w.info = c.clip_name.empty() ? "Section " + int_text(c.section + 1)
-			                             : int_text(c.section + 1) + ": " + c.clip_name;
+			w.info = c.clip_name.empty() ? "Section " + base::text::int_text(c.section + 1)
+			                             : base::text::int_text(c.section + 1) + ": " + c.clip_name;
 			return views::oled::ClipNameScreen{
 			    .type_text = project::track_kind_name(c.audio ? project::TrackKind::AUDIO : c.kind, c.kind_detail),
 			    .name = w.track_name,

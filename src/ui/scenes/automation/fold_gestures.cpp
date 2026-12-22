@@ -37,7 +37,7 @@ using shell::UiEvent;
 Result repainted() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -100,7 +100,7 @@ Result AutomationScene::toggle_fold() {
 	// `main`'s toggle ends with `blinkShortcuts`, which leaves the running shortcut blink on its phase.
 	refresh();
 	Result r = repainted();
-	(void)r.actions.push_back(shell::Action{
+	(void)r.actions.try_push_back(shell::Action{
 	    .kind = shell::Action::Kind::Popup,
 	    .surface = shell::SurfaceRole::Main,
 	    .popup_string =

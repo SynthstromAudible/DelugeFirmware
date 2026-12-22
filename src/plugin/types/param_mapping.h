@@ -18,7 +18,7 @@
 #pragma once
 
 import std.compat;
-import deluge.base.fixed_point;
+import deluge.base.numeric.fixed_point;
 
 namespace deluge::plugin {
 
@@ -97,7 +97,9 @@ template <int F>
 [[nodiscard]] constexpr int32_t times_steps(int32_t word, int32_t steps) {
 	// A param's stored word is a raw Q<F>, the steps a whole number, and the menu number a plain integer: the
 	// contract's types hold words, not fixed-point types.
-	return base::mul_r(base::Q<F>::from_raw(word), base::Q<32 - F>::from_raw(steps << (32 - F))).raw();
+	return base::numeric::mul_r(base::numeric::Q<F>::from_raw(word),
+	                            base::numeric::Q<32 - F>::from_raw(steps << (32 - F)))
+	    .raw();
 }
 } // namespace mapping_detail
 

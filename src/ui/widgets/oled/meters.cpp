@@ -1,6 +1,5 @@
 #include "ui/widgets/oled/meters.h"
 #include "ui/widgets/core/metrics.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
@@ -9,6 +8,7 @@ import std.compat;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.oled.icons;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::widgets::oled {
 
@@ -29,12 +29,6 @@ constexpr Rect inverted(int32_t x_min, int32_t width, int32_t start_y, int32_t e
 	return Rect{x_min, start_y, width, end_y - start_y + 1};
 }
 
-/// Ports legacy `deluge::string::appendInt` via the shared `int_to_string` helper in
-/// ui/widgets/oled/detail/int_to_string.h.
-std::string_view int_to_string(int32_t number, std::span<char> buf) {
-	return detail::int_to_string(number, 1, buf);
-}
-
 } // namespace
 
 void percent(OledFrame& f, Rect slot, int32_t value) {
@@ -43,7 +37,7 @@ void percent(OledFrame& f, Rect slot, int32_t value) {
 	const gfx::oled::FontId font = f.style.row_font;
 
 	std::array<char, 12> buf{}; // matches legacy's buffer size
-	const std::string_view value_string = int_to_string(value, std::span{buf});
+	const std::string_view value_string = base::text::format_int(std::span{buf}, value);
 
 	constexpr char percent_char = '%';
 	const int32_t value_width = gfx::oled::string_width_px(value_string, font);
@@ -405,7 +399,7 @@ void meter(OledFrame& f, Rect slot, Hint hint, float norm, int32_t raw, int32_t 
 		// the title face. Both shipped profiles' title_font is MetricBold9, matching legacy's
 		// hard-coded spacing/size.
 		std::array<char, 12> buf{};
-		const std::string_view value_string = int_to_string(raw, std::span{buf});
+		const std::string_view value_string = base::text::format_int(std::span{buf}, raw);
 		const gfx::oled::FontId font = f.style.title_font;
 		const Rect band{.x = slot.x,
 		                .y = slot.y + core::kHorizontalSlotYOffset,

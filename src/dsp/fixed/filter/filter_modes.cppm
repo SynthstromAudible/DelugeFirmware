@@ -15,13 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include "base/int_limits.h"
-
 export module deluge.dsp.fixed.filter:filter_modes;
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 import deluge.dsp.core;
 import deluge.dsp.fixed.curves;
 
@@ -106,7 +103,7 @@ struct CurvedFrequency {
 	// Raw: a double reciprocal. At cutoff 0 it is 2^31, one past q31's top, so it saturates to one at Q31 first, as the
 	// A9's VCVT would: the cast of 2^31 itself is undefined.
 	const auto divide_by_one_plus_tanned = Q<31>::from_raw(static_cast<int32_t>(
-	    std::min(kOneQ58 / static_cast<double>(one_plus_tanned.raw()), double{base::kMaxOf<int32_t>})));
+	    std::min(kOneQ58 / static_cast<double>(one_plus_tanned.raw()), double{base::numeric::kMaxOf<int32_t>})));
 	return {
 	    .tanned = tanned,
 	    .divide_by_one_plus_tanned = divide_by_one_plus_tanned,

@@ -4,16 +4,16 @@
 ///        notes that decide its columns, its squares as a press reads them, its own play position, and the clip's
 ///        rows drawn as a single row.
 
-#include "base/fixed_vector.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 
 import std.compat;
 
 import deluge.music.western;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::scenes::bind {
 
@@ -43,9 +43,9 @@ struct RowFact {
 	/// The out-of-scale pitches drawn washed out on this in-scale row (a melodic clip in scale mode); none for none.
 	std::optional<music::western::PitchRange> hidden;
 	/// The rows of those pitches the clip has, lowest pitch first: what the washed-out notes are read from.
-	base::FixedVector<project::NoteRowAddress, kMaxHiddenRows> hidden_rows;
+	base::containers::FixedVector<project::NoteRowAddress, kMaxHiddenRows> hidden_rows;
 	/// Each of `hidden_rows`' pitches, in the same order.
-	base::FixedVector<int16_t, kMaxHiddenRows> hidden_pitches;
+	base::containers::FixedVector<int16_t, kMaxHiddenRows> hidden_pitches;
 	bool operator==(const RowFact&) const = default;
 };
 
@@ -69,7 +69,7 @@ struct RowCell {
 inline constexpr size_t kMaxRowCells = kClipRowColumns + 2;
 
 /// @brief The cells that decide one row's columns.
-using RowCells = base::FixedVector<RowCell, kMaxRowCells>;
+using RowCells = base::containers::FixedVector<RowCell, kMaxRowCells>;
 
 /// @brief One square of a row, as a press on it reads it.
 struct SquareFact {
@@ -149,7 +149,7 @@ struct OffScreenRows {
 inline constexpr size_t kMaxNoteStarts = 32;
 
 /// @brief Notes' starts on one row, in ticks, in order.
-using NoteStarts = base::FixedVector<uint32_t, kMaxNoteStarts>;
+using NoteStarts = base::containers::FixedVector<uint32_t, kMaxNoteStarts>;
 
 /// @brief What an instrument clip's rows show, answered by the host; every read is by address and changes nothing.
 class ClipRowFacts {
@@ -192,8 +192,8 @@ public:
 	/// @brief The rows of melodic @p clip that the scale-mode change it just made moved onto or off the screen, from
 	///        their places at row scroll @p scroll_before (in the mode the clip has left) to their places now, lowest
 	///        pitch first: legacy's animated rows. None for a kit or no such clip.
-	[[nodiscard]] virtual base::FixedVector<RowMoveFact, kMaxRowMoves> scale_moves(project::ClipAddress clip,
-	                                                                               int32_t scroll_before) const {
+	[[nodiscard]] virtual base::containers::FixedVector<RowMoveFact, kMaxRowMoves>
+	scale_moves(project::ClipAddress clip, int32_t scroll_before) const {
 		(void)clip;
 		(void)scroll_before;
 		return {};

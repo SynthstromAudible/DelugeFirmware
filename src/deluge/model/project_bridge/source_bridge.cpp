@@ -22,10 +22,14 @@ import std.compat;
 #include "definitions_cxx.hpp"
 #include "instruments/classic/source_constants.h"
 #include "libdeluge/system.h"
+#include "model/sample/sample.h"
 #include "model/sample/sample_holder_for_voice.h"
+#include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "storage/audio/audio_file_manager.h"
+#include "storage/audio/audio_file_vector.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multisample_range.h"
 #include "synth/sources/source_state.h"
@@ -37,6 +41,13 @@ std::vector<synth::SourceRange> rangesOf(const ::SourceResources& source) {
 }
 
 namespace {
+
+/// Whether paths @p a and @p b name one file: the card's names ignore case.
+bool equal_paths(std::string_view a, std::string_view b) {
+	return std::ranges::equal(a, b, [](char x, char y) {
+		return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
+	});
+}
 
 /// Where @p longer holds one range @p shorter does not, the others in order with their files and zones; nullopt when
 /// there is no such range. With @p fileless, only a range holding no file counts (a new range has none). Ranges alike
@@ -89,6 +100,27 @@ bool takes(const std::vector<synth::SourceRange>& now, const std::vector<synth::
 
 } // namespace
 
+::Sample* residentSample(std::string_view path) {
+	for (SampleRecorder* recorder = AudioEngine::firstRecorder; recorder != nullptr; recorder = recorder->next) {
+		if (recorder->sample != nullptr && equal_paths(recorder->sample->filePath, path)) {
+			return recorder->sample;
+		}
+	}
+	const AudioFileVector& files = audioFileManager.audioFiles;
+	const std::string key{path};
+	// The files are sorted by path, so a sample and a wavetable of one file sit together from the first match.
+	for (auto i = static_cast<size_t>(files.search(key.c_str())); i < files.size(); i++) {
+		AudioFile* file = files[i];
+		if (!equal_paths(file->filePath, path)) {
+			break;
+		}
+		if (file->type == AudioFileType::SAMPLE) {
+			return static_cast<::Sample*>(file);
+		}
+	}
+	return nullptr;
+}
+
 Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRange>& ranges) {
 	::SourceResources& source = sound.sourceResources[s];
 	const std::vector<synth::SourceRange> now = rangesOf(source);
@@ -138,8 +170,41 @@ Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRang
 			return applyRanges(sound, s, ranges);
 		}
 	}
-	if (!takes(now, ranges)) {
+	// A sample range given another file in memory plays it: the record names the file, the engine binds it
+	std::vector<std::pair<size_t, ::Sample*>> refiled;
+	if (now.size() == ranges.size()) {
+		for (size_t i = 0; i < ranges.size(); i++) {
+			if (ranges[i].file_path == now[i].file_path) {
+				continue;
+			}
+			::Sample* file = residentSample(ranges[i].file_path);
+			if (file == nullptr || source.ranges.currentElementSize() != sizeof(MultisampleRange)) {
+				return Error::UNSPECIFIED;
+			}
+			refiled.emplace_back(i, file);
+		}
+	}
+	std::vector<synth::SourceRange> kept = now; // the list as it is with the new files, its top notes judged alone
+	for (const auto& [i, file] : refiled) {
+		kept[i].file_path = ranges[i].file_path;
+	}
+	if (!takes(kept, ranges)) {
 		return Error::UNSPECIFIED;
+	}
+	if (!refiled.empty()) {
+		// Held from before the voices stop: one started in between would play the old file with the new zone
+		AudioEngine::AudioTickHold hold;
+		sound.killAllVoices();
+		for (const auto& [i, file] : refiled) {
+			auto& holder =
+			    static_cast<MultisampleRange*>(source.ranges.getElement(static_cast<int32_t>(i)))->sampleHolder;
+			holder.filePath = file->filePath;
+			holder.startPos = ranges[i].zone.start;
+			holder.endPos = ranges[i].zone.end;
+			holder.loopStartPos = ranges[i].zone.loop_start;
+			holder.loopEndPos = ranges[i].zone.loop_end;
+			holder.setAudioFile(file, sound.playsReversed(s), false); // the zone as given, clamped to the file
+		}
 	}
 	std::vector<SampleHolderForVoice*> moved; // claimed once the render is free again
 	{

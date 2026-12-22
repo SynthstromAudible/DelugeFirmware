@@ -46,7 +46,7 @@
 #include "synth/sources/source_state.h"
 #include "synth/types/osc_type.h"
 #include "synth/voice/voicing_state.h"
-import deluge.base.fixed_point;
+import deluge.base.numeric.fixed_point;
 
 import std.compat;
 
@@ -94,7 +94,8 @@ inline constexpr std::span<const std::string_view> kInputChannelWords =
 
 // A pitch: its tuning, and the phase a note retriggers at (none: it runs free) as its raw word. The phase row's
 // range is the menu's signed view of that word, so the field keeps the word's own.
-inline constexpr sch::FieldDesc kPhase = sch::value_with<base::UQ<32>>(sch::kRawWord<base::UQ<32>>, {});
+inline constexpr sch::FieldDesc kPhase =
+    sch::value_with<base::numeric::UQ<32>>(sch::kRawWord<base::numeric::UQ<32>>, {});
 inline constexpr std::array kPitchFields{
     setting_at<synth::Pitch, [](auto& pitch) -> auto& { return pitch.tuning.transpose; }>(row("osc1/transpose")),
     setting_at<synth::Pitch, [](auto& pitch) -> auto& { return pitch.tuning.cents; }>(row("osc1/cents")),

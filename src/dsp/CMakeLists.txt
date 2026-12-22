@@ -35,7 +35,7 @@ deluge_add_dsp_backend(deluge_dsp_fixed fixed deluge-dsp-fixed)
 if(NOT DELUGE_HOST)
     target_compile_definitions(deluge_dsp_fixed PRIVATE DELUGE_DX7_NEON_KERNEL=neon_fm_kernel)
 endif()
-target_link_libraries(deluge_dsp_fixed PUBLIC deluge_base_modules)
+target_link_libraries(deluge_dsp_fixed PUBLIC deluge_base_numeric deluge_base_contract)
 deluge_add_dsp_backend(deluge_dsp_float float deluge-dsp-float)
 
 # Umbrella: link deluge_dsp to pull in the core interface plus both backends.

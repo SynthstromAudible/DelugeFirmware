@@ -1,4 +1,3 @@
-#include "base/small_tables.h"
 #include "synth/sources/sample/time_stretch_adjust.h"
 
 #include <cstdint>
@@ -7,6 +6,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.fixed.tables;
 import deluge.dsp.fixed.osc;
+import deluge.base.numeric.small_tables;
 
 using namespace deluge::dsp::fixed;
 
@@ -50,7 +50,7 @@ describe dsp_tables("the DSP library's lookup tables", ${
 			const uint64_t turn = uint64_t{1} << bits;
 			for (uint64_t phase = 0; phase < turn; phase += (turn >> 12) | 1) {
 				const auto p = static_cast<uint32_t>(phase);
-				mismatches += deluge::base::sine_at(p, bits) != kSineTable.value(p, bits) ? 1 : 0;
+				mismatches += deluge::base::numeric::sine_at(p, bits) != kSineTable.value(p, bits) ? 1 : 0;
 			}
 		}
 		expect(mismatches).to_equal(0);

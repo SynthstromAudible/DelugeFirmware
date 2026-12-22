@@ -32,9 +32,11 @@
 #include "libdeluge/control_surface.h"
 #include "model/song/song.h"
 import std.compat;
+import deluge.base.profile;
 import deluge.midi.device;
 
 using deluge::hid::display::OLED;
+using namespace deluge::site::literals;
 
 UI::UI() {
 	oledShowsUIUnderneath = false;
@@ -433,7 +435,11 @@ void doAnyPendingGridRendering() {
 	whichMainRowsNeedRendering &= ~mainRowsNow;
 	whichMainRowsNeedRefinement &= ~mainRowsNow;
 	whichSideRowsNeedRendering = 0;
+	if (!mainRowsNow && !sideRowsNow) {
+		return; // a timeline scroll holds the main pads, and the sidebar asked for nothing
+	}
 
+	const auto profiled = deluge::profile::ui::span("grid"_f);
 	for (int32_t u = numUIsOpen - 1; u >= 0; u--) {
 
 		if (!mainRowsNow && !sideRowsNow) {
@@ -467,6 +473,7 @@ void doAnyPendingGridRendering() {
 
 void doAnyPendingOLEDRendering() {
 	if (doesOLEDNeedRendering) {
+		const auto profiled = deluge::profile::ui::span("oled"_f);
 		int32_t u = numUIsOpen - 1;
 		while ((u > 0) && uiNavigationHierarchy[u]->oledShowsUIUnderneath) {
 			u--;

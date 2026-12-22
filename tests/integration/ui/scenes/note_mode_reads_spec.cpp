@@ -89,7 +89,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "modulation/action/action_type.h"
@@ -103,6 +102,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.base.containers.fixed_vector;
 
 using deluge::project::Iterance;
 

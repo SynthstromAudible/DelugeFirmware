@@ -15,15 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include "base/small_tables.h"
-
 /// @file
 /// @brief One turn of sine, the table the control-rate sine, the real DFT and the sine band read: base's, by its DSP
 /// name.
 export module deluge.dsp.fixed.tables:sine_small;
 
+import deluge.base.numeric.small_tables;
+
 export namespace deluge::dsp::fixed::tables {
-using deluge::base::kSineSmall;
+using deluge::base::numeric::kSineSmall;
 } // namespace deluge::dsp::fixed::tables

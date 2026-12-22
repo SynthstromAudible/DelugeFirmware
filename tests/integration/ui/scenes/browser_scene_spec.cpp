@@ -126,7 +126,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
@@ -150,6 +149,7 @@
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.base.containers.fixed_vector;
 
 using deluge::ui::gfx::Color;
 
@@ -2005,7 +2005,10 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		// `SampleBrowser::opened`'s first arm: the holder's path decides where the browser opens and
 		// which entry it lands on (`SampleBrowser::opened`).
-		f.clip->setSampleFilePath("SAMPLES/CLIPS/A3.WAV");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.clip->setSampleFilePath("SAMPLES/CLIPS/A3.WAV");
+		}
 
 		Rig r;
 		r.open(context_of(f), BrowserId::Sample);
@@ -3332,6 +3335,19 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		expect(released.actions.empty()).to_be_true();
 	});
 
+	it("RECORD closes the visit for the take, once", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_synth_song();
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		DirectCtx d;
+		(void)browser_scene().handle(UiEvent{.kind = UiEvent::Kind::Button, .on = true, .button = ButtonId::Record}, d.ctx);
+		expect(fake_browser_host().visit_ends()).to_equal(std::vector<browser::VisitEnd>{browser::VisitEnd::ToTake});
+		r.step();
+		expect(fake_browser_host().visit_ends()).to_equal(std::vector<browser::VisitEnd>{browser::VisitEnd::ToTake});
+	});
+
 	it("leaves RECORD to the views while a foreground source is chosen, unset included, as the audio port answers", _ {
 		// `AudioEngine::foregroundRecordingSource() != AudioInputChannel::NONE`: legacy's unset value is not NONE.
 		deluge::ui::scenes::bind::test::FakeAudioFacts audio; // declared first: it outlives the cleanup
@@ -3353,7 +3369,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		expect(find_action(again, ShellAction::Kind::Push)).not_().to_be_null();
 	});
 
-	it("ends a held audition and forgets undo through the view and device action ports as it opens", _ {
+	it("ends a held audition and opens a visit as it opens, keeping undo", _ {
 		// `SampleBrowser::opened`. Declared first: the recorders outlive the cleanup.
 		deluge::ui::scenes::bind::test::RecordingViewActions views;
 		deluge::ui::scenes::bind::test::RecordingDeviceActions device;
@@ -3370,12 +3386,48 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 			expect(static_cast<int>(views.ends.front()))
 			    .to_equal(static_cast<int>(deluge::ui::scenes::bind::AuditionEnd::ClipViewWhenAuditioning));
 		}
-		expect(device.calls.size()).to_equal(std::size_t{1});
-		if (!device.calls.empty()) {
-			expect(static_cast<int>(device.calls.front()))
-			    .to_equal(
-			        static_cast<int>(deluge::ui::scenes::bind::test::RecordingDeviceActions::Kind::DELETE_ALL_LOGS));
+		expect(device.calls.empty()).to_be_true();
+		expect(fake_browser_host().visit_opens()).to_equal(1);
+	});
+
+	it("closes the visit Left on Back and Chosen on a Select", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		{
+			Rig r;
+			r.open_and_land(context_of(f), BrowserId::Sample);
+			r.button(kBackX, kBackY, true, r.clock + 10);
+			r.step();
+			expect(r.browser_on_stack()).to_be_false();
+			expect(fake_browser_host().visit_ends()).to_equal(std::vector<browser::VisitEnd>{browser::VisitEnd::Left});
 		}
+		CleanBrowser::reset();
+		{
+			Rig r;
+			r.open_and_land(context_of(f), BrowserId::Sample);
+			r.enter();
+			browser_scene().deferred_load_done(true); // the claim's completion
+			r.step();
+			r.step();
+			expect(r.browser_on_stack()).to_be_false();
+			expect(fake_browser_host().visit_ends())
+			    .to_equal(std::vector<browser::VisitEnd>{browser::VisitEnd::Chosen});
+		}
+	});
+
+	it("with a visit already open, neither opens nor closes it", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		fake_browser_host().set_visit_open(true); // the drum creator's
+		Rig r;
+		r.open_and_land(context_of(f), BrowserId::Sample);
+		r.button(kBackX, kBackY, true, r.clock + 10);
+		r.step();
+		expect(r.browser_on_stack()).to_be_false();
+		expect(fake_browser_host().visit_opens()).to_equal(1);
+		expect(fake_browser_host().visit_ends().empty()).to_be_true();
 	});
 
 	it("asks the device action port for nothing as the MIDI device definition browser opens", _ {
@@ -3525,7 +3577,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		expect(recorder::recorder_scene().recording()).to_be_false();
 	});
 
-	it("forgets the undo log as it opens, as SampleBrowser::opened does", _ {
+	it("keeps the undo log as it opens", _ {
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();
@@ -3543,7 +3595,8 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		}
 		Rig r;
 		r.open_and_land(sound_context(f), BrowserId::Sample);
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		actionLogger.deleteAllLogs();
 	});
 
 	it("leaves KEYBOARD's and LOAD's LEDs as the view left them until each is pressed", _ {

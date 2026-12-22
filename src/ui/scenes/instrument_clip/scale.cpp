@@ -14,7 +14,6 @@
 /// | any entry or exit                         | the moved rows slide to their new pad rows; pads wait it out         |
 /// | SCALE with LOAD held                      | not this view's                                                      |
 
-#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
@@ -33,6 +32,7 @@
 #include "ui/widgets/grid/row_collapse.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -43,7 +43,7 @@ namespace {
 
 /// @return @p y clamped to a collapse's row positions.
 int8_t row_position(int16_t y) {
-	return static_cast<int8_t>(std::clamp<int16_t>(y, base::kMinOf<int8_t>, base::kMaxOf<int8_t>));
+	return static_cast<int8_t>(std::clamp<int16_t>(y, base::numeric::kMinOf<int8_t>, base::numeric::kMaxOf<int8_t>));
 }
 
 } // namespace

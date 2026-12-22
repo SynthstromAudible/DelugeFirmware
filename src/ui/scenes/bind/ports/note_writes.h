@@ -4,7 +4,6 @@
 /// @brief Note placement, which the instrument clip grid and the automation view's note editor both run (the note
 ///        editor adds a note with a velocity).
 
-#include "base/fixed_vector.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
@@ -14,13 +13,14 @@
 #include "ui/scenes/bind/ports/error_code.h"
 
 import std.compat;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::scenes::bind {
 
 /// @brief The most notes a move answers: as many as edit pads can be held together (`services::kMaxEditPresses`).
 inline constexpr size_t kMaxMovedNotes = 8;
 /// @brief Where held notes ended up after a move, in the order they were given.
-using MovedNotes = base::FixedVector<project::NoteSpan, kMaxMovedNotes>;
+using MovedNotes = base::containers::FixedVector<project::NoteSpan, kMaxMovedNotes>;
 
 /// @brief A semitone move of the held notes that ran: where they went, the note it names, and the error a press met.
 struct SemitoneMove {

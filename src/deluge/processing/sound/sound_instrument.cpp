@@ -18,6 +18,8 @@
 #include "processing/sound/sound_instrument.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
+#include "model/action/action_logger.h"
+#include "model/action/rebuilt_sample_loads.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/instrument/melodic_instrument.h"
@@ -132,8 +134,14 @@ void SoundInstrument::projectRecord(Song& song) {
 		deluge::bridge::applyArpRecord(defaultArpSettings, *doc()->arp, false);
 	}
 	if (followSlot()) {
-		deluge::storage::BlockingSampleLoad load{true, nullptr}; // the ranges built again load their samples
+		// The ranges built again load their samples. An undo's or redo's bind what is in memory and read the rest in
+		// after it: the reversion never waits on the card
+		const bool reverting = actionLogger.reverting() && &song == currentSong;
+		deluge::storage::BlockingSampleLoad load{!reverting, nullptr};
 		(void)walkSampleDemands(load);
+		if (reverting) {
+			deluge::model::rebuiltSampleLoads.note(*this);
+		}
 	}
 }
 

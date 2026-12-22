@@ -17,14 +17,7 @@
 
 #pragma once
 
-#include "base/string_format.h"
 import std.compat;
-
-extern "C" {}
-
-[[gnu::always_inline]] static inline void intToString(int32_t number, char* buffer) {
-	intToString(number, buffer, 1);
-}
 
 bool memIsNumericChars(char const* mem, int32_t size);
 bool stringIsNumericChars(std::string_view str);

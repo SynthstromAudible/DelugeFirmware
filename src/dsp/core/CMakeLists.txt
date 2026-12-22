@@ -24,4 +24,4 @@ target_include_directories(deluge_dsp_core PUBLIC
 
 # deluge.dsp.core reaches no Argon: deluge.dsp.vector and deluge.dsp.drivers build on it with Argon. The base modules
 # bring the contract the kernels audit their inputs with.
-target_link_libraries(deluge_dsp_core PUBLIC deluge_base_modules)
+target_link_libraries(deluge_dsp_core PUBLIC deluge_base_numeric deluge_base_contract)
