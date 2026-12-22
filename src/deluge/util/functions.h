@@ -26,7 +26,6 @@
 #include <etl/string.h>
 
 import std.compat;
-import deluge.music.western;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.base.text.number_format;
@@ -176,13 +175,6 @@ int32_t random_from(uint32_t& state, int32_t upperLimit);
 }
 
 int32_t howMuchMoreMagnitude(uint32_t to, uint32_t from);
-/// Fits noteCodeToString() output for any int32_t note code (e.g. "A#-178956973"). Transposition isn't clamped, so
-/// note codes can reach octaves needing more than one digit.
-constexpr size_t kNoteCodeStringBufferSize = 13;
-/// @param spelling Sharps or flats for a black key: the song's (songSpelling()) wherever a song's note is named.
-void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutDot = nullptr,
-                      bool appendOctaveNo = true,
-                      deluge::music::western::Spelling spelling = deluge::music::western::Spelling::Sharps);
 void concatenateLines(const char* lines[], size_t numLines, char* resultString);
 int32_t divide_round_negative(int32_t dividend, int32_t divisor);
 

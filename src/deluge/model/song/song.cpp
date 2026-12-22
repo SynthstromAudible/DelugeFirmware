@@ -449,6 +449,7 @@ Song::~Song() {
 #include "util/structural_edit_probe.h"
 
 import deluge.music.key_change;
+import deluge.music.western;
 import deluge.base.contract;
 import deluge.base.numeric.int_limits;
 import deluge.base.profile;
@@ -6361,11 +6362,10 @@ void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::m
 }
 
 void Song::getCurrentRootNoteAndScaleName(etl::istring& buffer) {
-	char noteName[kNoteCodeStringBufferSize];
-	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(currentSong->project.scale.key.root, noteName, &isNatural, true, songSpelling());
-
-	buffer.append(noteName);
+	std::array<char, deluge::music::western::kNoteTextSize> noteName{};
+	buffer.append(deluge::music::western::note_text(noteName, currentSong->project.scale.key.root, songSpelling(),
+	                                                {.flat_sign = FLAT_CHAR})
+	                  .data());
 	buffer.append(" ");
 	buffer.append(
 	    deluge::music::choice_name(deluge::music::built_in_scales(), project.scale.key.scale_choice()).data());

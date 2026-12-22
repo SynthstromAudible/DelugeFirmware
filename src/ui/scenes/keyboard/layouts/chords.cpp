@@ -6,6 +6,7 @@
 import std.compat;
 
 import deluge.music.western;
+import deluge.ui.gfx.oled.metrics;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.base.numeric.divide;
@@ -60,23 +61,14 @@ ChordQuality quality_on(music::PitchClassSet scale, int32_t steps) {
 } // namespace
 
 void note_popup(int32_t note, music::western::Spelling spelling) {
-	const bool sharps = spelling == music::western::Spelling::Sharps;
-	const music::western::NoteName name = music::western::note_name(note, sharps);
-	std::string text(1, name.letter);
-	if (name.accidental != music::western::Accidental::None) {
-		text += sharps ? '#' : '\x81'; // the display font's flat
-	}
-	text += std::to_string(name.octave);
-	Layout::popup(text);
+	std::array<char, music::western::kNoteTextSize> text{};
+	Layout::popup(music::western::note_text(text, note, spelling, {.flat_sign = gfx::oled::kFlatGlyph}));
 }
 
 void root_popup(int32_t root, music::western::Spelling spelling) {
-	const bool sharps = spelling == music::western::Spelling::Sharps;
-	std::string text(1, music::western::note_letter(root, sharps));
-	if (music::western::is_accidental(root)) {
-		text += sharps ? '#' : '\x81'; // the display font's flat
-	}
-	Layout::popup(text);
+	std::array<char, music::western::kNoteNameTextSize> text{};
+	Layout::popup(
+	    music::western::note_text(text, root, spelling, {.flat_sign = gfx::oled::kFlatGlyph, .octave = false}));
 }
 
 void chord_popup(int32_t root, std::string_view chord, std::string_view voicing, music::western::Spelling spelling) {

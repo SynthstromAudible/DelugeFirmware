@@ -119,6 +119,8 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.gfx.oled.metrics;
+import deluge.music.western;
 import deluge.dsp.core;
 import deluge.base.text.number_format;
 import deluge.dsp.fixed.dynamics;
@@ -1065,9 +1067,9 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 			    menu::column_notification(menu::nodes::source0_transpose, ctx, value, std::span<char>{buf, sizeof(buf)}));
 		};
 		const auto note = [](int32_t code) {
-			char name[8];
-			noteCodeToString(code, name);
-			return std::string(name);
+			std::array<char, deluge::music::western::kNoteTextSize> name{};
+			return std::string{deluge::music::western::note_text(name, code, deluge::music::western::Spelling::Sharps,
+			                                                     {.flat_sign = deluge::ui::gfx::oled::kFlatGlyph})};
 		};
 		ctx.source_index = 0;
 		ctx.range_index = 0;

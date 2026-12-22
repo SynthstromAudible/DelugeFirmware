@@ -12,21 +12,16 @@
 import std.compat;
 import deluge.music.western;
 import deluge.ui.gfx.oled.metrics;
-import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::services {
 
 /// @return @p note's name and octave as the audition popup spells it: the letter, '#' or the flat glyph on a black
 ///         key as the song spells, then the octave ("C3", "C#3", "Db3"; middle C is C3).
 [[nodiscard]] inline std::string note_code_text(const bind::NoteShown& note) {
-	const music::western::NoteName name = music::western::note_name(note.note_code, note.sharps);
-	std::string text{name.letter};
-	if (name.accidental != music::western::Accidental::None) {
-		text += name.accidental == music::western::Accidental::Sharp ? '#' : gfx::oled::kFlatGlyph;
-	}
-	std::array<char, 12> octave{};
-	text += base::text::format_int(octave, name.octave);
-	return text;
+	std::array<char, music::western::kNoteTextSize> text{};
+	const music::western::Spelling spelling =
+	    note.sharps ? music::western::Spelling::Sharps : music::western::Spelling::Flats;
+	return std::string{music::western::note_text(text, note.note_code, spelling, {.flat_sign = gfx::oled::kFlatGlyph})};
 }
 
 /// @brief @p note named in a popup that @p readout owns.

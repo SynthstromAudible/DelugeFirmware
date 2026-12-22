@@ -1299,7 +1299,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/util/functions.cpp" = { except = ["corpus-guard"] }
 "src/deluge/util/functions.h" = "all"
 "src/deluge/util/lookuptables/lookuptables.h" = "all"
-"src/deluge/util/lookuptables/note_letters.h" = { except = ["corpus-guard"] }
 "src/deluge/util/menu_entry.h" = "all"
 "src/deluge/util/misc.h" = "all"
 "src/deluge/util/model_retire_queue.h" = "all"

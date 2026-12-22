@@ -58,6 +58,7 @@
 import std.compat;
 import deluge.base.contract;
 import deluge.music.core;
+import deluge.music.western;
 
 using namespace deluge;
 
@@ -1262,9 +1263,10 @@ bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Outp
 	int32_t tempo = std::round(playbackHandler.calculateBPMForDisplay());
 
 	// The song's root note, as a file name can hold it (a flat as 'b', not the display's glyph)
-	const std::string rootNote =
-	    deluge::string::noteNameForFileName(currentSong->project.scale.key.root, songSpelling(), true);
-	const char* noteName = rootNote.c_str();
+	std::array<char, deluge::music::western::kNoteTextSize> rootNote{};
+	const char* noteName = deluge::music::western::note_text(rootNote, currentSong->project.scale.key.root,
+	                                                         songSpelling(), {.flat_sign = 'b'})
+	                           .data();
 
 	// get song scale
 	const char* scaleName =

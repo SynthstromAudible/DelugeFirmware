@@ -28,11 +28,11 @@
 #include "project/lane_write_scope.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
-#include "util/functions.h"
 #include "util/string.h"
 
 import std.compat;
 import deluge.base.contract;
+import deluge.music.western;
 
 using namespace deluge::site::literals;
 #include <string.h>
@@ -163,9 +163,9 @@ std::string MIDIDrum::getDrumName() {
 	buffer.append(": ");
 	buffer.append(deluge::string::fromInt(note()));
 	buffer.append(" (");
-	char noteLabel[kNoteCodeStringBufferSize];
-	noteCodeToString(note(), noteLabel, nullptr, true, songSpelling());
-	buffer.append(noteLabel);
+	std::array<char, deluge::music::western::kNoteTextSize> noteLabel{};
+	buffer.append(
+	    deluge::music::western::note_text(noteLabel, note(), songSpelling(), {.flat_sign = FLAT_CHAR}).data());
 	buffer.append(")");
 
 	return buffer;

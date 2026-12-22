@@ -328,6 +328,8 @@ prefix = "music/western/"
 clean = true
 may_include = [
     "music/core/",
+    "base/contract/",
+    "base/text/",
 ]
 
 [[library]]

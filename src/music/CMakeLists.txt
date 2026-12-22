@@ -38,6 +38,7 @@ target_sources(deluge_music PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURREN
     western/degree_letters.cppm
     western/letter_mapping.cppm
     western/note_names.cppm
+    western/note_text.cppm
     western/spelling.cppm
 )
 # Scale and key queries run per gesture or per note-on, not per sample.
@@ -49,6 +50,8 @@ target_include_directories(deluge_music PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 target_link_libraries(deluge_music PUBLIC deluge_plugin_types)
 target_compile_features(deluge_music PUBLIC cxx_std_23)
 target_link_libraries(deluge_music PUBLIC deluge_base_contract)
+# western writes a note's octave with base/text's number formatter.
+target_link_libraries(deluge_music PUBLIC deluge_base_text)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_music)

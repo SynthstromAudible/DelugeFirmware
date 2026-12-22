@@ -1,8 +1,6 @@
 #include "util/string.h"
-#include "definitions_cxx.hpp"
 #include "printf.h"
 #include "util/etl_string.h"
-#include "util/lookuptables/note_letters.h"
 
 #include <etl/string.h>
 
@@ -74,38 +72,6 @@ std::string fromSlot(int32_t slot, int32_t subSlot, size_t minNumDigits) {
 		buffer.push_back(static_cast<char>(subSlot + 'A'));
 	}
 	return buffer;
-}
-
-std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot, bool appendOctaveNo,
-                         deluge::music::western::Spelling spelling) {
-	std::string output;
-	// Floor division / positive modulo so negative note codes land in the right octave
-	int32_t noteCodeWithinOctave = noteCode % 12;
-	int32_t octave = noteCode / 12 - 2;
-	if (noteCodeWithinOctave < 0) {
-		noteCodeWithinOctave += 12;
-		octave--;
-	}
-
-	const bool sharps = spelling == deluge::music::western::Spelling::Sharps;
-	output += sharps ? noteCodeToNoteLetter[noteCodeWithinOctave] : noteCodeToNoteLetterFlats[noteCodeWithinOctave];
-	if (noteCodeIsSharp[noteCodeWithinOctave]) {
-		output += sharps ? '#' : FLAT_CHAR;
-	}
-	if (appendOctaveNo) {
-		output += std::to_string(octave);
-	}
-
-	if (getLengthWithoutDot != nullptr) {
-		*getLengthWithoutDot = noteCodeIsSharp[noteCodeWithinOctave] ? output.length() - 1 : output.length();
-	}
-	return output;
-}
-
-std::string noteNameForFileName(int32_t noteCode, deluge::music::western::Spelling spelling, bool appendOctave) {
-	std::string name = fromNoteCode(noteCode, nullptr, appendOctave, spelling);
-	std::ranges::replace(name, FLAT_CHAR, 'b');
-	return name;
 }
 
 void appendInt(etl::istring& out, int32_t number, int32_t minDigits) {
