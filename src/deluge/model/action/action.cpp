@@ -154,7 +154,15 @@ std::optional<deluge::project::ClipId> Action::sole_take_began() const noexcept 
 }
 
 void Action::take_facts_of(Action& newer) {
-	facts_.insert(facts_.end(), newer.facts_.begin(), newer.facts_.end());
+	if (facts_.empty()) {
+		std::swap(facts_, newer.facts_); // no allocation
+		return;
+	}
+	try {
+		facts_.insert(facts_.end(), newer.facts_.begin(), newer.facts_.end());
+	} catch (...) {
+		actionLogger.note_record_failed(); // no room for them: the take's undo is lost
+	}
 	newer.facts_.clear();
 }
 
@@ -352,5 +360,3 @@ void Action::recordParamChange(const deluge::project::ParamAddress& address, con
 		actionLogger.note_record_failed();
 	}
 }
-
-// Call this *before* you change the Sample or its filePath

@@ -29,6 +29,11 @@ struct Resident {
 		if (i >= 0) {
 			audioFileManager.audioFiles.erase(audioFileManager.audioFiles.begin() + i);
 		}
+		sample->removeReason("RSDT");
+		if (sample->leaseCount() == 0) { // a holder that still has it lets go of it later
+			sample->~Sample();
+			deluge::memory::dealloc(sample);
+		}
 	}
 	Resident(const Resident&) = delete;
 	Resident& operator=(const Resident&) = delete;

@@ -414,12 +414,12 @@ model data, changed by reversible Edits: a run of section turns on one clip is o
 clip-mode menu's moves on one clip.
 
 A recording begun at a launch records its undo by id: the render notes the start on the channel
-(`channel::note_recording_start`), and the commit before the next job (or an undo's, or at once on the interaction
-tier) records it into the RECORD step at the step's oldest end, as it began before the notes recorded into it. A
-clip's start is a take fact, `edits::TakeBegan` (by id). A pending overdub's is a fact too, `edits::OverdubBegan`,
-and its existence the `RemoveClip` inverse beside it. Facts are not undone as data: on undo and redo the step hands
-them to the take handler the playback installs (`playback/take_handler.cpp`), which aborts a take and turns its clip
-off, stops an overdub and turns its source clip back on, and on redo turns them on again. An overdub that makes an output to record on
+(`channel::note_recording_start`), and the commit before the next job (or an undo's, or at once on the interaction tier)
+records it into the RECORD step at the step's oldest end, as it began before the notes recorded into it. A clip's start
+is a take fact, `edits::TakeBegan` (by id). A pending overdub's is a fact too, `edits::OverdubBegan`, and its existence
+the `RemoveClip` inverse beside it. Facts are not undone as data: on undo and redo the step hands them to the take
+handler the playback installs (`playback/take_handler.cpp`), which aborts a take and turns its clip off, stops an
+overdub and turns its source clip back on, and on redo turns them on again. An overdub that makes an output to record on
 makes a track, and breaks the history until P5-5.
 
 An undo or redo publishes its lanes and topology once its walk over the step is done, before the playback mode

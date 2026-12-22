@@ -38,6 +38,7 @@
 #include "support/pattern_card.h"
 #include "support/resident_sample.h"
 #include "support/song_fixture.h"
+#include "support/song_load.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -115,10 +116,13 @@ void seed_before(AudioClip& clip) {
 	clip.setName("before");
 }
 
-/// A finished take's values: the sample at @p path, its window, and whether it kept a margin before it.
-deluge::channel::AudioTakeFinish finish_of(const char* path, uint64_t start, uint64_t end, bool pre_margin) {
-	return deluge::channel::AudioTakeFinish::of(path, start, end, pre_margin)
-	    .value_or(deluge::channel::AudioTakeFinish{});
+/// A take of @p clip finished on the render tier: its holder has the sample at @p path and its window, as the finish
+/// leaves it, and the finish is noted.
+void finish_take(AudioClip& clip, const char* path, uint64_t start, uint64_t end, bool pre_margin, bool record) {
+	clip.sampleHolder.filePath = path;
+	clip.sampleHolder.startPos = start;
+	clip.sampleHolder.endPos = end;
+	deluge::channel::note_audio_take_finished(clip, pre_margin, record);
 }
 
 /// A menu over the root view: an undo step a gesture asks for under it is refused.
@@ -216,7 +220,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 	it("breaks the history when changes overflow the table, and still adds a note waiting for its row", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);
-		for (std::size_t i = 0; i <= deluge::channel::kRecordingChanges - deluge::channel::kDeferredNoteRoom; i++) {
+		for (std::size_t i = 0; i <= deluge::channel::kRecordingChanges - deluge::channel::kKeptRoom; i++) {
 			deluge::channel::note_recording_change(
 			    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = 96});
 		}
@@ -376,7 +380,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		fresh(*f.song);
 		seed_before(*f.clip);
-		deluge::channel::note_audio_take_finished(*f.clip, finish_of(kTake, 10, 5000, true), true);
+		finish_take(*f.clip, kTake, 10, 5000, true, true);
 		expect(sample_record(*f.clip)).to_equal(kBefore);
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
@@ -385,31 +389,53 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
+	it("saves the sample before the take until the drain lands it", _ {
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		fresh(*f.song);
+		seed_before(*f.clip);
+		finish_take(*f.clip, kTake, 10, 5000, true, true);
+		expect(spec::saved_json(*f.song).find(kTake)).to_equal(std::string::npos);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(spec::saved_json(*f.song).find(kTake)).not_().to_equal(std::string::npos);
+		fresh(*f.song);
+	});
+
 	it("restores the clip's sample, its start, end, attack and name when its take is undone", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		fresh(*f.song);
 		seed_before(*f.clip);
-		deluge::channel::note_audio_take_finished(*f.clip, finish_of(kTake, 10, 5000, true), true);
+		finish_take(*f.clip, kTake, 10, 5000, true, true);
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(sample_record(*f.clip)).to_equal(kBefore);
 		fresh(*f.song);
 	});
 
-	it("resumes a redone take's clip with its sample", _ {
+	it("turns an undone take's clip off with its sample gone, and resumes it with its sample on redo", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		const spec::Resident take{kTake};
 		fresh(*f.song);
 		seed_before(*f.clip);
 		f.clip->activeIfNoSolo = true;
+		f.song->setCurrentClip(nullptr); // not the clip on screen, which an undo keeps on
 		currentPlaybackMode = &::session;
 		playbackHandler.setupPlaybackUsingInternalClock();
-		deluge::channel::note_audio_take_finished(*f.clip, finish_of(kTake, 0, 44100, false), true);
+		finish_take(*f.clip, kTake, 0, 44100, false, true);
 		deluge::channel::record_recording_changes(*f.song);
+		Action* const step = actionLogger.firstAction[BEFORE];
+		expect(step).not_().to_be_null();
+		// The take's start, oldest in its step, as the drain records it
+		if (step != nullptr) {
+			expect(step->add_fact_oldest(deluge::edits::TakeBegan{id_of(*f.clip)})).to_be_true();
+		}
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(std::pair{f.song->isClipActive(f.clip), f.clip->sampleHolder.audioFile})
+		    .to_equal(std::pair{false, static_cast<AudioFile*>(nullptr)});
+		f.clip->doingLateStart = false;
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(f.clip->sampleHolder.audioFile).to_equal(static_cast<AudioFile*>(take.sample));
 		expect(f.song->isClipActive(f.clip)).to_be_true();
+		expect(f.clip->doingLateStart).to_be_true(); // it resumed: it was on when its sample came back
 		playbackHandler.endPlayback();
 		fresh(*f.song);
 	});
@@ -418,7 +444,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		fresh(*f.song);
 		seed_before(*f.clip);
-		deluge::channel::note_audio_take_finished(*f.clip, finish_of(kTake, 10, 5000, false), false);
+		finish_take(*f.clip, kTake, 10, 5000, false, false);
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		expect(sample_record(*f.clip)).to_equal(SampleRecord{kTake, 10, 5000, 0, kTake});
@@ -449,14 +475,21 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
-	it("breaks the history when audio takes overflow their table", _ {
+	it("breaks the history when changes overflow the table, and still lands every finished take's sample", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		fresh(*f.song);
-		for (std::size_t i = 0; i <= deluge::channel::kAudioTakes; i++) {
-			deluge::channel::note_audio_take_finished(*f.clip, finish_of(kTake, 0, 5000, false), true);
+		seed_before(*f.clip);
+		for (std::size_t i = 0; i <= deluge::channel::kRecordingChanges - deluge::channel::kKeptRoom; i++) {
+			deluge::channel::note_recording_change(
+			    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = 96});
+		}
+		// More takes ending together than a table of their own held
+		for (std::size_t i = 0; i < 5; i++) {
+			finish_take(*f.clip, kTake, 10, 5000, false, true);
 		}
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.history_broken()).to_be_true();
+		expect(sample_record(*f.clip)).to_equal(SampleRecord{kTake, 10, 5000, 0, kTake});
 		fresh(*f.song);
 	});
 });

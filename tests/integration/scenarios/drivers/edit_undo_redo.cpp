@@ -4840,11 +4840,12 @@ void audioClipSetSampleTarget(Song* song) {
 	check(action != nullptr, "set-sample: harness opened an Action");
 	const char* newFilePath = "SAMPLES/GOLDEN_TEST_SAMPLE.WAV";
 	uint64_t newEndPos = oldEndPos + 88200; // arbitrary, guaranteed-different value
-	const std::optional<deluge::channel::AudioTakeFinish> finish =
-	    deluge::channel::AudioTakeFinish::of(newFilePath, 0, newEndPos, false);
-	check(finish.has_value(), "set-sample: the take's finish fits");
-	if (action != nullptr && finish) {
-		deluge::channel::land_audio_take(*song, *clip, *finish, action);
+	// The holder has the take, as the render's finish leaves it
+	clip->sampleHolder.filePath = newFilePath;
+	clip->sampleHolder.startPos = 0;
+	clip->sampleHolder.endPos = newEndPos;
+	if (action != nullptr) {
+		deluge::channel::land_audio_take(*song, *clip, false, action);
 	}
 	check(action != nullptr && action->firstConsequence != nullptr, "set-sample: the step holds the take's sample");
 	actionLogger.closeAction(ActionType::RECORD);

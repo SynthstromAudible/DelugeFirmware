@@ -312,24 +312,20 @@ void AudioClip::finishLinearRecording(ModelStackWithTimelineCounter* modelStack,
 	                                            // call this after endSyncedRecording(), which puts some final values
 	                                            // in the Sample
 
-	const std::optional<deluge::channel::AudioTakeFinish> finish = deluge::channel::AudioTakeFinish::of(
-	    sampleHolder.filePath, sampleHolder.startPos, sampleHolder.endPos, recorder->recordingExtraMargins);
+	const bool preMargin = recorder->recordingExtraMargins;
 	const bool recordsUndo = !isUnfinishedAutoOverdub;
 	isUnfinishedAutoOverdub = false;
 	recorder = nullptr;
 
-	if (!finish) {
-		actionLogger.note_record_failed(); // a path the card refuses: the take plays, and no record names it
-		return;
-	}
 	if (deluge::memory::onRenderTier()) {
-		deluge::channel::note_audio_take_finished(*this, *finish, recordsUndo);
+		// The holder has the take; the drain lands it in the record
+		deluge::channel::note_audio_take_finished(*this, preMargin, recordsUndo);
 		return;
 	}
 	// The tempoless finish, on the interaction tier: it lands at once, in the take's step
 	Action* const step =
 	    recordsUndo ? actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass()) : nullptr;
-	deluge::channel::land_audio_take(*modelStack->song, *this, *finish, step);
+	deluge::channel::land_audio_take(*modelStack->song, *this, preMargin, step);
 }
 
 Clip* AudioClip::cloneAsNewOverdub(ModelStackWithTimelineCounter* modelStackOldClip, OverDubType newOverdubNature) {
@@ -1529,11 +1525,11 @@ void AudioClip::clear(Action* action, ModelStackWithTimelineCounter* modelStack,
 			}
 		}
 		// with overdubs these could both be true
-		clearSample(action);
+		clearSample(*modelStack->song, action);
 	}
 }
 
-void AudioClip::clearSample(Action* action) {
+void AudioClip::clearSample(Song& song, Action* action) {
 	if (!sampleHolder.audioFile) {
 		return;
 	}
@@ -1541,8 +1537,8 @@ void AudioClip::clearSample(Action* action) {
 	// we're not actually deleting the song, but we don't want to keep this sample cached since we can't get it
 	// back anyway
 	unassignVoiceSampleAndFile(true);
-	if (action != nullptr && currentSong != nullptr) {
-		deluge::edits::record_sample_writes(*action, *currentSong, *this, "", [&] { setSampleFilePath(""); });
+	if (action != nullptr) {
+		deluge::edits::record_sample_writes(*action, song, *this, "", [&] { setSampleFilePath(""); });
 	}
 	else {
 		setSampleFilePath("");

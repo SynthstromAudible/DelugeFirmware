@@ -242,7 +242,7 @@ describe take_facts("take facts", ${
 		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 		currentPlaybackMode = &arrangement;
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
-		expect(f.clip->activeIfNoSolo).to_be_false();
+		expect(on_or_starting(*f.song, *f.clip)).to_be_false(); // neither on nor armed to start
 		playbackHandler.playbackState = state;
 		currentPlaybackMode = &::session;
 		fresh();
