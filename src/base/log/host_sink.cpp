@@ -179,7 +179,8 @@ private:
 		} while (value != 0);
 	}
 
-	/// Site @p id's record, its format cut to keep the frame within the stream's 255-byte frames.
+	/// Site @p id's record, its format cut to keep the frame within the stream's 255-byte frames; its location, when it
+	/// has one and it fits after the format.
 	static std::vector<std::uint8_t> record_payload(std::uintptr_t id) {
 		const auto* site = reinterpret_cast<const site::Record*>(id);
 		std::vector<std::uint8_t> out;
@@ -196,6 +197,11 @@ private:
 		const std::size_t format_len = std::min<std::size_t>(site->format_len, room);
 		append(out, static_cast<std::uint16_t>(format_len));
 		out.insert(out.end(), site->format, site->format + format_len);
+		if (site->file != nullptr && 2 + site->file_len + 4 <= room - format_len) {
+			append(out, static_cast<std::uint16_t>(site->file_len));
+			out.insert(out.end(), site->file, site->file + site->file_len);
+			append(out, site->line);
+		}
 		return out;
 	}
 

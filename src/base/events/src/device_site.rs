@@ -11,8 +11,12 @@ pub struct Header {
     pub arg_count: u8,
     pub channel_len: u8,
     pub format_len: u16,
-    pub reserved: u16,
+    pub flags: u16,
 }
+
+/// `flags`' bit for a record that carries its source location after its format: at the next 2-byte boundary the
+/// file's length (u16) and the file, then at the next 4-byte boundary the line (u32).
+pub const HAS_LOCATION: u16 = 1;
 
 /// The header's size: the type codes start here.
 pub const HEADER_SIZE: usize = 12;
@@ -28,7 +32,7 @@ impl Header {
             arg_count: b[6],
             channel_len: b[7],
             format_len: u16::from_le_bytes([b[8], b[9]]),
-            reserved: u16::from_le_bytes([b[10], b[11]]),
+            flags: u16::from_le_bytes([b[10], b[11]]),
         })
     }
 }
@@ -50,7 +54,7 @@ mod tests {
                 arg_count: 3,
                 channel_len: 5,
                 format_len: 7,
-                reserved: 0
+                flags: 0
             }
         );
         assert_eq!(core::mem::size_of::<Header>(), HEADER_SIZE);

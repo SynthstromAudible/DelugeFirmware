@@ -136,8 +136,7 @@ fn site_line(ctx: &Context, id: u64) -> Option<String> {
         .copied()
         .unwrap_or("?");
     let location = ctx
-        .locations
-        .get(&s.at)
+        .location_of(s)
         .map_or_else(|| "-".to_string(), |(file, line)| format!("{file}:{line}"));
     Some(format!(
         "{id:#x} {kind} {} {level} {location} {}",

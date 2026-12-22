@@ -23,6 +23,16 @@ pub struct Context {
     pub elf_path: Option<PathBuf>,
 }
 
+impl Context {
+    /// @p site's file and line: the record's own when it carries them, else its symbolized address.
+    pub fn location_of<'a>(&'a self, site: &'a DeviceSite) -> Option<(&'a str, u32)> {
+        site.location
+            .as_ref()
+            .or_else(|| self.locations.get(&site.at))
+            .map(|(file, line)| (file.as_str(), *line))
+    }
+}
+
 /// A backtrace's PC as the address to symbolize: a return address is past its call, so the call is the byte before;
 /// a scan's first PC is the fault's own.
 fn call_of(pc: u32, index: usize, scanned: bool) -> u32 {
@@ -162,7 +172,7 @@ impl Context {
                             render_text(&s.site(), args)
                         )
                     };
-                    if let Some((file, l)) = self.locations.get(&s.at) {
+                    if let Some((file, l)) = self.location_of(s) {
                         let _ = write!(line, " ({file}:{l})");
                     }
                     line
@@ -205,7 +215,7 @@ impl Context {
                 Some(s) => {
                     let kind = kind_name(s.kind);
                     let _ = write!(o, ",\"kind\":\"{kind}\",\"site\":{id}");
-                    if let Some((file, line)) = self.locations.get(&s.at) {
+                    if let Some((file, line)) = self.location_of(s) {
                         key_str(&mut o, "file", file);
                         let _ = write!(o, ",\"line\":{line}");
                     }
@@ -340,10 +350,33 @@ mod tests {
                 arg_types: vec![3],
                 channel: "audio".into(),
                 format: "n={n}".into(),
+                location: None,
             },
         );
         c.locations.insert(0x100, ("src/a.cpp".into(), 12));
         c
+    }
+
+    #[test]
+    fn a_records_own_location_wins_over_symbolizing_its_address() {
+        let mut c = context();
+        c.sites.get_mut(&16).unwrap().location = Some(("src/lib.rs".into(), 7));
+        let event = Event::Log {
+            ticks: 0,
+            id: 16,
+            args: vec![5, 0, 0, 0],
+        };
+        assert!(
+            c.text(&event, 0.0, false)
+                .unwrap()
+                .ends_with("(src/lib.rs:7)"),
+            "{:?}",
+            c.text(&event, 0.0, false)
+        );
+        assert!(
+            c.json(&event, 0.0)
+                .contains("\"file\":\"src/lib.rs\",\"line\":7")
+        );
     }
 
     #[test]
@@ -529,6 +562,7 @@ mod tests {
             arg_types,
             channel: "audio".into(),
             format: format.into(),
+            location: None,
         };
         c.sites.insert(32, site(3, "block", vec![]));
         c.sites.insert(36, site(4, "refill queue", vec![3]));

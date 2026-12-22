@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::Site;
-use crate::device_site::{HEADER_SIZE, Header};
+use crate::device_site::{HAS_LOCATION, HEADER_SIZE, Header};
 
 pub const HEARTBEAT: u64 = 0;
 pub const DROP: u64 = 1;
@@ -47,6 +47,9 @@ pub struct DeviceSite {
     pub arg_types: Vec<u8>,
     pub channel: String,
     pub format: String,
+    /// The call site's file and line, when the record carries them (Rust's records do); otherwise the decoder
+    /// symbolizes `at`.
+    pub location: Option<(String, u32)>,
 }
 
 impl DeviceSite {
@@ -75,6 +78,15 @@ pub fn device_sites(section: &[u8]) -> BTreeMap<u64, DeviceSite> {
         let Some(body) = section.get(at + HEADER_SIZE..at + HEADER_SIZE + n + cl + fl) else {
             break;
         };
+        let mut end = at + HEADER_SIZE + body.len();
+        let mut location = None;
+        if h.flags & HAS_LOCATION != 0 {
+            let Some((file, line, tail_end)) = location_tail(section, end) else {
+                break;
+            };
+            location = Some((file, line));
+            end = tail_end;
+        }
         sites.insert(
             at as u64,
             DeviceSite {
@@ -84,11 +96,28 @@ pub fn device_sites(section: &[u8]) -> BTreeMap<u64, DeviceSite> {
                 arg_types: body[..n].to_vec(),
                 channel: String::from_utf8_lossy(&body[n..n + cl]).into_owned(),
                 format: String::from_utf8_lossy(&body[n + cl..]).into_owned(),
+                location,
             },
         );
-        at = (at + HEADER_SIZE + body.len() + 3) & !3;
+        at = (end + 3) & !3;
     }
     sites
+}
+
+/// A device record's location tail from @p at (just past its format): the file, the line and where the tail ends.
+fn location_tail(section: &[u8], at: usize) -> Option<(String, u32, usize)> {
+    let at = (at + 1) & !1;
+    let file_len = usize::from(u16::from_le_bytes(
+        section.get(at..at + 2)?.try_into().ok()?,
+    ));
+    let file = section.get(at + 2..at + 2 + file_len)?;
+    let line_at = (at + 2 + file_len + 3) & !3;
+    let line = u32::from_le_bytes(section.get(line_at..line_at + 4)?.try_into().ok()?);
+    Some((
+        String::from_utf8_lossy(file).into_owned(),
+        line,
+        line_at + 4,
+    ))
 }
 
 /// One decoded frame. `ticks` is the stream's 64-bit tick count at the frame.
@@ -393,10 +422,19 @@ fn inline_record(payload: &[u8]) -> Option<(u64, DeviceSite)> {
     let (arg_types, rest) = rest.split_at_checked(usize::from(arg_count))?;
     let (channel, rest) = take_str(rest)?;
     let format_len = usize::from(u16::from_le_bytes(rest.get(..2)?.try_into().ok()?));
-    let format = rest.get(2..)?;
+    let (format, rest) = rest.get(2..)?.split_at_checked(format_len)?;
+    // A location, when the record carries one: the file's length (u16), the file, the line (u32).
+    let location = if rest.is_empty() {
+        None
+    } else {
+        let file_len = usize::from(u16::from_le_bytes(rest.get(..2)?.try_into().ok()?));
+        let (file, rest) = rest.get(2..)?.split_at_checked(file_len)?;
+        let line = u32::from_le_bytes(rest.try_into().ok()?);
+        Some((String::from_utf8(file.to_vec()).ok()?, line))
+    };
     // A record only as the encoders write one: a garbled frame that reads as one must not declare an id, which would
     // make the frames that follow look valid.
-    let declared = format.len() == format_len
+    let declared = true
         && id >= 16
         && id % 4 == 0
         && (crate::KIND_LOG..=crate::KIND_STAT).contains(&kind)
@@ -416,6 +454,7 @@ fn inline_record(payload: &[u8]) -> Option<(u64, DeviceSite)> {
             arg_types: arg_types.to_vec(),
             channel,
             format: String::from_utf8(format.to_vec()).ok()?,
+            location,
         },
     ))
 }
@@ -742,6 +781,55 @@ mod tests {
             bytes.extend(frame(4, 0, &[2, b'y', b'\n']));
         }
         assert!(matches!(d.feed(&bytes).first(), Some(Event::Resync { .. })));
+    }
+
+    #[test]
+    fn an_inline_record_may_carry_its_location() {
+        let mut payload = record_payload(0x1000, 1, "hi");
+        payload.extend_from_slice(&7u16.to_le_bytes());
+        payload.extend_from_slice(b"main.rs");
+        payload.extend_from_slice(&42u32.to_le_bytes());
+        let events = Decoder::new().feed(&frame(RECORD as u8, 0, &payload));
+        assert!(
+            matches!(&events[0], Event::Record { site, .. } if site.location == Some(("main.rs".into(), 42))),
+            "{events:?}"
+        );
+    }
+
+    #[test]
+    fn an_inline_record_short_of_its_location_declares_nothing() {
+        let mut payload = record_payload(0x1000, 1, "hi");
+        payload.extend_from_slice(&7u16.to_le_bytes());
+        payload.extend_from_slice(b"main");
+        let events = Decoder::new().feed(&frame(RECORD as u8, 0, &payload));
+        assert!(
+            !events.iter().any(|e| matches!(e, Event::Record { .. })),
+            "{events:?}"
+        );
+    }
+
+    #[test]
+    fn a_device_record_with_the_location_flag_reads_its_tail_and_the_next_record() {
+        let mut section = vec![0u8; 16];
+        section.extend_from_slice(&0x100u32.to_le_bytes()); // at
+        section.extend_from_slice(&[1, 2, 0, 4]); // log, info, no arguments, a channel of 4
+        section.extend_from_slice(&3u16.to_le_bytes()); // a format of 3
+        section.extend_from_slice(&crate::device_site::HAS_LOCATION.to_le_bytes());
+        section.extend_from_slice(b"rust"); // 28..32
+        section.extend_from_slice(b"abc"); // 32..35
+        section.push(0); // to 2
+        section.extend_from_slice(&4u16.to_le_bytes()); // 36..38
+        section.extend_from_slice(b"a.rs"); // 38..42
+        section.extend_from_slice(&[0, 0]); // to 4
+        section.extend_from_slice(&9u32.to_le_bytes()); // 44..48
+        section.extend_from_slice(&0x200u32.to_le_bytes()); // the next record, at 48
+        section.extend_from_slice(&[1, 2, 0, 2, 2, 0, 0, 0]);
+        section.extend_from_slice(b"uihi");
+        let sites = device_sites(&section);
+        assert_eq!(sites[&16].format, "abc");
+        assert_eq!(sites[&16].location, Some(("a.rs".into(), 9)));
+        assert_eq!(sites[&48].at, 0x200);
+        assert_eq!(sites[&48].location, None);
     }
 
     #[test]
