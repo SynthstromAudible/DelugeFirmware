@@ -80,6 +80,10 @@ class Names(unittest.TestCase):
     def test_only_the_leading_prefix_goes(self):
         self.assertEqual(camel_name("STRING_FOR_STRING_ERROR"), "StringError")
 
+    def test_a_leading_number_moves_after_the_next_word(self):
+        self.assertEqual(camel_name("STRING_FOR_12DB_LADDER"), "Ladder12db")
+        self.assertEqual(camel_name("STRING_FOR_24DB_LADDER_SHORT"), "Ladder24dbShort")
+
 
 class Conversion(unittest.TestCase):
     def test_keys_follow_strings_h_order_not_the_json(self):

@@ -11,7 +11,8 @@ src/ui/l10n/catalog/legacy_names.json, each key's legacy enumerator, which the g
 enumerators until the migration's last wave.
 
 A key is the legacy name without its STRING_FOR_ prefix, each underscore-separated word capitalised
-(STRING_FOR_ERROR_SD_CARD -> ErrorSdCard); EMPTY_STRING is Empty. Two ids that would share a key, and an id with no
+(STRING_FOR_ERROR_SD_CARD -> ErrorSdCard), a leading number word swapped with the next (STRING_FOR_12DB_LADDER ->
+Ladder12db); EMPTY_STRING is Empty. Two ids that would share a key, and an id with no
 English text, are refused.
 """
 
@@ -41,10 +42,11 @@ def camel_name(legacy: str) -> str:
     """The catalog key for a legacy enumerator."""
     if legacy == "EMPTY_STRING":
         return "Empty"
-    stem = legacy.removeprefix(PREFIX)
-    return "".join(
-        word[:1].upper() + word[1:].lower() for word in stem.split("_") if word
-    )
+    words = [word for word in legacy.removeprefix(PREFIX).split("_") if word]
+    # An identifier cannot begin with a digit: 12DB_LADDER -> Ladder12db.
+    if len(words) > 1 and words[0][:1].isdigit():
+        words[0], words[1] = words[1], words[0]
+    return "".join(word[:1].upper() + word[1:].lower() for word in words)
 
 
 def _legacy_ids(strings_h: str) -> list[str]:
