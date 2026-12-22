@@ -18,7 +18,6 @@
 #pragma once
 
 #include "base/sample_rate.h"
-#include "dsp/fixed/noise/cong.h"
 #include "effects/bitcrush.h"
 #include "effects/compressor.h"
 #include "effects/delay.h"
@@ -33,6 +32,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::effects {
 

@@ -17,9 +17,11 @@
 
 // clang-format off
 
-#include "dsp/fixed/bandlimited/analog_square.h"
-#include "dsp/fixed/bandlimited/band_limited_table.h"
+module deluge.dsp.fixed.bandlimited;
+
 import std.compat;
+import :analog_square;
+import :band_limited_table;
 
 namespace deluge::dsp::fixed {
 namespace {

@@ -21,14 +21,13 @@
 // The bilinear interpolator is pinned on a small table whose entries all differ, against a reference that reads it
 // entry by entry, at every row and column interval, on the grid and between it, up to the last interval of each axis.
 
-#include "dsp/fixed/interpolation/table_interpolation.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.interpolation;
 
 namespace {
 using deluge::dsp::fixed::get_decay4;

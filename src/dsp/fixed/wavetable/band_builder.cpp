@@ -15,16 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/wavetable/band_builder.h"
-#include "dsp/fixed/fft/complex.h"
-#include "dsp/fixed/fft/magnitude.h"
-#include "dsp/fixed/fft/real_dft.h"
-#include "dsp/fixed/fft/real_fft.h"
-#include "dsp/fixed/wavetable/wave_table_data.h"
+module deluge.dsp.fixed.wavetable;
 
 import std.compat;
-import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.fixed.fft;
+import :band_builder;
+import :wave_table_data;
 
 namespace deluge::dsp::fixed {
 

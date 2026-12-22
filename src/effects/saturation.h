@@ -17,11 +17,9 @@
 
 #pragma once
 
-#include "dsp/fixed/shaping/antialiased_tanh.h"
-#include "dsp/fixed/shaping/tanh.h" // kTanhCentre
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.shaping;
 
 namespace deluge::effects {
 

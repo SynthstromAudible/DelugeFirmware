@@ -1,4 +1,3 @@
-#include "dsp/fixed/pitch/fine_tune.h"
 #include "support/oracles/phase_increment_fine_tuner.h"
 
 #include <algorithm>
@@ -7,6 +6,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.pitch;
 
 using deluge::dsp::fixed::FineTune;
 using deluge::test::oracle::PhaseIncrementFineTuner;

@@ -1,7 +1,7 @@
 # The time stretcher: design and numeric contracts
 
 The sample time stretcher is rewritten as new C++23 code: pure DSP components in `src/dsp/fixed/timestretch/`, beside
-`src/dsp/fixed/timestretch/crossfade.h`, a read head in `src/dsp/fixed/sample_read/`, and the playback side in
+`src/dsp/fixed/timestretch/crossfade.cppm`, a read head in `src/dsp/fixed/sample_read/`, and the playback side in
 `src/synth/sources/sample/`. Its output stays bit-identical but for the differences accepted by name below. This note
 defines the components; the arithmetic they must keep, contract by contract, is in
 [time_stretcher_contracts.md](time_stretcher_contracts.md), which also defines the words used here. The legacy stretcher
@@ -134,9 +134,9 @@ crossfades). That stretcher never hops.
 
 Each component has one responsibility. The DSP components are pure: they see no `Sample`, cluster, voice or engine;
 they take sample windows and typed state and give samples and hop decisions. Noise comes in as the synth's noise stream
-(`Cong`, `src/dsp/fixed/noise/cong.h`), never from a global. They follow `docs/dev/dsp_component_architecture.md`:
+(`Cong`, `src/dsp/fixed/noise/cong.cppm`), never from a global. They follow `docs/dev/dsp_component_architecture.md`:
 plain value `State`, kernels where the arithmetic is per sample, `static_assert`ed concepts, and Q formats named on
-every parameter. The live pitch shifter (`src/dsp/fixed/pitch_shift/hop_scheduler.h`) is the nearest precedent in
+every parameter. The live pitch shifter (`src/dsp/fixed/pitch_shift/hop_scheduler.cppm`) is the nearest precedent in
 shape. Two of its parts are shared outright: its slope follower and percussiveness byte (decision 6) and its waveform
 search's core (decision 9). The rest of its arithmetic differs (a ring history instead of a file), so the other
 components are their own types.
@@ -147,7 +147,7 @@ planned; the responsibilities, the ownership and the contracts are what this not
 
 ### 2.1 Hop tuning (DSP)
 
-Home: src/dsp/fixed/timestretch/hop_tuning.h. Pure, constexpr tables, no state. The tables are the legacy
+Home: src/dsp/fixed/timestretch/hop_tuning.cppm. Pure, constexpr tables, no state. The tables are the legacy
 `getHopParams`' values, kept as they are: they are the behaviour (tuned by ear), and every hop depends on them.
 
 ```cpp
@@ -170,7 +170,7 @@ struct HopShape {
 
 ### 2.2 Hop planner (DSP)
 
-Home: src/dsp/fixed/timestretch/hop_planner.h. Decides where the next head starts and how long its hop and crossfade
+Home: src/dsp/fixed/timestretch/hop_planner.cppm. Decides where the next head starts and how long its hop and crossfade
 are. Stateless: every input is an argument; the perc bytes come as a window.
 
 ```cpp
@@ -210,13 +210,13 @@ struct HopPlan {
 
 ### 2.3 Waveform aligner (DSP)
 
-Home: src/dsp/fixed/timestretch/waveform_aligner.h. Moves a planned start by whole frames and a sub-sample phase so the
+Home: src/dsp/fixed/timestretch/waveform_aligner.cppm. Moves a planned start by whole frames and a sub-sample phase so the
 new head's waveform lines up with the old head's at the crossfade's middle. It reads frames through a source concept,
 so it never sees a cluster; the playback side supplies runs of resident frames. The pitch shifter's
 `deluge::dsp::fixed::pitch_shift::WaveformAligner` runs the same search over a ring history, and the two share one
-search core, src/dsp/fixed/timestretch/waveform_search.h, templated on the frame reader and parameterised by the flip
+search core, src/dsp/fixed/head_search/waveform_search.cppm, templated on the frame reader and parameterised by the flip
 count, the first pass's direction and whether the search turns (decision 9). The frame source below lives in
-src/dsp/fixed/sample_read/frame_source.h, shared with the perc analysis (2.6) and the read head (2.8).
+src/dsp/fixed/sample_read/frame_source.cppm, shared with the perc analysis (2.6) and the read head (2.8).
 
 ```cpp
 /// A run of readable frames from `frame` on in `direction`: each channel's sample is the 32-bit word whose top bytes
@@ -240,8 +240,9 @@ template <FrameSource S>
 
 ### 2.4 Crossfader (DSP)
 
-Home: `src/dsp/fixed/timestretch/crossfade.h`, extended. It already holds the window metrics `totalDifferenceAbs` and
-`totalChange`. It gains the ramp and each segment's head gains.
+Home: `src/dsp/fixed/timestretch/crossfade.cppm`, extended: it gains the ramp and each segment's head gains. The window
+metrics `total_difference_abs` and `total_change` live with the head search
+(`src/dsp/fixed/head_search/window_metrics.cppm`).
 
 ```cpp
 /// The crossfade's progress, Q24 of 1.0 (2^24 = done), and its step per output frame.
@@ -261,7 +262,7 @@ struct HeadGains { Q<31> newer, newer_step, older, older_step; };
 
 ### 2.5 Cache tail (DSP)
 
-Home: src/dsp/fixed/timestretch/cache_tail.h. The older head when a stretcher crossfades out of a cache: up to 255
+Home: src/dsp/fixed/timestretch/cache_tail.cppm. The older head when a stretcher crossfades out of a cache: up to 255
 frames copied from the cache, read once into the mix. It owns no memory: the engine lends it a buffer through the
 `StretchContext` (section 5).
 
@@ -278,18 +279,17 @@ public:
 
 ### 2.6 Perc analysis (DSP)
 
-Home: src/dsp/fixed/timestretch/perc_analysis.h. The per-pixel analysis of a run of frames. The sample keeps the bytes
+Home: src/dsp/fixed/timestretch/perc_analysis.cppm. The per-pixel analysis of a run of frames. The sample keeps the bytes
 and its zones (which stretches of source are filled); this component only computes them. The per-frame slope follower
 and the per-pixel byte are the pitch shifter's own, `SlopeFollower` and `percussiveness`
-(src/dsp/fixed/pitch_shift/slope_follower.h), shared (decision 6): one follower and one byte exist, and the follower
-rounds each pole's step where the legacy's floors, a difference accepted by name (P2). No layering rule between the
-DSP library's directories forbids `timestretch/` including `pitch_shift/`, as the shifter already includes
-`timestretch/crossfade.h`.
+(src/dsp/fixed/head_search/slope_follower.cppm), shared (decision 6): one follower and one byte exist, and the follower
+rounds each pole's step where the legacy's floors, a difference accepted by name (P2). Both engines import them from
+`deluge.dsp.fixed.head_search`, which neither engine owns, so neither depends on the other.
 
 ```cpp
 /// The source's slope, followed: the shifter's follower, over folded frames (a quarter of each channel's word, summed
 /// for stereo: `(left >> 2) + (right >> 2)`; `word >> 2` for mono).
-using SlopeFollower = deluge::dsp::fixed::pitch_shift::SlopeFollower; // contract P2
+using SlopeFollower = deluge::dsp::fixed::head_search::SlopeFollower; // contract P2
 /// The follower's state and the slope one frame back, which P3 compares against; kept per perc zone (P5).
 struct PercState { SlopeFollower::State follower; Q<31> previous_slope; };
 /// Analyse a run of frames from `first_frame`, writing `percussiveness` at each pixel's middle frame. Contract P3.
@@ -398,9 +398,9 @@ This is the one statement of who owns what; section 5's table follows it.
 
 ### 2.8 Read head (DSP)
 
-Home: src/dsp/fixed/sample_read/read_head.h, namespace `deluge::dsp::fixed::sample_read`, beside the frame source
+Home: src/dsp/fixed/sample_read/read_head.cppm, namespace `deluge::dsp::fixed::sample_read`, beside the frame source
 (2.3). One head's cursor over the source, its sub-sample phase and its interpolation window, which is the DSP library's
-existing `Interpolator` (src/dsp/fixed/interpolation/interpolator.h), fed as the legacy reader feeds it. Unstretched
+existing `Interpolator` (src/dsp/fixed/interpolation/interpolator.cppm), fed as the legacy reader feeds it. Unstretched
 playback and both stretcher heads read through it. It replaces `SampleLowLevelReader`'s reading arithmetic: the
 window check (`considerUpcomingWindow`), the chunk walk, and the native and resampled reads (contracts R1 to R11, and
 A0's play byte).
@@ -650,8 +650,8 @@ Measured on the device images of the rewrite's last code commit and of its branc
 
 ### The read's NEON data plane
 
-The resampled sinc read and the native read run a staged data plane (`src/dsp/fixed/sample_read/stage.h`,
-`gather.h`, `quad_mix.h`, `native_quads.h`).
+The resampled sinc read and the native read run a staged data plane (`src/dsp/fixed/sample_read/stage.cppm`,
+`gather.cppm`, `quad_mix.cppm`, `native_quads.cppm`).
 The sinc read decodes its run's frames into planar int16 staging, newest first, after the window's sixteen taps, reads
 each output's taps straight from staging four outputs at a time, and mixes four frames at a time; the native read masks
 and mixes four frames at a time straight from the run. The control plane (the walk, the window check, the leases) and
@@ -831,7 +831,7 @@ Each is a decision, its options kept as the rationale; the chosen one is marked.
 6. **The slope follower and the percussiveness byte, shared with the pitch shifter.** The byte (P3) is the same
    arithmetic as the shifter's `percussiveness`; the legacy follower (P2) floors each pole's step where the shifter's
    `SlopeFollower` rounds it.
-   - (a) **Decided:** the stretcher uses the shifter's own `SlopeFollower` (src/dsp/fixed/pitch_shift/slope_follower.h)
+   - (a) **Decided:** the stretcher uses the shifter's own `SlopeFollower` (src/dsp/fixed/head_search/slope_follower.cppm)
      and `percussiveness`, a difference accepted by name. One follower and one byte then exist, with one set of unit
      specs, and the floor, which only the legacy's arithmetic gave, goes with it. The perc bytes rank hop widths
      (B3); rounded, they rank them by the same measure, but each byte can move, and so can where a hop lands. Step 4
@@ -862,7 +862,7 @@ Each is a decision, its options kept as the rationale; the chosen one is marked.
      cases and the render-song audio gates; step 1 measures the reader's own functions' coverage, and step 8 the read
      head's.
 9. **The aligner's search, shared with the pitch shifter.** `deluge::dsp::fixed::pitch_shift::WaveformAligner`
-   (`src/dsp/fixed/pitch_shift/waveform_aligner.h`) runs the same search over the same `crossfade.h` metrics: three
+   (`src/dsp/fixed/pitch_shift/waveform_aligner.cppm`) runs the same search over the same window metrics (`src/dsp/fixed/head_search/window_metrics.cppm`): three
    moving averages slid a frame at a time, the best difference kept, a turn at a worse first step of the first pass
    searching forward, the backward pass starting one frame back, and a sub-sample phase placed at a sign flip of the
    summed change by the same division and the same one-frame correction. Read in play order (backwards when reversed),
@@ -871,13 +871,13 @@ Each is a decision, its options kept as the rationale; the chosen one is marked.
    `docs/dev/live_pitch_shifter_quirks.md`; the stretcher resident runs, abandoning the search at a frame not
    resident), and in the shifter's backward-first search when pitching down, which searches one way and never turns
    (its quirk Q10), a case the stretcher never has.
-   - (a) **Decided:** one search core, src/dsp/fixed/timestretch/waveform_search.h, templated on the frame reader
+   - (a) **Decided:** one search core, src/dsp/fixed/head_search/waveform_search.cppm, templated on the frame reader
      (how far it reaches, and whether a frame is readable) and parameterised by the flip count, the first pass's
      direction and whether the search turns (the shifter's pitch-down search is one way); the shifter's
      `WaveformAligner` and the stretcher's aligner become its two users, each keeping its own set-up and, for the
-     stretcher, A5's final phase sum. The loop's sign, offset and phase rules then exist once. The shifter already
-     includes `crossfade.h` from `timestretch/`, so the dependency runs the way it does today, and the shifter's goldens
-     and unit specs check its side bit for bit in the same step (step 6).
+     stretcher, A5's final phase sum. The loop's sign, offset and phase rules then exist once. The search and its metrics
+     live in `deluge.dsp.fixed.head_search`, which both engines import, and the shifter's goldens and unit specs check
+     its side bit for bit in the same step (step 6).
    - (b) Keep two: the stretcher's own aligner, the shifter's untouched. No shifter change during this rewrite, at the
      cost of two copies of a loop whose order of operations is the contract.
    - (c) Write the stretcher's own in step 6, and merge the two as a step of their own after step 8.

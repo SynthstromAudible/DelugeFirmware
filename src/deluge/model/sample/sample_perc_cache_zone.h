@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "dsp/fixed/timestretch/perc_analysis.h"
 import std.compat;
+import deluge.dsp.fixed.timestretch;
 
 class SamplePercCacheZone {
 public:

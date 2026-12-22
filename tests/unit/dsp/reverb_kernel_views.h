@@ -21,7 +21,6 @@
 
 #pragma once
 
-#include "dsp/fixed/reverb/freeverb.h"
 #include "dsp/float/reverb/plate.h"
 #include "raw_frame.h"
 #include "reverb_views.h"
@@ -32,6 +31,7 @@
 #include <cstdint>
 #include <span>
 #include <vector>
+import deluge.dsp.fixed.reverb;
 
 namespace deluge::dsp::test {
 

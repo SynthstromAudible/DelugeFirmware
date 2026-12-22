@@ -19,10 +19,6 @@
 // head phase, its hops in hopEnd's order, its failed hops (S4), its end past the waveform (B6), its restart (S5), its
 // reservations, its lent cache tails, its end from any phase, a saturated ratio, and its exit (E1).
 
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/timestretch/cache_tail.h"
-#include "dsp/fixed/timestretch/hop_tuning.h"
 #include "synth/sources/sample/hop_clock.h"
 #include "synth/sources/sample/sample_stretch_port.h"
 #include "synth/sources/sample/sample_stretcher.h"
@@ -45,6 +41,9 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 
 namespace {
 namespace r = time_stretcher_records;

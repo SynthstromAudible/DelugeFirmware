@@ -21,11 +21,6 @@
 // 24, 64 and 128, and what it renders must equal the record. Every mode change between the four modes carries the
 // state, and a seeded stream shows the draws are left before right in every frame.
 
-#include "dsp/fixed/filter/filter_modes.h"
-#include "dsp/fixed/filter/low_pass_ladder.h"
-
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/noise/congruential_step.h"
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
 #include "kernel_filters.h"
@@ -48,6 +43,8 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.filter;
 
 using deluge::dsp::Q;
 using deluge::dsp::typed_view;

@@ -133,6 +133,9 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kMaxSampleValue;
 
 using deluge::ui::gfx::Color;
 

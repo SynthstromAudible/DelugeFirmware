@@ -20,8 +20,6 @@
 // switched flat and back mid-run; then a flat band's memory holding still, and the frozen EQ's held coefficients shown
 // to be dead (a clone given them renders as a fresh one), which is why the kernel holds none.
 
-#include "dsp/fixed/filter/shelf_pair.h"
-
 #include "effects/equalizer.h"
 #include "effects_workloads.h"
 #include "raw_frame.h"
@@ -39,6 +37,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

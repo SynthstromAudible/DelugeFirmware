@@ -269,7 +269,7 @@ of the synth objects showed their only out-of-core link-deps were defs in gui-la
 into gui-free TUs (all bit-exact, x86 golden 333/333 + ARM oracle):
 - param-math defs (`getFinalParameterValue*`, `getExp`, `lookupReleaseRate`, `paramRanges`/`paramNeutralValues`,
   `getParamRange`/`getParamNeutralValue`, `functionsInit`) → new `util/param_functions.cpp` (the deferred
-  "A-full"; the curves now live in `dsp/fixed/curves/param_curve.h`, and only the envelope case stays there); `increase_magnitude_and_saturate` → `param_functions.h`; `functions.h` re-exports.
+  "A-full"; the curves now live in `dsp/fixed/curves/param_curve.cppm`, and only the envelope case stays there); `increase_magnitude_and_saturate` → `param_functions.h`; `functions.h` re-exports.
 - the 3 l10n/iterance preset-table defs → new `util/lookuptables/preset_tables.cpp` (numeric `lookuptables.cpp`
   is now gui-free).
 - `PatchCableSet::getModifiedPatchCableAmount` (the patcher's one PatchCableSet runtime dep — self-contained:
@@ -296,7 +296,7 @@ bisectable commits, each x86 golden 333/333 + ARM/qemu oracle, both arches' dsp 
   deleted.
 - **LFO square/triangle → the DSP library wave kernels** (`deluge::dsp::fixed::square` / `triangle_full`, the latter
   added beside the half-scale `triangle`). `util/waves.h`'s now-dead `getSquare`/`getTriangle*` dropped.
-- **Scalar sine → `dsp/fixed/osc/sine_table.h`** (`SineTable` evaluator + `kSineTable` instance) and
+- **Scalar sine → `dsp/fixed/osc/sine_table.cppm`** (`SineTable` evaluator + `kSineTable` instance) and
   **`CrudeSine`** completing the crude-osc family. The LFO/envelope/sync-seam/GUI eval-at-a-phase consumers call
   `kSineTable.value()`; `getSine` dropped from `util/waves.h` (`interpolateTableSigned` stays — sample/timestretch/
   filter still use it). The vector FM `sine` stays distinct; unifying the two sines is the deferred audible pass.

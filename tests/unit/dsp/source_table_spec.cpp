@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/osc/supersaw.h"
 #include "synth/engines/engine_table.h"
 #include "synth/sources/input/input_source.h"
 #include "synth/sources/sample/sample_source.h"
@@ -45,6 +43,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.osc;
 
 using namespace deluge::synth;
 

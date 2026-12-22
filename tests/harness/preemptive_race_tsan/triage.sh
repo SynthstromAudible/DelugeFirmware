@@ -43,6 +43,9 @@ match($0, /^  Thread (T[0-9]+) .([^\x27]*)\x27/, m) { names[m[1]] = m[2]; next }
     } else if (match(site, / in (.+)$/, m)) {
         fn = m[1]
     }
+    # A module-attached name demangles with its module (`FilterSet@deluge.dsp.fixed.filter`); the catalogue names
+    # functions as the source writes them.
+    gsub(/@[A-Za-z0-9_.]+(:[A-Za-z0-9_.]+)?/, "", fn)
     a = (nacc >= 1 ? tier(acc[1]) : "?"); b = (nacc >= 2 ? tier(acc[2]) : "?")
     t = (a < b ? a "×" b : b "×" a)
     key = file "\t" ere(fn)

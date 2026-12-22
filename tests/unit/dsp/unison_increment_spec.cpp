@@ -1,4 +1,3 @@
-#include "dsp/fixed/pitch/fine_tune.h"
 #include "synth/engines/pitch.h"
 
 #include <cstdint>
@@ -6,6 +5,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.pitch;
 
 using deluge::synth::detuned_increment;
 using deluge::synth::wave_phase_increment;

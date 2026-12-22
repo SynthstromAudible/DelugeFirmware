@@ -17,7 +17,6 @@
 
 #include "model/fx/chain_inputs.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/vca/pan.h"
 #include "effects/chain_core.h"
 #include "effects/delay.h"
 #include "effects/filter.h"
@@ -47,6 +46,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
 
 namespace params = deluge::modulation::params;
 

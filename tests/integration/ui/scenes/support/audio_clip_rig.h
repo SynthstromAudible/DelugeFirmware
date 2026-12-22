@@ -93,6 +93,7 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.dsp.fixed.sample_format;
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch
 ///        (`currentlyActioningSwungTickOrResettingPlayPos` in `playback/playback_handler.cpp`, read at
@@ -290,11 +291,11 @@ struct Rig {
 		f.clip->sampleHolder.startPos = 0;
 		f.clip->sampleHolder.endPos = static_cast<int64_t>(kSampleLength);
 		// `SampleHolder::setAudioFile` is what normally computes this; the
-		// fixture attaches the sample by hand, so it is set by hand too. `kMaxSampleValue` is the
+		// fixture attaches the sample by hand, so it is set by hand too. `deluge::dsp::fixed::kMaxSampleValue` is the
 		// identity: `getLengthInSamplesAtSystemSampleRate` returns the raw duration for it and
 		// divides by it otherwise (`sample_holder.cpp`) -- a **SIGFPE** at zero, which is what
 		// `AudioClipView::setClipLengthEqualToSampleLength` walks into.
-		f.clip->sampleHolder.neutralPhaseIncrement = kMaxSampleValue;
+		f.clip->sampleHolder.neutralPhaseIncrement = deluge::dsp::fixed::kMaxSampleValue;
 		f.clip->sampleControls.reversed = false;
 		f.clip->recorder = nullptr;
 		// `Clip::getLivePos()`'s SIGFPE guard -- see the extern's docstring.

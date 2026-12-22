@@ -15,25 +15,21 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The sample read head's reads and read loop (dsp/fixed/sample_read/read_head.h) against the legacy reader's records:
-// its native, windowed-sinc and linear runs (R7 to R9) and its whole reads (R11), with their faults.
-
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/sample_read/mixed_in.h"
-#include "dsp/fixed/sample_read/read_head.h"
+// The sample read head's reads and read loop (dsp/fixed/sample_read/read_head.cppm) against the legacy reader's
+// records: its native, windowed-sinc and linear runs (R7 to R9) and its whole reads (R11), with their faults.
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
 
-#include "dsp/fixed/sample_read/stage.h"
 #include "read_head_chunks.h"
 #include "time_stretcher_records.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 /// The reads' staging, as the engine owns one.

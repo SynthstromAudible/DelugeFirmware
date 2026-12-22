@@ -19,7 +19,6 @@
 // pick that replaced the legacy get_table_number-indexed lookup. Run on x86 (SIMDe) and ARM/QEMU
 // via CTest. Pure index logic (no SIMD), but kept dual-arch for parity with the other specs.
 
-#include "dsp/fixed/bandlimited/band_limited_table.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -30,6 +29,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.bandlimited;
 
 namespace {
 using deluge::dsp::fixed::Band;

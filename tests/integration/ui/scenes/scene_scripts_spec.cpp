@@ -160,6 +160,9 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kMaxSampleValue;
 
 using namespace deluge;
 

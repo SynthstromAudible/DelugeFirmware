@@ -26,8 +26,6 @@
 #pragma once
 
 #include "board_config.h"
-#include "definitions_cxx.hpp"
-#include "dsp/fixed/noise/cong.h"
 #include "reference_live_pitch_shifter.h"
 #include "synth/sources/input/input_channel.h"
 
@@ -42,6 +40,10 @@
 #include <ostream>
 #include <vector>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace pitch_shift_workloads {
 
@@ -135,7 +137,9 @@ class PooledBuffer {
 public:
 	explicit PooledBuffer(InputChannel channel) {
 		const std::size_t size =
-		    sizeof(Buffer) + (channel == InputChannel::Stereo ? kInputRawBufferSize * sizeof(int32_t) : 0);
+		    sizeof(Buffer)
+		    + (channel == InputChannel::Stereo ? deluge::dsp::fixed::pitch_shift::kInputRawBufferSize * sizeof(int32_t)
+		                                       : 0);
 		storage_.assign(size, std::byte{0});
 		// Placed in the zeroed storage, destroyed by the destructor
 		buffer_ = new (storage_.data())
@@ -159,7 +163,7 @@ struct BlockInput {
 	int32_t phase_increment;     ///< 8.24.
 	int32_t amplitude;           ///< Q31.
 	int32_t amplitude_increment; ///< Q31 per sample.
-	int32_t interpolation_size;  ///< 2 or kInterpolationMaxNumSamples.
+	int32_t interpolation_size;  ///< 2 or deluge::dsp::fixed::kInterpolationMaxNumSamples.
 };
 
 /// @brief The oracle as a system: one shared input buffer and up to two shifters on it.
@@ -225,7 +229,7 @@ inline constexpr int32_t kDown12 = 8388608;
 inline constexpr int32_t kDown7 = 11197448;
 inline constexpr int32_t kDown5 = 12568711;
 inline constexpr int32_t kDown1 = 15835583;
-inline constexpr int32_t kUnity = kMaxSampleValue;
+inline constexpr int32_t kUnity = deluge::dsp::fixed::kMaxSampleValue;
 inline constexpr int32_t kUpHalf = 17268826;
 inline constexpr int32_t kUp1 = 17774841;
 inline constexpr int32_t kUp5 = 22394897;
@@ -239,7 +243,7 @@ struct Workload {
 	const char* name;
 	InputChannel channel;
 	Signal signal;
-	int32_t interpolation_size; ///< 2 or kInterpolationMaxNumSamples.
+	int32_t interpolation_size; ///< 2 or deluge::dsp::fixed::kInterpolationMaxNumSamples.
 	int32_t block_length;       ///< Frames per block, 1 … 128.
 	int32_t blocks;
 	std::vector<int32_t> phases; ///< One phase increment per block; the last holds for the rest.
@@ -278,7 +282,7 @@ inline const std::vector<Workload>& all_workloads() {
 	constexpr auto kL = InputChannel::Left;
 	constexpr auto kR = InputChannel::Right;
 	constexpr auto kS = InputChannel::Stereo;
-	constexpr int32_t kSinc = kInterpolationMaxNumSamples;
+	constexpr int32_t kSinc = deluge::dsp::fixed::kInterpolationMaxNumSamples;
 	// NOLINTNEXTLINE(bugprone-dynamic-static-initializers): built once, on first use
 	static const std::vector<Workload> w{
 	    {UP7_SAW_LEFT, "UP7_SAW_LEFT", kL, Signal::SAW, kSinc, 128, 600, {kUp7}},

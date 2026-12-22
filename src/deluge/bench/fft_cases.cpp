@@ -21,14 +21,14 @@
 
 #include "bench/bench_log.h"
 #include "bench/cases.h"
-#include "dsp/fixed/fft/real_fft.h"
-#include "dsp/fixed/noise/noise.h"
 #include "memory/general_memory_allocator.h"
 #include "processing/fft/fft_config_manager.h"
 
 import std.compat;
 import deluge.base.log;
 import deluge.base.site;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.fft;
 
 namespace deluge::bench {
 

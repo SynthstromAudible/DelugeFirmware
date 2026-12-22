@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "dsp/fixed/filter/filter_set.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.filter;
 
 /// @file
 /// @brief The per-block scratch the render hands its DSP library components.

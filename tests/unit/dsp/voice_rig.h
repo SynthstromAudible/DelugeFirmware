@@ -21,7 +21,6 @@
 #include "synth/voice/voice.h"
 
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
-#include "dsp/fixed/noise/cong.h"
 #include "modulation/params/param.h"
 #include "synth/voice/voice_clock.h"
 #include "synth/voice/voice_inputs.h"
@@ -32,6 +31,7 @@
 #include <cstdlib>
 #include <limits>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::synth::test {
 

@@ -28,6 +28,9 @@
 #include "storage/audio/audio_file_holder.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kMaxSampleValue;
 
 using namespace deluge::site::literals;
 

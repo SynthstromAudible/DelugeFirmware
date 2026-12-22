@@ -17,9 +17,11 @@
 
 // clang-format off
 
-#include "dsp/fixed/bandlimited/saw.h"
-#include "dsp/fixed/bandlimited/band_limited_table.h"
+module deluge.dsp.fixed.bandlimited;
+
 import std.compat;
+import :band_limited_table;
+import :saw;
 
 namespace deluge::dsp::fixed {
 namespace {

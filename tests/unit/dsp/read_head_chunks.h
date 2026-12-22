@@ -19,9 +19,6 @@
 // The read-head specs' source: a read_source over a recorded ReadSourceRecord, its frames read from the chunk images
 // the legacy's call touched, its chunk geometry (R6's boundary and floor) from the record's layout.
 
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/sample_read/read_head.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -29,6 +26,8 @@
 #include <vector>
 
 #include "time_stretcher_records.h"
+import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 namespace read_head_chunks {
 

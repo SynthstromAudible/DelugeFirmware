@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "dsp/fixed/filter/filter_modes.h"
 #include "effects/words.h"
+import deluge.dsp.fixed.filter;
 
 namespace deluge::effects {
 

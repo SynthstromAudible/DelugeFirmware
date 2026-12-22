@@ -18,7 +18,6 @@
 // host and the A9 under qemu are held to one record (float_kernel_records.h), and the fused build to its own.
 // Linked runs each lane exactly as Mono does.
 
-#include "dsp/fixed/filter/one_pole.h"
 #include "dsp/float/filter/dc_blocker.h"
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
@@ -45,11 +44,12 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 
-// The spec's own float arithmetic rounds as written, as the kernels' does, so its twin built with unsafe-math float
-// flags (float_kernels_unsafe_math_spec) holds the kernels to the same records. The headers above pin themselves.
+// The spec's own float arithmetic rounds as written, as the kernels' does, so its fused twin (-mfma) holds the kernels
+// to the same records. The headers above pin themselves.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 namespace {

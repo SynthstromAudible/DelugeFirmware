@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/fixed/stutter/stutter_kernel.h"
 #include "effects/delay.h"  // TapeShape
 #include "effects/mod_fx.h" // RingAllocator
 #include "effects/param_fragment.h"
@@ -28,6 +26,8 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.delay;
+import deluge.dsp.fixed.stutter;
 
 namespace deluge::effects {
 

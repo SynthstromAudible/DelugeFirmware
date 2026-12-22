@@ -31,8 +31,7 @@ import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 
-// The spec's own float arithmetic rounds as written, as the kernels' does, so its twin built with unsafe-math float
-// flags (u32_pack_unsafe_math_spec) holds the conversions to the same results.
+// The spec's own float arithmetic rounds as written, as the kernels' does, whatever float flags it is built with.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 namespace {

@@ -55,7 +55,7 @@ import deluge.dsp.core;
 import argon;
 
 /// @file
-/// @brief The float FFT's radix kernels, stage loop and real splits: the fixed transform's (dsp/fixed/fft/radix.h),
+/// @brief The float FFT's radix kernels, stage loop and real splits: the fixed transform's (dsp/fixed/fft/radix.cppm),
 /// over float, where every product is a plain multiply and the splits' halving a multiply by ½.
 namespace deluge::dsp::fp::fft::detail {
 
