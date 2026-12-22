@@ -71,6 +71,8 @@ static_assert(kWfmPhaseDepthBase == synth::fp::kWfmOps * kWfmOpParams);
 }
 
 namespace detail {
+/// @return The ratio a coarse value snaps to: 0.5, then 1 to 32 (NaN reads 1).
+[[nodiscard]] float snapped_ratio(float coarse);
 /// @brief The Wavetable FM controls of each lane of V from the row's @p values (by id, a lane per part) and each lane's
 /// note in @p parts, under @p shared (which operators are pitched in Hz).
 template <class V>

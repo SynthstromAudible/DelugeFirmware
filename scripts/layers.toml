@@ -641,7 +641,8 @@ pattern = '^definitions_cxx\.hpp$'
 transitive = true
 reason = "the synth's words are its own (synth/types, synth/modulation/patch_source.h); definitions_cxx.hpp re-exports them to the app"
 
-# Placement: the libraries whose code and data run from SDRAM (everything else stays in SRAM). Path = namespace, so
+# Placement: the libraries whose code and data run from SDRAM (everything else stays in SRAM). Path = namespace (or
+# the entry's `namespace`, where a path component is a C++ keyword: src/instruments/float is instruments::fp), so
 # scripts/tasks/placement.py turns each entry into mangled-name linker patterns in
 # src/platform/device/linker/sdram_sections.x's placement blocks, and tools/check_placement.py fails the build when
 # the boot, the audio or streaming tier or an interrupt reaches the placed code by a direct call. min_text, min_data
@@ -684,6 +685,12 @@ path = "src/effects/schema"
 memory = "sdram"
 match = "defined"
 reason = "an effect chain's node descriptors, read by the schema walk alone"
+
+[[placement]]
+path = "src/instruments/float/drawing"
+namespace = "deluge::instruments::fp::drawing"
+memory = "sdram"
+reason = "drawing data, computed on the UI task"
 
 [[placement]]
 path = "src/instruments/classic/schema"
