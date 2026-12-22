@@ -20,6 +20,7 @@ const NEEDS_INCREMENTAL_STATE: u64 = 2;
 // TrackDescriptor fields.
 const UUID: u64 = 1;
 const NAME: u64 = 2;
+const PARENT_UUID: u64 = 5;
 const COUNTER: u64 = 8;
 // TrackEvent fields and types.
 const TYPE: u64 = 9;
@@ -81,6 +82,9 @@ pub struct Writer {
     open: HashMap<u8, u32>,
     /// The contexts the stream named (an interrupt's slot).
     context_names: HashMap<u8, String>,
+    /// Each task's poll in progress, and when it was last woken and not yet polled.
+    task_open: HashMap<String, bool>,
+    task_woken: HashMap<String, u64>,
     started: bool,
 }
 
@@ -139,6 +143,32 @@ impl Writer {
         }
     }
 
+    /// Task @p task was woken at @p ts_ns: its next poll's wait is counted from here.
+    pub fn task_ready(&mut self, task: &str, ts_ns: u64) {
+        self.task_woken.entry(task.to_owned()).or_insert(ts_ns);
+    }
+
+    /// A poll of task @p task begins at @p ts_ns: a slice on its track `task <task>`, under executor @p executor's
+    /// track, and its wait since it was woken a sample of the counter `<task> wait us`.
+    pub fn task_begin(&mut self, executor: &str, task: &str, ts_ns: u64) {
+        let parent = self.track(executor, false);
+        let track = self.track_in(&format!("task {task}"), false, Some(parent));
+        self.task_open.insert(task.to_owned(), true);
+        self.event(ts_ns, track, SLICE_BEGIN, Some(task), None);
+        if let Some(woken) = self.task_woken.remove(task) {
+            let wait_us = ts_ns.saturating_sub(woken) as f64 / 1_000.0;
+            self.counter(&format!("{task} wait us"), ts_ns, Sample::Double(wait_us));
+        }
+    }
+
+    /// Task @p task's poll returned at @p ts_ns; nothing when none is open (its begin was lost).
+    pub fn task_end(&mut self, task: &str, ts_ns: u64) {
+        if self.task_open.insert(task.to_owned(), false) == Some(true) {
+            let track = self.track(&format!("task {task}"), false);
+            self.event(ts_ns, track, SLICE_END, None, None);
+        }
+    }
+
     /// A sample of the counter track named @p name.
     pub fn counter(&mut self, name: &str, ts_ns: u64, value: Sample) {
         let track = self.track(name, true);
@@ -170,6 +200,11 @@ impl Writer {
 
     /// The uuid of the track named @p name, its descriptor written the first time.
     fn track(&mut self, name: &str, counter: bool) -> u64 {
+        self.track_in(name, counter, None)
+    }
+
+    /// The uuid of the track named @p name, its descriptor written the first time, under @p parent's track.
+    fn track_in(&mut self, name: &str, counter: bool, parent: Option<u64>) -> u64 {
         let key = (counter, name.to_owned());
         if let Some(&uuid) = self.tracks.get(&key) {
             return uuid;
@@ -179,6 +214,9 @@ impl Writer {
         let mut descriptor = Vec::new();
         varint(&mut descriptor, UUID, uuid);
         bytes(&mut descriptor, NAME, name.as_bytes());
+        if let Some(parent) = parent {
+            varint(&mut descriptor, PARENT_UUID, parent);
+        }
         if counter {
             bytes(&mut descriptor, COUNTER, &[]);
         }

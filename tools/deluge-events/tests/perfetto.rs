@@ -68,6 +68,23 @@ fn tracks(packets: &[Vec<Field>]) -> Vec<(u64, String, bool)> {
         .collect()
 }
 
+/// Each track descriptor's (name, its parent's name).
+fn parents(packets: &[Vec<Field>]) -> Vec<(String, Option<String>)> {
+    let all = tracks(packets);
+    let name_of = |uuid: u64| all.iter().find(|t| t.0 == uuid).map(|t| t.1.clone());
+    packets
+        .iter()
+        .filter_map(|p| get(p, 60))
+        .map(|d| {
+            let d = fields(&d.2);
+            (
+                String::from_utf8(get(&d, 2).unwrap().2.clone()).unwrap(),
+                get(&d, 5).and_then(|f| name_of(f.1)),
+            )
+        })
+        .collect()
+}
+
 /// Each track event's (timestamp, type, track uuid, counter value).
 fn events(packets: &[Vec<Field>]) -> Vec<(u64, u64, u64, Option<u64>)> {
     packets
@@ -123,6 +140,44 @@ fn a_named_context_takes_its_name() {
         .map(|t| t.1)
         .collect();
     assert_eq!(names, ["irq 73", "context 17"]);
+}
+
+#[test]
+fn a_tasks_polls_are_slices_on_its_track_under_its_executor_and_its_wait_a_counter() {
+    let mut w = Writer::new();
+    w.task_ready("heartbeat_task", 100_000);
+    w.task_begin("AUDIO_EXEC", "heartbeat_task", 130_000);
+    w.task_end("heartbeat_task", 180_000);
+    // An end with no begin (lost before the capture) is not a slice.
+    w.task_end("pic_pump", 190_000);
+    let p = packets(&w.finish());
+    assert_eq!(
+        parents(&p),
+        [
+            ("AUDIO_EXEC".to_string(), None),
+            (
+                "task heartbeat_task".to_string(),
+                Some("AUDIO_EXEC".to_string())
+            ),
+            ("heartbeat_task wait us".to_string(), None),
+        ]
+    );
+    let t = tracks(&p);
+    let task = t[1].0;
+    let slices: Vec<(u64, u64)> = events(&p)
+        .into_iter()
+        .filter(|e| e.2 == task)
+        .map(|e| (e.0, e.1))
+        .collect();
+    assert_eq!(slices, [(130_000, 1), (180_000, 2)]);
+    let wait: Vec<(u64, Option<u64>)> = p
+        .iter()
+        .filter_map(|p| {
+            let ev = fields(&get(p, 11)?.2);
+            (get(&ev, 11)?.1 == t[2].0).then(|| (get(p, 8).unwrap().1, get(&ev, 44).map(|f| f.1)))
+        })
+        .collect();
+    assert_eq!(wait, [(130_000, Some(30.0f64.to_bits()))]);
 }
 
 #[test]

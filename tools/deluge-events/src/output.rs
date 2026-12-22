@@ -1,5 +1,6 @@
 //! One event as a text line or a JSON object.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::path::PathBuf;
@@ -21,9 +22,29 @@ pub struct Context {
     pub locations: HashMap<u32, (String, u32)>,
     pub elf: Option<Elf>,
     pub elf_path: Option<PathBuf>,
+    /// The data symbols named so far (Embassy tasks and executors), by address.
+    pub data_names: RefCell<HashMap<u32, String>>,
 }
 
 impl Context {
+    /// The name of the data at @p address (an Embassy task's pool by its task, an executor by its static): the ELF's
+    /// symbol, asked once; its address in hex with no ELF or no symbol.
+    pub fn data_name(&self, address: u32) -> String {
+        if let Some(name) = self.data_names.borrow().get(&address) {
+            return name.clone();
+        }
+        let name = self
+            .elf_path
+            .as_deref()
+            .and_then(|elf| symbolize::data_names(elf, &[address]).remove(&address))
+            .map_or_else(
+                || format!("{address:#010x}"),
+                |symbol| symbolize::short_data_name(&symbol).to_owned(),
+            );
+        self.data_names.borrow_mut().insert(address, name.clone());
+        name
+    }
+
     /// @p site's file and line: the record's own when it carries them, else its symbolized address.
     pub fn location_of<'a>(&'a self, site: &'a DeviceSite) -> Option<(&'a str, u32)> {
         site.location
@@ -199,11 +220,23 @@ impl Context {
             Event::IrqSlot { slot, irq, .. } if meta => {
                 format!("{seconds:.6} context {slot} is irq {irq}")
             }
+            Event::Task {
+                executor,
+                task,
+                what,
+                ..
+            } if meta => format!(
+                "{seconds:.6} task {} {} on {}",
+                what.name(),
+                self.data_name(*task),
+                self.data_name(*executor)
+            ),
             Event::Heartbeat { .. }
             | Event::Drop { .. }
             | Event::Resync { .. }
             | Event::Record { .. }
-            | Event::IrqSlot { .. } => return None,
+            | Event::IrqSlot { .. }
+            | Event::Task { .. } => return None,
         })
     }
 
@@ -306,6 +339,20 @@ impl Context {
             }
             Event::IrqSlot { slot, irq, .. } => {
                 let _ = write!(o, ",\"kind\":\"irq_slot\",\"slot\":{slot},\"irq\":{irq}");
+            }
+            Event::Task {
+                executor,
+                task,
+                what,
+                ..
+            } => {
+                let _ = write!(
+                    o,
+                    ",\"kind\":\"task\",\"what\":\"{}\",\"executor\":{executor},\"task\":{task}",
+                    what.name()
+                );
+                key_str(&mut o, "executor_name", &self.data_name(*executor));
+                key_str(&mut o, "task_name", &self.data_name(*task));
             }
             Event::Heartbeat {
                 build_id,

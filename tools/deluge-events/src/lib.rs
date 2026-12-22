@@ -57,6 +57,7 @@ pub fn load(path: &Path) -> Result<Context, String> {
         locations,
         elf: Some(elf),
         elf_path: Some(path.to_path_buf()),
+        data_names: Default::default(),
     })
 }
 
@@ -361,6 +362,21 @@ fn trace_event(t: &mut perfetto::Writer, c: &Context, decoder: &Decoder, e: &Eve
         // close a slice begun before.
         Event::Drop { ticks, .. } | Event::Resync { ticks, .. } => t.end_all(ns(*ticks)),
         Event::IrqSlot { slot, irq, .. } => t.name_context(*slot, &format!("irq {irq}")),
+        Event::Task {
+            ticks,
+            executor,
+            task,
+            what,
+        } => {
+            use deluge_base_events::stream::TaskEvent;
+            let name = c.data_name(*task);
+            match what {
+                TaskEvent::Ready => t.task_ready(&name, ns(*ticks)),
+                TaskEvent::Begin => t.task_begin(&c.data_name(*executor), &name, ns(*ticks)),
+                TaskEvent::End | TaskEvent::Gone => t.task_end(&name, ns(*ticks)),
+                TaskEvent::New | TaskEvent::Idle => {}
+            }
+        }
         _ => {}
     }
 }
@@ -384,6 +400,7 @@ fn print(
         | Event::Heartbeat { ticks, .. }
         | Event::Record { ticks, .. }
         | Event::IrqSlot { ticks, .. }
+        | Event::Task { ticks, .. }
         | Event::Resync { ticks, .. } => *ticks,
     });
     if args.json {

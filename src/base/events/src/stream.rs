@@ -19,8 +19,57 @@ pub const RECORD: u64 = 6;
 /// An interrupt context's name: `[slot u8][irq u16 LE]`, the context id spans inside that GIC interrupt's handler
 /// carry. Written for each slot when the stream starts and on each registration after.
 pub const IRQ_SLOT: u64 = 7;
+/// What an Embassy executor did with a task, at the trace floor: `[what u8][executor u32 LE][task u32 LE]`, both the
+/// addresses the executor names them by (task 0 for an executor's idle). `what` is a [`TaskEvent`].
+pub const TASK: u64 = 8;
 /// The last reserved site this decoder knows: a frame naming a later one below FIRST_RECORD is out of step.
-const LAST_RESERVED: u64 = IRQ_SLOT;
+const LAST_RESERVED: u64 = TASK;
+
+/// What a `TASK` frame says happened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TaskEvent {
+    /// The task was spawned.
+    New,
+    /// It was woken: it waits to be polled.
+    Ready,
+    /// A poll of it begins.
+    Begin,
+    /// That poll has returned.
+    End,
+    /// It finished and was freed.
+    Gone,
+    /// The executor has run every task it had ready.
+    Idle,
+}
+
+impl TaskEvent {
+    /// The event a `TASK` frame's first byte names.
+    #[must_use]
+    pub fn from_code(code: u8) -> Option<Self> {
+        Some(match code {
+            0 => Self::New,
+            1 => Self::Ready,
+            2 => Self::Begin,
+            3 => Self::End,
+            4 => Self::Gone,
+            5 => Self::Idle,
+            _ => return None,
+        })
+    }
+
+    /// Its name in text and JSON.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::New => "new",
+            Self::Ready => "ready",
+            Self::Begin => "begin",
+            Self::End => "end",
+            Self::Gone => "gone",
+            Self::Idle => "idle",
+        }
+    }
+}
 /// A backtrace's flags: its PCs are a stack scan's guesses, not an unwind's frames.
 pub const BACKTRACE_SCANNED: u8 = 1;
 /// A backtrace's flags: the stack held more frames than the frame carries.
@@ -178,6 +227,13 @@ pub enum Event {
         ticks: u64,
         id: u64,
         site: DeviceSite,
+    },
+    /// Executor @p executor did @p what with task @p task.
+    Task {
+        ticks: u64,
+        executor: u32,
+        task: u32,
+        what: TaskEvent,
     },
     /// Context @p slot is GIC interrupt @p irq: spans inside its handler carry it.
     IrqSlot {
@@ -388,6 +444,18 @@ impl Decoder {
                     site,
                 });
             }
+            TASK => {
+                let (&code, rest) = payload.split_first()?;
+                let (executor, rest) = take_u32(rest)?;
+                let (task, rest) = take_u32(rest)?;
+                rest.is_empty().then_some(())?;
+                events.push(Event::Task {
+                    ticks,
+                    executor,
+                    task,
+                    what: TaskEvent::from_code(code)?,
+                });
+            }
             IRQ_SLOT => {
                 let (&slot, rest) = payload.split_first()?;
                 let irq = u16::from_le_bytes(rest.try_into().ok()?);
@@ -502,6 +570,33 @@ mod tests {
         let mut f = vec![(2 + payload.len()) as u8, site, delta];
         f.extend_from_slice(payload);
         f
+    }
+
+    #[test]
+    fn a_task_frame_carries_what_happened_to_which_task_on_which_executor() {
+        let mut d = Decoder::new();
+        let mut bytes = Vec::new();
+        for what in 0..6u8 {
+            let mut payload = vec![what];
+            payload.extend_from_slice(&0x2005_de08u32.to_le_bytes());
+            payload.extend_from_slice(&0x2005_19e0u32.to_le_bytes());
+            bytes.extend(frame(8, 1, &payload));
+        }
+        let got: Vec<TaskEvent> = d
+            .feed(&bytes)
+            .into_iter()
+            .map(|e| match e {
+                Event::Task {
+                    executor: 0x2005_de08,
+                    task: 0x2005_19e0,
+                    what,
+                    ..
+                } => what,
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        use TaskEvent::*;
+        assert_eq!(got, [New, Ready, Begin, End, Gone, Idle]);
     }
 
     #[test]

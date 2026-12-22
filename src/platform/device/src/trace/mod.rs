@@ -7,6 +7,8 @@ pub mod drain;
 pub mod irq;
 pub mod log_backend;
 pub mod stats;
+#[cfg(feature = "executor-trace")]
+pub mod tasks;
 pub mod truncate;
 pub mod writer;
 

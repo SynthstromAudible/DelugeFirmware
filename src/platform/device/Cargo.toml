@@ -165,8 +165,8 @@ floor-warn = ["dlog/floor-warn", "log/max_level_warn"]
 floor-error = ["dlog/floor-error", "log/max_level_error"]
 floor-off = ["dlog/floor-off", "log/max_level_off"]
 
-## Embassy's task tracks on the event stream: each task's polls and wakes as frames.
-executor-trace = []
+## Embassy's task tracks on the event stream: each task's spawn, wakes, polls and end as frames (`trace::tasks`).
+executor-trace = ["embassy-executor/trace"]
 
 ## The rig harness (`peripherals::rig_harness`): panel state out and script gestures in over RTT,
 ## for driving a device on the probe rig. Never in a shipping image.
