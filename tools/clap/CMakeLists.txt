@@ -6,7 +6,7 @@
 #     clap-validator validate build-clap/deluge-float.clap
 cmake_minimum_required(VERSION 3.24)
 project(DelugeFloatClap C CXX)
-include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/ccache.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/compile_cache.cmake)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 add_compile_options(-O2 -g)

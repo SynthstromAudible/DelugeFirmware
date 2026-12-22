@@ -25,6 +25,16 @@ if [ -z "$DBT_NOENV" ]; then
     DBT_VERBOSE="$DBT_VERBOSE" . "$SCRIPT_PATH/scripts/toolchain/dbtenv.sh";
 fi
 
+# The local sccache mode (cmake/compile_cache.cmake) configures with the CMake scripts/build/build_cmake_bmi.sh builds.
+if [ "${DELUGE_COMPILE_CACHE:-}" = "sccache" ]; then
+    DELUGE_CMAKE_BMI="${DELUGE_CMAKE_BMI:-$HOME/.local/opt/cmake-deluge-bmi}";
+    if [ -x "$DELUGE_CMAKE_BMI/bin/cmake" ]; then
+        PATH="$DELUGE_CMAKE_BMI/bin:$PATH";
+    else
+        echo "dbt: DELUGE_COMPILE_CACHE=sccache, but $DELUGE_CMAKE_BMI/bin/cmake is missing: run scripts/build/build_cmake_bmi.sh" >&2;
+    fi
+fi
+
 if [ -z "$DBT_NO_SYNC" ]; then
     if [ ! -d "$SCRIPT_PATH/.git" ]; then
         echo "\".git\" directory not found, please clone repo via \"git clone\"";

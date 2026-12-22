@@ -219,6 +219,8 @@
 #include <span>
 #include <utility>
 
+#include "support/test_paths.h"
+
 #include "unit/ui/shell/support/script_runner.h"
 
 #include "cppspec.hpp"
@@ -468,7 +470,7 @@ MultisampleRange* install_sample_source(spec::SongFixture& song, Sample* sample)
 /// @brief The card these examples list: `tests/fixtures/scenes_spec/menu_scripts`, installed for this file before boot
 ///        (`tests/integration/checks/scenes_spec_cards.txt`). Constructing one checks it is the installed card.
 struct ScratchCard {
-	std::filesystem::path dir = std::filesystem::path(DELUGE_REPO_ROOT) / "tests/fixtures/scenes_spec/menu_scripts";
+	std::filesystem::path dir = deluge::test::repo_root() / "tests/fixtures/scenes_spec/menu_scripts";
 	spec::SdRoot root{dir.string()};
 };
 

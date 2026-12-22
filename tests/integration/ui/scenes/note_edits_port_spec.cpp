@@ -80,6 +80,8 @@
 #include <span>
 #include <variant>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -468,7 +470,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 	// The host holds the gestures whole: its object names no instrument clip view member, only the clip screen's
 	// shims for the facts that screen shows.
 	it("links against no instrument clip view member", _ {
-		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/note_edits.cpp.o";
+		const std::string object = deluge::test::app_object_dir().string() + "/gui/ui/shell_host/note_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
 		std::vector<std::string> members;
 		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {

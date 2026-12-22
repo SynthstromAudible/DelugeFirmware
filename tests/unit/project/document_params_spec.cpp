@@ -33,6 +33,8 @@
 #include <utility>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -74,13 +76,13 @@ std::vector<BackedParamKey> backed_keys(const SongDocument& song) {
 
 /// @brief A fixture of #5425's, as its firmware saved it.
 std::string upstream_fixture(const char* name) {
-	std::ifstream in{std::string{DELUGE_UPSTREAM_5425_FIXTURES} + "/" + name};
+	std::ifstream in{deluge::test::fixtures_root() / "upstream_5425" / name};
 	return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
 }
 
 /// @brief A song as the firmware saves it with param layers (tests/fixtures/layered_saves).
 std::string layered_save(std::string_view name) {
-	std::ifstream in{std::string{DELUGE_LAYERED_SAVES} + "/" + std::string{name}};
+	std::ifstream in{deluge::test::fixtures_root() / "layered_saves" / name};
 	return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
 }
 

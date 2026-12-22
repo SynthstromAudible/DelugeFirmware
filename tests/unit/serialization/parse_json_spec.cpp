@@ -16,13 +16,16 @@
 #include <utility>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include <cppspec.hpp>
 
 namespace {
 /// Every committed JSON fixture's text, under tests/golden and tests/unit.
 std::vector<std::string> fixtures() {
 	std::vector<std::string> texts;
-	for (const char* root : {DELUGE_TESTS_ROOT "/golden", DELUGE_TESTS_ROOT "/unit"}) {
+	for (const std::filesystem::path& root :
+	     {deluge::test::tests_root() / "golden", deluge::test::tests_root() / "unit"}) {
 		for (const auto& entry : std::filesystem::recursive_directory_iterator{root}) {
 			if (entry.is_regular_file() && entry.path().extension() == ".json") {
 				std::ifstream file{entry.path(), std::ios::binary};

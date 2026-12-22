@@ -2714,6 +2714,31 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_build_paths"]
 
 [[harness]]
+name = "flag-paths-selftest"
+template = "unittest"
+path = "scripts"
+gates = "no CMake file gives a compile definition a checkout or build directory, so two checkouts of one commit compile alike"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_check_flag_paths"]
+
+[[harness]]
+name = "relpath-launcher-selftest"
+template = "unittest"
+path = "scripts/build"
+gates = "the sccache launcher sends one compile from two checkouts of a commit as one command, keeps outside paths, and passes scans through"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_relpath_launcher"]
+
+[[harness]]
+name = "compile-cache-selftest"
+template = "unittest"
+path = "scripts/build"
+gates = "each DELUGE_COMPILE_CACHE mode wraps the compiles it should, and the sccache mode refuses a CMake that names module files absolutely"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_compile_cache"]
+requires = ["cmake", "clang"]
+
+[[harness]]
 name = "link-closure-selftest"
 template = "unittest"
 path = "scripts/tasks"

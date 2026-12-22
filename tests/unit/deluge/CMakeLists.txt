@@ -5,7 +5,6 @@
 # clock's output schedule, iterance and its legacy migration with the preset tables it reads, the DX7 cartridge's sysex
 # parser, the render scratch's accessors, the short labels' lookup), compiled here rather than in deluge_spec, so the other drivers do not carry
 # them. NEON: the render scratch's header reaches the filter set, which is Argon.
-# The song-preview deferral spec reads the load UI's sources under DELUGE_REPO_ROOT, which deluge_spec defines.
 deluge_specs_driver(app_specs TREES host NEON
   SOURCES
     ${DELUGE_REPO_ROOT}/src/deluge/util/value_scaling.cpp

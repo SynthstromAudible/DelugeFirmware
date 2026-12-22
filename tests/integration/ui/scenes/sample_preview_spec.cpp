@@ -35,6 +35,8 @@
 #include <cstdint>
 #include <string>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -43,7 +45,7 @@ using deluge::storage::browse::SamplePreviewer;
 
 namespace {
 
-const std::string kCard = std::string(DELUGE_REPO_ROOT) + "/tests/fixtures/scenes_spec/browser_scene";
+const std::string kCard = (deluge::test::repo_root() / "tests/fixtures/scenes_spec/browser_scene").string();
 
 Sound* sound_of(const deluge::ui::scenes::spec::SongFixture& f) {
 	return deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;

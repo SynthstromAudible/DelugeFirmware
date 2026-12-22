@@ -32,11 +32,9 @@ endif()
 set(_DELUGE_STD_OVERLAY "${CMAKE_BINARY_DIR}/std_overlay")
 file(MAKE_DIRECTORY "${_DELUGE_STD_OVERLAY}")
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-isystem${_DELUGE_STD_OVERLAY}>")
-# A target with precompiled headers takes the prelude per source instead (DELUGE_STD_PRELUDE_PER_SOURCE), so its PCH,
-# which compiles with the target's options but not its sources', holds none: a PCH that parsed the prelude leaves the
-# C library's declarations in std (std::strcmp) unreachable from the files that use it, import or no import.
-add_compile_options(
-  "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<BOOL:$<TARGET_PROPERTY:DELUGE_STD_PRELUDE_PER_SOURCE>>>>:-include${_DELUGE_STD_PRELUDE}>")
+# No target may precompile headers: a PCH compiles with the target's options, the prelude among them, and one that parsed
+# the prelude leaves the C library's declarations in std (std::strcmp) unreachable from the files that use it.
+add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-include${_DELUGE_STD_PRELUDE}>")
 
 # The standard library's module sources, written to <out>/std.cppm and std.compat.cppm, with the manifest CMake builds
 # them from (<out>/modules.json), and the std prelude.
@@ -44,7 +42,7 @@ function(_deluge_std_module_sources out)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   # The flags that choose the standard library: CMAKE_CXX_FLAGS, the compiler target and sysroot, and the
   # directory's compile options that apply to C++ (the device toolchain file adds --target and --sysroot as
-  # `$<$<COMPILE_LANGUAGE:C,CXX>:…>`).
+  # `$<$<COMPILE_LANGUAGE:C,CXX>:…>`), but for the prelude, which this function writes.
   separate_arguments(flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")
   if(CMAKE_CXX_COMPILER_TARGET)
     list(APPEND flags "--target=${CMAKE_CXX_COMPILER_TARGET}")
@@ -56,7 +54,7 @@ function(_deluge_std_module_sources out)
   foreach(option IN LISTS options)
     if(option MATCHES "^\\$<\\$<COMPILE_LANGUAGE:([A-Z,]+)>:(.*)>$")
       set(value "${CMAKE_MATCH_2}") # the next MATCHES resets CMAKE_MATCH_<n>
-      if(CMAKE_MATCH_1 MATCHES "(^|,)CXX(,|$)")
+      if(CMAKE_MATCH_1 MATCHES "(^|,)CXX(,|$)" AND NOT value STREQUAL "-include${_DELUGE_STD_PRELUDE}")
         list(APPEND flags "${value}")
       endif()
     elseif(NOT option MATCHES "\\$<")
@@ -162,21 +160,6 @@ function(_deluge_std_module_sources out)
   if(result)
     message(FATAL_ERROR "import std: scripts/std_prelude.py failed")
   endif()
-endfunction()
-
-# Hands the prelude to each of <target>'s C++ sources rather than the whole target (DELUGE_STD_PRELUDE_PER_SOURCE).
-function(_deluge_prelude_per_source target)
-  set_target_properties(${target} PROPERTIES DELUGE_STD_PRELUDE_PER_SOURCE TRUE)
-  get_target_property(sources ${target} SOURCES)
-  get_target_property(source_dir ${target} SOURCE_DIR)
-  foreach(source IN LISTS sources)
-    if(source MATCHES "\\$<" OR NOT source MATCHES "\\.(cpp|cc|cxx)$")
-      continue()
-    endif()
-    cmake_path(ABSOLUTE_PATH source BASE_DIRECTORY "${source_dir}" NORMALIZE)
-    set_property(SOURCE "${source}" TARGET_DIRECTORY ${target} APPEND PROPERTY COMPILE_OPTIONS
-      "-include${_DELUGE_STD_PRELUDE}")
-  endforeach()
 endfunction()
 
 # The sources of <target>'s C++ module file sets.
@@ -285,6 +268,13 @@ function(_deluge_unity_cxx target)
   # The batched sources leave the target's own list: a source property would reach every target of the directory
   # that lists the file (a library and its variants, tests/support/cmake/libs.cmake), leaving the later ones nothing.
   set_property(TARGET ${target} PROPERTY SOURCES "${kept}")
+  # A batch names a source in the checkout by its path below the checkout's root, found through -iquote <root>: the
+  # batch's text is then the same in every checkout of one commit (an absolute #include would make each checkout's
+  # batch, and its cached object, its own), and the source's __FILE__ is still <root>/<path>, as when it is compiled
+  # alone. A source outside the checkout (a generated one) keeps its absolute path.
+  cmake_path(SET root NORMALIZE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..")
+  string(REGEX REPLACE "/$" "" root "${root}")
+  set(quote_root FALSE)
   list(LENGTH batched count)
   set(batch 0)
   set(index 0)
@@ -293,6 +283,11 @@ function(_deluge_unity_cxx target)
     set(in_batch 0)
     while(index LESS count AND in_batch LESS size)
       list(GET batched ${index} source)
+      cmake_path(IS_PREFIX root "${source}" NORMALIZE in_checkout)
+      if(in_checkout)
+        cmake_path(RELATIVE_PATH source BASE_DIRECTORY "${root}")
+        set(quote_root TRUE)
+      endif()
       string(APPEND text "/* NOLINTNEXTLINE(bugprone-suspicious-include,misc-include-cleaner) */\n"
         "#include \"${source}\"\n\n")
       math(EXPR index "${index} + 1")
@@ -303,6 +298,9 @@ function(_deluge_unity_cxx target)
     target_sources(${target} PRIVATE "${file}")
     math(EXPR batch "${batch} + 1")
   endwhile()
+  if(quote_root)
+    target_compile_options(${target} PRIVATE "SHELL:-iquote ${root}")
+  endif()
 endfunction()
 
 # The targets <item>, one entry of a LINK_LIBRARIES or INTERFACE_LINK_LIBRARIES list, names: itself, or the target a
@@ -372,9 +370,8 @@ function(_deluge_link_reached_modules target)
 endfunction()
 
 # Writes the std module sources, the manifest and the prelude, then, for every C++ target of the tree: its unity
-# batches, its module units marked, a direct link to each module library it reaches through others, and a target with
-# precompiled headers given the prelude per source. Deferred to the
-# end of the tree's top-level directory.
+# batches, its module units marked and a direct link to each module library it reaches through others; a target with
+# precompiled headers is refused (see the prelude above). Deferred to the end of the tree's top-level directory.
 function(deluge_std_module_setup)
   _deluge_std_module_sources("${CMAKE_BINARY_DIR}/std_module")
   set(pending "${CMAKE_SOURCE_DIR}")
@@ -390,16 +387,15 @@ function(deluge_std_module_setup)
       endif()
       get_target_property(pch ${target} PRECOMPILE_HEADERS)
       get_target_property(pch_from ${target} PRECOMPILE_HEADERS_REUSE_FROM)
+      if(pch OR pch_from)
+        message(FATAL_ERROR "${target} precompiles headers, which the std prelude cannot share (cmake/deluge_std_module.cmake)")
+      endif()
       get_target_property(unity ${target} UNITY_BUILD)
-      # A target with precompiled headers gives each source the prelude, which keeps every one out of a batch.
-      if(unity AND NOT pch AND NOT pch_from)
+      if(unity)
         _deluge_unity_cxx(${target})
       endif()
       _deluge_mark_module_units(${target})
       _deluge_link_reached_modules(${target})
-      if(pch OR pch_from)
-        _deluge_prelude_per_source(${target})
-      endif()
     endforeach()
   endwhile()
 endfunction()

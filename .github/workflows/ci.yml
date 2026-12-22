@@ -305,7 +305,7 @@ jobs:
       - uses: ./.github/actions/test-prerequisites
 
       # The C++ ctest trees compile some 3000 translation units cold, which is most of these jobs' time. Their CMake
-      # compiles through ccache when it is installed (cmake/ccache.cmake), so a warm cache keeps only what changed.
+      # compiles through ccache when it is installed (cmake/compile_cache.cmake), so a warm cache keeps only what changed.
       - name: Install ccache
         if: startsWith(matrix.job, 'unit-cpp')
         uses: ./.github/actions/apt-install

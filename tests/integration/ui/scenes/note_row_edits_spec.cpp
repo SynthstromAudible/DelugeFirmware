@@ -64,6 +64,8 @@
 
 #include "ui/scenes/services/row_edit_notices.h"
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -709,7 +711,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 	// The host builds each row edit, the mute pad's included, from the row's address and its Edit, so its object names
 	// no instrument clip view member: the clip screen's movements come through the clip root's `instrumentClip*` calls.
 	it("links against no instrument clip view member", _ {
-		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/note_row_edits.cpp.o";
+		const std::string object = deluge::test::app_object_dir().string() + "/gui/ui/shell_host/note_row_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
 		std::vector<std::string> members;
 		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {

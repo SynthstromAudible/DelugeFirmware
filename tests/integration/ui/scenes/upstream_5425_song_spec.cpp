@@ -79,6 +79,8 @@
 #include <utility>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 
 namespace spec = deluge::ui::scenes::spec;
@@ -93,7 +95,7 @@ constexpr int32_t kLength = 1536;
 
 /// A #5425 fixture's text.
 std::string fixture(std::string_view name) {
-	const std::filesystem::path path = std::filesystem::path(DELUGE_REPO_ROOT) / "tests/fixtures/upstream_5425" / name;
+	const std::filesystem::path path = deluge::test::repo_root() / "tests/fixtures/upstream_5425" / name;
 	std::ifstream file{path};
 	std::stringstream text;
 	text << file.rdbuf();

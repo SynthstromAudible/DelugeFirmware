@@ -24,6 +24,8 @@
 #include <fstream>
 #include <string>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -34,17 +36,18 @@ describe selftest_card_access(
     "scenes_spec card checks", $ {
 	    it(
 	        "accepts the card the scenario installed",
-	        _ { expect(sd_root_matches(std::string(DELUGE_REPO_ROOT) + "/tests/fixtures/card")).to_be_true(); });
+	        _ { expect(sd_root_matches((deluge::test::repo_root() / "tests/fixtures/card").string())).to_be_true(); });
 	    it(
 	        "refuses a card the scenario did not install", _ {
 		        expect(sd_root_matches("/nonexistent-card")).to_be_false();
-		        expect(sd_root_matches(std::string(DELUGE_REPO_ROOT) + "/tests/fixtures/scenes_spec/browser_scene"))
+		        expect(
+		            sd_root_matches((deluge::test::repo_root() / "tests/fixtures/scenes_spec/browser_scene").string()))
 		            .to_be_false();
 	        });
 	    it(
 	        "refuses the card plus one extra file, and the card with one file resized", _ {
 		        namespace fs = std::filesystem;
-		        const fs::path card = fs::path(DELUGE_REPO_ROOT) / "tests/fixtures/card";
+		        const fs::path card = deluge::test::repo_root() / "tests/fixtures/card";
 		        const fs::path scratch = fs::temp_directory_path() / "card_access_spec_near_miss";
 		        fs::remove_all(scratch);
 		        fs::create_directories(scratch);

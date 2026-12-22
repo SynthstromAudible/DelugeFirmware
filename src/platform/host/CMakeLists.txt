@@ -53,7 +53,7 @@ endif()
 # serialization/release_version.h reports the firmware's version (cmake/release_version.cmake).
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
 project(DelugeHostSim VERSION 2.0.0 LANGUAGES C CXX)
-include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/compile_cache.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deps.cmake)
 
 set(REPO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../..)

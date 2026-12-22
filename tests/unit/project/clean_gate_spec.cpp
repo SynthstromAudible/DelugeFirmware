@@ -9,13 +9,19 @@
 #include <string>
 #include <string_view>
 
+#include "support/test_paths.h"
+
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
 
 namespace {
-std::string read(const char* path) {
+/// The model records the clean gate checks (tests/unit/project/equality).
+std::filesystem::path model_records() {
+	return deluge::test::tests_root() / "unit/project/equality/model_records.XML";
+}
+std::string read(const std::filesystem::path& path) {
 	std::ifstream in(path, std::ios::binary);
 	std::stringstream text;
 	text << in.rdbuf();
@@ -30,7 +36,7 @@ constexpr std::string_view kClampedArp = R"(<song><instruments><sound id="1" pre
 // clang-format off
 describe clean_gate("the clean-roundtrip gate", ${
 	it("passes the document holding every record the model decodes", _ {
-		const auto checked = check_clean(read(DELUGE_MODEL_RECORDS), false);
+		const auto checked = check_clean(read(model_records()), false);
 		expect(checked.has_value() ? std::string{} : checked.error()).to_equal(std::string{});
 		expect(checked->presets).to_be_greater_than(std::size_t{0});
 	});
@@ -42,26 +48,26 @@ describe clean_gate("the clean-roundtrip gate", ${
 	});
 
 	it("catches a field the clean save loses", _ {
-		const auto checked = check_clean(read(DELUGE_MODEL_RECORDS), false, CleanFaults{.on_encoded = [](auto& document) {
+		const auto checked = check_clean(read(model_records()), false, CleanFaults{.on_encoded = [](auto& document) {
 			(void)document.find_mut("song")->erase("outputs");
 		}});
 		expect(checked).not_().to_have_value();
 	});
 
 	it("catches a record the clean load changes", _ {
-		const auto checked = check_clean(read(DELUGE_MODEL_RECORDS), false,
+		const auto checked = check_clean(read(model_records()), false,
 		    CleanFaults{.on_decoded = [](SongDocument& song) { song.mod_knob_mode = 7; }});
 		expect(checked).not_().to_have_value();
 	});
 	it("catches a stream encode that differs from the tree's", _ {
-		const auto checked = check_clean(read(DELUGE_MODEL_RECORDS), false,
+		const auto checked = check_clean(read(model_records()), false,
 		    CleanFaults{.on_stream_written = [](std::string& text) { text[text.size() / 2] ^= 1; }});
 		expect(checked).not_().to_have_value();
 		expect(checked.has_value() ? std::string{} : checked.error()).to_contain(std::string{"stream"});
 	});
 
 	it("reports the stream reader's peak memory", _ {
-		const auto checked = check_clean(read(DELUGE_MODEL_RECORDS), false);
+		const auto checked = check_clean(read(model_records()), false);
 		expect(checked).to_have_value();
 		expect(checked.has_value() ? checked->peak_bytes : std::size_t{0}).not_().to_equal(std::size_t{0});
 	});

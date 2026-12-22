@@ -1,0 +1,54 @@
+diff --git a/Source/cmImportedCxxModuleInfo.cxx b/Source/cmImportedCxxModuleInfo.cxx
+index 26c15665..8bf23a74 100644
+--- a/Source/cmImportedCxxModuleInfo.cxx
++++ b/Source/cmImportedCxxModuleInfo.cxx
+@@ -50,7 +50,8 @@ void ImportedCxxModuleLookup::Initialize(std::string const& importedModules)
+   this->DoneInit = true;
+ }
+ 
+-std::string ImportedCxxModuleLookup::BmiNameForSource(std::string const& path)
++std::string ImportedCxxModuleLookup::BmiNameForSource(
++  std::string const& path, std::string const& hashBase)
+ {
+   auto genit = this->GeneratorInfo.find(path);
+   if (genit != this->GeneratorInfo.end()) {
+@@ -65,7 +66,8 @@ std::string ImportedCxxModuleLookup::BmiNameForSource(std::string const& path)
+     auto safename = hasher.HashString(importit->second.Name);
+     bmiName = cmStrCat(safename.substr(0, HASH_TRUNCATION), ".bmi");
+   } else {
+-    auto dirhash = hasher.HashString(path);
++    auto dirhash = hasher.HashString(
++      hashBase.empty() ? path : cmSystemTools::RelativePath(hashBase, path));
+     bmiName = cmStrCat(dirhash.substr(0, HASH_TRUNCATION), ".bmi");
+   }
+ 
+diff --git a/Source/cmImportedCxxModuleInfo.h b/Source/cmImportedCxxModuleInfo.h
+index a15752b6..712307fc 100644
+--- a/Source/cmImportedCxxModuleInfo.h
++++ b/Source/cmImportedCxxModuleInfo.h
+@@ -27,7 +27,10 @@ struct ImportedCxxModuleLookup
+   bool Initialized() const;
+   void Initialize(std::string const& importedModules);
+ 
+-  std::string BmiNameForSource(std::string const& path);
++  // hashBase: when set, a non-imported source's BMI name hashes its path relative to this directory, so checkouts at
++  // different locations name the same module unit's BMI the same.
++  std::string BmiNameForSource(std::string const& path,
++                               std::string const& hashBase = {});
+ 
+ private:
+   bool DoneInit = false;
+diff --git a/Source/cmNinjaTargetGenerator.cxx b/Source/cmNinjaTargetGenerator.cxx
+index 7e21358d..18baf6cd 100644
+--- a/Source/cmNinjaTargetGenerator.cxx
++++ b/Source/cmNinjaTargetGenerator.cxx
+@@ -482,7 +482,8 @@ std::string cmNinjaTargetGenerator::GetBmiFilePath(
+   }
+ 
+   std::string bmiName =
+-    importedConfigInfo.BmiNameForSource(source->GetFullPath());
++    importedConfigInfo.BmiNameForSource(
++      source->GetFullPath(), this->GetLocalGenerator()->GetSourceDirectory());
+ 
+   return cmStrCat(this->GetObjectFileDir(config), '/', bmiName);
+ }
