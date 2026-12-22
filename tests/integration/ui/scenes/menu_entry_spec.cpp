@@ -1003,9 +1003,8 @@ describe menu_entry_tick_rate("the guest's tick rate with MenuScene as its tenan
 		// and the sample exists because the answer depends on the focused node's shortcut pads, so
 		// one root would not even sample the two branches. Do not read it as coverage of the roots
 		// the sites open.
-		// `Shell::tick` renders, and rendering resolves l10n strings -- `l10n::chosenLanguage` is
-		// null in a spec process because nothing constructed a `Display` (`l10n_bridge_spec.cpp`
-		// records the same trap, and five other specs in this binary do the same line).
+		// `Shell::tick` renders, and rendering resolves l10n strings: pin English (the default
+		// locale), as the other specs in this binary do.
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 
 		const uint32_t now = 100000;

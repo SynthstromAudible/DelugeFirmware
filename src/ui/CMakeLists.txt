@@ -1,4 +1,5 @@
 add_subdirectory(gfx)
+add_subdirectory(l10n)  # deluge_ui_l10n: the strings the UI shows (deluge.ui.l10n)
 add_subdirectory(widgets)
 add_subdirectory(controls)
 add_subdirectory(shell)

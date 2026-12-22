@@ -191,11 +191,12 @@ add_library(deluge_spec STATIC
 # umbrella staticlib above, because audio_file_format.cpp's header parse is its Rust decoder (deluge-sdk's
 # deluge-audio-format, reached through include/libdeluge/audio_format.h). deluge_music: util/string.h and the
 # project headers import the module deluge.music. deluge_base_log: fault_pattern.cpp logs on the fault channel.
+# deluge_ui_l10n: the legacy string ids (gui/l10n/strings.h) are the module deluge.ui.l10n's.
 target_link_libraries(deluge_spec PUBLIC
   eyalroz_printf deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_midi deluge_serialization
   deluge_ui_widgets_oled deluge_ui_gfx_oled deluge_ui_gfx_grid deluge_ui_widgets_core deluge_ui_widgets_grid
   deluge_ui_shell deluge_base_notify deluge_rust_rs deluge_music deluge_base_log deluge_base_numeric
-  deluge_base_containers deluge_base_concurrency deluge_base_text)
+  deluge_base_containers deluge_base_concurrency deluge_base_text deluge_ui_l10n)
 target_include_directories(deluge_spec PUBLIC ${_src}/deluge ${_src} ${_tests}/support/mocks
                                                   ${DELUGE_REPO_ROOT}/include)
 # The trees the UI specs read and write besides the goldens (GOLDEN_ROOT, which every spec driver gets from

@@ -50,7 +50,6 @@
 #include "ui/widgets/core/input.h"
 
 #include "board_config.h"
-#include "gui/l10n/language.h"
 #include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -210,13 +209,6 @@ const BoardProfile& profile_64() {
 void ensure_display() {
 	if (display == nullptr) {
 		display = &deluge::ui::scenes::spec::quiet_display();
-	}
-	// `l10n::chosenLanguage` (`gui/l10n/l10n.cpp`) is null until the app constructs its `Display`,
-	// and legacy's clip-clear arm calls `deluge::l10n::get(...)` unconditionally
-	// (`AudioClipView::padAction`'s clip-clear arm) -- which dereferences it. Every other scenes spec that
-	// drives a legacy popup sets it the same way (`context_menu_scene_spec.cpp`).
-	if (deluge::l10n::chosenLanguage == nullptr) {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	}
 }
 

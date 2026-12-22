@@ -4,6 +4,7 @@
 /// @brief The text the display shows for an error code, in the chosen language.
 
 #include "base/error.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — its bridge lets deluge::ui code spell these names l10n::X
 
 import std;
 

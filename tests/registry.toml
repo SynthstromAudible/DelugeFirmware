@@ -2739,6 +2739,22 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_tidy_scope", "test_check_shape", "test_check_moves", "test_enumerator_case", "test_rename_enumerators", "test_check_model_words", "test_check_includes"]
 
 [[harness]]
+name = "l10n-catalog-selftest"
+template = "unittest"
+path = "scripts/codemods"
+gates = "the legacy string ids convert to the catalog's CamelCase keys in strings.h's order, refusing a shared key or a missing text"
+areas = ["ui", "tooling"]
+run = ["python3", "-m", "unittest", "test_l10n_catalog"]
+
+[[harness]]
+name = "l10n-generate-selftest"
+template = "unittest"
+path = "src/ui/l10n"
+gates = "the l10n generator writes every text byte for byte at its offset and refuses a catalog it cannot generate"
+areas = ["ui", "tooling"]
+run = ["python3", "-m", "unittest", "test_generate"]
+
+[[harness]]
 name = "shape"
 path = "."
 level = "unit"

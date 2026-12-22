@@ -19,10 +19,8 @@ using namespace deluge;
 
 // clang-format off
 describe scenes_l10n_bridge("scenes::l10n_bridge", $ {
-	// The real app selects a language during boot (OLED()'s constructor, hid/display/oled.h,
-	// runs once the app constructs its Display) -- this spec calls l10n::getView directly without
-	// booting the app, so `l10n::chosenLanguage` is otherwise left null (l10n.cpp) and dereferencing
-	// it segfaults. Pick the built-in English table the same way OLED() does.
+	// English is selected from the start (deluge.ui.l10n's `current()`); this pins it the way the
+	// real app's OLED() does, so the spec reads English whatever another spec selected.
 	before_all([] { l10n::chosenLanguage = &l10n::built_in::english; });
 
 	it("text_lookup matches l10n::getView for the same string id", _ {

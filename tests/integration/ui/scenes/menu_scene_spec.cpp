@@ -151,9 +151,8 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 
 /// @brief Per-example reset of the two process-global things a menu touches.
 ///
-/// The real app picks a language during boot (`OLED()`'s constructor, `hid/display/oled.h`);
-/// this spec renders text without booting, so `l10n::chosenLanguage` would otherwise be null and
-/// `getView` would dereference it. And the notice queue is global and survives a `Rig`, so a
+/// The language is pinned to English (the default, as the real app's `OLED()` also selects it),
+/// so an example reads English whatever another selected. And the notice queue is global and survives a `Rig`, so a
 /// notification one example raised would otherwise be drained by the *next* example's first tick
 /// and put an overlay scene on its stack.
 void select_language() {

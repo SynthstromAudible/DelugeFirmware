@@ -1180,11 +1180,8 @@ void emit_node(std::string& out, const menu::Node& node, int brace_level) {
 } // namespace
 
 bool deluge::ui::scenes::menu::dump_menu_tree(std::string& out) {
-	// Load-bearing: `text_of` below
-	// resolves every "name"/"title" through `deluge_profile().text_or_digits`, which reads
-	// `l10n::chosenLanguage` -- normally set once at boot by the real app (`OLED()`'s
-	// constructor). Nothing else does that here, so without this line `chosenLanguage` is null
-	// and the tool segfaults on the first node. Pinned to English rather than read from the
+	// `text_of` below resolves every "name"/"title" through `deluge_profile().text_or_digits`,
+	// which reads the selected locale. Pinned to English (the default) rather than read from the
 	// environment so a run's language can never silently vary.
 	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	build_names_contexts();
