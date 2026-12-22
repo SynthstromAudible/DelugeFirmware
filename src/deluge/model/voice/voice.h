@@ -19,7 +19,8 @@
 
 #include "definitions_cxx.hpp"
 #include "dsp/filter/filter_set.h"
-#include "model/voice/virtual_analog_controls.h"
+#include "model/voice/paired_source_controls.h"
+#include "model/voice/physical_memory.h"
 #include "model/voice/voice_note_locks.h"
 #include "model/voice/voice_sample_playback_guide.h"
 #include "model/voice/voice_unison_part.h"
@@ -82,10 +83,16 @@ public:
 	std::array<int32_t, kNumModulators> modulatorAmplitudeLastTime;
 	std::array<uint32_t, kNumSources> sourceWaveIndexesLastTime;
 	/// SynthMode::VIRTUAL_ANALOG: the controls the last block rendered with
-	VirtualAnalogControls virtualAnalogLastTime;
+	PairedSourceControls virtualAnalogLastTime;
+	/// SynthMode::PHYSICAL: the exciters' and resonators' state
+	PhysicalVoiceMemory physical_;
 
 	int32_t filterGainLastTime;
 	bool doneFirstRender;
+	/// Set by noteOn: the initial patching ran before the envelopes were set up, so the first render must re-patch
+	/// their destinations even if the envelope output hasn't changed since noteOn (e.g. an AHD sitting in its hold
+	/// stage)
+	bool envelopesNeedPatching{false};
 	bool previouslyIgnoredNoteOff;
 	bool sustainDeferredNoteOff{false}; // Key released while the pedal was down
 
@@ -171,6 +178,12 @@ private:
 	                                           const int32_t* amplitudes, const int32_t* amplitudesAtEnd,
 	                                           const bool* modulatorsActive, bool firstRender);
 
+	/// SynthMode::PHYSICAL: render every unison part's two exciters and resonators into @p oscBuffer, as
+	/// renderVirtualAnalog() does its oscillators. In voice_physical.cpp
+	[[gnu::noinline]] void renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereoUnison,
+	                                      bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
+	                                      const int32_t* amplitudesAtEnd);
+
 	void renderSineWaveWithFeedback(int32_t* thisSample, int32_t numSamples, uint32_t* phase, int32_t amplitude,
 	                                uint32_t phaseIncrement, int32_t feedbackAmount, int32_t* lastFeedbackValue,
 	                                bool add, int32_t amplitudeIncrement);
@@ -184,3 +197,8 @@ private:
 	void setupPorta(const Sound& sound);
 	int32_t combineExpressionValues(const Sound& sound, int32_t expressionDimension) const;
 };
+
+/// What a physical @p sound's note asks of its PhysicalVoiceMemory at its start, from its unison part @p part once its
+/// sources' activity and pitches are worked out: each source whose exciter is part of the note, or whose resonator the
+/// routing feeds from elsewhere (physicalResonatorNeeded()), at its pitch, and its string. In voice_physical.cpp
+PhysicalVoiceMemory::SourceRequests physicalSourceRequests(const Sound& sound, const VoiceUnisonPart& part);

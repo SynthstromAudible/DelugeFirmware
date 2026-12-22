@@ -33,10 +33,11 @@
 /// and the cores never see a warp. A new warp is its phase source (or one of these reused), what makes it from the
 /// warper's params and state, and its case in part.cpp's render_pair().
 ///
-/// A warper's three params (BlockParams) mean what its warp says. So far timbre is always a pitch ratio.
+/// A warper's pitch is its ratio (WarperSetup::ratio), a ratio of its oscillator's. Its three params (BlockParams) mean
+/// what its warp says, as an oscillator's core's do; no warp reads its timbre yet.
 namespace deluge::dsp::fixed::analog {
 
-/// @p increment times @p ratio (a warper's timbre: a pitch as a ratio of its oscillator's). Kept below Nyquist an
+/// @p increment times @p ratio (a warper's ratio: a pitch as a ratio of its oscillator's). Kept below Nyquist an
 /// octave at a time, so it stays in tune with what it follows.
 ///
 /// In NEON, with no float compares: each would wait on the VFP's flags (vmrs), which holds the A9 up, and this is

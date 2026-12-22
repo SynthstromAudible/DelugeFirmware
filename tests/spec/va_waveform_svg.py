@@ -31,7 +31,7 @@ PERIOD = 256  # samples a cycle of the pitch heard
 PERIODS = 3
 
 
-# The menus' units into the engine's (voice_virtual_analog.cpp, virtual_analog_setup.h):
+# The menus' units into the engine's (voice_virtual_analog.cpp, paired_source_setup.h):
 def bipolar(menu):
     """An oscillator's Timbre, or a square's Colour, -25 to +25: -1 to 1."""
     return menu / 25
@@ -63,7 +63,7 @@ def level_final(menu):
 
 
 def warper_colour(warp, menu):
-    """A modulator's level as its warper's colour (virtual_analog_setup::warperLevelScale()): for FM that times 2
+    """A modulator's level as its warper's colour (paired_source_setup::warperLevelScale()): for FM that times 2
     cycles is the phase swing, 0 to 2 across the menu as in the FM mode; for ring it's the depth, 0 to 1."""
     if warp == "ring":
         return level_final(menu) / 134205440

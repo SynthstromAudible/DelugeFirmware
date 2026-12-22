@@ -19,6 +19,21 @@ namespace params = deluge::modulation::params;
 
 TEST_GROUP(ParameterIOTests){};
 
+// The modulators' pulse widths are saved and found by name, and the params after them, whose numbers they moved, are
+// still found by theirs.
+TEST(ParameterIOTests, ModulatorPulseWidthsRoundTripByName) {
+	using params::Kind;
+	STRCMP_EQUAL("modulator1PulseWidth",
+	             params::paramNameForFile(Kind::PATCHED, params::LOCAL_MODULATOR_0_PHASE_WIDTH));
+	STRCMP_EQUAL("modulator2PulseWidth",
+	             params::paramNameForFile(Kind::PATCHED, params::LOCAL_MODULATOR_1_PHASE_WIDTH));
+	CHECK_EQUAL(params::LOCAL_MODULATOR_0_PHASE_WIDTH,
+	            params::fileStringToParam(Kind::PATCHED, "modulator1PulseWidth", true));
+	CHECK_EQUAL(params::LOCAL_MODULATOR_1_PHASE_WIDTH,
+	            params::fileStringToParam(Kind::PATCHED, "modulator2PulseWidth", true));
+	CHECK_EQUAL(params::LOCAL_PAN, params::fileStringToParam(Kind::PATCHED, "pan", true));
+}
+
 // A JSON parameter table reads every value across the full 32-bit range of IDs and values, and leaves the reader at the
 // field after it, so the rest of the song or preset still loads.
 TEST(ParameterIOTests, JsonParameterTablesReadValuesAndLeaveFollowingSibling) {

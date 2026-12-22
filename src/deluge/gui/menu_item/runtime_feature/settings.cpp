@@ -88,8 +88,9 @@ SettingToggle menuTrimFromStartOfAudioClip(RuntimeFeatureSettingType::TrimFromSt
 SettingToggle menuShowBatteryLevel(RuntimeFeatureSettingType::ShowBatteryLevel);
 RoundedCornersSettingToggle menuRoundedCorners(RuntimeFeatureSettingType::RoundedCorners);
 Setting menuShortcutOverlay(RuntimeFeatureSettingType::ShortcutOverlay);
-SettingToggle menu_arp_freeze(RuntimeFeatureSettingType::ArpFreeze);
 LaunchControlXLFeedbackSettingToggle menuLaunchControlXLFeedback(RuntimeFeatureSettingType::LaunchControlXLFeedback);
+SettingToggle menu_arp_freeze(RuntimeFeatureSettingType::ArpFreeze);
+SettingToggle menu_enable_physical_engine(RuntimeFeatureSettingType::EnablePhysicalEngine);
 
 std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettings> subMenuEntries{
     &menuDrumRandomizer,
@@ -118,8 +119,9 @@ std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettin
     &menuTrimFromStartOfAudioClip,
     &menuShowBatteryLevel,
     &menuShortcutOverlay,
+    &menuLaunchControlXLFeedback,
     &menu_arp_freeze,
-    &menuLaunchControlXLFeedback};
+    &menu_enable_physical_engine};
 
 Settings::Settings(l10n::String name, l10n::String title) : menu_item::Submenu(name, title, subMenuEntries) {
 }

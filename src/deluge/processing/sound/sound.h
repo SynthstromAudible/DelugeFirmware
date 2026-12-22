@@ -21,7 +21,7 @@
 #include "model/clip/deferred_note_ons.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/sample/sample_recorder.h"
-#include "model/voice/virtual_analog_controls.h"
+#include "model/voice/paired_source_controls.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/envelope_curve.h"
@@ -31,6 +31,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patcher.h"
+#include "modulation/patch/polarity.h"
 #include "modulation/sidechain/sidechain.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_template.h"
@@ -38,6 +39,7 @@
 #include "util/misc.h"
 #include <bitset>
 #include <memory>
+#include <optional>
 
 struct CableGroup;
 class StereoSample;
@@ -87,7 +89,11 @@ public:
 	~Sound() override {
 		DeferredNoteOns::forgetSound(this);
 		std::erase(AudioEngine::sounds, this);
+		writeSynthMode(SynthMode::SUBTRACTIVE); // no longer counted as physical
 	}
+	// Not copied: a copy would be in its mode uncounted (physicalSoundCount())
+	Sound(const Sound&) = delete;
+	Sound& operator=(const Sound&) = delete;
 
 	Patcher patcher;
 
@@ -165,15 +171,19 @@ public:
 	                                                 1073741823, 1073741823, 1073741823, 1073741823};
 	static_assert(kMaxNumVoicesUnison == 8, "update the unison amplitude initialisers");
 
+	/// Written only through writeSynthMode() (by setSynthMode() and reading), which counts the physical ones
 	SynthMode synthMode = SynthMode::SUBTRACTIVE;
 	bool modulator1ToModulator0 = false;
-	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does
+	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does. SynthMode::PHYSICAL: each modulator's resonator
 	std::array<AnalogWarpType, kNumModulators> analogWarpTypes{AnalogWarpType::FM, AnalogWarpType::FM};
-	/// SynthMode::VIRTUAL_ANALOG: each modulator's pitch as a ratio of its target's, in hundredths (warpRatio()). 0
-	/// until it's set (older saves): then it's the modulator's transpose as a ratio
+	/// SynthMode::VIRTUAL_ANALOG and SynthMode::PHYSICAL: each modulator's pitch as a ratio of its target's, in
+	/// hundredths (warpRatio()). A physical resonator's target is the note. 0 until it's set (older saves): then it's
+	/// the modulator's transpose as a ratio
 	std::array<int32_t, kNumModulators> analogWarpRatios{0, 0};
-	/// SynthMode::VIRTUAL_ANALOG: what its voices share this block, set as it starts rendering them
-	VirtualAnalogBlock analogBlock{};
+	/// SynthMode::PHYSICAL: which exciters feed which resonators
+	PhysicalRouting physicalRouting = PhysicalRouting::PAIRS;
+	/// SynthMode::VIRTUAL_ANALOG and PHYSICAL: the paired-source controls shared by voices this block
+	PairedSourceBlock pairedSourceBlock{};
 
 	int32_t volumeNeutralValueForUnison{0};
 
@@ -271,7 +281,16 @@ public:
 
 	int16_t getMaxOscTranspose(InstrumentClip* clip);
 	int16_t getMinOscTranspose();
+	/// Sets the synth mode and what lives in the sound for it: oscillators, filters and mod knob functions. It changes
+	/// no params or cables. Callers switching a sound a user is editing should use changeSynthMode(), which adds the
+	/// cables the physical mode wants. You must update mod knob levels after calling this
 	void setSynthMode(SynthMode value, Song* song);
+	/// Switches the sound to `value` the way a user's edit does. It calls setSynthMode(), then, for a sound that wasn't
+	/// in SynthMode::PHYSICAL and now is, setupPhysicalPatching() with `modelStack`. A null `modelStack` means this
+	/// sound has no params here, as for a kit drum with no row in the clip: the mode changes and no cables are added.
+	/// Returns why the cables didn't go in, or NONE. The mode changes either way. You must update mod knob levels after
+	/// calling this
+	[[nodiscard]] Error changeSynthMode(SynthMode value, Song* song, ModelStackWithThreeMainThings* modelStack);
 	[[nodiscard]] SynthMode getSynthMode() const { return synthMode; }
 	/// Sets the sound up as `soundTemplate`, whatever it was before: envelope 1 and 2 modes, curves and params, the
 	/// default expression cables (removed for MPE, where the envelopes do their job), and for SAMPLE the oscillators,
@@ -284,6 +303,14 @@ public:
 	// TOO_MANY_PATCH_CABLES without the cable slots its routes need, and INSUFFICIENT_RAM without the memory.
 	Error templateFits(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings const* modelStack,
 	                   PatchingReservation& reservation) const;
+	/// What a sound gets on switching into SynthMode::PHYSICAL that lives in its params and cables rather than in the
+	/// sound: velocity patched to each exciter's hardness, and to its brightness if it has one, the exciters' position
+	/// off, and each resonator undamped (its modulator's pulse width at the bottom) at full level (its modulator's
+	/// level at 50). setSynthMode() sets up the rest, and changeSynthMode() calls both. The cables all or none: none
+	/// without the slots for them, in this clip or, with Track Link, in any clip sharing the sound, or without the
+	/// memory to rebuild the patching. Returns why none went in (TOO_MANY_PATCH_CABLES, INSUFFICIENT_RAM), for the
+	/// caller to show, or NONE
+	[[nodiscard]] Error setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack);
 
 	virtual bool isDrum() { return false; }
 	void setupAsSample(ParamManagerForTimeline* paramManager);
@@ -322,6 +349,9 @@ public:
 	void recalculatePatchingToParam(uint8_t p, ParamManagerForTimeline* paramManager);
 	void doneReadingFromFile();
 	virtual void setupPatchingForAllParamManagers(Song* song) {}
+	/// Sets modulator @p modulator's warp type, then sets the patching up again for @p song: which of its controls a
+	/// cable acts on depends on the type (maySourcePatchToParam())
+	void setAnalogWarpType(int32_t modulator, AnalogWarpType type, Song* song);
 	void compensateVolumeForResonance(ModelStackWithThreeMainThings* modelStack);
 	// void channelAftertouchReceivedFromInputMIDIChannel(int32_t newValue);
 	ModelStackWithAutoParam* getParamFromModEncoder(int32_t whichModEncoder, ModelStackWithThreeMainThings* modelStack,
@@ -405,6 +435,9 @@ public:
 	bool sustainPedalDown{false};
 
 private:
+	/// A cable to modulator @p modulator's control @p control: only to what the modulator does, and waiting for its
+	/// level (and feedback, for its feedback) where they make it do nothing at their bottom
+	PatchCableAcceptance modulatorCableAcceptance(int32_t modulator, WarperControl control, ParamManager* paramManager);
 	uint32_t getGlobalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::params::Global param);
 	void recalculateFineTuner();
 	void recalculateModulatorTransposer(uint8_t m, ModelStackWithSoundFlags* modelStack);
@@ -426,6 +459,10 @@ private:
 
 	bool renderingVoicesInStereo(ModelStackWithSoundFlags* modelStack);
 	void setupDefaultExpressionPatching(ParamManager* paramManager);
+	/// A cable from @p source to @p p at @p userAmount (0 to 50), unless there's one already. False if there wasn't
+	/// the slot for it. Changes polarity for all clips if polarity is passed and they're linked.
+	bool addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSource source, int32_t p, int32_t userAmount,
+	                       std::optional<Polarity> polarity = std::nullopt);
 	void pushSwitchActionOnEncoderForParam(int32_t p, bool on, ModelStackWithThreeMainThings* modelStack);
 	ModelStackWithAutoParam* getParamFromModEncoderDeeper(int32_t whichModEncoder,
 	                                                      ModelStackWithThreeMainThings* modelStack,
@@ -454,4 +491,16 @@ private:
 
 	/// @brief Force a voice to release, or speed up its release if it's already releasing
 	void forceReleaseOneActiveVoice();
+
+	/// Every write of synthMode goes through here, keeping physicalSoundCount() exact
+	void writeSynthMode(SynthMode value);
+	/// How many Sounds are in SynthMode::PHYSICAL
+	static inline int32_t numPhysical_ = 0;
+	friend int32_t physicalSoundCount();
 };
+
+/// How many Sounds exist in SynthMode::PHYSICAL: while any does, the physical engine keeps spare memory ready
+/// (maintainPhysicalPools()). Main-loop context only.
+inline int32_t physicalSoundCount() {
+	return Sound::numPhysical_;
+}

@@ -17,6 +17,7 @@ instrument tests, by file:
 | `automation_view_tests.cpp` | The automation view as its documentation describes it |
 | `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, and doubling the clip they're in |
 | `oled_popup_tests.cpp` | The OLED's popup through a load's loading animation |
+| `arp_note_off_tests.cpp` | The arpeggiator switching off every note it switched on: bass steps and the as-played note mode releasing the note playing before the last, and a kit row deleted below a held one |
 | `arp_freeze_tests.cpp` | The arp freeze: freezing a clip's arpeggiator into its notes from the arp pattern menu's FREEZE, what it writes, what it refuses, and undo and redo |
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
 
@@ -142,6 +143,9 @@ a MIDI clip's CC and the arrangement.
 | `AnOverviewPadOpensItsParameter` | On the overview, a parameter's pad opens it in the editor |
 | `AGoldKnobTurnsAHeldRoutesStep` | A gold knob turns a route's held step, its indicators from the middle |
 | `AKitsEditorEditsItsRowOrTheKit` | A kit's editor edits its selected row's sound, or with Affect Entire the kit's own parameters |
+| `AffectEntirePressedOnADrumsRouteOpensTheKitsOverview` | AFFECT ENTIRE pressed with a drum's route shown opens the kit's overview, the kit's lookup finding nothing for the route rather than reading far outside the kit's parameters (froze the device) |
+| `ALookupFindsNothingOutsideItsOutputsParameters` | A parameter looked up in a clip finds nothing where its output hasn't that kind of parameter or none at the id: an audio clip's patched parameter or route, a synth's set parameter at a route's id, a CV clip's patched parameter (E411) |
+| `AClipChangedToAnotherOutputTypeInTheSongViewOpensItsAutomationOverview` | A clip changed to CV or MIDI in the song view, its automation editor left on a synth's parameter, opens on its automation overview (E411 for CV on every build) |
 | `AMidiClipsCCRunsToOneHundredAndTwentySeven` | A MIDI clip's CC runs from 0 to 127, which its display shows as is |
 | `TheArrangementsEditorEditsTheSongsParameters` | The arrangement's editor edits the song's parameters, the grid greying past the arrangement's end |
 | `ShiftingInTheClipViewLeavesAutomation` | Shifting the notes in the clip view leaves automation, by default |

@@ -281,6 +281,7 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 	for (int32_t e = 0; e < kNumEnvelopes; e++) {
 		sourceValues[util::to_underlying(PatchSource::ENVELOPE_0) + e] = envelopes[e].noteOn(e, &sound, this);
 	}
+	envelopesNeedPatching = true;
 
 	if (resetEnvelopes) {
 		for (int32_t s = 0; s < kNumSources; s++) {
@@ -430,6 +431,16 @@ activenessDetermined:
 		}
 	}
 
+	// Take the part and the lines this note's strings need now. Rendering takes one more line only if a held source's
+	// string comes into use (PhysicalVoiceMemory::selectString()). This must come after source activity and base pitch
+	// are known: the requests read source.active and phaseIncrementStoredValue.
+	if (synth_mode::usesPhysicalModels(sound.synthMode)) {
+		physical_.prepare(physicalSourceRequests(sound, unisonParts[0]));
+		if (resetEnvelopes) {
+			physical_.retrigger();
+		}
+	}
+
 	// The virtual analog units, from the phases worked out above: a fresh voice's start clean, a reused one's run on
 	// unless retriggered
 	if (synth_mode::usesAnalogOscillators(sound.synthMode)) {
@@ -551,15 +562,29 @@ void Voice::calculatePhaseIncrements(ModelStackWithSoundFlags* modelStack) {
 
 	int32_t noteCodeWithMasterTranspose = noteCodeAfterArpeggiation + sound.transpose;
 
+	// A physical source's pitch is worked out whether its exciter's part of the note or not: a resonator the routing
+	// feeds from elsewhere (physicalResonatorNeeded()) renders at it, from the note's start or from a routing change
+	// while it's held. The source stays inactive. Too high, its pitch is 0, which renders nothing
+	const bool physical = synth_mode::usesPhysicalModels(sound.synthMode);
+
 	for (int32_t s = 0; s < kNumSources; s++) {
 
-		if (!noteLocks.sourceEverActive(modelStack, s)) { // Sets all unison parts inactive by default
+		const bool everActive = noteLocks.sourceEverActive(modelStack, s);
+		if (!everActive && !physical) { // Sets all unison parts inactive by default
 
 makeInactive: // Frequency too high to render! (Higher than 22.05kHz)
 			for (int32_t u = 0; u < sound.numUnison; u++) {
 				unisonParts[u].sources[s].active = false;
+				if (physical) {
+					unisonParts[u].sources[s].phaseIncrementStoredValue = 0;
+				}
 			}
 			continue;
+		}
+		if (!everActive) {
+			for (int32_t u = 0; u < sound.numUnison; u++) {
+				unisonParts[u].sources[s].active = false; // its resonator alone, if anything
+			}
 		}
 
 		Source* source = &sound.sources[s];
@@ -894,9 +919,11 @@ uint32_t Voice::getLocalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::para
 			                                         ? PatchSource::Y
 			                                         : PatchSource::AFTERTOUCH)]);
 			uint32_t anyChange = (old != sourceValues[util::to_underlying(PatchSource::ENVELOPE_0) + e]);
+			anyChange |= envelopesNeedPatching;
 			sourcesChanged |= anyChange << (util::to_underlying(PatchSource::ENVELOPE_0) + e);
 		}
 	}
+	envelopesNeedPatching = false;
 
 	bool unassignVoiceAfter =
 	    (envelopes[0].state == EnvelopeStage::OFF)
@@ -1261,8 +1288,9 @@ skipAutoRelease: {}
 				modulatorsActive[m] =
 				    (paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m] != 0 || modulatorAmplitudeLastTime[m] != 0);
 
-				// The virtual analog engine ramps a warper's level itself (as its colour)
-				if (modulatorsActive[m] && !synth_mode::usesAnalogOscillators(synthMode)) {
+				// The virtual analog and physical engines read a warper's level themselves (as its colour, and as a
+				// resonator's output level), so they skip this ramp. Each ramps it across the block itself.
+				if (modulatorsActive[m] && !synth_mode::hasPairedSources(synthMode)) {
 					modulatorAmplitudeIncrements[m] =
 					    deluge::divideBySmall((int32_t)(paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m]
 					                                    - modulatorAmplitudeLastTime[m]),
@@ -1285,8 +1313,9 @@ skipAutoRelease: {}
 		    deluge::divideBySmall((int32_t)(overallOscAmplitude - overallOscAmplitudeLastTime), numSamples);
 	}
 
-	// The virtual analog engine ramps the wave index itself (as the oscillator's colour)
-	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::usesAnalogOscillators(synthMode)) {
+	// The virtual analog and physical engines read the wave index themselves (as the oscillator's colour), so they skip
+	// this ramp. Virtual analog ramps the wave index across the block itself; physical takes the block's current value.
+	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::hasPairedSources(synthMode)) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			sourceWaveIndexIncrements[s] = deluge::divideBySmall(
 			    (int32_t)(paramFinalValues[params::LOCAL_OSC_A_WAVE_INDEX + s] - sourceWaveIndexesLastTime[s]),
@@ -1320,7 +1349,7 @@ skipAutoRelease: {}
 	int32_t amplitudeL, amplitudeR;
 	bool doPanning;
 
-	bool analogOverwritesOscBuffer = false;
+	bool overwriteOscBuffer = false;
 
 	// two first indicies are reserved in case we need stereo for unison spread
 	oscBuffer = spareRenderingBuffer[0];
@@ -1353,13 +1382,14 @@ skipAutoRelease: {}
 		anythingInOscBuffer = true;
 	}
 
-	// Otherwise, clear the buffer. Not for the virtual analog engine, whose first part writes over it instead (but with
-	// stereo unison, when its parts are panned into it): a clear of a short block is mostly memset's own overhead
-	else if (!synth_mode::usesAnalogOscillators(synthMode) || stereoUnison) {
+	// Otherwise, clear the buffer. Not for the virtual analog and physical engines, whose first part writes over it
+	// instead (but with stereo unison, when its parts are panned into it): a clear of a short block is mostly memset's
+	// own overhead
+	else if (!synth_mode::hasPairedSources(synthMode) || stereoUnison) {
 		memset(oscBuffer, 0, channels * numSamples * sizeof(int32_t));
 	}
 	else {
-		analogOverwritesOscBuffer = true;
+		overwriteOscBuffer = true;
 	}
 
 	// Even if first rendering into a local Voice buffer, we'll very often still just do panning at the Sound level
@@ -1720,8 +1750,16 @@ skipUnisonPart: { } break; }
 		if (stereoUnison) {
 			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
 		}
-		renderVirtualAnalog(sound, oscBuffer, numSamples, stereoUnison, analogOverwritesOscBuffer, overallPitchAdjust,
+		renderVirtualAnalog(sound, oscBuffer, numSamples, stereoUnison, overwriteOscBuffer, overallPitchAdjust,
 		                    sourceAmplitudesNow, sourceAmplitudes, modulatorsActive, firstRender);
+		break;
+
+	case SynthMode::PHYSICAL:
+		if (stereoUnison) {
+			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
+		}
+		renderPhysical(sound, oscBuffer, numSamples, stereoUnison, overwriteOscBuffer, overallPitchAdjust,
+		               sourceAmplitudesNow, sourceAmplitudes);
 		break;
 	}
 

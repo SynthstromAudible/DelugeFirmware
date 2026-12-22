@@ -56,8 +56,8 @@ template <OscillatorCore C, bool kAdd, class Source>
 template <OscillatorCore C, bool kAdd>
 [[gnu::noinline]] void write_synced(int32_t* out, int32_t n, const OscillatorSetup& setup, const WarperSetup& warper,
                                     float per_n) {
-	const uint32_t master = SyncWarp::increment(setup.increment, warper.params);
-	const uint32_t slave = SyncWarp::oscillator_increment(setup.increment, warper.params);
+	const uint32_t master = SyncWarp::increment(setup.increment, warper.ratio);
+	const uint32_t slave = SyncWarp::oscillator_increment(setup.increment, warper.ratio);
 	SyncedPhase source{n, *warper.state, master, setup.state->phase, slave};
 	render_unit_into<C, kAdd>(out, n, slave, setup.params, OutputGain::from(setup.gain, per_n), setup.band_limit,
 	                          source, *setup.state);
@@ -93,7 +93,7 @@ template <OscillatorCore C, bool kAdd>
 		return;
 	case WarpType::FM: {
 		const FmWarp::Core::Coeffs sine = FmWarp::Core::coeffs(warper.params); // once, for the sine and its slew
-		const uint32_t increment = FmWarp::increment(setup.increment, warper.params);
+		const uint32_t increment = FmWarp::increment(setup.increment, warper.ratio);
 		const Argon<float> depths = FmWarp::depths(warper.params);
 		FmWarp::render(sine, scalar_lane<0>(depths), scalar_lane<1>(depths), increment, n, per_n, *warper.state,
 		               scratch.offsets.data());
@@ -111,7 +111,7 @@ template <OscillatorCore C, bool kAdd>
 		return;
 	}
 	case WarpType::RING:
-		RingWarp::render(warper.params, RingWarp::increment(setup.increment, warper.params), n, per_n, *warper.state,
+		RingWarp::render(warper.params, RingWarp::increment(setup.increment, warper.ratio), n, per_n, *warper.state,
 		                 scratch.multipliers.data());
 		with_core(setup.model,
 		          [&]<class C>() { write.template operator()<C>(Multiplied{scratch.multipliers.data()}); });
@@ -134,14 +134,14 @@ template <OscillatorCore C, bool kAdd>
 [[gnu::noinline]] void advance_unheard(const WarperSetup& warper, uint32_t pitch, int32_t n) {
 	UnitState& state = *warper.state;
 	if (warper.type == WarpType::SYNC) {
-		state.phase += SyncWarp::increment(pitch, warper.params) * static_cast<uint32_t>(n);
+		state.phase += SyncWarp::increment(pitch, warper.ratio) * static_cast<uint32_t>(n);
 		state.read_phase = state.phase;
 		state.held = 0.f; // a master has no sound
 		return;
 	}
 	// FM's and ring's sine: where it would have got to, and the sample it would be holding (its last, read there)
 	using Sine = FmWarp::Core;
-	state.phase += FmWarp::increment(pitch, warper.params) * static_cast<uint32_t>(n);
+	state.phase += FmWarp::increment(pitch, warper.ratio) * static_cast<uint32_t>(n);
 	state.read_phase = state.phase;
 	Argon<float> last = Sine::evaluate(Sine::coeffs(warper.params), Lanes<>{Argon<uint32_t>{state.phase}});
 	state.held = last.GetLane<0>();

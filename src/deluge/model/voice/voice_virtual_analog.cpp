@@ -17,16 +17,17 @@
 
 /// @file
 /// @brief SynthMode::VIRTUAL_ANALOG's voice glue: the engine (src/dsp/fixed/osc/analog) driven from the FM mode's
-/// params. In this mode those params' menus take the engine's names (menu_item/analog_sound.h).
+/// params. In this mode those params' menus take the engine's names (menu_item/paired_sound.h).
 ///
-/// | Unit       | timbre                      | colour                    | shape                    |
-/// |------------|-----------------------------|---------------------------|--------------------------|
-/// | Osc s      | Osc s PW ("Timbre", ±)      | Osc s wave index          | Osc s feedback ("Shape") |
-/// |            |                             | ("Colour": ± for the      |                          |
-/// |            |                             | square, 0 to 50 for the   |                          |
-/// |            |                             | sine)                     |                          |
-/// | Warper m   | Mod m ratio ("Ratio") times | Mod m level ("Colour")    | Mod m feedback ("Shape") |
-/// |            | its pitch                   |                           |                          |
+/// | Unit       | timbre (or a warper's ratio) | colour                    | shape                    |
+/// |------------|------------------------------|---------------------------|--------------------------|
+/// | Osc s      | Osc s PW ("Timbre", ±)       | Osc s wave index          | Osc s feedback ("Shape") |
+/// |            |                              | ("Colour": ± for the      |                          |
+/// |            |                              | square, 0 to 50 for the   |                          |
+/// |            |                              | sine)                     |                          |
+/// | Warper m   | ratio: Mod m ratio ("Ratio") | Mod m level ("Colour")    | Mod m feedback ("Shape") |
+/// |            | times its pitch; timbre: Mod |                           |                          |
+/// |            | m PW ("Timbre", ±, unread)   |                           |                          |
 ///
 /// - Osc s's type picks its core: sine for SINE, square for SQUARE, saw for SAW (modelFor()).
 /// - Two controls each: the saw timbre and shape (its bend), the square timbre (its width) and colour (its body), the
@@ -42,7 +43,7 @@
 /// - A warper's pitch is a ratio of its oscillator's (Sound::analogWarpRatios). Sync swaps the two: the oscillator's
 ///   pitch is the one heard, and the warper's ratio sets the pitch the oscillator itself runs at (analog::SyncWarp).
 /// - Under FM a warper's level gives the same phase swing as that FM mode modulator's; under ring it's the depth, the
-///   same square law, full at the top of its menu (virtual_analog_setup::warperLevelScale()).
+///   same square law, full at the top of its menu (paired_source_setup::warperLevelScale()).
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/buffer_view.h"
@@ -50,7 +51,7 @@
 #include "dsp/fixed/osc/analog/part.h"
 #include "dsp/oscillators/basic_waves.h"
 #include "dsp/stereo_pan.h"
-#include "model/voice/virtual_analog_setup.h"
+#include "model/voice/paired_source_setup.h"
 #include "model/voice/voice.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
@@ -62,7 +63,7 @@ namespace params = deluge::modulation::params;
 // Named rather than anonymous, in case this file joins a unity build
 namespace virtual_analog_internal {
 using namespace deluge::dsp::fixed::analog;
-using namespace virtual_analog_setup;
+using namespace paired_source_setup;
 
 /// The core an osc type plays as (the osc type menu only offers these three in this mode)
 Model modelFor(OscType type) {
@@ -88,6 +89,10 @@ constexpr std::array<WarpType, 2> warpTypesFor(AnalogWarpType type) {
 	case AnalogWarpType::SYNC:
 		return {WarpType::SYNC, WarpType::SYNC};
 	case AnalogWarpType::OFF:
+	case AnalogWarpType::STRING: // the physical mode's
+	case AnalogWarpType::BAR:
+	case AnalogWarpType::BELL:
+	case AnalogWarpType::DRUM:
 		break;
 	}
 	return {WarpType::OFF, WarpType::OFF};
@@ -102,6 +107,7 @@ static_assert(params::LOCAL_MODULATOR_1_FEEDBACK == params::LOCAL_MODULATOR_0_FE
               && params::LOCAL_CARRIER_1_FEEDBACK == params::LOCAL_MODULATOR_0_FEEDBACK + 3);
 static_assert(params::LOCAL_MODULATOR_1_PITCH_ADJUST == params::LOCAL_MODULATOR_0_PITCH_ADJUST + 1);
 static_assert(params::LOCAL_MODULATOR_1_VOLUME == params::LOCAL_MODULATOR_0_VOLUME + 1);
+static_assert(params::LOCAL_MODULATOR_1_PHASE_WIDTH == params::LOCAL_MODULATOR_0_PHASE_WIDTH + 1);
 static_assert(kNumSources == 2 && kNumModulators == 2);
 
 /// One part's working memory, shared by every part of every voice: they render one after another
@@ -109,10 +115,10 @@ Scratch scratch;
 
 } // namespace virtual_analog_internal
 
-VirtualAnalogBlock virtualAnalogBlock(const Sound& sound) {
+PairedSourceBlock virtualAnalogBlock(const Sound& sound) {
 	using namespace virtual_analog_internal;
 	const std::array<Model, kNumSources> models{modelFor(sound.sources[0].oscType), modelFor(sound.sources[1].oscType)};
-	VirtualAnalogBlock block{
+	PairedSourceBlock block{
 	    .models = {util::to_underlying(models[0]), util::to_underlying(models[1])},
 	    .warpTypes = {},
 	    // The subtractive mode's rule for band limiting: low notes, and more of them the busier the CPU, go without.
@@ -142,7 +148,7 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
                                 bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
                                 const int32_t* amplitudesAtEnd, const bool* modulatorsActive, bool firstRender) {
 	using namespace virtual_analog_internal;
-	const VirtualAnalogBlock& block = sound.analogBlock; // set up once for all the sound's voices
+	const PairedSourceBlock& block = sound.pairedSourceBlock; // set up once for all the sound's voices
 
 	// What's the same for every unison part: each unit's params and gain, ramped across the block, and its type. The
 	// pitch, band limiting and state come per part, below
@@ -151,7 +157,8 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 	rampParams({.oscillators = &paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH],
 	            .shapes = &paramFinalValues[params::LOCAL_MODULATOR_0_FEEDBACK],
 	            .warperPitches = &paramFinalValues[params::LOCAL_MODULATOR_0_PITCH_ADJUST],
-	            .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME]},
+	            .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME],
+	            .warperTimbres = &paramFinalValues[params::LOCAL_MODULATOR_0_PHASE_WIDTH]},
 	           block, virtualAnalogLastTime, firstRender, setups, warpers);
 	rampGains(amplitudes, amplitudesAtEnd, setups);
 	for (int32_t i = 0; i < 2; i++) {

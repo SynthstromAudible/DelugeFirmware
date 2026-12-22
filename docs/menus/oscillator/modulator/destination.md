@@ -1,1 +1,3 @@
-Modulator destination. FM synth mode only.
+In <string-for name="STRING_FOR_FM">FM</string-for> synth mode, the modulator's destination: the carriers or modulator 1.
+
+In <string-for name="STRING_FOR_PHYSICAL">PHYSICAL</string-for> synth mode this is the routing of the exciters into the resonators. <string-for name="STRING_FOR_PAIRS">Pairs</string-for> feeds each resonator from its own exciter. <string-for name="STRING_FOR_CHAIN">Chain</string-for> feeds both exciters into the first resonator, which sounds through the second. <string-for name="STRING_FOR_PARALLEL">Parallel</string-for> feeds both exciters into both resonators. In Chain only one exciter's position is shown: the first's, or the second's while the first resonator is off.

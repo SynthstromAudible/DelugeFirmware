@@ -213,6 +213,11 @@ void RuntimeFeatureSettings::init() {
 	SetupOnOffSetting(settings[RuntimeFeatureSettingType::ArpFreeze], STRING_FOR_COMMUNITY_FEATURE_ARP_FREEZE,
 	                  "arpFreeze", RuntimeFeatureStateToggle::On);
 
+	// EnablePhysicalEngine: only whether the physical synth mode can be chosen; sounds already in it play either way
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::EnablePhysicalEngine],
+	                  STRING_FOR_COMMUNITY_FEATURE_PHYSICAL_ENGINE, "enablePhysicalEngine",
+	                  RuntimeFeatureStateToggle::Off);
+
 	// Shortcut Overlay
 	auto& overlay = settings[RuntimeFeatureSettingType::ShortcutOverlay];
 	overlay.displayName = STRING_FOR_COMMUNITY_FEATURE_SHORTCUT_OVERLAY;

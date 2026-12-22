@@ -228,6 +228,9 @@ public:
 	PatchSource lastSelectedPatchSource;
 	// END ~ new Automation Clip View Variables
 
+	/// Forgets the parameter last chosen in the automation editor, so the clip's automation view opens on its overview.
+	void clearAutomationSelection();
+
 	virtual bool isEmpty(bool displayPopup = true) = 0;
 
 	virtual bool renderSidebar(uint32_t whichRows = 0, RGB image[][kDisplayWidth + kSideBarWidth] = nullptr,

@@ -57,6 +57,10 @@ public:
 		else {
 			// If was off, or is now becoming off...
 			if (soundEditor.currentArpSettings->mode == ArpMode::OFF || current_value == ArpMode::OFF) {
+				if (getCurrentClip()->isActiveOnOutput() && soundEditor.editingKitAffectEntire()) {
+					// The kit's own arp: it stops rendering once off, so nothing would switch off the rows it's playing
+					getCurrentKit()->cutAllSound();
+				}
 				if (getCurrentClip()->isActiveOnOutput() && !soundEditor.editingKitAffectEntire()) {
 					char modelStackMemory[MODEL_STACK_MAX_SIZE];
 					ModelStackWithThreeMainThings* modelStack = soundEditor.getCurrentModelStack(modelStackMemory);

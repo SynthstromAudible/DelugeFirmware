@@ -123,6 +123,8 @@ std::array<ParamValue, 7> dxSynthParams() {
 
 // A new synth (setupAsNewSynth)
 constexpr int8_t kNewSynthVelocityCable = 50; // user value
+// Switching into the physical mode (setupPhysicalPatching): velocity to each exciter's hardness and brightness
+constexpr int8_t kPhysicalVelocityCable = 12; // user value
 
 // Sound templates, as user values (0 to 50)
 constexpr int8_t kDrumTemplateEnv1Hold = 5;
@@ -222,6 +224,8 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	patchedParams->params[params::LOCAL_MODULATOR_1_VOLUME].setCurrentValueBasicForSetup(-2147483648);
 	patchedParams->params[params::LOCAL_OSC_A_PHASE_WIDTH].setCurrentValueBasicForSetup(0);
 	patchedParams->params[params::LOCAL_OSC_B_PHASE_WIDTH].setCurrentValueBasicForSetup(0);
+	patchedParams->params[params::LOCAL_MODULATOR_0_PHASE_WIDTH].setCurrentValueBasicForSetup(0);
+	patchedParams->params[params::LOCAL_MODULATOR_1_PHASE_WIDTH].setCurrentValueBasicForSetup(0);
 	patchedParams->params[params::LOCAL_ENV_1_ATTACK].setCurrentValueBasicForSetup(
 	    getParamFromUserValue(params::LOCAL_ENV_1_ATTACK, 20));
 	patchedParams->params[params::LOCAL_ENV_1_DECAY].setCurrentValueBasicForSetup(
@@ -488,7 +492,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 	else if (!strcmp(tagName, "mode")) {
 		char const* contents = reader.readTagOrAttributeValue();
 		if (synthMode != SynthMode::RINGMOD) { // Compatibility with old XML files
-			synthMode = stringToSynthMode(contents);
+			writeSynthMode(stringToSynthMode(contents));
 		}
 		// Uart::print("synth mode set to: ");
 		// Uart::println(synthMode);
@@ -639,6 +643,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 					modulator1ToModulator0 = 1;
 				}
 				reader.exitTag("toModulator1");
+			}
+			else if (!strcmp(tagName, "routing")) {
+				physicalRouting = stringToPhysicalRouting(reader.readTagOrAttributeValue());
+				reader.exitTag("routing");
 			}
 			else {
 				reader.exitTag(tagName);
@@ -819,7 +827,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 	else if (!strcmp(tagName, "ringMod")) {
 		int32_t contents = reader.readTagOrAttributeValueInt();
 		if (contents == 1) {
-			synthMode = SynthMode::RINGMOD;
+			writeSynthMode(SynthMode::RINGMOD);
 		}
 		reader.exitTag("ringMod");
 	}
@@ -1433,6 +1441,34 @@ void Sound::ensureKnobReferencesCorrectVolume(Knob& knob) {
 	}
 }
 
+void Sound::setAnalogWarpType(int32_t modulator, AnalogWarpType type, Song* song) {
+	analogWarpTypes[modulator] = type;
+	setupPatchingForAllParamManagers(song);
+}
+
+PatchCableAcceptance Sound::modulatorCableAcceptance(int32_t modulator, WarperControl control,
+                                                     ParamManager* paramManager) {
+	// Only to what the modulator does: in the virtual analog and physical modes what its warp reads, as its menus show
+	if (!modulatorControlApplies(synthMode, analogWarpTypes[modulator], control)) {
+		return PatchCableAcceptance::DISALLOWED;
+	}
+	if (synth_mode::usesPhysicalModels(synthMode)) {
+		// A resonator's level, ratio and stiffness or structure act at any value: a cable to one never waits for the
+		// level or the feedback
+		return PatchCableAcceptance::ALLOWED;
+	}
+	// A modulator at the bottom of its level does nothing (an FM mode modulator, and a complex warper that reads its
+	// level), and one at the bottom of its feedback has no feedback to move, so a cable waits for them. Sync doesn't
+	// read its level: a cable to its ratio acts at any level
+	const bool levelMatters =
+	    !synth_mode::usesAnalogOscillators(synthMode) || warpUses(analogWarpTypes[modulator], WarperControl::LEVEL);
+	const bool levelUp =
+	    !levelMatters || paramEverAboveMinimum(params::LOCAL_MODULATOR_0_VOLUME + modulator, paramManager);
+	const bool feedbackUp = control != WarperControl::FEEDBACK
+	                        || paramEverAboveMinimum(params::LOCAL_MODULATOR_0_FEEDBACK + modulator, paramManager);
+	return (levelUp && feedbackUp) ? PatchCableAcceptance::ALLOWED : PatchCableAcceptance::EDITABLE;
+}
+
 // p=255 means we're just querying the source to see if it can be patched to anything
 PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, ParamManager* paramManager) {
 
@@ -1535,38 +1571,17 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		break;
 
 	case params::LOCAL_MODULATOR_0_VOLUME:
-	case params::LOCAL_MODULATOR_0_PITCH_ADJUST:
-		if (!synth_mode::hasModulators(synthMode)) {
-			return PatchCableAcceptance::DISALLOWED;
-		}
-		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_0_VOLUME, paramManager)) ? PatchCableAcceptance::ALLOWED
-		                                                                               : PatchCableAcceptance::EDITABLE;
-
-	case params::LOCAL_MODULATOR_0_FEEDBACK:
-		if (!synth_mode::hasModulators(synthMode)) {
-			return PatchCableAcceptance::DISALLOWED;
-		}
-		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_0_VOLUME, paramManager)
-		        && paramEverAboveMinimum(params::LOCAL_MODULATOR_0_FEEDBACK, paramManager))
-		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
-
 	case params::LOCAL_MODULATOR_1_VOLUME:
+		return modulatorCableAcceptance(p - params::LOCAL_MODULATOR_0_VOLUME, WarperControl::LEVEL, paramManager);
+	case params::LOCAL_MODULATOR_0_PITCH_ADJUST:
 	case params::LOCAL_MODULATOR_1_PITCH_ADJUST:
-		if (!synth_mode::hasModulators(synthMode)) {
-			return PatchCableAcceptance::DISALLOWED;
-		}
-		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_1_VOLUME, paramManager)) ? PatchCableAcceptance::ALLOWED
-		                                                                               : PatchCableAcceptance::EDITABLE;
-
+		return modulatorCableAcceptance(p - params::LOCAL_MODULATOR_0_PITCH_ADJUST, WarperControl::RATIO, paramManager);
+	case params::LOCAL_MODULATOR_0_FEEDBACK:
 	case params::LOCAL_MODULATOR_1_FEEDBACK:
-		if (!synth_mode::hasModulators(synthMode)) {
-			return PatchCableAcceptance::DISALLOWED;
-		}
-		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_1_VOLUME, paramManager)
-		        && paramEverAboveMinimum(params::LOCAL_MODULATOR_1_FEEDBACK, paramManager))
-		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+		return modulatorCableAcceptance(p - params::LOCAL_MODULATOR_0_FEEDBACK, WarperControl::FEEDBACK, paramManager);
+	case params::LOCAL_MODULATOR_0_PHASE_WIDTH:
+	case params::LOCAL_MODULATOR_1_PHASE_WIDTH:
+		return modulatorCableAcceptance(p - params::LOCAL_MODULATOR_0_PHASE_WIDTH, WarperControl::TIMBRE, paramManager);
 
 	case params::GLOBAL_LFO_FREQ_1:
 		return (lfoConfig[LFO1_ID].syncLevel == SYNC_LEVEL_NONE) ? PatchCableAcceptance::ALLOWED
@@ -2649,8 +2664,9 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	std::span sound_mono{sound_memory, output.size()};
 	std::span sound_stereo{(StereoSample*)sound_memory, output.size()};
 
-	if (synth_mode::usesAnalogOscillators(synthMode) && !voices_.empty()) [[unlikely]] {
-		analogBlock = virtualAnalogBlock(*this);
+	if (synth_mode::hasPairedSources(synthMode) && !voices_.empty()) [[unlikely]] {
+		pairedSourceBlock =
+		    synth_mode::usesPhysicalModels(synthMode) ? physicalBlock(*this) : virtualAnalogBlock(*this);
 	}
 
 	// Which saturation the voices run. The smooth one's ramp is updated even with no voices, so the next voice doesn't
@@ -3130,6 +3146,9 @@ void Sound::ensureParamPresetValueWithoutKnobIsZeroWithMinimalDetails(ParamManag
 }
 
 void Sound::doneReadingFromFile() {
+	if (synth_mode::usesPhysicalModels(synthMode)) {
+		numUnison = 1; // as setSynthMode() leaves it
+	}
 	calculateEffectiveVolume();
 	recalculateFineTuner();
 
@@ -3255,33 +3274,8 @@ bool Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		return modelStack->addParamCollectionSummary(modelStack->paramManager->getPatchCableSetSummary());
 	};
 
-	auto cableIndex = [&](PatchSource s, int32_t p) {
-		ParamDescriptor destination;
-		destination.setToHaveParamOnly(p);
-		return patchCableSet->getPatchCableIndex(s, destination);
-	};
 	auto addCable = [&](PatchSource s, int32_t p, int32_t userAmount) {
-		if (cableIndex(s, p) != 255) {
-			return;
-		}
-		ParamDescriptor cable;
-		cable.setToHaveParamAndSource(p, s);
-		int32_t amount = getParamFromUserValue(params::PATCH_CABLE, static_cast<int8_t>(userAmount));
-		// The template amounts are in the old maths: convert them if the new cable comes out unipolar, as a new cable
-		// takes its source's default polarity
-		if (PatchCable::getDefaultPolarity(s) == Polarity::UNIPOLAR && s != PatchSource::X && s != PatchSource::Y) {
-			amount = PatchCableSet::convertLegacyUnipolarAmount(p, amount,
-			                                                    modelStack->paramManager->getPatchedValueForRender(p));
-		}
-		ModelStackWithParamId* model_stack_with_id = cablesModelStack()->addParamId(static_cast<int32_t>(cable.data));
-		if (Output::linkedEditCreatesRoute(model_stack_with_id, false)) {
-			patchCableSet->setValueFromControl(amount, model_stack_with_id);
-			return;
-		}
-		ModelStackWithAutoParam* model_stack_with_param = patchCableSet->getAutoParamFromId(model_stack_with_id, true);
-		if (model_stack_with_param->autoParam != nullptr) {
-			patchCableSet->setValueFromControl(amount, model_stack_with_param);
-		}
+		addCableIfMissing(modelStack, s, p, userAmount);
 	};
 	auto addExpressionCables = [&] {
 		for (auto [source, p, userAmount] : deluge::defaultExpressionCables(synthMode)) {
@@ -3398,13 +3392,146 @@ bool Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 	return true;
 }
 
-// May change mod knob functions. You must update mod knob levels after calling this
+bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSource source, int32_t p,
+                              int32_t userAmount, std::optional<Polarity> polarity) {
+	PatchCableSet* patchCableSet = modelStack->paramManager->getPatchCableSet();
+	ParamDescriptor destination;
+	destination.setToHaveParamOnly(p);
+	if (patchCableSet->getPatchCableIndex(source, destination) != 255) {
+		return true;
+	}
+	ParamDescriptor cable;
+	cable.setToHaveParamAndSource(p, source);
+	int32_t amount = getParamFromUserValue(params::PATCH_CABLE, static_cast<int8_t>(userAmount));
+	// The amounts are in the old maths: convert them if the new cable comes out unipolar, as a new cable takes its
+	// source's default polarity
+	if (!polarity && PatchCable::getDefaultPolarity(source) == Polarity::UNIPOLAR && source != PatchSource::X
+	    && source != PatchSource::Y) {
+		amount = PatchCableSet::convertLegacyUnipolarAmount(p, amount,
+		                                                    modelStack->paramManager->getPatchedValueForRender(p));
+	}
+	// Through the cable's control, so it edits the same layer as turning the knob would
+	ModelStackWithParamId* model_stack_with_id =
+	    modelStack->addParamCollectionSummary(modelStack->paramManager->getPatchCableSetSummary())
+	        ->addParamId(static_cast<int32_t>(cable.data));
+	if (Output::linkedEditCreatesRoute(model_stack_with_id, false)) {
+		// The routes it makes in every clip take the polarity asked for
+		std::optional<Output::CreatedRoutePolarity> chosen;
+		if (polarity) {
+			chosen.emplace(*polarity);
+		}
+		patchCableSet->setValueFromControl(amount, model_stack_with_id);
+		return true;
+	}
+	ModelStackWithAutoParam* model_stack_with_param = patchCableSet->getAutoParamFromId(model_stack_with_id, true);
+	if (model_stack_with_param->autoParam == nullptr) {
+		return false;
+	}
+	if (polarity && PatchCable::hasPolarity(source)) {
+		const uint8_t c = patchCableSet->getPatchCableIndex(source, destination);
+		if (c != 255) {
+			patchCableSet->patchCables[c].polarity = *polarity;
+		}
+	}
+	patchCableSet->setValueFromControl(amount, model_stack_with_param);
+	return true;
+}
+
+Error Sound::setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack) {
+	// Position off: struck at the end, the plainest sound, and the cheapest (no comb). It's the virtual analog mode's
+	// shape and FM's carrier feedback too, which a sound switched in from there would otherwise bring along. Each
+	// resonator undamped, its modulator's pulse width at its menu's bottom, so a note rings as long as it can, and at
+	// full level (1), its modulator's level at 50 in its menu. Each through its control, as the menu sets it: with
+	// Track Link in every clip sharing the sound
+	struct ParamSetting {
+		int32_t p;
+		int32_t value;
+	};
+	const std::array<ParamSetting, 6> settings{{
+	    {params::LOCAL_CARRIER_0_FEEDBACK, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_CARRIER_1_FEEDBACK, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_MODULATOR_0_PHASE_WIDTH, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_MODULATOR_1_PHASE_WIDTH, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_MODULATOR_0_VOLUME, std::numeric_limits<int32_t>::max()},
+	    {params::LOCAL_MODULATOR_1_VOLUME, std::numeric_limits<int32_t>::max()},
+	}};
+	for (const auto [p, value] : settings) {
+		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
+		if (modelStackWithParam->autoParam != nullptr) {
+			modelStackWithParam->paramCollection->setValueFromControl(value, modelStackWithParam);
+		}
+	}
+
+	// Velocity to how hard each exciter strikes, and to how bright, for those that have a brightness (a strike has
+	// none: its hardness is its brightness)
+	struct VelocityCable {
+		int32_t p;
+		bool wanted;
+	};
+	const std::array<VelocityCable, 4> cables{{
+	    {params::LOCAL_OSC_A_PHASE_WIDTH, true},
+	    {params::LOCAL_OSC_B_PHASE_WIDTH, true},
+	    {params::LOCAL_OSC_A_WAVE_INDEX, sources[0].oscType != OscType::SINE},
+	    {params::LOCAL_OSC_B_WAVE_INDEX, sources[1].oscType != OscType::SINE},
+	}};
+	PatchCableSet* patchCableSet = modelStack->paramManager->getPatchCableSet();
+	std::array<int32_t, 4> missing{}; // the ids of the routes this clip lacks
+	size_t count = 0;
+	for (const auto [p, wanted] : cables) {
+		ParamDescriptor destination;
+		destination.setToHaveParamOnly(p);
+		if (wanted && patchCableSet->getPatchCableIndex(PatchSource::VELOCITY, destination) == 255) {
+			ParamDescriptor route;
+			route.setToHaveParamAndSource(p, PatchSource::VELOCITY);
+			missing.at(count++) = static_cast<int32_t>(route.data);
+		}
+	}
+	if (count == 0) {
+		return Error::NONE;
+	}
+	// As for a template (deluge::soundTemplateFits()): a slot in this clip for each route, memory for rebuilding its
+	// patching, and with Track Link, where adding a route creates it in every clip sharing the sound, room in each of
+	// those. Reserved until the cables are added
+	PatchingReservation reservation;
+	Error error = Error::NONE;
+	if (patchCableSet->numPatchCables + static_cast<int32_t>(count) > kMaxNumPatchCables) {
+		error = Error::TOO_MANY_PATCH_CABLES;
+	}
+	else if (!reservation.add(patchCableSet)) {
+		error = Error::INSUFFICIENT_RAM;
+	}
+	else {
+		error = Output::linkedRoutesFit(modelStack, std::span(missing).first(count), nullptr, reservation);
+	}
+	if (error != Error::NONE) {
+		return error;
+	}
+	for (const auto [p, wanted] : cables) {
+		if (wanted) {
+			addCableIfMissing(modelStack, PatchSource::VELOCITY, p, kPhysicalVelocityCable, Polarity::UNIPOLAR);
+		}
+	}
+	return Error::NONE;
+}
+
+Error Sound::changeSynthMode(SynthMode value, Song* song, ModelStackWithThreeMainThings* modelStack) {
+	// Read before setSynthMode() changes it: a sound already in the physical mode keeps the cables it has
+	const bool entering = value == SynthMode::PHYSICAL && synthMode != SynthMode::PHYSICAL;
+	setSynthMode(value, song);
+	if (entering && modelStack != nullptr) {
+		return setupPhysicalPatching(modelStack);
+	}
+	return Error::NONE;
+}
+
+// May change mod knob functions. You must update mod knob levels after calling this. A user's edit goes through
+// changeSynthMode(), which also adds the physical mode's cables
 void Sound::setSynthMode(SynthMode value, Song* song) {
 
 	killAllVoices(); // This saves a lot of potential problems, to do with samples playing. E002 was being caused
 
 	SynthMode oldSynthMode = synthMode;
-	synthMode = value;
+	writeSynthMode(value);
 
 	if (synthMode != oldSynthMode) {
 		// Change mod knob functions over. Switching *from* FM...
@@ -3428,6 +3555,7 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
 		case SynthMode::VIRTUAL_ANALOG: // keeps the mod knobs and filters as they are
+		case SynthMode::PHYSICAL:
 			break;
 		}
 
@@ -3464,6 +3592,20 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
 			break;
+		case SynthMode::PHYSICAL:
+			// A plucked string, and a struck bar on the second source (silent until its volume comes up), through a
+			// lowpass gate, as the virtual analog mode
+			sources[0].setOscType(OscType::SAW);  // pluck
+			sources[1].setOscType(OscType::SINE); // strike
+			analogWarpTypes = {AnalogWarpType::STRING, AnalogWarpType::BAR};
+			analogWarpRatios.fill(100); // 1.00
+			// Each exciter into its own resonator. A saved sound reads its routing without coming through here
+			physicalRouting = PhysicalRouting::PAIRS;
+			lpfMode = FilterMode::LPG;
+			hpfMode = FilterMode::SVF_BAND;
+			// No unison yet: a physical voice's parts cost far more than a subtractive one's (the voices are killed)
+			setNumUnison(1, nullptr);
+			break;
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
 			break;
@@ -3473,6 +3615,12 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 	// in Sound::maySourcePatchToParam, the filter mode is checked to determine if patch cables are allowed
 	// Setup patching after changing filter mode above to ensure PatchCableAcceptance is correctly determined
 	setupPatchingForAllParamManagers(song);
+}
+
+void Sound::writeSynthMode(SynthMode value) {
+	numPhysical_ +=
+	    static_cast<int32_t>(value == SynthMode::PHYSICAL) - static_cast<int32_t>(synthMode == SynthMode::PHYSICAL);
+	synthMode = value;
 }
 
 void Sound::setModulatorTranspose(int32_t m, int32_t value, ModelStackWithSoundFlags* modelStack) {
@@ -3504,7 +3652,8 @@ void Sound::recalculateAllVoicePhaseIncrements(ModelStackWithSoundFlags* modelSt
 }
 
 void Sound::setNumUnison(int32_t newNum, ModelStackWithSoundFlags* modelStack) {
-	newNum = std::clamp(newNum, 1_i32, (int32_t)kMaxNumVoicesUnison);
+	// No unison in the physical mode yet, whoever asks (a kit's affect-entire edit reaches its physical drums too)
+	newNum = synth_mode::usesPhysicalModels(synthMode) ? 1 : std::clamp(newNum, 1_i32, (int32_t)kMaxNumVoicesUnison);
 	int32_t oldNum = numUnison;
 
 	numUnison = newNum;
@@ -4578,6 +4727,16 @@ bool Sound::readParamTagFromFile(Deserializer& reader, char const* tagName, Para
 		                         readAutomationUpToPos);
 		reader.exitTag("modulator2Feedback");
 	}
+	else if (!strcmp(tagName, "modulator1PulseWidth")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_MODULATOR_0_PHASE_WIDTH,
+		                         readAutomationUpToPos);
+		reader.exitTag("modulator1PulseWidth");
+	}
+	else if (!strcmp(tagName, "modulator2PulseWidth")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_MODULATOR_1_PHASE_WIDTH,
+		                         readAutomationUpToPos);
+		reader.exitTag("modulator2PulseWidth");
+	}
 	else if (!strcmp(tagName, "carrier1Feedback")) {
 		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_CARRIER_0_FEEDBACK, readAutomationUpToPos);
 		reader.exitTag("carrier1Feedback");
@@ -4690,6 +4849,10 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 	                                     writeAutomation);
 	patchedParams->writeParamAsAttribute(writer, "modulator2Amount", params::LOCAL_MODULATOR_1_VOLUME, writeAutomation);
 	patchedParams->writeParamAsAttribute(writer, "modulator2Feedback", params::LOCAL_MODULATOR_1_FEEDBACK,
+	                                     writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "modulator1PulseWidth", params::LOCAL_MODULATOR_0_PHASE_WIDTH,
+	                                     writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "modulator2PulseWidth", params::LOCAL_MODULATOR_1_PHASE_WIDTH,
 	                                     writeAutomation);
 
 	patchedParams->writeParamAsAttribute(writer, "carrier1Feedback", params::LOCAL_CARRIER_0_FEEDBACK, writeAutomation);
@@ -4843,7 +5006,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("transpose", modulatorTranspose[0]);
 		writer.writeAttribute("cents", modulatorCents[0]);
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[0]);
-		if (synth_mode::usesAnalogOscillators(synthMode)) {
+		if (synth_mode::hasPairedSources(synthMode)) {
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[0]));
 			writer.writeAttribute("ratio",
 			                      warpRatioHundredths(analogWarpRatios[0], modulatorTranspose[0], modulatorCents[0]));
@@ -4855,10 +5018,13 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("cents", modulatorCents[1]);
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[1]);
 		writer.writeAttribute("toModulator1", modulator1ToModulator0);
-		if (synth_mode::usesAnalogOscillators(synthMode)) {
+		if (synth_mode::hasPairedSources(synthMode)) {
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[1]));
 			writer.writeAttribute("ratio",
 			                      warpRatioHundredths(analogWarpRatios[1], modulatorTranspose[1], modulatorCents[1]));
+		}
+		if (synth_mode::usesPhysicalModels(synthMode)) {
+			writer.writeAttribute("routing", physicalRoutingToString(physicalRouting));
 		}
 		writer.closeTag();
 	}

@@ -733,39 +733,9 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 		arpeggiator.render(arpSettings, &kitInstruction, static_cast<int32_t>(output.size()), gate_threshold,
 		                   phase_increment);
 
-		if (kitInstruction.glideNoteCodeOffPostArp[0] != ARP_NOTE_NONE) {
-			// Glide note off
-			if (kitInstruction.glideNoteCodeOffPostArp[0] < ((InstrumentClip*)activeClip)->noteRows.getNumElements()) {
-				NoteRow* thisNoteRow =
-				    ((InstrumentClip*)activeClip)->noteRows.getElement(kitInstruction.glideNoteCodeOffPostArp[0]);
-				if (thisNoteRow->drum != nullptr) {
-					// Reset invertReverse for drum arpeggiator (done for every noteOff)
-					thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = false;
-					// Do row note off
-					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStackWithTimelineCounter
-					        ->addNoteRow(kitInstruction.glideNoteCodeOffPostArp[0], thisNoteRow)
-					        ->addOtherTwoThings(thisNoteRow->drum->toModControllable(), &thisNoteRow->paramManager);
-					thisNoteRow->drum->noteOff(modelStackWithThreeMainThings);
-				}
-			}
-		}
-		if (kitInstruction.noteCodeOffPostArp[0] != ARP_NOTE_NONE) {
-			// Normal note off
-			if (kitInstruction.noteCodeOffPostArp[0] < ((InstrumentClip*)activeClip)->noteRows.getNumElements()) {
-				NoteRow* thisNoteRow =
-				    ((InstrumentClip*)activeClip)->noteRows.getElement(kitInstruction.noteCodeOffPostArp[0]);
-				if (thisNoteRow->drum != nullptr) {
-					// Reset invertReverse for drum arpeggiator (done for every noteOff)
-					thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = false;
-					// Do row note off
-					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStackWithTimelineCounter->addNoteRow(kitInstruction.noteCodeOffPostArp[0], thisNoteRow)
-					        ->addOtherTwoThings(thisNoteRow->drum->toModControllable(), &thisNoteRow->paramManager);
-					thisNoteRow->drum->noteOff(modelStackWithThreeMainThings);
-				}
-			}
-		}
+		// Glide note off, then normal note off
+		kitArpRowNoteOff(modelStackWithTimelineCounter, kitInstruction.glideNoteCodeOffPostArp[0]);
+		kitArpRowNoteOff(modelStackWithTimelineCounter, kitInstruction.noteCodeOffPostArp[0]);
 		if (kitInstruction.arpNoteOn != nullptr && kitInstruction.arpNoteOn->noteCodeOnPostArp[0] != ARP_NOTE_NONE) {
 			// Note on
 			if (kitInstruction.arpNoteOn->noteCodeOnPostArp[0]
@@ -1395,13 +1365,30 @@ void Kit::noteOffPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum
 
 		// If kit arp not bypassed, execute instruction
 		arpeggiator.noteOff(arpSettings, drumIndex, &kitInstruction);
-		if (kitInstruction.noteCodeOffPostArp[0] != ARP_NOTE_NONE) {
-			// reset invertReverse for drum arpeggiator (done for every noteOff)
-			thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = false;
-			// Do row note off
-			thisNoteRow->drum->noteOff(modelStack, velocity);
-		}
+		// The arp's offs are rows of the active clip, and the glide note's can be another row. They need a stack of
+		// their own. The caller's is set up for the released drum is still using it
+		char modelStackMemory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
+		    setupModelStackWithSong(modelStackMemory, modelStack->song)->addTimelineCounter(activeClip);
+		kitArpRowNoteOff(modelStackWithTimelineCounter, kitInstruction.glideNoteCodeOffPostArp[0], velocity);
+		kitArpRowNoteOff(modelStackWithTimelineCounter, kitInstruction.noteCodeOffPostArp[0], velocity);
 	}
+}
+
+void Kit::kitArpRowNoteOff(ModelStackWithTimelineCounter* modelStack, int32_t noteRowIndex, int32_t velocity) {
+	InstrumentClip* clip = (InstrumentClip*)activeClip;
+	if (noteRowIndex == ARP_NOTE_NONE || noteRowIndex < 0 || noteRowIndex >= clip->noteRows.getNumElements()) {
+		return;
+	}
+	NoteRow* noteRow = clip->noteRows.getElement(noteRowIndex);
+	if (noteRow->drum == nullptr) {
+		return;
+	}
+	// Reset invertReverse for drum arpeggiator (done for every noteOff)
+	noteRow->drum->arpeggiator.invertReversedFromKitArp = false;
+	noteRow->drum->noteOff(modelStack->addNoteRow(noteRowIndex, noteRow)
+	                           ->addOtherTwoThings(noteRow->drum->toModControllable(), &noteRow->paramManager),
+	                       velocity);
 }
 
 GateDrum* Kit::getGateDrumForChannel(int32_t gateChannel) {
@@ -2038,6 +2025,12 @@ ModelStackWithAutoParam* Kit::getModelStackWithParam(ModelStackWithTimelineCount
 /// for a kit with affect entire on, we are automating information at the kit level
 ModelStackWithAutoParam* Kit::getModelStackWithParamForKit(ModelStackWithTimelineCounter* modelStack, Clip* clip,
                                                            int32_t paramID, params::Kind paramKind, bool useMenuStack) {
+	// Only the kit's own parameters. A drum's, still selected as Affect Entire is turned on, has an id meaning nothing
+	// here: a route's is a negative index, outside them.
+	if (paramKind != params::Kind::UNPATCHED_GLOBAL) {
+		return nullptr;
+	}
+
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings = nullptr;

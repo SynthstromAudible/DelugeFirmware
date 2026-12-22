@@ -332,3 +332,129 @@ TEST(SongRoundTripTests, DefaultsWriteNoTimeSignature) {
 	Instruments world;
 	CHECK_EQUAL(std::string::npos, save(*world.song).find("timeSignature"));
 }
+
+namespace {
+
+// The synth clip's automation selection after a save and load of @p world's song, with @p edit applied to the saved
+// text between them
+template <class Edit>
+std::pair<params::Kind, int32_t> selectionAfterLoad(Instruments& world, Edit edit) {
+	std::string text = save(*world.song);
+	edit(text);
+	Song* loaded = load(text);
+	auto* synth = static_cast<InstrumentClip*>(clipFor(*loaded, OutputType::SYNTH));
+	const std::pair<params::Kind, int32_t> selection{synth->lastSelectedParamKind, synth->lastSelectedParamID};
+	loaded->~Song();
+	delugeDealloc(loaded);
+	return selection;
+}
+
+// Replaces the one @p from in @p text with @p to
+void replaceOnce(std::string& text, std::string const& from, std::string const& to) {
+	const size_t at = text.find(from);
+	CHECK_TRUE(at != std::string::npos);
+	CHECK_EQUAL(std::string::npos, text.find(from, at + 1));
+	text.replace(at, from.size(), to);
+}
+
+// A route's descriptor: @p source to param @p p
+int32_t route(PatchSource source, int32_t p) {
+	ParamDescriptor descriptor;
+	descriptor.setToHaveParamAndSource(p, source);
+	return static_cast<int32_t>(descriptor.data);
+}
+
+} // namespace
+
+// A clip's automation selection loads back as saved: a patched param and a route's strength
+TEST(SongRoundTripTests, AClipsAutomationSelectionLoadsBackAsSaved) {
+	for (const auto& [kind, id] :
+	     {std::pair{params::Kind::PATCHED, static_cast<int32_t>(params::LOCAL_PAN)},
+	      std::pair{params::Kind::PATCH_CABLE, route(PatchSource::LFO_GLOBAL_1, params::LOCAL_LPF_FREQ)}}) {
+		Instruments world;
+		world.synth_clip->lastSelectedParamKind = kind;
+		world.synth_clip->lastSelectedParamID = id;
+		const auto [loadedKind, loadedId] = selectionAfterLoad(world, [](std::string&) {});
+		CHECK_TRUE(loadedKind == kind);
+		CHECK_EQUAL(id, loadedId);
+	}
+}
+
+// A song saved before the modulators' pulse widths went in, just before LOCAL_PAN, numbers every patched param from
+// there on 2 lower and saves no name with the selection: it loads as the param it was saved on
+TEST(SongRoundTripTests, AnOldSongsAutomationSelectionIsRenumbered) {
+	struct Case {
+		params::Kind kind;
+		int32_t now;      // the selection as numbered now
+		int32_t old;      // as an old song saved it
+		char const* name; // its param's file name
+	};
+	const int32_t pan = params::LOCAL_PAN;
+	const int32_t lpf = params::LOCAL_LPF_FREQ;
+	const int32_t osc = params::LOCAL_OSC_A_VOLUME;
+	for (const Case c :
+	     {Case{params::Kind::PATCHED, pan, pan - 2, "pan"}, Case{params::Kind::PATCHED, osc, osc, "oscAVolume"},
+	      Case{params::Kind::PATCH_CABLE, route(PatchSource::LFO_GLOBAL_1, lpf),
+	           route(PatchSource::LFO_GLOBAL_1, lpf - 2), "lpfFrequency"}}) {
+		Instruments world;
+		world.synth_clip->lastSelectedParamKind = c.kind;
+		world.synth_clip->lastSelectedParamID = c.now;
+		const auto [kind, id] = selectionAfterLoad(world, [&](std::string& text) {
+			replaceOnce(text, std::format("lastSelectedParamName=\"{}\"", c.name), "");
+			replaceOnce(text, std::format("lastSelectedParamID=\"{}\"", c.now),
+			            std::format("lastSelectedParamID=\"{}\"", c.old));
+		});
+		CHECK_TRUE(kind == c.kind);
+		CHECK_EQUAL(c.now, id);
+	}
+}
+
+namespace {
+
+// The synth's routing after a save and load of @p world's song, with @p edit applied to the saved text between them
+template <class Edit>
+PhysicalRouting routingAfterLoad(Instruments& world, Edit edit) {
+	std::string text = save(*world.song);
+	edit(text);
+	Song* loaded = load(text);
+	auto* synth = static_cast<SoundInstrument*>(clipFor(*loaded, OutputType::SYNTH)->output);
+	const bool physical = synth->synthMode == SynthMode::PHYSICAL;
+	const PhysicalRouting routing = synth->physicalRouting;
+	loaded->~Song();
+	delugeDealloc(loaded);
+	CHECK_TRUE(physical);
+	return routing;
+}
+
+} // namespace
+
+// A physical synth's routing loads back as saved
+TEST(SongRoundTripTests, APhysicalSynthsRoutingLoadsBackAsSaved) {
+	for (const PhysicalRouting routing : {PhysicalRouting::CHAIN, PhysicalRouting::PARALLEL, PhysicalRouting::PAIRS}) {
+		Instruments world;
+		world.synth->setSynthMode(SynthMode::PHYSICAL, world.song);
+		world.synth->physicalRouting = routing;
+		CHECK_TRUE(routingAfterLoad(world, [](std::string&) {}) == routing);
+	}
+}
+
+// A physical synth saved without a routing, from before there was one, or with one this firmware doesn't know, loads
+// as Pairs
+TEST(SongRoundTripTests, APhysicalSynthWithoutAKnownRoutingLoadsAsPairs) {
+	for (char const* replacement : {"", "routing=\"spiral\""}) {
+		Instruments world;
+		world.synth->setSynthMode(SynthMode::PHYSICAL, world.song);
+		world.synth->physicalRouting = PhysicalRouting::CHAIN;
+		const PhysicalRouting routing =
+		    routingAfterLoad(world, [&](std::string& text) { replaceOnce(text, "routing=\"chain\"", replacement); });
+		CHECK_TRUE(routing == PhysicalRouting::PAIRS);
+	}
+}
+
+// A sound in another mode writes no routing, whatever it holds
+TEST(SongRoundTripTests, AVirtualAnalogSynthWritesNoRouting) {
+	Instruments world;
+	world.synth->setSynthMode(SynthMode::VIRTUAL_ANALOG, world.song);
+	world.synth->physicalRouting = PhysicalRouting::PARALLEL;
+	CHECK_EQUAL(std::string::npos, save(*world.song).find("routing=\""));
+}

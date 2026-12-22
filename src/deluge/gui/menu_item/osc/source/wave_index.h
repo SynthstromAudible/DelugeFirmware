@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
+#include "gui/menu_item/paired_sound.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "gui/menu_item/value_scaling.h"
 #include "modulation/params/param_set.h"
@@ -25,33 +25,34 @@
 #include <algorithm>
 
 namespace deluge::gui::menu_item::osc::source {
-/// In SynthMode::VIRTUAL_ANALOG this is the oscillator's colour. The square's is bipolar like a pan (as
-/// osc::PulseWidth's timbre), 0 in the middle, which is where a wave index of 0 lands. The sine's goes one way
-/// (analogColourIsOneWay()): 0 to 50 over the param's upper half, as a pulse width's menu outside this mode, so a wave
-/// index of 0 is its 0, the plain sine, and anything below that (left from the square's negative side, say) shows as 0,
-/// which is how it sounds
+/// In SynthMode::VIRTUAL_ANALOG and PHYSICAL this is the source's colour: an oscillator's or an exciter's. An
+/// exciter's and a virtual analog square's are bipolar like a pan (as osc::PulseWidth's timbre), 0 in the middle, which
+/// is where a wave index of 0 lands. A virtual analog sine's goes one way
+/// (analogColourIsOneWay()): 0 to 50 over the param's upper half, as a pulse width's menu outside these modes, so a
+/// wave index of 0 is its 0, the plain sine, and anything below that (left from the square's negative side, say) shows
+/// as 0, which is how it sounds
 class WaveIndex final : public menu_item::source::PatchedParam, public FormattedTitle {
 public:
 	WaveIndex(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
 	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1),
-	      analog_title_(l10n::String::STRING_FOR_OSC_COLOUR_MENU_TITLE, source_id + 1) {}
+	      paired_title_(l10n::String::STRING_FOR_OSC_COLOUR_MENU_TITLE, source_id + 1) {}
 
 	[[nodiscard]] std::string_view getName() const override {
-		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_COLOUR) : PatchedParam::getName();
+		return editingPairedSound() ? l10n::getView(l10n::String::STRING_FOR_COLOUR) : PatchedParam::getName();
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
-		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+		return editingPairedSound() ? paired_title_.title() : FormattedTitle::title();
 	}
 
 	int32_t getFinalValue() override {
 		if (oneWay()) {
 			return computeFinalValueForHalfPrecisionMenuItem(this->getValue());
 		}
-		return editingAnalogSound() ? computeFinalValueForPan(this->getValue()) : PatchedParam::getFinalValue();
+		return editingPairedSound() ? computeFinalValueForPan(this->getValue()) : PatchedParam::getFinalValue();
 	}
 
 	void readCurrentValue() override {
-		if (!editingAnalogSound()) {
+		if (!editingPairedSound()) {
 			PatchedParam::readCurrentValue();
 			return;
 		}
@@ -64,13 +65,13 @@ public:
 		if (oneWay()) {
 			return 0;
 		}
-		return editingAnalogSound() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
+		return editingPairedSound() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
 	}
 	[[nodiscard]] int32_t getMaxValue() const override {
 		if (oneWay()) {
 			return kMaxMenuValue;
 		}
-		return editingAnalogSound() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
+		return editingPairedSound() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
@@ -78,6 +79,10 @@ public:
 		auto& source = sound->sources[source_id_];
 		if (!synth_mode::oscTypeApplies(sound->synthMode)) {
 			return false;
+		}
+		if (synth_mode::usesPhysicalModels(sound->synthMode)) {
+			// A pluck's and noise's brightness; a strike has none (physical_exciter_mapping.h)
+			return source.oscType != OscType::SINE;
 		}
 		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
 			// The sine and square take a colour, the saw doesn't (voice_virtual_analog.cpp's modelFor())
@@ -90,7 +95,7 @@ public:
 	}
 
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override {
-		return editingAnalogSound() && !oneWay() ? PAN : SLIDER;
+		return editingPairedSound() && !oneWay() ? PAN : SLIDER;
 	}
 
 private:
@@ -101,6 +106,6 @@ private:
 		return sound != nullptr && analogColourIsOneWay(sound->synthMode, sound->sources[source_id_].oscType);
 	}
 
-	FormattedTitle analog_title_;
+	FormattedTitle paired_title_;
 };
 } // namespace deluge::gui::menu_item::osc::source

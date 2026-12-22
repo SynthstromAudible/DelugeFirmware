@@ -123,7 +123,8 @@ template <class V>
 } // namespace sine_internal
 
 /// The warpers' sine (FM's and ring's base shape): the fed back sine, shape its feedback, β = |shape| (0 to 1). Timbre
-/// and colour aren't read: they're the warp's (its ratio and depth).
+/// (the warper's own, its modulator's pulse width) and colour (the warp's depth) aren't read. A warper's ratio isn't
+/// among its params at all (WarperSetup::ratio).
 struct FeedbackSineCore {
 	static constexpr bool kSmooth = true; ///< Smooth at any feedback: nothing to band limit
 
