@@ -693,6 +693,12 @@ memory = "sdram"
 reason = "drawing data, computed on the UI task"
 
 [[placement]]
+path = "src/synth/engines/drawing"
+namespace = "deluge::synth::drawing"
+memory = "sdram"
+reason = "drawing data, computed on the UI task"
+
+[[placement]]
 path = "src/instruments/classic/schema"
 memory = "sdram"
 match = "defined"

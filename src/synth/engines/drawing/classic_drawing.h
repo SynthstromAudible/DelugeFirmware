@@ -1,0 +1,61 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "synth/types/osc_type.h"
+
+import std.compat;
+
+/// @file
+/// @brief The classic engines' drawing data: a source's cycle, ring mod's product, and the FM and DX7 operator boxes.
+/// Pure, on the UI task, into the caller's buffers; `params` is the engine-view record's: the matrix's values by
+/// local param id, as floats.
+namespace deluge::synth::drawing {
+
+/// @brief One operator box: its level and whether it is heard.
+struct OpBoxLevel {
+	float level;  ///< 0..1.
+	bool carrier; ///< It writes the output.
+};
+
+/// @brief A modulation link between two DX7 operators, by index (op 1 at 0).
+struct DxLink {
+	uint8_t from;
+	uint8_t to;
+};
+
+/// @brief One cycle of source @p source (0 or 1), `out.size()` samples at the note's pitch, through the classic
+/// source's own render at its pulse width, scaled to peak 1. A type with no cycle of its own (wavetable, sample,
+/// DX7, the inputs) fills NaN; a supersaw draws its saw.
+void source_cycle(OscType type, std::span<const float> params, uint8_t source, std::span<float> out);
+
+/// @brief Ring mod's cycle: source 0 as @p a times source 1 as @p b, both at the note's pitch, scaled to peak 1;
+/// NaN when either has no cycle of its own.
+void ring_cycle(OscType a, OscType b, std::span<const float> params, std::span<float> out);
+
+/// @brief Classic FM's boxes: `[0]`, `[1]` modulators 1 and 2, `[2]`, `[3]` carriers 1 and 2; each level its volume
+/// param (÷ 2^31) times its envelope level in @p extra at the same index (NaN or missing reads 1), held to 0..1.
+void fm_boxes(std::span<const float> params, std::span<const float> extra, std::array<OpBoxLevel, 4>& out);
+
+/// @brief DX7 @p algorithm (0 to 31; past it, the last)'s boxes, op k + 1 at k, each level `extra[k]` (0..1, NaN
+/// reads 0), carriers those writing the output; @p links the modulation links, @p link_count of them, from the
+/// engine's own routing table; @p feedback the operator reading the feedback loop, −1 for none.
+void dx7_boxes(uint8_t algorithm, std::span<const float> extra, std::array<OpBoxLevel, 6>& out,
+               std::array<DxLink, 8>& links, uint8_t& link_count, int8_t& feedback);
+
+} // namespace deluge::synth::drawing

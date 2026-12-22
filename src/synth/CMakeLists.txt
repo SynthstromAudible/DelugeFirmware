@@ -4,6 +4,10 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/deluge_library.cmake)
 
 file(GLOB_RECURSE _synth_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/*.cpp)
 add_library(deluge_synth STATIC ${_synth_srcs})
+# The UI tier's drawing data stands outside the unity batches: in one it shifts the batches after it and is linked
+# into whatever needs a batch-mate (a spec of the float instrument then pulls in the live input and its allocator seam).
+set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/engines/drawing/classic_drawing.cpp
+                            PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 deluge_library_target(deluge_synth ARM)
 target_include_directories(deluge_synth PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 # src/deluge stays on the path for three app headers: the modulation core's modulation/params/param.h (the mod matrix's
