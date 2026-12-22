@@ -14,22 +14,13 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
 /// @file
-/// @brief The pitch shifter's input history sizes.
+/// @brief deluge.dsp.fixed.dynamics: the compressors, the sidechain's duck envelope and gain, and hit strengths.
+export module deluge.dsp.fixed.dynamics;
 
-import std.compat;
-
-namespace deluge::dsp::fixed::pitch_shift {
-
-/// log2 of the input samples one percussiveness value covers. Smaller didn't help; 9 lost fast percussive details.
-inline constexpr int32_t kPercBufferReductionMagnitude = 7;
-/// The input samples one percussiveness value covers.
-inline constexpr int32_t kPercBufferReductionSize = 1 << kPercBufferReductionMagnitude;
-/// The live input's raw history, in frames.
-inline constexpr int32_t kInputRawBufferSize = 8192;
-/// The live input's percussiveness history: one value per 2^kPercBufferReductionMagnitude raw frames.
-inline constexpr int32_t kInputPercBufferSize = kInputRawBufferSize >> kPercBufferReductionMagnitude;
-
-} // namespace deluge::dsp::fixed::pitch_shift
+export import :compressor_kernel;
+export import :duck_envelope;
+export import :duck_gain;
+export import :hit_strength;
+export import :rms_feedback_compressor;

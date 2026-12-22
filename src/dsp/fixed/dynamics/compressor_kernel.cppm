@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief Compressor: the RMS feedback compressor as one fused frame kernel, its knobs, and their mappings.
+export module deluge.dsp.fixed.dynamics:compressor_kernel;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fixed.shaping;
 import deluge.dsp.fixed.filter;
+import deluge.dsp.fixed.shaping;
 
-/// @file
-/// @brief Compressor: the RMS feedback compressor as one fused frame kernel, its knobs, and their mappings.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The compressor's knob positions, each 0 to 2^31 (Q31 of the knob's travel).
 struct CompressorKnobs {
@@ -190,7 +190,8 @@ struct Compressor {
 	/// @param s The State, whose envelopes and loop are updated for the block.
 	/// @param n The block's length in frames, at least 1: the compressor's owner skips empty blocks.
 	/// @return The gain ramps for the block.
-	[[nodiscard]] [[gnu::always_inline]] static Block prepare(const Coefficients& c, State& s, std::size_t n) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Block prepare(const Coefficients& c, State& s,
+	                                                                    std::size_t n) {
 		const auto frames = static_cast<float>(n);
 
 		// The offset keeps a final volume of zero from giving NaNs. The log is of the raw integer, not of its 3.29
@@ -284,13 +285,13 @@ struct Compressor {
 	/// @brief The threshold as a fraction of the final volume's level in nepers, from knob @p threshold.
 	/// @param threshold The knob position, Q31 of its travel.
 	/// @return The fraction: 1 at 0, 0.2 at 2^31.
-	[[nodiscard]] static float threshold_fraction(Q<31> threshold) { return 1 - 0.8f * to_float(threshold); }
+	[[nodiscard]] static constexpr float threshold_fraction(Q<31> threshold) { return 1 - 0.8f * to_float(threshold); }
 
 	/// @brief Event: the block's levels, and the threshold @p l's knob gives as a fraction of the volume's level.
 	/// @details Inline: the owner calls it once per block, and its few instructions cost less than a call.
 	/// @param s The State to store the levels in.
 	/// @param l The block's levels.
-	[[gnu::always_inline]] static void set_levels(State& s, const Levels& l) {
+	[[gnu::always_inline]] static constexpr void set_levels(State& s, const Levels& l) {
 		s.levels = l;
 		s.threshold = threshold_fraction(l.threshold);
 	}
@@ -299,18 +300,43 @@ struct Compressor {
 	/// against itself rather than against silence; marks the state seeded.
 	/// @param s The State to seed.
 	/// @param first The block's first frame, Q31.
-	static void seed(State& s, StereoSample first);
+	static constexpr void seed(State& s, StereoSample first) {
+		AntialiasedTanh::seed(kSaturator, s.loop.saturation_l, first.l);
+		AntialiasedTanh::seed(kSaturator, s.loop.saturation_r, first.r);
+		s.seeded = true;
+	}
 
 	/// @brief Event, after the block: measures the block's last frame, then the block's mean square (never negative),
 	/// smoothed one-pole against the last block's, and its log RMS level (nepers), which the next block's gain follows.
 	/// @param c The coefficients.
 	/// @param s The State holding the block's running sum.
-	static void finish_level(const Coefficients& c, State& s);
+	static constexpr void finish_level(const Coefficients& c, State& s) {
+		measure(c, s.loop, s.loop.pending);
+		const float last_mean = s.mean;
+		const auto ns = static_cast<float>(s.n * 2);
+		// The sum is under 2^38, so its two words meet exactly in a double, which rounds once to float as a direct
+		// conversion does, without the library call a 64-bit integer conversion makes.
+		const auto sum = static_cast<uint64_t>(s.loop.sum);
+		const double exact = static_cast<double>(static_cast<uint32_t>(sum >> 32)) * 0x1p32
+		                     + static_cast<double>(static_cast<uint32_t>(sum));
+		s.mean = (static_cast<float>(exact) / kFullScaleFloat) / ns;
+		// A one-pole IIR rather than a long FIR: close, and far cheaper. The more samples in the block, the more weight
+		// on its own mean, so the response keeps its speed when the blocks grow under load.
+		s.mean = (s.mean * ns + last_mean) / (1 + ns);
+		const float rms = kFullScaleFloat * std::sqrt(s.mean);
+
+		// 0 to about 21.5 (full scale); the DAC clips at about 16.
+		s.log_rms = std::log(std::max(rms, 1.0f));
+	}
 
 private:
+	/// @brief Q31's full scale as a float: 2^31, the float nearest 2^31 − 1. The mean and the rms are of the samples'
+	/// words.
+	static constexpr float kFullScaleFloat = 0x1p31F;
+
 	/// @brief Adds output frame @p y to the block's sum: high-passed by each channel's detector, the larger unsigned
 	/// magnitude squared (the high word of an unsigned 32×32 product).
-	[[gnu::always_inline]] static void measure(const Coefficients& c, Loop& s, StereoSample y) {
+	[[gnu::always_inline]] static constexpr void measure(const Coefficients& c, Loop& s, StereoSample y) {
 		// The output less its one-pole low-pass, wrapping as the target's `sub` does.
 		const OnePole::Coefficients detector{.m = c.detector_moveability, .mode = OnePole::Mode::HIGH_PASS};
 		const uint32_t l =
@@ -322,14 +348,14 @@ private:
 	}
 
 	/// @return |@p x| as an unsigned value: INT32_MIN gives 2^31.
-	[[nodiscard]] [[gnu::always_inline]] static uint32_t magnitude(int32_t x) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr uint32_t magnitude(int32_t x) {
 		return x < 0 ? 0u - static_cast<uint32_t>(x) : static_cast<uint32_t>(x);
 	}
 
 	/// @return @p current moved toward @p desired over @p frames: at the attack rate when rising, the release rate
 	/// otherwise.
-	[[nodiscard]] [[gnu::always_inline]] static float run_envelope(const Coefficients& c, float current, float desired,
-	                                                               float frames) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr float run_envelope(const Coefficients& c, float current,
+	                                                                         float desired, float frames) {
 		const float rate = desired > current ? c.attack_rate : c.release_rate;
 		return desired + std::exp(rate * frames) * (current - desired);
 	}

@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-
 /// @file
 /// @brief A sidechain hit's strength: two hits before one block combined, and a hit waiting for the next block.
 /// @details The one home of the rule that combines hits: the duck envelope's pending hit and the audio engine's hits
 /// gathered before a block both use it. Free of the kernel core, so a caller that only combines hits needs no argon.
-namespace deluge::dsp::fixed {
+export module deluge.dsp.fixed.dynamics:hit_strength;
+
+import std.compat;
+import deluge.dsp.core;
+
+export namespace deluge::dsp::fixed {
 
 /// @brief Two hit strengths (Q31) arriving before one block, combined: the stronger half plus half the clamped sum.
 /// @details Two equal hits of x combine to one and a half x. The sum is clamped at full scale (`Q<31>::max()`) before

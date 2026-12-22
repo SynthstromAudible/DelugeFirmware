@@ -15,11 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/fixed/delay/delay_kernel.h"
-#include "dsp/fixed/delay/delay_tape.h"
+module deluge.dsp.fixed.delay;
+
 import std.compat;
 import deluge.dsp.core;
+import :delay_kernel;
+import :delay_processor;
+import :delay_tape;
 
 namespace deluge::dsp::fixed {
 

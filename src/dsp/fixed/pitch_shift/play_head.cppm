@@ -14,18 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/pitch_shift/input_history.h"
+/// @file
+/// @brief One of the live pitch shifter's play heads: the input history read back at the shifted rate, or as it was.
+export module deluge.dsp.fixed.pitch_shift:play_head;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.interpolation;
+import :input_history;
 
-/// @file
-/// @brief One of the live pitch shifter's play heads: the input history read back at the shifted rate, or as it was.
-
-namespace deluge::dsp::fixed::pitch_shift {
+export namespace deluge::dsp::fixed::pitch_shift {
 
 /// @brief No percussiveness entry noted since the head's hop: the next onset check reads afresh (quirk Q9,
 /// docs/dev/live_pitch_shifter_quirks.md).

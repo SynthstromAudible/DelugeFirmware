@@ -15,20 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/delay/analog_impulse_response.h"
-#include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/fixed/delay/feedback_shaper.h"
+/// @file
+/// @brief Delay: the delay as one fused frame kernel that reads the tape, runs the feedback, mixes and writes the tape.
+export module deluge.dsp.fixed.delay:delay_kernel;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.filter;
+import :analog_impulse_response;
+import :delay_tape;
+import :feedback_shaper;
 
-/// @file
-/// @brief Delay: the delay as one fused frame kernel that reads the tape, runs the feedback, mixes and writes the tape.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The delay's feedback stages, Q31: shaped by the amount and saturated (@ref FeedbackShaper), then
 /// high-passed by a one-pole low-pass at a 1/2048 step taken out of it, so repeats don't build up sub-bass.
@@ -179,7 +178,7 @@ struct Delay {
 	/// secondary's form is decided per block in @ref prepare, after its own setup.
 	/// @param s One block's settings and tapes.
 	/// @return The coefficients the block's steps read.
-	[[nodiscard]] [[gnu::always_inline]] static Coefficients coefficients(const Settings& s) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Coefficients coefficients(const Settings& s) {
 		Coefficients c{
 		    .feedback = FeedbackChain::coefficients(FeedbackChain::Settings{
 		        FeedbackShaper::Settings{
@@ -206,7 +205,8 @@ struct Delay {
 	/// @param s The State, whose `secondary_written` takes a native secondary's steps.
 	/// @param n The block's length in frames.
 	/// @return Where the primary's storage begins and how long it is, and whether the secondary resamples.
-	[[nodiscard]] [[gnu::always_inline]] static Block prepare(const Coefficients& c, State& s, std::size_t n) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Block prepare(const Coefficients& c, State& s,
+	                                                                    std::size_t n) {
 		// The tape takes the rate's int32_t image.
 		const auto rate = static_cast<int32_t>(c.rate);
 		if (c.primary != nullptr) {
@@ -331,8 +331,8 @@ struct Delay {
 	}
 
 	/// @brief The feedback chain's second part, its high-pass, on @p x for one channel's chain State @p s.
-	[[nodiscard]] [[gnu::always_inline]] static Q<31> high_pass(const Coefficients& c, FeedbackChain::State& s,
-	                                                            Q<31> x) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Q<31> high_pass(const Coefficients& c,
+	                                                                      FeedbackChain::State& s, Q<31> x) {
 		using HighPass = FeedbackChain::part_t<1>;
 		return kernel_ops::step_at<HighPass, kernel_ops::NoMode::NONE>(get<1>(c.feedback), kernel_block_t<HighPass>{},
 		                                                               kernel_ops::loop_state<HighPass>(get<1>(s)), x);
@@ -341,7 +341,7 @@ struct Delay {
 	/// @brief The high-pass's memory to 0 in both channels, as a new delay's is. The impulse response's history is
 	/// kept.
 	/// @param s The State whose high-pass memories are zeroed.
-	[[gnu::always_inline]] static void reset_high_pass(State& s) {
+	[[gnu::always_inline]] static constexpr void reset_high_pass(State& s) {
 		FeedbackChain::reset_part<1>(s.left);
 		FeedbackChain::reset_part<1>(s.right);
 	}
@@ -360,8 +360,8 @@ struct Delay {
 	/// @param secondary The growing secondary tape.
 	/// @param sample The frame to write, Q31 per channel.
 	/// @return Whether the read head wrapped, and its steps.
-	[[gnu::noinline, gnu::cold]] static SecondaryWrite write_secondary_resampled(DelayTape& secondary,
-	                                                                             StereoSample sample) {
+	[[gnu::noinline, gnu::cold]] static constexpr SecondaryWrite write_secondary_resampled(DelayTape& secondary,
+	                                                                                       StereoSample sample) {
 		SecondaryWrite written{.wrapped = false, .steps = 0};
 		const int32_t strength2 = secondary.advance([&] [[gnu::always_inline]] {
 			written.wrapped = secondary.clear_and_move_on() || written.wrapped;

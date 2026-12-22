@@ -15,16 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/delay/delay_kernel.h"
-#include "dsp/fixed/delay/delay_tape.h"
+export module deluge.dsp.fixed.delay:delay_processor;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import :delay_kernel;
+import :delay_tape;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief One block's delay settings as the owner resolved them.
 struct DelayBlock {
@@ -99,7 +98,7 @@ public:
 	/// @brief The kernel's State between blocks.
 	/// @return Each channel's impulse response history and high-pass memory. Its block results are cleared after every
 	/// block.
-	[[nodiscard]] const Delay::State& state() const { return delay_.state(); }
+	[[nodiscard]] constexpr const Delay::State& state() const { return delay_.state(); }
 
 private:
 	/// @brief The fused frame kernel, its feedback memories in its State.

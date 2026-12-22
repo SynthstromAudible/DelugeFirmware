@@ -23,9 +23,6 @@
 
 #pragma once
 
-#include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/fixed/delay/feedback_shaper.h"
 #include "raw_frame.h"
 #include "raw_words.h"
 
@@ -47,6 +44,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.filter;
+import deluge.dsp.fixed.delay;
 
 namespace delay_reference {
 

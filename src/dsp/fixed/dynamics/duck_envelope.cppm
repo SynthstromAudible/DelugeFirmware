@@ -15,16 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/dynamics/hit_strength.h"
+/// @file
+/// @brief DuckEnvelope: the sidechain's duck as a control kernel, with its attack and release curves.
+export module deluge.dsp.fixed.dynamics:duck_envelope;
 
 import std.compat;
 import deluge.dsp.core;
+import :hit_strength;
 
-/// @file
-/// @brief DuckEnvelope: the sidechain's duck as a control kernel, with its attack and release curves.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The sidechain's duck, as a control kernel: a hit dips the level, which recovers over an attack then a curved
 /// release. `Control<DuckEnvelope>` runs it a block at a time.

@@ -14,17 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fixed/pitch_shift/input_history.h"
-
-import std.compat;
-import deluge.dsp.fixed.head_search;
 
 /// @file
 /// @brief Lining a new hop's head up with the old one: the offset at which their waveforms match best.
+export module deluge.dsp.fixed.pitch_shift:waveform_aligner;
 
-namespace deluge::dsp::fixed::pitch_shift {
+import std.compat;
+import deluge.dsp.fixed.head_search;
+import :input_history;
+
+export namespace deluge::dsp::fixed::pitch_shift {
 
 /// @brief Where the aligner settled: whole frames to move the new head by, and the sub-sample phase to add, Q24.
 struct Alignment {

@@ -24,7 +24,6 @@
 #include "pitch_shift_workloads.h"
 #include "reference_live_pitch_shifter.h"
 
-#include "dsp/fixed/pitch_shift/input_history.h"
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_input.h"
@@ -42,6 +41,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace {
 namespace pw = pitch_shift_workloads;

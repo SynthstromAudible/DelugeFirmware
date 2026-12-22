@@ -25,7 +25,6 @@
 
 #include "compressor_workload_records.h"
 #include "compressor_workloads.h"
-#include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "raw_frame.h"
 #include "raw_words.h"
 #include "reference_compressor.h"
@@ -49,6 +48,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.dynamics;
 
 using deluge::dsp::Mono;
 using deluge::dsp::Q;

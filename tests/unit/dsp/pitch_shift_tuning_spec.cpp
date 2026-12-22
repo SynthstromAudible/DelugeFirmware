@@ -19,8 +19,6 @@
 // end that read it, copied below with its tables (each coarse one given the slot after it that the old code read past
 // at +24, with no weight): at every knot, between knots, on both sides of each table's bounds, and past ±2 octaves.
 
-#include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
-
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -29,6 +27,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.curves;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace {
 using deluge::dsp::fixed::kLinearTableInterpolator;

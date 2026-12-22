@@ -15,12 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/delay/delay_tape.h"
+module deluge.dsp.fixed.delay;
 
 import std.compat;
 import deluge.base.contract;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_format;
+import :delay_tape;
 
 namespace deluge::dsp::fixed {
 

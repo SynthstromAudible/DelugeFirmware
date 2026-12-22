@@ -24,10 +24,6 @@
 // delay's first blocks as the dry signal while the secondary fills.
 
 #include "delay_workloads.h"
-#include "dsp/fixed/delay/delay_kernel.h"
-#include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/fixed/delay/feedback_shaper.h"
 #include "reference_delay_processor.h"
 
 #include <array>
@@ -45,6 +41,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.delay;
 
 using deluge::dsp::Mono;
 using deluge::dsp::StereoSample;

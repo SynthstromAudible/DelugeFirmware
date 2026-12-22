@@ -26,7 +26,6 @@
 #pragma once
 
 #include "board_config.h"
-#include "dsp/fixed/pitch_shift/limits.h"
 #include "reference_live_pitch_shifter.h"
 #include "synth/sources/input/input_channel.h"
 
@@ -44,6 +43,7 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace pitch_shift_workloads {
 

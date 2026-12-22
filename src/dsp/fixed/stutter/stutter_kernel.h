@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "dsp/fixed/delay/delay_tape.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.delay;
 
 /// @file
 /// @brief Stutter: the stutter as one frame kernel that records a tape, then plays it back.

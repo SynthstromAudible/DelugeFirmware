@@ -15,13 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.dsp.fixed.delay:delay_tape;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_format;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief A delay's tape over storage it does not own: the read and write heads, native or resampling (16.16
 /// strengths between neighbouring samples), and the wraps the heads report. The delay and the stutterer both drive it.
@@ -133,14 +133,14 @@ public:
 
 	/// @brief Clears the sample under the read head, then steps the head on.
 	/// @return Whether the read head wrapped.
-	bool clear_and_move_on() {
+	constexpr bool clear_and_move_on() {
 		*current_ = StereoSample{};
 		return move_on();
 	}
 
 	/// @brief Steps the read head on one sample, wrapping at the storage's end.
 	/// @return Whether the read head wrapped.
-	bool move_on() {
+	constexpr bool move_on() {
 		++current_;
 		const bool wrapped = current_ == end_;
 		if (wrapped) {
@@ -151,7 +151,7 @@ public:
 
 	/// @brief Steps the read head back one sample, wrapping at the storage's start.
 	/// @return Whether the read head wrapped backwards.
-	bool move_back() {
+	constexpr bool move_back() {
 		if (current_ == start_) {
 			current_ = end_ - 1;
 			return true;
@@ -192,12 +192,12 @@ public:
 
 	/// @brief Writes @p sample (Q31) kWriteLag samples behind the read head.
 	/// @param sample The frame to write, Q31 per channel.
-	void write_native(StereoSample sample) { *write_position(0) = sample; }
+	constexpr void write_native(StereoSample sample) { *write_position(0) = sample; }
 
 	/// @brief Writes @p sample (Q31) at @p write_pos, then moves @p write_pos on, wrapping at the storage's end.
 	/// @param sample The frame to write, Q31 per channel.
 	/// @param write_pos The write position, advanced.
-	void write_native_and_move_on(StereoSample sample, StereoSample*& write_pos) {
+	constexpr void write_native_and_move_on(StereoSample sample, StereoSample*& write_pos) {
 		*write_pos = sample;
 		++write_pos;
 		if (write_pos == end_) {
@@ -208,7 +208,7 @@ public:
 	/// @brief A write at the head, native or resampled by @p strength1 and @p strength2 (which sum to 65536).
 	/// @param sample The frame to write, Q31 per channel.
 	/// @param strength1,strength2 The 16.16 strengths either side of the write head's long position.
-	[[gnu::always_inline]] void write(StereoSample sample, int32_t strength1, int32_t strength2) {
+	[[gnu::always_inline]] constexpr void write(StereoSample sample, int32_t strength1, int32_t strength2) {
 		if (is_native()) {
 			write_native(sample);
 			return;
@@ -221,7 +221,7 @@ public:
 	/// either side of the write head's long position. Nothing is written by a native tape.
 	/// @param sample The frame to write, Q31 per channel.
 	/// @param strength1,strength2 The 16.16 strengths either side of the write head's long position.
-	[[gnu::always_inline]] void write_resampled(StereoSample sample, int32_t strength1, int32_t strength2) {
+	[[gnu::always_inline]] constexpr void write_resampled(StereoSample sample, int32_t strength1, int32_t strength2) {
 		if (!resample_) {
 			return;
 		}
@@ -269,7 +269,7 @@ private:
 	void setup_resample();
 
 	/// @return The sample @p offset past the write head (kWriteLag behind the read head), wrapped into the storage.
-	[[nodiscard]] StereoSample* write_position(std::ptrdiff_t offset) const {
+	[[nodiscard]] constexpr StereoSample* write_position(std::ptrdiff_t offset) const {
 		const auto ring = static_cast<std::ptrdiff_t>(size_including_extra_);
 		std::ptrdiff_t index = (current_ - start_) - kWriteLag + offset;
 		while (index < 0) {
@@ -282,14 +282,14 @@ private:
 	}
 
 	/// @return @p pos moved back one sample, wrapping at the storage's start.
-	[[nodiscard]] StereoSample* before(StereoSample* pos) const { return pos == start_ ? end_ - 1 : pos - 1; }
+	[[nodiscard]] constexpr StereoSample* before(StereoSample* pos) const { return pos == start_ ? end_ - 1 : pos - 1; }
 
 	/// @brief A write at above the native rate: a triangle at least two steps either side of the long position,
 	/// from its far right to where its left side falls to nothing. Each write is the sample at the strength the
 	/// triangle has there (Q28), shifted back up by 3. The triangle is twice as wide as the rate needs, so the
 	/// strengths a tape sample takes sum to about 2: the Q30 product is added as a Q31 sample, half its value, which
 	/// keeps unity.
-	[[gnu::always_inline]] void write_sped_up(StereoSample sample, int32_t strength2) {
+	[[gnu::always_inline]] constexpr void write_sped_up(StereoSample sample, int32_t strength2) {
 		const auto far_right = static_cast<int32_t>(
 		    (static_cast<uint32_t>(strength2) + (resample_->spin_rate_for_sped_up_writing >> 8)) >> 16);
 		// The distance from the write head, 16.16: one sample is 65536.
@@ -327,8 +327,8 @@ private:
 	/// @brief A write at below the native rate: four samples, from two right of the write head back to one left of
 	/// it, each at its side's strength (16.16) widened by the rate multiple and scaled by the write size adjustment.
 	/// @param resample The tape's resampling, which a slowed-down tape has.
-	[[gnu::always_inline]] void write_slowed_down(const Resample& resample, StereoSample sample, int32_t strength1,
-	                                              int32_t strength2) {
+	[[gnu::always_inline]] constexpr void write_slowed_down(const Resample& resample, StereoSample sample,
+	                                                        int32_t strength1, int32_t strength2) {
 		const auto widen = [&](int32_t strength) {
 			return static_cast<int32_t>(static_cast<uint32_t>(strength) + resample.rate_multiple - 65536);
 		};

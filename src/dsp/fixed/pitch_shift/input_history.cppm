@@ -14,18 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/pitch_shift/limits.h" // kInputRawBufferSize, kInputPercBufferSize, kPercBufferReductionMagnitude, kNumMovingAverages
+/// @file
+/// @brief The live input's recent history: its frames in a ring, and a percussiveness measure every 128 frames.
+export module deluge.dsp.fixed.pitch_shift:input_history;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.head_search;
+import :limits;
 
-/// @file
-/// @brief The live input's recent history: its frames in a ring, and a percussiveness measure every 128 frames.
-
-namespace deluge::dsp::fixed::pitch_shift {
+export namespace deluge::dsp::fixed::pitch_shift {
 
 /// Frames of history kept: the ring's length, a power of two.
 inline constexpr uint32_t kHistoryFrames = kInputRawBufferSize;

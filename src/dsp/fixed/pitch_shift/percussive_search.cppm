@@ -14,19 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/pitch_shift/input_history.h"
-#include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
+/// @file
+/// @brief Where a pitched-up hop starts: the stretch back from now with the most percussive input.
+export module deluge.dsp.fixed.pitch_shift:percussive_search;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import :input_history;
+import :pitch_shift_tuning;
 
-/// @file
-/// @brief Where a pitched-up hop starts: the stretch back from now with the most percussive input.
-
-namespace deluge::dsp::fixed::pitch_shift {
+export namespace deluge::dsp::fixed::pitch_shift {
 
 /// @brief The pitched-up hop's placement: how far back from now the new head starts.
 /// @details It searches back from now over the percussiveness entries, between the tuning's nearest edge (moved out by

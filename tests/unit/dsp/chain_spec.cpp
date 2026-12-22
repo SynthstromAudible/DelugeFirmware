@@ -15,8 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/dynamics/duck_envelope.h"
-
 #include "loop_state_kernels.h"
 
 #include <algorithm>
@@ -43,6 +41,7 @@ import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.shaping;
 import deluge.dsp.fixed.filter;
+import deluge.dsp.fixed.dynamics;
 
 using namespace deluge::dsp;
 

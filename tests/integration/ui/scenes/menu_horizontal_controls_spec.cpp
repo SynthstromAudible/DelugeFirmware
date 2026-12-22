@@ -65,8 +65,6 @@
 
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/dynamics/compressor_kernel.h"
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "instruments/classic/words.h"
@@ -123,6 +121,7 @@
 
 import deluge.ui.gfx.oled.icons;
 import deluge.dsp.core;
+import deluge.dsp.fixed.dynamics;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

@@ -15,17 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/dynamics/compressor_kernel.h" // CompressorKnobs and their mappings
+export module deluge.dsp.fixed.dynamics:rms_feedback_compressor;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
-import deluge.dsp.fixed.shaping;
 import deluge.dsp.fixed.filter;
+import deluge.dsp.fixed.shaping;
+import :compressor_kernel;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @return The wet level @p blend (Q31, `Q<31>::max()` fully wet) gives, as a whole percentage.
 [[nodiscard]] constexpr int32_t compressor_blend_percent(Q<31> blend) {
@@ -45,7 +44,7 @@ namespace deluge::dsp::fixed {
 class RmsFeedbackCompressor {
 public:
 	/// @brief A compressor at the default knobs (@ref CompressorKnobs), fully wet, with no gain reduction.
-	RmsFeedbackCompressor() : dsp_{settings()} {}
+	constexpr RmsFeedbackCompressor() : dsp_{settings()} {}
 
 	/// @brief Takes @p knobs, reconfiguring only when they changed: the time constants, ratio, detector filter and
 	/// blend apply from the next block, and the envelopes, gains, saturation, detector and level carry on.
@@ -54,10 +53,10 @@ public:
 	void configure(const CompressorKnobs& knobs);
 
 	/// @brief The threshold the next block renders with, from a knob position (Q31 of the knob's travel).
-	void set_threshold(Q<31> threshold) { threshold_knob_ = threshold; }
+	constexpr void set_threshold(Q<31> threshold) { threshold_knob_ = threshold; }
 
 	/// @return The threshold the next block renders with, as a knob position (Q31 of the knob's travel).
-	[[nodiscard]] Q<31> threshold() const { return threshold_knob_; }
+	[[nodiscard]] constexpr Q<31> threshold() const { return threshold_knob_; }
 
 	/// @brief Makeup gain in nepers at no reduction: 1.35 by default, 0.85 for the song's master. Applies from the
 	/// next block; the rest carries on.
@@ -68,7 +67,7 @@ public:
 
 	/// @brief No gain reduction at the start of the next block. The channel gains, the detector's filters and its
 	/// last level carry on.
-	void reset() { dsp_.reset(); }
+	constexpr void reset() { dsp_.reset(); }
 
 	/// @brief Compresses @p block in place; an empty block renders nothing and changes nothing.
 	/// @param volume_l, volume_r The channels' linear gain, 4.27 signed.
@@ -77,21 +76,21 @@ public:
 
 	/// @brief render at neutral channel gain, with @p final_volume (3.29) scaled so threshold zero leaves the level
 	/// unchanged: for an owner whose volume is applied elsewhere.
-	void render_volume_neutral(std::span<StereoSample> block, Q<29> final_volume) {
+	constexpr void render_volume_neutral(std::span<StereoSample> block, Q<29> final_volume) {
 		render(block, Q<27>::one(), Q<27>::one(), scale_shr_floor<3>(final_volume));
 	}
 
 	/// @return The last block's gain reduction for the LEDs, 0 to 127 (6.2 fixed-point dB, quadrupled).
-	[[nodiscard]] uint8_t gain_reduction() const { return dsp_.state().gain_reduction; }
+	[[nodiscard]] constexpr uint8_t gain_reduction() const { return dsp_.state().gain_reduction; }
 
 	/// @brief The LEDs show no gain reduction until the next block: for an owner that skips rendering.
-	void clear_gain_reduction() { dsp_.on<&zero_gain_reduction>(); }
+	constexpr void clear_gain_reduction() { dsp_.on<&zero_gain_reduction>(); }
 
 	/// @return The attack time in ms for a 3 dB change.
-	[[nodiscard]] float attack_ms() const { return dsp_.coefficients().attack_ms; }
+	[[nodiscard]] constexpr float attack_ms() const { return dsp_.coefficients().attack_ms; }
 
 	/// @return The release time in ms for a 3 dB change.
-	[[nodiscard]] float release_ms() const { return dsp_.coefficients().release_ms; }
+	[[nodiscard]] constexpr float release_ms() const { return dsp_.coefficients().release_ms; }
 
 	/// @brief The compressor between blocks, read-only: every value that carries from one block to the next.
 	struct View {
@@ -128,10 +127,12 @@ public:
 
 private:
 	/// @return The kernel's settings: the knobs last taken and the base gain.
-	[[nodiscard]] Compressor::Settings settings() const { return {.knobs = configured_, .base_gain = base_gain_}; }
+	[[nodiscard]] constexpr Compressor::Settings settings() const {
+		return {.knobs = configured_, .base_gain = base_gain_};
+	}
 
 	/// @brief Event: no gain reduction for the LEDs until the next block.
-	static void zero_gain_reduction(Compressor::State& s) { s.gain_reduction = 0; }
+	static constexpr void zero_gain_reduction(Compressor::State& s) { s.gain_reduction = 0; }
 
 	/// The knob positions last taken: when to reconfigure.
 	CompressorKnobs configured_{};

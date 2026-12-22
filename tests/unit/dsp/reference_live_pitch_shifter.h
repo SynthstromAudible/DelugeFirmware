@@ -25,7 +25,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/pitch_shift/limits.h"
 #include "synth/sources/input/input_channel.h"
 #include <algorithm>
 #include <array>
@@ -43,6 +42,7 @@ import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.curves;
 import deluge.dsp.fixed.shaping;
 import deluge.dsp.fixed.head_search;
+import deluge.dsp.fixed.pitch_shift;
 
 // The legacy arithmetic, verbatim.
 // NOLINTBEGIN

@@ -16,11 +16,11 @@
  */
 
 #include "effects/reverb.h"
-#include "dsp/fixed/dynamics/duck_gain.h"
 #include "effects/state.h"
 #include "effects/words.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.dynamics;
 
 namespace deluge::effects {
 

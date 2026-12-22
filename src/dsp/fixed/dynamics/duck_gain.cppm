@@ -15,14 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief duck_gain: a sidechain's duck as the squared level its owner's volume takes.
+export module deluge.dsp.fixed.dynamics:duck_gain;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief duck_gain: a sidechain's duck as the squared level its owner's volume takes.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The output scale of @ref duck_gain: one law at two owners' volume scales.
 enum class DuckScale : uint8_t {

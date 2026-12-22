@@ -34,11 +34,6 @@
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
 #include "bench/serialization_cases.h"
-#include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/fixed/delay/feedback_shaper.h"
-#include "dsp/fixed/dynamics/duck_envelope.h"
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/allpass_halfband.h"
 #include "dsp/float/filter/halfband.h"
@@ -74,6 +69,8 @@ import deluge.dsp.fixed.shaping;
 import deluge.dsp.fixed.osc;
 import deluge.dsp.fixed.filter;
 import deluge.dsp.fixed.wavetable;
+import deluge.dsp.fixed.delay;
+import deluge.dsp.fixed.dynamics;
 
 namespace deluge::bench {
 

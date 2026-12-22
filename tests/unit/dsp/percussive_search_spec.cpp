@@ -23,9 +23,6 @@
 #include "pitch_shift_histories.h"
 #include "reference_hop_plan.h"
 
-#include "dsp/fixed/pitch_shift/percussive_search.h"
-#include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
-
 #include <cstdint>
 #include <random>
 
@@ -33,6 +30,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace {
 namespace ps = deluge::dsp::fixed::pitch_shift;

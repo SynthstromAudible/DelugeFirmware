@@ -34,8 +34,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp" // kSampleRate
-#include "dsp/fixed/dynamics/compressor_kernel.h"
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h" // CompressorKnobs, RmsFeedbackCompressor::View
 #include "raw_frame.h"
 #include "raw_shaping.h"
 #include "raw_words.h"
@@ -52,6 +50,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fixed.shaping;
 import deluge.dsp.fixed.filter;
+import deluge.dsp.fixed.dynamics;
 
 namespace compressor_reference {
 

@@ -27,7 +27,6 @@
 // adds wrapping as the hardware's do; the reversed signs are pinned to reach the wrap, in many outputs of a long
 // stream, where the even and odd taps' sums together leave Q31.
 
-#include "dsp/fixed/delay/analog_impulse_response.h"
 #include "raw_words.h"
 
 #include "bench/reference_impulse_response.h"
@@ -47,6 +46,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.delay;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

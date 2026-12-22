@@ -19,17 +19,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief Freeverb: eight combs and four allpasses per channel, as one block-staged kernel of stereo frames.
+export module deluge.dsp.fixed.reverb:freeverb;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.filter;
+import deluge.dsp.vector;
 
-/// @file
-/// @brief Freeverb: eight combs and four allpasses per channel, as one block-staged kernel of stereo frames.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief Freeverb as one block-staged kernel of stereo frames, rendered in place over the master block as
 /// `Mono<Freeverb>`: each frame takes the next sample of a mono send, blocks its DC, runs it through each channel's
@@ -136,7 +136,7 @@ struct Freeverb {
 	/// @return The coefficients for @p s, in float, each converted to Q31 as the A9's VCVT does: truncating,
 	/// saturating.
 	/// @note Width 0 makes wet2 2^31, one past Q31: it converts to the largest Q31 on every target.
-	[[nodiscard]] static Coefficients coefficients(const Settings& s) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& s) {
 		const float roomsize = (s.room_size * kScaleRoom) + kOffsetRoom;
 		const Q<31> damp1 = from_float<31>(s.damping * kScaleDamp);
 		// Each channel's share of the other: half the width's shortfall over the channel's own share, which runs from a
@@ -157,7 +157,8 @@ struct Freeverb {
 	/// @param s The State; its send advances by the block's length.
 	/// @param in The frames the reverb adds to; may be @p out.
 	/// @param out The frames written.
-	static void process(const Coefficients& c, State& s, dsp::Signal<StereoSample> in, dsp::Buffer<StereoSample> out) {
+	static constexpr void process(const Coefficients& c, State& s, dsp::Signal<StereoSample> in,
+	                              dsp::Buffer<StereoSample> out) {
 		for (std::size_t done = 0; done < out.size();) {
 			const std::size_t n = std::min(kOverhang, out.size() - done);
 			const std::size_t vectored = n & ~std::size_t{3};
@@ -172,9 +173,9 @@ struct Freeverb {
 	}
 
 	/// @brief Event: the owner's memory, kMemoryWords words, zeroed by the owner.
-	static void set_memory(State& s, Q<31>* memory) { s.memory = memory; }
+	static constexpr void set_memory(State& s, Q<31>* memory) { s.memory = memory; }
 	/// @brief Event: this block's send, a sample per frame rendered, and the two return levels.
-	static void set_send(State& s, const Q<31>* send, Q<31> pan_l, Q<31> pan_r) {
+	static constexpr void set_send(State& s, const Q<31>* send, Q<31> pan_l, Q<31> pan_r) {
 		s.send = send;
 		s.pan_l = pan_l;
 		s.pan_r = pan_r;
@@ -185,7 +186,8 @@ private:
 	using HalfVec = QVec<30>; ///< Four even Q31 values, each held halved.
 
 	/// @brief One frame: the send's next sample, DC-blocked, through both channels, added to @p x.
-	[[nodiscard]] [[gnu::always_inline]] static StereoSample frame(const Coefficients& c, State& s, StereoSample x) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr StereoSample frame(const Coefficients& c, State& s,
+	                                                                         StereoSample x) {
 		const Q<31> input = kernel_ops::step_at<DcBlocker, kernel_ops::NoMode::NONE>(c.dc, EmptyBlock{}, s.dc, *s.send);
 		++s.send;
 		Q<31> out_l{};
@@ -205,7 +207,8 @@ private:
 	/// @brief One pass of @p n frames, a multiple of 4 and at most kOverhang: the send DC-blocked, each group of four
 	/// combs over the pass, each channel's allpasses, then the cross-mix and the return, as @ref frame gives frame by
 	/// frame.
-	static void pass(const Coefficients& c, State& s, dsp::Signal<StereoSample> in, dsp::Buffer<StereoSample> out) {
+	static constexpr void pass(const Coefficients& c, State& s, dsp::Signal<StereoSample> in,
+	                           dsp::Buffer<StereoSample> out) {
 		const std::size_t n = out.size();
 		alignas(16) std::array<Q<31>, kOverhang> send{};
 		DcBlocker::State dc = s.dc;
@@ -266,7 +269,7 @@ private:
 		}
 	}
 	/// @brief Before a pass of @p n frames: a line that will run past its end gets a copy of its start there.
-	static void start_line(Q<31>* memory, Line line, int32_t index, std::size_t n) {
+	static constexpr void start_line(Q<31>* memory, Line line, int32_t index, std::size_t n) {
 		const auto run_on =
 		    static_cast<std::ptrdiff_t>(static_cast<std::size_t>(index) + n) - static_cast<std::ptrdiff_t>(line.length);
 		if (run_on > 0) {
@@ -276,7 +279,7 @@ private:
 	}
 	/// @brief After a pass of @p n frames: the index moved on, and a line that ran past its end has what it wrote there
 	/// copied back to its start.
-	static void end_line(Q<31>* memory, Line line, int32_t& index, std::size_t n) {
+	static constexpr void end_line(Q<31>* memory, Line line, int32_t& index, std::size_t n) {
 		index += static_cast<int32_t>(n);
 		if (index >= static_cast<int32_t>(line.length)) {
 			Q<31>* const begin = memory + line.base;
@@ -338,8 +341,8 @@ private:
 
 	/// @brief A channel's four allpasses in series over @p n frames (a multiple of 4) of @p samples, in place: as
 	/// @ref allpass, four frames at a time, which no line reads back within the pass.
-	[[gnu::always_inline]] static void four_allpasses(Q<31>* memory, const Line* lines, const int32_t* index,
-	                                                  Q<31>* __restrict__ samples, std::size_t n) {
+	[[gnu::always_inline]] static constexpr void four_allpasses(Q<31>* memory, const Line* lines, const int32_t* index,
+	                                                            Q<31>* __restrict__ samples, std::size_t n) {
 		std::array<Q<31>*, kAllpasses> p{};
 		for (std::size_t k = 0; k < kAllpasses; ++k) {
 			p[k] = memory + lines[k].base + index[k];
@@ -356,7 +359,7 @@ private:
 	}
 
 	/// @return @p own read as Q30 plus @p other's share at @p wet2, lifted to Q31: 2 × own + wet2 × other, wrapping.
-	[[nodiscard]] [[gnu::always_inline]] static Q<31> cross_mix(Q<31> own, Q<31> other, Q<31> wet2) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Q<31> cross_mix(Q<31> own, Q<31> other, Q<31> wet2) {
 		// The allpasses' output's bits read as Q30, to add the Q30 share at its scale.
 		return as_wrap<Q<31>>(add_wrap(reinterpret_bits<Q<30>>(own), mul_r(other, wet2)));
 	}
@@ -380,8 +383,8 @@ private:
 		 ...);
 	}
 	/// @brief One comb: the line's tail out; its low-passed tail fed back with the input at its head.
-	[[nodiscard]] [[gnu::always_inline]] static Q<31> comb(const Coefficients& c, Q<31>* memory, Line line,
-	                                                       int32_t& index, Q<31>& store, Q<31> input) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Q<31> comb(const Coefficients& c, Q<31>* memory, Line line,
+	                                                                 int32_t& index, Q<31>& store, Q<31> input) {
 		Q<31>* const slot = memory + line.base + index;
 		const Q<31> output = *slot;
 		// The low-pass: two Q30 products, their sum lifted to the Q31 store; the feedback's product lifted likewise.
@@ -395,7 +398,8 @@ private:
 	}
 	/// @brief One allpass: the tail less the input out; the input plus half the tail in (a feedback of one half, as a
 	/// shift).
-	[[nodiscard]] [[gnu::always_inline]] static Q<31> allpass(Q<31>* memory, Line line, int32_t& index, Q<31> input) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Q<31> allpass(Q<31>* memory, Line line, int32_t& index,
+	                                                                    Q<31> input) {
 		Q<31>* const slot = memory + line.base + index;
 		const Q<31> bufout = *slot;
 		const Q<31> output = sub_wrap(bufout, input);

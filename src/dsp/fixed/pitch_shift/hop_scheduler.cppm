@@ -14,23 +14,22 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/pitch_shift/hop_planner.h"
-#include "dsp/fixed/pitch_shift/input_history.h"
-#include "dsp/fixed/pitch_shift/play_head.h"
+/// @file
+/// @brief When the live pitch shifter hops, and how its heads cross-fade between hops.
+export module deluge.dsp.fixed.pitch_shift:hop_scheduler;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.sample_format;
-import deluge.dsp.fixed.interpolation;
+import :hop_planner;
+import :input_history;
+import :play_head;
 
-/// @file
-/// @brief When the live pitch shifter hops, and how its heads cross-fade between hops.
-
-namespace deluge::dsp::fixed::pitch_shift {
+export namespace deluge::dsp::fixed::pitch_shift {
 
 /// @brief The shifter's two heads: the newer one, and the older one fading out after a hop.
 template <typename Frame>

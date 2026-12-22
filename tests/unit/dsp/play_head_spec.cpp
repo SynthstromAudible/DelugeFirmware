@@ -21,11 +21,8 @@
 // output word, the cursor and the phase must match after each segment.
 
 #include "board_config.h"
-#include "dsp/fixed/pitch_shift/input_history.h"
 #include "pitch_shift_workloads.h"
 #include "reference_live_pitch_shifter.h"
-
-#include "dsp/fixed/pitch_shift/play_head.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -40,6 +37,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.pitch_shift;
 
 using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 

@@ -15,14 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief AnalogImpulseResponse: the analog delay's 26-tap impulse response, as a scalar q31 processor kernel.
+export module deluge.dsp.fixed.delay:analog_impulse_response;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief AnalogImpulseResponse: the analog delay's 26-tap impulse response, as a scalar q31 processor kernel.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The analog delay's 26-tap impulse response (Q31 taps), one channel's sample at a time.
 /// @details A direct-form FIR over the last 25 inputs: the output for a sample is the input times the first tap plus
@@ -106,8 +106,8 @@ struct AnalogImpulseResponse {
 	/// @param s The history, moved on by one sample.
 	/// @param x The input, Q31.
 	/// @return The response's output: the Q30 sum's bits, read as Q31.
-	[[nodiscard]] [[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s,
-	                                                       Q<31> x) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/,
+	                                                                 State& s, Q<31> x) {
 		const Q<31>* const h = s.history.data() + s.oldest;
 		const Q<31>* const t = kHistoryTaps.taps.data();
 		auto even = mul_r(x, kFirstTap);
@@ -147,8 +147,8 @@ struct AnalogImpulseResponse {
 	/// @param x_left The left input, Q31.
 	/// @param x_right The right input, Q31.
 	/// @return Each channel's response: the Q30 sums' bits, read as Q31.
-	[[nodiscard]] [[gnu::always_inline]] static StereoSample step_pair(State& left, State& right, Q<31> x_left,
-	                                                                   Q<31> x_right) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr StereoSample step_pair(State& left, State& right,
+	                                                                             Q<31> x_left, Q<31> x_right) {
 		const Q<31>* const h_left = left.history.data() + left.oldest;
 		const Q<31>* const h_right = right.history.data() + right.oldest;
 		const Q<31>* const t = kHistoryTaps.taps.data();
@@ -171,7 +171,7 @@ private:
 	/// @brief The newest sample's tap.
 	static constexpr Q<31> kFirstTap = Q<31>::from_raw(kResponse[0]);
 
-	[[gnu::always_inline]] static void push(State& s, Q<31> x) {
+	[[gnu::always_inline]] static constexpr void push(State& s, Q<31> x) {
 		const uint32_t at = s.oldest;
 		s.history[at] = x;
 		s.history[at + kHistory] = x;

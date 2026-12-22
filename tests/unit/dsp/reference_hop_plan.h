@@ -22,11 +22,6 @@
 
 #pragma once
 
-#include "dsp/fixed/pitch_shift/input_history.h"
-#include "dsp/fixed/pitch_shift/limits.h"
-#include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
-#include "dsp/fixed/pitch_shift/play_head.h"
-
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
@@ -34,6 +29,7 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.head_search;
+import deluge.dsp.fixed.pitch_shift;
 
 // The legacy arithmetic, verbatim.
 // NOLINTBEGIN

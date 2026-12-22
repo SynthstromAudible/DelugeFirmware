@@ -14,17 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
-import deluge.dsp.fixed.interpolation;
-import deluge.dsp.fixed.curves;
 
 /// @file
 /// @brief How the live pitch shifter hops at a given shift: its search ranges, onset threshold, crossfade and hop
 /// lengths, read from tables tuned by ear.
+export module deluge.dsp.fixed.pitch_shift:pitch_shift_tuning;
 
-namespace deluge::dsp::fixed::pitch_shift {
+import std.compat;
+import deluge.dsp.fixed.curves;
+import deluge.dsp.fixed.interpolation;
+
+export namespace deluge::dsp::fixed::pitch_shift {
 
 /// @brief The pitch shifter's tuning at one shift.
 /// @details Each value is read from two tables by the shift's log: a fine one across ±1 octave in steps of an eighth of
@@ -90,7 +90,7 @@ struct PitchShiftTuning {
 	                                .coarse = {0, 0, 0, 80, 80, 80}};
 
 	/// @brief The tuning at @p s's shift.
-	[[nodiscard]] static Coefficients coefficients(const Settings& s) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& s) {
 		const int32_t log = quick_log(static_cast<uint32_t>(s.phase_increment));
 		if (log >= kFineLow && log < kFineHigh) {
 			return read(static_cast<uint32_t>(log - kFineLow), kFineBits, kFineKnotsLog2, &Tables::fine);

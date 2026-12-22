@@ -16,7 +16,6 @@
  */
 
 #include "synth/sources/input/live/live_pitch_shifter.h"
-#include "dsp/fixed/pitch_shift/play_head.h"
 #include "memory/memory_allocator_interface.h" // allocMaxSpeed / delugeDealloc (the thin allocator seam)
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
@@ -28,6 +27,7 @@ import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 

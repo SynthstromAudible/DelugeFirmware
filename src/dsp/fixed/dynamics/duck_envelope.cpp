@@ -15,11 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/dynamics/duck_envelope.h"
+module deluge.dsp.fixed.dynamics;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.interpolation;
+import :duck_envelope;
 
 namespace deluge::dsp::fixed {
 

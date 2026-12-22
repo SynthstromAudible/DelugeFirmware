@@ -15,17 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/delay/analog_impulse_response.h"
+/// @file
+/// @brief FeedbackShaper: the delay's feedback gain and saturation, analog or digital, as a processor kernel.
+export module deluge.dsp.fixed.delay:feedback_shaper;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.shaping;
+import :analog_impulse_response;
 
-/// @file
-/// @brief FeedbackShaper: the delay's feedback gain and saturation, analog or digital, as a processor kernel.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The delay's feedback, scaled by the feedback amount and saturated: through the analog impulse response and
 /// a tanh, or clipped digitally. Either way the result is shifted back up by 2.
@@ -92,7 +91,7 @@ struct FeedbackShaper {
 	/// @brief The analog shaping of the impulse response's output @p response: tanh(response × f, d) << 2, Q31.
 	/// @details What ANALOG's step returns after stepping the response; for an owner stepping two channels' responses
 	/// together (@ref AnalogImpulseResponse::step_pair).
-	[[nodiscard]] [[gnu::always_inline]] static Q<31> analog(const Coefficients& c, Q<31> response) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Q<31> analog(const Coefficients& c, Q<31> response) {
 		const Q<30> product = mul(response, c.feedback);
 		// The run-time-drive tanh reads the product's bits as its Q31 input
 		return scale_shl_wrap<kOutputShift>(tanh(reinterpret_bits<Q<31>>(product), c.drive));

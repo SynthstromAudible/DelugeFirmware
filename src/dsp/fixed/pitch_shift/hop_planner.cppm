@@ -14,23 +14,22 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fixed/pitch_shift/input_history.h"
-#include "dsp/fixed/pitch_shift/percussive_search.h"
-#include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
-#include "dsp/fixed/pitch_shift/play_head.h"
-#include "dsp/fixed/pitch_shift/waveform_aligner.h"
-
-import std.compat;
-import deluge.dsp.fixed.noise;
-import deluge.dsp.fixed.sample_format;
-import deluge.dsp.fixed.head_search;
 
 /// @file
 /// @brief The live pitch shifter's next hop: where its new head starts, and how long the hop runs.
+export module deluge.dsp.fixed.pitch_shift:hop_planner;
 
-namespace deluge::dsp::fixed::pitch_shift {
+import std.compat;
+import deluge.dsp.fixed.head_search;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.sample_format;
+import :input_history;
+import :percussive_search;
+import :pitch_shift_tuning;
+import :play_head;
+import :waveform_aligner;
+
+export namespace deluge::dsp::fixed::pitch_shift {
 
 /// @brief A hop as the planner places it.
 struct HopPlan {

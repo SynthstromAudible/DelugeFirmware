@@ -16,20 +16,22 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "base/sample_rate.h" // base::kSampleRate
 
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.fixed.noise;
-import deluge.dsp.fixed.vca;
-import deluge.dsp.fixed.curves;
-import deluge.dsp.fixed.filter;
-
 /// @file
 /// @brief Granular: the granular effect as one processor kernel of stereo frames.
-namespace deluge::dsp::fixed {
+export module deluge.dsp.fixed.granular:granular_kernel;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fixed.curves;
+import deluge.dsp.fixed.filter;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.vca;
+
+export namespace deluge::dsp::fixed {
 
 /// @brief The granular effect as one processor kernel of stereo frames, rendered in place as `Mono<Granular<>>`.
 /// @details Every frame is written, with the grains' feedback, into an external ring of @ref kRingFrames frames that
