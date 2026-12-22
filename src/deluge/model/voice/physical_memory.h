@@ -32,15 +32,17 @@ void maintainPhysicalPools();
 
 /// A physical voice's engine state (SynthMode::PHYSICAL): its two sources and the delay lines of selected strings.
 /// Prepared at note-on, its part and lines taken from the pools (physical_pool.h), which allocate only when they've no
-/// spare. Rendering takes a line only when a held source changes to string mode. Main-loop context only.
+/// spare. Rendering takes a line only when a held source's string comes into use: switched to string mode, or needed by
+/// a routing change. Main-loop context only.
 ///
 /// The interface takes a part index ahead of unison, which the mode doesn't have yet, so there's only ever part 0.
 class PhysicalVoiceMemory {
 public:
 	struct SourceRequest {
+		/// The source renders: its exciter's part of the note, or its resonator's fed from elsewhere
 		bool active = false;
 		uint32_t baseIncrement = 0;
-		bool stringSelected = false;
+		bool stringSelected = false; ///< Its resonator's a string. In use only while the source's active
 	};
 	using SourceRequests = std::array<SourceRequest, 2>;
 
@@ -49,8 +51,8 @@ public:
 	PhysicalVoiceMemory(const PhysicalVoiceMemory&) = delete;
 	PhysicalVoiceMemory& operator=(const PhysicalVoiceMemory&) = delete;
 
-	/// Prepare the one physical part and the strings active at this note's base pitch. Returns how many parts it has (0
-	/// if there wasn't the memory).
+	/// Prepare the one physical part and the strings active at this note's base pitch. Only an active source's string
+	/// is selected (selectString()). Returns how many parts it has (0 if there wasn't the memory).
 	int32_t prepare(const SourceRequests& requests);
 	[[nodiscard]] int32_t partCount() const { return numParts_; }
 
@@ -62,8 +64,8 @@ public:
 	/// Part @p part's source @p source's string line. Does not allocate; null if unavailable.
 	[[nodiscard]] float* line(int32_t part, int32_t source) const;
 
-	/// Remember a selected string; take a line from the pool only on a transition to string mode. A line's kept till
-	/// release(), whatever's selected after.
+	/// Remember whether a source's string is in use: selected, and its source rendering. Take a line from the pool
+	/// only on a transition into use, once. A line's kept till release(), whatever's selected after.
 	void selectString(int32_t part, int32_t source, bool selected);
 
 	/// Strike or pluck every source again: a note on

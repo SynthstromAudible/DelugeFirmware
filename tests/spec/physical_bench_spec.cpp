@@ -52,7 +52,7 @@ double render_timed(Voice& voice, engine::Scratch& scratch, std::array<int32_t, 
 		voice.state.coefficients.kind = engine::CoefficientCache::Kind::NONE;
 	}
 	const auto start = std::chrono::steady_clock::now();
-	engine::render_part({&voice.setup, nullptr},
+	engine::render_part({&voice.setup, nullptr}, engine::Routing::PAIRS,
 	                    std::span{reinterpret_cast<deluge::dsp::q31*>(output.data()), static_cast<size_t>(block)},
 	                    engine::Output::REPLACE, scratch);
 	return std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start).count();

@@ -284,8 +284,8 @@ describe va_glue(
 		        for (const Row r :
 		             {Row{T::OFF, false, false, false, false, false}, Row{T::FM, true, true, true, false, true},
 		              Row{T::RING, true, true, true, false, true}, Row{T::SYNC, true, false, false, false, true},
-		              Row{T::STRING, true, true, true, false, false}, Row{T::BAR, true, true, true, false, false},
-		              Row{T::BELL, true, true, true, false, false}, Row{T::DRUM, true, true, true, false, false}}) {
+		              Row{T::STRING, true, true, true, true, false}, Row{T::BAR, true, true, true, true, false},
+		              Row{T::BELL, true, true, true, true, false}, Row{T::DRUM, true, true, true, true, false}}) {
 			        expect(warpUses(r.type, RATIO)).to_equal(r.ratio);
 			        expect(warpUses(r.type, LEVEL)).to_equal(r.level);
 			        expect(warpUses(r.type, FEEDBACK)).to_equal(r.feedback);
@@ -383,6 +383,9 @@ describe va_glue(
 		        expect(physicalExciterFor(OscType::SINE) == Exciter::STRIKE).to_be_true();
 		        expect(physicalExciterFor(OscType::SQUARE) == Exciter::NOISE).to_be_true();
 		        expect(physicalExciterFor(OscType::ANALOG_SQUARE) == Exciter::NOISE).to_be_true();
+		        expect(physicalExciterFor(OscType::TRIANGLE) == Exciter::PITCHED_NOISE).to_be_true();
+		        expect(physicalExciterFor(OscType::ANALOG_SAW_2) == Exciter::PULSED).to_be_true();
+		        expect(deluge::model::voice::kPhysicalOscillatorTypes.size() == 5).to_be_true();
 		        expect(physicalExciterFor(OscType::SAMPLE) == Exciter::PLUCK).to_be_true();
 	        });
 

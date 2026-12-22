@@ -42,16 +42,17 @@ constexpr bool hasModulators(SynthMode mode) {
 	return false; // not a SynthMode: answer as the compare this replaced did
 }
 
-/// Modulator 2 can be sent to modulator 1 rather than the carriers ("Mod2 dest"). Otherwise each modulator stays on
-/// its own source.
+/// The sound has a routing between its modulators ("Mod2 dest"): in the FM mode modulator 2 can be sent to modulator 1
+/// rather than the carriers, in the physical mode the exciters feed the resonators in pairs, in a chain or all into
+/// both. Otherwise each modulator stays on its own source.
 constexpr bool allowsModulatorRouting(SynthMode mode) {
 	switch (mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
-	case SynthMode::PHYSICAL:
 		return false;
 	case SynthMode::FM:
+	case SynthMode::PHYSICAL:
 		return true;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -270,11 +271,10 @@ constexpr SynthMode F = SynthMode::FM;
 constexpr SynthMode R = SynthMode::RINGMOD;
 constexpr SynthMode V = SynthMode::VIRTUAL_ANALOG;
 constexpr SynthMode P = SynthMode::PHYSICAL;
-// The physical mode answers every predicate the virtual analog mode's way but its engine's own
+// The physical mode answers every predicate the virtual analog mode's way but its engine's own, and its routing
 constexpr bool samePairs =
-    hasModulators(P) == hasModulators(V) && allowsModulatorRouting(P) == allowsModulatorRouting(V)
-    && hasCarrierFeedback(P) == hasCarrierFeedback(V) && oscTypeApplies(P) == oscTypeApplies(V)
-    && mayHaveResourceOscillators(P) == mayHaveResourceOscillators(V)
+    hasModulators(P) == hasModulators(V) && hasCarrierFeedback(P) == hasCarrierFeedback(V)
+    && oscTypeApplies(P) == oscTypeApplies(V) && mayHaveResourceOscillators(P) == mayHaveResourceOscillators(V)
     && allowsSampleOscillators(P) == allowsSampleOscillators(V)
     && limitsToRingmoddableOscTypes(P) == limitsToRingmoddableOscTypes(V)
     && sourceVolumeApplies(P) == sourceVolumeApplies(V) && requiresBothSources(P) == requiresBothSources(V)
@@ -284,7 +284,7 @@ constexpr bool samePairs =
 static_assert(samePairs);
 static_assert(!hasModulators(S) && hasModulators(F) && !hasModulators(R) && hasModulators(V));
 static_assert(!allowsModulatorRouting(S) && allowsModulatorRouting(F) && !allowsModulatorRouting(R)
-              && !allowsModulatorRouting(V));
+              && !allowsModulatorRouting(V) && allowsModulatorRouting(P));
 static_assert(!hasCarrierFeedback(S) && hasCarrierFeedback(F) && !hasCarrierFeedback(R) && hasCarrierFeedback(V));
 static_assert(oscTypeApplies(S) && !oscTypeApplies(F) && oscTypeApplies(R) && oscTypeApplies(V));
 static_assert(mayHaveResourceOscillators(S) && !mayHaveResourceOscillators(F) && mayHaveResourceOscillators(R)

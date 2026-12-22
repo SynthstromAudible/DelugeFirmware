@@ -56,7 +56,8 @@ int32_t PhysicalVoiceMemory::prepare(const SourceRequests& requests) {
 	Part& part = parts_[0];
 	for (int32_t source = 0; source < 2; source++) {
 		const SourceRequest& request = requests[source];
-		part.selectedStrings[source] = request.stringSelected;
+		// A string whose source isn't asked for isn't in use, so selectString() takes it a line once it comes to be
+		part.selectedStrings[source] = request.active && request.stringSelected;
 		const bool wantsLine = request.active && request.stringSelected && request.baseIncrement != 0
 		                       && request.baseIncrement < 0x80000000u;
 		if (wantsLine && part.lines[source] == nullptr) {
@@ -74,7 +75,7 @@ bool PhysicalVoiceMemory::acquirePart() {
 	// A spare's own storage held its free-list link: the part's constructed fresh over it
 	parts_ = std::construct_at(reinterpret_cast<Part*>(alignUp(allocation, alignof(Part))));
 	static uint32_t seed = 0;
-	parts_->sources = {SourceState::starting(seed), SourceState::starting(seed + 8)};
+	parts_->sources = {SourceState::starting(seed, 0), SourceState::starting(seed + 8, 1)};
 	seed += 16;
 	parts_->allocation = allocation;
 	numParts_ = 1;

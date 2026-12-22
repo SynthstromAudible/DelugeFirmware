@@ -27,6 +27,10 @@ namespace {
 
 using namespace physical_spec_support;
 
+/// Eight seconds: a held exciter's level is measured over the last four, once its resonator has built up and over
+/// long enough that noise in an undamped one, whose level wanders by the second, averages out
+constexpr int kHeldSamples = 352800;
+
 bool same_rendered_state(const Voice& a, const Voice& b) {
 	const auto& ae = a.state.exciter;
 	const auto& be = b.state.exciter;
@@ -159,13 +163,15 @@ describe physical_part(
 		        output.fill(1234);
 		        auto out = std::span{reinterpret_cast<deluge::dsp::q31*>(output.data()), static_cast<size_t>(128)};
 		        engine::Scratch scratch{};
-		        engine::render_part({&missing.setup, nullptr}, out, engine::Output::ADD, scratch);
+		        engine::render_part({&missing.setup, nullptr}, engine::Routing::PAIRS, out, engine::Output::ADD,
+		                            scratch);
 		        bool untouched = missing.state.exciter.position == 0 && missing.state.exciter.noise == noise;
 		        untouched = untouched && std::all_of(output.begin(), output.begin() + 128, [](int32_t sample) {
 			                    return sample == 1234;
 		                    });
 		        output.fill(1234);
-		        engine::render_part({&missing.setup, nullptr}, out, engine::Output::REPLACE, scratch);
+		        engine::render_part({&missing.setup, nullptr}, engine::Routing::PAIRS, out, engine::Output::REPLACE,
+		                            scratch);
 		        untouched = untouched && missing.state.exciter.position == 0;
 		        untouched = untouched && std::all_of(output.begin(), output.begin() + 128, [](int32_t sample) {
 			                    return sample == 0;
@@ -332,6 +338,217 @@ describe physical_part(
 		        drum.setup.increment += drum.setup.increment >> 3;
 		        drum.render(32, 32);
 		        expect(engine::testing::coefficient_cache_stats().modal_ratio_recomputes).to_equal(2u);
+	        });
+
+	    it(
+	        "brings periodic and pulse exciters into a tuned resonator about as loud as noise", _ {
+		        // A periodic exciter builds up in a resonator at its pitch by 1/(1 − g) a period, noise by
+		        // 1/√(1 − g²): the sustain make-up takes the difference out. A pulse train's flipped signs keep each
+		        // period from lining up with the last, so it builds up less: the make-up takes that in too. Each at
+		        // u = 0, 0.5 and 1 on its single bar, against noise at timbre 0
+		        for (const auto& [resonator, shape] :
+		             {std::pair{Resonator::STRING, 0.f}, std::pair{Resonator::BAR, 0.5f},
+		              std::pair{Resonator::DRUM, 0.5f}}) {
+			        for (const double hz : {55., 220., 880.}) {
+				        for (const float damping : {0.f, 0.25f, 1.f}) {
+					        const auto held = [&](Exciter exciter, float timbre) {
+						        Voice voice{exciter, resonator, hz, damping, shape, timbre};
+						        const std::vector<double> out = voice.render(kHeldSamples);
+						        return rms(std::span{out}.subspan(kHeldSamples / 2));
+					        };
+					        const double noise = held(Exciter::NOISE, 0.f);
+					        for (const Exciter exciter : {Exciter::PITCHED_NOISE, Exciter::PULSED}) {
+						        for (const float u : {0.f, 0.5f, 1.f}) {
+							        const double db = 20. * std::log10(held(exciter, (2.f * u) - 1.f) / noise);
+							        if (std::getenv("DELUGE_PRINT_GRID") != nullptr) {
+								        std::printf("grid %s %s %g Hz damping %g u %g: %+.2f dB\n",
+								                    resonator == Resonator::STRING ? "string"
+								                    : resonator == Resonator::BAR  ? "bar"
+								                                                   : "drum",
+								                    exciter == Exciter::PITCHED_NOISE ? "pitched" : "pulsed", hz,
+								                    static_cast<double>(damping), static_cast<double>(u), db);
+							        }
+							        // A level map to tune by ear: the 4-step pitched tone puts nearly all its power in
+							        // the first harmonic or two, which a bar takes in whole (+8 to +10 dB), and fully
+							        // flipped pulses sit down to about −14.5 dB
+							        expect(db).to_be_between(-15., 10.);
+						        }
+					        }
+				        }
+			        }
+		        }
+	        });
+
+	    it(
+	        "holds an undamped string driven by a periodic exciter below clipping", _ {
+		        constexpr int kSamples = 441000;
+		        const auto over = [](const std::vector<double>& out) {
+			        return static_cast<double>(std::ranges::count_if(out, [](double x) { return std::abs(x) > 0.99; }));
+		        };
+		        // How often an undamped string clips hangs on its random drive's luck, so each count is summed over
+		        // five seeds
+		        constexpr std::array<uint32_t, 5> kSeeds{1, 17, 33, 49, 65};
+		        const auto rendered = [](Exciter exciter, double hz, float timbre, uint32_t seed) {
+			        Voice voice{exciter, Resonator::STRING, hz, 0.f, 0.f, timbre};
+			        voice.state = engine::SourceState::starting(seed);
+			        voice.state.retrigger();
+			        return voice.render(kSamples);
+		        };
+		        for (const Exciter exciter : {Exciter::PITCHED_NOISE, Exciter::PULSED}) {
+			        for (const double hz : {220., 880.}) {
+				        // Noise into the same string clips some too: a pulse train with its signs flipped drives it
+				        // much as noise does, so it may clip as much as noise, or 0.1 % of samples if that's more
+				        double noise = 0.;
+				        for (const uint32_t seed : kSeeds) {
+					        noise += over(rendered(Exciter::NOISE, hz, 0.f, seed));
+				        }
+				        const double allowed = std::max(0.001 * kSamples * kSeeds.size(), noise);
+				        // A pulse train with all its signs flipped at random (u = 1) clips an undamped string more than
+				        // noise does, kept so for its level (part.cpp's kPulseNoisyMakeup): it's left out here
+				        const std::vector<float> settings = exciter == Exciter::PULSED
+				                                                ? std::vector<float>{0.f, 0.5f}
+				                                                : std::vector<float>{0.f, 0.5f, 1.f};
+				        for (const float u : settings) {
+					        double loud = 0.;
+					        double loudest = 0.;
+					        for (const uint32_t seed : kSeeds) {
+						        const std::vector<double> out = rendered(exciter, hz, (2.f * u) - 1.f, seed);
+						        loud += over(out);
+						        loudest = std::max(loudest, peak(out));
+					        }
+					        if (std::getenv("DELUGE_PRINT_GRID") != nullptr) {
+						        std::printf("clip %s %g Hz u %g: peak %.3f, %.0f over 0.99 (allowed %.0f)\n",
+						                    exciter == Exciter::PITCHED_NOISE ? "pitched" : "pulsed", hz,
+						                    static_cast<double>(u), loudest, loud, allowed);
+					        }
+					        expect(loudest).to_be_greater_than(1e-3);
+					        expect(loud).to_be_less_than(allowed + 0.5);
+				        }
+			        }
+		        }
+	        });
+
+	    context(
+	        "physical_level: a resonator's output level", _ {
+		        it(
+		            "scales a resonator by its level", _ {
+			            // At the typical gain, so neither render saturates; its peak, its quiet and its stretch are
+			            // measured on the resonator's own samples, so both ring on alike
+			            for (const Resonator resonator : {Resonator::STRING, Resonator::BAR}) {
+				            Voice full{Exciter::STRIKE, resonator, 220., 0.25f, 0.5f};
+				            Voice half{Exciter::STRIKE, resonator, 220., 0.25f, 0.5f};
+				            full.setup.level = 1.f;
+				            half.setup.level = 0.5f;
+				            const std::vector<double> a = full.render(4410, 128, kTypicalGain);
+				            const std::vector<double> b = half.render(4410, 128, kTypicalGain);
+				            double furthest = 0.;
+				            for (size_t i = 0; i < a.size(); i++) {
+					            furthest = std::max(furthest, std::abs(b[i] - (a[i] * 0.5)));
+				            }
+				            expect(peak(a)).to_be_between(1e-3, 0.99);
+				            expect(furthest <= 0x1p-31).to_be_true();
+			            }
+		            });
+
+		        it(
+		            "keeps ringing while its level is 0", _ {
+			            Voice voice{Exciter::STRIKE, Resonator::BAR, 220., 0.25f, 0.5f};
+			            voice.setup.level = 0.f;
+			            const std::vector<double> silent = voice.render(2205);
+			            voice.setup.level = 1.f;
+			            const std::vector<double> heard = voice.render(2205);
+			            expect(peak(silent)).to_equal(0.);
+			            expect(peak(heard)).to_be_greater_than(1e-3);
+			            expect(voice.state.resonator.quiet).to_be_false();
+		            });
+
+		        it(
+		            "starts a strike at the level set while it was skipped", _ {
+			            // One rings a block at level 1 and the other at 0.25; then each is skipped, quiet with nothing
+			            // coming in or a string with no line, at 0.25. Struck again, the first's first block is at 0.25
+			            // all through, as the other's is
+			            struct Case {
+				            Resonator resonator;
+				            bool lineless;
+			            };
+			            for (const Case c : {Case{Resonator::BAR, false}, Case{Resonator::STRING, false},
+			                                 Case{Resonator::STRING, true}}) {
+				            Voice voice{Exciter::STRIKE, c.resonator, 220., 1.f, 0.5f};
+				            Voice reference{voice};
+				            reference.setup.level = 0.25f;
+				            for (Voice* v : {&voice, &reference}) {
+					            v->render(128, 128, 0.f); // nothing coming in: it's quiet after
+					            v->setup.level = 0.25f;
+					            if (c.lineless) {
+						            v->setup.line = nullptr;
+					            }
+					            v->render(256, 128, 0.f);
+					            expect(v->state.resonator.quiet || c.lineless).to_be_true();
+					            v->setup.line = v->line.data() + engine::kStringFront;
+					            v->state.retrigger();
+				            }
+				            const std::vector<double> struck = voice.render(128, 128, kTypicalGain);
+				            const std::vector<double> want = reference.render(128, 128, kTypicalGain);
+				            expect(peak(want)).to_be_greater_than(1e-4);
+				            expect(struck == want).to_be_true();
+			            }
+		            });
+
+		        it(
+		            "ramps the level with no step at block edges", _ {
+			            // The reference rings on at level 1; the other's level falls 1 → 0 over 40 blocks, each block's
+			            // four samples at a time stepping from the last block's level to its own (common.h's
+			            // OutputLevel). A bell through the modes; a string through the eight-wide loop and, above 4.9
+			            // kHz, the four-wide one, in blocks of 17 that end partway through an eight; and a string whose
+			            // pitch rises 1.5% a block, so its taps glide in runs (part.cpp's plan_glide()) that each take
+			            // up the level where they start. Both voices glide alike: only their levels differ
+			            struct Case {
+				            Resonator resonator;
+				            double hz;
+				            int block;
+				            bool glides;
+				            int lead; ///< Samples rung at level 1 first: a high string dies away soonest
+			            };
+			            constexpr int kBlocks = 40;
+			            const auto target = [](int block) {
+				            return 1.f - (static_cast<float>(block + 1) / static_cast<float>(kBlocks));
+			            };
+			            for (const Case c : {Case{Resonator::BELL, 220., 17, false, 4410},
+			                                 Case{Resonator::STRING, 220., 17, false, 4410},
+			                                 Case{Resonator::STRING, 6000., 17, false, 256},
+			                                 Case{Resonator::STRING, 220., 125, true, 4410}}) {
+				            Voice voice{Exciter::STRIKE, c.resonator, c.hz, 0.f, 0.5f};
+				            voice.setup.level = 1.f;
+				            voice.render(c.lead, 128, kTypicalGain);
+				            Voice reference{voice};
+				            const auto retune = [&](Voice& v, int done) {
+					            if (c.glides) {
+						            v.setup.increment = increment_of(c.hz * std::pow(1.015, (done / c.block) + 1));
+					            }
+				            };
+				            const std::vector<double> ref =
+				                reference.render(c.block * kBlocks, c.block, kTypicalGain, false, retune);
+				            const std::vector<double> out =
+				                voice.render(c.block * kBlocks, c.block, kTypicalGain, false, [&](Voice& v, int done) {
+					                retune(v, done);
+					                v.setup.level = target(done / c.block);
+				                });
+				            bool within = true;
+				            for (int i = 0; i < c.block * kBlocks; i++) {
+					            const int block = i / c.block;
+					            const double from = block == 0 ? 1. : static_cast<double>(target(block - 1));
+					            const double to = static_cast<double>(target(block));
+					            const double step = (to - from) / static_cast<double>((c.block + 3) / 4);
+					            const double level = from + (step * static_cast<double>(((i % c.block) / 4) + 1));
+					            const auto j = static_cast<size_t>(i);
+					            within = within
+					                     && std::abs(out[j] - (ref[j] * level))
+					                            <= (2. * 0x1p-31) + (1e-6 * std::abs(ref[j]));
+				            }
+				            expect(peak(ref)).to_be_between(1e-3, 0.99);
+				            expect(within).to_be_true();
+			            }
+		            });
 	        });
     });
 

@@ -36,29 +36,33 @@ struct PhysicalExciterMapping {
 	Exciter exciter;
 };
 
-/// Every osc type the physical engine maps to an exciter. The first three are the types its menu stores, in the
+/// Every osc type the physical engine maps to an exciter. The first five are the types its menu stores, in the
 /// exciters' order. ANALOG_SQUARE plays as noise too: a sound switched in from another mode can hold it, and it's a
 /// square.
 inline constexpr std::array kPhysicalExciterMappings{
     PhysicalExciterMapping{OscType::SAW, Exciter::PLUCK},
     PhysicalExciterMapping{OscType::SINE, Exciter::STRIKE},
     PhysicalExciterMapping{OscType::SQUARE, Exciter::NOISE},
+    PhysicalExciterMapping{OscType::TRIANGLE, Exciter::PITCHED_NOISE},
+    PhysicalExciterMapping{OscType::ANALOG_SAW_2, Exciter::PULSED},
     PhysicalExciterMapping{OscType::ANALOG_SQUARE, Exciter::NOISE},
 };
 
 /// The osc types the physical mode's menu offers, one per exciter, in the exciters' order. Menu option i stores the
 /// type at i, and that type plays as exciter i.
-inline constexpr std::array<OscType, 3> kPhysicalOscillatorTypes{
-    kPhysicalExciterMappings[0].oscillator,
-    kPhysicalExciterMappings[1].oscillator,
-    kPhysicalExciterMappings[2].oscillator,
+inline constexpr std::array<OscType, 5> kPhysicalOscillatorTypes{
+    kPhysicalExciterMappings[0].oscillator, kPhysicalExciterMappings[1].oscillator,
+    kPhysicalExciterMappings[2].oscillator, kPhysicalExciterMappings[3].oscillator,
+    kPhysicalExciterMappings[4].oscillator,
 };
 
-// The menu shows an exciter's value as its option number (osc/type.h's physicalIndex()). So the first three mappings
-// must be pluck, strike and noise, the exciters' values 0, 1 and 2.
+// The menu shows an exciter's value as its option number (osc/type.h's physicalIndex()). So the first five mappings
+// must be pluck, strike, noise, pitched and pulsed, the exciters' values 0 to 4.
 static_assert(static_cast<size_t>(kPhysicalExciterMappings[0].exciter) == 0
               && static_cast<size_t>(kPhysicalExciterMappings[1].exciter) == 1
-              && static_cast<size_t>(kPhysicalExciterMappings[2].exciter) == 2);
+              && static_cast<size_t>(kPhysicalExciterMappings[2].exciter) == 2
+              && static_cast<size_t>(kPhysicalExciterMappings[3].exciter) == 3
+              && static_cast<size_t>(kPhysicalExciterMappings[4].exciter) == 4);
 
 /// The exciter @p oscillator plays as. Any type not in kPhysicalExciterMappings, which a sound switched in from another
 /// mode can hold, plays as a pluck.

@@ -180,6 +180,8 @@ public:
 	/// hundredths (warpRatio()). A physical resonator's target is the note. 0 until it's set (older saves): then it's
 	/// the modulator's transpose as a ratio
 	std::array<int32_t, kNumModulators> analogWarpRatios{0, 0};
+	/// SynthMode::PHYSICAL: which exciters feed which resonators
+	PhysicalRouting physicalRouting = PhysicalRouting::PAIRS;
 	/// SynthMode::VIRTUAL_ANALOG and PHYSICAL: the paired-source controls shared by voices this block
 	PairedSourceBlock pairedSourceBlock{};
 
@@ -302,8 +304,9 @@ public:
 	Error templateFits(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings const* modelStack,
 	                   PatchingReservation& reservation) const;
 	/// What a sound gets on switching into SynthMode::PHYSICAL that lives in its params and cables rather than in the
-	/// sound: velocity patched to each exciter's hardness, and to its brightness if it has one, and the exciters'
-	/// position off. setSynthMode() sets up the rest, and changeSynthMode() calls both. The cables all or none: none
+	/// sound: velocity patched to each exciter's hardness, and to its brightness if it has one, the exciters' position
+	/// off, and each resonator undamped (its modulator's pulse width at the bottom) at full level (its modulator's
+	/// level at 50). setSynthMode() sets up the rest, and changeSynthMode() calls both. The cables all or none: none
 	/// without the slots for them, in this clip or, with Track Link, in any clip sharing the sound, or without the
 	/// memory to rebuild the patching. Returns why none went in (TOO_MANY_PATCH_CABLES, INSUFFICIENT_RAM), for the
 	/// caller to show, or NONE

@@ -644,6 +644,19 @@ struct Recurrence {
 	return weights;
 }
 
+/// √(@p power / @p struck_power), each summed over its four lanes, at most 8: the make-up that brings modes struck at a
+/// position back to the power they'd have struck at an end (modal_input_weights())
+[[gnu::always_inline]] inline float struck_makeup(Argon<float> power, Argon<float> struck_power) {
+	// power·(1/√power)·(1/√struck power), with no divide
+	ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
+	sums = sums.PairwiseAdd(struck_power.GetLow().PairwiseAdd(struck_power.GetHigh())); // [power, struck]
+	Argon<float> both{sums, sums};                                                 // (not const: GetLane() needs it so)
+	Argon<float> roots = neon::reciprocal_sqrt<2>(both.Max(Argon<float>{1e-12f})); // 1/√power, 1/√struck
+	return Argon<float>{both.GetLane<0>() * roots.GetLane<0>() * roots.GetLane<1>()}
+	    .Min(Argon<float>{8.f})
+	    .GetLane<0>();
+}
+
 /// sin ω for four modes at @p ratios, @p half_angle being the fundamental's ω/2 per sample. 0 for a mode that
 /// modal_recurrence() silences, at 0.45 of the sample rate or above. It is modal_recurrence()'s sin ω, for when the
 /// input coefficients are redone without the recurrence.
@@ -691,18 +704,40 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 		b[h] = sine[h] * weights;
 	}
 	if (struck) {
-		// √(power / struck power), at most 8: power·(1/√power)·(1/√struck power), with no divide
-		ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
-		sums = sums.PairwiseAdd(struck_power.GetLow().PairwiseAdd(struck_power.GetHigh())); // [power, struck]
-		Argon<float> both{sums, sums}; // (not const: GetLane() needs it so)
-		Argon<float> roots = neon::reciprocal_sqrt<2>(both.Max(Argon<float>{1e-12f})); // 1/√power, 1/√struck
-		const float makeup = Argon<float>{both.GetLane<0>() * roots.GetLane<0>() * roots.GetLane<1>()}
-		                         .Min(Argon<float>{8.f})
-		                         .GetLane<0>();
+		const float makeup = struck_makeup(power, struck_power);
 		b[0] = b[0] * makeup;
 		b[1] = b[1] * makeup;
 	}
 	return b;
+}
+
+/// The make-up modal_input_coeffs() folds into the modes' input coefficients, for an excitation reaching @p bandwidth
+/// of the note's harmonics struck at @p position: √(power / struck power), at most 8, 1 at position 0. The resonator's
+/// position shapes its weights, and each exciter feeding it has its own make-up there, by its own bandwidth.
+///
+/// @param family The modes' family: BAR, BELL or DRUM.
+/// @param ratios The modes' ratios to the fundamental, modal_ratios() under the bends at @p structure.
+/// @param structure How far the weights are blended from structure 0's to 1's, 0 to 1.
+/// @param position Where the modes are struck, 0 to 0.5 of the way along.
+/// @param bandwidth How many of the note's harmonics the excitation reaches, or 0 for none.
+[[gnu::always_inline]] inline float position_makeup(Resonator family, const std::array<Argon<float>, 2>& ratios,
+                                                    float structure, float position, float bandwidth) {
+	// Struck away from the end and reached by a bandwidth, each tested as modal_input_coeffs() tests it
+	if (!is_positive_bits(position)) {
+		return 1.f;
+	}
+	const Family& modes = family_of(family);
+	const float blend = structure_blend(structure);
+	const float over_bandwidth = is_positive_bits(bandwidth) ? reciprocal_lane(bandwidth) : 0.f;
+	Argon<float> power{0.f};
+	Argon<float> struck_power{0.f};
+	for (size_t h = 0; h < 2; h++) {
+		const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
+		const Argon<float> weights =
+		    w0.MultiplyAdd(Argon<float>::Load(&modes.weights[1][4 * h]) - w0, blend) * kInputLevel;
+		modal_input_weights(ratios[h], weights, position, over_bandwidth, power, struck_power);
+	}
+	return struck_makeup(power, struck_power);
 }
 
 /// The modes' input coefficients for @p family at @p structure, its modes at @p ratios (modal_ratios() under the bends
@@ -768,8 +803,10 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 	                    structure, position, bandwidth, excited);
 }
 
-/// The modes, @p n samples added into @p out (Q31), with @p input (floats, gain applied) striking them. Returns the
-/// loudest output sample, full scale 1.
+/// The modes, @p n samples added into @p out (Q31), scaled by @p level (common.h's OutputLevel), with @p input (floats,
+/// gain applied) striking them. Returns the loudest sample of the modes' own, before they're scaled, full scale 1.
+/// Unless @p feed is null, the modes' own samples, times @p feed_scale, also go to @p feed (floats), for another
+/// resonator to take in.
 ///
 /// Every block plays through the one loop, so the modes cost the same struck or ringing. It always adds to @p out,
 /// which a caller with nothing there yet clears first. It always takes @p input in: with no excitation the caller
@@ -778,8 +815,20 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 /// A sample at a time: each half's chain waits on its multiply-accumulate every sample, so the two halves interleave.
 /// (Two samples at a time from the two before, which halves the waits, measured slower: its extra coefficients don't
 /// fit in NEON's registers alongside the state, and come back from memory every loop)
-[[gnu::noinline]] inline float render_modal(int32_t* out, int32_t n, const float* input, const ModalCoeffs& coeffs,
-                                            ModalState& state) {
+///
+/// GCC allocates its registers over the whole function at once (MODAL_REGISTERS). Allocated loop by loop, as it is by
+/// default, the level and the feed leave it short of registers in the loop, and it copies each sample's new modes
+/// into another register while the next sample waits on them: 115 cycles every four samples in llvm-mca's
+/// Cortex-A9 model, against 85 allocated at once.
+#if defined(__GNUC__) && !defined(__clang__)
+#define MODAL_REGISTERS gnu::optimize("ira-region=one")
+#else
+#define MODAL_REGISTERS
+#endif
+[[gnu::noinline, MODAL_REGISTERS]] inline float render_modal(int32_t* out, int32_t n, const OutputLevel& level,
+                                                             const float* input, const ModalCoeffs& coeffs,
+                                                             ModalState& state, float* feed = nullptr,
+                                                             float feed_scale = 0.f) {
 	Argon<float> y1a = Argon<float>::Load(&state.modes[0]);
 	Argon<float> y1b = Argon<float>::Load(&state.modes[4]);
 	Argon<float> y2a = Argon<float>::Load(&state.previous[0]);
@@ -820,6 +869,10 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 		                        return Argon<float>{p0.PairwiseAdd(p1), p2.PairwiseAdd(p3)};
 	                        };
 
+	// The output's level, stepped before each four it scales
+	Argon<float> scale{level.start};
+	const Argon<float> scale_step{level.step};
+	const Argon<float> feed_vector{feed_scale};
 	Argon<float> loudest{0.f};
 	const int32_t vectors = n >> 2;
 	for (int32_t v = 0; v < vectors; v++) {
@@ -829,17 +882,26 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 		const Argon<float> s2 = step(x.GetLane<2>());
 		const Argon<float> s3 = step(x.GetLane<3>());
 		const Argon<float> sums = across(s0, s1, s2, s3);
-		const Argon<int32_t> sample = sums.ConvertTo<int32_t, 31>(); // saturates
+		scale = scale + scale_step;
+		const Argon<int32_t> sample = (sums * scale).ConvertTo<int32_t, 31>(); // saturates
 		Argon<int32_t>::Load(out + (4 * v)).AddSaturate(sample).StoreTo(out + (4 * v));
+		if (feed != nullptr) {
+			(sums * feed_vector).StoreTo(feed + (4 * v));
+		}
 		loudest = loudest.Max(sums.Absolute());
 	}
-	// The last few, one at a time: the modes must move on by exactly the block
+	// The last few, one at a time: the modes must move on by exactly the block. They're the block's last four, at the
+	// level's last step
+	scale = scale + scale_step;
 	for (int32_t i = 4 * vectors; i < n; i++) {
 		Argon<float> x{input[i]};
 		const Argon<float> s = step(x.GetLane<0>());
 		const Argon<float> total = across(s, s, s, s); // the sum in every lane
-		const Argon<int32_t> sample = total.ConvertTo<int32_t, 31>();
+		const Argon<int32_t> sample = (total * scale).ConvertTo<int32_t, 31>();
 		out[i] = Argon<int32_t>{out[i]}.AddSaturate(sample).GetLane<0>();
+		if (feed != nullptr) {
+			feed[i] = (total * feed_vector).GetLane<0>();
+		}
 		loudest = loudest.Max(total.Absolute());
 	}
 	y1a.StoreTo(&state.modes[0]);
@@ -850,5 +912,6 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 	l2 = l2.PairwiseMax(l2);
 	return l2.GetLane<0>();
 }
+#undef MODAL_REGISTERS
 
 } // namespace deluge::dsp::fixed::physical

@@ -130,14 +130,14 @@ float stiff_shape(float stiffness) {
 float wide_over(int32_t* out, int n, const float* input, const engine::StringCoeffs& to,
                 const engine::StringCoeffs& from, float* line, engine::StringState& state, bool cancels_dc = true) {
 	std::fill_n(out, (n + 7) & ~7, 0);
-	return engine::render_string_wide(out, n, input, to, from, line, state, true, cancels_dc);
+	return engine::render_string_wide(out, n, kFullLevel, input, to, from, line, state, true, cancels_dc);
 }
 
 /// The same through the four-wide loop
 float narrow_over(int32_t* out, int n, const float* input, const engine::StringCoeffs& to,
                   const engine::StringCoeffs& from, float* line, engine::StringState& state, bool cancels_dc = true) {
 	std::fill_n(out, (n + 7) & ~7, 0);
-	return engine::render_string_narrow(out, n, input, to, from, line, state, true, cancels_dc);
+	return engine::render_string_narrow(out, n, kFullLevel, input, to, from, line, state, true, cancels_dc);
 }
 
 /// A stiff string's loop, eight wide or four, excited by @p input and written over @p out. Its taps glide from
@@ -315,12 +315,12 @@ describe physical_string(
 				        }
 				        float* ring = line.data() + engine::kStringFront;
 				        if (coeffs.period >= engine::kMinWideStringPeriod) {
-					        engine::render_string_wide(out.data(), 128, input.data(), coeffs, coeffs, ring, state, true,
-					                                   false);
+					        engine::render_string_wide(out.data(), 128, kFullLevel, input.data(), coeffs, coeffs, ring,
+					                                   state, true, false);
 				        }
 				        else {
-					        engine::render_string_narrow(out.data(), 128, input.data(), coeffs, coeffs, ring, state,
-					                                     true, false);
+					        engine::render_string_narrow(out.data(), 128, kFullLevel, input.data(), coeffs, coeffs,
+					                                     ring, state, true, false);
 				        }
 				        const auto newest = static_cast<int>(coeffs.period) - 1;
 				        for (int i = 0; i < 128; i++) {
@@ -572,10 +572,11 @@ describe physical_string(
 							        float* narrow_ring = narrow_line.data() + engine::kStringFront;
 							        float* wide_ring = wide_line.data() + engine::kStringFront;
 							        const float a =
-							            engine::render_string_narrow(narrow.data(), n, input.data(), end, start,
-							                                         narrow_ring, narrow_state, input_on, true);
-							        const float b = engine::render_string_wide(wide.data(), n, input.data(), end, start,
-							                                                   wide_ring, wide_state, input_on, true);
+							            engine::render_string_narrow(narrow.data(), n, kFullLevel, input.data(), end,
+							                                         start, narrow_ring, narrow_state, input_on, true);
+							        const float b =
+							            engine::render_string_wide(wide.data(), n, kFullLevel, input.data(), end, start,
+							                                       wide_ring, wide_state, input_on, true);
 							        same =
 							            same && a == b && std::equal(narrow.begin(), narrow.begin() + n, wide.begin());
 							        same = same && narrow_state.write == wide_state.write
