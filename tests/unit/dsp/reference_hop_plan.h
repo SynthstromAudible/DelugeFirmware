@@ -22,9 +22,10 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "dsp/fixed/head_search/limits.h"
 #include "dsp/fixed/head_search/window_metrics.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
+#include "dsp/fixed/pitch_shift/limits.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
 
@@ -33,6 +34,7 @@
 #include <cstdlib>
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.sample_format;
 
 // The legacy arithmetic, verbatim.
 // NOLINTBEGIN
@@ -103,22 +105,23 @@ ReferencePlan reference_plan(int32_t phase_increment, const dsp::fixed::pitch_sh
 
 	// First, work out the length we'd *like* to use for the moving averages
 	int32_t length_per_moving_average =
-	    ((uint64_t)phase_increment * TimeStretch::Crossfade::kMovingAverageLength) >> 24;
-	length_per_moving_average = std::clamp<int32_t>(
-	    length_per_moving_average, 1, TimeStretch::Crossfade::kMovingAverageLength * 2); // Keep things sensible
+	    ((uint64_t)phase_increment * deluge::dsp::fixed::head_search::kMovingAverageLength) >> 24;
+	length_per_moving_average =
+	    std::clamp<int32_t>(length_per_moving_average, 1,
+		                    deluge::dsp::fixed::head_search::kMovingAverageLength * 2); // Keep things sensible
 
 	// Ok, and this crossfade we're about to do, how long will it be in samples of (unpitched) source material?
 	int32_t crossfade_length_samples_source = ((uint64_t)this_crossfade_length * phase_increment) >> 24;
 
 	// What's the maximum amount further forward than that older play-head that data actually exists yet for us to
 	// examine?
-	int32_t max_offset_from_head =
-	    (uint32_t)(num_raw_samples_processed_latest - older.cursor.index()) & (kInputRawBufferSize - 1);
+	int32_t max_offset_from_head = (uint32_t)(num_raw_samples_processed_latest - older.cursor.index())
+	                               & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
 	// Ok, work out the end-pos of our moving-averages region
 	int32_t averages_end_offset_from_head =
 	    (crossfade_length_samples_source >> 1)
-	    + ((length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages) >> 1);
+	    + ((length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages) >> 1);
 	averages_end_offset_from_head =
 	    std::min(averages_end_offset_from_head,
 		         max_offset_from_head); // And make sure it's not beyond the end of the existent data
@@ -128,18 +131,19 @@ ReferencePlan reference_plan(int32_t phase_increment, const dsp::fixed::pitch_sh
 	// started writing to buffer
 	length_per_moving_average =
 	    std::min(length_per_moving_average,
-		         averages_end_offset_from_head >> 1); // / TimeStretch::Crossfade::kNumMovingAverages
+		         averages_end_offset_from_head >> 1); // / deluge::dsp::fixed::head_search::kNumMovingAverages
 
 	int32_t averages_start_offset_from_head =
-	    averages_end_offset_from_head - (length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages);
+	    averages_end_offset_from_head
+	    - (length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages);
 
-	int32_t old_head_totals[TimeStretch::Crossfade::kNumMovingAverages];
+	int32_t old_head_totals[deluge::dsp::fixed::head_search::kNumMovingAverages];
 
 	// Occasionally (if we've only just switched pitch shifting on), that'll be zero, so we can'd do the moving
 	// averages. But if it's ok, then...
 	if (length_per_moving_average) {
-		int32_t averages_start_pos_old_head =
-		    (older.cursor.index() + averages_start_offset_from_head) & (kInputRawBufferSize - 1);
+		int32_t averages_start_pos_old_head = (older.cursor.index() + averages_start_offset_from_head)
+		                                      & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		std::ranges::copy(live_input.moving_averages(averages_start_pos_old_head, length_per_moving_average),
 		                  old_head_totals);
 	}
@@ -156,7 +160,7 @@ ReferencePlan reference_plan(int32_t phase_increment, const dsp::fixed::pitch_sh
 	// fine-tuning of the new play head pos - if we're going to do that (we might not - if lengthPerMovingAverage == 0)
 
 	// If pitch shifting up...
-	if (phase_increment > kMaxSampleValue) {
+	if (phase_increment > deluge::dsp::fixed::kMaxSampleValue) {
 
 		if (live_input) {
 
@@ -171,16 +175,19 @@ ReferencePlan reference_plan(int32_t phase_increment, const dsp::fixed::pitch_sh
 			                          deluge::dsp::Q<31>::from_raw(random_element << 8));
 			min_search += scale_shl_wrap<2>(mul(deluge::dsp::Q<31>::from_raw(min_search), fraction)).raw();
 
-			int32_t back_edge = min_search >> kPercBufferReductionMagnitude; // Pixellated
+			int32_t back_edge =
+			    min_search >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude; // Pixellated
 			int32_t how_far_back_searched = 0;
 			int32_t perc_pos =
-			    (num_raw_samples_processed_at_now_time + kPercBufferReductionSize - 1) >> kPercBufferReductionMagnitude;
+			    (num_raw_samples_processed_at_now_time + deluge::dsp::fixed::pitch_shift::kPercBufferReductionSize - 1)
+			    >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 
 			uint32_t total_perc = 0;
 			float best_average = 0;
-			int32_t best_how_far_back = min_search >> kPercBufferReductionMagnitude; // Pixellated
+			int32_t best_how_far_back =
+			    min_search >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude; // Pixellated
 
-			while (back_edge < (max_search >> kPercBufferReductionMagnitude)) {
+			while (back_edge < (max_search >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude)) {
 
 				while (how_far_back_searched < back_edge) {
 					how_far_back_searched++;
@@ -204,7 +211,7 @@ ReferencePlan reference_plan(int32_t phase_increment, const dsp::fixed::pitch_sh
 
 stopPercSearch:
 
-			how_far_back = best_how_far_back << kPercBufferReductionMagnitude;
+			how_far_back = best_how_far_back << deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 		}
 
 		else {
@@ -212,7 +219,8 @@ stopPercSearch:
 		}
 
 		samples_til_hop_end =
-		    ((uint64_t)how_far_back << 24) / (uint32_t)(phase_increment - kMaxSampleValue) - next_crossfade_length;
+		    ((uint64_t)how_far_back << 24) / (uint32_t)(phase_increment - deluge::dsp::fixed::kMaxSampleValue)
+		    - next_crossfade_length;
 		if (samples_til_hop_end < 100) {
 			samples_til_hop_end = 100; // Must be 100, not 200. Otherwise, shifting up 2 octaves gets messed up. (Though
 			                           // maybe not anymore?)
@@ -223,7 +231,7 @@ stopPercSearch:
 
 		int32_t min_distance_back = num_raw_samples_processed_at_now_time - num_raw_samples_processed_latest
 		                            + averages_start_offset_from_head
-		                            + (length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages);
+		                            + (length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages);
 		how_far_back = std::max(how_far_back, min_distance_back);
 
 		// NOLINTNEXTLINE(modernize-use-integer-sign-comparison): a negative howFarBack wraps, as it always has
@@ -234,14 +242,15 @@ stopPercSearch:
 		if (length_per_moving_average) {
 			averages_start_pos_new_head =
 			    (num_raw_samples_processed_at_now_time - how_far_back + averages_start_offset_from_head)
-			    & (kInputRawBufferSize - 1);
+			    & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 			search_size = 490; // Allow tracking down to about 45Hz
 			search_size = std::min(search_size, samples_til_hop_end);
 			num_full_directions_searched = 0;
 			search_direction = 1;
 		}
 
-		newer_read_pos = (uint32_t)(num_raw_samples_processed_at_now_time - how_far_back) & (kInputRawBufferSize - 1);
+		newer_read_pos = (uint32_t)(num_raw_samples_processed_at_now_time - how_far_back)
+		                 & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 	}
 
 	// Or if pitch shifting down...
@@ -249,9 +258,10 @@ stopPercSearch:
 		samples_til_hop_end = max_hop_length;
 
 		if (length_per_moving_average) {
-			averages_start_pos_new_head = (num_raw_samples_processed_latest
-			                               - length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages)
-			                              & (kInputRawBufferSize - 1);
+			averages_start_pos_new_head =
+			    (num_raw_samples_processed_latest
+			     - length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages)
+			    & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 			search_size = 980; // Allow tracking down to about 45Hz
 			search_size = std::min(search_size, samples_into_hop);
 			num_full_directions_searched = 1;
@@ -259,9 +269,9 @@ stopPercSearch:
 		}
 
 		newer_read_pos = (uint32_t)(num_raw_samples_processed_latest
-		                            - (length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages)
+		                            - (length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages)
 		                            - averages_start_offset_from_head)
-		                 & (kInputRawBufferSize - 1);
+		                 & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 	}
 
 	int32_t best_offset = 0;
@@ -274,17 +284,19 @@ stopPercSearch:
 		// Ok, and now we're going to get that moving-average info for the new play-head in the position where we're
 		// currently proposing we put it - but we're then going to experiment with shifting that, below
 
-		if (((uint32_t)(averages_start_pos_new_head - averages_start_offset_from_head) & (kInputRawBufferSize - 1))
+		if (((uint32_t)(averages_start_pos_new_head - averages_start_offset_from_head)
+		     & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1))
 		    >= num_raw_samples_processed_latest) {
 			goto stopSearch;
 		}
 
-		if (((uint32_t)(num_raw_samples_processed_latest - averages_start_pos_new_head) & (kInputRawBufferSize - 1))
-		    < static_cast<uint32_t>(length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages)) {
+		if (((uint32_t)(num_raw_samples_processed_latest - averages_start_pos_new_head)
+		     & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1))
+		    < static_cast<uint32_t>(length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages)) {
 			goto stopSearch;
 		}
 
-		int32_t new_head_totals[TimeStretch::Crossfade::kNumMovingAverages];
+		int32_t new_head_totals[deluge::dsp::fixed::head_search::kNumMovingAverages];
 		std::ranges::copy(live_input.moving_averages(averages_start_pos_new_head, length_per_moving_average),
 		                  new_head_totals);
 
@@ -297,17 +309,18 @@ stopPercSearch:
 startSearch:
 		int32_t last_total_change = initial_total_change;
 
-		int32_t read_pos[TimeStretch::Crossfade::kNumMovingAverages + 1];
+		int32_t read_pos[deluge::dsp::fixed::head_search::kNumMovingAverages + 1];
 
 		read_pos[0] = averages_start_pos_new_head;
 		if (search_direction == -1) {
-			read_pos[0] = (uint32_t)(read_pos[0] - 1) & (kInputRawBufferSize - 1);
+			read_pos[0] = (uint32_t)(read_pos[0] - 1) & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		}
 
-		int32_t new_head_running_totals[TimeStretch::Crossfade::kNumMovingAverages];
-		for (int32_t i = 0; i < TimeStretch::Crossfade::kNumMovingAverages; i++) {
+		int32_t new_head_running_totals[deluge::dsp::fixed::head_search::kNumMovingAverages];
+		for (int32_t i = 0; i < deluge::dsp::fixed::head_search::kNumMovingAverages; i++) {
 			new_head_running_totals[i] = new_head_totals[i];
-			read_pos[i + 1] = (uint32_t)(read_pos[i] + length_per_moving_average) & (kInputRawBufferSize - 1);
+			read_pos[i + 1] = (uint32_t)(read_pos[i] + length_per_moving_average)
+			                  & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		}
 
 		int32_t offset_now = 0;
@@ -315,7 +328,8 @@ startSearch:
 
 		int32_t search_size_boundary = search_size;
 		if (search_direction == -1) {
-			if (num_raw_samples_processed_latest < kInputRawBufferSize) { // Is this right?
+			if (num_raw_samples_processed_latest
+			    < deluge::dsp::fixed::pitch_shift::kInputRawBufferSize) { // Is this right?
 				search_size_boundary =
 				    averages_start_pos_new_head - averages_start_offset_from_head
 				    - 1; // The -1 is becacuse of the 1 we subtract from readPos[0] above when searching left
@@ -325,13 +339,13 @@ startSearch:
 			}
 		}
 		else {
-			// readPos is sized [kNumMovingAverages + 1] and filled [0..kNumMovingAverages]
-			// (above); indexing [kNumMovingAverages + 1] read one past the end — adjacent
-			// stack garbage → wrong search boundary. The furthest filled read position is
-			// readPos[kNumMovingAverages].
-			search_size_boundary =
-			    (uint32_t)(num_raw_samples_processed_latest - read_pos[TimeStretch::Crossfade::kNumMovingAverages])
-			    & (kInputRawBufferSize - 1);
+			// readPos is sized [deluge::dsp::fixed::head_search::kNumMovingAverages + 1] and filled
+			// [0..kNumMovingAverages] (above); indexing [deluge::dsp::fixed::head_search::kNumMovingAverages + 1] read
+			// one past the end — adjacent stack garbage → wrong search boundary. The furthest filled read position is
+			// readPos[deluge::dsp::fixed::head_search::kNumMovingAverages].
+			search_size_boundary = (uint32_t)(num_raw_samples_processed_latest
+			                                  - read_pos[deluge::dsp::fixed::head_search::kNumMovingAverages])
+			                       & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		}
 
 		{
@@ -345,13 +359,14 @@ startSearch:
 
 		do {
 
-			for (int32_t i = 0; i < TimeStretch::Crossfade::kNumMovingAverages + 1; i++) {
+			for (int32_t i = 0; i < deluge::dsp::fixed::head_search::kNumMovingAverages + 1; i++) {
 
 				int32_t read_value = live_input.folded_high_word(read_pos[i]);
 
-				read_pos[i] = (uint32_t)(read_pos[i] + search_direction) & (kInputRawBufferSize - 1);
+				read_pos[i] = (uint32_t)(read_pos[i] + search_direction)
+				              & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
-				if (i < TimeStretch::Crossfade::kNumMovingAverages) {
+				if (i < deluge::dsp::fixed::head_search::kNumMovingAverages) {
 					new_head_running_totals[i] -= read_value * search_direction;
 				}
 
@@ -388,14 +403,14 @@ startSearch:
 				// Try going in between the samples for the most accurate positioning, lining-up-wise.
 				// The benefit of this is visible on a spectrum analysis if you're pitching a high-pitched sine wave
 				// right down, while also time stretching it
-				if (phase_increment != kMaxSampleValue
+				if (phase_increment != deluge::dsp::fixed::kMaxSampleValue
 				    && (this_offset_is_best_match || offset_now == best_offset)) { // If best was this one or last one
 					uint32_t this_total_difference_abs = std::abs(this_total_change);
 					uint32_t last_total_difference_abs = std::abs(last_total_change);
 					additional_osc_pos = ((uint64_t)last_total_difference_abs << 24)
 					                     / (uint32_t)(last_total_difference_abs + this_total_difference_abs);
 					if (search_direction == -1) {
-						additional_osc_pos = kMaxSampleValue - additional_osc_pos;
+						additional_osc_pos = deluge::dsp::fixed::kMaxSampleValue - additional_osc_pos;
 					}
 					if (this_offset_is_best_match != (search_direction == -1)) {
 						best_offset--;
@@ -426,20 +441,22 @@ searchNextDirection:
 stopSearch:
 
 	additional_osc_pos += older.phase;
-	if (additional_osc_pos >= kMaxSampleValue) {
-		additional_osc_pos -= kMaxSampleValue;
+	if (additional_osc_pos >= deluge::dsp::fixed::kMaxSampleValue) {
+		additional_osc_pos -= deluge::dsp::fixed::kMaxSampleValue;
 		best_offset++;
 	}
 
-	newer_read_pos = (uint32_t)(newer_read_pos + best_offset) & (kInputRawBufferSize - 1);
+	newer_read_pos =
+	    (uint32_t)(newer_read_pos + best_offset) & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
 	// If still here, use raw direct buffer - usually because we're pitching down
 
 	ReferencePlan plan{.hop_length = samples_til_hop_end,
 	                   .percussive_threshold = perc_threshold_for_cut,
 	                   .next_crossfade_length = next_crossfade_length};
-	if (phase_increment == kMaxSampleValue) {
-		plan.cursor = static_cast<uint32_t>(num_raw_samples_processed_at_now_time) & (kInputRawBufferSize - 1);
+	if (phase_increment == deluge::dsp::fixed::kMaxSampleValue) {
+		plan.cursor = static_cast<uint32_t>(num_raw_samples_processed_at_now_time)
+		              & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		plan.kind = dsp::fixed::pitch_shift::HeadKind::DIRECT;
 	}
 	else {
@@ -463,16 +480,18 @@ int32_t reference_frames_back(int32_t min_search, int32_t max_search, int32_t ra
 	                          deluge::dsp::Q<31>::from_raw(random_element << 8));
 	min_search += scale_shl_wrap<2>(mul(deluge::dsp::Q<31>::from_raw(min_search), fraction)).raw();
 
-	int32_t back_edge = min_search >> kPercBufferReductionMagnitude; // Pixellated
+	int32_t back_edge = min_search >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude; // Pixellated
 	int32_t how_far_back_searched = 0;
 	int32_t perc_pos =
-	    (num_raw_samples_processed_at_now_time + kPercBufferReductionSize - 1) >> kPercBufferReductionMagnitude;
+	    (num_raw_samples_processed_at_now_time + deluge::dsp::fixed::pitch_shift::kPercBufferReductionSize - 1)
+	    >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 
 	uint32_t total_perc = 0;
 	float best_average = 0;
-	int32_t best_how_far_back = min_search >> kPercBufferReductionMagnitude; // Pixellated
+	int32_t best_how_far_back =
+	    min_search >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude; // Pixellated
 
-	while (back_edge < (max_search >> kPercBufferReductionMagnitude)) {
+	while (back_edge < (max_search >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude)) {
 
 		while (how_far_back_searched < back_edge) {
 			how_far_back_searched++;
@@ -496,7 +515,7 @@ int32_t reference_frames_back(int32_t min_search, int32_t max_search, int32_t ra
 
 stopPercSearch:
 
-	how_far_back = best_how_far_back << kPercBufferReductionMagnitude;
+	how_far_back = best_how_far_back << deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 	return how_far_back;
 }
 
@@ -514,22 +533,24 @@ reference_align(const dsp::fixed::pitch_shift::InputHistory<Frame>& history, int
                 int32_t search_direction, int32_t num_full_directions_searched, int32_t phase_increment,
                 const dsp::fixed::pitch_shift::MovingAverages& old_totals, uint64_t num_raw_samples_processed_latest) {
 	const HistoryByIndex<Frame> live_input{history};
-	int32_t old_head_totals[TimeStretch::Crossfade::kNumMovingAverages];
+	int32_t old_head_totals[deluge::dsp::fixed::head_search::kNumMovingAverages];
 	std::ranges::copy(old_totals, old_head_totals);
 	int32_t best_offset = 0;
 	int32_t additional_osc_pos = 0;
 	{
-		if (((uint32_t)(averages_start_pos_new_head - averages_start_offset_from_head) & (kInputRawBufferSize - 1))
+		if (((uint32_t)(averages_start_pos_new_head - averages_start_offset_from_head)
+		     & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1))
 		    >= num_raw_samples_processed_latest) {
 			goto stopSearch;
 		}
 
-		if (((uint32_t)(num_raw_samples_processed_latest - averages_start_pos_new_head) & (kInputRawBufferSize - 1))
-		    < static_cast<uint32_t>(length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages)) {
+		if (((uint32_t)(num_raw_samples_processed_latest - averages_start_pos_new_head)
+		     & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1))
+		    < static_cast<uint32_t>(length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages)) {
 			goto stopSearch;
 		}
 
-		int32_t new_head_totals[TimeStretch::Crossfade::kNumMovingAverages];
+		int32_t new_head_totals[deluge::dsp::fixed::head_search::kNumMovingAverages];
 		std::ranges::copy(live_input.moving_averages(averages_start_pos_new_head, length_per_moving_average),
 		                  new_head_totals);
 
@@ -542,17 +563,18 @@ reference_align(const dsp::fixed::pitch_shift::InputHistory<Frame>& history, int
 startSearch:
 		int32_t last_total_change = initial_total_change;
 
-		int32_t read_pos[TimeStretch::Crossfade::kNumMovingAverages + 1];
+		int32_t read_pos[deluge::dsp::fixed::head_search::kNumMovingAverages + 1];
 
 		read_pos[0] = averages_start_pos_new_head;
 		if (search_direction == -1) {
-			read_pos[0] = (uint32_t)(read_pos[0] - 1) & (kInputRawBufferSize - 1);
+			read_pos[0] = (uint32_t)(read_pos[0] - 1) & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		}
 
-		int32_t new_head_running_totals[TimeStretch::Crossfade::kNumMovingAverages];
-		for (int32_t i = 0; i < TimeStretch::Crossfade::kNumMovingAverages; i++) {
+		int32_t new_head_running_totals[deluge::dsp::fixed::head_search::kNumMovingAverages];
+		for (int32_t i = 0; i < deluge::dsp::fixed::head_search::kNumMovingAverages; i++) {
 			new_head_running_totals[i] = new_head_totals[i];
-			read_pos[i + 1] = (uint32_t)(read_pos[i] + length_per_moving_average) & (kInputRawBufferSize - 1);
+			read_pos[i + 1] = (uint32_t)(read_pos[i] + length_per_moving_average)
+			                  & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		}
 
 		int32_t offset_now = 0;
@@ -560,7 +582,8 @@ startSearch:
 
 		int32_t search_size_boundary = search_size;
 		if (search_direction == -1) {
-			if (num_raw_samples_processed_latest < kInputRawBufferSize) { // Is this right?
+			if (num_raw_samples_processed_latest
+			    < deluge::dsp::fixed::pitch_shift::kInputRawBufferSize) { // Is this right?
 				search_size_boundary =
 				    averages_start_pos_new_head - averages_start_offset_from_head
 				    - 1; // The -1 is becacuse of the 1 we subtract from readPos[0] above when searching left
@@ -570,13 +593,13 @@ startSearch:
 			}
 		}
 		else {
-			// readPos is sized [kNumMovingAverages + 1] and filled [0..kNumMovingAverages]
-			// (above); indexing [kNumMovingAverages + 1] read one past the end — adjacent
-			// stack garbage → wrong search boundary. The furthest filled read position is
-			// readPos[kNumMovingAverages].
-			search_size_boundary =
-			    (uint32_t)(num_raw_samples_processed_latest - read_pos[TimeStretch::Crossfade::kNumMovingAverages])
-			    & (kInputRawBufferSize - 1);
+			// readPos is sized [deluge::dsp::fixed::head_search::kNumMovingAverages + 1] and filled
+			// [0..kNumMovingAverages] (above); indexing [deluge::dsp::fixed::head_search::kNumMovingAverages + 1] read
+			// one past the end — adjacent stack garbage → wrong search boundary. The furthest filled read position is
+			// readPos[deluge::dsp::fixed::head_search::kNumMovingAverages].
+			search_size_boundary = (uint32_t)(num_raw_samples_processed_latest
+			                                  - read_pos[deluge::dsp::fixed::head_search::kNumMovingAverages])
+			                       & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		}
 
 		{
@@ -590,13 +613,14 @@ startSearch:
 
 		do {
 
-			for (int32_t i = 0; i < TimeStretch::Crossfade::kNumMovingAverages + 1; i++) {
+			for (int32_t i = 0; i < deluge::dsp::fixed::head_search::kNumMovingAverages + 1; i++) {
 
 				int32_t read_value = live_input.folded_high_word(read_pos[i]);
 
-				read_pos[i] = (uint32_t)(read_pos[i] + search_direction) & (kInputRawBufferSize - 1);
+				read_pos[i] = (uint32_t)(read_pos[i] + search_direction)
+				              & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
-				if (i < TimeStretch::Crossfade::kNumMovingAverages) {
+				if (i < deluge::dsp::fixed::head_search::kNumMovingAverages) {
 					new_head_running_totals[i] -= read_value * search_direction;
 				}
 
@@ -633,14 +657,14 @@ startSearch:
 				// Try going in between the samples for the most accurate positioning, lining-up-wise.
 				// The benefit of this is visible on a spectrum analysis if you're pitching a high-pitched sine wave
 				// right down, while also time stretching it
-				if (phase_increment != kMaxSampleValue
+				if (phase_increment != deluge::dsp::fixed::kMaxSampleValue
 				    && (this_offset_is_best_match || offset_now == best_offset)) { // If best was this one or last one
 					uint32_t this_total_difference_abs = std::abs(this_total_change);
 					uint32_t last_total_difference_abs = std::abs(last_total_change);
 					additional_osc_pos = ((uint64_t)last_total_difference_abs << 24)
 					                     / (uint32_t)(last_total_difference_abs + this_total_difference_abs);
 					if (search_direction == -1) {
-						additional_osc_pos = kMaxSampleValue - additional_osc_pos;
+						additional_osc_pos = deluge::dsp::fixed::kMaxSampleValue - additional_osc_pos;
 					}
 					if (this_offset_is_best_match != (search_direction == -1)) {
 						best_offset--;

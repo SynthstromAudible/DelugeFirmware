@@ -15,8 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
+module deluge.dsp.fixed.interpolation;
+
 import std.compat;
+import :windowed_sinc_kernel;
 
 namespace deluge::dsp::fixed {
 namespace {

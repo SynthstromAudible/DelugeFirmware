@@ -14,12 +14,13 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.dsp.fixed.interpolation:table_interpolation;
 
 import std.compat;
 import deluge.dsp.core;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @file
 /// @brief Linear interpolation into a 1-D fixed-point lookup table — the generic, low-level cousin of the
@@ -46,9 +47,9 @@ public:
 	///        upper neighbour the top entry blends toward).
 	/// @param table_size_log2 log2 of the table's entry count (so the entry index is @p table_size_log2 bits).
 	/// @return The interpolated value at Q15 of the table's units (`table_value * 2^15`).
-	[[nodiscard, gnu::always_inline]] int32_t interpolate(uint32_t input, int32_t input_fractional_bits,
-	                                                      const uint16_t* table, int32_t table_size_log2 = 8) const {
-		int32_t index = input >> (input_fractional_bits - table_size_log2);
+	[[nodiscard, gnu::always_inline]] static constexpr int32_t
+	interpolate(uint32_t input, int32_t input_fractional_bits, const uint16_t* table, int32_t table_size_log2 = 8) {
+		const uint32_t index = input >> (input_fractional_bits - table_size_log2);
 		int32_t value1 = table[index];
 		int32_t value2 = table[index + 1];
 
@@ -81,10 +82,11 @@ public:
 	/// @param table The signed lookup table; needs `2^table_size_log2 + 1` entries.
 	/// @param table_size_log2 log2 of the table's entry count.
 	/// @return The interpolated value at Q16 of the table's units (`table_value * 2^16`).
-	[[nodiscard, gnu::always_inline]] int32_t interpolate_signed(uint32_t input, int32_t input_fractional_bits,
-	                                                             const int16_t* table,
-	                                                             int32_t table_size_log2 = 8) const {
-		int32_t index = input >> (input_fractional_bits - table_size_log2);
+	[[nodiscard, gnu::always_inline]] static constexpr int32_t interpolate_signed(uint32_t input,
+	                                                                              int32_t input_fractional_bits,
+	                                                                              const int16_t* table,
+	                                                                              int32_t table_size_log2 = 8) {
+		const uint32_t index = input >> (input_fractional_bits - table_size_log2);
 
 		// The signed blend uses a full 16-bit weight (vs interpolate()'s 15-bit), so line up `input`'s
 		// sub-entry bits into the bottom 16.
@@ -119,8 +121,8 @@ public:
 	/// @param y_bits The width of @p input_y: log2(R − 1) index bits above the fraction.
 	/// @return The blend, at Q15 of the table's units.
 	template <const auto& Table>
-	[[nodiscard, gnu::always_inline]] int32_t interpolate_signed(uint32_t input_x, uint32_t input_y, int32_t x_bits,
-	                                                             int32_t y_bits) const {
+	[[nodiscard, gnu::always_inline]] constexpr int32_t interpolate_signed(uint32_t input_x, uint32_t input_y,
+	                                                                       int32_t x_bits, int32_t y_bits) const {
 		using TableType = std::remove_cvref_t<decltype(Table)>;
 		static_assert(std::rank_v<TableType> == 2, "the table is a built-in two-dimensional array");
 		static_assert(std::is_same_v<std::remove_all_extents_t<TableType>, int16_t>, "the table holds int16_t");

@@ -25,6 +25,8 @@ namespace deluge::dsp::fixed::pitch_shift {
 
 /// log2 of the input samples one percussiveness value covers. Smaller didn't help; 9 lost fast percussive details.
 inline constexpr int32_t kPercBufferReductionMagnitude = 7;
+/// The input samples one percussiveness value covers.
+inline constexpr int32_t kPercBufferReductionSize = 1 << kPercBufferReductionMagnitude;
 /// The live input's raw history, in frames.
 inline constexpr int32_t kInputRawBufferSize = 8192;
 /// The live input's percussiveness history: one value per 2^kPercBufferReductionMagnitude raw frames.

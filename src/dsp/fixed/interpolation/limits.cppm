@@ -14,14 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
 /// @file
 /// @brief The windowed-sinc interpolator's widest kernel.
+export module deluge.dsp.fixed.interpolation:limits;
 
 import std.compat;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// The most samples one interpolated read takes.
 inline constexpr int32_t kInterpolationMaxNumSamples = 16;

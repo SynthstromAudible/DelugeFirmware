@@ -16,12 +16,11 @@
  */
 #pragma once
 
-#include "dsp/fixed/interpolation/interpolator.h"
-#include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include "dsp/fixed/pitch_shift/input_history.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.interpolation;
 
 /// @file
 /// @brief One of the live pitch shifter's play heads: the input history read back at the shifted rate, or as it was.

@@ -47,12 +47,20 @@ import deluge.base.contract;
 using namespace deluge::site::literals;
 
 #include "deluge_storage_resource.h" // resource manager: a Sample is an Asset, its SAMPLE clusters the Chunks
+#include "dsp/fixed/pitch_shift/limits.h"
 #include "model/sample/sample_log.h"
 #include "synth/sources/sample/perc_fill.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/misc.h"
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.interpolation;
+
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
+using deluge::dsp::fixed::kMaxSampleValue;
+using deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
+using deluge::dsp::fixed::pitch_shift::kPercBufferReductionSize;
 
 using deluge::sample::sample_log;
 

@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "dsp/fixed/interpolation/table_interpolation.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.tables;
+import deluge.dsp.fixed.interpolation;
 
 /// @file
 /// @brief A small pitch offset applied to a phase increment.

@@ -14,11 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.dsp.fixed.interpolation:windowed_sinc_kernel;
 
 import std.compat;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The shared windowed-sinc interpolation kernel — one table, two ways to pick a variant.
 ///

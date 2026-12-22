@@ -28,6 +28,7 @@
 #include <optional>
 #include <span>
 #include <variant>
+import deluge.dsp.fixed.interpolation;
 
 namespace read_kernels_oracle {
 
@@ -206,9 +207,9 @@ struct Oracle : ReadHead {
 			return;
 		}
 		phase &= (1u << 24) - 1;
-		if (steps > kInterpolationMaxNumSamples) {
-			at += static_cast<std::ptrdiff_t>(steps - kInterpolationMaxNumSamples) * stride;
-			steps = kInterpolationMaxNumSamples;
+		if (steps > deluge::dsp::fixed::kInterpolationMaxNumSamples) {
+			at += static_cast<std::ptrdiff_t>(steps - deluge::dsp::fixed::kInterpolationMaxNumSamples) * stride;
+			steps = deluge::dsp::fixed::kInterpolationMaxNumSamples;
 		}
 		auto feed = state.window.advance(static_cast<std::size_t>(steps));
 		while (feed.remaining() != 0) {

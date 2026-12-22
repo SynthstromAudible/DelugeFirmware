@@ -16,9 +16,9 @@
  */
 #pragma once
 
-#include "dsp/fixed/interpolation/table_interpolation.h"
 import std.compat;
 import deluge.dsp.fixed.tables;
+import deluge.dsp.fixed.interpolation;
 
 namespace deluge::dsp::fixed {
 

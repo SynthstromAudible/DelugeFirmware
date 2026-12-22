@@ -27,7 +27,6 @@
 #include "hop_scheduler_records.h"
 #include "pitch_shift_workloads.h"
 
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/pitch_shift/hop_scheduler.h"
 #include "support/golden_update.h"
 
@@ -49,6 +48,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.interpolation;
 
 namespace {
 namespace golden = deluge::test::golden;

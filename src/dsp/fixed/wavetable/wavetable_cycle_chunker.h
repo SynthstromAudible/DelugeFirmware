@@ -16,13 +16,12 @@
  */
 #pragma once
 
-#include "dsp/fixed/interpolation/limits.h"               // kInterpolationMaxNumSamples(Magnitude)
-#include "dsp/fixed/interpolation/sinc_interpolation.h"   // windowed_sinc_apply, SincWindow
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h" // kWindowedSincKernel
 #include "dsp/fixed/wavetable/wave_table_data.h"
 import std.compat;
 import deluge.dsp.core;
 import argon;
+import deluge.dsp.vector;
+import deluge.dsp.fixed.interpolation;
 
 namespace deluge::dsp::fixed {
 

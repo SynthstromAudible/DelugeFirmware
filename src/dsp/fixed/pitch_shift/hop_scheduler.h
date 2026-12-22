@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include "dsp/fixed/pitch_shift/hop_planner.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
@@ -26,6 +25,7 @@ import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.interpolation;
 
 /// @file
 /// @brief When the live pitch shifter hops, and how its heads cross-fade between hops.

@@ -43,8 +43,6 @@
 #include "dsp/fixed/filter/filter_set.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
-#include "dsp/fixed/interpolation/interpolator.h"
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
 #include "dsp/fixed/osc/crude_oscillators.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
@@ -83,6 +81,7 @@ import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.mix;
 import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.interpolation;
 
 namespace deluge::bench {
 

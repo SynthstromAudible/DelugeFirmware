@@ -20,7 +20,6 @@
 // classes' (pitch_shift_workload_records.h) only on the workloads its quirk fixes reach. `./dbt test --update unit`
 // re-records them.
 
-#include "definitions_cxx.hpp"
 #include "pitch_shift_component_records.h"
 #include "pitch_shift_workload_records.h"
 #include "pitch_shift_workloads.h"
@@ -49,6 +48,9 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.interpolation;
+
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 
 namespace {
 

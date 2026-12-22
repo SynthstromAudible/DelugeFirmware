@@ -17,10 +17,9 @@
 
 #include "dsp/fixed/dynamics/duck_envelope.h"
 
-#include "dsp/fixed/interpolation/table_interpolation.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.interpolation;
 
 namespace deluge::dsp::fixed {
 

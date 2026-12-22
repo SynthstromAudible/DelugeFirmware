@@ -37,6 +37,9 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.interpolation;
+
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 
 namespace deluge::bench {
 

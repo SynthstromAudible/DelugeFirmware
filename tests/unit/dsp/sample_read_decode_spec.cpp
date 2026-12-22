@@ -21,8 +21,6 @@
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/stage.h"
 
-#include "dsp/fixed/interpolation/interpolator.h"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -39,6 +37,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.interpolation;
 
 namespace {
 using deluge::dsp::fixed::Interpolator;

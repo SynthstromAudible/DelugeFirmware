@@ -20,7 +20,6 @@
 // at +24, with no weight): at every knot, between knots, on both sides of each table's bounds, and past ±2 octaves.
 
 #include "dsp/fixed/curves/quick_log.h"
-#include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 
 #include <cmath>
@@ -29,6 +28,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.interpolation;
 
 namespace {
 using deluge::dsp::fixed::kLinearTableInterpolator;

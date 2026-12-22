@@ -18,7 +18,6 @@
 // (read_kernels_oracle.h), word for word: every byte depth, layout, start byte, chunk size, direction, rate and width,
 // through the same control plane over generated chunks.
 
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/read_head.h"
 
@@ -39,6 +38,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.interpolation;
 
 namespace {
 using deluge::dsp::Q;

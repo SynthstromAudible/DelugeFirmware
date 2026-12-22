@@ -19,8 +19,6 @@
 // before the taps went private: each reference below is that loop over two plain windows. Every operation runs over
 // random windows and samples, for every count it is used with, mono and stereo.
 
-#include "dsp/fixed/interpolation/interpolator.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
@@ -28,10 +26,11 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/fixed/interpolation/limits.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.interpolation;
+
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 
 namespace {
 using deluge::dsp::fixed::Interpolator;

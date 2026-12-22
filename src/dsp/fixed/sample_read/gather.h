@@ -16,12 +16,12 @@
  */
 #pragma once
 
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/sample_read/stage.h"
 
 import std.compat;
 import argon;
 import deluge.dsp.vector;
+import deluge.dsp.fixed.interpolation;
 
 namespace deluge::dsp::fixed::sample_read {
 

@@ -14,16 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
+export module deluge.dsp.fixed.interpolation:interpolator;
+
 import std.compat;
-import deluge.dsp.core;
 import argon;
+import deluge.dsp.core;
+import :limits;
 
-namespace deluge::dsp::fixed {
-
-namespace detail {
+namespace deluge::dsp::fixed::detail {
 /// Shift a 16-tap window held as two 8-lane halves toward older indices by @p N (1 ... 15): the value at i ends up at
 /// i + N and the oldest fall off. `vext` takes its offset as an immediate, hence the template. The @p N vacated head
 /// slots come out holding unspecified values, which the caller overwrites.
@@ -43,7 +42,9 @@ template <int N>
 		high = low.Extract<16 - N>(low);
 	}
 }
-} // namespace detail
+} // namespace deluge::dsp::fixed::detail
+
+export namespace deluge::dsp::fixed {
 
 /// @brief A stereo windowed-sinc / linear sample interpolator over a sliding tap window (q31 backend).
 ///
@@ -70,21 +71,22 @@ public:
 	class HeadFeed {
 	public:
 		/// Writes the next slot's left sample (a mono owner).
-		[[gnu::always_inline]] void put(int16_t l) { owner_->buffer_l_[--remaining_] = l; }
+		[[gnu::always_inline]] constexpr void put(int16_t l) { owner_->buffer_l_[--remaining_] = l; }
 		/// Writes the next slot's left and right samples.
-		[[gnu::always_inline]] void put(int16_t l, int16_t r) {
+		[[gnu::always_inline]] constexpr void put(int16_t l, int16_t r) {
 			--remaining_;
 			owner_->buffer_l_[remaining_] = l;
 			owner_->buffer_r_[remaining_] = r;
 		}
 		/// Zeroes the next slot on both channels.
-		[[gnu::always_inline]] void silence() { put(0, 0); }
+		[[gnu::always_inline]] constexpr void silence() { put(0, 0); }
 		/// The slots still to write; 0 once slot 0 is written.
-		[[nodiscard]] [[gnu::always_inline]] std::size_t remaining() const { return remaining_; }
+		[[nodiscard]] [[gnu::always_inline]] constexpr std::size_t remaining() const { return remaining_; }
 
 	private:
 		friend class Interpolator;
-		[[gnu::always_inline]] HeadFeed(Interpolator& owner, std::size_t slots) : owner_(&owner), remaining_(slots) {}
+		[[gnu::always_inline]] constexpr HeadFeed(Interpolator& owner, std::size_t slots)
+		    : owner_(&owner), remaining_(slots) {}
 		Interpolator* owner_; ///< The interpolator whose windows it writes; never null.
 		std::size_t remaining_;
 	};
@@ -93,21 +95,22 @@ public:
 	class TailFeed {
 	public:
 		/// Writes the next slot's left sample (a mono owner).
-		[[gnu::always_inline]] void put(int16_t l) { owner_->buffer_l_[index_++] = l; }
+		[[gnu::always_inline]] constexpr void put(int16_t l) { owner_->buffer_l_[index_++] = l; }
 		/// Writes the next slot's left and right samples.
-		[[gnu::always_inline]] void put(int16_t l, int16_t r) {
+		[[gnu::always_inline]] constexpr void put(int16_t l, int16_t r) {
 			owner_->buffer_l_[index_] = l;
 			owner_->buffer_r_[index_] = r;
 			++index_;
 		}
 		/// Zeroes the next slot on both channels.
-		[[gnu::always_inline]] void silence() { put(0, 0); }
+		[[gnu::always_inline]] constexpr void silence() { put(0, 0); }
 		/// The slot the next write lands in.
-		[[nodiscard]] [[gnu::always_inline]] std::size_t index() const { return index_; }
+		[[nodiscard]] [[gnu::always_inline]] constexpr std::size_t index() const { return index_; }
 
 	private:
 		friend class Interpolator;
-		[[gnu::always_inline]] TailFeed(Interpolator& owner, std::size_t from) : owner_(&owner), index_(from) {}
+		[[gnu::always_inline]] constexpr TailFeed(Interpolator& owner, std::size_t from)
+		    : owner_(&owner), index_(from) {}
 		Interpolator* owner_; ///< The interpolator whose windows it writes; never null.
 		std::size_t index_;
 	};
@@ -134,11 +137,11 @@ public:
 	}
 
 	/// @brief A feed for head slots @p n − 1 … 0, with no shift: a window filled forward from a play position.
-	[[nodiscard]] [[gnu::always_inline]] HeadFeed fill_head(std::size_t n) { return {*this, n}; }
+	[[nodiscard]] [[gnu::always_inline]] constexpr HeadFeed fill_head(std::size_t n) { return {*this, n}; }
 
 	/// @brief The two-tap form of @ref advance, which only the newest two taps are read by: a step of one moves tap 0
 	/// to tap 1 on @p channels channels and feeds tap 0; a longer step feeds both. Taps 2 on are left as they are.
-	[[nodiscard]] [[gnu::always_inline]] HeadFeed advance_linear(std::size_t n, std::size_t channels) {
+	[[nodiscard]] [[gnu::always_inline]] constexpr HeadFeed advance_linear(std::size_t n, std::size_t channels) {
 		if (n >= 2) {
 			return {*this, 2};
 		}
@@ -150,7 +153,7 @@ public:
 	}
 
 	/// @brief A feed from slot @p from toward the oldest.
-	[[nodiscard]] [[gnu::always_inline]] TailFeed fill_tail(std::size_t from) { return {*this, from}; }
+	[[nodiscard]] [[gnu::always_inline]] constexpr TailFeed fill_tail(std::size_t from) { return {*this, from}; }
 
 	/// Advance the left window by one sample, inserting @p value at the head.
 	[[gnu::always_inline]] constexpr void push_l(int16_t value) {
@@ -164,7 +167,7 @@ public:
 	}
 
 	/// @brief Zeroes slots [@p from, @p to) of the left window, and of the right when @p channels is 2.
-	[[gnu::always_inline]] void clear(std::size_t from, std::size_t to, std::size_t channels) {
+	[[gnu::always_inline]] constexpr void clear(std::size_t from, std::size_t to, std::size_t channels) {
 		for (std::size_t i = from; i < to; ++i) {
 			buffer_l_[i] = 0;
 			if (channels == 2) {
@@ -174,7 +177,7 @@ public:
 	}
 
 	/// @brief The interpolation width shrank: slot i takes slot i + @p offset, for i in [0, @p count).
-	[[gnu::always_inline]] void narrow(std::size_t offset, std::size_t count, std::size_t channels) {
+	[[gnu::always_inline]] constexpr void narrow(std::size_t offset, std::size_t count, std::size_t channels) {
 		for (std::size_t i = 0; i < count; ++i) {
 			buffer_l_[i] = buffer_l_[i + offset];
 			if (channels == 2) {
@@ -185,7 +188,7 @@ public:
 
 	/// @brief The interpolation width grew: slots [0, @p count) move to [@p offset, @p offset + @p count), the far end
 	/// first so no slot is read after it is written.
-	[[gnu::always_inline]] void widen(std::size_t offset, std::size_t count, std::size_t channels) {
+	[[gnu::always_inline]] constexpr void widen(std::size_t offset, std::size_t count, std::size_t channels) {
 		for (std::size_t i = count; i-- > 0;) {
 			buffer_l_[i + offset] = buffer_l_[i];
 			if (channels == 2) {
@@ -195,9 +198,9 @@ public:
 	}
 
 	/// The left window, newest first.
-	[[nodiscard]] const Window& window_l() const { return buffer_l_; }
+	[[nodiscard]] constexpr const Window& window_l() const { return buffer_l_; }
 	/// The right window, newest first.
-	[[nodiscard]] const Window& window_r() const { return buffer_r_; }
+	[[nodiscard]] constexpr const Window& window_r() const { return buffer_r_; }
 
 private:
 	/// Shift @p window toward older indices by @p n samples, vacating the @p n head slots (the discarded tail falls

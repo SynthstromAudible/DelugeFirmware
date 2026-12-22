@@ -122,6 +122,7 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.clip_transition;
+import deluge.dsp.fixed.sample_format;
 
 namespace deluge::ui::test::note_edit {
 
@@ -579,7 +580,7 @@ struct Rig {
 		clip.sampleHolder.startPos = 0;
 		clip.sampleHolder.endPos = static_cast<int64_t>(sample->lengthInSamples);
 		// What `SampleHolder::setAudioFile` computes: the identity rate, for a sample at the system's.
-		clip.sampleHolder.neutralPhaseIncrement = kMaxSampleValue;
+		clip.sampleHolder.neutralPhaseIncrement = deluge::dsp::fixed::kMaxSampleValue;
 		clip.sampleControls.reversed = false;
 	}
 

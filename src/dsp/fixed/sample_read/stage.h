@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/fixed/interpolation/interpolator.h"
-#include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include "dsp/fixed/sample_read/frame_source.h"
 
 import std.compat;
+import deluge.dsp.fixed.interpolation;
 
 namespace deluge::dsp::fixed::sample_read {
 

@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
+export module deluge.dsp.fixed.interpolation:sinc_interpolation;
+
 import std.compat;
-import deluge.dsp.core;
 import argon;
+import deluge.dsp.core;
 import deluge.dsp.vector;
+import :limits;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// Number of 8-lane int16 vectors that hold one interpolation window (kInterpolationMaxNumSamples taps).
 inline constexpr std::size_t kSincWindowVectors = kInterpolationMaxNumSamples / Argon<int16_t>::lanes;
@@ -34,9 +35,9 @@ struct SincWindow {
 	std::array<Q16Vec<15>, kSincWindowVectors> vectors; ///< The vectors, vector 0 first.
 
 	/// @brief Vector @p i, less than @ref kSincWindowVectors.
-	[[nodiscard, gnu::always_inline]] Q16Vec<15>& operator[](std::size_t i) { return vectors[i]; }
+	[[nodiscard, gnu::always_inline]] constexpr Q16Vec<15>& operator[](std::size_t i) { return vectors[i]; }
 	/// @brief Vector @p i, less than @ref kSincWindowVectors.
-	[[nodiscard, gnu::always_inline]] const Q16Vec<15>& operator[](std::size_t i) const { return vectors[i]; }
+	[[nodiscard, gnu::always_inline]] constexpr const Q16Vec<15>& operator[](std::size_t i) const { return vectors[i]; }
 };
 
 /// @brief Position a windowed-sinc kernel to sub-sample accuracy (argon).

@@ -17,7 +17,6 @@
 #pragma once
 
 #include "base/int_limits.h"
-#include "dsp/fixed/interpolation/interpolator.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/gather.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
@@ -27,6 +26,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.interpolation;
 
 namespace deluge::dsp::fixed::sample_read {
 

@@ -20,7 +20,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
 #include "dsp/fixed/sample_read/read_head.h"
@@ -47,6 +46,11 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
+using deluge::dsp::fixed::kMaxSampleValue;
 
 using namespace deluge::site::literals;
 

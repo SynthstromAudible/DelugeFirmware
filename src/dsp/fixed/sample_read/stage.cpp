@@ -15,11 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/fixed/sample_read/stage.h"
-#include "dsp/fixed/interpolation/interpolator.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 
 import std.compat;
 import argon;
+import deluge.dsp.vector;
+import deluge.dsp.fixed.interpolation;
 
 namespace deluge::dsp::fixed::sample_read {
 

@@ -40,6 +40,8 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 
+using deluge::dsp::fixed::head_search::kDifferenceLPFPoles;
+
 namespace {
 using deluge::dsp::Mono;
 using deluge::dsp::Q;
