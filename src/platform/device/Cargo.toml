@@ -156,8 +156,17 @@ host-runtime = [
 ## The event stream over a debug probe: selects the RTT linker script and layout, and owns RTT up channel 0.
 rtt = ["dep:rtt-target", "deluge-bsp/rtt"]
 
-## Compiles every Rust `log` call out (the log crate's max_level_off): Release images, as DELUGE_LOG_FLOOR does C++'s.
-log-off = ["log/max_level_off"]
+## The Rust sites' compile-time log floor, the one DELUGE_LOG_FLOOR gives C++'s (scripts/tasks/task-build.py picks it):
+## dlog's sites and the `log` crate's calls below it are compiled out. The trace floor also tracks Embassy's tasks.
+floor-trace = ["dlog/floor-trace", "log/max_level_trace", "executor-trace"]
+floor-debug = ["dlog/floor-debug", "log/max_level_debug"]
+floor-info = ["dlog/floor-info", "log/max_level_info"]
+floor-warn = ["dlog/floor-warn", "log/max_level_warn"]
+floor-error = ["dlog/floor-error", "log/max_level_error"]
+floor-off = ["dlog/floor-off", "log/max_level_off"]
+
+## Embassy's task tracks on the event stream: each task's polls and wakes as frames.
+executor-trace = []
 
 ## The rig harness (`peripherals::rig_harness`): panel state out and script gestures in over RTT,
 ## for driving a device on the probe rig. Never in a shipping image.

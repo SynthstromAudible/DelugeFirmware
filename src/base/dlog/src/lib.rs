@@ -115,25 +115,23 @@ impl Level {
     }
 }
 
-macro_rules! floors {
-    ($($feature:literal => $level:ident),* $(,)?) => {
-        $(
-            #[cfg(feature = $feature)]
-            const FEATURE_FLOOR: Option<Level> = Some(Level::$level);
-        )*
-        #[cfg(not(any($(feature = $feature),*)))]
-        const FEATURE_FLOOR: Option<Level> = None;
-    };
-}
-
-floors!(
-    "floor-trace" => Trace,
-    "floor-debug" => Debug,
-    "floor-info" => Info,
-    "floor-warn" => Warn,
-    "floor-error" => Error,
-    "floor-off" => Off,
-);
+/// The lowest floor any `floor-*` feature asks for: features unify across a build, and each one asks that its level
+/// be compiled in.
+const FEATURE_FLOOR: Option<Level> = if cfg!(feature = "floor-trace") {
+    Some(Level::Trace)
+} else if cfg!(feature = "floor-debug") {
+    Some(Level::Debug)
+} else if cfg!(feature = "floor-info") {
+    Some(Level::Info)
+} else if cfg!(feature = "floor-warn") {
+    Some(Level::Warn)
+} else if cfg!(feature = "floor-error") {
+    Some(Level::Error)
+} else if cfg!(feature = "floor-off") {
+    Some(Level::Off)
+} else {
+    None
+};
 
 /// The compile-time floor: a site below it is compiled out, record and all. Its `floor-*` feature, or debug on the
 /// device and trace on a host.
