@@ -138,7 +138,13 @@ export function fillSlot(name, index, count) {
 }
 
 /** The dump's fields the reference does not show: ids, availability, a number's bounds and spelling, a root's pads. */
-const UNSHOWN = new Set(["id", "available_when", "range", "format", "shortcuts"])
+const UNSHOWN = new Set([
+  "id",
+  "available_when",
+  "range",
+  "format",
+  "shortcuts",
+])
 
 /**
  * What a reader of the reference sees of a dump node: its subtree without the fields it does not show (UNSHOWN). Two
