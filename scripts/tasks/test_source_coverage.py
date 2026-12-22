@@ -39,9 +39,11 @@ def _environment(root, h, products):
     pass
 
 
-# The rewrite's files the coverage list measures: the stretcher, the time-stretch and sample-read components, the port
-# and the read lease whole; the app's functions that drive them by prefix.
+# The rewrite's files the coverage list measures: the stretcher, the time-stretch and sample-read components, the head
+# search the stretcher shares with the pitch shifter, the port and the read lease whole; the app's functions that drive
+# them by prefix.
 WHOLE = {
+    "src/dsp/fixed/head_search/waveform_search.cppm",
     "src/synth/sources/sample/sample_stretcher.h",
     "src/synth/sources/sample/sample_stretcher.cpp",
     "src/synth/sources/sample/hop_clock.h",
