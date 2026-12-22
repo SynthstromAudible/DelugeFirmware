@@ -58,9 +58,12 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 			raise(Dirty::Oled);
 		}
 	}
-	// The view LEDs are set again (`ModKnobs` restarts their blink on the shell's side of the fact).
+	// The view LEDs are set again (`ModKnobs` restarts their blink on the shell's side of the fact), and TRIPLETS from
+	// the song's triplets view, which an undo puts back (`TimelineView::setTripletsLEDState`: a timeline root's,
+	// nothing over it).
 	if (d.has(Dirty::ViewLeds)) {
 		deluge::gui::shell_host::resend_view_leds();
+		refreshTripletsLed(*getCurrentUI());
 	}
 }
 
