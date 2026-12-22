@@ -109,6 +109,18 @@ enum class FollowUp : uint8_t {
 	EndHeldPresses,         ///< every held pad's press ended through the UI that started it, before the UIs go
 };
 
+/// Why a DX7 cartridge was refused. The UI says each in the user's language.
+enum class DxCartridgeError : uint8_t {
+	None, ///< the file parsed
+	FileTooSmall,
+	NoSysexStart,
+	NoSysexEnd,
+	InvalidLength,
+	ChecksumFail,
+	SysexId,
+	ReadError, ///< the card could not be read
+};
+
 /// Where a one-off failure happened, so its presenter can word it.
 enum class Where : uint8_t {
 	PresetSave,
@@ -116,7 +128,7 @@ enum class Where : uint8_t {
 	OutputSwap,
 	SessionEdit,
 	Preview,
-	Cartridge,   ///< detail = the l10n string id the parser chose
+	Cartridge,   ///< detail = the `DxCartridgeError` the parser chose
 	Multisample, ///< a folder import's finish: its error, or with none "error creating multisampled instrument"
 	SliceAudition,
 	Randomize,
@@ -190,7 +202,7 @@ struct SessionTakeOutcome {
 struct FailureOutcome {
 	int16_t error_code;
 	Where where;
-	uint16_t detail; ///< Where::Cartridge: an l10n string id; else 0
+	uint16_t detail; ///< Where::Cartridge: a `DxCartridgeError`; else 0
 };
 
 using Payload = std::variant<std::monostate, DocumentOutcome, LoopsOutcome, ArmOutcome, GateOutcome, RefusalOutcome,

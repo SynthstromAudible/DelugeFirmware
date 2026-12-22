@@ -24,7 +24,7 @@
 /// This drives the REAL parser, not a restatement of it, because the interesting question is what
 /// `DX7Cartridge::load` does with the truncation rather than what arithmetic says about 4104 > 4096.
 
-#include "gui/l10n/strings.h"
+#include "base/notify/outcome.h"
 #include "storage/DX7Cartridge.h"
 
 #include <algorithm>
@@ -64,7 +64,7 @@ describe dx_cartridge_window_group("dx cartridge window", ${
 		expect(bank.size()).to_equal(4104u);
 		DX7Cartridge cartridge;
 		auto mutableBank = bank; // load() takes a mutable span; it unpacks in place
-		expect(std::to_underlying(cartridge.load(std::span{mutableBank}))).to_equal(std::to_underlying(deluge::l10n::String::EMPTY_STRING));
+		expect(std::to_underlying(cartridge.load(std::span{mutableBank}))).to_equal(std::to_underlying(deluge::base::notify::DxCartridgeError::None));
 		expect(cartridge.numPatches()).to_equal(32);
 	});
 
@@ -79,8 +79,8 @@ describe dx_cartridge_window_group("dx cartridge window", ${
 		std::span truncated{bank.data(), 4096};
 		DX7Cartridge cartridge;
 		const auto error = cartridge.load(truncated);
-		expect(std::to_underlying(error)).not_().to_equal(std::to_underlying(deluge::l10n::String::EMPTY_STRING), std::string{"a 4096-byte window must not silently accept a 4104-byte bank"});
-		expect(std::to_underlying(error)).to_equal(std::to_underlying(deluge::l10n::String::STRING_FOR_DX_ERROR_NO_SYSEX_END));
+		expect(std::to_underlying(error)).not_().to_equal(std::to_underlying(deluge::base::notify::DxCartridgeError::None), std::string{"a 4096-byte window must not silently accept a 4104-byte bank"});
+		expect(std::to_underlying(error)).to_equal(std::to_underlying(deluge::base::notify::DxCartridgeError::NoSysexEnd));
 	});
 });
 
