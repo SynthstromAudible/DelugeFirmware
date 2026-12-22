@@ -148,7 +148,7 @@ def parse(events) -> dict[str, Phase]:
             and event.get("kind") == "stat"
             and event.get("channel") == CHANNEL
         ):
-            stats.setdefault(event["text"], Stat()).add(event["fields"])
+            stats.setdefault(event["name"], Stat()).add(event["fields"])
     return phases
 
 

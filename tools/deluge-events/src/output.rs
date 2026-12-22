@@ -258,6 +258,10 @@ impl Context {
                 Some(s) => {
                     let kind = kind_name(s.kind);
                     let _ = write!(o, ",\"kind\":\"{kind}\",\"site\":{id}");
+                    // A counter's or stat's format is its name: the key its readers group samples by.
+                    if s.kind == KIND_COUNTER || s.kind == KIND_STAT {
+                        key_str(&mut o, "name", &s.format);
+                    }
                     if let Some((file, line)) = self.location_of(s) {
                         key_str(&mut o, "file", file);
                         let _ = write!(o, ",\"line\":{line}");
@@ -685,7 +689,11 @@ mod tests {
             c.text(&counter, 0.0, false).unwrap(),
             "0.000000 COUNT [audio] refill queue 7"
         );
-        assert!(c.json(&counter, 0.0).contains(r#""kind":"counter""#));
+        let json = c.json(&counter, 0.0);
+        assert!(
+            json.contains(r#""kind":"counter""#) && json.contains(r#""name":"refill queue""#),
+            "{json}"
+        );
         let mut p = Vec::new();
         for v in [2u32, 10, 30] {
             p.extend_from_slice(&v.to_le_bytes());
@@ -698,7 +706,9 @@ mod tests {
         );
         let json = c.json(&stat, 0.0);
         assert!(
-            json.contains(r#""kind":"stat""#) && json.contains(r#""sum":40"#),
+            json.contains(r#""kind":"stat""#)
+                && json.contains(r#""name":"voice render""#)
+                && json.contains(r#""sum":40"#),
             "{json}"
         );
     }

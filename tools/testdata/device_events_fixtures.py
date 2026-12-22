@@ -73,14 +73,17 @@ def stat_event(
     t: float = 0.0,
     channel: str = "audio_timing",
 ) -> dict:
-    """A stat's report as deluge-events writes it: its name, and its samples' count, min, max and sum."""
+    """A stat's report as deluge-events writes it: its name, its text (the name and its figures), and its samples'
+    count, min, max and sum."""
+    mean = sum // count if count else 0
     return {
         "t": t,
         "kind": "stat",
         "site": 16,
+        "name": name,
         "channel": channel,
         "level": "trace",
-        "text": name,
+        "text": f"{name} count={count} min={min} max={max} mean={mean}",
         "fields": {"count": count, "min": min, "max": max, "sum": sum},
     }
 
