@@ -23,6 +23,7 @@
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/take_visit.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
@@ -37,6 +38,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/version_visit.h"
 #include "model/instrument/create_drum.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
@@ -71,6 +73,16 @@ import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {
+
+/// Where a take's row and drum land: the take's visit, opened for them; none when it could not be opened (they then
+/// file no undo step).
+std::optional<edits::Landing> take_landing() {
+	(void)ui::open_take_visit();
+	if (edits::VersionVisit* take = ui::take_visit(); take != nullptr) {
+		return edits::Landing{take};
+	}
+	return std::nullopt;
+}
 
 namespace bind = deluge::ui::scenes::bind;
 
@@ -263,14 +275,17 @@ public:
 		if (ic == nullptr || (record && (counting_in() || !may_record()))) {
 			return false;
 		}
-		// The browser's new row is the sample visit's first edit, in its step
+		// The browser's new row is the sample visit's first edit, in its step; a take's, the take visit's
 		const bool visit = !record && ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
 		const int32_t rows_before = std::ssize(ic->noteRows);
-		const std::optional<project::NoteRowAddress> row =
-		    shell_host::empty_kit_row(y, record ? std::nullopt : std::optional{ui::sample_visit_step()});
+		const std::optional<project::NoteRowAddress> row = shell_host::empty_kit_row(
+		    y, record ? take_landing() : std::optional<edits::Landing>{ui::sample_visit_step()});
 		if (!row.has_value()) {
 			if (visit) {
 				(void)ui::close_sample_visit(ui::SampleVisitEnd::Dropped);
+			}
+			if (record) {
+				ui::close_take_visit(ui::TakeVisitEnd::NotKept);
 			}
 			return std::unexpected(error_code(Error::INSUFFICIENT_RAM));
 		}
@@ -382,19 +397,26 @@ Error enter_drum_creator(project::NoteRowAddress address, bool record, bool row_
 	const std::optional<bridge::RowTarget> target = bridge::row_target(*currentSong, address);
 	::InstrumentClip* ic = target.has_value() ? current_kit_clip({.clip_id = target->clip->id()}) : nullptr;
 	if (ic == nullptr) {
+		if (record) {
+			ui::close_take_visit(ui::TakeVisitEnd::NotKept); // no take: the visit its row opened goes
+		}
 		return Error::NO_ERROR_BUT_GET_OUT;
 	}
 	// Back with no file undoes the visit when that leaves no trace: the row it made goes, or the row's drum comes back
 	const bool undo_on_back = row_is_new || target->row->drum != nullptr;
-	// The browser's drum is the sample visit's; a take's files no undo step
+	// The browser's drum is the sample visit's; a take's, the take visit's, which the recorder closes
 	if (!record) {
 		(void)ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
 	}
-	const Error made = model::create_drum(*currentSong, *ic, *target->row, record,
-	                                      record ? std::nullopt : std::optional{ui::sample_visit_step()});
+	const Error made =
+	    model::create_drum(*currentSong, *ic, *target->row, record,
+		                   record ? take_landing() : std::optional<edits::Landing>{ui::sample_visit_step()});
 	if (made != Error::NONE) {
 		if (!record) {
 			(void)ui::close_sample_visit(ui::SampleVisitEnd::Dropped);
+		}
+		else {
+			ui::close_take_visit(ui::TakeVisitEnd::NotKept);
 		}
 		return made;
 	}
@@ -407,12 +429,15 @@ Error enter_drum_creator(project::NoteRowAddress address, bool record, bool row_
 		if (!record) {
 			(void)ui::close_sample_visit(ui::SampleVisitEnd::Chosen); // the drum stays, an ordinary empty one
 		}
+		else {
+			ui::close_take_visit(ui::TakeVisitEnd::NotKept); // no take: its row and drum go
+		}
 		return Error::UNSPECIFIED;
 	}
 	return Error::NONE;
 }
 
-std::optional<project::NoteRowAddress> empty_kit_row(int32_t y, const std::optional<deluge::edits::StepOpening>& step) {
+std::optional<project::NoteRowAddress> empty_kit_row(int32_t y, const std::optional<deluge::edits::Landing>& step) {
 	::InstrumentClip* ic = getCurrentInstrumentClip();
 	if (ic == nullptr || ic->output == nullptr || ic->output->type != OutputType::KIT) {
 		return std::nullopt;

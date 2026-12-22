@@ -16,6 +16,12 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
                kit's drums and rows, or the synth's oscillator and ranges, back as they were, and whose redo the import.
     SC-SYNTH-STEP
                the Select's claim is one undo step after an older one, which stays.
+    SC-TAKE-UNDO
+               a recorder's take attached to the synth's oscillator through the recorder's request: its undo gives the
+               oscillator back the sample it had, bound, and its redo the take.
+    SC-TAKE-EVICT
+               each sample out of memory before the undo or redo that binds it: the reversion reads nothing from the
+               card, and the sample is read in after it.
     SC-WAVETABLE
                the synth context menu's WaveTable claim of a single-cycle file: bound, as a wavetable oscillator.
     SC-FALLBACK
@@ -60,6 +66,10 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
                points as they were at Select, each drum bound to the sliced sample with a NoteRow; the region slice's
                first drum, which held a file's loop points, plays slice 1 with none (main #5401); the wavetable leg
                slices a first drum whose oscillator 1 is a wavetable.
+    SC-SLICE   the region slice in the sample browser's visit, over an older step: one step after it, which stays,
+               and whose undo gives the kit its drums and rows as they were.
+    SC-SLICE-BACK
+               the slicer backed out of in the browser's visit: the first drum kept, and no step left.
     RD-ONE     the Drum Randomizer on one selected drum: it must end on a file from the folder its sample sat in,
                named after that file, with every other row untouched.
     RD-ALL     the same gesture with affect-entire held: every unmuted row that has notes must end on a file from

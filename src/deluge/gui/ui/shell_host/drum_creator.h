@@ -4,7 +4,7 @@
 /// @brief The shell host's entry points that `shell_host/drum_creator.cpp` defines.
 
 #include "base/error.h"
-#include "model/edits/reversible_edit.h"
+#include "model/edits/version_visit.h"
 #include "project/note_address.h"
 import std.compat;
 
@@ -29,9 +29,9 @@ Error enter_drum_creator(project::NoteRowAddress row, bool record, bool row_is_n
 
 /// @brief The current kit clip's row at pad row @p y if it plays no drum, else a new row at that end of its rows
 ///        (below the rows for @p y under them), the selection kept on its row (`shell_host/drum_creator.cpp`).
-/// @param step The undo step a new row goes in; none files no undo step.
+/// @param step Where a new row lands: an undo step, or a visit's held step; none files no undo step.
 /// @return The row; none when no row could be had.
 [[nodiscard]] std::optional<project::NoteRowAddress>
-empty_kit_row(int32_t y, const std::optional<deluge::edits::StepOpening>& step = std::nullopt);
+empty_kit_row(int32_t y, const std::optional<deluge::edits::Landing>& step = std::nullopt);
 
 } // namespace deluge::gui::shell_host

@@ -1526,7 +1526,11 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 		}
 		if (on && !mode_up()) {
 			// `changeUISideways(&audioRecorder)`: the browser goes (by kind, as `close` removes it, so a notice above
-			// it is not what leaves) and the recorder takes its place.
+			// it is not what leaves) and the recorder takes its place. What the visit landed (a drum creator's row, an
+			// auto-load) is the take's: the visit, whoever opened it, closes for the take
+			host().close_visit(VisitEnd::ToTake);
+			owns_visit_ = false;
+			chosen_ = false;
 			recorder::recorder_scene().open(ctx_);
 			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
 			(void)r.actions.try_push_back(

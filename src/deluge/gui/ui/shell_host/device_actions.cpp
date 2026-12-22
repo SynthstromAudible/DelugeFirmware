@@ -3,7 +3,6 @@
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_host/device_actions.h"
 #include "io/midi/midi_settings_app.h"
-#include "model/action/action_logger.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/device_actions.h"
@@ -18,7 +17,6 @@ public:
 		// `View::endMIDILearn` (`origin/main:src/deluge/gui/views/view.cpp`) writes the settings file alone.
 		FlashStorage::writeSettings();
 	}
-	void delete_all_logs() override { actionLogger.deleteAllLogs(); }
 	// The resets are `ResetSettings::acceptCurrentOption`'s arms (`origin/main:src/deluge/gui/context_menu/
 	// reset_settings.cpp`). The ones whose settings main reads live re-apply them, so the open guest and menu see them.
 	void reset_settings() override {

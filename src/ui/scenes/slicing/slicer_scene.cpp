@@ -126,9 +126,7 @@ bool SlicerScene::on_enter(const SceneId& id) {
 }
 
 void SlicerScene::reset_state() {
-	if (auto* d = bind::port_of(ports_, &bind::Ports::device_actions)) {
-		d->delete_all_logs();
-	}
+	// The history stays: what a slicing lands is the sample browser's visit's one step
 	num_clips_ = 16;
 	num_manual_slices_ = 1;
 	current_slice_ = 0;

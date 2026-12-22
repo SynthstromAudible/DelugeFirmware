@@ -30,7 +30,7 @@
 
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
-#include "model/action/rebuilt_drum_loads.h"
+#include "model/action/rebuilt_sample_loads.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
@@ -398,7 +398,7 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 	if (built_any && &song == currentSong) {
 		if (actionLogger.reverting()) {
 			kit.loadAllAudioFiles(false);
-			rebuiltDrumLoads.note(kit);
+			rebuiltSampleLoads.note(kit);
 		}
 		else {
 			kit.loadAllAudioFiles(true);

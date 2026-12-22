@@ -20,7 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/action/rebuilt_drum_loads.h"
+#include "model/action/rebuilt_sample_loads.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/record_pairs.h"
@@ -54,7 +54,7 @@ bool Reversion::request(Direction direction) {
 void Reversion::routine() {
 	while (step()) {}
 	// The drums a reversion rebuilt read their samples in after it, on this job, without holding the next one up
-	uint64_t next = rebuiltDrumLoads.routine();
+	uint64_t next = rebuiltSampleLoads.routine();
 	if (phase_ == Phase::Samples) {
 		next = std::min(next, load_.nextTickUs());
 	}

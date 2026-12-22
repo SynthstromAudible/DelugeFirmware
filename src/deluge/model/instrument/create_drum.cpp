@@ -11,6 +11,7 @@
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/version_visit.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_build.h"
@@ -27,7 +28,7 @@ import std;
 namespace deluge::model {
 
 Error create_drum(Song& song, InstrumentClip& clip, NoteRow& row, bool for_recording,
-                  const std::optional<edits::StepOpening>& step) {
+                  const std::optional<edits::Landing>& step) {
 	auto& kit = static_cast<Kit&>(*clip.output);
 	// "TEM" is a take's until the recorder names it "REC…"
 	std::string name{for_recording ? "TEM" : "U"};

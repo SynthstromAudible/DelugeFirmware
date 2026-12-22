@@ -34,6 +34,7 @@
 #include "model/project_bridge/param_held.h"
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
+#include "project/instrument_slot.h"
 #include "project/topology/ids.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -48,6 +49,7 @@
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
 #include "gui/ui/browser_host.h"
+#include "gui/ui/sample_visit.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_host_ui.h"
@@ -64,7 +66,7 @@
 #include "libdeluge/file_directory.h"   // deluge_file_directory_set_latency_ms
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
 #include "model/action/action_logger.h"
-#include "model/action/rebuilt_drum_loads.h"
+#include "model/action/rebuilt_sample_loads.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -1041,7 +1043,7 @@ void checkKitRowUndoLeases(SoundDrum& drum, const std::string path) { // a copy:
 	const bool rebuilt = kit.drumWithId(std::to_underlying(row)) != nullptr;
 	// The rebuilt drum plays once its sample is read in after the undo, by the reversion's job: checked in the ticks
 	// that follow (checkKitUndoLoad)
-	const bool owed = deluge::model::rebuiltDrumLoads.pending();
+	const bool owed = deluge::model::rebuiltSampleLoads.pending();
 	printf("SC-KIT-UNDO removed=%d leasesBefore=%lld leasesHeld=%lld evicted=%d revertReads=%llu rebuilt=%d owed=%d\n",
 	       error == Error::NONE ? 1 : 0, static_cast<long long>(before), static_cast<long long>(held), evicted ? 1 : 0,
 	       static_cast<unsigned long long>(revertReads), rebuilt ? 1 : 0, owed ? 1 : 0);
@@ -1083,6 +1085,136 @@ bool checkKitUndoLoad() {
 		g_report.fail("KIT-UNDO-LOAD the rebuilt drum's sample was never read in after the undo");
 	}
 	g_kitUndoLoad.reset();
+	return false;
+}
+
+/// A take attached to the synth's oscillator 1, or a kit drum's (SC-TAKE-UNDO), then its eviction legs (SC-TAKE-EVICT):
+/// each sample out of memory before the reversion that binds it again, which reads nothing from the card and loads it
+/// after.
+constexpr const char* kTakeSample = kStereoSample;
+/// A kit drum's take: a file no leg before the kit's holds (the stereo sample the fallback legs bind stays leased).
+constexpr const char* kDrumTakeSample = kSliceSample;
+enum class TakeStage : uint8_t { Idle, RedoLoad, UndoLoad };
+struct TakeEvict {
+	TakeStage stage{TakeStage::Idle};
+	Sound* sound{nullptr};    ///< what the take was attached to
+	SoundDrum* drum{nullptr}; ///< the kit drum it was, whose row's undo leases check follows, or none
+	std::string take_path;
+	std::string old_path;
+	int32_t ticks{0};
+	bool redone{false};
+	uint64_t reads{0};
+};
+TakeEvict g_takeEvict;
+constexpr int32_t kMaxTakeLoadTicks = 2000;
+
+/// @return Whether @p sound's oscillator 1 range 0 holds the sample at @p path, bound.
+bool takeBound(Sound& sound, const std::string& path) {
+	AudioFileHolder* holder = firstHolder(sound, 0);
+	return holder != nullptr && holder->audioFile != nullptr && holder->filePath == path
+	       && holder->audioFile->filePath == path;
+}
+
+/// @return The sample at @p path out of memory, leased by nothing: whether it went.
+bool evict(const std::string& path) {
+	(void)audioFileManager.releaseUnleasedAudioFiles();
+	return leasesOn(path) < 0;
+}
+
+/// The take attached to @p sound (the synth, or the kit drum @p drum) through the recorder's request, then undone,
+/// redone and undone: the undo binds the old sample again and the redo the take, as records the engine follows. Then
+/// the eviction legs, in the ticks after.
+void checkTakeUndo(Sound& sound, deluge::project::SlotAddress slot, SoundDrum* drum = nullptr) {
+	const char* const on = drum != nullptr ? "drum" : "synth";
+	AudioFileHolder* holder = firstHolder(sound, 0);
+	const std::string old_path = holder != nullptr ? holder->filePath : std::string{};
+	std::string take_path{drum != nullptr ? kDrumTakeSample : kTakeSample};
+	Error error = Error::NONE;
+	AudioFile* take = audioFileManager.getAudioFileFromFilename(take_path, true, &error, AudioFileType::SAMPLE);
+	const bool attached =
+	    take != nullptr && deluge::gui::shell_host::host_ports().sound_writes->attach_recording(slot, 0, 0, take_path);
+	const bool took = attached && takeBound(sound, take_path);
+	(void)actionLogger.revert(BEFORE, false, false);
+	holder = firstHolder(sound, 0);
+	const std::string undone_path = holder != nullptr ? holder->filePath : std::string{};
+	const bool back = takeBound(sound, old_path);
+	(void)actionLogger.revert(AFTER, false, false);
+	const bool redo = takeBound(sound, take_path);
+	(void)actionLogger.revert(BEFORE, false, false);
+	printf("SC-TAKE-UNDO on=%s attached=%d path=%s sound=%d redo=%d\n", on, took ? 1 : 0, undone_path.c_str(),
+	       back ? 1 : 0, redo ? 1 : 0);
+	if (!took) {
+		g_report.fail("TAKE-UNDO the take was not attached to the sound's oscillator");
+		return;
+	}
+	if (undone_path != old_path || !back || !redo) {
+		g_report.fail("TAKE-UNDO the attach's undo did not give back the sample the oscillator had, or its redo the "
+		              "take");
+		return;
+	}
+	// The take, undone, is leased by nothing: out of memory before the redo binds it again
+	const bool gone = evict(take_path);
+	const uint64_t before = deluge_sim_card_reads();
+	(void)actionLogger.revert(AFTER, false, false);
+	g_takeEvict = {.stage = TakeStage::RedoLoad,
+	               .sound = &sound,
+	               .drum = drum,
+	               .take_path = take_path,
+	               .old_path = old_path,
+	               .reads = deluge_sim_card_reads() - before};
+	if (!gone) {
+		g_report.fail("TAKE-EVICT the undone take stayed in memory, so the redo's load goes unseen");
+		g_takeEvict.stage = TakeStage::Idle;
+	}
+}
+
+/// The ticks after the take's eviction legs: the redo's take, then the undo's old sample, each read in after it.
+/// @return Whether the check still waits, holding the legs back.
+bool checkTakeEvict() {
+	switch (g_takeEvict.stage) {
+	case TakeStage::Idle:
+		return false;
+	case TakeStage::RedoLoad: {
+		const bool bound = takeBound(*g_takeEvict.sound, g_takeEvict.take_path);
+		if (!bound && ++g_takeEvict.ticks < kMaxTakeLoadTicks) {
+			return true;
+		}
+		g_takeEvict.redone = bound;
+		// The old sample, the redo done, is leased by nothing: out of memory before the undo binds it again
+		const bool gone = evict(g_takeEvict.old_path);
+		const uint64_t before = deluge_sim_card_reads();
+		(void)actionLogger.revert(BEFORE, false, false);
+		g_takeEvict.reads += deluge_sim_card_reads() - before;
+		if (!gone) {
+			g_report.fail("TAKE-EVICT the old sample stayed in memory, so the undo's load goes unseen");
+		}
+		g_takeEvict.stage = TakeStage::UndoLoad;
+		g_takeEvict.ticks = 0;
+		return true;
+	}
+	case TakeStage::UndoLoad: {
+		const bool bound = takeBound(*g_takeEvict.sound, g_takeEvict.old_path);
+		if (!bound && ++g_takeEvict.ticks < kMaxTakeLoadTicks) {
+			return true;
+		}
+		printf("SC-TAKE-EVICT on=%s undone=%d redone=%d revertReads=%llu\n",
+		       g_takeEvict.drum != nullptr ? "drum" : "synth", bound ? 1 : 0, g_takeEvict.redone ? 1 : 0,
+		       static_cast<unsigned long long>(g_takeEvict.reads));
+		if (!bound || !g_takeEvict.redone) {
+			g_report.fail("TAKE-EVICT a sample out of memory was never read in after the undo or redo that binds it");
+		}
+		else if (g_takeEvict.reads != 0) {
+			g_report.fail("TAKE-EVICT the undo or redo read the card: it waits on it rather than loading after");
+		}
+		(void)audioFileManager.releaseUnleasedAudioFiles(); // the take out of memory, as the legs after expect it
+		g_takeEvict.stage = TakeStage::Idle;
+		if (SoundDrum* const drum = std::exchange(g_takeEvict.drum, nullptr); drum != nullptr && bound) {
+			checkKitRowUndoLeases(*drum, g_takeEvict.old_path); // the kit leg's own check, the take's legs done
+			return true;
+		}
+		return false;
+	}
+	}
 	return false;
 }
 
@@ -1503,6 +1635,58 @@ void prepareLeg() {
 	}
 }
 
+/// The kit's drums and its clip's rows before the slice legs' visit opened, and the older step it opens after.
+int32_t g_sliceDrumsBefore = 0;
+int32_t g_sliceRowsBefore = 0;
+uint32_t g_sliceOlderStep = 0;
+
+/// @return How many drums the kit clip's kit holds.
+int32_t kitDrumCount() {
+	int32_t n = 0;
+	for (const Drum* drum : static_cast<Kit*>(g_kitClip->output)->drums()) {
+		n += drum != nullptr ? 1 : 0;
+	}
+	return n;
+}
+
+/// An older step, and the sample browser's visit the slicer opens over (SLICE): what the slicer lands is the visit's.
+void openSliceVisit() {
+	g_sliceDrumsBefore = kitDrumCount();
+	g_sliceRowsBefore = static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(g_kitClip)->noteRows));
+	Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+	g_sliceOlderStep = older != nullptr ? older->serial : 0;
+	actionLogger.closeAction(ActionType::MISC);
+	(void)deluge::gui::ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
+}
+
+/// The landed region slice is the browser's one step after the older one, which stays; one undo gives the kit its
+/// drums and rows as they were.
+void checkSliceStep() {
+	(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::Chosen);
+	const auto [steps, olderKept] = stepsSince(g_sliceOlderStep);
+	(void)actionLogger.revert(BEFORE, false, false);
+	const bool undone =
+	    kitDrumCount() == g_sliceDrumsBefore
+	    && static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(g_kitClip)->noteRows)) == g_sliceRowsBefore;
+	const bool older =
+	    actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->serial == g_sliceOlderStep;
+	printf("SC-SLICE steps=%d undone=%d older=%d olderKept=%d\n", steps, undone ? 1 : 0, older ? 1 : 0,
+	       olderKept ? 1 : 0);
+	if (g_sliceOlderStep == 0 || steps != 1 || !olderKept || !undone || !older) {
+		g_report.fail("SLICE the landed slice was not one step after the older one, whose undo gives the kit back");
+	}
+}
+
+/// The slicer backed out of: the browser's visit, left, leaves no step.
+void checkSliceBack() {
+	(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::Left);
+	const auto [steps, olderKept] = stepsSince(g_sliceOlderStep);
+	printf("SC-SLICE-BACK zone=%d steps=%d olderKept=%d\n", g_shellBackKept ? 1 : 0, steps, olderKept ? 1 : 0);
+	if (g_sliceOlderStep == 0 || steps != 0 || !olderKept) {
+		g_report.fail("SLICE-BACK backing out of the slicer left a step, or lost the older one");
+	}
+}
+
 bool openLeg() {
 	switch (g_leg) {
 	case Leg::Synth: {
@@ -1560,6 +1744,9 @@ bool openLeg() {
 			return setupFailed(legName(g_leg), "the kit clip has no sound drum");
 		}
 		frontClip(legName(g_leg), g_kitClip, &instrumentClipRootView(), drum);
+		if (g_leg == Leg::ShellSlice || g_leg == Leg::ShellSliceBack) {
+			openSliceVisit();
+		}
 		return true;
 	}
 	case Leg::RandomizeOne:
@@ -2453,6 +2640,9 @@ void checkLeg() {
 		if (g_olderStep == 0 || steps != 1 || !olderKept) {
 			g_report.fail("SYNTH-STEP the Select was not one undo step after the older ones, which stay");
 		}
+		if (bound) {
+			checkTakeUndo(*g_synth, {deluge::project::SlotAddress::Kind::OUTPUT, *g_synth->id()});
+		}
 		break;
 	}
 	case Leg::Gate: {
@@ -2670,7 +2860,8 @@ void checkLeg() {
 			g_report.fail("KIT the claim bound no file");
 		}
 		else {
-			checkKitRowUndoLeases(*drum, holder->filePath);
+			// The take's legs on the drum first; its kit-row undo leases check follows them
+			checkTakeUndo(*drum, {deluge::project::SlotAddress::Kind::DRUM, *drum->id()}, drum);
 		}
 		break;
 	}
@@ -2709,6 +2900,7 @@ void checkLeg() {
 			g_report.fail("SHELL-SLICE a next-song held back for the slice did not wait for it to land, then go");
 		}
 		playbackHandler.nextSongPending_ = false;
+		checkSliceStep();
 		break;
 	case Leg::ShellSliceManual:
 		checkManualSlice("SHELL-SLICE-MANUAL");
@@ -2727,6 +2919,7 @@ void checkLeg() {
 		if (!g_shellBackNoContextRefused) {
 			g_report.fail("SHELL-SLICE-BACK a slice commit with no menu context was not refused");
 		}
+		checkSliceBack();
 		break;
 	case Leg::ShellSliceFail: {
 		deluge_audio_load_set_latency_ms(0);
@@ -3250,7 +3443,7 @@ WaitState pollBoot() {
 }
 
 void runTick() {
-	if (checkKitUndoLoad()) {
+	if (checkKitUndoLoad() || checkTakeEvict()) {
 		return;
 	}
 	if (g_leg == Leg::Synth && g_step == Step::Prepare) {

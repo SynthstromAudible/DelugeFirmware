@@ -37,9 +37,39 @@ namespace {
 template <class T>
 concept has_parts = requires(const T& record) { record.parts(); };
 
+/// How many lenient put-back scopes are open, and how many records or parts changed since have stood under one.
+uint32_t lenient_depth = 0;
+uint32_t lenient_kept = 0;
+
+/// @return What a lenient put-back leaves a record holding @p live as, the step's versions @p before and @p after:
+///         the strict outcome where there is one, else @p live with each part the step changed and nothing changed
+///         since taken back (a record of no parts, or one made or erased by the step, stays as it is).
+template <class T>
+[[nodiscard]] project::Shared<T> lenient_outcome(const project::Shared<T>& before, const project::Shared<T>& after,
+                                                 const project::Shared<T>& live);
+
 /// @return What a record holding @p live goes back to by @p before and @p after: @p before where it holds @p after
 ///         (or already holds @p before), by value, else @p live with the parts the step changed taken back; none for a
 ///         clash.
+template <class T>
+[[nodiscard]] std::optional<project::Shared<T>>
+outcome(const project::Shared<T>& before, const project::Shared<T>& after, const project::Shared<T>& live);
+
+template <class T>
+[[nodiscard]] project::Shared<T> lenient_outcome(const project::Shared<T>& before, const project::Shared<T>& after,
+                                                 const project::Shared<T>& live) {
+	if (std::optional<project::Shared<T>> strict = outcome(before, after, live)) {
+		return std::move(*strict);
+	}
+	++lenient_kept;
+	if constexpr (has_parts<T>) {
+		if (before && after && live) {
+			return project::Shared<T>::make(project::put_back3(*before, *after, *live));
+		}
+	}
+	return live;
+}
+
 template <class T>
 [[nodiscard]] std::optional<project::Shared<T>>
 outcome(const project::Shared<T>& before, const project::Shared<T>& after, const project::Shared<T>& live) {
@@ -72,7 +102,13 @@ template <class S>
 	out.reserve(pairs.size());
 	for (const auto& pair : pairs) {
 		project::Shared<typename S::Record> now = S::live(ctx.model, pair.key);
-		std::optional<project::Shared<typename S::Record>> back = outcome(pair.before, pair.after, now);
+		std::optional<project::Shared<typename S::Record>> back =
+		    lenient_depth > 0 ? std::optional{lenient_outcome(pair.before, pair.after, now)}
+			                  : outcome(pair.before, pair.after, now);
+		if (back && lenient_depth > 0 && !Follow<S>::admits(ctx, pair.key, *back)) {
+			++lenient_kept;
+			back = now; // a put-back the record cannot take: it stands
+		}
 		if (!back || !Follow<S>::admits(ctx, pair.key, *back)) {
 			return false;
 		}
@@ -384,6 +420,9 @@ void RecordPairs::keep_values(const project::OwnerKey& set, const project::DocBa
 }
 
 Error RecordPairs::refusal(Context& ctx) const {
+	if (lenient_depth > 0) {
+		return Error::NONE; // a lenient put-back refuses nothing
+	}
 	RecordStates own;
 	RecordStates& states = ctx.record_states != nullptr ? *ctx.record_states : own;
 	bool ok = true;
@@ -436,6 +475,45 @@ void RecordPairs::fold(project::CapturedVersions newer, ::Song& song) {
 	count();
 	hold_rows(song);
 	hold_outputs(song);
+}
+
+void RecordPairs::rebase(const Context& ctx) {
+	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
+		for (auto& pair : pairs_.of<S>()) {
+			project::Shared<typename S::Record> now = S::live(ctx.model, pair.key);
+			if (now == pair.after) {
+				continue;
+			}
+			if constexpr (has_parts<typename S::Record>) {
+				if (pair.before && pair.after && now) {
+					pair.before =
+					    project::Shared<typename S::Record>::make(project::put_back3(*pair.before, *pair.after, *now));
+				}
+			}
+			pair.after = std::move(now);
+		}
+	});
+	count();
+}
+
+LenientPutBack::LenientPutBack() noexcept : kept_at_open_{lenient_kept} {
+	++lenient_depth;
+}
+
+LenientPutBack::~LenientPutBack() {
+	--lenient_depth;
+}
+
+bool LenientPutBack::kept() const noexcept {
+	return lenient_kept != kept_at_open_;
+}
+
+bool LenientPutBack::active() noexcept {
+	return lenient_depth > 0;
+}
+
+void LenientPutBack::note_stood() noexcept {
+	++lenient_kept;
 }
 
 } // namespace deluge::edits

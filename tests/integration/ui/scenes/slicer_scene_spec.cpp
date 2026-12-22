@@ -31,6 +31,7 @@
 
 #include "board_layout.hpp"
 #include "fake_slice_ops.h"
+#include "fakes.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
@@ -375,6 +376,24 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		expect(slicer_scene().num_manual_slices()).to_equal(1);
 		expect(slicer_scene().current_slice()).to_equal(0);
 		expect(slicer_scene().mode()).to_equal(Mode::Region);
+	});
+
+	it("keeps the history as it opens and as it resets on a scene above closing", _ {
+		Rig r;
+		FakeOps ops;
+		slicer_scene().set_ops(&ops);
+		bind::test::RecordingDeviceActions device;
+		bind::Ports ports = deluge::gui::shell_host::host_ports();
+		ports.device_actions = &device;
+		slicer_scene().set_ports(&ports);
+		r.open();
+		r.tick(0);
+		const SceneId menu{deluge::ui::scenes::context_menu::kContextMenuSceneKind,
+		                   static_cast<uint16_t>(deluge::ui::scenes::context_menu::DescriptorId::ResetFlash)};
+		expect(r.shell.stack().push(menu)).to_be_true();
+		r.shell.stack().pop();
+		slicer_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		expect(device.calls).to_equal(std::vector<bind::test::RecordingDeviceActions::Kind>{});
 	});
 
 	it("swallows a REGION main pad, which main hands to the sample browser beneath", _ {

@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "model/action/action_logger.h"
+#include "model/action/rebuilt_sample_loads.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/audition_holds.h"
@@ -152,9 +153,14 @@ void SoundDrum::projectRecord() {
 		deluge::bridge::applyArpRecord(arpSettings, *record->arp, false);
 	}
 	if (followSlot() && kit != nullptr) {
-		// The ranges built again load their samples, found as the kit's are (in its folder first)
-		deluge::storage::BlockingSampleLoad load{true, nullptr};
+		// The ranges built again load their samples, found as the kit's are (in its folder first). An undo's or redo's
+		// bind what is in memory and read the rest in after it: the reversion never waits on the card
+		const bool reverting = actionLogger.reverting();
+		deluge::storage::BlockingSampleLoad load{!reverting, nullptr};
 		(void)kit->walkSampleDemands(load);
+		if (reverting) {
+			deluge::model::rebuiltSampleLoads.note(*kit);
+		}
 	}
 }
 

@@ -420,6 +420,19 @@ DELUGE_STUB_FN(stub_paramManagerForTimelineCtor, "_ZN23ParamManagerForTimelineC1
 DELUGE_STUB_RET(stub_kitDrumAt, "_ZNK3Kit7drum_atEi", Drum*, static_cast<Drum*>(g_drum.get()))
 DELUGE_STUB_FN(stub_kitResetDrumTempValues, "_ZN3Kit19resetDrumTempValuesEv")
 DELUGE_STUB_FN(stub_kitAddDrum, "_ZN3Kit7addDrumEP4DrumP4Song")
+// A slice's further drums and their rows are the sample browser's step: no visit is open here, the kit's record (a
+// zeroed Kit) holds no id to adopt them under, and no row is added; the Edits are linked, never applied.
+DELUGE_STUB_RET(stub_previewScopeOpenStep, "_ZN6deluge5edits12PreviewScope9open_stepEv",
+                std::optional<deluge::edits::StepOpening>, std::nullopt)
+DELUGE_STUB_DATA(stub_adoptKitRowDrumVtable, "_ZTVN6deluge5edits15AdoptKitRowDrumE", 64)
+DELUGE_STUB_FN(stub_addNoteRowCtor,
+               "_ZN6deluge5edits10AddNoteRowC1ENS_7project6ClipIdEiSt8optionalINS2_8KitRowIdEES4_INS2_9NoteRowIdEES4_"
+               "IsE")
+DELUGE_STUB_FN(stub_addNoteRowDtor, "_ZN6deluge5edits10AddNoteRowD1Ev")
+DELUGE_STUB_RET(stub_applyOpening,
+                "_ZN6deluge5edits5applyERNS0_7ContextERNS0_14ReversibleEditENS0_11StepOpeningEPP6Action", Error,
+                Error::NONE)
+DELUGE_STUB_FN(stub_dropHeldParams, "_ZN6deluge6bridge16drop_held_paramsENS0_11ParamHolderE")
 DELUGE_STUB_FN(stub_drumCtor, "_ZN4DrumC2EN6deluge7project8DrumTypeE")
 DELUGE_STUB_FN(stub_holdParams, "_ZN6deluge6bridge11hold_paramsENS0_11ParamHolderEPK4ClipP23ParamManagerForTimelineb")
 DELUGE_STUB_FN(stub_parkParams,
