@@ -18,11 +18,13 @@ constexpr q31_t kGlueGainScale{1 << 30};
 void GlueCompressor::setup() {
 	a_ = (-1000.f / kMasterBusSampleRate) / kGlueAttackMs;
 	r_ = (-1000.f / kMasterBusSampleRate) / kGlueReleaseMs;
+	detectorSamples_ = kGlueDetectorMs * kMasterBusSampleRate / 1000.f;
 	configured_ = true;
 }
 
 void GlueCompressor::reset() {
 	gr_ = 0;
+	meanSquare_ = 0;
 	// Start at the makeup gain rather than at silence, so the first window after a reset or a
 	// toggle-on already sounds right.
 	currentG2_ = (q31_t)lrintf(powf(10.f, kGlueMakeupDb * 0.05f) * float(kGlueGainScale));
@@ -36,15 +38,20 @@ void GlueCompressor::render(std::span<StereoSample> buffer) {
 		setup();
 	}
 
-	// Detector: the RMS over the window of the stereo-linked peak magnitude. The signal here tops
-	// out at 2^26 (the master compressor tanh asymptote) and a window is at most 128 samples, so
-	// the sum stays well inside int64.
+	// Detector: the mean square of the stereo-linked peak magnitude. The signal here tops out at
+	// 2^26 (the master compressor tanh asymptote) and a window is at most 128 samples, so the sum
+	// stays well inside int64.
 	int64_t sum = 0;
 	for (const StereoSample& sample : buffer) {
 		q31_t m = std::max(std::abs(sample.l), std::abs(sample.r));
 		sum += (int64_t)m * m;
 	}
-	float rms = std::sqrt(float(sum) / float(buffer.size()));
+	// A window is shorter than half a cycle of bass, so its own mean square follows the wave, not
+	// the level. One pole across the windows steadies it, weighted by the window's length so that
+	// the time constant doesn't depend on how the render happened to be cut up.
+	const float numSamples = float(buffer.size());
+	meanSquare_ += (float(sum) / numSamples - meanSquare_) * numSamples / (numSamples + detectorSamples_);
+	float rms = std::sqrt(meanSquare_);
 	float levelDb = 20.f * std::log10(std::max(rms / float(kMasterBusFullScale), 1e-7f));
 
 	// Soft-knee gain computer: nothing below the knee, a fraction of the overshoot above it.

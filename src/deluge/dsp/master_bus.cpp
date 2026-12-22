@@ -9,30 +9,34 @@ namespace {
 GlueCompressor glueCompressor;
 BrickwallLimiter brickwallLimiter;
 
-// A stateless mid/side width: adding 2^-kMasterBusWidthSideShift of the side difference to each
-// channel leaves the mid untouched and scales the side by 1 + 2^(1-kMasterBusWidthSideShift). The
-// render domain tops out well below full scale, so the difference and widened channels stay inside
-// q31.
-void renderStereoWidth(std::span<StereoSample> buffer) {
-	for (StereoSample& sample : buffer) {
-		const q31_t side = sample.l - sample.r;
-		const q31_t widenedSide = side >> kMasterBusWidthSideShift;
-		sample.l += widenedSide;
-		sample.r -= widenedSide;
-	}
-}
+// Whether each stage ran on the last window. Both start out false, so the first window after boot resets too.
+bool glueRunning = false;
+bool limiterRunning = false;
 
 } // namespace
 
-void renderMasterBus(std::span<StereoSample> buffer) {
-	renderStereoWidth(buffer);
+void renderMasterGlue(std::span<StereoSample> buffer, bool enabled) {
+	if (!enabled) {
+		glueRunning = false;
+		return;
+	}
+	if (!glueRunning) {
+		glueCompressor.reset();
+		glueRunning = true;
+	}
 	glueCompressor.render(buffer);
-	brickwallLimiter.render(buffer);
 }
 
-void resetMasterBus() {
-	glueCompressor.reset();
-	brickwallLimiter.reset();
+void renderMasterLimiter(std::span<StereoSample> buffer, bool enabled) {
+	if (!enabled) {
+		limiterRunning = false;
+		return;
+	}
+	if (!limiterRunning) {
+		brickwallLimiter.reset();
+		limiterRunning = true;
+	}
+	brickwallLimiter.render(buffer);
 }
 
 } // namespace deluge::dsp

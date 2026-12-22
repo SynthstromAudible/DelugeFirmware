@@ -218,9 +218,13 @@ void RuntimeFeatureSettings::init() {
 	                  STRING_FOR_COMMUNITY_FEATURE_PHYSICAL_ENGINE, "enablePhysicalEngine",
 	                  RuntimeFeatureStateToggle::Off);
 
-	// Glue/limiter: master bus glue compressor + brickwall limiter
-	SetupOnOffSetting(settings[RuntimeFeatureSettingType::GlueLimiter], STRING_FOR_COMMUNITY_FEATURE_GLUE_LIMITER,
-	                  "glueLimiter", RuntimeFeatureStateToggle::On);
+	// Master glue: fixed-setting glue compressor after the song's compressor
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::MasterGlue], STRING_FOR_COMMUNITY_FEATURE_MASTER_GLUE,
+	                  "masterGlue", RuntimeFeatureStateToggle::Off);
+
+	// Master limiter: brickwall limiter at the end of the render
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::MasterLimiter], STRING_FOR_COMMUNITY_FEATURE_MASTER_LIMITER,
+	                  "masterLimiter", RuntimeFeatureStateToggle::Off);
 
 	// Shortcut Overlay
 	auto& overlay = settings[RuntimeFeatureSettingType::ShortcutOverlay];

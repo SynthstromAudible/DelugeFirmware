@@ -19,6 +19,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "dsp/stereo_sample.h"
+#include "dsp/stereo_width.h"
 #include "gui/l10n/l10n.h"
 #include "gui/views/view.h"
 #include "model/action/action.h"
@@ -174,6 +175,9 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 		// Self-overdubs compensate for sample playback's 1/8 scaling. Standalone sampling retains its existing gain.
 		recorder->feedAudio(global_effectable_audio, true, recorder->recordingOwnClip ? 3 : 2);
 	}
+
+	// Width goes ahead of the pan, which places the widened or narrowed image
+	deluge::dsp::renderStereoWidth(global_effectable_audio, stereoWidth);
 
 	processReverbSendAndVolume(global_effectable_audio, reverbBuffer, volumePostFX, postReverbVolume, reverbSendAmount,
 	                           pan, true);

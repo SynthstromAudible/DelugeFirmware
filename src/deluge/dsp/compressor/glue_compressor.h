@@ -25,11 +25,13 @@ private:
 	/// One-pole approach of the gain reduction toward a target, in the RMSFeedbackCompressor idiom.
 	[[nodiscard]] float runEnvelope(float current, float desired, float numSamples) const;
 
-	float a_ = 0;             ///< Per-sample attack coefficient, from kGlueAttackMs
-	float r_ = 0;             ///< Per-sample release coefficient, from kGlueReleaseMs
-	float gr_ = 0;            ///< Enveloped gain reduction, dB
-	q31_t currentG2_ = 0;     ///< Gain applied to the previous sample, as gain * 2^30
-	bool configured_ = false; ///< Whether setup() has run
+	float a_ = 0;               ///< Per-sample attack coefficient, from kGlueAttackMs
+	float r_ = 0;               ///< Per-sample release coefficient, from kGlueReleaseMs
+	float detectorSamples_ = 0; ///< Detector time constant in samples, from kGlueDetectorMs
+	float meanSquare_ = 0;      ///< Detector mean square, smoothed across the render windows
+	float gr_ = 0;              ///< Enveloped gain reduction, dB
+	q31_t currentG2_ = 0;       ///< Gain applied to the previous sample, as gain * 2^30
+	bool configured_ = false;   ///< Whether setup() has run
 };
 
 } // namespace deluge::dsp

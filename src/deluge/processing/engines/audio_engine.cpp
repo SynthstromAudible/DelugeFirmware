@@ -25,6 +25,7 @@
 #include "drivers/usb/usb_audio.h"
 #include "dsp/master_bus.h"
 #include "dsp/reverb/reverb.hpp"
+#include "dsp/stereo_width.h"
 #include "dsp/timestretch/time_stretcher.h"
 #include "extern.h"
 #include "gui/context_menu/sample_browser/kit.h"
@@ -403,7 +404,6 @@ void songSwapAboutToHappen() {
 	currentSong->deleteSoundsWhichWontSound();
 	logAction("a2");
 	playbackHandler.stopAnyRecording();
-	dsp::resetMasterBus();
 }
 
 enum CullType { HARD, FORCE, SOFT_ALWAYS, SOFT };
@@ -1025,6 +1025,7 @@ float marginAfterAnotherVoiceStart() {
 void scheduleMidiGateOutISR(size_t numSamples);
 void setMonitoringMode();
 void renderSongFX(size_t numSamples);
+void renderMasterLimiter(std::span<StereoSample> buffer);
 void renderSamplePreview(size_t numSamples);
 void renderReverb(size_t numSamples);
 void tickSongFinalizeWindows(size_t& numSamples);
@@ -1196,6 +1197,8 @@ void renderAudio(size_t numSamples) {
 
 	approxRMSLevel = envelopeFollower.calcApproxRMS(renderingBuffer);
 
+	renderMasterLimiter(renderingBuffer);
+
 	setMonitoringMode();
 
 	renderingBufferOutputPos = renderingMemory.begin();
@@ -1226,6 +1229,7 @@ void renderAudioForStemExport(size_t numSamples) {
 	if (stemExport.includeSongFX) {
 		renderReverb(numSamples);
 		renderSongFX(numSamples);
+		renderMasterLimiter(renderingBuffer);
 	}
 
 	// If we're recording final output for offline stem export with song FX
@@ -1531,6 +1535,9 @@ void renderSongFX(size_t numSamples) { // LPF and stutter for song (must happen 
 				masterVolumeAdjustmentR = multiply_32x32_rshift32(masterVolumeAdjustmentR, amplitudeR) << 2;
 			}
 		}
+		// The song's stereo width, ahead of its pan, volume and compressor
+		dsp::renderStereoWidth(renderingBuffer, currentSong->globalEffectable.stereoWidth);
+
 		logAction("mastercomp start");
 
 		int32_t songVolume =
@@ -1545,13 +1552,16 @@ void renderSongFX(size_t numSamples) { // LPF and stutter for song (must happen 
 		masterVolumeAdjustmentL = ONE_Q31;
 		masterVolumeAdjustmentR = ONE_Q31;
 		logAction("mastercomp end");
-
-		// Glue compressor and brickwall limiter at the end of the chain, after the master
-		// compressor (community feature, toggled in Community Features settings).
-		if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::GlueLimiter)) {
-			dsp::renderMasterBus(renderingBuffer);
-		}
 	}
+
+	// The glue compressor follows the song's own compressor (community feature, off by default)
+	dsp::renderMasterGlue(renderingBuffer, runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::MasterGlue));
+}
+
+/// The brickwall limiter (community feature, off by default). It comes after everything the render mixes in, and after
+/// the level meter's reading: the meter and its clipping pad show what the mix is doing, not what the limiter caught.
+void renderMasterLimiter(std::span<StereoSample> buffer) {
+	dsp::renderMasterLimiter(buffer, runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::MasterLimiter));
 }
 void setMonitoringMode() { // Monitoring setup
 	doMonitoring = false;

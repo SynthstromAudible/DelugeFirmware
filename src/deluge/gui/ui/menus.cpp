@@ -224,6 +224,7 @@
 #include "gui/menu_item/source/patched_param/modulator_feedback.h"
 #include "gui/menu_item/source/patched_param/modulator_level.h"
 #include "gui/menu_item/stem_export/start.h"
+#include "gui/menu_item/stereo_width.h"
 #include "gui/menu_item/stutter/direction.h"
 #include "gui/menu_item/stutter/quantized.h"
 #include "gui/menu_item/stutter/rate.h"
@@ -844,11 +845,15 @@ UnpatchedParam globalPitchMenu{STRING_FOR_PITCH, params::UNPATCHED_PITCH_ADJUST}
 // Pan
 unpatched_param::Pan globalPanMenu{STRING_FOR_PAN, params::UNPATCHED_PAN};
 
+// Stereo width, of whichever sound, kit, audio clip or song is being edited
+StereoWidth stereoWidthMenu{STRING_FOR_WIDTH, STRING_FOR_STEREO_WIDTH};
+
 HorizontalMenu songMasterMenu{
     STRING_FOR_MASTER,
     {
         &globalLevelMenu,
         &globalPanMenu,
+        &stereoWidthMenu,
     },
 };
 
@@ -857,6 +862,7 @@ HorizontalMenu kitClipMasterMenu{
     {
         &globalLevelMenu,
         &globalPanMenu,
+        &stereoWidthMenu,
         &globalPitchMenu,
     },
 };
@@ -1048,7 +1054,7 @@ audio_clip::Transpose audioClipTransposeMenu{STRING_FOR_TRANSPOSE};
 
 HorizontalMenu audioClipMasterMenu{
     STRING_FOR_MASTER,
-    {&globalLevelMenu, &globalPanMenu},
+    {&globalLevelMenu, &globalPanMenu, &stereoWidthMenu},
 };
 
 HorizontalMenu audioClipDistortionMenu{
@@ -1656,7 +1662,7 @@ PatchCables patchCablesMenu{STRING_FOR_MOD_MATRIX};
 
 HorizontalMenu soundMasterMenu{
     STRING_FOR_MASTER,
-    {&synthModeMenu, &soundTemplateMenu, &volumeMenu, &panMenu, &masterTransposeMenu, &vibratoMenu},
+    {&synthModeMenu, &soundTemplateMenu, &volumeMenu, &panMenu, &stereoWidthMenu, &masterTransposeMenu, &vibratoMenu},
 };
 
 HorizontalMenuGroup sourceMenuGroup{{&source0Menu, &source1Menu, &modulator0Menu, &modulator1Menu, &oscMixerMenu}};
