@@ -74,7 +74,8 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 			doRender = true;
 		}
 		if (doRender) {
-			// A clip view draws the transposed rows; the other scenes ignore the facts.
+			// Whatever scene is up redraws its grid: a clip view draws the transposed rows, the other scenes draw the
+			// same pads again. Which view is up is the UI's to know, so the facts go to every scene.
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		}

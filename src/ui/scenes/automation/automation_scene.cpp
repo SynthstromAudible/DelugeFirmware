@@ -526,7 +526,7 @@ void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	}
 	if (!keeps_held_screen(dirty)) {
 		held_screen_.reset();
-		rings_by_input_ = false;
+		indicators_by_input_ = false;
 		press_screen_.reset();
 	}
 }
@@ -638,15 +638,15 @@ Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 	if (services::transition_refuses(ports_, event)) {
 		return handled();
 	}
-	// The scene's own input may move a held press's screen: the next draw reads it again, the rings as the input's
-	// gesture left them. MIDI reaches the scene only for learning, never as the view's input (`main`'s learned CC
-	// writes its param from outside the view), so a held screen stays through it.
+	// The scene's own input may move a held press's screen: the next draw reads it again, the knob indicators as the
+	// input's gesture left them. MIDI reaches the scene only for learning, never as the view's input (`main`'s learned
+	// CC writes its param from outside the view), so a held screen stays through it.
 	using Kind = UiEvent::Kind;
 	const bool midi = event.kind == Kind::MidiNoteOn || event.kind == Kind::MidiCc
 	                  || event.kind == Kind::MidiProgramChange || event.kind == Kind::MidiPitchBend;
 	if (!midi) {
 		held_screen_.reset();
-		rings_by_input_ = true;
+		indicators_by_input_ = true;
 		// A pad let go leaves a value its press drew straight up, as `main`'s release draws nothing.
 		if (event.kind != Kind::Pad || event.on) {
 			press_screen_.reset();

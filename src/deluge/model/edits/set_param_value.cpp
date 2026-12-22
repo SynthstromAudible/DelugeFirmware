@@ -154,8 +154,8 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 	// setValueForRegion, which manages its own Action). The recording-armed branch never yields an
 	// unautomated-value-change Action — it either early-exits (shift-delete / clip-too-short) or falls through with
 	// nodes now non-empty — so excluding every (isPlaying && recordingArmed) case matches it exactly.
-	// setValuePossiblyForRegion sends (length != 0 && timelineCounterIsSet) to setValueForRegion; everything else is
-	// the scalar path that reaches the interior unautomated-change log.
+	// automation::set_value_possibly_for_region sends (length != 0 && timelineCounterIsSet) to setValueForRegion;
+	// everything else is the scalar path that reaches the interior unautomated-change log.
 	const bool scalarPath = length_ == 0 || lane.timeline == nullptr;
 
 	// Hoisted out of the pre-log so the model-first decision below can reuse them. recordingActive is the exact

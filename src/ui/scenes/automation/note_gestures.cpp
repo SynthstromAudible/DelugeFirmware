@@ -263,8 +263,8 @@ Result AutomationScene::enter_note_editor() {
 	}
 	end_fold_presses();
 	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
-	// Out of the param editor before the selection's knob refresh, as `main` clears its param first: the rings go to
-	// the knobs' own params, not the lane's.
+	// Out of the param editor before the selection's knob refresh, as `main` clears its param first: the knob
+	// indicators go to the knobs' own params, not the lane's.
 	pad_selection_mode_ = false;
 	editor_ = NoteEditor{};
 	row_blink_.stop();

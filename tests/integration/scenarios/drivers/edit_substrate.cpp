@@ -484,7 +484,8 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 	ModelStackWithAutoParam* ms = clipStack(buf, ctx.song, kParam);
 
 	// (a) SCALAR edit (length 0): the clip's lane is not in the project tree yet, so the write takes the engine's own
-	//     setter (setValuePossiblyForRegion -> setCurrentValueInResponseToUserInput); doc() then relocates it.
+	//     setter (automation::set_value_possibly_for_region -> setCurrentValueInResponseToUserInput); doc() then
+	//     relocates it.
 	{
 		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms),
 		                                  0x40000000,
@@ -501,11 +502,11 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 	check(base_value(0, *ms->doc()) == 0x40000000, "characterize/scalar: model current_value synced");
 	check(ms->doc()->nodes().empty(), "characterize/scalar: unautomated -> no nodes created");
 
-	// (b) REGION edit (nonzero length + timeline counter): setValuePossiblyForRegion -> setValueForRegion, whose
-	//     node/base mutation is a proven-equivalent DOM kernel deluge::project::setValueForRegion (see the
-	//     exhaustive engine==DOM matrix in param_projection.cpp). The region dispatch needs
-	//     timelineCounterIsSet(); getLoopLength() is the clip's. The lane is in the tree now, so the write is
-	//     model-first, and must land the same nodes.
+	// (b) REGION edit (nonzero length + timeline counter): automation::set_value_possibly_for_region ->
+	//     setValueForRegion, whose node/base mutation is a proven-equivalent DOM kernel
+	//     deluge::project::setValueForRegion (see the exhaustive engine==DOM matrix in param_projection.cpp). The
+	//     region dispatch needs timelineCounterIsSet(); getLoopLength() is the clip's. The lane is in the tree now, so
+	//     the write is model-first, and must land the same nodes.
 
 	{
 		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms),

@@ -2335,7 +2335,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 	});
 
 	// `main`'s `modEncoderAction` on the arrangement context's param editor, no pad held, reaches
-	// `automationModEncoderActionForUnselectedPad` → `AutoParam::setValuePossiblyForRegion` (no mod region there) →
+	// `automationModEncoderActionForUnselectedPad` → `automation::set_value_possibly_for_region` (no mod region there) →
 	// `setCurrentValueInResponseToUserInput`, which logs the change (`recordUnautomatedParamChange`) only when the value
 	// moves: a turn past the knob's end files no step, any other turn an undo step that undo takes back.
 	it("files a gold knob's turn in the arrangement context's param editor as an undo step, and a turn past the knob's "

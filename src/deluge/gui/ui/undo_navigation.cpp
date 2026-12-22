@@ -443,8 +443,8 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 			getCurrentUI()->focusRegained();
 			// if changing clips, the section / clip name may need to be refreshed on the display
 			renderUIsForOled();
-			renderingNeededRegardlessOfUI(); // Didn't have this til March 2020, and stuff didn't update. Guess this is
-			                                 // just needed? Can't remember specifics just now
+			// The view stays but its clip changed under it: the pads redraw for the clip now current
+			renderingNeededRegardlessOfUI();
 		}
 		break;
 	case Animation::CLIP_MINDER_TO_ARRANGEMENT:

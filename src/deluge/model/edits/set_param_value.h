@@ -76,7 +76,7 @@ private:
 	int32_t newValue_;
 	int32_t pos_;
 	int32_t length_;
-	/// Engine-only node-pruning hint (not domain intent): forwarded to setValuePossiblyForRegion.
+	/// Engine-only node-pruning hint (not domain intent): forwarded to automation::set_value_possibly_for_region.
 	bool mayDeleteNodesInLinearRun_;
 	Resolve resolve_;
 	Write write_;

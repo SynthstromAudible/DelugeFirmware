@@ -194,7 +194,8 @@ public:
 		interpolation_flash_ms_.reset();
 		pad_selection_flash_ms_.reset();
 	}
-	/// @brief Both rings on the param editor's lane at the knobs' position, as `main`'s `displayAutomation` sets them
+	/// @brief Both knob indicators on the param editor's lane at the knobs' position, as `main`'s `displayAutomation`
+	/// sets them
 	///        from its automation timer, its screen's draw and its explicit calls: not while pad selection is on or a
 	///        pad is held, unless @p pad_selected.
 	void show_lane_knobs(bool pad_selected);
@@ -246,7 +247,7 @@ public:
 	/// @brief Does a held press's screen outlast @p dirty? It does when every fact in it is a write's, a redraw's or a
 	///        service's: the screen is not drawn afresh for those.
 	/// @param dirty The facts a tick took.
-	/// @return True when the held screen, its press and its rings stay as they are.
+	/// @return True when the held screen, its press and its knob indicators stay as they are.
 	[[nodiscard]] static bool keeps_held_screen(const base::notify::DirtySet& dirty);
 	/// @brief RECORD's hold and the record-arming view end with the view: the root that comes next times its own.
 	void on_exit() override;
@@ -398,8 +399,9 @@ private:
 	///        selection then keeping its first column; a column past the end goes back to column 0; and, no pad held,
 	///        the selection shown again (`show_selection`).
 	void keep_selection_after_turn(bool moved_steps);
-	/// @brief Pad selection's selection shown on the rings and pointed at by the knobs: a range's ends each on its own
-	///        ring, a column's value from its middle.
+	/// @brief Pad selection's selection shown on the knob indicators and pointed at by the knobs: a range's ends each
+	/// on its own
+	///        knob indicator, a column's value from its middle.
 	void show_selection();
 	/// @brief A horizontal turn on an editor's timeline: the zoom with the horizontal encoder held, else the scroll
 	///        with nothing held, its position shown.
@@ -408,15 +410,18 @@ private:
 	/// @return Whether the line was handed to the edits: false where the lane has no length or the range ends past it.
 	bool fill_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
 	                bool from_lane);
-	/// @brief The rings on the range's two ends, and the knobs on its end at column @p x (its first end's first node,
+	/// @brief The knob indicators on the range's two ends, and the knobs on its end at column @p x (its first end's
+	/// first node,
 	///        else its second's last) while the song is stopped or pad selection is on, as the range's screen shows
 	///        and points them.
 	void point_knobs_at_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
 	                          uint8_t x);
-	/// @brief The knobs pointed at @p pos of @p address's lane and both rings on its value there, as a column pad
+	/// @brief The knobs pointed at @p pos of @p address's lane and both knob indicators on its value there, as a column
+	/// pad
 	///        selection selects shows it.
 	void point_knobs_at(const project::ParamAddress& address, int32_t pos);
-	/// @brief Both rings on @p knob, @p address's lane's value; with @p unless_played, not while the song plays the
+	/// @brief Both knob indicators on @p knob, @p address's lane's value; with @p unless_played, not while the song
+	/// plays the
 	///        lane's automation.
 	void show_knobs(const project::ParamAddress& address, int32_t knob, bool unless_played);
 	/// @brief The tick a range's second end edits: its column's last node, cut at the effective length.
@@ -427,7 +432,8 @@ private:
 	[[nodiscard]] int32_t column_width(uint8_t x, int32_t length) const;
 	/// @brief The value the screen shows: a range's two ends, else the lane's at the knobs' region.
 	[[nodiscard]] bind::ValueText shown_value(const project::ParamAddress& address) const;
-	/// @brief The knob position the screen and the rings show for @p address with no range shown: with no position
+	/// @brief The knob position the screen and the knob indicators show for @p address with no range shown: with no
+	/// position
 	///        selected (no pad held, none selected in pad selection mode), the value playing while the lane's clip
 	///        plays its automation, else the clip value a gold knob's turn edits (#5425's `getValueToShow`, issue
 	///        #5460); otherwise the lane's value at the knobs' region.
@@ -641,12 +647,13 @@ private:
 	};
 	/// The held press's screen, kept until the scene's own next input, a change other than a param's write, or the
 	/// hold's end: `main` draws a write from outside (a learned CC) only through `displayAutomation`, which a held pad
-	/// gates, so the screen and both rings stay on the press's value through it.
+	/// gates, so the screen and both knob indicators stay on the press's value through it.
 	std::optional<ParamScreen> held_screen_;
-	/// Whether the held press's screen was let go by the scene's own input, whose gesture set the rings itself: `main`
-	/// draws a press's screen straight (`renderDisplay`), not through `renderOLED`, so a range's two ends stay on the
-	/// rings until the hold ends or a change other than a param's write draws the screen afresh.
-	bool rings_by_input_ = false;
+	/// Whether the held press's screen was let go by the scene's own input, whose gesture set the knob indicators
+	/// themselves: `main` draws a press's screen straight (`renderDisplay`), not through `renderOLED`, so a range's two
+	/// ends stay on the knob indicators until the hold ends or a change other than a param's write draws the screen
+	/// afresh.
+	bool indicators_by_input_ = false;
 	/// The indicators a gesture set, declared once in the next frame's LEDs: the shell leaves an undeclared indicator
 	/// as it was, as legacy's `setKnobIndicatorLevel` left it.
 	std::optional<bind::KnobIndicators> pending_indicators_;
@@ -663,9 +670,9 @@ private:
 		std::optional<int32_t> playing_knob;
 	};
 	/// The value a press drew straight while the song plays (`main`'s `setAutomationParameterValue` →
-	/// `renderDisplay`), which stays up, the rings with it, through the hold and after it until the playhead changes
-	/// the lane (`displayAutomation` from `View::setKnobIndicatorLevels`), other input comes, or a change other than a
-	/// param's write draws the screen afresh.
+	/// `renderDisplay`), which stays up, the knob indicators with it, through the hold and after it until the playhead
+	/// changes the lane (`displayAutomation` from `View::setKnobIndicatorLevels`), other input comes, or a change other
+	/// than a param's write draws the screen afresh.
 	std::optional<PressScreen> press_screen_;
 	/// @brief The value @p knob drawn straight for @p address while the song plays, as `main`'s press draws it.
 	void keep_press_screen(const project::ParamAddress& address, int32_t knob);

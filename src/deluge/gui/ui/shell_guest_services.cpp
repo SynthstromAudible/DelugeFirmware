@@ -757,8 +757,6 @@ using deluge::control::Target;
 using deluge::midi::Kind;
 using deluge::project::GlobalCommand;
 
-/// What of a received MIDI message is the user's input: MIDI learn goes to the current UI, which routes it through the
-/// shell's scenes and falls back to legacy's own learn; a global command goes to the shell's `GlobalControls`.
 /// What MIDI follow reads of the screen, as the song, arranger, performance and automation views show it.
 class HostFollowView final : public deluge::control::FollowView {
 public:
@@ -821,6 +819,8 @@ public:
 	}
 };
 
+/// What of a received MIDI message is the user's input: MIDI learn goes to the current UI, which routes it through the
+/// shell's scenes and falls back to legacy's own learn; a global command goes to the shell's `GlobalControls`.
 class HostUiReceivers final : public deluge::control::UiReceivers {
 public:
 	bool learn(deluge::midi::GroupRef from, const Arrival& arrival) override {
