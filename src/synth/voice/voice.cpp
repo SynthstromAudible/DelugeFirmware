@@ -39,8 +39,10 @@
 #include "synth/modulation/lfo_state.h"
 #include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
+#include "synth/sources/dx7/dx7_source.h"
 #include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/sources/sample/sample_playback_port.h"
+#include "synth/sources/sample/sample_source.h"
 #include "synth/sources/source.h"
 #include "synth/sources/source_slot.h"
 #include "synth/types/limits.h"
@@ -263,6 +265,27 @@ void Voice::setup_porta(int32_t last_note_code) {
 
 void Voice::bind_dx7(int32_t u, DxVoicePort* port) {
 	engines_.of<Dx7Row>().bind(u, port);
+}
+
+void Voice::dx7_op_levels(SynthMode mode, std::span<float, 6> out) {
+	const DxVoicePort* port = nullptr;
+	if (mode == SynthMode::Dx7) {
+		port = engines_.of<Dx7Row>().port(0);
+	}
+	else if (Source* source = unison_parts[0].slots[0].source_for(OscType::Dx7); source != nullptr) {
+		port = static_cast<DX7Source*>(source)->port();
+	}
+	if (port == nullptr) {
+		std::ranges::fill(out, std::numeric_limits<float>::quiet_NaN());
+		return;
+	}
+	port->op_levels(out);
+}
+
+float Voice::sample_play_fraction() {
+	Source* source = unison_parts[0].slots[0].source_for(OscType::Sample);
+	const SamplePlaybackPort* port = source != nullptr ? static_cast<SampleSource*>(source)->port() : nullptr;
+	return port != nullptr ? port->play_fraction() : std::numeric_limits<float>::quiet_NaN();
 }
 
 void Voice::randomize_osc_phases(const SoundConfig& config, dsp::fixed::Cong& noise) {

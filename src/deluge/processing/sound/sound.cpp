@@ -39,8 +39,10 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/sync.h"
 #include "plugin/plugin.h"
+#include "plugin/types/engine_view.h"
 #include "plugin/types/remote_controls.h"
 #include "processing/dx7/dx_patch.h"
+#include "processing/engines/engine_watch.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/reaction_counts.h"
@@ -2023,6 +2025,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 			          dsp::Q<31>{});
 		}
 	}
+	reportEngineView(static_cast<uint32_t>(output.size()));
 
 	checkStack("delay");
 	if (fxSection_.process(sound_stereo,
@@ -3163,4 +3166,81 @@ void Sound::cull(deluge::synth::CullKind kind, uint32_t increment) {
 
 void Sound::noteVoicesEdit() {
 	deluge::noteStructuralEdit(deluge::StructuralContainer::VOICES);
+}
+
+static_assert(deluge::modulation::params::LOCAL_LAST <= deluge::plugin::kEngineViewParams,
+              "an engine view holds every local param");
+
+namespace {
+/// The engine a classic sound's view reads as: its mode, and a subtractive sound's first source's kind.
+deluge::plugin::EngineKind engineKindOf(SynthMode mode, OscType first) {
+	using deluge::plugin::EngineKind;
+	switch (mode) {
+	case SynthMode::Fm:
+		return EngineKind::Fm;
+	case SynthMode::Ringmod:
+		return EngineKind::Ringmod;
+	case SynthMode::Dx7:
+		return EngineKind::Dx7;
+	case SynthMode::Subtractive:
+		break;
+	}
+	switch (first) {
+	case OscType::Sample:
+		return EngineKind::Sample;
+	case OscType::Wavetable:
+		return EngineKind::Wavetable;
+	case OscType::Dx7:
+		return EngineKind::Dx7;
+	default:
+		return EngineKind::Subtractive;
+	}
+}
+} // namespace
+
+void Sound::reportEngineView(uint32_t frames) {
+	const deluge::processing::WatchList* watched = deluge::processing::watched();
+	if (watched == nullptr || !player_.bound()) {
+		return;
+	}
+	const auto& owner = player_.sources().playing().owner;
+	if (!owner.has_value() || owner->owner != watched->sound) {
+		return;
+	}
+	deluge::plugin::EngineView& record = deluge::processing::engine_view_record();
+	record.kind = engineKindOf(getSynthMode(), oscType(0));
+	record.layer = 0;
+	record.param_count = static_cast<uint16_t>(deluge::modulation::params::LOCAL_LAST);
+	std::ranges::fill(record.extra, std::numeric_limits<float>::quiet_NaN());
+	// The newest voice is the list's last: the pool lists voices as their notes start, and erases in order
+	synth_.voices().read([&](const SoundVoiceHost::List& voices) {
+		if (voices.empty()) {
+			return;
+		}
+		SoundVoice* newest = voices.back();
+		const std::span<const int32_t> finals = newest->kernel.param_final_values();
+		for (size_t id = 0; id < deluge::modulation::params::LOCAL_LAST && id < finals.size(); ++id) {
+			record.params[id] = static_cast<float>(finals[id]);
+		}
+		record.sounding = true;
+		record.age_samples = deluge::processing::follow_voice(newest, frames);
+		fillEngineViewExtra(record, voices);
+	});
+}
+
+void Sound::fillEngineViewExtra(deluge::plugin::EngineView& record, const SoundVoiceHost::List& voices) {
+	using deluge::plugin::EngineKind;
+	if (record.kind == EngineKind::Dx7) {
+		// The newest voice's ops, op k + 1 at extra[k]. Classic FM's op levels are its volume params, already
+		// patched in the params: its extra stays NaN (the boxes read 1)
+		voices.back()->kernel.dx7_op_levels(getSynthMode(), std::span<float, 6>{record.extra.data(), 6});
+	}
+	else if (record.kind == EngineKind::Sample) {
+		// Every sounding voice's play position, oldest first, the newest last: at most 8
+		constexpr size_t kPositions = 8;
+		const size_t first = voices.size() > kPositions ? voices.size() - kPositions : 0;
+		for (size_t v = first; v < voices.size(); ++v) {
+			record.extra[v - first] = voices[v]->kernel.sample_play_fraction();
+		}
+	}
 }

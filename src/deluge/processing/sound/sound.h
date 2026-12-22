@@ -21,6 +21,7 @@
 #include "board_layout.hpp"
 #include "effects/state.h"
 #include "modulation/knob_target.h"
+#include "plugin/types/engine_view.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/set_kind.h"
 #include "processing/players/sound_player.h"
@@ -750,6 +751,13 @@ protected:
 
 private:
 	friend struct SoundVoiceHost;
+
+	/// [audio] When this is the watched sound, its newest voice's local values into this block's engine view
+	/// (processing/engines/engine_watch.h), a block of @p frames.
+	void reportEngineView(uint32_t frames);
+	/// [audio] The engine view's extra for @p record's kind from @p voices (newest last): a DX7's op levels, a
+	/// sample's play positions.
+	void fillEngineViewExtra(deluge::plugin::EngineView& record, const SoundVoiceHost::List& voices);
 
 	/// Restarts a synced global @p lfo and moves it to where the transport stands in its period.
 	void resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state);

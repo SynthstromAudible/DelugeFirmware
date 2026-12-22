@@ -134,6 +134,34 @@ Run run_voice(const dw::Workload& w) {
 	return {.outputs = outputs.value, .alive = alive.value, .draws = dw::SeededStatic::draws()};
 }
 
+/// @p patch played for @p blocks blocks of 64 from note-on: then each op's envelope level, op k + 1 at k.
+std::array<float, 6> levels_after(const dw::Patch& patch, std::size_t blocks) {
+	static dx7::Buses buses;
+	dx7::PatchBytes snapshot = patch;
+	dx7::sanitise(snapshot);
+	const Voice::Settings settings{.patch = &snapshot,
+	                               .midinote = 60,
+	                               .velocity = 100,
+	                               .random_detune = 0,
+	                               .engine = dx7::Engine::MODERN,
+	                               .tables = &tables()};
+	auto voice = std::make_unique<Voice>();
+	dw::SeededStream stream;
+	voice->start(settings, stream);
+	alignas(16) std::array<int32_t, dx7::kMaxBlock> buf{};
+	const Voice::BlockInputs in{.base_pitch = deluge::dsp::Q<24>::from_raw(dx7_reference::adapter_pitch(1 << 24)),
+	                            .eg_mod = 127};
+	for (std::size_t b = 0; b < blocks; ++b) {
+		std::ignore = voice->render_block(
+		    settings, deluge::dsp::typed_view<deluge::dsp::Q<24>>(std::span{buf.data(), std::size_t{64}}), in, buses);
+	}
+	std::array<float, 6> out{};
+	for (std::size_t k = 0; k < 6; ++k) {
+		out[k] = voice->op_level(5 - k); // the patch lists op 6 first
+	}
+	return out;
+}
+
 } // namespace
 
 // clang-format off
@@ -156,6 +184,18 @@ describe dx7_voice_spec_body("dx7::Voice", ${
 			}
 		});
 	}
+
+	it("reports each op's envelope level, 0 to 1, higher for an op at a higher output level", _ {
+		dw::Patch patch = dw::all_workloads().front().patch;
+		patch[(5 * 21) + 16] = 99; // op 1 (the patch lists op 6 first) at full output level
+		patch[(4 * 21) + 16] = 40; // op 2 well down
+		const std::array<float, 6> levels = levels_after(patch, 20);
+		for (const float level : levels) {
+			expect(level).to_be_between(0.0F, 1.0F);
+		}
+		expect(levels[0]).to_be_greater_than(levels[1]);
+		expect(levels[0]).to_be_greater_than(0.5F);
+	});
 
 	it("leaves every workload's patch as it is when it sanitises it", _ {
 		for (const dw::Workload& w : dw::all_workloads()) {
