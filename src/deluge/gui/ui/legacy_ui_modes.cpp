@@ -17,6 +17,7 @@
 #include "hid/led/indicator_leds.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
+#include "model/fx/stutter_gesture.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/stem_export/stem_export.h"
@@ -34,6 +35,13 @@ namespace {
 /// them itself).
 constexpr uint32_t kNoteRecordingModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING, 0};
 
+/// The UI modes a stutter begins in, besides none: `stutterUIModes` of
+/// `origin/main:src/deluge/model/mod_controllable/mod_controllable_audio.cpp` `ModControllableAudio::beginStutter`,
+/// less `UI_MODE_HOLDING_ARRANGEMENT_ROW`, which this tree does not define. The count-in and the stem export are no UI
+/// mode here: the engine refuses a stutter during either itself.
+constexpr uint32_t kStutterModes[] = {UI_MODE_CLIP_PRESSED_IN_SONG_VIEW, UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
+                                      UI_MODE_AUDITIONING, 0};
+
 /// Whether the UI has no overlay up that an undo step is not meant for: it shows the root; or the note editor, the
 /// note-row editor, the pattern load or the scale list is up, whose edits are undoable. An empty stack (a song load)
 /// has no root: `getRootUI()` answers null against the empty-stack UI.
@@ -46,6 +54,7 @@ bool steps_allowed_by_ui() {
 void send_engine_decisions() {
 	playbackHandler.set_note_recording_allowed(isUIModeWithinRange(kNoteRecordingModes));
 	actionLogger.set_steps_allowed(steps_allowed_by_ui());
+	deluge::model::set_stutter_allowed(isUIModeWithinRange(kStutterModes));
 	deluge::gui::ui::send_step_gates();
 }
 

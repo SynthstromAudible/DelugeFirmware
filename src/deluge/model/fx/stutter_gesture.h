@@ -27,9 +27,16 @@ class ParamManagerForTimeline;
 
 namespace deluge::model {
 
-/// @brief Begins @p owner's stutter as its gold knob's press does, in the current song: only in the UI modes a stutter
-/// begins in; a quantized stutter snaps its rate param's position to the nearest note length (4ths to 64ths) and keeps
-/// the param where it is. The owner's own stutter settings play, or the song master's when it uses the song's.
+/// @brief The UI's decision: whether its modes let a stutter begin (none, a clip held in song view, an arranger track
+/// auditioned, or auditioning). The UI sends it whenever its modes change; a record count-in and a stem export, which
+/// are the engine's own, refuse a stutter whatever it says.
+/// @param allowed Whether the UI's modes let a stutter begin.
+void set_stutter_allowed(bool allowed);
+
+/// @brief Begins @p owner's stutter as its gold knob's press does, in the current song: only when the UI allows it
+/// (`set_stutter_allowed`) and neither a record count-in nor a stem export runs; a quantized stutter snaps its rate
+/// param's position to the nearest note length (4ths to 64ths) and keeps the param where it is. The owner's own stutter
+/// settings play, or the song master's when it uses the song's.
 /// @param owner        The owner whose chain stutters.
 /// @param paramManager Its params, which hold the stutter-rate param.
 /// @param key          The owner as the view knows it (its automation notice's), or none.

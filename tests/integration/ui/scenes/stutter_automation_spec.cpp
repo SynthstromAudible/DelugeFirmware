@@ -121,6 +121,29 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 		expect(counting_in).to_equal(false, "a record count-in");
 		expect(exporting).to_equal(false, "a stem export");
 	});
+
+	it("begins no stutter in a UI mode its list does not hold, and begins one when the mode ends", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Song* const saved = currentSong;
+		deluge::test::make_current(f.song);
+		f.song->setCurrentClip(f.clip);
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		const auto stutters = [&] {
+			deluge::model::beginStutter(*sound.effectsOwner(), f.clip->paramManager);
+			const bool began = isUIModeActive(UI_MODE_STUTTERING);
+			if (began) {
+				deluge::model::endStutter(&f.clip->paramManager);
+			}
+			return began;
+		};
+		currentUIMode = UI_MODE_HOLDING_SECTION_PAD;
+		const bool holding_section = stutters();
+		currentUIMode = UI_MODE_NONE;
+		const bool idle = stutters();
+		deluge::test::make_current(saved);
+		expect(holding_section).to_equal(false, "a section pad held");
+		expect(idle).to_equal(true, "no mode");
+	});
 });
 
 CPPSPEC_SPEC(stutter_automation)

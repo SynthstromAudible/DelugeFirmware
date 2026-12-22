@@ -16,7 +16,6 @@
  */
 
 #include "model/fx/stutter_ui.h"
-#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/ui.h"
 #include "project/owner_key.h"
 #include "util/played_automation.h"
@@ -24,17 +23,6 @@
 import std.compat;
 
 namespace deluge::model::stutter_ui {
-
-namespace {
-/// The UI modes a stutter begins in, zero-terminated as isUIModeWithinRange reads them: neither a record count-in nor
-/// a stem export, so none begins while one runs.
-constexpr std::array<uint32_t, 4> kStutterUIModes{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
-                                                  UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_AUDITIONING, 0};
-} // namespace
-
-bool mayBegin() {
-	return isUIModeWithinRange(kStutterUIModes.data()) && !deluge::gui::ui::engine_mode_active();
-}
 
 void began(const std::optional<deluge::project::OwnerKey>& owner) {
 	// Really only for a quantized stutter, but a free one's redraw does no harm.

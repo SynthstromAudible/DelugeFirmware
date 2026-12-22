@@ -31,9 +31,9 @@ class RootUI;
 
 namespace deluge::gui::ui {
 /// @brief Tells the engine the decisions made of the UI's state (whether notes record now, whether an undo step may
-///        open), which it no longer reads from the UI. Every writer of that state calls it after its write: the UI
-///        modes (`UiModeWord`), the UI stack (`ui.cpp`), the shell's scene stack and the note-edit owner (observers
-///        installed by the shell host).
+///        open, whether a stutter may begin), so the engine reads none of the UI. Every writer of that state calls it
+///        after its write: the UI modes (`UiModeWord`), the UI stack (`ui.cpp`), the shell's scene stack and the
+///        note-edit owner (observers installed by the shell host).
 void send_engine_decisions();
 } // namespace deluge::gui::ui
 
