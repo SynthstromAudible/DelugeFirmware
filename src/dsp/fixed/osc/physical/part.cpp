@@ -211,6 +211,12 @@ constexpr float kPulseNoisyMakeup = 1.f;
 	return makeup.GetLane<0>();
 }
 
+/// How far held noise's holds vary in rate, either way, as a share of the rate. At 0 every hold is as long, which at
+/// the top of the timbre, a hold of a period, is a null on every harmonic of the note: the more, the more the nulls
+/// fill in, the higher harmonics' first. Tuned by ear. Under a half, so a hold's step stays over half the even one
+constexpr float kHoldJitter = 0.15f;
+static_assert(kHoldJitter >= 0.f && kHoldJitter < 0.5f);
+
 /// colour_makeup() for noise held for @p hold samples, which has more of its power low down, so more of it gets
 /// through the lowpass. With w the share of white noise's power that gets through and H the hold, held noise's share
 /// is taken as H·w / (1 + (H − 1)·w): about H·w when the lowpass is well below the hold rate, and close to 1 when
@@ -324,6 +330,9 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 			const float hold = exp2_lane(log2_hold);
 			// The clock's step, 2^32 / hold: just under 2^32 at the least hold, a new value nearly every sample
 			coeffs.hold = static_cast<uint32_t>(min_lane(exp2_lane(32.f - log2_hold), 4294967040.f));
+			// Each hold's step is that give or take up to kHoldJitter of it, short of taking it past the most it can be
+			const float even_step = static_cast<float>(coeffs.hold);
+			coeffs.hold_jitter = static_cast<uint32_t>(min_lane(kHoldJitter * even_step, 4294967040.f - even_step));
 			coeffs.level = 0.125f * held_makeup(coeffs.pole, hold);
 			// Held, it reaches no further than its hold rate: period / hold harmonics
 			coeffs.bandwidth = min_lane(harmonics, period * reciprocal_lane(hold));

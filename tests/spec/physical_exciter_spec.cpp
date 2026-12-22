@@ -615,9 +615,10 @@ describe physical_exciter(
 	        });
 
 	    it(
-	        "holds noise for a period of the note at the top of its timbre", _ {
-		        // Held for a period, it's steps at the note's rate, whose spectrum has a null at every harmonic: its
-		        // power at the first eight harmonics is far under that halfway between them. Plain noise is about even
+	        "holds noise for about a period of the note at the top of its timbre", _ {
+		        // Held for a period, it's steps at the note's rate, whose spectrum dips at every harmonic: its power at
+		        // the first eight harmonics is well under that halfway between them, where plain noise is about even.
+		        // The holds' lengths vary, so the dips aren't nulls
 		        const auto harmonic_share = [](float timbre, int block = 128) {
 			        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre, 1.f};
 			        const std::vector<double> out = voice.render(2 * static_cast<int>(kSampleRate), block);
@@ -629,11 +630,61 @@ describe physical_exciter(
 			        }
 			        return on / between;
 		        };
-		        expect(harmonic_share(1.f)).to_be_less_than(0.1);
-		        expect(harmonic_share(0.f)).to_be_greater_than(0.3);
-		        // The hold is as long in blocks that aren't whole eights, which the noise loop runs on past the end of
-		        for (const int block : {20, 12, 7}) {
-			        expect(harmonic_share(1.f, block)).to_be_less_than(0.1);
+		        const double plain = harmonic_share(0.f);
+		        expect(plain).to_be_greater_than(0.3);
+		        // In any blocks: the noise loop runs whole eights, on past a block's end
+		        for (const int block : {128, 20, 12, 7}) {
+			        const double held = harmonic_share(1.f, block);
+			        expect(held).to_be_less_than(0.7 * plain);
+			        expect(held).to_be_greater_than(0.02);
+		        }
+	        });
+
+	    it(
+	        "holds noise for the same time in any blocks, and for varying times when its holds are jittered", _ {
+		        constexpr double kPeriod = 44100. / 220.; // 200.45 samples
+		        const auto kHold = static_cast<uint32_t>(4294967296. / kPeriod);
+		        // Each hold's length, but for the first and the last, which the render cuts short
+		        const auto holds = [](uint32_t hold, uint32_t jitter, int block) {
+			        constexpr int kSamples = 40000;
+			        engine::ExciterCoeffs coeffs{
+			            .type = Exciter::NOISE, .length = 0, .step = 0.f, .threshold = 0, .pole = 0.f, .level = 1.f};
+			        coeffs.hold = hold;
+			        coeffs.hold_jitter = jitter;
+			        const ExciterRender rendered = render_exciter_blocks(coeffs, kSamples, block);
+			        std::vector<int> lengths;
+			        int length = 0;
+			        bool begun = false;
+			        for (int i = 1; i < kSamples; i++) {
+				        length++;
+				        if (rendered.output[i] != rendered.output[i - 1]) {
+					        if (begun) {
+						        lengths.push_back(length);
+					        }
+					        begun = true;
+					        length = 0;
+				        }
+			        }
+			        return lengths;
+		        };
+		        for (const int block : {128, 20, 12, 7}) {
+			        // No jitter: every hold the period, to a sample
+			        const std::vector<int> even = holds(kHold, 0, block);
+			        expect(*std::ranges::min_element(even)).to_equal(200);
+			        expect(*std::ranges::max_element(even)).to_equal(201);
+			        // A tenth of the step either way: from 1/1.1 to 1/0.9 of the period, and still the period on
+			        // average
+			        const std::vector<int> jittered = holds(kHold, kHold / 10, block);
+			        const int shortest = *std::ranges::min_element(jittered);
+			        const int longest = *std::ranges::max_element(jittered);
+			        expect(shortest).to_be_greater_than(180);
+			        expect(longest).to_be_less_than(225);
+			        expect(longest - shortest).to_be_greater_than(25);
+			        double sum = 0.;
+			        for (const int length : jittered) {
+				        sum += length;
+			        }
+			        expect(std::abs((sum / static_cast<double>(jittered.size())) - kPeriod)).to_be_less_than(4.);
 		        }
 	        });
 

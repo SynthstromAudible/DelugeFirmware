@@ -139,6 +139,9 @@ struct ExciterState {
 	uint32_t hold_phase;
 	/// The noise value held since the clock last wrapped
 	float held;
+	/// The random number, Q31, drawn for the hold in progress: how far its clock's step is from the hold's own, as a
+	/// share of the most it may be (exciter.h's filtered())
+	int32_t hold_draw;
 	/// A pitched exciter's phase, a pulse's carry and the sign flips' generator
 	pitched::PitchedState pitched;
 	/// Which of pitched::kWaveforms a periodic exciter repeats
