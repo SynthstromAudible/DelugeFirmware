@@ -119,6 +119,21 @@ void time_emits(deluge::bench::PmuA9& pmu) {
 	      [](uint32_t /*i*/) { const auto span = deluge::profile::audio::span("bench span"_f); });
 	timed("emit_counter_x200_cycles", [](uint32_t i) { deluge::profile::audio::count("bench counter"_f, i); });
 	timed("stat_add_x200_cycles", [](uint32_t i) { deluge::profile::add<"audio", "bench stat">(i); });
+	// The platform's own (Rust) sites: each run is one call that makes kCalls of them, on the platform's `bench`
+	// channel, the stat last so the report below shows its adds landed.
+	const auto platform = [&](std::string_view key, uint32_t kind) {
+		const deluge::bench::Sample before = pmu.read();
+		deluge_trace_bench_platform(kind, kCalls);
+		const deluge::bench::Sample after = pmu.read();
+		info(key, after.cycles - before.cycles);
+	};
+	platform("rust_empty_x200_cycles", DELUGE_TRACE_BENCH_EMPTY);
+	platform("rust_log_gated_x200_cycles", DELUGE_TRACE_BENCH_LOG_GATED);
+	platform("rust_span_gated_x200_cycles", DELUGE_TRACE_BENCH_SPAN_GATED);
+	platform("rust_log_x200_cycles", DELUGE_TRACE_BENCH_LOG);
+	platform("rust_span_x200_cycles", DELUGE_TRACE_BENCH_SPAN);
+	platform("rust_counter_x200_cycles", DELUGE_TRACE_BENCH_COUNTER);
+	platform("rust_stat_add_x200_cycles", DELUGE_TRACE_BENCH_STAT);
 	deluge_stats_report_now();
 	audio_log::level().store(was);
 }

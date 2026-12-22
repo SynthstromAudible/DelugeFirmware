@@ -66,6 +66,21 @@ bool deluge_stat_take(DelugeStat* stat, DelugeStat* out) DELUGE_NOEXCEPT;
 /// and reset it.
 void deluge_stats_report_now(void) DELUGE_NOEXCEPT;
 
+/// The calls deluge_trace_bench_platform times: an empty loop, a log line below its channel's level, a span below
+/// trace, a log line (one argument), a span (begin and end), a counter and a stat add.
+#define DELUGE_TRACE_BENCH_EMPTY 0u
+#define DELUGE_TRACE_BENCH_LOG_GATED 1u
+#define DELUGE_TRACE_BENCH_SPAN_GATED 2u
+#define DELUGE_TRACE_BENCH_LOG 3u
+#define DELUGE_TRACE_BENCH_SPAN 4u
+#define DELUGE_TRACE_BENCH_COUNTER 5u
+#define DELUGE_TRACE_BENCH_STAT 6u
+
+/// [task] The DSP bench's measure of the platform's own event sites, beside the app's: @p calls calls of @p kind
+/// (DELUGE_TRACE_BENCH_*) on the platform's `bench` channel, which it sets to the level the kind needs and leaves
+/// there (trace after a stat, so a report shows the adds landed). Defined only on the device at the trace floor.
+void deluge_trace_bench_platform(uint32_t kind, uint32_t calls) DELUGE_NOEXCEPT;
+
 /// [task] Whether the platform reports the stats at each heartbeat (on at boot): a tool that takes them itself, per
 /// phase, turns it off.
 void deluge_stats_set_reporting(bool on) DELUGE_NOEXCEPT;

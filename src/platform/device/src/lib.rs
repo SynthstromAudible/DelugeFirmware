@@ -130,6 +130,8 @@ mod dlog_channels {
     dlog::channel!(audio_timing);
     dlog::channel!(usb);
     dlog::channel!(platform);
+    #[cfg(all(target_os = "none", feature = "floor-trace"))]
+    dlog::channel!(bench);
 }
 
 pub mod app_loop;

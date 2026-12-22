@@ -320,6 +320,36 @@ The channels:
 | `audio_detail` | each output (`output {name}`), track chain (`track chain`) and sound's effects (`sound fx`) |
 | `ui` | the pad pass (`grid`) and the OLED pass (`oled`) that draw |
 
+The platform's Rust code has the same sites through the `dlog` crate (`src/base/dlog/README.md`): log lines, closure
+spans, instrumented futures, counters and stats, on its own channels (a channel of the same name in C++ is the same
+channel):
+
+| channel | what it marks |
+| --- | --- |
+| `audio` | each render of the drive (`render`), around the app's block |
+| `audio_timing` | stats only: the render's time and queue, the render task's wake lateness, the drive's overruns, the USB audio streams (see "Audio timing") |
+| `storage` | the streaming fill: each pop (`pop`), and each chunk (`chunk`) with its `begin`, `read` (an instrumented future: a slice per poll) and `finish` |
+| `usb` | the USB0 interrupt handler (`interrupt`) |
+| `platform` | the gate timer's handler (`gate timer`) |
+| `rust` | the `log` crate's calls, and the dlog sites that keep that name |
+
+**Interrupts get tracks.** A span inside an interrupt handler is on that interrupt's own track, `irq <n>`, not the
+tier it interrupted. Each GIC interrupt the platform registers takes a context id from 16 (at most 112), and the stream
+names them (`IRQ_SLOT` frames at boot and at each heartbeat, so a capture that starts late still learns them). The
+audio and storage executors' SGIs take none: their work is their tiers'. The hook that tells the platform an interrupt
+was entered is the HAL's `trace` feature (`rza1-hal`), on in every image.
+
+**Tasks get tracks at the trace floor.** At `DELUGE_LOG_FLOOR=trace` the Embassy executors report each task's spawn,
+wakes, polls and end (`TASK` frames). `deluge-events` names each task by its ELF symbol and draws its polls as slices on
+track `task <name>`, under its executor's (`EXECUTOR`, `AUDIO_EXEC`, `STREAM_EXEC`), and the time from a wake to the
+next poll as counter `<name> wait us`: how long a ready task waited for its executor. Other images carry no hooks.
+A trace-floor image's task frames come at about 100 KB/s, more than the probe's RTT link drains, so a capture of one
+drops frames (the heartbeats count them): raise only the channels you need, and expect gaps in the task tracks.
+
+The platform's sites cost a little more than C++'s (the same bench case, `deluge_trace_bench_platform`, cycles per
+call): a written log line about 1,700 against C++'s 1,440, a span about 4,400 against 3,900, a counter about 1,770
+against 1,470, a stat add 48 against 12 (its record's fields are atomics). Gated, both cost a cycle or two.
+
 What it costs at trace, measured on the rig (`DELUGE_DSP_BENCH_CASES=profile`, A9 at 396.77 MHz): a log line or a
 counter about 1,430 cycles (3.6 µs), a span (its begin and its end) about 3,400 (8.6 µs), a stat add 14. Reading the
 clock is 570 of a frame's cycles. `audio`'s three spans a block are under 1% of a 128-frame block; `audio_detail`
