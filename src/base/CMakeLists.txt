@@ -22,6 +22,7 @@ target_include_directories(deluge_base PUBLIC ${SHARED_INCLUDE})
 add_library(deluge_base_modules STATIC)
 target_sources(deluge_base_modules PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     bits.cppm
+    concurrency/observation.cppm
     concurrency/publication.cppm
     concurrency/retire_list.cppm
     concurrency/snapshot_domain.cppm
