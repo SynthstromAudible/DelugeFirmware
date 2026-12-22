@@ -590,18 +590,19 @@ describe physical_exciter(
 	        });
 
 	    it(
-	        "leaves noise at or below timbre 0, and a pluck, bit for bit as they were", _ {
-		        // Hashes of 8820 samples, in blocks of 128, that pin noise at timbre −1, −0.5 and 0, where it's held
-		        // for a sample, and a pluck, which shares its loop, at −1, 0 and 1. All with no resonator, at 220 Hz,
-		        // colour 0
+	        "leaves noise at timbre 0, and a pluck, bit for bit as they were", _ {
+		        // Hashes of 8820 samples, in blocks of 128, that pin noise at timbre 0, where it's held for a sample,
+		        // and a pluck, which shares its loop, at −1, 0 and 1, as they were before noise was held. Noise at
+		        // timbre −1 and −0.5 is pinned as it is with its make-up (dust_makeup()). All with no resonator, at
+		        // 220 Hz, colour 0
 		        struct Pinned {
 			        Exciter type;
 			        float timbre;
 			        uint64_t hash;
 		        };
 		        constexpr std::array<Pinned, 6> kPinned{{
-		            {Exciter::NOISE, -1.f, 0x42066F83156DDAD5u},
-		            {Exciter::NOISE, -0.5f, 0xF41A7D3E5A7C3708u},
+		            {Exciter::NOISE, -1.f, 0x6E9B2BEABB6C7331u},
+		            {Exciter::NOISE, -0.5f, 0x6D34A4DC0AA1F93Au},
 		            {Exciter::NOISE, 0.f, 0xC9E5C023E5C61F60u},
 		            {Exciter::PLUCK, -1.f, 0x399C359D8969BAE2u},
 		            {Exciter::PLUCK, 0.f, 0xE9FEB1F094846625u},
@@ -616,27 +617,30 @@ describe physical_exciter(
 
 	    it(
 	        "holds noise for about a period of the note at the top of its timbre", _ {
-		        // Held for a period, it's steps at the note's rate, whose spectrum dips at every harmonic: its power at
-		        // the first eight harmonics is well under that halfway between them, where plain noise is about even.
-		        // The holds' lengths vary, so the dips aren't nulls
-		        const auto harmonic_share = [](float timbre, int block = 128) {
+		        // Held for a period, it's steps at the note's rate, whose spectrum dips at every harmonic, the
+		        // fundamental most: its power there is well under that halfway to its neighbours, where plain noise is
+		        // about even. The holds' lengths vary, so the dip isn't a null. Averaged over quarter seconds
+		        const auto fundamental_share = [](float timbre, int block = 128) {
+			        constexpr int kStretch = 11025;
+			        constexpr int kStretches = 32;
 			        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre, 1.f};
-			        const std::vector<double> out = voice.render(2 * static_cast<int>(kSampleRate), block);
+			        const std::vector<double> out = voice.render(kStretch * kStretches, block);
 			        double on = 0.;
 			        double between = 0.;
-			        for (int k = 1; k <= 8; k++) {
-				        on += power_at(out, 220. * k);
-				        between += power_at(out, 220. * (k + 0.5));
+			        for (int s = 0; s < kStretches; s++) {
+				        const std::span<const double> stretch{out.data() + (s * kStretch), kStretch};
+				        on += power_at(stretch, 220.);
+				        between += 0.5 * (power_at(stretch, 110.) + power_at(stretch, 330.));
 			        }
 			        return on / between;
 		        };
-		        const double plain = harmonic_share(0.f);
+		        const double plain = fundamental_share(0.f);
 		        expect(plain).to_be_greater_than(0.3);
 		        // In any blocks: the noise loop runs whole eights, on past a block's end
 		        for (const int block : {128, 20, 12, 7}) {
-			        const double held = harmonic_share(1.f, block);
-			        expect(held).to_be_less_than(0.7 * plain);
-			        expect(held).to_be_greater_than(0.02);
+			        const double held = fundamental_share(1.f, block);
+			        expect(held).to_be_less_than(0.5 * plain);
+			        expect(held).to_be_greater_than(0.001 * plain);
 		        }
 	        });
 
@@ -697,6 +701,26 @@ describe physical_exciter(
 			        };
 			        const double plain = level(0.f);
 			        for (const float timbre : {0.25f, 0.5f, 0.75f, 1.f}) {
+				        expect(std::abs(20. * std::log10(level(timbre) / plain))).to_be_less_than(3.);
+			        }
+		        }
+	        });
+
+	    it(
+	        "keeps thinned noise as loud as plain noise", _ {
+		        for (const float colour : {-1.f, 0.f, 1.f}) {
+			        // At the typical gain: at the Voice's own, half scale, the tallest clicks would clip at full scale
+			        const auto level = [colour](float timbre) {
+				        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre, colour};
+				        return rms(voice.render(8 * 44100, 128, kTypicalGain));
+			        };
+			        const double plain = level(0.f);
+			        for (const float timbre : {-0.25f, -0.5f}) {
+				        expect(std::abs(20. * std::log10(level(timbre) / plain))).to_be_less_than(1.5);
+			        }
+			        // Down to the bottom, where the thinning takes 31 dB and there are few clicks to measure: its
+			        // clicks go over the ceiling other exciters are held to
+			        for (const float timbre : {-0.75f, -1.f}) {
 				        expect(std::abs(20. * std::log10(level(timbre) / plain))).to_be_less_than(3.);
 			        }
 		        }

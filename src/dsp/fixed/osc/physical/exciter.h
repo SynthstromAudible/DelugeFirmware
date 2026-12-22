@@ -53,6 +53,9 @@ struct ExciterCoeffs {
 	/// holds vary in length. Under 2^31, under hold, and no more than what's left between hold and 2^32. 0 holds each
 	/// for the same time
 	uint32_t hold_jitter = 0;
+	/// The most its output may reach, as a multiple of what other exciters' may (kExciterCeiling times its gain):
+	/// over 1 for thinned noise, whose clicks are made taller than that
+	float ceiling = 1.f;
 };
 
 namespace exciter_internal {

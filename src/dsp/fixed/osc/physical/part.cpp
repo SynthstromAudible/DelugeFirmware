@@ -211,6 +211,29 @@ constexpr float kPulseNoisyMakeup = 1.f;
 	return makeup.GetLane<0>();
 }
 
+/// Noise's level before its colour make-up. It doesn't stop, and a resonator builds it up
+constexpr float kNoiseLevel = 0.125f;
+/// The tallest a lone click of thinned noise may be made, as a multiple of the exciter's ceiling (kExciterCeiling).
+/// To be as loud as plain noise at the bottom of its timbre a click needs 4.63 at most (at the brightest colour), so
+/// at 5 none is held back: under that, the sparsest noise comes out quieter
+constexpr float kDustCeiling = 5.f;
+/// How far over a lone click the soft clip's ceiling is put for thinned noise, where that's over the ceiling other
+/// exciters have: at 2 a click's under 0.3 dB down, and two landing together are about at the ceiling
+constexpr float kDustHeadroom = 2.f;
+
+/// What thinned noise is made up by, to be as loud as all of it is. @p share of its samples are let through, those
+/// within @p share of ±1: against all of them, that's share·(1 + t + t²) of the power, t = 1 − share, and this is
+/// 1/√ of that. It's held to what makes a lone click kDustCeiling tall once it's through the colour lowpass, with
+/// pole @p pole and make-up @p makeup
+[[gnu::always_inline]] inline float dust_makeup(float share, float pole, float makeup) {
+	const float rest = 1.f - share;
+	const Argon<float> power{share * (1.f + rest + (rest * rest))};
+	const Argon<float> click{kNoiseLevel * makeup * (1.f - pole)};
+	const Argon<float> most = neon::reciprocal<2>(click) * (kDustCeiling * kExciterCeiling);
+	Argon<float> gain = neon::reciprocal_sqrt<2>(power).Min(most);
+	return gain.GetLane<0>();
+}
+
 /// How far held noise's holds vary in rate, either way, as a share of the rate. At 0 every hold is as long, which at
 /// the top of the timbre, a hold of a period, is a null on every harmonic of the note: the more, the more the nulls
 /// fill in, the higher harmonics' first. Tuned by ear. Under a half, so a hold's step stays over half the even one
@@ -317,10 +340,16 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		// From timbre 0 up, all of it (threshold 0): below that, thinned to 1 in 2^12 at the bottom
 		// by letting through only samples within 2^(12·timbre) of ±1
 		// A NaN timbre comes out of the NEON clamp as the A9's default NaN, which is positive: not below 0, as < has it
+		coeffs.level = kNoiseLevel * makeup;
 		if (is_negative_bits(timbre)) {
-			coeffs.threshold = static_cast<uint32_t>(2147483647.f * (1.f - exp2_lane(12.f * timbre)));
+			const float share = exp2_lane(12.f * timbre);
+			coeffs.threshold = static_cast<uint32_t>(2147483647.f * (1.f - share));
+			coeffs.level *= dust_makeup(share, coeffs.pole, makeup); // as loud thinned
+			// A lone click's height through the lowpass, and the ceiling lifted to clear it
+			const float click = coeffs.level * (1.f - coeffs.pole);
+			coeffs.ceiling =
+			    Argon<float>{click * (kDustHeadroom / kExciterCeiling)}.Max(Argon<float>{1.f}).GetLane<0>();
 		}
-		coeffs.level = 0.125f * makeup; // it doesn't stop: a resonator builds it up
 		// From timbre 0 up, held for P^timbre samples, P the note's period: a new value every sample at 0, once a
 		// period at +1. timbre_sides() makes a NaN's 0: nothing held
 		const float up = timbre_sides(timbre).up;
@@ -333,7 +362,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 			// Each hold's step is that give or take up to kHoldJitter of it, short of taking it past the most it can be
 			const float even_step = static_cast<float>(coeffs.hold);
 			coeffs.hold_jitter = static_cast<uint32_t>(min_lane(kHoldJitter * even_step, 4294967040.f - even_step));
-			coeffs.level = 0.125f * held_makeup(coeffs.pole, hold);
+			coeffs.level = kNoiseLevel * held_makeup(coeffs.pole, hold);
 			// Held, it reaches no further than its hold rate: period / hold harmonics
 			coeffs.bandwidth = min_lane(harmonics, period * reciprocal_lane(hold));
 		}
@@ -941,7 +970,7 @@ Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& c
 		    pulse_rate_level(setup.exciter, setup.increment)
 		    * sustain_makeup(coeffs, setup.resonator, setup.resonator_params, setup.increment, setup.ratio);
 		if constexpr (kSaturateExciters) {
-			saturate(excitation, n, kExciterCeiling * gain, after);
+			saturate(excitation, n, kExciterCeiling * coeffs.ceiling * gain, after);
 		}
 		else {
 			const Argon<float> scale{after};
