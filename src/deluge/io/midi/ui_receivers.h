@@ -18,6 +18,7 @@
 #pragma once
 
 #include "control/midi_dispatch.h"
+#include "model/project_bridge/param_ids.h"
 #include "project/device_settings.h"
 #include "project/while_recording.h"
 
@@ -55,6 +56,9 @@ public:
 	/// @return Whether the screen shows that very param, so no popup names it.
 	[[nodiscard]] virtual bool shows_written_param(Clip* clip, const project::ParamAddress& address,
 	                                               int32_t knob_pos) = 0;
+	/// @brief A followed CC reached a param that has no value to move here; the view says so, naming the param.
+	/// @param param The param.
+	virtual void cant_control(const bridge::RuntimeParam& param) = 0;
 };
 
 /// @brief The UI's half of what a received MIDI message reaches.

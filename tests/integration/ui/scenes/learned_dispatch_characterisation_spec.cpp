@@ -9,6 +9,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/param_names.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/session_root.h"
 #include "io/midi/mapping_index.h"
@@ -1087,9 +1088,9 @@ describe learned_shared_number("one engine number, portamento to a sound and the
 			written_lanes += (written_lanes.empty() ? "" : " ") + (lane != lanes.end() ? lane->name : "other");
 		}
 		expect(written_lanes).to_equal(std::string{"synth kit audio"});
-		expect(std::string{params::getParamDisplayName(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO)})
+		expect(std::string{deluge::gui::shell_host::getParamDisplayName({params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO})})
 		    .to_equal(std::string{"Portamento"});
-		expect(std::string{params::getParamDisplayName(params::Kind::UnpatchedGlobal, params::UNPATCHED_MOD_FX_RATE)})
+		expect(std::string{deluge::gui::shell_host::getParamDisplayName({params::Kind::UnpatchedGlobal, params::UNPATCHED_MOD_FX_RATE})})
 		    .to_equal(std::string{"MOD FX rate"});
 	});
 });

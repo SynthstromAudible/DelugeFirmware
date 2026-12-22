@@ -14,6 +14,7 @@
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/cc_names.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/param_names.h"
 #include "gui/views/automation_root.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
@@ -592,7 +593,7 @@ public:
 		const std::optional<model::EffectsOwner> owner = effects_of(address);
 		const model::EffectsOwner* const effects = owner ? &*owner : nullptr;
 		if (!bind::is_cable({.plugin = plugin, .target = address.target()})) {
-			return {.name = params::getParamDisplayName(runtime->kind, runtime->index, effects)};
+			return {.name = getParamDisplayName(*runtime, effects)};
 		}
 		// The cable's source, the one furthest from the param; a range cable (onto another cable's depth) also
 		// names the source of the innermost cable, the one onto the param.
@@ -607,7 +608,7 @@ public:
 			name += sourceToStringShort(route->source);
 			name += " -> ";
 		}
-		name += params::getPatchedParamShortName(runtime->index, effects);
+		name += getPatchedParamShortName(static_cast<uint8_t>(runtime->index), effects);
 		return {.name = std::move(name)};
 	}
 

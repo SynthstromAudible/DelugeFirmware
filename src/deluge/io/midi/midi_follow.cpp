@@ -20,7 +20,6 @@
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
@@ -68,9 +67,7 @@
 #include "ui/controls/sink.h"
 #include "ui/controls/takeover.h"
 #include "util/misc.h"
-#include "util/notify.h"
 import std.compat;
-#include <etl/string.h>
 
 using namespace deluge;
 using namespace gui;
@@ -359,6 +356,7 @@ public:
 	bool holding_row() override { return false; }
 	bool immediate() override { return false; }
 	bool shows_written_param(Clip*, const deluge::project::ParamAddress&, int32_t) override { return false; }
+	void cant_control(const deluge::bridge::RuntimeParam&) override {}
 };
 
 deluge::control::FollowView& followView() {
@@ -457,16 +455,7 @@ void MidiFollow::displayParamControlError(Target sound, Target global) {
 	std::optional<RuntimeParam> param = sound ? soundParamOf(sound) : globalParamOf(global);
 
 	if (param) {
-		params::Kind paramKind = param->kind;
-		int32_t paramID = param->index;
-		etl::string<40> popupMsg;
-
-		const char* name = deluge::modulation::params::getParamDisplayName(paramKind, paramID);
-		if (name != l10n::get(l10n::String::STRING_FOR_NONE)) {
-			popupMsg.append("Can't control: \n");
-			popupMsg.append(name);
-		}
-		deluge::base::notify::notice(std::string_view(popupMsg));
+		followView().cant_control(*param);
 	}
 }
 

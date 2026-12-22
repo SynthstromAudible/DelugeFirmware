@@ -19,13 +19,17 @@
 #include "base/notify/notice_queue.h"
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/param_names.h"
 #include "gui/ui/song_menus.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "processing/stem_export/stem_export.h"
+#include "util/notify.h"
 
 #include "board_config.h"
 #include "board_controls.hpp"
@@ -108,6 +112,7 @@
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
+#include <etl/string.h>
 import std.compat;
 import deluge.midi.device;
 import deluge.midi.device_id;
@@ -775,6 +780,15 @@ public:
 		}
 	}
 	bool holding_row() override { return arrangerHoldingRow(); }
+	void cant_control(const deluge::bridge::RuntimeParam& param) override {
+		etl::string<40> popupMsg;
+		const char* name = deluge::gui::shell_host::getParamDisplayName(param);
+		if (name != deluge::l10n::get(deluge::l10n::String::STRING_FOR_NONE)) {
+			popupMsg.append("Can't control: \n");
+			popupMsg.append(name);
+		}
+		deluge::base::notify::notice(std::string_view(popupMsg));
+	}
 	bool immediate() override { return shellRuntime().shell().lowering().shift(); }
 	bool shows_written_param(Clip* clip, const deluge::project::ParamAddress& address, int32_t knob_pos) override {
 		const std::optional<deluge::bridge::ParamLane> lane =

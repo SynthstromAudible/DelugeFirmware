@@ -6,8 +6,9 @@ The model→UI notification channel: `DirtySet` (facts, pointer-free) and `Notic
 Rules: include nothing but `base/notify/**` and the standard library; `raise*`/`push` are [any]
 (atomic, allocation-free, no UI symbols); `drain`/`pop` are [task]. `deluge_base_notify` stores
 `int16_t error_code` / `uint16_t string_id`; the typed conversions live in
-`src/deluge/util/notify.h` because `gui/l10n/strings.h` is not a leaf header (it includes
-`io/midi/midi_device.h`).
+`src/deluge/util/notify.h`. The engine raises `Message` codes (`base/notify/message.h`), never words: a code rides in
+`string_id` above `kMessageIdBase`, and the UI's text lookup says it where the notice is shown. The UI raises its own
+l10n strings through `gui/ui/string_notice.h`.
 
 ## Usage
 
@@ -39,14 +40,13 @@ deluge::base::notify::notice_string(static_cast<uint16_t>(deluge::l10n::String::
 ```
 
 Callers almost always want the typed layer instead — `src/deluge/util/notify.h`, which knows
-`Error` and `l10n::String` so callers don't cast by hand:
+`Error` and `Message` so callers don't cast by hand:
 
 ```cpp
-#include "gui/l10n/strings.h" // deluge::l10n::String::* -- util/notify.h only forward-declares String
 #include "util/notify.h"
 
 deluge::base::notify::notice(Error::INSUFFICIENT_RAM);                        // -> error popup + console line
-deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_UNDO, deluge::base::notify::Notice::Kind::Console);
+deluge::base::notify::notice(deluge::base::notify::Message::SdCardError, deluge::base::notify::Notice::Kind::Console);
 deluge::base::notify::notice("Loading sample failed");                        // computed/literal text, Kind::Text popup
 deluge::base::notify::notice_cancel_popup();
 deluge::base::notify::notice_working("Loading");
