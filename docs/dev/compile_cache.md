@@ -28,6 +28,9 @@ would: the release image of the warm worktree matches the cold one's in every lo
 
 ### Setting it up
 
+`scripts/build/setup_compile_cache.sh` does all of the below and is safe to run again (`--configure` also reconfigures
+the checkout's device build). By hand:
+
 1. Install sccache (0.19 or newer), so that `sccache` is on the PATH.
 2. Build the CMake this mode needs, once: `scripts/build/build_cmake_bmi.sh`. It builds CMake v4.5.1 with
    `scripts/build/cmake-bmi-name-relative.patch` into `~/.local/opt/cmake-deluge-bmi` (or the prefix you give it); its
