@@ -43,6 +43,7 @@
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/keyboard_facts.h"
 #include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
@@ -856,6 +857,12 @@ public:
 	deluge::control::FollowView& follow_view() override { return follow_; }
 
 	deluge::project::WhileRecording while_recording() override { return userWriteWhileRecording(); }
+
+	void incoming_note(int32_t note, uint8_t value) override {
+		deluge::gui::shell_host::highlight_incoming_note(note, value);
+	}
+
+	void norns_note(int32_t note, uint8_t value) override { deluge::gui::shell_host::light_norns_note(note, value); }
 
 	void command(GlobalCommand command, Edge edge, const Control& control) override {
 		const bool on = edge == Edge::Press;

@@ -86,6 +86,16 @@ public:
 	/// @return What a value a MIDI message moves does while its lane records: with SHIFT held, it deletes the lane's
 	///         automation.
 	[[nodiscard]] virtual project::WhileRecording while_recording() = 0;
+	/// @brief A received note reached the current clip's instrument with incoming-note highlights on: the keyboard
+	/// lights it.
+	/// @param note  The note.
+	/// @param value Its velocity, or 0 for its note-off.
+	virtual void incoming_note(int32_t note, uint8_t value) = 0;
+	/// @brief A note a norns grid sent (channel-matched to the MIDI clip on the keyboard in the norns layout) sets a
+	/// pad's brightness.
+	/// @param note  The note.
+	/// @param value Its velocity, or 0 for its note-off.
+	virtual void norns_note(int32_t note, uint8_t value) = 0;
 };
 
 /// @brief Install the UI's receivers.

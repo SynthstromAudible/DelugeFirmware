@@ -19,8 +19,6 @@
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/shell_host/keyboard_facts.h"
-#include "gui/views/automation_root.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
@@ -225,8 +223,9 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 	}
 	} // end match switch
 
-	if (highlightNoteValue != -1) {
-		deluge::gui::shell_host::highlight_incoming_note(note, static_cast<uint8_t>(highlightNoteValue));
+	if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers();
+	    highlightNoteValue != -1 && ui != nullptr) {
+		ui->incoming_note(note, static_cast<uint8_t>(highlightNoteValue));
 	}
 }
 
@@ -248,7 +247,9 @@ void MelodicInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelSt
 	         && instrumentClip->onKeyboardScreen && instrumentClip->output
 	         && instrumentClip->output->type == OutputType::MIDI_OUT
 	         && ((MIDIInstrument*)instrumentClip->output)->getChannel() == midiChannel) {
-		deluge::gui::shell_host::light_norns_note(note, on ? static_cast<uint8_t>(velocity) : 0);
+		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+			ui->norns_note(note, on ? static_cast<uint8_t>(velocity) : 0);
+		}
 	}
 }
 
