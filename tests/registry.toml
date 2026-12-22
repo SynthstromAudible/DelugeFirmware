@@ -2739,6 +2739,14 @@ areas = ["ui", "tooling"]
 run = ["python3", "-m", "unittest", "test_l10n_catalog"]
 
 [[harness]]
+name = "l10n-generate-selftest"
+template = "unittest"
+path = "src/ui/l10n"
+gates = "the l10n generator writes every text byte for byte at its offset and refuses a catalog it cannot generate"
+areas = ["ui", "tooling"]
+run = ["python3", "-m", "unittest", "test_generate"]
+
+[[harness]]
 name = "shape"
 path = "."
 level = "unit"
