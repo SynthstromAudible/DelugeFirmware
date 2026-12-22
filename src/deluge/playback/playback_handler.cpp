@@ -29,7 +29,6 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
 #include "io/debug/log.h"
@@ -2618,18 +2617,9 @@ void PlaybackHandler::displayTempoBPM(float tempoBPM) {
 }
 
 void PlaybackHandler::setLedStates() {
-
-	indicator_leds::setLedState(IndicatorLED::PLAY, playbackState);
-
-	if (AudioEngine::foregroundRecordingSource() < AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION
-	    && recording != RecordingMode::ARRANGEMENT) {
-		indicator_leds::setLedState(IndicatorLED::RECORD, recording == RecordingMode::NORMAL);
-	}
-
-	bool syncedLEDOn = isExternalClockActive();
-	deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, syncedLEDOn);
-
-	indicator_leds::setLedState(IndicatorLED::TAP_TEMPO, metronomeOn);
+	// PLAY, RECORD and TAP TEMPO are the shell's: the fact wakes it to derive them from the state set here.
+	deluge::base::notify::raise(deluge::base::notify::Dirty::TransportLeds);
+	deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, isExternalClockActive());
 }
 
 void PlaybackHandler::toggleMetronomeStatus() {

@@ -57,9 +57,11 @@ bool names_a_surface(Dirty f) {
 
 /// @brief Is \p f a fact for a service alone, which repaints whatever it changes itself? `ViewLeds` is about the LEDs,
 ///        which derive every tick; `PlayedAutomation` tells the knobs a notice is waiting; `CountIn` tells the global
-///        controls the count-in's popup moved; `ActiveClipChanged` tells the knobs on a held track to follow.
+///        controls the count-in's popup moved; `ActiveClipChanged` tells the knobs on a held track to follow;
+///        `TransportLeds` is about the LEDs.
 bool is_service_fact(Dirty f) {
-	return f == Dirty::ViewLeds || f == Dirty::PlayedAutomation || f == Dirty::CountIn || f == Dirty::ActiveClipChanged;
+	return f == Dirty::ViewLeds || f == Dirty::PlayedAutomation || f == Dirty::CountIn || f == Dirty::ActiveClipChanged
+	       || f == Dirty::TransportLeds;
 }
 
 /// @brief Does \p dirty carry a fact that names no particular surface?

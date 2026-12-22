@@ -12,6 +12,7 @@
 ///   LAYER also pass in a record count-in.
 /// - A stem export held its own UI mode, which closed every gate that asks for a mode.
 
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -220,6 +221,46 @@ describe midi_record("a learned MIDI RECORD command", $ {
 		});
 });
 
+/// @brief Whether the shell has been told since its last look that the transport LEDs' state moved.
+static bool transport_leds_raised() {
+	namespace notify = deluge::base::notify;
+	return notify::dirty().drain(notify::DirtyConsumer::Shell).has(notify::Dirty::TransportLeds);
+}
+
+describe midi_transport_leds("a learned MIDI command that moves PLAY, RECORD or TAP TEMPO tells the shell, which draws them", $ {
+		it("tells the shell when RECORD turns on, and when it turns off", _ {
+			Rig rig;
+			rig.bind(GlobalCommand::RECORD);
+			(void)transport_leds_raised();
+			rig.press();
+			rig.release();
+			expect(static_cast<int>(transport_leds_raised())).to_equal(1);
+			rig.press();
+			rig.release();
+			expect(recording_of()).to_equal(Rec::Off);
+			expect(static_cast<int>(transport_leds_raised())).to_equal(1);
+		});
+		it("tells the shell when PLAY starts playback", _ {
+			Rig rig;
+			rig.bind(GlobalCommand::PLAY);
+			(void)transport_leds_raised();
+			rig.press();
+			expect(static_cast<int>(transport_leds_raised())).to_equal(1);
+		});
+		it("tells the shell when a run of taps starts and when it ends", _ {
+			Rig rig;
+			rig.bind(GlobalCommand::TAP);
+			(void)transport_leds_raised();
+			rig.press();
+			rig.release();
+			expect(static_cast<int>(transport_leds_raised())).to_equal(1);
+			AudioEngine::audioSampleTimer += 5000 * 44;
+			playbackHandler.slowRoutine();
+			expect(playbackHandler.tap_presses()).to_equal(0);
+			expect(static_cast<int>(transport_leds_raised())).to_equal(1);
+		});
+});
+
 describe midi_tap("a learned MIDI TAP command", $ {
 		it("taps from a clean root", _ {
 			Rig rig;
@@ -404,4 +445,5 @@ describe midi_shift("a learned MIDI SHIFT command", $ {
 });
 // clang-format on
 
-DELUGE_SPEC(midi_commands_spec, midi_play, midi_record, midi_tap, midi_loop, midi_undo, midi_fill, midi_shift)
+DELUGE_SPEC(midi_commands_spec, midi_play, midi_record, midi_transport_leds, midi_tap, midi_loop, midi_undo, midi_fill,
+            midi_shift)

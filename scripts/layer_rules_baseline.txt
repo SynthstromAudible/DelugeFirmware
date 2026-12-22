@@ -244,7 +244,6 @@ src/deluge/modulation/params/staged_repeat.h	no-new-model-stack-in-params	9
 src/deluge/modulation/patch/patch_cable_set.cpp	no-new-model-stack-in-params	12
 src/deluge/modulation/patch/patch_cable_set.h	no-new-model-stack-in-params	10
 src/deluge/playback/mode/arrangement.cpp	notices-outside-ui	1
-src/deluge/playback/playback_handler.cpp	model-calls-ui	3
 src/deluge/playback/playback_handler.cpp	notices-outside-ui	11
 src/deluge/playback/render_requests.cpp	notices-outside-ui	1
 src/deluge/processing/engines/audio_engine.cpp	notices-outside-ui	2

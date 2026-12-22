@@ -19,6 +19,7 @@
 /// @brief A run of tempo taps: its tempo, and the deadline that ends it. Interaction-tier code, so it runs from SDRAM
 ///        (`sdram_sources.txt`).
 
+#include "base/notify/dirty_set.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -37,6 +38,7 @@ void PlaybackHandler::endTapTempoRunWhenDue() {
 	const int32_t remaining = static_cast<int32_t>(tapTempoRunEndsAt_ - AudioEngine::audioSampleTimer);
 	if (remaining <= 0) {
 		tapTempoNumPresses = 0;
+		deluge::base::notify::raise(deluge::base::notify::Dirty::TransportLeds); // the blink ends
 		return;
 	}
 	askForTapTempoCheck(remaining);
@@ -92,6 +94,7 @@ void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
 		}
 	}
 	tapTempoNumPresses++;
+	deluge::base::notify::raise(deluge::base::notify::Dirty::TransportLeds); // the blink starts or restarts
 
 	tapTempoRunEndsAt_ = AudioEngine::audioSampleTimer + kTapTempoRunSamples;
 	askForTapTempoCheck(kTapTempoRunSamples);
