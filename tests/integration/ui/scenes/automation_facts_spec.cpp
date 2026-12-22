@@ -8,6 +8,7 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/cc_names.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/automation_root.h"
 #include "modulation/patch/patch_cable.h"
@@ -72,6 +73,7 @@
 #include "project/clip_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/while_recording.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -915,7 +917,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		for (const uint8_t cc : {uint8_t{7}, uint8_t{20}, uint8_t{CC_NUMBER_PITCH_BEND}, uint8_t{CC_NUMBER_AFTERTOUCH},
 		                         uint8_t{CC_NUMBER_Y_AXIS}}) {
 			etl::string<30> name;
-			(void)midi->appendCCName(name, cc);
+			(void)deluge::gui::shell_host::append_cc_name(name, cc, midi->getNameFromCC(cc));
 			expect(facts().cc_name(owner, cc)).to_equal(std::string{name.c_str()}, std::format("CC {}", cc));
 			// The label alone, as `RenameMidiCCUI::getCurrentName` reads it: empty where the CC has none.
 			expect(facts().cc_label(owner, cc)).to_equal(std::string{cc == 7 ? "Cutoff" : ""}, std::format("CC {} own", cc));
@@ -1088,8 +1090,8 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		const auto zoom = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		using Resolve = deluge::edits::SetParamValue::Resolve;
-		deluge::edits::SetParamValue low{*address, -(1 << 29), 0, 4 * zoom, Resolve::EXACT};
-		deluge::edits::SetParamValue high{*address, 1 << 29, 4 * zoom, 4 * zoom, Resolve::EXACT};
+		deluge::edits::SetParamValue low{*address, -(1 << 29), deluge::project::WhileRecording::Record, 0, 4 * zoom, Resolve::EXACT};
+		deluge::edits::SetParamValue high{*address, 1 << 29, deluge::project::WhileRecording::Record, 4 * zoom, 4 * zoom, Resolve::EXACT};
 		(void)deluge::edits::apply(ctx, low);
 		(void)deluge::edits::apply(ctx, high);
 		deluge::gui::shell_host::set_mod_region(static_cast<uint32_t>(5 * zoom), static_cast<uint32_t>(zoom));
@@ -1115,8 +1117,8 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		expect(getCurrentClip()->loopLength()).to_equal(384, "the rig's synth clip");
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		using Resolve = deluge::edits::SetParamValue::Resolve;
-		deluge::edits::SetParamValue low{address, -(1 << 29), 0, 192, Resolve::EXACT};
-		deluge::edits::SetParamValue high{address, 1 << 29, 192, 192, Resolve::EXACT};
+		deluge::edits::SetParamValue low{address, -(1 << 29), deluge::project::WhileRecording::Record, 0, 192, Resolve::EXACT};
+		deluge::edits::SetParamValue high{address, 1 << 29, deluge::project::WhileRecording::Record, 192, 192, Resolve::EXACT};
 		(void)deluge::edits::apply(ctx, low);
 		(void)deluge::edits::apply(ctx, high);
 		const std::optional<bind::LaneFacts> lane =

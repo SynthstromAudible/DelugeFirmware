@@ -20,6 +20,8 @@
 #include "base/notify/notice_queue.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "playback/clock_timing.h"
+#include "project/play_request.h"
 #include "runtime/app_loop.h"
 import std.compat;
 import deluge.midi.device;
@@ -59,15 +61,36 @@ constexpr uint16_t metronomeValueBoundaries[16] = {
     1793, 1709, 1633, 1542, 1490, 1413, 1345, 1282, 1225, 1173, 1125, 1081, 1040, 1002, 967, 934,
 };
 
+/// @brief Where a LOOP or LAYER's overdub is made from, when the UI holds a clip for it.
+struct LoopSource {
+	Clip* held{nullptr};     ///< the session clip held in the song view; none: the current clip
+	int32_t held_index{-1};  ///< its index in the session
+	void (*used)(){nullptr}; ///< called when @ref held is the clip the overdub is made from
+};
+
 class PlaybackHandler {
 public:
 	PlaybackHandler();
 	void midiRoutine();
 	void routine();
 
-	void playButtonPressed(int32_t buttonPressLatency);
+	/// @brief PLAY: start, or stop, or restart, or switch a playing session into the arrangement.
+	/// @param buttonPressLatency The press's latency, which a tempoless record's start takes back.
+	/// @param request            What the press asks for: the UI fills it from what is held and open; the engine's own
+	///                           presses (a stem export, the stream bench) take the defaults.
+	void playButtonPressed(int32_t buttonPressLatency, const deluge::project::PlayRequest& request = {});
+	/// @brief The root the UI shows, as a start reads it: what it plays, and which scroll a start from the screen
+	/// reads.
+	///        The UI sends it whenever its root changes.
+	void set_play_target(deluge::project::PlayTarget target) { play_target_ = target; }
+	/// @return What the UI last sent: the session's, until it sends one.
+	[[nodiscard]] deluge::project::PlayTarget play_target() const { return play_target_; }
+	/// @brief Arm or disarm recording. Whether the UI allows it now is the caller's to ask.
 	void recordButtonPressed();
-	void setupPlaybackUsingInternalClock(int32_t buttonPressLatencyForTempolessRecord = 0, bool allowCountIn = true,
+	/// @brief Start on the internal clock, playing what the UI's target names (`play_target`).
+	/// @param request The start's request: where it begins, and whether it may count in.
+	void setupPlaybackUsingInternalClock(const deluge::project::PlayRequest& request = {},
+	                                     int32_t buttonPressLatencyForTempolessRecord = 0,
 	                                     bool restartingPlayback = false, bool restartingPlaybackAtBeginning = false);
 	void setupPlaybackUsingExternalClock(bool switchingFromInternalClock = false, bool fromContinueCommand = false);
 	/// @brief [interaction] Set up playback from @p playFromPos with the render's ticks held: the clips are positioned
@@ -80,12 +103,13 @@ public:
 	void continueMessageReceived();
 	void stopMessageReceived();
 	void clockMessageReceived(uint32_t time);
-	void tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed);
 	bool isCurrentlyRecording();
 	/// A received song position pointer: @p position in MIDI beats (sixteenth notes, 14 bits).
 	void positionPointerReceived(uint16_t position);
 	void doSongSwap(bool preservePlayPosition = false);
-	void forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning = false);
+	/// @brief Restart playback: from the beginning, or from the screen or the held arranger pad @p request names.
+	void forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning = false,
+	                       const deluge::project::PlayRequest& request = {});
 	void expectEvent();
 	void setMidiInClockEnabled(bool newValue);
 	int32_t getActualArrangementRecordPos();
@@ -209,10 +233,25 @@ public:
 	int32_t metronomeOffset{};
 
 	void setLedStates();
-	void tapTempoAutoSwitchOff();
+	/// @brief Whether a run of tempo taps is in progress: a tap was made and the run has not yet ended 1100 ms after
+	///        its last tap.
+	bool tapping() const { return tapTempoNumPresses != 0; }
+	/// @brief The taps made in the run in progress; 0 when none.
+	uint16_t tap_presses() const { return tapTempoNumPresses; }
+	/// @brief Ends the run of taps once its deadline has passed, otherwise asks for the next check. @ref slowRoutine
+	///        runs it.
+	void endTapTempoRunWhenDue();
 	void reassessInputTickScaling();
 	void resyncInternalTicksToInputTicks(Song* song);
+	/// @brief Whether notes played now are recorded: a clock runs, recording is on, the UI allows it, no stem export
+	///        runs, and a count-in is no more than 100 ms from its end. [interaction]
 	bool shouldRecordNotesNow();
+	/// @brief The UI's decision that notes may record now: false while a UI mode is up that no recording is meant
+	///        for (the UI sends it each time the mode changes). True until a UI says otherwise: with no UI there is
+	///        no mode.
+	void set_note_recording_allowed(bool allowed) { note_recording_allowed_ = allowed; }
+	/// @return The UI's last decision, true before it sends one.
+	[[nodiscard]] bool note_recording_allowed() const { return note_recording_allowed_; }
 	/// @brief Switches record off from the record button, the stop, a loop command's exit or an aborted audio take: it
 	///        ends the recording pass, so a take armed again is one of its own.  [interaction] [audio]
 	void switch_recording_off();
@@ -239,14 +278,20 @@ public:
 	/// @param doingMidiThru Cleared by a receiver that wants the message not passed through (all notes off passes
 	///                      none).
 	void dispatchReceivedMidi(deluge::midi::GroupRef from, const deluge::midi::Message& message, bool* doingMidiThru);
-	/// @brief A global command pressed by received MIDI (deluge::control::dispatch decides when).
-	/// @param command The command.
-	/// @param note    The note or CC that pressed it (TRANSPOSE reads it).
-	void midiCommandPressed(GlobalMIDICommand command, int32_t note);
-	/// @brief A momentary global command (TRANSPOSE, FILL, SHIFT) let go by received MIDI; any other does nothing.
-	/// @param command The command.
-	/// @param note    The note or CC that let it go (TRANSPOSE reads it).
-	void midiCommandReleased(GlobalMIDICommand command, int32_t note);
+	/// @name The engine's half of the global MIDI commands
+	/// The UI's receivers (`control::UiReceivers`) decide whether a command acts, and call these when it does.
+	/// @{
+	/// @brief PLAY by MIDI: start or stop playback with the MIDI key latency.
+	/// @param request What the UI's held controls ask of the press, as for the PLAY button.
+	void midiPlay(const deluge::project::PlayRequest& request);
+	/// @brief PLAYBACK_RESTART: back to the start, unless the arrangement records.
+	void midiRestart();
+	/// @brief UNDO or REDO: pend it for the slow routine, which runs it when the card is free.
+	/// @param redo Redo rather than undo.
+	void midiRequestReversion(bool redo);
+	/// @brief NEXT_SONG: load the next song, or hold it until the card is free.
+	void midiNextSong();
+	/// @}
 	/// @brief A section's launch pressed by received MIDI: the section is armed (from the arrangement, the session
 	/// first).
 	/// @param target The section.
@@ -254,20 +299,24 @@ public:
 	/// @brief A session clip's mute pressed by received MIDI: the clip is toggled (from the arrangement, the session
 	/// first).
 	/// @param target The clip.
-	void midiMappingPressed(const deluge::project::ClipMuteTarget& target);
-	void loopCommand(OverDubType overdubNature);
+	void midiMappingPressed(const deluge::project::ClipMuteTarget& target, bool immediate);
+	/// @brief The LOOP or LAYER command, once the UI has let it by.
+	/// @param overdubNature Normal or continuous layering.
+	/// @param source        The clip the UI holds, if any.
+	/// @param request       What a start it makes asks for, as the UI's PLAY would.
+	void loopCommand(OverDubType overdubNature, const LoopSource& source = {},
+	                 const deluge::project::PlayRequest& request = {});
 	void grabTempoFromClip(Clip* clip);
 	int32_t getTimeLeftInCountIn();
-
-	bool subModeAllowsRecording();
 
 	float calculateBPM(float timePerInternalTick);
 	float getTempoBPMAtArrangementPos(int32_t pos);
 	void getTempoParamsAtArrangementPos(int32_t pos, int32_t* magnitude, int8_t* whichValue);
 	void switchToArrangement();
 	void switchToSession();
+	/// @param request Where playback starts again: the UI's request, when a UI command ended the record.
 	void finishTempolessRecording(bool startPlaybackAgain, int32_t buttonLatencyForTempolessRecord,
-	                              bool shouldExitRecordMode = true);
+	                              bool shouldExitRecordMode = true, const deluge::project::PlayRequest& request = {});
 
 	int32_t arrangementPosToStartAtOnSwitch{};
 
@@ -296,14 +345,51 @@ public:
 	void commandEditTempoFine(int8_t offset);
 	void commandDisplayTempo(int8_t offset);
 	void commandClearTempoAutomation();
+	/// @brief A tempo-encoder turn held with TAP TEMPO: the swing popup, then the interval in it.
+	/// @param offset The turn as the encoder gave it.
+	void turnSwingInterval(int8_t offset);
+	/// @brief A tempo-encoder turn held with SHIFT: the swing popup, then the amount in it.
+	/// @param offset The turn, -1 or 1.
+	void turnSwingAmount(int8_t offset);
+	/// @brief A plain tempo-encoder turn.
+	/// @param offset The turn, -1 or 1.
+	/// @param fine Edit in whole BPM rather than the coarse scale.
+	/// @param song_screen The screen is the session view or the arranger's song screen.
+	void turnTempo(int8_t offset, bool fine, bool song_screen);
 
 	void getTempoStringForOLED(float tempoBPM, etl::istring& buffer);
 
-	void tryLoopCommand(GlobalMIDICommand command);
-
 	float calculateBPMForDisplay();
 
+	/// @return What the clock plays (clock_timing.h): read by the render in place of the song's settings.
+	[[nodiscard]] const deluge::playback::ClockTiming& clock() const { return clock_; }
+	/// @brief [interaction] The clock plays @p song's settings as set, nothing playing on its own: a song made current.
+	void adopt_clock(const Song& song);
+	/// The clock's match, published on the current song's model for what shows.
+	void publish_match();
+	/// @brief [interaction] The clock follows the current song's settings where they differ from what it follows:
+	///        the set tempo (ending automation's), the clock scale and sync offset (resyncing the ticks they scale),
+	///        and the swing. An external clock's match stays.
+	void follow_settings(const Song& song);
+	/// @brief [render] Tempo automation plays @p samples_per_timer_tick_big: the clock alone, the settings untouched.
+	void play_automated_tempo(uint64_t samples_per_timer_tick_big);
+	/// @brief [interaction] Tempo automation stops playing: the set tempo plays again.
+	void end_automated_tempo();
+	/// @brief [interaction] A loop recorded with no tempo sets the tempo from its length, in the take's step.
+	/// @return The loop's length in ticks.
+	uint32_t setTempoFromAudioClipLength(uint64_t loopLengthSamples);
+
 private:
+	bool note_recording_allowed_ = true; ///< The UI's decision: see set_note_recording_allowed().
+	/// What the clock plays.
+	deluge::playback::ClockTiming clock_;
+	/// The set tempo the clock last followed: a settings write that leaves it plays on automation's.
+	uint64_t followed_tick_{uint64_t{1} << 32};
+	/// @brief The clock plays @p samples_per_timer_tick_big: the gaps to the last and next timer ticks rescale while
+	///        the internal clock plays, and the swung and clock-out ticks are scheduled again.
+	void play_tick_length(uint64_t samples_per_timer_tick_big);
+	/// @brief The internal clock's timer ticks are laid out again for a changed swing interval.
+	void follow_swing_interval();
 	/// The swing readout the tempo encoder raised: a turn while it is up edits the swing it shows.
 	deluge::base::notify::PopupToken swing_popup_ = 0;
 	/// The tempo readout the tempo encoder raised: a turn while it is up edits the tempo.
@@ -346,6 +432,14 @@ private:
 
 	uint16_t tapTempoNumPresses;
 	uint32_t tapTempoFirstPressTime{};
+	/// @brief The sample time a run of taps ends at if no tap comes sooner: @ref kTapTempoRunSamples after the last.
+	uint32_t tapTempoRunEndsAt_{};
+	/// @brief How long a run of taps lasts after its last tap: 1100 ms at 44 samples a ms, the rate the UI timer
+	///        counted it at.
+	static constexpr int32_t kTapTempoSamplesPerMs = 44;
+	static constexpr int32_t kTapTempoRunSamples = 1100 * kTapTempoSamplesPerMs;
+	/// @brief Asks for @ref slowRoutine to run again when @p remainingSamples of the sample clock have passed.
+	void askForTapTempoCheck(int32_t remainingSamples);
 
 	int32_t numOutputClocksWaitingToBeSent{};
 	int32_t numInputTicksToSkip{};
@@ -363,7 +457,6 @@ private:
 	void sendOutPositionViaMIDI(int32_t pos, bool outputClocksWereSwitchedOff = false);
 	// void scheduleNextTimerTick();
 	bool startIgnoringMidiClockInputIfNecessary();
-	uint32_t setTempoFromAudioClipLength(uint64_t loopLengthSamples, Action* action);
 	void decideOnCurrentPlaybackMode();
 	float getCurrentInternalTickFloatFollowingExternalClock();
 	void scheduleTriggerClockOutTickParamsKnown(uint32_t analogOutTicksPer, uint64_t fractionLastTimerTick,
@@ -372,6 +465,8 @@ private:
 	void scheduleMIDIClockOutTickParamsKnown(uint32_t midiClockOutTicksPer, uint64_t fractionLastTimerTick,
 	                                         uint64_t fractionNextMIDIClockOutTick);
 	void scheduleMIDIClockOutTickFromExternalClock();
+	/// The root the UI last sent (`set_play_target`).
+	deluge::project::PlayTarget play_target_{};
 };
 
 extern PlaybackHandler playbackHandler;

@@ -156,7 +156,7 @@ public:
 		    .clock_active = playbackHandler.isEitherClockActive(),
 		    .record =
 		        playbackHandler.shouldRecordNotesNow() && currentSong->isClipActive(clip) && clip->armedForRecording,
-		    .count_in = isUIModeActive(UI_MODE_RECORD_COUNT_IN),
+		    .count_in = playbackHandler.count_in_active(),
 		    .range_picker = deluge::gui::ui::rangePickerOpen(),
 		    .y_encoder_held = Buttons::isButtonPressed(deluge::hid::button::Y_ENC),
 		    .quantizing = isUIModeActive(UI_MODE_QUANTIZE),

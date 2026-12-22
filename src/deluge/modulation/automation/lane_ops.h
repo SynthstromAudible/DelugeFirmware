@@ -27,6 +27,7 @@
 #include "project/lane_view.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/while_recording.h"
 
 import std.compat;
 
@@ -51,9 +52,12 @@ namespace deluge::automation {
 void set_current_value_no_reversion(const bridge::LaneTarget& lane, int32_t value);
 /// @brief A value the user set on @p lane: recorded as automation while recording, an override while playing over
 /// nodes, else the new base; logged for undo when @p shouldLogAction.
+/// @param while_recording What the write does while the lane records: the sender's SHIFT held deletes the lane's
+///                        automation instead (and writes nothing).
 /// @param livePos -1 to read the playhead.
-void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, bool shouldLogAction = true,
-                                 int32_t livePos = -1, bool mayDeleteNodesInLinearRun = true, bool doMPEMode = false);
+void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, project::WhileRecording while_recording,
+                                 bool shouldLogAction = true, int32_t livePos = -1,
+                                 bool mayDeleteNodesInLinearRun = true, bool doMPEMode = false);
 /// @brief Tell the player and the interface of a scalar written to @p lane's store already (a snapshot's patch).
 void project_scalar_from_store(const bridge::LaneTarget& lane, int32_t oldValue, bool isPlaying);
 /// @brief Tell the player and the interface of a region written to @p lane's store already, by the branch the
@@ -65,9 +69,10 @@ void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t length, int32_t value,
                           project::Interpolation interpolation, ActionType actionType = ActionType::NOTE_EDIT);
 /// @brief set_value_for_region() with @p interpolation for a region (@p length non-zero on a lane with a timeline),
-/// else set_current_value_from_user().
+/// else set_current_value_from_user() with @p while_recording.
 void set_value_possibly_for_region(const bridge::LaneTarget& lane, int32_t value, int32_t pos, int32_t length,
-                                   project::Interpolation interpolation, bool mayDeleteNodesInLinearRun = true);
+                                   project::Interpolation interpolation, project::WhileRecording while_recording,
+                                   bool mayDeleteNodesInLinearRun = true);
 /// @brief Make [@p startPos, @p startPos + @p length) of @p lane one value; returns the region's first node's index,
 /// or -1 on a region the kernel rejects.
 int32_t homogenize_region(const bridge::LaneTarget& lane, int32_t startPos, int32_t length, int32_t startValue,

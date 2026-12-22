@@ -49,6 +49,7 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
 #include "synth/modulation/cable.h"
@@ -132,7 +133,7 @@ std::optional<int32_t> valueOf(Song& song, const ParamAddress& address) {
 /// @brief Apply @p value at @p address as a write resolved as @p resolve; whether the song took it.
 bool write(Song& song, const ParamAddress& address, int32_t value, Resolve resolve) {
 	deluge::edits::Context ctx{song, song.project};
-	deluge::edits::SetParamValue edit{address, value, 0, 0, resolve};
+	deluge::edits::SetParamValue edit{address, value, deluge::project::WhileRecording::Record, 0, 0, resolve};
 	return deluge::edits::apply(ctx, edit) == Error::NONE;
 }
 
@@ -191,7 +192,7 @@ World makeWorld() {
 	w.song->addOutput(w.asleep);
 	w.idle = addSynth(w.song);
 	w.audioClip = spec::detail::place<AudioClip>(*w.song);
-	w.audioClip->setLoopLength(kDefaultClipLength << w.song->project.transport.inside_world_tick_magnitude);
+	w.audioClip->setLoopLength(kDefaultClipLength << w.song->settings().clock_scale);
 	w.audioClip->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&w.audioClip->paramManager);
 	(void)w.song->live.clips.session_clips.insertClipAt(w.audioClip, 0);

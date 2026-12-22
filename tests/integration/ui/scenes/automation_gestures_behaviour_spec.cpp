@@ -17,11 +17,13 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_node.h"
 #include "support/automation_rig.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/popup_capture.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -374,6 +376,44 @@ describe automation_gestures_behaviour_spec_body("scenes/automation gestures beh
 	});
 
 	// ---- the arrangement -------------------------------------------------------------------------------------
+
+	it("moves the master transpose interval, not the key, with SHIFT and Y_ENC held while the song's vertical encoder turns", _ {
+		RootRun run{K::ARRANGEMENT};
+		run.settle();
+		const int32_t root = currentSong->project.scale.key.root;
+		const int32_t interval = currentSong->masterTransposeInterval;
+		run.feed(Steps{}.hold(ButtonId::Shift).hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1)
+		             .release(ButtonId::YEnc).release(ButtonId::Shift));
+		run.settle();
+		expect(currentSong->masterTransposeInterval).to_equal(interval + 1);
+		expect(static_cast<int32_t>(currentSong->project.scale.key.root)).to_equal(root);
+	});
+
+	it("leaves the master transpose interval alone with Y_ENC held and no SHIFT", _ {
+		RootRun run{K::ARRANGEMENT};
+		run.settle();
+		const int32_t interval = currentSong->masterTransposeInterval;
+		run.feed(Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc));
+		run.settle();
+		expect(currentSong->masterTransposeInterval).to_equal(interval);
+	});
+
+	it("says why the arrangement's lanes transposed nothing when no clip is in a scale", _ {
+		RootRun run{K::ARRANGEMENT};
+		run.settle();
+		for (Clip* clip : currentSong->live.clips.session_clips) {
+			if (clip->type == ClipType::INSTRUMENT) {
+				{
+					const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+					static_cast<InstrumentClip*>(clip)->set_in_scale_mode(false);
+				}
+			}
+		}
+		deluge::ui::scenes::spec::PopupCapture popups;
+		run.feed(Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc));
+		run.settle();
+		expect(popups.last_popup()).to_equal(std::string{"Can't Transpose: No Scale Mode Clips"});
+	});
 
 	it("mutes the track of a status pad in the arrangement's params and unmutes it on the next press, no other track", _ {
 		RootRun run{K::ARRANGEMENT};

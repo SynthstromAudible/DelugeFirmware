@@ -19,12 +19,12 @@
 // The classic ADSR that reads the decay tables and changes stage at a block's edge: the classic curve's oracle for
 // src/synth/modulation/envelope.{h,cpp}. Do not edit.
 
-#include "dsp/fixed/interpolation/table_interpolation.h" // get_decay4/8, kLinearTableInterpolator
-#include "dsp/fixed/osc/sine_table.h"                    // kSineTable (sine-shaped fast-release)
-#include "dsp/fixed/tables/decay_small.h"
 #include <algorithm>
 #include <cstdint>
 import deluge.dsp.core;
+import deluge.dsp.fixed.tables;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.osc;
 
 namespace deluge::test {
 

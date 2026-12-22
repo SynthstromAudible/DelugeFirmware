@@ -598,7 +598,7 @@ void startClock() {
 		playbackHandler.setupPlaybackUsingExternalClock();
 	}
 	else {
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	}
 }
 
@@ -682,7 +682,7 @@ void lateStart() {
 void move() {
 	switch (g_leg) {
 	case Leg::Start:
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		break;
 	case Leg::Restart:
 		playbackHandler.forceResetPlayPos(currentSong);
@@ -767,11 +767,11 @@ void move() {
 		break;
 	case Leg::InjectStart:
 		deluge::playback::setRenderInjection(deluge::playback::InjectAt::StartBeforeClock, &injectedBlock);
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		break;
 	case Leg::InjectAfterMove:
 		deluge::playback::setRenderInjection(deluge::playback::InjectAt::AfterMove, &injectedBlock);
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		break;
 	case Leg::InjectLaunch:
 		deluge::playback::setRenderInjection(deluge::playback::InjectAt::LaunchBeforeMove, &injectedBlock);

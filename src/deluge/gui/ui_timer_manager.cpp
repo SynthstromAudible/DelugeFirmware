@@ -24,7 +24,6 @@
 #include "hid/hid_sysex.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "runtime/app_loop.h"
 #include "util/functions.h"
@@ -60,10 +59,6 @@ void UITimerManager::routine() {
 				timer.active = false;
 
 				switch (name) {
-
-				case TimerName::TAP_TEMPO_SWITCH_OFF:
-					playbackHandler.tapTempoAutoSwitchOff();
-					break;
 
 				case TimerName::DISPLAY: {
 					auto* oled = static_cast<deluge::hid::display::OLED*>(display);

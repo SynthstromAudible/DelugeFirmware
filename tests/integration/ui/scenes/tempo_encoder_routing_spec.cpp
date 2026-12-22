@@ -1,8 +1,9 @@
 /// @file
-/// @brief The tempo encoder goes to the current UI first (`UI::tempoEncoderAction`), and to the tempo when the UI
-///        leaves it: the clip view and the automation view's note editor quantize over held auditions with the
-///        feature on; every other UI, and those with nothing to quantize, change the tempo.
+/// @brief The tempo encoder goes to the current UI (`UI::tempoEncoderAction`), which hands what it does not take
+///        itself to the tempo through the shell: the clip view and the automation view's note editor quantize over held
+///        auditions with the feature on; every other UI, and those with nothing to quantize, change the tempo.
 
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -10,6 +11,8 @@
 #include "hid/encoder_input.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
+#include "storage/load/song_loader.h"
 
 #include "support/note_edit_rig.h"
 #include "support/scene_steps.h"
@@ -73,7 +76,7 @@ private:
 
 // clang-format off
 describe tempo_encoder_routing("hid the tempo encoder's routing through the current UI", $ {
-	it("leaves the tempo alone when the UI deals with the turn, and changes it when the UI does not", _ {
+	it("asks the current UI for every turn, and leaves the tempo to the UI", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		AnsweringUI dealing{ActionResult::DEALT_WITH};
@@ -87,7 +90,24 @@ describe tempo_encoder_routing("hid the tempo encoder's routing through the curr
 		deluge::hid::encoders::tempoTurned(passing, 1, false, false);
 		deluge::hid::encoders::tempoTurned(passing, 1, false, false);
 		expect(passing.turns).to_equal(2);
-		expect(tempo()).not_().to_equal(before, "not dealt with: the tempo changes");
+		expect(tempo()).to_equal(before, "not dealt with: no tempo of its own to turn");
+	});
+
+	it("changes the tempo with every UI taken down by a load while the song plays, its swap armed", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		RootUI* const root = getRootUI();
+		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
+		deluge::storage::load::songLoader.set_arm_state(deluge::base::notify::ArmState::Armed);
+		nullifyUIs();
+		const uint32_t before = tempo();
+		deluge::hid::encoders::tempoTurned(*getCurrentUI(), 1, false, false);
+		deluge::hid::encoders::tempoTurned(*getCurrentUI(), 1, false, false);
+		const uint32_t after = tempo();
+		deluge::storage::load::songLoader.clear_arm_state();
+		playbackHandler.endPlayback();
+		setRootUILowLevel(root);
+		expect(after).not_().to_equal(before);
 	});
 
 	it("quantizes in the clip view over a held audition with the feature on, the tempo unchanged", _ {

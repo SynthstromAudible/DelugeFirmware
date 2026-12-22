@@ -55,6 +55,8 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/instrument_slot.h"
+#include "project/lane_write_scope.h"
+#include "project/song_settings.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
@@ -912,7 +914,13 @@ int magnitudeLeg(Song& song) {
 	     sleeping = static_cast<Instrument*>(sleeping->next)) {
 		collectBoundSounds(*sleeping, sounds);
 	}
-	song.project.transport.inside_world_tick_magnitude++;
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = song.settings();
+		written.clock_scale++;
+		song.writeSettings(written);
+	}
 	int result = 0;
 	deluge::edits::Context ctx{song, song.project};
 	for (Sound* sound : sounds) {
@@ -956,7 +964,13 @@ int magnitudeLeg(Song& song) {
 			break;
 		}
 	}
-	song.project.transport.inside_world_tick_magnitude--;
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = song.settings();
+		written.clock_scale--;
+		song.writeSettings(written);
+	}
 	return result;
 }
 

@@ -38,6 +38,13 @@ enum class SceneKind : uint8_t {
 	FirstApp = 16, ///< The first kind an application may register; application kinds run upwards.
 };
 
+/// @brief A readout of the song that its screen shows as it stands, where a scene draws one, and a popup shows
+///        elsewhere.
+enum class SongReadout : uint8_t {
+	Tempo,       ///< the tempo, as it is set or asked for
+	KeyAndScale, ///< the root note and scale
+};
+
 /// @brief Whether @p kind is a scene the notices show (`Notices`): a popup, the banner, the console or the working
 ///        animation.
 [[nodiscard]] constexpr bool is_notice_scene(SceneKind kind) {
@@ -677,6 +684,11 @@ public:
 	///         editor.
 	virtual bool is_root() const { return false; }
 	/// @}
+
+	/// @brief Whether this scene's own screen shows @p what as it stands, so that a request to show it needs no popup.
+	/// @param what The readout.
+	/// @return False (the default) for every scene whose screen does not.
+	[[nodiscard]] virtual bool draws_song_readout([[maybe_unused]] SongReadout what) const { return false; }
 
 	/// @name Saved state
 	/// `replace_root` saves and restores; `SceneStack::remove` also saves (the excised scene, alone)

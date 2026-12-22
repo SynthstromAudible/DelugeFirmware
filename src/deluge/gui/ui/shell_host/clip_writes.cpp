@@ -4,6 +4,8 @@
 #include "gui/ui/shell_host/clip_writes.h"
 #include "gui/ui/shell_host/ports.h"
 #include "gui/ui/ui.h"
+#include "gui/ui/undo_navigation.h"
+#include "gui/ui/undo_record.h"
 #include "hid/led/indicator_leds.h"
 
 #include "definitions_cxx.hpp"
@@ -139,7 +141,9 @@ public:
 		// The step is the log's still, unless something since has replaced the log.
 		for (::Action* action = actionLogger.firstAction[BEFORE]; action != nullptr; action = action->nextAction) {
 			if (action == step) {
-				action->xScrollClip[AFTER] = x_scroll;
+				if (::deluge::gui::ui::UndoView* const view = ::deluge::gui::ui::undo_view(*action)) {
+					view->clip_x_scroll[AFTER] = x_scroll;
+				}
 				return;
 			}
 		}

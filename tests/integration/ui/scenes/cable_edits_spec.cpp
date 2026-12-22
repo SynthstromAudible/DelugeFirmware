@@ -54,6 +54,7 @@
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/record_store.h"
+#include "project/while_recording.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include <algorithm>
@@ -208,7 +209,7 @@ describe cable_edits("a patch cable set by its address", ${
 		const PatchSource source = PatchSource::Envelope1;
 		const Polarity asked = other_than(PatchCable::getDefaultPolarity(source));
 		const ParamAddress address = cable(f, source, params::LOCAL_LPF_RESONANCE);
-		deluge::edits::SetPatchCable edit{address, 0x12345678, asked};
+		deluge::edits::SetPatchCable edit{address, 0x12345678, asked, deluge::project::WhileRecording::Record};
 		expect(apply(f, edit)).to_equal(Error::NONE);
 		PatchCable* made = engine_cable(f, source, params::LOCAL_LPF_RESONANCE);
 		expect(made).not_().to_be_null();
@@ -227,9 +228,9 @@ describe cable_edits("a patch cable set by its address", ${
 	it("sets an existing cable's strength without touching its polarity", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const ParamAddress address = cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
-		deluge::edits::SetPatchCable first{address, 0x01000000, Polarity::Bipolar};
+		deluge::edits::SetPatchCable first{address, 0x01000000, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, first)).to_equal(Error::NONE);
-		deluge::edits::SetPatchCable second{address, 0x02000000, Polarity::Unipolar};
+		deluge::edits::SetPatchCable second{address, 0x02000000, Polarity::Unipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, second)).to_equal(Error::NONE);
 		PatchCable* existing = engine_cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 		expect(existing).not_().to_be_null();
@@ -243,13 +244,13 @@ describe cable_edits("a patch cable set by its address", ${
 		spec::SongFixture f = spec::make_synth_song();
 		for (const PatchSource source : {PatchSource::Random, PatchSource::Velocity, PatchSource::Note}) {
 			for (int32_t p = 0; cables_of(f).numPatchCables < kMaxNumPatchCables && p < params::kNumParams; ++p) {
-				deluge::edits::SetPatchCable fill{cable(f, source, p), 0, Polarity::Unipolar};
+				deluge::edits::SetPatchCable fill{cable(f, source, p), 0, Polarity::Unipolar, deluge::project::WhileRecording::Record};
 				(void)apply(f, fill);
 			}
 		}
 		expect(cables_of(f).numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 		deluge::edits::SetPatchCable one_more{cable(f, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ), 0x01000000,
-		                                      Polarity::Unipolar};
+		                                      Polarity::Unipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, one_more)).to_equal(Error::TooManyPatchCables); // #5425 names the refusal
 		expect(cables_of(f).numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 		expect(engine_cable(f, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ)).to_be_null();
@@ -258,11 +259,11 @@ describe cable_edits("a patch cable set by its address", ${
 	it("is one undo step for a strength write, which restores the strength", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const ParamAddress address = cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
-		deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar};
+		deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, made)).to_equal(Error::NONE);
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
-		deluge::edits::SetPatchCable turned{address, 0x03000000, Polarity::Bipolar};
+		deluge::edits::SetPatchCable turned{address, 0x03000000, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, turned)).to_equal(Error::NONE);
 		Action* action = actionLogger.firstAction[BEFORE];
 		expect(action).not_().to_be_null();
@@ -279,7 +280,7 @@ describe cable_edits("a patch cable set by its address", ${
 	it("flips an existing cable's polarity in the engine and the record, as an undo step", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const ParamAddress address = cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
-		deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar};
+		deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, made)).to_equal(Error::NONE);
 		changeRootUI(&sessionView);
 		actionLogger.deleteAllLogs();
@@ -330,7 +331,7 @@ describe cable_edits("a patch cable set by its address", ${
 		spec::SongFixture f = spec::make_synth_song();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
 		deluge::edits::SetPatchCable send{cable(f, PatchSource::Sidechain, params::GLOBAL_VOLUME_POST_REVERB_SEND),
-		                                  0x01000000, Polarity::Unipolar};
+		                                  0x01000000, Polarity::Unipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, send)).to_equal(Error::NONE);
 		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
@@ -376,7 +377,7 @@ describe cable_edits("a patch cable set by its address", ${
 		const std::optional<ParamAddress> address = lane ? deluge::edits::addressFor(*lane) : std::nullopt;
 		expect(address.has_value()).to_be_true();
 		if (address) {
-			deluge::edits::SetParamValue write{*address, 1 << 28, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+			deluge::edits::SetParamValue write{*address, 1 << 28, deluge::project::WhileRecording::Record, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
 			expect(apply(f, write)).to_equal(Error::NONE);
 			expect(deluge::players::shownValue(set, PatchCableSet::getParamId(kCutoff.target, kCutoff.source)))
 			    .to_equal(1 << 28);
@@ -400,7 +401,7 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(lane.has_value()).to_be_true();
 		const std::optional<ParamAddress> address = lane ? deluge::edits::addressFor(*lane) : std::nullopt;
 		if (address) {
-			deluge::edits::SetParamValue write{*address, 1 << 26, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+			deluge::edits::SetParamValue write{*address, 1 << 26, deluge::project::WhileRecording::Record, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
 			expect(apply(f, write)).to_equal(Error::NONE);
 			expect(deluge::players::shownValue(set, PatchCableSet::getParamId(kCutoff.target, kCutoff.source)))
 			    .to_equal(1 << 26);
@@ -536,7 +537,7 @@ describe cable_edits("a patch cable set by its address", ${
 		spec::SongFixture f = spec::make_synth_song();
 		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
 		deluge::edits::SetPatchCable edit{cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE), 0x30000000,
-		                                  Polarity::Bipolar};
+		                                  Polarity::Bipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, edit)).to_equal(Error::NONE);
 		const uint32_t depth = deluge::bridge::cable_depth(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE)).value;
 		expect(listed(cables_of(f))).to_contain(depth);
@@ -554,7 +555,7 @@ describe cable_edits("a patch cable set by its address", ${
 		                           deluge::edits::SetParamValue::Resolve::EXACT}) {
 			spec::SongFixture f = spec::make_synth_song();
 			set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
-			deluge::edits::SetParamValue turn{cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE), 0x30000000, 0, 0,
+			deluge::edits::SetParamValue turn{cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE), 0x30000000, deluge::project::WhileRecording::Record, 0, 0,
 			                                  resolve};
 			expect(apply(f, turn)).to_equal(Error::NONE);
 			const uint32_t depth = deluge::bridge::cable_depth(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE)).value;
@@ -587,7 +588,7 @@ describe cable_edits("a patch cable set by its address", ${
 		spec::SongFixture f = spec::make_synth_song();
 		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
 		deluge::edits::SetPatchCable edit{cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE), 0x30000000,
-		                                  Polarity::Bipolar};
+		                                  Polarity::Bipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, edit)).to_equal(Error::NONE);
 		Song* again = spec::load_song(spec::saved_json(*f.song), deluge::storage::DocumentFormat::JSON);
 		expect(again).not_().to_be_null();
@@ -606,7 +607,7 @@ describe cable_edits("a patch cable set by its address", ${
 		spec::SongFixture f = spec::make_synth_song();
 		for (const PatchSource source : {PatchSource::Random, PatchSource::Velocity, PatchSource::Note}) {
 			for (int32_t p = 0; cables_of(f).numPatchCables < kMaxNumPatchCables && p < params::kNumParams; ++p) {
-				deluge::edits::SetPatchCable fill{cable(f, source, p), 0, Polarity::Unipolar};
+				deluge::edits::SetPatchCable fill{cable(f, source, p), 0, Polarity::Unipolar, deluge::project::WhileRecording::Record};
 				(void)apply(f, fill);
 			}
 		}

@@ -63,10 +63,10 @@ namespace params = deluge::modulation::params;
 
 namespace {
 
-/// The codec context a file's effect entries are written in: the current song's tick magnitude, even when the song
-/// being saved is another (the learned knobs take the saved song; this does not).
+/// The codec context a file's effect entries are written in: the current song's tick magnitude as set, even when the
+/// song being saved is another (the learned knobs take the saved song; this does not).
 [[nodiscard]] plugin::CodecContext effectsCodecContext() {
-	return {.input_tick_magnitude = currentSong->getInputTickMagnitude()};
+	return {.input_tick_magnitude = currentSong->getSavedInputTickMagnitude()};
 }
 
 /// @brief Write one learned knob as a boxed `midiKnob` item: @p attributes' channel and CC, its relative flag and the

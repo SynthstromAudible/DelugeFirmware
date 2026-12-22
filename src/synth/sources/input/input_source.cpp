@@ -16,8 +16,6 @@
  */
 #include "synth/sources/input/input_source.h"
 #include "board_config.h" // NUM_MONO_INPUT_CHANNELS, SSI_RX_BUFFER_NUM_SAMPLES
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/sample_format.h"
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_inputs.h"
@@ -26,6 +24,8 @@
 #include "synth/types/osc_type.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.sample_format;
 
 namespace deluge::synth {
 

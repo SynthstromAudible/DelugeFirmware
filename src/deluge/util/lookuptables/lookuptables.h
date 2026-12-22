@@ -17,13 +17,9 @@
 
 #pragma once
 
-#include "dsp/fixed/tables/cent_adjust.h"
 #include "plugin/types/rate_tables.h"
 
 import std.compat;
-
-// NOTE: the preset name table (chordNames), which needs gui/l10n, lives in util/lookuptables/preset_tables.h, so
-// this header stays a leaf of numeric DSP tables (no gui/ or model/ reach). Include preset_tables.h for it.
 
 // ALIGNMENT: every table DEFINITION below carries `alignas(16)` (see the .cpp files). The
 // oscillator render path reads these through NEON/argon lane loads, which require aligned memory,
@@ -35,8 +31,6 @@ import std.compat;
 // The specifier lives on the definitions only, deliberately. [dcl.align] permits a non-defining
 // declaration to carry no alignment-specifier, so these externs need no annotation and cannot
 // drift out of agreement with the definitions.
-/// The cent-ratio table (the DSP library owns it); the app's sample holders read it through this name.
-inline constexpr const uint16_t* centAdjustTableSmall = deluge::dsp::fixed::tables::kCentAdjust.data();
 extern const int16_t hanningWindow[];
 
 // Begins at E (4 semitones above C). So that this octave contains the largest values (phase increments) possible
@@ -51,4 +45,3 @@ inline constexpr const auto& releaseRateTable = deluge::plugin::kSidechainReleas
 #define MAX_CHORD_NOTES 4
 extern uint8_t chordTypeSemitoneOffsets[MAX_CHORD_TYPES][MAX_CHORD_NOTES];
 extern uint8_t chordTypeNoteCount[MAX_CHORD_TYPES];
-// chordNames -> util/lookuptables/preset_tables.h (needs l10n::String)

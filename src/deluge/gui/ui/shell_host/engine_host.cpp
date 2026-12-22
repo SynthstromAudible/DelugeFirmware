@@ -6,10 +6,11 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_guest_follow.h"
+#include "gui/ui/saved_view.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/indicators.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -18,6 +19,8 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/ui/undo_navigation.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
@@ -29,6 +32,7 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
+#include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -37,7 +41,12 @@
 #include "model/output.h"
 #include "model/session/output_swaps.h"
 #include "model/song/song.h"
+#include "playback/mode/launch_command.h"
+#include "playback/mode/session.h"
+#include "playback/playback_handler.h"
+#include "processing/stem_export/stem_export.h"
 #include "project/instrument_slot.h"
+#include "project/topology/ids.h"
 #include "storage/deserializer.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/pattern_io.h"
@@ -49,8 +58,9 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/services/clipboard_notices.h"
-#include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/output_type_leds.h"
+#include "ui/scenes/services/song_readouts.h"
+#include "ui/shell/scene.h"
 #include "util/functions.h"
 #include <etl/string.h>
 
@@ -74,37 +84,12 @@ HostLister& nextSongLister() {
 	return lister;
 }
 
-/// @brief The song swap's arm, kept in the UI mode the playback paths also read and write.
-class UiModeSwapHost final : public storage::load::SongSwapHost {
+/// @brief What the song load reads of the buttons while its swap waits.
+class ButtonSwapHost final : public storage::load::SongSwapHost {
 public:
-	[[nodiscard]] base::notify::ArmState arm_state() const override {
-		switch (currentUIMode) {
-		case UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED:
-			return base::notify::ArmState::Unarmed;
-		case UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED:
-			return base::notify::ArmState::Armed;
-		default:
-			// The swap waits on no arm: it has happened, or no load is waiting for one.
-			return base::notify::ArmState::NewSongPlaying;
-		}
-	}
 	[[nodiscard]] bool load_held() const override { return Buttons::isButtonPressed(hid::button::LOAD); }
 	[[nodiscard]] bool tempo_held() const override { return Buttons::isButtonPressed(hid::button::TEMPO_ENC); }
 };
-
-void onArmChanged(base::notify::ArmState state) {
-	switch (state) {
-	case base::notify::ArmState::Unarmed:
-		currentUIMode = UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED;
-		return;
-	case base::notify::ArmState::Armed:
-		currentUIMode = UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED;
-		return;
-	case base::notify::ArmState::NewSongPlaying:
-		currentUIMode = UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
-		return;
-	}
-}
 
 void onGateChanged(const base::notify::GateOutcome& gate) {
 	using base::notify::GateOwner;
@@ -120,8 +105,9 @@ void onGateChanged(const base::notify::GateOutcome& gate) {
 		if (gate.closed) {
 			currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		}
-		// Clear-song and song-load close the same mode: only the load's or import's own is released.
-		else if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
+		// Clear-song and song-load close the same mode: only the load's or import's own is released, and never the
+		// song load's while its swap is under way.
+		else if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !storage::load::songLoader.arm_engaged()) {
 			currentUIMode = UI_MODE_NONE;
 		}
 		return;
@@ -209,9 +195,18 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 			end_knobs_stutter();
 		}
 		return;
-	case FollowUp::ArrangementRecordBegan:
-		// The id carries the scroll the record began at, which the arranger's follow measures from.
-		shared_arrangement_follow().playback_started(static_cast<int32_t>(follow.id));
+	case FollowUp::ArrangementPlaybackBegan:
+		// The id carries the scroll playback began at, which the arranger's follow measures from.
+		arrangerPlaybackStartedWithScroll(static_cast<int32_t>(follow.id));
+		return;
+	case FollowUp::ArrangerFollowReassess:
+		arrangerReassessFollow();
+		return;
+	case FollowUp::ArrangerFollowReassessAt:
+		arrangerReassessFollow(static_cast<int32_t>(follow.id));
+		return;
+	case FollowUp::ArrangerPressUsed:
+		arrangerKeepPressFromActing();
 		return;
 	case FollowUp::RefreshKnobIndicators:
 		ui::root_knobs::refresh_indicators();
@@ -285,6 +280,99 @@ void installPresetFollowUps() {
 	    });
 }
 
+/// @brief The root note a song screen last showed, for a transposing MIDI note to compare the song's with.
+::deluge::ui::scenes::services::KeyShown keyShown;
+
+/// @return Where @p what shows now: on the screen of the scene on top, or in a popup.
+::deluge::ui::scenes::services::ReadoutPlace readoutPlace(::deluge::ui::shell::SongReadout what, bool permanentPopup) {
+	return ::deluge::ui::scenes::services::place_of(
+	    ui::shellRuntime().shell().stack().input_top(), what,
+	    {.root_current = getCurrentUI() == getRootUI(), .permanent_popup = permanentPopup});
+}
+
+/// @brief A tempo was set or asked for: the song's screen draws it as it stands when the scene on top shows it, and a
+///        popup under the token the raiser took shows it otherwise.
+void showTempo(const base::notify::TempoOutcome& tempo) {
+	using ::deluge::ui::scenes::services::ReadoutPlace;
+	if (readoutPlace(::deluge::ui::shell::SongReadout::Tempo, hid::display::OLED::isPermanentPopupPresent())
+	    == ReadoutPlace::Screen) {
+		base::notify::raise(base::notify::Dirty::Oled);
+		return;
+	}
+	etl::string<27> number;
+	playbackHandler.getTempoStringForOLED(tempo.bpm, number);
+	(void)base::notify::notice_popup_as(tempo.token, ::deluge::ui::scenes::services::tempo_popup_text(number.c_str()),
+	                                    static_cast<uint8_t>(PopupType::TEMPO));
+}
+
+/// @brief The song's key was asked for, or a transposing MIDI note may have moved it: the song's screen draws it as it
+///        stands when the scene on top shows it, and a popup shows it otherwise. A transposing note shows a root only
+///        on a song screen, and once.
+void showKey(const base::notify::ScaleOutcome& key) {
+	using ::deluge::ui::scenes::services::ReadoutPlace;
+	using ::deluge::ui::shell::SongReadout;
+	if (currentSong == nullptr) {
+		return;
+	}
+	if (key.when_changed
+	    && (readoutPlace(SongReadout::KeyAndScale, false) != ReadoutPlace::Screen || !keyShown.take(key.root))) {
+		return;
+	}
+	if (readoutPlace(SongReadout::KeyAndScale, hid::display::OLED::isPermanentPopupPresent()) == ReadoutPlace::Screen) {
+		base::notify::raise(base::notify::Dirty::Oled);
+		return;
+	}
+	etl::string<40> name;
+	currentSong->getCurrentRootNoteAndScaleName(name);
+	base::notify::notice_text(std::string_view{name.c_str()});
+}
+
+/// @brief A clip began a take (a session clip, or an arrangement recording's): outside a clip view it becomes the
+///        current clip, so the knobs, the display and the next tick's readers see the clip that is recording.
+void takeBegan(const base::notify::ClipOutcome& take) {
+	if (currentSong == nullptr) {
+		return;
+	}
+	if (RootUI* const root = getRootUI(); root != nullptr && root->toClipMinder() != nullptr) {
+		return;
+	}
+	if (::Clip* const clip = currentSong->clipForId(take.clip); clip != nullptr) {
+		currentSong->setCurrentClip(clip);
+	}
+}
+
+/// @brief A session clip began a take: the song view repaints the clip's row, and a clip screen on the output the
+///        user was viewing follows to the new take, which becomes the current clip.
+void sessionTakeBegan(const base::notify::SessionTakeOutcome& take) {
+	if (currentSong == nullptr) {
+		return;
+	}
+	::Clip* const clip = currentSong->clipForId(take.clip);
+	if (clip == nullptr) {
+		return;
+	}
+	if (getRootUI() == &sessionView) {
+		clip->notify_content_changed(); // the row's pads draw the take's notes
+	}
+	else if (take.current_shares_output && getCurrentUI()->toClipMinder() != nullptr) {
+		currentSong->setCurrentClip(clip);
+		getCurrentUI()->focusRegained();
+		base::notify::raise(base::notify::Dirty::GridMain);
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+	}
+}
+
+/// @brief The start of a take was undone on the song's current clip: a clip screen keeps it active, as the user is
+///        looking at it, and any other view stops it as the undo stops every other take's clip.
+void takeUndone(const base::notify::ClipOutcome& take) {
+	if (currentSong == nullptr || getCurrentUI()->toClipMinder() != nullptr) {
+		return;
+	}
+	using deluge::playback::LaunchCommand;
+	session.apply(LaunchCommand{
+	    .kind = LaunchCommand::Kind::TOGGLE, .clip = deluge::project::ClipId{take.clip}, .immediate = true});
+}
+
 } // namespace
 
 void handleOutcome(const base::notify::Outcome& outcome) {
@@ -321,11 +409,6 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 		}
 		return;
 	}
-	case OutcomeKind::SongArmChanged:
-		if (const auto* arm = base::notify::payload_of<base::notify::ArmOutcome>(outcome)) {
-			onArmChanged(arm->state);
-		}
-		return;
 	case OutcomeKind::GateChanged:
 		if (const auto* gate = base::notify::payload_of<base::notify::GateOutcome>(outcome)) {
 			onGateChanged(*gate);
@@ -368,6 +451,31 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 		if (const auto* armed = base::notify::payload_of<base::notify::FlagOutcome>(outcome);
 		    armed != nullptr && armed->on) {
 			indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
+		}
+		return;
+	case OutcomeKind::TempoShown:
+		if (const auto* tempo = base::notify::payload_of<base::notify::TempoOutcome>(outcome)) {
+			showTempo(*tempo);
+		}
+		return;
+	case OutcomeKind::ScaleShown:
+		if (const auto* key = base::notify::payload_of<base::notify::ScaleOutcome>(outcome)) {
+			showKey(*key);
+		}
+		return;
+	case OutcomeKind::TakeBegan:
+		if (const auto* take = base::notify::payload_of<base::notify::ClipOutcome>(outcome)) {
+			takeBegan(*take);
+		}
+		return;
+	case OutcomeKind::SessionTakeBegan:
+		if (const auto* take = base::notify::payload_of<base::notify::SessionTakeOutcome>(outcome)) {
+			sessionTakeBegan(*take);
+		}
+		return;
+	case OutcomeKind::TakeUndone:
+		if (const auto* take = base::notify::payload_of<base::notify::ClipOutcome>(outcome)) {
+			takeUndone(*take);
 		}
 		return;
 	case OutcomeKind::ViewFollowUp:
@@ -429,7 +537,10 @@ ActionResult randomize_drum_samples() {
 }
 
 model::output_swaps::SwapContext swap_context() {
-	return {.ui_idle = currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
+	// A record count-in or a running stem export held the UI mode in `main`, which no swap runs under.
+	return {.ui_idle = !deluge::gui::ui::engine_mode_active()
+	                   && (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW),
+	        .from_song_view = getRootUI() == &sessionView};
 }
 
 bool root_shows_audition_pads() {
@@ -463,11 +574,15 @@ void show_pattern_read(const PatternRead& read, bool preview_only) {
 
 void installEngineHost() {
 	base::notify::set_outcome_host(&handleOutcome);
-	static UiModeSwapHost swapHost;
+	::deluge::gui::ui::installUndoNavigation();
+	::deluge::gui::ui::installSavedView();
+	static ButtonSwapHost swapHost;
 	storage::load::songLoader.setLister(nextSongLister());
 	storage::load::songLoader.setSwapHost(swapHost);
 	storage::load::instrumentLoad.setLister(walkLister());
 	installPresetFollowUps();
+	// Hooks fired outside the UI (a device connecting, the device table saved) ask it whether colours follow the clip.
+	setColoursFollowClip(&deluge::gui::ui::device_colours_follow_clip);
 	// The pattern loader and saver reach the clip the view shows through these.
 	storage::load::set_pattern_io({
 	    .read =

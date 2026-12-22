@@ -29,7 +29,33 @@ import deluge.ui.gfx.color;
 class ClipMinder;
 class RootUI;
 
-extern uint32_t currentUIMode;
+namespace deluge::gui::ui {
+/// @brief Tells the engine the decisions made of the UI's state (whether notes record now, whether an undo step may
+///        open, whether a stutter may begin), so the engine reads none of the UI. Every writer of that state calls it
+///        after its write: the UI modes (`UiModeWord`), the UI stack (`ui.cpp`), the shell's scene stack and the
+///        note-edit owner (observers installed by the shell host).
+void send_engine_decisions();
+} // namespace deluge::gui::ui
+
+/// @brief The UI mode word. Reads as a `uint32_t`; every write sends the engine's decisions
+///        (`deluge::gui::ui::send_engine_decisions`), so no writer of a mode can leave one stale.
+class UiModeWord {
+public:
+	constexpr UiModeWord() = default;
+	constexpr operator uint32_t() const { return value_; }
+	UiModeWord& operator=(uint32_t mode) {
+		value_ = mode;
+		deluge::gui::ui::send_engine_decisions();
+		return *this;
+	}
+	UiModeWord& operator|=(uint32_t modes) { return *this = value_ | modes; }
+	UiModeWord& operator&=(uint32_t modes) { return *this = value_ & modes; }
+
+private:
+	uint32_t value_ = 0;
+};
+
+extern UiModeWord currentUIMode;
 
 /// Set while pad and OLED rendering (or a session-view scroll setup) is running, so a nested render or a
 /// horizontal-encoder action arriving inside it is refused rather than re-entering.
@@ -65,15 +91,11 @@ private:
 #define UI_MODE_CREATING_CLIP 29
 // Gaps here
 #define UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES 34
-#define UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED 35
-#define UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED 36
-#define UI_MODE_LOADING_SONG_NEW_SONG_PLAYING 37
 #define UI_MODE_SELECTING_MIDI_CC 38
 #define UI_MODE_HOLDING_SECTION_PAD 40
 #define UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION 41
 #define UI_MODE_EXPLODE_ANIMATION 43
 #define UI_MODE_ANIMATION_FADE 44
-#define UI_MODE_RECORD_COUNT_IN 45
 #define UI_MODE_HOLDING_BUTTON_POTENTIAL_LONG_PRESS 47
 #define UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR 48
 #define UI_MODE_HOLDING_BACKSPACE 49
@@ -88,7 +110,6 @@ private:
 #define UI_MODE_DRAGGING_KIT_NOTEROW 61
 #define UI_MODE_HOLDING_STATUS_PAD 62
 #define UI_MODE_IMPLODE_ANIMATION 63
-#define UI_MODE_STEM_EXPORT 64
 #define UI_MODE_HOLDING_SONG_BUTTON 65
 
 #define EXCLUSIVE_UI_MODES_MASK ((uint32_t)255)
@@ -227,9 +248,6 @@ public:
 	virtual bool canDisplayFavourites() { return false; }
 	virtual bool isFavouritesVisible() { return false; }
 	virtual bool isBanksVisible() { return false; }
-	/// @brief The favourites bank on screen has finished loading (or failed to). Screens that show favourites
-	///        redraw them; the rest ignore it.
-	virtual void favouritesBankApplied() {}
 
 #if ENABLE_MATRIX_DEBUG
 	const char* getUIName();

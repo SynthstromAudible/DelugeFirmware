@@ -54,7 +54,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
-#include "model/edits/set_swing.h"
+#include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
@@ -356,9 +356,9 @@ void checkUndoLeg() {
 		break;
 	case UnLeg::Plain:
 		printf("UN-PLAIN landedInPress=%d swing=%d wanted=%d ticks=%d\n", g_unLandedInPress ? 1 : 0,
-		       static_cast<int>(currentSong->project.groove.swing_amount), static_cast<int>(g_unSwingBefore),
+		       static_cast<int>(currentSong->settings().groove.swing_amount), static_cast<int>(g_unSwingBefore),
 		       g_wait.ticks());
-		if (!g_unLandedInPress || currentSong->project.groove.swing_amount != g_unSwingBefore) {
+		if (!g_unLandedInPress || currentSong->settings().groove.swing_amount != g_unSwingBefore) {
 			g_report.fail("UN-PLAIN an undo with no sample in it did not land in the tick it was asked for");
 		}
 		break;
@@ -379,9 +379,9 @@ void checkUndoLeg() {
 		break;
 	case UnLeg::Midi:
 		printf("UN-MIDI swing=%d wanted=%d commands=%d ticks=%d\n",
-		       static_cast<int>(currentSong->project.groove.swing_amount), static_cast<int>(g_unSwingBefore),
+		       static_cast<int>(currentSong->settings().groove.swing_amount), static_cast<int>(g_unSwingBefore),
 		       g_unAcceptedCommands, g_wait.ticks());
-		if (currentSong->project.groove.swing_amount != g_unSwingBefore) {
+		if (currentSong->settings().groove.swing_amount != g_unSwingBefore) {
 			g_report.fail("UN-MIDI a MIDI UNDO left waiting by the midi routine was never actioned");
 		}
 		break;
@@ -401,10 +401,10 @@ bool setupUndoLeg() {
 	case UnLeg::Midi: {
 		// An action with no sample in it at all: a swing change reads no card on either tier, and the song's swing
 		// is what the undo has to put back.
-		g_unSwingBefore = currentSong->project.groove.swing_amount;
+		g_unSwingBefore = currentSong->settings().groove.swing_amount;
 		const int8_t after = static_cast<int8_t>(g_unSwingBefore + 8);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		deluge::edits::SetSwing edit{after};
+		deluge::edits::SetSongSettings edit{[after](Song& song) { song.setSwingAmount(after); }};
 		return deluge::edits::apply(ctx, edit, {.type = ActionType::SWING_CHANGE, .addition = ActionAddition::ALLOWED})
 		       == Error::NONE;
 	}
@@ -528,7 +528,7 @@ void runTick() {
 		// "Landed in the press" means the model had already moved when the press returned: the swing restored for
 		// the plain leg, the clip's file changed for the others.
 		g_unLandedInPress = (g_unLeg == UnLeg::Plain || g_unLeg == UnLeg::Midi)
-		                        ? (currentSong->project.groove.swing_amount == g_unSwingBefore)
+		                        ? (currentSong->settings().groove.swing_amount == g_unSwingBefore)
 		                        : (boundPath() != before);
 		printf("UN-PROBE leg=%d pressed commands=%d landedInPress=%d\n", static_cast<int>(g_unLeg),
 		       g_unAcceptedCommands, g_unLandedInPress ? 1 : 0);

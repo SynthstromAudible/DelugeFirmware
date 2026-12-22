@@ -15,21 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter's hop scheduler (dsp/fixed/pitch_shift/hop_scheduler.h) over every workload, rendering
+// The live pitch shifter's hop scheduler (dsp/fixed/pitch_shift/hop_scheduler.cppm) over every workload, rendering
 // its heads as the shifter does: each block's hop count and the hop's progress after it (the samples until the hop
 // ends and into it, the crossfade's progress and step, the next crossfade, the onset threshold) are hashed against the
 // scheduler's records (hop_scheduler_records.h; `./dbt test --update unit` re-records them), and on every block the
 // segments must tile the block and no head may pass now, the frame not yet written (Q14).
 
 #include "board_config.h"
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/pitch_shift/input_history.h"
-#include "dsp/fixed/pitch_shift/play_head.h"
 #include "hop_scheduler_records.h"
 #include "pitch_shift_workloads.h"
 
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
-#include "dsp/fixed/pitch_shift/hop_scheduler.h"
 #include "support/golden_update.h"
 
 #include <algorithm>
@@ -49,6 +44,9 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace {
 namespace golden = deluge::test::golden;

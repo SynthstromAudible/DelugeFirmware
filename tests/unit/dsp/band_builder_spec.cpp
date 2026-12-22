@@ -18,11 +18,6 @@
 // fixed::BandBuilder against the recorded tables: every pinned wavetable's bands built from its file, cycle by cycle,
 // as the loader builds them, and pinned by CRC.
 
-#include "dsp/fixed/fft/complex.h"
-#include "dsp/fixed/fft/real_fft.h"
-#include "dsp/fixed/fft/twiddles.h"
-#include "dsp/fixed/wavetable/band_builder.h"
-#include "dsp/fixed/wavetable/wave_table_data.h"
 #include "wavetable_band_crc.h"
 #include "wavetable_band_records.h"
 #include "wavetable_fixture.h"
@@ -37,6 +32,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.fft;
+import deluge.dsp.fixed.wavetable;
 
 namespace {
 

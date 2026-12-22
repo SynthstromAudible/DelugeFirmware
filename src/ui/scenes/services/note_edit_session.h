@@ -171,6 +171,9 @@ public:
 	/// @brief The menu surface if one lies over the root, else the root's; none with no clip view as root.
 	[[nodiscard]] std::optional<NoteSurface> owner() const;
 	[[nodiscard]] std::optional<NoteSurface> root_surface() const;
+	/// @brief Have @p observer called after the owner may have changed (`take`, `give_up`, `reset`); it survives
+	///        `reset`. The host uses it to tell the engine whether a note editor is up.
+	void set_owner_observer(void (*observer)()) { owner_observer_ = observer; }
 	/// @}
 
 	/// @name The readout
@@ -188,6 +191,12 @@ public:
 	void reset();
 
 private:
+	void notify_owner_changed() const {
+		if (owner_observer_ != nullptr) {
+			owner_observer_();
+		}
+	}
+
 	std::array<std::optional<EditPress>, kMaxEditPresses> presses_{};
 	std::optional<uint32_t> first_press_ms_{};
 	std::optional<uint32_t> last_press_ms_{};
@@ -206,6 +215,7 @@ private:
 	base::containers::FixedVector<EditPress, kMaxEditPresses> remembered_{};
 	std::optional<NoteSurface> root_{};
 	std::optional<NoteSurface> menu_{};
+	void (*owner_observer_)() = nullptr;
 	NoteReadout readout_{};
 	DrumAlert drum_alert_{};
 };

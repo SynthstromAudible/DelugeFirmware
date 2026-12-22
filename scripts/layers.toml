@@ -265,8 +265,9 @@ may_include = [
     "synth/voice/unison.h",
     "dsp/fixed/pitch/",
     # the fixed-point types its state holds, and the filter slots' modes its block facts name
+    # (`deluge.dsp.fixed.filter`'s `:filter_modes`)
     "base/numeric/",
-    "dsp/fixed/filter/filter_modes.h",
+    "dsp/fixed/filter.cppm",
     # the components' states, which the instrument's state is composed of
     "synth/sources/source_state.h",
     "synth/sources/input/input_channel.h",
@@ -552,7 +553,7 @@ reason = "the legacy tree reaches the scenes and the shell only through the host
 [[rule]]
 name = "model-includes-ui"
 files = ["src/deluge/{model,playback,processing,storage,io,modulation,memory,util}/**"]
-pattern = '^(gui/(?!l10n/)|hid/)'
+pattern = '^(gui/|hid/)'
 reason = "the model and the engine raise notifications; they do not include the UI"
 
 [[rule]]
@@ -734,5 +735,5 @@ reason = "these headers reach libstdc++'s locale machinery (facets, float format
 [[rule]]
 name = "engines-no-ui"
 files = ["src/deluge/{storage/load,storage/save,storage/browse,model/session}/**"]
-pattern = '^(gui/(?!l10n/)|hid/display/|hid/led/)'
+pattern = '^(gui/|hid/display/|hid/led/)'
 reason = "lane (c): the engines raise outcomes; the shell decides what they look like"

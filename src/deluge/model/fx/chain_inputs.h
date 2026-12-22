@@ -17,14 +17,12 @@
 
 #pragma once
 
-#include "dsp/fixed/curves/exp_curve.h"
 #include "effects/chain_core.h"
 #include "effects/delay.h"
 #include "effects/state.h"
 #include "processing/players/param_reads.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/curves/param_curve.h"
 #include "effects/filter.h"
 #include "effects/master_chain.h"
 #include "effects/track_chain.h"
@@ -33,6 +31,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.curves;
 
 class ParamManager;
 class Song;

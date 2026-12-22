@@ -35,6 +35,7 @@
 #include "project/mapping_table.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "synth/modulation/cable.h"
 
 import std.compat;
@@ -225,6 +226,7 @@ void velocityCableFor(Context& ctx, project::OwnerId owner, ::Clip& clip, const 
 	                     .clip_id = clip.id()},
 	                    cable.settings().velocity_to_level,
 	                    PatchCable::getDefaultPolarity(PatchSource::Velocity),
+	                    project::WhileRecording::Record, // a setup write records nothing
 	                    SetPatchCable::Write::SETUP};
 	(void)deluge::edits::apply(ctx, write);
 }

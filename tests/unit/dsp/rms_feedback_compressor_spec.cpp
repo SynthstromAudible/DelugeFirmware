@@ -25,8 +25,6 @@
 // every block, reset blocks included.
 
 #include "compressor_workloads.h"
-#include "dsp/fixed/dynamics/compressor_kernel.h"
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h"
 #include "raw_words.h"
 #include "reference_compressor.h"
 
@@ -42,6 +40,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.dynamics;
 
 using namespace deluge::dsp::fixed;
 using deluge::dsp::Q;

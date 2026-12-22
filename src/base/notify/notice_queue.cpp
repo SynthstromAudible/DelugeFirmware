@@ -43,17 +43,21 @@ PopupToken notice_popup(uint16_t string_id, uint8_t popup_type, bool persistent)
 	return n.token;
 }
 
-PopupToken notice_popup(std::string_view text, uint8_t popup_type, bool persistent) {
+PopupToken notice_popup_as(PopupToken token, std::string_view text, uint8_t popup_type, bool persistent) {
 	Notice n{};
 	n.kind = Notice::Kind::Text;
 	n.popup_type = popup_type;
 	n.persistent = persistent;
-	n.token = g_notices.next_token();
+	n.token = token;
 	const size_t len = text.size() < sizeof(n.text) - 1 ? text.size() : sizeof(n.text) - 1;
 	std::memcpy(n.text, text.data(), len);
 	n.text[len] = 0;
 	push_counting_drops(n);
 	return n.token;
+}
+
+PopupToken notice_popup(std::string_view text, uint8_t popup_type, bool persistent) {
+	return notice_popup_as(g_notices.next_token(), text, popup_type, persistent);
 }
 
 bool popup_up(PopupToken token) {

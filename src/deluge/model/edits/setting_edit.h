@@ -232,7 +232,8 @@ inline bool settingRefused(deluge::project::SettingGroupId group, std::string_vi
 	return true;
 }
 
-/// @brief A gesture's change of the current song's own setting at @p path (reverb, swing interval, disabled scales).
+/// @brief A gesture's change of the current song's own setting at @p path (reverb, swing interval, disabled scales):
+///        a step, which the next turns of the same setting join.
 /// @param path  The setting's path in the song group.
 /// @param value The new value, in its file form.
 inline void songSettingFor(std::string_view path, deluge::serialization::Value value) {
@@ -240,7 +241,8 @@ inline void songSettingFor(std::string_view path, deluge::serialization::Value v
 		deluge::model::model_log::info("setting refused, no song: {}"_f, path);
 		return;
 	}
-	applySettingEdit({deluge::project::SettingGroupId::SONG, deluge::project::SongAddress{}}, path, std::move(value));
+	applySettingEdit({deluge::project::SettingGroupId::SONG, deluge::project::SongAddress{}}, path, std::move(value),
+	                 setting_step(setting_run(std::string{path})));
 }
 
 /// @brief A change of @p song's own setting at @p path, in the song menu's units: the row's user scale
@@ -248,7 +250,9 @@ inline void songSettingFor(std::string_view path, deluge::serialization::Value v
 /// @param song The song.
 /// @param path The setting's path in the song group.
 /// @param user The menu's value.
-inline void songSettingFromMenuIn(::Song& song, std::string_view path, int32_t user) {
+/// @param step The undo step a user's gesture opens; none for a write no gesture made, which folds into the newest.
+inline void songSettingFromMenuIn(::Song& song, std::string_view path, int32_t user,
+                                  const std::optional<StepOpening>& step = std::nullopt) {
 	for (const deluge::plugin::SettingInfo& row : deluge::project::table_of(deluge::project::SettingGroupId::SONG)) {
 		if (row.path == path) {
 			if (const std::optional<int32_t> stored = deluge::plugin::to_stored(row, user)) {
@@ -256,7 +260,7 @@ inline void songSettingFromMenuIn(::Song& song, std::string_view path, int32_t u
 				deluge::edits::Context ctx{song, song.project};
 				deluge::edits::SetSetting edit{
 				    {deluge::project::SettingGroupId::SONG, deluge::project::SongAddress{}}, std::string(path), value};
-				if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+				if (deluge::edits::apply(ctx, edit, step) != Error::NONE) {
 					deluge::model::model_log::info("setting refused: {} = {}"_f, deluge::site::capped<40>(path),
 					                               deluge::site::capped<40>(value.scalar_text()));
 				}

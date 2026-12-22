@@ -195,7 +195,7 @@ void ArrangerScene::press_time(project::TrackId track, uint8_t x, uint8_t y, con
 		const int32_t length =
 		    clip ? clip_length(*clip).value_or(0)
 			     : deluge::base::numeric::increase_magnitude(
-		               kDefaultInstanceLength, model_ != nullptr ? model_->transport.inside_world_tick_magnitude : 0);
+		               kDefaultInstanceLength, model_ != nullptr ? model_->settings.get()->clock_scale : 0);
 		const std::expected<project::InstanceId, bind::InstanceRefusal> added =
 		    e->add_instance({.track = track, .pos = start}, clip, length);
 		services::show_instance_refusal(added);

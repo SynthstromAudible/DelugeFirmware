@@ -1238,7 +1238,7 @@ and `gui/ui/menu_entry.cpp`'s table names all fourteen.
   `ShellHostUI::opened()`.
 * **The node ids**: `deluge_boot` calls `assigned_node_ids()` explicitly, rather than relying on the
   registry's construction reaching it first.
-* **The play-cursor flash** (`PadLEDs::flashCursor`, flash byte 36) is read where it is drawn: the device's
+* **The play-cursor flash** (`FlashStorage::flashCursor`, flash byte 36) is read where it is drawn: the device's
   `pads/playCursor` row, which the audio clip view, the slicer and the marker editor read each frame: Slow
   paints the playhead, Fast flashes it through the PIC (`ui::widgets::grid::flash_tick_squares`), Off shows nothing.
 

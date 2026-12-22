@@ -17,11 +17,12 @@
 
 #include "bench/analog_drum_cases.h"
 
+#include "bench/analog_drum_voicing.h"
 #include "bench/cases.h"
-#include "dsp/fixed/noise/noise.h"
-#include "dsp/fixed/voicing/analog_drum_voicing.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::bench {
 
@@ -30,7 +31,7 @@ namespace {
 using dsp::f32;
 using dsp::Q;
 namespace fx = dsp::fixed;
-namespace pv = dsp::fixed::analog_drum;
+namespace pv = bench::analog_drum;
 
 constexpr f32 kRate = 44100.F;
 constexpr uint32_t kSeed = 0x9EA5'D7A0;

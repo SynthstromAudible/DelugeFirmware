@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/fixed/delay/delay_tape.h"
 #include "effects/delay_arena.h"
 #include "effects/param_fragment.h"
 #include "effects/params.h"
@@ -27,6 +25,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.delay;
 
 namespace deluge::effects {
 

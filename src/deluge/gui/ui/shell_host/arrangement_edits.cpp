@@ -8,11 +8,13 @@
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/undo_navigation.h"
 
 #include "gui/ui/shell_host/instance_lookup.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
+#include "gui/ui/undo_record.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -465,9 +467,11 @@ public:
 		const auto& view = currentSong->persistentView;
 		Action* action = actionLogger.getNewAction(type, ActionAddition::ALLOWED);
 		// A turn joins the open step only while the arrangement is scrolled and zoomed as when the step began
-		if (action != nullptr
-		    && (action->xScrollArranger[BEFORE] != view.xScroll[NAVIGATION_ARRANGEMENT]
-		        || action->xZoomArranger[BEFORE] != view.xZoom[NAVIGATION_ARRANGEMENT])) {
+		if (const ::deluge::gui::ui::UndoView* const began =
+		        action != nullptr ? ::deluge::gui::ui::undo_view(*action) : nullptr;
+		    began != nullptr
+		    && (began->arranger_x_scroll[BEFORE] != view.xScroll[NAVIGATION_ARRANGEMENT]
+		        || began->arranger_x_zoom[BEFORE] != static_cast<int32_t>(view.xZoom[NAVIGATION_ARRANGEMENT]))) {
 			action = actionLogger.getNewAction(type, ActionAddition::NOT_ALLOWED);
 		}
 		shift_song_automation(from, amount, action);

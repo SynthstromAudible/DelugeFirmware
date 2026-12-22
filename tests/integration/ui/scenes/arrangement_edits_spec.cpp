@@ -341,6 +341,21 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		expect(ar::undo_depth()).to_equal(depth + 1);
 	});
 
+	it("joins a second insert into the step at the scroll it began at, and opens a step of its own once scrolled", _ {
+		ArrangerRig rig;
+		const int32_t depth = ar::undo_depth();
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
+		    .to_equal(-1);
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
+		    .to_equal(-1);
+		expect(ar::undo_depth()).to_equal(depth + 1);
+		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] += ar::bar();
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
+		    .to_equal(-1);
+		expect(ar::undo_depth()).to_equal(depth + 2);
+		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] -= ar::bar();
+	});
+
 	it("undoing inserted time moves the song's automation back, a fade it stretched playing as before (#5425)", _ {
 		ArrangerRig rig;
 		const std::optional<deluge::bridge::LaneTarget> lane = song_volume();

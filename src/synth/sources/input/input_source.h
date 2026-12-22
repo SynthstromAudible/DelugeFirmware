@@ -16,12 +16,12 @@
  */
 #pragma once
 
-#include "dsp/fixed/noise/cong.h"
 #include "synth/sources/input/input_channel.h"           // synth::InputChannel
 #include "synth/sources/input/live/live_pitch_shifter.h" // synth::PitchShifter
 #include "synth/sources/source.h"                        // synth::Source, SourceBlock, SourceRenderResult
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::synth {
 

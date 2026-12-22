@@ -79,7 +79,7 @@ enum class PresetConsumer : uint8_t {
 	                        ///< completeBlankPreset().
 	KeyboardChangeType,     ///< deluge::model::output_swaps::change_output_type(), from KeyboardScreen's own KIT/SYNTH
 	                        ///< buttons when NEITHER shift nor FM is held. Runs the clip screen's tail
-	                        ///< (instrumentClipCompleteChangeOutputType), PLUS KeyboardScreen::selectLayout()
+	                        ///< (the swap, then the clip screen's LEDs and redraw), PLUS KeyboardScreen::selectLayout()
 	                        ///< -- the exact counterpart of KeyboardNewInstrument, and it exists for the
 	                        ///< same reason: keyboard_screen.cpp gated that layout refresh on
 	                        ///< changeOutputType()'s return, which for Synth/Kit now means "dispatched",
@@ -174,6 +174,10 @@ struct PresetRequest {
 	/// @brief MinderNewInstrument/ViewNewInstrument/KeyboardNewInstrument only: whether the new Synth
 	///        should be FM (DX7).
 	bool isDx{};
+	/// @brief Whether the gesture was made in the song view (not the arranger, not a clip screen), where a preset
+	/// change
+	///        replaces the whole output. Snapshotted with the rest, as the view the gesture found.
+	bool from_song_view{};
 
 	/// @brief The instrument navigated away from, or being replaced. Song-owned, so it stays valid
 	///        across the op's yields.

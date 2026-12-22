@@ -17,6 +17,7 @@
 
 #include "model/drum/drum.h"
 #include "io/midi/learned_midi.h"
+#include "io/midi/ui_receivers.h"
 #include "libdeluge/system.h"
 #include "model/drum/expression_combine.h"
 #include "model/song/song.h"
@@ -188,8 +189,8 @@ void Drum::expressionEventPossiblyToRecord(ModelStackWithTimelineCounter* modelS
 			goto justSend;
 		}
 
-		bool success =
-		    noteRow->recordPolyphonicExpressionEvent(modelStackWithNoteRow, combinedValue, expressionDimension, true);
+		bool success = noteRow->recordPolyphonicExpressionEvent(
+		    modelStackWithNoteRow, combinedValue, expressionDimension, true, deluge::control::midi_while_recording());
 		if (!success) {
 			goto justSend;
 		}

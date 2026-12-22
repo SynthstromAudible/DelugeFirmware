@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/step_owner.h"
+#include "model/action/step_views.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
 #include "project/topology/ids.h"
@@ -50,6 +51,43 @@ public:
 	///        first, as an edit made without a step goes ahead; an edit refused without one asks this first and keeps
 	///        it.
 	[[nodiscard]] bool may_open_step(ActionType type, bool from_menu) const;
+	/// @brief The UI's decision that undo steps may open now: false while it has an overlay up that no step is meant
+	///        for (the screens whose edits are undoable, and a recording's or a menu's own edit, are `may_open_step`'s
+	///        to allow). The UI sends it each time what it is made of changes. True until a UI says otherwise: with no
+	///        UI there is no overlay.
+	void set_steps_allowed(bool allowed) noexcept { steps_allowed_ = allowed; }
+	/// @return The UI's last decision, true before it sends one.
+	[[nodiscard]] bool steps_allowed() const noexcept { return steps_allowed_; }
+
+	/// @brief Installs the UI's step views, which keep where each step was made and take the user back on undo and
+	///        redo; null for none (no UI: a revert brings back only the step's current clip).
+	void set_step_views(deluge::model::StepViews* views) noexcept { views_ = views; }
+	/// @return The step views installed, or null.
+	[[nodiscard]] deluge::model::StepViews* step_views() const noexcept { return views_; }
+
+	/// @brief The UI's decisions on the steps at the heads of the lists, by step id: the newest when it may take
+	///        more (it was made under the root on screen), and each list's head when it may revert now (a step made
+	///        under another root reverts only with no UI mode on). The UI sends them each time the root, the UI mode
+	///        or the heads change.
+	struct StepGates {
+		std::optional<uint32_t> joinable;                  ///< the newest step, when an edit may join it
+		std::array<std::optional<uint32_t>, 2> revertible; ///< BEFORE: the next undo's step; AFTER: the next redo's
+	};
+	/// @brief The UI's answer to "may an undo or redo run now?", asked each time (the screen, the held buttons and the
+	///        UI mode change without telling the logger).
+	using ReversionGate = bool (*)();
+	/// @brief Installs the UI's gate on undo and redo; none (the default, and with no UI) lets every reversion run.
+	void set_reversion_gate(ReversionGate gate) noexcept { reversion_gate_ = gate; }
+	/// @brief The UI's decisions; none until a UI sends them: with no UI every step was made under the root on
+	///        screen (none), so each may take more and revert.
+	void set_step_gates(std::optional<StepGates> gates) noexcept { gates_ = gates; }
+	/// @return The UI's last decisions, none before it sends them.
+	[[nodiscard]] const std::optional<StepGates>& step_gates() const noexcept { return gates_; }
+	/// @brief @p step made or took away a clip: its clip views' scroll is the start, before and after it.
+	void note_clip_scroll_home(const Action& step);
+	/// @brief @p step opened after it moved instrument clip @p clip's rows: @p y_scroll is that clip's scroll before
+	/// it.
+	void note_clip_y_scroll_before(const Action& step, deluge::project::ClipId clip, int32_t y_scroll);
 	// warning - super not thread safe
 	/// @param from_menu An Edit a menu makes: its step opens with the menu up, which a legacy menu edit's does not.
 	Action* getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible = ActionAddition::NOT_ALLOWED,
@@ -68,7 +106,6 @@ public:
 	/// @brief Record @p lane's value change with no automation, unless its param records none (the tempo).
 	void recordUnautomatedParamChange(const deluge::bridge::LaneTarget& lane,
 	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
-	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter);
 	void closeAction(ActionType actionType);
 	void closeActionUnlessCreatedJustNow(ActionType actionType);
 	/// @brief Drops both lists, and lets go of an open preview with the redo history it set aside.
@@ -143,6 +180,8 @@ public:
 
 	/// @return The bytes both lists hold, every step's records included.
 	[[nodiscard]] std::size_t undo_memory_bytes() const noexcept;
+	/// @return The bytes @p step counts against the budget: its records', with what the step views keep for it.
+	[[nodiscard]] std::size_t step_bytes(const Action& step) const noexcept;
 
 	/// @brief [interaction] While both lists together hold more than the budget, drops the oldest undo step, never the
 	///        newest (it may be open) nor an open owner step (its pass may still record into it); then, if
@@ -163,6 +202,7 @@ public:
 	void updateAction(Action* newAction);
 	void undo();
 	void redo();
+	/// @return Whether a song is loaded and the UI's gate, when it installed one, lets a reversion run.
 	bool allowedToDoReversion();
 	void notifyClipRecordingAborted(Clip* clip);
 	/// @brief [interaction] Deletes the RECORD step holding only @p clip's recording start, its take aborted, so the
@@ -185,14 +225,18 @@ private:
 	/// @param keep_newest_open Leave the step it goes in front of open (the caller closes it or not); else close it.
 	/// @return The step, or null when there is no room for it.
 	Action* open_step(ActionType type, bool keep_newest_open);
-	/// @brief A new step, its view as the song stands now, in no list: null with no room.
+	/// @brief A new step in no list, the UI's record of its view taken now: null with no room.
 	Action* make_step(ActionType type);
 	/// @brief Unlinks and frees the undo step @p link points at.
 	void delete_step(Action** link);
 	void deleteLastAction();
+	/// @brief Tells the step views @p step is gone, before it is freed.
+	void forget_step(const Action& step);
 
+	/// @brief Tells the step views the head of either list moved.
+	void heads_moved();
 	/// @brief Frees the redo-side steps of the list starting at @p list.
-	static void free_redo_steps(Action* list) noexcept;
+	void free_redo_steps(Action* list) noexcept;
 
 	std::size_t budget_bytes_{kUndoBudgetBytes};        ///< What enforce_budget() keeps to.
 	uint32_t last_serial_{0};                           ///< The serial open_step() gave its latest step.
@@ -207,6 +251,11 @@ private:
 	bool history_broken_{false};                        ///< A failed record broke the history: settle() drops it.
 	bool reverting_{false};                             ///< An undo or redo is running.
 	bool putting_back_{false};                          ///< A visit's held step is being put back.
+	bool steps_allowed_{true};                          ///< The UI's decision: see set_steps_allowed().
+	deluge::model::StepViews* views_{nullptr};          ///< The UI's step views: see set_step_views().
+	std::optional<StepGates> gates_;                    ///< The UI's decisions: see set_step_gates().
+	ReversionGate reversion_gate_{nullptr};             ///< The UI's gate: see set_reversion_gate().
+	uint32_t next_step_id_{1};                          ///< The id the next step opened takes.
 };
 
 extern ActionLogger actionLogger;

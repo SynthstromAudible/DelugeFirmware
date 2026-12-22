@@ -16,7 +16,6 @@
  */
 
 #pragma once
-#include "dsp/fixed/reverb/freeverb.h"
 #include "dsp/float/reverb/plate.h"
 #include "effects/param_fragment.h"
 #include "effects/params.h"
@@ -26,6 +25,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.reverb;
 
 namespace deluge::effects {
 

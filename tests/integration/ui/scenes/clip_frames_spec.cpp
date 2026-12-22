@@ -9,6 +9,7 @@
 #include "model/model_stack.h"
 #include "project/clip_address.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -200,7 +201,7 @@ describe clip_frames("a clip view's transition source, as legacy's transition st
 		                                    deluge::modulation::params::LOCAL_LPF_FREQ),
 		    .clip_id = clip.id()};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		deluge::edits::SetParamValue half{lpf, 0, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT, true,
+		deluge::edits::SetParamValue half{lpf, 0, deluge::project::WhileRecording::Record, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT, true,
 		                                  deluge::edits::SetParamValue::Write::SETUP};
 		expect(deluge::edits::apply(ctx, half)).to_equal(Error::NONE);
 		// Half the screen past the clip's end.

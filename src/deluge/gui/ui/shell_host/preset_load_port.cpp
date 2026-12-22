@@ -11,6 +11,7 @@
 #include "storage/browse/walks/listing_ids.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -21,6 +22,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 
+#include "processing/stem_export/stem_export.h"
 #include "storage/load/cancel_result.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/preset_load_queries.h"
@@ -102,7 +104,8 @@ public:
 		if (getRootUI() == &keyboardScreen) {
 			PadLEDs::skipGreyoutFade();
 		}
-		presetLoadSession.begin(); // backs the clip's preset slot up: no navigation stores it
+		presetLoadSession.begin(
+		    deluge::gui::ui::root_is_session_view()); // backs the clip's preset slot up: no navigation stores it
 	}
 
 	[[nodiscard]] deluge::ui::scenes::bind::PresetOpening opening(PresetType type) const override {
@@ -160,7 +163,9 @@ public:
 		return static_cast<int16_t>(error);
 	}
 
-	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE; }
+	[[nodiscard]] bool ui_mode_set() const override {
+		return currentUIMode != UI_MODE_NONE || deluge::gui::ui::engine_mode_active();
+	}
 	[[nodiscard]] bool root_shows_audition() const override {
 		return deluge::gui::shell_host::root_shows_audition_pads();
 	}

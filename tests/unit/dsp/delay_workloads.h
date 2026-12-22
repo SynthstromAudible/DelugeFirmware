@@ -30,9 +30,6 @@
 
 #pragma once
 
-#include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/fixed/delay/delay_tape.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -51,6 +48,7 @@
 #include <utility>
 #include <vector>
 import deluge.dsp.core;
+import deluge.dsp.fixed.delay;
 
 namespace delay_workloads {
 

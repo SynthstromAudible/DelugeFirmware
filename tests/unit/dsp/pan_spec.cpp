@@ -17,13 +17,13 @@
 
 // pan_amplitudes: the left and right amplitudes of a pan position.
 
-#include "dsp/fixed/vca/pan.h"
-
 #include <algorithm>
 #include <cstdint>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
 
 using deluge::dsp::fixed::pan_amplitudes;
 

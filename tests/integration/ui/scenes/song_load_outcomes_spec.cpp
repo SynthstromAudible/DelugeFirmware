@@ -1,5 +1,6 @@
 /// @file
-/// @brief What a song load shows for each outcome it raises, and the UI modes the engine host keeps for it. The load's
+/// @brief What a song load shows for each outcome it raises, and the loading gate the engine host keeps for it. The
+/// load's
 ///        machine itself is the integration scenarios' to drive (song_load_channel, stale_ui); this pins the two ends
 ///        each outcome passes between.
 #include "base/notify/outcome.h"
@@ -42,10 +43,11 @@ uint32_t mode_after(notify::OutcomeKind kind, notify::Payload payload) {
 } // namespace
 
 // clang-format off
-describe song_load_outcomes("what a song load shows, and the modes it leaves", $ {
+describe song_load_outcomes("what a song load shows, and the gate it keeps", $ {
 	after_each([] {
 		uitest::present_outcomes();
 		currentUIMode = UI_MODE_NONE;
+		songLoader.clear_arm_state();
 	});
 
 	it("shows Loading as the load begins", _ {
@@ -77,15 +79,6 @@ describe song_load_outcomes("what a song load shows, and the modes it leaves", $
 		    .to_equal(std::string{"cleared: \npersistent: Loops remaining: 12\n"});
 	});
 
-	it("keeps each arm state in the UI mode the playback paths read", _ {
-		expect(mode_after(OutcomeKind::SongArmChanged, notify::ArmOutcome{notify::ArmState::Unarmed}))
-		    .to_equal(uint32_t{UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED});
-		expect(mode_after(OutcomeKind::SongArmChanged, notify::ArmOutcome{notify::ArmState::Armed}))
-		    .to_equal(uint32_t{UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED});
-		expect(mode_after(OutcomeKind::SongArmChanged, notify::ArmOutcome{notify::ArmState::NewSongPlaying}))
-		    .to_equal(uint32_t{UI_MODE_LOADING_SONG_NEW_SONG_PLAYING});
-	});
-
 	it("closes the loading gate for a clear and opens it for either owner", _ {
 		expect(mode_after(OutcomeKind::GateChanged, notify::GateOutcome{true, notify::GateOwner::ClearSong}))
 		    .to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
@@ -100,8 +93,8 @@ describe song_load_outcomes("what a song load shows, and the modes it leaves", $
 		expect(mode_after(OutcomeKind::SongReleasing, {})).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
 	});
 
-	it("counts the armed launch's loops on a select turn, through the engine host's arm", _ {
-		(void)mode_after(OutcomeKind::SongArmChanged, notify::ArmOutcome{notify::ArmState::Armed});
+	it("counts the armed launch's loops on a select turn", _ {
+		songLoader.set_arm_state(notify::ArmState::Armed);
 		session.numRepeatsTilLaunch = 11;
 		uitest::OutcomeCapture outcomes;
 		PopupCapture capture;
@@ -113,7 +106,7 @@ describe song_load_outcomes("what a song load shows, and the modes it leaves", $
 	});
 
 	it("ignores a select turn while the swap waits on no arm", _ {
-		(void)mode_after(OutcomeKind::SongArmChanged, notify::ArmOutcome{notify::ArmState::Unarmed});
+		songLoader.set_arm_state(notify::ArmState::Unarmed);
 		uitest::OutcomeCapture outcomes;
 		songLoader.armedSelectEncoderAction(1);
 		expect(outcomes.kinds().empty()).to_be_true();

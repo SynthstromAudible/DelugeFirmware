@@ -16,7 +16,6 @@
  */
 
 #include "effects/track_chain.h"
-#include "dsp/fixed/dynamics/duck_gain.h"
 #include "effects/chain_core.h"
 #include "effects/delay_arena.h"
 #include "effects/granular.h"
@@ -26,6 +25,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.dynamics;
 
 namespace deluge::effects {
 

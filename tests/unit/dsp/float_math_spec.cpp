@@ -24,7 +24,7 @@
 #include "dsp/float/math/sine.h"
 #include <cstddef>
 
-// The reference polyBLEP (and the spec's own arithmetic) round in their written order under the unsafe-math twin too.
+// The reference polyBLEP (and the spec's own arithmetic) round in their written order whatever the float flags.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 #include "reference_mi_macro.h"
 

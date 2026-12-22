@@ -4,6 +4,7 @@
 #include "definitions_cxx.hpp"
 #include "playback/playback_handler.h"
 #include "project/clip_address.h"
+#include "project/lane_write_scope.h"
 #include "project/track_kind.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
@@ -139,14 +140,20 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 
 	it("refuses the sync-scaling clip, the sync-scaling LED's alert saying why", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
-		currentSong->setSyncScalingClipRaw(currentSong->live.clips.session_clips[3]);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			currentSong->setSyncScalingClipRaw(currentSong->live.clips.session_clips[3]);
+		}
 		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, false);
 		expect(refusal_of(deluge::gui::shell_host::session_edits().remove_clip(clip_at(3))))
 		    .to_equal(static_cast<int>(EditRefusal::SyncScalingClip));
 		uitest::present_outcomes();
 		expect(clip_count()).to_equal(8);
 		expect(indicator_leds::getLedBlinkerIndex(IndicatorLED::SYNC_SCALING)).not_().to_equal(255);
-		currentSong->setSyncScalingClipRaw(nullptr);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			currentSong->setSyncScalingClipRaw(nullptr);
+		}
 		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, false);
 	});
 

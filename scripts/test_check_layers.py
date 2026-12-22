@@ -966,7 +966,7 @@ class RealTable(unittest.TestCase):
                 self.assertEqual(len(self.library_found("dsp", outside)), 1)
 
     def test_the_effects_library_may_use_the_l0_dsp_library(self):
-        accepted = '#include "dsp/core/vectorize.h"\n#include "dsp/fixed/filter/filter_set.h"\n'
+        accepted = '#include "dsp/core/vectorize.h"\n#include "dsp/fixed/filter/filter_set.cppm"\n'
         self.assertEqual(self.library_found("effects", accepted), [])
         self.assertEqual(
             len(self.library_found("effects", '#include "util/functions.h"\n')), 1

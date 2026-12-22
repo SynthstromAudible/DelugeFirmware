@@ -33,7 +33,7 @@ Error ConsequenceBeginPlayback::revert(TimeType time, ModelStack* modelStack) {
 
 	else {
 		if (!playbackHandler.playbackState) {
-			playbackHandler.setupPlaybackUsingInternalClock(0);
+			playbackHandler.setupPlaybackUsingInternalClock();
 		}
 	}
 

@@ -7,6 +7,7 @@
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_host/midi_devices.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/midi_device.h"
@@ -85,7 +86,7 @@ private:
 /// itself does not.
 struct CableState {
 	static std::string of(deluge::midi::Device& c) {
-		std::string s{displayName(c)};
+		std::string s{deluge::gui::shell_host::displayName(c)};
 		s += " vel=" + std::to_string(c.settings().velocity_to_level);
 		s += " sendClock=" + std::to_string(int(c.settings().send_clock));
 		s += " recvClock=" + std::to_string(int(c.settings().receive_clock));

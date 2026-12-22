@@ -19,7 +19,6 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"
-#include "dsp/fixed/wavetable/band_builder.h"
 #include "memory/heaps.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_reader_bridge.h"
@@ -31,6 +30,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.fixed.wavetable;
 
 namespace {
 

@@ -172,9 +172,9 @@ public:
 	[[nodiscard]] int32_t length() const override { return currentSong != nullptr ? arrangement_end(*currentSong) : 0; }
 
 	[[nodiscard]] uint32_t max_zoom() const override {
-		return currentSong != nullptr ? widest_zoom(arrangement_end(*currentSong),
-		                                            currentSong->project.transport.inside_world_tick_magnitude)
-		                              : 0;
+		return currentSong != nullptr
+		           ? widest_zoom(arrangement_end(*currentSong), currentSong->timing().inside_world_tick_magnitude())
+				   : 0;
 	}
 
 	[[nodiscard]] bind::ArrangementNavigation navigation() const override {

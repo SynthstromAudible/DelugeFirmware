@@ -32,8 +32,8 @@ struct NoteOn {
 	bool record_mpe = false;
 	/// The MIDI channel it came on, for the instrument's per-channel state; `MIDI_CHANNEL_NONE` for a pad.
 	int32_t midi_channel = MIDI_CHANNEL_NONE;
-	/// Whether it arrives in the count-in's last moment (`UI_MODE_RECORD_COUNT_IN`, which lets notes through only
-	/// then), so a recorded note is kept as the recording's first. The caller reads the UI mode; the model does not.
+	/// Whether it arrives in the count-in's last moment (`PlaybackHandler::count_in_active`, which lets notes through
+	/// only then), so a recorded note is kept as the recording's first.
 	bool in_count_in = false;
 };
 

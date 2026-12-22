@@ -22,8 +22,6 @@
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 
-#include "util/pattern_load_open.h"
-
 #include "model/edits/note_params.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -83,6 +81,8 @@ bool openPatternLoadBrowser(PatternPaste paste) {
 	pt::pattern_load_scene().open(ctx);
 	if (!deluge::gui::shell_host::open_guest_scene({.kind = pt::kPatternLoadSceneKind, .arg = 0})) {
 		pt::pattern_load_scene().cancel_open();
+		// The refusal left no scene to clear the browser's context, and no UI write follows the clearing.
+		deluge::gui::ui::send_engine_decisions();
 		return false;
 	}
 	return true;

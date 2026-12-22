@@ -23,7 +23,7 @@
 /// One loader for every way a song is loaded: the song browser's SELECT or LOAD, the startup song, the MIDI next-song
 /// command (which first lists the song's folder, LIST), and the host drivers. Each hands it a path; nothing here reads
 /// a browser. The loader reports each step as an outcome (`deluge::outcome`): the engine host takes the UIs down at
-/// BEGIN, keeps the swap's arm in the device's UI mode (`SongSwapHost`), and puts the new song's UI up at the end; the
+/// BEGIN, keeps the swap's arm itself (@ref SongLoader::arm_state), and puts the new song's UI up at the end; the
 /// load-save presenter shows its notices. While the UI stack is empty the button and encoder dispatchers send LOAD,
 /// Select and the select encoder here.
 
@@ -51,13 +51,10 @@ enum class SongLoadOutcome : uint8_t {
 	NotLoaded, ///< Cancelled, failed, or never started: no new song came in.
 };
 
-/// @brief What the loader reads of the UI's state, from the shell-host's engine host: the song swap's arm, which the
-///        host keeps in the one UI mode the playback paths also read and write.
+/// @brief What the loader reads of the UI's state, from the shell-host's engine host: the buttons it waits on.
 class SongSwapHost {
 public:
 	virtual ~SongSwapHost() = default;
-	/// @return Where the loaded song's swap stands: not armed, armed, or already playing.
-	[[nodiscard]] virtual deluge::base::notify::ArmState arm_state() const = 0;
 	/// @return Whether LOAD is held: a load that finishes under it waits for its release to arm the swap.
 	[[nodiscard]] virtual bool load_held() const = 0;
 	/// @return Whether the tempo encoder is held: the swap then keeps the playing song's tempo.
@@ -101,6 +98,20 @@ public:
 
 	/// @return Where the load is.
 	[[nodiscard]] State state() const;
+
+	/// @return Where the loaded song's swap stands: not armed, armed, or already playing. @ref ArmState::NewSongPlaying
+	///         also when no load waits on a swap, so a reader asks @ref arm_engaged first when the two differ.
+	[[nodiscard]] deluge::base::notify::ArmState arm_state() const {
+		return arm_.value_or(deluge::base::notify::ArmState::NewSongPlaying);
+	}
+	/// @return Whether a load has reached its swap and not yet ended: from the first arm state it takes until its
+	///         completion, the loader's own phase of "the old song still plays, or has just been swapped out".
+	[[nodiscard]] bool arm_engaged() const { return arm_.has_value(); }
+	/// @brief Moves the swap's arm to @p state without telling anyone: the swap itself moves it to
+	///        @ref ArmState::NewSongPlaying, from the interaction tier.
+	void set_arm_state(deluge::base::notify::ArmState state) { arm_ = state; }
+	/// @brief The load has no swap waiting: @ref arm_engaged is false again.
+	void clear_arm_state() { arm_.reset(); }
 
 	/// @brief The error the last load's stage ended with, once: the song could not be read or parsed, and nothing was
 	///        torn down. Nothing when the last load did not fail there, or the error was already taken.
@@ -204,6 +215,8 @@ private:
 	TimedLister* lister_ = nullptr;
 	/// The UI's side of the swap; the engine host installs it at boot, before any load can start.
 	SongSwapHost* swapHost_ = nullptr;
+	/// Where the swap stands once the load reaches it; empty before that and after the load ends.
+	std::optional<deluge::base::notify::ArmState> arm_{};
 	deluge::storage::browse::NextSongListing nextSong_{};
 	std::string nextSongDir_;   ///< the folder the listing is of
 	std::string nextSongFrom_;  ///< the song it was asked over, "<folder>/<file>": another at landing drops the load
@@ -309,8 +322,8 @@ private:
 	void endLoad(SongLoadOutcome outcome);
 
 	void displayArmedPopup();
-	/// @return Where the loaded song's swap stands, as the engine host reports it.
-	[[nodiscard]] deluge::base::notify::ArmState armState() const;
+	/// @brief Moves the arm to @p state and tells the presenters.
+	void armChanged(deluge::base::notify::ArmState state);
 
 	/// @return The staged song's folder: @ref stagingPath_ up to its last slash.
 	[[nodiscard]] std::string_view stagedDir() const;

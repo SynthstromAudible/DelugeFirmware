@@ -190,14 +190,13 @@ namespace {
 /// Main closes and *then* exports. Here the removal is filed first but the guest is popped by
 /// `ShellHostUI::timerCallback`, after this function has returned, so the UI closes after the export is started
 /// rather than before. That is harmless: `StemExport::startStemExportProcess`
-/// (`processing/stem_export/stem_export.cpp`) returns at once, having stopped playback, entered
-/// `UI_MODE_STEM_EXPORT` and requested the app loop, and the export then runs a step at a time from
-/// `StemExport::exportRoutine`, after the guest has closed.
+/// (`processing/stem_export/stem_export.cpp`) returns at once, having stopped playback, marked the export running and
+/// requested the app loop, and the export then runs a step at a time from `StemExport::exportRoutine`, after the guest
+/// has closed.
 ///
 /// `exitCompletely`'s last statement, `currentUIMode = UI_MODE_NONE`, is the guest's close's
-/// (`ShellHostUI::closeGuest`), which runs after this arm has started the export. The close keeps the export's own
-/// `UI_MODE_STEM_EXPORT` and drops every other bit, which is the value main's order (reset, then
-/// `enterUIMode(UI_MODE_STEM_EXPORT)`, which keeps only the non-exclusive bits the reset already cleared) leaves.
+/// (`ShellHostUI::closeGuest`), which runs after this arm has started the export: the export holds no UI mode for it
+/// to keep.
 void startStemExport() {
 	// The first statement of `Start::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/stem_export/start.h`) --
 	// first, exactly as main has it.
@@ -207,6 +206,10 @@ void startStemExport() {
 	// (`origin/main:src/deluge/gui/menu_item/stem_export/start.h`). `startStemExportProcess` is one call rather than
 	// four because the fan-out has already chosen; the `std::nullopt` return is that chain's own fall-through, where it
 	// matches nothing and main starts nothing.
+	// An export still in flight (a cancelled one's teardown) keeps its recorder: no second starts beside it.
+	if (stemExport.isExportInFlight()) {
+		return;
+	}
 	if (const std::optional<StemExportType> type = stemExportTypeForRootUI()) {
 		stemExport.startStemExportProcess(*type);
 	}

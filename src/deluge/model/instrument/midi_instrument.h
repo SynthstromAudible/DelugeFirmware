@@ -34,7 +34,6 @@
 import std.compat;
 import deluge.midi.device;
 import deluge.midi.protocol;
-#include <etl/string.h>
 
 class ModelStack;
 class ModelStackWithThreeMainThings;
@@ -179,10 +178,6 @@ public:
 		return sendsToMPE() ? "zone" : sendsToInternal() ? "internalDest" : "channel";
 	}
 	char const* getSubSlotXMLTag() override { return "suffix"; }
-
-	/// Appends a CC name/number to buf for the given CC assignment.
-	/// @return True if a user-defined custom name was appended rather than the bare CC number.
-	bool appendCCName(etl::istring& buf, int32_t cc);
 
 	/// @brief A CC lane of this instrument's clip moved from @p oldValue to @p newValue: sends CC @p cc on the
 	///        instrument's channel when its 7-bit value changed.

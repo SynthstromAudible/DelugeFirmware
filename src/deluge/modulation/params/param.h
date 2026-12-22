@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "effects/words.h"
 #include "plugin/types/param_kind.h"
 import std.compat;
 
@@ -46,6 +45,8 @@ enum class ParamFlag : uint16_t;
 namespace deluge::modulation::params {
 /// @brief Which parameter collection a parameter id belongs to (the host-engine contract's term).
 using Kind = deluge::plugin::ParamKind;
+/// The collection of the patched params, for a caller that names one without branching on kinds.
+inline constexpr Kind kPatchedParams = Kind::Patched;
 
 /// Integer type used for all Param enumerations.
 ///
@@ -115,7 +116,7 @@ enum Local : ParamType {
 };
 
 /// "Global" patched params, which apply to the whole sound.
-/// ANY TIME YOU UPDATE THIS LIST, please also update the names in gui/l10n/param_names.cpp and paramNameForFile!
+/// ANY TIME YOU UPDATE THIS LIST, please also update the names in the UI's param name tables and paramNameForFile!
 enum Global : ParamType {
 	FIRST_GLOBAL = LOCAL_LAST,
 	GLOBAL_VOLUME_POST_FX = FIRST_GLOBAL,
@@ -233,20 +234,6 @@ bool isParamBipolar(Kind kind, int32_t paramID);
 bool isParamArpRhythm(Kind kind, int32_t paramID);
 bool isParamStutter(Kind kind, int32_t paramID);
 bool isParamQuantizedStutter(Kind kind, int32_t paramID, const deluge::model::EffectsOwner* owner);
-
-/// Get the short version of a param name, for use in the OLED mod matrix display (maximum 10 characters)
-char const* getPatchedParamShortName(ParamType type);
-/// As above, but resolves the LPF/HPF morph params to the name the current filter mode gives them. Falls back to the
-/// mode-agnostic name if @p owner is null.
-char const* getPatchedParamShortName(ParamType type, const deluge::model::EffectsOwner* owner);
-/// As above, with the sound's filter modes given rather than read off its owner.
-char const* getPatchedParamShortName(ParamType type, deluge::effects::LpfMode lpf, deluge::effects::HpfMode hpf);
-char const* getParamDisplayName(Kind kind, int32_t p);
-/// As above, but resolves the LPF/HPF morph params to the name the current filter mode gives them (the ladder filters
-/// call it drive and FM respectively). Falls back to the mode-agnostic name if @p owner is null.
-char const* getParamDisplayName(Kind kind, int32_t p, const deluge::model::EffectsOwner* owner);
-/// As above, with the owner's filter modes given rather than read off it.
-char const* getParamDisplayName(Kind kind, int32_t p, deluge::effects::LpfMode lpf, deluge::effects::HpfMode hpf);
 
 bool paramNeedsLPF(ParamType p, bool fromAutomation);
 

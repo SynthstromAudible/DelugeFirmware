@@ -18,8 +18,6 @@
 // fixed::Strike: when it fires, its pedestal and decay, retriggers and block edges; against an exact model of MI's
 // Excitation at full precision, and against MI's own Excitation truncated to MI's 16-bit word.
 
-#include "dsp/fixed/envelope/strike.h"
-
 #include "analog_drum_exact_models.h"
 #include "analog_drum_kernel_records.h"
 #include "analog_drum_spec_helpers.h"
@@ -39,6 +37,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.envelope;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

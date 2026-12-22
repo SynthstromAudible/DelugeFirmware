@@ -215,7 +215,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 	it("flashes the cursor through the PIC with the flash cursor FAST, once per square, and paints none", _ {
 		// `PadLEDs::setTickSquares`' fast arm: `flashMainPad` for each row whose square moved.
 		Rig r;
-		PadLEDs::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
 		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 		r.seed(Sentinel{.last_processed_pos = 240});
 		const size_t from = r.fake.flashes_sent.size();

@@ -1,7 +1,9 @@
 #include "ui/scenes/session/session_scene.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -21,6 +23,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/song_notices.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/widgets/core/led_frame.h"
 
@@ -154,11 +157,17 @@ void SessionScene::on_resume() {
 	grid_end_press();
 }
 
+bool SessionScene::stem_export_running() const {
+	const bind::AudioFacts* const audio = bind::port_of(ports_, &bind::Ports::audio);
+	return audio != nullptr && audio->stem_export().value_or(bind::StemExportProgress{.running = false}).running;
+}
+
 bool SessionScene::idle() const {
 	// LOAD or SAVE held are the global controls' modes, legacy's `UI_MODE_HOLDING_LOAD_BUTTON` and its twin.
 	const bool controls_mode = controls_ != nullptr && (controls_->holding_load() || controls_->holding_save());
+	// A record count-in and a stem export were modes of their own.
 	return !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view() && !x_enc_held_
-	       && !learning() && !controls_mode && !picker_ && !pending_grid_track_;
+	       && !learning() && !controls_mode && !picker_ && !pending_grid_track_ && !bind::engine_mode_active(ports_);
 }
 
 void SessionScene::land_pending_track() {
@@ -273,6 +282,15 @@ Result SessionScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	now_ms_ = ctx.now_ms;
 	// A new track's preset landed since the last event: its clip is taken before this event reads the session.
 	land_pending_track();
+	// While a stem export runs only BACK acts, and it offers the export's cancel (`SessionView::buttonAction`'s first
+	// arm and its BACK arm in `origin/main:src/deluge/gui/views/session_view.cpp`).
+	if (const bool button = event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton;
+	    button && stem_export_running()) {
+		if (event.button == ButtonId::Back && event.on && root_views() != nullptr) {
+			root_views()->open_stem_export_cancel();
+		}
+		return handled();
+	}
 	// Under the host's transition into a clip or back, nothing reaches the session (legacy's transition modes) but
 	// the two arms legacy runs in any mode: X_ENC, and SESSION pressed with RECORD held (the arrangement record).
 	if (const bind::SessionFacts* f = facts(); f != nullptr && f->transitioning()) {
@@ -329,6 +347,11 @@ Result SessionScene::pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
 			launch->switch_to_session();
 		}
 		return repaint();
+	}
+	// A record count-in is a mode of its own: the status pads (`View::clipStatusPadAction`'s switch) and the section
+	// pads (`SessionView::sectionPadAction`, from no mode) do nothing under it.
+	if (bind::engine_mode_active(ports_)) {
+		return handled();
 	}
 	const std::optional<bind::SessionClipFact> clip = clip_on_row(y);
 	// A pending overdub's sidebar pad, pressed with nothing held, removes it.
@@ -657,7 +680,7 @@ void SessionScene::show_scroll_position(int32_t x_scroll) const {
 		return;
 	}
 	timeline::show_bars_and_beats(static_cast<uint32_t>(x_scroll), /*count_from_one=*/true,
-	                              model_->transport.input_tick_magnitude());
+	                              model_->playing_input_tick_magnitude());
 }
 
 Result SessionScene::rows_horizontal(int8_t offset, const UiContext& ctx) {
@@ -698,9 +721,9 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 	const int8_t offset = static_cast<int8_t>(event.delta);
 	switch (event.encoder) {
 	case widgets::core::EncoderRole::Select:
-		// Learn is a mode of its own, and X held makes any hold another: SELECT turns nothing under either (legacy's
-		// switch on the exact mode).
-		if (learning() || x_enc_held_) {
+		// Learn is a mode of its own, as are a record count-in and a stem export, and X held makes any hold another:
+		// SELECT turns nothing under any of them (legacy's switch on the exact mode).
+		if (learning() || x_enc_held_ || bind::engine_mode_active(ports_)) {
 			return handled();
 		}
 		if (launch_.select_turn(offset)) {
@@ -754,12 +777,15 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 		}
 		// Y_ENC held with no mode up: the song transposed.
 		if (idle() && ctx.held.has(ButtonId::YEnc)) {
-			e->transpose(offset);
+			if (!e->transpose(offset, ctx.shift)) {
+				services::cant_transpose();
+			}
 			return repaint();
 		}
 		// Legacy scrolls from no mode, a held clip or the arming view, and under the song menu's learn; X held, a
 		// status or section hold, or held LEARN hold the view still.
-		if (x_enc_held_ || launch_.held_section() || launch_.status_held() || (learning() && !learning_from_menu_)) {
+		if (x_enc_held_ || launch_.held_section() || launch_.status_held() || (learning() && !learning_from_menu_)
+		    || bind::engine_mode_active(ports_)) {
 			return handled();
 		}
 		if (f->grid_layout()) {
@@ -939,7 +965,9 @@ void SessionScene::tick(uint32_t dt_ms) {
 void SessionScene::advance() {
 	land_pending_track();
 	follow_linear_recording();
-	(void)launch_.tick(now_ms_, record_held_);
+	// The arming view opens from a held RECORD, not during a record count-in or a stem export (each a mode in `main`,
+	// whose timer opened it from no mode).
+	(void)launch_.tick(now_ms_, record_held_ && !bind::engine_mode_active(ports_));
 	advance_pulse();
 }
 

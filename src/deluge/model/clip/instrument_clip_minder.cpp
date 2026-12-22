@@ -26,7 +26,6 @@
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/midi_engine.h"
-#include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_minder.h"
 #include "model/clip/instrument_clip.h"
@@ -62,8 +61,6 @@
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
-#include <etl/string.h>
-
 import std.compat;
 import deluge.music.core;
 
@@ -90,24 +87,6 @@ void InstrumentClipMinder::selectEncoderAction(int32_t offset) {
 	}
 }
 
-// GCC is fine with 29 or 5 for the size, but does not like that it could be either
-#pragma GCC push
-#pragma GCC diagnostic ignored "-Wstack-usage="
-void InstrumentClipMinder::drawMIDIControlNumber(int32_t controlNumber, bool automationExists) {
-
-	etl::string<30> buffer;
-
-	MIDIInstrument* midiInstrument = (MIDIInstrument*)getCurrentOutput();
-	bool usedCustomName = midiInstrument->appendCCName(buffer, controlNumber);
-	bool doScroll = usedCustomName && buffer.size() > 4;
-
-	if (automationExists) {
-		buffer.append("\n");
-		buffer.append("(automated)");
-	}
-	(void)deluge::base::notify::notice_popup(buffer.c_str(), 0, true);
-}
-#pragma GCC pop
 // Ask InstrumentLoad for new-instrument creation: naming a free preset slot reads the card, which
 // InstrumentLoad's walk does before createNewInstrument() below runs with the name it found. The
 // clip-not-empty guard runs HERE, before any card access, matching deluge::model::output_swaps::change_output_type()'s
@@ -120,7 +99,7 @@ bool InstrumentClipMinder::beginNewInstrumentAcquisition(OutputType newOutputTyp
 	// don't allow clip type change if clip is not empty
 	// only impose this restriction if switching to/from kit clip
 	if ((oldOutputType != newOutputType) && ((oldOutputType == OutputType::KIT) || (newOutputType == OutputType::KIT))
-	    && (!clip->isEmpty() || !clip->output->isEmpty())) {
+	    && InstrumentClip::refusedForNotes(clip, clip->output)) {
 		return false;
 	}
 
@@ -159,7 +138,8 @@ InstrumentClip* InstrumentClipMinder::createNewInstrument(InstrumentClip* clip, 
 
 	OutputType oldOutputType = clip->output->type;
 
-	bool shouldReplaceWholeInstrument = currentSong->shouldOldOutputBeReplaced(clip);
+	// Only a clip screen asks for a new instrument: never the song view.
+	bool shouldReplaceWholeInstrument = currentSong->shouldOldOutputBeReplaced(clip, /*from_song_view=*/false);
 
 	std::string newName = acquired.name; // the unused slot the acquisition's walk found
 
@@ -176,8 +156,7 @@ gotError:
 	}
 
 	if (newName.empty()) {
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NO_FURTHER_UNUSED_INSTRUMENT_NUMBERS,
-		                                         0, false);
+		deluge::ui::scenes::services::show_no_unused_instrument_number();
 		return nullptr;
 	}
 
@@ -196,17 +175,14 @@ gotError:
 	clip->backupPresetSlot();
 
 	if (newOutputType == OutputType::KIT) {
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NEW_KIT_CREATED,
-		                             deluge::base::notify::Notice::Kind::Console);
+		deluge::ui::scenes::services::show_new_instrument(deluge::ui::scenes::services::NewInstrumentKind::Kit);
 	}
 	else {
 		if (is_dx) {
-			deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NEW_FM_SYNTH_CREATED,
-			                             deluge::base::notify::Notice::Kind::Console);
+			deluge::ui::scenes::services::show_new_instrument(deluge::ui::scenes::services::NewInstrumentKind::FmSynth);
 		}
 		else {
-			deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NEW_SYNTH_CREATED,
-			                             deluge::base::notify::Notice::Kind::Console);
+			deluge::ui::scenes::services::show_new_instrument(deluge::ui::scenes::services::NewInstrumentKind::Synth);
 		}
 	}
 
@@ -303,7 +279,6 @@ void InstrumentClipMinder::setLedStates() {
 
 void InstrumentClipMinder::focusRegained() {
 	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
-	MIDITranspose::exitScaleModeForMIDITransposeClips();
 }
 
 ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) {
@@ -416,8 +391,9 @@ bool InstrumentClipMinder::changeOutputType(OutputType newOutputType, deluge::st
 	// setLedStates() is not run here: for Synth/Kit this bool means "dispatched", not "swapped", so it
 	// would read the OLD output type. It runs from deluge::model::output_swaps::complete_change_output_type_for()'s
 	// consumer arm instead, once the swap (if any) has actually happened.
+	// A clip screen's minder: never the song view.
 	return deluge::model::output_swaps::change_output_type(newOutputType, *getCurrentInstrumentClip(),
-	                                                       /*do_blink=*/false, consumer);
+	                                                       /*do_blink=*/false, consumer, /*from_song_view=*/false);
 }
 
 deluge::base::notify::PopupToken InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
@@ -445,7 +421,7 @@ void InstrumentClipMinder::cycleThroughScales() {
 bool InstrumentClipMinder::setScale(deluge::music::ScaleChoice newScale) {
 	const Error error = deluge::edits::change_scale(*currentSong, deluge::edits::scale::SetPresetScale{newScale});
 	if (error != Error::NONE) {
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_CANT_CHANGE_SCALE, 0, false);
+		deluge::ui::scenes::services::show_cant_change_scale();
 		return false;
 	}
 	displayScaleName(newScale);

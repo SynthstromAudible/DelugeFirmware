@@ -105,7 +105,7 @@ bool ActiveScalesItem::is_disabled(const MenuContext& ctx, size_t index) const {
 	}
 	if (ctx.model != nullptr) {
 		const std::optional<deluge::music::ScaleId> scale = deluge::music::built_in_scales().at(index);
-		return scale && ctx.model->scale.disabled_scales.contains(*scale);
+		return scale && ctx.model->settings.get()->disabled_scales.contains(*scale);
 	}
 	return false;
 }

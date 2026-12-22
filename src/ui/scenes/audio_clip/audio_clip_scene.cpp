@@ -25,8 +25,10 @@
 #include "serialization/value.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/bind/ports/transport.h"
@@ -513,10 +515,18 @@ void AudioClipScene::exit_ui_mode(uint32_t mode) {
 
 bool AudioClipScene::ui_mode_active(uint32_t mode) const {
 	// `isUIModeActive` (`gui/ui/ui.cpp`).
+	const uint32_t word = mode_word();
 	if (mode > kExclusiveUiModesMask) {
-		return (ui_mode_ & mode) != 0u;
+		return (word & mode) != 0u;
 	}
-	return (ui_mode_ & kExclusiveUiModesMask) == mode;
+	return (word & kExclusiveUiModesMask) == mode;
+}
+
+uint32_t AudioClipScene::mode_word() const {
+	if (deluge::ui::scenes::bind::engine_mode_active(ports_)) {
+		return (ui_mode_ & ~kExclusiveUiModesMask) | kUiModeEngine;
+	}
+	return ui_mode_;
 }
 
 // -- Buttons ------------------------------------------------------------------------------------
@@ -566,7 +576,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	if (b == ButtonId::Session) {
 		r.handled = true; // every path of this arm reaches the DEALT_WITH at the end of `AudioClipView::buttonAction`
 		if (on) {
-			if (ui_mode_ == kUiModeNone) {
+			if (mode_word() == kUiModeNone) {
 				ui_mode_ = kUiModeHoldingSongButton;
 				// Legacy measures in `AudioEngine::audioSampleTimer`; this layer has no
 				// clock (`shell-no-clock`) and takes the shell's `now_ms`, exactly as
@@ -623,7 +633,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	if (b == ButtonId::XEnc) {
 		r.handled = true;
 		if (ctx.held.has(ButtonId::YEnc)) {
-			if (on && ui_mode_ == kUiModeNone) {
+			if (on && mode_word() == kUiModeNone) {
 				clip_length_to_sample_length();
 				(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			}
@@ -678,7 +688,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	// **The exact comparison is legacy's**: with the song button also held, `ui_mode_` is
 	// `kUiModeHoldingSongButton | kUiModeHoldingHorizontalEncoder` and this arm does not match, so
 	// `BACK` goes back to being undo. See the class docstring for why this arm is load-bearing.
-	if (b == ButtonId::Back && ui_mode_ == kUiModeHoldingHorizontalEncoder) {
+	if (b == ButtonId::Back && mode_word() == kUiModeHoldingHorizontalEncoder) {
 		r.handled = true; // claimed on release too -- the `if (on)` of legacy's `BACK` arm guards the body, not the arm
 		if (on) {
 			const uint16_t popup = clear_clip();
@@ -923,7 +933,7 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 	// ---- Y_ENC (or X_ENC held + CLIP): shift the clip's contents (`ClipView::horizontalEncoderAction`'s second arm,
 	// in `origin/main:src/deluge/gui/views/clip_view.cpp`) ----
 	if ((no_ui_mode_active() && ctx.held.has(ButtonId::YEnc))
-	    || (ui_mode_ == kUiModeHoldingHorizontalEncoder && ctx.held.has(ButtonId::Clip))) {
+	    || (mode_word() == kUiModeHoldingHorizontalEncoder && ctx.held.has(ButtonId::Clip))) {
 		// The clip's contents by whole squares at the current zoom, through the clip port, which applies legacy's
 		// `ShiftClip` with its undo step. Claimed either way: legacy's arm returns, so a Y_ENC turn never reaches
 		// `GlobalControls`.
@@ -971,7 +981,7 @@ Result AudioClipScene::nav_horizontal_encoder_action(int32_t offset, const UiCon
 
 	if (ui_mode_active(kUiModeHoldingHorizontalEncoder)) {
 		// Exclusively.
-		if (ui_mode_ == kUiModeHoldingHorizontalEncoder) {
+		if (mode_word() == kUiModeHoldingHorizontalEncoder) {
 			// `TimelineView::horizontalEncoderAction`'s zoom arm, whose state half is `TimelineState::zoom` -- the
 			// max-zoom delay, the zoom limits and the scroll realignment included.
 			const timeline::ZoomOutcome outcome = timeline_.zoom(offset, max_zoom(), ctx.now_ms);
@@ -1076,8 +1086,8 @@ Result AudioClipScene::edit_clip_length_without_timestretching(int32_t offset) {
 }
 
 void AudioClipScene::note_undo_scroll() {
-	// `action->xScrollClip[AFTER] = ...` after each length edit: the view scrolled after the change, so the step
-	// learns where a redo returns to now.
+	// After each length edit the view has scrolled, so the step's view after it (the UI's undo record) learns where a
+	// redo returns to now.
 	if (deluge::ui::scenes::bind::ClipWrites* edits = clip_writes(); clip_ && edits != nullptr) {
 		edits->set_undo_scroll_after(*clip_, timeline_.x_scroll);
 	}
@@ -1127,7 +1137,7 @@ void AudioClipScene::clip_length_to_sample_length() {
 
 void AudioClipScene::show_zoom_level() const {
 	if (model_ != nullptr) {
-		timeline::show_zoom_level(timeline_.x_zoom, model_->transport.input_tick_magnitude());
+		timeline::show_zoom_level(timeline_.x_zoom, model_->playing_input_tick_magnitude());
 	}
 }
 
@@ -1139,8 +1149,8 @@ void AudioClipScene::show_bars_and_beats(uint32_t number, bool count_from_one) {
 		return;
 	}
 	// `Song::getBarLength`: 96 ticks, by the song's input tick magnitude.
-	const uint32_t one_bar =
-	    static_cast<uint32_t>(deluge::base::numeric::increase_magnitude(96, model_->transport.input_tick_magnitude()));
+	const auto one_bar =
+	    static_cast<uint32_t>(deluge::base::numeric::increase_magnitude(96, model_->playing_input_tick_magnitude()));
 	if (one_bar == 0) {
 		return;
 	}
@@ -1410,6 +1420,22 @@ void AudioClipScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back), kOff);
 	(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Session),
 	                ui_mode_active(kUiModeHoldingSongButton) ? kOn : kOff);
+	// An undo that brings an instrument clip back under this screen (a conversion to an audio clip undone) leaves it
+	// current with this screen up: its type, scale and wrap LEDs then light as on the instrument clip's own screen
+	// (`origin/main:src/deluge/model/action/action_logger.cpp`: a revert writes a clip screen's instrument LEDs)
+	const bind::KeyboardFacts* const facts = bind::port_of(ports_, &bind::Ports::keyboard);
+	const std::optional<bind::KeyboardClip> clip = facts != nullptr ? facts->current() : std::nullopt;
+	if (!clip) {
+		return;
+	}
+	const auto led = [](ButtonId b) { return static_cast<deluge::ui::widgets::core::LedId>(b); };
+	(void)frame.set(led(ButtonId::Synth), clip->kind == project::TrackKind::SYNTH ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Kit), clip->kind == project::TrackKind::KIT ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Midi), clip->kind == project::TrackKind::MIDI_OUT ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Cv), clip->kind == project::TrackKind::CV ? kOn : kOff);
+	const bind::ClipScreen* const screen = bind::port_of(ports_, &bind::Ports::clip_screen);
+	(void)frame.set(led(ButtonId::CrossScreen), screen != nullptr && screen->wrap_editing(clip->clip) ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Scale), clip->in_scale_mode && clip->kind != project::TrackKind::KIT ? kOn : kOff);
 }
 
 void AudioClipScene::render_oled(SurfaceRole role, OledFrame& f) {

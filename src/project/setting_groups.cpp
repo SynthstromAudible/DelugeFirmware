@@ -28,6 +28,7 @@
 #include "project/sequence_direction.h"
 #include "project/setting_group.h"
 #include "project/song.h"
+#include "project/song_settings.h"
 #include "serialization/schema/lookup.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
@@ -206,7 +207,8 @@ std::optional<music::ScaleId> disabled_scale_of(std::string_view path) {
 }
 
 std::optional<Value> read_song(const Song& song, std::string_view path) {
-	const ReverbSettings& r = song.reverb;
+	const SongSettings& settings = *song.settings.get();
+	const ReverbSettings& r = settings.reverb;
 	if (path == "reverb/roomSize") {
 		return number(q31_of(r.room_size));
 	}
@@ -244,24 +246,25 @@ std::optional<Value> read_song(const Song& song, std::string_view path) {
 		return number(plugin::index_of(r.sidechain_sync));
 	}
 	if (path == "swingInterval") {
-		return number(plugin::index_of(song.groove.swing_interval));
+		return number(plugin::index_of(settings.groove.swing_interval));
 	}
 	if (path == "syncScalingClip") {
-		return number(song.transport.sync_scaling_clip_id ? int64_t{*song.transport.sync_scaling_clip_id} : -1);
+		return number(settings.sync_scaling.clip_id ? int64_t{*settings.sync_scaling.clip_id} : -1);
 	}
 	if (const std::optional<music::ScaleId> scale = disabled_scale_of(path)) {
-		return number(song.scale.disabled_scales.contains(*scale) ? 1 : 0);
+		return number(settings.disabled_scales.contains(*scale) ? 1 : 0);
 	}
 	return std::nullopt;
 }
 
 void write_song(Song& song, std::string_view path, int32_t v) {
-	ReverbSettings& r = song.reverb;
+	// The record is written only where the value changes it: a write that changes nothing makes no step
+	SongSettings after = *song.settings.get();
+	ReverbSettings& r = after.reverb;
 	if (path == "syncScalingClip") {
-		song.transport.sync_scaling_clip_id = v < 0 ? std::nullopt : std::optional<uint32_t>{static_cast<uint32_t>(v)};
-		return;
+		after.sync_scaling.clip_id = v < 0 ? std::nullopt : std::optional<uint32_t>{static_cast<uint32_t>(v)};
 	}
-	if (path == "reverb/roomSize") {
+	else if (path == "reverb/roomSize") {
 		r.room_size = fraction_of(v);
 	}
 	else if (path == "reverb/dampening") {
@@ -298,15 +301,18 @@ void write_song(Song& song, std::string_view path, int32_t v) {
 		r.sidechain_sync = plugin::sync_level_from_index(v);
 	}
 	else if (path == "swingInterval") {
-		song.groove.swing_interval = plugin::sync_level_from_index(v);
+		after.groove.swing_interval = plugin::sync_level_from_index(v);
 	}
 	else if (const std::optional<music::ScaleId> scale = disabled_scale_of(path)) {
 		if (v != 0) {
-			song.scale.disabled_scales.add(*scale);
+			after.disabled_scales.add(*scale);
 		}
 		else {
-			song.scale.disabled_scales.remove(*scale);
+			after.disabled_scales.remove(*scale);
 		}
+	}
+	if (after != *song.settings.get()) {
+		*song.settings.write() = std::move(after);
 	}
 }
 

@@ -338,7 +338,8 @@ public:
 	/// above for why this goes through the gesture rather than InstrumentClip::changeOutputType directly.
 	static bool changeOutputType(InstrumentClip* clip, OutputType newOutputType) {
 		return deluge::model::output_swaps::change_output_type(newOutputType, *clip, true,
-		                                                       deluge::storage::PresetConsumer::ViewChangeTypeMinder);
+		                                                       deluge::storage::PresetConsumer::ViewChangeTypeMinder,
+		                                                       /*from_song_view=*/false);
 	}
 
 	/// Drives InstrumentClipView's REAL shift/FM "create a brand-new instrument" gesture -- the walk

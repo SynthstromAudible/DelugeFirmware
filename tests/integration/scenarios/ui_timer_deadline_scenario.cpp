@@ -66,8 +66,8 @@ constexpr int32_t kRateTicks = 250;
 /// 1 ms later. Polling, the job ran every 0.8 ms, over 1,000 times a second.
 constexpr int64_t kMinRunsPerSecond = 30;
 constexpr int64_t kMaxRunsPerSecond = 400;
-/// The timer UT-EARLIER sets: when it fires it only clears the tap-tempo count, which nothing here uses.
-constexpr TimerName kProbe = TimerName::TAP_TEMPO_SWITCH_OFF;
+/// The timer UT-EARLIER sets: when it fires the routine does nothing with it, so the probe only marks its own time.
+constexpr TimerName kProbe = TimerName::METER_INDICATOR_BLINK;
 constexpr int32_t kProbeMs = 2;
 /// How far ahead, in samples, every other timer must be when the probe is set (about 13.6 ms), so the job's pending
 /// run is that far off too.

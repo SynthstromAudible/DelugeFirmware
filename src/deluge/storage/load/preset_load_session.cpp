@@ -63,7 +63,8 @@ void PresetLoadSession::bindSynthToKitRow(Instrument* kit, InstrumentClip* clip,
 	row_ = deluge::bridge::address_of(*clip, row);
 }
 
-void PresetLoadSession::begin() {
+void PresetLoadSession::begin(bool from_song_view) {
+	fromSongView_ = from_song_view;
 	initialOutputType_ = instrumentToReplace_->type;
 	initialName_ = instrumentToReplace_->name;
 	initialDirPath_ = instrumentToReplace_->dirPath;
@@ -139,7 +140,7 @@ bool PresetLoadSession::canChangeType(OutputType type) const {
 	// Switching to or from a kit needs the target clip and output empty. Arranger browsing replaces an output without a
 	// target clip; the current clip may belong to another track.
 	return !(((outputType_ == OutputType::KIT) || (type == OutputType::KIT))
-	         && ((clip_ != nullptr && !clip_->isEmpty()) || !instrumentToReplace_->isEmpty()));
+	         && InstrumentClip::refusedForNotes(clip_, instrumentToReplace_));
 }
 
 bool PresetLoadSession::changeToCv(bool clip_screen) {
@@ -153,7 +154,7 @@ bool PresetLoadSession::changeToCv(bool clip_screen) {
 		    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip_);
 		const std::optional<deluge::edits::ClipPlace> place = clipPlace();
 		const deluge::edits::StepOpening visit_step = preview_.step();
-		newInstrument = clip_->changeOutputType(modelStack, OutputType::CV, &visit_step);
+		newInstrument = clip_->changeOutputType(modelStack, OutputType::CV, fromSongView_, &visit_step);
 		followClip(place); // a kit replaced swapped the clip for a copy in its place
 	}
 	if (newInstrument == nullptr) {
@@ -191,7 +192,8 @@ void PresetLoadSession::revert() {
 	Availability availabilityRequirement{};
 	bool oldInstrumentShouldBeReplaced = true;
 	if (clip_ != nullptr) {
-		oldInstrumentShouldBeReplaced = currentSong->shouldOldOutputBeReplaced(clip_, &availabilityRequirement);
+		oldInstrumentShouldBeReplaced =
+		    currentSong->shouldOldOutputBeReplaced(clip_, fromSongView_, &availabilityRequirement);
 	}
 	else {
 		oldInstrumentShouldBeReplaced = true;
@@ -408,7 +410,8 @@ InstrumentLoadDecision PresetLoadSession::decide(const InstrumentLoadRequest& re
 	Availability availabilityRequirement{};
 	bool oldInstrumentShouldBeReplaced = true;
 	if (clip_ != nullptr) {
-		oldInstrumentShouldBeReplaced = currentSong->shouldOldOutputBeReplaced(clip_, &availabilityRequirement);
+		oldInstrumentShouldBeReplaced =
+		    currentSong->shouldOldOutputBeReplaced(clip_, fromSongView_, &availabilityRequirement);
 	}
 	else {
 		oldInstrumentShouldBeReplaced = true;

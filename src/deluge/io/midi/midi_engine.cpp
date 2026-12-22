@@ -16,9 +16,9 @@
  */
 
 #include "io/midi/midi_engine.h"
+#include "base/notify/message.h"
 #include "board_config.h" // PLACE_SDRAM_DATA: the group a gone connection's SysEx answers on
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "hid/hid_sysex.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
@@ -499,7 +499,7 @@ void MidiEngine::midiSysexReceived(deluge::midi::GroupRef from, const deluge::mi
 	} break;
 
 	case SysEx::SysexCommands::Popup:
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_HELLO_SYSEX);
+		deluge::base::notify::notice(deluge::base::notify::Message::HelloSysex);
 		break;
 
 	case SysEx::SysexCommands::HID:

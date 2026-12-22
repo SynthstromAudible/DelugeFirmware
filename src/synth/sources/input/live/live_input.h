@@ -16,13 +16,13 @@
  */
 #pragma once
 
-#include "dsp/fixed/pitch_shift/input_history.h"
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_inputs.h" // MonoLiveInput, StereoLiveInput
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 

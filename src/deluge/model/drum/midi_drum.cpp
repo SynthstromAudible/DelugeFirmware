@@ -18,7 +18,6 @@
 #include "model/drum/midi_drum.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "io/midi/midi_engine.h"
 #include "model/drum/drum.h"
 #include "model/drum/non_audio_drum.h"
@@ -176,8 +175,7 @@ bool MIDIDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_
 	if (NonAudioDrum::modEncoderAction(modelStack, offset, whichModEncoder)) {
 		return true;
 	}
-	if ((getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) && (currentUIMode == UI_MODE_AUDITIONING)
-	    && whichModEncoder == 1) {
+	if (whichModEncoder == 1) {
 		return modChange(modelStack, offset, &noteEncoderCurrentOffset, &deluge::project::DrumIdentity::note, 128);
 	}
 	return false;

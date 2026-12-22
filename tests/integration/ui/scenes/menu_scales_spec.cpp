@@ -12,6 +12,8 @@
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "project/lane_write_scope.h"
+#include "project/song_settings.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/menu/context.h"
@@ -210,7 +212,12 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 		select_language();
 		Rig r;
 		ScalesGuard guard;
-		currentSong->project.scale.disabled_scales = {};
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.disabled_scales = {};
+			currentSong->writeSettings(written);
+		}
 		(void)r.open(nodes::root_song);
 		r.shell.tick(5);
 		// Walk to `active_scales` and enter it.
@@ -240,20 +247,25 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 		r.press(at);
 		r.shell.tick(at + 5);
 		expect(scene().focused()).to_equal(&nodes::active_scales);
-		expect(currentSong->project.scale.disabled_scales.contains(deluge::test::preset_at(0))).to_be_true();
+		expect(currentSong->settings().disabled_scales.contains(deluge::test::preset_at(0))).to_be_true();
 	});
 
 	it("a turn moves the cursor and toggles nothing", _ {
 		select_language();
 		Rig r;
 		ScalesGuard guard;
-		currentSong->project.scale.disabled_scales = sentinel_bits();
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.disabled_scales = sentinel_bits();
+			currentSong->writeSettings(written);
+		}
 		(void)r.open(nodes::active_scales);
 		r.shell.tick(5);
 		uint32_t at = 10;
 		r.walk_to(5, at);
 		expect(static_cast<int>(scene().state().list[0].cursor)).to_equal(5);
-		expect(currentSong->project.scale.disabled_scales).to_equal(sentinel_bits());
+		expect(currentSong->settings().disabled_scales).to_equal(sentinel_bits());
 	});
 
 	it("each item edits its own bitset and leaves the other alone", _ {
@@ -263,26 +275,36 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 		{
 			Rig r;
 			ScalesGuard guard;
-			currentSong->project.scale.disabled_scales = {};
+			{
+				const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+				deluge::project::SongSettings written = currentSong->settings();
+				written.disabled_scales = {};
+				currentSong->writeSettings(written);
+			}
 			FlashStorage::defaultDisabledScales = {};
 			(void)r.open(nodes::active_scales);
 			r.shell.tick(5);
 			r.press(10);
 			r.shell.tick(15);
-			expect(currentSong->project.scale.disabled_scales.contains(deluge::test::preset_at(0))).to_be_true();
+			expect(currentSong->settings().disabled_scales.contains(deluge::test::preset_at(0))).to_be_true();
 			expect(FlashStorage::defaultDisabledScales.empty()).to_be_true();
 		}
 		{
 			Rig r;
 			ScalesGuard guard;
-			currentSong->project.scale.disabled_scales = {};
+			{
+				const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+				deluge::project::SongSettings written = currentSong->settings();
+				written.disabled_scales = {};
+				currentSong->writeSettings(written);
+			}
 			FlashStorage::defaultDisabledScales = {};
 			(void)r.open(nodes::default_active_scale);
 			r.shell.tick(5);
 			r.press(10);
 			r.shell.tick(15);
 			expect(FlashStorage::defaultDisabledScales.contains(deluge::test::preset_at(0))).to_be_true();
-			expect(currentSong->project.scale.disabled_scales.empty()).to_be_true();
+			expect(currentSong->settings().disabled_scales.empty()).to_be_true();
 		}
 	});
 
@@ -298,10 +320,20 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 		expect(static_cast<int>(song_item->set())).to_equal(static_cast<int>(ScaleSet::Song));
 		expect(static_cast<int>(default_item->set())).to_equal(static_cast<int>(ScaleSet::Default));
 
-		currentSong->project.scale.disabled_scales = sentinel_bits();
+		{
+
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+
+			deluge::project::SongSettings written = currentSong->settings();
+
+			written.disabled_scales = sentinel_bits();
+
+			currentSong->writeSettings(written);
+
+		}
 		FlashStorage::defaultDisabledScales = complement(sentinel_bits()); // deliberately the complement
 		for (size_t i = 0; i < deluge::test::preset_count(); i++) {
-			expect(song_item->is_disabled(ctx, i)).to_equal(currentSong->project.scale.disabled_scales.contains(deluge::test::preset_at(i)));
+			expect(song_item->is_disabled(ctx, i)).to_equal(currentSong->settings().disabled_scales.contains(deluge::test::preset_at(i)));
 			expect(default_item->is_disabled(ctx, i)).to_equal(FlashStorage::defaultDisabledScales.contains(deluge::test::preset_at(i)));
 			// The complement makes "read the wrong bitset" a failure at every index rather than at
 			// two thirds of them.
@@ -349,7 +381,12 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 		select_language();
 		Rig r;
 		ScalesGuard guard;
-		currentSong->project.scale.disabled_scales = sentinel_bits();
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.disabled_scales = sentinel_bits();
+			currentSong->writeSettings(written);
+		}
 		(void)r.open(nodes::active_scales);
 		r.shell.tick(5);
 		uint32_t at = 10;
@@ -358,7 +395,12 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 		expect_golden(self, "ui/menu/menu_active_scales_48.pbm", r.fake.pbm(0));
 
 		Rig r64{board_64(), profile_64()};
-		currentSong->project.scale.disabled_scales = sentinel_bits();
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.disabled_scales = sentinel_bits();
+			currentSong->writeSettings(written);
+		}
 		(void)r64.open(nodes::active_scales);
 		r64.shell.tick(5);
 		uint32_t at64 = 10;
@@ -371,7 +413,12 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 		select_language();
 		Rig r;
 		ScalesGuard guard;
-		currentSong->project.scale.disabled_scales = sentinel_bits();
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.disabled_scales = sentinel_bits();
+			currentSong->writeSettings(written);
+		}
 		(void)r.open(nodes::active_scales);
 		r.shell.tick(5);
 		// The focused row's side scroller is the one clock-driven thing `list` has, and every scale
@@ -381,7 +428,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 			r.shell.tick(5 + t * 15);
 			expect(r.fake.pbm(0)).to_equal(first);
 		}
-		expect(currentSong->project.scale.disabled_scales).to_equal(sentinel_bits());
+		expect(currentSong->settings().disabled_scales).to_equal(sentinel_bits());
 	});
 });
 

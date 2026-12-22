@@ -43,6 +43,7 @@
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/song_actions.h"
@@ -110,6 +111,7 @@
 #include "support/global_guest_menu.h"
 #include "support/host_flash.h"
 #include "support/song_fixture.h"
+#include "support/stem_export_run.h"
 
 #include "support/mocks/fake_surfaces.h"
 
@@ -133,6 +135,9 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kMaxSampleValue;
 
 using deluge::ui::gfx::Color;
 
@@ -722,15 +727,21 @@ spec::AudioSongFixture seat_audio_clip_with_sample() {
 	f.clip->sampleHolder.neutralPhaseIncrement = kMaxSampleValue;
 
 	// A realistic tempo, which `Song::setupDefault()` does not leave behind: a fresh song's
-	// `project.transport.samples_per_timer_tick_big` makes `Song::getTimePerTimerTickFloat()` answer 2^32
+	// set tempo makes `Song::getTimePerTimerTickFloat()` answer 2^32
 	// (`model/song/song.cpp`), and `SampleHolder::getLoopLengthAtSystemSampleRate` divides by
 	// `playbackHandler.getTimePerInternalTickFloat()`, which reads it (`model/sample/sample_holder.cpp`) -- so the
 	// computed length would be **zero** and `adjustLoopLength` would write nothing while every assertion about "a popup
 	// happened" still passed. `audio_clip_scene_spec.cpp` found that the hard way; this is its arithmetic, 120 BPM
 	// through `Song::setBPMInner`'s own formula (`model/song/song.cpp`) rather than by calling it, because
 	// `setTempoFromNumSamples` reaches a transport this process does not have.
-	const double bpm = 120.0 * static_cast<double>(1u << f.song->project.transport.inside_world_tick_magnitude);
-	f.song->project.transport.samples_per_timer_tick_big = static_cast<uint64_t>((110250.0 / bpm) * 4294967296.0);
+	const double bpm = 120.0 * static_cast<double>(1u << f.song->settings().clock_scale);
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = f.song->settings();
+		written.samples_per_timer_tick_big = static_cast<uint64_t>((110250.0 / bpm) * 4294967296.0);
+		f.song->writeSettings(written);
+	}
 	return f;
 }
 
@@ -1240,14 +1251,14 @@ describe menu_action_dispatch("gui::ui::dispatchShellActions over the real outbo
 		currentUIMode = UI_MODE_AUDITIONING;
 		menu::MenuState state{};
 		nodes::file0_selector.custom->on_focus(ctx, state);
-		expect(currentUIMode).not_().to_equal(UI_MODE_AUDITIONING);
+		expect(static_cast<uint32_t>(currentUIMode)).not_().to_equal(UI_MODE_AUDITIONING);
 		expect(state.walk.pending_action.engaged()).to_be_false();
 
 		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_AUDITIONING;
 		menu::MenuState other{};
 		nodes::file0_selector.custom->on_focus(ctx, other);
-		expect(currentUIMode).to_equal(UI_MODE_AUDITIONING);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_AUDITIONING);
 		currentUIMode = UI_MODE_NONE;
 	});
 
@@ -1741,6 +1752,24 @@ describe menu_action_stem_export("gui::ui::dispatchShellActions -- StartStemExpo
 		// reddens when the arm's body goes away. That is the price of a verb whose acting half
 		// cannot be run here, and it is why the close is pinned separately rather than trusted.
 		expect(scene().take_action().engaged()).to_be_false();
+	});
+
+	it("starts no second export while a cancelled one still tears down", _ {
+		select_language();
+		UiStackGuard ui_guard;
+		GlobalGuestGuard guest_guard;
+		Rig r;
+		setRootUILowLevel(&sessionView);
+		const deluge::ui::test::StemExportGuard export_guard;
+		stemExport.startStemExportProcess(StemExportType::CLIP);
+		stemExport.stopStemExportProcess();
+		expect(stemExport.isExportInFlight()).to_equal(true, "cancelled, still tearing down");
+		(void)r.open(nodes::stem_export);
+		r.shell.tick(5);
+		r.enter(10);
+		r.shell.tick(20);
+		deluge::gui::ui::dispatchShellActions();
+		expect(stemExport.running()).to_equal(false, "no second export");
 	});
 
 	it("takes the menu scene off the guest's stack, which is exitCompletely()'s half", _ {
@@ -2241,7 +2270,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		on_device.ports = deluge::gui::shell_host::host_ports();
 		const uint8_t saved_brightness = FlashStorage::defaultPadBrightness;
 		const MenuHighlighting saved_highlighting = FlashStorage::accessibilityMenuHighlighting;
-		const uint8_t saved_flash = PadLEDs::flashCursor;
+		const uint8_t saved_flash = FlashStorage::flashCursor;
 		const uint8_t saved_colour = FlashStorage::padColours[0];
 
 		// `PadBrightness::writeCurrentValue`: the pads' dimmer takes the stored level at once, a quarter of what the
@@ -2272,7 +2301,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		const Color saved_pad = PadLEDs::image[2][2];
 		currentUIMode = UI_MODE_NONE;
 		PadLEDs::needToSendOutMainPadColours = false;
-		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
 		PadLEDs::slowFlashSquares[2] = 3; // row 2's square on column 3: columns 2 and 3 go out as one pair
 		const int32_t before = sent();
 		// A colour the shadow does not hold, so a send of column 2 changes it.
@@ -2300,7 +2329,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 
 		FlashStorage::padColours[0] = saved_colour;
 		PadLEDs::slowFlashSquares[2] = 255;
-		PadLEDs::flashCursor = saved_flash;
+		FlashStorage::flashCursor = saved_flash;
 		FlashStorage::accessibilityMenuHighlighting = saved_highlighting;
 		deluge::gui::ui::pushShellHighlighting();
 		FlashStorage::defaultPadBrightness = saved_brightness;

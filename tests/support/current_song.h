@@ -7,6 +7,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 #include "modulation/params/lane_publication.h"
+#include "playback/playback_handler.h"
 
 class Song;
 extern Song* currentSong;
@@ -28,6 +29,7 @@ inline void make_current(Song* song) {
 	currentSong = song;
 	if (song != nullptr) {
 		model::promote_incoming(*song);
+		playbackHandler.adopt_clock(*song);
 	}
 }
 

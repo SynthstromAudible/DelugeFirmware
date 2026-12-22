@@ -657,7 +657,7 @@ void stepNextListing() {
 	currentUIMode = UI_MODE_NONE;
 	deluge::test::midi_settings::learn_command(deluge::project::GlobalCommand::NEXT_SONG, nullptr, 0, kNextSongNote);
 	// NEXT_SONG moves on only while the song plays.
-	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	if (!startTake("RT-NEXT")) {
 		g_stage = Stage::Report;
 		return;

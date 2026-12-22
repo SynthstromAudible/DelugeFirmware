@@ -18,7 +18,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
-#include "model/edits/set_swing.h"
+#include "model/edits/set_song_settings.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -34,6 +34,7 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/while_recording.h"
 #include "storage/document_format.h"
 #include "support/menu_context.h"
 #include "support/song_fixture.h"
@@ -89,7 +90,7 @@ deluge::edits::Context context_of(Song& song) {
 
 Error set(Song& song, const ParamAddress& address, int32_t value) {
 	deluge::edits::Context ctx = context_of(song);
-	deluge::edits::SetParamValue edit{address, value};
+	deluge::edits::SetParamValue edit{address, value, deluge::project::WhileRecording::Record};
 	return deluge::edits::apply(ctx, edit);
 }
 
@@ -146,7 +147,8 @@ spec::SongFixture edited_synth() {
 	}
 	(void)set(*f.song, lpf_of(key_of(f)), kBaseline + 0x01000000);
 	deluge::edits::Context ctx = context_of(*f.song);
-	deluge::edits::SetPatchCable cable{resonance_cable(key_of(f)), 0x02000000, Polarity::Unipolar};
+	deluge::edits::SetPatchCable cable{resonance_cable(key_of(f)), 0x02000000, Polarity::Unipolar,
+	                                   deluge::project::WhileRecording::Record};
 	(void)deluge::edits::apply(ctx, cable);
 	deluge::modulation::followPendingStructure(*f.song).finish();
 	actionLogger.deleteAllLogs();
@@ -318,7 +320,7 @@ describe reset_param_values("Reset Param Values", ${
 		expect(reset(*f.song, key_of(f))).to_equal(Error::NONE);
 		// An edit of something else, undone: there is something to redo, and the set is still at its baselines
 		deluge::edits::Context ctx = context_of(*f.song);
-		deluge::edits::SetSwing swing{12};
+		deluge::edits::SetSongSettings swing{[](Song& song) { song.setSwingAmount(12); }};
 		expect(deluge::edits::apply(ctx, swing,
 		                            deluge::edits::StepOpening{.type = ActionType::MISC,
 		                                                       .addition = ActionAddition::NOT_ALLOWED,
@@ -330,6 +332,24 @@ describe reset_param_values("Reset Param Values", ${
 		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
 		expect(reset(*f.song, key_of(f))).to_equal(Error::NONE);
 		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
+	});
+
+	it("resets the song's set with the tempo it moved, and undoes both as one step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const OwnerKey song_key{.owner = OwnerId::song()};
+		deluge::edits::set_tempo_bpm(*f.song, 97.0F,
+		                             {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::NOT_ALLOWED});
+		actionLogger.deleteAllLogs();
+		const uint64_t before = f.song->project.settings.get()->samples_per_timer_tick_big;
+		expect(reset(*f.song, song_key)).to_equal(Error::NONE);
+		expect(f.song->project.settings.get()->samples_per_timer_tick_big).not_().to_equal(before);
+		expect(playbackHandler.clock().samples_per_timer_tick_big)
+		    .to_equal(f.song->project.settings.get()->samples_per_timer_tick_big);
+		actionLogger.revert(BEFORE);
+		expect(f.song->project.settings.get()->samples_per_timer_tick_big).to_equal(before);
+		expect(playbackHandler.clock().samples_per_timer_tick_big).to_equal(before);
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 	});
 
 	it("resets the selected drum's row only", _ {

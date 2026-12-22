@@ -973,7 +973,7 @@ void prepareLeg() {
 			ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(
 			    modelStackMemory, currentSong, static_cast<InstrumentClip*>(g_synthClip));
 			Instrument* midi =
-			    static_cast<InstrumentClip*>(g_synthClip)->changeOutputType(modelStack, OutputType::MIDI_OUT);
+			    static_cast<InstrumentClip*>(g_synthClip)->changeOutputType(modelStack, OutputType::MIDI_OUT, false);
 			printf("PL-PROBE leg=midi-def written=%d midi=%d\n", written ? 1 : 0, midi != nullptr ? 1 : 0);
 		});
 		g_midiDefReadsBefore = deluge::storage::load::instrumentLoad.documentReads();

@@ -36,8 +36,8 @@ import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 
-// The spec's own float arithmetic rounds as written, as the pack's does, so its twin built with unsafe-math float
-// flags (pack_f32_unsafe_math_spec) compares each lane against IEEE order. The headers above pin themselves.
+// The spec's own float arithmetic rounds as written, as the pack's does, so its fused twin (-mfma) compares each lane
+// against IEEE order. The headers above pin themselves.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 namespace {

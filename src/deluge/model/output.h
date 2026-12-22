@@ -234,7 +234,7 @@ public:
 	bool clipHasInstance(const Song& song, Clip* clip);
 	/// @brief Erases every arrangement instance of @p clip in @p song.
 	void deleteAnyInstancesOfClip(Song& song, Clip* clip);
-	bool isEmpty(bool displayPopup = true);
+	bool isEmpty();
 	/// @brief @p clip's length changed from @p oldLength: each of its instances that played it once plays it once
 	/// still.
 	void clipLengthChanged(Song& song, Clip* clip, int32_t oldLength);

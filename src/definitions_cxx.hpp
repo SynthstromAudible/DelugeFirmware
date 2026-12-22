@@ -21,9 +21,6 @@
 #include "board_config.h"
 #include "board_layout.hpp" // board pad/indicator/numeric dimensions (HAL-free, shared with the BSP)
 #include "definitions.h"
-#include "dsp/fixed/interpolation/limits.h"
-#include "dsp/fixed/pitch_shift/limits.h"
-#include "dsp/fixed/sample_format.h"
 #include "effects/words.h"
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/voice_priority.h"
@@ -671,21 +668,10 @@ constexpr int32_t kCacheByteDepthMagnitude = 2; // Invalid / unused for odd numb
 constexpr int32_t kMaxUnisonDetune = 50;
 constexpr int32_t kMaxUnisonStereoSpread = 50;
 
-// The DSP library's pitch-shift and interpolation sizes, by their app names
-using deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
-constexpr int32_t kPercBufferReductionSize = (1 << kPercBufferReductionMagnitude);
-using deluge::dsp::fixed::pitch_shift::kDifferenceLPFPoles;
-
-using deluge::dsp::fixed::kInterpolationMaxNumSamples;
-using deluge::dsp::fixed::kInterpolationMaxNumSamplesMagnitude;
-
 enum PlayHead {
 	PLAY_HEAD_OLDER,
 	PLAY_HEAD_NEWER,
 };
-
-using deluge::dsp::fixed::pitch_shift::kInputPercBufferSize;
-using deluge::dsp::fixed::pitch_shift::kInputRawBufferSize;
 
 // I think this was an experimental mode which allowed the pitch-change effect (i.e. windowed sinc interpolation) to be
 // stored and reused between the two time-stretch play-heads. Probably won't work anymore. From memory, wasn't very
@@ -694,11 +680,6 @@ using deluge::dsp::fixed::pitch_shift::kInputRawBufferSize;
 
 namespace TimeStretch {
 constexpr int32_t kDefaultFirstHopLength = 200;
-
-namespace Crossfade {
-using deluge::dsp::fixed::pitch_shift::kMovingAverageLength;
-using deluge::dsp::fixed::pitch_shift::kNumMovingAverages;
-} // namespace Crossfade
 
 constexpr int32_t kBufferSize = TIME_STRETCH_ENABLE_BUFFER ? 4096 : 256;
 } // namespace TimeStretch
@@ -870,21 +851,7 @@ constexpr int32_t kDefaultCalculateRootNote = std::numeric_limits<int32_t>::max(
 /// more detail.
 constexpr int32_t kSampleRate = static_cast<int32_t>(deluge::base::kSampleRate);
 
-// The Deluge deals with 24-bit PCM audio; the maximum value a (24-bit) sample can hold
-using deluge::dsp::fixed::kBitDepth;
-using deluge::dsp::fixed::kMaxSampleValue;
-
 // The re-exported names keep the type the app's arithmetic was written against
-static_assert(std::is_same_v<decltype(kBitDepth), const int32_t>);
-static_assert(std::is_same_v<decltype(kMaxSampleValue), const int32_t>);
-static_assert(std::is_same_v<decltype(kInterpolationMaxNumSamples), const int32_t>);
-static_assert(std::is_same_v<decltype(kInterpolationMaxNumSamplesMagnitude), const int32_t>);
-static_assert(std::is_same_v<decltype(kPercBufferReductionMagnitude), const int32_t>);
-static_assert(std::is_same_v<decltype(kDifferenceLPFPoles), const int32_t>);
-static_assert(std::is_same_v<decltype(kInputRawBufferSize), const int32_t>);
-static_assert(std::is_same_v<decltype(kInputPercBufferSize), const int32_t>);
-static_assert(std::is_same_v<decltype(TimeStretch::Crossfade::kNumMovingAverages), const int32_t>);
-static_assert(std::is_same_v<decltype(TimeStretch::Crossfade::kMovingAverageLength), const int32_t>);
 static_assert(std::is_same_v<decltype(kNumEnvelopes), const int32_t>);
 static_assert(std::is_same_v<decltype(kNumModulators), const int32_t>);
 static_assert(std::is_same_v<decltype(kMaxNumVoicesUnison), const int32_t>);

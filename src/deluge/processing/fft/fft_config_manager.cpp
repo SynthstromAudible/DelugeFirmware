@@ -16,11 +16,10 @@
  */
 
 #include "processing/fft/fft_config_manager.h"
-#include "dsp/fixed/fft/real_fft.h"
-#include "dsp/fixed/fft/twiddles.h"
 #include "memory/general_memory_allocator.h"
 
 import std.compat;
+import deluge.dsp.fixed.fft;
 
 namespace FFTConfigManager {
 

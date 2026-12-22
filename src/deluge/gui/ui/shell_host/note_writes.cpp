@@ -13,6 +13,7 @@
 #include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host/note_writes.h"
+#include "gui/ui/undo_navigation.h"
 #include "model/song/note_spelling.h"
 
 #include "board_config.h"
@@ -107,8 +108,8 @@ PressLength press_length(const bridge::RowTarget& target, uint32_t start, uint32
 		const int32_t y_note = clip.output->type == OutputType::KIT ? 60 : note_row.y();
 		uint32_t sample_length = sound->hasAnyTimeStretchSyncing(param_manager, true, y_note);
 		if (sample_length != 0) {
-			const uint32_t sample_ticks = (static_cast<uint64_t>(sample_length) << 32)
-			                              / currentSong->project.transport.samples_per_timer_tick_big;
+			const uint32_t sample_ticks =
+			    (static_cast<uint64_t>(sample_length) << 32) / currentSong->timing().samples_per_timer_tick_big;
 			uint32_t desired = effective_length;
 			while ((desired & 1) == 0) {
 				desired >>= 1;
@@ -129,7 +130,7 @@ PressLength press_length(const bridge::RowTarget& target, uint32_t start, uint32
 				out.length =
 				    any_looping
 				        ? static_cast<uint32_t>((static_cast<uint64_t>(sample_length) << 32)
-				                                / currentSong->project.transport.samples_per_timer_tick_big)
+				                                / currentSong->timing().samples_per_timer_tick_big)
 				        : static_cast<uint32_t>(
 				              static_cast<int32_t>((sample_length - 2) / currentSong->getTimePerTimerTickFloat()) + 1);
 			}
@@ -504,7 +505,7 @@ public:
 	///        scroll's free row.
 	/// @return The error a press met: its note found no row (no room).
 	static std::optional<Error> end_ride(::InstrumentClip& clip) {
-		Action* step = open_step(clip);
+		Action* step = open_step();
 		const bool kit = clip.output->type == OutputType::KIT;
 		std::array<std::optional<project::RowAddress>, note_edit::kSlots> to{};
 		std::vector<deluge::edits::NoteMove> moves;
@@ -679,7 +680,7 @@ private:
 				note_edit::set_row_velocity(press->y, std::nullopt);
 			}
 		}
-		Action* step = open_step(clip);
+		Action* step = open_step();
 		std::vector<deluge::edits::NoteMove> moves;
 		for (size_t i = 0; i < slots.size(); i++) {
 			const note_edit::Press press = *note_edit::at(slots[i]);
@@ -713,15 +714,9 @@ private:
 		return HeldMove{.shown_pitch = static_cast<int16_t>(held[slots.size() - 1].pitch + offset), .error = error};
 	}
 
-	/// @brief The NOTE_EDIT step a held-note move records into, opened or joined, keeping @p clip's scroll as the move
-	///        leaves it for a redo; none outside a root view.
-	static Action* open_step(::InstrumentClip& clip) {
-		Action* step = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-		if (step != nullptr) {
-			step->updateYScrollClipViewAfter(clip);
-		}
-		return step;
-	}
+	/// @brief The NOTE_EDIT step a held-note move records into, opened or joined (which takes the view as the move
+	///        leaves it, for a redo); none outside a root view.
+	static Action* open_step() { return actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED); }
 
 	/// @return The row a semitone move takes @p press's note to: the melodic row at @p pitch.
 	[[nodiscard]] static project::RowAddress destination(const note_edit::Press& press, int32_t pitch) {

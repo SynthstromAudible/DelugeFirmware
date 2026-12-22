@@ -17,14 +17,13 @@
 
 #pragma once
 
-#include "dsp/fixed/shaping/bit_depth.h"
-#include "dsp/fixed/shaping/sample_rate_reducer.h"
 #include "effects/param_fragment.h"
 #include "effects/params.h"
 
 import std;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.shaping;
 
 namespace deluge::effects {
 

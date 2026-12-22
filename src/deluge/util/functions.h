@@ -17,7 +17,6 @@
 
 #pragma once
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/noise/triangle.h"
 #include "libdeluge/types.h"
 #include "project/track_kind.h"
 #include "util/cfunctions.h" // IWYU pragma: export — the helpers with C linkage, which the legacy tree reaches here
@@ -29,11 +28,8 @@
 import std.compat;
 import deluge.music.western;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 import deluge.base.text.number_format;
-
-class UI;
-
-extern UI* getCurrentUI();
 
 extern const uint8_t modButtonX[];
 extern const uint8_t modButtonY[];
@@ -139,8 +135,6 @@ int32_t getLookupIndexFromValue(int32_t value, const int32_t* table, int32_t max
 
 class Sound;
 using StereoSample = deluge::dsp::StereoSample;
-
-char const* getSourceDisplayName(PatchSource s);
 
 char const* sourceToString(PatchSource source);
 PatchSource stringToSource(char const* string);

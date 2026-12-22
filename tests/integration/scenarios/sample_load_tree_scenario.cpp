@@ -29,6 +29,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "base/notify/outcome.h"
 #include "extern.h"
 #include "libdeluge/channel.h"
 #include "memory/heaps.h"
@@ -2110,8 +2111,8 @@ void runTick() {
 		break;
 	}
 	case Stage::CrucialWait:
-		if (currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED
-		    || currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED) {
+		if (songLoader.arm_state() == deluge::base::notify::ArmState::Armed
+		    || songLoader.arm_state() == deluge::base::notify::ArmState::Unarmed) {
 			if (g_crucialUnboundAtArm < 0) {
 				// The first tick the user could arm on. Read the song the load is bringing in -- preLoadedSong
 				// until the swap promotes it -- and count what has a file and what is still waiting.

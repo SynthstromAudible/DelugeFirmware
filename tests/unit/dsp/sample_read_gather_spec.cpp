@@ -14,15 +14,9 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// The sample read's gathers (dsp/fixed/sample_read/gather.h) against the sliding window they replace: each output's
+// The sample read's gathers (dsp/fixed/sample_read/gather.cppm) against the sliding window they replace: each output's
 // taps read from staging, newest first, equal the window an Interpolator slid by the same steps holds, and each
 // output's word equals its interpolation's, for every rate, kernel and output count.
-
-#include "dsp/fixed/sample_read/gather.h"
-
-#include "dsp/fixed/interpolation/interpolator.h"
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/sample_read/stage.h"
 
 #include <array>
 #include <cstddef>
@@ -34,6 +28,9 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 using deluge::dsp::Q;

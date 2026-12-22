@@ -22,6 +22,8 @@
 
 import std.compat;
 
+class Song;
+
 namespace deluge::edits {
 
 struct Context;
@@ -56,6 +58,9 @@ public:
 	///        change took out are kept if they were there when this one was taken.
 	/// @return False when there was no room.
 	[[nodiscard]] bool absorb(ScaleSnapshot&& later);
+
+	/// @brief Puts back the scale mode alone, ahead of restore(), which puts it back again with the rest.
+	void put_back_mode(::Song& song) const;
 
 	/// @return The bytes it holds, itself included, for the undo budget.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept;

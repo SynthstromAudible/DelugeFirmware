@@ -192,6 +192,36 @@ describe keyboard_scene("scenes/keyboard KeyboardScene's recording tick square",
 		scene.set_ports(nullptr);
 	});
 
+	// `UI_MODE_RECORD_COUNT_IN` (`origin/main:src/deluge/playback/playback_handler.cpp`
+	// `setupPlaybackUsingInternalClock`) closed `KeyboardScreen::buttonAction`'s SESSION and KEYBOARD arms, which ask
+	// for no mode.
+	it("leaves for no other view on SESSION or KEYBOARD during a record count-in", _ {
+		using deluge::ui::shell::ButtonId;
+		using deluge::ui::shell::UiEvent;
+		TickFacts facts;
+		facts.has_clip = true;
+		bind::test::RecordingRootViews views;
+		bind::test::FakeTransport transport;
+		transport.count_in = 4;
+		bind::Ports ports{};
+		ports.keyboard = &facts;
+		ports.root_views = &views;
+		ports.transport = &transport;
+		auto& scene = deluge::ui::scenes::keyboard::keyboard_scene();
+		scene.set_ports(&ports);
+		scene.reset();
+		deluge::ui::shell::ButtonSet held;
+		deluge::ui::widgets::core::PadMask pads{};
+		const deluge::ui::shell::UiContext ctx{held, pads, false, false, 0, deluge::ui::scenes::deluge_profile()};
+		(void)scene.handle(press(ButtonId::Session, true), ctx);
+		(void)scene.handle(press(ButtonId::Session, false), ctx);
+		(void)scene.handle(press(ButtonId::Keyboard, true), ctx);
+		(void)scene.handle(press(ButtonId::Keyboard, false), ctx);
+		expect(views.calls).to_equal(std::vector<std::string>{});
+		scene.reset();
+		scene.set_ports(nullptr);
+	});
+
 	it("goes back to the clip's own view when KEYBOARD is let go unused, and stays while a note is held", _ {
 		using deluge::ui::shell::ButtonId;
 		using deluge::ui::shell::UiEvent;

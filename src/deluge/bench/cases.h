@@ -34,29 +34,6 @@
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
 #include "bench/serialization_cases.h"
-#include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/fixed/delay/feedback_shaper.h"
-#include "dsp/fixed/dynamics/duck_envelope.h"
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h"
-#include "dsp/fixed/filter/filter_modes.h"
-#include "dsp/fixed/filter/filter_set.h"
-#include "dsp/fixed/filter/one_pole.h"
-#include "dsp/fixed/filter/shift_tracker.h"
-#include "dsp/fixed/interpolation/interpolator.h"
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
-#include "dsp/fixed/mix/dry_wet.h"
-#include "dsp/fixed/osc/band_limited_table_oscillator.h"
-#include "dsp/fixed/osc/crude_oscillators.h"
-#include "dsp/fixed/osc/pulse_oscillator.h"
-#include "dsp/fixed/osc/supersaw.h"
-#include "dsp/fixed/shaping/antialiased_tanh.h"
-#include "dsp/fixed/shaping/tanh_kernel.h"
-#include "dsp/fixed/vca/amplitude.h"
-#include "dsp/fixed/vca/crude_amplitude.h"
-#include "dsp/fixed/vca/ramp.h"
-#include "dsp/fixed/wavetable/wave_table_data.h"
-#include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/allpass_halfband.h"
 #include "dsp/float/filter/halfband.h"
@@ -85,6 +62,15 @@ import deluge.dsp.core;
 import argon;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.mix;
+import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.osc;
+import deluge.dsp.fixed.filter;
+import deluge.dsp.fixed.wavetable;
+import deluge.dsp.fixed.delay;
+import deluge.dsp.fixed.dynamics;
 
 namespace deluge::bench {
 

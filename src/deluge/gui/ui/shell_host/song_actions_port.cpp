@@ -54,7 +54,11 @@ public:
 
 	void start_stem_export() override { shell_host::start_stem_export(); }
 
-	void start_drum_stem_export() override { stemExport.startStemExportProcess(StemExportType::DRUM); }
+	void start_drum_stem_export() override {
+		if (!stemExport.isExportInFlight()) {
+			stemExport.startStemExportProcess(StemExportType::DRUM);
+		}
+	}
 
 	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
 		if (!sessionEnterMidiLearnMode()) {
@@ -97,6 +101,10 @@ public:
 } // namespace
 
 void start_stem_export() {
+	// An export still in flight (a cancelled one's teardown) keeps its recorder: no second starts beside it.
+	if (stemExport.isExportInFlight()) {
+		return;
+	}
 	stemExport.startStemExportProcess(stemExport.exportMixdown ? StemExportType::MIXDOWN : StemExportType::TRACK);
 }
 

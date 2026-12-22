@@ -25,7 +25,6 @@
 #include "util/outcome.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "instruments/classic/pages.h"
 #include "instruments/classic/state_access.h"
 #include "model/clip/audio_clip.h"
@@ -397,8 +396,7 @@ bool SampleClaim::stepDecideSample() {
 		// load sample with time stretching
 		uint64_t lengthInSamplesAt44 = (uint64_t)audioClip->sampleHolder.getDurationInSamples(true) * kSampleRate
 		                               / ((Sample*)audioClip->sampleHolder.audioFile)->sampleRate;
-		uint32_t sampleLengthInTicks =
-		    (lengthInSamplesAt44 << 32) / currentSong->project.transport.samples_per_timer_tick_big;
+		uint32_t sampleLengthInTicks = (lengthInSamplesAt44 << 32) / currentSong->timing().samples_per_timer_tick_big;
 
 		int32_t newLength = 3;
 		while (newLength * 1.41 < sampleLengthInTicks) {

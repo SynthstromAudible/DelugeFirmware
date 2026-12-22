@@ -19,7 +19,6 @@
 // signed-overflow sanitizer, that the workloads reach what they are for, and the reference's own rules.
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/noise/congruential_step.h"
 #include "mod_fx_workloads.h"
 #include "raw_words.h"
 #include "reference_mod_fx.h"
@@ -37,6 +36,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.noise;
 
 namespace {
 

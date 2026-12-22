@@ -20,13 +20,15 @@ Usage:
 
 Gate moves:
     no file the branch adds outside src/deluge is a 70%-or-closer copy of a file in it, by git's rename and copy
-    detection over every file (no rename limit), unless a [[moved]] entry with a reason names the pair; a skipped
-    detection fails rather than passing unproven
+    detection over every file (no rename limit), unless a [[moved]] entry with a reason names the pair or the file
+    holds nothing but comments, module declarations and imports; a skipped detection fails rather than passing
+    unproven
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -129,6 +131,32 @@ def legacy_moves(
     ]
 
 
+DECLARATION = re.compile(r"^(?:export\s+)?(?:module\b|import\b)")
+
+
+def holds_code(text: str) -> bool:
+    """Whether @p text has a line beyond comments, blank lines, module declarations and imports: a file of those
+    alone (a module's primary interface naming its partitions) copies nothing, whatever licence it shares."""
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+    for line in text.splitlines():
+        line = line.split("//", 1)[0].strip()
+        if line and not DECLARATION.match(line):
+            return True
+    return False
+
+
+def dest_text(repo: Path, diff_args: list[str], path: str) -> str:
+    """@p path as the diff @p diff_args leaves it: staged, or at HEAD."""
+    rev = ":" if diff_args == ["--cached"] else "HEAD:"
+    return subprocess.run(
+        ["git", "show", f"{rev}{path}"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
 def merge_base(repo: Path, base: str) -> str:
     return subprocess.run(
         ["git", "merge-base", base, "HEAD"],
@@ -168,7 +196,11 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
-    found = legacy_moves(moves, legacy, load_allowed(table))
+    found = [
+        move
+        for move in legacy_moves(moves, legacy, load_allowed(table))
+        if holds_code(dest_text(repo, diff_args, move.dest))
+    ]
     for move in found:
         print(
             f"{move.dest}: a {move.similarity}% copy of {move.source}; "

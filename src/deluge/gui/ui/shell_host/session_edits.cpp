@@ -3,6 +3,7 @@
 /// (`model/session/session_model.h`).
 
 #include "gui/ui/shell_host/session_edits.h"
+#include "gui/ui/legacy_ui_modes.h"
 
 #include "base/notify/outcome.h"
 #include "gui/ui/shell_host/arrangement_edits.h"
@@ -225,10 +226,16 @@ public:
 
 	bool record_arrangement() override {
 		Buttons::recordButtonPressUsedUp = true; // RECORD's press is spent on the arrangement, recorded or not
-		return sm::record_arrangement();
+		return sm::record_arrangement(::deluge::gui::ui::play_request());
 	}
 
-	void transpose(int8_t offset) override { currentSong->commandTranspose(offset); }
+	bool transpose(int8_t offset, bool master) override {
+		if (master) {
+			currentSong->adjustMasterTransposeInterval(offset);
+			return true;
+		}
+		return currentSong->transpose(offset);
+	}
 
 	void toggle_affect_entire() override { shell_host::toggle_affect_entire(); }
 

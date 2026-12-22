@@ -535,6 +535,9 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		undo();
 		expect(rows()).to_equal(std::string{"r2:d2 r1:d1 r3:d3"});
 		expect(clip->yScroll).to_equal(1);
+		expect(actionLogger.revert(AFTER)).to_equal(true); // a redo with its navigation, which puts back the view after
+		expect(rows()).to_equal(std::string{"r2:d2 r3:d3 r1:d1"});
+		expect(clip->yScroll).to_equal(2, "the scroll the turn left, which its step keeps for a redo");
 	});
 
 	it("moves a held row onto the selected row's place in one step", _ {

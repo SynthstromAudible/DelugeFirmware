@@ -5,7 +5,7 @@
 #include "gui/ui/shell_host/keyboard_columns.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/dx7/algorithms.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/source_constants.h"
 #include "model/clip/instrument_clip.h"
@@ -24,6 +24,7 @@
 
 import std.compat;
 import deluge.music.core;
+import deluge.dsp.fixed.dx7;
 
 namespace deluge::gui::shell_host {
 
@@ -54,7 +55,8 @@ public:
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack =
 		    setupModelStackWithSong(memory, currentSong)->addTimelineCounter(getCurrentClip());
-		getCurrentInstrument()->processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, static_cast<int32_t>(value), stack);
+		getCurrentInstrument()->processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, static_cast<int32_t>(value), stack,
+		                                                         deluge::gui::ui::userWriteWhileRecording());
 	}
 
 	[[nodiscard]] DxColumnFacts dx() const override {
@@ -93,7 +95,7 @@ public:
 
 	[[nodiscard]] bool scale_offered(deluge::music::ScaleChoice scale) const override {
 		if (const auto* preset = std::get_if<deluge::music::ScaleId>(&scale)) {
-			return !currentSong->project.scale.disabled_scales.contains(*preset);
+			return !currentSong->settings().disabled_scales.contains(*preset);
 		}
 		return currentSong->project.scale.hasUserScale();
 	}

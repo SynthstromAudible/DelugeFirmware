@@ -19,6 +19,7 @@
 /// @brief The `Descriptor` table and the scene. See `context_menu_scene.h`.
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "base/notify/notice_queue.h"
 #include "instruments/classic/sound_state.h"
 #include "project/launch_style.h"
 #include "project/owner_key.h"
@@ -117,28 +118,35 @@ constexpr std::array kExitOptions{String::STRING_FOR_CONFIGURE_SONG_MACROS_EXIT}
 /// @brief Run one of the device's resets through the context's device actions; the menu closes either way.
 /// @param ctx The menu's context, whose device actions run the reset; none runs with no port.
 /// @param reset The reset, a `DeviceActions` member.
+/// @param said  The popup that says it is under way, raised before the reset runs; none for the full factory reset,
+///              which says so itself.
 /// @return `Close`: the menu closes once the reset has run.
-AfterAccept accept_reset(const menu::MenuContext& ctx, void (bind::DeviceActions::*reset)()) {
+AfterAccept accept_reset(const menu::MenuContext& ctx, void (bind::DeviceActions::*reset)(),
+                         std::optional<String> said = std::nullopt) {
 	if (ctx.ports.device_actions != nullptr) {
+		if (said.has_value()) {
+			base::notify::notice_string(std::to_underlying(*said));
+		}
 		(ctx.ports.device_actions->*reset)();
 	}
 	return AfterAccept::Close;
 }
 
 AfterAccept accept_reset_flash(const menu::MenuContext& ctx, uint8_t /*option*/) {
-	return accept_reset(ctx, &bind::DeviceActions::reset_settings);
+	return accept_reset(ctx, &bind::DeviceActions::reset_settings, String::STRING_FOR_RESET_FLASH);
 }
 
 AfterAccept accept_reset_community_features(const menu::MenuContext& ctx, uint8_t /*option*/) {
-	return accept_reset(ctx, &bind::DeviceActions::reset_community_features);
+	return accept_reset(ctx, &bind::DeviceActions::reset_community_features,
+	                    String::STRING_FOR_RESET_COMMUNITY_FEATURES);
 }
 
 AfterAccept accept_reset_midi_follow(const menu::MenuContext& ctx, uint8_t /*option*/) {
-	return accept_reset(ctx, &bind::DeviceActions::reset_midi_follow);
+	return accept_reset(ctx, &bind::DeviceActions::reset_midi_follow, String::STRING_FOR_RESET_MIDI_FOLLOW);
 }
 
 AfterAccept accept_reset_midi_devices(const menu::MenuContext& ctx, uint8_t /*option*/) {
-	return accept_reset(ctx, &bind::DeviceActions::reset_midi_devices);
+	return accept_reset(ctx, &bind::DeviceActions::reset_midi_devices, String::STRING_FOR_RESET_MIDI_DEVICES);
 }
 
 AfterAccept accept_reset_all(const menu::MenuContext& ctx, uint8_t /*option*/) {
@@ -508,7 +516,7 @@ std::size_t select_scale_options_now(const menu::MenuContext& ctx, std::span<uin
 		}
 	};
 	for (const deluge::music::ScaleId preset : deluge::music::built_in_scales().ids()) {
-		offer(scale_option_of(preset), !scale.disabled_scales.contains(preset));
+		offer(scale_option_of(preset), !ctx.model->settings.get()->disabled_scales.contains(preset));
 	}
 	offer(scale_option_of(deluge::music::UserScale{}), !scale.user_scale_notes.empty());
 	return count;

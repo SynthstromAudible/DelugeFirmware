@@ -348,7 +348,17 @@ void exitUIMode(uint32_t uiMode) {
 }
 
 // `gui/ui/ui.cpp`'s, which `ShellHostUI::closeGuest` ends as `SoundEditor::exitCompletely` does.
-uint32_t currentUIMode = 0;
+UiModeWord currentUIMode;
+
+// `gui/ui/legacy_ui_modes.cpp`'s: this suite links no engine to tell, so a write of the mode tells nobody, and no
+// engine runs a count-in or a stem export.
+namespace deluge::gui::ui {
+void send_engine_decisions() {
+}
+bool engine_mode_active() {
+	return false;
+}
+} // namespace deluge::gui::ui
 
 // `ui.cpp`'s list and check, which `ShellHostUI::selectEncoderAction` gates the menu's
 // turns on. This suite never sets a UI mode, and with none on every list admits it.
@@ -553,6 +563,10 @@ void dispatchMenuTransitions() {
 
 void refreshShellRootFacts() {
 	fakelegacyui::root_fact_refreshes++;
+}
+
+bool routeTempoTurn(int8_t /*offset*/) {
+	return false;
 }
 
 void refreshShellRangeDisplay() {

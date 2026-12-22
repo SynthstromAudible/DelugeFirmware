@@ -66,6 +66,11 @@ class ParseTests(unittest.TestCase):
         self.assertIn(0x20100040, self.fns["boot_root"].constants)
         self.assertIn(0x20100080, self.fns["helper"].constants)
 
+    def test_a_literal_word_printed_with_its_raw_bytes_is_read(self):
+        # llvm-objdump prints a literal pool's raw bytes even with --no-show-raw-insn
+        text = "0c18cc04 <f>:\n c18cc04:      \tldr\tr0, [pc, #0x0]\n c18cc08: cc a3 26 20  \t.word\t0x2026a3cc\n"
+        self.assertEqual(cp.parse_functions(text)["f"].constants, {0x2026A3CC})
+
 
 class TrapFillTests(unittest.TestCase):
     def test_bytes_past_a_functions_size_are_not_its_instructions(self):

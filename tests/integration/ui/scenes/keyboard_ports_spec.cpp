@@ -3,6 +3,7 @@
 ///        does to the song, its instrument and the undo log.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/clip_notes.h"
 #include "gui/ui/shell_host/keyboard_facts.h"
@@ -13,6 +14,7 @@
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -151,6 +153,7 @@ describe keyboard_ports("the host's keyboard ports", $ {
 
 	it("lights a note incoming MIDI plays, and bumps the highlights", _ {
 		spec::SongFixture f = fresh();
+		deluge::gui::ui::installUiReceivers();
 		spec::FeatureSetting on{RuntimeFeatureSettingType::HighlightIncomingNotes, RuntimeFeatureStateToggle::On};
 		const uint32_t before = host::keyboard_facts().highlights_generation();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -159,11 +162,38 @@ describe keyboard_ports("the host's keyboard ports", $ {
 		    ->receivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip), deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 		                   true, 0, MIDIMatchType::CHANNEL, 62, 90, false, &thru);
 		expect(static_cast<int>(host::keyboard_facts().highlighted_notes()[62])).to_equal(90);
-		expect(host::keyboard_facts().highlights_generation() > before).to_equal(true);
+		expect(host::keyboard_facts().highlights_generation()).to_be_greater_than(before);
 		static_cast<MelodicInstrument*>(f.instrument)
 		    ->receivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip), deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 		                   false, 0, MIDIMatchType::CHANNEL, 62, 0, false, &thru);
 		expect(static_cast<int>(host::keyboard_facts().highlighted_notes()[62])).to_equal(0);
+	});
+
+	it("lights the pad a norns grid's note sets, on the MIDI clip's channel in the norns layout", _ {
+		actionLogger.deleteAllLogs();
+		spec::SongFixture f = spec::make_midi_song();
+		spec::make_current(f.song);
+		f.song->setCurrentClip(f.clip);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		(void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip), PgmChangeSend::NEVER);
+		deluge::gui::ui::installUiReceivers();
+		auto& midi = *static_cast<MIDIInstrument*>(f.instrument);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			midi.setChannel(15);
+		}
+		f.clip->keyboardState.layout = deluge::project::KeyboardLayout::Norns;
+		f.clip->onKeyboardScreen = true;
+		const uint32_t before = host::keyboard_facts().highlights_generation();
+		bool thru = false;
+		midi.offerReceivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
+		                       deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), true, 15, 40, 70, false, &thru);
+		expect(static_cast<int>(host::keyboard_facts().norns_notes()[40])).to_equal(70);
+		expect(host::keyboard_facts().highlights_generation()).to_be_greater_than(before);
+		midi.offerReceivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
+		                       deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), false, 15, 40, 0, false, &thru);
+		expect(static_cast<int>(host::keyboard_facts().norns_notes()[40])).to_equal(0);
+		f.clip->onKeyboardScreen = false;
 	});
 
 	it("gives no tick square while the song is not recording", _ {

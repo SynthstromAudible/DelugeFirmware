@@ -50,8 +50,7 @@ effects::SidechainState default_sidechain_state() {
 	// The default sync level follows the song being loaded, or else the current one: the default synth with no card,
 	// and presets saved without a sync level, take it when they are read.
 	const Song* song = preLoadedSong != nullptr ? preLoadedSong : currentSong;
-	return default_sidechain_state(song != nullptr ? song->project.transport.input_tick_magnitude()
-	                                               : FlashStorage::defaultMagnitude);
+	return default_sidechain_state(song != nullptr ? song->getInputTickMagnitude() : FlashStorage::defaultMagnitude);
 }
 
 } // namespace deluge::modulation

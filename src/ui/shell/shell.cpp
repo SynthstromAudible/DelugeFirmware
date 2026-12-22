@@ -45,21 +45,23 @@ constexpr int32_t kGreyoutAmountFull = 6500000;
 
 /// @brief Does \p f name a surface the shell can invalidate on its own?
 ///
-/// `Oled` names the OLED surfaces; the grid facts (`TickSquares` among them: the playhead is drawn over the main pads)
-/// name the grid. Deliberately a *denylist*:
+/// `Oled` names the OLED surfaces; the grid facts (`TickSquares` among them: the playhead is drawn over the main pads,
+/// and `FavouritesBank`: a browser's favourites row is main pads) name the grid. Deliberately a *denylist*:
 /// a fact added to `notify::Dirty` later is untargeted until someone says otherwise, which
 /// over-invalidates. An allowlist of the untargeted facts would instead leave a new fact
 /// repainting nothing at all -- the one failure mode a dirty flag must not have.
 bool names_a_surface(Dirty f) {
 	return f == Dirty::Oled || f == Dirty::GridMain || f == Dirty::GridSidebar || f == Dirty::ClipContent
-	       || f == Dirty::NoteRows || f == Dirty::TickSquares;
+	       || f == Dirty::NoteRows || f == Dirty::TickSquares || f == Dirty::FavouritesBank;
 }
 
 /// @brief Is \p f a fact for a service alone, which repaints whatever it changes itself? `ViewLeds` is about the LEDs,
 ///        which derive every tick; `PlayedAutomation` tells the knobs a notice is waiting; `CountIn` tells the global
-///        controls the count-in's popup moved.
+///        controls the count-in's popup moved; `ActiveClipChanged` tells the knobs on a held track to follow;
+///        `TransportLeds` is about the LEDs.
 bool is_service_fact(Dirty f) {
-	return f == Dirty::ViewLeds || f == Dirty::PlayedAutomation || f == Dirty::CountIn;
+	return f == Dirty::ViewLeds || f == Dirty::PlayedAutomation || f == Dirty::CountIn || f == Dirty::ActiveClipChanged
+	       || f == Dirty::TransportLeds;
 }
 
 /// @brief Does \p dirty carry a fact that names no particular surface?
@@ -388,6 +390,16 @@ bool Shell::route_lowered_turn(widgets::core::EncoderRole role, int8_t offset, u
 	e.delta = offset;
 	e.lowered = true;
 	return router_.route(e, make_context(now_ms));
+}
+
+bool Shell::route_tempo_turn(int8_t offset, uint32_t now_ms) {
+	if (!stack_.has_input_scene_above_root()) {
+		return route_lowered_turn(widgets::core::EncoderRole::Tempo, offset, now_ms);
+	}
+	screensaver_.note_activity(now_ms);
+	const UiEvent e{
+	    .kind = UiEvent::Kind::Encoder, .encoder = widgets::core::EncoderRole::Tempo, .delta = offset, .lowered = true};
+	return router_.route_to_global_controls(e, make_context(now_ms));
 }
 
 bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
@@ -779,7 +791,8 @@ void Shell::apply_dirty(const base::notify::DirtySet& dirty, std::optional<uint3
 		}
 	}
 	if (dirty.has(Dirty::GridMain) || dirty.has(Dirty::GridSidebar) || dirty.has(Dirty::ClipContent)
-	    || dirty.has(Dirty::NoteRows) || dirty.has(Dirty::TickSquares) || untargeted) {
+	    || dirty.has(Dirty::NoteRows) || dirty.has(Dirty::TickSquares) || dirty.has(Dirty::FavouritesBank)
+	    || untargeted) {
 		request(surfaces_.grid().gate);
 	}
 }

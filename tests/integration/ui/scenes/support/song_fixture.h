@@ -122,7 +122,7 @@ inline void attach(Song* song, InstrumentClip* clip, Instrument* instrument, Par
 
 inline InstrumentClip* make_session_clip(Song* song) {
 	InstrumentClip* clip = place<InstrumentClip>(*song);
-	clip->setLoopLength(kDefaultClipLength << song->project.transport.inside_world_tick_magnitude);
+	clip->setLoopLength(kDefaultClipLength << song->settings().clock_scale);
 	(void)song->live.clips.session_clips.insertClipAt(clip, 0);
 	return clip;
 }
@@ -202,7 +202,7 @@ inline AudioSongFixture make_audio_clip_song() {
 	f.song = detail::make_bare_song();
 
 	f.clip = detail::place<AudioClip>(*f.song);
-	f.clip->setLoopLength(kDefaultClipLength << f.song->project.transport.inside_world_tick_magnitude);
+	f.clip->setLoopLength(kDefaultClipLength << f.song->settings().clock_scale);
 	f.clip->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&f.clip->paramManager);
 	(void)f.song->live.clips.session_clips.insertClipAt(f.clip, 0);

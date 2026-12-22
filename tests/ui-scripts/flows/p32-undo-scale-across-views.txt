@@ -1,0 +1,30 @@
+# An undo across views of a scale change: a note added in the boot synth clip, a scale with fewer notes picked from
+# the scale list (SHIFT + SCALE, Select turned, Select pressed), SESSION, and BACK in the song view, which takes the
+# user back into the clip with the scale undone; the transition is read 50, 100 and 200 ms in, its first frames drawn
+# in the scale the step began in. BACK again undoes the note.
+# card: content/bare.img
+100     pad 2 3 down
+220     pad 2 3 up
+520     snapshot note_added
+1000    button Shift down
+1250    button Scale down
+1270    button Scale up
+1520    button Shift up
+1820    snapshot list
+2070    encoder Select +14
+2370    snapshot list_turned
+2620    button SelectEnc down
+2740    button SelectEnc up
+3040    snapshot scale_picked
+4040    button Session down
+4160    button Session up
+5160    snapshot in_song
+6160    button Back down
+6280    button Back up
+6330    snapshot undo_50
+6380    snapshot undo_100
+6480    snapshot undo_200
+7280    snapshot undo_settled
+8280    button Back down
+8400    button Back up
+8700    snapshot undo2

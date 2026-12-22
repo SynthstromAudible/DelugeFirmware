@@ -20,19 +20,13 @@
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
-#include "hid/buttons.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "io/midi/follow_host.h"
 #include "io/midi/midi_bindings.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "io/midi/ui_receivers.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -69,12 +63,9 @@
 #include "ui/controls/sink.h"
 #include "ui/controls/takeover.h"
 #include "util/misc.h"
-#include "util/notify.h"
 import std.compat;
-#include <etl/string.h>
 
 using namespace deluge;
-using namespace gui;
 using deluge::bridge::RuntimeParam;
 using deluge::project::OwnerPlugin;
 using deluge::project::ParamTarget;
@@ -351,6 +342,26 @@ void MidiFollow::initDefaultMappings() {
 	}
 }
 
+namespace {
+
+/// What follow reads of the screen when no UI is installed: the current clip, nothing held, nothing shown.
+class NoScreen final : public deluge::control::FollowView {
+public:
+	Clip* selected_clip() override { return getCurrentClip(); }
+	bool holding_row() override { return false; }
+	bool immediate() override { return false; }
+	bool shows_written_param(Clip*, const deluge::project::ParamAddress&, int32_t) override { return false; }
+	void cant_control(const deluge::bridge::RuntimeParam&) override {}
+};
+
+deluge::control::FollowView& followView() {
+	static NoScreen none;
+	deluge::control::UiReceivers* const ui = deluge::control::ui_receivers();
+	return ui != nullptr ? ui->follow_view() : none;
+}
+
+} // namespace
+
 /// checks to see if there is an active clip for the current context
 /// cases where there is an active clip:
 /// 1) pressing and holding a clip pad in arranger view, song row view, song grid view
@@ -363,7 +374,7 @@ Clip* MidiFollow::getSelectedOrActiveClip() {
 	clip = getSelectedClip();
 
 	// Fall back only when no arranger row is held. A selected row without a clip must not control another output.
-	if (!clip && !arrangerHoldingRow()) {
+	if (!clip && !followView().holding_row()) {
 		clip = getCurrentClip();
 		if (clip) {
 			Output* output = clip->output;
@@ -381,40 +392,7 @@ Clip* MidiFollow::getSelectedOrActiveClip() {
 /// arranger automation view
 /// if you're in a clip, this will return that clip
 Clip* MidiFollow::getSelectedClip() {
-	Clip* clip = nullptr;
-
-	RootUI* rootUI = getRootUI();
-	UIType uiType = UIType::NONE;
-	if (rootUI) {
-		uiType = rootUI->getUIType();
-	}
-
-	switch (uiType) {
-	case UIType::SESSION:
-		// if you're in session view, check if you're pressing a clip to control that clip
-		clip = sessionClipForLayout();
-		break;
-	case UIType::ARRANGER:
-		clip = arrangerClipForSelection();
-		break;
-	case UIType::PERFORMANCE:
-		// if you're in the arranger performance view, check if you're holding audition pad
-		if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
-			clip = arrangerClipForSelection();
-		}
-		break;
-	case UIType::AUTOMATION:
-		// if you're in the arranger automation view, check if you're holding audition pad
-		if (automation_on_arranger_view()) {
-			clip = arrangerClipForSelection();
-			break;
-		}
-		[[fallthrough]]; // you're in automation clip view
-	default:             // if you're in a clip view, then return the current clip
-		clip = getCurrentClip();
-	}
-
-	return clip;
+	return followView().selected_clip();
 }
 
 /// returns activeClip for the selected output
@@ -423,7 +401,7 @@ Clip* MidiFollow::getSelectedClip() {
 Clip* MidiFollow::getActiveClip(ModelStack* modelStack) {
 	// Arranger audition pads select an output without changing the current clip. Use the same selection as CCs.
 	Clip* clip = getSelectedClip();
-	if (!clip && !arrangerHoldingRow()) {
+	if (!clip && !followView().holding_row()) {
 		clip = getCurrentClip();
 	}
 	if (!clip || clip->type != ClipType::INSTRUMENT || !clip->output) {
@@ -472,16 +450,7 @@ void MidiFollow::displayParamControlError(Target sound, Target global) {
 	std::optional<RuntimeParam> param = sound ? soundParamOf(sound) : globalParamOf(global);
 
 	if (param) {
-		params::Kind paramKind = param->kind;
-		int32_t paramID = param->index;
-		etl::string<40> popupMsg;
-
-		const char* name = deluge::modulation::params::getParamDisplayName(paramKind, paramID);
-		if (name != l10n::get(l10n::String::STRING_FOR_NONE)) {
-			popupMsg.append("Can't control: \n");
-			popupMsg.append(name);
-		}
-		deluge::base::notify::notice(std::string_view(popupMsg));
+		followView().cant_control(*param);
 	}
 }
 
@@ -810,7 +779,7 @@ void MidiFollow::midiCCReceivedForSpecificTrack(deluge::midi::GroupRef from, uin
 				if (ccValue > 0) {
 					session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
 					               .clip = deluge::project::ClipId{clip->id()},
-					               .immediate = Buttons::isShiftButtonPressed(),
+					               .immediate = followView().immediate(),
 					               .button_latency = kMIDIKeyInputLatency});
 				}
 				return;
@@ -819,7 +788,7 @@ void MidiFollow::midiCCReceivedForSpecificTrack(deluge::midi::GroupRef from, uin
 				if (ccValue > 0) {
 					session.apply({.kind = deluge::playback::LaunchCommand::Kind::SOLO,
 					               .clip = deluge::project::ClipId{clip->id()},
-					               .immediate = Buttons::isShiftButtonPressed(),
+					               .immediate = followView().immediate(),
 					               .button_latency = kMIDIKeyInputLatency});
 				}
 				return;
@@ -950,18 +919,7 @@ void MidiFollow::showWrittenParam(Clip* clip, const deluge::project::ParamAddres
 	}
 	const auto [kind, id] = *lane;
 
-	bool editingParamInAutomationOrPerformanceView = false;
-	RootUI* rootUI = getRootUI();
-	if (automation_is(rootUI)) {
-		// pass the current clip because you want to check that you're editing the param
-		// for the same clip active in automation view
-		editingParamInAutomationOrPerformanceView = automation_possibly_refresh_editor_grid(clip, address);
-	}
-	else if (rootUI == &performanceView) {
-		const std::optional<deluge::project::ParamTarget> target =
-		    deluge::bridge::targetOf(deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE, kind, id);
-		editingParamInAutomationOrPerformanceView = target && performanceViewShowsParam(target->id, newKnobPos);
-	}
+	const bool editingParamInAutomationOrPerformanceView = followView().shows_written_param(clip, address, newKnobPos);
 
 	// don't display popup if you're currently editing the same param
 	if (midiEngine.midiFollowDisplayParam && !editingParamInAutomationOrPerformanceView) {

@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/fixed/wavetable/wave_table_data.h" // deluge::dsp::fixed::WaveTableData (storage-independent band view)
-#include "synth/sources/oscillator_source.h"     // OscillatorSource (+ Source, SourceBlock, BlockControls)
+#include "synth/sources/oscillator_source.h" // OscillatorSource (+ Source, SourceBlock, BlockControls)
 #include "synth/sources/source.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.wavetable;
 
 namespace deluge::synth {
 
