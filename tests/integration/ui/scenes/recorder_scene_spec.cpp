@@ -1765,7 +1765,6 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		recorder_fakes::FakesRig r;
 		expect(r.enter(r.kit_ctx())).to_be_true();
 		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "ticks", "begin", "audition"});
-		expect(std::ranges::count(r.host.device_actions.calls, bind::test::RecordingDeviceActions::Kind::DELETE_ALL_LOGS)).to_equal(0);
 		expect(r.host.view_actions.ends).to_equal(std::vector<bind::AuditionEnd>{bind::AuditionEnd::ClipViewWhenAuditioning});
 		expect(r.scene.recording()).to_be_true();
 		expect(r.scene.last_enter_refused()).to_be_false();

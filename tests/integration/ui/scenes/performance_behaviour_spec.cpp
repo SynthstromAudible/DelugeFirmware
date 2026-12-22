@@ -117,12 +117,10 @@ public:
 	}
 };
 
-/// @brief The device's actions, counting the history wipes asked for.
+/// @brief The device's actions, doing nothing.
 class FakeDeviceActions final : public bind::DeviceActions {
 public:
-	int wipes = 0;
 	void save_settings() override {}
-	void delete_all_logs() override { ++wipes; }
 	void reset_settings() override {}
 	void reset_community_features() override {}
 	void reset_midi_follow() override {}
@@ -551,7 +549,7 @@ describe performance_files("performance scene: the layout file", $ {
 		expect(h.knob(gp::kReverbAmount)).to_equal(46);
 	});
 
-	it("folds a saved latched column's write on reading the file into the history, and wipes none", _ {
+	it("folds a saved latched column's write on reading the file into the history", _ {
 		Harness h;
 		h.scene().reset();
 		h.layouts.state = bind::LayoutRead::Ready;
@@ -567,7 +565,6 @@ describe performance_files("performance scene: the layout file", $ {
 		h.poll();
 		const std::vector<std::string> folded{"fold on", std::format("write {} 46", gp::kReverbAmount.value), "fold off"};
 		expect(h.params.calls).to_equal(folded);
-		expect(h.device.wipes).to_equal(0);
 	});
 
 	it("writes the layout on SAVE + KEYBOARD, says so, and clears the changes to save", _ {
@@ -660,7 +657,7 @@ describe performance_files("performance scene: the layout file", $ {
 		expect(h.state().any_changes_to_save).to_be_false();
 	});
 
-	it("loads the saved layout as one step: the step closed before and after its writes, and no history wiped", _ {
+	it("loads the saved layout as one step: the step closed before and after its writes", _ {
 		Harness h;
 		h.tap(kReverb, 6); // latched
 		h.chord(ButtonId::Save);
@@ -670,7 +667,6 @@ describe performance_files("performance scene: the layout file", $ {
 		expect(h.params.calls).to_contain(write);
 		expect(h.params.calls.front()).to_equal(std::string{"close"});
 		expect(h.params.calls.back()).to_equal(std::string{"close"});
-		expect(h.device.wipes).to_equal(0);
 	});
 
 	it("says it loaded on LOAD + KEYBOARD", _ {

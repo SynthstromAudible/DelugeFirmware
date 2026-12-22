@@ -409,27 +409,19 @@ struct RecordingDeviceActions final : DeviceActions {
 	/// @brief Which action it was.
 	enum class Kind : uint8_t {
 		SAVE_SETTINGS,            ///< save_settings
-		DELETE_ALL_LOGS,          ///< delete_all_logs
 		RESET_SETTINGS,           ///< reset_settings
 		RESET_COMMUNITY_FEATURES, ///< reset_community_features
 		RESET_MIDI_FOLLOW,        ///< reset_midi_follow
 		RESET_MIDI_DEVICES,       ///< reset_midi_devices
 		FACTORY_RESET,            ///< factory_reset
 	};
-	std::vector<Kind> calls;                       ///< every action taken, in order
-	std::vector<std::string_view>* order{nullptr}; ///< when set, delete_all_logs appends "wipe" to it
+	std::vector<Kind> calls; ///< every action taken, in order
 	void save_settings() override { calls.push_back(Kind::SAVE_SETTINGS); }
 	void reset_settings() override { calls.push_back(Kind::RESET_SETTINGS); }
 	void reset_community_features() override { calls.push_back(Kind::RESET_COMMUNITY_FEATURES); }
 	void reset_midi_follow() override { calls.push_back(Kind::RESET_MIDI_FOLLOW); }
 	void reset_midi_devices() override { calls.push_back(Kind::RESET_MIDI_DEVICES); }
 	void factory_reset() override { calls.push_back(Kind::FACTORY_RESET); }
-	void delete_all_logs() override {
-		calls.push_back(Kind::DELETE_ALL_LOGS);
-		if (order != nullptr) {
-			order->push_back("wipe");
-		}
-	}
 };
 
 /// @brief Transport a spec sets directly.
@@ -1014,7 +1006,6 @@ struct FakeHost {
 		learn.devices = &midi;
 		transport_actions.transport = &transport;
 		take_actions.audio = &audio;
-		device_actions.order = &order;
 		writes.order = &order;
 		indicators.order = &order;
 		take_actions.order = &order;

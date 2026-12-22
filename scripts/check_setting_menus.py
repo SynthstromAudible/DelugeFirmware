@@ -544,15 +544,7 @@ SCENES_ENGINE_CALL = re.compile(
 #: The engine calls allowed under src/ui/scenes, by file (relative to src/ui/scenes) and the text the call's line holds,
 #: each with its reason.
 SCENES_ENGINE_ALLOWED: dict[str, dict[str, str]] = {
-    "recorder/recorder_scene.cpp": {
-        "actionLogger.deleteAllLogs()": "the recorder wipes the undo log on entry, as legacy's opened() does: the "
-        "recording is about to make every undo step meaningless",
-    },
-    "slicing/slicer_scene.cpp": {
-        "actionLogger.deleteAllLogs()": "the slicer wipes the undo log on entry, as legacy's focusRegained() does",
-    },
     "services/global_controls.cpp": {
-        "actionLogger.deleteAllLogs()": "a sync-scaling change wipes the undo log: undo cannot step past it",
         "actionLogger.allowedToDoReversion()": "the BACK button's undo asks whether there is a step to undo",
     },
 }

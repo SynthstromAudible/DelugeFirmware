@@ -27,7 +27,6 @@
 #include "ui/scenes/bind/ports/card_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
-#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
@@ -333,15 +332,6 @@ namespace deluge::ui::scenes::bind::contract {
 	const ForegroundRecording f = audio.foreground_recording();
 	return f == ForegroundRecording::UNSET || f == ForegroundRecording::NONE || f == ForegroundRecording::EXTERNAL
 	       || f == ForegroundRecording::INTERNAL;
-}
-
-/// @brief Forgetting the undo history leaves the transport as it was.
-[[nodiscard]] inline bool forgetting_undo_keeps_the_transport(DeviceActions& actions, const Transport& t) {
-	const bool playing = t.playing();
-	const TransportRecording recording = t.recording();
-	const bool metronome = t.metronome_on();
-	actions.delete_all_logs();
-	return t.playing() == playing && t.recording() == recording && t.metronome_on() == metronome;
 }
 
 /// @name The device port's cases. A write case puts back every value it wrote: the host spec shares its process with
