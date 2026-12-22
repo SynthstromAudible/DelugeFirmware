@@ -542,11 +542,19 @@ A spec judges a value with the matcher that prints it when it fails: `expect(a).
 | `memcmp(a, b, n) == 0` | `to_equal_bytes(expect(std::span<const uint8_t>(a, n)), std::span<const uint8_t>(b, n))` |
 | `c1 && c2` | one expectation each, one that reads through a pointer an earlier one checks inside `if` |
 | one of several values | `expect(a).to_satisfy([&](auto v) { return v == x \|\| v == y; })` |
+| `opt && *opt == v` | `expect(opt).to(hold_value(v))`; empty: `expect(opt).not_().to_have_value()` |
+| `compare(a, b) < 0`, `== 0`, `> 0` (an order of names) | `expect(a).to(sort_before(b, compare))`, `sort_with`, `sort_after` |
 
 `to_be_at_most`, `to_be_at_least` and `to_equal_bytes` are free functions, which argument-dependent lookup finds from
 `expect(...)`, in `#include "support/matchers/value_matchers.h"`; the others, `to_contain` among them, are CppSpec's
 members. A matcher's last argument is a message naming the subject,
 which a failure prints on the line above the matcher's own: `expect(x).to_equal(want, "the row count")`.
+`hold_value` (`support/matchers/value_matchers.h`) and `sort_before`, `sort_with` and `sort_after`
+(`support/matchers/order_matchers.h`) are matchers in CppSpec's one-expression form, `expect(x).to(m)`: a matcher
+class derives from `CppSpec::Matchers::MatcherBase`, and a function in `deluge::test::matchers` names it with
+`CppSpec::matcher<M>(args...)`. A spec takes the name with a `using` (`using deluge::test::matchers::hold_value;`).
+A matcher only one spec uses lives in that spec's anonymous namespace, written the same way. New matchers take this
+form; `to_be_at_least` and its kin predate it.
 Two function pointers compare as addresses through `address_of` (`tests/support/matchers/address_of.h`, with
 `using deluge::test::matchers::address_of;`):
 `expect(address_of(node.get)).to_equal(address_of(&get_level))`, since `std::ostream` prints one as `1`.
