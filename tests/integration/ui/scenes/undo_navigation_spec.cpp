@@ -27,7 +27,9 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_scale.h"
+#include "model/edits/edit.h"
 #include "model/edits/scale_change_request.h"
+#include "model/edits/set_song_settings.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "project/topology/ids.h"
@@ -199,10 +201,11 @@ describe undo_navigation_logger("the logger's half: step ids and the views it te
 		LoggedViews views;
 		ViewsInstalled installed{&views};
 		const uint32_t tempo = currentSong->getTimePerTimerTickRounded();
-		const uint64_t before = uint64_t{tempo} << 32;
 		const uint64_t after = uint64_t{tempo * 2} << 32;
-		currentSong->setTimePerTimerTick(after);
-		actionLogger.recordTempoChange(before, after);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::SetSongSettings tempo_edit{[after](Song& song) { song.setTimePerTimerTick(after); }};
+		(void)deluge::edits::apply(ctx, tempo_edit,
+		                           {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::NOT_ALLOWED});
 		const uint32_t id = actionLogger.firstAction[BEFORE]->id;
 		views.log.clear();
 		expect(actionLogger.revert(BEFORE)).to_equal(true);

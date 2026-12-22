@@ -62,7 +62,7 @@ const Node& midi_or_cv_root(const MenuContext& ctx) {
 
 int32_t get_swing_interval(const MenuContext& ctx) {
 	// `origin/main:src/deluge/gui/menu_item/swing/interval.h`
-	return ctx.model != nullptr ? static_cast<int32_t>(ctx.model->groove.swing_interval) : 0;
+	return ctx.model != nullptr ? std::to_underlying(ctx.model->settings.get()->groove.swing_interval) : 0;
 }
 std::optional<int32_t> swing_interval_turn(const MenuContext&, int32_t value, int32_t offset) {
 	return deluge::plugin::wrap_swing_interval(value + offset);

@@ -17,9 +17,8 @@
 
 #pragma once
 
-#include "dsp/fixed/fft/real_fft.h"
-
 import std.compat;
+import deluge.dsp.fixed.fft;
 
 namespace FFTConfigManager {
 

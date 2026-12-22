@@ -283,7 +283,7 @@ namespace {
 /// @p song's own tempo (a song being loaded is not yet the current one).
 uint32_t tickInverseFor(Song& song) {
 	return playbackHandler.isExternalClockActive() ? playbackHandler.getTimePerInternalTickInverse(true)
-	                                               : song.project.transport.inverse_samples_per_timer_tick;
+	                                               : song.timing().inverse_samples_per_timer_tick;
 }
 
 /// @return The tape, in frames, a delay whose rate param lives in @p paramManager needs with @p settings.

@@ -43,6 +43,7 @@
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/song_actions.h"
@@ -134,6 +135,9 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kMaxSampleValue;
 
 using deluge::ui::gfx::Color;
 
@@ -723,15 +727,21 @@ spec::AudioSongFixture seat_audio_clip_with_sample() {
 	f.clip->sampleHolder.neutralPhaseIncrement = kMaxSampleValue;
 
 	// A realistic tempo, which `Song::setupDefault()` does not leave behind: a fresh song's
-	// `project.transport.samples_per_timer_tick_big` makes `Song::getTimePerTimerTickFloat()` answer 2^32
+	// set tempo makes `Song::getTimePerTimerTickFloat()` answer 2^32
 	// (`model/song/song.cpp`), and `SampleHolder::getLoopLengthAtSystemSampleRate` divides by
 	// `playbackHandler.getTimePerInternalTickFloat()`, which reads it (`model/sample/sample_holder.cpp`) -- so the
 	// computed length would be **zero** and `adjustLoopLength` would write nothing while every assertion about "a popup
 	// happened" still passed. `audio_clip_scene_spec.cpp` found that the hard way; this is its arithmetic, 120 BPM
 	// through `Song::setBPMInner`'s own formula (`model/song/song.cpp`) rather than by calling it, because
 	// `setTempoFromNumSamples` reaches a transport this process does not have.
-	const double bpm = 120.0 * static_cast<double>(1u << f.song->project.transport.inside_world_tick_magnitude);
-	f.song->project.transport.samples_per_timer_tick_big = static_cast<uint64_t>((110250.0 / bpm) * 4294967296.0);
+	const double bpm = 120.0 * static_cast<double>(1u << f.song->settings().clock_scale);
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = f.song->settings();
+		written.samples_per_timer_tick_big = static_cast<uint64_t>((110250.0 / bpm) * 4294967296.0);
+		f.song->writeSettings(written);
+	}
 	return f;
 }
 

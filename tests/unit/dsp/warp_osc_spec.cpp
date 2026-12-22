@@ -19,7 +19,6 @@
 // master's period; a noise sync resets on its crossing), slot order, bounded feedback, the 2x path's fundamental, and
 // every lane of a pack equal to the scalar stage in every mode.
 
-#include "dsp/fixed/osc/supersaw_tuning.h"
 #include "dsp/float/flush_to_zero.h"
 #include "dsp/float/math/blep.h"
 #include "dsp/float/math/param_ramp.h"
@@ -58,12 +57,12 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fixed.osc;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;
 
-// The spec's own float arithmetic rounds as written, as the stage's does, so its twin built with unsafe-math float
-// flags (warp_osc_unsafe_math_spec) holds the stage to the same results.
+// The spec's own float arithmetic rounds as written, as the stage's does, whatever float flags it is built with.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 namespace {

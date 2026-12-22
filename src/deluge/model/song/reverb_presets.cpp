@@ -19,6 +19,7 @@
 
 #include "effects/reverb_presets.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/song/song.h"
 #include "project/song.h"
 import std.compat;
@@ -26,14 +27,16 @@ import std.compat;
 namespace deluge::model {
 
 size_t reverbPresetOf(const project::Song& song) {
-	return effects::nearest_reverb_preset_of(song.reverb.room_size, song.reverb.damping);
+	return effects::nearest_reverb_preset_of(song.settings.get()->reverb.room_size,
+	                                         song.settings.get()->reverb.damping);
 }
 
 void cycleReverbPreset(::Song& song) {
 	const effects::ReverbPreset& next =
 	    effects::kReverbPresets[(reverbPresetOf(song.project) + 1) % effects::kReverbPresets.size()];
-	edits::songSettingFromMenuIn(song, "reverb/roomSize", next.room_size);
-	edits::songSettingFromMenuIn(song, "reverb/dampening", next.damping);
+	const edits::StepOpening step = edits::setting_step(edits::next_setting_run()); // the preset is one step
+	edits::songSettingFromMenuIn(song, "reverb/roomSize", next.room_size, step);
+	edits::songSettingFromMenuIn(song, "reverb/dampening", next.damping, step);
 }
 
 } // namespace deluge::model

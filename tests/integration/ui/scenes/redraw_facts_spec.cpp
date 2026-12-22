@@ -15,7 +15,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/reversible_edit.h"
-#include "model/edits/set_swing.h"
+#include "model/edits/set_song_settings.h"
 #include "model/favourite/favourite_manager.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
@@ -215,7 +215,7 @@ describe undo_redraws("ActionLogger redraws as dirty facts", $ {
 		Fresh f;
 		deluge::edits::Context ctx{*f.fixture.song, f.fixture.song->project};
 		actionLogger.deleteAllLogs();
-		deluge::edits::SetSwing swing{12};
+		deluge::edits::SetSongSettings swing{[](Song& song) { song.setSwingAmount(12); }};
 		expect(deluge::edits::apply(ctx, swing,
 		                            deluge::edits::StepOpening{.type = ActionType::MISC,
 		                                                       .addition = ActionAddition::NOT_ALLOWED,
@@ -236,7 +236,7 @@ describe undo_redraws("ActionLogger redraws as dirty facts", $ {
 		Fresh f;
 		deluge::edits::Context ctx{*f.fixture.song, f.fixture.song->project};
 		actionLogger.deleteAllLogs();
-		deluge::edits::SetSwing swing{12};
+		deluge::edits::SetSongSettings swing{[](Song& song) { song.setSwingAmount(12); }};
 		expect(deluge::edits::apply(ctx, swing,
 		                            deluge::edits::StepOpening{.type = ActionType::MISC,
 		                                                       .addition = ActionAddition::NOT_ALLOWED,

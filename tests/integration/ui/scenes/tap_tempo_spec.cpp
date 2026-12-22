@@ -5,6 +5,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 
+#include "project/lane_write_scope.h"
 #include "support/current_song.h"
 #include "support/song_fixture.h"
 
@@ -104,10 +105,13 @@ describe tap_tempo_run("a run of tempo taps", $ {
 
 	it("keeps the song's tempo a number the clock can divide by after two taps on one sample", _ {
 		reset();
-		currentSong->setTimePerTimerTick(uint64_t{5000} << 32, false);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the spec's seed
+			currentSong->setTimePerTimerTick(uint64_t{5000} << 32);
+		}
 		playbackHandler.tapTempoButtonPress(true);
 		playbackHandler.tapTempoButtonPress(true);
-		const bool divisible = currentSong->project.transport.inverse_samples_per_timer_tick != 0;
+		const bool divisible = playbackHandler.clock().inverse_samples_per_timer_tick != 0;
 		expect(static_cast<int32_t>(divisible)).to_equal(1);
 	});
 

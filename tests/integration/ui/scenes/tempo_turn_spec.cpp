@@ -15,7 +15,6 @@
 #include "plugin/types/sync.h"
 #include "project/device_settings.h"
 #include "project/features.h"
-#include "project/setting_group.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
@@ -275,22 +274,22 @@ describe tempo_turn_playback("PlaybackHandler: what a tempo turn does to the son
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
 		deluge::base::notify::popup_slot_taken();
-		const int8_t amount = currentSong->project.groove.swing_amount;
+		const int8_t amount = currentSong->settings().groove.swing_amount;
 		playbackHandler.turnSwingAmount(1);
-		expect(currentSong->project.groove.swing_amount).to_equal(amount);
+		expect(currentSong->settings().groove.swing_amount).to_equal(amount);
 		playbackHandler.turnSwingAmount(1);
-		expect(currentSong->project.groove.swing_amount).to_equal(static_cast<int8_t>(amount + 1));
+		expect(currentSong->settings().groove.swing_amount).to_equal(static_cast<int8_t>(amount + 1));
 	});
 
 	it("shows the swing interval first and steps it on the next turn, its popup being up", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
 		deluge::base::notify::popup_slot_taken();
-		const int32_t interval = deluge::plugin::index_of(currentSong->project.groove.swing_interval);
+		const int32_t interval = deluge::plugin::index_of(currentSong->settings().groove.swing_interval);
 		playbackHandler.turnSwingInterval(1);
-		expect(deluge::plugin::index_of(currentSong->project.groove.swing_interval)).to_equal(interval);
+		expect(deluge::plugin::index_of(currentSong->settings().groove.swing_interval)).to_equal(interval);
 		playbackHandler.turnSwingInterval(1);
-		expect(deluge::plugin::index_of(currentSong->project.groove.swing_interval)).not_().to_equal(interval);
+		expect(deluge::plugin::index_of(currentSong->settings().groove.swing_interval)).not_().to_equal(interval);
 	});
 });
 // clang-format on

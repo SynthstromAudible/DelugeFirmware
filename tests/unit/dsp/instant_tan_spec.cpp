@@ -19,7 +19,6 @@
 // instantTan.
 
 #include "curves_reference.h"
-#include "dsp/fixed/curves/instant_tan.h"
 #include "raw_curves.h"
 
 #include <cstdint>
@@ -27,6 +26,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.curves;
 
 using deluge::dsp::Q;
 using deluge::dsp::fixed::kTanTable;

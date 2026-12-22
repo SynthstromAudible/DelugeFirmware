@@ -54,6 +54,9 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kBitDepth;
 
 using namespace deluge::site::literals;
 

@@ -15,17 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter's waveform aligner (dsp/fixed/pitch_shift/waveform_aligner.h) against the old hop end's
+// The live pitch shifter's waveform aligner (dsp/fixed/pitch_shift/waveform_aligner.cppm) against the old hop end's
 // alignment (reference_hop_plan.h): the offset and sub-sample phase over random windows, lengths, extents and
 // directions, both ways first and backward only (quirk Q10), at shifted rates and none, on histories over several
 // laps and under one (quirk Q4), mono and stereo.
 
-#include "dsp/fixed/pitch_shift/input_history.h"
 #include "pitch_shift_histories.h"
 #include "pitch_shift_workloads.h"
 #include "reference_hop_plan.h"
-
-#include "dsp/fixed/pitch_shift/waveform_aligner.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -38,6 +35,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace {
 namespace ps = deluge::dsp::fixed::pitch_shift;

@@ -18,7 +18,6 @@
 // The time stretcher's hop clock, hop budget and lent cache-tail buffers (synth/sources/sample/hop_clock.h and
 // stretch_context.h) against the legacy's records: the first hop (S1), a fudge's start (S2) and the hop check (S3).
 
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "synth/sources/sample/hop_clock.h"
 #include "synth/sources/sample/stretch_context.h"
 
@@ -33,6 +32,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 namespace r = time_stretcher_records;

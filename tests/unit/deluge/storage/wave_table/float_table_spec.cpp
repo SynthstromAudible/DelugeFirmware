@@ -6,7 +6,6 @@
 #include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/float_table.h"
 
-#include "dsp/fixed/wavetable/band_builder.h" // kCycleHeadroomBits
 #include "dsp/float/wavetable/build_transforms.h"
 #include "dsp/float/wavetable/table_builder.h"
 
@@ -23,6 +22,7 @@
 
 #include "cppspec.hpp"
 import deluge.dsp.core;
+import deluge.dsp.fixed.wavetable;
 
 namespace wt = deluge::dsp::fp::wavetable;
 namespace ff = deluge::dsp::fp::fft;

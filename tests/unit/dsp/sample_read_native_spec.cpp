@@ -14,14 +14,9 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// The sample read's native read (dsp/fixed/sample_read/native_quads.h through ReadHead::read_native) against the scalar
-// kernel it replaced: each sample's bytes masked from the 32-bit read ending at its top byte, for every byte depth,
-// start byte, direction and layout, across runs that end mid-quad.
-
-#include "dsp/fixed/sample_read/frame_source.h"
-
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/sample_read/read_head.h"
+// The sample read's native read (dsp/fixed/sample_read/native_quads.cppm through ReadHead::read_native) against the
+// scalar kernel it replaced: each sample's bytes masked from the 32-bit read ending at its top byte, for every byte
+// depth, start byte, direction and layout, across runs that end mid-quad.
 
 #include <array>
 #include <cstddef>
@@ -36,6 +31,8 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 using deluge::dsp::Q;

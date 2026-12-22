@@ -32,12 +32,12 @@
 #include "modulation/action/action_type.h"
 #include "playback/mode/playback_mode.h"
 #include "project/clip_address.h"
+#include "project/lane_write_scope.h"
 #include "serialization/value.h"
 #include "storage/flash_storage.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
-#include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
@@ -64,7 +64,6 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
-#include "project/setting_group.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 
@@ -94,6 +93,7 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.dsp.fixed.sample_format;
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch
 ///        (`currentlyActioningSwungTickOrResettingPlayPos` in `playback/playback_handler.cpp`, read at
@@ -291,11 +291,11 @@ struct Rig {
 		f.clip->sampleHolder.startPos = 0;
 		f.clip->sampleHolder.endPos = static_cast<int64_t>(kSampleLength);
 		// `SampleHolder::setAudioFile` is what normally computes this; the
-		// fixture attaches the sample by hand, so it is set by hand too. `kMaxSampleValue` is the
+		// fixture attaches the sample by hand, so it is set by hand too. `deluge::dsp::fixed::kMaxSampleValue` is the
 		// identity: `getLengthInSamplesAtSystemSampleRate` returns the raw duration for it and
 		// divides by it otherwise (`sample_holder.cpp`) -- a **SIGFPE** at zero, which is what
 		// `AudioClipView::setClipLengthEqualToSampleLength` walks into.
-		f.clip->sampleHolder.neutralPhaseIncrement = kMaxSampleValue;
+		f.clip->sampleHolder.neutralPhaseIncrement = deluge::dsp::fixed::kMaxSampleValue;
 		f.clip->sampleControls.reversed = false;
 		f.clip->recorder = nullptr;
 		// `Clip::getLivePos()`'s SIGFPE guard -- see the extern's docstring.
@@ -381,8 +381,14 @@ struct Rig {
 		// 120 BPM, through `Song::setBPMInner`'s own arithmetic (`model/song/song.cpp`) rather than
 		// by calling it: `setTempoFromNumSamples` reaches `playbackHandler`, and this process has
 		// no transport.
-		const double bpm = 120.0 * static_cast<double>(1u << f.song->project.transport.inside_world_tick_magnitude);
-		f.song->project.transport.samples_per_timer_tick_big = static_cast<uint64_t>((110250.0 / bpm) * 4294967296.0);
+		const double bpm = 120.0 * static_cast<double>(1u << f.song->settings().clock_scale);
+		{
+			const deluge::project::DefaultWriteScope seed{
+			    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = f.song->settings();
+			written.samples_per_timer_tick_big = static_cast<uint64_t>((110250.0 / bpm) * 4294967296.0);
+			f.song->writeSettings(written);
+		}
 	}
 
 	/// @brief Open the port's scene on the fixture's clip.

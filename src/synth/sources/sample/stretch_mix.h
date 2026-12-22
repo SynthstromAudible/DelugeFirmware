@@ -16,10 +16,9 @@
  */
 #pragma once
 
-#include "dsp/fixed/sample_read/mixed_in.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 import deluge.base.numeric.int_limits;
 
 namespace deluge::synth {

@@ -21,6 +21,9 @@
 #include "io/midi/midi_engine.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/set_song_settings.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
@@ -175,8 +178,10 @@ int32_t undo_steps() {
 
 /// @brief One undo step on the current song: a tempo change.
 void make_step() {
-	const uint64_t big = currentSong->project.transport.samples_per_timer_tick_big;
-	actionLogger.recordTempoChange(big, big + (uint64_t{1} << 32));
+	const uint64_t big = uint64_t{currentSong->getTimePerTimerTickRounded() + 1} << 32;
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetSongSettings tempo{[big](Song& song) { song.setTimePerTimerTick(big); }};
+	(void)deluge::edits::apply(ctx, tempo, {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::NOT_ALLOWED});
 	actionLogger.closeAction(ActionType::TEMPO_CHANGE);
 }
 

@@ -23,10 +23,10 @@
 
 #include "bench/cases.h"
 
-#include "dsp/fixed/noise/noise.h"
-
 import std.compat;
 #include <cstddef>
+import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::bench {
 

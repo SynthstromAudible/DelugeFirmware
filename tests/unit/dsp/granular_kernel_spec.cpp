@@ -21,7 +21,6 @@
 // (reference_granular.h) bit for bit on every workload (granular_workloads.h): each
 // block's output, post-FX volume and reverb send, and at the end the State and the ring as the kernel reads it.
 
-#include "dsp/fixed/granular/granular_kernel.h"
 #include "granular_ring.h"
 #include "granular_workloads.h"
 #include "raw_frame.h"
@@ -40,6 +39,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.granular;
 
 using deluge::dsp::Mono;
 using deluge::dsp::Q;

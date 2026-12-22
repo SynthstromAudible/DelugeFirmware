@@ -1,7 +1,5 @@
 #include "effects/sidechain.h"
 
-#include "dsp/fixed/dynamics/duck_envelope.h"
-#include "dsp/fixed/dynamics/duck_gain.h"
 #include "effects/state.h"
 #include "plugin/types/sync.h"
 #include "util/lookuptables/lookuptables.h"
@@ -12,6 +10,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.dynamics;
 
 using deluge::dsp::Q;
 using namespace deluge::effects;

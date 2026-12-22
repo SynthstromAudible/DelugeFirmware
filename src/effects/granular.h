@@ -17,14 +17,14 @@
 
 #pragma once
 
-#include "dsp/fixed/granular/granular_kernel.h"
-#include "dsp/fixed/noise/cong.h"
 #include "effects/mod_fx.h" // RingAllocator
 #include "effects/words.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.granular;
 
 namespace deluge::effects {
 

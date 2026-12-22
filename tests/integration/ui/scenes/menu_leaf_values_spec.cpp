@@ -24,7 +24,9 @@
 #include "gui/ui/menu_view_of.h"
 #include "plugin/types/display_mapping.h"
 #include "project/iterance.h"
+#include "project/lane_write_scope.h"
 #include "project/note_probability.h"
+#include "project/song_settings.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -195,8 +197,20 @@ std::string screen_text(const Node& n, const MenuContext& ctx, int32_t value) {
 }
 
 void set_song_magnitude(Rig& r, int32_t magnitude) {
-	r.song.song->project.transport.inside_world_tick_magnitude = magnitude;
-	r.song.song->project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = r.song.song->settings();
+		written.clock_scale = magnitude;
+		r.song.song->writeSettings(written);
+	}
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = r.song.song->settings();
+		written.sync_scaling.offset_from_bpm = 0;
+		r.song.song->writeSettings(written);
+	}
 }
 
 std::string name_of(const Node& n, const MenuContext& ctx, int32_t value) {

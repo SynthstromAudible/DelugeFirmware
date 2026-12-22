@@ -39,7 +39,7 @@ import deluge.dsp.vector;
 using namespace deluge::dsp;
 using fp::delay::Layout;
 
-// The spec's own float arithmetic rounds as written; its unsafe-math twin compares against IEEE order.
+// The spec's own float arithmetic rounds as written; its fused twin (-mfma) compares against IEEE order.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 namespace {

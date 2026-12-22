@@ -384,6 +384,7 @@ void setupBlankSong() {
 		AudioExcludedSection section; // the render's song and its snapshot change together
 		currentSong = preLoadedSong;
 		deluge::model::promote_incoming(*currentSong);
+		playbackHandler.adopt_clock(*currentSong);
 	}
 	preLoadedSong = nullptr;
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were for no song

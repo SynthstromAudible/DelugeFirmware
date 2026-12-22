@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/fixed/noise/cong.h"
 #include "synth/engines/engine_controls.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
 #include "synth/engines/source_levels.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
 #include "synth/sources/backend.h"
@@ -26,6 +25,7 @@
 #include "synth/voice/unison_part.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
 #include "synth/voice/voice_inputs.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
 import std.compat;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::synth {
 

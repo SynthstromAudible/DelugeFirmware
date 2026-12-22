@@ -47,6 +47,8 @@
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/file_io.h"
+#include "project/lane_write_scope.h"
+#include "project/song_settings.h"
 #include "runtime/app_loop.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -337,7 +339,13 @@ void runTick() {
 	}
 	case Stage::Mark: {
 		// Stamp the value, then save through the REAL ENTER gesture.
-		currentSong->project.transport.inside_world_tick_magnitude = kProbeMagnitude;
+		{
+			const deluge::project::DefaultWriteScope seed{
+			    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.clock_scale = kProbeMagnitude;
+			currentSong->writeSettings(written);
+		}
 		g_expectedMagnitude = currentSong->getInputTickMagnitude();
 		SongLoadChannelProbe::typeName(kSaveName);
 		SongLoadChannelProbe::pressEnter();
@@ -372,7 +380,13 @@ void runTick() {
 	}
 	case Stage::Decoy: {
 		// Overwrite the value in memory. From here, reading it back correctly REQUIRES a real parse.
-		currentSong->project.transport.inside_world_tick_magnitude = kDecoyMagnitude;
+		{
+			const deluge::project::DefaultWriteScope seed{
+			    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.clock_scale = kDecoyMagnitude;
+			currentSong->writeSettings(written);
+		}
 		g_stage = Stage::LoadBack;
 		break;
 	}
@@ -421,8 +435,7 @@ void runTick() {
 		const bool dropped = !songLoader.loadInFlight();
 		// A load cancelled while it stages has taken nothing down: what was in front of it still is.
 		const bool browserStayed = getCurrentUI() == g_uiBefore && currentUIMode == UI_MODE_NONE;
-		const bool songKept = currentSong == g_songBefore
-		                      && currentSong->project.transport.inside_world_tick_magnitude == kDecoyMagnitude;
+		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
 		const bool animation = deluge::base::notify::working_up();
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;
@@ -446,8 +459,7 @@ void runTick() {
 		if (++g_cancelTicks < kAfterTicks) {
 			break;
 		}
-		const bool songKept = currentSong == g_songBefore
-		                      && currentSong->project.transport.inside_world_tick_magnitude == kDecoyMagnitude;
+		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
 		const bool browserStayed = getCurrentUI() == g_uiBefore;
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;

@@ -53,12 +53,15 @@
 #include "project/document.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
+#include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/preset_document.h"
 #include "project/record_store.h"
+#include "project/scale_settings.h"
 #include "project/song_codec.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "scenarios/drivers/tree_load.h"
@@ -897,10 +900,22 @@ int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
 	Song* song = new (memory) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	song->project.transport.inside_world_tick_magnitude = songMagnitude;
-	song->project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = song->settings();
+		written.clock_scale = songMagnitude;
+		song->writeSettings(written);
+	}
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = song->settings();
+		written.sync_scaling.offset_from_bpm = 0;
+		song->writeSettings(written);
+	}
 	deluge::test::make_current(song);
-	const int32_t magnitude = song->project.transport.input_tick_magnitude();
+	const int32_t magnitude = song->settings().input_tick_magnitude();
 
 	char const* firstTag = nullptr;
 	char const* altTag = nullptr;
@@ -1115,16 +1130,19 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 		return r;
 	}
 
-	if (!(d.transport == m.transport)) {
+	const deluge::project::SongSettings& settings = *m.settings.get();
+	if (!(d.transport == deluge::project::transport_of(settings))) {
 		return differs("transport");
 	}
-	if (!(d.groove == m.groove)) {
+	if (!(d.groove == settings.groove)) {
 		return differs("groove");
 	}
-	if (!(d.scale == m.scale)) {
+	deluge::project::ScaleSettings scale = m.scale; // the disabled presets are the settings'
+	scale.disabled_scales = settings.disabled_scales;
+	if (!(d.scale == scale)) {
 		return differs("scale");
 	}
-	if (!(d.reverb == m.reverb)) {
+	if (!(d.reverb == settings.reverb)) {
 		return differs("reverb");
 	}
 	if (!(d.arrangement.sections == m.arrangement.sections)) {

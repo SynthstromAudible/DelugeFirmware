@@ -8,7 +8,6 @@
 /// The sample never touches the card: its peak index is seeded (`peak_seed.h`), so every column on block boundaries is
 /// answered from the index and the waveform the fixture asked for is drawn with no reader opened.
 
-#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -61,6 +60,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+import deluge.dsp.fixed.sample_format;
 
 namespace deluge::ui::scenes::spec::marker_fx {
 
@@ -314,7 +314,7 @@ struct AudioRig {
 		deluge::ui::scenes::spec::make_current(
 		    f.song); // the app's ports and waveforms resolve addresses in the current song
 		f.clip->sampleHolder.audioFile = sample;
-		f.clip->sampleHolder.neutralPhaseIncrement = kMaxSampleValue;
+		f.clip->sampleHolder.neutralPhaseIncrement = deluge::dsp::fixed::kMaxSampleValue;
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			f.clip->setSampleStartPos(0);

@@ -18,7 +18,6 @@
 // The float FFT against a double-precision DFT: its factors (the fixed transform's), its complex half-length stages,
 // and their round trip.
 
-#include "dsp/fixed/fft/twiddles.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/radix.h"
 #include "dsp/float/fft/real_dft.h"
@@ -37,6 +36,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.fft;
 
 using namespace deluge::dsp;
 namespace ff = deluge::dsp::fp::fft;

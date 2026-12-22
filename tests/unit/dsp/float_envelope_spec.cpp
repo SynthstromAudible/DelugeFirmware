@@ -48,7 +48,8 @@ import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 
-// As float_envelope_spec: the twin built with unsafe-math float flags holds the kernels to IEEE order.
+// The spec's own float arithmetic rounds as written, as the kernels' does, so its fused twin (-mfma) holds the kernels
+// to the same records.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 static_assert(generator_kernel<fp::Envelope> && poly_kernel<fp::Envelope> && runs_kernel<fp::Envelope>);

@@ -16,8 +16,6 @@
  */
 
 #include "effects/delay.h"
-#include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/fixed/delay/delay_tape.h"
 #include "effects/delay_arena.h"
 #include "effects/state.h"
 #include "effects/words.h"
@@ -25,6 +23,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.delay;
 
 namespace deluge::effects {
 

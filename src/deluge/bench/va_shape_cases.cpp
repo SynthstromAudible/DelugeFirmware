@@ -5,12 +5,12 @@
 
 #include "bench/cases.h"
 
-#include "dsp/fixed/vca/ramp.h"
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
 
 namespace deluge::bench {
 

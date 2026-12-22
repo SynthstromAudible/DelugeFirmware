@@ -57,14 +57,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/dx7/graph.h"
-
-#include "dsp/fixed/dx7/algorithms.h"
-#include "dsp/fixed/dx7/modern_vector_operator.h"
-#include "dsp/fixed/dx7/operator.h"
+module deluge.dsp.fixed.dx7;
 
 import std.compat;
 import deluge.base.contract;
+import :algorithms;
+import :fm_operator;
+import :graph;
+import :modern_vector_operator;
 
 #ifdef DELUGE_DX7_NEON_KERNEL
 import deluge.dsp.core;

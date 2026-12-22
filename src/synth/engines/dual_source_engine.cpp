@@ -16,7 +16,6 @@
  */
 
 #include "synth/engines/dual_source_engine.h"
-#include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
@@ -31,6 +30,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.fixed.vca;
 import deluge.base.numeric.divide;
 
 namespace deluge::synth {

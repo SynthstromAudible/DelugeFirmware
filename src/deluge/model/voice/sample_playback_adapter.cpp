@@ -17,7 +17,6 @@
 
 #include "model/voice/sample_playback_adapter.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/sample_read/read_head.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_controls.h"
 #include "model/sample/sample_holder_for_voice.h"
@@ -28,6 +27,7 @@
 #include "processing/engines/audio_engine.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 // --- App-side note lifecycle --------------------------------------------------------------------------------
 

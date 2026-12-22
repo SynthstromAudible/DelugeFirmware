@@ -44,6 +44,7 @@
 #include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
+#include "project/lane_write_scope.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -456,7 +457,7 @@ ParamManager* orphanParamManager() {
 bool writeFixtureSong() {
 	(void)deluge::io::mkdir(kSongDir);
 	(void)deluge::io::unlink(kSongPath.c_str());
-	g_fixtureSwing = currentSong->project.groove.swing_amount;
+	g_fixtureSwing = currentSong->settings().groove.swing_amount;
 	Serializer& serializer = serializerFor(deluge::storage::kSongSaveFormat);
 	Error error = serializer.format() == deluge::storage::DocumentFormat::JSON
 	                  ? StorageManager::createJsonFile(kSongPath.c_str(), smJsonSerializer, /*mayOverwrite=*/true,
@@ -475,7 +476,13 @@ bool writeFixtureSong() {
 		return setupFailed("the fixture song could not be closed");
 	}
 	// The old song now differs from the file, so a real load can be told from none.
-	currentSong->project.groove.swing_amount = static_cast<int8_t>(g_fixtureSwing + kSwingDecoy);
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = currentSong->settings();
+		written.groove.swing_amount = static_cast<int8_t>(g_fixtureSwing + kSwingDecoy);
+		currentSong->writeSettings(written);
+	}
 	return true;
 }
 
@@ -694,9 +701,13 @@ bool setupLeg() {
 	}
 	case Leg::SyncScale:
 		// Only the sync-scaling reference points at the victim.
-		g_magnitudeBefore = currentSong->project.transport.inside_world_tick_magnitude;
-		g_magnitudeOffsetBefore = currentSong->project.transport.inside_world_tick_magnitude_offset_from_bpm;
-		currentSong->setInputTickScaleClip(clip);
+		g_magnitudeBefore = currentSong->settings().clock_scale;
+		g_magnitudeOffsetBefore = currentSong->settings().sync_scaling.offset_from_bpm;
+		{
+			const deluge::project::DefaultWriteScope seed{
+			    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			currentSong->setInputTickScaleClip(clip);
+		}
 		break;
 	case Leg::SongClear: {
 		// The synth the user is playing in the old song, and a kit drum sounding beside it: the clear must take the
@@ -1010,8 +1021,20 @@ void cleanUpLeg() {
 	}
 	if (g_leg == Leg::SyncScale) {
 		// Whether the leg or the render dropped the sync-scaling clip, the tick scale it set is still in place.
-		currentSong->project.transport.inside_world_tick_magnitude = g_magnitudeBefore;
-		currentSong->project.transport.inside_world_tick_magnitude_offset_from_bpm = g_magnitudeOffsetBefore;
+		{
+			const deluge::project::DefaultWriteScope seed{
+			    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.clock_scale = g_magnitudeBefore;
+			currentSong->writeSettings(written);
+		}
+		{
+			const deluge::project::DefaultWriteScope seed{
+			    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.sync_scaling.offset_from_bpm = g_magnitudeOffsetBefore;
+			currentSong->writeSettings(written);
+		}
 	}
 	if (g_recorder != nullptr && g_recorder->beingRecordedFromClip == victim) {
 		g_recorder->beingRecordedFromClip = nullptr;
@@ -1300,7 +1323,7 @@ void runTick() {
 			break;
 		}
 		if (isLoadLeg(g_leg)) {
-			const bool loaded = currentSong != nullptr && currentSong->project.groove.swing_amount == g_fixtureSwing;
+			const bool loaded = currentSong != nullptr && currentSong->settings().groove.swing_amount == g_fixtureSwing;
 			printf("CL-LOADED leg=%s loaded=%d steps=%d\n", legName(g_leg), loaded ? 1 : 0, g_wait.ticks());
 		}
 		else {

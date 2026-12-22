@@ -17,7 +17,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/dx7/operator.h"
 #include "effects/words.h"
 #include "instruments/classic/source_constants.h"
 #include "model/clip/clip_writes.h"
@@ -68,6 +67,7 @@
 #include "project/param_node.h"
 #include "project/shared.h"
 #include "project/song.h" // deluge::project::Song::resolveParam (equivalence spec)
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "scenarios/gold_knob_gestures.h"
 #include <array>
@@ -141,6 +141,7 @@
 #include "ui/scenes/bind/knob_focus.h"
 #include "util/misc.h"
 import deluge.dsp.core;
+import deluge.dsp.fixed.dx7;
 
 using deluge::effects::LpfMode;
 
@@ -718,12 +719,15 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 
 	// An LFO's sync level is the level itself, whatever the song's tick magnitude: every level the sync menu offers
 	// is taken and lands as chosen.
-	auto& transport = ctx.model.transport;
-	const int32_t oldMagnitude = transport.inside_world_tick_magnitude;
-	const int32_t oldOffset = transport.inside_world_tick_magnitude_offset_from_bpm;
-	transport.inside_world_tick_magnitude_offset_from_bpm = 0;
+	const deluge::project::SongSettings oldSettings = ctx.song.settings();
+	const auto set_magnitude = [&ctx](int32_t magnitude) {
+		deluge::project::SongSettings settings = ctx.song.settings();
+		settings.clock_scale = magnitude;
+		settings.sync_scaling.offset_from_bpm = 0;
+		ctx.song.writeSettings(settings);
+	};
 	for (int32_t magnitude = 0; magnitude <= 3; magnitude++) {
-		transport.inside_world_tick_magnitude = magnitude;
+		set_magnitude(magnitude);
 		for (int32_t level = 0; level <= 9; level++) {
 			deluge::edits::SetEngineSetting sync{*slot, "lfo1/syncLevel", Value::make_integer(level)};
 			const bool taken = deluge::edits::apply(ctx, sync) == Error::NONE;
@@ -738,13 +742,12 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	// A slot written in part keeps the magnitude the whole of it was written at: its effects' sync levels, which only
 	// a whole write re-encodes, are relative to it too.
 	const int32_t stamped = ctx.model.resolveSlot(*slot)->tick_magnitude;
-	transport.inside_world_tick_magnitude = stamped + 1;
+	set_magnitude(stamped + 1);
 	deluge::edits::SetEngineSetting partial{*slot, "voicePriority", Value::make_integer(1)};
 	check(deluge::edits::apply(ctx, partial) == Error::NONE && ctx.model.resolveSlot(*slot)->tick_magnitude == stamped
 	          && deluge::harness::soundIncoherence(sound, ctx.song).empty(),
 	      "setting: a slot written in part keeps its magnitude");
-	transport.inside_world_tick_magnitude = oldMagnitude;
-	transport.inside_world_tick_magnitude_offset_from_bpm = oldOffset;
+	ctx.song.writeSettings(oldSettings);
 
 	// A live-input oscillator interpolates too: the interpolation menu offers it there.
 	deluge::edits::SetEngineSetting input{*slot, "osc1/type", Value::make_text("inStereo")};

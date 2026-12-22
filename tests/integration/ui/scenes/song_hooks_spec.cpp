@@ -53,7 +53,7 @@ describe song_hooks("the song's hook-built items, by address", ${
 		menu::bindings::write(nodes::swing_interval, recorded, 3);
 		expect(one_song_request(recording, "swingInterval", 3)).to_be_true();
 		menu::bindings::write(nodes::swing_interval, ctx, 3);
-		expect(static_cast<int32_t>(f.song->project.groove.swing_interval)).to_equal(3);
+		expect(static_cast<int32_t>(f.song->settings().groove.swing_interval)).to_equal(3);
 		expect(menu::bindings::read(nodes::swing_interval, ctx)).to_equal(3);
 	});
 
@@ -81,7 +81,7 @@ describe song_hooks("the song's hook-built items, by address", ${
 		nodes::kSongActiveScalesItem.set_disabled(recorded, 2, true);
 		expect(one_song_request(recording, "scales/disabled/2", 1)).to_be_true();
 		nodes::kSongActiveScalesItem.set_disabled(ctx, 2, true);
-		expect(f.song->project.scale.disabled_scales.contains(deluge::test::preset_at(2))).to_be_true();
+		expect(f.song->settings().disabled_scales.contains(deluge::test::preset_at(2))).to_be_true();
 		expect(nodes::kSongActiveScalesItem.is_disabled(ctx, 2)).to_be_true();
 	});
 });

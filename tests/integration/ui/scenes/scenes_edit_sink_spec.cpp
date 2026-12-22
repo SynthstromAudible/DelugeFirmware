@@ -351,7 +351,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		expect(sink.knob_mode(deluge::project::TrackAddress{id}, 3)).to_be_true();
 		expect(model.output_structure.find(id)->mod_knob_mode).to_equal(uint8_t{3});
 		expect(sink.knob_mode(deluge::project::SongAddress{}, 2)).to_be_true();
-		expect(model.mod_knob_mode).to_equal(uint8_t{2});
+		expect(model.settings.get()->mod_knob_mode).to_equal(uint8_t{2});
 
 		const deluge::project::ChainAddress song_chain{.kind = deluge::project::ChainAddress::Kind::SONG};
 		expect(sink.chain_view(song_chain, "currentFilterType", "hpf")).to_be_true();

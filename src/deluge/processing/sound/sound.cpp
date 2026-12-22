@@ -54,7 +54,6 @@
 #include "project/song.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/vca/pan.h"
 #include "effects/codec.h"
 #include "effects/mod_fx.h"
 #include "instruments/classic/codec.h"
@@ -147,6 +146,7 @@ using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
 import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
 
 using namespace deluge;
 
@@ -2836,7 +2836,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	const deluge::project::SoundRouting& record = this->routing();
 	const deluge::serialization::Value routing = deluge::project::encode_routing(record);
 	deluge::instruments::classic::SoundPieces pieces = deluge::instruments::classic::encode_pieces(
-	    state(), {.input_tick_magnitude = currentSong->getInputTickMagnitude()},
+	    state(), {.input_tick_magnitude = currentSong->getSavedInputTickMagnitude()},
 	    // the threshold the render last applied, its param's
 	    core().compressor().dsp().threshold().raw(), &routing);
 
@@ -2867,7 +2867,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	if (arpSettings != nullptr) {
 		writer.writeOpeningTagBeginning("arpeggiator");
 		deluge::bridge::writeArpAttributes(writer, *arpSettings, arpRecord, false,
-		                                   currentSong->getInputTickMagnitude());
+		                                   currentSong->getSavedInputTickMagnitude());
 		writer.closeTag();
 	}
 

@@ -1,10 +1,10 @@
-#include "dsp/fixed/noise/triangle.h"
 
 #include <cstdint>
 #include <cstdlib>
 
 #include "cppspec.hpp"
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace {
 using deluge::dsp::Q;

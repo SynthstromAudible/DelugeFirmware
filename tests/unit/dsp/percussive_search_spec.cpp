@@ -15,17 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter's percussive back-search (dsp/fixed/pitch_shift/percussive_search.h) against the old hop
+// The live pitch shifter's percussive back-search (dsp/fixed/pitch_shift/percussive_search.cppm) against the old hop
 // end's (reference_hop_plan.h), over every shift's tuning, random moments and noise, on several histories (the old
 // end compared its averages as floats, the search cross-multiplies: Q6); and the two comparisons over the search's
 // range.
 
-#include "dsp/fixed/noise/cong.h"
 #include "pitch_shift_histories.h"
 #include "reference_hop_plan.h"
-
-#include "dsp/fixed/pitch_shift/percussive_search.h"
-#include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 
 #include <cstdint>
 #include <random>
@@ -33,6 +29,8 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace {
 namespace ps = deluge::dsp::fixed::pitch_shift;

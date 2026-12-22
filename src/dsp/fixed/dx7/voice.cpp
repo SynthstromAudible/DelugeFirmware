@@ -34,7 +34,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/dx7/voice.h"
+module deluge.dsp.fixed.dx7;
+
+import :voice;
 
 namespace deluge::dsp::fixed::dx7 {
 

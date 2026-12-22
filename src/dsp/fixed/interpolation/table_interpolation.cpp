@@ -15,9 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/interpolation/table_interpolation.h"
-#include "dsp/fixed/tables/decay_small.h"
+module deluge.dsp.fixed.interpolation;
+
 import std.compat;
+import deluge.dsp.fixed.tables;
+import :table_interpolation;
 
 namespace deluge::dsp::fixed {
 

@@ -21,6 +21,9 @@
 
 #include "base/notify/dirty_set.h"
 #include "model/action/action_logger.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/set_song_settings.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
@@ -73,7 +76,7 @@ void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
 		                               << 32;
 		uint64_t timePerQuarterNoteBig = totalTimeBetweenBig / tapTempoNumPresses;
 
-		int16_t magnitudeChange = currentSong->project.transport.inside_world_tick_magnitude + 3;
+		int16_t magnitudeChange = clock_.inside_world_tick_magnitude() + 3;
 
 		if (magnitudeChange >= 0) {
 			timePerQuarterNoteBig >>= magnitudeChange;
@@ -84,10 +87,13 @@ void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
 		// timePerQuarterNote no longer represents quarter notes, but 3-ticks's
 
 		if (useNormalTapTempoBehaviour || (tapTempoNumPresses > 2)) {
-			actionLogger.closeAction(ActionType::TEMPO_CHANGE); // Don't add to previous action
-			currentSong->setTimePerTimerTick(timePerQuarterNoteBig / 3,
-			                                 true); // Put the fraction in the middle; it's more likely to be
-			                                        // accurate since we've been rounding down
+			// Each tap's tempo a step of its own. Put the fraction in the middle; it's more likely to be accurate
+			// since we've been rounding down
+			const uint64_t tapped = timePerQuarterNoteBig / 3;
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			deluge::edits::SetSongSettings tap{[tapped](Song& song) { song.setTimePerTimerTick(tapped); }};
+			(void)deluge::edits::apply(ctx, tap,
+			                           {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::NOT_ALLOWED});
 			actionLogger.closeAction(ActionType::TEMPO_CHANGE); // Don't allow next action to add to this one
 
 			commandDisplayTempo();

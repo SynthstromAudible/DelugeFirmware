@@ -516,7 +516,7 @@ std::size_t select_scale_options_now(const menu::MenuContext& ctx, std::span<uin
 		}
 	};
 	for (const deluge::music::ScaleId preset : deluge::music::built_in_scales().ids()) {
-		offer(scale_option_of(preset), !scale.disabled_scales.contains(preset));
+		offer(scale_option_of(preset), !ctx.model->settings.get()->disabled_scales.contains(preset));
 	}
 	offer(scale_option_of(deluge::music::UserScale{}), !scale.user_scale_notes.empty());
 	return count;

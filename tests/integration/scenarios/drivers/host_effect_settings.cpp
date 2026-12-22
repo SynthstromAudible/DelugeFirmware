@@ -33,6 +33,8 @@
 #include "plugin/types/setting.h"
 #include "processing/audio_output.h"
 #include "project/fx_chain.h"
+#include "project/lane_write_scope.h"
+#include "project/song_settings.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
@@ -215,7 +217,13 @@ std::vector<HostOwner> kitAndMaster(const std::vector<HostOwner>& owners) {
 /// The song's tick magnitude moves on by one, as a tempo-scale change moves it; an edit of a kit's and the master's
 /// chain then leaves their delay's and sidechain's sync levels as they were.
 void magnitudeLeg(Song& song, const std::vector<HostOwner>& owners) {
-	song.project.transport.inside_world_tick_magnitude++;
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = song.settings();
+		written.clock_scale++;
+		song.writeSettings(written);
+	}
 	for (const HostOwner& owner : kitAndMaster(owners)) {
 		std::optional<deluge::model::EffectsOwner> runtime = deluge::bridge::chainAt(owner.address, song);
 		const deluge::effects::EffectStates before = runtime->effects();
@@ -239,7 +247,13 @@ void magnitudeLeg(Song& song, const std::vector<HostOwner>& owners) {
 			ok++;
 		}
 	}
-	song.project.transport.inside_world_tick_magnitude--;
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = song.settings();
+		written.clock_scale--;
+		song.writeSettings(written);
+	}
 }
 
 /// @p song saved as JSON and read back, as the app saves and loads a song; nullptr (after printing why) when the save
@@ -542,11 +556,23 @@ int host_effect_settings_main(int argc, char** argv, Io driverIo) {
 	for (const HostOwner& owner : owners) {
 		settingLegs(*song, owner);
 	}
-	song->project.transport.inside_world_tick_magnitude += 2;
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = song->settings();
+		written.clock_scale += 2;
+		song->writeSettings(written);
+	}
 	for (const HostOwner& owner : kitAndMaster(owners)) {
 		settingLegs(*song, owner);
 	}
-	song->project.transport.inside_world_tick_magnitude -= 2;
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		deluge::project::SongSettings written = song->settings();
+		written.clock_scale -= 2;
+		song->writeSettings(written);
+	}
 	magnitudeLeg(*song, owners);
 	{
 		const deluge::bridge::TypedWriteAudit& audit = deluge::bridge::typedWriteAudit();

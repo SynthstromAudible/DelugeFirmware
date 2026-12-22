@@ -19,13 +19,12 @@
 // runs of frames, each word the unmasked read the legacy made for that sample.
 #pragma once
 
-#include "dsp/fixed/sample_read/frame_source.h"
-
 #include "time_stretcher_records.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+import deluge.dsp.fixed.sample_read;
 
 namespace time_stretcher_frames {
 

@@ -63,6 +63,7 @@
 import std.compat;
 #include <cstddef>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 struct CableGroup;
 using StereoSample = deluge::dsp::StereoSample;
@@ -74,10 +75,6 @@ namespace deluge::project {
 struct ArpRecord;
 struct Song;
 } // namespace deluge::project
-
-namespace deluge::dsp::fixed {
-class Cong;
-} // namespace deluge::dsp::fixed
 
 namespace deluge::synth {
 struct BlockValues;
