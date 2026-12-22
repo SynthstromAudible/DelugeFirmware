@@ -55,6 +55,7 @@ builds only `golden-vt-render`.
 | dsp-diff | component | script | differential | gate | the ARM/NEON DSP fast paths must be byte-identical to the portable host fallback | dsp | nightly | unit | ~5m |
 | log-round-trip | component | script | differential | gate | a fixture's log records render the same in host form and in device form (asm records, frames decoded by deluge-events), each at its call line | platform | pr | unit | ~1m |
 | deluge-events-link | unit | script | unit | gate | the capture links read a device that writes the event stream through its decoder, keeping the decoder across a reconnect | tooling | pr | tooling | ~1s |
+| dlog-device-records | unit | script | unit | gate | Rust log sites built for the device write their records, location and channel into .deluge.sites as C++'s do | tooling, libraries | pr | tooling | ~1s |
 | device-events-contract | unit | script | unit | gate | every event the tools read is a site, or a Rust log message, with the fields the tools read | tooling, libraries | pr | tooling | ~1s |
 | elf-build-id | unit | script | unit | gate | CI files each firmware ELF under the GNU build id its event stream's heartbeat names | tooling | pr | tooling | ~1s |
 | log-round-trip-selftest | unit | script | unit | gate | the log round trip's comparison: a record's text, fields or call line that differs is a difference | platform | pr | tooling | ~1s |

@@ -1526,6 +1526,27 @@ dependencies = [
 [[package]]
 name = "dlog"
 version = "0.1.0"
+dependencies = [
+ "deluge_base_events",
+ "dlog-macros",
+]
+
+[[package]]
+name = "dlog-macros"
+version = "0.1.0"
+dependencies = [
+ "deluge_base_events",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "dlog-probe"
+version = "0.1.0"
+dependencies = [
+ "dlog",
+]
 
 [[package]]
 name = "dlopen2"

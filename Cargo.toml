@@ -43,6 +43,8 @@ resolver = "2"
 members = [
     "src/base/alloc",
     "src/base/dlog",
+    "src/base/dlog/macros",
+    "src/base/dlog/probe",
     "src/base/events",
     "tools/deluge-events",
     "src/storage/resource",

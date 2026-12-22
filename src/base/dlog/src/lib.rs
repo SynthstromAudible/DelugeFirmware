@@ -1,6 +1,38 @@
 //! Typed call-site events for Rust, in the event stream C++'s `deluge.base.log` and `deluge.base.profile` write: each
 //! site's frame is its record's id and its arguments' bytes; the record (kind, level, channel, format, argument types,
 //! file and line) is written once, at build time on the device and on first use on a host.
+//!
+//! ```
+//! mod dlog_channels {
+//!     dlog::channel!(storage);
+//! }
+//! fn main() {
+//!     let (n, us) = (5u32, 12u64);
+//!     dlog::info!("storage", "loaded {count} samples in {:us}", n, us);
+//! }
+//! ```
+//!
+//! A site's arguments match its format's placeholders:
+//!
+//! ```compile_fail
+//! mod dlog_channels {
+//!     dlog::channel!(storage);
+//! }
+//! fn main() {
+//!     dlog::info!("storage", "loaded {} in {}", 5u32);
+//! }
+//! ```
+//!
+//! and its channel is declared in the crate's `dlog_channels`:
+//!
+//! ```compile_fail
+//! mod dlog_channels {
+//!     dlog::channel!(storage);
+//! }
+//! fn main() {
+//!     dlog::info!("audio", "no such channel");
+//! }
+//! ```
 #![no_std]
 
 mod arg;
@@ -8,10 +40,38 @@ mod body;
 mod channel;
 mod sink;
 
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::private::*;
+}
+mod private;
+
 pub use arg::Arg;
 pub use body::Body;
 pub use channel::{Channel, hash};
 pub use sink::{Sink, emit, emit_span, set_sink};
+
+pub use dlog_macros::{debug, error, info, trace, warn};
+
+/// Declares channel @p name: `pub static <name>: dlog::Channel`, at debug, and on the device its record in
+/// `.deluge.channels`, so the host's level requests reach it. A crate's sites find their channels in its
+/// `dlog_channels` module, so declare them there: `mod dlog_channels { dlog::channel!(storage); }`.
+#[macro_export]
+macro_rules! channel {
+    ($name:ident) => {
+        #[allow(non_upper_case_globals)]
+        pub static $name: $crate::Channel = $crate::Channel::new(stringify!($name));
+        #[cfg(target_os = "none")]
+        const _: () = {
+            #[used]
+            #[unsafe(link_section = ".deluge.channels")]
+            static RECORD: $crate::__private::ChannelRecord = $crate::__private::ChannelRecord {
+                hash: $crate::hash(stringify!($name).as_bytes()),
+                level: &$name.level,
+            };
+        };
+    };
+}
 
 /// A site's level: DELUGE_EVENTS_TRACE … DELUGE_EVENTS_ERROR, and OFF, which admits nothing.
 #[repr(u8)]

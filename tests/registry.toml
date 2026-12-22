@@ -549,6 +549,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_deluge_events"]
 
 [[harness]]
+name = "dlog-device-records"
+template = "unittest"
+path = "tools"
+gates = "Rust log sites built for the device write their records, location and channel into .deluge.sites as C++'s do"
+areas = ["tooling", "libraries"]
+run = ["python3", "-m", "unittest", "test_dlog_device_records"]
+
+[[harness]]
 name = "device-events-contract"
 template = "unittest"
 path = "tools"
@@ -1863,7 +1871,7 @@ kind = "unit"
 status = "gate"
 gates = "every #[test] in the core libraries: the allocator, dlog, the event renderer and its CLI, the resource manager, the sample crates and the build identity"
 areas = ["platform", "storage", "model"]
-run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "dlog", "-p", "deluge_base_events", "-p", "deluge-events", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
+run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "dlog", "-p", "dlog-macros", "-p", "deluge_base_events", "-p", "deluge-events", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
 junit = "${CARGO_TARGET_DIR}/nextest/ci/junit.xml"
 requires = ["cargo", "cargo-nextest", "cmake", "clang"]
 tier = "pr"

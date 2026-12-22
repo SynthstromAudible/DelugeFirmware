@@ -1,0 +1,15 @@
+[package]
+name = "dlog-macros"
+version = "0.1.0"
+edition = "2024"
+description = "dlog's site macros: each call site's record, in .deluge.sites on the device and a static on a host."
+publish = false
+
+[lib]
+proc-macro = true
+
+[dependencies]
+deluge_base_events = { path = "../../events" }
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full"] }

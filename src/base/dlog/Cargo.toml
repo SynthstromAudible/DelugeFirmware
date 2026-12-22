@@ -16,3 +16,7 @@ floor-error = []
 floor-off = []
 
 [dependencies]
+dlog-macros = { path = "macros" }
+
+[dev-dependencies]
+deluge_base_events = { path = "../events", features = ["c_abi"] }

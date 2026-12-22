@@ -1,0 +1,154 @@
+# Copyright © 2026 Synthstrom Audible Limited
+#
+# This file is part of The Synthstrom Audible Deluge Firmware.
+# Licensed under the GNU General Public License v3 or later; see LICENSE.
+"""dlog's device records: `python3 -m unittest test_dlog_device_records` (from tools/).
+
+Gate dlog-device-records:
+    builds src/base/dlog/probe for the device target and reads its object's `.deluge.sites` and `.deluge.channels`:
+    each Rust log site's record is DelugeEventsDeviceSite's header, its argument type codes in order, its channel and
+    format, and its location tail (file at a 2-byte boundary, line at a 4-byte one), and its channel's record holds the
+    FNV-1a hash C++ gives the name
+"""
+
+import json
+import os
+import shutil
+import struct
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PROBE = ROOT / "src/base/dlog/probe/src/lib.rs"
+TARGET = "armv7a-none-eabihf"
+HAS_LOCATION = 1
+
+
+def llvm_tool(name: str) -> str:
+    root = os.environ.get("DELUGE_LLVM_ROOT")
+    if root and (Path(root) / "bin" / name).exists():
+        return str(Path(root) / "bin" / name)
+    found = shutil.which(name)
+    if not found:
+        raise unittest.SkipTest(f"{name} not found")
+    return found
+
+
+def fnv1a(name: bytes) -> int:
+    h = 0x811C9DC5
+    for b in name:
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def records(section: bytes) -> list[dict]:
+    """The records from offset 0 (an object's section; a linked image's starts at 16)."""
+    out = []
+    at = 0
+    while at + 12 <= len(section):
+        _, kind, level, n, cl, fl, flags = struct.unpack_from("<IBBBBHH", section, at)
+        p = at + 12
+        codes = list(section[p : p + n])
+        channel = section[p + n : p + n + cl].decode()
+        fmt = section[p + n + cl : p + n + cl + fl].decode()
+        end = p + n + cl + fl
+        rec = {
+            "kind": kind,
+            "level": level,
+            "codes": codes,
+            "channel": channel,
+            "format": fmt,
+        }
+        if flags & HAS_LOCATION:
+            end = (end + 1) & ~1
+            (file_len,) = struct.unpack_from("<H", section, end)
+            rec["file"] = section[end + 2 : end + 2 + file_len].decode()
+            end = (end + 2 + file_len + 3) & ~3
+            (rec["line"],) = struct.unpack_from("<I", section, end)
+            end += 4
+        out.append(rec)
+        at = (end + 3) & ~3
+    return out
+
+
+class ProbeRecords(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        build = subprocess.run(
+            [
+                "cargo",
+                "build",
+                "-p",
+                "dlog-probe",
+                "--target",
+                TARGET,
+                "--message-format=json",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if build.returncode != 0:
+            raise AssertionError(build.stderr[-2000:])
+        rlib = next(
+            f
+            for line in build.stdout.splitlines()
+            if (msg := json.loads(line)).get("reason") == "compiler-artifact"
+            and msg["target"]["name"] == "dlog_probe"
+            for f in msg["filenames"]
+            if f.endswith(".rlib")
+        )
+        cls.sites, cls.channels = b"", b""
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([llvm_tool("llvm-ar"), "x", rlib], cwd=tmp, check=True)
+            for obj in sorted(Path(tmp).glob("*.o")):
+                for name, attr in (
+                    (".deluge.sites", "sites"),
+                    (".deluge.channels", "channels"),
+                ):
+                    dump = Path(tmp) / f"{obj.name}{name}"
+                    got = subprocess.run(
+                        [
+                            llvm_tool("llvm-objcopy"),
+                            f"--dump-section={name}={dump}",
+                            str(obj),
+                        ],
+                        capture_output=True,
+                        check=False,
+                    )
+                    if got.returncode == 0:
+                        setattr(cls, attr, getattr(cls, attr) + dump.read_bytes())
+
+    def test_each_site_writes_its_record_with_its_types_in_order(self):
+        recs = records(self.sites)
+        self.assertEqual([(r["kind"], r["level"]) for r in recs], [(1, 2), (1, 3)])
+        self.assertEqual([r["codes"] for r in recs], [[3, 6], [6, 3, 12]])
+        self.assertEqual({r["channel"] for r in recs}, {"probe"})
+        self.assertEqual(
+            [r["format"] for r in recs], ["a={} b={}", "b={} a={count} s={}"]
+        )
+
+    def test_each_record_carries_its_file_and_line(self):
+        lines = [
+            i
+            for i, text in enumerate(PROBE.read_text().splitlines(), 1)
+            if "dlog::" in text and "!(" in text
+        ]
+        recs = records(self.sites)
+        self.assertEqual([r.get("line") for r in recs], lines[-2:])
+        for r in recs:
+            self.assertTrue(r["file"].endswith("probe/src/lib.rs"), r["file"])
+            self.assertFalse(
+                r["file"].startswith("/"), "the build remaps paths to the repository"
+            )
+
+    def test_the_channel_record_holds_its_names_hash(self):
+        self.assertEqual(len(self.channels), 8)
+        self.assertEqual(struct.unpack_from("<I", self.channels)[0], fnv1a(b"probe"))
+
+
+if __name__ == "__main__":
+    unittest.main()
