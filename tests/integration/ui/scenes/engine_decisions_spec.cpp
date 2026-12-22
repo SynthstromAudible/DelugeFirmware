@@ -36,10 +36,6 @@ namespace note_edit = deluge::gui::ui::note_edit;
 using deluge::ui::scenes::spec::GlobalGuestGuard;
 using deluge::ui::scenes::spec::SongFixture;
 
-[[nodiscard]] int as_int(bool v) {
-	return v ? 1 : 0;
-}
-
 /// A UI over the root: what a legacy menu is to the stack.
 class Overlay final : public UI {
 public:
@@ -86,18 +82,18 @@ struct World {
 /// @brief What the engine holds as the steps decision after @p act, with the decision first set to the opposite of
 ///        @p expected: a write that sends nothing leaves the opposite standing.
 template <typename Act>
-int steps_after(bool expected, Act&& act) {
+bool steps_after(bool expected, Act&& act) {
 	actionLogger.set_steps_allowed(!expected);
 	act();
-	return as_int(actionLogger.steps_allowed());
+	return actionLogger.steps_allowed();
 }
 
 /// @brief As `steps_after`, for the notes decision.
 template <typename Act>
-int notes_after(bool expected, Act&& act) {
+bool notes_after(bool expected, Act&& act) {
 	playbackHandler.set_note_recording_allowed(!expected);
 	act();
-	return as_int(playbackHandler.note_recording_allowed());
+	return playbackHandler.note_recording_allowed();
 }
 
 /// @brief A song playing and recording on its clock.
@@ -119,17 +115,17 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 		World w;
 		nullifyUIs(); // a UI that sent "no" to the one engine does not speak for a logger that heard nothing
 		ActionLogger fresh;
-		expect(as_int(fresh.steps_allowed())).to_equal(1);
-		expect(as_int(fresh.may_open_step(ActionType::NOTE_EDIT, false))).to_equal(1);
+		expect(fresh.steps_allowed()).to_equal(true);
+		expect(fresh.may_open_step(ActionType::NOTE_EDIT, false)).to_equal(true);
 	});
 
 	it("sends true as every mode the recording list holds is entered, however it is written", _ {
 		World w;
 		for (const uint32_t mode : kRecordingModes) {
-			expect(notes_after(true, [&] { enterUIMode(mode); })).to_equal(1);
-			expect(notes_after(true, [&] { exitUIMode(mode); })).to_equal(1);
-			expect(notes_after(true, [&] { currentUIMode = mode; })).to_equal(1);
-			expect(notes_after(true, [&] { currentUIMode |= mode; })).to_equal(1);
+			expect(notes_after(true, [&] { enterUIMode(mode); })).to_equal(true);
+			expect(notes_after(true, [&] { exitUIMode(mode); })).to_equal(true);
+			expect(notes_after(true, [&] { currentUIMode = mode; })).to_equal(true);
+			expect(notes_after(true, [&] { currentUIMode |= mode; })).to_equal(true);
 			currentUIMode = UI_MODE_NONE;
 		}
 	});
@@ -137,12 +133,12 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 	it("sends false as any other mode is entered, and true as it is left, however it is written", _ {
 		World w;
 		for (const uint32_t mode : kOtherModes) {
-			expect(notes_after(false, [&] { enterUIMode(mode); })).to_equal(0);
-			expect(notes_after(true, [&] { exitUIMode(mode); })).to_equal(1);
-			expect(notes_after(false, [&] { currentUIMode = mode; })).to_equal(0);
-			expect(notes_after(true, [&] { currentUIMode = UI_MODE_NONE; })).to_equal(1);
-			expect(notes_after(false, [&] { currentUIMode |= mode; })).to_equal(0);
-			expect(notes_after(true, [&] { currentUIMode &= ~mode; })).to_equal(1);
+			expect(notes_after(false, [&] { enterUIMode(mode); })).to_equal(false);
+			expect(notes_after(true, [&] { exitUIMode(mode); })).to_equal(true);
+			expect(notes_after(false, [&] { currentUIMode = mode; })).to_equal(false);
+			expect(notes_after(true, [&] { currentUIMode = UI_MODE_NONE; })).to_equal(true);
+			expect(notes_after(false, [&] { currentUIMode |= mode; })).to_equal(false);
+			expect(notes_after(true, [&] { currentUIMode &= ~mode; })).to_equal(true);
 			currentUIMode = UI_MODE_NONE;
 		}
 	});
@@ -150,21 +146,21 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 	it("sends false for a mode held beside a recording one, as main's list refuses it", _ {
 		World w;
 		currentUIMode = UI_MODE_AUDITIONING;
-		expect(notes_after(false, [&] { enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON); })).to_equal(0);
-		expect(notes_after(true, [&] { exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON); })).to_equal(1);
+		expect(notes_after(false, [&] { enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON); })).to_equal(false);
+		expect(notes_after(true, [&] { exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON); })).to_equal(true);
 	});
 
 	it("stops recording notes for a mode the list does not hold, and records in the others", _ {
 		World w;
 		start_recording();
-		expect(as_int(playbackHandler.shouldRecordNotesNow())).to_equal(1);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
 		for (const uint32_t mode : kRecordingModes) {
 			currentUIMode = mode;
-			expect(as_int(playbackHandler.shouldRecordNotesNow())).to_equal(1);
+			expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
 		}
 		for (const uint32_t mode : kOtherModes) {
 			currentUIMode = mode;
-			expect(as_int(playbackHandler.shouldRecordNotesNow())).to_equal(0);
+			expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 		}
 	});
 
@@ -172,19 +168,19 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 		World w;
 		start_recording();
 		playbackHandler.ticksLeftInCountIn = 1;
-		expect(as_int(playbackHandler.shouldRecordNotesNow())).to_equal(1);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
 		playbackHandler.ticksLeftInCountIn = 1 << 20;
-		expect(as_int(playbackHandler.shouldRecordNotesNow())).to_equal(0);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 		playbackHandler.ticksLeftInCountIn = 1;
 		currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
-		expect(as_int(playbackHandler.shouldRecordNotesNow())).to_equal(0);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 	});
 
 	it("keeps recording notes with a menu up over the view, as main's list reads the mode and not the stack", _ {
 		World w;
 		start_recording();
 		expect(openSongMenu(deluge::gui::ui::SongMenu::ClearSong)).to_equal(true);
-		expect(as_int(playbackHandler.shouldRecordNotesNow())).to_equal(1);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
 	});
 });
 
@@ -204,25 +200,25 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		Overlay over;
 		World w;
 		expect(openUI(&over)).to_equal(true);
-		expect(as_int(actionLogger.may_open_step(ActionType::RECORD, false))).to_equal(1);
-		expect(as_int(actionLogger.may_open_step(ActionType::NOTE_EDIT, true))).to_equal(1);
-		expect(as_int(actionLogger.may_open_step(ActionType::NOTE_EDIT, false))).to_equal(0);
+		expect(actionLogger.may_open_step(ActionType::RECORD, false)).to_equal(true);
+		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, true)).to_equal(true);
+		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, false)).to_equal(false);
 	});
 
 	it("opens no step while the arrangement records, whatever the UI says", _ {
 		World w;
 		playbackHandler.recording = RecordingMode::ARRANGEMENT;
-		expect(as_int(actionLogger.may_open_step(ActionType::NOTE_EDIT, false))).to_equal(0);
+		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, false)).to_equal(false);
 	});
 
 	it("sends with openUI, and again when the UI refuses to open", _ {
 		Overlay over;
 		Refusing refusing;
 		World w;
-		expect(steps_after(false, [&] { (void)openUI(&over); })).to_equal(0);
-		expect(steps_after(true, [&] { closeUI(&over); })).to_equal(1);
+		expect(steps_after(false, [&] { (void)openUI(&over); })).to_equal(false);
+		expect(steps_after(true, [&] { closeUI(&over); })).to_equal(true);
 		expect(openUI(&refusing)).to_equal(false);
-		expect(as_int(actionLogger.steps_allowed())).to_equal(1);
+		expect(actionLogger.steps_allowed()).to_equal(true);
 	});
 
 	it("sends with changeRootUI, setRootUILowLevel and swapOutRootUILowLevel", _ {
@@ -230,11 +226,11 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		Overlay other_root; // a root with no scene of its own: the write is all that tells the engine
 		World w;
 		(void)openUI(&over);
-		expect(steps_after(true, [&] { changeRootUI(&other_root); })).to_equal(1);
+		expect(steps_after(true, [&] { changeRootUI(&other_root); })).to_equal(true);
 		(void)openUI(&over);
-		expect(steps_after(true, [&] { setRootUILowLevel(&instrumentClipRootView()); })).to_equal(1);
+		expect(steps_after(true, [&] { setRootUILowLevel(&instrumentClipRootView()); })).to_equal(true);
 		(void)openUI(&over);
-		expect(steps_after(true, [&] { swapOutRootUILowLevel(&over); })).to_equal(1);
+		expect(steps_after(true, [&] { swapOutRootUILowLevel(&over); })).to_equal(true);
 	});
 
 	it("sends with changeUIAtLevel and changeUISideways, and again when the change is refused", _ {
@@ -243,37 +239,37 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		Refusing refusing;
 		World w;
 		(void)openUI(&over);
-		expect(steps_after(true, [&] { (void)changeUIAtLevel(&other_root, 0); })).to_equal(1);
+		expect(steps_after(true, [&] { (void)changeUIAtLevel(&other_root, 0); })).to_equal(true);
 		(void)openUI(&over);
-		expect(steps_after(false, [&] { (void)changeUISideways(&over); })).to_equal(0);
+		expect(steps_after(false, [&] { (void)changeUISideways(&over); })).to_equal(false);
 		// Refused at the root: the write made the refusing UI the root, so the rollback is what puts it right.
 		expect(changeUIAtLevel(&refusing, 0)).to_equal(false);
-		expect(as_int(actionLogger.steps_allowed())).to_equal(0);
-		expect(steps_after(true, [&] { closeUI(&over); })).to_equal(1);
+		expect(actionLogger.steps_allowed()).to_equal(false);
+		expect(steps_after(true, [&] { closeUI(&over); })).to_equal(true);
 	});
 
 	it("sends false with nullifyUIs: the song's UIs are down, and main's empty stack refuses", _ {
 		World w;
-		expect(steps_after(false, [&] { nullifyUIs(); })).to_equal(0);
-		expect(steps_after(true, [&] { setRootUILowLevel(&instrumentClipRootView()); })).to_equal(1);
+		expect(steps_after(false, [&] { nullifyUIs(); })).to_equal(false);
+		expect(steps_after(true, [&] { setRootUILowLevel(&instrumentClipRootView()); })).to_equal(true);
 	});
 
 	it("opens a step in the note editor, the note-row editor, the pattern load and the scale list, and in no other menu", _ {
 		World w;
 		(void)openUI(&shellHostUI);
 		(void)shellHostUI.shell();
-		expect(as_int(actionLogger.steps_allowed())).to_equal(0);
-		expect(steps_after(true, [&] { note_edit::take(note_edit::Surface::MENU_NOTE); })).to_equal(1);
-		expect(steps_after(false, [&] { note_edit::give_up(note_edit::Surface::MENU_NOTE); })).to_equal(0);
-		expect(steps_after(true, [&] { note_edit::take(note_edit::Surface::MENU_NOTE_ROW); })).to_equal(1);
-		expect(steps_after(false, [&] { note_edit::give_up(note_edit::Surface::MENU_NOTE_ROW); })).to_equal(0);
+		expect(actionLogger.steps_allowed()).to_equal(false);
+		expect(steps_after(true, [&] { note_edit::take(note_edit::Surface::MENU_NOTE); })).to_equal(true);
+		expect(steps_after(false, [&] { note_edit::give_up(note_edit::Surface::MENU_NOTE); })).to_equal(false);
+		expect(steps_after(true, [&] { note_edit::take(note_edit::Surface::MENU_NOTE_ROW); })).to_equal(true);
+		expect(steps_after(false, [&] { note_edit::give_up(note_edit::Surface::MENU_NOTE_ROW); })).to_equal(false);
 	});
 
 	it("sends as the guest's scene stack changes: a scale list or a pattern load opening and closing", _ {
 		World w;
 		expect(steps_after(true, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale); }))
 		    .to_equal(1);
-		expect(steps_after(false, [&] { shellHostUI.shell().stack().pop(); })).to_equal(0);
+		expect(steps_after(false, [&] { shellHostUI.shell().stack().pop(); })).to_equal(false);
 		GlobalGuestGuard::empty_guest_stack();
 		closeUI(&shellHostUI);
 		expect(steps_after(false, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong); }))
@@ -285,7 +281,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		expect(steps_after(true, [&] {
 			(void)deluge::gui::ui::openPatternLoadBrowser(deluge::gui::ui::PatternPaste::Plain);
 		})).to_equal(1);
-		expect(steps_after(false, [&] { shellHostUI.shell().stack().pop(); })).to_equal(0);
+		expect(steps_after(false, [&] { shellHostUI.shell().stack().pop(); })).to_equal(false);
 	});
 });
 // clang-format on

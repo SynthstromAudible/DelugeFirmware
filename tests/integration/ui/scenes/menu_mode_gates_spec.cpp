@@ -586,7 +586,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_follow_list(fx)).to_be_true();
+		expect(open_follow_list(fx)).to_equal(true);
 		const auto back = deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
 		                                             .on = true,
 		                                             .button = deluge::ui::shell::ButtonId::Back};

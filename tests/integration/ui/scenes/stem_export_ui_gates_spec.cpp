@@ -43,11 +43,6 @@ using deluge::ui::shell::ButtonId;
 
 namespace {
 
-/// @brief A flag as the integer an expectation compares.
-[[nodiscard]] int as_int(bool v) {
-	return v ? 1 : 0;
-}
-
 /// @brief A MIDI clip on the transpose channel, in scale mode, with MIDI transpose chromatic: the case the transpose
 ///        exit acts on. Restores the channel and method at its end.
 struct TransposeClip {
@@ -110,7 +105,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 		it("leaves scale mode on a MIDI transpose clip when no export runs", _ {
 			TransposeClip t;
 			InstrumentClipRootHooks::focus_regained();
-			expect(as_int(t.clip->in_scale_mode())).to_equal(0, "the control: chromatic transpose leaves scale mode");
+			expect(t.clip->in_scale_mode()).to_equal(false, "the control: chromatic transpose leaves scale mode");
 		});
 
 		it("keeps a MIDI transpose clip in scale mode while an export runs", _ {
@@ -118,25 +113,25 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			const deluge::ui::test::StemExportGuard guard;
 			guard.start_mixdown();
 			InstrumentClipRootHooks::focus_regained();
-			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the export's mode closed it in main");
+			expect(t.clip->in_scale_mode()).to_equal(true, "the export's mode closed it in main");
 		});
 
 		it("leaves scale mode from the exit itself whatever UI mode is set: the callers decide when it runs", _ {
 			TransposeClip t;
 			const ModeHeld held{UI_MODE_AUDITIONING};
 			MIDITranspose::exitScaleModeForMIDITransposeClips();
-			expect(as_int(t.clip->in_scale_mode())).to_equal(0);
+			expect(t.clip->in_scale_mode()).to_equal(false);
 		});
 
 		it("keeps a MIDI transpose clip in scale mode while a UI mode is set, from each root that regains focus", _ {
 			TransposeClip t;
 			const ModeHeld held{UI_MODE_AUDITIONING};
 			InstrumentClipRootHooks::focus_regained();
-			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the instrument clip's root");
+			expect(t.clip->in_scale_mode()).to_equal(true, "the instrument clip's root");
 			KeyboardRootHooks::focus_regained();
-			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the keyboard's root");
+			expect(t.clip->in_scale_mode()).to_equal(true, "the keyboard's root");
 			AutomationRootHooks::focus_regained();
-			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the automation view's root");
+			expect(t.clip->in_scale_mode()).to_equal(true, "the automation view's root");
 		});
 
 		it("keeps a MIDI transpose clip in scale mode while an export runs, from the keyboard's and the automation view's roots", _ {
@@ -144,31 +139,31 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			const deluge::ui::test::StemExportGuard guard;
 			guard.start_mixdown();
 			KeyboardRootHooks::focus_regained();
-			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the keyboard's root");
+			expect(t.clip->in_scale_mode()).to_equal(true, "the keyboard's root");
 			AutomationRootHooks::focus_regained();
-			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the automation view's root");
+			expect(t.clip->in_scale_mode()).to_equal(true, "the automation view's root");
 		});
 
 		it("leaves scale mode on a MIDI transpose clip with no mode and no export, from the keyboard's and the automation view's roots", _ {
 			{
 				TransposeClip t;
 				KeyboardRootHooks::focus_regained();
-				expect(as_int(t.clip->in_scale_mode())).to_equal(0, "the keyboard's root");
+				expect(t.clip->in_scale_mode()).to_equal(false, "the keyboard's root");
 			}
 			{
 				TransposeClip t;
 				AutomationRootHooks::focus_regained();
-				expect(as_int(t.clip->in_scale_mode())).to_equal(0, "the automation view's root");
+				expect(t.clip->in_scale_mode()).to_equal(false, "the automation view's root");
 			}
 		});
 
 		it("runs an output swap when no export runs, and refuses one while it does", _ {
 			ne::Rig rig{ne::SongKind::SYNTH};
-			expect(as_int(deluge::gui::shell_host::swap_context().ui_idle)).to_equal(1, "idle");
-			expect(as_int(deluge::gui::shell_host::swap_context().from_song_view)).to_equal(0, "a clip screen is not the song view");
+			expect(deluge::gui::shell_host::swap_context().ui_idle).to_equal(true, "idle");
+			expect(deluge::gui::shell_host::swap_context().from_song_view).to_equal(false, "a clip screen is not the song view");
 			const deluge::ui::test::StemExportGuard guard;
 			guard.start_mixdown();
-			expect(as_int(deluge::gui::shell_host::swap_context().ui_idle)).to_equal(0, "busy while exporting");
+			expect(deluge::gui::shell_host::swap_context().ui_idle).to_equal(false, "busy while exporting");
 		});
 
 		it("counts in a PLAY from the clip's idle root when the song asks for a count-in", _ {
@@ -178,9 +173,9 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			const CountIn count_in{1};
 			playbackHandler.recording = RecordingMode::NORMAL;
 			playbackHandler.playButtonPressed(kInternalButtonPressLatency);
-			expect(as_int(playbackHandler.count_in_active())).to_equal(1, "the control: the count-in starts");
+			expect(playbackHandler.count_in_active()).to_equal(true, "the control: the count-in starts");
 			playbackHandler.endPlayback();
-			expect(as_int(playbackHandler.count_in_active())).to_equal(0, "a stop ends the count-in");
+			expect(playbackHandler.count_in_active()).to_equal(false, "a stop ends the count-in");
 		});
 
 		it("starts an export's playback with no count-in, whatever count-in the song asks for", _ {
@@ -193,8 +188,8 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			for (int pass = 0; pass < 64 && playbackHandler.playbackState == 0 && stemExport.isExportInFlight(); ++pass) {
 				stemExport.exportRoutine();
 			}
-			expect(as_int(playbackHandler.playbackState != 0)).to_equal(1, "the export plays");
-			expect(as_int(playbackHandler.count_in_active())).to_equal(0, "the export's mode closed the count-in in main");
+			expect(static_cast<int>(playbackHandler.playbackState)).not_().to_equal(0, "the export plays");
+			expect(playbackHandler.count_in_active()).to_equal(false, "the export's mode closed the count-in in main");
 		});
 
 		it("leaves the knobs' section alone on a mod button during a record count-in", _ {
@@ -211,7 +206,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			const CountIn count_in{1};
 			playbackHandler.recording = RecordingMode::NORMAL;
 			playbackHandler.playButtonPressed(kInternalButtonPressLatency);
-			expect(as_int(playbackHandler.count_in_active())).to_equal(1, "the control: the count-in runs");
+			expect(playbackHandler.count_in_active()).to_equal(true, "the control: the count-in runs");
 			press(ButtonId::Mod3);
 			const int32_t during = deluge::gui::shell_host::knob_mode();
 			playbackHandler.endPlayback();
@@ -221,12 +216,12 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 		it("reads a UI mode as set in the pattern and preset browsers while an export runs", _ {
 			ne::Rig rig{ne::SongKind::SYNTH};
 			const deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
-			expect(as_int(ports.pattern_load->ui_mode_set())).to_equal(0, "pattern, idle");
-			expect(as_int(ports.preset_load->ui_mode_set())).to_equal(0, "preset, idle");
+			expect(ports.pattern_load->ui_mode_set()).to_equal(false, "pattern, idle");
+			expect(ports.preset_load->ui_mode_set()).to_equal(false, "preset, idle");
 			const deluge::ui::test::StemExportGuard guard;
 			guard.start_mixdown();
-			expect(as_int(ports.pattern_load->ui_mode_set())).to_equal(1, "pattern, exporting");
-			expect(as_int(ports.preset_load->ui_mode_set())).to_equal(1, "preset, exporting");
+			expect(ports.pattern_load->ui_mode_set()).to_equal(true, "pattern, exporting");
+			expect(ports.preset_load->ui_mode_set()).to_equal(true, "preset, exporting");
 		});
 });
 // clang-format on

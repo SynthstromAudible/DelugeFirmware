@@ -513,7 +513,7 @@ describe arrangement_playback_facts("playback::Arrangement raises facts, whateve
 	it("leaves an automation view's held press screen as it is when a clip instance begins", _ {
 		ArrangedSong song;
 		const deluge::base::notify::DirtySet raised = tick_arrangement(-1);
-		expect(deluge::ui::scenes::automation::AutomationScene::keeps_held_screen(raised) ? 1 : 0).to_equal(1);
+		expect(deluge::ui::scenes::automation::AutomationScene::keeps_held_screen(raised)).to_equal(true);
 	});
 
 	it("asks for the sidebar when a session clip's instance begins, not for an arrangement-only clip's", _ {

@@ -2829,7 +2829,7 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 	it("shows both on the session's screen, with no popup", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
-		expect(open_session_root()).to_be_true();
+		expect(open_session_root()).to_equal(true);
 		const Shown t = tempo();
 		expect(t.redraws).to_equal(1);
 		expect(t.popups.size()).to_equal(size_t{0});
@@ -2890,7 +2890,7 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 		Guard guard;
 		ClipHostGuard host;
 		deluge::ui::test::keyboard::Rig r;
-		expect(open_instrument_clip_root(r)).to_be_true();
+		expect(open_instrument_clip_root(r)).to_equal(true);
 		const Shown t = tempo();
 		expect(t.redraws).to_equal(0);
 		expect(t.popups.size()).to_equal(size_t{1});
@@ -2904,8 +2904,8 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 	it("pops both up over the session while a menu is open over it", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
-		expect(open_session_root()).to_be_true();
-		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		expect(open_session_root()).to_equal(true);
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
 		const Shown t = tempo();
 		expect(t.redraws).to_equal(0);
 		expect(t.popups.size()).to_equal(size_t{1});
@@ -2919,7 +2919,7 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 	it("pops both up over a permanent popup, on the session as on the arranger", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
-		expect(open_session_root()).to_be_true();
+		expect(open_session_root()).to_equal(true);
 		deluge::hid::display::OLED::drawPermanentPopupLookingText("EXPORTING");
 		const Shown t = tempo();
 		expect(t.redraws).to_equal(0);
@@ -2933,7 +2933,7 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 	it("shows a transposing note's key once, and only on a song screen", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
-		expect(open_session_root()).to_be_true();
+		expect(open_session_root()).to_equal(true);
 		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
 		const auto transpose = [showing](int32_t note) {
 			return showing([note] { MIDITranspose::doTranspose(true, note); });
@@ -2943,7 +2943,7 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 		expect(transpose(64).redraws).to_equal(0); // the same one
 		expect(transpose(62).redraws).to_equal(1);
 		// Under a menu it shows nothing and records nothing, so the root it passed by shows on the way back.
-		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
 		const Shown over = transpose(64);
 		expect(over.redraws).to_equal(0);
 		expect(over.popups.size()).to_equal(size_t{0});
@@ -2980,7 +2980,7 @@ describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs t
 	it("sees a TAP TEMPO press handled in the same pass before the turn", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
-		expect(open_session_root()).to_be_true();
+		expect(open_session_root()).to_equal(true);
 		(void)popup_texts();
 		const uint32_t before = timer_tick();
 		deluge::ui::test::session::legacy_hold(deluge::ui::shell::ButtonId::TapTempo, true);
@@ -2996,8 +2996,8 @@ describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs t
 	it("turns the tempo under a menu over the root: its popup first, then the edit", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
-		expect(open_session_root()).to_be_true();
-		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		expect(open_session_root()).to_equal(true);
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
 		(void)popup_texts();
 		const uint32_t before = timer_tick();
 		turn();
@@ -3048,7 +3048,6 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 	namespace session_rig = deluge::ui::test::session;
 	namespace notify = deluge::base::notify;
 	using notify::Dirty;
-	const auto yes = [](bool v) { return v ? 1 : 0; };
 
 	/// A take begins on @p clip: the clip's own start of linear recording, as the session's and the arrangement's both reach.
 	const auto begin_take = [](::Clip* clip) {
@@ -3075,10 +3074,10 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 	it("makes a take's clip current when the song view is the root", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
-		expect(yes(open_session_root())).to_equal(1);
+		expect(open_session_root()).to_equal(true);
 		currentSong->setCurrentClip(clip_at(0));
 		begin_take(clip_at(2));
-		expect(yes(current_is(clip_at(2)))).to_equal(1);
+		expect(current_is(clip_at(2))).to_equal(true);
 	});
 
 	it("makes a take's clip current when nothing is the root", _ {
@@ -3087,7 +3086,7 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 		nullifyUIs();
 		currentSong->setCurrentClip(clip_at(0));
 		begin_take(clip_at(2));
-		expect(yes(current_is(clip_at(2)))).to_equal(1);
+		expect(current_is(clip_at(2))).to_equal(true);
 	});
 
 	it("makes a take's clip current when the arranger is the root", _ {
@@ -3096,7 +3095,7 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 		setRootUILowLevel(&arrangerView);
 		currentSong->setCurrentClip(clip_at(0));
 		begin_take(clip_at(2));
-		expect(yes(current_is(clip_at(2)))).to_equal(1);
+		expect(current_is(clip_at(2))).to_equal(true);
 	});
 
 	it("keeps the viewed clip current when a clip view is the root", _ {
@@ -3104,54 +3103,54 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		clip_view_root(clip_at(0));
 		begin_take(clip_at(2));
-		expect(yes(current_is(clip_at(0)))).to_equal(1);
+		expect(current_is(clip_at(0))).to_equal(true);
 	});
 
 	it("follows a take on the viewed clip's output in a clip view, and repaints the grid", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		clip_view_root(clip_at(0));
-		expect(yes(offer_take(clip_at(1)))).to_equal(1);
-		expect(yes(current_is(clip_at(1)))).to_equal(1);
+		expect(offer_take(clip_at(1))).to_equal(true);
+		expect(current_is(clip_at(1))).to_equal(true);
 		const notify::DirtySet raised = notify::dirty().drain();
-		expect(yes(raised.has(Dirty::GridMain))).to_equal(1);
-		expect(yes(raised.has(Dirty::GridSidebar))).to_equal(1);
+		expect(raised.has(Dirty::GridMain)).to_equal(true);
+		expect(raised.has(Dirty::GridSidebar)).to_equal(true);
 	});
 
 	it("does not follow a take on another output in a clip view", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		clip_view_root(clip_at(0));
-		expect(yes(offer_take(clip_at(2)))).to_equal(1);
-		expect(yes(current_is(clip_at(0)))).to_equal(1);
+		expect(offer_take(clip_at(2))).to_equal(true);
+		expect(current_is(clip_at(0))).to_equal(true);
 	});
 
 	it("does not follow a take under a menu over the clip view, which is not a clip screen", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		clip_view_root(clip_at(0));
-		expect(yes(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false))).to_equal(1);
-		expect(yes(offer_take(clip_at(1)))).to_equal(1);
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
+		expect(offer_take(clip_at(1))).to_equal(true);
 		shellHostUI.closeNow();
-		expect(yes(current_is(clip_at(0)))).to_equal(1);
+		expect(current_is(clip_at(0))).to_equal(true);
 	});
 
 	it("repaints the clip's row, and does not follow, when the song view is the root", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
-		expect(yes(open_session_root())).to_equal(1);
+		expect(open_session_root()).to_equal(true);
 		currentSong->setCurrentClip(clip_at(0));
 		(void)notify::dirty().drain();
-		expect(yes(offer_take(clip_at(1)))).to_equal(1);
-		expect(yes(notify::dirty().drain().has(Dirty::ClipContent))).to_equal(1);
+		expect(offer_take(clip_at(1))).to_equal(true);
+		expect(notify::dirty().drain().has(Dirty::ClipContent)).to_equal(true);
 	});
 
 	it("repaints nothing of the clip's row when a clip view is the root and the output differs", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		clip_view_root(clip_at(0));
-		expect(yes(offer_take(clip_at(2)))).to_equal(1);
-		expect(yes(notify::dirty().drain().has(Dirty::ClipContent))).to_equal(0);
+		expect(offer_take(clip_at(2))).to_equal(true);
+		expect(notify::dirty().drain().has(Dirty::ClipContent)).to_equal(false);
 	});
 
 	/// The undone take's clip playing in the session, current or not, as the undo meets it.
@@ -3178,17 +3177,17 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 		clip_view_root(clip_at(0));
 		Undo undo{clip_at(0)};
 		undo.revert();
-		expect(yes(currentSong->isClipActive(clip_at(0)))).to_equal(1);
+		expect(currentSong->isClipActive(clip_at(0))).to_equal(true);
 	});
 
 	it("stops the current clip when its take's start is undone in the song view", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
-		expect(yes(open_session_root())).to_equal(1);
+		expect(open_session_root()).to_equal(true);
 		currentSong->setCurrentClip(clip_at(0));
 		Undo undo{clip_at(0)};
 		undo.revert();
-		expect(yes(currentSong->isClipActive(clip_at(0)))).to_equal(0);
+		expect(currentSong->isClipActive(clip_at(0))).to_equal(false);
 	});
 
 	it("stops a clip that is not the current one when its take's start is undone in a clip view", _ {
@@ -3197,7 +3196,7 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 		clip_view_root(clip_at(0));
 		Undo undo{clip_at(2)};
 		undo.revert();
-		expect(yes(currentSong->isClipActive(clip_at(2)))).to_equal(0);
+		expect(currentSong->isClipActive(clip_at(2))).to_equal(false);
 	});
 	/// With no host (a render or export with no UI) a take is handled as main handled it with nothing on the UI stack.
 	struct NoHost {
@@ -3214,7 +3213,7 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 		currentSong->setCurrentClip(clip_at(0));
 		NoHost no_host;
 		begin_take(clip_at(2));
-		expect(yes(current_is(clip_at(2)))).to_equal(1);
+		expect(current_is(clip_at(2))).to_equal(true);
 	});
 
 	it("stops the current clip when its take's start is undone with no host, as main did with an empty UI stack", _ {
@@ -3225,7 +3224,7 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 		NoHost no_host;
 		Undo undo{clip_at(0)};
 		undo.revert();
-		expect(yes(currentSong->isClipActive(clip_at(0)))).to_equal(0);
+		expect(currentSong->isClipActive(clip_at(0))).to_equal(false);
 	});
 });
 // clang-format on

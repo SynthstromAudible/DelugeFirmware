@@ -41,10 +41,6 @@ using deluge::ui::test::differential::Step;
 template <typename A>
 constexpr bool kStepHoldsScaleMode = requires(A& step) { step.modeNotes; };
 
-[[nodiscard]] int as_int(bool v) {
-	return v ? 1 : 0;
-}
-
 /// @return The song's scale mode, as its bits.
 [[nodiscard]] uint16_t mode_bits() {
 	return currentSong->project.scale.key.mode.bits();
@@ -84,7 +80,7 @@ void add_note(ne::TwinRun& run, uint8_t x, uint8_t y) {
 // clang-format off
 describe scale_mode_undo("the scale mode undoes through the scale change's own record", $ {
 	it("is not held by the undo step", _ {
-		expect(as_int(kStepHoldsScaleMode<Action>)).to_equal(0);
+		expect(kStepHoldsScaleMode<Action>).to_equal(false);
 	});
 
 	// No navigation: what brings the mode back is the change's record alone.
@@ -98,12 +94,12 @@ describe scale_mode_undo("the scale mode undoes through the scale change's own r
 		    .to_equal(Error::NONE);
 		const uint16_t changed_mode = mode_bits();
 		const std::string changed = notes_digest();
-		expect(as_int(changed_mode == before_mode)).to_equal(0, "the change moved the mode");
+		expect(changed_mode).not_().to_equal(before_mode, "the change moved the mode");
 
-		expect(as_int(actionLogger.revert(BEFORE, false, false))).to_equal(1);
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
 		expect(mode_bits()).to_equal(before_mode);
 		expect(notes_digest()).to_equal(before);
-		expect(as_int(actionLogger.revert(AFTER, false, false))).to_equal(1);
+		expect(actionLogger.revert(AFTER, false, false)).to_equal(true);
 		expect(mode_bits()).to_equal(changed_mode);
 		expect(notes_digest()).to_equal(changed);
 	});
@@ -120,7 +116,7 @@ describe scale_mode_undo("the scale mode undoes through the scale change's own r
 		const uint16_t scaled_mode = mode_bits();
 		add_note(run, 10, 2);
 		const std::string noted = notes_digest();
-		expect(as_int(noted == scaled)).to_equal(0, "the press made a note");
+		expect(noted).not_().to_equal(scaled, "the press made a note");
 
 		undo(run);
 		expect(notes_digest()).to_equal(scaled, "the note undone, in the scale");
@@ -173,7 +169,7 @@ describe scale_mode_undo("the scale mode undoes through the scale change's own r
 		    .to_equal(Error::NONE);
 		const std::string transposed = notes_digest();
 		const uint16_t transposed_mode = mode_bits();
-		expect(as_int(transposed_mode == start_mode)).to_equal(0, "the transpose rotated the mode");
+		expect(transposed_mode).not_().to_equal(start_mode, "the transpose rotated the mode");
 
 		undo(run);
 		expect(notes_digest()).to_equal(start);

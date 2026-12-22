@@ -28,17 +28,13 @@ struct Recording {
 	}
 };
 
-[[nodiscard]] int as_int(bool v) {
-	return v ? 1 : 0;
-}
-
 } // namespace
 
 // clang-format off
 describe note_recording_stem_export("notes recording while a stem export runs", $ {
 	it("records a note when no export runs", _ {
 		const Recording recording;
-		expect(as_int(playbackHandler.shouldRecordNotesNow())).to_equal(1);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
 	});
 
 	it("records no note from the export's start until it is cancelled", _ {
@@ -46,10 +42,10 @@ describe note_recording_stem_export("notes recording while a stem export runs", 
 		const deluge::ui::test::StemExportGuard guard;
 		guard.start_mixdown();
 		const Recording recording;
-		expect(as_int(playbackHandler.shouldRecordNotesNow())).to_equal(0);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 		stemExport.stopStemExportProcess();
 		const Recording again; // the cancel stops the song
-		expect(as_int(playbackHandler.shouldRecordNotesNow())).to_equal(1);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
 		deluge::ui::test::drain_stem_export(stemExport);
 	});
 });

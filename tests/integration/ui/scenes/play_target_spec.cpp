@@ -39,11 +39,6 @@ using deluge::ui::shell::ButtonId;
 
 namespace {
 
-/// @brief A flag as the integer an expectation compares.
-[[nodiscard]] int as_int(bool v) {
-	return v ? 1 : 0;
-}
-
 /// @return @p target in words: what it plays, and which screen's scroll a start from the screen reads.
 [[nodiscard]] std::string target_of(deluge::project::PlayTarget target) {
 	using deluge::project::PlayFrom;
@@ -78,11 +73,11 @@ describe play_target_spec_body("where a start plays from", $ {
 		hand.scroll(2);
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 		hand.tap(ButtonId::Clip);
-		expect(as_int(automation_on_arranger_view())).to_equal(1, "the automation view over the arrangement");
+		expect(automation_on_arranger_view()).to_equal(true, "the automation view over the arrangement");
 		hand.press(ButtonId::XEnc);
 		hand.tap(ButtonId::Play);
 		hand.release(ButtonId::XEnc);
-		expect(as_int(currentPlaybackMode == &arrangement)).to_equal(1, "the arrangement plays");
+		expect(currentPlaybackMode).to_equal(&arrangement, "the arrangement plays");
 		expect(arrangement.playbackStartedAtPos).to_equal(2 * ar::bar());
 		hand.tap(ButtonId::Play);
 	});
@@ -104,7 +99,7 @@ describe play_target_spec_body("where a start plays from", $ {
 		side.enter();
 		Hand hand{side};
 		hand.tap(ButtonId::Clip);
-		expect(as_int(automation_on_arranger_view())).to_equal(1, "the automation view over the arrangement");
+		expect(automation_on_arranger_view()).to_equal(true, "the automation view over the arrangement");
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"session, arrangement screen"});
 		ar::ShimSide::back_to_arranger(arrangerView);
 		const deluge::model::InstanceView white = ar::instances(0)[1];
@@ -126,7 +121,7 @@ describe play_target_spec_body("where a start plays from", $ {
 		deluge::gui::shell_host::dispatchRootViewOpens();
 		(void)side.frame(diff::kFirstFrameMs + 400);
 		hand.tap(ButtonId::Clip);
-		expect(as_int(automation_is(getRootUI()))).to_equal(1, "the clip's automation view");
+		expect(automation_is(getRootUI())).to_equal(true, "the clip's automation view");
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"current clip, clip screen"});
 		ar::ShimSide::back_to_arranger(arrangerView);
 		hand.tap(ButtonId::Clip);
@@ -138,11 +133,11 @@ describe play_target_spec_body("where a start plays from", $ {
 		nullifyUIs();
 		playbackHandler.set_play_target({.from = deluge::project::PlayFrom::Arrangement, .arrangement_screen = true});
 		playbackHandler.setupPlaybackUsingExternalClock();
-		expect(as_int(currentPlaybackMode == &arrangement)).to_equal(1, "the arrangement");
+		expect(currentPlaybackMode).to_equal(&arrangement, "the arrangement");
 		playbackHandler.endPlayback();
 		playbackHandler.set_play_target({});
 		playbackHandler.setupPlaybackUsingExternalClock();
-		expect(as_int(currentPlaybackMode == &arrangement)).to_equal(0, "the session");
+		expect(currentPlaybackMode).not_().to_equal(&arrangement, "the session");
 		playbackHandler.endPlayback();
 	});
 
@@ -182,13 +177,13 @@ describe play_target_spec_body("where a start plays from", $ {
 		deluge::gui::shell_host::root_views().to_session();
 		deluge::gui::shell_host::dispatchRootViewOpens();
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
-		expect(as_int(currentPlaybackMode == &::session)).to_equal(1, "the session plays");
+		expect(currentPlaybackMode).to_equal(&::session, "the session plays");
 		ar::ShimSide::back_to_arranger(arrangerView);
 		hand.down(8, 0, ab::kLongMs);
 		hand.tap(ButtonId::Play);
 		hand.up(8, 0);
 		expect(playbackHandler.arrangementPosToStartAtOnSwitch).to_equal(8 * ar::bar());
-		expect(as_int(::session.switchToArrangementAtLaunchEvent)).to_equal(1, "the switch is armed");
+		expect(::session.switchToArrangementAtLaunchEvent).to_equal(true, "the switch is armed");
 		playbackHandler.endPlayback();
 	});
 
@@ -202,11 +197,11 @@ describe play_target_spec_body("where a start plays from", $ {
 		currentUIMode = UI_MODE_AUDITIONING;
 		hand.tap(ButtonId::Play);
 		currentUIMode = UI_MODE_NONE;
-		expect(as_int(playbackHandler.count_in_active())).to_equal(0, "a UI mode set");
+		expect(playbackHandler.count_in_active()).to_equal(false, "a UI mode set");
 		playbackHandler.endPlayback();
 		playbackHandler.recording = RecordingMode::NORMAL;
 		hand.tap(ButtonId::Play);
-		expect(as_int(playbackHandler.count_in_active())).to_equal(1, "none set");
+		expect(playbackHandler.count_in_active()).to_equal(true, "none set");
 		playbackHandler.endPlayback();
 	});
 
@@ -228,7 +223,7 @@ describe play_target_spec_body("where a start plays from", $ {
 		deluge::gui::shell_host::dispatchRootViewOpens();
 		(void)side.frame(diff::kFirstFrameMs + 400);
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
-		expect(as_int(currentPlaybackMode == &arrangement)).to_equal(1, "the arrangement plays");
+		expect(currentPlaybackMode).to_equal(&arrangement, "the arrangement plays");
 		expect(arrangement.playbackStartedAtPos).to_equal(white.pos);
 		playbackHandler.endPlayback();
 	});

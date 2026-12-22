@@ -456,7 +456,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
-		expect(reset_transport(100'000)).to_be_true();
+		expect(reset_transport(100'000)).to_equal(true);
 		const uint32_t saved_mode = currentUIMode;
 		currentUIMode = UI_MODE_NOTES_PRESSED;
 		rig.press(ButtonId::Record, true, 1'000);
@@ -910,7 +910,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
-		expect(reset_transport(100'000)).to_be_true();
+		expect(reset_transport(100'000)).to_equal(true);
 		deluge::ui::scenes::spec::PopupCapture popups;
 		rig.press(ButtonId::Shift, true, 9'000);
 		rig.press(ButtonId::TempoEnc, true, 9'005);
@@ -2065,7 +2065,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 		// An internal recording blinks it; the arrangement's own recording owns it, so the service declares none.
 		host.audio.foreground = bind::ForegroundRecording::INTERNAL;
-		expect(led_is(frame(), ButtonId::Record, deluge::ui::widgets::core::LedState::Kind::Shared)).to_be_true();
+		expect(led_is(frame(), ButtonId::Record, deluge::ui::widgets::core::LedState::Kind::Shared)).to_equal(true);
 		host.audio.foreground = bind::ForegroundRecording::EXTERNAL;
 		expect(led_is(frame(), ButtonId::Record, deluge::ui::widgets::core::LedState::Kind::On)).to_be_true();
 		host.transport.mode = bind::TransportRecording::ARRANGEMENT;

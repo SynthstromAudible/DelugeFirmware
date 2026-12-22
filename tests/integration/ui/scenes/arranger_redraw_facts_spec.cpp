@@ -77,10 +77,10 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 1);
-		expect(scene().held_track().has_value() ? 1 : 0).to_equal(1, "held");
+		expect(scene().held_track().has_value()).to_equal(true, "held");
 		(void)spec::add_session_synth(rig.f, "TAKE");
 		scene().on_model_changed(only(Dirty::OutputChanged));
-		expect(scene().held_track().has_value() ? 1 : 0).to_equal(0, "the hold ended");
+		expect(scene().held_track().has_value()).to_equal(false, "the hold ended");
 		hand.up(kAudition, 1);
 	});
 
@@ -116,7 +116,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 		(void)spec::add_session_synth(rig.f, "TAKE");
 		scene().on_model_changed(only(Dirty::OutputChanged));
 		expect(faked.stutter_ends()).to_equal(std::ptrdiff_t{0});
-		expect(scene().held_track().has_value() ? 1 : 0).to_equal(1, "still held");
+		expect(scene().held_track().has_value()).to_equal(true, "still held");
 		hand.up(kAudition, 1);
 	});
 
@@ -127,7 +127,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 		Hand hand{side};
 		hand.down(kAudition, 1);
 		scene().on_model_changed(only(Dirty::OutputChanged));
-		expect(scene().held_track().has_value() ? 1 : 0).to_equal(1, "still held");
+		expect(scene().held_track().has_value()).to_equal(true, "still held");
 		hand.up(kAudition, 1);
 	});
 

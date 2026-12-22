@@ -115,14 +115,14 @@ describe preset_load_session("the preset browse session", $ {
 	it("says the clip is not empty when a clip with notes is refused a change to a kit, and says nothing when it is let", _ {
 		Scope scope;
 		deluge::ui::scenes::spec::PopupCapture popups;
-		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_be_true();
+		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_equal(true);
 		expect(popups.seen_text()).to_equal(std::string{});
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, scope.song.song, scope.song.clip);
 		NoteRow* const row = scope.song.clip->getOrCreateNoteRowForYNote(60, stack)->getNoteRow();
 		(void)row->notes.insertAt(0);
 		row->notes[0].setLength(24);
-		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_be_false();
+		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_equal(false);
 		expect(popups.seen_text()).to_equal(std::string{"popup: Clip not empty\n"});
 	});
 
@@ -165,11 +165,11 @@ describe preset_load_session("the preset browse session", $ {
 		}
 		presetLoadSession.begin(true);
 		InstrumentLoadDecision d = presetLoadSession.decide(Scope::browse("SYNT001", other));
-		expect(d.done).to_be_true();
+		expect(d.done).to_equal(true);
 		expect(static_cast<int>(d.error)).to_equal(static_cast<int>(Error::PRESET_IN_USE));
 		presetLoadSession.begin(false);
 		d = presetLoadSession.decide(Scope::browse("SYNT001", other));
-		expect(d.done).to_be_false();
+		expect(d.done).to_equal(false);
 		expect(d.reuse).to_equal(static_cast<Instrument*>(other));
 	});
 

@@ -248,8 +248,10 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		const Action* step = actionLogger.firstAction[BEFORE];
 		const deluge::gui::ui::UndoView* const view = step != nullptr ? deluge::gui::ui::undo_view(*step) : nullptr;
 		expect(view).not_().to_be_null();
-		expect(view != nullptr ? view->clip_x_scroll[BEFORE] : -1).to_equal(0);
-		expect(view != nullptr ? view->clip_x_scroll[AFTER] : -1).to_equal(96);
+		if (view != nullptr) {
+			expect(view->clip_x_scroll[BEFORE]).to_equal(0);
+			expect(view->clip_x_scroll[AFTER]).to_equal(96);
+		}
 		f.song->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 		fresh(*f.song);
 	});

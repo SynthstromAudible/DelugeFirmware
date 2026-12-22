@@ -65,10 +65,6 @@ using deluge::ui::gfx::Color;
 
 constexpr std::size_t kCurrent = 3;
 
-[[nodiscard]] int yes(bool v) {
-	return v ? 1 : 0;
-}
-
 /// @return The clips that carry a mark the current clip carries when @p on.
 std::vector<std::size_t> current_if(bool on) {
 	return on ? std::vector<std::size_t>{kCurrent} : std::vector<std::size_t>{};
@@ -259,7 +255,7 @@ describe saved_view_port("the song's saved view comes from the source the UI ins
 		g_reported = {.in_arrangement_view = true, .clip_view_root = true, .preview = pic};
 		save::set_saved_view_source(&reported);
 		const Recorded saved = recorded();
-		expect(yes(saved.arrangement)).to_equal(1);
+		expect(saved.arrangement).to_equal(true);
 		expect(saved.being_edited).to_equal(std::vector<std::size_t>{kCurrent});
 		expect(saved.selected).to_equal(std::vector<std::size_t>{});
 		expect(saved.preview).to_equal(hex_of(pic));
@@ -272,7 +268,7 @@ describe saved_view_port("the song's saved view comes from the source the UI ins
 		g_reported = {.in_arrangement_view = false, .clip_view_root = false, .preview = picture(2)};
 		save::set_saved_view_source(&reported);
 		const Recorded saved = recorded();
-		expect(yes(saved.arrangement)).to_equal(0);
+		expect(saved.arrangement).to_equal(false);
 		expect(saved.being_edited).to_equal(std::vector<std::size_t>{});
 		expect(saved.selected).to_equal(std::vector<std::size_t>{kCurrent});
 	});
@@ -296,7 +292,7 @@ describe saved_view_port("the song's saved view comes from the source the UI ins
 		put_image_store(picture(3));
 		currentSong->runtimeView.inClipMinderViewOnLoad = true;
 		const Recorded saved = recorded();
-		expect(yes(saved.arrangement)).to_equal(0);
+		expect(saved.arrangement).to_equal(false);
 		expect(saved.being_edited).to_equal(std::vector<std::size_t>{kCurrent});
 		expect(saved.preview).to_equal(hex_of(Picture{}));
 		currentSong->runtimeView.inClipMinderViewOnLoad = false;
@@ -312,7 +308,7 @@ describe saved_view_ui("the UI reports the view the user is in", $ {
 			use_current_clip();
 			root.open();
 			const Recorded saved = recorded();
-			expect(yes(saved.arrangement)).to_equal(yes(root.arrangement), std::string{root.name});
+			expect(saved.arrangement).to_equal(root.arrangement, std::string{root.name});
 			expect(saved.being_edited).to_equal(current_if(root.clip_view), std::string{root.name});
 			expect(saved.selected).to_equal(current_if(!root.clip_view), std::string{root.name});
 		}
@@ -328,7 +324,7 @@ describe saved_view_ui("the UI reports the view the user is in", $ {
 				lay_over(over);
 				const std::string name = std::string{root.name} + (over == Over::AnotherUI ? " under a UI" : " under the browser");
 				const Recorded saved = recorded();
-				expect(yes(saved.arrangement)).to_equal(yes(root.arrangement), name);
+				expect(saved.arrangement).to_equal(root.arrangement, name);
 				expect(saved.being_edited).to_equal(current_if(root.clip_view), name);
 				expect(saved.selected).to_equal(current_if(!root.clip_view), name);
 			}
@@ -364,7 +360,7 @@ describe saved_view_ui("the UI reports the view the user is in", $ {
 		nullifyUIs();
 		currentSong->runtimeView.inClipMinderViewOnLoad = true;
 		const Recorded saved = recorded();
-		expect(yes(saved.arrangement)).to_equal(0);
+		expect(saved.arrangement).to_equal(false);
 		expect(saved.being_edited).to_equal(std::vector<std::size_t>{kCurrent});
 	});
 });

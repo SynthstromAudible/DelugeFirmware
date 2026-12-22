@@ -135,7 +135,7 @@ describe tempo_turn_overlay("a UI over the root does not take the tempo encoder"
 	it("the pattern browser, which answers every encoder, leaves the turn to the global controls", _ {
 		PatternBrowserRig r;
 		(void)r.host.device.write(deluge::project::device_path::feature(deluge::project::Feature::FINE_TEMPO_KNOB), 0);
-		expect(r.shell.stack().has_input_scene_above_root() ? 1 : 0).to_equal(1);
+		expect(r.shell.stack().has_input_scene_above_root()).to_equal(true);
 		(void)r.shell.route_tempo_turn(1, r.now);
 		expect(r.calls()).to_equal(std::vector<Call>{{.kind = K::TURN_TEMPO, .flag = false, .fine = false, .offset = 1}});
 	});

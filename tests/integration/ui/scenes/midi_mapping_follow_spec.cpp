@@ -165,7 +165,7 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		deluge::ui::test::session::Rig rig{deluge::ui::test::session::SongKind::EightClips};
 		deluge::gui::ui::installUiReceivers();
 		currentSong->persistentView.songViewYScroll = 0;
-		expect(sessionView.opened()).to_be_true();
+		expect(sessionView.opened()).to_equal(true);
 		auto& view = deluge::control::ui_receivers()->follow_view();
 		const Clip* const none = view.selected_clip();
 		(void)sessionView.padAction(3, 5, 64);

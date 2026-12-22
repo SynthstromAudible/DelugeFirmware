@@ -418,7 +418,9 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(zoom_after).not_().to_equal(zoom_before);
 		const deluge::gui::ui::UndoView* const view = deluge::gui::ui::undo_view(*actionLogger.firstAction[BEFORE]);
 		expect(view).not_().to_be_null();
-		expect(view != nullptr ? view->clip_x_zoom[AFTER] : 0).to_equal(static_cast<int32_t>(zoom_after));
+		if (view != nullptr) {
+			expect(view->clip_x_zoom[AFTER]).to_equal(static_cast<int32_t>(zoom_after));
+		}
 
 		expect(clip->loopLength()).to_equal(length * 2);
 		expect(ne::model_digest())

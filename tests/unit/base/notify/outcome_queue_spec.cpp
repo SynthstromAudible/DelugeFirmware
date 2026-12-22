@@ -85,7 +85,8 @@ describe outcome_queue("notify::OutcomeQueue", $ {
 		}
 		expect(dropped_outcomes() - dropped_before).to_equal(uint32_t{0});
 		expect(outcomes().size()).to_equal(size_t{1});
-		expect(outcomes().pop(out) ? int(out.kind) : -1).to_equal(int(OutcomeKind::Failed));
+		expect(outcomes().pop(out)).to_equal(true);
+		expect(out.kind).to_equal(OutcomeKind::Failed);
 	});
 
 	it("says whether a host is installed", _ {

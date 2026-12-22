@@ -98,10 +98,10 @@ describe preset_acquirer("the preset acquirer", $ {
 		PresetRequest request = scope.next_preset();
 		deluge::storage::AcquireWalkSpec walk;
 		request.from_song_view = true;
-		expect(presetAcquirer.begin(request, &walk)).to_be_true();
+		expect(presetAcquirer.begin(request, &walk)).to_equal(true);
 		expect(static_cast<int>(walk.availability)).to_equal(static_cast<int>(Availability::INSTRUMENT_UNUSED));
 		request.from_song_view = false;
-		expect(presetAcquirer.begin(request, &walk)).to_be_true();
+		expect(presetAcquirer.begin(request, &walk)).to_equal(true);
 		expect(static_cast<int>(walk.availability))
 		    .to_equal(static_cast<int>(Availability::INSTRUMENT_AVAILABLE_IN_SESSION));
 	});
@@ -114,10 +114,10 @@ describe preset_acquirer("the preset acquirer", $ {
 		                      .clip = scope.song.clip};
 		deluge::storage::AcquireWalkSpec walk;
 		request.from_song_view = true;
-		expect(presetAcquirer.begin(request, &walk)).to_be_true();
+		expect(presetAcquirer.begin(request, &walk)).to_equal(true);
 		expect(static_cast<int>(walk.availability)).to_equal(static_cast<int>(Availability::INSTRUMENT_UNUSED));
 		request.from_song_view = false;
-		expect(presetAcquirer.begin(request, &walk)).to_be_true();
+		expect(presetAcquirer.begin(request, &walk)).to_equal(true);
 		expect(static_cast<int>(walk.availability))
 		    .to_equal(static_cast<int>(Availability::INSTRUMENT_AVAILABLE_IN_SESSION));
 	});
