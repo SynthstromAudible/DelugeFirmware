@@ -285,6 +285,13 @@ function(_deluge_unity_cxx target)
   # The batched sources leave the target's own list: a source property would reach every target of the directory
   # that lists the file (a library and its variants, tests/support/cmake/libs.cmake), leaving the later ones nothing.
   set_property(TARGET ${target} PROPERTY SOURCES "${kept}")
+  # A batch names a source in the checkout by its path below the checkout's root, found through -iquote <root>: the
+  # batch's text is then the same in every checkout of one commit (an absolute #include would make each checkout's
+  # batch, and its cached object, its own), and the source's __FILE__ is still <root>/<path>, as when it is compiled
+  # alone. A source outside the checkout (a generated one) keeps its absolute path.
+  cmake_path(SET root NORMALIZE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..")
+  string(REGEX REPLACE "/$" "" root "${root}")
+  set(quote_root FALSE)
   list(LENGTH batched count)
   set(batch 0)
   set(index 0)
@@ -293,6 +300,11 @@ function(_deluge_unity_cxx target)
     set(in_batch 0)
     while(index LESS count AND in_batch LESS size)
       list(GET batched ${index} source)
+      cmake_path(IS_PREFIX root "${source}" NORMALIZE in_checkout)
+      if(in_checkout)
+        cmake_path(RELATIVE_PATH source BASE_DIRECTORY "${root}")
+        set(quote_root TRUE)
+      endif()
       string(APPEND text "/* NOLINTNEXTLINE(bugprone-suspicious-include,misc-include-cleaner) */\n"
         "#include \"${source}\"\n\n")
       math(EXPR index "${index} + 1")
@@ -303,6 +315,9 @@ function(_deluge_unity_cxx target)
     target_sources(${target} PRIVATE "${file}")
     math(EXPR batch "${batch} + 1")
   endwhile()
+  if(quote_root)
+    target_compile_options(${target} PRIVATE "SHELL:-iquote ${root}")
+  endif()
 endfunction()
 
 # The targets <item>, one entry of a LINK_LIBRARIES or INTERFACE_LINK_LIBRARIES list, names: itself, or the target a
