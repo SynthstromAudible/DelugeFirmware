@@ -16,6 +16,7 @@
  */
 
 #include "io/midi/device_specific/midi_device_launch_control_xl.h"
+#include "OSLikeStuff/scheduler_api.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -44,21 +45,18 @@ void MIDIDeviceLaunchControlXL::sendLEDs(MIDICable& cable, launch_control_xl::Co
 	}
 }
 
-void MIDIDeviceLaunchControlXL::searchUpstream() {
+void MIDIDeviceLaunchControlXL::askUpstream() {
 	using MIDIDeviceManager::upstreamUSBMIDICable3;
-	if (found_upstream || upstreamUSBMIDICable3.connectionFlags == 0
-	    || !runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback)) {
-		return;
+	if (upstreamUSBMIDICable3.connectionFlags != 0) {
+		upstreamUSBMIDICable3.sendSysex(launch_control_xl::kIdentityRequest.data(),
+		                                launch_control_xl::kIdentityRequest.size());
 	}
-	constexpr uint8_t kCallsPerRequest = 20; // 2 seconds
-	static uint8_t calls_until_request = 0;
-	if (calls_until_request > 0) {
-		calls_until_request--;
-		return;
-	}
-	calls_until_request = kCallsPerRequest - 1;
-	upstreamUSBMIDICable3.sendSysex(launch_control_xl::kIdentityRequest.data(),
-	                                launch_control_xl::kIdentityRequest.size());
+}
+
+void MIDIDeviceLaunchControlXL::upstreamConnected() {
+	found_upstream = false;
+	// The setting's checked when this runs, as at startup it may not have been read from the card yet
+	addOnceTask([]() { midiFollow.resendTrackFeedback(); }, 30, 3, "LCXL ask upstream", RESOURCE_NONE);
 }
 
 void MIDIDeviceLaunchControlXL::foundUpstream() {

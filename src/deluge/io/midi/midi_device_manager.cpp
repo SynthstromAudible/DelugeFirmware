@@ -78,7 +78,6 @@ void slowRoutine() {
 	upstreamUSBMIDICable1.sendMCMsNowIfNeeded();
 	upstreamUSBMIDICable2.sendMCMsNowIfNeeded();
 	// port3 is not used for channel data
-	MIDIDeviceLaunchControlXL::searchUpstream();
 
 	for (int32_t d = 0; d < hostedMIDIDevices.getNumElements(); d++) {
 		MIDICableUSBHosted* device = (MIDICableUSBHosted*)hostedMIDIDevices.getElement(d);
@@ -320,7 +319,7 @@ extern "C" void configuredAsPeripheral(int32_t ip) {
 	upstreamUSBMIDICable1.connectedNow(0);
 	upstreamUSBMIDICable2.connectedNow(0);
 	upstreamUSBMIDICable3.connectedNow(0);
-	MIDIDeviceLaunchControlXL::forgetUpstream();
+	MIDIDeviceLaunchControlXL::upstreamConnected();
 	recountSmallestMPEZones();
 }
 
@@ -333,7 +332,7 @@ extern "C" void detachedAsPeripheral(int32_t ip) {
 	upstreamUSBMIDICable1.connectionFlags = 0;
 	upstreamUSBMIDICable2.connectionFlags = 0;
 	upstreamUSBMIDICable3.connectionFlags = 0;
-	MIDIDeviceLaunchControlXL::forgetUpstream();
+	MIDIDeviceLaunchControlXL::upstreamDisconnected();
 	anyUSBSendingStillHappening[ip] = 0; // Reset this again. Been meaning to do this, and can no longer quite remember
 	                                     // reason or whether technically essential, but adds to safety at least.
 

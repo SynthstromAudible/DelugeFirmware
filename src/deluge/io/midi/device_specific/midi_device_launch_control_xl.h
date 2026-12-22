@@ -36,13 +36,14 @@ public:
 	/// Set both rows of buttons' LEDs, in every template so whichever is selected shows them
 	static void sendLEDs(MIDICable& cable, launch_control_xl::Columns const& columns);
 
-	/// While the community feature is on, ask for a unit through the computer every so often until one answers, as the
-	/// computer may only start passing MIDI on to it later. Called every 100 ms
-	static void searchUpstream();
+	/// Ask for a unit through the computer. Called instead of sending the LEDs when there's no unit to send them to, so
+	/// it's never asked for on a timer, nor while the community feature is off
+	static void askUpstream();
 	/// A unit answered. Its reply can come in on any port, but it's port 3 which reached it
 	static void foundUpstream();
-	/// The computer was connected or disconnected, so search again
-	static void forgetUpstream() { found_upstream = false; }
+	/// The computer was connected, so whatever was found before may be gone. Asks once it's had time to set up its MIDI
+	static void upstreamConnected();
+	static void upstreamDisconnected() { found_upstream = false; }
 
 private:
 	static bool found_upstream;
