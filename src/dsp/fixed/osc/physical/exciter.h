@@ -125,7 +125,8 @@ struct Lowpass {
 ///
 /// The loop runs whole eights, on past the block's end, and each stream moves on four numbers a loop. So what's
 /// worked out past a block's end is dropped: a block that isn't whole eights leaves the next with different noise
-/// than it would have had. It's noise either way. The lowpass does carry on from the block's own last sample.
+/// than it would have had. It's noise either way. The lowpass, the hold clock and the held value do carry on from the
+/// block's own last sample, so a hold is as long however the blocks fall.
 [[gnu::always_inline]] inline void filtered(int32_t n, const Lowpass& colour, ExciterState& state, float* out,
                                             uint32_t threshold, float at, float step, uint32_t hold) {
 	Argon<float> y{state.lowpass};
@@ -177,9 +178,13 @@ struct Lowpass {
 	}
 	first_stream.StoreTo(&state.noise[0]);
 	second_stream.StoreTo(&state.noise[4]);
-	state.hold_phase = clock.GetLane<0>();
-	state.held = held.GetLane<0>();
 	if (n > 0) {
+		// The last loop's eight held values are still in its two vectors: the block's last is among them
+		alignas(16) std::array<float, 8> last{};
+		first_noise.StoreTo(last.data());
+		second_noise.StoreTo(last.data() + 4);
+		state.held = last[static_cast<uint32_t>(n - 1) % 8u];
+		state.hold_phase += static_cast<uint32_t>(n) * hold;
 		state.lowpass = out[n - 1];
 	}
 }

@@ -211,11 +211,10 @@ constexpr float kPulseNoisyMakeup = 1.f;
 	return makeup.GetLane<0>();
 }
 
-/// colour_makeup() for noise held for @p hold samples. Held, its power is packed below its hold rate, @p hold times as
-/// dense there as white noise's: through a lowpass under that rate it comes out @p hold times as strong, and through
-/// one over it about all of it does. Between the two it's taken as H·w / (1 + (H − 1)·w), w being white noise's power
-/// out and H the hold: w at a hold of 1, H·w while that's small, 1 when it's large, and half as much where the hold
-/// rate meets the lowpass's corner, which is where a held spectrum's roll-off takes most from it
+/// colour_makeup() for noise held for @p hold samples, which has more of its power low down, so more of it gets
+/// through the lowpass. With w the share of white noise's power that gets through and H the hold, held noise's share
+/// is taken as H·w / (1 + (H − 1)·w): about H·w when the lowpass is well below the hold rate, and close to 1 when
+/// it's well above
 [[gnu::always_inline]] inline float held_makeup(float pole, float hold) {
 	const Argon<float> p{pole};
 	const Argon<float> power = (Argon<float>{1.f} - p) * neon::reciprocal<1>(Argon<float>{1.f} + p);

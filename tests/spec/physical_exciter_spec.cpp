@@ -618,9 +618,9 @@ describe physical_exciter(
 	        "holds noise for a period of the note at the top of its timbre", _ {
 		        // Held for a period, it's steps at the note's rate, whose spectrum has a null at every harmonic: its
 		        // power at the first eight harmonics is far under that halfway between them. Plain noise is about even
-		        const auto harmonic_share = [](float timbre) {
+		        const auto harmonic_share = [](float timbre, int block = 128) {
 			        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre, 1.f};
-			        const std::vector<double> out = voice.render(2 * static_cast<int>(kSampleRate));
+			        const std::vector<double> out = voice.render(2 * static_cast<int>(kSampleRate), block);
 			        double on = 0.;
 			        double between = 0.;
 			        for (int k = 1; k <= 8; k++) {
@@ -631,6 +631,10 @@ describe physical_exciter(
 		        };
 		        expect(harmonic_share(1.f)).to_be_less_than(0.1);
 		        expect(harmonic_share(0.f)).to_be_greater_than(0.3);
+		        // The hold is as long in blocks that aren't whole eights, which the noise loop runs on past the end of
+		        for (const int block : {20, 12, 7}) {
+			        expect(harmonic_share(1.f, block)).to_be_less_than(0.1);
+		        }
 	        });
 
 	    it(
