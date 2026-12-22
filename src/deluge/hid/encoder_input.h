@@ -31,7 +31,8 @@ namespace deluge::hid::encoders {
 /// arrive. 0 outside such a call.
 uint64_t selectTurnTimeUs();
 
-/// @brief A tempo encoder turn: the current UI's (`UI::tempoEncoderAction`), which hands it to the shell.
+/// @brief A tempo encoder turn: the current UI's (`UI::tempoEncoderAction`), which hands it to the shell; with the UI
+///        stack empty (a song load), the global controls' through the shell.
 /// @param ui The current UI.
 /// @param detents The detents turned.
 /// @param encoder_pressed Whether the tempo encoder is held down.

@@ -16,6 +16,9 @@
  */
 
 #include "hid/encoder_input.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/threshold_readout.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
@@ -27,7 +30,6 @@
 #include "model/song/song.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/load/song_loader.h"
-#include "util/functions.h"
 
 import std.compat;
 
@@ -67,8 +69,13 @@ void interpretEncodersTask() {
 }
 
 void tempoTurned(UI& ui, int8_t detents, bool encoder_pressed, bool shift_pressed) {
-	// The shell's UIs take every turn; the empty stack, between songs, has no tempo to turn.
-	(void)ui.tempoEncoderAction(detents, encoder_pressed, shift_pressed);
+	// The shell's UIs hand every turn they do not take to the global controls themselves. With every UI taken down by a
+	// song load (the empty stack) nothing would: the turn goes to the global controls from here, so the tempo turns
+	// whatever is up, as `main`'s `interpretEncoders` turned it.
+	if (ui.tempoEncoderAction(detents, encoder_pressed, shift_pressed) == ActionResult::NOT_DEALT_WITH && uiStackEmpty()
+	    && deluge::gui::ui::routeTempoTurn(detents)) {
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
 }
 
 bool interpretEncoders() {
