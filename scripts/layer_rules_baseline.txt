@@ -57,11 +57,9 @@ src/deluge/hid/led/pad_leds.cpp	notices-outside-ui	2
 src/deluge/io/midi/midi_engine.cpp	interaction-model-stacks	2
 src/deluge/io/midi/midi_engine.cpp	notices-outside-ui	1
 src/deluge/io/midi/midi_follow.cpp	interaction-model-stacks	21
-src/deluge/io/midi/midi_follow.cpp	no-param-kind-outside-runtime	3
-src/deluge/io/midi/midi_follow.cpp	notices-outside-ui	1
+src/deluge/io/midi/midi_follow.cpp	no-param-kind-outside-runtime	2
 src/deluge/io/midi/midi_follow.h	interaction-model-stacks	17
 src/deluge/io/midi/midi_follow.h	no-param-kind-outside-runtime	2
-src/deluge/io/midi/midi_settings_app.cpp	notices-outside-ui	2
 src/deluge/io/midi/midi_settings_files.cpp	notices-outside-ui	1
 src/deluge/io/midi/usb_endpoints.cpp	notices-outside-ui	2
 src/deluge/model/action/action.cpp	interaction-model-stacks	3
@@ -88,7 +86,7 @@ src/deluge/model/clip/instrument_clip.h	interaction-model-stacks	65
 src/deluge/model/clip/instrument_clip.h	note-row-stacks	2
 src/deluge/model/clip/instrument_clip_minder.cpp	interaction-model-stacks	5
 src/deluge/model/clip/instrument_clip_minder.cpp	model-calls-ui	21
-src/deluge/model/clip/instrument_clip_minder.cpp	notices-outside-ui	9
+src/deluge/model/clip/instrument_clip_minder.cpp	notices-outside-ui	3
 src/deluge/model/clip/instrument_clip_minder.h	interaction-model-stacks	2
 src/deluge/model/clip/note_regrouper.cpp	interaction-model-stacks	4
 src/deluge/model/clip/note_regrouper.cpp	note-row-stacks	4
@@ -211,13 +209,13 @@ src/deluge/model/session/output_swaps.h	interaction-model-stacks	2
 src/deluge/model/session/session_model.cpp	clip-list-writes	1
 src/deluge/model/session/session_model.cpp	interaction-model-stacks	15
 src/deluge/model/session/session_model.cpp	launch-by-pointer	3
-src/deluge/model/settings/runtime_feature_settings.cpp	notices-outside-ui	3
+src/deluge/model/settings/runtime_feature_settings.cpp	notices-outside-ui	2
 src/deluge/model/snapshot/param_snapshot.h	interaction-model-stacks	3
 src/deluge/model/song/clip_iterators.cpp	clip-list-writes	1
 src/deluge/model/song/song.cpp	clip-list-writes	8
 src/deluge/model/song/song.cpp	interaction-cable-set-writes	2
 src/deluge/model/song/song.cpp	interaction-model-stacks	99
-src/deluge/model/song/song.cpp	notices-outside-ui	23
+src/deluge/model/song/song.cpp	notices-outside-ui	20
 src/deluge/model/song/song.h	clip-list-writes	1
 src/deluge/model/song/song.h	interaction-model-stacks	9
 src/deluge/model/timeline_counter.h	interaction-model-stacks	3
@@ -263,7 +261,6 @@ src/deluge/storage/browse/folder_import.cpp	interaction-model-stacks	2
 src/deluge/storage/browse/folder_import.cpp	no-param-kind-outside-runtime	1
 src/deluge/storage/browse/sample_claim.cpp	interaction-model-stacks	2
 src/deluge/storage/browse/sample_preview.cpp	no-param-kind-outside-runtime	5
-src/deluge/storage/flash_storage.cpp	notices-outside-ui	1
 src/deluge/storage/load/preset_acquirer.cpp	interaction-model-stacks	3
 src/deluge/storage/load/preset_load_session.cpp	interaction-model-stacks	13
 src/deluge/storage/startup_song.cpp	notices-outside-ui	8
