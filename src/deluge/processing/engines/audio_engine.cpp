@@ -23,7 +23,6 @@
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h"         // deluge_resource_stats (loader instrumentation)
 #include "dsp/fixed/dynamics/hit_strength.h" // combine_hit_strengths
-#include "dsp/fixed/sample_read/stage.h"
 #include "dsp/float/dynamics/level_detector.h"
 #include "effects/master_chain.h"
 #include "effects/reverb.h"
@@ -130,6 +129,7 @@ using namespace deluge::site::literals;
 import deluge.dsp.core;
 import deluge.dsp.fixed.mix;
 import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.sample_read;
 
 using deluge::audio::audio_log;
 

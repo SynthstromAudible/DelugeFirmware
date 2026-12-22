@@ -18,7 +18,6 @@
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
-#include "dsp/fixed/shaping/tanh_kernel.h"
 
 #include "loop_state_kernels.h"
 
@@ -44,6 +43,7 @@ import argon;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.shaping;
 
 using namespace deluge::dsp;
 

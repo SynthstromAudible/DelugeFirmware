@@ -19,11 +19,10 @@
 
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/one_pole.h"
-#include "dsp/fixed/shaping/antialiased_tanh.h"
-#include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.shaping;
 
 /// @file
 /// @brief HighPassLadder: the transistor-ladder high-pass as a processor kernel.

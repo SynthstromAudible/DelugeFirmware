@@ -16,10 +16,10 @@
  */
 #pragma once
 
-#include "dsp/fixed/head_search/waveform_search.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 
 import std.compat;
+import deluge.dsp.fixed.head_search;
 
 /// @file
 /// @brief Lining a new hop's head up with the old one: the offset at which their waveforms match best.

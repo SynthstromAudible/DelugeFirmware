@@ -19,7 +19,6 @@
 // legacy's records: the advance (Q1), the whole frame (Q2), a stretch's start (Q3), a synced hop (S6), the loop check
 // (Q4) and the exit (E1).
 
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"
 #include "synth/sources/sample/stretch_position.h"
 
@@ -30,6 +29,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 namespace r = time_stretcher_records;

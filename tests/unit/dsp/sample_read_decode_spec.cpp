@@ -18,9 +18,6 @@
 // each the top halfword of the 32-bit read ending at its sample's top byte, for every byte depth, layout, start byte
 // and direction; and the window's history copied in and out.
 
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/sample_read/stage.h"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -38,6 +35,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 using deluge::dsp::fixed::Interpolator;

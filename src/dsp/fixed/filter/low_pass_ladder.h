@@ -20,13 +20,13 @@
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
-#include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.curves;
+import deluge.dsp.fixed.shaping;
 
 /// @file
 /// @brief LowPassLadder: the transistor-ladder low-pass as a processor kernel, its noise a policy.

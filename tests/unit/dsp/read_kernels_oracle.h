@@ -19,8 +19,6 @@
 // against, word for word. Oracle derives from ReadHead so the control plane (check, walk, reshape) is the real one;
 // only the reads and the helpers they use are these copies, which shadow ReadHead's names.
 
-#include "dsp/fixed/sample_read/read_head.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -28,7 +26,9 @@
 #include <optional>
 #include <span>
 #include <variant>
+import deluge.dsp.core;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.sample_read;
 
 namespace read_kernels_oracle {
 

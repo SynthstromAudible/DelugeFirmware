@@ -18,10 +18,6 @@
 // kernel it replaced: each sample's bytes masked from the 32-bit read ending at its top byte, for every byte depth,
 // start byte, direction and layout, across runs that end mid-quad.
 
-#include "dsp/fixed/sample_read/frame_source.h"
-
-#include "dsp/fixed/sample_read/read_head.h"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -36,6 +32,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 using deluge::dsp::Q;

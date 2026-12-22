@@ -1,4 +1,3 @@
-#include "dsp/fixed/shaping/wavefolder.h"
 #include "reference_wavefold.h"
 
 #include <cstddef>
@@ -12,6 +11,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.shaping;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

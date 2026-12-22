@@ -18,10 +18,10 @@
 #include "dsp/fixed/dynamics/compressor_kernel.h"
 
 #include "base/sample_rate.h" // base::kSampleRate
-#include "dsp/fixed/shaping/antialiased_tanh.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.shaping;
 
 namespace deluge::dsp::fixed {
 

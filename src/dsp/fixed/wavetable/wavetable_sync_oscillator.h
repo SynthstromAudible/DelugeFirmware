@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/fixed/osc/sync_windower.h" // Resetter, SyncWindower
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_cycle_chunker.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.osc;
 
 namespace deluge::dsp::fixed {
 

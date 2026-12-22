@@ -5,7 +5,6 @@
 #include "bench/cases.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/sample_read/read_head.h"
 #include "processing/engines/audio_engine.h"
 #include "synth/sources/sample/sample_stretch_port.h"
 #include "synth/sources/sample/sample_stretcher.h"
@@ -15,6 +14,7 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.sample_read;
 
 using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 

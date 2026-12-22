@@ -25,6 +25,7 @@
 
 import std.compat;
 import deluge.base.contract;
+import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 
 namespace deluge::bench {

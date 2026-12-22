@@ -16,7 +16,6 @@
  */
 
 #include "synth/voice/voice.h"
-#include "dsp/fixed/shaping/wavefolder.h"
 #include "effects/saturation.h"
 #include "modulation/params/param.h"
 #include "plugin/types/sync.h"
@@ -56,6 +55,7 @@ import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.curves;
+import deluge.dsp.fixed.shaping;
 
 using namespace deluge;
 using deluge::dsp::fixed::get_decay4;

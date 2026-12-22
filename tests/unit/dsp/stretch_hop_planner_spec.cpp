@@ -19,7 +19,6 @@
 // jitter (B1), the repitched widths (B2), the perc search (B3), the back edge (B4), the hop and crossfade lengths (B5),
 // the past-end test (B6), the pre-margin loop crossfade (B7), the start clamp (B8), and each recorded hop's plan whole.
 
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 
 #include "dsp/fixed/timestretch/hop_tuning.h"
@@ -31,7 +30,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 using deluge::dsp::Q;

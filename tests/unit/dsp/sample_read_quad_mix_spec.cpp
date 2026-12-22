@@ -18,10 +18,6 @@
 // amplitude stepped before each frame, the cache's top three bytes of each pre-condense word, the condense, and
 // mixed_in, for every layout and a last call of 1 to 3 frames.
 
-#include "dsp/fixed/sample_read/quad_mix.h"
-
-#include "dsp/fixed/sample_read/mixed_in.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -31,9 +27,11 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import argon;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 using deluge::dsp::add_wrap;

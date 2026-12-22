@@ -17,8 +17,6 @@
 
 #include "synth/sources/sample/sample_stretcher.h"
 
-#include "dsp/fixed/head_search/waveform_search.h"
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/cache_tail.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
@@ -35,6 +33,8 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.head_search;
 
 namespace deluge::synth {
 

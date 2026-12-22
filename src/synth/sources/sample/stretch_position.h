@@ -16,10 +16,10 @@
  */
 #pragma once
 
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"
 
 import std.compat;
+import deluge.dsp.fixed.sample_read;
 
 namespace deluge::synth {
 

@@ -25,6 +25,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 import deluge.dsp.fixed.curves;
 
 using deluge::dsp::Q;

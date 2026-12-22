@@ -43,12 +43,6 @@
 #include "dsp/fixed/filter/filter_set.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
-#include "dsp/fixed/osc/band_limited_table_oscillator.h"
-#include "dsp/fixed/osc/crude_oscillators.h"
-#include "dsp/fixed/osc/pulse_oscillator.h"
-#include "dsp/fixed/osc/supersaw.h"
-#include "dsp/fixed/shaping/antialiased_tanh.h"
-#include "dsp/fixed/shaping/tanh_kernel.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "dsp/float/envelope/envelope.h"
@@ -82,6 +76,8 @@ import deluge.dsp.drivers;
 import deluge.dsp.fixed.mix;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.osc;
 
 namespace deluge::bench {
 

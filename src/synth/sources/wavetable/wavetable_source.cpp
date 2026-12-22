@@ -15,7 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/wavetable/wavetable_source.h"
-#include "dsp/fixed/osc/sync_windower.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "dsp/fixed/wavetable/wavetable_sync_oscillator.h"
 #include "synth/sources/source.h"
@@ -24,6 +23,7 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.osc;
 
 namespace deluge::synth {
 

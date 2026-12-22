@@ -25,10 +25,7 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/head_search/limits.h"
-#include "dsp/fixed/head_search/window_metrics.h"
 #include "dsp/fixed/pitch_shift/limits.h"
-#include "dsp/fixed/shaping/tanh.h"
 #include "synth/sources/input/input_channel.h"
 #include <algorithm>
 #include <array>
@@ -44,6 +41,8 @@ import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.curves;
+import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.head_search;
 
 // The legacy arithmetic, verbatim.
 // NOLINTBEGIN

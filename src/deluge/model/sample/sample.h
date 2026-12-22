@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "libdeluge/types.h"
 #include "model/sample/pitch_results.h"
@@ -34,6 +33,7 @@ import std.compat;
 #include "synth/sources/sample/perc_fill.h"
 #include "util/containers.h"
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 /// A sample's waveform peak index (`deluge_storage_sample_peaks.h`).
 struct DelugePeakIndex;

@@ -25,9 +25,6 @@
 #include "synth/sources/va/va_shapes.h"
 #include "synth/sources/va/virtual_analog_source.h"
 
-#include "dsp/fixed/osc/band_limited_table_oscillator.h"
-#include "dsp/fixed/osc/crude_oscillators.h"
-#include "dsp/fixed/osc/synced_phasor.h"
 #include "oscillator_kernels.h"
 #include <array>
 #include <cstddef>
@@ -41,6 +38,7 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.tables;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.bandlimited;
+import deluge.dsp.fixed.osc;
 
 namespace {
 using deluge::dsp::Phasor;

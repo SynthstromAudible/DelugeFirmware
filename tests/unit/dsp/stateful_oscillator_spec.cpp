@@ -20,10 +20,6 @@
 // foundation the persistent voice model relies on; the band reselected by configure is the key hazard.
 // Run on x86 (SIMDe) + ARM/QEMU via CTest.
 
-#include "dsp/fixed/osc/band_limited_table_oscillator.h"
-#include "dsp/fixed/osc/crude_oscillators.h"
-#include "dsp/fixed/osc/pulse_oscillator.h"
-#include "dsp/fixed/osc/table_oscillator.h"
 #include "oscillator_kernels.h"
 #include "phase_words.h"
 #include <array>
@@ -35,6 +31,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.bandlimited;
+import deluge.dsp.fixed.osc;
 
 namespace {
 using deluge::dsp::Phasor;

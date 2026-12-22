@@ -21,7 +21,6 @@
 // waveRenderingFunctionGeneral on the real band-limited tables is the golden harness's job.
 
 #include "base/constexpr_for.h"
-#include "dsp/fixed/osc/table_oscillator.h"
 #include "oscillator_kernels.h"
 #include "phase_words.h"
 #include <array>
@@ -31,8 +30,10 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import argon;
 import deluge.dsp.core;
 import deluge.dsp.fixed.bandlimited;
+import deluge.dsp.fixed.osc;
 
 namespace reference {
 using deluge::dsp::Phasor;

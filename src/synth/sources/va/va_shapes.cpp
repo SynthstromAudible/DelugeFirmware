@@ -15,12 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/va/va_shapes.h"
-#include "dsp/fixed/osc/band_limited_table_oscillator.h"
-#include "dsp/fixed/osc/crude_oscillators.h"
-#include "dsp/fixed/osc/pulse_oscillator.h"
-#include "dsp/fixed/osc/sync_windower.h"
-#include "dsp/fixed/osc/synced_oscillator.h"
-#include "dsp/fixed/osc/synced_phasor.h"
 #include "synth/sources/source.h"
 #include "synth/types/osc_type.h"
 import std.compat;
@@ -29,6 +23,7 @@ import deluge.dsp.drivers;
 import deluge.dsp.fixed.tables;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.bandlimited;
+import deluge.dsp.fixed.osc;
 
 namespace deluge::synth::va_shape {
 namespace {

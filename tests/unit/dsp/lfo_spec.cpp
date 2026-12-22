@@ -19,7 +19,6 @@
 // ParamManager/engine context. The exact-value cases pin each waveform's q31 outputs bit for bit. Runs on
 // x86 (SIMDe) and ARM/QEMU via CTest.
 
-#include "dsp/fixed/osc/sine_table.h" // kSineTable (the LFO's sine shape)
 #include "plugin/types/sync.h"
 #include "synth/modulation/lfo.h"
 #include "synth/modulation/lfo_state.h"
@@ -31,6 +30,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.bandlimited;
+import deluge.dsp.fixed.osc;
 
 namespace {
 using deluge::dsp::UQ;

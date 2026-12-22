@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fixed/osc/supersaw.h"
 #include "synth/engines/engine_table.h"
 #include "synth/sources/input/input_source.h"
 #include "synth/sources/sample/sample_playback_port.h"
@@ -32,6 +31,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.osc;
 
 /// @file
 /// @brief The kinds of source an oscillator slot plays, one row each: the slot's note-on, build, lookup, binding and

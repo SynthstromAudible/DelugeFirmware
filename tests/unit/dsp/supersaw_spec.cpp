@@ -19,7 +19,6 @@
 // edge-to-edge BLEP has to carry an edge across a block boundary), its headroom, and the SupersawSource seam over it.
 // Run on x86 (SIMDe) + ARM/QEMU via CTest.
 
-#include "dsp/fixed/osc/supersaw.h"
 #include "synth/sources/source.h"
 #include "synth/sources/supersaw/supersaw_source.h"
 #include <algorithm>
@@ -37,6 +36,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.osc;
 
 namespace {
 using deluge::dsp::Q;

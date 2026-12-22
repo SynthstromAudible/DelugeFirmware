@@ -17,13 +17,13 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "synth/sources/sample/perc_fill.h"
 #include "synth/sources/sample/sample_stretch_port.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 class Sample;
 class SamplePlaybackGuide;

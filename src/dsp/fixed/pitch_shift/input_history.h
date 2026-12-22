@@ -16,12 +16,11 @@
  */
 #pragma once
 
-#include "dsp/fixed/head_search/limits.h"
-#include "dsp/fixed/head_search/slope_follower.h"
 #include "dsp/fixed/pitch_shift/limits.h" // kInputRawBufferSize, kInputPercBufferSize, kPercBufferReductionMagnitude, kNumMovingAverages
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.head_search;
 
 /// @file
 /// @brief The live input's recent history: its frames in a ring, and a percussiveness measure every 128 frames.

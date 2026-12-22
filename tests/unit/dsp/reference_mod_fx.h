@@ -34,7 +34,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/osc/sine_table.h" // kSineTable
 #include "raw_frame.h"
 #include "raw_words.h"
 #include "util/synth_noise.h"
@@ -47,6 +46,7 @@
 #include <variant>
 import deluge.dsp.core;
 import deluge.dsp.fixed.bandlimited;
+import deluge.dsp.fixed.osc;
 
 namespace deluge::dsp::test {
 

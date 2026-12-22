@@ -18,10 +18,10 @@
 #pragma once
 
 #include "dsp/fixed/filter/filter_modes.h"
-#include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.shaping;
 
 /// @file
 /// @brief Svf: the state-variable filter as a processor kernel.

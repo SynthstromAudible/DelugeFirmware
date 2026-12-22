@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/fixed/head_search/waveform_search.h"
-#include "dsp/fixed/sample_read/frame_source.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.head_search;
 
 namespace deluge::dsp::fixed::timestretch {
 

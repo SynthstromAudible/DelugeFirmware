@@ -19,9 +19,6 @@
 // loop the pitch shifter's input buffer ran, copied below over words: every step's slope and memory, over random and
 // full-scale inputs, and the measure over the cases its integer arithmetic turns on.
 
-#include "dsp/fixed/head_search/limits.h"
-#include "dsp/fixed/head_search/slope_follower.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -33,12 +30,12 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/fixed/shaping/tanh.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.head_search;
 
 using deluge::dsp::fixed::head_search::kDifferenceLPFPoles;
 

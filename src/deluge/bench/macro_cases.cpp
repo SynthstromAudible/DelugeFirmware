@@ -22,6 +22,7 @@
 #include "dsp/float/shaping/macro_curves.h"
 
 import std.compat;
+import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 
 namespace deluge::bench {

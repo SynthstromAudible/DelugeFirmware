@@ -20,14 +20,13 @@
 // cannot be read. The pitch shifter's aligner runs on it, so waveform_aligner_spec and the shifter's workload specs pin
 // it against the shifter's reference too.
 
-#include "dsp/fixed/head_search/waveform_search.h"
-
 #include <cstdint>
 #include <optional>
 #include <vector>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.head_search;
 
 namespace {
 namespace hs = deluge::dsp::fixed::head_search;

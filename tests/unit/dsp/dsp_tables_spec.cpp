@@ -1,5 +1,4 @@
 #include "base/small_tables.h"
-#include "dsp/fixed/osc/sine_table.h"
 #include "synth/sources/sample/time_stretch_adjust.h"
 
 #include <cstdint>
@@ -7,6 +6,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.fixed.tables;
+import deluge.dsp.fixed.osc;
 
 using namespace deluge::dsp::fixed;
 

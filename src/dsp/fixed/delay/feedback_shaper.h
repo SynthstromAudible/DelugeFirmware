@@ -18,10 +18,10 @@
 #pragma once
 
 #include "dsp/fixed/delay/analog_impulse_response.h"
-#include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.shaping;
 
 /// @file
 /// @brief FeedbackShaper: the delay's feedback gain and saturation, analog or digital, as a processor kernel.

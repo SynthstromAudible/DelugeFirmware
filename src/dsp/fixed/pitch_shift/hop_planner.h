@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fixed/head_search/limits.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/percussive_search.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
@@ -26,6 +25,7 @@
 import std.compat;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.head_search;
 
 /// @file
 /// @brief The live pitch shifter's next hop: where its new head starts, and how long the hop runs.

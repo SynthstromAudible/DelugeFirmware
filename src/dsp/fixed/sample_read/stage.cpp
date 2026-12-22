@@ -14,13 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/fixed/sample_read/stage.h"
-#include "dsp/fixed/sample_read/frame_source.h"
+
+module deluge.dsp.fixed.sample_read;
 
 import std.compat;
 import argon;
-import deluge.dsp.vector;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.vector;
+import :frame_source;
+import :stage;
 
 namespace deluge::dsp::fixed::sample_read {
 

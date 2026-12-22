@@ -19,8 +19,6 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/sample_read/read_head.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_playback_guide.h"
@@ -34,6 +32,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 using deluge::dsp::fixed::sample_read::FrameRun;
 using deluge::synth::HeadGain;

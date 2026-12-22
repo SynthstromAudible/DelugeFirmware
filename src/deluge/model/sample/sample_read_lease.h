@@ -17,11 +17,10 @@
 #pragma once
 
 #include "deluge_storage_sample_source.h"
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/sample_read/read_head.h"
 #include "libdeluge/types.h"
 
 import std.compat;
+import deluge.dsp.fixed.sample_read;
 
 class Sample;
 class SamplePlaybackGuide;

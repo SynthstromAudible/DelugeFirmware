@@ -20,7 +20,6 @@
 // parameter, so that with the fixed one it is the oracle for every increment.
 #pragma once
 
-#include "dsp/fixed/osc/sine_table.h"
 #include "raw_words.h"
 
 #include <algorithm>
@@ -29,6 +28,7 @@
 #include <optional>
 #include <span>
 import deluge.dsp.core;
+import deluge.dsp.fixed.osc;
 
 namespace sync_reference {
 

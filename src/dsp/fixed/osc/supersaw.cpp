@@ -14,12 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/fixed/osc/supersaw.h"
+
+module deluge.dsp.fixed.osc;
 
 import std.compat;
-import deluge.dsp.core;
 import argon;
+import deluge.dsp.core;
 import deluge.dsp.vector;
+import :supersaw;
 
 namespace deluge::dsp::fixed {
 // Named rather than anonymous: the DSP library is a unity build
