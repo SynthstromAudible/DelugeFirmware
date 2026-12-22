@@ -6,6 +6,8 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
@@ -19,9 +21,13 @@
 
 #include "project/song_settings.h"
 #include "serialization/value.h"
+#include "support/card_access.h"
+#include "support/session_rig.h"
+#include "support/session_song.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -35,6 +41,7 @@
 
 using namespace deluge::ui::scenes;
 using deluge::playback::ClockTiming;
+namespace ss = deluge::ui::test::session;
 
 namespace {
 
@@ -149,6 +156,51 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		}
 		playbackHandler.commandEditClockOutScale(-1);
 		expect(settings_of(*song).clock_scale).to_equal(before);
+	});
+
+	it("undoes the clock-out scale in one step, the MIDI clock out resynced to the scale back", _ {
+		Song* song = fresh_song();
+		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		spec::QuietAudio quiet;
+		const bool clock_out_before = playbackHandler.midiOutClockEnabled;
+		playbackHandler.midiOutClockEnabled = true;
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		const int32_t before = settings_of(*song).clock_scale;
+		playbackHandler.commandEditClockOutScale(1);
+		expect(settings_of(*song).clock_scale).to_equal(before - 1);
+		expect(steps()).to_equal(1);
+		expect(playbackHandler.getCurrentInternalTickCount()).to_equal(int64_t{0});
+		playbackHandler.lastMIDIClockOutTickDone = 12345; // what only a resync overwrites
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(settings_of(*song).clock_scale).to_equal(before);
+		expect(playbackHandler.lastMIDIClockOutTickDone).to_equal(int64_t{0}); // tick 0, at any ratio
+		{
+			const auto [have, want] = clocks_of(*song);
+			expect(have).to_equal(want);
+		}
+		playbackHandler.endPlayback();
+		playbackHandler.midiOutClockEnabled = clock_out_before;
+		nullifyUIs();
+		actionLogger.deleteAllLogs();
+	});
+
+	it("lets go of a sync-scaling clip that retires, naming no clip and taking no step", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		Clip* const clip = currentSong->live.clips.session_clips[3];
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			currentSong->setInputTickScaleClip(clip);
+		}
+		expect(settings_of(*currentSong).sync_scaling.clip_id).to_equal(std::optional<uint32_t>{clip->id()});
+		// No gesture deletes the sync-scaling clip (a clip delete and a track delete refuse it): the song's own delete
+		currentSong->removeSessionClip(clip, 3);
+		expect(settings_of(*currentSong).sync_scaling.clip_id).to_equal(std::optional<uint32_t>{});
+		expect(currentSong->getSyncScalingClip()).to_be_null();
+		expect(steps()).to_equal(0);
+		{
+			const auto [have, want] = clocks_of(*currentSong);
+			expect(have).to_equal(want);
+		}
 	});
 
 	it("adopts the record of a song made current", _ {
