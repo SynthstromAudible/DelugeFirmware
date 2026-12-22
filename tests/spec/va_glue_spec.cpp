@@ -383,6 +383,9 @@ describe va_glue(
 		        expect(physicalExciterFor(OscType::SINE) == Exciter::STRIKE).to_be_true();
 		        expect(physicalExciterFor(OscType::SQUARE) == Exciter::NOISE).to_be_true();
 		        expect(physicalExciterFor(OscType::ANALOG_SQUARE) == Exciter::NOISE).to_be_true();
+		        expect(physicalExciterFor(OscType::TRIANGLE) == Exciter::PITCHED_NOISE).to_be_true();
+		        expect(physicalExciterFor(OscType::ANALOG_SAW_2) == Exciter::PULSED).to_be_true();
+		        expect(deluge::model::voice::kPhysicalOscillatorTypes.size() == 5).to_be_true();
 		        expect(physicalExciterFor(OscType::SAMPLE) == Exciter::PLUCK).to_be_true();
 	        });
 

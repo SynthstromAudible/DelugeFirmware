@@ -17,7 +17,8 @@
 
 /// @file
 /// @brief The physical engine's exciters (src/dsp/fixed/osc/physical): strikes and plucks as long as they're meant
-/// to be, noise and dust, and the saturation that keeps a hard strike in bounds.
+/// to be, noise and dust, a periodic waveform and a pulse train at the note's pitch, and the saturation that keeps a
+/// hard strike in bounds.
 
 #include "cppspec.hpp"
 #include "physical_support.h"
@@ -45,6 +46,94 @@ ExciterRender render_exciter_blocks(const engine::ExciterCoeffs& coeffs, int sam
 	engine::render_exciter(coeffs, 0.75f, 128, result.state, output.data());
 	std::copy_n(output.begin(), 128, result.next.begin());
 	return result;
+}
+
+/// The engine's timbre for @p u, the pitched exciters' single bar from 0 to 1: t = 2u − 1
+float timbre_of(float u) {
+	return (2.f * u) - 1.f;
+}
+
+/// @p samples of a periodic exciter at @p hz and timbre @p u with no resonator, at the Voice's default gain
+std::vector<double> periodic(double hz, float u, float colour, int samples, int block = 128) {
+	Voice voice{Exciter::PITCHED_NOISE, Resonator::OFF, hz, 0.f, 0.f, timbre_of(u), colour};
+	return voice.render(samples, block);
+}
+
+/// @p samples of a pulse train at @p hz and timbre @p u with no resonator, at the Voice's default gain
+std::vector<double> pulses(double hz, float u, float colour, int samples, int block = 128) {
+	Voice voice{Exciter::PULSED, Resonator::OFF, hz, 0.f, 0.f, timbre_of(u), colour};
+	return voice.render(samples, block);
+}
+
+/// The largest difference between any two of @p runs at any sample
+double largest_difference(const std::vector<std::vector<double>>& runs) {
+	double largest = 0.;
+	for (size_t a = 0; a < runs.size(); a++) {
+		for (size_t b = a + 1; b < runs.size(); b++) {
+			for (size_t i = 0; i < runs[a].size(); i++) {
+				largest = std::max(largest, std::abs(runs[a][i] - runs[b][i]));
+			}
+		}
+	}
+	return largest;
+}
+
+/// Whether every sample of @p x is finite
+bool all_finite(std::span<const double> x) {
+	return std::ranges::all_of(x, [](double v) { return std::isfinite(v); });
+}
+
+/// How far, in cents (in half cents from −10 to 10), @p x's first four harmonics are loudest from @p hz's
+double pitch_error_cents(std::span<const double> x, double hz) {
+	double loudest = 0.;
+	double at = 1.;
+	for (int half_cents = -20; half_cents <= 20; half_cents++) {
+		const double cents = 0.5 * half_cents;
+		const double f = hz * std::exp2(cents / 1200.);
+		double sum = 0.;
+		for (int h = 1; h <= 4; h++) {
+			sum += level_at(x, h * f);
+		}
+		if (sum > loudest) {
+			loudest = sum;
+			at = cents;
+		}
+	}
+	return at;
+}
+
+/// The largest difference between two samples next to each other
+double largest_step(std::span<const double> x) {
+	double largest = 0.;
+	for (size_t i = 1; i < x.size(); i++) {
+		largest = std::max(largest, std::abs(x[i] - x[i - 1]));
+	}
+	return largest;
+}
+
+/// The power-weighted mean harmonic of @p x, from harmonics 1 to @p harmonics of @p hz
+double centroid(std::span<const double> x, double hz, int harmonics) {
+	double weighted = 0.;
+	double total = 0.;
+	for (int h = 1; h <= harmonics; h++) {
+		const double level = level_at(x, h * hz);
+		weighted += h * level * level;
+		total += level * level;
+	}
+	return weighted / total;
+}
+
+/// The normalised autocorrelation of @p x at @p lag
+double autocorrelation(std::span<const double> x, size_t lag) {
+	double product = 0.;
+	double early = 0.;
+	double late = 0.;
+	for (size_t i = 0; i + lag < x.size(); i++) {
+		product += x[i] * x[i + lag];
+		early += x[i] * x[i];
+		late += x[i + lag] * x[i + lag];
+	}
+	return product / std::sqrt(early * late);
 }
 
 } // namespace
@@ -183,12 +272,296 @@ describe physical_exciter(
 	        });
 
 	    it(
+	        "seeds a source's sign flips apart from every source's noise", _ {
+		        // A part's sources start at seed and seed + 8 (physical_memory.cpp), and parts take seeds 16 apart. The
+		        // flips and the noise step their generators alike, so a shared seed would make them one sequence
+		        std::vector<uint32_t> noise;
+		        std::vector<uint32_t> flips;
+		        for (uint32_t seed = 0; seed < 16 * 64; seed += 8) {
+			        const engine::SourceState state = engine::SourceState::starting(seed);
+			        noise.insert(noise.end(), state.exciter.noise.begin(), state.exciter.noise.end());
+			        flips.push_back(state.exciter.pitched.random);
+		        }
+		        for (const uint32_t flip : flips) {
+			        expect(std::ranges::count(noise, flip)).to_equal(0);
+			        expect(std::ranges::count(flips, flip)).to_equal(1);
+		        }
+	        });
+
+	    it(
+	        "treats periodic and pulse exciters as sustained", _ {
+		        expect(engine::sustained(Exciter::NOISE)).to_be_true();
+		        expect(engine::sustained(Exciter::PITCHED_NOISE)).to_be_true();
+		        expect(engine::sustained(Exciter::PULSED)).to_be_true();
+		        expect(engine::sustained(Exciter::PLUCK)).to_be_false();
+		        expect(engine::sustained(Exciter::STRIKE)).to_be_false();
+	        });
+
+	    it(
+	        "keeps a periodic or pulse exciter going for the whole note", _ {
+		        for (const Exciter type : {Exciter::PITCHED_NOISE, Exciter::PULSED}) {
+			        Voice voice{type, Resonator::OFF, 220., 0.f, 0.f};
+			        const std::vector<double> out = voice.render(88200);
+			        expect(rms(std::span{out}.last(4410))).to_be_greater_than(1e-3);
+		        }
+	        });
+
+	    it(
 	        "thins noise to dust at the bottom of its timbre", _ {
 		        Voice dust{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, -1.f, 1.f};
 		        const std::vector<double> out = dust.render(static_cast<int>(kSampleRate));
 		        const auto clicks = std::count_if(out.begin(), out.end(), [](double v) { return std::abs(v) > 0.01; });
 		        // 1 in 4096 let through: about 11 a second, each smeared over a few samples by the lowpass
 		        expect(static_cast<double>(clicks)).to_be_between(2., 200.);
+	        });
+
+	    it(
+	        "repeats a periodic exciter exactly however the blocks are cut", _ {
+		        for (const float u : {0.f, 0.3f, 1.f}) {
+			        std::vector<std::vector<double>> runs;
+			        for (const int block : {128, 17, 3}) {
+				        runs.push_back(periodic(220., u, 0.f, 8820, block));
+			        }
+			        expect(rms(std::span{runs[0]})).to_be_greater_than(1e-3);
+			        expect(largest_difference(runs)).to_be_less_than(1e-5);
+		        }
+	        });
+
+	    it(
+	        "picks a different waveform at each note-on", _ {
+		        Voice voice{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f};
+		        const std::vector<double> first = voice.render(4410);
+		        voice.state.retrigger();
+		        const std::vector<double> second = voice.render(4410);
+		        double largest = 0.;
+		        // From 256 on, past what the colour lowpass carries over from before the note-on
+		        for (size_t i = 256; i < first.size(); i++) {
+			        largest = std::max(largest, std::abs(second[i] - first[i]));
+		        }
+		        expect(rms(std::span{first})).to_be_greater_than(1e-3);
+		        expect(largest).to_be_greater_than(0.1 * peak(first));
+	        });
+
+	    it(
+	        "plays the same waveform from the same note-on", _ {
+		        // Its offset and multiplier come from the source's own generator, so two sources started alike match
+		        Voice a{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f};
+		        Voice b{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f};
+		        for (int note = 0; note < 3; note++) {
+			        a.state.retrigger();
+			        b.state.retrigger();
+			        const std::vector<double> first = a.render(2205);
+			        const std::vector<double> second = b.render(2205);
+			        expect(first == second).to_be_true();
+		        }
+	        });
+
+	    it(
+	        "plays a periodic exciter at the note's pitch", _ {
+		        for (const double hz : {82.4, 440., 1234.5}) {
+			        const std::vector<double> out = periodic(hz, 0.5f, 0.f, static_cast<int>(kSampleRate));
+			        expect(pitch_error_cents(out, hz)).to_equal(0.);
+		        }
+	        });
+
+	    it(
+	        "crossfades its steps smoothly across its timbre", _ {
+		        // 0.2 s at 220 Hz: 44 whole cycles, so its 100 harmonics up to 22 kHz are each on a DFT bin. u in
+		        // 64ths: b moves 5/64 a step, from 2 to 7
+		        double worst_jump = 0.;
+		        double worst_fall = 0.;
+		        double worst_rise = 0.;
+		        double last_level = 0.;
+		        double last_centroid = 0.;
+		        for (int k = 0; k <= 64; k++) {
+			        const std::vector<double> out = periodic(220., static_cast<float>(k) / 64.f, 1.f, 8820);
+			        const double level = rms(out);
+			        const double mean_harmonic = centroid(out, 220., 100);
+			        if (k > 0) {
+				        worst_jump = std::max(worst_jump, std::abs(20. * std::log10(level / last_level)));
+				        worst_fall = std::max(worst_fall, (last_centroid - mean_harmonic) / last_centroid);
+				        worst_rise = std::max(worst_rise, (mean_harmonic - last_centroid) / last_centroid);
+			        }
+			        last_level = level;
+			        last_centroid = mean_harmonic;
+		        }
+		        expect(worst_jump).to_be_less_than(1.);
+		        // Its mean harmonic rises with u, give or take 2 % of it
+		        expect(worst_fall).to_be_less_than(0.02);
+		        // and never all at once, as it would if it stepped from one step count to the next: each step count
+		        // doubles the harmonics it has
+		        expect(worst_rise).to_be_less_than(0.15);
+	        });
+
+	    it(
+	        "uses the whole range of steps on a high note", _ {
+		        // 1760 Hz has 4 to 16 steps: its 12 harmonics up to 21 kHz, in 0.2 s, 352 whole cycles
+		        const double buzzy = centroid(periodic(1760., 0.f, 1.f, 8820), 1760., 12);
+		        const double rich = centroid(periodic(1760., 1.f, 1.f, 8820), 1760., 12);
+		        expect(rich).to_be_greater_than(2. * buzzy);
+	        });
+
+	    it(
+	        "keeps a periodic exciter about as loud across colour", _ {
+		        // Each note-on draws its own waveform, whose harmonics come out more or less loud, so the level at a
+		        // colour is a mean over eight of them
+		        for (const float u : {0.f, 0.5f, 1.f}) {
+			        std::vector<double> levels;
+			        for (const float colour : {-1.f, 0.f, 1.f}) {
+				        Voice voice{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre_of(u), colour};
+				        double power = 0.;
+				        for (int note = 0; note < 8; note++) {
+					        voice.state.retrigger();
+					        const std::vector<double> out = voice.render(11025);
+					        const double level = rms(std::span{out}.subspan(1000));
+					        power += level * level;
+				        }
+				        levels.push_back(std::sqrt(power / 8.));
+			        }
+			        const auto [quietest, loudest] = std::minmax_element(levels.begin(), levels.end());
+			        expect(20. * std::log10(*loudest / *quietest)).to_be_less_than(3.);
+		        }
+	        });
+
+	    it(
+	        "hardly saturates a periodic exciter", _ {
+		        for (const float u : {0.f, 0.5f, 1.f}) {
+			        for (const float colour : {-1.f, 0.f, 1.f}) {
+				        const std::vector<double> out = periodic(220., u, colour, 22050);
+				        // Half the ceiling at the Voice's gain, which is half of full scale
+				        const auto over =
+				            std::count_if(out.begin(), out.end(), [](double v) { return std::abs(v) > 0.25; });
+				        expect(static_cast<double>(over)).to_be_less_than(0.01 * static_cast<double>(out.size()));
+			        }
+		        }
+	        });
+
+	    it(
+	        "glides across a step cap without a jump", _ {
+		        constexpr int kSamples = 22050;
+		        // 220 to 440 Hz passes 344.5 Hz, where the most steps a period may have drops from 128 to 64. At u = 1
+		        // it has the most
+		        Voice gliding{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre_of(1.f), 1.f};
+		        const std::vector<double> glide =
+		            gliding.render(kSamples, 128, 0x1p30f, false, [](Voice& voice, int done) {
+			            voice.setup.increment = increment_of(220. + (220. * done / kSamples));
+		            });
+		        const std::vector<double> held = periodic(440., 1.f, 1.f, kSamples);
+		        expect(largest_step(glide)).to_be_less_than(1.5 * largest_step(held));
+	        });
+
+	    it(
+	        "stays bounded on a very high periodic note", _ {
+		        for (const float u : {0.f, 0.5f, 1.f}) {
+			        const std::vector<double> out = periodic(15000., u, 0.f, 22050);
+			        expect(all_finite(out)).to_be_true();
+			        expect(peak(out)).to_be_less_than(0.6 + 1e-9);
+		        }
+	        });
+
+	    it(
+	        "repeats a pulse train exactly however the blocks are cut", _ {
+		        // Above u = 0 some signs are flipped, drawn in order as the pulses pass
+		        for (const float u : {0.f, 0.5f, 1.f}) {
+			        std::vector<std::vector<double>> runs;
+			        for (const int block : {128, 17, 3}) {
+				        runs.push_back(pulses(220., u, 0.f, 8820, block));
+			        }
+			        expect(rms(std::span{runs[0]})).to_be_greater_than(1e-3);
+			        expect(largest_difference(runs)).to_be_less_than(1e-5);
+		        }
+	        });
+
+	    it(
+	        "plays a pulse train at the note's pitch", _ {
+		        for (const double hz : {82.4, 440., 1234.5}) {
+			        const std::vector<double> out = pulses(hz, 0.f, 0.f, static_cast<int>(kSampleRate));
+			        expect(pitch_error_cents(out, hz)).to_equal(0.);
+		        }
+	        });
+
+	    it(
+	        "takes the pulse train's DC off", _ {
+		        // Above u = 0 the signs are random, so it's the mean on average that's taken off
+		        for (const float u : {0.f, 0.5f, 1.f}) {
+			        const std::vector<double> out = pulses(220., u, 1.f, static_cast<int>(kSampleRate));
+			        double sum = 0.;
+			        for (const double v : out) {
+				        sum += v;
+			        }
+			        const double mean = sum / static_cast<double>(out.size());
+			        expect(peak(out)).to_be_greater_than(1e-3);
+			        expect(std::abs(mean)).to_be_less_than(1e-3 * peak(out));
+		        }
+	        });
+
+	    it(
+	        "turns a pulse train to velvet noise as timbre rises", _ {
+		        // 441 Hz: a period of exactly 100 samples
+		        const std::vector<double> steady = pulses(441., 0.f, 1.f, 22050);
+		        const std::vector<double> velvet = pulses(441., 1.f, 1.f, 22050);
+		        expect(autocorrelation(std::span{steady}.subspan(1000), 100)).to_be_greater_than(0.95);
+		        expect(autocorrelation(std::span{velvet}.subspan(1000), 100)).to_be_less_than(0.3);
+	        });
+
+	    it(
+	        "keeps a pulse train about as loud across colour", _ {
+		        for (const float u : {0.f, 1.f}) {
+			        std::vector<double> levels;
+			        for (const float colour : {-1.f, 0.f, 1.f}) {
+				        const std::vector<double> out = pulses(220., u, colour, 22050);
+				        levels.push_back(rms(std::span{out}.subspan(1000)));
+			        }
+			        const auto [quietest, loudest] = std::minmax_element(levels.begin(), levels.end());
+			        expect(20. * std::log10(*loudest / *quietest)).to_be_less_than(3.);
+		        }
+	        });
+
+	    it(
+	        "hardly saturates a pulse train", _ {
+		        for (const float u : {0.f, 1.f}) {
+			        for (const float colour : {-1.f, 0.f, 1.f}) {
+				        const std::vector<double> out = pulses(220., u, colour, 22050);
+				        // Half the ceiling at the Voice's gain, which is half of full scale
+				        const auto over =
+				            std::count_if(out.begin(), out.end(), [](double v) { return std::abs(v) > 0.25; });
+				        expect(static_cast<double>(over)).to_be_less_than(0.01 * static_cast<double>(out.size()));
+			        }
+		        }
+	        });
+
+	    it(
+	        "opens a note with a whole pulse", _ {
+		        for (const float u : {0.f, 0.5f}) {
+			        const std::vector<double> out = pulses(41., u, 1.f, static_cast<int>(kSampleRate));
+			        const auto onset = std::max_element(out.begin(), out.begin() + 4,
+			                                            [](double a, double b) { return std::abs(a) < std::abs(b); });
+			        expect(std::abs(*onset)).to_be_greater_than(0.5 * peak(out));
+			        // With no flips, upward
+			        if (u == 0.f) {
+				        expect(*onset).to_be_greater_than(0.);
+			        }
+		        }
+	        });
+
+	    it(
+	        "stops a pulse train getting louder below 55 Hz", _ {
+		        // Its level for its rate is held at 55 Hz's, so a lower note's pulses are no taller
+		        const double at_55 = peak(pulses(55., 0.f, 1.f, static_cast<int>(kSampleRate)));
+		        expect(at_55).to_be_greater_than(1e-3);
+		        for (const double hz : {20., 8.2}) {
+			        const std::vector<double> out = pulses(hz, 0.f, 1.f, static_cast<int>(kSampleRate));
+			        expect(peak(out)).to_be_less_than(1.05 * at_55);
+		        }
+	        });
+
+	    it(
+	        "stays bounded on a very high pulse note", _ {
+		        for (const float u : {0.f, 0.5f, 1.f}) {
+			        const std::vector<double> out = pulses(15000., u, 0.f, 22050);
+			        expect(all_finite(out)).to_be_true();
+			        expect(peak(out)).to_be_less_than(0.6 + 1e-9);
+		        }
 	        });
     });
 

@@ -290,6 +290,27 @@ describe physical_routing(
 	        });
 
 	    it(
+	        "makes up a cross-fed periodic exciter for its target resonator", _ {
+		        // Exciter 1 is rendered for its own string, heavily damped, whose sustain make-up is far less than a
+		        // lightly damped bar's: it goes into the bar at the bar's make-up over the string's, as the bar's own
+		        // would. Resonator 1's level is 0, so only the bar is heard
+		        constexpr int kSamples = 88200;
+		        Voice a{Exciter::PITCHED_NOISE, Resonator::STRING, 220., 1.f, 0.f};
+		        a.setup.level = 0.f;
+		        Voice b{Exciter::PITCHED_NOISE, Resonator::BAR, 220., 0.1f, 0.5f};
+		        b.setup.exciter_on = false;
+		        Voice reference{Exciter::PITCHED_NOISE, Resonator::BAR, 220., 0.1f, 0.5f};
+		        for (Voice* v : {&a, &b, &reference}) {
+			        v->setup.gain = {kTypicalGain, kTypicalGain};
+		        }
+		        const std::vector<double> parallel = render_two(Routing::PARALLEL, &a, &b, kSamples);
+		        const std::vector<double> bar = render_two(Routing::PAIRS, &reference, nullptr, kSamples);
+		        const auto held = [](const std::vector<double>& x) { return rms(std::span{x}.subspan(kSamples / 2)); };
+		        expect(peak(bar)).to_be_greater_than(1e-3);
+		        expect(20. * std::log10(held(parallel) / held(bar))).to_be_between(-1., 1.);
+	        });
+
+	    it(
 	        "makes up nothing for a string too low for its comb", _ {
 		        // Below 35.6 Hz a string's comb doesn't run (string.h's comb_delay()), so neither exciter is made up
 		        // for its position: the other exciter, a dull pluck, goes in at its strike scaling alone, as it would

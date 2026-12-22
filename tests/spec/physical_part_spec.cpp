@@ -27,6 +27,10 @@ namespace {
 
 using namespace physical_spec_support;
 
+/// Eight seconds: a held exciter's level is measured over the last four, once its resonator has built up and over
+/// long enough that noise in an undamped one, whose level wanders by the second, averages out
+constexpr int kHeldSamples = 352800;
+
 bool same_rendered_state(const Voice& a, const Voice& b) {
 	const auto& ae = a.state.exciter;
 	const auto& be = b.state.exciter;
@@ -334,6 +338,94 @@ describe physical_part(
 		        drum.setup.increment += drum.setup.increment >> 3;
 		        drum.render(32, 32);
 		        expect(engine::testing::coefficient_cache_stats().modal_ratio_recomputes).to_equal(2u);
+	        });
+
+	    it(
+	        "brings periodic and pulse exciters into a tuned resonator about as loud as noise", _ {
+		        // A periodic exciter builds up in a resonator at its pitch by 1/(1 − g) a period, noise by
+		        // 1/√(1 − g²): the sustain make-up takes the difference out. A pulse train's flipped signs keep each
+		        // period from lining up with the last, so it builds up less: the make-up takes that in too. Each at
+		        // u = 0, 0.5 and 1 on its single bar, against noise at timbre 0
+		        for (const auto& [resonator, shape] :
+		             {std::pair{Resonator::STRING, 0.f}, std::pair{Resonator::BAR, 0.5f},
+		              std::pair{Resonator::DRUM, 0.5f}}) {
+			        for (const double hz : {55., 220., 880.}) {
+				        for (const float damping : {0.f, 0.25f, 1.f}) {
+					        const auto held = [&](Exciter exciter, float timbre) {
+						        Voice voice{exciter, resonator, hz, damping, shape, timbre};
+						        const std::vector<double> out = voice.render(kHeldSamples);
+						        return rms(std::span{out}.subspan(kHeldSamples / 2));
+					        };
+					        const double noise = held(Exciter::NOISE, 0.f);
+					        for (const Exciter exciter : {Exciter::PITCHED_NOISE, Exciter::PULSED}) {
+						        for (const float u : {0.f, 0.5f, 1.f}) {
+							        const double db = 20. * std::log10(held(exciter, (2.f * u) - 1.f) / noise);
+							        if (std::getenv("DELUGE_PRINT_GRID") != nullptr) {
+								        std::printf("grid %s %s %g Hz damping %g u %g: %+.2f dB\n",
+								                    resonator == Resonator::STRING ? "string"
+								                    : resonator == Resonator::BAR  ? "bar"
+								                                                   : "drum",
+								                    exciter == Exciter::PITCHED_NOISE ? "pitched" : "pulsed", hz,
+								                    static_cast<double>(damping), static_cast<double>(u), db);
+							        }
+							        // A level map to tune by ear: the 4-step pitched tone puts nearly all its power in
+							        // the first harmonic or two, which a bar takes in whole (+8 to +10 dB), and fully
+							        // flipped pulses sit down to about −14.5 dB
+							        expect(db).to_be_between(-15., 10.);
+						        }
+					        }
+				        }
+			        }
+		        }
+	        });
+
+	    it(
+	        "holds an undamped string driven by a periodic exciter below clipping", _ {
+		        constexpr int kSamples = 441000;
+		        const auto over = [](const std::vector<double>& out) {
+			        return static_cast<double>(std::ranges::count_if(out, [](double x) { return std::abs(x) > 0.99; }));
+		        };
+		        // How often an undamped string clips hangs on its random drive's luck, so each count is summed over
+		        // five seeds
+		        constexpr std::array<uint32_t, 5> kSeeds{1, 17, 33, 49, 65};
+		        const auto rendered = [](Exciter exciter, double hz, float timbre, uint32_t seed) {
+			        Voice voice{exciter, Resonator::STRING, hz, 0.f, 0.f, timbre};
+			        voice.state = engine::SourceState::starting(seed);
+			        voice.state.retrigger();
+			        return voice.render(kSamples);
+		        };
+		        for (const Exciter exciter : {Exciter::PITCHED_NOISE, Exciter::PULSED}) {
+			        for (const double hz : {220., 880.}) {
+				        // Noise into the same string clips some too: a pulse train with its signs flipped drives it
+				        // much as noise does, so it may clip as much as noise, or 0.1 % of samples if that's more
+				        double noise = 0.;
+				        for (const uint32_t seed : kSeeds) {
+					        noise += over(rendered(Exciter::NOISE, hz, 0.f, seed));
+				        }
+				        const double allowed = std::max(0.001 * kSamples * kSeeds.size(), noise);
+				        // A pulse train with all its signs flipped at random (u = 1) clips an undamped string more than
+				        // noise does, kept so for its level (part.cpp's kPulseNoisyMakeup): it's left out here
+				        const std::vector<float> settings = exciter == Exciter::PULSED
+				                                                ? std::vector<float>{0.f, 0.5f}
+				                                                : std::vector<float>{0.f, 0.5f, 1.f};
+				        for (const float u : settings) {
+					        double loud = 0.;
+					        double loudest = 0.;
+					        for (const uint32_t seed : kSeeds) {
+						        const std::vector<double> out = rendered(exciter, hz, (2.f * u) - 1.f, seed);
+						        loud += over(out);
+						        loudest = std::max(loudest, peak(out));
+					        }
+					        if (std::getenv("DELUGE_PRINT_GRID") != nullptr) {
+						        std::printf("clip %s %g Hz u %g: peak %.3f, %.0f over 0.99 (allowed %.0f)\n",
+						                    exciter == Exciter::PITCHED_NOISE ? "pitched" : "pulsed", hz,
+						                    static_cast<double>(u), loudest, loud, allowed);
+					        }
+					        expect(loudest).to_be_greater_than(1e-3);
+					        expect(loud).to_be_less_than(allowed + 0.5);
+				        }
+			        }
+		        }
 	        });
 
 	    context(
