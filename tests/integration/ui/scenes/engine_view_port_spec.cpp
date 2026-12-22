@@ -133,6 +133,30 @@ describe engine_view_port("the engine-view port", $ {
 		expect(static_cast<int>(out.kind)).to_equal(static_cast<int>(DrawingKind::None));
 		spec::make_current(nullptr);
 	});
+
+	it("draws nothing for the watched sound once another song is current", _ {
+		spec::SongFixture f = synth_song();
+		port().watch(owner_of(f), 0);
+		spec::SongFixture g = synth_song(); // its synth may carry the same per-song serial
+		expect(g.instrument->id().value_or(0)).to_equal(f.instrument->id().value_or(0));
+		EngineDrawing out;
+		port().draw({}, out);
+		expect(static_cast<int>(out.kind)).to_equal(static_cast<int>(DrawingKind::None));
+		expect(port().live().sounding).to_be_false();
+		port().unwatch();
+		spec::make_current(nullptr);
+	});
+
+	it("ignores a record published under the watch before", _ {
+		spec::SongFixture f = synth_song();
+		port().watch(owner_of(f), 0);
+		note_on(f, 60);
+		render_block(f); // published for this sound, not yet taken
+		port().watch(deluge::project::OwnerId::instrument(f.instrument->id().value_or(0) + 1), 0);
+		expect(port().live().sounding).to_be_false();
+		port().unwatch();
+		spec::make_current(nullptr);
+	});
 });
 // clang-format on
 

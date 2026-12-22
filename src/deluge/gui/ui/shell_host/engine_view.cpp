@@ -5,6 +5,7 @@
 #include "instruments/float/drawing/warp_drawing.h"
 #include "instruments/float/drawing/wfm_drawing.h"
 #include "instruments/float/rows/resonator_row.h"
+#include "io/midi/mapping_index_stale.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "model/topology/render_walk.h"
@@ -193,25 +194,29 @@ void fill_float(const EngineView& view, DrawingRequest r, EngineDrawing& out) {
 class HostEngineView final : public deluge::ui::scenes::bind::EngineViewPort {
 public:
 	void watch(project::OwnerId sound, uint8_t layer) override {
-		processing::watch({.sound = sound, .layer = layer, .any = true});
+		processing::watch({.sound = sound, .layer = layer, .any = true, .serial = ++serial_});
 		watched_ = sound;
 		watching_ = true;
-		record_ = {}; // the last sound's record is not this one's
+		song_ = songGeneration(); // an owner id is the song's own: another song's same id is another sound
+		record_ = {};             // the last sound's record is not this one's
 	}
 
 	void unwatch() override {
-		processing::watch({});
+		processing::watch({.serial = ++serial_});
 		watching_ = false;
 		record_ = {};
 	}
 
 	[[nodiscard]] EngineLive live() const override {
 		refresh();
-		return {.sounding = watching_ && record_.sounding, .sequence = sequence_};
+		return {.sounding = watching_ && song_ == songGeneration() && record_.sounding, .sequence = sequence_};
 	}
 
 	void draw(DrawingRequest r, EngineDrawing& out) override {
 		out = {};
+		if (watching_ && song_ != songGeneration()) {
+			unwatch(); // the song it watched is gone
+		}
 		if (!watching_) {
 			return;
 		}
@@ -250,7 +255,7 @@ private:
 	/// Takes the newest record, if one came, and its count.
 	void refresh() const {
 		auto& slot = processing::engine_view_observation();
-		if (std::optional<EngineView> newest = slot.take_new(); newest.has_value()) {
+		if (std::optional<EngineView> newest = slot.take_new(); newest.has_value() && newest->watch == serial_) {
 			record_ = *newest;
 		}
 		sequence_ = slot.sequence();
@@ -258,6 +263,8 @@ private:
 
 	project::OwnerId watched_{};
 	bool watching_ = false;
+	uint32_t serial_ = 0; ///< Counts watches and unwatches; a record made under an earlier one is dropped.
+	uint32_t song_ = 0;   ///< The song generation the watch was made in.
 	mutable EngineView record_{};
 	mutable uint32_t sequence_ = 0;
 };

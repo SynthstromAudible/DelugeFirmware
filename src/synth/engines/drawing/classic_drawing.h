@@ -77,4 +77,16 @@ inline constexpr std::size_t kLocalParams = modulation::params::LOCAL_LAST;
 /// word, the middle at 0); 0.5 when it is missing.
 [[nodiscard]] float table_position(std::span<const float> params, uint8_t source);
 
+/// @brief Lays out a sample's play positions for the record's `extra`: the newest at [0], then older, NaN past them.
+/// @param oldest_first The voices' positions in the voice list's order, oldest first; past @p out 's size, the
+///        oldest are dropped.
+/// @note Inline: the render calls it, and this library's code is placed in SDRAM.
+inline void newest_first(std::span<const float> oldest_first, std::span<float, 8> out) {
+	std::ranges::fill(out, std::numeric_limits<float>::quiet_NaN());
+	const size_t count = std::min(oldest_first.size(), out.size());
+	for (size_t k = 0; k < count; ++k) {
+		out[k] = oldest_first[oldest_first.size() - 1 - k];
+	}
+}
+
 } // namespace deluge::synth::drawing

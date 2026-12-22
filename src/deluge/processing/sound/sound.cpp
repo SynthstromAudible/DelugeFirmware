@@ -119,6 +119,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "storage/wave_table/wave_table.h"
+#include "synth/engines/drawing/classic_drawing.h"
 #include "synth/matrix/evaluator.h"
 #include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
@@ -3251,11 +3252,14 @@ void Sound::fillEngineViewExtra(deluge::plugin::EngineView& record, const SoundV
 		voices.back()->kernel.dx7_op_levels(getSynthMode(), std::span<float, 6>{record.extra.data(), 6});
 	}
 	else if (record.kind == EngineKind::Sample) {
-		// Every sounding voice's play position, oldest first, the newest last: at most 8
+		// The newest 8 voices' play positions, the newest first: the list holds them oldest first
 		constexpr size_t kPositions = 8;
+		std::array<float, kPositions> oldest_first{};
 		const size_t first = voices.size() > kPositions ? voices.size() - kPositions : 0;
 		for (size_t v = first; v < voices.size(); ++v) {
-			record.extra[v - first] = voices[v]->kernel.sample_play_fraction();
+			oldest_first[v - first] = voices[v]->kernel.sample_play_fraction();
 		}
+		deluge::synth::drawing::newest_first(std::span<const float>{oldest_first.data(), voices.size() - first},
+		                                     std::span<float, kPositions>{record.extra.data(), kPositions});
 	}
 }

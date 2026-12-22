@@ -62,6 +62,7 @@ const WatchList* watched() {
 
 void begin_engine_view_block() {
 	g_taken = g_watch.current();
+	g_record.watch = g_taken != nullptr ? g_taken->serial : 0;
 	g_record.kind = plugin::EngineKind::None;
 	g_record.sounding = false;
 	g_followed_this_block = false;

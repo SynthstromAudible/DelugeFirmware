@@ -205,6 +205,22 @@ describe classic_drawing("the classic engines' drawing data", ${
 		values[params::LOCAL_OSC_A_WAVE_INDEX] = -0x1p31F;
 		expect(drawing::table_position(values, 0)).to_equal(0.0F);
 	});
+
+	it("puts sample play positions newest first, keeping the newest eight", _ {
+		const std::array<float, 3> three{0.1F, 0.2F, 0.3F}; // oldest first, as the voices list them
+		std::array<float, 8> out{};
+		drawing::newest_first(three, out);
+		expect(out[0]).to_equal(0.3F);
+		expect(out[2]).to_equal(0.1F);
+		expect(std::isnan(out[3])).to_be_true();
+		std::array<float, 10> ten{};
+		for (std::size_t k = 0; k < ten.size(); ++k) {
+			ten[k] = static_cast<float>(k);
+		}
+		drawing::newest_first(ten, out);
+		expect(out[0]).to_equal(9.0F);
+		expect(out[7]).to_equal(2.0F);
+	});
 });
 // clang-format on
 

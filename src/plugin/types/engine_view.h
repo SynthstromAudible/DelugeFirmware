@@ -53,6 +53,7 @@ struct EngineView {
 	uint8_t layer = 0;        ///< Which of the sound's layers (a float instrument's) filled it.
 	uint16_t param_count = 0; ///< How many of `params` are filled.
 	uint32_t age_samples = 0; ///< Samples since the newest voice started.
+	uint32_t watch = 0;       ///< The serial of the watch list it was made under: a watcher drops another watch's.
 	/// `params[id]`: the newest voice's modulated value of param `id` this block. A float engine's are its row's
 	/// values in the row's own units; a classic engine's are its matrix's int32 values, as floats.
 	std::array<float, kEngineViewParams> params{};

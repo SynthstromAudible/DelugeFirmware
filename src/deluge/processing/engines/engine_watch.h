@@ -34,6 +34,7 @@ struct WatchList {
 	project::OwnerId sound; ///< The watched sound's owner: a synth (instrument) or a sound drum (drum).
 	uint8_t layer = 0;      ///< A float instrument's layer.
 	bool any = false;       ///< Something is watched at all.
+	uint32_t serial = 0;    ///< The watcher's count of its watches, echoed in each record made under this list.
 	bool operator==(const WatchList&) const = default;
 };
 
