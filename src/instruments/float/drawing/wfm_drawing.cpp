@@ -20,6 +20,7 @@
 #include "dsp/float/wavetable/read.h"
 #include "dsp/float/wavetable/table.h"
 #include "instruments/float/rows/wfm_row.h"
+#include "plugin/types/engine_drawing.h"
 #include "synth/pool/wfm_kernels.h"
 #include "synth/pool/wfm_topology.h"
 #include "synth/pool/wfm_voice.h"
@@ -141,6 +142,25 @@ void wfm_edge_cycles(const WfmRow::Sound& sound, std::span<const float> values, 
 	op_cycle(sound, values, t, sends, with);
 	sends[f] = false;
 	op_cycle(sound, values, t, sends, without);
+}
+
+plugin::DrawingKind wfm_overview() {
+	return plugin::DrawingKind::OpGrid;
+}
+
+plugin::DrawingKind wfm_drawing_for(uint32_t param_id) {
+	constexpr uint32_t kEdges = 36;
+	if (param_id < kWfmPhaseDepthBase) {
+		return param_id % kWfmOpParams == static_cast<uint32_t>(WfmOpParam::Position) ? plugin::DrawingKind::TurnedTable
+		                                                                              : plugin::DrawingKind::None;
+	}
+	if (param_id < kWfmPhaseDepthBase + kEdges) {
+		return plugin::DrawingKind::TurnedCycle;
+	}
+	if (param_id < kWfmPositionDepthBase + kEdges) {
+		return plugin::DrawingKind::TurnedSignedDepth;
+	}
+	return plugin::DrawingKind::None;
 }
 
 } // namespace deluge::instruments::fp::drawing

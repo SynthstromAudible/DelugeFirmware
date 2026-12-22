@@ -19,6 +19,7 @@
 
 #include "instruments/float/rows/resonator_row.h"
 #include "plugin/instrument.h"
+#include "plugin/types/engine_drawing.h"
 
 import std.compat;
 
@@ -89,6 +90,21 @@ float resonator_decay_point(std::span<const float> values) {
 	const plugin::FloatParam& p = param(kResonatorDecay);
 	const float d = value_of(values, kResonatorDecay);
 	return std::clamp(std::log(d / p.min) / std::log(p.max / p.min), 0.f, 1.f);
+}
+
+plugin::DrawingKind resonator_overview() {
+	return plugin::DrawingKind::ResonatorString;
+}
+
+plugin::DrawingKind resonator_drawing_for(uint32_t param_id) {
+	switch (param_id) {
+	case kResonatorPosition:
+		return plugin::DrawingKind::TurnedModes;
+	case kResonatorDecay:
+		return plugin::DrawingKind::TurnedDecay;
+	default:
+		return plugin::DrawingKind::None;
+	}
 }
 
 } // namespace deluge::instruments::fp::drawing

@@ -98,7 +98,7 @@ WaveTable::WaveTable() : AudioFile(AudioFileType::WAVETABLE) {
 }
 
 WaveTable::~WaveTable() {
-	deluge::synth::drawing::drop_frames(this);
+	deluge::synth::drawing::drop_frames(static_cast<const AudioFile*>(this));
 	deleteAllBandsAndData();
 }
 
@@ -245,5 +245,5 @@ void WaveTable::cacheDrawingFrames() {
 	deluge::synth::drawing::cache_frames(
 	    std::span<const int16_t>{band.dataAccessAddress, static_cast<std::size_t>(numCycles) * stride},
 	    static_cast<uint32_t>(numCycles), band.cycleSizeNoDuplicates, stride, 0x1p-15F,
-	    deluge::synth::drawing::frames_for(this));
+	    deluge::synth::drawing::frames_for(static_cast<const AudioFile*>(this)));
 }

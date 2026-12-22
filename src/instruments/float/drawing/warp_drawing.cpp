@@ -28,6 +28,7 @@
 #include "dsp/float/wavetable/rotate.h"
 #include "dsp/float/wavetable/table.h"
 #include "instruments/float/rows/warp_row.h"
+#include "plugin/types/engine_drawing.h"
 #include "synth/pool/warp_voice.h"
 
 import std.compat;
@@ -349,6 +350,16 @@ void warp_table_read(const WarpRow::Sound& sound, uint8_t osc, float position, f
 		          .value =
 		              o.shape == warp::Shape::WAVETABLE || rotating ? table_read(o, x, frame) : shape_read(o, p, y, r)};
 	}
+}
+
+plugin::DrawingKind warp_overview() {
+	return plugin::DrawingKind::CyclePair;
+}
+
+plugin::DrawingKind warp_drawing_for(uint32_t param_id) {
+	const bool slot = param_id >= static_cast<uint32_t>(WarpParam::Slot1aDepth)
+	                  && param_id <= static_cast<uint32_t>(WarpParam::Slot2bWet);
+	return slot ? plugin::DrawingKind::TurnedCycle : plugin::DrawingKind::None;
 }
 
 } // namespace deluge::instruments::fp::drawing

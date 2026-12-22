@@ -1404,6 +1404,18 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		range->sampleHolder.filePath.clear();
 	});
 
+	it("holds the engine-view contract on the app's port", _ {
+		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		expect(p.engine_view).not_().to_be_null();
+		if (p.engine_view == nullptr) {
+			return;
+		}
+		expect(bind::contract::engine_view_unwatched_draws_none(*p.engine_view)).to_be_true();
+		expect(bind::contract::engine_view_unknown_sound_draws_none(*p.engine_view,
+		                                                            deluge::project::OwnerId::instrument(0xFFFF)))
+		    .to_be_true();
+	});
+
 	it("holds the waveforms contract on the app's port: a loaded range, and a range at a slot no sound holds", _ {
 		const bind::Ports& p = deluge::gui::shell_host::host_ports();
 		expect(p.waveforms).not_().to_be_null();

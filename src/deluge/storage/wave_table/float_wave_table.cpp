@@ -86,7 +86,7 @@ FloatWaveTable::FloatWaveTable(wt::Kind kind)
 }
 
 FloatWaveTable::~FloatWaveTable() {
-	synth::drawing::drop_frames(this);
+	synth::drawing::drop_frames(static_cast<const AudioFile*>(this));
 }
 
 Error FloatWaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, uint32_t audioDataStartPosBytes,
@@ -179,7 +179,7 @@ void FloatWaveTable::cache_drawing_frames() {
 	const auto stride = static_cast<uint32_t>(wt::row_samples(0));
 	synth::drawing::cache_frames(std::span<const int16_t>{v.samples, wt::stored_frames(v.frames) * stride}, v.frames,
 	                             static_cast<uint32_t>(dsp::fp::band_size(0)), stride, 0x1p-15F * v.gain[0],
-	                             synth::drawing::frames_for(this));
+	                             synth::drawing::frames_for(static_cast<const AudioFile*>(this)));
 }
 
 } // namespace deluge::storage

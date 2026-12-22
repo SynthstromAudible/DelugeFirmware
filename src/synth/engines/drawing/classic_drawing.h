@@ -17,6 +17,10 @@
 
 #pragma once
 
+#include "modulation/params/param.h"
+#include "plugin/types/engine_drawing.h"
+#include "plugin/types/engine_view.h"
+
 #include "synth/types/osc_type.h"
 
 import std.compat;
@@ -57,5 +61,20 @@ void fm_boxes(std::span<const float> params, std::span<const float> extra, std::
 /// engine's own routing table; @p feedback the operator reading the feedback loop, −1 for none.
 void dx7_boxes(uint8_t algorithm, std::span<const float> extra, std::array<OpBoxLevel, 6>& out,
                std::array<DxLink, 8>& links, uint8_t& link_count, int8_t& feedback);
+
+/// @brief The overview @p kind's classic engine shows: two cycles (subtractive), the product over osc 1 (ring mod),
+/// the op boxes (FM, DX7), the ridgeline (a wavetable oscillator), the waveform (a sample); None for any other kind.
+[[nodiscard]] plugin::DrawingKind overview_for(plugin::EngineKind kind);
+/// @brief What @p kind's classic engine shows while local param @p param_id is turned: the cycle for a pulse width
+/// (subtractive, ring mod), the ridgeline for a wave index (a wavetable oscillator); None for any other.
+[[nodiscard]] plugin::DrawingKind drawing_for(plugin::EngineKind kind, uint32_t param_id);
+
+/// @brief How many local params a classic sound's engine view carries.
+inline constexpr std::size_t kLocalParams = modulation::params::LOCAL_LAST;
+/// @brief The source a turned local param @p param_id draws: 1 for oscillator B's pulse width or wave index, else 0.
+[[nodiscard]] uint8_t turned_source(uint32_t param_id);
+/// @brief Where source @p source's wave index stands across a table's frames, 0 to 1, from @p params (the bipolar
+/// word, the middle at 0); 0.5 when it is missing.
+[[nodiscard]] float table_position(std::span<const float> params, uint8_t source);
 
 } // namespace deluge::synth::drawing

@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "plugin/types/engine_drawing.h"
+
 #include "instruments/float/rows/warp_row.h"
 
 import std.compat;
@@ -47,5 +49,11 @@ void warp_cycles(const WarpRow::Sound& sound, std::span<const float> values, uin
 /// the flat read at @p position.
 void warp_table_read(const WarpRow::Sound& sound, uint8_t osc, float position, float angle_degrees,
                      std::span<TablePoint> out);
+
+/// @brief Warp's overview: both oscillators, each warped cycle over its dry one.
+[[nodiscard]] plugin::DrawingKind warp_overview();
+/// @brief What warp shows while row param @p param_id (WarpParam) is turned: the cycle for a slot's depth or wet;
+/// None for any other.
+[[nodiscard]] plugin::DrawingKind warp_drawing_for(uint32_t param_id);
 
 } // namespace deluge::instruments::fp::drawing

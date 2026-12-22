@@ -131,6 +131,7 @@
 #include "synth/modulation/lfo_state.h"
 #include "synth/modulation/lfo_sync.h"
 #include "synth/modulation/patch_routing.h"
+#include "synth/modulation/patch_source.h"
 #include "synth/sources/source_slot.h"
 #include "synth/voice/host_block.h"
 #include "synth/voice/sound_config.h"
@@ -3198,6 +3199,20 @@ deluge::plugin::EngineKind engineKindOf(SynthMode mode, OscType first) {
 }
 } // namespace
 
+deluge::plugin::EngineKind Sound::engineViewKind() const {
+	return engineKindOf(getSynthMode(), oscType(0));
+}
+
+void Sound::restingLocalFinals(ParamManager& paramManager,
+                               std::span<int32_t, deluge::modulation::params::LOCAL_LAST> out) const {
+	// Every source at zero: what the knobs (and the cables' presets) alone make
+	static constexpr std::array<int32_t, deluge::synth::kNumPatchSources> kSilent{};
+	const deluge::players::ManagerReads managerReads{paramManager};
+	const deluge::synth::matrix::MatrixBlock block = matrixBlock(reads(managerReads), PresetGather::ALL);
+	deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run_initial(
+	    {.scope = GlobalityLocal, .sources = kSilent, .final_values = out}, block);
+}
+
 void Sound::reportEngineView(uint32_t frames) {
 	const deluge::processing::WatchList* watched = deluge::processing::watched();
 	if (watched == nullptr || !player_.bound()) {
@@ -3208,7 +3223,7 @@ void Sound::reportEngineView(uint32_t frames) {
 		return;
 	}
 	deluge::plugin::EngineView& record = deluge::processing::engine_view_record();
-	record.kind = engineKindOf(getSynthMode(), oscType(0));
+	record.kind = engineViewKind();
 	record.layer = 0;
 	record.param_count = static_cast<uint16_t>(deluge::modulation::params::LOCAL_LAST);
 	std::ranges::fill(record.extra, std::numeric_limits<float>::quiet_NaN());

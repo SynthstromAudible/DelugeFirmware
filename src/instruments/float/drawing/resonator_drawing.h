@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "plugin/types/engine_drawing.h"
+
 import std.compat;
 
 /// @file
@@ -34,5 +36,11 @@ void resonator_string(std::span<const float> values, float seconds_since_strike,
 /// @return Where the decay reaches −60 dB across the drawing, 0..1: the drawing's time axis is logarithmic over the
 /// decay param's range, so the point moves evenly as the knob turns.
 [[nodiscard]] float resonator_decay_point(std::span<const float> values);
+
+/// @brief The resonator's overview: its kind's drawing (String, the only kind yet: the string between two bridges).
+[[nodiscard]] plugin::DrawingKind resonator_overview();
+/// @brief What the resonator shows while row param @p param_id is turned: the first modes for position, the decay
+/// from the strike for decay; None for any other.
+[[nodiscard]] plugin::DrawingKind resonator_drawing_for(uint32_t param_id);
 
 } // namespace deluge::instruments::fp::drawing

@@ -13,6 +13,7 @@
 #include <numbers>
 #include <span>
 
+#include "plugin/types/engine_drawing.h"
 #include "support/matchers/value_matchers.h"
 #include <cppspec.hpp>
 
@@ -218,6 +219,27 @@ describe float_drawing("the float engines' drawing data", ${
 		const float one = drawing::resonator_decay_point(values);
 		values[kResonatorDecay] = 4.f;
 		expect(drawing::resonator_decay_point(values)).to_be_greater_than(one);
+	});
+
+	it("names each float engine's drawings: a slot depth turns the cycle, a WFM position depth its signed depth", _ {
+		using deluge::plugin::DrawingKind;
+		const auto kind = [](DrawingKind k) { return static_cast<int>(k); };
+		expect(kind(drawing::warp_overview())).to_equal(kind(DrawingKind::CyclePair));
+		expect(kind(drawing::warp_drawing_for(static_cast<uint32_t>(WarpParam::Slot2bDepth))))
+		    .to_equal(kind(DrawingKind::TurnedCycle));
+		expect(kind(drawing::warp_drawing_for(static_cast<uint32_t>(WarpParam::Cutoff))))
+		    .to_equal(kind(DrawingKind::None));
+		expect(kind(drawing::wfm_overview())).to_equal(kind(DrawingKind::OpGrid));
+		expect(kind(drawing::wfm_drawing_for(kWfmPositionDepthBase + (6 * 2) + 0)))
+		    .to_equal(kind(DrawingKind::TurnedSignedDepth));
+		expect(kind(drawing::wfm_drawing_for(kWfmPhaseDepthBase + 7))).to_equal(kind(DrawingKind::TurnedCycle));
+		expect(kind(drawing::wfm_drawing_for((3 * kWfmOpParams) + static_cast<uint32_t>(WfmOpParam::Position))))
+		    .to_equal(kind(DrawingKind::TurnedTable));
+		expect(kind(drawing::wfm_drawing_for(kWfmCutoff))).to_equal(kind(DrawingKind::None));
+		expect(kind(drawing::resonator_overview())).to_equal(kind(DrawingKind::ResonatorString));
+		expect(kind(drawing::resonator_drawing_for(kResonatorDecay))).to_equal(kind(DrawingKind::TurnedDecay));
+		expect(kind(drawing::resonator_drawing_for(kResonatorPosition))).to_equal(kind(DrawingKind::TurnedModes));
+		expect(kind(drawing::resonator_drawing_for(kResonatorCutoff))).to_equal(kind(DrawingKind::None));
 	});
 });
 // clang-format on

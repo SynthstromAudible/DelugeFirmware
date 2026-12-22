@@ -1,4 +1,6 @@
 #include "modulation/params/param.h"
+#include "plugin/types/engine_drawing.h"
+#include "plugin/types/engine_view.h"
 #include "synth/engines/drawing/classic_drawing.h"
 #include "synth/types/osc_type.h"
 
@@ -169,6 +171,39 @@ describe classic_drawing("the classic engines' drawing data", ${
 			from_six += links[i].from == 5 ? 1 : 0;
 		}
 		expect(from_six).to_equal(3);
+	});
+
+	it("names each classic engine's drawings: its overview, and the cycle for a pulse width turned", _ {
+		using deluge::plugin::DrawingKind;
+		using deluge::plugin::EngineKind;
+		const auto kind = [](DrawingKind k) { return static_cast<int>(k); };
+		expect(kind(drawing::overview_for(EngineKind::Subtractive))).to_equal(kind(DrawingKind::CyclePair));
+		expect(kind(drawing::overview_for(EngineKind::Ringmod))).to_equal(kind(DrawingKind::Cycle));
+		expect(kind(drawing::overview_for(EngineKind::Fm))).to_equal(kind(DrawingKind::OpBoxes));
+		expect(kind(drawing::overview_for(EngineKind::Dx7))).to_equal(kind(DrawingKind::OpBoxes));
+		expect(kind(drawing::overview_for(EngineKind::Sample))).to_equal(kind(DrawingKind::Sample));
+		expect(kind(drawing::overview_for(EngineKind::Wavetable))).to_equal(kind(DrawingKind::Table));
+		expect(kind(drawing::overview_for(EngineKind::FloatWarp))).to_equal(kind(DrawingKind::None));
+		expect(kind(drawing::drawing_for(EngineKind::Subtractive, params::LOCAL_OSC_B_PHASE_WIDTH)))
+		    .to_equal(kind(DrawingKind::TurnedCycle));
+		expect(kind(drawing::drawing_for(EngineKind::Wavetable, params::LOCAL_OSC_A_WAVE_INDEX)))
+		    .to_equal(kind(DrawingKind::TurnedTable));
+		expect(kind(drawing::drawing_for(EngineKind::Fm, params::LOCAL_OSC_A_PHASE_WIDTH)))
+		    .to_equal(kind(DrawingKind::None));
+		expect(kind(drawing::drawing_for(EngineKind::Subtractive, params::LOCAL_LPF_FREQ)))
+		    .to_equal(kind(DrawingKind::None));
+	});
+
+	it("tells which source a turned param draws and where a wave index stands across the frames", _ {
+		expect(static_cast<int>(drawing::turned_source(params::LOCAL_OSC_B_PHASE_WIDTH))).to_equal(1);
+		expect(static_cast<int>(drawing::turned_source(params::LOCAL_OSC_B_WAVE_INDEX))).to_equal(1);
+		expect(static_cast<int>(drawing::turned_source(params::LOCAL_OSC_A_PHASE_WIDTH))).to_equal(0);
+		std::array<float, drawing::kLocalParams> values{};
+		values[params::LOCAL_OSC_B_WAVE_INDEX] = 0x1p30F; // a quarter of the way up from the middle
+		expect(drawing::table_position(values, 0)).to_equal(0.5F);
+		expect(drawing::table_position(values, 1)).to_equal(0.75F);
+		values[params::LOCAL_OSC_A_WAVE_INDEX] = -0x1p31F;
+		expect(drawing::table_position(values, 0)).to_equal(0.0F);
 	});
 });
 // clang-format on

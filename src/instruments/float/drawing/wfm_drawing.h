@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "plugin/types/engine_drawing.h"
+
 #include "instruments/float/rows/wfm_row.h"
 
 import std.compat;
@@ -37,5 +39,11 @@ void wfm_grid(std::span<const float> values, std::array<float, 36>& depth, std::
 /// off, or an operator it has off, sends nothing. @pre WfmRow::prepare() has run.
 void wfm_edge_cycles(const WfmRow::Sound& sound, std::span<const float> values, uint8_t from, uint8_t to,
                      std::span<float> with, std::span<float> without);
+
+/// @brief Wavetable FM's overview: the from→to grid with each carrier's output.
+[[nodiscard]] plugin::DrawingKind wfm_overview();
+/// @brief What Wavetable FM shows while row param @p param_id is turned: an operator's position its ridgeline, a
+/// phase depth the carrier's cycle with and without the edge, a position depth its signed depth; None for any other.
+[[nodiscard]] plugin::DrawingKind wfm_drawing_for(uint32_t param_id);
 
 } // namespace deluge::instruments::fp::drawing

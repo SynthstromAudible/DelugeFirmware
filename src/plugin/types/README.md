@@ -6,7 +6,7 @@ The vocabulary the host↔plugin contract shares with everything that names a pa
 (`setting.h`, `arp.h`, `arp_rhythm.h`), sync flavours (`sync.h`), remote-controls pages (`remote_controls.h`), a
 plugin's stable id (`plugin_id.h`), and the words a host and its plugins share about voices and playback
 (`voice_priority.h`, `cull_kind.h`, `interpolation_mode.h`, `mod_space.h`, `rate_tables.h`), and the engine-view record every engine reports its sound's state through for the screen to draw
-(`engine_view.h`).
+(`engine_view.h`), with the names of the drawings an engine shows (`engine_drawing.h`).
 
 Rules:
 - Include only `base/fixed_point.cppm` (a menu number is a Q31 word times its steps) and the standard library

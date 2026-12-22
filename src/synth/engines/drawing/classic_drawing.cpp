@@ -19,6 +19,8 @@
 
 #include "dsp/fixed/dx7/algorithms.h"
 #include "modulation/params/param.h"
+#include "plugin/types/engine_drawing.h"
+#include "plugin/types/engine_view.h"
 #include "synth/engines/block_controls.h"
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h"
@@ -176,6 +178,50 @@ void dx7_boxes(uint8_t algorithm, std::span<const float> extra, std::array<OpBox
 		}
 		out[op] = {.level = unit_at(extra, op, 0.f), .carrier = to == 0};
 	}
+}
+
+plugin::DrawingKind overview_for(plugin::EngineKind kind) {
+	using plugin::DrawingKind;
+	using plugin::EngineKind;
+	switch (kind) {
+	case EngineKind::Subtractive:
+		return DrawingKind::CyclePair;
+	case EngineKind::Ringmod:
+		return DrawingKind::Cycle;
+	case EngineKind::Fm:
+	case EngineKind::Dx7:
+		return DrawingKind::OpBoxes;
+	case EngineKind::Sample:
+		return DrawingKind::Sample;
+	case EngineKind::Wavetable:
+		return DrawingKind::Table;
+	default:
+		return DrawingKind::None;
+	}
+}
+
+plugin::DrawingKind drawing_for(plugin::EngineKind kind, uint32_t param_id) {
+	using plugin::DrawingKind;
+	using plugin::EngineKind;
+	const bool pulse_width = param_id == params::LOCAL_OSC_A_PHASE_WIDTH || param_id == params::LOCAL_OSC_B_PHASE_WIDTH;
+	const bool wave_index = param_id == params::LOCAL_OSC_A_WAVE_INDEX || param_id == params::LOCAL_OSC_B_WAVE_INDEX;
+	if ((kind == EngineKind::Subtractive || kind == EngineKind::Ringmod) && pulse_width) {
+		return DrawingKind::TurnedCycle;
+	}
+	if (kind == EngineKind::Wavetable && wave_index) {
+		return DrawingKind::TurnedTable;
+	}
+	return DrawingKind::None;
+}
+
+uint8_t turned_source(uint32_t param_id) {
+	return param_id == params::LOCAL_OSC_B_PHASE_WIDTH || param_id == params::LOCAL_OSC_B_WAVE_INDEX ? 1 : 0;
+}
+
+float table_position(std::span<const float> params, uint8_t source) {
+	const std::size_t index = params::LOCAL_OSC_A_WAVE_INDEX + std::min<std::size_t>(source, 1);
+	const float word = index < params.size() && !std::isnan(params[index]) ? params[index] : 0.0F;
+	return std::clamp((word * 0x1p-32F) + 0.5F, 0.0F, 1.0F);
 }
 
 } // namespace deluge::synth::drawing

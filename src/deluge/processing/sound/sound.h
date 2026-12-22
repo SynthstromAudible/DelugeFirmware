@@ -704,6 +704,13 @@ public:
 		return synth_.voices().read([](const SoundVoiceHost::List& voices) { return !voices.empty(); });
 	}
 
+	/// @brief The engine the sound's engine view reads as: its mode, and in subtractive its first source's kind.
+	[[nodiscard]] deluge::plugin::EngineKind engineViewKind() const;
+	/// @brief [interaction] The local params' final values from @p paramManager's knobs alone, every source at zero:
+	/// what a voice would start from, for an engine drawing while nothing sounds.
+	void restingLocalFinals(ParamManager& paramManager,
+	                        std::span<int32_t, deluge::modulation::params::LOCAL_LAST> out) const;
+
 	/// @brief Get the number of active voices
 	[[nodiscard]] size_t numActiveVoices() const {
 		return synth_.voices().read([](const SoundVoiceHost::List& voices) { return voices.size(); });
