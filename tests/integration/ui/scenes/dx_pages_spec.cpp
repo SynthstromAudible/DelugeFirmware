@@ -2,7 +2,6 @@
 // DX patch write through the app's sound port.
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/dx7/operator.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
@@ -60,6 +59,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.dsp.fixed.dx7;
 
 using deluge::ui::gfx::Color;
 

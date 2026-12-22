@@ -16,10 +16,9 @@
  */
 
 #include "effects/bitcrush.h"
-#include "dsp/fixed/shaping/bit_depth.h"
-#include "dsp/fixed/shaping/sample_rate_reducer.h"
 import std;
 import deluge.dsp.core;
+import deluge.dsp.fixed.shaping;
 
 namespace deluge::effects {
 

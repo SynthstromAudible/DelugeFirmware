@@ -18,15 +18,13 @@
 // fixed::EnvelopeStage: a stage's position moved on by a rate, its end on the exact sample, and the time past it
 // carried into the next stage.
 
-#include "dsp/fixed/envelope/curve.h"
-#include "dsp/fixed/envelope/stage.h"
-
 #include <cstdint>
 #include <optional>
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.envelope;
 
 using namespace deluge::dsp::fixed;
 

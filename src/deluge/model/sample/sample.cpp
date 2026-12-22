@@ -21,12 +21,6 @@
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
 #include "deluge_storage_sample_reader.h"
-#include "dsp/fixed/fft/complex.h"
-#include "dsp/fixed/fft/magnitude.h"
-#include "dsp/fixed/fft/real_fft.h"
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/timestretch/hop_planner.h"
-#include "dsp/fixed/timestretch/perc_analysis.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/sample/pitch_scan.h"
@@ -53,6 +47,17 @@ using namespace deluge::site::literals;
 #include "util/exceptions.h"
 #include "util/misc.h"
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.fft;
+import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
+import deluge.dsp.fixed.pitch_shift;
+
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
+using deluge::dsp::fixed::kMaxSampleValue;
+using deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
+using deluge::dsp::fixed::pitch_shift::kPercBufferReductionSize;
 
 using deluge::sample::sample_log;
 

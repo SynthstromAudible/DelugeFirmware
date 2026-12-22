@@ -49,8 +49,8 @@ import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 
-// The spec's own float arithmetic rounds as written, as the kernels' does, so its twins built with unsafe-math float
-// flags and with -mfma hold the kernels to the same records. The headers pin themselves.
+// The spec's own float arithmetic rounds as written, as the kernels' does, so its fused twin (-mfma) holds the kernels
+// to the same records. The headers pin themselves.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 namespace {

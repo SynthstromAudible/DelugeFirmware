@@ -18,7 +18,6 @@
 #include "modulation/arpeggiator.h"
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/curves/param_curve.h"
 #include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
@@ -47,6 +46,7 @@ import deluge.music.core;
 
 #define MIN_MPE_MODULATED_VELOCITY 10
 import deluge.dsp.core;
+import deluge.dsp.fixed.curves;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;

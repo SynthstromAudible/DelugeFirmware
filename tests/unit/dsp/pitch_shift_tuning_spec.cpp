@@ -15,13 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter's tuning (dsp/fixed/pitch_shift/pitch_shift_tuning.h) against the block of the old hop
+// The live pitch shifter's tuning (dsp/fixed/pitch_shift/pitch_shift_tuning.cppm) against the block of the old hop
 // end that read it, copied below with its tables (each coarse one given the slot after it that the old code read past
 // at +24, with no weight): at every knot, between knots, on both sides of each table's bounds, and past ±2 octaves.
-
-#include "dsp/fixed/curves/quick_log.h"
-#include "dsp/fixed/interpolation/table_interpolation.h"
-#include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 
 #include <cmath>
 #include <cstdint>
@@ -29,6 +25,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.curves;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace {
 using deluge::dsp::fixed::kLinearTableInterpolator;

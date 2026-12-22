@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fixed/wavetable/wave_table_data.h"
 #include "synth/engines/dual_source_engine.h"
 #include "synth/engines/engine.h"
 #include "synth/sources/source_slot.h"
@@ -24,6 +23,7 @@
 #include "synth/types/osc_type.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.wavetable;
 
 namespace deluge::synth {
 

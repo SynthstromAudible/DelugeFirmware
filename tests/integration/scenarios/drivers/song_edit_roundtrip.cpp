@@ -16,7 +16,6 @@
 // Exit: 0 = edit persisted; 1 = load error; 2 = usage/IO; 3 = edit not applied / not persisted.
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/pitch/fine_tune.h"
 #include "effects/words.h"
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/settings.h"
@@ -95,6 +94,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+import deluge.dsp.fixed.pitch;
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;

@@ -18,14 +18,13 @@
 // forms in dsp/fixed/curves.
 #pragma once
 
-#include "dsp/fixed/curves/exp_curve.h"
-#include "dsp/fixed/curves/instant_tan.h"
-#include "dsp/fixed/interpolation/table_interpolation.h"
 #include "raw_words.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.curves;
 
 namespace curves_reference {
 

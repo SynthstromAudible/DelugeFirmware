@@ -16,11 +16,10 @@
  */
 
 #include "processing/dx7/dx_patch.h"
-#include "dsp/fixed/dx7/operator.h"
-#include "dsp/fixed/dx7/patch.h"
 #include "instruments/classic/dx7_init_voice.h"
 #include "processing/dx7/dx_engine.h"
 import std.compat;
+import deluge.dsp.fixed.dx7;
 
 DxPatch::DxPatch() {
 	std::ranges::copy(deluge::instruments::classic::kDx7InitVoice, params.begin());

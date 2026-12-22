@@ -28,12 +28,6 @@
 // and on random inputs from random positions; the kernel's outputs there, and the table's entries, are also pinned on
 // recorded digests.
 
-#include "dsp/fixed/shaping/antialiased_tanh.h"
-
-#include "dsp/fixed/noise/noise.h"
-#include "dsp/fixed/shaping/tanh.h"
-#include "dsp/fixed/shaping/tanh_kernel.h"
-#include "dsp/fixed/shaping/tanh_table.h"
 #include "raw_words.h"
 #include "reference_filters.h"
 
@@ -51,6 +45,8 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.shaping;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

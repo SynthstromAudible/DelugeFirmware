@@ -1,6 +1,6 @@
 // Reference copies of the q31 param curves (getFinalParameterValueHybrid/Volume/Linear/Exp, lookupReleaseRate and
 // releaseRateTable64, without their commented-out code), kept verbatim as the oracle for
-// dsp/fixed/curves/param_curve.h.
+// dsp/fixed/curves/param_curve.cppm.
 #pragma once
 
 #include "curves_reference.h"

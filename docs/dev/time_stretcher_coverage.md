@@ -62,49 +62,49 @@ meaning gives it.
 
 | File (under `src/`) | Function | Calls | Lines run | Branch sides taken |
 |---|---|---|---|---|
-| `dsp/fixed/sample_read/frame_source.h` | deluge::dsp::fixed::sample_read::frame_word | 62152370 | 5/5 | 0/0 |
-| `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::totalDifferenceAbs | 4851041 | 8/8 | 4/4 |
-| `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::totalChange | 4846868 | 7/7 | 2/2 |
-| `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_hop | 8824 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_loop | 161 | 4/4 | 0/0 |
-| `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_fudge | 112 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_cache_tail | 580 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::timestretch::CrossfadeRamp::done | 213269 | 1/1 | 0/0 |
-| `dsp/fixed/timestretch/crossfade.h` | deluge::dsp::fixed::timestretch::segment_gains | 105975 | 15/15 | 0/0 |
-| `dsp/fixed/timestretch/hop_tuning.h` | deluge::dsp::fixed::timestretch::hop_shape | 19119 | 19/19 | 6/6 |
-| `dsp/fixed/timestretch/perc_analysis.h` | deluge::dsp::fixed::timestretch::perc_store_layout | 20986 | 5/5 | 2/2 |
-| `dsp/fixed/timestretch/perc_analysis.h` | deluge::dsp::fixed::timestretch::fold | 11472154 | 7/7 | 2/2 |
-| `dsp/fixed/timestretch/perc_analysis.h` | deluge::dsp::fixed::timestretch::analyse | 21043 | 16/16 | 8/10 |
-| `dsp/fixed/timestretch/perc_analysis.h` | deluge::dsp::fixed::timestretch::zone_for_fill | 0 | 0/14 | 0/0 |
-| `dsp/fixed/timestretch/perc_analysis.h` | deluge::dsp::fixed::timestretch::overwrites | 0 | 0/4 | 0/0 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::jittered | 8985 | 6/6 | 0/0 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::repitched | 8824 | 5/5 | 0/0 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::best_width | 8807 | 42/42 | 16/16 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::back_edge | 8824 | 11/11 | 4/4 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::hop_lengths | 8824 | 11/11 | 0/0 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::past_end | 8824 | 5/5 | 2/2 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::loop_crossfade | 3822 | 37/39 | 9/10 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::clamp_start | 16602 | 4/4 | 3/4 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::plan_hop | 8985 | 33/33 | 8/8 |
+| `dsp/fixed/sample_read/frame_source.cppm` | deluge::dsp::fixed::sample_read::frame_word | 62152370 | 5/5 | 0/0 |
+| `dsp/fixed/head_search/window_metrics.cppm` | deluge::dsp::fixed::head_search::total_difference_abs | 4851041 | 8/8 | 4/4 |
+| `dsp/fixed/head_search/window_metrics.cppm` | deluge::dsp::fixed::head_search::total_change | 4846868 | 7/7 | 2/2 |
+| `dsp/fixed/timestretch/crossfade.cppm` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_hop | 8824 | 3/3 | 0/0 |
+| `dsp/fixed/timestretch/crossfade.cppm` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_loop | 161 | 4/4 | 0/0 |
+| `dsp/fixed/timestretch/crossfade.cppm` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_fudge | 112 | 3/3 | 0/0 |
+| `dsp/fixed/timestretch/crossfade.cppm` | deluge::dsp::fixed::timestretch::CrossfadeRamp::over_cache_tail | 580 | 3/3 | 0/0 |
+| `dsp/fixed/timestretch/crossfade.cppm` | deluge::dsp::fixed::timestretch::CrossfadeRamp::done | 213269 | 1/1 | 0/0 |
+| `dsp/fixed/timestretch/crossfade.cppm` | deluge::dsp::fixed::timestretch::segment_gains | 105975 | 15/15 | 0/0 |
+| `dsp/fixed/timestretch/hop_tuning.cppm` | deluge::dsp::fixed::timestretch::hop_shape | 19119 | 19/19 | 6/6 |
+| `dsp/fixed/timestretch/perc_analysis.cppm` | deluge::dsp::fixed::timestretch::perc_store_layout | 20986 | 5/5 | 2/2 |
+| `dsp/fixed/timestretch/perc_analysis.cppm` | deluge::dsp::fixed::timestretch::fold | 11472154 | 7/7 | 2/2 |
+| `dsp/fixed/timestretch/perc_analysis.cppm` | deluge::dsp::fixed::timestretch::analyse | 21043 | 16/16 | 8/10 |
+| `dsp/fixed/timestretch/perc_analysis.cppm` | deluge::dsp::fixed::timestretch::zone_for_fill | 0 | 0/14 | 0/0 |
+| `dsp/fixed/timestretch/perc_analysis.cppm` | deluge::dsp::fixed::timestretch::overwrites | 0 | 0/4 | 0/0 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::jittered | 8985 | 6/6 | 0/0 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::repitched | 8824 | 5/5 | 0/0 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::best_width | 8807 | 42/42 | 16/16 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::back_edge | 8824 | 11/11 | 4/4 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::hop_lengths | 8824 | 11/11 | 0/0 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::past_end | 8824 | 5/5 | 2/2 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::loop_crossfade | 3822 | 37/39 | 9/10 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::clamp_start | 16602 | 4/4 | 3/4 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::plan_hop | 8985 | 33/33 | 8/8 |
 | `synth/sources/sample/perc_fill.h` | deluge::synth::PercFill::touch | 2585 | 10/12 | 5/6 |
 | `synth/sources/sample/perc_fill.h` | deluge::synth::PercFillMemo::wanted | 196963 | 13/13 | 10/10 |
 | `synth/sources/sample/perc_fill.h` | deluge::synth::PercFillMemo::filled | 20986 | 5/5 | 0/0 |
-| `dsp/fixed/sample_read/mixed_in.h` | deluge::dsp::fixed::sample_read::mixed_in | 88699849 | 3/3 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::ReadHead::top_word | 38661212 | 5/5 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::ReadHead::frames_stepped | 123302 | 5/5 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::ReadHead::mix | 13009 | 9/9 | 2/2 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::ReadHead::cache_word | 25744636 | 6/6 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::ReadHead::fill_silence | 0 | 0/17 | 0/6 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::ReadHead::counted | 17231 | 3/3 | 1/2 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::ReadHead::level_copy | 1241 | 1/1 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::ReadHead::play_byte | 26012 | 13/13 | 6/6 |
-| `dsp/fixed/timestretch/cache_tail.h` | deluge::dsp::fixed::timestretch::CacheTail::CacheTail | 580 | 7/7 | 2/2 |
-| `dsp/fixed/timestretch/cache_tail.h` | deluge::dsp::fixed::timestretch::CacheTail::CacheTail | 0 | 0/1 | 0/0 |
-| `dsp/fixed/timestretch/cache_tail.h` | deluge::dsp::fixed::timestretch::CacheTail::words_written | 887 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/cache_tail.h` | deluge::dsp::fixed::timestretch::CacheTail::mix_into | 887 | 31/33 | 14/16 |
-| `dsp/fixed/timestretch/cache_tail.h` | deluge::dsp::fixed::timestretch::CacheTail::frames | 0 | 0/1 | 0/0 |
-| `dsp/fixed/timestretch/cache_tail.h` | deluge::dsp::fixed::timestretch::CacheTail::mixed_in_floor | 154798 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/cache_tail.h` | deluge::dsp::fixed::timestretch::cache_tail_frames | 580 | 10/14 | 2/4 |
+| `dsp/fixed/sample_read/mixed_in.cppm` | deluge::dsp::fixed::sample_read::mixed_in | 88699849 | 3/3 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::ReadHead::top_word | 38661212 | 5/5 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::ReadHead::frames_stepped | 123302 | 5/5 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::ReadHead::mix | 13009 | 9/9 | 2/2 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::ReadHead::cache_word | 25744636 | 6/6 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::ReadHead::fill_silence | 0 | 0/17 | 0/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::ReadHead::counted | 17231 | 3/3 | 1/2 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::ReadHead::level_copy | 1241 | 1/1 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::ReadHead::play_byte | 26012 | 13/13 | 6/6 |
+| `dsp/fixed/timestretch/cache_tail.cppm` | deluge::dsp::fixed::timestretch::CacheTail::CacheTail | 580 | 7/7 | 2/2 |
+| `dsp/fixed/timestretch/cache_tail.cppm` | deluge::dsp::fixed::timestretch::CacheTail::CacheTail | 0 | 0/1 | 0/0 |
+| `dsp/fixed/timestretch/cache_tail.cppm` | deluge::dsp::fixed::timestretch::CacheTail::words_written | 887 | 3/3 | 0/0 |
+| `dsp/fixed/timestretch/cache_tail.cppm` | deluge::dsp::fixed::timestretch::CacheTail::mix_into | 887 | 31/33 | 14/16 |
+| `dsp/fixed/timestretch/cache_tail.cppm` | deluge::dsp::fixed::timestretch::CacheTail::frames | 0 | 0/1 | 0/0 |
+| `dsp/fixed/timestretch/cache_tail.cppm` | deluge::dsp::fixed::timestretch::CacheTail::mixed_in_floor | 154798 | 3/3 | 0/0 |
+| `dsp/fixed/timestretch/cache_tail.cppm` | deluge::dsp::fixed::timestretch::cache_tail_frames | 580 | 10/14 | 2/4 |
 | `deluge/model/clip/audio_clip.cpp` | AudioClip::processCurrentPos | 10222 | 62/76 | 31/50 |
 | `deluge/model/clip/audio_clip.cpp` | AudioClip::resumePlayback | 6 | 31/53 | 15/28 |
 | `deluge/model/clip/audio_clip.cpp` | AudioClip::render | 223334 | 135/143 | 77/88 |
@@ -167,52 +167,52 @@ meaning gives it.
 | `deluge/model/voice/voice_sample.cpp` | VoiceSample::getPlaySample | 17145 | 10/10 | 3/4 |
 | `synth/sources/sample/stretch_mix.h` | deluge::synth::stretch_amplitude | 1087961 | 3/3 | 0/0 |
 | `synth/sources/sample/stretch_mix.h` | deluge::synth::write_cache_frames | 1321291 | 6/6 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::Residency deluge::dsp::fixed::sample_read::ReadHead::place<SampleReadLease> | 11920 | 7/12 | 3/6 |
-| `dsp/fixed/sample_read/read_head.h` | bool deluge::dsp::fixed::sample_read::ReadHead::walk<SampleReadLease> | 678173 | 24/37 | 12/16 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::ReadHead::Window deluge::dsp::fixed::sample_read::ReadHead::check<SampleReadLease> | 623310 | 11/11 | 5/6 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::ReadHead::Window deluge::dsp::fixed::sample_read::ReadHead::check_native<SampleReadLease> | 498318 | 13/23 | 6/10 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::step_back<SampleReadLease> | 0 | 0/14 | 0/8 |
-| `dsp/fixed/sample_read/read_head.h` | int deluge::dsp::fixed::sample_read::ReadHead::bytes_to_boundary<SampleReadLease> | 620320 | 5/5 | 2/2 |
-| `dsp/fixed/sample_read/read_head.h` | bool deluge::dsp::fixed::sample_read::ReadHead::reshape<SampleReadLease> | 124991 | 12/29 | 3/8 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::back_fill<SampleReadLease> | 1143 | 22/25 | 8/10 |
-| `dsp/fixed/sample_read/read_head.h` | short deluge::dsp::fixed::sample_read::ReadHead::tap<SampleReadLease> | 352099 | 4/4 | 1/2 |
-| `dsp/fixed/sample_read/read_head.h` | bool deluge::dsp::fixed::sample_read::ReadHead::forward_fill<SampleReadLease> | 1143 | 17/19 | 6/8 |
-| `dsp/fixed/sample_read/read_head.h` | bool deluge::dsp::fixed::sample_read::ReadHead::first_step<SampleReadLease> | 124991 | 27/29 | 16/18 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::push_frame<SampleReadLease> | 161270 | 8/8 | 2/2 |
-| `dsp/fixed/sample_read/read_head.h` | bool deluge::dsp::fixed::sample_read::ReadHead::push_zero<SampleReadLease> | 2405 | 12/12 | 7/8 |
-| `dsp/fixed/sample_read/read_head.h` | int deluge::dsp::fixed::sample_read::ReadHead::window_length<SampleReadLease> | 124941 | 32/32 | 12/14 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_native<SampleReadLease> | 497266 | 2/2 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::by_layout<void deluge::dsp::fixed::sample_read::ReadHead::read_native<SampleReadLease> | 497266 | 13/13 | 4/4 |
-| `dsp/fixed/sample_read/read_head.h` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_native<SampleReadLease> | 45958 | 3/3 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_native_as<2, 2, SampleReadLease> | 45958 | 30/32 | 5/6 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::put<2> | 8125886 | 8/8 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_native<SampleReadLease> | 427491 | 3/3 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_native_as<2, 1, SampleReadLease> | 427491 | 30/32 | 5/6 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::put<1> | 66256908 | 8/8 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_native<SampleReadLease> | 23817 | 3/3 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_native_as<1, 1, SampleReadLease> | 23817 | 30/32 | 5/6 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_resampled<SampleReadLease> | 124941 | 21/23 | 10/12 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_sinc_zeros<SampleReadLease> | 1639 | 23/23 | 13/14 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::zero_step<SampleReadLease> | 11370 | 19/19 | 6/8 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_sinc_as<2> | 120425 | 25/27 | 8/10 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_sinc_as<2> | 14605535 | 16/17 | 4/4 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::sinc_feed<2> | 14469923 | 18/21 | 5/6 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_sinc_as<1> | 275 | 25/27 | 5/10 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_sinc_as<1> | 33918 | 16/17 | 2/2 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::sinc_feed<1> | 33643 | 18/21 | 4/6 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::by_layout<void deluge::dsp::fixed::sample_read::ReadHead::read_resampled<SampleReadLease> | 2602 | 13/13 | 3/4 |
-| `dsp/fixed/sample_read/read_head.h` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_resampled<SampleReadLease> | 0 | 3/3 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<2, 2> | 0 | 34/36 | 0/8 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<2, 2> | 0 | 13/13 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::LinearTaps::step<2> | 188486 | 27/27 | 6/6 |
-| `dsp/fixed/sample_read/read_head.h` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_resampled<SampleReadLease> | 1640 | 3/3 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<2, 1> | 1640 | 34/36 | 5/8 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<2, 1> | 190126 | 13/13 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_resampled<SampleReadLease> | 962 | 3/3 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<1, 1> | 962 | 34/36 | 5/8 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<1, 1> | 115968 | 13/13 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::LinearTaps::step<1> | 115006 | 27/27 | 6/6 |
-| `dsp/fixed/sample_read/read_head.h` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_zeros<SampleReadLease> | 0 | 0/15 | 0/10 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::Residency deluge::dsp::fixed::sample_read::ReadHead::place<SampleReadLease> | 11920 | 7/12 | 3/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | bool deluge::dsp::fixed::sample_read::ReadHead::walk<SampleReadLease> | 678173 | 24/37 | 12/16 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::ReadHead::Window deluge::dsp::fixed::sample_read::ReadHead::check<SampleReadLease> | 623310 | 11/11 | 5/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::ReadHead::Window deluge::dsp::fixed::sample_read::ReadHead::check_native<SampleReadLease> | 498318 | 13/23 | 6/10 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::step_back<SampleReadLease> | 0 | 0/14 | 0/8 |
+| `dsp/fixed/sample_read/read_head.cppm` | int deluge::dsp::fixed::sample_read::ReadHead::bytes_to_boundary<SampleReadLease> | 620320 | 5/5 | 2/2 |
+| `dsp/fixed/sample_read/read_head.cppm` | bool deluge::dsp::fixed::sample_read::ReadHead::reshape<SampleReadLease> | 124991 | 12/29 | 3/8 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::back_fill<SampleReadLease> | 1143 | 22/25 | 8/10 |
+| `dsp/fixed/sample_read/read_head.cppm` | short deluge::dsp::fixed::sample_read::ReadHead::tap<SampleReadLease> | 352099 | 4/4 | 1/2 |
+| `dsp/fixed/sample_read/read_head.cppm` | bool deluge::dsp::fixed::sample_read::ReadHead::forward_fill<SampleReadLease> | 1143 | 17/19 | 6/8 |
+| `dsp/fixed/sample_read/read_head.cppm` | bool deluge::dsp::fixed::sample_read::ReadHead::first_step<SampleReadLease> | 124991 | 27/29 | 16/18 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::push_frame<SampleReadLease> | 161270 | 8/8 | 2/2 |
+| `dsp/fixed/sample_read/read_head.cppm` | bool deluge::dsp::fixed::sample_read::ReadHead::push_zero<SampleReadLease> | 2405 | 12/12 | 7/8 |
+| `dsp/fixed/sample_read/read_head.cppm` | int deluge::dsp::fixed::sample_read::ReadHead::window_length<SampleReadLease> | 124941 | 32/32 | 12/14 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_native<SampleReadLease> | 497266 | 2/2 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::by_layout<void deluge::dsp::fixed::sample_read::ReadHead::read_native<SampleReadLease> | 497266 | 13/13 | 4/4 |
+| `dsp/fixed/sample_read/read_head.cppm` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_native<SampleReadLease> | 45958 | 3/3 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_native_as<2, 2, SampleReadLease> | 45958 | 30/32 | 5/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::put<2> | 8125886 | 8/8 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_native<SampleReadLease> | 427491 | 3/3 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_native_as<2, 1, SampleReadLease> | 427491 | 30/32 | 5/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::put<1> | 66256908 | 8/8 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_native<SampleReadLease> | 23817 | 3/3 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_native_as<1, 1, SampleReadLease> | 23817 | 30/32 | 5/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_resampled<SampleReadLease> | 124941 | 21/23 | 10/12 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_sinc_zeros<SampleReadLease> | 1639 | 23/23 | 13/14 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::zero_step<SampleReadLease> | 11370 | 19/19 | 6/8 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_sinc_as<2> | 120425 | 25/27 | 8/10 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_sinc_as<2> | 14605535 | 16/17 | 4/4 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::sinc_feed<2> | 14469923 | 18/21 | 5/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_sinc_as<1> | 275 | 25/27 | 5/10 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_sinc_as<1> | 33918 | 16/17 | 2/2 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::sinc_feed<1> | 33643 | 18/21 | 4/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::by_layout<void deluge::dsp::fixed::sample_read::ReadHead::read_resampled<SampleReadLease> | 2602 | 13/13 | 3/4 |
+| `dsp/fixed/sample_read/read_head.cppm` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_resampled<SampleReadLease> | 0 | 3/3 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<2, 2> | 0 | 34/36 | 0/8 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<2, 2> | 0 | 13/13 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::LinearTaps::step<2> | 188486 | 27/27 | 6/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_resampled<SampleReadLease> | 1640 | 3/3 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<2, 1> | 1640 | 34/36 | 5/8 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<2, 1> | 190126 | 13/13 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | auto void deluge::dsp::fixed::sample_read::ReadHead::read_resampled<SampleReadLease> | 962 | 3/3 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<1, 1> | 962 | 34/36 | 5/8 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_as<1, 1> | 115968 | 13/13 | 0/0 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::LinearTaps::step<1> | 115006 | 27/27 | 6/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | void deluge::dsp::fixed::sample_read::ReadHead::read_linear_zeros<SampleReadLease> | 0 | 0/15 | 0/10 |
 | `deluge/model/sample/sample_read_lease.cpp` | SampleReadLease::~SampleReadLease | 11529 | 6/6 | 2/2 |
 | `deluge/model/sample/sample_read_lease.cpp` | SampleReadLease::SampleReadLease | 0 | 0/4 | 0/0 |
 | `deluge/model/sample/sample_read_lease.cpp` | SampleReadLease::operator= | 10247 | 15/17 | 3/4 |
@@ -255,8 +255,8 @@ meaning gives it.
 | `deluge/model/voice/voice_sample_stretch_port.cpp` | voice_sample_stretch_port.cpp:frameBytes | 5395734 | 3/3 | 0/0 |
 | `deluge/model/voice/voice_sample_stretch_port.cpp` | voice_sample_stretch_port.cpp:frameOf | 37553 | 4/4 | 0/0 |
 | `deluge/model/voice/voice_sample_stretch_port.cpp` | voice_sample_stretch_port.cpp:reservationOf | 29854 | 3/3 | 0/0 |
-| `dsp/fixed/sample_read/read_head.h` | deluge::dsp::fixed::sample_read::Residency deluge::dsp::fixed::sample_read::ReadHead::seat<SampleReadLease> | 9006 | 8/8 | 1/2 |
-| `dsp/fixed/sample_read/read_head.h` | bool deluge::dsp::fixed::sample_read::ReadHead::read<SampleReadLease> | 307795 | 23/23 | 6/6 |
+| `dsp/fixed/sample_read/read_head.cppm` | deluge::dsp::fixed::sample_read::Residency deluge::dsp::fixed::sample_read::ReadHead::seat<SampleReadLease> | 9006 | 8/8 | 1/2 |
+| `dsp/fixed/sample_read/read_head.cppm` | bool deluge::dsp::fixed::sample_read::ReadHead::read<SampleReadLease> | 307795 | 23/23 | 6/6 |
 | `deluge/processing/engines/audio_engine.cpp` | AudioEngine::cullVoices | 535684 | 27/41 | 11/20 |
 | `deluge/processing/engines/audio_engine.cpp` | AudioEngine::renderAudio | 538905 | 33/33 | 8/8 |
 | `deluge/processing/engines/audio_engine.cpp` | AudioEngine::renderAudioForStemExport | 0 | 0/38 | 0/14 |
@@ -280,46 +280,46 @@ meaning gives it.
 | `synth/sources/sample/sample_stretcher.cpp` | deluge::synth::SampleStretcher::may_end | 738 | 8/8 | 0/0 |
 | `synth/sources/sample/stretch_ratio.h` | deluge::synth::ratio_undoing_pitch | 38 | 5/5 | 1/2 |
 | `synth/sources/sample/sample_stretcher.cpp` | deluge::synth::SampleStretcher::give_back_tail (lambda) | 1054 | 6/6 | 2/2 |
-| `dsp/fixed/timestretch/hop_tuning.h` | deluge::dsp::fixed::timestretch::hop_shape | 19119 | 10/10 | 0/0 |
-| `dsp/fixed/timestretch/hop_tuning.h` | deluge::dsp::fixed::timestretch::hop_shape | 95595 | 3/3 | 0/0 |
+| `dsp/fixed/timestretch/hop_tuning.cppm` | deluge::dsp::fixed::timestretch::hop_shape | 19119 | 10/10 | 0/0 |
+| `dsp/fixed/timestretch/hop_tuning.cppm` | deluge::dsp::fixed::timestretch::hop_shape | 95595 | 3/3 | 0/0 |
 | `synth/sources/sample/sample_stretcher.cpp` | deluge::synth::frame_of | 28666 | 4/4 | 0/0 |
 | `synth/sources/sample/sample_stretcher.cpp` | deluge::synth::frame_bytes | 37651 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::repitched | 17648 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/hop_planner.h` | deluge::dsp::fixed::timestretch::best_width | 461057 | 1/1 | 0/0 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::repitched | 17648 | 3/3 | 0/0 |
+| `dsp/fixed/timestretch/hop_planner.cppm` | deluge::dsp::fixed::timestretch::best_width | 461057 | 1/1 | 0/0 |
 | `synth/sources/sample/sample_stretcher.cpp` | deluge::synth::SampleStretcher::hop (lambda) | 16602 | 1/1 | 0/0 |
 | `synth/sources/sample/sample_stretcher.cpp` | deluge::synth::PortFrames::PortFrames | 8834 | 1/1 | 0/0 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::align_setup | 8834 | 6/6 | 0/0 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::search_limit | 8068 | 5/5 | 0/0 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::aligned_start | 7869 | 6/6 | 4/4 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | std::optional<std::array<int, 3ul>> deluge::dsp::fixed::timestretch::moving_averages<deluge::synth::PortFrames> | 16902 | 28/34 | 18/22 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | deluge::dsp::fixed::timestretch::align_setup | 8834 | 6/6 | 0/0 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | deluge::dsp::fixed::timestretch::search_limit | 8068 | 5/5 | 0/0 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | deluge::dsp::fixed::timestretch::aligned_start | 7869 | 6/6 | 4/4 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | std::optional<std::array<int, 3ul>> deluge::dsp::fixed::timestretch::moving_averages<deluge::synth::PortFrames> | 16902 | 28/34 | 18/22 |
 | `synth/sources/sample/sample_stretcher.cpp` | deluge::synth::PortFrames::length_frames | 28259 | 1/1 | 0/0 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::averages_read | 24771 | 5/5 | 0/0 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | deluge::dsp::fixed::timestretch::averages_read | 24771 | 5/5 | 0/0 |
 | `synth/sources/sample/sample_stretcher.cpp` | deluge::synth::PortFrames::run | 5311522 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::FoldedFrames<deluge::synth::PortFrames>::FoldedFrames | 23806 | 1/1 | 0/0 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::FoldedFrames<deluge::synth::PortFrames>::operator | 20784751 | 18/22 | 19/20 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | std::optional<deluge::dsp::fixed::timestretch::Alignment> deluge::dsp::fixed::timestretch::align<deluge::synth::PortFrames> | 8068 | 27/29 | 7/8 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>::PlayOrderReader | 7869 | 1/1 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::SearchResult deluge::dsp::fixed::timestretch::search<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>> | 7869 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::Run | 7869 | 4/4 | 1/2 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::result | 7869 | 18/20 | 8/10 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::pass | 18991 | 35/37 | 24/26 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>::reach | 18991 | 5/5 | 2/2 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::slide | 4776247 | 14/16 | 7/8 |
-| `dsp/fixed/timestretch/waveform_aligner.h` | deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>::folded | 19104988 | 1/1 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::flipped | 20339 | 15/15 | 10/10 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | deluge::dsp::fixed::timestretch::FoldedFrames<deluge::synth::PortFrames>::FoldedFrames | 23806 | 1/1 | 0/0 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | deluge::dsp::fixed::timestretch::FoldedFrames<deluge::synth::PortFrames>::operator | 20784751 | 18/22 | 19/20 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | std::optional<deluge::dsp::fixed::timestretch::Alignment> deluge::dsp::fixed::timestretch::align<deluge::synth::PortFrames> | 8068 | 27/29 | 7/8 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>::PlayOrderReader | 7869 | 1/1 | 0/0 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::SearchResult deluge::dsp::fixed::head_search::search<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>> | 7869 | 3/3 | 0/0 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::Run | 7869 | 4/4 | 1/2 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::result | 7869 | 18/20 | 8/10 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::pass | 18991 | 35/37 | 24/26 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>::reach | 18991 | 5/5 | 2/2 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::slide | 4776247 | 14/16 | 7/8 |
+| `dsp/fixed/timestretch/waveform_aligner.cppm` | deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>::folded | 19104988 | 1/1 | 0/0 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::flipped | 20339 | 15/15 | 10/10 |
 | `synth/sources/sample/sample_stretcher.cpp` | deluge::synth::PortFrames::channels | 0 | 0/1 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::SearchResult deluge::dsp::fixed::timestretch::search<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>> | 539 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::Run | 539 | 4/4 | 2/2 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::result | 539 | 18/20 | 8/10 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::pass | 775 | 35/37 | 25/26 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::slide | 61945 | 14/16 | 7/8 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::flipped | 1055 | 15/15 | 10/10 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::SearchResult deluge::dsp::fixed::timestretch::search<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>> | 35 | 3/3 | 0/0 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::Run | 35 | 4/4 | 1/2 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::result | 35 | 18/20 | 5/10 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::pass | 51 | 35/37 | 22/26 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::slide | 4406 | 14/16 | 7/8 |
-| `dsp/fixed/timestretch/waveform_search.h` | deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::flipped | 70 | 15/15 | 9/10 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::SearchResult deluge::dsp::fixed::head_search::search<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>> | 539 | 3/3 | 0/0 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::Run | 539 | 4/4 | 2/2 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::result | 539 | 18/20 | 8/10 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::pass | 775 | 35/37 | 25/26 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::slide | 61945 | 14/16 | 7/8 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::flipped | 1055 | 15/15 | 10/10 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::SearchResult deluge::dsp::fixed::head_search::search<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>> | 35 | 3/3 | 0/0 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::Run | 35 | 4/4 | 1/2 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::result | 35 | 18/20 | 5/10 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::pass | 51 | 35/37 | 22/26 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::slide | 4406 | 14/16 | 7/8 |
+| `dsp/fixed/head_search/waveform_search.cppm` | deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::flipped | 70 | 15/15 | 9/10 |
 
 `AudioEngine::cullVoices`'s counts after its early return read as a wrapped 64-bit value: the profile counters are not
 atomic, and the harness renders on more than one thread, so a counter computed as a difference went below 0. Its
@@ -684,7 +684,7 @@ lines there count as run in the table above; they never ran (the render always f
 | `recorder->mode == AudioInputChannel::MIX` | both | 0 / 0 | EXPORT | as above |  |
 | `recorder->status < RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING` | both | 0 / 0 | EXPORT | as above |  |
 
-### `src/dsp/fixed/sample_read/read_head.h`
+### `src/dsp/fixed/sample_read/read_head.cppm`
 
 **deluge::dsp::fixed::sample_read::Residency deluge::dsp::fixed::sample_read::ReadHead::seat<SampleReadLease>**
 
@@ -902,7 +902,7 @@ lines there count as run in the table above; they never ran (the render always f
 |---|---|---|---|---|---|
 | `ended` | false | 2405 / 0 | DEF | push_zero runs only with no chunk held, and a reading cursor holds its chunk after reshape, so the cursor here is ended |  |
 
-### `src/dsp/fixed/timestretch/cache_tail.h`
+### `src/dsp/fixed/timestretch/cache_tail.cppm`
 
 **deluge::dsp::fixed::timestretch::cache_tail_frames**
 
@@ -918,7 +918,7 @@ lines there count as run in the table above; they never ran (the render always f
 | `frames_ == 0` | true | 0 / 887 | DEF | SampleStretcher::begin builds a CacheTail only when cache_tail_frames gives more than 0 frames; no other code constructs one |  |
 | `it != end` | false | 76823 / 0 | DEF | the tail takes the sample's channels and a stereo output only comes from a stereo sample (numChannelsInOutputBuffer, stretchedChannels), so a stereo mix writes an even number of words and the second word is always inside |  |
 
-### `src/dsp/fixed/timestretch/hop_planner.h`
+### `src/dsp/fixed/timestretch/hop_planner.cppm`
 
 **deluge::dsp::fixed::timestretch::loop_crossfade**
 
@@ -932,7 +932,7 @@ lines there count as run in the table above; they never ran (the render always f
 |---|---|---|---|---|---|
 | `!start_resident` | true | 0 / 463 | RES | a hop's start before the start marker whose frame is not resident (B8) | kStartClampFaults |
 
-### `src/dsp/fixed/timestretch/perc_analysis.h`
+### `src/dsp/fixed/timestretch/perc_analysis.cppm`
 
 **deluge::dsp::fixed::timestretch::analyse**
 
@@ -941,7 +941,7 @@ lines there count as run in the table above; they never ran (the render always f
 | `index >= 0` | false | 89626 / 0 | DEF | Sample::fillPercCache bounds each analysed run to its perc chunk (samplesLeftThisDestCluster) or to the whole store, so a pixel's middle frame never lies before the span's first pixel (a run stopping one frame early lands on a pixel's last frame, not its middle) |  |
 | `index < static_cast<int32_t>(pixels.size())` | false | 89626 / 0 | DEF | as above: the run's frames, the frame after it included, stay within the chunk or the store's pixels |  |
 
-### `src/dsp/fixed/timestretch/waveform_aligner.h`
+### `src/dsp/fixed/timestretch/waveform_aligner.cppm`
 
 **deluge::dsp::fixed::timestretch::FoldedFrames<deluge::synth::PortFrames>::operator**
 
@@ -964,28 +964,28 @@ lines there count as run in the table above; they never ran (the render always f
 |---|---|---|---|---|---|
 | `found.abandoned` | true | 0 / 7869 | RES | a frame of the search's slide not resident (FoldedFrames finds no run): the search abandons (A4; phase 0, decision 7). Only the aligner spec's hand-built source takes it; kAlignFaults' frames are missing inside the head's own averages, refused before the search | stretch_waveform_aligner_spec ("starts an abandoned search at phase 0 (decision 7)") |
 
-### `src/dsp/fixed/timestretch/waveform_search.h`
+### `src/dsp/fixed/head_search/waveform_search.cppm`
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::Run**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::Run**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `shape.turns` | false | 35 / 0 | NS | the pitch shifter's stereo search pitching down, which searches one way (its quirk Q10); not a stretcher path, the shifter's goldens own it |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::Run**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::Run**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `shape.turns` | false | 7869 / 0 | CON | align's SearchShape sets turns = true |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::result**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::result**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `true` | false | 775 / 0 | CON | while (true) |  |
 | `outcome == Outcome::ABANDON` | true | 0 / 775 | CON | RingReader::folded always returns a value: InputHistory::folded_high_word reads the ring and cannot fail |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::result**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::result**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
@@ -994,14 +994,14 @@ lines there count as run in the table above; they never ran (the render always f
 | `outcome == Outcome::TURN` | false | 16 / 0 | NS | the pitch shifter's stereo search (pitch_shift::WaveformAligner over RingReader<StereoSample>); not a stretcher path, the shifter's goldens own it |  |
 | `++directions_searched_ >= 2` | both | 0 / 0 | NS | the pitch shifter's stereo search (pitch_shift::WaveformAligner over RingReader<StereoSample>); not a stretcher path, the shifter's goldens own it |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::result**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::result**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `true` | false | 18991 / 0 | CON | while (true) |  |
 | `outcome == Outcome::ABANDON` | true | 0 / 18991 | RES | a frame of the search's slide not resident (FoldedFrames finds no run): the search abandons (A4; phase 0, decision 7). Only the aligner spec's hand-built source takes it; kAlignFaults' frames are missing inside the head's own averages, refused before the search | waveform_search_spec ("abandons where a frame cannot be read") |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::pass**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::pass**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
@@ -1010,38 +1010,38 @@ lines there count as run in the table above; they never ran (the render always f
 | `directions_searched_ == 0` | false | 35 / 0 | NS | the pitch shifter's stereo search (pitch_shift::WaveformAligner over RingReader<StereoSample>); not a stretcher path, the shifter's goldens own it |  |
 | `offset != end` | false | 4355 / 0 | NS | the pitch shifter's stereo search (pitch_shift::WaveformAligner over RingReader<StereoSample>); not a stretcher path, the shifter's goldens own it |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::pass**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::pass**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `here <= 0` | true | 0 / 18991 | OPEN | a search with no room: a limit of 0 (A3: a hop of a few frames or a ratio far below the root), or the averages' window ending exactly on the waveform's edge in the search's direction (forwards, its end on the last frame; reversed, its first frame the last frame, or its end at frame -1 of an 8-bit mono sample) | waveform_search_spec ("searches nothing with a limit of 0 (decision 3's range)") |
 | `!slide(read, running)` | true | 0 / 4776247 | RES | a frame of the search's slide not resident (FoldedFrames finds no run): the search abandons (A4; phase 0, decision 7). Only the aligner spec's hand-built source takes it; kAlignFaults' frames are missing inside the head's own averages, refused before the search | waveform_search_spec ("abandons where a frame cannot be read") |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::pass**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::pass**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `!slide(read, running)` | true | 0 / 61945 | CON | RingReader::folded always returns a value: InputHistory::folded_high_word reads the ring and cannot fail |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::slide**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::Fixed<int, 31>>>::slide**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `!value` | true | 0 / 247780 | CON | RingReader::folded always returns a value: InputHistory::folded_high_word reads the ring and cannot fail |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::slide**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::slide**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `!value` | true | 0 / 17624 | CON | RingReader::folded always returns a value: InputHistory::folded_high_word reads the ring and cannot fail |  |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::slide**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::timestretch::PlayOrderReader<deluge::synth::PortFrames>>::slide**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `!value` | true | 0 / 19104988 | RES | a frame of the search's slide not resident (FoldedFrames finds no run): the search abandons (A4; phase 0, decision 7). Only the aligner spec's hand-built source takes it; kAlignFaults' frames are missing inside the head's own averages, refused before the search | waveform_search_spec ("abandons where a frame cannot be read") |
 
-**deluge::dsp::fixed::timestretch::search_detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::flipped**
+**deluge::dsp::fixed::head_search::detail::Run<deluge::dsp::fixed::pitch_shift::WaveformAligner::RingReader<deluge::dsp::StereoSample>>::flipped**
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|

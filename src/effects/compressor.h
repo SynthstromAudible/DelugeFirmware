@@ -17,12 +17,11 @@
 
 #pragma once
 
-#include "dsp/fixed/dynamics/compressor_kernel.h" // IWYU pragma: export — the compressor's display functions and the Q values they take, for the UI
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h" // IWYU pragma: export — the compressor's display functions and the Q values they take, for the UI
 #include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/state.h"
 import deluge.dsp.core;
+import deluge.dsp.fixed.dynamics;
 
 namespace deluge::effects {
 

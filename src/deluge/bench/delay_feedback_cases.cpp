@@ -7,9 +7,10 @@
 
 #include "bench/cases.h"
 #include "bench/raw_ops.h"
-#include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fixed.shaping;
 
 namespace deluge::bench {
 

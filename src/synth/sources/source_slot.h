@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/fixed/noise/cong.h"
 #include "synth/sources/input/input_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "synth/sources/sample/sample_source.h"
 #include "synth/sources/source.h"
@@ -30,6 +29,7 @@
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::synth {
 

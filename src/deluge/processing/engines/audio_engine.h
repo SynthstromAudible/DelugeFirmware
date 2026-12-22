@@ -34,6 +34,7 @@
 import std.compat;
 #include <clap/plugin.h>
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 class Song;
 using StereoSample = deluge::dsp::StereoSample;
@@ -49,9 +50,6 @@ class SampleStretcher;
 struct StretchContext;
 struct HopBudget;
 } // namespace deluge::synth
-namespace deluge::dsp::fixed::sample_read {
-struct Staging;
-} // namespace deluge::dsp::fixed::sample_read
 class VoiceVector;
 class Metronome;
 namespace deluge::instruments::classic {

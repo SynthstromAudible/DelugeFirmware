@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "dsp/fixed/wavetable/wave_table_data.h"
-
 #include <cstddef>
 #include <cstdint>
+import deluge.dsp.fixed.wavetable;
 
 /// @file
 /// @brief The CRC of a built wavetable as the renderer sees it.

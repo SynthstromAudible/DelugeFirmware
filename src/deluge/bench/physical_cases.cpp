@@ -19,13 +19,14 @@
 
 #include "bench/cases.h"
 #include "board_config.h"
-#include "dsp/fixed/noise/noise.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/physical/voicing.h"
 #include "effects/kinds/sympathetic.h"
 
 import std.compat;
 import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::bench {
 

@@ -1,0 +1,22 @@
+Self-test fixture (module_tagged_function_known): a SYNTHESIZED finding whose SUMMARY site is a function attached to
+a C++ module, which the demangler prints with its module (`FilterSet@deluge.dsp.fixed.filter::FilterSet()`).
+races.txt names the function as the source writes it (`deluge::dsp::fixed::FilterSet::FilterSet()`, an open entry at
+src/dsp/fixed/filter/filter_set.cppm). Proves the classifier drops the module tag before matching, so moving a type
+into a module does not turn its catalogued race into an uncatalogued one. Expected verdict: open.
+WARNING: ThreadSanitizer: data race (pid=999998)
+  Write of size 4 at 0x555555556000 by thread T3:
+    #0 deluge::dsp::fixed::FilterSet@deluge.dsp.fixed.filter::FilterSet() src/dsp/fixed/filter/filter_set.cppm:120:3 (deluge-rust+0x1234567) (BuildId: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)
+
+  Previous read of size 4 at 0x555555556000 by thread T1:
+    #0 deluge_app_render src/deluge/processing/engines/audio_engine.cpp:675:3 (deluge-rust+0xac1642) (BuildId: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)
+
+  Location is global 'deluge_rust::services::HOST_INTERNAL' of size 8 at 0x1
+
+  Thread T3 'deluge-bsp-host' (tid=3, running) created by main thread at:
+    #0 pthread_create <null> (deluge-rust+0x3214ca) (BuildId: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)
+
+  Thread T1 'deluge-audio' (tid=1, running) created by main thread at:
+    #0 pthread_create <null> (deluge-rust+0x3214ca) (BuildId: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)
+
+SUMMARY: ThreadSanitizer: data race src/dsp/fixed/filter/filter_set.cppm:120:3 in deluge::dsp::fixed::FilterSet@deluge.dsp.fixed.filter::FilterSet()
+==================

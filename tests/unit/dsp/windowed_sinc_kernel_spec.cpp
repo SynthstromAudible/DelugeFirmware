@@ -22,11 +22,11 @@
 // sample/ golden fixtures (and were byte-verified against the legacy table before the two copies
 // were unified). Run on x86 (SIMDe) and ARM/QEMU via CTest — pure index logic, dual-arch for parity.
 
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include <cstdint>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.interpolation;
 
 namespace {
 using deluge::dsp::fixed::kSincKernelPhaseSteps;

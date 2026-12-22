@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "dsp/fixed/vca/send_and_volume.h"
-
 import std;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.vca;
 
 namespace deluge::effects {
 

@@ -14,14 +14,9 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// The sample read head's reads (dsp/fixed/sample_read/read_head.h) against the scalar kernels they replaced
+// The sample read head's reads (dsp/fixed/sample_read/read_head.cppm) against the scalar kernels they replaced
 // (read_kernels_oracle.h), word for word: every byte depth, layout, start byte, chunk size, direction, rate and width,
 // through the same control plane over generated chunks.
-
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/sample_read/read_head.h"
 
 #include <array>
 #include <cstddef>
@@ -32,13 +27,15 @@
 #include <tuple>
 #include <variant>
 
-#include "dsp/fixed/sample_read/stage.h"
 #include "read_head_chunks.h"
 #include "read_kernels_oracle.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 using deluge::dsp::Q;

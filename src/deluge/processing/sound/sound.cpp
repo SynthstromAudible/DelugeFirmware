@@ -54,7 +54,6 @@
 #include "project/song.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/vca/pan.h"
 #include "effects/codec.h"
 #include "effects/mod_fx.h"
 #include "instruments/classic/codec.h"
@@ -147,6 +146,7 @@ using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
 import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
 
 using namespace deluge;
 

@@ -21,10 +21,6 @@
 // are pinned against the same expressions computed through uint32_t, wrapping as the hardware does. Then
 // Mono<ShiftTracker> against a hand loop over the kernel.
 
-#include "dsp/fixed/filter/shift_tracker.h"
-
-#include "dsp/fixed/noise/noise.h"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -37,6 +33,8 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

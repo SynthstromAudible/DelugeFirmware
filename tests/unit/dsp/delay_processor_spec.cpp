@@ -29,8 +29,6 @@
 // the delay line's order) does; what the frame order and the staged order render from each is pinned.
 
 #include "delay_workloads.h"
-#include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/fixed/delay/delay_tape.h"
 #include "reference_delay_processor.h"
 
 #include <array>
@@ -47,6 +45,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.delay;
 
 using deluge::dsp::Q;
 using deluge::dsp::StereoSample;

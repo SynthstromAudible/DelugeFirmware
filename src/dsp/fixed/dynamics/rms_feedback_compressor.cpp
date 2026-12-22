@@ -15,10 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h"
-#include "dsp/fixed/dynamics/compressor_kernel.h"
+module deluge.dsp.fixed.dynamics;
+
 import std;
 import deluge.dsp.core;
+import :compressor_kernel;
+import :rms_feedback_compressor;
 
 namespace deluge::dsp::fixed {
 

@@ -194,25 +194,44 @@ function(_deluge_module_set_files target out)
   set(${out} "${files}" PARENT_SCOPE)
 endfunction()
 
-# Marks <target>'s module units (interfaces and implementation units alike: a file that opens with a module
-# declaration or `module;`) DELUGE_MODULE_UNIT, which empties the std prelude for them: nothing may precede their
-# module declaration.
-function(_deluge_mark_module_units target)
-  get_target_property(sets ${target} CXX_MODULE_SETS)
-  if(NOT sets)
-    return()
+# Whether <source> (an absolute path), a source outside the module file sets, is an implementation unit: a file that
+# opens with `module;` or a module declaration. The declaration opens the file after its licence and comments, so only
+# the file's head is read.
+function(_deluge_is_module_unit source out)
+  file(STRINGS "${source}" declaration REGEX "^(export )?module( [A-Za-z_][A-Za-z0-9_.:]*)?;" LIMIT_COUNT 1
+    LIMIT_INPUT 16384)
+  if(declaration)
+    set(${out} TRUE PARENT_SCOPE)
+  else()
+    set(${out} FALSE PARENT_SCOPE)
   endif()
+endfunction()
+
+# Marks <target>'s module units DELUGE_MODULE_UNIT, which empties the std prelude for them: nothing may precede their
+# module declaration. Its module file sets' files are interfaces; any other C++ source may be an implementation unit
+# (_deluge_is_module_unit()), a target without module file sets too (a test variant compiling its library's sources
+# again).
+function(_deluge_mark_module_units target)
   get_target_property(sources ${target} SOURCES)
   _deluge_module_set_files(${target} files)
   list(APPEND sources ${files})
   get_target_property(source_dir ${target} SOURCE_DIR)
+  set(interfaces "")
+  foreach(file IN LISTS files)
+    cmake_path(ABSOLUTE_PATH file BASE_DIRECTORY "${source_dir}" NORMALIZE)
+    list(APPEND interfaces "${file}")
+  endforeach()
   foreach(source IN LISTS sources)
     if(source MATCHES "\\$<" OR NOT source MATCHES "\\.(cppm|cpp|cc|cxx)$")
       continue()
     endif()
     cmake_path(ABSOLUTE_PATH source BASE_DIRECTORY "${source_dir}" NORMALIZE)
-    file(STRINGS "${source}" declaration REGEX "^(export )?module( [A-Za-z_][A-Za-z0-9_.:]*)?;" LIMIT_COUNT 1)
-    if(declaration)
+    if(source IN_LIST interfaces)
+      set(unit TRUE)
+    else()
+      _deluge_is_module_unit("${source}" unit)
+    endif()
+    if(unit)
       set_property(SOURCE "${source}" TARGET_DIRECTORY ${target} APPEND PROPERTY COMPILE_DEFINITIONS
         DELUGE_MODULE_UNIT)
     endif()
@@ -224,7 +243,8 @@ endfunction()
 # (CMakeFiles/<target>.dir/Unity/unity_<n>_cxx.cxx in its binary directory): the batches CMake's unity build would make,
 # which leaves out any scanned source. A source CMake would leave out of a
 # batch stays out: one with its own compile options, definitions, flags or include directories, one marked
-# SKIP_UNITY_BUILD_INCLUSION or CXX_SCAN_FOR_MODULES, and a module unit.
+# SKIP_UNITY_BUILD_INCLUSION or CXX_SCAN_FOR_MODULES, and a module unit (an implementation unit's declaration must open
+# its file).
 function(_deluge_unity_cxx target)
   get_target_property(size ${target} UNITY_BUILD_BATCH_SIZE)
   if(NOT size)
@@ -250,6 +270,9 @@ function(_deluge_unity_cxx target)
         set(own TRUE)
       endif()
     endforeach()
+    if(NOT own)
+      _deluge_is_module_unit("${source}" own)
+    endif()
     if(own)
       list(APPEND kept "${listed}")
     else()

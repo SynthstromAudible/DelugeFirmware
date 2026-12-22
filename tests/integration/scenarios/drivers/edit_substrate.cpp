@@ -17,7 +17,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/dx7/operator.h"
 #include "effects/words.h"
 #include "instruments/classic/source_constants.h"
 #include "model/clip/clip_writes.h"
@@ -141,6 +140,7 @@
 #include "ui/scenes/bind/knob_focus.h"
 #include "util/misc.h"
 import deluge.dsp.core;
+import deluge.dsp.fixed.dx7;
 
 using deluge::effects::LpfMode;
 

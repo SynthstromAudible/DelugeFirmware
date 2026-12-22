@@ -19,10 +19,9 @@
 // The param curves on raw words, for the references and models that work in the legacy app's raw words: each reads
 // its neutral at Q31 (the curves' arithmetic is the same for every format) and its combination at Q29.
 
-#include "dsp/fixed/curves/exp_curve.h"
-#include "dsp/fixed/curves/instant_tan.h"
-#include "dsp/fixed/curves/param_curve.h"
 #include <cstdint>
+import deluge.dsp.core;
+import deluge.dsp.fixed.curves;
 
 namespace deluge::dsp::test::raw_curves {
 

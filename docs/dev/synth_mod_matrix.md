@@ -9,7 +9,7 @@ describes the runtime as built; the design and its reasons are in the mod-matrix
 | File | What it holds |
 |---|---|
 | `src/synth/matrix/descriptors.h` | What each param and cable is: its scope (voice or sound), chain (multiply, add, depth), curve, depth shape and source conversion |
-| `src/dsp/fixed/curves/param_curve.h` | The curves (`ParamCurve`, which `CurveKind` names): square, linear, bipolar, exponential, the release table |
+| `src/dsp/fixed/curves/param_curve.cppm` | The curves (`ParamCurve`, which `CurveKind` names): square, linear, bipolar, exponential, the release table |
 | `src/synth/matrix/program.h` | The compiled program: one `ScopeView` of tables per scope |
 | `src/synth/matrix/compiler.{h,cpp}` | `compile_program` (the routing into a program, in one block sized to fit) |
 | `src/synth/matrix/matrix_block.h` | `MatrixBlock`: what a pass reads besides its program (each param's preset, each cable's depth) |

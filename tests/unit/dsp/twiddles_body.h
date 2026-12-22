@@ -19,8 +19,6 @@
 
 // fixed::fft's factor and twiddle tables at every size the firmware transforms, against the recorded tables.
 
-#include "dsp/fixed/fft/complex.h"
-#include "dsp/fixed/fft/twiddles.h"
 #include "real_fft_records.h"
 #include "real_fft_workloads.h"
 #include <cstddef>
@@ -29,17 +27,13 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.fixed.fft;
 
 namespace {
 
 using namespace deluge::dsp::fixed::fft;
 
-#if TWIDDLES_UNSAFE_MATH
-// built with unsafe-math float flags: its own records
-constexpr const auto& kTwiddleRecords = real_fft_records::kTwiddleRecordsUnsafeMath;
-#else
 using real_fft_records::kTwiddleRecords;
-#endif
 
 /// One 2^m transform's block, its tables built in the three stages a loader runs.
 struct Built {
