@@ -27,6 +27,7 @@
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
+#include "io/midi/device_specific/midi_device_launch_control_xl.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -153,7 +154,7 @@ void MidiFollow::initState() {
 	}
 
 	timeAutomationFeedbackLastSent = 0;
-	lastTrackFeedbackMessage = {};
+	last_track_feedback.reset();
 }
 
 void MidiFollow::clearMappings() {
@@ -1408,20 +1409,6 @@ void MidiFollow::sendCCForMidiFollowFeedback(MIDIFollowChannelType feedbackChann
 	timeLastCCSent[ccNumber] = AudioEngine::audioSampleTimer;
 }
 
-namespace {
-// Novation Launch Control XL (MK2) mute / solo LEDs. Its LED value is 12 + red + 16 * green, each 0-3
-constexpr uint8_t kLaunchControlXLLedOff = 12;
-constexpr uint8_t kLaunchControlXLLedRedLow = 13;
-constexpr uint8_t kLaunchControlXLLedGreenHigh = 60;
-constexpr uint8_t kLaunchControlXLLedYellowHigh = 62;
-// LED indices of the two rows of buttons under the faders
-constexpr uint8_t kLaunchControlXLFirstMuteLed = 24;
-constexpr uint8_t kLaunchControlXLFirstSoloLed = 32;
-// 8 user templates, then 8 factory ones. Each keeps its own LEDs, so whichever is selected shows the state
-constexpr uint8_t kLaunchControlXLNumTemplates = 16;
-constexpr size_t kLaunchControlXLTemplateByte = 7;
-} // namespace
-
 void MidiFollow::trackFeedbackChanged() {
 	if (trackFeedbackPending || !runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback)) {
 		return;
@@ -1441,47 +1428,44 @@ void MidiFollow::trackFeedbackChanged() {
 	trackFeedbackPending = (task >= 0);
 }
 
-void MidiFollow::sendTrackMuteSoloFeedback(bool force) {
-	if (!currentSong) {
+void MidiFollow::resendTrackFeedback() {
+	last_track_feedback.reset();
+	trackFeedbackChanged();
+}
+
+void MidiFollow::sendTrackMuteSoloFeedback() {
+	// The feature may have been turned off since this was scheduled
+	if (!currentSong || !runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback)) {
+		return;
+	}
+	MIDICable* cable = MIDIDeviceLaunchControlXL::findConnected();
+	if (cable == nullptr) {
 		return;
 	}
 
-	// Set LEDs: F0 00 20 29 02 11 78 <template> [<LED index> <value>]... F7
-	LaunchControlXLMessage message{0xF0, 0x00, 0x20, 0x29, 0x02, 0x11, 0x78, 0x00};
+	launch_control_xl::Columns columns{};
 	Tracks tracks;
-	size_t const numTracks = getTracks(tracks);
-	size_t position = kLaunchControlXLTemplateByte + 1;
-	for (size_t track = 0; track < kLaunchControlXLNumTracks; track++) {
-		uint8_t muteLed = kLaunchControlXLLedOff;
-		uint8_t soloLed = kLaunchControlXLLedOff;
-		// Only tracks with a MIDI Follow channel set, and an output for it
-		bool const configured =
-		    midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes + track].channelOrZone != MIDI_CHANNEL_NONE;
-		if (configured && track < numTracks) {
-			Clip* clip = tracks[track]->getActiveClip();
-			if (clip->soloingInSessionMode) {
-				soloLed = kLaunchControlXLLedYellowHigh;
-			}
-			else {
-				muteLed = currentSong->isClipActive(clip) ? kLaunchControlXLLedGreenHigh : kLaunchControlXLLedRedLow;
-			}
+	size_t const num_tracks = std::min(getTracks(tracks), columns.size());
+	for (size_t i = 0; i < num_tracks; i++) {
+		// Only tracks with a MIDI Follow channel set
+		if (midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes + i].channelOrZone == MIDI_CHANNEL_NONE) {
+			continue;
 		}
-		message[position++] = kLaunchControlXLFirstMuteLed + track;
-		message[position++] = muteLed;
-		message[position++] = kLaunchControlXLFirstSoloLed + track;
-		message[position++] = soloLed;
+		Clip* clip = tracks[i]->getActiveClip();
+		if (clip->soloingInSessionMode) {
+			columns[i] = launch_control_xl::Column::SOLOED;
+		}
+		else {
+			columns[i] =
+			    currentSong->isClipActive(clip) ? launch_control_xl::Column::PLAYING : launch_control_xl::Column::MUTED;
+		}
 	}
-	message[position] = 0xF7;
 
-	if (!force && message == lastTrackFeedbackMessage) {
+	if (last_track_feedback == columns) {
 		return;
 	}
-	lastTrackFeedbackMessage = message;
-
-	for (uint8_t templateIndex = 0; templateIndex < kLaunchControlXLNumTemplates; templateIndex++) {
-		message[kLaunchControlXLTemplateByte] = templateIndex;
-		MIDIDeviceManager::upstreamUSBMIDICable3.sendSysex(message.data(), message.size());
-	}
+	last_track_feedback = columns;
+	MIDIDeviceLaunchControlXL::sendLEDs(*cable, columns);
 }
 
 /// called from playback handler

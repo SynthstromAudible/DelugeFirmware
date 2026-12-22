@@ -20,6 +20,7 @@
 #include "emulated_display.h"
 #include "hid/display/display.h"
 #include "hid/display/oled_canvas/canvas.h"
+#include "io/midi/device_specific/midi_device_launch_control_xl.h"
 #include "io/midi/midi_follow.h"
 #include "setting.h"
 #include "shift_is_sticky.h"
@@ -49,14 +50,17 @@ public:
 	}
 };
 
-// Turning the Launch Control XL feedback on sends it straight away, rather than at the next change
+// Turning the Launch Control XL feedback on or off lights or clears its buttons straight away
 class LaunchControlXLFeedbackSettingToggle final : public SettingToggle {
 public:
 	using SettingToggle::SettingToggle;
 	void writeCurrentValue() override {
 		SettingToggle::writeCurrentValue();
 		if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback)) {
-			midiFollow.sendTrackMuteSoloFeedback(true);
+			midiFollow.resendTrackFeedback();
+		}
+		else if (MIDICable* cable = MIDIDeviceLaunchControlXL::findConnected(); cable != nullptr) {
+			MIDIDeviceLaunchControlXL::sendLEDs(*cable, {});
 		}
 	}
 };

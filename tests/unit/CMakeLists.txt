@@ -131,6 +131,7 @@ add_executable(UnitTests
         iterance_migration_tests.cpp
         waveform_peak_math_tests.cpp
         midi_queue_tests.cpp
+        launch_control_xl_tests.cpp
         fast_pythag_tests.cpp
         fast_divide_tests.cpp
         tick_interpolation_tests.cpp

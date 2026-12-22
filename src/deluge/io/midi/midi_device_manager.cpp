@@ -78,6 +78,7 @@ void slowRoutine() {
 	upstreamUSBMIDICable1.sendMCMsNowIfNeeded();
 	upstreamUSBMIDICable2.sendMCMsNowIfNeeded();
 	// port3 is not used for channel data
+	MIDIDeviceLaunchControlXL::searchUpstream();
 
 	for (int32_t d = 0; d < hostedMIDIDevices.getNumElements(); d++) {
 		MIDICableUSBHosted* device = (MIDICableUSBHosted*)hostedMIDIDevices.getElement(d);
@@ -161,6 +162,14 @@ MIDICableUSBHosted* getOrCreateHostedMIDIDeviceFromDetails(String* name, uint16_
 
 		MIDIDeviceLumiKeys* instDevice = new (memory) MIDIDeviceLumiKeys();
 		device = instDevice;
+	}
+	else if (devType == SpecificMidiDeviceType::LAUNCH_CONTROL_XL) {
+		void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(MIDIDeviceLaunchControlXL));
+		if (!memory) {
+			return nullptr;
+		}
+
+		device = new (memory) MIDIDeviceLaunchControlXL();
 	}
 	else {
 		void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(MIDICableUSBHosted));
@@ -311,6 +320,7 @@ extern "C" void configuredAsPeripheral(int32_t ip) {
 	upstreamUSBMIDICable1.connectedNow(0);
 	upstreamUSBMIDICable2.connectedNow(0);
 	upstreamUSBMIDICable3.connectedNow(0);
+	MIDIDeviceLaunchControlXL::forgetUpstream();
 	recountSmallestMPEZones();
 }
 
@@ -323,6 +333,7 @@ extern "C" void detachedAsPeripheral(int32_t ip) {
 	upstreamUSBMIDICable1.connectionFlags = 0;
 	upstreamUSBMIDICable2.connectionFlags = 0;
 	upstreamUSBMIDICable3.connectionFlags = 0;
+	MIDIDeviceLaunchControlXL::forgetUpstream();
 	anyUSBSendingStillHappening[ip] = 0; // Reset this again. Been meaning to do this, and can no longer quite remember
 	                                     // reason or whether technically essential, but adds to safety at least.
 

@@ -193,8 +193,14 @@ In <Badge text="c1.4" variant="tip" /> the Deluge can light the mute and solo bu
 for the specific track channels, so the controller shows which tracks are playing, muted and soloed. Turn on
 `SETTINGS > COMMUNITY FEATURES > LCXL MUTE/SOLO LEDS` (`LCXL` on 7SEG) to enable it.
 
-- The Deluge sends the LED states as SysEx on its USB MIDI port 3, the port that carries SysEx. Route that port to
-  the Launch Control XL on your computer or USB host.
+- The Launch Control XL can be connected in either of two ways, and the Deluge detects it in both:
+  - Plugged into the Deluge's USB port, with nothing else to set up.
+  - Through a computer that the Deluge and the Launch Control XL are both plugged into. In your DAW or MIDI routing
+    software, route the Deluge's USB MIDI port 3 to the Launch Control XL, and the Launch Control XL back to the Deluge
+    (any port). Both routes must pass SysEx, which some DAWs filter out or need a setting for. While the setting is on,
+    the Deluge asks on port 3 every 2 seconds until a Launch Control XL answers, and only then sends it the LEDs.
+- If you unplug the Launch Control XL from the computer and plug it back in, turn the setting off and on again to light
+  the LEDs straight away. Otherwise they light at the next change.
 - It covers Track 1 to Track 8, one per column of the controller. A track only lights if its MIDI Follow track channel
   is set and the song has that track.
 - The top row of buttons under the faders shows mute: green when the track's active clip is playing, dim red when it is
