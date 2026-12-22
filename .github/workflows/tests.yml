@@ -80,7 +80,7 @@ jobs:
 
   # The tests built to check more as they run, each on a runner of its own, as each builds the firmware again.
   test-build-x86-checked:
-    name: Run tests (x86, ${{ matrix.name }})
+    name: Checked tests (x86, ${{ matrix.name }})
     needs: changes
     if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-latest
@@ -127,6 +127,36 @@ jobs:
           for test in ${{ matrix.tests }}; do
             "build/$test"
           done
+
+  # Reports the checked tests above under one fixed name for the branch rules to require. A matrix job that is skipped
+  # reports under its unexpanded name, so a PR that changes no firmware would otherwise wait on it forever. This job
+  # always runs: it passes when every checked test passed, or when they were skipped because no firmware changed.
+  test-build-x86-checked-result:
+    name: Run tests (x86, UBSan)
+    needs: [changes, test-build-x86-checked]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check results
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          FIRMWARE_CHANGED: ${{ needs.changes.outputs.firmware }}
+          TESTS_RESULT: ${{ needs.test-build-x86-checked.result }}
+        run: |
+          echo "changes: $CHANGES_RESULT (firmware changed: $FIRMWARE_CHANGED), checked tests: $TESTS_RESULT"
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "::error::Change detection did not succeed"
+            exit 1
+          fi
+          if [ "$TESTS_RESULT" = "success" ]; then
+            exit 0
+          fi
+          if [ "$TESTS_RESULT" = "skipped" ] && [ "$FIRMWARE_CHANGED" != "true" ]; then
+            exit 0
+          fi
+          echo "::error::Checked tests did not pass"
+          exit 1
 
   test-build-qemu:
     name: Run tests for ARMv7 via QEMU
