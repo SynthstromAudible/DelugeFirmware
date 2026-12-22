@@ -11,7 +11,6 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/saved_view.h"
-#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/indicators.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -21,6 +20,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
@@ -58,7 +58,6 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/services/clipboard_notices.h"
-#include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/output_type_leds.h"
 #include "ui/scenes/services/song_readouts.h"
 #include "ui/shell/scene.h"
@@ -196,9 +195,18 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 			end_knobs_stutter();
 		}
 		return;
-	case FollowUp::ArrangementRecordBegan:
-		// The id carries the scroll the record began at, which the arranger's follow measures from.
-		shared_arrangement_follow().playback_started(static_cast<int32_t>(follow.id));
+	case FollowUp::ArrangementPlaybackBegan:
+		// The id carries the scroll playback began at, which the arranger's follow measures from.
+		arrangerPlaybackStartedWithScroll(static_cast<int32_t>(follow.id));
+		return;
+	case FollowUp::ArrangerFollowReassess:
+		arrangerReassessFollow();
+		return;
+	case FollowUp::ArrangerFollowReassessAt:
+		arrangerReassessFollow(static_cast<int32_t>(follow.id));
+		return;
+	case FollowUp::ArrangerPressUsed:
+		arrangerKeepPressFromActing();
 		return;
 	case FollowUp::RefreshKnobIndicators:
 		ui::root_knobs::refresh_indicators();

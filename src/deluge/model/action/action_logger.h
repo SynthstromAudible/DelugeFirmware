@@ -70,6 +70,11 @@ public:
 		std::optional<uint32_t> joinable;                  ///< the newest step, when an edit may join it
 		std::array<std::optional<uint32_t>, 2> revertible; ///< BEFORE: the next undo's step; AFTER: the next redo's
 	};
+	/// @brief The UI's answer to "may an undo or redo run now?", asked each time (the screen, the held buttons and the
+	///        UI mode change without telling the logger).
+	using ReversionGate = bool (*)();
+	/// @brief Installs the UI's gate on undo and redo; none (the default, and with no UI) lets every reversion run.
+	void set_reversion_gate(ReversionGate gate) noexcept { reversion_gate_ = gate; }
 	/// @brief The UI's decisions; none until a UI sends them: with no UI every step was made under the root on
 	///        screen (none), so each may take more and revert.
 	void set_step_gates(std::optional<StepGates> gates) noexcept { gates_ = gates; }
@@ -142,6 +147,7 @@ public:
 	void updateAction(Action* newAction);
 	void undo();
 	void redo();
+	/// @return Whether a song is loaded and the UI's gate, when it installed one, lets a reversion run.
 	bool allowedToDoReversion();
 	void notifyClipRecordingAborted(Clip* clip);
 	/// @brief [interaction] Deletes the RECORD step holding only @p clip's recording start, its take aborted, so the
@@ -175,6 +181,7 @@ private:
 	bool steps_allowed_{true};                   ///< The UI's decision: see set_steps_allowed().
 	deluge::model::StepViews* views_{nullptr};   ///< The UI's step views: see set_step_views().
 	std::optional<StepGates> gates_;             ///< The UI's decisions: see set_step_gates().
+	ReversionGate reversion_gate_{nullptr};      ///< The UI's gate: see set_reversion_gate().
 	uint32_t next_step_id_{1};                   ///< The id the next step opened takes.
 };
 

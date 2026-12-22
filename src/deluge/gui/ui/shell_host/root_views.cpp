@@ -24,7 +24,6 @@
 #include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
-#include "model/clip/clip_minder.h"
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
 #include "model/session/output_swaps.h"
@@ -324,6 +323,21 @@ void forgetRootViewOpens() {
 	host.pending_entry = AutomationEntry{};
 }
 
+namespace {
+/// @brief Leaves a clip screen for the arranger when the clip belongs there and the arranger takes it, otherwise for
+/// the
+///        session.
+void transitionToArrangerOrSession() {
+	if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1
+	    || getCurrentClip()->isArrangementOnlyClip()) {
+		if (arrangerTransitionToArrangementEditor()) {
+			return;
+		}
+	}
+	sessionTransitionToSessionView();
+}
+} // namespace
+
 void dispatchRootViewOpens() {
 	HostRootViews& host = host_root_views();
 	const HostRootViews::Open open = std::exchange(host.pending, HostRootViews::Open::NONE);
@@ -332,8 +346,8 @@ void dispatchRootViewOpens() {
 		// `AudioClipView::buttonAction`'s SESSION short-press arm: its timer goes before the transition starts.
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		if (::RootUI* root = getRootUI(); root != nullptr) {
-			if (ClipMinder* minder = root->toClipMinder(); minder != nullptr) {
-				minder->transitionToArrangerOrSession();
+			if (root->toClipMinder() != nullptr) {
+				transitionToArrangerOrSession();
 			}
 		}
 		break;

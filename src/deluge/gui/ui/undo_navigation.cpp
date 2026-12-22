@@ -458,6 +458,23 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 	}
 }
 
+/// The UI modes an undo or redo works in, besides none.
+constexpr uint32_t kReversionUIModes[] = {
+    UI_MODE_AUDITIONING,
+    UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
+    UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
+    UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
+    0,
+};
+
+/// An undo or redo runs only from an unobstructed root, in one of those modes, and not while the root refuses it.
+bool reversionAllowed() {
+	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
+		return false;
+	}
+	return isUIModeWithinRange(kReversionUIModes);
+}
+
 UndoNavigation& navigation() {
 	PLACE_SDRAM_DATA static UndoNavigation navigation;
 	return navigation;
@@ -467,6 +484,7 @@ UndoNavigation& navigation() {
 
 void installUndoNavigation() {
 	actionLogger.set_step_views(&navigation());
+	actionLogger.set_reversion_gate(&reversionAllowed);
 	send_step_gates();
 }
 

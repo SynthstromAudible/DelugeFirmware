@@ -640,7 +640,8 @@ void PlaybackHandler::setupPlayback(int32_t newPlaybackState, int32_t playFromPo
 		currentSong->resyncLFOs(true);
 	}
 
-	arrangerReassessFollow(playFromPos);
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArrangerFollowReassessAt,
+	                           static_cast<uint32_t>(playFromPos));
 
 	setLedStates();
 
@@ -2948,7 +2949,7 @@ void PlaybackHandler::switchToArrangement() {
 	}
 	arrangement.resetPlayPos(arrangementPosToStartAtOnSwitch);
 	resumeTicks(wasHeld);
-	arrangerReassessFollow();
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArrangerFollowReassess);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 }
 

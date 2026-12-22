@@ -643,7 +643,7 @@ bool record_arrangement(const project::PlayRequest& request) {
 	Action* action = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
 	// Recorded from the arranger's scroll, which the arranger's follow measures from.
 	const int32_t start = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-	outcome::follow_up(FollowUp::ArrangementRecordBegan, static_cast<uint32_t>(start));
+	outcome::follow_up(FollowUp::ArrangementPlaybackBegan, static_cast<uint32_t>(start));
 	// Cleared before playback is set up or the new instances are placed.
 	currentSong->clearArrangementBeyondPos(start, action);
 	if (const Error error = currentSong->placeFirstInstancesOfActiveClips(start); error != Error::NONE) {

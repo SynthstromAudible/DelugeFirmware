@@ -87,26 +87,30 @@ enum class Replacement : uint8_t { PresetStep, TypeChange, NewInstrument, Switch
 
 /// A step on a legacy view or adapter, which the engine host performs.
 enum class FollowUp : uint8_t {
-	KnobsOnClip,            ///< clip
-	KnobsOnSong,            ///<
-	EndKnobsStutter,        ///<
-	RewriteViewLeds,        ///<
-	RefreshKnobIndicators,  ///<
-	KeyboardLayout,         ///< clip: refresh when it is the current instrument clip
-	KeyboardInstrument,     ///< output
-	SessionRows,            ///<
-	MinderLeds,             ///<
-	ClipRootRedraw,         ///<
-	RowColoursIfClipRoot,   ///<
-	PadsIfClipRoot,         ///<
-	OutputChangedUnderRoot, ///<
-	ClearWorkingNow,        ///< `display->removeWorkingAnimation()`
-	ClearLoadingNow,        ///< `display->removeLoadingAnimation()`
-	ArmTickSoon,            ///< the shell's tick asked for soon, to take what the completion left
-	ArrangementRecordBegan, ///< clip = the play position's low 32 bits
-	ReleaseUis,             ///< every UI taken down (`nullifyUIs`), the song about to be replaced
-	UiForNewSong,           ///< the new song's root UI set up (`setUIForNewSong`)
-	EndHeldPresses,         ///< every held pad's press ended through the UI that started it, before the UIs go
+	KnobsOnClip,              ///< clip
+	KnobsOnSong,              ///<
+	EndKnobsStutter,          ///<
+	RewriteViewLeds,          ///<
+	RefreshKnobIndicators,    ///<
+	KeyboardLayout,           ///< clip: refresh when it is the current instrument clip
+	KeyboardInstrument,       ///< output
+	SessionRows,              ///<
+	MinderLeds,               ///<
+	ClipRootRedraw,           ///<
+	RowColoursIfClipRoot,     ///<
+	PadsIfClipRoot,           ///<
+	OutputChangedUnderRoot,   ///<
+	ClearWorkingNow,          ///< the working animation comes down at once
+	ClearLoadingNow,          ///< the loading animation comes down at once
+	ArmTickSoon,              ///< the shell's tick asked for soon, to take what the completion left
+	ArrangementPlaybackBegan, ///< id = the arrangement's x scroll the playback began at (two's complement)
+	ArrangerFollowReassess,   ///< whether the screen follows the play cursor, judged again at the arrangement's live
+	                          ///< position
+	ArrangerFollowReassessAt, ///< the same, at the position the id carries
+	ArrangerPressUsed,        ///< the arranger's held instance has acted: its release does nothing more
+	ReleaseUis,               ///< every UI taken down (`nullifyUIs`), the song about to be replaced
+	UiForNewSong,             ///< the new song's root UI set up (`setUIForNewSong`)
+	EndHeldPresses,           ///< every held pad's press ended through the UI that started it, before the UIs go
 };
 
 /// Why a DX7 cartridge was refused. The UI says each in the user's language.

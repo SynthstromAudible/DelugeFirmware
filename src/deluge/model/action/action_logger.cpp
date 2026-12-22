@@ -19,10 +19,8 @@
 #include "base/notify/notice_queue.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
@@ -57,7 +55,6 @@
 #include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
 #include "project/topology/ids.h"
-#include "util/functions.h"
 #include "util/notify.h"
 import std.compat;
 
@@ -622,19 +619,11 @@ void ActionLogger::redo() {
 	}
 }
 
-const uint32_t reversionUIModes[] = {
-    UI_MODE_AUDITIONING,
-    UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
-    UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
-    UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
-    0,
-};
-
 bool ActionLogger::allowedToDoReversion() {
-	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
+	if (reversion_gate_ != nullptr && !reversion_gate_()) {
 		return false;
 	}
-	return currentSong && isUIModeWithinRange(reversionUIModes);
+	return currentSong != nullptr;
 }
 
 void ActionLogger::notifyClipRecordingAborted(Clip* clip) {

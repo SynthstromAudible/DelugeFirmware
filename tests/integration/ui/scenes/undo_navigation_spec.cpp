@@ -30,6 +30,7 @@
 #include "model/edits/scale_change_request.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "support/current_song.h"
 #include "support/scale_presets.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
@@ -248,6 +249,23 @@ describe undo_navigation_logger("the logger's half: step ids and the views it te
 	});
 });
 
+describe undo_navigation_gate("the logger's gate on undo and redo", $ {
+	it("asks the UI's gate each time, and lets a reversion run with no gate and a song", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		actionLogger.set_reversion_gate(nullptr);
+		expect(yes(actionLogger.allowedToDoReversion())).to_equal(1, "no gate");
+		actionLogger.set_reversion_gate(+[] { return false; });
+		expect(yes(actionLogger.allowedToDoReversion())).to_equal(0, "the gate refuses");
+		actionLogger.set_reversion_gate(+[] { return true; });
+		expect(yes(actionLogger.allowedToDoReversion())).to_equal(1, "the gate allows");
+		Song* const saved = currentSong;
+		deluge::test::make_current(nullptr);
+		expect(yes(actionLogger.allowedToDoReversion())).to_equal(0, "no song");
+		deluge::test::make_current(saved);
+	});
+});
+
 describe undo_navigation_ui("the UI's half: where each step was made, and the way back to it", $ {
 	it("takes an undo in the song view back to the clip view the step was made in, at its scroll", _ {
 		Guard guard;
@@ -375,6 +393,19 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		expect(yes(actionLogger.revert(BEFORE))).to_equal(1, "allowed with no mode");
 	});
 
+	it("lets an undo or redo run only from an unobstructed root, in the modes that allow one", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		changeRootUI(&sessionView);
+		expect(yes(actionLogger.allowedToDoReversion())).to_equal(1, "the root, no mode");
+		currentUIMode = UI_MODE_AUDITIONING;
+		expect(yes(actionLogger.allowedToDoReversion())).to_equal(1, "auditioning");
+		currentUIMode = UI_MODE_HORIZONTAL_ZOOM;
+		expect(yes(actionLogger.allowedToDoReversion())).to_equal(0, "a mode that refuses");
+		currentUIMode = UI_MODE_NONE;
+		expect(yes(actionLogger.allowedToDoReversion())).to_equal(1);
+	});
+
 	it("puts back each step's scroll through undos and redos, repeated and interleaved, and drops the redo half", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
@@ -440,4 +471,4 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 });
 // clang-format on
 
-DELUGE_SPEC(undo_navigation_spec, undo_navigation_logger, undo_navigation_ui)
+DELUGE_SPEC(undo_navigation_spec, undo_navigation_logger, undo_navigation_gate, undo_navigation_ui)

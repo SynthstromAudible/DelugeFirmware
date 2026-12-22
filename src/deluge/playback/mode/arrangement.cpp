@@ -17,9 +17,8 @@
 
 #include "playback/mode/arrangement.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h"
 #include "io/midi/midi_follow.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip_writes.h"
@@ -46,6 +45,7 @@
 #include "processing/recording/foreground_recording.h"
 #include "project/topology/ids.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 import std.compat;
 
 extern "C" {}
@@ -358,11 +358,12 @@ void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
 
 	playbackStartedAtPos = newPos;
 	lastProcessedPos = newPos;
-	arrangerPlaybackStartedWithScroll(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArrangementPlaybackBegan,
+	                           static_cast<uint32_t>(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]));
 	// if you were holding a clip pad and doing a reset,
 	// it can be easy to accidentally delete or enter the clip
 	// setting this to false prevents that
-	arrangerKeepPressFromActing();
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArrangerPressUsed);
 
 	if (currentSong->paramManager.mightContainAutomation()) {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
