@@ -9,9 +9,11 @@
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
@@ -19,6 +21,7 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/automation_facts.h"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/keyboard_facts.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -39,19 +42,25 @@
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/display/oled.h"
+#include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
+#include "io/midi/midi_transpose.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/model_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/playback_mode.h"
+#include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
@@ -105,6 +114,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <etl/string.h>
 #include <format>
 #include <optional>
 #include <string>
@@ -1488,9 +1498,9 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		(void)sessionView.padAction(3, 5, 64);
 		(void)sessionView.timerCallback();
 		expect(static_cast<const void*>(sessionClipForLayout())).not_().to_equal(static_cast<const void*>(nullptr));
-		// `PlaybackHandler::loopCommand`: the clip held is the one overdubbed, and its press is used
+		// The LOOP command's run: the clip held is the one overdubbed, and its press is used
 		// (`performActionOnPadRelease = false`), so a quick release does not go into it.
-		playbackHandler.loopCommand(OverDubType::Normal);
+		deluge::gui::ui::run_loop_command(false);
 		(void)sessionView.padAction(3, 5, 0);
 		(void)sessionView.timerCallback();
 		(void)sessionView.timerCallback();
@@ -2325,7 +2335,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 	});
 
 	// `main`'s `modEncoderAction` on the arrangement context's param editor, no pad held, reaches
-	// `automationModEncoderActionForUnselectedPad` → `AutoParam::setValuePossiblyForRegion` (no mod region there) →
+	// `automationModEncoderActionForUnselectedPad` → `automation::set_value_possibly_for_region` (no mod region there) →
 	// `setCurrentValueInResponseToUserInput`, which logs the change (`recordUnautomatedParamChange`) only when the value
 	// moves: a turn past the knob's end files no step, any other turn an undo step that undo takes back.
 	it("files a gold knob's turn in the arrangement context's param editor as an undo step, and a turn past the knob's "
@@ -2776,8 +2786,449 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 	});
 
 });
+
+describe shell_root_view_readouts("the tempo and the song's key, shown by the scene on top", $ {
+	using deluge::base::notify::Dirty;
+	namespace ar = deluge::ui::test::arranger;
+	namespace diff = deluge::ui::test::differential;
+
+	/// What an action raised: whether it asked the song's screen to draw again, and the text of each popup.
+	struct Shown {
+		int32_t redraws = 0;
+		std::vector<std::string> popups;
+		/// The first popup's text, empty with none.
+		[[nodiscard]] std::string first() const { return popups.empty() ? std::string{} : popups.front(); }
+	};
+	const auto showing = [](const auto& action) {
+		(void)deluge::base::notify::dirty().drain();
+		deluge::base::notify::Notice drop;
+		while (deluge::base::notify::notices().pop(drop)) {}
+		action();
+		Shown shown;
+		shown.redraws = deluge::base::notify::dirty().drain().has(Dirty::Oled) ? 1 : 0;
+		while (deluge::base::notify::notices().pop(drop)) {
+			shown.popups.emplace_back(drop.text);
+		}
+		return shown;
+	};
+	const auto tempo = [showing] { return showing([] { playbackHandler.commandDisplayTempo(); }); };
+	const auto key = [showing] { return showing([] { currentSong->displayCurrentRootNoteAndScaleName(); }); };
+	const auto key_name = [] {
+		etl::string<40> name;
+		currentSong->getCurrentRootNoteAndScaleName(name);
+		return std::string{name.c_str()};
+	};
+	/// The arranger's song, the scene's root view its root.
+	const auto open_arranger = [](ar::ShimSide& side) {
+		side.song = ar::SongKind::ARRANGED;
+		side.playing = false;
+		side.enter();
+		(void)side.frame(diff::kFirstFrameMs);
+	};
+
+	it("shows both on the session's screen, with no popup", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_equal(true);
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(1);
+		expect(t.popups.size()).to_equal(size_t{0});
+		const Shown k = key();
+		expect(k.redraws).to_equal(1);
+		expect(k.popups.size()).to_equal(size_t{0});
+	});
+
+	it("shows both on the arranger's song screen, with no popup", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		open_arranger(side);
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(1);
+		expect(t.popups.size()).to_equal(size_t{0});
+		const Shown k = key();
+		expect(k.redraws).to_equal(1);
+		expect(k.popups.size()).to_equal(size_t{0});
+	});
+
+	it("shows the key on the arranger's screen and the tempo in a popup while an instance is held alone", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		open_arranger(side);
+		(void)arrangerView.padAction(1, 0, 64);
+		(void)arrangerView.timerCallback();
+		expect(static_cast<int32_t>(deluge::ui::scenes::arranger::arranger_scene().holding_instance_alone())).to_equal(1);
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(0);
+		expect(t.popups.size()).to_equal(size_t{1});
+		expect(t.first().substr(0, 7)).to_equal(std::string{"Tempo: "});
+		const Shown k = key();
+		expect(k.redraws).to_equal(1);
+		expect(k.popups.size()).to_equal(size_t{0});
+		(void)arrangerView.padAction(1, 0, 0);
+	});
+
+	it("puts the tempo back on the arranger's screen while the knobs' stutter runs under a held instance", _ {
+		// `origin/main:src/deluge/playback/playback_handler.cpp` `displayTempoBPM` takes the popup only when the UI
+		// mode is the hold alone, and a stutter adds a mode bit to it.
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		open_arranger(side);
+		(void)arrangerView.padAction(1, 0, 64);
+		(void)arrangerView.timerCallback();
+		enterUIMode(UI_MODE_STUTTERING);
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(1);
+		expect(t.popups.size()).to_equal(size_t{0});
+		exitUIMode(UI_MODE_STUTTERING);
+		const Shown after = tempo();
+		expect(after.redraws).to_equal(0);
+		expect(after.popups.size()).to_equal(size_t{1});
+		(void)arrangerView.padAction(1, 0, 0);
+	});
+
+	it("pops both up over an instrument clip's screen", _ {
+		Guard guard;
+		ClipHostGuard host;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_instrument_clip_root(r)).to_equal(true);
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(0);
+		expect(t.popups.size()).to_equal(size_t{1});
+		expect(t.first().substr(0, 7)).to_equal(std::string{"Tempo: "});
+		const Shown k = key();
+		expect(k.redraws).to_equal(0);
+		expect(k.popups.size()).to_equal(size_t{1});
+		expect(k.first()).to_equal(key_name());
+	});
+
+	it("pops both up over the session while a menu is open over it", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_equal(true);
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(0);
+		expect(t.popups.size()).to_equal(size_t{1});
+		const Shown k = key();
+		expect(k.redraws).to_equal(0);
+		expect(k.popups.size()).to_equal(size_t{1});
+		expect(k.first()).to_equal(key_name());
+		shellHostUI.closeNow();
+	});
+
+	it("pops both up over a permanent popup, on the session as on the arranger", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_equal(true);
+		deluge::hid::display::OLED::drawPermanentPopupLookingText("EXPORTING");
+		const Shown t = tempo();
+		expect(t.redraws).to_equal(0);
+		expect(t.popups.size()).to_equal(size_t{1});
+		const Shown k = key();
+		expect(k.redraws).to_equal(0);
+		expect(k.popups.size()).to_equal(size_t{1});
+		deluge::hid::display::OLED::clearMainImage();
+	});
+
+	it("shows a transposing note's key once, and only on a song screen", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_equal(true);
+		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
+		const auto transpose = [showing](int32_t note) {
+			return showing([note] { MIDITranspose::doTranspose(true, note); });
+		};
+		(void)transpose(62);
+		expect(transpose(64).redraws).to_equal(1); // another root than the last shown
+		expect(transpose(64).redraws).to_equal(0); // the same one
+		expect(transpose(62).redraws).to_equal(1);
+		// Under a menu it shows nothing and records nothing, so the root it passed by shows on the way back.
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
+		const Shown over = transpose(64);
+		expect(over.redraws).to_equal(0);
+		expect(over.popups.size()).to_equal(size_t{0});
+		shellHostUI.closeNow();
+		expect(transpose(64).redraws).to_equal(1);
+	});
+});
+// clang-format on
+
+// clang-format off
+describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs the shell hosts", $ {
+	namespace ar = deluge::ui::test::arranger;
+	namespace diff = deluge::ui::test::differential;
+
+	/// The popups the notices carry since the last call, first text each.
+	const auto popup_texts = [] {
+		std::vector<std::string> texts;
+		deluge::base::notify::Notice drop;
+		while (deluge::base::notify::notices().pop(drop)) {
+			texts.emplace_back(drop.text);
+		}
+		return texts;
+	};
+	/// The first seven characters of the first popup, empty with none.
+	const auto head = [](const std::vector<std::string>& texts) {
+		return texts.empty() ? std::string{} : texts.front().substr(0, 7);
+	};
+	const auto turn = [] { deluge::hid::encoders::tempoTurned(*getCurrentUI(), 1, false, false); };
+	const auto timer_tick = [] { return currentSong->getTimePerTimerTickRounded(); };
+
+	// `origin/main:src/deluge/deluge.cpp` reads the buttons and pads first, then runs `interpretEncoders`, so a press
+	// handled in a pass is held when the pass's turn is handled; the shell takes a press into its held set as it is
+	// fed, not at its next tick.
+	it("sees a TAP TEMPO press handled in the same pass before the turn", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_equal(true);
+		(void)popup_texts();
+		const uint32_t before = timer_tick();
+		deluge::ui::test::session::legacy_hold(deluge::ui::shell::ButtonId::TapTempo, true);
+		(void)getCurrentUI()->buttonAction(deluge::ui::test::session::legacy_button(deluge::ui::shell::ButtonId::TapTempo), true);
+		turn();
+		deluge::ui::test::session::legacy_hold(deluge::ui::shell::ButtonId::TapTempo, false);
+		const std::vector<std::string> texts = popup_texts();
+		expect(texts.size()).to_equal(size_t{1});
+		expect(head(texts)).to_equal(std::string{"Swing: "});
+		expect(timer_tick()).to_equal(before);
+	});
+
+	it("turns the tempo under a menu over the root: its popup first, then the edit", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_equal(true);
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
+		(void)popup_texts();
+		const uint32_t before = timer_tick();
+		turn();
+		const std::vector<std::string> texts = popup_texts();
+		expect(texts.size()).to_equal(size_t{1});
+		expect(head(texts)).to_equal(std::string{"Tempo: "});
+		expect(timer_tick()).to_equal(before);
+		turn();
+		expect(timer_tick()).not_().to_equal(before);
+		shellHostUI.closeNow();
+	});
+
+	// `arrangerShowsSongScreen` is false while an instance is held alone, so the tempo is shown in a popup first,
+	// as on any screen that is not the song's.
+	it("shows the tempo in a popup and edits nothing on a turn while an arranger instance is held", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.song = ar::SongKind::ARRANGED;
+		side.playing = false;
+		side.enter();
+		(void)side.frame(diff::kFirstFrameMs);
+		(void)arrangerView.padAction(1, 0, 64);
+		(void)arrangerView.timerCallback();
+		expect(static_cast<int32_t>(deluge::ui::scenes::arranger::arranger_scene().holding_instance_alone())).to_equal(1);
+		// The tempo as a plain show of it reads, to tell a turn that edits it from one that only shows it: an edit
+		// at a held instance lands on the arrangement's tempo there, not on the song's tick.
+		deluge::base::notify::popup_slot_taken();
+		(void)popup_texts();
+		playbackHandler.commandDisplayTempo();
+		const std::vector<std::string> shown = popup_texts();
+		expect(shown.size()).to_equal(size_t{1});
+		deluge::base::notify::popup_slot_taken();
+		turn();
+		const std::vector<std::string> first = popup_texts();
+		expect(first.size()).to_equal(size_t{1});
+		expect(first.front()).to_equal(shown.front());
+		turn();
+		const std::vector<std::string> second = popup_texts();
+		expect(second.size()).to_equal(size_t{1});
+		expect(second.front()).not_().to_equal(shown.front());
+		(void)arrangerView.padAction(1, 0, 0);
+	});
+});
+// clang-format on
+
+// clang-format off
+describe shell_root_view_takes("a take's clip becomes current by the UI's decision", $ {
+	namespace session_rig = deluge::ui::test::session;
+	namespace notify = deluge::base::notify;
+	using notify::Dirty;
+
+	/// A take begins on @p clip: the clip's own start of linear recording, as the session's and the arrangement's both reach.
+	const auto begin_take = [](::Clip* clip) {
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		(void)clip->beginLinearRecording(setupModelStackWithTimelineCounter(memory, currentSong, clip), 0);
+	};
+	/// The session offers @p clip the chance to record linearly, with RECORD armed.
+	const auto offer_take = [](::Clip* clip) {
+		playbackHandler.recording = RecordingMode::NORMAL;
+		const bool begun = ::session.giveClipOpportunityToBeginLinearRecording(clip, 0, 0);
+		playbackHandler.recording = RecordingMode::OFF;
+		return begun;
+	};
+	/// The song's clips: 0 and 1 share a synth, 2 plays another.
+	const auto clip_at = [](size_t i) { return currentSong->live.clips.session_clips[static_cast<int32_t>(i)]; };
+	const auto current_is = [](const ::Clip* clip) { return currentSong->getCurrentClip() == clip; };
+	/// The clip view as the root, the clip current: no scene is opened, as the readers here are the legacy answers.
+	const auto clip_view_root = [](::Clip* current) {
+		currentSong->setCurrentClip(current);
+		setRootUILowLevel(&instrumentClipView);
+		(void)notify::dirty().drain();
+	};
+
+	it("makes a take's clip current when the song view is the root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		expect(open_session_root()).to_equal(true);
+		currentSong->setCurrentClip(clip_at(0));
+		begin_take(clip_at(2));
+		expect(current_is(clip_at(2))).to_equal(true);
+	});
+
+	it("makes a take's clip current when nothing is the root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		nullifyUIs();
+		currentSong->setCurrentClip(clip_at(0));
+		begin_take(clip_at(2));
+		expect(current_is(clip_at(2))).to_equal(true);
+	});
+
+	it("makes a take's clip current when the arranger is the root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		setRootUILowLevel(&arrangerView);
+		currentSong->setCurrentClip(clip_at(0));
+		begin_take(clip_at(2));
+		expect(current_is(clip_at(2))).to_equal(true);
+	});
+
+	it("keeps the viewed clip current when a clip view is the root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		begin_take(clip_at(2));
+		expect(current_is(clip_at(0))).to_equal(true);
+	});
+
+	it("follows a take on the viewed clip's output in a clip view, and repaints the grid", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		expect(offer_take(clip_at(1))).to_equal(true);
+		expect(current_is(clip_at(1))).to_equal(true);
+		const notify::DirtySet raised = notify::dirty().drain();
+		expect(raised.has(Dirty::GridMain)).to_equal(true);
+		expect(raised.has(Dirty::GridSidebar)).to_equal(true);
+	});
+
+	it("does not follow a take on another output in a clip view", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		expect(offer_take(clip_at(2))).to_equal(true);
+		expect(current_is(clip_at(0))).to_equal(true);
+	});
+
+	it("does not follow a take under a menu over the clip view, which is not a clip screen", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
+		expect(offer_take(clip_at(1))).to_equal(true);
+		shellHostUI.closeNow();
+		expect(current_is(clip_at(0))).to_equal(true);
+	});
+
+	it("repaints the clip's row, and does not follow, when the song view is the root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		expect(open_session_root()).to_equal(true);
+		currentSong->setCurrentClip(clip_at(0));
+		(void)notify::dirty().drain();
+		expect(offer_take(clip_at(1))).to_equal(true);
+		expect(notify::dirty().drain().has(Dirty::ClipContent)).to_equal(true);
+	});
+
+	it("repaints nothing of the clip's row when a clip view is the root and the output differs", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		expect(offer_take(clip_at(2))).to_equal(true);
+		expect(notify::dirty().drain().has(Dirty::ClipContent)).to_equal(false);
+	});
+
+	/// The undone take's clip playing in the session, current or not, as the undo meets it.
+	struct Undo {
+		explicit Undo(::Clip* clip) {
+			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+			currentPlaybackMode = &::session;
+			clip->activeIfNoSolo = true;
+			alignas(ModelStackWithAutoParam) static char memory[MODEL_STACK_MAX_SIZE];
+			modelStack = setupModelStackWithSong(memory, currentSong);
+			take = std::make_unique<ConsequenceClipBeginLinearRecord>(deluge::project::ClipId{clip->id()});
+		}
+		~Undo() { playbackHandler.playbackState = 0; }
+		Undo(const Undo&) = delete;
+		Undo& operator=(const Undo&) = delete;
+		void revert() { (void)take->revert(BEFORE, modelStack); }
+		ModelStack* modelStack = nullptr;
+		std::unique_ptr<ConsequenceClipBeginLinearRecord> take;
+	};
+
+	it("keeps the viewed clip active when its take's start is undone in a clip view", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		Undo undo{clip_at(0)};
+		undo.revert();
+		expect(currentSong->isClipActive(clip_at(0))).to_equal(true);
+	});
+
+	it("stops the current clip when its take's start is undone in the song view", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		expect(open_session_root()).to_equal(true);
+		currentSong->setCurrentClip(clip_at(0));
+		Undo undo{clip_at(0)};
+		undo.revert();
+		expect(currentSong->isClipActive(clip_at(0))).to_equal(false);
+	});
+
+	it("stops a clip that is not the current one when its take's start is undone in a clip view", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		clip_view_root(clip_at(0));
+		Undo undo{clip_at(2)};
+		undo.revert();
+		expect(currentSong->isClipActive(clip_at(2))).to_equal(false);
+	});
+	/// With no host (a render or export with no UI) a take is handled as main handled it with nothing on the UI stack.
+	struct NoHost {
+		NoHost() { deluge::base::notify::set_outcome_host(nullptr); }
+		~NoHost() { deluge::base::notify::set_outcome_host(&deluge::gui::shell_host::handleOutcome); }
+		NoHost(const NoHost&) = delete;
+		NoHost& operator=(const NoHost&) = delete;
+	};
+
+	it("makes a take's clip current with no host, as main did with no root", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		nullifyUIs();
+		currentSong->setCurrentClip(clip_at(0));
+		NoHost no_host;
+		begin_take(clip_at(2));
+		expect(current_is(clip_at(2))).to_equal(true);
+	});
+
+	it("stops the current clip when its take's start is undone with no host, as main did with an empty UI stack", _ {
+		Guard guard;
+		session_rig::Rig r{session_rig::SongKind::EightClips};
+		nullifyUIs();
+		currentSong->setCurrentClip(clip_at(0));
+		NoHost no_host;
+		Undo undo{clip_at(0)};
+		undo.revert();
+		expect(currentSong->isClipActive(clip_at(0))).to_equal(false);
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance, shell_root_view_keyboard,
             shell_root_view_instrument_clip, shell_root_view_session, shell_root_view_arranger,
-            shell_root_view_automation)
+            shell_root_view_automation, shell_root_view_readouts, shell_root_view_tempo_turn, shell_root_view_takes)

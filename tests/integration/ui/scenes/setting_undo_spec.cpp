@@ -15,6 +15,7 @@
 #include "integration/scenarios/drivers/driver.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/step_views.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/reversible_edit.h"
@@ -466,9 +467,13 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		const std::size_t held = actionLogger.undo_memory_bytes();
 		expect(delay_type(r.where, "digital")).to_be_true();
 		const std::size_t step_bytes = actionLogger.undo_memory_bytes() - held;
+		// The UI's record of where the step was made counts with it
+		const deluge::model::StepViews* const views = actionLogger.step_views();
+		const std::size_t view_bytes =
+		    views != nullptr ? views->memory_bytes(actionLogger.firstAction[BEFORE]->id) : std::size_t{0};
 		// The instrument part's state is a copy of its own, which the step holds and counts
 		expect(step_bytes).to_be_greater_than(sizeof(deluge::instruments::classic::SoundState));
-		expect(step_bytes).to_be_less_than(sizeof(Action) + kSlotPartBytes
+		expect(step_bytes).to_be_less_than(sizeof(Action) + view_bytes + kSlotPartBytes
 		                                   + sizeof(deluge::instruments::classic::SoundState) + 512);
 	});
 });

@@ -32,9 +32,12 @@
 #include "definitions_cxx.hpp"
 #include "effects/words.h"
 #include "gui/l10n/language.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_host/cc_names.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/midi/learned_midi.h"
 #include "model/lane_owner.h"
@@ -491,7 +494,8 @@ deluge::ui::scenes::bind::KnobFocus focus_of(Song& song, TimelineCounter* counte
 	if (counter != nullptr) {
 		counter = counter->getTimelineCounterToRecordTo();
 	}
-	const ActiveModOwner active = counter != nullptr ? counter->getActiveModOwner() : ActiveModOwner{};
+	const ActiveModOwner active =
+	    counter != nullptr ? counter->getActiveModOwner(deluge::gui::ui::root_is_song_or_arranger()) : ActiveModOwner{};
 	return deluge::gui::shell_host::knob_focus_from(song, active.timeline, active.owner);
 }
 
@@ -679,6 +683,21 @@ void report_indicators(const std::vector<std::string>& found) {
 	for (const std::string& why : found) {
 		std::fputs(("MOD-INDICATOR " + why + "\n").c_str(), stdout);
 	}
+}
+
+/// @brief Whether SHIFT is held on the app's shell, the one its host writes read, for as long as this lives.
+struct ShellShift {
+	explicit ShellShift(bool on) { deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0); }
+	~ShellShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	ShellShift(const ShellShift&) = delete;
+	ShellShift& operator=(const ShellShift&) = delete;
+};
+
+/// @brief Whether a lane holds automation.
+enum class Automation : uint8_t { None, Automated };
+
+Automation automation_of(const deluge::project::DocAutoParam* lane) {
+	return lane != nullptr && !lane->nodes().empty() ? Automation::Automated : Automation::None;
 }
 
 } // namespace
@@ -1007,6 +1026,23 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::test::make_current(nullptr);
 	});
 
+	it("hands the knobs a kit's selected row off the song and arranger roots, and the kit on them", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		deluge::test::make_current(f.song);
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		f.clip->affectEntire = false;
+		static_cast<Kit*>(f.instrument)->select_drum(drum);
+
+		const ActiveModOwner off_roots = f.clip->getActiveModOwner(false);
+		expect(off_roots.timeline).to_equal(static_cast<TimelineCounter*>(f.clip));
+		expect(std::get_if<::Sound*>(&off_roots.owner)).not_().to_be_null("the row's sound");
+
+		const ActiveModOwner on_roots = f.clip->getActiveModOwner(true);
+		expect(on_roots.timeline).to_equal(static_cast<TimelineCounter*>(f.clip));
+		expect(std::get_if<::Kit*>(&on_roots.owner)).not_().to_be_null("the kit");
+		deluge::test::make_current(nullptr);
+	});
+
 	it("keeps a kit chain's stutter through its reverb button, and ends it on another, as main's kit chain does", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_kit_song();
@@ -1330,18 +1366,18 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		push.button = ButtonId::ModEnc0;
 		push.on = true;
 		(void)rig.knobs.handle(push, c.ctx);
-		expect(currentUIMode).to_equal(UI_MODE_SELECTING_MIDI_CC);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
 		drain_notices();
 		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::PERSISTENT)).to_have_value("the CC's name, up while the push is held");
 		popups.clear();
 
 		rig.knobs.mod_button_action(3, true);
-		expect(currentUIMode).to_equal(UI_MODE_SELECTING_MIDI_CC);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
 		expect(popups.seen()).to_equal(std::vector<std::string>{});
 		expect(rig.knobs.mode()).to_equal(0);
 
 		rig.knobs.mod_button_action(3, false);
-		expect(currentUIMode).to_equal(UI_MODE_NONE);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
 		expect(popups.seen()).to_equal(std::vector<std::string>{"cancel: "});
 		currentUIMode = UI_MODE_NONE;
 		deluge::test::make_current(nullptr);
@@ -1368,7 +1404,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		push.on = false;
 		(void)rig.knobs.handle(push, c.ctx);
 		drain_notices();
-		expect(currentUIMode).to_equal(UI_MODE_NONE);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
 		expect(popups.seen()).to_equal(std::vector<std::string>{"cancel: "});
 
 		// A release with no select running takes nothing down.
@@ -1401,17 +1437,17 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 		auto& sink = *deluge::gui::shell_host::host_ports().controls_sink;
 		expect(sink.midi_cc_select(focus, 1, true)).to_have_value();
-		expect(currentUIMode).to_equal(UI_MODE_SELECTING_MIDI_CC);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
 		expect(InstrumentClipMinder::editingMIDICCForWhichModKnob).to_equal(1);
 		// A select already running takes no second press.
 		expect(sink.midi_cc_select(focus, 0, true)).not_().to_have_value();
 		expect(InstrumentClipMinder::editingMIDICCForWhichModKnob).to_equal(1);
 		expect(sink.midi_cc_select(focus, 1, false)).not_().to_have_value();
-		expect(currentUIMode).to_equal(UI_MODE_NONE);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
 		// A release with no select running leaves a menu's mode alone.
 		currentUIMode = UI_MODE_HORIZONTAL_SCROLL;
 		expect(sink.midi_cc_select(focus, 1, false)).not_().to_have_value();
-		expect(currentUIMode).to_equal(UI_MODE_HORIZONTAL_SCROLL);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_HORIZONTAL_SCROLL);
 		currentUIMode = UI_MODE_NONE;
 		deluge::test::make_current(nullptr);
 	});
@@ -1459,7 +1495,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*instrument->id()}, lane.mode);
 				const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 				etl::string<30> name;
-				instrument->appendCCName(name, MIDIInstrument::engineCcOf(lane.cc));
+				deluge::gui::shell_host::append_cc_name(name, MIDIInstrument::engineCcOf(lane.cc), instrument->getNameFromCC(MIDIInstrument::engineCcOf(lane.cc)));
 				std::string expected = name.c_str();
 				if (pressed == automated) {
 					expected += "\n(automated)";
@@ -1499,7 +1535,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 		for (const auto& [knob, cc] : {std::pair{0, Cc{.kind = Cc::Kind::NUMBER, .number = 75}}, std::pair{1, Cc{}}}) {
 			etl::string<30> name;
-			instrument->appendCCName(name, MIDIInstrument::engineCcOf(cc));
+			deluge::gui::shell_host::append_cc_name(name, MIDIInstrument::engineCcOf(cc), instrument->getNameFromCC(MIDIInstrument::engineCcOf(cc)));
 			const deluge::ui::controls::MidiCcChoice chosen =
 			    sink.midi_cc_select(focus, knob, true).value_or(deluge::ui::controls::MidiCcChoice{.name = "(none)"});
 			expect(chosen.name).to_equal(std::string{name.c_str()});
@@ -1514,7 +1550,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::bind::KnobFocus elsewhere = focus;
 		std::get<deluge::ui::scenes::bind::MidiFocus>(elsewhere.owner).clip = deluge::project::ClipAddress{f.clip->id() + 1000};
 		expect(sink.midi_cc_select(elsewhere, 0, true)).not_().to_have_value();
-		expect(currentUIMode).to_equal(UI_MODE_NONE);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
 		currentUIMode = UI_MODE_NONE;
 		deluge::test::make_current(nullptr);
 	});
@@ -1533,9 +1569,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			rig.set_target_with_timeline(f.clip, false);
 			CountingPresentation out;
 			rig.knobs.push(1, true, {}, out);
-			expect(currentUIMode).to_equal(UI_MODE_SELECTING_MIDI_CC);
+			expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
 			rig.knobs.push(1, false, {.learn = true}, out);
-			expect(currentUIMode).to_equal(UI_MODE_NONE);
+			expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
 		}
 		// A held horizontal encoder over the choice: the release ends the choice and keeps the encoder's mode
 		auto& sink = *deluge::gui::shell_host::host_ports().controls_sink;
@@ -1543,7 +1579,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(sink.midi_cc_select(focus, 1, true)).to_have_value();
 		enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
 		expect(sink.midi_cc_select(focus, 1, false)).not_().to_have_value();
-		expect(currentUIMode).to_equal(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
 		currentUIMode = UI_MODE_NONE;
 		deluge::test::make_current(nullptr);
 	});
@@ -1584,6 +1620,51 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		if (record != nullptr) {
 			expect(record->nodes().empty()).to_be_false();
 		}
+	});
+
+	it("deletes a recording lane's automation on a turn with the shell's SHIFT held, and records a turn with it up", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		AudioEngine::audioSampleTimer = 0;
+		spec::SongFixture f = spec::make_synth_song();
+		auto* sound = static_cast<SoundInstrument*>(f.instrument);
+		(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*sound->id()}, 6); // the stutter mode: its upper knob is the stutter rate
+		const deluge::project::ParamAddress stutter{
+		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
+		    .space = deluge::project::ParamSpace::ENGINE,
+		    .id = deluge::bridge::paramIdOf(Kind::UnpatchedSound, deluge::modulation::params::UNPATCHED_STUTTER_RATE),
+		    .clip_id = f.clip->id()};
+
+		KnobRig rig;
+		rig.set_song(f.song);
+		rig.set_target_with_timeline(f.clip, false);
+		rig.knobs.set_mod_region();
+		const auto recording = playbackHandler.recording;
+		const auto state = playbackHandler.playbackState;
+		const bool armed = f.clip->armedForRecording;
+		playbackHandler.recording = RecordingMode::NORMAL;
+		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		f.clip->armedForRecording = true;
+		f.song->setCurrentClip(f.clip);
+		// A turn as the app makes it: SHIFT held on the shell is what the scene and the write both see
+		const auto turn = [&](bool shift, uint32_t now_ms) {
+			const ShellShift held{shift};
+			DirectCtx c{now_ms};
+			c.ctx.shift = shift;
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldUpper, 5), c.ctx);
+			deluge::modulation::applyRecordEvents(*f.song); // the render's next block writes the recorded value
+			deluge::modulation::commitBeforeJob(*f.song);   // and the next job's commit carries it into the model
+			return automation_of(f.song->project.resolveParam(stutter));
+		};
+		const Automation recorded = turn(false, 1000);
+		const Automation deleted = turn(true, 2000);
+		playbackHandler.recording = recording;
+		playbackHandler.playbackState = state;
+		f.clip->armedForRecording = armed;
+		f.song->setCurrentClip(nullptr);
+		actionLogger.deleteAllLogs();
+
+		expect(recorded).to_equal(Automation::Automated, "after a turn with SHIFT up");
+		expect(deleted).to_equal(Automation::None, "after a turn with SHIFT held");
 	});
 
 	// #5425's b4d639e4a: a drum's stutter rate turned in the clip view is undone and redone, as in the automation

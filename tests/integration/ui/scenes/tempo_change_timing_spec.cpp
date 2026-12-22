@@ -47,13 +47,10 @@ describe tempo_change_timing_spec_body("Song::setTimePerTimerTick while the inte
 		const uint64_t tempo_before = fixture.song->settings().samples_per_timer_tick_big;
 
 		{
-
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
-
 			fixture.song->setTimePerTimerTick(kTenSamples);
-
 		}
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		expect(playbackHandler.isInternalClockActive()).to_be_true();
 
 		AudioEngine::audioSampleTimer = kNow;

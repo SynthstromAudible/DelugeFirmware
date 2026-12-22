@@ -107,7 +107,7 @@ bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* modelStack =
 		    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, request.clip);
-		return request.clip->beginChangeOutputType(modelStack, request.outputType, walk);
+		return request.clip->beginChangeOutputType(modelStack, request.outputType, request.from_song_view, walk);
 	}
 	case PresetConsumer::ArrangerNavigate:
 	case PresetConsumer::SessionNavigate:
@@ -124,7 +124,7 @@ bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge
 		return true;
 	case PresetConsumer::ViewNavigateClipPreset: {
 		Availability availabilityRequirement;
-		(void)currentSong->shouldOldOutputBeReplaced(request.clip, &availabilityRequirement);
+		(void)currentSong->shouldOldOutputBeReplaced(request.clip, request.from_song_view, &availabilityRequirement);
 		*walk = {.walk = AcquireWalk::Navigate,
 		         .outputType = request.oldInstrument->type,
 		         .availability = availabilityRequirement,
@@ -208,12 +208,12 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 	case PresetConsumer::SessionRowsChangeType:
 	case PresetConsumer::KeyboardChangeType:
 		// The completion change_output_type's MIDI/CV arm runs too, so each caller's tail runs from one place.
-		(void)deluge::model::output_swaps::complete_change_output_type_for(request.consumer, request.outputType,
-		                                                                   *request.clip, request.doBlink, &acquired);
+		(void)deluge::model::output_swaps::complete_change_output_type_for(
+		    request.consumer, request.outputType, *request.clip, request.doBlink, request.from_song_view, &acquired);
 		break;
 	case PresetConsumer::ViewNavigateClipPreset:
 		deluge::model::output_swaps::complete_navigate_presets_for_clip(request.offset, *request.clip, request.doBlink,
-		                                                                &acquired);
+		                                                                request.from_song_view, &acquired);
 		break;
 	case PresetConsumer::SessionChangeType:
 		deluge::model::session_model::complete_change_output_type(request.outputType, request.oldInstrument, &acquired,

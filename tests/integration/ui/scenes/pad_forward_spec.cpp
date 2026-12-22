@@ -887,7 +887,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		                           RuntimeFeatureStateSyncScalingAction::Fill);
 		expect(shellHostUI.buttonAction(deluge::hid::button::SYNC_SCALING, true)).to_equal(ActionResult::DEALT_WITH);
 		expect(fx.song->runtimeView.fillModeActive).to_be_true();
-		expect(led_on(IndicatorLED::SYNC_SCALING)).to_be_true();
+		// The LED is the global controls' declaration from the fill (global_controls_spec), not a legacy write.
 		expect(shellHostUI.buttonAction(deluge::hid::button::SYNC_SCALING, false)).to_equal(ActionResult::DEALT_WITH);
 		expect(fx.song->runtimeView.fillModeActive).to_be_false();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction, saved);
@@ -1090,11 +1090,11 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		shellHostUI.shell().tick(1);
 		currentUIMode = UI_MODE_NONE;
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, true);
-		expect(currentUIMode).to_equal(uint32_t(UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR));
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t(UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR));
 		expect(menu::bindings::writes_whole_kit(menu_scene().menu_context())).to_be_true();
 		expect(fx.clip->affectEntire).to_be_false();
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, false);
-		expect(currentUIMode).to_equal(uint32_t(UI_MODE_NONE));
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t(UI_MODE_NONE));
 		expect(menu::bindings::writes_whole_kit(menu_scene().menu_context())).to_be_false();
 		// The hold starts only with no UI mode up (`currentUIMode == UI_MODE_NONE`).
 		currentUIMode = UI_MODE_AUDITIONING;
@@ -1112,7 +1112,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, true);
 		expect(fx.clip->affectEntire).to_be_true();
 		expect(menu_scene().menu_context().affect_entire).to_be_true();
-		expect(currentUIMode).to_equal(uint32_t(UI_MODE_NONE));
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t(UI_MODE_NONE));
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, false);
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, true);
 		expect(fx.clip->affectEntire).to_be_false();

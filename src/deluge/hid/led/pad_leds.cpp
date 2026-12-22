@@ -54,8 +54,6 @@ unsigned long greyoutChangeStartTime;
 bool needToSendOutMainPadColours;
 bool needToSendOutSidebarColours;
 
-uint8_t flashCursor;
-
 uint8_t slowFlashSquares[kDisplayHeight];
 uint8_t slowFlashColours[kDisplayHeight];
 
@@ -81,7 +79,7 @@ void clearTickSquares(bool shouldSend) {
 
 	uint32_t colsToSend = 0;
 
-	if (flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
+	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 
 			if (slowFlashSquares[y] != 255) {
@@ -92,7 +90,7 @@ void clearTickSquares(bool shouldSend) {
 
 	memset(slowFlashSquares, 255, sizeof(slowFlashSquares));
 
-	if (shouldSend && flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
+	if (shouldSend && FlashStorage::flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
 		if (colsToSend) {
 			for (int32_t x = 0; x < 8; x++) {
 				if (colsToSend & (1 << x)) {
@@ -114,7 +112,7 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 
 	uint32_t colsToSend = 0;
 
-	if (flashCursor == FLASH_CURSOR_SLOW) {
+	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW) {
 		if (!shouldNotRenderDuringTimerRoutine()) {
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
 				if (squares[y] != slowFlashSquares[y] || colours[y] != slowFlashColours[y]) {
@@ -132,7 +130,7 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 			}
 		}
 	}
-	else if (flashCursor == FLASH_CURSOR_FAST) {
+	else if (FlashStorage::flashCursor == FLASH_CURSOR_FAST) {
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			if (squares[y] != slowFlashSquares[y] && squares[y] != 255) {
 
@@ -161,7 +159,7 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 	memcpy(slowFlashSquares, squares, kDisplayHeight);
 	memcpy(slowFlashColours, colours, kDisplayHeight);
 
-	if (flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
+	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
 		// Actually send everything, if there was a change
 		if (colsToSend) {
 			for (int32_t x = 0; x < 8; x++) {
@@ -221,7 +219,8 @@ const Color flashColours[3] = {
 };
 
 Color prepareColour(int32_t x, int32_t y, Color colourSource) {
-	if (flashCursor == FLASH_CURSOR_SLOW && slowFlashSquares[y] == x && currentUIMode != UI_MODE_HORIZONTAL_SCROLL) {
+	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW && slowFlashSquares[y] == x
+	    && currentUIMode != UI_MODE_HORIZONTAL_SCROLL) {
 		if (slowFlashColours[y] == 1) { // If it's to be the "muted" colour, get that
 			colourSource = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
 		}

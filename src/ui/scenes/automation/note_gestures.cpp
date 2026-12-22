@@ -29,6 +29,7 @@
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/services/auditions.h"
@@ -150,7 +151,8 @@ Result AutomationScene::clip_sidebar(const UiEvent& event, const UiContext& ctx)
 			return handled();
 		}
 		const bool editing_param = mode() == Mode::Param;
-		if (on && ports_->note_row_edits != nullptr) {
+		// `mutePadActionUIModes` names no record count-in.
+		if (on && !bind::engine_mode_active(ports_) && ports_->note_row_edits != nullptr) {
 			ports_->note_row_edits->mute_pad(row);
 		}
 		follow_model();
@@ -261,8 +263,8 @@ Result AutomationScene::enter_note_editor() {
 	}
 	end_fold_presses();
 	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
-	// Out of the param editor before the selection's knob refresh, as `main` clears its param first: the rings go to
-	// the knobs' own params, not the lane's.
+	// Out of the param editor before the selection's knob refresh, as `main` clears its param first: the knob
+	// indicators go to the knobs' own params, not the lane's.
 	pad_selection_mode_ = false;
 	editor_ = NoteEditor{};
 	row_blink_.stop();

@@ -100,6 +100,8 @@ inline constexpr uint32_t kUiModeHoldingHorizontalEncoder = 1u << 31;
 inline constexpr uint32_t kUiModeHorizontalZoom = 2;
 /// @brief A scroll sliding: a flag bit; input waits for it.
 inline constexpr uint32_t kUiModeHorizontalScroll = 1u << 29;
+/// @brief A record count-in or a stem export: an exclusive value the scene never sets, read from the engine.
+inline constexpr uint32_t kUiModeEngine = 45;
 /// @}
 
 /// @brief The `SceneKind` this scene is registered under (`ui/scenes/registry.h`).
@@ -348,7 +350,10 @@ private:
 	/// @return Whether it is active.
 	[[nodiscard]] bool ui_mode_active(uint32_t mode) const;
 	/// @return Whether the word is clear.
-	[[nodiscard]] bool no_ui_mode_active() const { return ui_mode_ == kUiModeNone; }
+	[[nodiscard]] bool no_ui_mode_active() const { return mode_word() == kUiModeNone; }
+	/// @return The word as `main`'s reads saw it: the scene's own, its exclusive byte taken by `kUiModeEngine` while a
+	///         record count-in or a stem export runs (each an exclusive mode of its own in `main`).
+	[[nodiscard]] uint32_t mode_word() const;
 	/// @}
 
 	/// @name The input arms

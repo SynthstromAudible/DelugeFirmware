@@ -128,7 +128,6 @@ public:
 	};
 	void setupOverdubInPlace(OverDubType type);
 	virtual bool getCurrentlyRecordingLinearly() = 0;
-	virtual bool currentlyScrollableAndZoomable() = 0;
 	virtual void clear(Action* action, ModelStackWithTimelineCounter* modelStack, bool clearAutomation,
 	                   bool clearSequenceAndMPE);
 
@@ -171,7 +170,7 @@ public:
 	[[nodiscard]] int32_t getLastProcessedPos() const override;
 	bool possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* modelStack) override;
 	TimelineCounter* getTimelineCounterToRecordTo() override;
-	[[nodiscard]] ActiveModOwner getActiveModOwner() override;
+	[[nodiscard]] ActiveModOwner getActiveModOwner(bool song_or_arranger_root) override;
 	void expectEvent() override;
 
 	/// @brief Notify observers that this clip's content changed.
@@ -304,7 +303,7 @@ public:
 	PatchSource lastSelectedPatchSource;
 	// END ~ new Automation Clip View Variables
 
-	virtual bool isEmpty(bool displayPopup = true) = 0;
+	virtual bool isEmpty() = 0;
 
 	// Setup the name per clip on session/song/grid view and to be selectable on the arranger
 	std::string name{};

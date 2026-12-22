@@ -66,6 +66,7 @@
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -1289,6 +1290,27 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.begin();
 		expect(rig.ml.active()).to_be_true();
 		expect(rig.ml.pressed().kind).to_equal(services::LearnKind::NONE);
+	});
+
+	// `UI_MODE_RECORD_COUNT_IN` (`origin/main:src/deluge/playback/playback_handler.cpp`
+	// `setupPlaybackUsingInternalClock`) and `UI_MODE_STEM_EXPORT` were modes `startMIDILearn` refused, on every root.
+	it("begin() refuses during a record count-in and while a stem export runs, whatever root is up", _ {
+		LearnRig rig;
+		deluge::ui::scenes::bind::test::FakeTransport transport;
+		deluge::ui::scenes::bind::test::FakeAudioFacts audio;
+		rig.ports.transport = &transport;
+		rig.ports.audio = &audio;
+		transport.count_in = 4;
+		rig.ml.begin();
+		expect(rig.ml.active()).to_equal(false, "during the count-in");
+		transport.count_in = 0;
+		audio.export_progress = deluge::ui::scenes::bind::StemExportProgress{.done = 0, .total = 2, .mixdown = false};
+		rig.ml.begin();
+		expect(rig.ml.active()).to_equal(false, "during the export");
+		audio.export_progress.reset();
+		rig.ml.begin();
+		expect(rig.ml.active()).to_equal(true, "the control: with neither");
+		rig.ml.end();
 	});
 });
 

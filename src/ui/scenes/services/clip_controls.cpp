@@ -94,6 +94,9 @@ void ClipControls::end_hold() const {
 
 bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, const bind::KeyboardClip& clip, bool idle) {
 	bind::ClipScreen* const s = screen();
+	// A record count-in and a stem export were modes of their own in `main`, so no "no mode" arm acts during either.
+	const bool engine = bind::engine_mode_active(ports_);
+	idle = idle && !engine;
 	const bind::SaveLoadHold hold = this->hold();
 	const bool midi = clip.kind == TrackKind::MIDI_OUT;
 
@@ -146,8 +149,10 @@ bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, cons
 		}
 		return true;
 	case ButtonId::Back:
-		// BACK with the horizontal encoder held clears the clip.
-		if (!ctx.held.has(ButtonId::XEnc)) {
+		// BACK with the horizontal encoder held clears the clip: that mode alone
+		// (`InstrumentClipMinder::buttonAction`'s exact `UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`), so not during a
+		// count-in or an export.
+		if (!ctx.held.has(ButtonId::XEnc) || engine) {
 			return false;
 		}
 		if (on && s != nullptr) {

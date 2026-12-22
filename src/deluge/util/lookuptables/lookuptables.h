@@ -21,9 +21,6 @@
 
 import std.compat;
 
-// NOTE: the preset name table (chordNames), which needs gui/l10n, lives in util/lookuptables/preset_tables.h, so
-// this header stays a leaf of numeric DSP tables (no gui/ or model/ reach). Include preset_tables.h for it.
-
 // ALIGNMENT: every table DEFINITION below carries `alignas(16)` (see the .cpp files). The
 // oscillator render path reads these through NEON/argon lane loads, which require aligned memory,
 // but a plain `const int16_t[]` is only 2-byte-aligned by default. Because the tables are an odd
@@ -48,4 +45,3 @@ inline constexpr const auto& releaseRateTable = deluge::plugin::kSidechainReleas
 #define MAX_CHORD_NOTES 4
 extern uint8_t chordTypeSemitoneOffsets[MAX_CHORD_TYPES][MAX_CHORD_NOTES];
 extern uint8_t chordTypeNoteCount[MAX_CHORD_TYPES];
-// chordNames -> util/lookuptables/preset_tables.h (needs l10n::String)

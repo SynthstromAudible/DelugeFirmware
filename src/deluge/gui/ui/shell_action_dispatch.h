@@ -158,7 +158,7 @@ void reapplyLiveSettingsAfterReset();
 ///
 /// **Because the acting half cannot be run in a spec, and the choosing half must be.**
 /// `StemExport::startStemExportProcess` (`processing/stem_export/stem_export.cpp`) stops playback, presses
-/// record, enters `UI_MODE_STEM_EXPORT` and requests the app loop to run the export a step at a time from
+/// record, marks the export running and requests the app loop to run the export a step at a time from
 /// `StemExport::exportRoutine`. An example that let the real arm reach `startStemExportProcess` would therefore
 /// change global transport and UI state inside the assertion, for an export that nothing in a spec is driving.
 ///

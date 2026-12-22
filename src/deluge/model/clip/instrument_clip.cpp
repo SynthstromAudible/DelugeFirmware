@@ -19,14 +19,11 @@
 #include "arp/params.h"
 #include "arp/values.h"
 #include "base/function_ref.h"
+#include "base/notify/message.h"
 #include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
@@ -4048,15 +4045,17 @@ bool InstrumentClip::isScrollWithinRange(int32_t scrollAmount, int32_t newYNote)
 	return true;
 }
 
-bool InstrumentClip::isEmpty(bool displayPopup) {
+bool InstrumentClip::isEmpty() {
 	// does this clip have notes?
-	if (containsAnyNotes()) {
-		if (displayPopup) {
-			deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_CLIP_NOT_EMPTY);
-		}
-		return false;
+	return !containsAnyNotes();
+}
+
+bool InstrumentClip::refusedForNotes(InstrumentClip* clip, Output* output) {
+	if ((clip != nullptr && !clip->isEmpty()) || (output != nullptr && !output->isEmpty())) {
+		deluge::base::notify::notice(deluge::base::notify::Message::ClipNotEmpty);
+		return true;
 	}
-	return true;
+	return false;
 }
 
 bool InstrumentClip::containsAnyNotes() {
@@ -4076,7 +4075,7 @@ int32_t InstrumentClip::getYNoteFromYDisplay(int32_t yDisplay, Song* song) {
 // Called when the user presses one of the instrument-type buttons (synth/kit/MIDI/CV). This function takes care of
 // deciding what Instrument / preset to switch to.
 Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-                                             const deluge::edits::StepOpening* opening) {
+                                             bool from_song_view, const deluge::edits::StepOpening* opening) {
 	OutputType oldOutputType = output->type;
 
 	if (oldOutputType == newOutputType) {
@@ -4084,7 +4083,8 @@ Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* mode
 	}
 
 	Availability availabilityRequirement;
-	bool canReplaceWholeInstrument = modelStack->song->shouldOldOutputBeReplaced(this, &availabilityRequirement);
+	bool canReplaceWholeInstrument =
+	    modelStack->song->shouldOldOutputBeReplaced(this, from_song_view, &availabilityRequirement);
 
 	modelStack->song->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E061", "H061");
 
@@ -4118,13 +4118,13 @@ Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* mode
 }
 
 bool InstrumentClip::beginChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-                                           deluge::storage::AcquireWalkSpec* walk) {
+                                           bool from_song_view, deluge::storage::AcquireWalkSpec* walk) {
 	if (output->type == newOutputType) {
 		return false;
 	}
 
 	Availability availabilityRequirement;
-	(void)modelStack->song->shouldOldOutputBeReplaced(this, &availabilityRequirement);
+	(void)modelStack->song->shouldOldOutputBeReplaced(this, from_song_view, &availabilityRequirement);
 
 	modelStack->song->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E061", "H061");
 
@@ -4143,12 +4143,12 @@ bool InstrumentClip::beginChangeOutputType(ModelStackWithTimelineCounter* modelS
 }
 
 Instrument* InstrumentClip::applyChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-                                                  const deluge::storage::AcquireResult& acquired) {
+                                                  bool from_song_view, const deluge::storage::AcquireResult& acquired) {
 	if (acquired.error != Error::NONE) {
 		deluge::base::notify::notice(acquired.error);
 		return nullptr;
 	}
-	bool canReplaceWholeInstrument = modelStack->song->shouldOldOutputBeReplaced(this);
+	bool canReplaceWholeInstrument = modelStack->song->shouldOldOutputBeReplaced(this, from_song_view);
 	if (acquired.wasHibernating) {
 		modelStack->song->removeInstrumentFromHibernationList(acquired.instrument);
 	}
@@ -4663,10 +4663,6 @@ useAlternativeLength:
 	lengthChanged(modelStack, oldLength);
 }
 
-bool InstrumentClip::currentlyScrollableAndZoomable() {
-	return !onKeyboardScreen || (getRootUI() == &sessionView && containsAnyNotes()); // Cheating a bit!
-}
-
 // Call this after setInstrument() / setAudioInstrument(). I forget exactly where setupPatching() fits into this
 // picture... Arranger view calls that before this...
 void InstrumentClip::setupAsNewKitClipIfNecessary(ModelStackWithTimelineCounter* modelStack) {
@@ -4687,8 +4683,8 @@ void InstrumentClip::abortRecording() {
 
 // ----- PlayPositionCounter implementation -------
 
-ActiveModOwner InstrumentClip::getActiveModOwner() {
-	if (output->type == OutputType::KIT && !affectEntire && getRootUI() != &sessionView && !arrangerIs(getRootUI())) {
+ActiveModOwner InstrumentClip::getActiveModOwner(bool song_or_arranger_root) {
+	if (output->type == OutputType::KIT && !affectEntire && !song_or_arranger_root) {
 		// A kit without affect-entire: its selected sound row's, where the drum has a note row in this clip (it may
 		// have been deleted); else nothing.
 		Drum* selected = static_cast<Kit*>(output)->selected_drum();
@@ -4697,7 +4693,7 @@ ActiveModOwner InstrumentClip::getActiveModOwner() {
 		}
 		return {.timeline = this, .owner = deluge::model::owner_of(*selected)};
 	}
-	return Clip::getActiveModOwner();
+	return Clip::getActiveModOwner(song_or_arranger_root);
 }
 
 void InstrumentClip::expectEvent() {

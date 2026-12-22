@@ -17,7 +17,6 @@
 
 #include "runtime_feature_settings.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "io/file.hpp"
 #include "model/song/song.h"
 #include "project/features.h"
@@ -100,11 +99,7 @@ void RuntimeFeatureSettings::init() {
 	// here has either name, so `parseSettings` keeps each as an unknown setting and writes it back untouched.
 }
 
-void RuntimeFeatureSettings::factoryReset(bool showPopup) {
-	if (showPopup) {
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_RESET_COMMUNITY_FEATURES);
-	}
-
+void RuntimeFeatureSettings::factoryReset() {
 	// May give an error (e.g. no such file), but there is no real consequence from that.
 	(void)deluge::io::unlink(RUNTIME_FEATURE_SETTINGS_FILE);
 	unknownSettings.clear();

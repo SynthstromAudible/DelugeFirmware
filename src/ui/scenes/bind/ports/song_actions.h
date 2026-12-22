@@ -24,10 +24,10 @@ public:
 	/// @brief Stop the stem export in progress.
 	virtual void cancel_stem_export() = 0;
 	/// @brief Start a stem export of the song's tracks, or its mixdown when the export settings ask for one, as RECORD
-	///        with SAVE held starts it.
+	///        with SAVE held starts it. Nothing while an export is in flight, a cancelled one's teardown included.
 	virtual void start_stem_export() = 0;
 	/// @brief Start a stem export of the current kit clip's drums, one stem each, as RECORD with SAVE held starts it
-	///        in the clip view.
+	///        in the clip view. Nothing while an export is in flight, a cancelled one's teardown included.
 	virtual void start_drum_stem_export() = 0;
 	/// @brief Turn the session view's MIDI learn mode on.
 	/// @return Nothing when it is on; why not otherwise.

@@ -58,6 +58,7 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/setting_group.h"
+#include "project/while_recording.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "support/cable_invariant.h"
@@ -102,7 +103,7 @@ ParamAddress cc_at(const InstrumentClip& clip, uint32_t cc) {
 /// A knob's write of @p value at @p address.
 bool turn(::Song& song, const ParamAddress& address, int32_t value) {
 	deluge::edits::Context ctx{song, song.project};
-	SetParamValue write{address, value, 0, 0, SetParamValue::Resolve::WRITE};
+	SetParamValue write{address, value, deluge::project::WhileRecording::Record, 0, 0, SetParamValue::Resolve::WRITE};
 	return deluge::edits::apply(ctx, write) == Error::NONE;
 }
 
@@ -215,7 +216,8 @@ struct KnobRig {
 				const deluge::project::LaneWriteScope scope{
 				    deluge::project::LaneWrite::Load}; // the clip's seed: no step holds it
 				deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, clip->loopLength() / 2,
-				                                                  deluge::project::Interpolation::step());
+				                                                  deluge::project::Interpolation::step(),
+				                                                  deluge::project::WhileRecording::Record);
 			}
 		}
 		actionLogger.deleteAllLogs();

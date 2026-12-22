@@ -17,10 +17,10 @@
 
 #include "playback/render_requests.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "project/edit_keep_alive.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_transpose.h"
 #include "libdeluge/tier.h"
@@ -114,8 +114,7 @@ void songSwapInteractionSide(Song* outgoing, bool posted) {
 	// its retire, which applies the requests first.
 	if (outgoing != nullptr) {
 		outgoing->stopAllAuditioning();
-		// Its stutter ends and gives the tape back here, on the interaction tier, before the retire frees the song; the
-		// UI mode set below leaves the stutter's mode.
+		// Its stutter ends and gives the tape back here, on the interaction tier, before the retire frees the song.
 		outgoing->live.stutter.end();
 #if defined(DELUGE_HOST)
 		g_outgoingAuditioning.store(anyAuditioning(outgoing) ? 1 : 0, std::memory_order_relaxed);
@@ -136,12 +135,12 @@ void songSwapInteractionSide(Song* outgoing, bool posted) {
 	songLoader.deletedPartsOfOldSong = false;
 	// A song just made current may be a blank one asking for its first preset.
 	deluge::storage::load::instrumentLoad.songMadeCurrent();
-	// More loading might need to happen now, or still be happening. The mode is also what moves a load waiting on an
-	// armed swap on to its finish (LoadSongUI's AWAIT_ARM phase).
+	// More loading might need to happen now, or still be happening. The arm state is also what moves a load waiting
+	// on an armed swap on to its finish (the loader's AWAIT_ARM phase).
 	// Shown directly, not queued as a notice: the swap's interaction side is the first interaction-tier entry after
 	// the swap, and the animation must already be up for whatever job runs next.
 	deluge::base::notify::notice_working("Loading");
-	currentUIMode = UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
+	songLoader.set_arm_state(deluge::base::notify::ArmState::NewSongPlaying);
 }
 
 /// [interaction] Do the interaction side of the render's swap, if one is waiting.
@@ -299,7 +298,8 @@ int32_t interactionOwnedWrites(InteractionOwned what) {
 
 RenderBlockInteractionWatch::RenderBlockInteractionWatch() : watching_{g_watching.load(std::memory_order_acquire)} {
 	if (watching_) {
-		uiMode_ = currentUIMode;
+		arm_ = songLoader.arm_state();
+		armEngaged_ = songLoader.arm_engaged();
 		loadSongFlag_ = songLoader.deletedPartsOfOldSong;
 	}
 }
@@ -308,8 +308,8 @@ RenderBlockInteractionWatch::~RenderBlockInteractionWatch() {
 	if (!watching_) {
 		return;
 	}
-	if (currentUIMode != uiMode_) {
-		countRenderWrite(InteractionOwned::UiMode);
+	if (songLoader.arm_state() != arm_ || songLoader.arm_engaged() != armEngaged_) {
+		countRenderWrite(InteractionOwned::SongArm);
 	}
 	if (songLoader.deletedPartsOfOldSong != loadSongFlag_) {
 		countRenderWrite(InteractionOwned::LoadSongFlag);

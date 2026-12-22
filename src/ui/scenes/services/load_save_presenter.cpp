@@ -19,6 +19,30 @@ using base::notify::Notice;
 	return static_cast<uint16_t>(s);
 }
 
+/// @return The words for a refused DX7 cartridge.
+[[nodiscard]] constexpr l10n::String dx_error_text(base::notify::DxCartridgeError why) {
+	using base::notify::DxCartridgeError;
+	switch (why) {
+	case DxCartridgeError::FileTooSmall:
+		return l10n::String::STRING_FOR_DX_ERROR_FILE_TOO_SMALL;
+	case DxCartridgeError::NoSysexStart:
+		return l10n::String::STRING_FOR_DX_ERROR_NO_SYSEX_START;
+	case DxCartridgeError::NoSysexEnd:
+		return l10n::String::STRING_FOR_DX_ERROR_NO_SYSEX_END;
+	case DxCartridgeError::InvalidLength:
+		return l10n::String::STRING_FOR_DX_ERROR_INVALID_LEN;
+	case DxCartridgeError::ChecksumFail:
+		return l10n::String::STRING_FOR_DX_ERROR_CHECKSUM_FAIL;
+	case DxCartridgeError::SysexId:
+		return l10n::String::STRING_FOR_DX_ERROR_SYSEX_ID;
+	case DxCartridgeError::ReadError:
+		return l10n::String::STRING_FOR_DX_ERROR_READ_ERROR;
+	case DxCartridgeError::None:
+		break;
+	}
+	return l10n::String::EMPTY_STRING;
+}
+
 /// @return The console line a good save of @p what ends with.
 [[nodiscard]] constexpr uint16_t saved_string_for(Document what) {
 	switch (what) {
@@ -129,7 +153,9 @@ void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 			base::notify::notice_error_code(failure.error_code);
 		}
 		else if (failure.where == base::notify::Where::Cartridge) {
-			(void)base::notify::notice_popup(failure.detail, shell::kPopupTypeNone, false);
+			(void)base::notify::notice_popup(
+			    id_of(dx_error_text(static_cast<base::notify::DxCartridgeError>(failure.detail))),
+			    shell::kPopupTypeNone, false);
 		}
 		else if (failure.where == base::notify::Where::Multisample) {
 			// A folder import's finish: its error, or with none the instrument it could not make.

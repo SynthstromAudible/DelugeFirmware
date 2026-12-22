@@ -99,6 +99,11 @@ inline constexpr uint8_t kShortcutsVersion3 = 1;
 ///        `pads/shortcutsVersion` row (`ui::scenes::menu::shortcuts_version`).
 extern uint8_t shortcutsVersion;
 
+/// @brief How a playhead shows on the pads, as flash byte 36 stores it: a `project::FlashCursor` value (FAST 0, OFF 1,
+///        SLOW 2). The scenes read it through the device port's `pads/playCursor` row; the pad driver reads it to
+///        flash the tick squares.
+extern uint8_t flashCursor;
+
 /// @brief Which of the six pad-colour settings a `padColours` entry holds.
 ///
 /// The order is the COLOURS page's own (`gui/ui/menus.cpp:1248-1253`, `colourMenu`), which is also
@@ -180,7 +185,7 @@ extern uint16_t black_encoder_multiplier;
 void readSettings();
 void writeSettings();
 void resetSettings();
-void factoryReset(bool showPopup = true);
+void factoryReset();
 void resetAutomationSettings();
 
 /// True when readSettings() recovered MIDI-follow settings from a pre-c1.3 save, where they lived in flash. While this

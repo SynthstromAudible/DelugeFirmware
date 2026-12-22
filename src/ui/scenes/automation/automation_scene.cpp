@@ -34,6 +34,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/row_edit_notices.h"
 #include "ui/scenes/services/scale_outcome.h"
+#include "ui/scenes/services/song_notices.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
@@ -492,8 +493,10 @@ Result AutomationScene::leave(Leave to) {
 }
 
 bool AutomationScene::idle() const {
+	// A record count-in was a mode of its own in `main`.
 	const services::NoteEditSession* s = session();
-	return !track_audition_ && !arranger_row_held() && (s == nullptr || (s->count() == 0 && !s->auditioning()));
+	return !track_audition_ && !arranger_row_held() && (s == nullptr || (s->count() == 0 && !s->auditioning()))
+	       && !bind::engine_mode_active(ports_);
 }
 
 bool AutomationScene::idle_but_auditions() const {
@@ -521,21 +524,29 @@ void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	        && !ports_->transport->playing())) {
 		shown_ticks_ = {};
 	}
+	if (!keeps_held_screen(dirty)) {
+		held_screen_.reset();
+		indicators_by_input_ = false;
+		press_screen_.reset();
+	}
+}
+
+bool AutomationScene::keeps_held_screen(const base::notify::DirtySet& dirty) {
+	using base::notify::Dirty;
 	// `main` draws its screen afresh on most changes (`renderUIsForOled` → `displayAutomation(true)`, which a held pad
 	// passes), but a param's write alone only through the gated `displayAutomation`: a held press's screen stays as it
-	// was through a write, through the redraws a write asks for, and through the knobs' notice of it.
-	constexpr std::array kWriteOnly{Dirty::GridMain,        Dirty::GridSidebar, Dirty::Oled,
-	                                Dirty::ParamAutomation, Dirty::ModTarget,   Dirty::PlayedAutomation,
-	                                Dirty::TickSquares};
+	// was through a write, through the redraws a write asks for, through the knobs' notice of it, and through the
+	// play cursor's start of an arrangement clip instance (which `main` answers only for the arranger's held row).
+	constexpr std::array kWriteOnly{Dirty::GridMain,        Dirty::GridSidebar,      Dirty::Oled,
+	                                Dirty::ParamAutomation, Dirty::ModTarget,        Dirty::PlayedAutomation,
+	                                Dirty::TickSquares,     Dirty::ActiveClipChanged};
 	for (uint8_t i = 0; i < std::to_underlying(Dirty::Count); ++i) {
 		const auto fact = static_cast<Dirty>(i);
 		if (dirty.has(fact) && std::ranges::find(kWriteOnly, fact) == kWriteOnly.end()) {
-			held_screen_.reset();
-			rings_by_input_ = false;
-			press_screen_.reset();
-			return;
+			return false;
 		}
 	}
+	return true;
 }
 
 void AutomationScene::on_resume() {
@@ -627,15 +638,15 @@ Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 	if (services::transition_refuses(ports_, event)) {
 		return handled();
 	}
-	// The scene's own input may move a held press's screen: the next draw reads it again, the rings as the input's
-	// gesture left them. MIDI reaches the scene only for learning, never as the view's input (`main`'s learned CC
-	// writes its param from outside the view), so a held screen stays through it.
+	// The scene's own input may move a held press's screen: the next draw reads it again, the knob indicators as the
+	// input's gesture left them. MIDI reaches the scene only for learning, never as the view's input (`main`'s learned
+	// CC writes its param from outside the view), so a held screen stays through it.
 	using Kind = UiEvent::Kind;
 	const bool midi = event.kind == Kind::MidiNoteOn || event.kind == Kind::MidiCc
 	                  || event.kind == Kind::MidiProgramChange || event.kind == Kind::MidiPitchBend;
 	if (!midi) {
 		held_screen_.reset();
-		rings_by_input_ = true;
+		indicators_by_input_ = true;
 		// A pad let go leaves a value its press drew straight up, as `main`'s release draws nothing.
 		if (event.kind != Kind::Pad || event.on) {
 			press_screen_.reset();
@@ -723,9 +734,10 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	if (arming() && mode() != Mode::Overview && (!shortcut || !on)) {
 		return handled();
 	}
-	// A slide running or SCALE held: an editor's pads take no press, as `main`'s edit pads take none in the scroll,
-	// zoom and scale-button modes (`editPadActionUIModes`); the shortcuts still select.
-	if (on && (sliding() || scale_pressed_ms_) && mode() != Mode::Overview && !shortcut) {
+	// A slide running, SCALE held or a record count-in: an editor's pads take no press, as `main`'s edit pads take none
+	// in the scroll, zoom, scale-button and count-in modes (`editPadActionUIModes`); the shortcuts still select.
+	if (on && (sliding() || scale_pressed_ms_ || bind::engine_mode_active(ports_)) && mode() != Mode::Overview
+	    && !shortcut) {
 		return handled();
 	}
 	if (mode() == Mode::Param && (!shortcut || !on)) {
@@ -1061,7 +1073,9 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 		if (!ctx.held.has(ButtonId::YEnc) || ports_ == nullptr || ports_->session_edits == nullptr) {
 			return handled();
 		}
-		ports_->session_edits->transpose(offset);
+		if (!ports_->session_edits->transpose(offset, ctx.shift)) {
+			services::cant_transpose();
+		}
 		return repainted();
 	case Vertical::Nothing:
 		return handled();
@@ -1088,7 +1102,8 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 					}
 				}
 			}
-			else if (auditioning && !pressed && ports_->note_row_edits != nullptr) {
+			else if (auditioning && !pressed && !bind::engine_mode_active(ports_)
+			         && ports_->note_row_edits != nullptr) {
 				if (const std::optional<services::SelectedRow> selected = selected_row()) {
 					services::show_events(ports_->note_row_edits->change_euclidean_events(selected->row, offset));
 				}

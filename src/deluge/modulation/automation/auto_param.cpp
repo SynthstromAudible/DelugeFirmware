@@ -55,6 +55,7 @@
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
 #include "project/param_layers.h"
 #include "project/param_node.h"
+#include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/c_string.h"
@@ -502,10 +503,11 @@ void AutoParam::transposeCCValuesToChannelPressureValues(deluge::project::LaneFr
  */
 
 void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge::bridge::LaneTarget& lane,
+                                                     deluge::project::WhileRecording whileRecording,
                                                      bool shouldLogAction, int32_t livePos,
                                                      bool mayDeleteNodesInLinearRun, bool isMPE) {
-	deluge::automation::set_current_value_from_user(lane, value, shouldLogAction, livePos, mayDeleteNodesInLinearRun,
-	                                                isMPE);
+	deluge::automation::set_current_value_from_user(lane, value, whileRecording, shouldLogAction, livePos,
+	                                                mayDeleteNodesInLinearRun, isMPE);
 }
 
 void AutoParam::projectScalarFromStore(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool isPlaying) {
@@ -520,13 +522,6 @@ void AutoParam::projectRegionFromStore(const deluge::bridge::LaneTarget& lane, i
 void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value, const deluge::bridge::LaneTarget& lane,
                                   deluge::project::Interpolation interpolation, ActionType actionType) {
 	deluge::automation::set_value_for_region(lane, pos, length, value, interpolation, actionType);
-}
-
-void AutoParam::setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos,
-                                          int32_t length, deluge::project::Interpolation interpolation,
-                                          bool mayDeleteNodesInLinearRun) {
-	deluge::automation::set_value_possibly_for_region(lane, value, pos, length, interpolation,
-	                                                  mayDeleteNodesInLinearRun);
 }
 
 int32_t AutoParam::homogenizeRegion(const deluge::bridge::LaneTarget& lane, int32_t startPos, int32_t length,

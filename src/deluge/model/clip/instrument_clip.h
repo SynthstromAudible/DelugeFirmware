@@ -144,11 +144,16 @@ public:
 	/// Return true if successfully shifted. Instrument clips always succeed
 	bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount,
 	                       bool shiftSequenceAndMPE) override;
-	bool isEmpty(bool displayPopup = true) override;
+	bool isEmpty() override;
+	/// @brief Whether a change to or from a kit is refused for notes: @p clip, when given, or @p output, when given,
+	///        holds some. Says "Clip not empty" when it does.
+	/// @param clip   The clip changing type, or nullptr to ask only of the track.
+	/// @param output The track it changes, or nullptr to ask only of the clip.
+	/// @return Whether the change is refused.
+	static bool refusedForNotes(InstrumentClip* clip, Output* output);
 	bool containsAnyNotes();
 	ModelStackWithNoteRow* getNoteRowOnScreen(int32_t yDisplay, ModelStackWithTimelineCounter* modelStack);
 	NoteRow* getNoteRowOnScreen(int32_t yDisplay, Song* song, int32_t* getIndex = nullptr);
-	bool currentlyScrollableAndZoomable() override;
 	void recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t velocity, bool forcePos0 = false,
 	                  int16_t const* mpeValuesOrNull = nullptr, int32_t fromMIDIChannel = MIDI_CHANNEL_NONE);
 	void recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t velocity = kDefaultLiftValue);
@@ -303,25 +308,28 @@ public:
 	///        beginChangeOutputType() and applyChangeOutputType(); this returns nullptr for one.
 	/// @param modelStack   This clip's model stack.
 	/// @param newOutputType The Instrument type to change to.
+	/// @param from_song_view Whether the gesture was made in the song view, where the whole Instrument is replaced.
 	/// @param opening The step the swap records into (a browser visit's); null for a track step of its own
 	///                (edits::kTrackStep).
 	/// @return The new Instrument, or nullptr when @p newOutputType is unchanged or is a Synth or Kit.
 	Instrument* changeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-	                             const deluge::edits::StepOpening* opening = nullptr);
+	                             bool from_song_view, const deluge::edits::StepOpening* opening = nullptr);
 	/// @brief A Synth or Kit change-type's card-free prologue: which preset to walk for, from where.
 	/// @param modelStack   This clip's model stack.
 	/// @param newOutputType The Synth or Kit type to change to.
+	/// @param from_song_view Whether the gesture was made in the song view.
 	/// @param walk Filled with a Confirm walk from the type's backed-up preset.
 	/// @return false when the clip already has @p newOutputType.
-	bool beginChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
+	bool beginChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType, bool from_song_view,
 	                           deluge::storage::AcquireWalkSpec* walk);
 	/// @brief Swap in the Synth or Kit a change-type acquired.
 	/// @param modelStack   This clip's model stack.
 	/// @param newOutputType The Synth or Kit type being applied.
+	/// @param from_song_view Whether the gesture was made in the song view.
 	/// @param acquired The result of resolving beginChangeOutputType()'s walk.
 	/// @return The new Instrument, or nullptr when the acquisition failed (its error shown).
 	Instrument* applyChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-	                                  const deluge::storage::AcquireResult& acquired);
+	                                  bool from_song_view, const deluge::storage::AcquireResult& acquired);
 	/// @brief The swap every change-type ends with, one undo step: the whole Instrument replaced
 	///        (edits::replace_track), or this clip moved to @p newInstrument's track (edits::move_clip_to_output). With
 	///        a kit on either side the clip is swapped for a copy in its place: what follows is the copy's, and a
@@ -368,7 +376,7 @@ public:
 	void incrementPos(ModelStackWithTimelineCounter* modelStack, int32_t numTicks) override;
 
 	// ----- TimelineCounter implementation -------
-	[[nodiscard]] ActiveModOwner getActiveModOwner() override;
+	[[nodiscard]] ActiveModOwner getActiveModOwner(bool song_or_arranger_root) override;
 
 protected:
 	void posReachedEnd(ModelStackWithTimelineCounter* modelStack) override;

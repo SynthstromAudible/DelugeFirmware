@@ -3,6 +3,7 @@
 #include "base/error.h"
 #include "model/edits/edit.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 
 import std.compat;
 
@@ -21,8 +22,10 @@ public:
 	/// @param clip_id    The clip whose rows' params are written.
 	/// @param param      The param: in the Deluge instrument's table, or the arp's (ParamSpace::ARP).
 	/// @param value      The new value.
-	SetKitParamValue(uint32_t kit_output, uint32_t clip_id, project::ParamTarget param, int32_t value)
-	    : kit_output_(kit_output), clip_id_(clip_id), param_(param), value_(value) {}
+	/// @param whileRecording What each drum's write does while its lane records (SetParamValue's).
+	SetKitParamValue(uint32_t kit_output, uint32_t clip_id, project::ParamTarget param, int32_t value,
+	                 project::WhileRecording whileRecording)
+	    : kit_output_(kit_output), clip_id_(clip_id), param_(param), value_(value), whileRecording_(whileRecording) {}
 
 	/// @copydoc Edit::apply
 	/// @return Error::UNSPECIFIED if the song holds no such kit; Error::NONE otherwise, however many drums took it.
@@ -36,6 +39,7 @@ private:
 	uint32_t clip_id_;
 	project::ParamTarget param_;
 	int32_t value_;
+	project::WhileRecording whileRecording_;
 	uint32_t drums_written_{0};
 };
 

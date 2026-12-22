@@ -9,6 +9,7 @@
 #include "gui/ui/shell_host/mpe_capture.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_runtime.h"
 #include "model/note/held_region.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -106,7 +107,10 @@ void write_over_held_notes(ModelStackWithParamCollection& stack, int32_t dimensi
 		return;
 	}
 	edits::Context ctx{*currentSong, currentSong->project};
-	edits::SetParamValue edit{*address, value, static_cast<int32_t>(deluge::gui::shell_host::mod_pos()),
+	edits::SetParamValue edit{*address,
+	                          value,
+	                          deluge::gui::ui::userWriteWhileRecording(),
+	                          static_cast<int32_t>(deluge::gui::shell_host::mod_pos()),
 	                          static_cast<int32_t>(deluge::gui::shell_host::mod_length()),
 	                          edits::SetParamValue::Resolve::EXACT};
 	(void)edits::apply(ctx, edit);

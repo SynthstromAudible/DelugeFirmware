@@ -1,4 +1,5 @@
 #include "ui/scenes/song_load/song_load_scene.h"
+#include "base/notify/dirty_set.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 
 #include "base/error.h"
@@ -147,6 +148,12 @@ bool SongLoadScene::on_enter(const SceneId& /*id*/) {
 	state_ = State::Opening;
 	vertical_due_ = true;
 	return true;
+}
+
+void SongLoadScene::on_model_changed(const base::notify::DirtySet& dirty) {
+	if (dirty.has(base::notify::Dirty::FavouritesBank)) {
+		favourites_.changed();
+	}
 }
 
 void SongLoadScene::on_exit() {

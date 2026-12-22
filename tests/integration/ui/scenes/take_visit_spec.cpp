@@ -299,7 +299,7 @@ describe take_visit("a take visit", ${
 	it("a take not kept leaves an overdub armed before it armed", _ {
 		const ViewUp view;
 		TakeRig r;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		const auto armed = deluge::gui::shell_host::session_edits().pending_overdub(deluge::project::ClipAddress{.clip_id = r.f.clip->id()}, 1, false);
 		expect(armed.has_value()).to_be_true();
 		expect(deluge::gui::ui::open_take_visit()).to_be_true();

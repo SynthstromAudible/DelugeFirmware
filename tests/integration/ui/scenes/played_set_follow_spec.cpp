@@ -41,6 +41,7 @@
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/while_recording.h"
 
 #include "support/song_fixture.h"
 
@@ -99,7 +100,8 @@ ParamAddress cc_at(const InstrumentClip& clip, uint32_t cc) {
 /// A knob's write of @p value at @p address.
 bool turn(::Song& song, const ParamAddress& address, int32_t value) {
 	deluge::edits::Context ctx{song, song.project};
-	deluge::edits::SetParamValue write{address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue write{address, value, deluge::project::WhileRecording::Record,
+	                                   0,       0,     deluge::edits::SetParamValue::Resolve::WRITE};
 	return deluge::edits::apply(ctx, write) == Error::NONE;
 }
 

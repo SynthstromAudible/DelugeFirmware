@@ -56,8 +56,9 @@ Result repainted() {
 bool InstrumentClipScene::auditioning_only(const UiContext& ctx, std::optional<ButtonId> pressed) const {
 	const services::NoteEditSession* s = session();
 	const auto held = [&](ButtonId b) { return b != pressed && ctx.held.has(b); };
+	// The auditioning mode exactly, which a record count-in beside it broke.
 	return s != nullptr && s->auditioning() && s->count() == 0 && !state_.session_held && !held(ButtonId::Load)
-	       && !held(ButtonId::Save) && !quantize_.running();
+	       && !held(ButtonId::Save) && !quantize_.running() && !bind::engine_mode_active(ports_);
 }
 
 std::optional<project::RowAddress> InstrumentClipScene::auditioned_row() const {
@@ -133,10 +134,11 @@ Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& c
 		if (kit_row_drag_pad(event.y, on, ctx)) {
 			return repainted();
 		}
-		// Legacy's mute-pad modes: none, an audition, stutter; every other hold refuses the press
-		if (on && !refused && !ctx.held.has(ButtonId::XEnc) && !ctx.held.has(ButtonId::Load)
-		    && !ctx.held.has(ButtonId::Save) && !state_.new_kit_row.has_value() && !state_.dragging_kit_row
-		    && !state_.scale_pressed_ms.has_value() && ports_->note_row_edits != nullptr) {
+		// Legacy's mute-pad modes: none, an audition, stutter; every other hold refuses the press, a record count-in
+		// too
+		if (on && !refused && !bind::engine_mode_active(ports_) && !ctx.held.has(ButtonId::XEnc)
+		    && !ctx.held.has(ButtonId::Load) && !ctx.held.has(ButtonId::Save) && !state_.new_kit_row.has_value()
+		    && !state_.dragging_kit_row && !state_.scale_pressed_ms.has_value() && ports_->note_row_edits != nullptr) {
 			ports_->note_row_edits->mute_pad(row);
 		}
 		return repainted();

@@ -772,6 +772,9 @@ struct RecordingTrackAudition final : bind::TrackAudition {
 	void point_knobs(project::TrackId track) override {
 		calls.push_back(std::format("point_knobs {}", std::to_underlying(track)));
 	}
+	void end_knobs_stutter() override { calls.push_back("end_knobs_stutter"); }
+	[[nodiscard]] bool knobs_stuttering() const override { return stuttering; }
+	bool stuttering = false; ///< what `knobs_stuttering` answers
 };
 
 /// @brief A recording `bind::DrumCreator`: every call is a line in `calls`; `next_unused_drum` steps a drum id by the

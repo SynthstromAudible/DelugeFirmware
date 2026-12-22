@@ -41,6 +41,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "storage/multi_range/multi_range.h"
 
 import std.compat;
@@ -149,6 +150,7 @@ void resetSilentOscVolume(const SoundTarget& target) {
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
 			deluge::edits::SetParamValue edit{*address,
 			                                  2147483647,
+			                                  deluge::project::WhileRecording::Record, // a setup write records nothing
 			                                  0,
 			                                  0,
 			                                  deluge::edits::SetParamValue::Resolve::EXACT,

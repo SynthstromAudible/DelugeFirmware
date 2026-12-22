@@ -10,6 +10,7 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
@@ -478,6 +479,18 @@ describe instrument_clip_behaviour_spec_body("scenes/instrument_clip behaviour",
 		expect(static_cast<int32_t>(currentSong->persistentView.tripletsLevel)).to_equal(z * 4 / 3);
 		r.play(cn::Steps{}.tap(ButtonId::Triplets));
 		expect(currentSong->persistentView.tripletsOn).to_be_false();
+	});
+
+	it("lights TRIPLETS as the triplets view an undo puts back, as main's revert does", _ {
+		Run r{ic::SongKind::SYNTH};
+		const auto lit = [] { return bool{indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::TRIPLETS)]}; };
+		actionLogger.deleteAllLogs();
+		r.play(cn::Steps{}.pad(0, r.rows.r0)); // a step, opened with the triplets view off
+		r.play(cn::Steps{}.tap(ButtonId::Triplets));
+		expect(lit()).to_equal(true, "the control: TRIPLETS on");
+		r.play(cn::Steps{}.tap(ButtonId::Back));
+		expect(currentSong->persistentView.tripletsOn).to_equal(false, "the undo put the view back");
+		expect(lit()).to_equal(false, "the LED follows the view");
 	});
 
 	// ---- writing notes -----------------------------------------------------------------------------------------

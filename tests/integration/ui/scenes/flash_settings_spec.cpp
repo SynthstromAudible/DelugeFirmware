@@ -20,6 +20,7 @@
 #include <format>
 #include <iterator>
 #include <string>
+#include <utility>
 
 #include "support/shortcut_layout.h"
 
@@ -43,6 +44,20 @@ struct ShortcutsByteGuard {
 	ShortcutsByteGuard(const ShortcutsByteGuard&) = delete;
 	ShortcutsByteGuard& operator=(const ShortcutsByteGuard&) = delete;
 };
+
+/// @brief Flash byte 36, put back however the example ends.
+struct PlayCursorGuard {
+	uint8_t saved = FlashStorage::flashCursor;
+	PlayCursorGuard() = default;
+	~PlayCursorGuard() { FlashStorage::flashCursor = saved; }
+	PlayCursorGuard(const PlayCursorGuard&) = delete;
+	PlayCursorGuard& operator=(const PlayCursorGuard&) = delete;
+};
+
+/// @brief A play-cursor form as the settings store it.
+constexpr uint8_t stored(deluge::project::FlashCursor cursor) {
+	return static_cast<uint8_t>(std::to_underlying(cursor));
+}
 
 /// @brief The six pad colours and the three default ranges, put back however the example ends.
 struct SettingsGuard {
@@ -150,6 +165,29 @@ describe flash_shortcuts_byte("the shortcut layout is flash byte 60", $ {
 		expect(spec::shortcut_layout()).to_equal(deluge::project::ShortcutsVersion::V3);
 		FlashStorage::shortcutsVersion = 7;
 		expect(spec::shortcut_layout()).to_equal(deluge::project::ShortcutsVersion::V3);
+	});
+});
+
+describe flash_play_cursor("the play-cursor form is flash byte 36, kept by the settings and not by the pad driver", $ {
+	it("writes the form the setting holds to byte 36", _ {
+		PlayCursorGuard guard;
+		deluge::ui::scenes::spec::ErasedFlash flash;
+		FlashStorage::flashCursor = stored(deluge::project::FlashCursor::OFF);
+		FlashStorage::writeSettings();
+		expect(static_cast<int32_t>(saved_sector()[36])).to_equal(static_cast<int32_t>(stored(deluge::project::FlashCursor::OFF)));
+		FlashStorage::flashCursor = stored(deluge::project::FlashCursor::FAST);
+		FlashStorage::writeSettings();
+		expect(static_cast<int32_t>(saved_sector()[36])).to_equal(static_cast<int32_t>(stored(deluge::project::FlashCursor::FAST)));
+	});
+
+	it("reads byte 36 into the setting", _ {
+		PlayCursorGuard guard;
+		deluge::ui::scenes::spec::ErasedFlash flash;
+		FlashStorage::flashCursor = stored(deluge::project::FlashCursor::SLOW);
+		read_settings_with_byte(36, stored(deluge::project::FlashCursor::OFF));
+		expect(static_cast<int32_t>(FlashStorage::flashCursor)).to_equal(static_cast<int32_t>(stored(deluge::project::FlashCursor::OFF)));
+		read_settings_with_byte(36, stored(deluge::project::FlashCursor::FAST));
+		expect(static_cast<int32_t>(FlashStorage::flashCursor)).to_equal(static_cast<int32_t>(stored(deluge::project::FlashCursor::FAST)));
 	});
 });
 
@@ -285,4 +323,5 @@ describe flash_main_layout("the settings sector means what main's does (main #53
 });
 // clang-format on
 
-DELUGE_SPEC(flash_settings_spec, flash_shortcuts_byte, flash_pad_colours, flash_default_draws, flash_main_layout)
+DELUGE_SPEC(flash_settings_spec, flash_shortcuts_byte, flash_play_cursor, flash_pad_colours, flash_default_draws,
+            flash_main_layout)

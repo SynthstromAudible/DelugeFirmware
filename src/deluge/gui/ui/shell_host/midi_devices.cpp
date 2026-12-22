@@ -2,6 +2,8 @@
 #include "gui/ui/shell_host/midi_devices.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -17,6 +19,7 @@
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.midi.device;
 import deluge.midi.device_id;
 import deluge.midi.protocol;
 
@@ -207,6 +210,28 @@ private:
 deluge::ui::scenes::bind::MidiDevices& midi_devices() {
 	static HostMidiDevices devices;
 	return devices;
+}
+
+char const* displayName(const deluge::midi::Device& device) {
+	using deluge::midi::DeviceKind;
+	using deluge::midi::UpstreamPort;
+	switch (device.kind()) {
+	case DeviceKind::Din:
+		return deluge::l10n::get(deluge::l10n::String::STRING_FOR_DIN_PORTS);
+	case DeviceKind::UsbUpstream:
+		switch (device.upstream_port()) {
+		case UpstreamPort::Midi:
+			return deluge::l10n::get(deluge::l10n::String::STRING_FOR_UPSTREAM_USB_PORT_1);
+		case UpstreamPort::Mpe:
+			return deluge::l10n::get(deluge::l10n::String::STRING_FOR_UPSTREAM_USB_PORT_2);
+		case UpstreamPort::Sysex:
+			return deluge::l10n::get(deluge::l10n::String::STRING_FOR_UPSTREAM_USB_PORT_3_SYSEX);
+		}
+		return "";
+	case DeviceKind::UsbDownstream:
+		return device.name().c_str();
+	}
+	return "";
 }
 
 } // namespace deluge::gui::shell_host

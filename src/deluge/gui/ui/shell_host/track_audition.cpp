@@ -7,6 +7,7 @@
 #include "extern.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/ui.h"
 #include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -86,6 +87,13 @@ public:
 	void begin_audition(project::TrackId track) override { begin_track_audition(track); }
 	void end_audition(project::TrackId track) override { end_track_audition(track); }
 	void point_knobs(project::TrackId track) override { point_knobs_at_track(track); }
+	[[nodiscard]] bool knobs_stuttering() const override { return ::isUIModeActive(UI_MODE_STUTTERING); }
+	void end_knobs_stutter() override {
+		// Only a stutter the knobs hold ends.
+		if (::isUIModeActive(UI_MODE_STUTTERING)) {
+			deluge::gui::shell_host::end_knobs_stutter();
+		}
+	}
 };
 
 } // namespace

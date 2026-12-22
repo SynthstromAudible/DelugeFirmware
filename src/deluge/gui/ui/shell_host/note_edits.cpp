@@ -19,6 +19,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
+#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -40,7 +41,6 @@
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/error_code.h"
-#include "util/note_editor_open.h"
 
 #include "base/error.h"
 #include "project/topology/ids.h"

@@ -131,8 +131,8 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		// only a write makes (a MIDI clip's CC, a cable its sound does not hold, #5425) shows its starting value.
 		return;
 	}
-	// While a pad or range is held the screen and the rings stay as the scene's own input last left them, whatever
-	// writes the lane meanwhile.
+	// While a pad or range is held the screen and the knob indicators stay as the scene's own input last left them,
+	// whatever writes the lane meanwhile.
 	const services::NoteEditSession* s = session();
 	const bool held = ending_hold_ || (s != nullptr && s->count() != 0);
 	// A press's value drawn straight while the song plays stays until the playhead changes the lane, the hold over.
@@ -147,14 +147,14 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 	}
 	// A screen kept for another lane (a selection from outside while the pad is held) is not this lane's.
 	else if (!held || !held_screen_ || held_screen_->address != *address) {
-		// `main`'s view sets the rings each time its screen draws afresh while it is current (`renderOLED` →
+		// `main`'s view sets the knob indicators each time its screen draws afresh while it is current (`renderOLED` →
 		// main's `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate; a
-		// range in pad selection keeps each end on its own ring (#5459's `displaySelectedAutomation`), an undo
-		// included. Stopped with no position selected that value is the clip value
+		// range in pad selection keeps each end on its own knob indicator (#5459's `displaySelectedAutomation`), an
+		// undo included. Stopped with no position selected that value is the clip value
 		// (`displayed_knob`, #5425's 79a4fd966), so a return from the clip view shows what a turn edits. A held press's
-		// own gesture draws its screen straight instead, and leaves the rings as it set them. Under a menu its screen
-		// does not draw; the automation timer moves the rings there.
-		if (!held || !rings_by_input_) {
+		// own gesture draws its screen straight instead, and leaves the knob indicators as it set them. Under a menu
+		// its screen does not draw; the automation timer moves the knob indicators there.
+		if (!held || !indicators_by_input_) {
 			show_lane_knobs(true);
 		}
 		held_screen_ = ParamScreen{.address = *address, .value = shown_value(*address), .automated = lane->automated};

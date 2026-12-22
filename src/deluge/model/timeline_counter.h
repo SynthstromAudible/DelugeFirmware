@@ -54,7 +54,9 @@ public:
 	} // Returns whether any change.
 
 	/// @brief What the gold knobs move when a view points them here.
-	[[nodiscard]] virtual ActiveModOwner getActiveModOwner() = 0;
+	/// @param song_or_arranger_root Whether the root view is the song's or the arranger's: a kit without affect-entire
+	///        hands the knobs its selected row everywhere but there.
+	[[nodiscard]] virtual ActiveModOwner getActiveModOwner(bool song_or_arranger_root) = 0;
 	virtual void expectEvent() = 0;
 	virtual TimelineCounter* getTimelineCounterToRecordTo() = 0;
 	virtual void instrumentBeenEdited() {}

@@ -29,10 +29,10 @@ SpecificMidiDeviceType getSpecificMidiDeviceType(uint16_t vendorId, uint16_t pro
 }
 
 namespace {
-void callLumiKeysHook(deluge::midi::Device& device, SpecificDeviceHook hook) {
+void callLumiKeysHook(deluge::midi::Device& device, SpecificDeviceHook hook, bool colours_follow_clip) {
 	switch (hook) {
 	case SpecificDeviceHook::HOOK_ON_CONNECTED:
-		lumi_keys::on_connected(device);
+		lumi_keys::on_connected(device, colours_follow_clip);
 		break;
 	case SpecificDeviceHook::HOOK_ON_CHANGE_ROOT_NOTE:
 		lumi_keys::on_change_root_note(device);
@@ -47,38 +47,51 @@ void callLumiKeysHook(deluge::midi::Device& device, SpecificDeviceHook hook) {
 		lumi_keys::on_exit_scale_mode(device);
 		break;
 	case SpecificDeviceHook::HOOK_ON_MIDI_LEARN:
-		lumi_keys::on_midi_learn(device);
+		lumi_keys::on_midi_learn(device, colours_follow_clip);
 		break;
 	case SpecificDeviceHook::HOOK_ON_RECALCULATE_COLOUR:
-		lumi_keys::on_recalculate_colour(device);
+		lumi_keys::on_recalculate_colour(device, colours_follow_clip);
 		break;
 	case SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW:
-		lumi_keys::on_transition_to_arranger_view(device);
+		lumi_keys::on_transition_to_arranger_view(device, colours_follow_clip);
 		break;
 	case SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW:
 		lumi_keys::on_transition_to_clip_view(device);
 		break;
 	case SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW:
-		lumi_keys::on_transition_to_session_view(device);
+		lumi_keys::on_transition_to_session_view(device, colours_follow_clip);
 		break;
 	case SpecificDeviceHook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE:
-		lumi_keys::on_write_hosted_device_to_file(device);
+		lumi_keys::on_write_hosted_device_to_file(device, colours_follow_clip);
 		break;
 	}
 }
 } // namespace
 
-void callSpecificDeviceHook(deluge::midi::Device& device, SpecificDeviceHook hook) {
+namespace {
+ColoursFollowClipFn g_colours_follow_clip = nullptr;
+} // namespace
+
+void setColoursFollowClip(ColoursFollowClipFn answer) {
+	g_colours_follow_clip = answer;
+}
+
+bool coloursFollowClipNow() {
+	return g_colours_follow_clip == nullptr || g_colours_follow_clip();
+}
+
+void callSpecificDeviceHook(deluge::midi::Device& device, SpecificDeviceHook hook, bool colours_follow_clip) {
 	// A specific device's hooks are its endpoint's: they run with its first port's device, once per endpoint
 	if (device.port() != 0) {
 		return;
 	}
 	if (getSpecificMidiDeviceType(device.vendor_id(), device.product_id()) == SpecificMidiDeviceType::LUMI_KEYS) {
-		callLumiKeysHook(device, hook);
+		callLumiKeysHook(device, hook, colours_follow_clip);
 	}
 }
 
-void iterateAndCallSpecificDeviceHook(SpecificDeviceHook hook) {
-	MIDIDeviceManager::forEachHostedDevice(
-	    [hook](deluge::midi::Device& device) { callSpecificDeviceHook(device, hook); });
+void iterateAndCallSpecificDeviceHook(SpecificDeviceHook hook, bool colours_follow_clip) {
+	MIDIDeviceManager::forEachHostedDevice([hook, colours_follow_clip](deluge::midi::Device& device) {
+		callSpecificDeviceHook(device, hook, colours_follow_clip);
+	});
 }

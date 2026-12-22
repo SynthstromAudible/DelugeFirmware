@@ -25,6 +25,7 @@
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "storage/storage_manager.h"
 
 #include "support/lane_stacks.h"
@@ -84,7 +85,7 @@ describe set_kit_param_value("a param written across a kit's sound drums", ${
 		const std::optional<int32_t> before = lpf_of(*r.f.song, *r.f.clip, *r.first);
 		const int32_t wanted = before == 0x11111111 ? 0x22222222 : 0x11111111;
 		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
-		deluge::edits::SetKitParamValue edit{r.kit(), r.f.clip->id(), deluge::project::engine_target(kLpf.value), wanted};
+		deluge::edits::SetKitParamValue edit{r.kit(), r.f.clip->id(), deluge::project::engine_target(kLpf.value), wanted, deluge::project::WhileRecording::Record};
 		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
 		expect(edit.drums_written()).to_equal(2u);
 		expect(lpf_of(*r.f.song, *r.f.clip, *r.first)).to_equal(std::optional{wanted});
@@ -97,7 +98,7 @@ describe set_kit_param_value("a param written across a kit's sound drums", ${
 		const std::optional<int32_t> osc_before = lpf_of(*r.f.song, *r.f.clip, *r.first);
 		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
 		const deluge::project::ParamTarget gate{.space = deluge::project::ParamSpace::ARP, .id = deluge::arp::param::kGate};
-		deluge::edits::SetKitParamValue edit{r.kit(), r.f.clip->id(), gate, 0x12345678};
+		deluge::edits::SetKitParamValue edit{r.kit(), r.f.clip->id(), gate, 0x12345678, deluge::project::WhileRecording::Record};
 		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
 		expect(edit.drums_written()).to_equal(2u);
 		expect(arp_gate_of(*r.f.clip, *r.first)).to_equal(std::optional{0x12345678});
@@ -112,7 +113,7 @@ describe set_kit_param_value("a param written across a kit's sound drums", ${
 		const std::optional<int32_t> first = lpf_of(*r.f.song, *r.f.clip, *r.first);
 		const std::optional<int32_t> second = lpf_of(*r.f.song, *r.f.clip, *r.second);
 		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
-		deluge::edits::SetKitParamValue edit{r.kit(), r.f.clip->id(), deluge::project::engine_target(kLpf.value), 0x33333333};
+		deluge::edits::SetKitParamValue edit{r.kit(), r.f.clip->id(), deluge::project::engine_target(kLpf.value), 0x33333333, deluge::project::WhileRecording::Record};
 		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
 		Action* action = actionLogger.firstAction[BEFORE];
 		expect(action).not_().to_be_null();
@@ -129,7 +130,7 @@ describe set_kit_param_value("a param written across a kit's sound drums", ${
 	it("refuses a kit the song does not hold", _ {
 		Rows r;
 		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
-		deluge::edits::SetKitParamValue edit{r.kit() + 1000, r.f.clip->id(), deluge::project::engine_target(kLpf.value), 0x11111111};
+		deluge::edits::SetKitParamValue edit{r.kit() + 1000, r.f.clip->id(), deluge::project::engine_target(kLpf.value), 0x11111111, deluge::project::WhileRecording::Record};
 		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::UNSPECIFIED);
 		expect(edit.drums_written()).to_equal(0u);
 	});

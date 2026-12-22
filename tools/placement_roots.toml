@@ -59,6 +59,8 @@ allow = [
   '^deluge::edits::(SetKitLaneSetting|SetKitSetting|SetNoteLength|SetNoteRowLength|SetSyncScaling)$',
   '^deluge::edits::(SetVelocityToLevelEverywhere|ShiftClip|ShiftLane|ShiftNoteRow|ShiftSongTime)$',
   '^deluge::edits::(UnmultiplyClip)$',
+  # A tap's tempo: only the tap (playback/tap_tempo.cpp, interaction tier) constructs it.
+  '^deluge::edits::SetSongSettings<PlaybackHandler::tapTempoButtonPress\(bool\)::\$_0>$',
   # Interaction-tier jobs whose code sdram_sources.txt lists (model/session/, storage/load/).
   '^deluge::model::session_model::\(anonymous namespace\)::CloneAudioTrack$',
   '^deluge::storage::load::\(anonymous namespace\)::MidiDefinitionLoad$',
@@ -73,11 +75,6 @@ allow = [
 rule = "hot"
 function = '^getCurrentUI\(\)$'
 reason = "AudioEngine::renderSamplePreview asks the legacy UI stack which UI is open"
-
-[[known]]
-rule = "hot"
-function = '^getRootUI\(\)$'
-reason = "SampleRecorder::feedAudio asks the legacy UI stack for its root UI"
 
 [[known]]
 rule = "hot"

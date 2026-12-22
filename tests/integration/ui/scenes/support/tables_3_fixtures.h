@@ -8,6 +8,7 @@
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/midi_devices.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_settings_app.h"
 #include "project/midi_settings_store.h"
@@ -34,7 +35,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
@@ -273,7 +273,8 @@ struct CommandSlots {
 			if (s.channelOrZone == MIDI_CHANNEL_NONE) {
 				continue;
 			}
-			out += std::to_string(i) + "=" + (s.cable != nullptr ? displayName(*s.cable) : "none") + "/"
+			out += std::to_string(i) + "="
+			       + (s.cable != nullptr ? deluge::gui::shell_host::displayName(*s.cable) : "none") + "/"
 			       + std::to_string(s.channelOrZone) + "/" + std::to_string(s.noteOrCC) + " ";
 		}
 		return out.empty() ? std::string{"(all clear)"} : out;
@@ -307,7 +308,8 @@ struct FollowSaved {
 /// @brief Follow channel @p which as text: the cable's name and the channel or zone.
 inline std::string follow_state(size_t which) {
 	const ::LearnedMIDI& m = midiEngine.midiFollowChannelType[which];
-	return std::string{m.cable != nullptr ? displayName(*m.cable) : "-"} + "/" + std::to_string(m.channelOrZone);
+	return std::string{m.cable != nullptr ? deluge::gui::shell_host::displayName(*m.cable) : "-"} + "/"
+	       + std::to_string(m.channelOrZone);
 }
 
 /// @brief Connect a chosen set of cables for the scope, and put the manager back afterwards.

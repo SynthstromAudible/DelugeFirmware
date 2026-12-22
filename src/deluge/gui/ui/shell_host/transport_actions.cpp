@@ -1,9 +1,11 @@
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/clip_facts.h"
 #include "gui/ui/shell_host/transport_actions.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
+#include "io/midi/midi_transpose.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
@@ -28,13 +30,31 @@ namespace {
 /// tempo, the metronome, undo and fill are `View::buttonAction`'s (`origin/main:src/deluge/gui/views/view.cpp`).
 class HostTransportActions final : public deluge::ui::scenes::bind::TransportActions {
 public:
-	void play() override { playbackHandler.playButtonPressed(kInternalButtonPressLatency); }
+	void play() override {
+		playbackHandler.playButtonPressed(kInternalButtonPressLatency, ::deluge::gui::ui::play_request());
+	}
 	void record() override { playbackHandler.recordButtonPressed(); }
 	void tap_tempo(bool normal) override { playbackHandler.tapTempoButtonPress(normal); }
 	void toggle_metronome() override { playbackHandler.toggleMetronomeStatus(); }
 	void clear_tempo_automation() override { playbackHandler.commandClearTempoAutomation(); }
 	void show_swing_interval() override { playbackHandler.commandDisplaySwingInterval(); }
 	void show_tempo() override { playbackHandler.commandDisplayTempo(); }
+	// A stopped song load is between songs: there is no clock to nudge or scale.
+	void nudge_clock(int8_t offset) override {
+		if (currentSong != nullptr) {
+			playbackHandler.commandNudgeClock(offset);
+		}
+	}
+	void turn_swing_interval(int8_t offset) override { playbackHandler.turnSwingInterval(offset); }
+	void turn_swing_amount(int8_t offset) override { playbackHandler.turnSwingAmount(offset); }
+	void edit_clock_out_scale(int8_t offset) override {
+		if (currentSong != nullptr) {
+			playbackHandler.commandEditClockOutScale(offset);
+		}
+	}
+	void turn_tempo(int8_t offset, deluge::ui::scenes::bind::TempoStep step, bool song_screen) override {
+		playbackHandler.turnTempo(offset, step == deluge::ui::scenes::bind::TempoStep::Fine, song_screen);
+	}
 	void undo(bool redo) override {
 		// `View::buttonAction`'s BACK arm (`origin/main:src/deluge/gui/views/view.cpp`): the pending command, then the
 		// routine that runs it at once, inside the button's handling.
@@ -70,6 +90,12 @@ public:
 			currentSong->changeFillMode(on);
 		}
 	}
+	void play_by_midi() override { playbackHandler.midiPlay(::deluge::gui::ui::play_request()); }
+	void restart_playback() override { playbackHandler.midiRestart(); }
+	void request_reversion(bool redo) override { playbackHandler.midiRequestReversion(redo); }
+	void loop(bool layering) override { ::deluge::gui::ui::run_loop_command(layering); }
+	void transpose(bool on, int32_t note) override { MIDITranspose::doTranspose(on, note); }
+	void next_song() override { playbackHandler.midiNextSong(); }
 	void grab_tempo(project::ClipAddress clip) override {
 		// `AudioClipView::padAction`'s TEMPO_ENC arm (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`).
 		if (::AudioClip* audio = audio_clip_at(clip)) {

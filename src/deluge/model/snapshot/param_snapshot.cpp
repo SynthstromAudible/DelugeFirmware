@@ -38,9 +38,9 @@ ParamSnapshot::applyPatch(deluge::project::Song& model, const deluge::project::P
 	}
 
 	if (!region.has_value()) {
-		// Scalar path (the length==0 / no-timeline route in setValuePossiblyForRegion): the effect is a plain
-		// base sync. Nodes are untouched for an unautomated param, and an automated param's node array
-		// is likewise not rewritten by the scalar path.
+		// Scalar path (the length==0 / no-timeline route in automation::set_value_possibly_for_region): the effect is a
+		// plain base sync. Nodes are untouched for an unautomated param, and an automated param's node array is
+		// likewise not rewritten by the scalar path.
 		deluge::project::set_base(*doc, frame.baseline, value);
 		return std::nullopt;
 	}

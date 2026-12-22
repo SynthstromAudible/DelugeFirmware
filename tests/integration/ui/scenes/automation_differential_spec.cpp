@@ -101,6 +101,7 @@
 #include "project/note_params.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/menu/context.h"
@@ -862,9 +863,9 @@ describe automation_differential("scenes/automation the automation view against 
 		const int32_t right = deluge::players::valuePossiblyAtPos(*lane, start + kNodeWidth);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		using Resolve = deluge::edits::SetParamValue::Resolve;
-		deluge::edits::SetParamValue left_edit{*lpf, left, start - kNodeWidth, kNodeWidth, Resolve::EXACT};
-		deluge::edits::SetParamValue right_edit{*lpf, right, start + kNodeWidth, kNodeWidth, Resolve::EXACT};
-		deluge::edits::SetParamValue pad_edit{*lpf, static_cast<int32_t>(centre->value), start, zoom, Resolve::EXACT};
+		deluge::edits::SetParamValue left_edit{*lpf, left, deluge::project::WhileRecording::Record, start - kNodeWidth, kNodeWidth, Resolve::EXACT};
+		deluge::edits::SetParamValue right_edit{*lpf, right, deluge::project::WhileRecording::Record, start + kNodeWidth, kNodeWidth, Resolve::EXACT};
+		deluge::edits::SetParamValue pad_edit{*lpf, static_cast<int32_t>(centre->value), deluge::project::WhileRecording::Record, start, zoom, Resolve::EXACT};
 		(void)deluge::edits::apply(ctx, left_edit);
 		(void)deluge::edits::apply(ctx, right_edit);
 		(void)deluge::edits::apply(ctx, pad_edit);

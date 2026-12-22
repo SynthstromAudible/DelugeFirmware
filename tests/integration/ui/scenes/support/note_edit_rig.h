@@ -24,6 +24,7 @@
 #include "project/lane_write_scope.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
+#include "storage/flash_storage.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "support/scene_steps.h"
@@ -467,8 +468,8 @@ struct Rig {
 	/// Whether a TEMPO press the view leaves runs the tempo button's own arm, as `Buttons::buttonAction` does on the
 	/// device. Off for the cases that run without it.
 	bool tempo_button_arm = false;
-	/// The play cursor setting (`PadLEDs::flashCursor`) a case runs under while the clip scene is the root, when it
-	/// sets one: frames recorded without a tick column are compared with the cursor off. Unset leaves the setting as
+	/// The play cursor setting (`FlashStorage::flashCursor`) a case runs under while the clip scene is the root, when
+	/// it sets one: frames recorded without a tick column are compared with the cursor off. Unset leaves the setting as
 	/// the process has it, as do the other roots.
 	std::optional<uint8_t> flash_cursor{};
 	/// Run on the fresh song before the case begins, when a case sets it.
@@ -593,7 +594,7 @@ struct Rig {
 	}
 
 	/// @brief Start the song on the internal clock, as PLAY does, with no count-in.
-	static void play() { playbackHandler.setupPlaybackUsingInternalClock(0, false); }
+	static void play() { playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false}); }
 };
 
 /// @brief The idle step: an encoder no board has (`EncoderRole::Count`), which every side of these cases ignores (the
@@ -696,7 +697,7 @@ public:
 	}
 	~LiveSide() override {
 		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
-		::PadLEDs::flashCursor = saved_flash_cursor_;
+		::FlashStorage::flashCursor = saved_flash_cursor_;
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
@@ -985,8 +986,8 @@ private:
 	void follow_cursor_setting() const {
 		const uint8_t wanted =
 		    rig_.flash_cursor && getRootUI() == &instrumentClipView ? *rig_.flash_cursor : saved_flash_cursor_;
-		if (::PadLEDs::flashCursor != wanted) {
-			::PadLEDs::flashCursor = wanted;
+		if (::FlashStorage::flashCursor != wanted) {
+			::FlashStorage::flashCursor = wanted;
 			// The tick squares the scene drew under the setting before come off, or go on, with the next draw
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		}
@@ -1038,7 +1039,7 @@ private:
 	uint8_t strike_ = 64;
 	uint32_t idle_ms_;
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
-	uint8_t saved_flash_cursor_ = ::PadLEDs::flashCursor;
+	uint8_t saved_flash_cursor_ = ::FlashStorage::flashCursor;
 	uint32_t base_samples_ = 0;
 };
 

@@ -846,7 +846,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		Output* const synth = clip->output;
 		const std::string before = ar::model_digest();
 		const int32_t steps = undo_steps();
-		(void)deluge::model::output_swaps::change_output_type(OutputType::KIT, *clip, false, deluge::storage::PresetConsumer::SessionRowsChangeType);
+		(void)deluge::model::output_swaps::change_output_type(OutputType::KIT, *clip, false, deluge::storage::PresetConsumer::SessionRowsChangeType, false);
 		ar::settle_loads();
 		expect(session_clip_at(0)->output->type).to_equal(OutputType::KIT);
 		expect(session_clip_at(1)->output).to_equal(synth);
@@ -862,7 +862,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		ar::Rig rig{ar::SongKind::BOOT};
 		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
 		for (const OutputType type : {OutputType::KIT, OutputType::SYNTH}) {
-			(void)deluge::model::output_swaps::change_output_type(type, *session_clip_at(0), false, deluge::storage::PresetConsumer::SessionRowsChangeType);
+			(void)deluge::model::output_swaps::change_output_type(type, *session_clip_at(0), false, deluge::storage::PresetConsumer::SessionRowsChangeType, false);
 			ar::settle_loads();
 			expect(session_clip_at(0)->output->type).to_equal(type);
 			expect(session_clip_at(0)->output->getActiveClip()).to_equal(static_cast<Clip*>(session_clip_at(0)));
@@ -1105,7 +1105,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		setRootUILowLevel(&instrumentClipRootView()); // the session plays, as from a clip's view
 		playbackHandler.playbackState = 0;
 		playbackHandler.recording = RecordingMode::OFF;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		const int32_t started_at = original->lastProcessedPos;
 		play_for(40);
 		expect(original->lastProcessedPos).not_().to_equal(started_at); // the song plays

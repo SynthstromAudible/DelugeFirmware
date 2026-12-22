@@ -8,12 +8,14 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/performance_root.h"
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
+#include "gui/ui/string_notice.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
@@ -29,7 +31,6 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
-#include "util/notify.h"
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -119,14 +120,14 @@ public:
 			// Only from stopped: RECORD's press is used up only then, as the view's own arm had it.
 			if (record_held && playbackHandler.playbackState == 0) {
 				Buttons::recordButtonPressUsedUp = true;
-				if (deluge::model::session_model::record_arrangement()) {
+				if (deluge::model::session_model::record_arrangement(deluge::gui::ui::play_request())) {
 					session_used_ = true;
 				}
 			}
 			return;
 		}
-		if ((currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING)) && was_active && !session_used_
-		    && !grid_pad_held) {
+		if ((currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING))
+		    && !deluge::gui::ui::engine_mode_active() && was_active && !session_used_ && !grid_pad_held) {
 			(void)deluge::model::session_model::end_arrangement_record();
 			session_used_ = false;
 		}
@@ -145,7 +146,7 @@ public:
 	[[nodiscard]] bool clip_may_leave() const override {
 		// A row held in the arranger's scene beneath is main's arranger UI mode, which refuses CLIP as any mode does.
 		return (currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING))
-		       && playbackHandler.recording != RecordingMode::ARRANGEMENT
+		       && !deluge::gui::ui::engine_mode_active() && playbackHandler.recording != RecordingMode::ARRANGEMENT
 		       && !(in_arranger() && deluge::ui::scenes::arranger::arranger_scene().holding_row());
 	}
 

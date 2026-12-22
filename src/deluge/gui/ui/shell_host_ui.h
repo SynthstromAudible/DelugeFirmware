@@ -77,7 +77,6 @@ namespace deluge::gui::ui {
 /// | `canDisplayFavourites` | `ui.h` | False, as `SoundEditor` leaves it. |
 /// | `isFavouritesVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
 /// | `isBanksVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
-/// | `favouritesBankApplied` | `ui.h` | Ignored, as `SoundEditor` leaves it: a guest shows no favourites. |
 /// | `refuses_reversion` | `ui.h` | False: a guest's own scenes refuse nothing the UI modes do not already refuse. |
 /// | `refuses_record_toggle` | `ui.h` | False, likewise. |
 // clang-format on

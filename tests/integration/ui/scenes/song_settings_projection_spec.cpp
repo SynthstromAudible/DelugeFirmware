@@ -22,6 +22,7 @@
 #include "project/fraction.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 
 #include "project/song_settings.h"
 #include "serialization/value.h"
@@ -103,7 +104,11 @@ void play_tempo_lane(Song& song, float bpm) {
 	                                          .space = deluge::project::ParamSpace::ENGINE,
 	                                          .id = deluge::host::chains::param::kTempo};
 	deluge::edits::Context ctx{song, song.project};
-	deluge::edits::SetParamValue lane{tempo, static_cast<int32_t>(bpm * 100), -1, 0,
+	deluge::edits::SetParamValue lane{tempo,
+	                                  static_cast<int32_t>(bpm * 100),
+	                                  deluge::project::WhileRecording::Record,
+	                                  -1,
+	                                  0,
 	                                  deluge::edits::SetParamValue::Resolve::EXACT};
 	(void)deluge::edits::apply(ctx, lane);
 	song.updateBPMFromAutomation();
@@ -218,7 +223,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		spec::QuietAudio quiet;
 		const bool clock_out_before = playbackHandler.midiOutClockEnabled;
 		playbackHandler.midiOutClockEnabled = true;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		const int32_t before = settings_of(*song).clock_scale;
 		playbackHandler.commandEditClockOutScale(1);
 		expect(settings_of(*song).clock_scale).to_equal(before - 1);
@@ -291,7 +296,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 	it("returns the clock to the set tempo when playback ends under tempo automation", _ {
 		Song* song = fresh_song();
 		spec::QuietAudio quiet;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
 		play_tempo_lane(*song, bpm + 20.0F);
 		expect(playbackHandler.clock().tempo_from_automation).to_be_true();
@@ -396,7 +401,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		const bool matching_before = playbackHandler.tempoMagnitudeMatchingEnabled;
 		playbackHandler.songSwapShouldPreserveTempo = true;
 		playbackHandler.tempoMagnitudeMatchingEnabled = false;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		const uint64_t playing = playbackHandler.clock().samples_per_timer_tick_big;
 		const int32_t difference =
 		    settings_of(*incoming.song).clock_scale - playbackHandler.clock().inside_world_tick_magnitude();
@@ -454,7 +459,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 			song->setTimePerTimerTick(static_cast<uint64_t>(static_cast<double>(set) * bpm / 1500.0));
 		}
 		actionLogger.deleteAllLogs();
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		play_tempo_lane(*song, 120.0F);
 		deluge::edits::Context ctx{*song, song->project};
 		deluge::edits::SetSongSettings change{[swing](::Song& each) { each.setSwingAmount(swing + 1); }};

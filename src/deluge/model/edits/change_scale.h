@@ -49,6 +49,10 @@ public:
 	/// @return Its own bytes and its snapshot's.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 
+	/// @brief An undo's inverse puts the scale mode back first: the clip views lay their rows out by it, and the
+	///        undo's transition into the step's view draws before the records revert (ScaleSnapshot::put_back_mode).
+	void revert_early(::Song& song) const override;
+
 	/// @return MergeKey::MIDI_TRANSPOSE for a MIDI transpose and the inverse of a run of them: a run is one step, whose
 	///         one inverse takes in each later transpose's (absorb()), so the step stays the size of what the run
 	///         touched.

@@ -129,6 +129,7 @@
 #include "project/reverb_settings.h"
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "scenarios/drum_rebuild.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -398,8 +399,9 @@ void turnStutterRate(deluge::model::LaneOwner owner, TimelineCounter* clip, Para
 	    summary->paramCollection, summary, static_cast<int32_t>(deluge::modulation::params::UNPATCHED_STUTTER_RATE));
 	ModelStackWithAutoParam* withParam = withId->paramCollection->getAutoParamFromId(withId);
 	deluge::edits::Context context{*currentSong, currentSong->project};
-	deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*withParam), value, 0, 0,
-	                                  deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue edit{
+	    *deluge::edits::addressFor(*withParam),      value, deluge::project::WhileRecording::Record, 0, 0,
+	    deluge::edits::SetParamValue::Resolve::EXACT};
 	deluge::edits::apply(context, edit);
 }
 
@@ -1030,8 +1032,9 @@ void turnRowKnob(uint64_t block, const KnobTurn& turn) {
 		                                                   deluge::model::owner_of(*row->drum), &row->paramManager)
 	        ->getPatchedAutoParamFromId(id);
 	deluge::edits::Context context{*currentSong, currentSong->project};
-	deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*lane), turn.value, 0, 0,
-	                                  deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue edit{
+	    *deluge::edits::addressFor(*lane),           turn.value, deluge::project::WhileRecording::Record, 0, 0,
+	    deluge::edits::SetParamValue::Resolve::WRITE};
 	const bool applied = deluge::edits::apply(context, edit) == Error::NONE;
 	g_knobsApplied += applied ? 1 : 0;
 	// The turn reaches the row's player at once: what it plays now
@@ -1063,8 +1066,9 @@ void turnKnob(uint64_t block, const KnobTurn& turn) {
 	ModelStackWithParamId* withId = three->addParamCollectionAndId(summary->paramCollection, summary, id);
 	ModelStackWithAutoParam* withParam = withId->paramCollection->getAutoParamFromId(withId, true);
 	deluge::edits::Context context{*currentSong, currentSong->project};
-	deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*withParam), turn.value, 0, 0,
-	                                  deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue edit{
+	    *deluge::edits::addressFor(*withParam),      turn.value, deluge::project::WhileRecording::Record, 0, 0,
+	    deluge::edits::SetParamValue::Resolve::WRITE};
 	(void)deluge::edits::apply(context, edit);
 	Clip* active = clip->output->getActiveClip();
 	const bool intoTake = active != nullptr && active->beingRecordedFromClip == clip;
@@ -1088,8 +1092,9 @@ void editSource(uint64_t block) {
 	        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
 	const int32_t eighth = clip->loopLength() / 8;
 	deluge::edits::Context context{*currentSong, currentSong->project};
-	deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*lane), 1 << 30, eighth, eighth,
-	                                  deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue edit{
+	    *deluge::edits::addressFor(*lane),           1 << 30, deluge::project::WhileRecording::Record, eighth, eighth,
+	    deluge::edits::SetParamValue::Resolve::EXACT};
 	g_sourceEdited = deluge::edits::apply(context, edit) == Error::NONE;
 	printf("RS-SOURCE-EDIT block=%llu applied=%d\n", static_cast<unsigned long long>(block), g_sourceEdited ? 1 : 0);
 }

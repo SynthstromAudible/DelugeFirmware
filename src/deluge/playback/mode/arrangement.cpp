@@ -17,11 +17,8 @@
 
 #include "playback/mode/arrangement.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/midi_follow.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip_writes.h"
@@ -47,8 +44,8 @@
 #include "processing/players/player_block.h"
 #include "processing/recording/foreground_recording.h"
 #include "project/topology/ids.h"
-#include "util/functions.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 import std.compat;
 
 extern "C" {}
@@ -112,14 +109,6 @@ bool Arrangement::endPlayback() {
 	// invalidating together.
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-
-	// Work-around. Our caller, PlaybackHandler::endPlayback(), sets this next anyway, and can't do it earlier,
-	// but we need it before reassessing sessionView's greyout.
-	playbackHandler.playbackState = 0;
-
-	if (getCurrentUI() == &sessionView) {
-		PadLEDs::reassessGreyout();
-	}
 
 	return false; // No song swap
 }
@@ -291,9 +280,8 @@ notRecording:
 							anyChangeToSessionClipsPlaying = true;
 						}
 
-						if (arrangerIs(getCurrentUI())) {
-							deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
-						}
+						// The knobs on a held arranger track follow the clip that is now active on it.
+						deluge::base::notify::raise(deluge::base::notify::Dirty::ActiveClipChanged);
 
 						// Make sure we come back here when the clipInstance ends
 						playbackHandler.swungTicksTilNextEvent =
@@ -323,8 +311,7 @@ justDoArp:
 	}
 
 	if (anyChangeToSessionClipsPlaying) {
-		// use root UI in case this is called from performance view
-		sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	}
 
 	// If nothing further in the arrangement, we usually just stop playing
@@ -371,11 +358,12 @@ void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
 
 	playbackStartedAtPos = newPos;
 	lastProcessedPos = newPos;
-	arrangerPlaybackStartedWithScroll(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArrangementPlaybackBegan,
+	                           static_cast<uint32_t>(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]));
 	// if you were holding a clip pad and doing a reset,
 	// it can be easy to accidentally delete or enter the clip
 	// setting this to false prevents that
-	arrangerKeepPressFromActing();
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArrangerPressUsed);
 
 	if (currentSong->paramManager.mightContainAutomation()) {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];

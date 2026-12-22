@@ -28,7 +28,7 @@ Error SetKitParamValue::apply(Context& ctx) {
 		                                          .space = param_.space,
 		                                          .id = param_.id,
 		                                          .clip_id = clip_id_},
-		                    value_};
+		                    value_, whileRecording_};
 		if (deluge::edits::apply(ctx, write) == Error::NONE) {
 			drums_written_++;
 		}

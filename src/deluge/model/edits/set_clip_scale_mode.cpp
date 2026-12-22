@@ -20,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/action/clip_view_state.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/scale_mode.h"
 #include "model/edits/edit.h"
@@ -60,11 +59,7 @@ int32_t leave_scale_mode(::Song& song, InstrumentClip& clip) {
 	            &step);
 	// The step opens once the exit has moved the scroll: its undo puts back the scroll from before
 	if (step != nullptr) {
-		const auto state = std::ranges::find(step->clip_states, project::ClipId{clip.id()},
-		                                     &std::pair<project::ClipId, ClipViewState>::first);
-		if (state != step->clip_states.end()) {
-			state->second.y_scroll[BEFORE] = scroll;
-		}
+		actionLogger.note_clip_y_scroll_before(*step, project::ClipId{clip.id()}, scroll);
 	}
 	return edit.adjust();
 }

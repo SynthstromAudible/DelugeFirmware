@@ -135,6 +135,8 @@ public:
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kSessionSceneKind; }
 	[[nodiscard]] bool is_root() const override { return true; }
+	/// @brief The resting screen draws the tempo and the root note and scale as they stand.
+	[[nodiscard]] bool draws_song_readout(shell::SongReadout /*what*/) const override { return true; }
 	/// @brief The rows layout's status and section columns: a launch, an arm or a section's arming lands at the press.
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
@@ -162,6 +164,8 @@ public:
 	[[nodiscard]] bool learning() const;
 	/// @brief No hold, no arming view, X not held, not learning: legacy's `UI_MODE_NONE`.
 	[[nodiscard]] bool idle() const;
+	/// @brief Whether a stem export runs, not yet cancelled or finished (`main`'s `StemExport::processStarted`).
+	[[nodiscard]] bool stem_export_running() const;
 	/// @brief The arranger's pressed instance handed over as the rows layout's held clip (legacy's writes into the
 	///        session's held-clip fields after `goToSongView`): @p clip held by the pad (@p x, @p y), on row @p row,
 	///        its release doing nothing more.

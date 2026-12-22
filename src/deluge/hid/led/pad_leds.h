@@ -35,7 +35,6 @@ extern deluge::ui::gfx::Color imageStore[kDisplayHeight * 2][kDisplayWidth + kSi
 extern uint8_t occupancyMaskStore[kDisplayHeight * 2][kDisplayWidth + kSideBarWidth];        // 64 = full occupancy
 
 extern bool renderingLock;
-extern uint8_t flashCursor;
 
 void init();
 void sortLedsForCol(int32_t x);

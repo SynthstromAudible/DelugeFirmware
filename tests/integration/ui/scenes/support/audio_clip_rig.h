@@ -34,6 +34,7 @@
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"
+#include "storage/flash_storage.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -269,7 +270,7 @@ struct Rig {
 	Song* const saved_song = currentSong;
 	bool saved_swung_latch = currentlyActioningSwungTickOrResettingPlayPos;
 	uint8_t saved_playback_state = playbackHandler.playbackState;
-	uint8_t saved_flash_cursor = PadLEDs::flashCursor;
+	uint8_t saved_flash_cursor = FlashStorage::flashCursor;
 
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
@@ -301,7 +302,7 @@ struct Rig {
 		currentlyActioningSwungTickOrResettingPlayPos = true;
 		// Legacy's `graphicsRoutine` gate and `prepareColour`'s substitution both read this; the
 		// factory default is SLOW (`resetSettings` in `storage/flash_storage.cpp`).
-		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
 		PadLEDs::clearTickSquares(/*shouldSend=*/false);
 		playbackHandler.playbackState = 0;
 		currentPlaybackMode = &::session;
@@ -318,7 +319,7 @@ struct Rig {
 		audio_clip_scene().open(std::nullopt, nullptr);
 		audio_clip_scene().set_ports(nullptr);
 		PadLEDs::clearTickSquares(/*shouldSend=*/false);
-		PadLEDs::flashCursor = saved_flash_cursor;
+		FlashStorage::flashCursor = saved_flash_cursor;
 		playbackHandler.playbackState = saved_playback_state;
 		currentlyActioningSwungTickOrResettingPlayPos = saved_swung_latch;
 		currentUIMode = UI_MODE_NONE;

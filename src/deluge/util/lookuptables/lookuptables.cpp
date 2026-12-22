@@ -19,8 +19,6 @@
 
 #include "util/lookuptables/lookuptables.h"
 import std.compat;
-// The l10n preset name table (chordNames) lives in preset_tables.cpp
-// so this TU stays gui-free (numeric DSP tables only).
 
 
 

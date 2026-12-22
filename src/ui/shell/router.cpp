@@ -104,6 +104,12 @@ bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
 	return false;
 }
 
+bool Router::route_to_global_controls(const UiEvent& event, const UiContext& ctx) {
+	const Result r = services_.global_controls->handle(event, ctx);
+	apply(r);
+	return r.handled;
+}
+
 bool Router::offer_view_arms(const UiEvent& event, const UiContext& ctx) {
 	Result r = services_.global_controls->handed_down_button(event, ctx);
 	apply(r);

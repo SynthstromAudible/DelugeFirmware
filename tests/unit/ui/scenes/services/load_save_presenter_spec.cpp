@@ -5,7 +5,9 @@
 #include "gui/l10n/strings.h"
 #include "ui/scenes/services/load_save_presenter.h"
 
+#include <array>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -77,6 +79,25 @@ describe load_save_presenter("services::LoadSavePresenter", $ {
 		expect(shown({OutcomeKind::Failed, FailureOutcome{0, Where::Multisample, 0}}))
 		    .to_equal(std::vector<std::string>{
 		        "1::0:" + id(deluge::l10n::String::STRING_FOR_ERROR_CREATING_MULTISAMPLED_INSTRUMENT)});
+	});
+
+	it("says each refused DX7 cartridge's error in its own words", _ {
+		using deluge::base::notify::DxCartridgeError;
+		using deluge::l10n::String;
+		const std::array<std::pair<DxCartridgeError, String>, 7> words{{
+		    {DxCartridgeError::FileTooSmall, String::STRING_FOR_DX_ERROR_FILE_TOO_SMALL},
+		    {DxCartridgeError::NoSysexStart, String::STRING_FOR_DX_ERROR_NO_SYSEX_START},
+		    {DxCartridgeError::NoSysexEnd, String::STRING_FOR_DX_ERROR_NO_SYSEX_END},
+		    {DxCartridgeError::InvalidLength, String::STRING_FOR_DX_ERROR_INVALID_LEN},
+		    {DxCartridgeError::ChecksumFail, String::STRING_FOR_DX_ERROR_CHECKSUM_FAIL},
+		    {DxCartridgeError::SysexId, String::STRING_FOR_DX_ERROR_SYSEX_ID},
+		    {DxCartridgeError::ReadError, String::STRING_FOR_DX_ERROR_READ_ERROR},
+		}};
+		for (const auto& [error, text] : words) {
+			expect(shown({OutcomeKind::Failed,
+			              FailureOutcome{0, Where::Cartridge, static_cast<uint16_t>(std::to_underlying(error))}}))
+			    .to_equal(std::vector<std::string>{"1::0:" + id(text)});
+		}
 	});
 
 	it("does nothing for an outcome whose payload is not its kind's", _ {

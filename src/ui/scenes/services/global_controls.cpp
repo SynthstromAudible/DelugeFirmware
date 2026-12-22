@@ -45,6 +45,7 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 
 import std.compat;
@@ -155,6 +156,14 @@ GlobalControls::UiMode GlobalControls::effective_ui_mode() const {
 	}
 	if (holding_load_) {
 		return UiMode::HoldingLoad;
+	}
+	if (const bind::Transport* t = bind::port_of(ports_, &bind::Ports::transport);
+	    t != nullptr && t->count_in_active()) {
+		return UiMode::RecordCountIn;
+	}
+	if (const bind::AudioFacts* audio = bind::port_of(ports_, &bind::Ports::audio);
+	    audio != nullptr && audio->stem_export().value_or(bind::StemExportProgress{.running = false}).running) {
+		return UiMode::StemExport;
 	}
 	return view_.ui_mode;
 }
@@ -359,22 +368,20 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 			// tail, because legacy's arm reaches the closing `DEALT_WITH` return and so suppresses it.
 			return ViewArm::LearnOwns;
 		}
-		if (mode == UiMode::None || mode == UiMode::RecordCountIn) {
-			if (on) {
-				bind::TransportActions* const a = actions();
-				if (ctx.shift) {
-					if (a != nullptr) {
-						a->toggle_metronome();
-					}
+		if ((mode == UiMode::None || mode == UiMode::RecordCountIn) && on) {
+			bind::TransportActions* const a = actions();
+			if (ctx.shift) {
+				if (a != nullptr) {
+					a->toggle_metronome();
 				}
-				else if (mode == UiMode::None) {
-					// Tap tempo, but not during a record count-in.
-					const bool use_normal_tap_tempo_behaviour = !bind::read_device_flag(
-					    bind::port_of(ports_, &bind::Ports::device),
-					    project::device_path::feature(project::Feature::ALTERNATIVE_TAP_TEMPO_BEHAVIOUR));
-					if (a != nullptr) {
-						a->tap_tempo(use_normal_tap_tempo_behaviour);
-					}
+			}
+			else if (mode == UiMode::None) {
+				// Tap tempo, but not during a record count-in.
+				const bool use_normal_tap_tempo_behaviour = !bind::read_device_flag(
+				    bind::port_of(ports_, &bind::Ports::device),
+				    project::device_path::feature(project::Feature::ALTERNATIVE_TAP_TEMPO_BEHAVIOUR));
+				if (a != nullptr) {
+					a->tap_tempo(use_normal_tap_tempo_behaviour);
 				}
 			}
 		}
@@ -531,7 +538,8 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 						a->end_recording_soon();
 					}
 				}
-				else if (a != nullptr) {
+				else if (const bind::Transport* t = bind::port_of(ports_, &bind::Ports::transport);
+				         a != nullptr && (t == nullptr || t->record_allowed())) {
 					a->record();
 				}
 			}
@@ -545,6 +553,7 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 			if (ctx.shift) {
 				if (a != nullptr) {
 					a->clear_tempo_automation();
+					base::notify::notice_string(std::to_underlying(l10n::String::STRING_FOR_AUTOMATION_CLEARED));
 				}
 			}
 			else if (ctx.held.has(ButtonId::TapTempo)) {
@@ -591,7 +600,42 @@ Result GlobalControls::handed_down_button(const UiEvent& event, const UiContext&
 	return r;
 }
 
+Result GlobalControls::tempo_turn(const UiEvent& event, const UiContext& ctx) {
+	Result r;
+	r.handled = true;
+	bind::TransportActions* const a = actions();
+	if (a == nullptr) {
+		return r;
+	}
+	if (ctx.held.has(ButtonId::TapTempo)) {
+		a->turn_swing_interval(event.delta);
+		return r;
+	}
+	const auto one = static_cast<int8_t>(std::clamp<int8_t>(event.delta, -1, 1));
+	if (ctx.held.has(ButtonId::XEnc)) {
+		a->nudge_clock(one);
+	}
+	else if (ctx.shift) {
+		a->turn_swing_amount(one);
+	}
+	else if (ctx.held.has(ButtonId::Learn)) {
+		a->edit_clock_out_scale(one);
+	}
+	else {
+		// Fine Tempo Knob on: the encoder's push turns coarse; off: the push turns fine.
+		const bool feature = bind::read_device_flag(bind::port_of(ports_, &bind::Ports::device),
+		                                            project::device_path::feature(project::Feature::FINE_TEMPO_KNOB));
+		const bool pushed = ctx.held.has(ButtonId::TempoEnc);
+		a->turn_tempo(one, feature == pushed ? bind::TempoStep::Coarse : bind::TempoStep::Fine,
+		              view_.shows_song_screen);
+	}
+	return r;
+}
+
 Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
+	if (event.kind == UiEvent::Kind::Encoder && event.encoder == widgets::core::EncoderRole::Tempo) {
+		return tempo_turn(event, ctx);
+	}
 	if (event.kind != UiEvent::Kind::Button && event.kind != UiEvent::Kind::EncoderButton) {
 		return {};
 	}
@@ -651,27 +695,123 @@ bind::TransportActions* GlobalControls::actions() const {
 	return bind::port_of(ports_, &bind::Ports::transport_actions);
 }
 
+// -- Global commands by MIDI -------------------------------------------------------------------------
+
+void GlobalControls::midi_command(project::GlobalCommand command, bool on, int32_t note, uint32_t now_ms) {
+	using project::GlobalCommand;
+	// SHIFT is the shell's own too: what the scenes read as held is this lowering's, not legacy's.
+	if (command == GlobalCommand::SHIFT) {
+		lowering_.toggle_shift(on, now_ms);
+		return;
+	}
+	bind::TransportActions* const a = actions();
+	if (a == nullptr) {
+		return;
+	}
+	// The momentary commands act on both edges, whatever the screen shows.
+	if (command == GlobalCommand::TRANSPOSE) {
+		a->transpose(on, note);
+		return;
+	}
+	if (command == GlobalCommand::FILL) {
+		a->fill(on);
+		return;
+	}
+	if (!on) {
+		return;
+	}
+	const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);
+	switch (command) {
+	case GlobalCommand::PLAYBACK_RESTART:
+		a->restart_playback();
+		break;
+	case GlobalCommand::PLAY:
+		a->play_by_midi();
+		break;
+	case GlobalCommand::NEXT_SONG:
+		a->next_song();
+		break;
+	case GlobalCommand::RECORD:
+		if (t == nullptr || t->record_allowed()) {
+			a->record();
+		}
+		break;
+	case GlobalCommand::LOOP:
+	case GlobalCommand::LOOP_CONTINUOUS_LAYERING:
+		if (t == nullptr || t->loop_allowed()) {
+			a->loop(command == GlobalCommand::LOOP_CONTINUOUS_LAYERING);
+		}
+		break;
+	case GlobalCommand::UNDO:
+	case GlobalCommand::REDO:
+		if (t == nullptr || t->undo_allowed()) {
+			a->request_reversion(command == GlobalCommand::REDO);
+		}
+		break;
+	case GlobalCommand::TAP:
+		// Always the normal tap, as the SHIFT-held metronome and the alternative setting are the button's.
+		if (t != nullptr && t->midi_tap_allowed()) {
+			a->tap_tempo(true);
+		}
+		break;
+	default:
+		break;
+	}
+}
+
 // -- LEDs ----------------------------------------------------------------------------------------
 
 void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// `PlaybackHandler::setLedStates` (`playback/playback_handler.cpp`).
 	(void)frame.set(led(ButtonId::Play), playing() ? kOn : kOff);
 
-	// The guard is legacy's: while an internal (resample/output) recording is live,
-	// or while recording to the arrangement, the RECORD LED is owned by whoever set it -- so
-	// legacy declares nothing and neither does this.
+	// The device's own output being recorded blinks RECORD fast from the recording's start to the recorder's settling
+	// (`origin/main:src/deluge/gui/ui/audio_recorder.cpp`: `beginOutputRecording` blinks it, the settling sets it to
+	// the record mode), starting lit as each `blinkLed` does. Recording to the arrangement is the other owner: legacy
+	// declares nothing then, except that a recording begun and ended under it leaves the LED off, as the settling
+	// sets it to the record mode, which is not the arrangement's.
 	const bind::TransportRecording mode = recording();
-	if (foreground() != bind::ForegroundRecording::INTERNAL && mode != bind::TransportRecording::ARRANGEMENT) {
+	const bool recording_output = foreground() == bind::ForegroundRecording::INTERNAL;
+	if (recording_output) {
+		if (!last_recording_output_) {
+			frame.restart(deluge::ui::widgets::core::BlinkRate::Fast);
+		}
+		(void)frame.set(led(ButtonId::Record),
+		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
+	}
+	else if (mode != bind::TransportRecording::ARRANGEMENT) {
 		(void)frame.set(led(ButtonId::Record), mode == bind::TransportRecording::NORMAL ? kOn : kOff);
 	}
+	else if (last_recording_output_) {
+		(void)frame.set(led(ButtonId::Record), kOff);
+	}
+	last_recording_output_ = recording_output;
 	// The tail's `deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, ...)` has no `LedId`; see the
 	// class doc.
 	const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);
-	(void)frame.set(led(ButtonId::TapTempo), t != nullptr && t->metronome_on() ? kOn : kOff);
+	// A tap blinks the LED fast until its run of taps ends, then the metronome's state shows again
+	// (`origin/main:src/deluge/playback/playback_handler.cpp`, `tapTempoButtonPress` and its switch-off).
+	const uint16_t tap_presses = t != nullptr ? t->tap_presses() : uint16_t{0};
+	if (tap_presses != 0) {
+		if (tap_presses != last_tap_presses_) {
+			frame.restart(deluge::ui::widgets::core::BlinkRate::Fast);
+		}
+		(void)frame.set(led(ButtonId::TapTempo),
+		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
+	}
+	else {
+		(void)frame.set(led(ButtonId::TapTempo), t != nullptr && t->metronome_on() ? kOn : kOff);
+	}
+	last_tap_presses_ = tap_presses;
 
 	// `View::setTimeBaseScaleLedState`, which is the whole of
 	// `View::setLedStates`.
-	if (blinking_sync_scaling()) {
+	if (fill_held_on_button()) {
+		// `Song::changeFillMode` in `origin/main:src/deluge/model/song/song.cpp` sets the LED to the fill state when
+		// the button's action is fill, over whatever the view showed.
+		(void)frame.set(led(ButtonId::SyncScaling), kOn);
+	}
+	else if (blinking_sync_scaling()) {
 		// `indicator_leds::blinkLed(IndicatorLED::SYNC_SCALING)` -- the defaults are
 		// `numBlinks` 255 (forever) on the normal blink every `blinkingType` 0 LED shares.
 		//
@@ -689,6 +829,15 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// (set when the hold starts, cleared on release); LOAD the same.
 	(void)frame.set(led(ButtonId::Save), holding_save_ ? kOn : kOff);
 	(void)frame.set(led(ButtonId::Load), holding_load_ ? kOn : kOff);
+
+	// A running stem export blinks BACK, the way out of it, until it ends
+	// (`origin/main:src/deluge/processing/stem_export/stem_export.cpp` blinks it from the start to the cancel or
+	// finish).
+	if (const bind::AudioFacts* const audio = bind::port_of(ports_, &bind::Ports::audio);
+	    audio != nullptr && audio->stem_export().value_or(bind::StemExportProgress{.running = false}).running) {
+		(void)frame.set(led(ButtonId::Back),
+		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal));
+	}
 
 	// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`View::buttonAction`) =
 	// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`): FIVE half-periods of
@@ -832,6 +981,15 @@ std::optional<uint32_t> GlobalControls::next_timer() const {
 	}
 	// The two blinks it declares need no wake of their own: a declared blink is one of the shell's.
 	return next;
+}
+
+bool GlobalControls::fill_held_on_button() const {
+	const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);
+	return t != nullptr && t->fill_held()
+	       && bind::read_device<project::SyncScalingAction>(
+	              bind::port_of(ports_, &bind::Ports::device),
+	              project::device_path::feature(project::Feature::SYNC_SCALING_ACTION))
+	              == project::SyncScalingAction::FILL;
 }
 
 bool GlobalControls::blinking_sync_scaling() const {

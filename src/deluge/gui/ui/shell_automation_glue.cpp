@@ -21,6 +21,7 @@
 #include "gui/ui/shell_automation_glue.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host_ui.h"
@@ -226,9 +227,11 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 	if (!menuTakesInput()) {
 		return std::nullopt;
 	}
+	// Both arms act from no mode, which a record count-in or a stem export was in `main`.
+	const bool engine = deluge::gui::ui::engine_mode_active();
 	if (b == KEYBOARD) {
 		Clip* clip = rootUIIsClipMinderScreen() ? getCurrentClip() : nullptr;
-		if (on && currentUIMode == UI_MODE_NONE && clip != nullptr && clip->type == ClipType::INSTRUMENT) {
+		if (on && currentUIMode == UI_MODE_NONE && !engine && clip != nullptr && clip->type == ClipType::INSTRUMENT) {
 			RootUI* root = getRootUI();
 			if (automation_is(root)) {
 				automation_menu_view_to_keyboard(*clip); // its own greyout and LED
@@ -257,7 +260,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 		// The note-row editor holds its row auditioning while open; closing the editor ends that audition.
 		const bool rowEditorAuditioning =
 		    activeNoteMode() == NoteModeKind::NoteRowEditor && isUIModeActiveExclusively(UI_MODE_AUDITIONING);
-		if (on && (currentUIMode == UI_MODE_NONE || rowEditorAuditioning)) {
+		if (on && !engine && (currentUIMode == UI_MODE_NONE || rowEditorAuditioning)) {
 			// Closed before the root changes: `changeRootUI` drops every UI above the root without its close.
 			shellHostUI.closeNow();
 			if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
@@ -308,7 +311,8 @@ std::optional<ActionResult> forwardMenuHorizontal(int32_t offset, uint32_t now_m
 	}
 	// `SoundEditor::horizontalEncoderAction`'s keyboard arm, ahead of the item: with only a keyboard note held, every
 	// turn is the keyboard's, whatever the menu shows.
-	if (currentUIMode == UI_MODE_AUDITIONING && getRootUI() == &keyboardScreen) {
+	if (currentUIMode == UI_MODE_AUDITIONING && !deluge::gui::ui::engine_mode_active()
+	    && getRootUI() == &keyboardScreen) {
 		return keyboardScreen.horizontalEncoderAction(offset);
 	}
 	using HorizontalTurn = deluge::ui::scenes::menu::MenuScene::HorizontalTurn;

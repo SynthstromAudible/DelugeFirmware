@@ -17,21 +17,15 @@
 
 #include "model/song/song.h"
 #include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
+#include "base/notify/message.h"
 #include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
-#include "gui/l10n/l10n.h"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "instruments/classic/deluge_synth.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_engine.h"
@@ -119,6 +113,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/arrangement.h"
 #include "project/arrangement_codec.h"
 #include "project/backed_params.h"
 #include "project/codec.h"
@@ -144,6 +139,7 @@
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "project/while_recording.h"
 #include "serialization/release_version.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
@@ -153,6 +149,7 @@
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
+#include "storage/save/view_record.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/audio_format_helpers.h"
@@ -167,7 +164,6 @@
 
 #include <cstring>
 #include <etl/string.h>
-#include <hid/buttons.h>
 #include <stdint.h>
 
 import std;
@@ -1076,13 +1072,9 @@ bool allowResyncingDuringClipLengthChange = true;
 void Song::changeFillMode(bool on) {
 	runtimeView.fillModeActive = on;
 
-	// A clip view peeks fill notes while fill is held: its rows draw again.
+	// A clip view peeks fill notes while fill is held: its rows draw again, and the global controls' SYNC_SCALING LED
+	// shows it when that button is the fill action.
 	deluge::base::notify::raise(deluge::base::notify::Dirty::FillMode);
-
-	if ((runtimeFeatureSettings.get(RuntimeFeatureSettingType::SyncScalingAction)
-	     == RuntimeFeatureStateSyncScalingAction::Fill)) {
-		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, on);
-	}
 }
 
 void Song::loadNextSong() {
@@ -1270,18 +1262,19 @@ void Song::writeToFile(Serializer& writer) {
 	writer.writeTagNameAndSeperator("preview");
 	writer.write("\"");
 
+	deluge::storage::save::SavedView view = deluge::storage::save::saved_view();
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 			for (int32_t colour = 0; colour < 3; colour++) {
 				char buffer[3];
-				byteToHex(PadLEDs::imageStore[y][x][colour], buffer);
+				byteToHex(view.preview[y][x][colour], buffer);
 				writer.write(buffer);
 			}
 		}
 	}
 	writer.write("\"");
 
-	if (arrangerIs(getRootUI())) {
+	if (view.in_arrangement_view) {
 		writer.writeAttribute("inArrangementView", 1);
 		goto weAreInArrangementEditorOrInClipInstance;
 	}
@@ -3416,9 +3409,14 @@ void Song::setTempoLane(float tempoBPM) {
 	}
 
 	// The lane at the live position (length 0), or a region from a held arranger pad; folded into the newest step,
-	// which the tempo's own write opens
+	// which the tempo's own write opens. Records while recording: the tempo encoder sets the tempo only with SHIFT up
+	// (SHIFT turns the swing), and a song's own setup and load hold none.
 	deluge::edits::Context editCtx{*this, this->project};
-	deluge::edits::SetParamValue edit{tempoAddress(), intTempo, pos, length,
+	deluge::edits::SetParamValue edit{tempoAddress(),
+	                                  intTempo,
+	                                  deluge::project::WhileRecording::Record,
+	                                  pos,
+	                                  length,
 	                                  deluge::edits::SetParamValue::Resolve::EXACT};
 	deluge::edits::apply(editCtx, edit);
 }
@@ -3428,7 +3426,6 @@ void Song::clearTempoAutomation() {
 	deluge::edits::DeleteParamAutomation edit{tempoAddress(), ActionAddition::ALLOWED,
 	                                          deluge::edits::SetParamValue::Resolve::EXACT};
 	deluge::edits::apply(editCtx, edit);
-	deluge::base::notify::notice(l10n::String::STRING_FOR_AUTOMATION_CLEARED);
 }
 
 void Song::setBPMInner(float tempoBPM) {
@@ -5016,10 +5013,10 @@ void Song::setParamsInAutomationMode(bool newState) {
 // returns false iff in clip view for a clip that does not have an instance in arranger. Or if called with no clip
 // which could happen from the arranger audition pad availability will be unused in session or arranger view,
 // available in session for active clips in clip view, and any for inactive clips
-bool Song::shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequirement) {
+bool Song::shouldOldOutputBeReplaced(Clip* clip, bool from_song_view, Availability* availabilityRequirement) {
 	// If Clip has an "instance" within its Output in arranger, then we can only change the entire Output to a
 	// different Output If in session view, change the whole instrument
-	if (!clip || clip->output->clipHasInstance(*this, clip) || getRootUI() == &sessionView) {
+	if (!clip || clip->output->clipHasInstance(*this, clip) || from_song_view) {
 		if (availabilityRequirement) {
 			*availabilityRequirement = Availability::INSTRUMENT_UNUSED;
 		}
@@ -5081,7 +5078,7 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 				newChannel = CVInstrument::navigateChannels(newChannel, offset);
 
 				if (newChannel == oldChannel) {
-					deluge::base::notify::notice(l10n::String::STRING_FOR_NO_FREE_CHANNEL_SLOTS_AVAILABLE_IN_SONG);
+					deluge::base::notify::notice(deluge::base::notify::Message::NoFreeChannelSlotsAvailableInSong);
 					return output;
 				}
 				if (newChannel == CVInstrumentMode::both) {
@@ -5126,7 +5123,7 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 
 				if (newChannel == oldChannel && newChannelSuffix == oldChannelSuffix) {
 					oldNonAudioInstrument->setChannel(oldChannel); // Put it back
-					deluge::base::notify::notice(l10n::String::STRING_FOR_NO_FREE_CHANNEL_SLOTS_AVAILABLE_IN_SONG);
+					deluge::base::notify::notice(deluge::base::notify::Message::NoFreeChannelSlotsAvailableInSong);
 					return output;
 				}
 
@@ -5297,7 +5294,7 @@ Instrument* Song::changeOutputType(Instrument* oldInstrument, OutputType newOutp
 
 			// If we've searched all channels...
 			if (newSlot == oldSlot) {
-				deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NO_AVAILABLE_CHANNELS);
+				deluge::base::notify::notice(deluge::base::notify::Message::NoAvailableChannels);
 				return nullptr;
 			}
 		}
@@ -5587,7 +5584,7 @@ Instrument* Song::getNonAudioInstrumentToSwitchTo(OutputType newOutputType, Avai
 
 		// If we've searched all channels...
 		if (newSlot == oldSlot) {
-			deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NO_UNUSED_CHANNELS_AVAILABLE);
+			deluge::base::notify::notice(deluge::base::notify::Message::NoUnusedChannelsAvailable);
 			return nullptr;
 		}
 	}
@@ -6067,8 +6064,8 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 				persistentView.songViewYScroll++;
 			}
 
-			// use root UI in case this is called from performance view
-			sessionRequestRendering(getRootUI());
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		}
 	}
 	else {
@@ -6265,7 +6262,7 @@ int32_t Song::getPosAtWhichPlaybackWillCut(ModelStackWithTimelineCounter const* 
 	return 2147483647;
 }
 
-ActiveModOwner Song::getActiveModOwner() {
+ActiveModOwner Song::getActiveModOwner(bool /*song_or_arranger_root*/) {
 	return persistentView.affectEntire ? ActiveModOwner{.timeline = this, .owner = &live.master_channel}
 	                                   : ActiveModOwner{};
 }
@@ -6382,41 +6379,21 @@ void Song::getCurrentRootNoteAndScaleName(etl::istring& buffer) {
 }
 
 void Song::displayCurrentRootNoteAndScaleName() {
-	etl::string<40> popupMsg;
-	getCurrentRootNoteAndScaleName(popupMsg);
-	{
-		UI* currentUI = getCurrentUI();
-		bool isSessionView = (currentUI == &sessionView || arrangerIs(currentUI));
-		// only display pop-up if we're using 7SEG or we're not currently in Song / Arranger View
-		if (isSessionView && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
-			// The session's and the arranger's resting screen show the root note and scale as they stand.
-			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-			return;
-		}
-	}
-	deluge::base::notify::notice(std::string_view(popupMsg));
+	deluge::outcome::raise(deluge::base::notify::OutcomeKind::ScaleShown,
+	                       deluge::base::notify::ScaleOutcome{.root = static_cast<int16_t>(project.scale.key.root),
+	                                                          .when_changed = false});
 }
 
-void Song::commandTranspose(int32_t interval) {
-	if (Buttons::isShiftButtonPressed()) {
-		adjustMasterTransposeInterval(interval);
+bool Song::transpose(int32_t interval) {
+	if (!anyScaleModeClips()) {
+		return false;
 	}
-	else {
-		transpose(interval);
+	if (masterTransposeInterval != 0) {
+		interval *= currentSong->masterTransposeInterval;
 	}
-}
-
-void Song::transpose(int32_t interval) {
-	if (anyScaleModeClips()) {
-		if (masterTransposeInterval != 0) {
-			interval *= currentSong->masterTransposeInterval;
-		}
-		transposeAllScaleModeClips(interval);
-		displayCurrentRootNoteAndScaleName();
-	}
-	else {
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_CANT_TRANSPOSE);
-	}
+	transposeAllScaleModeClips(interval);
+	displayCurrentRootNoteAndScaleName();
+	return true;
 }
 
 void Song::adjustMasterTransposeInterval(int32_t interval) {
@@ -6466,59 +6443,6 @@ void Song::updateBPMFromAutomation() {
 		    tick_big_of(samplesPerTimerTickAt(static_cast<float>(currentTempo) / 100)));
 		intBPM = currentTempo;
 	}
-}
-
-void Song::changeThresholdRecordingMode(int8_t offset) {
-	// have we displayed the current threshold recording mode?
-	// if yes, allow user to edit threshold recording mode
-	if (thresholdRecordingModePopupUp()) {
-		int8_t newThresholdRecordingMode = util::to_underlying(currentSong->thresholdRecordingMode);
-		if (offset < 0) {
-			newThresholdRecordingMode = std::clamp(int8_t(newThresholdRecordingMode + offset),
-			                                       kFirstThresholdRecordingMode, newThresholdRecordingMode);
-		}
-		else if (offset > 0) {
-			newThresholdRecordingMode = std::clamp(int8_t(newThresholdRecordingMode + offset),
-			                                       newThresholdRecordingMode, kLastThresholdRecordingMode);
-		}
-
-		currentSong->thresholdRecordingMode = static_cast<ThresholdRecordingMode>(newThresholdRecordingMode);
-	}
-
-	displayThresholdRecordingMode();
-}
-
-void Song::displayThresholdRecordingMode() {
-	etl::string<40> popupMsg;
-	popupMsg.append("Threshold: ");
-
-	switch (currentSong->thresholdRecordingMode) {
-	case ThresholdRecordingMode::OFF:
-		popupMsg.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_DISABLED));
-		break;
-
-	case ThresholdRecordingMode::LOW:
-		popupMsg.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_LOW));
-		break;
-
-	case ThresholdRecordingMode::MEDIUM:
-		popupMsg.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MEDIUM));
-		break;
-
-	case ThresholdRecordingMode::HIGH:
-		popupMsg.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_HIGH));
-		break;
-
-	default:
-		break;
-	}
-
-	threshold_popup_ = deluge::base::notify::notice_popup(
-	    popupMsg.c_str(), static_cast<uint8_t>(PopupType::THRESHOLD_RECORDING_MODE), true);
-}
-
-bool Song::thresholdRecordingModePopupUp() const {
-	return deluge::base::notify::popup_up(threshold_popup_);
 }
 
 //    for (Output* output = firstOutput; output; output = output->next) {

@@ -8,6 +8,9 @@
 /// value is read back through the param's address. Nothing here reads an owner's knob list.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/param_names.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/views/session_root.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
@@ -31,6 +34,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/automation/record_events.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
@@ -497,6 +501,26 @@ struct ArrangementRecording {
 	}
 	std::vector<spec::SongFixture> fixtures_; ///< a copy: the caller passes a temporary list
 };
+
+/// @brief Whether SHIFT is held on the app's shell, which the UI's receivers answer for, for as long as this lives.
+struct ShellShift {
+	explicit ShellShift(bool on) {
+		deluge::gui::ui::installUiReceivers();
+		deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0);
+	}
+	~ShellShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	ShellShift(const ShellShift&) = delete;
+	ShellShift& operator=(const ShellShift&) = delete;
+};
+
+/// @brief Whether a lane holds automation.
+enum class Automation : uint8_t { None, Automated };
+
+/// @brief Let the render write what was recorded and the next job carry it into the model.
+void settle(Song& song) {
+	deluge::modulation::applyRecordEvents(song);
+	deluge::modulation::commitBeforeJob(song);
+}
 
 } // namespace
 
@@ -1064,13 +1088,53 @@ describe learned_shared_number("one engine number, portamento to a sound and the
 			written_lanes += (written_lanes.empty() ? "" : " ") + (lane != lanes.end() ? lane->name : "other");
 		}
 		expect(written_lanes).to_equal(std::string{"synth kit audio"});
-		expect(std::string{params::getParamDisplayName(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO)})
+		expect(std::string{deluge::gui::shell_host::getParamDisplayName({params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO})})
 		    .to_equal(std::string{"Portamento"});
-		expect(std::string{params::getParamDisplayName(params::Kind::UnpatchedGlobal, params::UNPATCHED_MOD_FX_RATE)})
+		expect(std::string{deluge::gui::shell_host::getParamDisplayName({params::Kind::UnpatchedGlobal, params::UNPATCHED_MOD_FX_RATE})})
 		    .to_equal(std::string{"MOD FX rate"});
+	});
+});
+describe midi_record_shift("a recording lane moved by MIDI, the shell's SHIFT held or up", $ {
+	it("records a learned knob's move with SHIFT up, and deletes the lane's automation with it held", _ {
+		Takeover takeover{MIDITakeoverMode::JUMP};
+		Rig rig;
+		RootView root;
+		rig.absolute();
+		const Transport transport{RecordingMode::NORMAL};
+		const auto move = [&](bool shift, uint8_t value) {
+			const ShellShift held{shift};
+			rig.send(value);
+			settle(*rig.f.song);
+			return automated(*rig.f.song, rig.address) ? Automation::Automated : Automation::None;
+		};
+		const Automation recorded = move(false, 100);
+		const Automation deleted = move(true, 20);
+		actionLogger.deleteAllLogs();
+		expect(recorded).to_equal(Automation::Automated, "after a move with SHIFT up");
+		expect(deleted).to_equal(Automation::None, "after a move with SHIFT held");
+	});
+
+	it("records an instrument's own expression CC with SHIFT up, and deletes its automation with it held", _ {
+		Takeover takeover{MIDITakeoverMode::JUMP};
+		Rig rig{2}; // the knob hears CC 2: CC 1, the mod wheel, reaches the synth as its Y axis
+		listensOnDin(*rig.f.instrument);
+		RootView root;
+		const Transport transport{RecordingMode::NORMAL};
+		const auto move = [&](bool shift, uint8_t value) {
+			const ShellShift held{shift};
+			actionLogger.deleteAllLogs();
+			sendCc(kChannel, kCc, value);
+			settle(*rig.f.song);
+			return recordedExpression(*rig.f.clip, 1).has_value() ? Automation::Automated : Automation::None;
+		};
+		const Automation recorded = move(false, 100);
+		const Automation deleted = move(true, 20);
+		actionLogger.deleteAllLogs();
+		expect(recorded).to_equal(Automation::Automated, "after a move with SHIFT up");
+		expect(deleted).to_equal(Automation::None, "after a move with SHIFT held");
 	});
 });
 // clang-format on
 
 DELUGE_SPEC(learned_dispatch_characterisation_spec, learned_cc_order, learned_cc_takeover, learned_pitch_bend,
-            learned_writes, learned_shared_number)
+            learned_writes, learned_shared_number, midi_record_shift)

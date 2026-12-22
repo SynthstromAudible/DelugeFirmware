@@ -446,7 +446,7 @@ void attach_audio_sample(spec::AudioSongFixture& f, Sample* sample) {
 	// latch for the same reason, and `audio_clip.txt` needs it because that script starts real
 	// playback and `AudioClipScene::compute_tick_square` then asks the clip where it is.
 	currentlyActioningSwungTickOrResettingPlayPos = true;
-	PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
+	FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
 	PadLEDs::clearTickSquares(/*shouldSend=*/false);
 }
 

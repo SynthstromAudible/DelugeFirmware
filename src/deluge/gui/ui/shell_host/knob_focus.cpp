@@ -1,4 +1,5 @@
 #include "gui/ui/shell_host/knob_focus.h"
+#include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
@@ -16,6 +17,7 @@
 #include "processing/sound/sound_drum.h"
 
 #include "board_controls.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
@@ -31,6 +33,7 @@
 #include "project/note_address.h"
 #include "project/owner_key.h"
 #include "project/setting_group.h"
+#include "storage/load/song_loader.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/shell/profile.h"
@@ -188,8 +191,6 @@ const uint32_t kModButtonUIModes[] = {UI_MODE_AUDITIONING,
                                       UI_MODE_NOTES_PRESSED,
                                       UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
                                       UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES,
-                                      UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED,
-                                      UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED,
                                       0};
 
 /// The song the compressor view was opened in, as an identity only: a new song starts out of it.
@@ -240,7 +241,8 @@ void resend_view_leds() {
 
 void focus_knobs_on(TimelineCounter* counter, bool send_midi_feedback) {
 	// A take the arrangement records is named by its session clip.
-	const ActiveModOwner active = counter != nullptr ? counter->getActiveModOwner() : ActiveModOwner{};
+	const ActiveModOwner active =
+	    counter != nullptr ? counter->getActiveModOwner(deluge::gui::ui::root_is_song_or_arranger()) : ActiveModOwner{};
 	focus_knobs_from(active.timeline, active.owner, send_midi_feedback);
 }
 
@@ -354,7 +356,13 @@ void end_knobs_stutter() {
 }
 
 bool mod_button_ui_mode_in_range() {
-	return isUIModeWithinRange(kModButtonUIModes);
+	// Once the loaded song has swapped in, `main`'s mode was none of the listed ones: the mod buttons wait for the
+	// new song's UI.
+	using deluge::base::notify::ArmState;
+	const deluge::storage::load::SongLoader& loader = deluge::storage::load::songLoader;
+	const bool swapped_in = loader.arm_engaged() && loader.arm_state() == ArmState::NewSongPlaying;
+	// The list names neither a record count-in's mode nor a stem export's.
+	return !swapped_in && isUIModeWithinRange(kModButtonUIModes) && !deluge::gui::ui::engine_mode_active();
 }
 
 const deluge::ui::controls::CompView& knob_comp() {

@@ -20,6 +20,7 @@
 
 #include "ui/scenes/browser/browser_scene.h"
 #include "base/error.h"
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
@@ -477,6 +478,12 @@ bool BrowserScene::on_enter(const SceneId& id) {
 	request_open();
 	last_enter_refused_ = false;
 	return true;
+}
+
+void BrowserScene::on_model_changed(const base::notify::DirtySet& dirty) {
+	if (dirty.has(base::notify::Dirty::FavouritesBank) && favourites_visible()) {
+		favourites_changed();
+	}
 }
 
 void BrowserScene::on_exit() {

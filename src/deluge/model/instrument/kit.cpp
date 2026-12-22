@@ -21,7 +21,6 @@
 #include "base/notify/dirty_set.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
@@ -1588,7 +1587,7 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, deluge:
 		deluge::model::live_note::NoteOn noteOn{.velocity = velocity,
 		                                        .record_mpe = mpeInput,
 		                                        .midi_channel = channel,
-		                                        .in_count_in = currentUIMode == UI_MODE_RECORD_COUNT_IN};
+		                                        .in_count_in = playbackHandler.count_in_active()};
 		thisDrum->getCombinedExpressionInputs(noteOn.mpe.data());
 		(void)deluge::model::live_note::drum_on(*modelStack, *this, *thisDrum, noteOn, shouldRecordNotes);
 
@@ -1663,10 +1662,7 @@ void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, deluge::m
 			if (thisNoteRow) {
 				deluge::edits::toggle_row_mute(*instrumentClip, *thisNoteRow, *modelStack->song);
 
-				UI* currentUI = getCurrentUI();
-				if (currentUI->getUIContextType() == UIType::INSTRUMENT_CLIP) {
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-				}
+				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			}
 		}
 	}

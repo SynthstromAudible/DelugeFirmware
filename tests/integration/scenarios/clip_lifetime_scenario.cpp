@@ -36,6 +36,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "base/notify/outcome.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "memory/heaps.h"
@@ -1168,7 +1169,7 @@ void runTick() {
 		}
 		if (legPlays(g_leg)) {
 			// Playback on the internal clock, with no count-in: every active clip starts from the top.
-			playbackHandler.setupPlaybackUsingInternalClock(0, false);
+			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		}
 		else if (legFollowsExternalClock(g_leg)) {
 			// Following a MIDI clock: playback runs, though no clock message ever arrives to tick it.
@@ -1303,8 +1304,8 @@ void runTick() {
 		// longest clip's loop, and the song loader then destroys the old song (runFinishSegment()).
 		g_step = "await";
 		if (g_leg == Leg::SongSwap && !g_halfReadProbed && preLoadedSong != nullptr
-		    && currentUIMode != UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED
-		    && currentUIMode != UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED) {
+		    && songLoader.arm_state() != deluge::base::notify::ArmState::Armed
+		    && songLoader.arm_state() != deluge::base::notify::ArmState::Unarmed) {
 			// The new song is published but still being read or getting its essential samples, and a clip launch
 			// the user scheduled before the load falls due now: it must launch in the current song, not swap in the
 			// half-loaded one.

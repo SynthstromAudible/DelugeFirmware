@@ -22,6 +22,12 @@ public:
 	///         mutation is done but no inverse could be made for the next revert, Error::NONE with the history marked
 	///         broken (ActionLogger::note_record_failed), so the rest of the step still reverts.
 	Error revert(TimeType time, ModelStack* model_stack) override;
+	/// @brief The held inverse's ReversibleEdit::revert_early.
+	void revert_early(Song& song) const override {
+		if (inverse_) {
+			inverse_->revert_early(song);
+		}
+	}
 
 	/// @return The held inverse's refusal in @p song (ReversibleEdit::refusal); Error::NONE when none is held.
 	[[nodiscard]] Error revert_refusal(Song& song, const deluge::project::Baselines* step_end,

@@ -4,6 +4,7 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/drum_selection.h"
@@ -37,7 +38,7 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 		const Clip* clip = getCurrentClip();
 		if (clip != nullptr && clip->type == ClipType::INSTRUMENT
 		    && (instrumentClipIs(drawing) || automation_is(drawing))) {
-			deluge::model::row_colours_changed();
+			deluge::model::row_colours_changed(deluge::gui::ui::device_colours_follow_clip());
 		}
 	}
 	// The clip view peeks fill notes while fill is held.
@@ -57,9 +58,12 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 			raise(Dirty::Oled);
 		}
 	}
-	// The view LEDs are set again (`ModKnobs` restarts their blink on the shell's side of the fact).
+	// The view LEDs are set again (`ModKnobs` restarts their blink on the shell's side of the fact), and TRIPLETS from
+	// the song's triplets view, which an undo puts back (`TimelineView::setTripletsLEDState`: a timeline root's,
+	// nothing over it).
 	if (d.has(Dirty::ViewLeds)) {
 		deluge::gui::shell_host::resend_view_leds();
+		refreshTripletsLed(*getCurrentUI());
 	}
 }
 
@@ -78,9 +82,9 @@ void drain_notifications() {
 		const LegacyRedraw r = legacy_redraw_for(d);
 		RootUI* root = getRootUI();
 
-		// The held track's row may now play another clip: the knobs follow it. Dirty::OutputChanged carries no
-		// output identity, so the held row's own track is read again.
-		if (d.has(Dirty::OutputChanged) && arrangerIs(root)) {
+		// The held track's row may now play another clip: the knobs follow it. Neither fact carries an output
+		// identity, so the held row's own track is read again.
+		if ((d.has(Dirty::OutputChanged) || d.has(Dirty::ActiveClipChanged)) && arrangerIs(root)) {
 			arrangerRefreshHeldRowModTarget();
 		}
 
@@ -95,19 +99,6 @@ void drain_notifications() {
 		if (d.has(Dirty::PlaybackState) && !playbackHandler.playbackState) {
 			PadLEDs::clearTickSquares();
 		}
-	}
-
-	// A count-in's end clears its mode (the global controls show and cancel its popup). Only the count-in mode is
-	// meaningfully set during a count-in. Must be the masked compare: UI_MODE_RECORD_COUNT_IN is exclusive (45) while
-	// UI_MODE_AUDITIONING is the (1 << 30) flag ORed on top, so during an audition-pad or keyboard take currentUIMode
-	// is 0x4000002D and an exact compare would leave the count-in mode set.
-	static int32_t cleared_count_in = 0;
-	const int32_t count_in = playbackHandler.count_in_visual();
-	if (count_in != cleared_count_in) {
-		if (count_in == 0 && isUIModeActive(UI_MODE_RECORD_COUNT_IN)) {
-			currentUIMode &= UI_MODE_AUDITIONING;
-		}
-		cleared_count_in = count_in;
 	}
 
 	// Voice culling asked for PLAY's alert; the global controls start it on their next tick. exchange(false), not a

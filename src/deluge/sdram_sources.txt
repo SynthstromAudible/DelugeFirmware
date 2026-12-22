@@ -48,3 +48,4 @@ model/instrument/slice_core.cpp
 model/instrument/sound_target.cpp
 model/clip/row_colours.cpp
 model/project_bridge/clean_entries.cpp
+playback/tap_tempo.cpp

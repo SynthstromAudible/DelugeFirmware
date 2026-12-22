@@ -104,8 +104,12 @@ public:
 	/// @brief The song's affect-entire flipped (AFFECT ENTIRE from no mode), the knobs on the song again.
 	virtual void toggle_affect_entire() = 0;
 	/// @brief The song transposed by @p offset (Y_ENC held while the vertical encoder turns): a semitone a detent in
-	///        a chromatic song, a scale degree in a scale (`Song::commandTranspose`).
-	virtual void transpose(int8_t offset) = 0;
+	///        a chromatic song, a scale degree in a scale.
+	/// @param master SHIFT is down: the master transpose interval moves by @p offset instead, and the song is left as
+	/// it
+	///        is.
+	/// @return Whether anything moved: false when the song has no scale-mode clip to transpose.
+	virtual bool transpose(int8_t offset, bool master) = 0;
 	/// @brief @p clip's colour moved @p offset steps.
 	virtual void shift_clip_colour(project::ClipAddress clip, int8_t offset) = 0;
 	/// @brief @p clip moved one place along the session's order (@p direction +1 up, -1 down), as the rows layout's

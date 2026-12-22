@@ -17,11 +17,10 @@
 
 #include "model/clip/clip.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_follow.h"
 #include "memory/heaps.h"
@@ -60,9 +59,11 @@
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
+#include "storage/save/view_record.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 #include "util/render_model_writes.h"
 import std.compat;
 import deluge.base.contract;
@@ -727,7 +728,7 @@ TimelineCounter* Clip::getTimelineCounterToRecordTo() {
 	return getClipToRecordTo();
 }
 
-ActiveModOwner Clip::getActiveModOwner() {
+ActiveModOwner Clip::getActiveModOwner(bool /*song_or_arranger_root*/) {
 	return {.timeline = this, .owner = deluge::model::owner_of(*output)};
 }
 
@@ -769,9 +770,9 @@ void Clip::writeDataToFile(Serializer& writer, Song* song) {
 	// writer.writeTag("activeModFunction", modKnobMode);
 
 	if (getCurrentClip() == this) {
-		// With no UI (a save made off the device, e.g. the upgrader's), the view the song was loaded in
-		RootUI* root = getRootUI();
-		if (root != nullptr ? root->toClipMinder() != nullptr : song->runtimeView.inClipMinderViewOnLoad) {
+		// With no root view (a save made off the device, e.g. the upgrader's), the view the song was loaded in
+		const std::optional<bool> clip_view_root = deluge::storage::save::saved_view().clip_view_root;
+		if (clip_view_root.value_or(song->runtimeView.inClipMinderViewOnLoad)) {
 			writer.writeAttribute("beingEdited", 1);
 		}
 		else {
@@ -1051,9 +1052,13 @@ void Clip::clear(Action* action, ModelStackWithTimelineCounter* modelStack, bool
 
 Error Clip::beginLinearRecording(ModelStackWithTimelineCounter* modelStack, int32_t buttonPressLatency) {
 
-	// if we're not in a clip level view, set to the clip that's starting linear recording
+	// Outside a clip view the UI makes the clip that's starting linear recording the current one.
 	// todo: this should probably only happen if a single clip is recording linearly, but that's not tracked
-	if (!getRootUI() || !getRootUI()->toClipMinder()) {
+	// With no host (a render or export with no UI) nothing is a clip view: the clip becomes current at once.
+	if (deluge::base::notify::outcome_host_installed()) {
+		deluge::outcome::raise(deluge::base::notify::OutcomeKind::TakeBegan, deluge::base::notify::ClipOutcome{id()});
+	}
+	else {
 		modelStack->song->setCurrentClip(this);
 	}
 	return Error::NONE;

@@ -3,6 +3,7 @@
 #include "base/error.h"
 #include "model/edits/edit.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 
 import std.compat;
 
@@ -30,10 +31,12 @@ public:
 	/// @param cable    The cable's depth address on a synth or a sound drum (with its clip).
 	/// @param value    The new strength, as the engine stores it.
 	/// @param polarity The polarity a new cable takes.
+	/// @param whileRecording What a USER write does while the cable's lane records (SetParamValue's); a SETUP write
+	///                       never records.
 	/// @param write    How the strength is written.
 	SetPatchCable(project::ParamAddress cable, int32_t value, instruments::classic::Polarity polarity,
-	              Write write = Write::USER)
-	    : cable_(cable), value_(value), polarity_(polarity), write_(write) {}
+	              project::WhileRecording whileRecording, Write write = Write::USER)
+	    : cable_(cable), value_(value), polarity_(polarity), write_(write), whileRecording_(whileRecording) {}
 
 	/// @copydoc Edit::apply
 	/// @return Error::UNSPECIFIED where the sound does not resolve or its cable set is full.
@@ -44,6 +47,7 @@ private:
 	int32_t value_;
 	instruments::classic::Polarity polarity_;
 	Write write_;
+	project::WhileRecording whileRecording_;
 };
 
 } // namespace deluge::edits

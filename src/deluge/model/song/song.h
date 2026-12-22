@@ -16,7 +16,6 @@
  */
 
 #pragma once
-#include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
@@ -517,7 +516,7 @@ public:
 	bool arrangementHasAnyClipInstances();
 	void resumeClipsClonedForArrangementRecording();
 	void setParamsInAutomationMode(bool newState);
-	bool shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequirement = nullptr);
+	bool shouldOldOutputBeReplaced(Clip* clip, bool from_song_view, Availability* availabilityRequirement = nullptr);
 	/// @brief Navigate a MIDI or CV output through its channels. A Synth or Kit is acquired by InstrumentLoad and
 	///        applied by applyNavigateThroughPresets(); this returns @p output unchanged for one.
 	Output* navigateThroughPresetsForInstrument(Output* output, int32_t offset,
@@ -609,7 +608,7 @@ public:
 	[[nodiscard]] bool isPlayingAutomationNow() const override;
 	[[nodiscard]] bool backtrackingCouldLoopBackToEnd() const override;
 	[[nodiscard]] int32_t getPosAtWhichPlaybackWillCut(ModelStackWithTimelineCounter const* modelStack) const override;
-	[[nodiscard]] ActiveModOwner getActiveModOwner() override;
+	[[nodiscard]] ActiveModOwner getActiveModOwner(bool song_or_arranger_root) override;
 	void expectEvent() override;
 	TimelineCounter* getTimelineCounterToRecordTo() override;
 
@@ -622,9 +621,10 @@ public:
 	// END ~ new Automation Arranger View Variables
 
 	// Song level transpose control (encoder actions)
-	void commandTranspose(int32_t interval);
 	int32_t masterTransposeInterval = 0;
-	void transpose(int32_t interval);
+	/// @brief Transpose every scale-mode clip by @p interval (times the master interval, when it is set).
+	/// @return Whether any clip is in scale mode: false changes nothing.
+	[[nodiscard]] bool transpose(int32_t interval);
 	void adjustMasterTransposeInterval(int32_t interval);
 	void displayMasterTransposeInterval();
 
@@ -664,17 +664,10 @@ public:
 	int8_t defaultAudioClipOverdubOutputCloning = -1; // -1 means no default set
 
 	// Threshold
-	void changeThresholdRecordingMode(int8_t offset);
-	void displayThresholdRecordingMode();
-	/// @brief Whether the threshold readout `displayThresholdRecordingMode` raised is still up: a turn while it is
-	///        edits the mode, and the record button's release takes it down.
-	[[nodiscard]] bool thresholdRecordingModePopupUp() const;
 	ThresholdRecordingMode thresholdRecordingMode;
 
 private:
 	uint32_t colourSeed_{};
-	/// The threshold readout's token; see `thresholdRecordingModePopupUp`.
-	deluge::base::notify::PopupToken threshold_popup_ = 0;
 	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
 	                    InstrumentClip* clipEnteringScaleMode);
 	void inputTickScalePotentiallyJustChanged(uint32_t oldScale);

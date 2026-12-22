@@ -190,6 +190,7 @@
 ///          (`ui/shell/input_lowering.h`).
 
 #include "base/notify/dirty_set.h"
+#include "project/device_settings.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -229,12 +230,14 @@ public:
 	enum class UiMode : uint8_t {
 		None,          ///< `UI_MODE_NONE` (`gui/ui/ui.h`, which is 0).
 		MidiLearn,     ///< `UI_MODE_MIDI_LEARN`. Never set through `ViewState`; see `LearnMode`.
-		RecordCountIn, ///< `UI_MODE_RECORD_COUNT_IN` -- read by the `TAP_TEMPO` arm (`View::buttonAction`).
 		Auditioning,   ///< `UI_MODE_AUDITIONING` -- read by the `LOAD` release arm of `View::buttonAction`.
 		HoldingSave,   ///< `UI_MODE_HOLDING_SAVE_BUTTON` (`View::buttonAction` in
 		               ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
 		HoldingLoad,   ///< `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in
 		               ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
+		RecordCountIn, ///< `UI_MODE_RECORD_COUNT_IN`: playback counts in a recording (`Transport::count_in_active`).
+		               ///< The TAP_TEMPO arm's SHIFT toggles the metronome in it; every other arm refuses.
+		StemExport,    ///< `UI_MODE_STEM_EXPORT`: a stem export runs (`AudioFacts::stem_export`, not cancelled).
 		Other,         ///< Any other mode: active, and none of the above.
 	};
 
@@ -264,6 +267,12 @@ public:
 		/// Legacy's comment there: only show the tempo pop-up if we are not in Song / Arranger
 		/// view.
 		bool current_ui_is_song_or_arranger = false;
+		/// The tempo encoder's turn edits the tempo at once, with no popup up first: the current UI is the session
+		/// view, or the arranger showing its song screen (not holding an instance alone), as `arrangerShowsSongScreen`
+		/// (`origin/main:src/deluge/playback/playback_handler.cpp`, `tempoEncoderAction`'s `isOLEDSessionView`). It
+		/// differs from @ref current_ui_is_song_or_arranger by the held arranger row. The host sets it as the turn
+		/// arrives, since a held row changes it between ticks.
+		bool shows_song_screen = false;
 		/// The root view's greyout arm (`MenuContext::RootGreyout`), which the settings menu this service opens
 		/// greys by.
 		menu::MenuContext::RootGreyout root_greyout = menu::MenuContext::RootGreyout::Menu;
@@ -320,8 +329,8 @@ public:
 	/// @brief The single `currentUIMode` value, assembled from its three owners.
 	///
 	/// `MidiLearn` outranks everything (it is the mode legacy's own arms test first, in
-	/// `View::buttonAction`), then this service's own two holding modes, then whatever the root scene
-	/// said.
+	/// `View::buttonAction`), then this service's own two holding modes, then a record count-in or a running stem
+	/// export (each an exclusive mode in `main`, which starts only from none), then whatever the root scene said.
 	/// @return The mode as legacy's `currentUIMode` would read.
 	UiMode effective_ui_mode() const;
 	/// @return Whether the session says a clip is armed to launch or stop; false with no session facts.
@@ -361,6 +370,9 @@ public:
 		holding_save_ = false;
 		holding_load_ = false;
 	}
+	/// @brief End a SAVE hold without acting on it, so the button's release does nothing: a stem export started
+	///        from the hold ends it, as `origin/main:src/deluge/processing/stem_export/stem_export.cpp` ends the mode.
+	void end_save_hold() { holding_save_ = false; }
 	/// @brief Stop the flash with its phase off.
 	void flash_play_disable();
 	/// @return The phase armed clips blink at: on, they show dark.
@@ -396,6 +408,16 @@ public:
 	/// recomputed from the model every tick, which is what an `LedFrame` is.
 	/// @param frame The tick's declarations.
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
+
+	/// @brief A global command pressed or let go by received MIDI, as the panel's button meets the same gates: RECORD
+	///        asks `Transport::record_allowed`, UNDO and REDO `undo_allowed`, LOOP and LAYER `loop_allowed`, TAP
+	///        `midi_tap_allowed`; PLAY, PLAYBACK_RESTART, FILL, TRANSPOSE and NEXT_SONG ask the screen nothing. SHIFT
+	///        is the shell's own SHIFT. Nothing without ports.
+	/// @param command The command.
+	/// @param on Pressed rather than let go; only TRANSPOSE, FILL and SHIFT act on a release.
+	/// @param note The note or CC that pressed it (TRANSPOSE reads it).
+	/// @param now_ms The clock now.
+	void midi_command(project::GlobalCommand command, bool on, int32_t note, uint32_t now_ms);
 
 	/// @brief Latch `Dirty::ClipArming` for the next `tick()`.
 	/// @param dirty The tick's facts.
@@ -497,6 +519,16 @@ private:
 	/// @return Which of the three shapes above the arm was.
 	ViewArm view_button_action(deluge::ui::shell::ButtonId button, bool on, const deluge::ui::shell::UiContext& ctx,
 	                           deluge::ui::shell::Result& r);
+	/// @brief A tempo encoder turn, which `PlaybackHandler::tempoEncoderAction`
+	///        (`origin/main:src/deluge/playback/playback_handler.cpp`) decided by the buttons held. The first of these
+	///        wins: TAP TEMPO (the swing interval, the turn unclamped), X_ENC (nudge), SHIFT (swing amount), LEARN
+	///        (clock-out scale), else the tempo, coarse or fine by the Fine Tempo Knob feature against the encoder's
+	///        own push.
+	/// @param event The turn; `delta` is the detents.
+	/// @param ctx The held buttons and shift.
+	/// @return The turn, handled.
+	deluge::ui::shell::Result tempo_turn(const deluge::ui::shell::UiEvent& event,
+	                                     const deluge::ui::shell::UiContext& ctx);
 	/// @brief `Buttons::buttonAction`'s tail (`hid/buttons.cpp`).
 	/// @param button The button.
 	/// @param on     Press or release.
@@ -541,6 +573,10 @@ private:
 	/// @return True when the LED is declared `Blink` rather than solid.
 	bool blinking_sync_scaling() const;
 
+	/// @brief Whether the SYNC_SCALING button's action is fill and fill is held: the LED shows it lit, whatever the
+	///        view would show.
+	[[nodiscard]] bool fill_held_on_button() const;
+
 	/// @name Reads and actions through the installed ports, each answering an idle device with none
 	/// @{
 	[[nodiscard]] bool playing() const;                                           ///< the transport's, false with none
@@ -564,6 +600,13 @@ private:
 	/// `origin/main:src/deluge/gui/views/view.cpp`).
 	bool holding_save_ = false;
 	bool holding_load_ = false;
+	/// @brief The run's taps the last frame saw: a change is a tap since, and TAP_TEMPO's blink starts again from lit,
+	/// as
+	///        each `blinkLed` does.
+	uint16_t last_tap_presses_ = 0;
+	/// @brief Whether the last frame saw the device's own output being recorded: RECORD's blink starts again from lit
+	///        when it begins.
+	bool last_recording_output_ = false;
 	/// `View::timeSaveButtonPressed` -- **one** member, shared by both arms exactly as legacy shares
 	/// it: `View::buttonAction`'s LOAD arm writes the same variable on a press that its SAVE arm
 	/// does. They can never both be held, because each arm's press branch requires `UI_MODE_NONE`.

@@ -44,6 +44,7 @@
 #include "project/param_address.h"
 
 #include "project/param_automation.h"
+#include "project/while_recording.h"
 #include "support/lane_stacks.h"
 #include "support/song_fixture.h"
 
@@ -90,7 +91,7 @@ bool round_trips(Song& song, const ParamAddress& address) {
 
 Error set(Song& song, const ParamAddress& address, int32_t value, int32_t pos = 0, int32_t length = 0) {
 	deluge::edits::Context ctx{song, song.project};
-	deluge::edits::SetParamValue edit{address, value, pos, length};
+	deluge::edits::SetParamValue edit{address, value, deluge::project::WhileRecording::Record, pos, length};
 	return deluge::edits::apply(ctx, edit);
 }
 

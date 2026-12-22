@@ -223,12 +223,23 @@ public:
 	void clear_tempo_automation() override {}
 	void show_swing_interval() override {}
 	void show_tempo() override {}
+	void nudge_clock(int8_t) override {}
+	void turn_swing_interval(int8_t) override {}
+	void turn_swing_amount(int8_t) override {}
+	void edit_clock_out_scale(int8_t) override {}
+	void turn_tempo(int8_t, TempoStep, bool) override {}
 	void undo(bool) override {}
 	void begin_output_recording() override {}
 	void end_recording_soon() override {}
 	void stop_output_recording_at_loop_end() override {}
 	void select_turn_while_playing(int8_t) override {}
 	void fill(bool) override {}
+	void play_by_midi() override {}
+	void restart_playback() override {}
+	void request_reversion(bool) override {}
+	void loop(bool) override {}
+	void transpose(bool, int32_t) override {}
+	void next_song() override {}
 	void grab_tempo(deluge::project::ClipAddress) override { transport_.is_playing = true; }
 
 private:
@@ -246,12 +257,23 @@ public:
 	void clear_tempo_automation() override {}
 	void show_swing_interval() override {}
 	void show_tempo() override {}
+	void nudge_clock(int8_t) override {}
+	void turn_swing_interval(int8_t) override {}
+	void turn_swing_amount(int8_t) override {}
+	void edit_clock_out_scale(int8_t) override {}
+	void turn_tempo(int8_t, TempoStep, bool) override {}
 	void undo(bool) override {}
 	void begin_output_recording() override {}
 	void end_recording_soon() override {}
 	void stop_output_recording_at_loop_end() override {}
 	void select_turn_while_playing(int8_t) override {}
 	void fill(bool) override {}
+	void play_by_midi() override {}
+	void restart_playback() override {}
+	void request_reversion(bool) override {}
+	void loop(bool) override {}
+	void transpose(bool, int32_t) override {}
+	void next_song() override {}
 	void grab_tempo(deluge::project::ClipAddress) override { record_.samples_per_timer_tick_big += uint64_t{1} << 32; }
 
 private:

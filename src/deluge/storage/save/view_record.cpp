@@ -1,5 +1,5 @@
 /*
- * Copyright © 2014-2026 Synthstrom Audible Limited
+ * Copyright © 2026 Synthstrom Audible Limited
  *
  * This file is part of The Synthstrom Audible Deluge Firmware.
  *
@@ -15,14 +15,20 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+#include "storage/save/view_record.h"
 
-#include "gui/l10n/strings.h"               // deluge::l10n::String
-#include "util/lookuptables/lookuptables.h" // MAX_CHORD_TYPES
-import std;
+namespace deluge::storage::save {
 
-// The preset name tables, split out of lookuptables.h. They need an app-layer type (l10n::String), and so would
-// otherwise drag gui/l10n -- and, via l10n/strings.h -> midi_device.h, model/model_stack.h -- into every lookuptables.h
-// consumer, including the synth DSP core (which needs only the numeric tables). Consumers of these tables include this
-// header instead. The iterance presets are the project's (project/iterance.h).
-extern const std::array<deluge::l10n::String, MAX_CHORD_TYPES> chordNames;
+namespace {
+SavedView (*g_source)() = nullptr;
+} // namespace
+
+void set_saved_view_source(SavedView (*source)()) {
+	g_source = source;
+}
+
+SavedView saved_view() {
+	return g_source != nullptr ? g_source() : SavedView{};
+}
+
+} // namespace deluge::storage::save

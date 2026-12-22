@@ -1,4 +1,5 @@
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
+#include "base/notify/dirty_set.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 
 #include "base/notify/notice_queue.h"
@@ -135,6 +136,12 @@ bool PatternLoadScene::on_enter(const SceneId& /*id*/) {
 	opening_listing_ = true;
 	browse_.open(std::string{d().default_dir}, std::string{}, std::string{d().default_dir});
 	return true;
+}
+
+void PatternLoadScene::on_model_changed(const base::notify::DirtySet& dirty) {
+	if (dirty.has(base::notify::Dirty::FavouritesBank)) {
+		favourites_.changed();
+	}
 }
 
 void PatternLoadScene::on_exit() {

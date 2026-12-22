@@ -18,6 +18,7 @@
 #include "model/edits/scale_change_request.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
 #include "serialization/value.h"
@@ -271,6 +272,24 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 			                std::format("the view is still the root after button {}", static_cast<int>(b)));
 		}
 		run.feed(Steps{}.release(ButtonId::Scale));
+	});
+
+	// A record count-in was a mode of its own (`UI_MODE_RECORD_COUNT_IN`), which `main`'s CLIP, SESSION and KEYBOARD
+	// arms and its edit and mute pads (`editPadActionUIModes`, `mutePadActionUIModes`) did not take.
+	it("refuses CLIP, SESSION, KEYBOARD and a mute pad during a record count-in, as main does", _ {
+		RootRun run{K::SYNTH};
+		const int32_t saved = playbackHandler.ticksLeftInCountIn;
+		playbackHandler.ticksLeftInCountIn = 96;
+		for (const ButtonId b : {ButtonId::Clip, ButtonId::Session, ButtonId::Keyboard}) {
+			run.feed(Steps{}.tap(b));
+			expect(run.last.model)
+			    .to_contain(std::string{" root=t "},
+			                std::format("the view is still the root after button {}", static_cast<int>(b)));
+		}
+		const uint8_t y = note_row(K::SYNTH, 0);
+		run.feed(Steps{}.pad(kMute, y));
+		expect(sidebar().rows[y].muted).to_equal(false, "the mute pad refused");
+		playbackHandler.ticksLeftInCountIn = saved;
 	});
 
 	// A SCALE press the view was left under has no release in the next visit: it must not keep that visit's sidebar
