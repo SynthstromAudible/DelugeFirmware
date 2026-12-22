@@ -13,11 +13,11 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/take_facts.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
@@ -235,7 +235,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		    .to_equal(std::to_underlying(deluge::playback::current_pass()));
 		const Action* older = newest != nullptr ? newest->nextAction : nullptr;
 		expect(older).not_().to_be_null();
-		expect(older != nullptr ? older->firstConsequence->type : 0).to_equal(Consequence::CLIP_BEGIN_LINEAR_RECORD);
+		expect(older != nullptr ? older->sole_take_began() : std::nullopt).to_equal(std::optional{id_of(*f.clip)});
 		fresh(*f.song);
 	});
 
@@ -322,7 +322,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);
 		Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
-		step->add_consequence(make_consequence<ConsequenceClipBeginLinearRecord>(id_of(*f.clip)));
+		expect(step->add_fact(deluge::edits::TakeBegan{id_of(*f.clip)})).to_be_true();
 		deluge::channel::note_recording_change({.kind = Kind::TAKE_ABORTED, .clip = id_of(*f.clip)});
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();

@@ -36,6 +36,7 @@
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "util/container/enum_to_string_map.hpp"
 #include "util/exceptions.h"
 
@@ -144,6 +145,14 @@ bool Action::add_fact_oldest(deluge::edits::TakeFact fact) noexcept {
 		return false;
 	}
 	return true;
+}
+
+std::optional<deluge::project::ClipId> Action::sole_take_began() const noexcept {
+	if (firstConsequence != nullptr || facts_.size() != 1) {
+		return std::nullopt;
+	}
+	const auto* take = std::get_if<deluge::edits::TakeBegan>(&facts_.front());
+	return take != nullptr ? std::optional{take->clip} : std::nullopt;
 }
 
 void Action::take_facts_of(Action& newer) {

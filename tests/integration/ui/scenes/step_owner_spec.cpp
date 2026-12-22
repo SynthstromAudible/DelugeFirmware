@@ -11,7 +11,7 @@
 #include "model/channel/recording_changes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_clip_begin_linear_record.h"
+#include "model/edits/take_facts.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
@@ -47,10 +47,10 @@ std::size_t undo_steps() {
 	return steps;
 }
 
-/// Gives @p step a record, so no rule takes it for an empty step.
+/// Gives @p step a take's start, so no rule takes it for an empty step.
 void fill(Action* step, const Clip& clip) {
 	if (step != nullptr) {
-		step->add_consequence(make_consequence<ConsequenceClipBeginLinearRecord>(deluge::project::ClipId{clip.id()}));
+		(void)step->add_fact(deluge::edits::TakeBegan{deluge::project::ClipId{clip.id()}});
 	}
 }
 
@@ -219,7 +219,7 @@ describe step_owner("an undo step found by its owner", ${
 		fill(aborted, *f.clip);
 		deluge::playback::begin_pass();
 		Action* const later = step_of(deluge::playback::current_pass());
-		later->add_consequence(make_consequence<ConsequenceClipBeginLinearRecord>(deluge::project::ClipId{f.clip->id() + 1}));
+		expect(later->add_fact(deluge::edits::TakeBegan{deluge::project::ClipId{f.clip->id() + 1}})).to_be_true();
 		actionLogger.drop_step_of_start_only(deluge::project::ClipId{f.clip->id()});
 		expect(undo_steps()).to_equal(std::size_t{1});
 		expect(actionLogger.firstAction[BEFORE]).to_equal(later);

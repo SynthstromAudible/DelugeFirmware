@@ -29,7 +29,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
@@ -778,10 +777,7 @@ void ActionLogger::drop_step_of_start_only(deluge::project::ClipId clip) {
 	for (Action** link = &firstAction[BEFORE]; *link != nullptr; link = &(*link)->nextAction) {
 		Action* const step = *link;
 		if (step->type == ActionType::RECORD) {
-			const Consequence* const first = step->firstConsequence;
-			// A RECORD Action can have no Consequences (e.g. one just made for an unfinished auto-overdub)
-			if (first != nullptr && first->next == nullptr && first->type == Consequence::CLIP_BEGIN_LINEAR_RECORD
-			    && static_cast<const ConsequenceClipBeginLinearRecord*>(first)->clip() == clip) {
+			if (step->sole_take_began() == clip) {
 				delete_step(link);
 				return;
 			}

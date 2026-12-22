@@ -96,16 +96,12 @@ src/deluge/model/consequence/consequence_audio_clip_set_sample.cpp	notices-outsi
 src/deluge/model/consequence/consequence_audio_clip_set_sample.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_cc_delta.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_cc_delta.h	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_clip_begin_linear_record.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_edit.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_edit.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_instrument_delta.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_instrument_delta.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_output_existence.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_output_existence.h	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_overdub_begun.cpp	interaction-model-stacks	3
-src/deluge/model/consequence/consequence_overdub_begun.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_param_change.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_param_change.h	interaction-model-stacks	2
 src/deluge/model/consequence/consequence_tempo_change.cpp	interaction-model-stacks	1

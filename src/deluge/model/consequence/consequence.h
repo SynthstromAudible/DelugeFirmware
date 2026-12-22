@@ -36,10 +36,8 @@ class RecordStates;
 class Consequence {
 public:
 	enum {
-		CLIP_BEGIN_LINEAR_RECORD = 2,
 		PARAM_CHANGE = 3,
 		CONSEQUENCE_EDIT = 5, ///< A ConsequenceEdit: a ReversibleEdit's inverse
-		OVERDUB_BEGUN = 7,    ///< A ConsequenceOverdubBegun: a pending overdub's recording start, by id
 	};
 
 	Consequence();

@@ -52,7 +52,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
-#include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/drum/drum.h"
 #include "model/edits/add_note.h"
@@ -91,6 +90,7 @@
 #include "model/edits/shift_clip.h"
 #include "model/edits/shift_note_row.h"
 #include "model/edits/square.h"
+#include "model/edits/take_facts.h"
 #include "model/edits/track_edits.h"
 #include "model/fx/chain_params.h"
 #include "model/fx/effects_owner.h"
@@ -3934,8 +3934,7 @@ void passAbortTarget(Song* song) {
 		deluge::playback::begin_pass(); // each start its own pass
 		Action* step = actionLogger.step_for(ActionType::RECORD, StepOwner{deluge::playback::current_pass()});
 		if (step != nullptr) {
-			step->add_consequence(
-			    make_consequence<ConsequenceClipBeginLinearRecord>(deluge::project::ClipId{clip.id()}));
+			(void)step->add_fact(deluge::edits::TakeBegan{deluge::project::ClipId{clip.id()}});
 		}
 		return step;
 	};
@@ -6480,6 +6479,27 @@ void recordingStartTarget(Song* song) {
 		}
 		return found;
 	};
+	// Whether the newest step holds @p fact's kind for its clip
+	const auto began = [](const deluge::edits::TakeFact& fact) {
+		const Action* step = actionLogger.firstAction[BEFORE];
+		if (step == nullptr) {
+			return false;
+		}
+		return std::ranges::any_of(step->facts(), [&](const deluge::edits::TakeFact& held) {
+			if (held.index() != fact.index()) {
+				return false;
+			}
+			const auto clip_of = [](const auto& f) -> std::optional<deluge::project::ClipId> {
+				if constexpr (requires { f.clip; }) {
+					return f.clip;
+				}
+				else {
+					return std::nullopt;
+				}
+			};
+			return std::visit(clip_of, held) == std::visit(clip_of, fact);
+		});
+	};
 	const auto stop = [] {
 		if (playbackHandler.playbackState) {
 			playbackHandler.endPlayback();
@@ -6510,14 +6530,11 @@ void recordingStartTarget(Song* song) {
 			return;
 		}
 		const std::vector<int> found = kinds();
-		// Other clips that began recording at the same start share the step: the overdub's pair, play state then
-		// existence (older), is in it
-		bool overdubStep = false;
-		for (size_t k = 0; k + 1 < found.size(); k++) {
-			overdubStep = overdubStep
-			              || (found[k] == Consequence::OVERDUB_BEGUN && found[k + 1] == Consequence::CONSEQUENCE_EDIT);
-		}
-		check(overdubStep, "recording-start: the overdub's step holds its play state and its existence, by id");
+		// Other clips that began recording at the same start share the step: the overdub's start is a fact on it,
+		// and its existence the oldest record
+		const bool overdubStep = std::ranges::contains(found, static_cast<int>(Consequence::CONSEQUENCE_EDIT))
+		                         && began(deluge::edits::OverdubBegan{deluge::project::ClipId{id}});
+		check(overdubStep, "recording-start: the overdub's step holds its start and its existence, by id");
 		if (!overdubStep) {
 			std::fprintf(io.err, "recording-start: the overdub's step:");
 			for (const int kind : found) {
@@ -6555,7 +6572,7 @@ void recordingStartTarget(Song* song) {
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		if (empty->getCurrentlyRecordingLinearly()) {
 			const std::vector<int> found = kinds();
-			const bool clipStep = !found.empty() && found.back() == Consequence::CLIP_BEGIN_LINEAR_RECORD;
+			const bool clipStep = began(deluge::edits::TakeBegan{deluge::project::ClipId{empty->id()}});
 			check(clipStep, "recording-start: the clip's step holds its begin, by id");
 			if (!clipStep) {
 				std::fprintf(io.err, "recording-start: the clip's step:");
