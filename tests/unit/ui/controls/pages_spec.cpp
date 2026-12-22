@@ -36,9 +36,11 @@
 #include <new>
 #include <string>
 #include <variant>
-#include "mock_panic.h"
+#include "support/matchers/contract_matchers.h"
 
 #include <cppspec.hpp>
+
+using deluge::test::matchers::calling;
 
 using namespace deluge;
 namespace ip = deluge::instruments::classic::param;
@@ -195,13 +197,11 @@ describe pages("the pages a press moves between, from the published records and 
 		expect(g_seen.song).to_be_true();
 		expect(int(g_seen.section)).to_equal(1);
 	});
-	it("freezes on a chain with no view reading", _{
+	it("violates on a chain with no view reading", _{
 		ui::controls::PageSources bare = kSources;
 		bare.chain_view = nullptr;
-		test::clear_freeze();
-		(void)ui::controls::current_page(song_in_mode(1), kSong, bare);
-		expect(test::last_freeze()).to_equal(std::string{"E-chainview"});
-		test::clear_freeze();
+		to_violate_contract(expect(calling([&] { (void)ui::controls::current_page(song_in_mode(1), kSong, bare); })),
+		                    "E-chainview");
 	});
 	it("asks the pressed section's published pages whether it keeps a stutter", _{
 		project::Song song = filter_on_lower_knob(0);

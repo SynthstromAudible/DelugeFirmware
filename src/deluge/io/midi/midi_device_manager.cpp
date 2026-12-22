@@ -29,7 +29,6 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"      // deluge_midi_init/_usb_port, deluge_midi_poll_usb_host_event
 #include "libdeluge/timed_output.h" // deluge_midi_write_room
-#include "mem_functions.h"
 #include "memory/heaps.h"
 #include "project/midi_device_ref.h"
 #include "storage/storage_manager.h"

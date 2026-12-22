@@ -70,8 +70,12 @@ CRATE_SEGMENTS = frozenset({"include", "target", "build"})
 # The platform directory holds the device crate and the host BSP's shims of system headers, not a C++ library.
 SKIPPED_DIRECTORIES = frozenset({"platform"})
 # Desktop-only sources: the device database's flags (no threads, no filesystem) cannot compile them, and the device
-# build leaves the log library's host sink out.
-HOST_ONLY = ("src/plugin/resources/host_seams.", "src/base/log/host_sink.")
+# build leaves the log library's host sink and the contract's host violation path out.
+HOST_ONLY = (
+    "src/plugin/resources/host_seams.",
+    "src/base/log/host_sink.",
+    "src/base/contract/violation_host.",
+)
 
 # Flags the device database carries that clang's front end does not accept.
 DROPPED_FLAGS = frozenset(
@@ -262,10 +266,11 @@ def cmake_of(directory: str) -> str:
 
 def build_modules(entries: list[dict], run=subprocess.run) -> str | None:
     """Build what @p entries' C++ compiles import, so a checked file's imports load: in each build tree and
-    configuration, their module maps (the build's scan writes them), then every module the maps name. std and std.compat
-    (one pair for each set of language options CMake built them for) belong to no target, and ninja names them: they
-    are built by path. A library's modules are outputs ninja learns only from its scan, so they are built by the target
-    whose objects make them. None, or why the build failed. Nothing built in this process is built again."""
+    configuration, their module maps (the build's scan writes them), then every module interface the configuration
+    builds (_build_interfaces(): a borrowing file may import any of them), then every module the maps name. std and
+    std.compat (one pair for each set of language options CMake built them for) belong to no target, and ninja names
+    them: they are built by path. A library's modules are outputs ninja learns only from its scan, so they are built by
+    the target whose objects make them. None, or why the build failed. Nothing built in this process is built again."""
     maps: dict[tuple[str, str], set[str]] = {}
     for e in entries:
         if e["file"].endswith(".c"):
@@ -293,8 +298,17 @@ def build_modules(entries: list[dict], run=subprocess.run) -> str | None:
                                 arg.removeprefix("-fmodule-file=").split("=", 1)[1]
                             )
             modules = {m for m in modules if (directory, m) not in _BUILT}
+            interfaces = (directory, f"interfaces:{configuration}") not in _BUILT
+            known = (
+                _outputs(directory, configuration, run)
+                if modules or interfaces
+                else set()
+            )
+            if interfaces:
+                problem = _build_interfaces(directory, configuration, known, run)
+                if problem:
+                    return problem
             if modules:
-                known = _outputs(directory, configuration, run)
                 paths = sorted(m for m in modules if m in known)
                 targets = sorted(
                     {
@@ -314,6 +328,35 @@ def build_modules(entries: list[dict], run=subprocess.run) -> str | None:
             _BUILT.update((directory, m) for m in (*todo, *modules))
             built_modules.cache_clear()
     return None
+
+
+def _build_interfaces(
+    directory: str, configuration: str, known: set[str], run
+) -> str | None:
+    """Compile every module interface's object ninja lists for @p configuration in the tree at @p directory, once a
+    process: each compile writes its module (BMI), and ninja orders their imports. A file that borrows an entry may
+    import any module its configuration builds (built_modules()), not only those its entry's map names, so on a fresh
+    tree they must all exist before the first borrowed check. Every interface is compiled, including those no checked
+    file imports: one that does not compile in this tree fails the gate. None, or why the build failed."""
+    key = (directory, f"interfaces:{configuration}")
+    if key in _BUILT:
+        return None
+    interfaces = sorted(
+        o
+        for o in known
+        if INTERFACE_OBJECT.search(o)
+        and (not configuration or configuration in Path(o).parts)
+    )
+    if interfaces:
+        problem = _build(directory, configuration, ["--", *interfaces], run)
+        if problem:
+            return problem
+    _BUILT.add(key)
+    return None
+
+
+# The object a module interface's compile writes beside its BMI.
+INTERFACE_OBJECT = re.compile(r"\.cppm\.(o|obj)$")
 
 
 def _outputs(directory: str, configuration: str, run) -> set[str]:
@@ -444,11 +487,13 @@ def built_modules(
     instructions: str | None = None,
 ) -> list[str]:
     """Every module built under @p directory for @p configuration, one of each name, as the `-fmodule-file=NAME=PATH`
-    arguments of the module maps there: a file that borrows an entry may import any of them. The maps under @p first
-    (the entry's target's) name theirs first; then, where @p instructions names the entry's instruction set, the maps
-    its database compiles in that set, those it names no set for (a synthesized BMI's own), and last those in the other
-    set (a target built in ARM mode on the Thumb device gets its own synthesized BMI of each module it imports, which a
-    Thumb compile refuses to load); each in path order. A build tree nested in @p directory (a directory holding its
+    arguments of the module maps there whose PATH the build has made: a file that borrows an entry may import any of
+    them. A map exists before its module does (a synthesized target's own map names its BMI before anything builds it),
+    so a module not yet made gives way to the next map's copy. The maps under @p first (the entry's target's) name
+    theirs first; then, where @p instructions names the entry's instruction set, the maps its database compiles in that
+    set, those it names no set for (a synthesized BMI's own), and last those in the other set (a target built in ARM
+    mode on the Thumb device gets its own synthesized BMI of each module it imports, which a Thumb compile refuses to
+    load); each in path order. A build tree nested in @p directory (a directory holding its
     own CMakeCache.txt) lends none: its maps name paths from its own top."""
     found: dict[str, str] = {}
     top = Path(directory)
@@ -472,7 +517,10 @@ def built_modules(
             continue
         for line in modmap.read_text().splitlines():
             for arg in shlex.split(line):
-                if arg.startswith("-fmodule-file="):
+                if (
+                    arg.startswith("-fmodule-file=")
+                    and (top / arg.split("=", 2)[2]).exists()
+                ):
                     found.setdefault(module_name(arg), arg)
     return list(found.values())
 

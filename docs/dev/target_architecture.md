@@ -218,7 +218,7 @@ app wires them.
 ### 3.2 Core-side library notes
 
 **deluge-base** — purified `util/` plus `base/`: fixed-point
-(`deluge.base.fixed_point`), lookup tables, containers, `d_string`, error enum, `Finally`,
+(`deluge.base.numeric.fixed_point`), lookup tables, containers, `d_string`, error enum, `Finally`,
 semver — plus the new cross-cutting services: the diagnostics sink (replacing
 deep `display->` calls), **typed time units** (§5.3), the **execution-context
 tracker** (§4.1), the **seeded PRNG service** (§4.5), and the **feature-flag
@@ -363,7 +363,10 @@ Exactly three sanctioned mechanisms, in order of preference:
    the audio path reads a consistent version for the whole render block.
    (Spark's `ArcSwap` routing table is the reference shape; ours is an
    app-owned retire list — freed only after the audio path has moved on —
-   since there's no GC.)
+   since there's no GC. The primitive is `Publication<T, Retire>`
+   (`src/base/concurrency/publication.cppm`): the current value, a successor
+   the render takes at its moment, and the displaced value it parks for the
+   interaction tier to retire, through the engine's retire list.)
 2. **Fixed-size lock-free SPSC queues** for flows: input events upward,
    transport requests / parameter writes downward to the engine, notification
    raises (§4.3). Sized at init, allocation-free at runtime.
@@ -429,7 +432,7 @@ in, clock, block device); the disciplines that keep the invariant true:
 
 On top of the invariant, the **flight recorder**: a small ring buffer in
 deluge-app logging recent input events + clock deltas + seed, dumped on
-`freezeWithError` (and on demand via the companion protocol). A community bug
+a contract violation's halt (and on demand via the companion protocol). A community bug
 report becomes a replayable sim session. This is the highest-leverage
 debugging feature the architecture buys, and it costs only the discipline
 above plus a few KB of RAM.
@@ -458,7 +461,7 @@ Stated once, applying to all seventeen libraries.
 
 - **Exceptions never cross a public library API.** Internally a library may
   use what it likes; surfaces speak `Error` (the existing enum) or
-  `Try`/expected-style returns (`util/try.h` formalized into base).
+  `std::expected` returns, checked where they arrive.
 - Unrecoverable faults go to the diagnostics sink → freeze path with flight-
   recorder dump (§4.5); they do not render UI from deep code.
 - The current mixed regime (Error returns + `exceptions.h` + scattered

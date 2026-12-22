@@ -15,7 +15,7 @@
 // clang-format off
 describe value_tree_deserializer_xml("ValueTreeDeserializer (XML mode)", ${
 	using deluge::storage::SourceFormat;
-	using deluge::storage::Value;
+	using deluge::serialization::Value;
 	using deluge::storage::ValueTreeDeserializer;
 
 	// XML mode reads a frame's entries directly from the first call (no leading match('{') needed),

@@ -12,9 +12,9 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
+#include "serialization/value.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
 
@@ -36,7 +36,7 @@ inline Song* load_song(std::string_view xml,
 	Song* song = new (memory) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	std::optional<deluge::storage::Value> tree = parseDocument(xml, format);
+	std::optional<deluge::serialization::Value> tree = parseDocument(xml, format);
 	if (!tree) {
 		return nullptr;
 	}

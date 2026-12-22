@@ -21,12 +21,12 @@
 #include "definitions.h"
 #include "io/debug/debug_log.h"
 #include "io/debug/event_drain.h"
-#include "io/debug/log.h"
-#include "io/debug/print.h"
 #include "libdeluge/trace.h"
 #include "memory/alloc_metadata.h"
+#include "memory/memory_log.h"
 
 import std.compat;
+import deluge.base.contract;
 
 using namespace deluge::log::literals;
 
@@ -50,24 +50,24 @@ void Debug::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t le
 		// sees it before the drain takes the frames.
 		if (data[2] == 1) {
 			deluge::debug::debug_log::info("EVENTS-DRAIN on={on}"_f, true);
-			midiDebugCable = &from.device();
+			deluge::debug::debug_cable = &from.device();
 		}
 		else if (data[2] == 0) {
 			deluge::debug::debug_log::info("EVENTS-DRAIN on={on}"_f, false);
-			midiDebugCable = nullptr;
+			deluge::debug::debug_cable = nullptr;
 		}
 		break;
 
 	case 3:
 		// Leak hunting (MEM_GUARD builds only). data[2]: 0 = take snapshot baseline, 1 = report what leaked since the
-		// last snapshot, 2 = report ALL live allocations. Output goes to the debug log (D_PRINTLN), same channel as the
+		// last snapshot, 2 = report ALL live allocations. Output goes to the memory channel, with the
 		// rest of MEM_GUARD's reporting.
 #if MEM_GUARD
 		switch (data[2]) {
 		case 0:
 			g_leakSnapshot = mem_guard::snapshot();
-			D_PRINTLN("MEM_GUARD leak snapshot taken at epoch %d (%d live)", g_leakSnapshot,
-			          mem_guard::liveAllocations());
+			deluge::memory::memory_log::info("mem guard leak snapshot taken at epoch {} ({} live)"_f, g_leakSnapshot,
+			                                 mem_guard::liveAllocations());
 			break;
 		case 1:
 			mem_guard::reportOutstanding(g_leakSnapshot);
@@ -86,6 +86,14 @@ void Debug::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t le
 		if (const auto command =
 		        deluge::debug::levelCommand(std::span<const uint8_t>{data, static_cast<size_t>(len)})) {
 			deluge_trace_set_level(command->first, command->second);
+		}
+		break;
+
+	case 5:
+		// A contract violation on request, so a rig can see the halt end to end: the violation's event, its
+		// backtrace, the halt screen and the pad report.
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::fail("SYSEX-HALT requested"_f);
 		}
 		break;
 

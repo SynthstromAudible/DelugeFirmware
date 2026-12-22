@@ -17,7 +17,7 @@ namespace deluge::ui::scenes::arranger::detail {
 /// @brief The event taken, every surface drawn again.
 [[nodiscard]] inline shell::Result repaint() {
 	shell::Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 

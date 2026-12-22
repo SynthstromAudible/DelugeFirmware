@@ -17,7 +17,6 @@
 
 #include "oled.h"
 #include "base/error.h"
-#include "base/panic.h"
 #include "board_config.h"
 #include "boot_log.h"
 #include "definitions.h"
@@ -25,13 +24,13 @@
 #include "gui/l10n/error_messages.h"
 #include "gui/ui_timer_manager.h"
 #include "hid/display/display.h"
+#include "hid/display/halt_screen.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h"
 #include "hid/hid_sysex.h"
-#include "io/debug/log.h"
-#include "libdeluge/clock.h"
 #include "libdeluge/display.h"
+#include "libdeluge/tier.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
@@ -39,8 +38,14 @@
 #include "util/etl_string.h"
 import std.compat;
 import deluge.base.log;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
+#include "hid/hid_log.h"
 #include <etl/string.h>
 #include <string.h>
+
+using deluge::hid::hid_log;
 
 extern "C" {
 extern void v7_dma_flush_range(uint32_t start, uint32_t end);
@@ -64,17 +69,9 @@ static bool loading;
 
 int32_t sideScrollerDirection; // 0 means none active
 
-#if ENABLE_TEXT_OUTPUT
-uint16_t renderStartTime;
-#endif
-
 bool drawnPermanentPopup = false;
 
 void OLED::clearMainImage() {
-#if ENABLE_TEXT_OUTPUT
-	renderStartTime = deluge_clock_now();
-#endif
-
 	stopBlink();
 	stopScrollingAnimation();
 	main.clear();
@@ -189,9 +186,7 @@ bool hasConsoleItems() {
 class ConsoleItemAccessor {
 public:
 	ConsoleItem& operator[](size_t index) {
-		if (index < 0 || MAX_NUM_CONSOLE_ITEMS <= index) [[unlikely]] {
-			FREEZE_WITH_ERROR("D003");
-		}
+		deluge::contract::check(!(index < 0 || MAX_NUM_CONSOLE_ITEMS <= index), "D003"_f);
 		return consoleItemStoreDontAccessDirectly[index];
 	}
 };
@@ -331,15 +326,13 @@ void copyRowWithMask(uint8_t destMask, uint8_t sourceRow[], uint8_t destRow[], i
 
 void copyBackgroundAroundForeground(ImageStore backgroundImage, ImageStore foregroundImage, int32_t minX, int32_t minY,
                                     int32_t maxX, int32_t maxY) {
-	if (maxX < 0 || minX < 0 || maxX < minX || minX >= OLED_MAIN_WIDTH_PIXELS || maxX >= OLED_MAIN_WIDTH_PIXELS)
-	    [[unlikely]] {
-		// D for Display
-		FREEZE_WITH_ERROR("D001");
-	}
-	if (maxY < 0 || minY < 0 || maxY < minY || minY >= OLED_MAIN_HEIGHT_PIXELS || maxY >= OLED_MAIN_HEIGHT_PIXELS)
-	    [[unlikely]] {
-		FREEZE_WITH_ERROR("D002");
-	}
+	// D for Display
+	deluge::contract::check(
+	    !(maxX < 0 || minX < 0 || maxX < minX || minX >= OLED_MAIN_WIDTH_PIXELS || maxX >= OLED_MAIN_WIDTH_PIXELS),
+	    "D001"_f);
+	deluge::contract::check(
+	    !(maxY < 0 || minY < 0 || maxY < minY || minY >= OLED_MAIN_HEIGHT_PIXELS || maxY >= OLED_MAIN_HEIGHT_PIXELS),
+	    "D002"_f);
 	// Copy everything above
 	int32_t firstRow = minY >> 3;
 	int32_t lastRow = maxY >> 3;
@@ -417,10 +410,6 @@ void OLED::sendMainImage() {
 		}
 	}
 
-#if OLED_LOG_TIMING
-	uint16_t renderStopTime = deluge_clock_now();
-	D_PRINTLN("oled render time: %d", (uint16_t)(renderStopTime - renderStartTime));
-#endif
 	// Boot timing (tools/device_check.py): when the app first hands the panel a frame.
 	static bool firstFrameSent = false;
 	if (!firstFrameSent) {
@@ -1223,27 +1212,14 @@ checkTimeTilTimeout:
 	markChanged();
 }
 
-void OLED::freezeWithError(char const* text) {
+void OLED::showHalt(std::uint32_t site, std::span<const std::uint8_t> build_id, DelugeTier context) {
 	OLED::clearMainImage();
 	int32_t yPixel = OLED_MAIN_TOPMOST_PIXEL;
-	main.drawString("Error:", 0, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
-	main.drawString(text, kTextSpacingX * 7, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
-
-	yPixel += kTextSpacingY;
-	main.drawString("Press select knob to", 0, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
-
-	yPixel += kTextSpacingY;
-	main.drawString("attempt resume. Then", 0, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
-
-	yPixel += kTextSpacingY;
-	main.drawString("save to new file.", 0, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
-
-	// Synchronously blit the error screen and block until the user resumes. The
-	// raw DMA/PIC/cache transfer for this fault path lives in the BSP.
-	deluge_display_freeze((const uint8_t*)&OLED::main.hackGetImageStore()[0][0]);
-
-	clearMainImage();
-	OLED::popupText("Operation resumed. Save to new file then reboot.", false, PopupType::GENERAL);
+	for (const auto& line : halt_lines(site, build_id, context)) {
+		main.drawString(line.data(), 0, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
+		yPixel += kTextSpacingY;
+	}
+	deluge_display_draw_now(reinterpret_cast<const std::uint8_t*>(&OLED::main.hackGetImageStore()[0][0]));
 }
 
 void OLED::displayError(Error error) {
@@ -1264,8 +1240,8 @@ void OLED::displayError(Error error) {
 		// and nothing else: no sound, no waveform, no error -- indistinguishable from the user not
 		// having asked for anything. Returning SILENTLY is what made the missing re-drive invisible
 		// through nine gates; the next one to forget gets a line in the log instead.
-		D_PRINTLN("displayError(LOAD_IN_PROGRESS): a deferred load reached the display -- its caller "
-		          "is reporting the deferral instead of asking again");
+		hid_log::warn(
+		    "displayError(LOAD_IN_PROGRESS): a deferred load reached the display -- its caller is reporting the deferral instead of asking again"_f);
 #endif
 		return;
 	default:
@@ -1273,7 +1249,7 @@ void OLED::displayError(Error error) {
 		break;
 	}
 	displayPopup(message);
-	D_PRINTLN(message);
+	hid_log::warn("error popup: {}"_f, message);
 }
 
 } // namespace deluge::hid::display

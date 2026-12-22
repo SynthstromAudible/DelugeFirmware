@@ -32,8 +32,9 @@ struct Kit;
 namespace deluge::model {
 
 /// @brief Drums whose kit rows are gone, kept whole (bound to their records, their params backed up, their automation
-///        and mappings kept) so a row re-added takes its drum back without rebuilding it. One per song; a drum is let
-///        go of when nothing can re-add its row any more, or with the song.
+///        and mappings kept) until the history settles them, so a row re-added within one edit takes its drum back
+///        without rebuilding it. Settled, a drum whose row an undo step names is retired and its records stay (the
+///        step's undo rebuilds it from them); any other is let go of, records and all. One per song.
 class DrumHibernation {
 public:
 	DrumHibernation() = default;
@@ -59,16 +60,27 @@ public:
 	/// @brief An undo step names the rows @p ids in versions it holds: the drum kept for each stays until every such
 	///        hold is released. All or none: no room to hold them throws, holding none.
 	void hold(std::span<const project::KitRowId> ids);
-	/// @brief Releases one hold hold() took on @p id; with the last, the drum kept for it is let go of (no step can
-	///        re-add the row any more).
+	/// @brief Releases one hold hold() took on @p id; with the last, the drum kept for it is let go of, or the records
+	///        a retired one left are (no step can re-add the row any more).
 	void release(::Song& song, project::KitRowId id);
+	/// @brief The history settles: every drum kept is retired, its records staying while an undo step holds its row,
+	///        else let go of with them. No step keeps a live drum, nor the samples it leases.
+	void settle(::Song& song);
+	/// @brief A drum was built from the records a retired drum of @p id left: they are its own again.
+	void rebuilt(project::KitRowId id);
 	/// @brief Lets go of every drum kept for a row no undo step holds (one whose removal no step recorded).
 	void let_go_unheld(::Song& song);
-	/// @brief The memory the drum kept for @p id holds, for the undo budget; 0 when none is kept.
-	[[nodiscard]] std::size_t memory_bytes(project::KitRowId id) const noexcept;
+	/// @brief The memory the records of a drum kept or retired for @p id hold, for the undo budget; 0 for neither.
+	[[nodiscard]] std::size_t record_bytes(const ::Song& song, project::KitRowId id) const noexcept;
 
 private:
+	/// @brief Retire @p drum, leaving its records in @p song for an undo to rebuild it from.
+	static void retire(Drum* drum);
+	/// @brief The records a retired drum of @p id left go: its record, its backed-up params and lanes, its mappings.
+	static void forget_records(::Song& song, project::KitRowId id);
+
 	std::vector<std::pair<project::KitRowId, Drum*>> drums_;
+	std::vector<project::KitRowId> retired_; ///< Rows whose drum was retired with its records kept for a step.
 	std::vector<std::pair<project::KitRowId, int32_t>> holds_; ///< Each row undo steps hold, and how many hold it.
 };
 

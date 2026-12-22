@@ -409,7 +409,38 @@ pub extern "C" fn deluge_audio_overruns() -> u32 {
     OVERRUNS.load(Ordering::Relaxed)
 }
 
+/// Fades the output ring to silence from just past the DMA play head (`ring::fade_ring`), waits the few milliseconds
+/// the codec takes to play the ramp, then zeroes it: it returns with the whole ring silent, which the DMA then loops
+/// whatever stops rendering. The ramp starts [`FADE_LEAD`] frames on, past the frame the DMA may be reading. Before
+/// board audio init there is no ring and nothing to do. `[task]` `[audio]` `[isr]`
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_audio_fade_out() {
+    let ring = tx_ring();
+    if ring.is_null() {
+        return;
+    }
+    let start = (tx_play_frame() + FADE_LEAD) & TX_MASK;
+    // SAFETY: the TX ring holds TX_FRAMES stereo frames on the uncached alias.
+    unsafe { super::ring::fade_ring(ring, TX_FRAMES, start) };
+    // Bounded by the cycle counter, not a timer: interrupts may be masked. The ramp plays in ~5.8 ms; a play head that
+    // does not move (the codec stopped) gives up after 20 ms.
+    let limit = crate::services::deluge_cycle_hz() / FADE_WAIT_HZ_DIV;
+    let began = crate::services::deluge_cycle_count();
+    while !super::ring::ramp_played(start, tx_play_frame(), TX_MASK)
+        && crate::services::deluge_cycle_count().wrapping_sub(began) < limit
+    {}
+    // SAFETY: as above.
+    unsafe { super::ring::clear_ramp(ring, TX_FRAMES, start) };
+}
+
+/// The longest a fade waits for its ramp to play, as a fraction of a second: 1/50, 20 ms.
+const FADE_WAIT_HZ_DIV: u32 = 50;
+
+/// How far past the play head a halt's fade starts: the DMA may be part way through the frame at its head.
+const FADE_LEAD: usize = 2;
+
 abi_pin!(
+    deluge_audio_fade_out,
     deluge_audio_play_stamp,
     deluge_audio_render_offset_to_stamp,
     deluge_audio_await_block,

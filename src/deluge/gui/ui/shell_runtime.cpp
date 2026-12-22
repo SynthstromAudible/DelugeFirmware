@@ -113,9 +113,17 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 	shell_.set_owns_notices(getCurrentUI() == owner);
 	drawNoticePopupsFor(owner);
 	deluge::gui::clip_transition_before_tick(now_ms);
-	const bool outer = std::exchange(ticking_, true);
-	shell_.tick(now_ms);
-	ticking_ = outer;
+	{
+		// Restored however the tick leaves, a host violation's unwind included, so a spec's teardown that runs
+		// between ticks is not taken for one inside it.
+		struct Restore {
+			bool& flag;
+			bool outer;
+			~Restore() { flag = outer; }
+		};
+		const Restore restore{.flag = ticking_, .outer = std::exchange(ticking_, true)};
+		shell_.tick(now_ms);
+	}
 	mirrorShellLearnUiMode();
 	deluge::gui::clip_transition_after_tick();
 }

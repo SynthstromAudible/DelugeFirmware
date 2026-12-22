@@ -308,14 +308,14 @@ class Membership(RepoCase):
         )
 
 
-SOURCE = b'#include "io/debug/log.h"\n#include <iterator>\nint main() { return 0; }\n'
+SOURCE = b'#include "board_config.h"\n#include <iterator>\nint main() { return 0; }\n'
 
 FIXES = """---
 MainSourceFile: '/r/src/a.cpp'
 Diagnostics:
   - DiagnosticName: misc-include-cleaner
     DiagnosticMessage:
-      Message: included header log.h is not used directly
+      Message: included header board_config.h is not used directly
       FilePath: '/r/src/a.cpp'
       FileOffset: 0
       Replacements:
@@ -349,7 +349,7 @@ Diagnostics:
 class Parsing(unittest.TestCase):
     def test_reads_removals_and_insertions(self):
         j = en.parse(FIXES, "", Path("/r"), "src/a.cpp", SOURCE)
-        self.assertEqual(j.removals, (en.Removal('#include "io/debug/log.h"', 0, 26),))
+        self.assertEqual(j.removals, (en.Removal('#include "board_config.h"', 0, 26),))
         self.assertEqual(j.insertions, (en.Insertion("<cstddef>", 26),))
         self.assertEqual(j.errors, ())
 

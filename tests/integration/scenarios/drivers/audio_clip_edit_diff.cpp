@@ -26,9 +26,9 @@
 #include "model/song/song.h"
 #include "project/doc_audio_clip.h"
 #include "scenarios/drivers/tree_load.h"
+#include "serialization/value.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/misc.h"
 
@@ -57,7 +57,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
 
-	std::optional<deluge::storage::Value> tree =
+	std::optional<deluge::serialization::Value> tree =
 	    parseDocument(std::string_view(reinterpret_cast<const char*>(xml), static_cast<size_t>(xmlLen)), format);
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
@@ -116,9 +116,9 @@ static bool checkDocMatchesEngine(Song* song) {
 			continue;
 		}
 		AudioClip* c = static_cast<AudioClip*>(arr[i]);
-		const deluge::project::DocAudioClip* d = c->docAudioClip_;
+		const deluge::project::DocAudioClip* d = c->doc();
 		if (d == nullptr) {
-			std::fprintf(io.err, "DOC-CHECK clip[%d]: docAudioClip_ is null\n", i);
+			std::fprintf(io.err, "DOC-CHECK clip[%d]: the clip has no record\n", i);
 			ok = false;
 			continue;
 		}

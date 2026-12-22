@@ -105,6 +105,7 @@ abi_layout!(deluge_base_events::abi::DelugeEventsValue => DelugeEventsValue { ty
 abi_layout!(deluge_base_events::device_site::Header => DelugeEventsDeviceSite { at, kind, level, arg_count,
     channel_len, format_len, reserved });
 
+abi_layout!(crate::trace::stats::DelugeStat => DelugeStat { site, level, count, min, max, reserved, sum });
 abi_layout!(deluge_audio_format::abi::DelugeOptionalF32 => DelugeOptionalF32 { has, value });
 // `midi_note` is itself a crate-defined header type, hence `as`.
 abi_layout!(deluge_audio_format::abi::DelugeAudioHeader => DelugeAudioHeader { container, num_channels, byte_depth,
@@ -160,6 +161,16 @@ abi_layout!(deluge_storage_stream::DelugeSampleStreamGeometry => DelugeSampleStr
     cluster_size_magnitude, raw_data_format, byte_depth, num_channels });
 
 // --- Header values copied by hand ---
+
+// The event stream's reserved sites, which the writer numbers by hand.
+abi_const!(
+    crate::trace::writer::site::HEARTBEAT => DELUGE_EVENTS_SITE_HEARTBEAT,
+    crate::trace::writer::site::DROP => DELUGE_EVENTS_SITE_DROP,
+    crate::trace::writer::site::RUST_LOG => DELUGE_EVENTS_SITE_RUST_LOG,
+    crate::trace::writer::site::PANIC => DELUGE_EVENTS_SITE_PANIC,
+    crate::trace::writer::site::TEXT => DELUGE_EVENTS_SITE_TEXT,
+    crate::trace::writer::site::BACKTRACE => DELUGE_EVENTS_SITE_BACKTRACE,
+);
 
 abi_const!(
     deluge_storage_sample_fill::DELUGE_OK => DelugeStatus_DELUGE_OK,

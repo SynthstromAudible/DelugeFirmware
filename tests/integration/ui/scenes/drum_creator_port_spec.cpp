@@ -18,8 +18,12 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
+#include "hid/button.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
@@ -39,6 +43,8 @@
 
 #include "board_layout.hpp"
 #include "ui/scenes/bind/ports/clip_edits.h"
+
+#include "storage/multi_range/multisample_range.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -104,11 +110,40 @@ deluge::ui::scenes::bind::DrumCreator& creator() {
 	return deluge::gui::shell_host::drum_creator();
 }
 
+/// @return How many steps the redo log holds.
+[[nodiscard]] int32_t redo_steps() {
+	int32_t n = 0;
+	for (const Action* a = actionLogger.firstAction[AFTER]; a != nullptr; a = a->nextAction) {
+		n++;
+	}
+	return n;
+}
+
+/// @brief Backs out of the browser the creator opened: BACK, then the guest's ticks until it closes.
+void back_out() {
+	(void)shellHostUI.buttonAction(deluge::hid::button::BACK, true);
+	(void)shellHostUI.buttonAction(deluge::hid::button::BACK, false);
+	for (int tick = 0; tick < 8 && isUIOpen(&shellHostUI); ++tick) {
+		(void)shellHostUI.timerCallback();
+	}
+}
+
+/// @brief What a sample's auto-load leaves on the selected drum: its file on source 0, written to the drum's record.
+void auto_load(const char* path) {
+	auto* drum = static_cast<SoundDrum*>(kit().selected_drum());
+	if (drum == nullptr || std::ssize(drum->sourceResources[0].ranges) == 0) {
+		return;
+	}
+	auto* range = static_cast<MultisampleRange*>(drum->sourceResources[0].ranges.getElement(0));
+	range->sampleHolder.filePath = path;
+	deluge::edits::recordRanges(*drum, 0);
+}
+
 } // namespace
 
 // clang-format off
 describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over the clip view's kit song", $ {
-	it("opens the browser on a new sample drum for the empty pad row above the drums, selected, in no step", _ {
+	it("opens the browser on a new sample drum for the empty pad row above the drums, selected, inside a visit", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 
@@ -118,7 +153,57 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		expect(selected_drum()).to_equal(std::optional<uint32_t>{4});
 		expect(selected_name()).to_equal(std::string{"U1"});
 		expect(isUIOpen(&shellHostUI)).to_be_true();
+		expect(actionLogger.preview_open()).to_be_true();
+		back_out();
+	});
+
+	it("takes the new row and drum away on Back with no sample, leaving no step and the redo history", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		creator().delete_row(address_at(1), 1);
+		(void)actionLogger.revert(BEFORE, false, false);
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+		expect(redo_steps()).to_equal(1);
+
+		expect(creator().open(current_clip(), kAbove, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
+		back_out();
+
+		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+		expect(kit().drumWithId(4)).to_be_null();
 		expect(ne::undo_steps()).to_equal(0);
+		expect(redo_steps()).to_equal(1);
+	});
+
+	it("keeps the new drum on Back with no sample on a row that played none, as one step", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin({Step::pad(kAudition, 2, true)});
+		expect(creator().flip_auditioned(current_clip(), 1).value_or(std::nullopt)).to_equal(std::optional<uint8_t>{2});
+		run.feed({Step::pad(kAudition, 2, false)});
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:-"});
+		const int32_t steps = ne::undo_steps();
+
+		expect(creator().open(current_clip(), 2, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
+		back_out();
+
+		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d4"});
+		expect(ne::undo_steps()).to_equal(steps + 1);
+	});
+
+	it("keeps the row with the auto-loaded sample on Back, as one step", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+
+		expect(creator().open(current_clip(), kAbove, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
+		auto_load("SAMPLES/KICK.WAV");
+		back_out();
+
+		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4"});
+		expect(ne::undo_steps()).to_equal(1);
+		(void)actionLogger.revert(BEFORE, false, false);
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 	});
 
 	it("lets go of the creator with a drum chosen: the row with no drum there plays it, in no step", _ {

@@ -18,7 +18,6 @@
 #include "model/clip/clip.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -60,14 +59,17 @@
 #include "project/mapping_table.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "serialization/value.h"
 #include "storage/save/view_record.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/outcome.h"
 #include "util/render_model_writes.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using namespace deluge;
 
@@ -181,9 +183,7 @@ Clip::~Clip() {
 		g_clipsDestroyedWhileReferenced.fetch_add(1, std::memory_order_relaxed);
 	}
 #if ALPHA_OR_BETA_VERSION
-	if (currentSong != nullptr && currentSong->getCurrentClip() == this) {
-		FREEZE_WITH_ERROR("E471");
-	}
+	deluge::contract::check(!(currentSong != nullptr && currentSong->getCurrentClip() == this), "E471"_f);
 #endif
 	// AudioEngine::retire() already took a deleted clip out of MIDI follow's held-note table; this covers the clips
 	// destroyed without a retire (discarded during creation, a song torn down whole).
@@ -681,7 +681,7 @@ Error Clip::undoDetachmentFromOutput(ModelStackWithTimelineCounter* modelStack) 
 
 	if (!success) {
 		if (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E245");
+			deluge::contract::fail("E245"_f);
 		}
 		return Error::BUG;
 	}
@@ -802,8 +802,8 @@ void Clip::writeMidiCommandsToFile(Serializer& writer, Song* song) {
 // Reads the pure per-type view-state from the clip's Value node: the fields below have no construction/song
 // coupling, so readClipsFromFile calls this right after construction and the subclass readFromFile loops do not
 // handle them. Base reads the fields shared by both clip types.
-void Clip::readShellFromTree(const deluge::storage::Value& clipNode) {
-	using deluge::storage::Value;
+void Clip::readShellFromTree(const deluge::serialization::Value& clipNode) {
+	using deluge::serialization::Value;
 	if (const Value* n = clipNode.find("onAutomationInstrumentClipView")) {
 		onAutomationClipView = stringToInt(n->str().c_str());
 	}
@@ -1001,16 +1001,12 @@ trimFoundParamManager:
 
 				Error error = paramManager.cloneParamCollectionsFrom(&otherClip->paramManager, false, true);
 
-				if (error != Error::NONE) {
-					FREEZE_WITH_ERROR("E050");
-					return error;
-				}
+				deluge::contract::check(error == Error::NONE, "E050"_f);
 			}
 			// Unless I've done something wrong, there *has* to be another Clip if the Output didn't have a backed-up
 			// ParamManager. But, just in case
 			else {
-				FREEZE_WITH_ERROR("E051");
-				return Error::UNSPECIFIED;
+				deluge::contract::fail("E051"_f);
 			}
 		}
 	}

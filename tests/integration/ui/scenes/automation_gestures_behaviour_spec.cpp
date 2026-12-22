@@ -402,7 +402,7 @@ describe automation_gestures_behaviour_spec_body("scenes/automation gestures beh
 		run.settle();
 		for (Clip* clip : currentSong->live.clips.session_clips) {
 			if (clip->type == ClipType::INSTRUMENT) {
-				static_cast<InstrumentClip*>(clip)->inScaleMode = false;
+				static_cast<InstrumentClip*>(clip)->set_in_scale_mode(false);
 			}
 		}
 		deluge::ui::scenes::spec::PopupCapture popups;

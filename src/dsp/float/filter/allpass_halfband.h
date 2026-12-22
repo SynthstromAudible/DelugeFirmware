@@ -17,9 +17,9 @@
 #pragma once
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.base.contract;
 
 /// @file
 /// @brief fp::AllpassHalfbandDecimator: 2× to 1× through a two-path polyphase allpass half-band.
@@ -115,7 +115,7 @@ void allpass_halfband_decimate_paired(std::array<f32, N + 2>& state, std::span<c
 template <class V, std::size_t N>
 void allpass_halfband_decimate(AllpassHalfbandStateT<V, N>& state, std::span<const V> in, std::span<V> out) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	assert(in.size() == 2 * out.size());
+	deluge::contract::audit(in.size() == 2 * out.size());
 	if constexpr (std::same_as<V, f32>) {
 		detail::allpass_halfband_decimate_paired<N>(state.mem, in, out);
 		return;

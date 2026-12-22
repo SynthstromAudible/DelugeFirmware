@@ -2,9 +2,9 @@
 
 #include "plugin/types/setting.h"
 #include "project/device_settings.h"
-
-#include <cassert>
 import std.compat;
+import deluge.base.contract;
+using namespace deluge::site::literals;
 
 namespace deluge::ui::scenes::bind {
 
@@ -20,7 +20,7 @@ int32_t read_device_value(const DeviceSettings* port, project::DevicePath path) 
 	// A DevicePath names a row the table holds (`project/device_settings.cpp` checks each), so the row is always
 	// found.
 	const plugin::SettingInfo* row = plugin::find_setting(project::device_table(), path.text());
-	assert(row != nullptr && "a DevicePath names a DEVICE row");
+	deluge::contract::audit(row != nullptr, "a DevicePath names a DEVICE row"_f);
 	if (row == nullptr) {
 		return 0;
 	}

@@ -16,7 +16,6 @@
  */
 
 #include "storage/audio/stream/chunk_residency.h"
-#include "base/panic.h"
 #include "deluge_storage_sample_peaks.h"
 
 #include "memory/general_memory_allocator.h"
@@ -26,6 +25,9 @@
 #include "storage/audio/audio_file_format.h"
 #include "storage/audio/stream/sample_stream.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 // Resource-manager Source callbacks (contract documented in deluge_storage_resource.h and chunk_residency.h).
 // `owner` is the Sample* registered by deluge_streaming_define_asset() below. The chunk IS the
@@ -49,9 +51,8 @@ uint32_t deluge_streaming_define_asset(Sample* sample) {
 	                                                                    DELUGE_RESOURCE_BACKING_SLAB)
 	                                     : DELUGE_RESOURCE_NO_ASSET;
 	stream.set_resource_asset_id(asset_id);
-	if (stream.resource_asset_id() == DELUGE_RESOURCE_NO_ASSET) {
-		FREEZE_WITH_ERROR("RSA1"); // resource asset table exhausted (raise kAssetCap)
-	}
+	// resource asset table exhausted (raise kAssetCap)
+	deluge::contract::check(stream.resource_asset_id() != DELUGE_RESOURCE_NO_ASSET, "RSA1"_f);
 	// Let the fill fold each cluster's peaks into the sample's index. A sample whose length is not parsed yet has
 	// none; Sample::makePeaks binds it then.
 	if (sample->peaks() != nullptr) {

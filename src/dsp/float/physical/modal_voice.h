@@ -22,9 +22,9 @@
 #include "dsp/float/physical/modal_resonator.h"
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.base.contract;
 
 /// @file
 /// @brief fp::ModalVoice: one voice's 16 modes, each a rotating complex one-pole (the coupled form) four to a vector,
@@ -95,7 +95,7 @@ public:
 	/// @brief @p n samples (at most kMaxBlock) of @p in rung into @p out, through @p acc (n packs of scratch).
 	void render(const f32* in, f32* out, std::size_t n, V* acc) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		assert(n <= kMaxBlock);
+		deluge::contract::audit(n <= kMaxBlock);
 		std::fill_n(acc, n, V{0.f});
 		const std::size_t groups = (active_ + 3) / 4;
 		for (std::size_t g = 0; g < groups; ++g) {

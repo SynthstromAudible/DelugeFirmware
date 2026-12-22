@@ -35,7 +35,6 @@ class InstrumentClip;
 namespace deluge::project {
 struct ParamNode;
 }
-using deluge::project::ParamNode;
 class Action;
 class Serializer;
 class Deserializer;

@@ -17,7 +17,6 @@
 
 #include "project/document.h"
 #include "arp/params.h"
-#include "base/panic.h"
 #include "plugin/state_handle.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
@@ -67,6 +66,9 @@
 
 import std.compat;
 import deluge.music.core;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::project {
 
@@ -153,16 +155,14 @@ std::vector<NamedChild> clip_list(const Value& song, std::initializer_list<std::
 	return list != nullptr ? children(*list) : std::vector<NamedChild>{};
 }
 
-/// Copies every entry of the Map @p from to the end of @p to. In a debug build, a key @p to already holds freezes: two
-/// owners would each write it, and a decode keeps both.
+/// Copies every entry of the Map @p from to the end of @p to. Where audits run, a key @p to already holds is a
+/// violation: two owners would each write it, and a decode keeps both.
 void append_entries(Value& to, const Value& from) {
-#if !defined(NDEBUG)
-	for (const auto& entry : from.entries()) {
-		if (to.find(entry.first) != nullptr) {
-			FREEZE_WITH_ERROR("E466");
+	if constexpr (deluge::contract::kAudit) {
+		for (const auto& entry : from.entries()) {
+			deluge::contract::check(to.find(entry.first) == nullptr, "E466"_f);
 		}
 	}
-#endif
 	for (const auto& [key, value] : from.entries()) {
 		to.set(key, value);
 	}

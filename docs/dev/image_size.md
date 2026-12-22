@@ -134,7 +134,7 @@ Three small definitions:
   `eyalroz_printf`. A production version could instead set `PRINTF_ALIAS_STANDARD_FUNCTION_NAMES_HARD` in
   `third_party/printf/printf.h`.
 
-In production, the traps should report through `FREEZE_WITH_ERROR`, not `__builtin_trap`.
+In production, the traps should report through `deluge::contract`, not `__builtin_trap`.
 
 ### Exceptions
 
@@ -443,12 +443,10 @@ unless marked measured.
    - Don't make the FS synchronous: a synchronous SD wait on the preemptive streaming executor starves thread mode.
    - Bugs found on the way: `copy_file` reopens the destination for every chunk, and `deluge_efatfs_cluster_size`
      calls `fs.stats()`, which can scan the whole FAT.
-9. **Diagnostic strings, 15–25 KB.** About 74 KB of printable strings sit in `.rodata`. The device build keeps all
-   347 `D_PRINT*` sites (`ENABLE_TEXT_OUTPUT=1`).
+9. **Diagnostic strings, 15–25 KB.** About 74 KB of printable strings sit in `.rodata`. The log sites' formats are
+   not among them: a site's format lives in `.deluge.sites`, which has no load address.
    - Full `__FILE__` paths and Rust panic locations take 10.5 KB. Use `__FILE_NAME__` (or `-ffile-prefix-map`) and
      `--remap-path-prefix`: 4–8 KB.
-   - Then either gate `D_PRINT` separately from RelWithDebInfo, or defer formatting defmt-style (an ID plus arguments
-     over RTT): 12–18 KB.
 10. **Table-driven cold code, 10–12 KB.**
     - `ArpeggiatorBase::calculateRandomizerAmounts` (3.9 KB, one block pasted ten times).
     - `FlashStorage` read/write/reset (5.3 KB).

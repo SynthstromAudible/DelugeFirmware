@@ -155,14 +155,13 @@ describe slicer_fakes("slicing::SlicerScene over the ports' fakes", ${
 		expect(held.actions.empty()).to_be_true();
 	});
 
-	it("wipes the undo log as it is entered", _ {
+	it("keeps the history as it is entered", _ {
 		SlicerHost h;
 		SlicerScene scene;
 		scene.set_ports(&h.ports);
 		scene.open(a_wav());
 		expect(scene.on_enter(SceneId{deluge::ui::scenes::slicing::kSlicerSceneKind, 0})).to_be_true();
-		expect(h.host.device_actions.calls)
-		    .to_equal(std::vector<RecordingDeviceActions::Kind>{RecordingDeviceActions::Kind::DELETE_ALL_LOGS});
+		expect(h.host.device_actions.calls).to_equal(std::vector<RecordingDeviceActions::Kind>{});
 	});
 
 	it("draws no playhead with the play cursor OFF, and one where the ops report a position SLOW and FAST", _ {

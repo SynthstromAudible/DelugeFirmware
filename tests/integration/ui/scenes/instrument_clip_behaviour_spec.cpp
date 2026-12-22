@@ -14,6 +14,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "project/lane_write_scope.h"
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
@@ -381,7 +382,7 @@ describe instrument_clip_behaviour_spec_body("scenes/instrument_clip behaviour",
 
 	it("moves the screen's notes one degree of the key for a vertical turn with X held, and one within the octave with Y held too", _ {
 		Run r{ic::SongKind::SYNTH};
-		expect(Run::clip().inScaleMode).to_be_true();
+		expect(Run::clip().in_scale_mode()).to_be_true();
 		const std::vector<ic::NoteKey> start = Run::notes();
 		actionLogger.deleteAllLogs();
 		r.play(cn::Steps{}.turn_holding(ButtonId::XEnc, EncoderRole::Vertical, 1));
@@ -406,7 +407,10 @@ describe instrument_clip_behaviour_spec_body("scenes/instrument_clip behaviour",
 
 	it("moves the screen's notes a semitone for a vertical turn with X held outside a scale, and undo restores them", _ {
 		Run r{ic::SongKind::SYNTH};
-		Run::clip().inScaleMode = false;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			Run::clip().set_in_scale_mode(false);
+		}
 		const std::vector<ic::NoteKey> start = Run::notes();
 		actionLogger.deleteAllLogs();
 		r.play(cn::Steps{}.turn_holding(ButtonId::XEnc, EncoderRole::Vertical, 1));

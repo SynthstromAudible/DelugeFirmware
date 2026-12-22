@@ -27,7 +27,6 @@
 #include "gui/views/clip_transition_running.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
-#include "util/c_string.h"
 
 import std.compat;
 
@@ -35,6 +34,7 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.base.text.number_format;
 
 using deluge::ui::gfx::Color;
 namespace colors = deluge::ui::gfx::colors;
@@ -197,7 +197,6 @@ Color prepareColour(int32_t x, int32_t y, Color colourSource);
 
 // You'll want to call uartFlushToPICIfNotSending() after this
 void sortLedsForCol(int32_t x) {
-	AudioEngine::logAction("MatrixDriver::sortLedsForCol");
 
 	x &= 0b11111110;
 
@@ -326,7 +325,7 @@ void changeRefreshTime(int32_t offset) {
 	}
 	setRefreshTime(newTime);
 	char buffer[12];
-	intToString(refreshTime, buffer);
+	(void)deluge::base::text::format_int(buffer, refreshTime);
 	(void)deluge::base::notify::notice_popup(buffer, 0, false);
 }
 
@@ -337,10 +336,11 @@ void changeDimmerInterval(int32_t offset) {
 		setDimmerInterval(newInterval);
 	}
 
+	const int32_t percent = (25 - dimmerInterval) << 2;
 	char text[20];
 	strcpy(text, "Brightness: ");
 	char* pos = strchr(text, 0);
-	intToString((25 - dimmerInterval) << 2, pos);
+	(void)deluge::base::text::format_int(std::span<char>{text}.subspan(static_cast<size_t>(pos - text)), percent);
 	pos = strchr(text, 0);
 	*(pos++) = '%';
 	*pos = 0;
@@ -411,7 +411,6 @@ void timerRoutine() {
 }
 
 void sendOutMainPadColours() {
-	AudioEngine::logAction("sendOutMainPadColours 1");
 	if (deluge_control_pad_output_space() <= kNumBytesInMainPadRedraw) {
 		sendOutMainPadColoursSoon();
 		return;
@@ -426,8 +425,6 @@ void sendOutMainPadColours() {
 	deluge_control_flush();
 
 	needToSendOutMainPadColours = false;
-
-	AudioEngine::logAction("sendOutMainPadColours 2");
 }
 
 // Sends just the pair of columns holding column x, when nothing else on the grid has changed: an eighth of the bytes of

@@ -5,12 +5,10 @@ one script format, one snapshot format, dependency-free so they can be shared by
 and compiled directly into the host BSP. **This directory must not include anything from
 `src/ui/shell`** -- it is compiled into the host BSP, which the shell is not.
 
-- `ui_script.{h,cpp}` -- the script parser (`deluge::harness::parse_script`), plus a C façade
-  (`ui_script_load` / `ui_script_next_due`) for the host BSP.
+- `ui_script.{h,cpp}` -- the script parser (`deluge::harness::parse_script`); `ui_script_abi.h` is its C façade
+  (`ui_script_load` / `ui_script_next_due`, the step's C mirror) for the host BSP.
 - `snapshot.{h,cpp}` -- the `.state` formatter (`StateLines`), an `oled_pbm` PBM writer, and
   `write_file`.
-- `tests/harness/fixed_vector.h` -- a standalone copy of `src/base/fixed_vector.h`'s shape (see above for why
-  it isn't shared).
 
 ## Script format
 

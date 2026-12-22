@@ -18,7 +18,7 @@
 #pragma once
 
 #include "base/error.h"
-#include "storage/value.h"
+#include "serialization/value.h"
 #include "storage/value_tree_deserializer.h"
 
 import std.compat;
@@ -64,7 +64,7 @@ public:
 
 private:
 	// The reader points into the tree, so neither ever moves: both are built in place.
-	std::optional<Value> tree_;
+	std::optional<serialization::Value> tree_;
 	std::optional<ValueTreeDeserializer> reader_;
 };
 

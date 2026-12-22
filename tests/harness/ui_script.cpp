@@ -1,4 +1,5 @@
 #include "ui_script.h"
+#include "harness/ui_script_abi.h"
 
 #include <algorithm>
 #include <cctype>
@@ -254,7 +255,7 @@ std::unique_ptr<ScriptResult> parse_script(std::string_view text) {
 				return result;
 			}
 
-			if (!result->steps.push_back(step)) {
+			if (result->steps.try_push_back(step) == nullptr) {
 				set_error(*result, line_no, "too many steps");
 				return result;
 			}

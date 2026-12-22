@@ -17,8 +17,8 @@
 
 #pragma once
 
+#include "serialization/value.h"
 #include "storage/deserializer.h"
-#include "storage/value.h"
 
 namespace deluge::storage {
 
@@ -43,6 +43,6 @@ namespace deluge::storage {
 /// round-tripping through the `ValueTreeDeserializer` adapter, which needs no file.
 /// @param reader The deserializer, positioned inside an object box.
 /// @return The tree of Map entries read from the object.
-[[nodiscard]] Value buildValue(Deserializer& reader);
+[[nodiscard]] serialization::Value buildValue(Deserializer& reader);
 
 } // namespace deluge::storage

@@ -16,13 +16,14 @@
  */
 
 #include "memory/stack_guard.h"
-#include "base/panic.h"
 #include "definitions.h"
-#include "io/debug/log.h"
 #include "memory/memory_log.h"
 import std.compat;
 import deluge.base.log;
 import deluge.base.site;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 // NOLINTBEGIN — addresses are only meaningful via &symbol
 extern uint32_t program_stack_start;
@@ -54,8 +55,8 @@ void checkStack(char const* caller) {
 	// audio render also runs from the audio interrupt-executor, which executes in SYS
 	// mode on the *preempted* context's stack, which need not be the main program stack. There `&a` lies far outside
 	// [program_stack_start, program_stack_end], so the distance is meaningless and would false-trigger E338 every
-	// render (logged as a huge/negative "bytes in stack" + COLLISION, then a freezeWithError blit from interrupt
-	// context that corrupts the display). Only run the guard when the live SP is actually on the main stack.
+	// render (logged as a huge/negative "bytes in stack" + COLLISION, then a halt on a false
+	// collision). Only run the guard when the live SP is actually on the main stack.
 	uintptr_t sp = (uintptr_t)&a;
 	if (sp < (uintptr_t)&program_stack_start || sp > (uintptr_t)&program_stack_end) {
 		return;
@@ -63,11 +64,14 @@ void checkStack(char const* caller) {
 
 	int32_t distance = (int32_t)((uintptr_t)&a - (uintptr_t)&program_stack_start);
 
-	// A stack collision silently corrupts whatever lives below the stack, so this freezes in every build. Kept to a
-	// single compare since it's called from the audio render path.
-	if (distance < 200) {
-		D_PRINTLN("COLLISION at %s", caller);
-		FREEZE_WITH_ERROR("E338");
+	// A stack collision silently corrupts whatever lives below the stack, so this halts in every build. Kept to a
+	// single compare since it's called from the audio render path. The margin is what the halt itself needs below
+	// here: its backtrace walk takes about 1.6 KB (the unwinder's own frame is 880 bytes), then the halt screen's
+	// draw about 1 KB, measured from the image's prologues.
+	constexpr int32_t kHaltPathBytes = 2048;
+	if (distance < kHaltPathBytes) {
+		deluge::memory::memory_log::warn("COLLISION at={at}"_f, caller);
+		deluge::contract::fail("E338"_f);
 	}
 
 #if ALPHA_OR_BETA_VERSION

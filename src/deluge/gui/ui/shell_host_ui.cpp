@@ -27,10 +27,8 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 
-#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h" // FREEZE_WITH_ERROR
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_automation_glue.h"
@@ -62,6 +60,10 @@ import std.compat;
 import deluge.midi.device;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.geometry;
+import deluge.base.contract;
+import deluge.base.numeric.int_limits;
+
+using namespace deluge::site::literals;
 
 using deluge::ui::gfx::Color;
 
@@ -695,7 +697,7 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 	//
 	// Unlike `buttonAction`'s (see there) this guard is not redundant with `on_pad`'s and is
 	// covered by an example that folds a coordinate on purpose.
-	if (x >= 0 && y >= 0 && x <= base::kMaxOf<uint8_t> && y <= base::kMaxOf<uint8_t>) {
+	if (x >= 0 && y >= 0 && x <= base::numeric::kMaxOf<uint8_t> && y <= base::numeric::kMaxOf<uint8_t>) {
 		// The release of a press the shell was fed is the shell's too, whatever the claim now says: a Shift + pad
 		// shortcut is released with Shift up, and leaving that release with legacy would leave the pad held in the
 		// shell for good.
@@ -1107,10 +1109,7 @@ void ShellHostUI::tickShell(uint32_t now) {
 
 void ShellHostUI::uisTakenDown() {
 	// Never from inside the guest's tick, which would have its stack reset under it.
-	if (runtime_.ticking()) {
-		FREEZE_WITH_ERROR("SHT1");
-		return; // reached only on a host whose display does not freeze
-	}
+	deluge::contract::check(!runtime_.ticking(), "SHT1"_f);
 	// At once: both takers-down (`LoadSongUI`'s load job and `ClearSong`'s accept) run outside the guest's tick, and
 	// a guest no longer open is never ticked again to do it later.
 	//

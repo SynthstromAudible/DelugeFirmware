@@ -41,8 +41,8 @@ Color blend_cell(Color base, Color overlay, BlendMode mode) {
 void composite(const PadGrid& base, const PadGrid& overlay, BlendMode mode, PadGrid& out) {
 	// GridDimensions::operator== is exactly "do these three grids share one
 	// shape" -- the precondition every cell access below relies on to stay in range.
-	deluge::base::expects(base.dims() == overlay.dims());
-	deluge::base::expects(base.dims() == out.dims());
+	deluge::contract::expects(base.dims() == overlay.dims());
+	deluge::contract::expects(base.dims() == out.dims());
 	const GridDimensions d = out.dims();
 	for (uint8_t y = 0; y < d.rows; y++) {
 		bool row_changed = false;

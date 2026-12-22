@@ -1,6 +1,5 @@
 #include "project/automation_codec.h"
 
-#include "base/int_limits.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/param_automation.h"
@@ -9,6 +8,7 @@
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::project {
 namespace {
@@ -35,7 +35,7 @@ int32_t decimal_value(std::string_view text) {
 	if (!negative) {
 		return static_cast<int32_t>(number);
 	}
-	return number >= 0x80000000U ? base::kMinOf<int32_t> : -static_cast<int32_t>(number);
+	return number >= 0x80000000U ? base::numeric::kMinOf<int32_t> : -static_cast<int32_t>(number);
 }
 
 /// A layered string's version prefix, and the marker of a wide value.

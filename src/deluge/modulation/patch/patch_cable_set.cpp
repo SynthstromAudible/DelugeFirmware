@@ -17,10 +17,8 @@
 
 #include "modulation/patch/patch_cable_set.h"
 #include "base/function_ref.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -58,8 +56,14 @@
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
+#include "model/model_log.h"
 #include <libdeluge/system.h>
 #include <string.h>
+
+using deluge::model::model_log;
 
 namespace params = deluge::modulation::params;
 using deluge::project::EditGuard;
@@ -192,7 +196,7 @@ std::vector<deluge::project::DocCable> PatchCableSet::listWithDerived() const {
 	for (const auto& [depth, route] :
 	     deluge::project::routes_lacking(*baselineTable(), baselineOwner(), own, deluge::bridge::depthOfCableWord)) {
 		if (list.size() >= kMaxNumPatchCables) {
-			D_PRINTLN("a set is full: its owner's route %x is not patched", depth.value);
+			model_log::debug("a set is full: its owner's route {:x} is not patched"_f, depth.value);
 			continue;
 		}
 		list.push_back({.depth = {deluge::bridge::cableWordOf(depth)}, .polarity = route.polarity});
@@ -790,9 +794,7 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 	static deluge::synth::RoutingBuild build;
 	deluge::synth::compile_routing(records_.records(), usable, build);
 	if constexpr (ALPHA_OR_BETA_VERSION) {
-		if (build.missing_range_link) {
-			FREEZE_WITH_ERROR("E434");
-		}
+		deluge::contract::check(!build.missing_range_link, "E434"_f);
 	}
 	if (compiled_ == nullptr || !compiled_->routes_as(build, numPatchCables)) {
 		// A new routing, which the set's snapshot takes at the next publish; one that routes the same is kept, so a

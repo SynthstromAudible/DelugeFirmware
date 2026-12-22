@@ -462,7 +462,7 @@ configure = ["-G", "Ninja"]
 ctest_args = ["--repeat", "until-fail:10"]
 kind = "sanitizer"
 status = "gate"
-gates = "Published<T> and SpscRing<E,N> must be race-free under concurrent stress"
+gates = "Publication<T> and SpscRing<E,N> must be race-free under concurrent stress"
 areas = ["platform", "stress"]
 requires = ["cmake", "clang-tsan"]
 tier = "pr"
@@ -2464,6 +2464,20 @@ job = "tooling"
 runtime_s = 1
 
 [[harness]]
+name = "history-wipes"
+path = "scripts"
+level = "unit"
+runner = "script"
+kind = "unit"
+status = "gate"
+gates = "only a song load, a cleared song and the undo logger itself throw away the whole undo history"
+areas = ["ui", "tooling"]
+run = ["python3", "check_history_wipes.py"]
+tier = "pr"
+job = "tooling"
+runtime_s = 1
+
+[[harness]]
 name = "test-support-names"
 path = "."
 level = "unit"
@@ -2750,7 +2764,7 @@ template = "unittest"
 path = "scripts/tasks"
 gates = "this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_registry_diff", "test_reach", "test_golden_update", "test_zero_sections", "test_memory_routines", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root", "test_runtimes_switch", "test_transitional_marks", "test_oracle_reach"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_scenario_gate", "test_test_selection", "test_registry_diff", "test_reach", "test_golden_update", "test_zero_sections", "test_memory_routines", "test_check_setting_menus", "test_check_history_wipes", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root", "test_runtimes_switch", "test_transitional_marks", "test_oracle_reach"]
 
 [[harness]]
 name = "schema-lock-selftest"
@@ -3037,7 +3051,7 @@ run = ["python3", "-m", "unittest", "discover", "-p", "test_*.py"]
 # change.
 [area.platform]
 paths = ["src/platform/**", "include/libdeluge/**", "src/base/**", "tools/deluge-events/**", "src/deluge/memory/**", "src/deluge/runtime/**", "src/deluge/harness/**",
-         "src/deluge/deluge.*", "src/deluge/boot_log.h", "src/deluge/extern.h", "src/*.h", "src/*.hpp",
+         "src/deluge/deluge.*", "src/deluge/boot_log.h", "src/deluge/runtime_log.h", "src/deluge/extern.h", "src/*.h", "src/*.hpp",
          "tests/unit/base/**", "tests/unit/harness/**", "tests/component/fuzz/**"]
 # Shared by the golden_vt_render gates: the host app harness, the scenario table and its helpers, the default card.
 # Each gate's own driver, card and check reach only it.

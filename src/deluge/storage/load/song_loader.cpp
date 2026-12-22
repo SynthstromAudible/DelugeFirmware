@@ -184,7 +184,6 @@ void SongLoader::runListSegment() {
 	nextSongFromSong_ = nullptr;
 	loadPhase_ = LoadPhase::NONE;
 	performingLoad = false;
-	AudioEngine::logAction("beginLoad");
 	// The completion owns the post-load settings write and the UI-mode reset.
 	startLoadOf(path, [](SongLoadOutcome outcome) {
 		recordLastOpened(outcome);
@@ -495,9 +494,7 @@ void SongLoader::runBeginSegment() {
 		// The view keeps the playing song's mod controllable, so the knobs go on adjusting the song that is still
 		// playing -- until the swap, whose interaction side lets go of it (deluge::playback::songSwappedOut()) before
 		// FINISH frees it.
-		AudioEngine::logAction("arming for song swap");
 		AudioEngine::songSwapAboutToHappen();
-		AudioEngine::logAction("song swap armed");
 		playbackHandler.songSwapShouldPreserveTempo = swapHost_->tempo_held();
 	}
 
@@ -561,8 +558,6 @@ gotErrorAfterCreatingSong:
 
 	deluge::model::initGlobalParams(&preLoadedSong->paramManager);
 
-	AudioEngine::logAction("initialized new song");
-
 #if DELUGE_STREAM_BENCH
 	const uint64_t readStart = deluge::runtime::nowUs();
 #endif
@@ -574,7 +569,6 @@ gotErrorAfterCreatingSong:
 	if (error != Error::NONE) {
 		goto gotErrorAfterCreatingSong;
 	}
-	AudioEngine::logAction("read new song from file");
 
 	activeDeserializer = stagingPrevious_;
 
@@ -673,7 +667,6 @@ void SongLoader::runArmSegment() {
 		// We're now waiting, either for the user to arm, or for the arming to launch the song-swap. Get loading all the
 		// rest of the samples which weren't needed right away. (though we might run out of RAM cos we haven't discarded
 		// all the old samples yet)
-		AudioEngine::logAction("asking for samples");
 		restLoad_.emplace(deluge::storage::AsyncSampleLoad::forSong(*loadedSong, &sampleLoadContext_));
 		// Park until the swap stops waiting on the arm - the arming, or the swap the arming
 		// launches, is what moves it. The rest pass walks on while we wait, ticked from loadRoutine().
@@ -710,7 +703,6 @@ void SongLoader::runFinishSegment() {
 	// loaded are drained by the async fill task.
 
 	// Delete the old song
-	AudioEngine::logAction("deleting old song");
 	if (loadToDelete_ != nullptr) {
 		// No action may outlive the song it would revert. The knobs went on adjusting the outgoing song until the swap,
 		// and a handler the render preempted at the swap finished on it; the empty UI stack keeps the action logger
@@ -755,7 +747,6 @@ void SongLoader::tickFinish() {
 #if DELUGE_STREAM_BENCH
 	tail.emplace(TailTimer{tailStart});
 #endif
-	AudioEngine::logAction("done loading new song");
 	deluge::bridge::recordLoadedSounds(*currentSong);
 	currentSong->markAllInstrumentsAsEdited();
 

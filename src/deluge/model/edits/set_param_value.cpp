@@ -8,14 +8,13 @@
 
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
-#include "io/debug/log.h"
 #include "model/action/action.h" // recordParamChangeIfNotAlreadySnapshotted (region undo snapshot)
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h" // Clip::getCurrentlyRecordingLinearly (region context)
 #include "model/instrument/kit.h"
+#include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/snapshot/param_snapshot.h" // ParamSnapshot::applyPatch
@@ -38,6 +37,9 @@
 #include "project/param_edit.h"
 #include "project/song.h" // Song::read_param
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 namespace deluge::edits {
 
@@ -80,7 +82,7 @@ bool copiedByReverbSidechain(const bridge::LaneTarget& lane) {
 		return false;
 	}
 	const plugin::ParamId id = param->target.id;
-	if (param->plugin == bridge::OwnerPlugin::GLOBAL_EFFECTABLE) {
+	if (param->plugin == project::OwnerPlugin::GLOBAL_EFFECTABLE) {
 		return id == chains::param::kCompressorShape || id == chains::param::kSidechainCompressorVolume;
 	}
 	if (const std::optional<classic::CableRoute> route = classic::cable_route(id)) {
@@ -236,7 +238,7 @@ void SetParamValue::emitEvent(Context& ctx) {
 	// The store write is owned by apply() (model-first via ParamSnapshot::applyPatch where the lane resolves;
 	// lanes not yet in the tree keep the in-line poke), so emitEvent does not patch.
 	if (ctx.model.read_param(address_) == nullptr) {
-		D_PRINTLN("M4 event feed: SetParamValue address did not resolve to a DOM param");
+		model_log::debug("event feed: SetParamValue's address resolves to no DOM param"_f);
 	}
 #else
 	(void)ctx;

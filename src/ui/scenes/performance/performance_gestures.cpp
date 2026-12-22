@@ -33,7 +33,7 @@ using deluge::ui::shell::Result;
 Result repainted() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -247,7 +247,7 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 			ports_->performance_root->end_save_load_hold();
 		}
 		Result r = repainted();
-		(void)r.actions.push_back(
+		(void)r.actions.try_push_back(
 		    Action{.kind = Action::Kind::Popup,
 			       .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PERFORM_DEFAULTS_SAVED)});
 		return r;
@@ -263,7 +263,7 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		}
 		state_.fx_display.reset();
 		Result r = repainted();
-		(void)r.actions.push_back(
+		(void)r.actions.try_push_back(
 		    Action{.kind = Action::Kind::Popup,
 			       .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PERFORM_DEFAULTS_LOADED)});
 		return r;

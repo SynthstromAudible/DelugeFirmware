@@ -1,17 +1,16 @@
 #include "util/string.h"
-#include "base/string_format.h"
 #include "definitions_cxx.hpp"
 #include "printf.h"
 #include "util/c_string.h" // intToHex
 #include "util/etl_string.h"
 #include "util/lookuptables/note_letters.h"
-#include "util/try.h"
 
 #include <etl/string.h>
 #include <strings.h> // strncasecmp
 
 import std.compat;
 import deluge.music.western;
+import deluge.base.text.number_format;
 
 extern "C" {}
 
@@ -63,11 +62,12 @@ std::string fromInt(int32_t number, size_t min_num_digits) {
 
 std::string fromFloat(float number, int32_t precision) {
 	std::array<char, 64> buffer;
-	char* ptr = D_TRY_CATCH(deluge::to_chars(buffer.data(), buffer.data() + buffer.size(), number, precision), error, {
-		return std::string{}; // should never happen, 64 characters should be enough to render any float
-	});
-
-	return std::string{buffer.data(), ptr};
+	// 64 characters hold any float at any precision this is asked for.
+	const auto end = deluge::to_chars(buffer.data(), buffer.data() + buffer.size(), number, precision);
+	if (!end) {
+		return std::string{};
+	}
+	return std::string{buffer.data(), *end};
 }
 
 std::string fromSlot(int32_t slot, int32_t subSlot, size_t minNumDigits) {
@@ -119,9 +119,10 @@ bool caselessEquals(std::string_view a, std::string_view b) {
 }
 
 void appendInt(etl::istring& out, int32_t number, int32_t minDigits) {
-	char buf[16]; // int32 is at most 11 chars (sign + 10 digits) + null; minDigits padding is bounded by callers.
-	intToString(number, buf, minDigits);
-	out.append(buf, std::strlen(buf));
+	std::array<char, 16> buf{}; // int32 is at most 11 chars (sign + 10 digits) + null; minDigits padding is bounded by
+	                            // callers.
+	const std::string_view text = deluge::base::text::format_int(buf, number, minDigits);
+	out.append(text.data(), text.size());
 }
 
 void appendHex(etl::istring& out, uint32_t number, int32_t minDigits) {
@@ -131,9 +132,9 @@ void appendHex(etl::istring& out, uint32_t number, int32_t minDigits) {
 }
 
 void appendFloat(etl::istring& out, float number, int32_t minDecimals, int32_t maxDecimals) {
-	char buf[32]; // integer part + '.' + fractional digits, or "inf"/"-...".
-	floatToString(number, buf, minDecimals, maxDecimals);
-	out.append(buf, std::strlen(buf));
+	std::array<char, 64> buf{}; // the widest finite float in fixed notation, its decimals and the terminator
+	const std::string_view text = deluge::base::text::format_fixed(buf, number, minDecimals, maxDecimals);
+	out.append(text.data(), text.size());
 }
 
 void removeSpaces(etl::istring& s) {

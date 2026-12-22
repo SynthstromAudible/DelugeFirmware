@@ -126,7 +126,7 @@ public:
 			// keeps the delivery-only behaviour below.
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(
+			(void)r.actions.try_push_back(
 			    deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::Remove, .pop_to = kind_});
 			return r;
 		}
@@ -325,8 +325,8 @@ struct Rig {
 ///   * **12 rows** (legacy has 8) — without `min(dims.rows, kDisplayHeight)` the copy writes four
 ///     rows past the end of the image it was handed.
 ///   * **8 main + 2 sidebar = 10 columns** (legacy has 18) — without `min(x1, dims.cols())` the copy
-///     reads `PadGrid::at(10..15, y)`, which is a precondition violation and traps
-///     (`deluge::base::expects` in `PadGrid::at`).
+///     reads `PadGrid::at(10..15, y)`, which is a precondition violation and halts
+///     (`deluge::contract::expects` in `PadGrid::at`).
 inline DelugeBoard board_tall_narrow_grid() {
 	DelugeBoard b = kDelugeBoard;
 	b.pad_grid_width = 8;

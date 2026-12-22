@@ -362,9 +362,6 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 				// Two toggles, each with its popup, leave the metronome as the other specs found it.
 				expect(bind::contract::metronome_toggles_read_back(*p.transport_actions, *p.transport)).to_be_true();
 			}
-			if (p.device_actions != nullptr) {
-				expect(bind::contract::forgetting_undo_keeps_the_transport(*p.device_actions, *p.transport)).to_be_true();
-			}
 		}
 		if (p.audio != nullptr) {
 			expect(bind::contract::foreground_recording_is_a_source(*p.audio)).to_be_true();

@@ -22,7 +22,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -35,7 +34,11 @@
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/consequence/consequence_tempo_change.h"
+#include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/version_visit.h"
 #include "model/instrument/kit.h"
+#include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
@@ -57,6 +60,9 @@
 #include "project/topology/ids.h"
 #include "util/notify.h"
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 ActionLogger actionLogger{};
 
@@ -92,6 +98,10 @@ void ActionLogger::deleteLastAction() {
 	toDelete->prepareForDestruction(BEFORE, currentSong);
 	toDelete->~Action();
 	delugeDealloc(toDelete);
+	heads_moved();
+}
+
+void ActionLogger::heads_moved() {
 	if (views_ != nullptr) {
 		views_->heads_changed();
 	}
@@ -113,6 +123,12 @@ void ActionLogger::note_clip_scroll_home(const Action& step) {
 	}
 }
 
+void ActionLogger::note_clip_y_scroll_before(const Action& step, deluge::project::ClipId clip, int32_t y_scroll) {
+	if (views_ != nullptr) {
+		views_->clip_y_scroll_before(step.id, clip, y_scroll);
+	}
+}
+
 bool ActionLogger::may_open_step(ActionType type, bool from_menu) const {
 	if (!currentSong) {
 		return false;
@@ -121,7 +137,10 @@ bool ActionLogger::may_open_step(ActionType type, bool from_menu) const {
 	// editor, the note-row editor, the pattern load browser and the scale list, whose edits are undoable)
 	// Exception for a menu's Edit, made with the menu up: undoable as any Edit is
 	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
-	if (!steps_allowed_ && type != ActionType::RECORD && !from_menu) {
+	// Exception for a browser's preview (a preset or definition browser over its view): what it lands is its step, and
+	// only that kind of step opens under it
+	const bool previews_step = preview_open() && type == preview_type();
+	if (!steps_allowed_ && type != ActionType::RECORD && !from_menu && !previews_step) {
 		return false;
 	}
 	// Recording the arrangement records no undo
@@ -176,16 +195,30 @@ Action* ActionLogger::open_step(ActionType type, bool keep_newest_open) {
 		firstAction[BEFORE]->openForAdditions = false;
 	}
 
-	// And make a new one
+	Action* const newAction = make_step(type);
+	if (newAction == nullptr) {
+		return nullptr;
+	}
+	// Only now put the new action into the list of undo actions - because in making it, we may have decided to delete
+	// it and get out (if we ran out of RAM while the UI kept its view)
+	newAction->nextAction = firstAction[BEFORE];
+	firstAction[BEFORE] = newAction;
+	heads_moved();
+	enforce_budget(); // the previous step is closed, or records behind this one only while its pass's notes drain
+	return newAction;
+}
+
+Action* ActionLogger::make_step(ActionType type) {
 	void* actionMemory = deluge::memory::alloc_sdram(sizeof(Action));
 
 	if (!actionMemory) {
-		D_PRINTLN("no ram to create new Action");
+		model_log::debug("no ram to create new Action"_f);
 		return nullptr;
 	}
 
 	Action* newAction = new (actionMemory) Action(type);
 	newAction->id = next_step_id_++;
+	newAction->serial = ++last_serial_;
 
 	// The UI keeps where the step was made: no room for it, no step
 	if (views_ != nullptr && !views_->opened(newAction->id)) {
@@ -194,19 +227,79 @@ Action* ActionLogger::open_step(ActionType type, bool keep_newest_open) {
 		return nullptr;
 	}
 
-	// Only now put the new action into the list of undo actions - because in the above steps, we may have decided to
-	// delete it and get out (if we ran out of RAM while the UI kept its view)
-	newAction->nextAction = firstAction[BEFORE];
-	firstAction[BEFORE] = newAction;
-
 	if (Clip* current = getCurrentClip(); current != nullptr) {
 		newAction->current_clip = deluge::project::ClipId{current->id()};
 	}
-	if (views_ != nullptr) {
-		views_->heads_changed();
-	}
-	enforce_budget(); // the previous step is closed, or records behind this one only while its pass's notes drain
 	return newAction;
+}
+
+Action* ActionLogger::make_held_step(ActionType type) {
+	return make_step(type);
+}
+
+void ActionLogger::link_step(Action* step) {
+	deleteLastActionIfEmpty();
+	if (firstAction[BEFORE] != nullptr) {
+		firstAction[BEFORE]->openForAdditions = false;
+	}
+	step->serial = ++last_serial_; // the newest: the steps made while it was held came before it
+	step->nextAction = firstAction[BEFORE];
+	firstAction[BEFORE] = step;
+	heads_moved();
+	updateAction(step);
+	step->openForAdditions = false;
+	deleteLog(AFTER);
+	enforce_budget();
+}
+
+Action* ActionLogger::detach_newest_step() {
+	Action* const step = firstAction[BEFORE];
+	if (step != nullptr) {
+		firstAction[BEFORE] = step->nextAction;
+		step->nextAction = nullptr;
+		heads_moved();
+	}
+	return step;
+}
+
+void ActionLogger::free_held_step(Action* step) noexcept {
+	forget_step(*step);
+	step->prepareForDestruction(BEFORE, currentSong);
+	step->~Action();
+	delugeDealloc(step);
+}
+
+bool ActionLogger::put_back_held(Action& step) {
+	if (step.firstConsequence == nullptr) {
+		return false; // it holds nothing: nothing to put back
+	}
+	const bool was_reverting = std::exchange(reverting_, true);
+	const bool was_putting_back = std::exchange(putting_back_, true);
+	bool kept = false;
+	{
+		const deluge::edits::LenientPutBack lenient;
+		revertAction(&step, false, false, BEFORE); // no view moves: the visit's screen stays as it is
+		kept = lenient.kept();
+	}
+	putting_back_ = was_putting_back;
+	reverting_ = was_reverting;
+	return kept;
+}
+
+void ActionLogger::note_visit(deluge::edits::VersionVisit& visit) noexcept {
+	forget_visit(visit);
+	visit.next_open_ = open_visits_;
+	open_visits_ = &visit;
+}
+
+void ActionLogger::forget_visit(deluge::edits::VersionVisit& visit) noexcept {
+	for (deluge::edits::VersionVisit** link = &open_visits_; *link != nullptr; link = &(*link)->next_open_) {
+		if (*link == &visit) {
+			*link = visit.next_open_;
+			visit.next_open_ = nullptr;
+			return;
+		}
+	}
 }
 
 namespace {
@@ -356,7 +449,7 @@ void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePer
 // doNavigation and updateVisually are only false when doing one of those undo-Clip-resize things as part of another
 // Clip resize.
 bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation) {
-	D_PRINTLN("ActionLogger::revert");
+	model_log::debug("ActionLogger::revert"_f);
 	deluge::modulation::LaneOperation operation; // its lanes published for the render once it is whole
 	if (currentSong != nullptr) {
 		deluge::channel::remove_dropped_clips(*currentSong); // no gesture holds a clip or a place here
@@ -390,14 +483,19 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 
 		firstAction[time] = firstAction[time]->nextAction;
 
-		revertAction(toRevert, updateVisually, doNavigation, time);
+		{
+			const bool outer = std::exchange(reverting_, true);
+			revertAction(toRevert, updateVisually, doNavigation, time);
+			reverting_ = outer;
+		}
+		if (currentSong != nullptr) {
+			deluge::edits::settle_kept_drums(*currentSong); // the step that went across holds its rows now
+		}
 		revertGeneration_++;
 
 		toRevert->nextAction = firstAction[1 - time];
 		firstAction[1 - time] = toRevert;
-		if (views_ != nullptr) {
-			views_->heads_changed();
-		}
+		heads_moved();
 		return true;
 	}
 
@@ -407,7 +505,9 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 // doNavigation and updateVisually are only false when doing one of those undo-Clip-resize things as part of another
 // Clip resize
 void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavigation, TimeType time) {
-	currentSong->deletePendingOverdubs();
+	if (!putting_back_) {
+		currentSong->deletePendingOverdubs(); // an undo's; a visit's put-back is no undo, and leaves them armed
+	}
 
 	// The step's view comes back around its records, by the UI: before them, the view and the step's current clip;
 	// after them, the clips they brought back and the screen they change to. With no UI the current clip, the song's
@@ -498,8 +598,18 @@ void ActionLogger::closeActionUnlessCreatedJustNow(ActionType actionType) {
 }
 
 void ActionLogger::deleteAllLogs() {
+	// Open visits are let go of with the history: their held steps hold what the wipe frees
+	while (open_visits_ != nullptr) {
+		deluge::edits::VersionVisit* const visit = open_visits_;
+		open_visits_ = visit->next_open_;
+		visit->next_open_ = nullptr;
+		visit->drop();
+	}
 	deleteLog(BEFORE);
 	deleteLog(AFTER);
+	free_redo_steps(std::exchange(redo_aside_, nullptr));
+	free_redo_steps(std::exchange(fold_redo_aside_, nullptr));
+	preview_serial_ = 0;
 	history_broken_ = false; // nothing is left that a failed record broke
 }
 
@@ -507,6 +617,50 @@ void ActionLogger::drop_newest_step_if_empty() {
 	if (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->firstConsequence == nullptr) {
 		deleteLastAction();
 	}
+}
+
+uint32_t ActionLogger::newest_serial() const noexcept {
+	return firstAction[BEFORE] != nullptr ? firstAction[BEFORE]->serial : 0;
+}
+
+void ActionLogger::open_fold() noexcept {
+	if (folding_) {
+		return;
+	}
+	folding_ = true;
+	fold_anchor_ = newest_serial();
+	fold_redo_aside_ = std::exchange(firstAction[AFTER], nullptr);
+	heads_moved();
+}
+
+void ActionLogger::close_fold() {
+	if (!std::exchange(folding_, false)) {
+		return;
+	}
+	Action* const aside = std::exchange(fold_redo_aside_, nullptr);
+	bool held = false; // a step older than the writes is there to take them
+	for (const Action* step = firstAction[BEFORE]; step != nullptr && !held; step = step->nextAction) {
+		held = step->serial <= fold_anchor_;
+	}
+	while (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->serial > fold_anchor_) {
+		Action* const newest = firstAction[BEFORE];
+		Action* const into = newest->nextAction;
+		if (held && newest->firstConsequence != nullptr) {
+			Consequence* last = newest->firstConsequence;
+			while (last->next != nullptr) {
+				last = last->next;
+			}
+			last->next = into->firstConsequence;
+			into->firstConsequence = std::exchange(newest->firstConsequence, nullptr);
+		}
+		deleteLastAction();
+	}
+	if (held && firstAction[AFTER] == nullptr) {
+		firstAction[AFTER] = aside; // every write is in a step the redo history came after
+		heads_moved();
+		return;
+	}
+	free_redo_steps(aside);
 }
 
 void ActionLogger::settle() {
@@ -620,6 +774,14 @@ void ActionLogger::redo() {
 }
 
 bool ActionLogger::allowedToDoReversion() {
+	if (preview_open()) {
+		return false; // a browser's preview is open: its cancel is its undo
+	}
+	for (const deluge::edits::VersionVisit* visit = open_visits_; visit != nullptr; visit = visit->next_open_) {
+		if (visit->refuses_reversion()) {
+			return false; // a running take's: its sound, source and range stay as it began on them
+		}
+	}
 	if (reversion_gate_ != nullptr && !reversion_gate_()) {
 		return false;
 	}
@@ -670,7 +832,41 @@ void ActionLogger::delete_step(Action** link) {
 	step->prepareForDestruction(BEFORE, currentSong);
 	step->~Action();
 	delugeDealloc(step);
-	if (views_ != nullptr) {
-		views_->heads_changed();
+	heads_moved();
+}
+
+void ActionLogger::free_redo_steps(Action* list) noexcept {
+	while (list != nullptr) {
+		Action* const next = list->nextAction;
+		forget_step(*list);
+		list->prepareForDestruction(AFTER, currentSong);
+		list->~Action();
+		delugeDealloc(list);
+		list = next;
 	}
+}
+
+void ActionLogger::open_preview(uint32_t serial, ActionType type) noexcept {
+	if (preview_open()) {
+		close_preview();
+	}
+	preview_serial_ = serial;
+	preview_type_ = type;
+	preview_anchor_ = newest_serial();
+	redo_aside_ = std::exchange(firstAction[AFTER], nullptr);
+	heads_moved();
+}
+
+void ActionLogger::close_preview() noexcept {
+	if (!preview_open()) {
+		return;
+	}
+	preview_serial_ = 0;
+	Action* const aside = std::exchange(redo_aside_, nullptr);
+	if (newest_serial() <= preview_anchor_ && firstAction[AFTER] == nullptr) {
+		firstAction[AFTER] = aside; // the history is as the preview found it
+		heads_moved();
+		return;
+	}
+	free_redo_steps(aside);
 }

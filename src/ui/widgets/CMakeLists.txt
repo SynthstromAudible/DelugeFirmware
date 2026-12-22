@@ -43,7 +43,7 @@ add_library(deluge_ui_widgets_oled STATIC
 )
 target_include_directories(deluge_ui_widgets_oled PUBLIC ${SHARED_INCLUDE})
 target_compile_options(deluge_ui_widgets_oled PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
-target_link_libraries(deluge_ui_widgets_oled PUBLIC deluge_ui_widgets_core deluge_ui_gfx_oled)
+target_link_libraries(deluge_ui_widgets_oled PUBLIC deluge_ui_widgets_core deluge_ui_gfx_oled deluge_base_text)
 add_library(deluge_ui_widgets_grid STATIC
   grid/columns.cpp
   grid/effects.cpp

@@ -17,7 +17,6 @@
 
 #include "model/project_bridge/mapping_bridge.h"
 #include "base/error.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
@@ -48,6 +47,9 @@
 #include "project/param_address.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::bridge {
 
@@ -299,9 +301,7 @@ void enqueue(PendingOp op) {
 /// Stop the render at a table write it must not make, in a build that checks.
 void requireAppLoop() {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
-		if (onRenderTier()) {
-			FREEZE_WITH_ERROR("E465");
-		}
+		deluge::contract::check(!onRenderTier(), "E465"_f);
 	}
 }
 
@@ -486,9 +486,7 @@ bool heldForAppLoop(const ::Song& song) {
 		return false;
 	}
 	if constexpr (ALPHA_OR_BETA_VERSION) {
-		if (&song != currentSong) {
-			FREEZE_WITH_ERROR("E468");
-		}
+		deluge::contract::check(&song == currentSong, "E468"_f);
 	}
 	return &song == currentSong;
 }
@@ -759,9 +757,8 @@ std::vector<uint32_t> rowIdsOf(const ::Output* output) {
 
 RowCommandMoves::RowCommandMoves(::Song& song) : song_(song) {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
-		if (&song != currentSong) {
-			FREEZE_WITH_ERROR("E469"); // the open count is the current song's: a drain for another song never waits
-		}
+		// the open count is the current song's: a drain for another song never waits
+		deluge::contract::check(&song == currentSong, "E469"_f);
 	}
 	applyPendingMappingOps(song_); // the commands as they were include the writes the render held
 	for (const Mapping& entry : song_.project.mappings.entries()) {

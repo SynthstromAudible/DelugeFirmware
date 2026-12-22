@@ -4,7 +4,6 @@
 #include "ui/views/oled/menu_dx.h"
 
 #include "ui/widgets/core/response.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
@@ -13,6 +12,7 @@ import std.compat;
 
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::views::oled {
 
@@ -26,7 +26,6 @@ using gfx::oled::kTextTitleSizeY;
 using gfx::oled::kTextTitleSpacingX;
 using gfx::oled::Rect;
 using widgets::oled::OledFrame;
-using widgets::oled::detail::int_to_string;
 
 /// @brief `origin/main:src/deluge/gui/menu_item/dx/param.cpp`'s `show`: @p text on one of the page's two rows at a
 ///        character column, inverted when it is the param shown.
@@ -42,7 +41,7 @@ void show(OledFrame& p, std::string_view text, int32_t row, int32_t column, bool
 /// @brief `show`'s number form: at least two digits (`intToString(value, digits, 2)`).
 void show(OledFrame& p, int32_t value, int32_t row, int32_t column, bool inverted = false) {
 	std::array<char, 12> digits{};
-	show(p, int_to_string(value, 2, digits), row, column, inverted);
+	show(p, base::text::format_int(digits, value, 2), row, column, inverted);
 }
 
 /// @brief `renderEnvelope`: rates over levels.
@@ -64,7 +63,7 @@ void draw_scaling(OledFrame& p, const MenuDxParam& m) {
 	const int32_t y = 7 + 2 * (kTextSizeYUpdated + 2) + ((kTextSizeYUpdated + 1) >> 1);
 	const int32_t x = 14 + 6 * kTextSpacingX;
 	std::array<char, 12> digits{};
-	p.glyphs(int_to_string(m.op[8], 2, digits), x, y, gfx::oled::FontId::Apple7);
+	p.glyphs(base::text::format_int(digits, m.op[8], 2), x, y, gfx::oled::FontId::Apple7);
 	if (m.selected == 8) {
 		p.invert(Rect{x - 1, y - 1, kTextSpacingX * 2 + 1, kTextSizeYUpdated + 2});
 	}
@@ -106,13 +105,13 @@ void draw_lfo(OledFrame& p, const MenuDxParam& m) {
 	show(p, m.lfo[4] != 0 ? "sync" : "    ", 0, 7, m.selected == 4);
 	show(p, m.lfo_shape, 0, 12, m.selected == 5);
 	std::array<char, 12> digits{};
-	show(p, int_to_string(m.lfo[6], 1, digits), 1, 10, m.selected == 6);
+	show(p, base::text::format_int(digits, m.lfo[6]), 1, 10, m.selected == 6);
 }
 
 /// @brief `renderAlgorithm`: a "#NN" badge inverted at the title's right, and the diagram.
 void draw_algorithm(OledFrame& p, int32_t top, const MenuDxParam& m) {
 	std::array<char, 12> badge{'#'};
-	const std::string_view digits = int_to_string(m.algorithm + 1, 2, std::span{badge}.subspan(1));
+	const std::string_view digits = base::text::format_int(std::span{badge}.subspan(1), m.algorithm + 1, 2);
 	badge[1 + digits.size()] = '\0';
 	constexpr int32_t kBadgePadding = 2;
 	const int32_t width = gfx::oled::string_width_px(badge.data(), gfx::oled::FontId::MetricBold9);
@@ -140,7 +139,7 @@ widgets::core::Response menu_dx_param(OledFrame& f, const MenuDxParam& m) {
 		break;
 	case MenuDxParam::Layout::Number: {
 		std::array<char, 12> digits{};
-		p.glyphs(int_to_string(m.number, m.number_digits, digits), 50, 20, gfx::oled::FontId::MetricBold20);
+		p.glyphs(base::text::format_int(digits, m.number, m.number_digits), 50, 20, gfx::oled::FontId::MetricBold20);
 		break;
 	}
 	case MenuDxParam::Layout::Envelope:

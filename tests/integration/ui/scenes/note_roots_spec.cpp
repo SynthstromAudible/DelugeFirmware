@@ -410,15 +410,9 @@ describe note_roots_open_menu("openMenu's NoteMode", $ {
 	});
 });
 
-describe note_roots_undo_log("openMenu's NoteMode must not wipe the undo log", $ {
-	// `SoundEditor::setup`'s undo-log wipe (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) is inside its
-	// `item == nullptr` arm only. `enterNoteEditor`/`enterNoteRowEditor` never take that arm -- each calls
-	// `soundEditor.setup(clip, &noteEditorRootMenu)` / `soundEditor.setup(clip, &noteRowEditorRootMenu)`
-	// (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), an explicit item -- so legacy never wipes on a
-	// note-editor/note-row-editor open. `openMenu`'s own wipe (`gui/ui/menu_entry.cpp`)
-	// is conditioned on `noteMode == NoteMode::None` as well as `node == MenuNode::ContextRoot
-	// && clip != nullptr`: the first two hold for every `NoteMode` call too (neither note root has
-	// its own `MenuNode`), so without the third it would wipe where legacy does not.
+describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode", $ {
+	// Legacy's `SoundEditor::setup` wiped the log in its `item == nullptr` arm, which the note roots never take; no
+	// menu open touches the log, the note roots' and the plain clip-rooted one's alike.
 
 	it("NoteMode::NoteEditor leaves an existing undo log intact", _ {
 		spec::SongFixture fx = spec::make_synth_song();
@@ -456,9 +450,9 @@ describe note_roots_undo_log("openMenu's NoteMode must not wipe the undo log", $
 		closeGuest();
 	});
 
-	it("NoteMode::None on the same shape still wipes it -- the pre-existing behaviour, pinned", _ {
-		// The control: identical seed, identical clip, only `noteMode` different. Without it, "the
-		// two examples above pass because nothing ever wipes" would also pass.
+	it("NoteMode::None on the same shape leaves it intact too: no menu open wipes the undo log", _ {
+		// Identical seed, identical clip, only `noteMode` different: the open from a clip with no item named, the one
+		// legacy's setup() wiped on.
 		spec::SongFixture fx = spec::make_synth_song();
 
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
@@ -468,7 +462,7 @@ describe note_roots_undo_log("openMenu's NoteMode must not wipe the undo log", $
 		closeGuest();
 
 		expect(entry::openMenu(fx.clip, 0, false, false, false, false)).to_be_true();
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		closeGuest();
 	});
 });

@@ -1,7 +1,8 @@
 """The clip-lifetime gate: nothing the render reads is destroyed while the render can still reach it.
 
-Deletes a playing clip through each real clip deletion path, a drum through the two former direct drum destroys
-(SAVEKIT naturally, WONTSOUND by forcing a state no natural note-on/off path reaches -- see its entry below), and the
+Deletes a playing clip through each real clip deletion path, a drum through the former direct drum destroy
+(WONTSOUND, by forcing a state no natural note-on/off path reaches -- see its entry below), saves a kit with a drum no
+row plays (SAVEKIT, which must destroy nothing and keep the undo log), and the
 song through each way it is replaced, and reports how many Clips, Songs and Sounds each path destroyed while the render
 could still reach them.
 
@@ -12,8 +13,8 @@ beingRecordedFromClip, and each output's activeClip. The gold knobs name a clip 
 retired clip.
 Song::deleteClipObject() destroys a clip at once, on the interaction tier, and no deletion path clears all of those
 first -- ~Clip's own fallback clears only currentClip. The clip deletion paths hand the clip to the render
-(AudioEngine::retire(Clip*)), which drops those references at its next block before the clip is freed. SAVEKIT and
-WONTSOUND hand their drum to the render the same way (AudioEngine::retire(SoundDrum*)). A replaced song is handed to
+(AudioEngine::retire(Clip*)), which drops those references at its next block before the clip is freed. WONTSOUND
+hands its drum to the render the same way (AudioEngine::retire(SoundDrum*)). A replaced song is handed to
 the render (AudioEngine::retire(Song*)), which lets go of every Sound of its outputs before ~Song runs, and a
 stopped-clock load or clear waits (AudioEngine::awaitRetired()) for the old song to be freed before it builds the new
 one. All of these legs are required clean (see "Required legs" below).
@@ -46,13 +47,11 @@ after it:
                     delete gesture.
     CL-SYNCSCALE    the sync-scaling clip, deleted through Song::removeSessionClip() (the session view refuses it).
     CL-SAVEKIT      a playing kit clip's kit holds a second drum no note row has, triggered just before the song is
-                    saved (Song::writeToFile() into memory, as the song save serialises): Kit::writeDataToFile() hands
-                    that drum to the render (AudioEngine::retire(SoundDrum*)) instead of destroying it on the spot.
-                    Before the save, another clip of the kit is deleted from the arranger with undo, so the undo log
-                    holds it (undoHeld=1 on the first CL-SAVE line); a logged clip's rows may name the drum the save
-                    prunes, so the save must discard the log (undoHeld=0 on the second, required).
-                    CL-SAVE says what the drum was doing at the save and how many bytes it wrote; CL-DANGLING (inKit=,
-                    renderingActive=) whether the kit still holds it afterwards.
+                    saved (Song::writeToFile() into memory, as the song save serialises): the save reads the song
+                    only, leaving that drum out of the file and in the kit. Before the save, another clip of the kit
+                    is deleted from the arranger with undo, so the undo log holds it (undoHeld=1 on the first CL-SAVE
+                    line); the save keeps the log (undoHeld=1 on the second, required) and the drum (CL-DANGLING
+                    inKit=1, required). CL-SAVE says what the drum was doing at the save and how many bytes it wrote.
     CL-EPOCH0       first, at boot: Create New Song right after deluge_app_init() returns, before the audio tier has
                     rendered a block. epoch= is the render's block count so far: 1, the block boot renders inline
                     from setupBlankSong() (a song exists only from there on, so epoch 0 with a song to clear is never
@@ -112,7 +111,7 @@ after it:
                     (AudioEngine::retire(SoundDrum*)) instead of destroying it on the spot. This leg does not reproduce
                     a real precondition; it proves only that the retire hand-off is wired correctly. Its real safety
                     value is on release builds: the hasActiveVoices() check that would otherwise catch a drum with
-                    genuinely active voices (FREEZE_WITH_ERROR("E176")) is ALPHA_OR_BETA_VERSION-only, and retire()'s
+                    genuinely active voices (contract check "E176") is ALPHA_OR_BETA_VERSION-only, and retire()'s
                     let-go kills a drum's voices unconditionally before it is freed, whichever build this runs on.
     CL-RESULT       fixtures that could not be built, or a clock that never ran.
 
@@ -122,8 +121,8 @@ moved over the leg. A leg reporting more than 0 is a red leg.
 
 ## Aborts
 
-A leg whose deletion, or the render reading what it left dangling, ends the process -- a firmware freeze
-(FREEZE_WITH_ERROR aborts on the host BSP), a std::terminate or a SIGSEGV -- still prints its line, marked aborted=1
+A leg whose deletion, or the render reading what it left dangling, ends the process -- a contract violation
+(which aborts on the host), a std::terminate or a SIGSEGV -- still prints its line, marked aborted=1
 with the step it died in, and a CL-RESULT. That is a red leg, not a failure of the run: this module records it and
 starts a new run at the next leg (CLIP_LIFETIME_FROM), so one crashing path does not hide the others. The lines of
 every run are checked together, and where a leg printed its line in more than one run, its last line counts.
@@ -132,7 +131,8 @@ every run are checked together, and where a leg printed its line in more than on
 
 SESSIONDELETE, ARRANGERDELETE, SWAPTYPE, UNDODELETE, ARRANGERNOUNDO, RECORDSOURCE and SYNCSCALE must each read
 clipsReferenced=0, must not abort, and must show CL-FREED pending=0 (the clip really was freed inside the leg);
-UNDODELETE must also read restored=1. SAVEKIT and WONTSOUND must each read soundsLive=0 and must not abort. The song legs
+UNDODELETE must also read restored=1. SAVEKIT and WONTSOUND must each read soundsLive=0 and must not abort; SAVEKIT
+must keep the undo log across the save and the drum in its kit. The song legs
 (EPOCH0, SONGCLEAR, SONGLOAD, SONGSWAP, BURSTSONG, CLEARPLAYING) must each read clipsReferenced=0 songsReachable=0
 soundsLive=0 and violations=0, and must not abort; the stopped-clock ones (EPOCH0, SONGCLEAR, SONGLOAD, BURSTSONG) must
 also read pendingAtBuild=0 and pending=0, EPOCH0 epoch=0 or 1 and returned=1, and SONGCLEAR, SONGLOAD and BURSTSONG
@@ -165,11 +165,10 @@ Gate clip-lifetime:
     arranger delete with the null action the gesture passes when the action logger has none to give, so the clip is
     deleted at once with the song's currentClip still on it), CL-RECORDSOURCE (the clip another clip's
     beingRecordedFromClip names) and CL-SYNCSCALE (the sync-scaling clip, through removeSessionClip). CL-DANGLING says
-    which references still hold the deleted clip's address just after the deletion. Two drum legs also hand their
-    SoundDrum to the render (AudioEngine::retire(SoundDrum*)) instead of destroying it on the spot, and are REQUIRED
-    soundsLive=0 with no abort: CL-SAVEKIT (a second drum on the kit that no NoteRow has, naturally left with
-    voicesAtSave=0 renderingActive=1 by Kit::writeDataToFile's own deletion trigger, which has no skippingRendering
-    guard -- a real, unforced precondition) and CL-WONTSOUND (a drum with an empty note row, put back into
+    which references still hold the deleted clip's address just after the deletion. CL-SAVEKIT (a second drum on the
+    kit that no NoteRow has, saved) is REQUIRED soundsLive=0 with no abort, the log and the drum kept. One drum leg
+    hands its SoundDrum to the render (AudioEngine::retire(SoundDrum*)) instead of destroying it on the spot, and is
+    REQUIRED soundsLive=0 with no abort: CL-WONTSOUND (a drum with an empty note row, put back into
     drumsWithRenderingActive by hand -- skipping rendering, yet still in that set, a state no natural note-on/off path
     reaches, since SoundDrum::setSkippingRendering is the only writer of the flag and erases from the set in the same
     call that sets it true; this leg proves only that InstrumentClip::deleteSoundsWhichWontSound's retire hand-off is
@@ -330,7 +329,7 @@ def _required_failures(lines: list[str]) -> str:
             failed += f"{leg} "
     if "CL-HALFREAD leg=SONGSWAP swapped=0" not in lines:
         failed += "SONGSWAP(halfread) "
-    # The undo log held a deleted clip of the kit before the save, and the save, pruning a drum, discarded it.
+    # The undo log held a deleted clip of the kit before the save, and the save kept it.
     saves = starting(lines, "CL-SAVE leg=SAVEKIT ")
     before = [line for line in saves if "bytes" not in fields(line)]
     after = [line for line in saves if "bytes" in fields(line)]
@@ -338,9 +337,13 @@ def _required_failures(lines: list[str]) -> str:
         not before
         or not has_fields(before[-1], undoHeld=1)
         or not after
-        or not has_fields(after[-1], undoHeld=0)
+        or not has_fields(after[-1], undoHeld=1)
     ):
         failed += "SAVEKIT(undo) "
+    # The save left the drum in its kit.
+    dangling = starting(lines, "CL-DANGLING leg=SAVEKIT ")
+    if not dangling or not has_fields(dangling[-1], inKit=1):
+        failed += "SAVEKIT(drum) "
     # The old song must be unreachable when ~Song runs.
     for leg in REQUIRED_SONG_LEGS:
         line = _last_leg(lines, leg)

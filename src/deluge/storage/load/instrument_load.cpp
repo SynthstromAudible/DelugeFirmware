@@ -20,12 +20,16 @@
 #include "storage/browse/walks/walk_listing.h"
 #include "storage/load/cancel_result.h"
 
-#include "base/int_limits.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
+#include "model/edits/edit.h"
+#include "model/edits/preview_scope.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/midi_instrument.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -40,6 +44,7 @@
 #include "util/outcome.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 // Transitional, removed by B: an instrument's preset reads from its Value tree, as the legacy load does, until B.
 using deluge::storage::load::PresetAcquirer;
@@ -110,7 +115,7 @@ LoadTicket InstrumentLoad::request(const InstrumentLoadRequest& request) {
 		return {};
 	}
 	const LoadTicket ticket{.generation = nextGeneration_};
-	nextGeneration_ = (nextGeneration_ == base::kMaxOf<uint32_t>) ? 1 : nextGeneration_ + 1;
+	nextGeneration_ = (nextGeneration_ == base::numeric::kMaxOf<uint32_t>) ? 1 : nextGeneration_ + 1;
 	if (phase_ != Phase::Idle && promotes(request, active_)) {
 		// Select on the file a scroll-load is already loading: that load becomes the commit, rather than start again.
 		// It is the commit's load now, so the scroll-load's ticket no longer names it.
@@ -708,6 +713,26 @@ bool InstrumentLoad::stepSwap() {
 	return finish(Error::NONE);
 }
 
+namespace {
+
+/// @brief A MIDI device definition read into its track: the labels, hide flag and file name it gives the track's
+///        record, which the Edit's step holds.
+class MidiDefinitionLoad final : public deluge::edits::Edit {
+public:
+	MidiDefinitionLoad(deluge::storage::TreeDocument& document, MIDIInstrument& instrument, std::string& fileName)
+	    : document_{document}, instrument_{instrument}, fileName_{fileName} {}
+	Error apply(deluge::edits::Context& /*ctx*/) override {
+		return StorageManager::parseMidiDeviceDefinitionDocument(document_, &instrument_, &fileName_, true);
+	}
+
+private:
+	deluge::storage::TreeDocument& document_;
+	MIDIInstrument& instrument_;
+	std::string& fileName_;
+};
+
+} // namespace
+
 bool InstrumentLoad::stepMidiDef() {
 	switch (stage(active_.definition.path.c_str(), "midiDevice", "")) {
 	case StorageManager::StagedOpen::Deferred:
@@ -715,10 +740,20 @@ bool InstrumentLoad::stepMidiDef() {
 	case StorageManager::StagedOpen::Failed:
 		return finish(Error::FILE_CORRUPTED);
 	case StorageManager::StagedOpen::Opened: {
-		// The Instrument keeps the file it was read from: the definition browser opens on it next time.
+		// The Instrument keeps the file it was read from: the definition browser opens on it next time. What the
+		// definition gives the track (its labels, hide flag and file name) is the chosen one's: one undo step
 		std::string fileName = active_.definition.path;
-		const Error error = StorageManager::parseMidiDeviceDefinitionDocument(document_, active_.definition.instrument,
-		                                                                      &fileName, true);
+		MidiDefinitionLoad load{document_, *active_.definition.instrument, fileName};
+		deluge::edits::PreviewScope chosen;
+		chosen.open(deluge::edits::kTrackStep.type);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const Error error = deluge::edits::apply(ctx, load, chosen.step());
+		if (error == Error::NONE) {
+			chosen.commit();
+		}
+		else {
+			(void)chosen.cancel();
+		}
 		releaseStaging();
 		return finish(error);
 	}

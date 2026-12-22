@@ -148,6 +148,7 @@ public:
 		revertAt_ = at;
 		presetLoadSession.revert();
 	}
+	void end() override { presetLoadSession.commit(); }
 
 	[[nodiscard]] bool in_flight() const override { return instrumentLoad.inFlight(); }
 	[[nodiscard]] bool commit_in_flight() const override { return instrumentLoad.commitInFlight(); }

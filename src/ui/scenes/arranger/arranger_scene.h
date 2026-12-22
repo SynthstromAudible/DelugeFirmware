@@ -10,7 +10,6 @@
 /// column takes the same-moment path (`claims_live_pad`): a mute lands at the press, as `main` lands it.
 /// The screen is main's: the session's resting screen, or the held track's or instance's names.
 
-#include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
@@ -42,6 +41,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::project {
 class Song;
@@ -482,7 +482,7 @@ private:
 
 	/// @name What the present step draws from, which a view only borrows
 	/// @{
-	mutable std::array<base::FixedVector<widgets::grid::InstanceSpan, kMainColumns>, kRows> spans_{};
+	mutable std::array<base::containers::FixedVector<widgets::grid::InstanceSpan, kMainColumns>, kRows> spans_{};
 	mutable std::string type_text_;
 	mutable std::string name_text_;
 	mutable std::string info_text_;

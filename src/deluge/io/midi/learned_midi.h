@@ -30,9 +30,6 @@ import deluge.midi.device;
 namespace deluge::serialization {
 class Value;
 }
-namespace deluge::storage {
-using deluge::serialization::Value;
-}
 enum class MIDIMatchType { NO_MATCH, CHANNEL, MPE_MEMBER, MPE_MASTER };
 class LearnedMIDI {
 public:
@@ -96,14 +93,14 @@ public:
 	/// @param node            The tree node holding this command's fields.
 	/// @param reader          The deserializer the nested <device> object is read through.
 	/// @param midiMessageType MIDI_MESSAGE_* kind of the learned message.
-	void readFromTree(const deluge::storage::Value& node, Deserializer& reader, int32_t midiMessageType);
-	inline void readNoteFromTree(const deluge::storage::Value& node, Deserializer& reader) {
+	void readFromTree(const deluge::serialization::Value& node, Deserializer& reader, int32_t midiMessageType);
+	inline void readNoteFromTree(const deluge::serialization::Value& node, Deserializer& reader) {
 		readFromTree(node, reader, MIDI_MESSAGE_NOTE);
 	}
-	inline void readCCFromTree(const deluge::storage::Value& node, Deserializer& reader) {
+	inline void readCCFromTree(const deluge::serialization::Value& node, Deserializer& reader) {
 		readFromTree(node, reader, MIDI_MESSAGE_CC);
 	}
-	inline void readChannelFromTree(const deluge::storage::Value& node, Deserializer& reader) {
+	inline void readChannelFromTree(const deluge::serialization::Value& node, Deserializer& reader) {
 		readFromTree(node, reader, MIDI_MESSAGE_NONE);
 	}
 

@@ -295,7 +295,7 @@ describe instrument_redraws("Instruments redraw as dirty facts", $ {
 describe midi_redraws("MIDI transpose and the favourites redraw as dirty facts", $ {
 	it("asks for the grid when a transpose note moves the song's key", _ {
 		Fresh f;
-		f.fixture.clip->inScaleMode = false; // no clip has rows to move: the song's key is what changes
+		f.fixture.clip->set_in_scale_mode(false); // no clip has rows to move: the song's key is what changes
 		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
 		MIDITranspose::doTranspose(true, 62);
 		const DirtySet raised = drained();

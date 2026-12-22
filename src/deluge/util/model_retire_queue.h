@@ -5,16 +5,15 @@
 ///        render has begun two blocks since.
 
 #include "project/model_memory.h"
-#include "util/published.h"
-
 import std.compat;
+import deluge.base.concurrency.snapshot_domain;
 
 namespace deluge::util {
 
 /// @brief Payloads waiting for the render to move past them, threaded through each payload's own RetireLink, so a
 ///        retire never allocates and a burst of any size is held.
 ///
-///        The same two-block rule as RetireList and Published<T>::reclaim (published.h): a stamp read at retire() can
+///        The same two-block rule as RetireList (src/base/concurrency/retire_list.cppm): a stamp read at retire() can
 ///        under-count the render's progress by one block. Payloads wait in the order they came, which is stamp order,
 ///        so reclaim() frees from the front and stops at the first that must still wait.
 ///
@@ -23,7 +22,7 @@ namespace deluge::util {
 ///        about 2d blocks after the outermost is let go of, one level per reclaim past its two blocks.
 class ModelRetireQueue {
 public:
-	explicit ModelRetireQueue(const SnapshotDomain& domain) noexcept : domain_{domain} {}
+	explicit ModelRetireQueue(const base::concurrency::SnapshotDomain& domain) noexcept : domain_{domain} {}
 	ModelRetireQueue(const ModelRetireQueue&) = delete;
 	ModelRetireQueue& operator=(const ModelRetireQueue&) = delete;
 
@@ -81,7 +80,7 @@ public:
 	[[nodiscard]] std::size_t most_pending() const noexcept { return most_pending_; }
 
 private:
-	const SnapshotDomain& domain_;
+	const base::concurrency::SnapshotDomain& domain_;
 	project::RetireLink* head_{nullptr};
 	project::RetireLink* tail_{nullptr};
 	std::size_t size_{0};

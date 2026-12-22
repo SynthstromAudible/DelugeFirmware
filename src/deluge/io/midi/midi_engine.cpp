@@ -20,16 +20,15 @@
 #include "board_config.h" // PLACE_SDRAM_DATA: the group a gone connection's SysEx answers on
 #include "definitions_cxx.hpp"
 #include "hid/hid_sysex.h"
-#include "io/debug/log.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_log.h"
 #include "io/midi/sysex.h"
 #include "io/midi/usb_endpoints.h"
 #include "libdeluge/midi_io.h"
 #include "libdeluge/timed_output.h"
-#include "mem_functions.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
@@ -44,6 +43,9 @@ import std.compat;
 import deluge.midi.device;
 import deluge.midi.protocol;
 import deluge.midi.wire;
+
+using namespace deluge::log::literals;
+using deluge::midi::midi_log;
 
 using deluge::midi::Kind;
 using deluge::midi::Message;
@@ -515,7 +517,7 @@ void MidiEngine::midiSysexReceived(deluge::midi::GroupRef from, const deluge::mi
 		break;
 
 	case SysEx::SysexCommands::Pong: // PONG, reserved
-		D_PRINTLN("Pong");
+		midi_log::debug("Pong"_f);
 	default:
 		break;
 	}

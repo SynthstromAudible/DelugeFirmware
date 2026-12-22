@@ -161,6 +161,81 @@ pub extern "C" fn deluge_in_audio_context() -> bool {
     false
 }
 
+/// Masks IRQ and FIQ and leaves them masked: a halt's first step. `[task]` `[audio]` `[isr]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_mask_interrupts() {
+    // SAFETY: masks interrupts; the caller halts and never unmasks them.
+    unsafe { core::arch::asm!("cpsid if", options(nomem, nostack, preserves_flags)) };
+}
+
+/// A host build has no interrupts to mask.
+#[cfg(not(target_os = "none"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_mask_interrupts() {}
+
+/// Stops for good: IRQ and FIQ masked, the core waiting for an event that wakes nothing. The probe still reads memory.
+/// `[task]` `[audio]` `[isr]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_halt() -> ! {
+    // SAFETY: masks interrupts; nothing runs after this.
+    unsafe { core::arch::asm!("cpsid if", options(nomem, nostack, preserves_flags)) };
+    loop {
+        // SAFETY: waits for an event; with interrupts masked only a debugger's halt or an SEV wakes it, and the loop
+        // waits again.
+        unsafe { core::arch::asm!("wfe", options(nomem, nostack, preserves_flags)) };
+    }
+}
+
+/// A host build's halt: the process ends.
+#[cfg(not(target_os = "none"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_halt() -> ! {
+    std::process::abort()
+}
+
+/// The linker's build id, from the note `linker/build_id.x` places.
+#[cfg(target_os = "none")]
+pub(crate) fn build_id() -> &'static [u8] {
+    unsafe extern "C" {
+        static __deluge_build_id_note: [u32; 3];
+    }
+    // SAFETY: the note is loaded and laid out as an ELF note: name size, id size, type, the name padded to 4, the id.
+    unsafe {
+        let note = &raw const __deluge_build_id_note;
+        let [name_size, id_size, _] = *note;
+        let id = note.cast::<u8>().add(12 + ((name_size as usize + 3) & !3));
+        core::slice::from_raw_parts(id, (id_size as usize).min(32))
+    }
+}
+
+/// A host build has no linker build id.
+#[cfg(not(target_os = "none"))]
+pub(crate) fn build_id() -> &'static [u8] {
+    &[]
+}
+
+/// The image's linker build id: its bytes at `*bytes` (null when it has none), and how many. `[task]` `[audio]` `[isr]`
+///
+/// # Safety
+/// `bytes` is null or points at a writable pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deluge_build_id(bytes: *mut *const u8) -> usize {
+    let id = build_id();
+    if !bytes.is_null() {
+        // SAFETY: the caller's bound.
+        unsafe {
+            *bytes = if id.is_empty() {
+                core::ptr::null()
+            } else {
+                id.as_ptr()
+            }
+        };
+    }
+    id.len()
+}
+
 /// Writes debug text, no implicit newline, to the event stream as text frames. Best effort. `[task]` `[isr]`
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_log(text: *const core::ffi::c_char) {
@@ -221,6 +296,57 @@ pub extern "C" fn deluge_trace_emit(body: *const u8, length: usize) {
     }
     // SAFETY: the caller passes `length` readable bytes.
     crate::trace::emit(unsafe { core::slice::from_raw_parts(body, length) });
+}
+
+/// Appends the caller's context id to a span frame's body and writes the frame (`crate::trace`). `[task]` `[audio]`
+/// `[isr]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_trace_emit_span(body: *const u8, length: usize, end: bool) {
+    if body.is_null() {
+        return;
+    }
+    // SAFETY: the caller passes `length` readable bytes.
+    let body = unsafe { core::slice::from_raw_parts(body, length) };
+    if let Some((frame, n)) = crate::trace::span_body(body, end) {
+        crate::trace::emit(&frame[..n]);
+    }
+}
+
+/// Copies a stat into @p out and resets it, interrupts masked; false when it has never been added to. `[task]`
+/// `[audio]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_stat_take(
+    stat: *mut crate::trace::stats::DelugeStat,
+    out: *mut crate::trace::stats::DelugeStat,
+) -> bool {
+    if stat.is_null() || out.is_null() {
+        return false;
+    }
+    // SAFETY: the caller passes two valid stats; `take` masks interrupts around the stat's copy and reset.
+    match unsafe { crate::trace::stats::take(stat) } {
+        Some(taken) => {
+            // SAFETY: as above.
+            unsafe { out.write(taken) };
+            true
+        }
+        None => false,
+    }
+}
+
+/// Reports and resets every stat whose channel is at trace. `[task]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_stats_report_now() {
+    crate::trace::stats::report_now();
+}
+
+/// Whether the heartbeat reports the stats. `[task]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_stats_set_reporting(on: bool) {
+    crate::trace::stats::set_reporting(on);
 }
 
 /// The event stream's clock: embassy-time's monotonic tick count (OSTM, 1 MHz), which runs while the core sleeps.
@@ -448,6 +574,9 @@ mod cs_tests {
 }
 
 abi_pin!(
+    deluge_build_id,
+    deluge_mask_interrupts,
+    deluge_halt,
     deluge_clock_delay_ms,
     deluge_clock_delay_us,
     deluge_clock_now,
@@ -467,6 +596,10 @@ abi_pin!(
 #[cfg(target_os = "none")]
 abi_pin!(
     deluge_trace_emit,
+    deluge_trace_emit_span,
+    deluge_stat_take,
+    deluge_stats_report_now,
+    deluge_stats_set_reporting,
     deluge_trace_now,
     deluge_trace_set_level,
     deluge_trace_drain

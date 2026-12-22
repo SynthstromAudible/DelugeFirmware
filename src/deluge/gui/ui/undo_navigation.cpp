@@ -23,6 +23,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "project/edit_keep_alive.h"
+#include "project/topology/ids.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 
@@ -163,6 +164,19 @@ public:
 	void clip_scroll_home(uint32_t step) override {
 		if (UndoView* const view = record_.find(step)) {
 			view->clip_x_scroll = {0, 0};
+		}
+	}
+
+	void clip_y_scroll_before(uint32_t step, ::deluge::project::ClipId clip, int32_t y_scroll) override {
+		UndoView* const view = record_.find(step);
+		if (view == nullptr) {
+			return;
+		}
+		for (ClipViewMemo& memo : view->clips) {
+			if (memo.clip == std::to_underlying(clip)) {
+				memo.y_scroll[BEFORE] = y_scroll;
+				return;
+			}
 		}
 	}
 

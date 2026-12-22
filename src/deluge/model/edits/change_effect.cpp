@@ -18,14 +18,13 @@
 #include "model/edits/change_effect.h"
 
 #include "base/error.h"
-#include "base/panic.h"
-#include "io/debug/log.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_chain_view.h"
 #include "model/edits/set_effect_setting.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/fx/effects_owner.h"
 #include "model/lane_owner.h"
+#include "model/model_log.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -37,6 +36,11 @@
 #include "util/functions.h"
 
 import std;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
+
+using deluge::model::model_log;
 
 namespace deluge::edits {
 
@@ -44,9 +48,7 @@ namespace {
 /// @brief @p owner's effects; an owner a gesture edits the effects of always has them.
 [[nodiscard]] deluge::model::EffectsOwner effectsOf(const deluge::model::LaneOwner& owner) {
 	const std::optional<deluge::model::EffectsOwner> effects = deluge::model::effects_owner_of(owner);
-	if (!effects) {
-		FREEZE_WITH_ERROR("E475");
-	}
+	deluge::contract::check(effects.has_value(), "E475"_f);
 	return *effects;
 }
 } // namespace
@@ -64,8 +66,8 @@ void changeEffect(deluge::model::EffectsOwner effects, std::string_view path, de
 	if (currentSong == nullptr) {
 		// An owner outside any song holds its effects itself.
 		if (deluge::bridge::applyEffectSetting(effects, path, value) != Error::NONE) {
-			D_PRINTLN("effect setting refused: %.*s = %s", static_cast<int>(path.size()), path.data(),
-			          value.str().c_str());
+			model_log::info("effect setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+			                deluge::site::capped<40>(value.scalar_text()));
 		}
 		return;
 	}
@@ -95,7 +97,8 @@ void changeEffect(::Song& song, deluge::model::EffectsOwner effects, std::string
 	}
 	if (error != Error::NONE) {
 		// A gesture offers only what the setting takes; a refusal here is a gesture and schema out of step.
-		D_PRINTLN("effect setting refused: %.*s = %s", static_cast<int>(path.size()), path.data(), value.str().c_str());
+		model_log::info("effect setting refused: {} = {}"_f, deluge::site::capped<40>(path),
+		                deluge::site::capped<40>(value.scalar_text()));
 	}
 }
 
@@ -103,7 +106,7 @@ void changeView(deluge::model::LaneOwner owner, std::string_view key, std::strin
 	const deluge::model::EffectsOwner effects = effectsOf(owner);
 	if (effects.view == nullptr) {
 		// Only a host chain has a view; a gesture offering one on a sound is a gesture and its owner out of step.
-		D_PRINTLN("view refused: %.*s on an owner without a chain view", static_cast<int>(key.size()), key.data());
+		model_log::info("view refused: {} on an owner without a chain view"_f, key);
 		return;
 	}
 	if (currentSong != nullptr) {
@@ -112,7 +115,7 @@ void changeView(deluge::model::LaneOwner owner, std::string_view key, std::strin
 			Context ctx{*currentSong, currentSong->project};
 			SetChainView edit{*chain, std::string(key), deluge::serialization::Value::make_text(std::string(word))};
 			if (apply(ctx, edit) != Error::NONE) {
-				D_PRINTLN("view refused: %.*s", static_cast<int>(key.size()), key.data());
+				model_log::info("view refused: {}"_f, key);
 			}
 			return;
 		}

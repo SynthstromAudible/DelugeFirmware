@@ -23,6 +23,7 @@
 #include "project/param_layers.h"
 
 import std.compat;
+import deluge.base.numeric.fixed_point;
 
 namespace deluge::project::lane_play {
 
@@ -30,11 +31,6 @@ namespace {
 
 /// The most samples a block's increment takes on the 32-bit path, which then needs no overflow check.
 constexpr int32_t kMaxNarrowSamples = 1 << 24;
-
-/// The high word of @p a × @p b, rounded half up: ARM's `smmulr`, a Q31 × Q31 multiply.
-constexpr int32_t high_word_r(int32_t a, int32_t b) {
-	return static_cast<int32_t>(((static_cast<int64_t>(a) * b) + (int64_t{1} << 31)) >> 32);
-}
 
 /// The whole part of @p increment added to the carried remainder; the fraction stays carried.
 int64_t consume_float_increment(PlayState& state, float increment) {
@@ -107,8 +103,8 @@ int64_t sample_increment(int64_t increment_per_half_tick, uint32_t time_per_tick
 	                    && samples >= 0 && samples <= kMaxNarrowSamples;
 	if (narrow) [[likely]] {
 		// |a 32-bit rate| × 6 × at most 2^24 samples is below 2^58: no overflow to check, only the block's limit
-		const int64_t increment = int64_t{high_word_r(static_cast<int32_t>(increment_per_half_tick),
-		                                              static_cast<int32_t>(time_per_tick_inverse))}
+		const int64_t increment = int64_t{base::numeric::high_word_r(static_cast<int32_t>(increment_per_half_tick),
+		                                                             static_cast<int32_t>(time_per_tick_inverse))}
 		                          * half_ticks;
 		return std::clamp(increment, -kMaxBlockIncrement, kMaxBlockIncrement);
 	}

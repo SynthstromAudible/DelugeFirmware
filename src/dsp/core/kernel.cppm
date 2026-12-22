@@ -851,7 +851,7 @@ export namespace deluge::dsp {
 /// - `template <class V> struct StateT`, every member a V, with `using State = StateT<value_type>`;
 /// - `template <Mode M, class V> static V step(const Coefficients&, const EmptyBlock&, StateT<V>&, …)` (without the
 ///   mode when K has none), its arithmetic written so it resolves for its value type and for a Pack of it:
-///   deluge.base.fixed_point's operations, which `:lanes` applies lane by lane.
+///   deluge.base.numeric.fixed_point's operations, which `:lanes` applies lane by lane.
 ///
 /// The coefficients stay scalar: every lane shares them, and a pack's operations broadcast a scalar operand. K is a
 /// generator, processor or mixer kernel stepping one Q<F> sample. The op-major step is not offered to a

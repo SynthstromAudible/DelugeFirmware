@@ -1,5 +1,4 @@
 #pragma once
-#include "base/panic.h" // IWYU pragma: export — freezeWithError + FREEZE_WITH_ERROR (src/base)
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -38,15 +37,6 @@
 #define MEM_GUARD_REDZONE 0xBADCAFE5u
 // How many AudioEngine::routine() calls between full periodic heap walks.
 #define MEM_GUARD_WALK_INTERVAL 1024u
-
-#if !defined(NDEBUG)
-#define ENABLE_SEQUENTIALITY_TESTS 1
-#else
-#define ENABLE_SEQUENTIALITY_TESTS 0
-#endif
-
-// freezeWithError() + the FREEZE_WITH_ERROR macro now live in <base/panic.h>
-// (src/base), pulled in above.
 
 #define RUNTIME_FEATURE_SETTING_MAX_OPTIONS 9
 

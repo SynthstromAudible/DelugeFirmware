@@ -129,7 +129,7 @@ bool output_write(const menu::MenuContext& ctx, std::string_view name) {
 
 bool drum_can(const menu::MenuContext& ctx) {
 	// `RenameDrumUI` has no `canRename` override either; instead `getCurrentName` and `trySetName` each
-	// `FREEZE_WITH_ERROR("RN01"/"RN02")` when there is no kit or no selected drum. The same condition refuses the entry
+	// freeze (`RN01`/`RN02`) when there is no kit or no selected drum. The same condition refuses the entry
 	// here, which `RenameUI::opened()` already has an arm for.
 	return ctx.is_kit && name_in(ctx, project::SettingGroupId::LANE).has_value();
 }
@@ -393,7 +393,7 @@ Result RenameScene::after_render() {
 	// next frame explicitly -- the same reason `MenuScene::after_render` ends with a `RepaintAll`.
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -488,7 +488,7 @@ Result RenameScene::handle(const UiEvent& event, const UiContext& ctx) {
 			    static_cast<int16_t>(std::clamp<int32_t>(at + event.delta, 0, static_cast<int32_t>(text_.size())));
 			Result r;
 			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 			return r;
 		}
 		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Vertical) {
@@ -584,9 +584,9 @@ Result RenameScene::enter_key_press() {
 	// targets raise the same string, so nothing is lost by hoisting it.
 	//
 	// The shell's own popup action is the direct port of `displayPopup`.
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
-	                                 .surface = SurfaceRole::Main,
-	                                 .popup_string = sid(String::STRING_FOR_DUPLICATE_NAMES)});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
+	                                     .surface = SurfaceRole::Main,
+	                                     .popup_string = sid(String::STRING_FOR_DUPLICATE_NAMES)});
 	return r;
 }
 
@@ -597,7 +597,7 @@ Result RenameScene::close() {
 	// `Action::Kind::Pop`, and `MenuScene::handle`'s root-`Back` case).
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kRenameSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kRenameSceneKind});
 	return r;
 }
 

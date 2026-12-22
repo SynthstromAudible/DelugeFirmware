@@ -307,7 +307,7 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 			if (launch_.record_button(on, ctx)) {
 				// The arming view ended; the transport's RECORD still takes the button.
 				Result r = Result::unhandled();
-				(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+				(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 				return r;
 			}
 		}
@@ -439,7 +439,7 @@ shell::Result ArrangerScene::open_audio_input(project::TrackId track) {
 	context_menu::context_menu_scene().open(ctx);
 	context_menu::context_menu_scene().grey_rows(rows_not_showing(track));
 	shell::Result r = repaint();
-	(void)r.actions.push_back(
+	(void)r.actions.try_push_back(
 	    shell::Action{.kind = shell::Action::Kind::Push,
 		              .id = shell::SceneId{.kind = context_menu::kContextMenuSceneKind,
 		                                   .arg = std::to_underlying(context_menu::DescriptorId::AudioSource)}});

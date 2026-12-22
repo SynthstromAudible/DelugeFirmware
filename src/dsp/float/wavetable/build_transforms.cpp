@@ -24,7 +24,7 @@
 #include "dsp/float/wavetable/table_builder.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 namespace deluge::dsp::fp::wavetable {
 
@@ -91,7 +91,7 @@ const fft::RealFft* BuildTransforms::get(int32_t magnitude) {
 }
 
 BuildTransforms::Scope::Scope(BuildTransforms& arena) {
-	assert(current() == nullptr);
+	deluge::contract::audit(current() == nullptr);
 	current() = &arena;
 }
 

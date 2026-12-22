@@ -77,7 +77,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
@@ -92,6 +91,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.base.containers.fixed_vector;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
@@ -601,7 +601,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 	it("refuses to open when the target cannot resolve its model", _ {
 		select_language();
 		// A kit with no drums at all: legacy's `RenameDrumUI::getCurrentName` would
-		// `FREEZE_WITH_ERROR("RN01")` here, so the port declines to open instead.
+		// freeze with `RN01` here, so the port declines to open instead.
 		spec::SongFixture f = spec::make_kit_song();
 		// The predicate itself, so removing `canRename`'s port fails as an assertion rather than as
 		// the null dereference `RenameDrumUI::getCurrentName` would then hit.

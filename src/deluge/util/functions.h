@@ -16,7 +16,6 @@
  */
 
 #pragma once
-#include "base/string_format.h"
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/noise/triangle.h"
 #include "libdeluge/types.h"
@@ -30,6 +29,7 @@
 import std.compat;
 import deluge.music.western;
 import deluge.dsp.core;
+import deluge.base.text.number_format;
 
 extern const uint8_t modButtonX[];
 extern const uint8_t modButtonY[];
@@ -53,7 +53,10 @@ char const* getOutputTypeName(OutputType outputType, int32_t channel);
 	while (*str != 0) {
 		// if double asterix (two digits)
 		if (*str == '*' && *(str + 1) == '*') {
-			intToString(i, str, 2);
+			std::array<char, 12> digits{};
+			const std::string_view text = deluge::base::text::format_int(digits, i, 2);
+			std::ranges::copy(text, str);
+			str[text.size()] = '\0';
 			break;
 		}
 		// if single asterix (single digit)

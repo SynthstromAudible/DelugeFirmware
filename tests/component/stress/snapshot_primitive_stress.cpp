@@ -1,59 +1,51 @@
-// ThreadSanitizer stress harness for deluge::util::Published<T> and
-// deluge::util::SpscRing<E, N> -- the empirical correctness gate for the
-// "publish spine" primitives. published.h / spsc_ring.h carry the
-// analytical memory-model arguments for why these are race-free;
-// this binary is a standalone reproduction of the real [task]/[audio] split
-// under ThreadSanitizer, which instruments the actual concurrent accesses
-// to cur_/epoch_/head_/tail_/the slots/the retired Ts and reports any data
-// race or use-after-free the analytical review might have missed.
+// ThreadSanitizer stress harness for deluge::base::concurrency::Publication<T, Retire> and SpscRing<E, N> -- the
+// empirical correctness gate for the publish spine's primitives. Their modules (src/base/concurrency/) carry the
+// memory-model arguments for why they are race-free; this binary reproduces the real [task]/[audio] split under
+// ThreadSanitizer, which instruments the actual concurrent accesses (the slots, the epoch, the ring's indices, the
+// retired values) and reports any data race or use-after-free the analytical review might have missed.
 //
-// Built in the ThreadSanitizer tree (tests/trees/tsan), where every object is
-// instrumented, and run there as a ctest (`./dbt test snapshot-primitive-tsan`).
+// Built in the ThreadSanitizer tree (tests/trees/tsan), where every object is instrumented, and run there as a ctest
+// (`./dbt test snapshot-primitive-tsan`).
 //
 // Threads:
-//   [audio] consumer -- a tight loop modeling one render block per
-//   iteration: domain.advance_epoch(), then pub.load(), read the whole
-//   Snapshot and check its internal consistency invariant, then
-//   ring.drain() a bounded batch of Events and check each one's invariant
-//   plus strictly-increasing sequence number. Never holds a load()'d
-//   pointer across an iteration boundary, matching the real reader
-//   contract.
+//   [audio] consumer -- a tight loop modelling one render block per iteration: domain.advance_epoch(), then a take of
+//   whatever successor waits, then current(): read the whole Snapshot and check its invariant, then drain a bounded
+//   batch of Events and check each one's invariant and strictly increasing sequence number. Never holds a pointer
+//   across an iteration, matching the real reader contract.
 //
-//   [task] producer -- a tight loop publish()ing fresh self-consistent
-//   Snapshots (b == a ^ kSnapshotMagic), periodically reclaim()ing, and
-//   try_push()ing a monotonically-sequenced Event stream. Uses a
-//   PoisonDeleter that scribbles a retired Snapshot's bytes before freeing
-//   it, so a use-after-free read is maximally likely to both (a) break the
-//   invariant check below, independent of TSan, and (b) be caught directly
-//   by ThreadSanitizer as a race between the poison store and an in-flight
-//   reader.
+//   [task] producer -- a tight loop staging fresh self-consistent Snapshots (b == a ^ kSnapshotMagic), publishing one
+//   directly every few iterations, retiring what the takes displaced, reclaiming, and pushing a sequenced Event
+//   stream. Every value the slot retires goes through a RetireList whose destroy poisons the Snapshot before freeing
+//   it, so a use-after-free read is likely both to break the invariant check below and to be caught by TSan as a race
+//   between the poison store and an in-flight reader.
 //
-// A failed invariant fails the process (nonzero exit); an uncaught data
-// race or use-after-free is reported by TSan itself (and, with
-// halt_on_error=1, aborts the process).
+// A failed invariant fails the process (nonzero exit); a data race or use-after-free is reported by TSan itself (and,
+// with halt_on_error=1, aborts the process).
 
-#include "deluge/util/published.h"
-#include "deluge/util/spsc_ring.h"
-
-#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <thread>
+
+import deluge.base.concurrency.publication;
+import deluge.base.concurrency.retire_list;
+import deluge.base.concurrency.snapshot_domain;
+import deluge.base.concurrency.spsc_ring;
 
 namespace {
 
-using deluge::util::Published;
-using deluge::util::SnapshotDomain;
-using deluge::util::SpscRing;
+using deluge::base::concurrency::Publication;
+using deluge::base::concurrency::RetireList;
+using deluge::base::concurrency::SnapshotDomain;
+using deluge::base::concurrency::SpscRing;
 
-constexpr std::uint64_t kSnapshotMagic = 0x9E3779B97F4A7C15ull;
-constexpr std::uint64_t kEventMagic = 0xD1B54A32D192ED03ull;
+constexpr std::uint64_t kSnapshotMagic = 0x9E3779B97F4A7C15ULL;
+constexpr std::uint64_t kEventMagic = 0xD1B54A32D192ED03ULL;
 
-/// The immutable snapshot payload under test. `b` is a deterministic
-/// function of `a`; a torn write, torn read, or use-after-free read is
-/// overwhelmingly likely to break this invariant.
+/// The immutable snapshot payload under test. `b` is a deterministic function of `a`; a torn write, torn read or
+/// use-after-free read is overwhelmingly likely to break this invariant.
 struct Snapshot {
 	std::uint64_t a;
 	std::uint64_t b;
@@ -63,8 +55,8 @@ struct Snapshot {
 	return s.b == (s.a ^ kSnapshotMagic);
 }
 
-/// One [task]->[audio] event. `seq` is a per-producer monotonic counter;
-/// `payload` is a deterministic function of `seq`, same rationale as above.
+/// One [task]->[audio] event. `seq` is a per-producer monotonic counter; `payload` is a deterministic function of
+/// `seq`, for the same reason.
 struct Event {
 	std::uint64_t seq = 0;
 	std::uint64_t payload = 0;
@@ -74,24 +66,28 @@ struct Event {
 	return e.payload == (e.seq ^ kEventMagic);
 }
 
-/// Reclamation hook for `Published<Snapshot>`: scribble a poison pattern
-/// into a retired object before freeing it. This makes a use-after-free
-/// read (a) very likely to violate `snapshotValid()` even where it doesn't
-/// crash outright, and (b) directly catchable by ThreadSanitizer, since the
-/// poison store races with any reader that (incorrectly, i.e. because of a
-/// real bug in the primitive) still holds the pointer.
-struct PoisonDeleter {
-	void operator()(const Snapshot* p) const noexcept {
-		std::memset(const_cast<void*>(static_cast<const void*>(p)), 0xDE, sizeof(Snapshot));
-		delete p;
+/// Scribbles a poison pattern over a retired Snapshot before freeing it, so a use-after-free read (a) very likely
+/// breaks snapshotValid() even where it doesn't crash, and (b) races the poison store, which TSan catches.
+void poisonAndDelete(void* object) {
+	std::memset(object, 0xDE, sizeof(Snapshot));
+	delete static_cast<Snapshot*>(object);
+}
+
+/// The slot's retire policy: every replaced Snapshot onto the retire list, into room reserved first.
+struct ListRetire {
+	RetireList* list;
+
+	[[nodiscard]] static std::size_t room_for(const Snapshot& /*old*/, const Snapshot* /*successor*/) noexcept {
+		return 1;
 	}
+	void reserve(std::size_t n) { list->reserve(n); }
+	void retire(Snapshot* old, const Snapshot* /*successor*/) noexcept { list->retire_reserved(old, &poisonAndDelete); }
 };
 
 std::atomic<bool> g_failed{false};
 
 void fail(const char* what) {
-	// First failure wins verbosely; later ones just keep the flag set so
-	// both threads wind down promptly without a stderr pile-up.
+	// First failure wins verbosely; later ones just keep the flag set so both threads wind down promptly.
 	if (!g_failed.exchange(true, std::memory_order_relaxed)) {
 		std::fprintf(stderr, "FAIL: %s\n", what);
 	}
@@ -100,35 +96,31 @@ void fail(const char* what) {
 constexpr std::chrono::milliseconds kRunDuration{1500};
 constexpr std::size_t kRingCapacity = 1024;
 constexpr std::size_t kDrainBudget = 16;
-constexpr std::size_t kReclaimPeriod = 7; // publishes between reclaim() sweeps
+constexpr std::size_t kReclaimPeriod = 7;   // iterations between reclaim() sweeps
+constexpr std::uint64_t kPublishPeriod = 4; // every 4th iteration publishes directly instead of only staging
 
-using PublishedSnapshot = Published<Snapshot, PoisonDeleter>;
+using Slot = Publication<Snapshot, ListRetire>;
 using EventRing = SpscRing<Event, kRingCapacity>;
 
 /// [audio] Consumer loop: one iteration == one render block.
-void audioThread(SnapshotDomain& domain, PublishedSnapshot& pub, EventRing& ring, const std::atomic<bool>& stop) {
-	std::uint64_t lastSnapshotA = 0;
-	bool haveLastSnapshot = false;
+void audioThread(SnapshotDomain& domain, Slot& slot, EventRing& ring, const std::atomic<bool>& stop) {
 	std::uint64_t lastEventSeq = 0;
 	bool haveLastEvent = false;
 
 	while (!stop.load(std::memory_order_relaxed) && !g_failed.load(std::memory_order_relaxed)) {
 		domain.advance_epoch();
 
-		const Snapshot* s = pub.load();
-		if (s != nullptr) {
+		(void)slot.take_staged([](const Snapshot& next) {
+			if (!snapshotValid(next)) {
+				fail("Publication::take_staged() offered a torn/poisoned/UAF successor");
+			}
+			return true;
+		});
+		if (const Snapshot* s = slot.current()) {
 			const Snapshot local = *s; // whole-object read, scoped to this block only
 			if (!snapshotValid(local)) {
-				fail("Published<Snapshot>::load() returned a torn/poisoned/UAF snapshot");
+				fail("Publication::current() returned a torn/poisoned/UAF snapshot");
 			}
-			else if (haveLastSnapshot && local.a < lastSnapshotA) {
-				// Coherence guarantee: a single reader's successive loads of
-				// one atomic object cannot regress relative to the single
-				// writer's modification order.
-				fail("Published<Snapshot>::load() went backwards (publish order violated)");
-			}
-			lastSnapshotA = local.a;
-			haveLastSnapshot = true;
 		}
 
 		ring.drain(
@@ -146,31 +138,34 @@ void audioThread(SnapshotDomain& domain, PublishedSnapshot& pub, EventRing& ring
 	}
 }
 
-/// [task] Producer loop: publish fresh Snapshots + push Events.
-void taskThread(SnapshotDomain& domain, PublishedSnapshot& pub, EventRing& ring, const std::atomic<bool>& stop) {
+/// [task] Producer loop: stage and publish fresh Snapshots, retire what the takes displaced, push Events.
+void taskThread(Slot& slot, RetireList& list, EventRing& ring, const std::atomic<bool>& stop) {
 	std::uint64_t a = 0;
 	std::uint64_t seq = 0;
-	std::size_t sincePublish = 0;
+	std::size_t sinceReclaim = 0;
 
 	while (!stop.load(std::memory_order_relaxed) && !g_failed.load(std::memory_order_relaxed)) {
 		++a;
-		auto* next = new Snapshot{a, a ^ kSnapshotMagic};
-		pub.publish(next);
-		if (++sincePublish >= kReclaimPeriod) {
-			pub.reclaim();
-			sincePublish = 0;
+		slot.reserve_stage();
+		slot.stage(std::make_unique<Snapshot>(Snapshot{a, a ^ kSnapshotMagic}));
+		if (a % kPublishPeriod == 0) {
+			++a;
+			auto next = std::make_unique<Snapshot>(Snapshot{a, a ^ kSnapshotMagic});
+			slot.reserve_publish(next.get());
+			slot.publish(std::move(next));
+		}
+		slot.reserve_displaced();
+		slot.retire_displaced();
+		if (++sinceReclaim >= kReclaimPeriod) {
+			list.reclaim();
+			sinceReclaim = 0;
 		}
 
 		++seq;
-		const Event ev{seq, seq ^ kEventMagic};
-		// Overflow policy is the caller's problem (see spsc_ring.h's file
-		// banner): dropping on a full ring is fine here -- we only assert
-		// the ordering/validity of whatever IS delivered, never delivery
-		// itself.
-		(void)ring.try_push(ev);
+		// Dropping on a full ring is fine: only the ordering and validity of what IS delivered are checked.
+		(void)ring.try_push(Event{seq, seq ^ kEventMagic});
 
-		// Vary interleaving across iterations/runs rather than always
-		// spinning lock-step against the consumer.
+		// Vary the interleaving rather than always spinning lock-step against the consumer.
 		if ((a & 0xF) == 0) {
 			std::this_thread::yield();
 		}
@@ -181,23 +176,29 @@ void taskThread(SnapshotDomain& domain, PublishedSnapshot& pub, EventRing& ring,
 
 int main() {
 	SnapshotDomain domain;
-	auto* initial = new Snapshot{0, 0 ^ kSnapshotMagic};
-	PublishedSnapshot pub(domain, initial);
+	RetireList list{domain};
 	EventRing ring;
 	std::atomic<bool> stop{false};
+	{
+		Slot slot{ListRetire{&list}};
+		slot.publish(std::make_unique<Snapshot>(Snapshot{0, kSnapshotMagic}));
 
-	std::thread audio(audioThread, std::ref(domain), std::ref(pub), std::ref(ring), std::cref(stop));
-	std::thread task(taskThread, std::ref(domain), std::ref(pub), std::ref(ring), std::cref(stop));
+		std::thread audio(audioThread, std::ref(domain), std::ref(slot), std::ref(ring), std::cref(stop));
+		std::thread task(taskThread, std::ref(slot), std::ref(list), std::ref(ring), std::cref(stop));
 
-	std::this_thread::sleep_for(kRunDuration);
-	stop.store(true, std::memory_order_relaxed);
-
-	task.join();
-	audio.join();
-
-	// pub's destructor now runs single-threaded (both workers joined),
-	// freeing cur_ and everything still on the retire list -- ordinary
-	// teardown, not itself part of the concurrency scenario under test.
+		std::this_thread::sleep_for(kRunDuration);
+		stop.store(true, std::memory_order_relaxed);
+		task.join();
+		audio.join();
+		// The slot's destructor deletes what it still holds, single-threaded now: ordinary teardown.
+	}
+	// Two more blocks' worth of epochs prove every retired Snapshot unreachable.
+	domain.advance_epoch();
+	domain.advance_epoch();
+	list.reclaim();
+	if (list.size() != 0) {
+		fail("RetireList kept Snapshots past their grace period");
+	}
 
 	if (g_failed.load(std::memory_order_relaxed)) {
 		std::fprintf(stderr, "STRESS RESULT: FAIL\n");

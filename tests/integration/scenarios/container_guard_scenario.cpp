@@ -104,7 +104,6 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
@@ -1226,8 +1225,9 @@ void editLeg() {
 		// nodes there and placing a node either side so the automation around it is kept.
 		g_step = "paste";
 		const int32_t loop = g_clip->loopLength();
-		std::array<ParamNode, 2> nodes{ParamNode{.pos = 0, .value = 0x30000000, .interpolated = false},
-		                               ParamNode{.pos = loop / 8, .value = -0x30000000, .interpolated = true}};
+		std::array<deluge::project::ParamNode, 2> nodes{
+		    deluge::project::ParamNode{.pos = 0, .value = 0x30000000, .interpolated = false},
+		    deluge::project::ParamNode{.pos = loop / 8, .value = -0x30000000, .interpolated = true}};
 		CopiedParamAutomation copied;
 		copied.width = loop / 4;
 		copied.nodes = nodes.data();
@@ -2012,7 +2012,7 @@ void printLine(bool aborted) {
 	}
 }
 
-/// Installed around an edit and the blocks after it: a freeze (FREEZE_WITH_ERROR aborts on the host BSP) or a fault
+/// Installed around an edit and the blocks after it: a contract violation (which aborts on the host) or a fault
 /// still reports the leg, marked aborted=1 with its step, before the process dies with the signal.
 /// @note Not async-signal-safe (snprintf, fflush); accepted for a host-only diagnostic that is about to die anyway.
 void reportAborted(int signal) {

@@ -73,21 +73,30 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/display/oled.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/sample/last_file_path_loaded.h"
 #include "model/sample/sample.h"
 #include "model/sample/waveform_scan.h"
+#include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 #include "storage/flash_storage.h"
+#include "storage/load/instrument_load.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/name_compare.h"
 
@@ -117,7 +126,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
@@ -141,6 +149,7 @@
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.base.containers.fixed_vector;
 
 using deluge::ui::gfx::Color;
 
@@ -407,6 +416,48 @@ std::string main_pads_text(At at) {
 }
 } // namespace
 
+namespace {
+
+/// @return The steps the history holds to undo.
+std::size_t undo_steps() {
+	std::size_t count = 0;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		count++;
+	}
+	return count;
+}
+
+/// @return The steps the history holds to redo.
+std::size_t redo_steps() {
+	std::size_t count = 0;
+	for (const Action* step = actionLogger.firstAction[AFTER]; step != nullptr; step = step->nextAction) {
+		count++;
+	}
+	return count;
+}
+
+/// @brief An instance on @p output's track: one undo step.
+Error add_instance_step(Song& song, Output& output) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::AddInstance add{deluge::project::TrackId{output.id().value_or(0)},
+	                               {.clip = std::nullopt, .pos = 0, .length = 96}};
+	return deluge::edits::apply(
+	    ctx, add,
+	    deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+/// @return The definition file @p output's track record names.
+std::string definition_file(const Song& song, const Output& output) {
+	const std::optional<deluge::serialization::Value> file =
+	    deluge::project::read_setting(song.project,
+		                              {.group = deluge::project::SettingGroupId::INSTRUMENT_DEVICE,
+		                               .owner = deluge::project::TrackAddress{.output_id = output.id().value_or(0)}},
+		                              "deviceDefinitionFileName");
+	return file ? file->str() : std::string{};
+}
+
+} // namespace
+
 // clang-format off
 describe browser_descriptors("scenes::browser descriptor table", $ {
 	it("covers exactly the three browsers the menu tree reaches", _ {
@@ -607,6 +658,69 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 		    .to_equal(std::string{"MIDI_DEVICES/DEFINITION"});
 		expect(catalogue_order()).to_equal(std::string("DEVICE1.XML"));
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"DEVICE1"});
+	});
+
+	it("records nothing when the MIDI definition browser is opened and left, and keeps the redo history", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_midi_song();
+		Song* const saved = currentSong;
+		spec::make_current(f.song);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		expect(add_instance_step(*f.song, *f.instrument)).to_equal(Error::NONE);
+		expect(add_instance_step(*f.song, *f.instrument)).to_equal(Error::NONE);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		{
+			Rig r;
+			r.open_and_land(context_of(f), BrowserId::MidiDeviceDefinition);
+			r.button(kBackX, kBackY, true, r.clock + 10);
+			r.button(kBackX, kBackY, false, r.clock + 20);
+			r.step();
+		}
+		expect(undo_steps()).to_equal(std::size_t{1});
+		expect(redo_steps()).to_equal(std::size_t{1});
+		actionLogger.deleteAllLogs();
+		spec::make_current(saved);
+	});
+
+	it("loads a MIDI definition as one undo step, which gives the track's file name, labels and hide flag back", _ {
+		ScratchCard card;
+		spec::SongFixture f = spec::make_midi_song();
+		Song* const saved = currentSong;
+		spec::make_current(f.song);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		{
+			// A label and the hide flag DEVICE1.XML does not have: hideUnlabeledCC 0, no labels.
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load};
+			midi.setNameForCC(74, "CUTOFF");
+			midi.hideUnlabeledCC = true;
+			midi.seedDocOutputIdentity();
+		}
+		actionLogger.deleteAllLogs();
+		expect(add_instance_step(*f.song, *f.instrument)).to_equal(Error::NONE);
+		const std::size_t steps = undo_steps();
+		const std::string before = definition_file(*f.song, *f.instrument);
+		const std::string path = "MIDI_DEVICES/DEFINITION/DEVICE1.XML";
+		const deluge::storage::load::LoadTicket ticket = deluge::storage::load::instrumentLoad.request(
+		    {.commit = true,
+		     .completion = [](Error /*error*/) {},
+		     .kind = deluge::storage::load::InstrumentLoadRequest::Kind::MidiDefinition,
+		     .definition = {.path = path, .instrument = static_cast<MIDIInstrument*>(f.instrument)}});
+		expect(ticket.generation).not_().to_equal(uint32_t{0});
+		for (int32_t i = 0; i < 20000 && deluge::storage::load::instrumentLoad.inFlight(); ++i) {
+			deluge::storage::load::instrumentLoad.routine();
+		}
+		expect(definition_file(*f.song, *f.instrument)).to_equal(path);
+		expect(midi.hideUnlabeledCC).to_be_false();
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(definition_file(*f.song, *f.instrument)).to_equal(before);
+		expect(midi.hideUnlabeledCC).to_be_true();
+		expect(std::string{midi.getNameFromCC(74)}).to_equal(std::string{"CUTOFF"});
+		actionLogger.deleteAllLogs();
+		spec::make_current(saved);
 	});
 
 	it("lands the MIDI device load on the track's linked file, not the folder's first", _ {
@@ -1891,7 +2005,10 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		// `SampleBrowser::opened`'s first arm: the holder's path decides where the browser opens and
 		// which entry it lands on (`SampleBrowser::opened`).
-		f.clip->setSampleFilePath("SAMPLES/CLIPS/A3.WAV");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.clip->setSampleFilePath("SAMPLES/CLIPS/A3.WAV");
+		}
 
 		Rig r;
 		r.open(context_of(f), BrowserId::Sample);
@@ -3218,6 +3335,19 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		expect(released.actions.empty()).to_be_true();
 	});
 
+	it("RECORD closes the visit for the take, once", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_synth_song();
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		DirectCtx d;
+		(void)browser_scene().handle(UiEvent{.kind = UiEvent::Kind::Button, .on = true, .button = ButtonId::Record}, d.ctx);
+		expect(fake_browser_host().visit_ends()).to_equal(std::vector<browser::VisitEnd>{browser::VisitEnd::ToTake});
+		r.step();
+		expect(fake_browser_host().visit_ends()).to_equal(std::vector<browser::VisitEnd>{browser::VisitEnd::ToTake});
+	});
+
 	it("leaves RECORD to the views while a foreground source is chosen, unset included, as the audio port answers", _ {
 		// `AudioEngine::foregroundRecordingSource() != AudioInputChannel::NONE`: legacy's unset value is not NONE.
 		deluge::ui::scenes::bind::test::FakeAudioFacts audio; // declared first: it outlives the cleanup
@@ -3239,7 +3369,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		expect(find_action(again, ShellAction::Kind::Push)).not_().to_be_null();
 	});
 
-	it("ends a held audition and forgets undo through the view and device action ports as it opens", _ {
+	it("ends a held audition and opens a visit as it opens, keeping undo", _ {
 		// `SampleBrowser::opened`. Declared first: the recorders outlive the cleanup.
 		deluge::ui::scenes::bind::test::RecordingViewActions views;
 		deluge::ui::scenes::bind::test::RecordingDeviceActions device;
@@ -3256,16 +3386,52 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 			expect(static_cast<int>(views.ends.front()))
 			    .to_equal(static_cast<int>(deluge::ui::scenes::bind::AuditionEnd::ClipViewWhenAuditioning));
 		}
-		expect(device.calls.size()).to_equal(std::size_t{1});
-		if (!device.calls.empty()) {
-			expect(static_cast<int>(device.calls.front()))
-			    .to_equal(
-			        static_cast<int>(deluge::ui::scenes::bind::test::RecordingDeviceActions::Kind::DELETE_ALL_LOGS));
+		expect(device.calls.empty()).to_be_true();
+		expect(fake_browser_host().visit_opens()).to_equal(1);
+	});
+
+	it("closes the visit Left on Back and Chosen on a Select", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		{
+			Rig r;
+			r.open_and_land(context_of(f), BrowserId::Sample);
+			r.button(kBackX, kBackY, true, r.clock + 10);
+			r.step();
+			expect(r.browser_on_stack()).to_be_false();
+			expect(fake_browser_host().visit_ends()).to_equal(std::vector<browser::VisitEnd>{browser::VisitEnd::Left});
+		}
+		CleanBrowser::reset();
+		{
+			Rig r;
+			r.open_and_land(context_of(f), BrowserId::Sample);
+			r.enter();
+			browser_scene().deferred_load_done(true); // the claim's completion
+			r.step();
+			r.step();
+			expect(r.browser_on_stack()).to_be_false();
+			expect(fake_browser_host().visit_ends())
+			    .to_equal(std::vector<browser::VisitEnd>{browser::VisitEnd::Chosen});
 		}
 	});
 
-	it("forgets undo through the device action port as the MIDI device definition browser opens", _ {
-		// `LoadMidiDeviceDefinitionUI::opened`'s `actionLogger.deleteAllLogs()`.
+	it("with a visit already open, neither opens nor closes it", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		fake_browser_host().set_visit_open(true); // the drum creator's
+		Rig r;
+		r.open_and_land(context_of(f), BrowserId::Sample);
+		r.button(kBackX, kBackY, true, r.clock + 10);
+		r.step();
+		expect(r.browser_on_stack()).to_be_false();
+		expect(fake_browser_host().visit_opens()).to_equal(1);
+		expect(fake_browser_host().visit_ends().empty()).to_be_true();
+	});
+
+	it("asks the device action port for nothing as the MIDI device definition browser opens", _ {
+		// Main's `LoadMidiDeviceDefinitionUI::opened` wiped the history; here the load is one undo step instead.
 		deluge::ui::scenes::bind::test::RecordingDeviceActions device;
 		CleanBrowser clean;
 		ScratchCard card;
@@ -3274,12 +3440,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		ctx.ports.device_actions = &device;
 		Rig r;
 		r.open_and_land(ctx, BrowserId::MidiDeviceDefinition);
-		expect(device.calls.size()).to_equal(std::size_t{1});
-		if (!device.calls.empty()) {
-			expect(static_cast<int>(device.calls.front()))
-			    .to_equal(
-			        static_cast<int>(deluge::ui::scenes::bind::test::RecordingDeviceActions::Kind::DELETE_ALL_LOGS));
-		}
+		expect(device.calls.size()).to_equal(std::size_t{0});
 	});
 
 	it("leaves on a sidebar pad for the MIDI device definition browser", _ {
@@ -3416,7 +3577,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		expect(recorder::recorder_scene().recording()).to_be_false();
 	});
 
-	it("forgets the undo log as it opens, as SampleBrowser::opened does", _ {
+	it("keeps the undo log as it opens", _ {
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();
@@ -3434,7 +3595,8 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		}
 		Rig r;
 		r.open_and_land(sound_context(f), BrowserId::Sample);
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		actionLogger.deleteAllLogs();
 	});
 
 	it("leaves KEYBOARD's and LOAD's LEDs as the view left them until each is pressed", _ {

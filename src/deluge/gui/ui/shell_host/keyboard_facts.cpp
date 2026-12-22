@@ -20,6 +20,7 @@
 #include "project/track_kind.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "util/sound_menu_open.h"
 
 import std.compat;
@@ -100,7 +101,7 @@ public:
 		return KeyboardClip{
 		    .clip = {.clip_id = ic.id()},
 		    .kind = kind_of(instrument.type),
-		    .in_scale_mode = ic.inScaleMode,
+		    .in_scale_mode = ic.in_scale_mode(),
 		    .scale_notes = key.mode,
 		    .root_note = static_cast<int8_t>(key.root % kOctaveSize),
 		    .default_velocity = instrument.defaultVelocity,

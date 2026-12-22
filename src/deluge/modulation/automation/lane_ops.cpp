@@ -18,7 +18,6 @@
 
 #include "base/error.h"
 #include "base/notify/message.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "model/lane_change.h"
 #include "modulation/action/action_type.h"
@@ -46,7 +45,6 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
@@ -64,11 +62,15 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
 #include "project/param_layers.h"
+#include "project/param_node.h"
 #include "project/while_recording.h"
 #include "util/container/ordered_pos_vector.h"
 #include "util/notify.h"
 #include "util/played_automation.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <math.h>
 
 namespace deluge::automation {
@@ -105,23 +107,23 @@ void freeze_on_rejected_region([[maybe_unused]] const deluge::project::DocAutoPa
 #if ALPHA_OR_BETA_VERSION
 	// Chasing "E433" / "GGGG" error (probably now largely solved - except got E435).
 	if (length <= 0) {
-		FREEZE_WITH_ERROR("E427");
+		deluge::contract::fail("E427"_f);
 	}
 	else if (startPos < 0) {
-		FREEZE_WITH_ERROR("E437");
+		deluge::contract::fail("E437"_f);
 	}
 	else if (!p.nodes().empty() && p.nodes()[0].pos < 0) {
-		FREEZE_WITH_ERROR("E436");
+		deluge::contract::fail("E436"_f);
 	}
 	else if (!reversed && posAtWhichClipWillCut <= startPos) {
-		FREEZE_WITH_ERROR("E428"); // Chasing Leo's GGGG error (probably now solved).
+		deluge::contract::fail("E428"_f);
 	}
 	else if (reversed && startPos < posAtWhichClipWillCut) {
 		// Sean: potentially solved by PR https://github.com/SynthstromAudible/DelugeFirmware/pull/4445
-		FREEZE_WITH_ERROR("E445");
+		deluge::contract::fail("E445"_f);
 	}
 	else if (reversed && startPos == posAtWhichClipWillCut) {
-		FREEZE_WITH_ERROR("HHHH");
+		deluge::contract::fail("HHHH"_f);
 	}
 #endif
 }
@@ -588,12 +590,7 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 
 	// Or, normal case
 	else {
-
-#if ENABLE_SEQUENTIALITY_TESTS
-		// drbourbon got, when check was inside homogenizeRegion(). Now trying to work out where that came from.
-		// March 2022. Sven got, oddly while editing note velocity. Then again by "Adding some snares while playing".
 		doc.nodes().testSequentiality("E441");
-#endif
 
 		const bool clockActive = playbackHandler.isEitherClockActive();
 		bool inRegionNow = false;
@@ -758,8 +755,8 @@ void trim_to_length(const bridge::LaneTarget& lane, uint32_t newLength, int32_t 
 
 	int32_t newNumNodes = nodesRef.firstAtOrAfter(newLength);
 
-	if (ALPHA_OR_BETA_VERSION && newNumNodes >= std::ssize(nodesRef)) {
-		FREEZE_WITH_ERROR("E315");
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		deluge::contract::check(newNumNodes < std::ssize(nodesRef), "E315"_f);
 	}
 
 	// At least two nodes left: the rest go, and a node at 0 keeps what played there
@@ -834,7 +831,7 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 	// Nothing to paste - and nodes[0] is dereferenced below.
 	if (copiedParamAutomation->nodes == nullptr || copiedParamAutomation->numNodes == 0) {
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E453");
+			deluge::contract::fail("E453"_f);
 		}
 		return;
 	}
@@ -885,7 +882,8 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 			}
 
 			// If the final node does not match the value at the end position, we need to insert a node.
-			ParamNode const& finalNode = copiedParamAutomation->nodes[copiedParamAutomation->numNodes - 1];
+			deluge::project::ParamNode const& finalNode =
+			    copiedParamAutomation->nodes[copiedParamAutomation->numNodes - 1];
 			if (endValue != finalNode.value) {
 				int32_t resetPos = 0;
 				// The copied automation has a node that will overlap, need to insert 1-past-the-end
@@ -924,7 +922,7 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 
 		for (int32_t n = 0; n < copiedParamAutomation->numNodes; n++) {
 
-			ParamNode* nodeSource = &copiedParamAutomation->nodes[n];
+			deluge::project::ParamNode* nodeSource = &copiedParamAutomation->nodes[n];
 
 			int32_t newPos = startPos + (int32_t)roundf((float)nodeSource->pos * scaleFactor);
 
@@ -986,8 +984,8 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 			deluge::memory::dealloc(copiedParamAutomation->nodes);
 		}
 
-		copiedParamAutomation->nodes =
-		    (ParamNode*)deluge::memory::alloc_sdram(sizeof(ParamNode) * copiedParamAutomation->numNodes);
+		copiedParamAutomation->nodes = (deluge::project::ParamNode*)deluge::memory::alloc_sdram(
+		    sizeof(deluge::project::ParamNode) * copiedParamAutomation->numNodes);
 
 		if (!copiedParamAutomation->nodes) {
 			copiedParamAutomation->numNodes = 0;
@@ -998,7 +996,7 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 		int32_t n = 0;
 
 		if (insertingExtraNodeAtStart) {
-			ParamNode* newNode = &copiedParamAutomation->nodes[n];
+			deluge::project::ParamNode* newNode = &copiedParamAutomation->nodes[n];
 			newNode->pos = 0;
 			newNode->value = project::wide_value_at_pos(lane_view_of(lane), startPos, loop_length);
 			newNode->interpolated = false;
@@ -1015,7 +1013,7 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 
 		for (; n < copiedParamAutomation->numNodes; n++) {
 			const deluge::project::RelativeParamNode& nodeToCopy = nodesRef[readingNodeI];
-			ParamNode* newNode = &copiedParamAutomation->nodes[n];
+			deluge::project::ParamNode* newNode = &copiedParamAutomation->nodes[n];
 
 			*newNode = {.pos = nodeToCopy.pos - startPos,
 			            .value = deluge::project::node_value(deluge::bridge::frame_of(lane).baseline,

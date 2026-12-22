@@ -1199,7 +1199,7 @@ Result MenuScene::after_render_navigation() {
 	                          && shown->custom->is_value() && st_.tick.render_resp.changed;
 	if (std::exchange(visit_.use_up_select, false) || st_.tick.use_up_select
 	    || ((st_.tick.value_changed || value_turned) && visit_.select_held)) {
-		(void)r.actions.push_back(Action{.kind = Action::Kind::UseUpSelect});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::UseUpSelect});
 	}
 	// A bespoke item's own staged writes (`CustomItem::commit_pending`, the cable strength page's polarity): first, on
 	// the item that was on screen, so no arm below -- an exit, a retarget, a navigation -- can leave it unwritten. No
@@ -1211,19 +1211,20 @@ Result MenuScene::after_render_navigation() {
 	if (walk_.take_close_request()) {
 		// `ascend()` went up from depth 0 since the last render (`on_resume`'s go-up): `exitCompletely()`.
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
 		return r;
 	}
 	if (const uint16_t to = std::exchange(pending_retarget_, 0); to != 0) {
 		// `dx_column_press` off the parameter page: `setup()` re-roots, as a shortcut's `Replace` does.
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Replace, .id = SceneId{SceneKind::FirstApp, to}});
+		(void)r.actions.try_push_back(
+		    Action{.kind = Action::Kind::Replace, .id = SceneId{.kind = SceneKind::FirstApp, .arg = to}});
 		return r;
 	}
 	if (std::exchange(st_.walk.exit_completely, false)) {
 		// An item's `soundEditor.exitCompletely()`.
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
 		return r;
 	}
 	const Node* node = focused();
@@ -1312,7 +1313,7 @@ Result MenuScene::after_render_navigation() {
 			deleting_automation = true;
 			const std::optional<deluge::project::ParamAddress> address = automation_address(*item, ctx_, st_);
 			if (address && ctx_.ports.writes != nullptr && ctx_.ports.writes->delete_automation(*address)) {
-				(void)r.actions.push_back(
+				(void)r.actions.try_push_back(
 				    Action{.kind = Action::Kind::Popup,
 					       .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED)});
 				repaint = true;
@@ -1462,7 +1463,7 @@ Result MenuScene::after_render_navigation() {
 	}
 	if (repaint) {
 		trace_drain(DrainBand::Repaint);
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 
 	// A `CustomItem` that asked, from `on_focus`, for another scene to be opened over the menu --
@@ -1474,7 +1475,7 @@ Result MenuScene::after_render_navigation() {
 		trace_drain(DrainBand::PendingScene);
 		visit_.shift_held = false; // the pushed scene is the one SHIFT now reaches
 
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Push, .id = st_.walk.pending_scene});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Push, .id = st_.walk.pending_scene});
 		pushed_kind_ = st_.walk.pending_scene.kind;
 		st_.walk.pending_scene = SceneId{};
 		st_.walk.go_up_on_resume = !std::exchange(opened_from_list_, false);
@@ -1498,7 +1499,7 @@ Result MenuScene::after_render_navigation() {
 		// This render's own navigation went up from depth 0: `exitCompletely()`, in place of the step it asked for.
 		r.actions.clear();
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
 	}
 	return r;
 }
@@ -1526,7 +1527,7 @@ Result MenuScene::handle(const UiEvent& event, const UiContext& ctx) {
 	note_transition(event, r, value_before);
 	if (overlay_up() != overlay_was_up
 	    || (overlay_up() && event.kind == UiEvent::Kind::Pad && is_patching_source_pad(event.x, event.y))) {
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -1669,7 +1670,7 @@ Result MenuScene::handle_event(const UiEvent& event, const UiContext& ctx) {
 		}
 		Result r;
 		r.handled = true;
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
 		return r;
 	}
 

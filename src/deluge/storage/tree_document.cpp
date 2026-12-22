@@ -18,11 +18,10 @@
 #include "storage/tree_document.h"
 
 #include "base/error.h"
-#include "processing/engines/audio_engine.h"
-#include "storage/parse_json.h"
-#include "storage/parse_xml.h"
+#include "serialization/parse_json.h"
+#include "serialization/parse_xml.h"
+#include "serialization/value.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 
 import std.compat;
@@ -33,7 +32,6 @@ namespace deluge::storage {
 
 Error TreeDocument::open(std::span<const uint8_t> bytes, bool isJson, char const* firstTagName, char const* altTagName,
                          bool ignoreIncorrectFirmware) {
-	AudioEngine::logAction("TreeDocument::open");
 	release();
 	// The document is read as its own stamp says, or as the oldest official firmware when it has none: never as
 	// whatever was read before it, which would skip an unstamped file's old-file rules.
@@ -41,11 +39,11 @@ Error TreeDocument::open(std::span<const uint8_t> bytes, bool isJson, char const
 
 	const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
 	if (isJson) {
-		auto parsed = parse_json(text);
-		tree_ = parsed ? std::optional<Value>{std::move(*parsed)} : std::nullopt;
+		auto parsed = serialization::parse_json(text);
+		tree_ = parsed ? std::optional<serialization::Value>{std::move(*parsed)} : std::nullopt;
 	}
 	else {
-		tree_ = parse_xml(text);
+		tree_ = serialization::parse_xml(text);
 	}
 	if (!tree_) {
 		return Error::FILE_CORRUPTED;

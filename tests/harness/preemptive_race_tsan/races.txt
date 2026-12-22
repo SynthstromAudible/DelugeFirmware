@@ -23,7 +23,6 @@
 intrinsic	DEEP	third_party/printf/printf\.c	-	printf's buffer, written by more than one tier; the SUMMARY site is a bare intercept
 intrinsic	DEEP	core::ffi::c_str::strlen::runtime	-	strlen intercept inside CStr; the SUMMARY site is a bare intercept
 
-open	third_party/printf/printf.c	^_out_buffer$	audio×interaction	state: global 'logDebug::buffer'
 open	src/deluge/gui/ui/ui.cpp	^getCurrentUI\(\)$	audio×interaction	state: global 'uiNavigationHierarchy'
 open	src/deluge/gui/ui_timer_manager.cpp	^UITimerManager::workOutNextEventTime\(\)$	audio×interaction	state: global 'AudioEngine::audioSampleTimer'
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::renderAudio\(unsigned long\)$	audio×interaction	state: global 'currentSong'
@@ -111,7 +110,6 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\
 #     changeRootUI
 #   The recorder list and monitoring (AudioEngine::firstRecorder, the foreground recording): getNewRecorder, setMonitoringMode,
 #     Song::renderAudio, SampleRecorder::feedAudio, AudioEngine::setForegroundRecording, AudioEngine::outputStage
-#   Debug log buffer (logDebug::buffer): printf _out_buffer
 #   The MIDI output stamp (midiEngine's outputStamp_, set by the render, read by every send): MidiEngine::setOutputStamp
 #   Memory the render read, freed and reused by the interaction tier (heap arena; TSan sees a constructor writing
 #     where audio last read): Song::Song, the effects owners, AutoParam, FilterSet, the ladders' Linked, DelayBuffer,

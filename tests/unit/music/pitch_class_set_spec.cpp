@@ -1,5 +1,4 @@
 
-#include "mock_panic.h"
 
 #include <cstdint>
 #include <optional>
@@ -8,7 +7,10 @@
 
 import deluge.music.core;
 
+#include "support/matchers/contract_matchers.h"
 #include <cppspec.hpp>
+
+using deluge::test::matchers::calling;
 
 using namespace deluge::music;
 
@@ -29,22 +31,15 @@ describe pitch_class_set("PitchClassSet and the octave helpers", ${
 		expect(value_or_miss(set.nth(1))).to_equal(4);
 	});
 
-	it("reads a known degree with at, and freezes past the count", _ {
+	it("reads a known degree with at, and violates past the count", _ {
 		const PitchClassSet set{0, 4, 7};
-		deluge::test::clear_freeze();
 		expect(static_cast<int>(set.at(2))).to_equal(7);
-		expect(deluge::test::last_freeze()).to_equal(std::string{});
-		(void)set.at(3);
-		expect(deluge::test::last_freeze()).to_equal(std::string{"PC02"});
-		deluge::test::clear_freeze();
+		to_violate_contract(expect(calling([&] { (void)set.at(3); })), "PC02");
 	});
 
-	it("freezes on a class outside the octave", _ {
+	it("violates on a class outside the octave", _ {
 		PitchClassSet set;
-		deluge::test::clear_freeze();
-		set.add(12);
-		expect(deluge::test::last_freeze()).to_equal(std::string{"PC01"});
-		deluge::test::clear_freeze();
+		to_violate_contract(expect(calling([&] { set.add(12); })), "PC01");
 	});
 
 	it("has no degree for an absent class", _ {

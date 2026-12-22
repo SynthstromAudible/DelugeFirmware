@@ -289,7 +289,7 @@ describe instrument_clip_editors_behaviour_spec_body("scenes/instrument_clip edi
 
 	it("moves a held note a semitone for a vertical turn with SHIFT in scale mode, keeping its place in time, and undo restores it", _ {
 		Run r{ic::SongKind::SYNTH};
-		expect(Run::clip().inScaleMode).to_be_true();
+		expect(Run::clip().in_scale_mode()).to_be_true();
 		const int32_t row = pitch_on(r.rows.r0);
 		const ic::NoteKey note = note_at(row, pos_of(2));
 		expect(note).not_().to_equal(kNone);

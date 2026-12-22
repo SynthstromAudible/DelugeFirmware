@@ -130,7 +130,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 
 	// Load via the record-first Value tree: parse the whole XML to a Value, then
 	// replay it to readFromFile through ValueTreeDeserializer -- bit-identical to the streaming load.
-	std::optional<deluge::storage::Value> tree =
+	std::optional<deluge::serialization::Value> tree =
 	    parseDocument(std::string_view(reinterpret_cast<const char*>(xml), static_cast<size_t>(xmlLen)), format);
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
@@ -154,11 +154,12 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 static void dumpParam(const char* label, ModelStackWithAutoParam* msap) {
 	// The nodes are owner-resolved via the ModelStack (the song-global param is bound to the DOM store), not read
 	// off the engine AutoParam, which holds no pointer into DOM node data.
-	const std::vector<ParamNode> nodes = deluge::test::resolved_nodes(*msap->doc(), frame_of(*msap).baseline);
+	const std::vector<deluge::project::ParamNode> nodes =
+	    deluge::test::resolved_nodes(*msap->doc(), frame_of(*msap).baseline);
 	std::fprintf(io.out, "%s cv=%ld nodes=%d:", label, (long)deluge::players::shownValue(*msap),
 	             (int)std::ssize(nodes));
 	for (int32_t i = 0; i < std::ssize(nodes); i++) {
-		const ParamNode& n = nodes[i];
+		const deluge::project::ParamNode& n = nodes[i];
 		std::fprintf(io.out, " (%ld,%ld,%c)", (long)n.pos, (long)n.value, n.interpolated ? 'i' : 's');
 	}
 	std::fprintf(io.out, "\n");
@@ -344,14 +345,15 @@ bool leftClipValue(const ModelStackWithAutoParam& lane, int32_t baseBefore, bool
 
 // What a recorded run left: the lane's nodes, base and played value.
 struct Take {
-	std::vector<ParamNode> nodes;
+	std::vector<deluge::project::ParamNode> nodes;
 	int32_t base;
 	int32_t played;
 	bool operator==(const Take& other) const {
 		return base == other.base && played == other.played
-		       && std::ranges::equal(nodes, other.nodes, [](const ParamNode& a, const ParamNode& b) {
-			          return a.pos == b.pos && a.value == b.value && a.interpolated == b.interpolated;
-		          });
+		       && std::ranges::equal(
+		           nodes, other.nodes, [](const deluge::project::ParamNode& a, const deluge::project::ParamNode& b) {
+			           return a.pos == b.pos && a.value == b.value && a.interpolated == b.interpolated;
+		           });
 	}
 };
 
@@ -463,8 +465,8 @@ void burstCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) {
 	const Take burst = record(false);
 	const bool same = apart == burst;
 	for (size_t i = 0; i < std::min(apart.nodes.size(), burst.nodes.size()); i++) {
-		const ParamNode& a = apart.nodes[i];
-		const ParamNode& b = burst.nodes[i];
+		const deluge::project::ParamNode& a = apart.nodes[i];
+		const deluge::project::ParamNode& b = burst.nodes[i];
 		if (a.pos != b.pos || a.value != b.value || a.interpolated != b.interpolated) {
 			std::fprintf(io.err, "burst first diff at %zu: (%ld,%ld,%d) vs (%ld,%ld,%d)\n", i, (long)a.pos,
 			             (long)a.value, a.interpolated, (long)b.pos, (long)b.value, b.interpolated);
@@ -575,7 +577,7 @@ void pasteWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	}
 	const int32_t len = clip->loopLength();
 	recordAt(lane, 300000000, len / 8);
-	ParamNode copiedNodes[2]{};
+	deluge::project::ParamNode copiedNodes[2]{};
 	copiedNodes[0].pos = 0;
 	copiedNodes[0].value = -100000000;
 	copiedNodes[1].pos = len / 16;
@@ -696,9 +698,10 @@ void overriddenAtRecordStartCase(InstrumentClip* clip, ModelStackWithAutoParam* 
 	actionLogger.revert(BEFORE, false, false);
 	const bool undone =
 	    takeOf(lane).nodes.size() == beforeTake.nodes.size()
-	    && std::ranges::equal(takeOf(lane).nodes, beforeTake.nodes, [](const ParamNode& a, const ParamNode& b) {
-		       return a.pos == b.pos && a.value == b.value;
-	       });
+	    && std::ranges::equal(takeOf(lane).nodes, beforeTake.nodes,
+	                          [](const deluge::project::ParamNode& a, const deluge::project::ParamNode& b) {
+		                          return a.pos == b.pos && a.value == b.value;
+	                          });
 	std::fprintf(io.err, "overridden-at-record-start: %s, latch %s, undo %s\n",
 	             !overriding ? "NOT OVERRIDING" : (copied ? "copied" : "NOT COPIED"),
 	             latched ? "wrote" : "DID NOT WRITE", undone ? "restored" : "NOT RESTORED");

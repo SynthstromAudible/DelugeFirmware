@@ -32,7 +32,6 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
-#include "io/debug/log.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_controls.h"
@@ -40,11 +39,11 @@
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
+#include "model/model_log.h"
 #include "model/output.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/clean_entries.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
@@ -56,12 +55,16 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/controller_mapping.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
 
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 namespace deluge::bridge {
 
@@ -84,9 +87,9 @@ deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarge
 	return deluge::project::engine_target(paramIdOf(params::Kind::Patched, p).value);
 }
 
-deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarget& knob, OwnerPlugin owner) {
-	return controlTargetOf(knob, owner == OwnerPlugin::INSTRUMENT ? params::Kind::UnpatchedSound
-	                                                              : params::Kind::UnpatchedGlobal);
+deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarget& knob, project::OwnerPlugin owner) {
+	return controlTargetOf(knob, owner == project::OwnerPlugin::INSTRUMENT ? params::Kind::UnpatchedSound
+	                                                                       : params::Kind::UnpatchedGlobal);
 }
 
 std::vector<ControllerMapping> controlsOf(::Sound& sound) {
@@ -164,7 +167,7 @@ bool writeKnobPairs(
 	deluge::edits::SetControls edit{*address, controls};
 	if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 		// The record resolved but its owner did not: write both copies, so they stay equal.
-		D_PRINTLN("controls refused: knobs written directly");
+		model_log::info("controls refused: knobs written directly"_f);
 		applyControls(sound, controls);
 		*song.project.resolveControls(*address) = std::move(controls);
 	}

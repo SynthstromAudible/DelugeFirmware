@@ -2,18 +2,35 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
+use std::path::PathBuf;
 
 use deluge_base_events::stream::{DeviceSite, Event};
-use deluge_base_events::{LEVEL_NAMES, event_name, json_string, render_json, render_text};
+use deluge_base_events::{
+    KIND_CONTRACT, KIND_COUNTER, KIND_SPAN, KIND_STAT, LEVEL_NAMES, event_name, json_string,
+    render_json, render_text,
+};
 
 use crate::elf::Elf;
+use crate::symbolize::{self, Frame};
 
-/// What an event is read against: the ELF's records, their locations, and the ELF for Rust file names.
+/// What an event is read against: the ELF's records, their locations, the ELF for Rust file names, and its path for
+/// symbolizing a backtrace.
 #[derive(Default)]
 pub struct Context {
     pub sites: BTreeMap<u64, DeviceSite>,
     pub locations: HashMap<u32, (String, u32)>,
     pub elf: Option<Elf>,
+    pub elf_path: Option<PathBuf>,
+}
+
+/// A backtrace's PC as the address to symbolize: a return address is past its call, so the call is the byte before;
+/// a scan's first PC is the fault's own.
+fn call_of(pc: u32, index: usize, scanned: bool) -> u32 {
+    if scanned && index == 0 {
+        pc
+    } else {
+        pc.saturating_sub(1)
+    }
 }
 
 fn level_upper(level: u8) -> String {
@@ -24,11 +41,66 @@ fn level_upper(level: u8) -> String {
         .to_ascii_uppercase()
 }
 
+/// A site kind's name in JSON's `kind`: tools count log lines by `"log"`, so every other kind has its own.
+pub fn kind_name(kind: u8) -> &'static str {
+    match kind {
+        KIND_CONTRACT => "contract",
+        KIND_SPAN => "span",
+        KIND_COUNTER => "counter",
+        KIND_STAT => "stat",
+        _ => "log",
+    }
+}
+
 fn level_name(level: u8) -> &'static str {
     LEVEL_NAMES.get(usize::from(level)).copied().unwrap_or("?")
 }
 
 impl Context {
+    /// Each of @p pcs's frames, innermost first; empty where the ELF does not say.
+    fn backtrace_frames(&self, pcs: &[u32], scanned: bool) -> Vec<Vec<Frame>> {
+        let calls: Vec<u32> = pcs
+            .iter()
+            .enumerate()
+            .map(|(i, &pc)| call_of(pc, i, scanned))
+            .collect();
+        let mut found = self
+            .elf_path
+            .as_deref()
+            .map_or_else(HashMap::new, |elf| symbolize::frames(elf, &calls));
+        calls
+            .iter()
+            .map(|c| found.remove(c).unwrap_or_default())
+            .collect()
+    }
+
+    /// A backtrace as text: a header line, then a line per PC and one per function inlined at it.
+    fn backtrace_text(&self, seconds: f64, scanned: bool, truncated: bool, pcs: &[u32]) -> String {
+        let mut text = format!(
+            "{seconds:.6} BACKTRACE ({}{})",
+            if scanned {
+                "probable frames, a stack scan"
+            } else {
+                "unwound"
+            },
+            if truncated { ", truncated" } else { "" }
+        );
+        for (i, (pc, frames)) in pcs
+            .iter()
+            .zip(self.backtrace_frames(pcs, scanned))
+            .enumerate()
+        {
+            let _ = write!(text, "\n  #{i} {pc:#010x}");
+            for (j, f) in frames.iter().enumerate() {
+                if j > 0 {
+                    text.push_str("\n     (inlined into)");
+                }
+                let _ = write!(text, " {} {}:{}", f.function, f.file, f.line);
+            }
+        }
+        text
+    }
+
     fn rust_file(&self, file: u32, len: u16) -> Option<String> {
         let bytes = self.elf.as_ref()?.read(file, usize::from(len))?;
         Some(String::from_utf8_lossy(bytes).into_owned())
@@ -46,14 +118,50 @@ impl Context {
                 ..
             } => format!("{:<5} [{target}] {message}", level_upper(*level)),
             Event::Panic { message, .. } => format!("PANIC: {message}"),
+            Event::Backtrace {
+                scanned,
+                truncated,
+                pcs,
+                ..
+            } => self.backtrace_text(seconds, *scanned, *truncated, pcs),
             Event::Log { id, args, .. } => match self.sites.get(id) {
+                // A span's frames come two per slice: text shows them only with `meta`.
+                Some(s) if s.kind == KIND_SPAN => {
+                    if !meta {
+                        return None;
+                    }
+                    let end = deluge_base_events::render::span_parts(args).is_some_and(|p| p.2);
+                    if end {
+                        format!("{seconds:.6} SPAN  [{}] <", s.channel)
+                    } else {
+                        format!(
+                            "{seconds:.6} SPAN  [{}] {} >",
+                            s.channel,
+                            render_text(&s.site(), args)
+                        )
+                    }
+                }
+                Some(s) if s.kind == KIND_COUNTER || s.kind == KIND_STAT => format!(
+                    "{seconds:.6} {:<5} [{}] {}",
+                    if s.kind == KIND_COUNTER {
+                        "COUNT"
+                    } else {
+                        "STAT"
+                    },
+                    s.channel,
+                    render_text(&s.site(), args)
+                ),
                 Some(s) => {
-                    let mut line = format!(
-                        "{seconds:.6} {:<5} [{}] {}",
-                        level_upper(s.level),
-                        s.channel,
-                        render_text(&s.site(), args)
-                    );
+                    let mut line = if s.kind == KIND_CONTRACT {
+                        format!("{seconds:.6} CONTRACT {}", render_text(&s.site(), args))
+                    } else {
+                        format!(
+                            "{seconds:.6} {:<5} [{}] {}",
+                            level_upper(s.level),
+                            s.channel,
+                            render_text(&s.site(), args)
+                        )
+                    };
                     if let Some((file, l)) = self.locations.get(&s.at) {
                         let _ = write!(line, " ({file}:{l})");
                     }
@@ -72,7 +180,16 @@ impl Context {
                     hex(build_id)
                 )
             }
-            Event::Heartbeat { .. } | Event::Drop { .. } | Event::Resync { .. } => return None,
+            Event::Record { id, site, .. } if meta => {
+                format!(
+                    "{seconds:.6} record {id:#x} [{}] {}",
+                    site.channel, site.format
+                )
+            }
+            Event::Heartbeat { .. }
+            | Event::Drop { .. }
+            | Event::Resync { .. }
+            | Event::Record { .. } => return None,
         })
     }
 
@@ -86,7 +203,8 @@ impl Context {
         match event {
             Event::Log { id, args, .. } => match self.sites.get(id) {
                 Some(s) => {
-                    let _ = write!(o, ",\"kind\":\"log\",\"site\":{id}");
+                    let kind = kind_name(s.kind);
+                    let _ = write!(o, ",\"kind\":\"{kind}\",\"site\":{id}");
                     if let Some((file, line)) = self.locations.get(&s.at) {
                         key_str(&mut o, "file", file);
                         let _ = write!(o, ",\"line\":{line}");
@@ -129,6 +247,46 @@ impl Context {
                 o.push_str(",\"kind\":\"panic\"");
                 key_str(&mut o, "text", message);
             }
+            Event::Backtrace {
+                scanned,
+                truncated,
+                pcs,
+                ..
+            } => {
+                let _ = write!(
+                    o,
+                    ",\"kind\":\"backtrace\",\"event\":\"BACKTRACE\",\"scanned\":{scanned},\"truncated\":{truncated},\"frames\":["
+                );
+                for (i, (pc, frames)) in pcs
+                    .iter()
+                    .zip(self.backtrace_frames(pcs, *scanned))
+                    .enumerate()
+                {
+                    if i > 0 {
+                        o.push(',');
+                    }
+                    let _ = write!(o, "{{\"pc\":{pc}");
+                    // The innermost frame is the one the PC is in; the rest are the functions it is inlined into.
+                    if let Some((first, outer)) = frames.split_first() {
+                        key_str(&mut o, "function", &first.function);
+                        key_str(&mut o, "file", &first.file);
+                        let _ = write!(o, ",\"line\":{},\"inlined_into\":[", first.line);
+                        for (j, f) in outer.iter().enumerate() {
+                            if j > 0 {
+                                o.push(',');
+                            }
+                            o.push_str("{\"function\":");
+                            json_string(&mut o, &f.function);
+                            o.push_str(",\"file\":");
+                            json_string(&mut o, &f.file);
+                            let _ = write!(o, ",\"line\":{}}}", f.line);
+                        }
+                        o.push(']');
+                    }
+                    o.push('}');
+                }
+                o.push(']');
+            }
             Event::Drop { count, .. } => {
                 let _ = write!(o, ",\"kind\":\"drop\",\"count\":{count}");
             }
@@ -146,6 +304,11 @@ impl Context {
             }
             Event::Resync { bytes, .. } => {
                 let _ = write!(o, ",\"kind\":\"resync\",\"bytes\":{bytes}");
+            }
+            Event::Record { id, site, .. } => {
+                let _ = write!(o, ",\"kind\":\"record\",\"site\":{id}");
+                key_str(&mut o, "channel", &site.channel);
+                key_str(&mut o, "format", &site.format);
             }
         }
         // The text-mode line, so a reader shows an event without rendering it again.
@@ -260,6 +423,82 @@ mod tests {
         );
     }
 
+    /// A function of this test binary, for the symbolizer to find.
+    #[unsafe(no_mangle)]
+    #[inline(never)]
+    extern "C" fn deluge_events_backtrace_probe() -> u32 {
+        std::hint::black_box(7)
+    }
+
+    /// The probe's address in this binary's ELF, from llvm-nm.
+    fn probe_address() -> u32 {
+        let _ = deluge_events_backtrace_probe();
+        let nm = std::env::var_os("DELUGE_LLVM_ROOT")
+            .map(|root| std::path::PathBuf::from(root).join("bin/llvm-nm"))
+            .filter(|p| p.exists())
+            .unwrap_or_else(|| "llvm-nm".into());
+        let out = std::process::Command::new(nm)
+            .arg(std::env::current_exe().unwrap())
+            .output()
+            .expect("llvm-nm runs");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text
+            .lines()
+            .find(|l| l.ends_with(" deluge_events_backtrace_probe"))
+            .expect("the probe is in the symbol table");
+        u32::from_str_radix(line.split(' ').next().unwrap(), 16).unwrap()
+    }
+
+    #[test]
+    fn a_backtrace_names_each_pcs_function_and_line() {
+        let at = probe_address();
+        let c = Context {
+            elf_path: Some(std::env::current_exe().unwrap()),
+            ..Context::default()
+        };
+        // A return address two bytes into the probe: its call is the byte before, still in the probe.
+        let e = Event::Backtrace {
+            ticks: 0,
+            scanned: false,
+            truncated: true,
+            pcs: vec![at + 2, 0xffff_fff0],
+        };
+        let text = c.text(&e, 1.0, false).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines[0], "1.000000 BACKTRACE (unwound, truncated)");
+        assert!(
+            lines[1].starts_with(&format!("  #0 {:#010x} ", at + 2)),
+            "{text}"
+        );
+        // The PC's own function or, where something is inlined at it, the last line of its frame.
+        let probe = lines[1..lines.len() - 1]
+            .iter()
+            .find(|l| l.contains(" deluge_events_backtrace_probe "))
+            .unwrap_or_else(|| panic!("{text}"));
+        assert!(probe.contains("output.rs:"), "{text}");
+        assert_eq!(lines.last(), Some(&"  #1 0xfffffff0"));
+        let json = c.json(&e, 1.0);
+        assert!(
+            json.contains(
+                r#""kind":"backtrace","event":"BACKTRACE","scanned":false,"truncated":true"#
+            ),
+            "{json}"
+        );
+        assert!(
+            json.contains(r#""function":"deluge_events_backtrace_probe","file":""#),
+            "{json}"
+        );
+        assert!(json.contains(r#""inlined_into":["#), "{json}");
+        assert!(json.contains(r#"{"pc":4294967280}]"#), "{json}");
+    }
+
+    #[test]
+    fn a_scans_first_pc_is_the_faults_own() {
+        assert_eq!(call_of(0x100, 0, true), 0x100);
+        assert_eq!(call_of(0x100, 1, true), 0xff);
+        assert_eq!(call_of(0x100, 0, false), 0xff);
+    }
+
     #[test]
     fn reserved_events_have_their_json_kinds() {
         let c = Context::default();
@@ -278,6 +517,70 @@ mod tests {
                 0.0
             ),
             "{\"t\":0.000000,\"kind\":\"heartbeat\",\"build_id\":\"ab\",\"tick_hz\":9,\"drops\":0}"
+        );
+    }
+
+    fn profile_context() -> Context {
+        let mut c = Context::default();
+        let site = |kind: u8, format: &str, arg_types: Vec<u8>| DeviceSite {
+            at: 0,
+            kind,
+            level: 0,
+            arg_types,
+            channel: "audio".into(),
+            format: format.into(),
+        };
+        c.sites.insert(32, site(3, "block", vec![]));
+        c.sites.insert(36, site(4, "refill queue", vec![3]));
+        c.sites
+            .insert(40, site(5, "voice render", vec![3, 3, 3, 4]));
+        c
+    }
+
+    fn log(id: u64, args: Vec<u8>) -> Event {
+        Event::Log { ticks: 0, id, args }
+    }
+
+    #[test]
+    fn a_span_is_its_own_kind_and_shows_in_text_only_with_meta() {
+        let c = profile_context();
+        let begin = log(32, vec![2]);
+        let end = log(32, vec![0x82]);
+        assert_eq!(c.text(&begin, 0.0, false), None);
+        assert_eq!(
+            c.text(&begin, 0.0, true).unwrap(),
+            "0.000000 SPAN  [audio] block >"
+        );
+        assert_eq!(c.text(&end, 0.0, true).unwrap(), "0.000000 SPAN  [audio] <");
+        let json = c.json(&begin, 0.0);
+        assert!(json.contains(r#""kind":"span""#), "{json}");
+        assert!(json.contains(r#""context":2,"end":false"#), "{json}");
+        assert!(!json.contains("display"), "{json}");
+    }
+
+    #[test]
+    fn counters_and_stats_are_their_own_kinds() {
+        let c = profile_context();
+        let counter = log(36, 7u32.to_le_bytes().to_vec());
+        assert_eq!(
+            c.text(&counter, 0.0, false).unwrap(),
+            "0.000000 COUNT [audio] refill queue 7"
+        );
+        assert!(c.json(&counter, 0.0).contains(r#""kind":"counter""#));
+        let mut p = Vec::new();
+        for v in [2u32, 10, 30] {
+            p.extend_from_slice(&v.to_le_bytes());
+        }
+        p.extend_from_slice(&40u64.to_le_bytes());
+        let stat = log(40, p);
+        assert_eq!(
+            c.text(&stat, 0.0, false).unwrap(),
+            "0.000000 STAT  [audio] voice render count=2 min=10 max=30 mean=20"
+        );
+        let json = c.json(&stat, 0.0);
+        assert!(
+            json.contains(r#""kind":"stat""#) && json.contains(r#""sum":40"#),
+            "{json}"
         );
     }
 }

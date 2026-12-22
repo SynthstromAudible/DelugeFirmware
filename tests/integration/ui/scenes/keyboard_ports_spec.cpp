@@ -19,6 +19,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
+#include "project/lane_write_scope.h"
 #include "project/track_kind.h"
 #include "support/feature_setting.h"
 #include "support/midi_live_group.h"
@@ -110,12 +111,15 @@ describe keyboard_ports("the host's keyboard ports", $ {
 
 	it("enters and leaves scale mode through the scale edits (an empty clip moves no notes, so files no step)", _ {
 		spec::SongFixture f = fresh();
-		f.clip->inScaleMode = false;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.clip->set_in_scale_mode(false);
+		}
 		expect(host::clip_edits().enter_scale_mode(address(f), deluge::ui::scenes::bind::ScaleEntry::scene_on(std::nullopt))).to_equal(deluge::ui::scenes::bind::ScaleOutcome{.ran = true});
-		expect(f.clip->inScaleMode).to_equal(true);
+		expect(f.clip->in_scale_mode()).to_equal(true);
 		expect(undo_steps()).to_equal(0);
 		expect(host::clip_edits().exit_scale_mode(address(f), deluge::ui::scenes::bind::ScalePresentation::Scene)).to_equal(true);
-		expect(f.clip->inScaleMode).to_equal(false);
+		expect(f.clip->in_scale_mode()).to_equal(false);
 	});
 
 	it("moves the song's key", _ {

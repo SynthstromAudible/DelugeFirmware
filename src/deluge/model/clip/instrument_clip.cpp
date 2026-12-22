@@ -21,13 +21,11 @@
 #include "base/function_ref.h"
 #include "base/notify/message.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
@@ -38,6 +36,7 @@
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
 #include "model/drum/drum_name.h"
+#include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
@@ -85,6 +84,8 @@
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/clip_address.h"
+#include "project/clip_mode.h"
 #include "project/colour_key.h"
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
@@ -101,13 +102,12 @@
 #include "project/schema/values_schema.h"
 #include "project/topology/ids.h"
 #include "serialization/firmware_version.h"
+#include "serialization/value.h"
 #include "storage/flash_storage.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/c_string.h"
-#include "util/const_functions.h"
 #include "util/container/ordered_pos_vector.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
@@ -120,6 +120,7 @@ import std.compat;
 #include <strings.h>
 
 #include "model/drum/gate_drum.h" // IWYU pragma: keep — it makes GateDrums and passes them as Drum*; kit.h declares the class opaquely
+#include "model/model_log.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
@@ -127,6 +128,12 @@ import std.compat;
 import deluge.midi.protocol;
 import deluge.music.key_change;
 import deluge.ui.gfx.color;
+import deluge.base.contract;
+import deluge.base.numeric.divide;
+
+using namespace deluge::site::literals;
+
+using deluge::model::model_log;
 
 using deluge::ui::gfx::Color;
 
@@ -175,8 +182,11 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 
 	affectEntire = true;
 
-	inScaleMode = !std::holds_alternative<deluge::music::NoScale>(
-	    deluge::music::default_scale_from_flash_code(FlashStorage::defaultScale));
+	// Bind this clip's mode record under its durable id, as the Clip base binds docClip_
+	clipModes_ = &song.project.clip_modes;
+	const deluge::project::DefaultWriteScope fresh{deluge::project::LaneWrite::Fresh}; // a record nothing holds yet
+	set_in_scale_mode(!std::holds_alternative<deluge::music::NoScale>(
+	    deluge::music::default_scale_from_flash_code(FlashStorage::defaultScale)));
 	onKeyboardScreen = false;
 
 	if (initViewFromSong) {
@@ -203,6 +213,28 @@ InstrumentClip::~InstrumentClip() {
 
 	// Note: it's possible that we might be currentlyRecordingLinearly if we're being destructed because of a song-swap.
 	// That's ok. Whereas, for AudioClips, it's made sure that all linear recording is stopped first
+
+	// Drop this clip's mode record, as ~Clip drops its structure record: only while the record is currentSong's (a song
+	// torn down whole takes its project, clip_modes with it)
+	if (currentSong != nullptr && isDomBound()) {
+		std::optional<deluge::project::ClipAddress> addr = deluge::edits::clipAddressFor(*this);
+		if (addr && currentSong->project.resolveClip(*addr) == docClip_) {
+			const deluge::project::DefaultWriteScope record_scope{
+			    deluge::project::LaneWrite::Load}; // the record follows a clip leaving the song
+			clipModes_->remove(id());
+		}
+	}
+}
+
+bool InstrumentClip::in_scale_mode() const {
+	const deluge::project::DocClipMode* mode = clipModes_->find(id());
+	return mode != nullptr && mode->in_scale_mode;
+}
+
+void InstrumentClip::set_in_scale_mode(bool on) {
+	if (in_scale_mode() != on || clipModes_->find(id()) == nullptr) {
+		clipModes_->write(id())->in_scale_mode = on;
+	}
 }
 
 void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
@@ -216,7 +248,10 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 	docClip_->values = otherInstrumentClip->docClip_->values;
 
 	onKeyboardScreen = otherInstrumentClip->onKeyboardScreen;
-	inScaleMode = otherInstrumentClip->inScaleMode;
+	{
+		const deluge::project::DefaultWriteScope fresh{deluge::project::LaneWrite::Fresh}; // the copy's own record
+		set_in_scale_mode(otherInstrumentClip->in_scale_mode());
+	}
 	wrapEditing = otherInstrumentClip->wrapEditing;
 	wrapEditLevel = otherInstrumentClip->wrapEditLevel;
 	yScroll = otherInstrumentClip->yScroll;
@@ -298,7 +333,7 @@ deleteClipAndGetOut:
 				// Invariant: a live source row is always bound. Its values live only in the DOM, so an
 				// unbound source is unrecoverable — loudly flag it (beta) and skip rather than emit wrong clone data.
 				if (ALPHA_OR_BETA_VERSION) {
-					D_PRINTLN("M3 clone: source note row unbound; cannot copy its DOM record");
+					model_log::debug("clone: source note row unbound, so its DOM record isn't copied"_f);
 				}
 				continue;
 			}
@@ -602,7 +637,7 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 						note_take_note_added(*this, *noteRow, 0);
 					}
 					if (!thisDrum->earlyNoteStillActive) {
-						D_PRINTLN("skipping next note");
+						model_log::debug("skipping next note"_f);
 
 						// We just inserted a note-on for an "early" note that is still sounding at time 0, so ignore
 						// note-ons until at least tick 1 to avoid double-playing that note
@@ -1674,8 +1709,8 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 			}
 			int32_t newDegree = *degree + change;
 			// A degree outside the scale's bounds wraps into the octave above or below.
-			int32_t wrappedDegree = mod(newDegree, numModeNotes);
-			int32_t octaves = (newDegree - wrappedDegree) / numModeNotes;
+			const auto octaves = static_cast<int32_t>(deluge::base::numeric::floor_div(newDegree, numModeNotes));
+			const int32_t wrappedDegree = newDegree - (octaves * numModeNotes);
 			shiftForInterval[interval] = key.mode.at(wrappedDegree) + deluge::music::octave_steps(octaves) - interval;
 		}
 
@@ -1790,7 +1825,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 }
 
 int32_t InstrumentClip::getYVisualFromYNote(int32_t yNote, Song* song) { // TODO: this necessary?
-	return inScaleMode ? song->project.scale.key.scale_position(yNote) : yNote;
+	return in_scale_mode() ? song->project.scale.key.scale_position(yNote) : yNote;
 }
 
 int32_t InstrumentClip::getYNoteFromYVisual(int32_t yVisual, Song* song) {
@@ -1798,7 +1833,7 @@ int32_t InstrumentClip::getYNoteFromYVisual(int32_t yVisual, Song* song) {
 		return yVisual;
 	}
 	else {
-		return inScaleMode ? song->project.scale.key.note_at(yVisual) : yVisual;
+		return in_scale_mode() ? song->project.scale.key.note_at(yVisual) : yVisual;
 	}
 }
 
@@ -1825,7 +1860,7 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 			Error error = paramManager.setupMIDI();
 			if (error != Error::NONE) {
 				if (ALPHA_OR_BETA_VERSION) {
-					FREEZE_WITH_ERROR("E052");
+					deluge::contract::fail("E052"_f);
 				}
 				return error;
 			}
@@ -1983,16 +2018,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 	    setInstrument(newInstrument, modelStack->song, newParamManager,
 		              favourClipForCloningParamManager); // Tell it not to setup patching - this will happen back here
 		                                                 // in changeInstrumentPreset() after all Drums matched up
-	if (error != Error::NONE) {
-		FREEZE_WITH_ERROR("E039");
-		// The clip has left its old instrument and failed to take the new one. Past a resumed freeze the audio tick
-		// stays held for the rest of the session rather than render that half-swapped state.
-		static std::optional<AudioEngine::AudioTickHold> heldAfterFailedSwap;
-		if (!heldAfterFailedSwap) {
-			heldAfterFailedSwap.emplace();
-		}
-		return error; // TODO: we'll need to get the old Instrument back...
-	}
+	deluge::contract::check(error == Error::NONE, "E039"_f);
 	if (carriedArp) {
 		if (ArpParamSet* arp = paramManager.getArpParamSet()) {
 			for (std::size_t i = 0; i < deluge::arp::kParamCount; ++i) {
@@ -2037,7 +2063,6 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 	// Can safely call audio routine again now
 	hold.reset();
 	AudioEngine::bypassCulling = true;
-	AudioEngine::logAction("bypassing culling in change instrument");
 
 	// If now a Kit, match NoteRows back up to Drums
 	if (newInstrument->type == OutputType::KIT) {
@@ -2427,7 +2452,6 @@ void InstrumentClip::unassignAllNoteRowsFromDrums(ModelStackWithTimelineCounter*
 			if (shouldRememberDrumNames) {
 				thisNoteRow->rememberDrumName();
 			}
-			AudioEngine::logAction("InstrumentClip::unassignAllNoteRowsFromDrums");
 
 			// If we're retaining links to Sounds, like if we're undo-ably "deleting" a Clip, just backup (and remove
 			// link to) the paramManager
@@ -2460,7 +2484,7 @@ Error InstrumentClip::undoUnassignmentOfAllNoteRowsFromDrums(ModelStackWithTimel
 
 			if (!success) {
 				if (ALPHA_OR_BETA_VERSION) {
-					FREEZE_WITH_ERROR("E229");
+					deluge::contract::fail("E229"_f);
 				}
 				return Error::BUG;
 			}
@@ -2554,7 +2578,7 @@ Error InstrumentClip::undoDetachmentFromOutput(ModelStackWithTimelineCounter* mo
 
 		if (!paramManager.containsAnyMainParamCollections()) {
 			if (ALPHA_OR_BETA_VERSION) {
-				FREEZE_WITH_ERROR("E230");
+				deluge::contract::fail("E230"_f);
 			}
 			return Error::BUG;
 		}
@@ -2617,7 +2641,7 @@ Error InstrumentClip::setAudioInstrument(Instrument* newInstrument, Song* song, 
 void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 	writer.writeAttribute("clipName", docClip_->name.c_str());
-	writer.writeAttribute("inKeyMode", inScaleMode);
+	writer.writeAttribute("inKeyMode", in_scale_mode());
 	writer.writeAttribute("yScroll", yScroll);
 	writer.writeAttribute("yScrollKeyboard", keyboardState.isomorphic.scroll_offset);
 
@@ -2741,12 +2765,12 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 		if (docClip_ != nullptr) {
 			for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 				if (noteRows[i].docNoteRow_ == nullptr) {
-					D_PRINTLN("owner-2: unbound noteRow docNoteRow_ at save (index %d)", i);
+					model_log::debug("owner-2: unbound noteRow docNoteRow_ at save (index {})"_f, i);
 				}
 			}
 			if (std::ssize(docClip_->note_rows) != std::ssize(noteRows)) {
-				D_PRINTLN("owner-2: DocNoteRow pool size %d != live noteRow count %d at save",
-				          (int32_t)std::ssize(docClip_->note_rows), (int32_t)std::ssize(noteRows));
+				model_log::debug("owner-2: DocNoteRow pool size {} != live noteRow count {} at save"_f,
+				                 (int32_t)std::ssize(docClip_->note_rows), (int32_t)std::ssize(noteRows));
 			}
 		}
 #endif
@@ -2771,14 +2795,15 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	}
 }
 
-void InstrumentClip::readShellFromTree(const deluge::storage::Value& clipNode) {
+void InstrumentClip::readShellFromTree(const deluge::serialization::Value& clipNode) {
 	Clip::readShellFromTree(clipNode);
-	using deluge::storage::Value;
+	using deluge::serialization::Value;
 	if (const Value* n = clipNode.find("clipName")) {
 		setName(n->str());
 	}
 	if (const Value* n = clipNode.find("inKeyMode")) {
-		inScaleMode = stringToInt(n->str().c_str());
+		const deluge::project::DefaultWriteScope read{deluge::project::LaneWrite::Load};
+		set_in_scale_mode(stringToInt(n->str().c_str()) != 0);
 	}
 	if (const Value* n = clipNode.find("yScroll")) {
 		yScroll = stringToInt(n->str().c_str());
@@ -2860,7 +2885,6 @@ someError:
 	int32_t readAutomationUpToPos = loopLength() > 0 ? loopLength() : kMaxSequenceLength;
 
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		// D_PRINTLN(tagName); delayMS(30);
 
 		int32_t temp;
 
@@ -3116,14 +3140,14 @@ loadInstrument:
 			// repeated "noteRow" keys; parse_json gives an Array of {noteRow:{…}} boxes -- handle both. The trailing
 			// reader.exitTag() below skips the streaming noteRows element.
 			int32_t minY = -32768;
-			const deluge::storage::Value* rowsNode = deluge::storage::treeReaderOf(reader).currentValue();
+			const deluge::serialization::Value* rowsNode = deluge::storage::treeReaderOf(reader).currentValue();
 			if (rowsNode != nullptr) {
 				const bool asArray = rowsNode->is_array();
 				const size_t count = asArray ? rowsNode->items().size() : rowsNode->entries().size();
 				for (size_t idx = 0; idx < count; idx++) {
-					const deluge::storage::Value* rowNode;
+					const deluge::serialization::Value* rowNode;
 					if (asArray) {
-						const deluge::storage::Value& item = rowsNode->items()[idx];
+						const deluge::serialization::Value& item = rowsNode->items()[idx];
 						rowNode = item.is_map() ? item.find("noteRow") : nullptr;
 					}
 					else {
@@ -3451,7 +3475,7 @@ void InstrumentClip::prepNoteRowsForExitingKitMode(Song* song) {
 	deluge::music::Key key = song->project.scale.key;
 
 	// If we're in scale mode...
-	if (inScaleMode) {
+	if (in_scale_mode()) {
 
 		// See if any NoteRows are a root note
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
@@ -3472,7 +3496,7 @@ void InstrumentClip::prepNoteRowsForExitingKitMode(Song* song) {
 			if (thisNoteRow->y() != -32768) {
 
 				// But, if we're in key-mode, make sure this yNote fits within the scale!
-				if (inScaleMode) {
+				if (in_scale_mode()) {
 					uint8_t yNoteWithinOctave = key.interval_of(thisNoteRow->y());
 
 					// Make sure this yNote fits the scale/mode
@@ -3508,13 +3532,13 @@ useRootNote:
 	}
 
 	// Now, give all the other NoteRows yNotes
-	const int32_t chosenNoteRowYVisual = inScaleMode ? key.scale_position(chosenNoteRow->y()) : chosenNoteRow->y();
+	const int32_t chosenNoteRowYVisual = in_scale_mode() ? key.scale_position(chosenNoteRow->y()) : chosenNoteRow->y();
 
 	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
 		if (i != chosenNoteRowIndex) {
 			const int32_t visual = chosenNoteRowYVisual - chosenNoteRowIndex + i;
-			thisNoteRow->setY(inScaleMode ? key.note_at(visual) : visual);
+			thisNoteRow->setY(in_scale_mode() ? key.note_at(visual) : visual);
 		}
 	}
 }
@@ -3572,9 +3596,10 @@ bool InstrumentClip::deleteSoundsWhichWontSound(Song* song) {
 					// genuinely active voices could still reach the SoundDrum branch below on release. What actually
 					// guards that build is AudioEngine::retire()'s let-go, which kills a drum's voices
 					// unconditionally before it is ever destroyed.
-					if (ALPHA_OR_BETA_VERSION && noteRow->drum->type == DrumType::SOUND
-					    && static_cast<SoundDrum*>(noteRow->drum)->hasActiveVoices()) {
-						FREEZE_WITH_ERROR("E176");
+					if constexpr (ALPHA_OR_BETA_VERSION) {
+						deluge::contract::check(!(noteRow->drum->type == DrumType::SOUND
+						                          && static_cast<SoundDrum*>(noteRow->drum)->hasActiveVoices()),
+						                        "E176"_f);
 					}
 
 					Drum* drum = noteRow->drum;
@@ -3682,7 +3707,7 @@ bool InstrumentClip::hasSameInstrument(InstrumentClip* otherClip) {
 }
 
 bool InstrumentClip::isScaleModeClip() {
-	return (inScaleMode && output->type != OutputType::KIT);
+	return (in_scale_mode() && output->type != OutputType::KIT);
 }
 
 // TODO: this should be a virtual function in Instrument
@@ -3790,10 +3815,7 @@ NoteRow* InstrumentClip::find_row(deluge::project::NoteRowId row_id, int32_t* pl
 }
 
 int32_t InstrumentClip::getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex) {
-	if (!noteRow) {
-		FREEZE_WITH_ERROR("E380");
-		return noteRowIndex; // If resumed, don't dereference NULL below
-	}
+	deluge::contract::check(noteRow, "E380"_f);
 	if (output->type == OutputType::KIT) {
 		return noteRowIndex;
 	}
@@ -3804,9 +3826,7 @@ int32_t InstrumentClip::getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex) {
 
 NoteRow* InstrumentClip::getNoteRowFromId(int32_t id) {
 	if (output->type == OutputType::KIT) {
-		if (id < 0 || id >= std::ssize(noteRows)) {
-			FREEZE_WITH_ERROR("E177");
-		}
+		deluge::contract::check(!(id < 0 || id >= std::ssize(noteRows)), "E177"_f);
 		return &noteRows[id];
 	}
 
@@ -3927,7 +3947,7 @@ ScaleType InstrumentClip::getScaleType() {
 		return ScaleType::KIT;
 	}
 	else {
-		if (inScaleMode) {
+		if (in_scale_mode()) {
 			return ScaleType::SCALE;
 		}
 		else {
@@ -4265,10 +4285,6 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
 
-			if (!(noteRowCount & 15)) {
-				AudioEngine::logAction("nlkr");
-			}
-
 			bool paramManagerCloned = false;
 
 			const std::optional<int32_t> gate_channel = thisNoteRow->take_loaded_gate_channel();
@@ -4373,7 +4389,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 
 						// If wasn't enough RAM, we're really in trouble
 						if (error != Error::NONE) {
-							FREEZE_WITH_ERROR("E011");
+							deluge::contract::fail("E011"_f);
 haveNoDrum:
 							thisNoteRow->drum = nullptr;
 							thisNoteRow->sync_kit_row();
@@ -4927,11 +4943,9 @@ doNormal: // Wrap it back to the start.
 
 		else if (reversed) {
 doHomogenize:
-#if ENABLE_SEQUENTIALITY_TESTS
-			mpeParams->docForParam(m)->nodes().testSequentiality(
-			    "E442"); // drbourbon got, when check was inside homogenizeRegion(). Now
-				         // trying to work out where that came from. March 2022.
-#endif
+			if constexpr (deluge::contract::kAudit) { // docForParam is out of line: evaluated even with audits off
+				mpeParams->docForParam(m)->nodes().testSequentiality("E442");
+			}
 
 			param->homogenizeRegion(deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt), quantizedPos,
 			                        distanceToNextNote, value, reversed, reversed, effectiveLength, reversed,

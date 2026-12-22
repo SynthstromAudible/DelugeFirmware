@@ -23,12 +23,12 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "base/string_format.h"
 #include "effects/compressor.h" // the DSP library display functions
 #include "plugin/types/display_mapping.h"
 #include "ui/scenes/menu/node.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -83,8 +83,8 @@ ValueText compressor_text(CompressorShown which, const MenuContext& ctx, int32_t
 		break;
 	}
 	char buf[24];
-	floatToString(display, buf, places, places);
-	size_t len = std::strlen(buf);
+	const std::string_view shown = base::text::format_fixed(buf, display, places, places);
+	size_t len = shown.size();
 	for (const char* u = unit; *u != 0 && len + 1 < sizeof(buf); u++) {
 		buf[len++] = *u;
 	}

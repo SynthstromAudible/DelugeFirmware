@@ -1,13 +1,13 @@
 #include "storage/build_value.h"
+#include "serialization/value.h"
 #include "storage/deserializer.h"
-#include "storage/value.h"
 
 import std;
 
 namespace deluge::storage {
 
-Value buildValue(Deserializer& reader) {
-	Value result = Value::make_map();
+serialization::Value buildValue(Deserializer& reader) {
+	serialization::Value result = serialization::Value::make_map();
 
 	for (;;) {
 		char const* name = reader.readNextTagOrAttributeName();
@@ -18,15 +18,15 @@ Value buildValue(Deserializer& reader) {
 
 		if (reader.match('{')) {
 			// Object: recurse into the frame match('{') just pushed, then pop it.
-			Value child = buildValue(reader);
+			serialization::Value child = buildValue(reader);
 			reader.exitTag(nullptr, true);
 			result.set(std::move(key), std::move(child));
 		}
 		else if (reader.match('[')) {
 			// Array: consume element boxes one at a time until the array is exhausted.
-			Value child = Value::make_array();
+			serialization::Value child = serialization::Value::make_array();
 			while (reader.match('{')) {
-				Value element = buildValue(reader);
+				serialization::Value element = buildValue(reader);
 				reader.exitTag(nullptr, true); // pop the element's frame
 				child.append(std::move(element));
 			}
@@ -35,7 +35,7 @@ Value buildValue(Deserializer& reader) {
 		}
 		else {
 			// Scalar.
-			Value child = Value::make_text(reader.readTagOrAttributeValue());
+			serialization::Value child = serialization::Value::make_text(reader.readTagOrAttributeValue());
 			reader.exitTag();
 			result.set(std::move(key), std::move(child));
 		}

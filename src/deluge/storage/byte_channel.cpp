@@ -17,7 +17,6 @@
 
 #include "storage/byte_channel.h"
 
-#include "base/panic.h"
 #include "definitions.h"
 #include "io/stall_bound.h"
 #include "libdeluge/channel.h"
@@ -27,6 +26,9 @@
 #include "util/boot.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::storage::bytes {
 
@@ -893,8 +895,8 @@ void noteIoTier(IoTier which) {
 		// let each gate report its pre-conversion number, which is the evidence that the conversion
 		// did something. The freeze is what keeps it from coming back.
 		g_interactionTierIo[static_cast<size_t>(which)]++;
-		if (ALPHA_OR_BETA_VERSION && kFreezeOnViolation[static_cast<size_t>(which)]) {
-			FREEZE_WITH_ERROR("TIR6");
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(!kFreezeOnViolation[static_cast<size_t>(which)], "TIR6"_f);
 		}
 	}
 }

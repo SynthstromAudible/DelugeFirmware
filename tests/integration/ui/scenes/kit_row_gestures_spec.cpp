@@ -23,6 +23,7 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
+#include "integration/scenarios/drivers/driver.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -40,6 +41,7 @@
 #include "model/song/song.h"
 #include "project/lane_write_scope.h"
 #include "project/version_capture.h"
+#include "support/golden_update.h"
 
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
@@ -53,6 +55,7 @@
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <initializer_list>
 #include <iterator>
 #include <limits>
@@ -179,6 +182,39 @@ bool hibernated(project::KitRowId id) {
 	return currentSong->live.drum_hibernation.holds(id);
 }
 
+/// @return Whether the row @p id's drum records stay with no drum in a kit or kept: a step holds them, and an undo
+///        rebuilds the drum from them.
+bool record_kept(project::KitRowId id) {
+	return currentSong->project.drum_structure.find(std::to_underlying(id)) != nullptr && !hibernated(id)
+	       && currentSong->drumForId(std::to_underlying(id)) == nullptr;
+}
+
+/// @return The current kit's record's rows, by drum id, in order.
+std::vector<uint32_t> record_rows() {
+	std::vector<uint32_t> ids;
+	for (const project::KitRow& row : kit().rows_view().rows) {
+		ids.push_back(std::to_underlying(row.id));
+	}
+	return ids;
+}
+
+/// @return The current song as a song save writes it.
+std::string saved_song() {
+	static std::array<char, 1 << 20> buffer{};
+	const long length = deluge::scenarios::driver::saveSongCapture(*currentSong, buffer.data(), buffer.size());
+	return length > 0 ? std::string{buffer.data(), static_cast<std::size_t>(length)} : std::string{};
+}
+
+/// @return The text of @p path, or empty when it cannot be read.
+std::string file_text(const std::filesystem::path& path) {
+	std::ifstream in{path, std::ios::binary};
+	return std::string{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+}
+
+/// The song the save cases write, as its save writes it: re-recorded with `./dbt test --update ui-scenes-spec`.
+const std::filesystem::path kPrunedKitSave =
+    std::filesystem::path{DELUGE_REPO_ROOT} / "tests/golden/ui/scenes/kit_save/pruned_kit_song.json";
+
 /// @brief Redo the newest undone step.
 void redo() {
 	(void)actionLogger.revert(AFTER, false, false);
@@ -257,20 +293,36 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		expect(kit_drums()).to_equal(3);
 	});
 
-	it("a removed row's drum stays while a step can bring it back", _ {
+	it("a removed row's drum is rebuilt from its records while a step can bring it back", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 		const project::KitRowId row = add_gate_row();
-		Drum* const drum = kit().drumWithId(std::to_underlying(row));
 		deluge::edits::RemoveKitRow remove{kit_track(), row};
 		expect(in_new_step(remove)).to_equal(Error::NONE);
-		expect(hibernated(row)).to_be_true();
+		expect(record_kept(row)).to_be_true(); // no live drum: the step holds its records
 		undo();
-		expect(static_cast<const void*>(kit().drumWithId(std::to_underlying(row)))).to_equal(static_cast<const void*>(drum));
+		expect(kit().drumWithId(std::to_underlying(row))).not_().to_be_null();
 		redo();
-		expect(hibernated(row)).to_be_true();
+		expect(record_kept(row)).to_be_true();
 		undo();
-		expect(static_cast<const void*>(kit().drumWithId(std::to_underlying(row)))).to_equal(static_cast<const void*>(drum));
+		expect(kit().drumWithId(std::to_underlying(row))).not_().to_be_null();
+	});
+
+	it("a budget drop of a step naming a live drum's row keeps its records", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::KitRowId row = add_gate_row();
+		deluge::edits::RemoveKitRow remove{kit_track(), row};
+		expect(in_new_step(remove)).to_equal(Error::NONE);
+		undo(); // rebuilt: live again
+		(void)add_gate_row(); // a new step: the redo goes
+		while (ne::undo_steps() > 1) {
+			actionLogger.set_budget_for_test(actionLogger.undo_memory_bytes() - 1);
+			actionLogger.enforce_budget();
+		}
+		actionLogger.reset_budget_for_test();
+		expect(currentSong->project.drum_structure.find(std::to_underlying(row))).not_().to_be_null();
+		expect(kit().drumWithId(std::to_underlying(row))).not_().to_be_null();
 	});
 
 	it("a refresh with nothing changed keeps every track's version", _ {
@@ -303,8 +355,8 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 		const project::KitRowId row = add_gate_row();
-		undo(); // the row goes: its drum hibernates while the redo can bring it back
-		expect(hibernated(row)).to_be_true();
+		undo(); // the row goes: its records stay while the redo can bring it back
+		expect(record_kept(row)).to_be_true();
 		(void)add_gate_row(); // a new edit: the redo goes
 		expect(hibernated(row)).to_be_false();
 		expect(currentSong->project.drum_structure.find(std::to_underlying(row))).to_be_null();
@@ -321,16 +373,16 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		expect(in_new_step(back)).to_equal(Error::NONE);
 		deluge::edits::RemoveKitRow second{kit_track(), row};
 		expect(in_new_step(second)).to_equal(Error::NONE);
-		expect(hibernated(row)).to_be_true();
+		expect(record_kept(row)).to_be_true();
 		// The two oldest steps go (the add and the first removal): the newest still names the row
 		while (ne::undo_steps() > 2) {
 			actionLogger.set_budget_for_test(actionLogger.undo_memory_bytes() - 1);
 			actionLogger.enforce_budget();
 		}
 		actionLogger.reset_budget_for_test();
-		expect(hibernated(row)).to_be_true();
+		expect(record_kept(row)).to_be_true();
 		actionLogger.deleteAllLogs();
-		expect(hibernated(row)).to_be_false();
+		expect(currentSong->project.drum_structure.find(std::to_underlying(row))).to_be_null();
 	});
 
 	it("a step that leaves the kit's rows keeps no removed row's drum", _ {
@@ -352,7 +404,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		const std::size_t held = step->memory_bytes();
 		deluge::edits::RemoveKitRow remove{kit_track(), row};
 		expect(in_new_step(remove)).to_equal(Error::NONE);
-		expect(hibernated(row)).to_be_true();
+		expect(record_kept(row)).to_be_true();
 		expect(step->memory_bytes()).to_equal(held);
 	});
 
@@ -518,6 +570,43 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 	});
 
+	it("a song save leaves the song unchanged: the history, the kit's rows and a drum no row plays", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		const int32_t steps = ne::undo_steps();
+		const std::vector<uint32_t> record = record_rows();
+		const int64_t drums = kit_drums();
+		expect(saved_song().empty()).to_be_false();
+		expect(ne::undo_steps()).to_equal(steps);
+		expect(record_rows()).to_equal(record);
+		expect(kit_drums()).to_equal(drums);
+	});
+
+	it("saves the song's file, a drum no row plays left out of it", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		const std::string text = saved_song();
+		if (deluge::test::golden::updating()) {
+			(void)deluge::test::golden::write_if_changed(kPrunedKitSave, text);
+		}
+		expect(text).to_equal(file_text(kPrunedKitSave));
+	});
+
+	it("a row deleted, the song saved and the delete undone, plays its drum, and the next save names it", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		const std::string pruned = saved_song();
+		undo();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+		expect(kit().drum(project::KitRowId{3})).not_().to_be_null();
+		const std::string kept = saved_song();
+		expect(pruned.find("\"drumId\": 3")).to_equal(std::string::npos);
+		expect(kept.find("\"drumId\": 3")).not_().to_equal(std::string::npos);
+	});
+
 	it("deletes a row in one step, its drum kept in the kit and no drum selected", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
@@ -614,6 +703,22 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		expect(fake.calls).to_equal(std::vector<std::string>{line("reorder_kit_row", {0, 2})});
 	});
 
+	it("a kit row reorder through the clip view keeps older steps, and one undo gives the rows' order back", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		(void)add_gate_row(); // an older step
+		const std::string before = rows();
+		expect(ne::undo_steps()).to_equal(1);
+
+		run.feed({Step::pad(kAudition, 0, true), Step::pad(kAudition, 2, true), Step::press(ButtonId::YEnc, true)});
+
+		expect(rows()).not_().to_equal(before);
+		expect(ne::undo_steps()).to_equal(2);
+		undo();
+		expect(rows()).to_equal(before);
+		expect(ne::undo_steps()).to_equal(1);
+	});
+
 	it("has the clip view's SELECT turn with two auditions held flip the selected row's drum", _ {
 		RecordingClipEdits fake;
 		ne::TwinRun run{ne::SongKind::KIT};
@@ -654,9 +759,10 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		    std::format("delete_unused_kit_rows {}", current_clip().clip_id)});
 	});
 
-	it("has the drum creator's discard on leaving with no file remove its new drum", _ {
+	it("has the drum creator's discard on leaving with no file undo its new drum, with no edit of its own", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::pad(kAudition, 2, true), Step::pad(kAudition, 2, false)});
+		const int32_t steps = ne::undo_steps();
 		expect(deluge::gui::shell_host::clip_edits().add_kit_row(current_clip()).value_or(false)).to_be_true();
 		const std::optional<uint32_t> made = selected_drum();
 		RecordingClipEdits fake;
@@ -664,8 +770,10 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 
 		deluge::gui::ui::discardShellDrumCreatorBeforeClose();
 
-		expect(fake.calls).to_equal(std::vector<std::string>{
-		    std::format("remove_drum {} k{}", current_clip().clip_id, made.value_or(0))});
+		expect(fake.calls).to_equal(std::vector<std::string>{});
+		const auto* kit = static_cast<const Kit*>(getCurrentInstrumentClip()->output);
+		expect(kit->drumWithId(made.value_or(0))).to_be_null();
+		expect(ne::undo_steps()).to_equal(steps);
 	});
 
 	// The host builds each kit-row, scale and instrument edit from the model, so its object names no instrument clip

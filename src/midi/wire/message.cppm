@@ -15,12 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include <cassert>
-
 export module deluge.midi.wire:message;
 import std.compat;
+import deluge.base.contract;
 
 export namespace deluge::midi {
 
@@ -105,7 +102,7 @@ struct Message {
 	/// @param data2 The second data byte.
 	/// @return A voice kind and channel from a voice status; the system kind, channel 0, from a system status.
 	[[nodiscard]] static constexpr Message from_status(uint8_t status, uint8_t data1, uint8_t data2) {
-		assert(status >= 0x80);
+		deluge::contract::audit(status >= 0x80);
 		if (status >= 0xF0) {
 			return Message{.kind = Kind{status}, .channel = 0, .data1 = data1, .data2 = data2};
 		}
@@ -157,13 +154,13 @@ struct Message {
 
 	/// @brief The 14-bit value of a `PitchBend`.
 	[[nodiscard]] constexpr uint16_t bend() const {
-		assert(kind == Kind::PitchBend);
+		deluge::contract::audit(kind == Kind::PitchBend);
 		return fourteen_bits();
 	}
 
 	/// @brief The 14-bit position of a `SongPosition`.
 	[[nodiscard]] constexpr uint16_t song_position() const {
-		assert(kind == Kind::SongPosition);
+		deluge::contract::audit(kind == Kind::SongPosition);
 		return fourteen_bits();
 	}
 

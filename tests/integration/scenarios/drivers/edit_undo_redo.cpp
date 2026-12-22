@@ -134,7 +134,6 @@
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -169,6 +168,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "project/param_node.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "scenarios/drivers/tree_load.h"
@@ -185,6 +185,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "util/notify.h"
@@ -507,7 +508,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 
 	// Load via the record-first Value tree: parse the whole XML to a Value, then
 	// replay it to readFromFile through ValueTreeDeserializer -- bit-identical to the streaming load.
-	std::optional<deluge::storage::Value> tree =
+	std::optional<deluge::serialization::Value> tree =
 	    parseDocument(std::string_view(reinterpret_cast<const char*>(xml), static_cast<size_t>(xmlLen)), format);
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
@@ -531,7 +532,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 struct Snapshot {
 	int32_t currentValue;
 	int32_t base;
-	std::vector<ParamNode> nodes;
+	std::vector<deluge::project::ParamNode> nodes;
 };
 Snapshot snapshotOf(ModelStackWithAutoParam* msap) {
 	Snapshot s;
@@ -832,7 +833,7 @@ void laneOpsMatchMembersTarget(Song* song) {
 		// Each edit as the member, its nodes taken, the lane put back, then as the free function
 		const auto both = [&](const char* what, auto&& member, auto&& free) {
 			member();
-			const std::vector<ParamNode> byMember = deluge::test::resolved_nodes(*stack->doc());
+			const std::vector<deluge::project::ParamNode> byMember = deluge::test::resolved_nodes(*stack->doc());
 			const int32_t baseByMember = base_of(*stack);
 			restore();
 			free();
@@ -1564,6 +1565,48 @@ void ccRecordsInTreeTarget(Song* song) {
 	std::fprintf(io.out, "# target cc-records-in-tree n=%d\n", checked);
 }
 
+/// A MIDI clip's play position set on the render, as a song swapped in at a launch event sets its clips': the
+/// automated CCs a load left unsent go out, read from the lanes published to the render, none read in the model.
+void ccStartOnRenderTarget(Song* song) {
+	InstrumentClip* clip = nullptr;
+	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
+		Clip* candidate = song->live.clips.session_clips[c];
+		if (candidate->type == ClipType::INSTRUMENT && candidate->output != nullptr
+		    && candidate->output->type == OutputType::MIDI_OUT && candidate->isActiveOnOutput()
+		    && candidate->paramManager.getMIDIParamCollection()->params.size() != 0) {
+			clip = static_cast<InstrumentClip*>(candidate);
+		}
+	}
+	if (clip == nullptr) {
+		return;
+	}
+	std::fprintf(io.out, "# target cc-start-on-render\n");
+	MIDIParamCollection& ccs = *clip->paramManager.getMIDIParamCollection();
+	deluge::project::DocAutoParam& lane = *ccs.docForParam(0);
+	const bool wasAutomated = !lane.nodes().empty();
+	if (!wasAutomated) {
+		(void)lane.write_nodes().insertSorted(0);
+	}
+	check(deluge::modulation::publishParamManager(clip->paramManager), "cc-start-on-render: the lane is published");
+	ccs.noteLaneRead();
+	const uint32_t modelReads = deluge::modulation::renderModelReads;
+	{
+		AudioExcludedSection section;
+		const deluge::memory::RenderBlock render;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+		ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
+		    memory, song, deluge::model::owner_of(*clip->output), clip, &clip->paramManager);
+		ccs.setPlayPos(0, owner->addParamCollection(&ccs, clip->paramManager.getMIDIParamCollectionSummary()), false);
+	}
+	check(deluge::modulation::renderModelReads == modelReads,
+	      "cc-start-on-render: the render reads no CC lane in the model");
+	check(!ccs.sendsEveryValueAtNextStart(), "cc-start-on-render: the automated CCs are sent");
+	if (!wasAutomated) {
+		ccs.docForParam(0)->write_nodes().clear();
+	}
+	(void)deluge::modulation::publishParamManager(clip->paramManager);
+}
+
 /// A CC made by a write is recorded in the write's Action: one undo takes back the write and the CC, one redo brings
 /// both back, and the collection follows the model's list throughout.
 void ccTarget(Song* song) {
@@ -1929,7 +1972,7 @@ std::vector<int32_t> melodicShape(Song* song) {
 			continue;
 		}
 		auto* ic = static_cast<InstrumentClip*>(cl);
-		shape.push_back(ic->inScaleMode ? 1 : 0);
+		shape.push_back(ic->in_scale_mode() ? 1 : 0);
 		shape.push_back(ic->yScroll);
 		for (const NoteRow& row : ic->noteRows) {
 			shape.push_back(row.y());
@@ -2348,7 +2391,7 @@ void noteRowGoneTarget(Song* song) {
 	    deluge::music::PitchClassSet{0, 7}, deluge::music::PitchClassSet{0, 2, 3, 5, 7, 8, 10}};
 	for (Clip* cl : song->live.clips.session_clips) {
 		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::KIT
-		    || cl->output->type == OutputType::AUDIO || !static_cast<InstrumentClip*>(cl)->inScaleMode) {
+		    || cl->output->type == OutputType::AUDIO || !static_cast<InstrumentClip*>(cl)->in_scale_mode()) {
 			continue;
 		}
 		auto* clip = static_cast<InstrumentClip*>(cl);
@@ -2788,10 +2831,10 @@ void transposeScreenTarget(Song* song) {
 		const int32_t y = clip->noteRows[index].y();
 		const deluge::music::Key& key = song->project.scale.key;
 		const int32_t anchor = clip->getDisplayAnchorYNote(y, song);
-		const int32_t to =
-		    (clip->inScaleMode ? key.step_in_key(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None)
-			                   : key.step_chromatic(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None))
-		    + (y - anchor);
+		const int32_t to = (clip->in_scale_mode()
+		                        ? key.step_in_key(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None)
+		                        : key.step_chromatic(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None))
+		                   + (y - anchor);
 		if (NoteRow* dest = clip->getNoteRowForYNote(to); dest == nullptr || dest->notes.empty()) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);
@@ -4745,9 +4788,9 @@ void audioClipResizeTarget(Song* song) {
 // AudioClip::finishLinearRecording performs (`model/clip/audio_clip.cpp`: record the consequence *before* mutating
 // filePath/endPos, then set them) -- i.e. simulate "a sample got set onto a blank clip". Undoing that action makes
 // filePathToRevertTo == "" at revert time, landing in the empty branch, which still round-trips filePath/endPos
-// through setSampleFilePath/setSampleEndPos back to docAudioClip_ + sampleHolder. That's a genuine regression
+// through setSampleFilePath/setSampleEndPos back to the record + sampleHolder. That's a genuine regression
 // guard on the revert: if the setter routing broke (e.g. reverted to the wrong record, or stopped writing
-// docAudioClip_), this fails.
+// the record), this fails.
 void audioClipSetSampleTarget(Song* song) {
 	AudioClip* clip = nullptr;
 	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
@@ -4758,7 +4801,7 @@ void audioClipSetSampleTarget(Song* song) {
 		auto* ac = (AudioClip*)cl;
 		// Need a clip with NO sample assigned, so the consequence's filePathToRevertTo captures "" and revert()
 		// takes the empty branch (no loadFile call) -- see the comment above.
-		if (!ac->sampleHolder.filePath.empty() || ac->docAudioClip_ == nullptr) {
+		if (!ac->sampleHolder.filePath.empty() || ac->doc() == nullptr) {
 			continue;
 		}
 		clip = ac;
@@ -4770,9 +4813,9 @@ void audioClipSetSampleTarget(Song* song) {
 	std::fprintf(io.out, "# target audio-clip-set-sample\n");
 
 	check(clip->sampleHolder.filePath.empty(), "set-sample: baseline clip has no sample (sampleHolder)");
-	check(clip->docAudioClip_->file_path.empty(), "set-sample: baseline clip has no sample (docAudioClip_)");
+	check(clip->doc()->file_path.empty(), "set-sample: baseline clip has no sample (the record)");
 	uint64_t oldEndPos = clip->sampleHolder.endPos;
-	check(clip->docAudioClip_->end_pos == oldEndPos, "set-sample: baseline endPos in sync");
+	check(clip->doc()->end_pos == oldEndPos, "set-sample: baseline endPos in sync");
 
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
@@ -4792,9 +4835,9 @@ void audioClipSetSampleTarget(Song* song) {
 	actionLogger.closeAction(ActionType::RECORD);
 
 	check(clip->sampleHolder.filePath == newFilePath, "set-sample: filePath set (sampleHolder)");
-	check(clip->docAudioClip_->file_path == newFilePath, "set-sample: filePath set (docAudioClip_)");
+	check(clip->doc()->file_path == newFilePath, "set-sample: filePath set (the record)");
 	check(clip->sampleHolder.endPos == newEndPos, "set-sample: endPos set (sampleHolder)");
-	check(clip->docAudioClip_->end_pos == newEndPos, "set-sample: endPos set (docAudioClip_)");
+	check(clip->doc()->end_pos == newEndPos, "set-sample: endPos set (the record)");
 
 	// The record names its clip: another clip current and the clip moved in the list, undo still finds it
 	ClipArray& session = song->live.clips.session_clips;
@@ -4811,10 +4854,9 @@ void audioClipSetSampleTarget(Song* song) {
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(clip->sampleHolder.filePath.empty(), "set-sample: undo restores empty filePath (sampleHolder)");
-	check(clip->docAudioClip_->file_path.empty(),
-	      "set-sample: undo restores empty filePath (docAudioClip_ round-trip)");
+	check(clip->doc()->file_path.empty(), "set-sample: undo restores empty filePath (the record round-trip)");
 	check(clip->sampleHolder.endPos == oldEndPos, "set-sample: undo restores endPos (sampleHolder)");
-	check(clip->docAudioClip_->end_pos == oldEndPos, "set-sample: undo restores endPos (docAudioClip_ round-trip)");
+	check(clip->doc()->end_pos == oldEndPos, "set-sample: undo restores endPos (the record round-trip)");
 	revert_checked(AFTER, false, false);
 	check(clip->sampleHolder.filePath == newFilePath, "set-sample: redo sets the filePath again");
 	check(clip->sampleHolder.endPos == newEndPos, "set-sample: redo sets the endPos again");
@@ -5615,6 +5657,154 @@ std::pair<InstrumentClip*, InstrumentClip*> two_view_clips(Song* song) {
 		}
 	}
 	return {nullptr, nullptr};
+}
+
+/// The song's sync-scaling state: its clip, the input tick scale and the tick magnitude.
+struct SyncScalingState {
+	const Clip* clip;
+	uint32_t scale;
+	int32_t magnitude;
+	bool operator==(const SyncScalingState&) const = default;
+};
+
+SyncScalingState sync_scaling_state(Song& song) {
+	return {song.getSyncScalingClip(), song.getInputTickScale(),
+	        static_cast<int32_t>(song.project.transport.inside_world_tick_magnitude)};
+}
+
+/// @brief The SYNC_SCALING gesture's write: the song's sync-scaling clip becomes the one numbered @p clip_id (none for
+///        -1), through the app's write port, as the global controls write it; its step closed.
+void write_sync_scaling(int32_t clip_id) {
+	(void)deluge::gui::shell_host::host_ports().writes->write(
+	    {.target = {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+		            .path = "syncScalingClip",
+		            .group = deluge::project::SettingGroupId::SONG},
+		 .menu_value = clip_id});
+	if (actionLogger.firstAction[BEFORE] != nullptr) {
+		actionLogger.firstAction[BEFORE]->openForAdditions = false;
+	}
+}
+
+/// @return Two session clips of different lengths, neither recording nor arrangement-only; null when the song has none.
+std::pair<Clip*, Clip*> two_scaling_clips(Song* song) {
+	Clip* first = nullptr;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->output == nullptr || clip->getCurrentlyRecordingLinearly() || clip->isArrangementOnlyClip()) {
+			continue;
+		}
+		if (first == nullptr) {
+			first = clip;
+		}
+		else if (clip->loopLength() != first->loopLength()) {
+			return {first, clip};
+		}
+	}
+	return {nullptr, nullptr};
+}
+
+/// @return Whether the step numbered @p serial is still in the undo log.
+bool step_logged(uint32_t serial) {
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		if (step->serial == serial) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Sync scaling set to one clip, moved to another, then cleared, each an undo step after an older one, which stays:
+/// each undo gives back the clip, input tick scale and tick magnitude before it, and each redo those after.
+void syncScalingTarget(Song* song) {
+	auto [a, b] = two_scaling_clips(song);
+	if (a == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-sync-scaling\n");
+		return;
+	}
+	std::fprintf(io.out, "# target sync-scaling\n");
+	write_sync_scaling(-1);
+	Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+	const uint32_t olderSerial = older != nullptr ? older->serial : 0;
+	actionLogger.closeAction(ActionType::MISC);
+	for (const int32_t to : {static_cast<int32_t>(a->id()), static_cast<int32_t>(b->id()), -1}) {
+		const SyncScalingState before = sync_scaling_state(*song);
+		const Action* const prior = actionLogger.firstAction[BEFORE];
+		write_sync_scaling(to);
+		const SyncScalingState after = sync_scaling_state(*song);
+		check(after.clip == (to < 0 ? nullptr : song->clipForId(static_cast<uint32_t>(to))),
+		      "sync-scaling: the write sets the clip");
+		check(actionLogger.firstAction[BEFORE] != prior, "sync-scaling: the write is an undo step");
+		revert_checked(BEFORE, false, false);
+		check(sync_scaling_state(*song) == before, "sync-scaling: undo gives back the clip, scale and magnitude");
+		revert_checked(AFTER, false, false);
+		check(sync_scaling_state(*song) == after, "sync-scaling: redo gives back the clip, scale and magnitude");
+	}
+	check(olderSerial != 0 && step_logged(olderSerial), "sync-scaling: the older step survives the gesture");
+}
+
+/// Sync scaling set to a clip, cleared, and the clip deleted: undoing the delete brings the clip back by its id, and
+/// undoing the clear makes it the sync-scaling clip again.
+void syncScalingClipGoneTarget(Song* song) {
+	// A session clip with no arrangement instances, and another left (the last may not go): its delete takes it out of
+	// the song, not to the arrangement's list
+	Clip* a = nullptr;
+	const auto real =
+	    std::ranges::count_if(song->live.clips.session_clips, [](const Clip* clip) { return !clip->isPendingOverdub; });
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (a == nullptr && real > 1 && clip->output != nullptr && !clip->getCurrentlyRecordingLinearly()
+		    && !clip->output->clipHasInstance(*song, clip)) {
+			a = clip;
+		}
+	}
+	if (a == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-sync-scaling-gone\n");
+		return;
+	}
+	std::fprintf(io.out, "# target sync-scaling-clip-gone\n");
+	const uint32_t id = a->id();
+	write_sync_scaling(static_cast<int32_t>(id));
+	const SyncScalingState set = sync_scaling_state(*song);
+	write_sync_scaling(-1);
+	check(deluge::model::session_model::remove_clip(*a, true).has_value(), "sync-scaling-gone: the clip goes");
+	if (actionLogger.firstAction[BEFORE] != nullptr) {
+		actionLogger.firstAction[BEFORE]->openForAdditions = false;
+	}
+	check(song->clipForId(id) == nullptr, "sync-scaling-gone: the clip is gone");
+	revert_checked(BEFORE, false, false);
+	check(song->clipForId(id) != nullptr, "sync-scaling-gone: undo brings the clip back by its id");
+	revert_checked(BEFORE, false, false);
+	const SyncScalingState back = sync_scaling_state(*song);
+	check(back.clip == song->clipForId(id) && back.scale == set.scale && back.magnitude == set.magnitude,
+	      "sync-scaling-gone: undoing the clear makes the clip the sync-scaling clip again");
+	write_sync_scaling(-1);
+}
+
+/// Sync scaling set to a clip and cleared, then the clip gone with no step (no gesture's delete): undoing the clear is
+/// refused, changing nothing, and the history stays. Late in the run: the clip is gone from the song for good.
+void syncScalingRefusedTarget(Song* song) {
+	Clip* again = nullptr;
+	const auto real =
+	    std::ranges::count_if(song->live.clips.session_clips, [](const Clip* clip) { return !clip->isPendingOverdub; });
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (again == nullptr && real > 1 && clip->output != nullptr && !clip->getCurrentlyRecordingLinearly()
+		    && !clip->output->clipHasInstance(*song, clip)) {
+			again = clip;
+		}
+	}
+	if (again == nullptr) {
+		std::fprintf(io.out, "# no-clip-for-sync-scaling-refused\n");
+		return;
+	}
+	std::fprintf(io.out, "# target sync-scaling-refused\n");
+	const uint32_t id = again->id();
+	write_sync_scaling(static_cast<int32_t>(id));
+	write_sync_scaling(-1);
+	const Action* const clear = actionLogger.firstAction[BEFORE];
+	check(deluge::model::session_model::remove_clip(*again, false).has_value(), "sync-scaling-gone: the clip goes");
+	const SyncScalingState cleared = sync_scaling_state(*song);
+	check(!actionLogger.revert(BEFORE, false, false), "sync-scaling-gone: undoing the clear of a clip gone is refused");
+	check(actionLogger.firstAction[BEFORE] == clear && clear != nullptr,
+	      "sync-scaling-gone: the refused undo keeps the history");
+	check(sync_scaling_state(*song) == cleared, "sync-scaling-gone: the refused undo changes nothing");
 }
 
 /// A step that reorders two clips, with their view states changed after it opened: undo and redo with navigation give
@@ -6751,10 +6941,12 @@ void kitRowEditsTarget(Song* song) {
 	check_topology("kit-add");
 	check(drum != nullptr, "kit-add: the reconciler built its drum");
 	revert_checked(BEFORE, false, false);
-	check(kit->drumWithId(drumId) == nullptr && song->live.drum_hibernation.holds(kitRow),
-	      "kit-add: undone, it hibernates");
+	check(kit->drumWithId(drumId) == nullptr && !song->live.drum_hibernation.holds(kitRow)
+	          && song->project.drum_structure.find(drumId) != nullptr,
+	      "kit-add: undone, no drum is kept and its records stay");
 	revert_checked(AFTER, false, false);
-	check(kit->drumWithId(drumId) == drum, "kit-add: redone, the same drum");
+	drum = kit->drumWithId(drumId);
+	check(drum != nullptr, "kit-add: redone, a drum built from its records");
 
 	deluge::edits::AddNoteRow addRow{clipId, static_cast<int32_t>(std::ssize(clip->noteRows)), kitRow};
 	step(
@@ -6816,24 +7008,28 @@ void kitRowEditsTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 	// Moved to the front first, so its place is one an undo must restore
 	deluge::edits::writes::move_kit_row(ctx, *kit, kitRow, 0);
-	std::vector<const Drum*> order;
+	std::vector<std::optional<uint32_t>> order;
 	for (const Drum* d : kit->drums()) {
-		order.push_back(d);
+		order.push_back(d->id());
 	}
 	const auto kit_order = [&] {
-		std::vector<const Drum*> now;
+		std::vector<std::optional<uint32_t>> now;
 		for (const Drum* d : kit->drums()) {
-			now.push_back(d);
+			now.push_back(d->id());
 		}
 		return now;
 	};
 	deluge::edits::RemoveKitRow removeKit{track, kitRow};
 	step(
 	    removeKit, "kit-remove",
-	    [&] { return kit->drumWithId(drumId) == nullptr && song->live.drum_hibernation.holds(kitRow); },
+	    [&] {
+		    return kit->drumWithId(drumId) == nullptr && !song->live.drum_hibernation.holds(kitRow)
+		           && song->project.drum_structure.find(drumId) != nullptr;
+	    },
 	    [&] { return kit_order() == order; });
 	actionLogger.deleteAllLogs();
-	check(!song->live.drum_hibernation.holds(kitRow), "kit-remove: let go of once no record can re-add it");
+	check(!song->live.drum_hibernation.holds(kitRow) && song->project.drum_structure.find(drumId) == nullptr,
+	      "kit-remove: its records let go of once no step can re-add it");
 	check_topology("kit-remove let go");
 	song->setCurrentClip(nullptr);
 }
@@ -6955,8 +7151,8 @@ void kitNoteAcrossMoveTarget(Song* song) {
 	song->setCurrentClip(nullptr);
 }
 
-/// A song save leaves a kit as it wrote it: a row no clip plays, added and moved to the front, is dropped (its drum let
-/// go of), and the list and the records follow the first clip's rows.
+/// A song save changes nothing in the song: a row no clip plays, added at the front, keeps its drum, its record and its
+/// place; the file leaves it out.
 void kitSaveTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
 	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
@@ -6981,27 +7177,21 @@ void kitSaveTarget(Song* song) {
 	if (!added) {
 		return;
 	}
+	std::vector<const Drum*> before;
+	kit->for_each_drum([&](const Drum& drum) { before.push_back(&drum); });
 	std::vector<char> saved(16 << 20); // the largest corpus song saves to a few MB
 	song->setCurrentClip(nullptr);
-	check(deluge::scenarios::driver::saveSongCapture(*song, saved.data(), static_cast<uint32_t>(saved.size())) > 0,
-	      "kit-save: the song saves");
+	const long length =
+	    deluge::scenarios::driver::saveSongCapture(*song, saved.data(), static_cast<uint32_t>(saved.size()));
+	check(length > 0, "kit-save: the song saves");
 	check_topology("kit-save");
-	check(kit->drumWithId(std::to_underlying(*added)) == nullptr, "kit-save: the unplayed row's drum is dropped");
-	check(!song->live.drum_hibernation.holds(*added), "kit-save: and let go of");
-	check(song->project.drum_structure.find(std::to_underlying(*added)) == nullptr, "kit-save: its record goes");
-	int32_t place = 0;
-	const Drum* listed = kit->drum_at(place);
-	std::vector<const Drum*> seen;
-	bool ordered = true;
-	for (const NoteRow& row : static_cast<InstrumentClip*>(song->getClipWithOutput(kit, false, nullptr))->noteRows) {
-		if (row.drum == nullptr || std::ranges::contains(seen, row.drum)) {
-			continue;
-		}
-		seen.push_back(row.drum);
-		ordered = ordered && listed == row.drum;
-		listed = kit->drum_at(++place);
-	}
-	check(ordered, "kit-save: the kit's drums are its first clip's rows' order");
+	check(kit->drumWithId(std::to_underlying(*added)) != nullptr, "kit-save: the unplayed row's drum stays");
+	check(song->project.drum_structure.find(std::to_underlying(*added)) != nullptr, "kit-save: its record stays");
+	std::vector<const Drum*> after;
+	kit->for_each_drum([&](const Drum& drum) { after.push_back(&drum); });
+	check(after == before, "kit-save: the kit's drums keep their order");
+	const std::string_view text{saved.data(), static_cast<std::size_t>(std::max(length, 0L))};
+	check(text.find("\"UNUSED\"") == std::string_view::npos, "kit-save: the file leaves the unplayed drum out");
 }
 
 // Delete a SOUND-drum kit row via RemoveKitRow (apply-only — non-undoable by design).
@@ -11339,7 +11529,7 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		const auto doc = [&] { return bridge::doc_of(*bridge::lane_at(*song, volume)); };
 		const int32_t base = base_value(0, *doc());
 		const auto nodes = [&] { return deluge::test::resolved_nodes(*doc()); };
-		const std::vector<ParamNode> nodesBefore = nodes();
+		const std::vector<deluge::project::ParamNode> nodesBefore = nodes();
 
 		// A value edit
 		deluge::edits::SetParamValue value{volume, base ^ 0x10000000, deluge::project::WhileRecording::Record};
@@ -11359,7 +11549,7 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		check(deluge::edits::apply(ctx, region) == Error::NONE, "param-undo-by-lane: the region edit applies");
 		actionLogger.closeAction(actionLogger.firstAction[BEFORE] != nullptr ? actionLogger.firstAction[BEFORE]->type
 		                                                                     : ActionType::NOTE_EDIT);
-		const std::vector<ParamNode> nodesEdited = nodes();
+		const std::vector<deluge::project::ParamNode> nodesEdited = nodes();
 		revert_checked(BEFORE, false, false);
 		check(std::ranges::equal(nodes(), nodesBefore) && base_value(0, *doc()) == base,
 		      "param-undo-by-lane: a region edit undoes");
@@ -11846,8 +12036,11 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	sectionTarget(song);
 	cableTarget(song);
 	ccTarget(song);
+	ccStartOnRenderTarget(song);
 	knobMoveTarget(song);
 	undoAcrossClipDeleteTarget(song);
+	syncScalingTarget(song);
+	syncScalingClipGoneTarget(song);
 	recordExpressionTarget(song);
 	workingCopiesTarget(song);
 	stagedSnapshotTarget(song);
@@ -11942,6 +12135,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	knobLaneMatchesFocusTarget(song);
 	laneOpsWithoutAddressTarget(song);
 	laneOpsMatchMembersTarget(song); // it edits nodes and puts them back
+	syncScalingRefusedTarget(song);  // late: a clip goes with no step
 	dropWithClipsTarget(song);       // last: it drops every parked set
 	std::free(xml);
 	std::fprintf(io.out, "EUR-SNAPSHOT stale=%d\n", static_cast<int>(g_lanesStale));

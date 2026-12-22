@@ -1,5 +1,4 @@
 #include "ui/scenes/automation/automation_scene.h"
-#include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "project/clip_address.h"
@@ -17,7 +16,6 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
-#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -46,6 +44,7 @@
 #include "ui/widgets/core/input.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::ui::scenes::automation {
 
@@ -70,7 +69,7 @@ Result grid_only(const Result& r) {
 			base::notify::raise(base::notify::Dirty::GridSidebar);
 			continue;
 		}
-		(void)out.actions.push_back(a);
+		(void)out.actions.try_push_back(a);
 	}
 	return out;
 }
@@ -89,7 +88,7 @@ Result handled() {
 /// @brief Handled, with every surface drawn again: a gesture can change the pads, the sidebar and the screen.
 Result repainted() {
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -331,7 +330,7 @@ std::optional<project::ParamAddress> AutomationScene::lane_address() const {
 
 void AutomationScene::restart_blink() {
 	blink_anchor_ms_.reset();
-	blink_fired_step_ = base::kMaxOf<uint32_t>;
+	blink_fired_step_ = base::numeric::kMaxOf<uint32_t>;
 	pad_selection_flash_ms_.reset();
 }
 
@@ -791,7 +790,8 @@ Result AutomationScene::open_cc_rename() {
 	ctx.model = model_;
 	ctx.ports = *ports_;
 	ctx.addresses.clip = context_.clip;
-	if (editor->address.space == project::ParamSpace::MIDI_CC && editor->address.id.value <= base::kMaxOf<uint8_t>) {
+	if (editor->address.space == project::ParamSpace::MIDI_CC
+	    && editor->address.id.value <= base::numeric::kMaxOf<uint8_t>) {
 		ctx.midi_cc = static_cast<uint8_t>(editor->address.id.value);
 	}
 	restart_normal_blink_ = true;
@@ -809,7 +809,7 @@ Result AutomationScene::open_cc_rename() {
 	}
 	rename::rename_scene().open(ctx, true);
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{
+	(void)r.actions.try_push_back(shell::Action{
 	    .kind = shell::Action::Kind::Push,
 	    .id = shell::SceneId{.kind = rename::kRenameSceneKind, .arg = std::to_underlying(rename::TargetId::MidiCc)}});
 	return r;
@@ -871,10 +871,6 @@ Result AutomationScene::scale_button(bool on, const UiContext& ctx) {
 	// Held note pads are tied to their screen rows, which a scale change moves notes across: the presses end.
 	if (const services::NoteEditSession* s = session(); on && s != nullptr && s->count() != 0) {
 		end_note_presses(ctx);
-	}
-	// No undo reaches back past a scale change.
-	if (ports_->device_actions != nullptr) {
-		ports_->device_actions->delete_all_logs();
 	}
 	if (on) {
 		scale_press(*context_.clip, clip->in_scale_mode, ctx);

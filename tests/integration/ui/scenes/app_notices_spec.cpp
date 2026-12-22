@@ -38,7 +38,10 @@
 #include <string>
 
 #include "cppspec.hpp"
+#include "support/matchers/contract_matchers.h"
 #include "support/spec_main.h"
+
+using deluge::test::matchers::calling;
 
 namespace {
 
@@ -82,19 +85,6 @@ struct ShellRig {
 			shell.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
 	}
-};
-
-/// @brief A real `OLED` that records a freeze instead of hanging, installed as `display` for one example's scope.
-struct FreezeRecordingDisplay {
-	struct Oled final : OLED {
-		void freezeWithError(char const* text) override { frozen = text; }
-		std::string frozen;
-	} oled;
-	decltype(display) saved = display;
-	FreezeRecordingDisplay() { display = &oled; }
-	~FreezeRecordingDisplay() { display = saved; }
-	FreezeRecordingDisplay(const FreezeRecordingDisplay&) = delete;
-	FreezeRecordingDisplay& operator=(const FreezeRecordingDisplay&) = delete;
 };
 
 /// @brief Takes every UI down as the shell pops a notice, as a song load would from inside the guest's tick, for one
@@ -209,23 +199,25 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		AudioEngine::audioSampleTimer = saved_timer;
 	});
 
-	it("freezes when every UI is taken down from inside the guest's own tick", _ {
+	it("violates when every UI is taken down from inside the guest's own tick", _ {
 		// The teardown resets the stack, which a tick is walking: it runs only between ticks.
-		FreezeRecordingDisplay frozen;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
-		{
-			TeardownOnPop teardown;
-			deluge::base::notify::notice_notification("TITLE", "VALUE");
-			(void)shellHostUI.timerCallback();
-		}
-		expect(frozen.oled.frozen).to_equal(std::string("SHT1"));
-		frozen.oled.frozen.clear();
-		nullifyUIs(); // between ticks, as a song load runs it
-		expect(frozen.oled.frozen.empty()).to_be_true();
+		TeardownOnPop teardown;
+		deluge::base::notify::notice_notification("TITLE", "VALUE");
+		to_violate_contract(expect(calling([] { (void)shellHostUI.timerCallback(); })), "SHT1");
+	});
+
+	it("takes every UI down between ticks, as a song load does", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
+		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
+		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
+		    .to_be_true();
+		to_violate_contract(expect(calling([] { nullifyUIs(); })).not_());
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 	});
 

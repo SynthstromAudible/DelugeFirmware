@@ -51,8 +51,8 @@
 
 #include "host_script.h"
 
-#include "harness/ui_script.h" // the parser's extern "C" façade
-#include "host_snapshot.h"     // the .pbm/.state writers
+#include "harness/ui_script_abi.h" // the parser's extern "C" façade
+#include "host_snapshot.h"         // the .pbm/.state writers
 
 #include <dirent.h>
 #include <stdio.h>

@@ -101,6 +101,9 @@ public:
 
 	uint32_t creationTime;
 
+	/// The order steps were opened in: a step opened later has a larger serial (ActionLogger::newest_serial()).
+	uint32_t serial{};
+
 private:
 	void recordParamChange(const deluge::project::ParamAddress& address, const deluge::bridge::LaneTarget& lane,
 	                       bool stealData);

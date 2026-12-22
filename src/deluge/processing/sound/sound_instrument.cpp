@@ -16,9 +16,10 @@
  */
 
 #include "processing/sound/sound_instrument.h"
-#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
+#include "model/action/action_logger.h"
+#include "model/action/rebuilt_sample_loads.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/instrument/melodic_instrument.h"
@@ -54,6 +55,9 @@
 #include <cstddef>
 import std.compat;
 import deluge.dsp.core;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace params = deluge::modulation::params;
 
@@ -130,8 +134,14 @@ void SoundInstrument::projectRecord(Song& song) {
 		deluge::bridge::applyArpRecord(defaultArpSettings, *doc()->arp, false);
 	}
 	if (followSlot()) {
-		deluge::storage::BlockingSampleLoad load{true, nullptr}; // the ranges built again load their samples
+		// The ranges built again load their samples. An undo's or redo's bind what is in memory and read the rest in
+		// after it: the reversion never waits on the card
+		const bool reverting = actionLogger.reverting() && &song == currentSong;
+		deluge::storage::BlockingSampleLoad load{!reverting, nullptr};
 		(void)walkSampleDemands(load);
+		if (reverting) {
+			deluge::model::rebuiltSampleLoads.note(*this);
+		}
 	}
 }
 
@@ -245,9 +255,7 @@ void SoundInstrument::setupWithoutActiveClip(ModelStack* modelStack) {
 	setupPatching(modelStackWithTimelineCounter);
 
 	ParamManager* paramManager = deluge::bridge::held_params(this, NULL);
-	if (!paramManager) {
-		FREEZE_WITH_ERROR("E173");
-	}
+	deluge::contract::check(paramManager, "E173"_f);
 	bindPlayer();
 
 	// Clear mono expression params

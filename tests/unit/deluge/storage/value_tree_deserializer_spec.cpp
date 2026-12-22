@@ -10,7 +10,7 @@
 
 // clang-format off
 describe value_tree_deserializer("ValueTreeDeserializer", ${
-	using deluge::storage::Value;
+	using deluge::serialization::Value;
 	using deluge::storage::ValueTreeDeserializer;
 	it("replays scalar members in order", _{
 		Value clip = Value::make_map();

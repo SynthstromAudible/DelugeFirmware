@@ -410,27 +410,19 @@ struct RecordingDeviceActions final : DeviceActions {
 	/// @brief Which action it was.
 	enum class Kind : uint8_t {
 		SAVE_SETTINGS,            ///< save_settings
-		DELETE_ALL_LOGS,          ///< delete_all_logs
 		RESET_SETTINGS,           ///< reset_settings
 		RESET_COMMUNITY_FEATURES, ///< reset_community_features
 		RESET_MIDI_FOLLOW,        ///< reset_midi_follow
 		RESET_MIDI_DEVICES,       ///< reset_midi_devices
 		FACTORY_RESET,            ///< factory_reset
 	};
-	std::vector<Kind> calls;                       ///< every action taken, in order
-	std::vector<std::string_view>* order{nullptr}; ///< when set, delete_all_logs appends "wipe" to it
+	std::vector<Kind> calls; ///< every action taken, in order
 	void save_settings() override { calls.push_back(Kind::SAVE_SETTINGS); }
 	void reset_settings() override { calls.push_back(Kind::RESET_SETTINGS); }
 	void reset_community_features() override { calls.push_back(Kind::RESET_COMMUNITY_FEATURES); }
 	void reset_midi_follow() override { calls.push_back(Kind::RESET_MIDI_FOLLOW); }
 	void reset_midi_devices() override { calls.push_back(Kind::RESET_MIDI_DEVICES); }
 	void factory_reset() override { calls.push_back(Kind::FACTORY_RESET); }
-	void delete_all_logs() override {
-		calls.push_back(Kind::DELETE_ALL_LOGS);
-		if (order != nullptr) {
-			order->push_back("wipe");
-		}
-	}
 };
 
 /// @brief Transport a spec sets directly.
@@ -770,6 +762,26 @@ struct RecordingTakeActions final : TakeActions {
 	}
 	void finish() override;
 	void orphan() override;
+	/// @brief A take visit's call.
+	enum class Visit : uint8_t {
+		OPEN,     ///< open_visit
+		KEPT,     ///< close_visit(true)
+		NOT_KEPT, ///< close_visit(false)
+	};
+	std::vector<Visit> visits; ///< every visit call, in order; each also appends "visit", "kept" or "not kept" to order
+	bool open_visit() override {
+		visits.push_back(Visit::OPEN);
+		if (order != nullptr) {
+			order->push_back("visit");
+		}
+		return true;
+	}
+	void close_visit(bool kept) override {
+		visits.push_back(kept ? Visit::KEPT : Visit::NOT_KEPT);
+		if (order != nullptr) {
+			order->push_back(kept ? "kept" : "not kept");
+		}
+	}
 	/// @brief Whether a take is held: always, with no audio fake to hold it on.
 	[[nodiscard]] bool held() const { return audio == nullptr || audio->take.has_value(); }
 };
@@ -1034,7 +1046,8 @@ struct FakeHost {
 	FakeLister lister;                           ///< the lister's fake
 	RecordingCardActions card_actions;           ///< the card actions' recorder
 	FakeFavourites favourites;                   ///< the favourites bank's fake
-	/// The wipe, the drum's name, the tick clear, the take's begin and the audition end, in the order they came.
+	/// The wipe, the take visit's calls, the drum's name, the tick clear, the take's begin and the audition end, in the
+	/// order they came.
 	std::vector<std::string_view> order;
 	/// @brief Ports pointing at this host's fakes; valid while it lives. The learn recorder keeps its global and
 	///        follow learns in the MIDI devices fake, the transport actions flip the transport fake, the take actions
@@ -1043,7 +1056,6 @@ struct FakeHost {
 		learn.devices = &midi;
 		transport_actions.transport = &transport;
 		take_actions.audio = &audio;
-		device_actions.order = &order;
 		writes.order = &order;
 		indicators.order = &order;
 		take_actions.order = &order;

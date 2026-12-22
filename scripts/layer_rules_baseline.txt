@@ -176,7 +176,7 @@ src/deluge/model/instrument/midi_instrument.cpp	interaction-model-stacks	3
 src/deluge/model/instrument/midi_instrument.h	interaction-model-stacks	6
 src/deluge/model/instrument/non_audio_instrument.cpp	interaction-model-stacks	3
 src/deluge/model/instrument/non_audio_instrument.h	interaction-model-stacks	5
-src/deluge/model/instrument/slice_core.cpp	interaction-model-stacks	6
+src/deluge/model/instrument/slice_core.cpp	interaction-model-stacks	5
 src/deluge/model/instrument/slice_core.cpp	no-param-kind-outside-runtime	6
 src/deluge/model/instrument/sound_target.cpp	interaction-model-stacks	7
 src/deluge/model/instrument/sound_target.cpp	no-param-kind-outside-runtime	1
@@ -205,7 +205,6 @@ src/deluge/model/project_bridge/setting_projection.cpp	interaction-model-stacks	
 src/deluge/model/project_bridge/setting_projection.cpp	note-row-stacks	1
 src/deluge/model/session/output_swaps.cpp	interaction-model-stacks	10
 src/deluge/model/session/output_swaps.h	interaction-model-stacks	2
-src/deluge/model/session/session_model.cpp	clip-list-writes	1
 src/deluge/model/session/session_model.cpp	interaction-model-stacks	15
 src/deluge/model/session/session_model.cpp	launch-by-pointer	3
 src/deluge/model/settings/runtime_feature_settings.cpp	notices-outside-ui	2
@@ -255,11 +254,10 @@ src/deluge/processing/stem_export/stem_export.cpp	notices-outside-ui	2
 src/deluge/storage/audio/async_sample_load.cpp	notices-outside-ui	1
 src/deluge/storage/audio/audio_file_manager.cpp	notices-outside-ui	1
 src/deluge/storage/audio/blocking_sample_load.cpp	notices-outside-ui	1
-src/deluge/storage/browse/folder_import.cpp	interaction-model-stacks	2
 src/deluge/storage/browse/folder_import.cpp	no-param-kind-outside-runtime	1
 src/deluge/storage/browse/sample_claim.cpp	interaction-model-stacks	2
 src/deluge/storage/browse/sample_preview.cpp	no-param-kind-outside-runtime	5
 src/deluge/storage/load/preset_acquirer.cpp	interaction-model-stacks	3
-src/deluge/storage/load/preset_load_session.cpp	interaction-model-stacks	13
+src/deluge/storage/load/preset_load_session.cpp	interaction-model-stacks	9
 src/deluge/storage/startup_song.cpp	notices-outside-ui	8
 src/deluge/storage/storage_manager.cpp	notices-outside-ui	4

@@ -19,8 +19,8 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
+#include "serialization/value.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h"
 import std.compat;
@@ -109,8 +109,9 @@ void LearnedMIDI::writeToFile(Serializer& writer, char const* commandName, int32
 	}
 }
 
-void LearnedMIDI::readFromTree(const deluge::storage::Value& node, Deserializer& reader, int32_t midiMessageType) {
-	using deluge::storage::Value;
+void LearnedMIDI::readFromTree(const deluge::serialization::Value& node, Deserializer& reader,
+                               int32_t midiMessageType) {
+	using deluge::serialization::Value;
 	if (const Value* n = node.find("channel")) {
 		channelOrZone = stringToInt(n->str().c_str());
 	}

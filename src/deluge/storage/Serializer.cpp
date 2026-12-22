@@ -15,7 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
@@ -28,6 +27,10 @@
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 import std.compat;
+import deluge.base.contract;
+import deluge.base.text.number_format;
+
+using namespace deluge::site::literals;
 #include <string.h>
 
 /*******************************************************************************
@@ -42,17 +45,14 @@ void Serializer::writeAbsoluteSyncLevelToFile(Song* song, char const* name, Sync
 }
 
 void Serializer::writeValue(const deluge::serialization::Value& /*members*/) {
-	FREEZE_WITH_ERROR("SV01");
+	deluge::contract::fail("SV01"_f);
 }
 
 void XMLSerializer::writeValue(const deluge::serialization::Value& members) {
 	bool sawChild = false;
 	for (const auto& [name, value] : members.entries()) {
 		if (value.is_scalar()) {
-			if (sawChild) {
-				FREEZE_WITH_ERROR("SV02");
-				return;
-			}
+			deluge::contract::check(!sawChild, "SV02"_f);
 			writeAttribute(name.c_str(), value.str().c_str());
 			continue;
 		}
@@ -115,7 +115,7 @@ void XMLSerializer::write(char const* output) {
 
 void XMLSerializer::writeTag(char const* tag, int32_t number, bool box) {
 	char buffer[12];
-	intToString(number, buffer);
+	(void)deluge::base::text::format_int(buffer, number);
 	writeTag(tag, buffer, box);
 }
 
@@ -134,7 +134,7 @@ void XMLSerializer::writeTag(char const* tag, char const* contents, bool box, bo
 void XMLSerializer::writeAttribute(char const* name, int32_t number, bool onNewLine) {
 
 	char buffer[12];
-	intToString(number, buffer);
+	(void)deluge::base::text::format_int(buffer, number);
 
 	writeAttribute(name, buffer, onNewLine);
 }

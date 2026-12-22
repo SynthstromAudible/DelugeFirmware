@@ -10,3 +10,5 @@ target_include_directories(deluge_ui_level3 PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../..
     ${CMAKE_CURRENT_LIST_DIR}/../../../include
 )
+# ui_script.h holds the script's steps in deluge.base.containers' FixedVector.
+target_link_libraries(deluge_ui_level3 PUBLIC deluge_base_containers)

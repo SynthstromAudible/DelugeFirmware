@@ -43,6 +43,14 @@ public:
 	virtual void finish() = 0;
 	/// @brief Hand a running take to the foreground recording, which ends it and keeps its file attached to nothing.
 	virtual void orphan() = 0;
+	/// @brief Open the take's visit, unless one is open (a drum creator opened it for the row it made): what the take
+	///        changes from here (the row's name, the attach) is one undo step once it is kept, after the steps made
+	///        while it runs, and nothing when it is not. Undo and redo are refused while it is open.
+	/// @return Whether a visit is open.
+	virtual bool open_visit() = 0;
+	/// @brief Close the take's visit: @p kept (the take attached) links its step as the history's newest, otherwise
+	///        what it changed is put back. Nothing with no visit open.
+	virtual void close_visit(bool kept) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

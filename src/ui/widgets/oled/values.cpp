@@ -6,7 +6,6 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/core/style.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/scroll_text.h"
@@ -17,14 +16,13 @@ import std.compat;
 
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::widgets::oled {
 
 using gfx::oled::Rect;
 
 namespace {
-
-using detail::int_to_string;
 
 /// `Number::drawHorizontalBar(35, 10)`'s canvas row, height and side margin
 /// (`origin/main:src/deluge/gui/menu_item/number.cpp`).
@@ -133,7 +131,7 @@ void draw_int(OledFrame& f, Rect rect, int32_t value, Range range, const IntLook
 	// Buffer is wide enough for the digits and the unit together; legacy's fixed-size buffer held
 	// only the digits, and appending the unit could run past it.
 	std::array<char, 12 + 4> buf{};
-	const std::string_view digits = int_to_string(value, 1, std::span{buf}); // intToString(..., 1)
+	const std::string_view digits = base::text::format_int(std::span{buf}, value); // intToString(..., 1)
 	size_t length = digits.size();
 	for (size_t i = 0; i < look.unit.size() && i < 4 && length < buf.size(); i++) {
 		buf[length++] = look.unit[i];
@@ -183,8 +181,8 @@ void draw_decimal(OledFrame& f, Rect rect, int32_t value, uint8_t places, int8_t
 	const int32_t local_end_x = rect.right();
 
 	std::array<char, 13> buf{};
-	const std::string_view text_all = int_to_string(value, num_decimal_places + 1, std::span{buf});
-	const int32_t length = static_cast<int32_t>(text_all.size());
+	const std::string_view text_all = base::text::format_int(std::span{buf}, value, num_decimal_places + 1);
+	const auto length = static_cast<int32_t>(text_all.size());
 
 	int32_t editing_char = length - edit_pos;
 	if (edit_pos >= num_decimal_places) {

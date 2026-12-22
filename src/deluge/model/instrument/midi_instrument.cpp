@@ -16,10 +16,8 @@
  */
 
 #include "model/instrument/midi_instrument.h"
-#include "base/string_format.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
@@ -58,9 +56,14 @@
 #include "util/misc.h"
 import std.compat;
 import deluge.midi.protocol;
+#include "model/model_log.h"
 #include <cstring>
 #include <strings.h>
 import deluge.dsp.core;
+import deluge.base.text.number_format;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 int16_t lastNoteOffOrder = 1;
 
@@ -237,7 +240,8 @@ std::vector<std::pair<uint8_t, int32_t>> MIDIInstrument::givePresetCcValues(MIDI
 		}
 		std::vector<deluge::project::DocMidiParam>* list = ccs.domMidi();
 		if (list == nullptr) {
-			D_PRINTLN("MIDI clip's CC collection reads no model list: preset CCs not given"); // a missed bind
+			model_log::debug(
+			    "the MIDI clip's CC collection reads no model list: preset CCs not given"_f); // a missed bind
 			return given;
 		}
 		// The model's list is what the collection reads: the lane is made there, an offset from the CC's baseline
@@ -477,7 +481,7 @@ void MIDIInstrument::writeCCLabelsToFile(Serializer& writer) {
 	for (int32_t i = 0; i < kNumRealCCNumbers; i++) {
 		if (i != CC_EXTERNAL_MOD_WHEEL) {
 			char ccNumber[10];
-			intToString(i, ccNumber, 1);
+			(void)deluge::base::text::format_int(ccNumber, i);
 			// The labels are the record's when the instrument has one.
 			if (doc() != nullptr) {
 				const auto label = doc()->device->cc_labels.find(static_cast<uint8_t>(i));

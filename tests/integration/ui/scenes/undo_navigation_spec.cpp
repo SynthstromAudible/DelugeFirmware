@@ -30,6 +30,7 @@
 #include "model/edits/scale_change_request.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "project/topology/ids.h"
 #include "support/current_song.h"
 #include "support/scale_presets.h"
 #include "support/session_rig.h"
@@ -131,6 +132,9 @@ public:
 	}
 	void updated(uint32_t step) override { log.push_back("updated " + std::to_string(step)); }
 	void clip_scroll_home(uint32_t step) override { log.push_back("home " + std::to_string(step)); }
+	void clip_y_scroll_before(uint32_t step, deluge::project::ClipId /*clip*/, int32_t /*y_scroll*/) override {
+		log.push_back("scroll before " + std::to_string(step));
+	}
 	void dropped(uint32_t step) override { log.push_back("dropped " + std::to_string(step)); }
 	[[nodiscard]] std::size_t memory_bytes(uint32_t /*step*/) const override { return 0; }
 	void heads_changed() override {}

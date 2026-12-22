@@ -16,7 +16,6 @@
  */
 
 #include "synth/engines/dual_source_engine.h"
-#include "base/divide.h"
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h"
 #include "synth/engines/engine.h"
@@ -30,8 +29,9 @@
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
+import deluge.base.contract;
+import deluge.base.numeric.divide;
 
 namespace deluge::synth {
 
@@ -48,7 +48,7 @@ bool DualSourceEngine::render_noise(const EngineBlock& block, int32_t channels) 
 			// 2147385344 and the gain at most 322500000 (a 12 or 24 dB ladder at full resonance, one unison part), so
 			// the Q27 product peaks at 80621309, 0.60 of the 2^27 its move would wrap at.
 			const Q<27> product = mul(n, c.filter_gain);
-			assert(product < Q<27>::one() && product >= dsp::q<27>(-1.0));
+			deluge::contract::audit(product < Q<27>::one() && product >= dsp::q<27>(-1.0));
 			n = as_wrap<Q<31>>(product);
 		}
 
@@ -80,7 +80,7 @@ std::array<dsp::UQ<32>, kMaxNumVoicesUnison> DualSourceEngine::capture_sync(cons
 std::array<int32_t, kNumSources> DualSourceEngine::wave_index_increments(const EngineBlock& block) {
 	std::array<int32_t, kNumSources> increments{};
 	for (int32_t s = 0; s < kNumSources; s++) {
-		increments[s] = base::divide_by_small(
+		increments[s] = base::numeric::divide_by_small(
 		    static_cast<int32_t>(block.dual().wave_index[s] - block.levels->wave_indexes_last_time[s]),
 		    block.num_samples);
 	}

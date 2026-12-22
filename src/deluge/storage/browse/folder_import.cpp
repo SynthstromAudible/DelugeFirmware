@@ -18,19 +18,24 @@
 #include "storage/browse/folder_import.h"
 #include "base/error.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "memory/heaps.h"
+#include "model/action/action_logger.h"
+#include "model/edits/kit_row_edits.h"
+#include "model/edits/preview_scope.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_held.h"
+#include "modulation/action/action_type.h"
+#include "project/topology/ids.h"
 #include "project/while_recording.h"
 #include "util/outcome.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
 
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "io/file.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
@@ -61,11 +66,17 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/browse/sample_claim.h"
 #include "storage/multi_range/multisample_range.h"
+#include "storage/storage_log.h"
 #include "util/functions.h"
 
 import std.compat;
 
 import deluge.music.core;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
+
+using deluge::storage::storage_log;
 
 using deluge::model::SoundTarget;
 
@@ -179,7 +190,7 @@ int32_t getNumTimesIncorrectSampleOrderSeen(int32_t numSamples, Sample** samples
 		}
 	}
 
-	D_PRINT("timesIncorrectOrderSeen: %d", timesIncorrectOrderSeen);
+	storage_log::debug("timesIncorrectOrderSeen: {}"_f, timesIncorrectOrderSeen);
 
 	return timesIncorrectOrderSeen;
 }
@@ -312,7 +323,7 @@ bool FolderImport::step() {
 		if (pitchSample_->midiNote == MIDI_NOTE_ERROR) {
 			pitchLimits_.minFreqHz *= 2;
 			pitchLimits_.maxFreqHz *= 2;
-			D_PRINTLN("pretending an octave up...");
+			storage_log::debug("pretending an octave up..."_f);
 			startPitch(*pitchSample_, pitchLimits_);
 			phase_ = Phase::AwaitOctaveUp;
 			return true;
@@ -390,7 +401,7 @@ bool FolderImport::stepAwaitList() {
 bool FolderImport::stepLoadFile() {
 	if (cursor_ >= std::ssize(names_)) {
 		// Ok, the samples are now all in memory.
-		D_PRINT("loaded from folder: %d", static_cast<int32_t>(samples_.size()));
+		storage_log::debug("loaded from folder: {}"_f, static_cast<int32_t>(samples_.size()));
 		phase_ = Phase::Prepare;
 		return true;
 	}
@@ -531,7 +542,7 @@ bool FolderImport::stepSort() {
 	}
 
 	// Ok, we're here, the samples are optimally ordered by file, but, the pitch is out.
-	D_PRINTLN("sample order by file finalized");
+	storage_log::debug("sample order by file finalized"_f);
 
 	float prevNote = sortAreas_[readArea_][0]->midiNote; // May be MIDI_NOTE_ERROR
 
@@ -679,7 +690,7 @@ bool FolderImport::stepRedetect() {
 		return true;
 	}
 
-	D_PRINT("redoing, limited to %d to %d", minFreqHz, maxFreqHz);
+	storage_log::debug("redoing, limited to {} to {}"_f, minFreqHz, maxFreqHz);
 
 	startPitch(*thisSample, {.minFreqHz = minFreqHz, .maxFreqHz = maxFreqHz, .doPrimeTest = false});
 	phase_ = Phase::AwaitRedetect;
@@ -699,7 +710,7 @@ bool FolderImport::finishMulti() {
 	Sample** sortArea = sortArea_;
 	const bool doingSingleCycle = doingSingleCycle_;
 
-	D_PRINTLN("loaded and sorted samples");
+	storage_log::debug("loaded and sorted samples"_f);
 
 	// Delete all but first pre-existing range
 	int32_t oldNumRanges = std::ssize(request_.target.source->ranges);
@@ -723,9 +734,7 @@ bool FolderImport::finishMulti() {
 			for (int32_t s = 0; s < numSamplesLoaded; s++) {
 				Sample* thisSample = samples_[s];
 #if ALPHA_OR_BETA_VERSION
-				if (!thisSample->isProjectReferenced()) {
-					FREEZE_WITH_ERROR("E215"); // I put this here to try and catch an E004 Luc got
-				}
+				deluge::contract::check(thisSample->isProjectReferenced(), "E215"_f);
 #endif
 				thisSample->removeReason("E393"); // Remove that temporary reason we added above
 			}
@@ -757,8 +766,8 @@ bool FolderImport::finishMulti() {
 				// If there are other intervals of more than a semitone, we can't really take it for granted what's
 				// going on, so get out
 				if (noteHere >= prevNote + 1.85) {
-					D_PRINTLN("aaa");
-					D_PRINTLN("%.2f", noteHere - prevNote);
+					storage_log::debug("aaa"_f);
+					storage_log::debug("{}"_f, noteHere - prevNote);
 					goto skipOctaveCorrection;
 				}
 			}
@@ -767,7 +776,7 @@ bool FolderImport::finishMulti() {
 		}
 
 		if (whichSampleIsAnOctaveUp) {
-			D_PRINTLN("correcting octaves");
+			storage_log::debug("correcting octaves"_f);
 			// Correct earlier ones?
 			if (whichSampleIsAnOctaveUp * 2 < numSamples) {
 				for (int32_t s = 0; s < whichSampleIsAnOctaveUp; s++) {
@@ -801,14 +810,14 @@ skipOctaveCorrection:
 		setOscTypeFor(request_.target, OscType::Sample);
 	}
 
-	D_PRINTLN("creating ranges");
+	storage_log::debug("creating ranges"_f);
 
 	for (int32_t s = 0; s < numSamples; s++) {
 
 		Sample* thisSample = sortArea[s];
 
 		if (thisSample->midiNote == MIDI_NOTE_ERROR) {
-			D_PRINTLN("dismissing 1 sample for which pitch couldn't be detected");
+			storage_log::warn("dismissing 1 sample for which pitch couldn't be detected"_f);
 			thisSample->removeReason("E394"); // the temporary reason added above: no range holds it
 			continue;
 		}
@@ -821,7 +830,7 @@ skipOctaveCorrection:
 			float midPoint = (thisSample->midiNote + nextSample->midiNote) * 0.5;
 			topNote = midPoint; // Round down
 			if (topNote <= lastTopNote) {
-				D_PRINTLN("skipping sample cos %d <= %d", topNote, lastTopNote);
+				storage_log::debug("skipping sample cos {} <= {}"_f, topNote, lastTopNote);
 				thisSample->removeReason("E394"); // the temporary reason added above: no range holds it (main #4996)
 				continue;
 			}
@@ -832,14 +841,13 @@ skipOctaveCorrection:
 			range = (MultisampleRange*)request_.target.range;
 		}
 		else {
-			if (request_.target.source->ranges.currentElementSize() != sizeof(MultisampleRange)) {
-				FREEZE_WITH_ERROR("E431");
-			}
+			deluge::contract::check(request_.target.source->ranges.currentElementSize() == sizeof(MultisampleRange),
+			                        "E431"_f);
 			range = (MultisampleRange*)request_.target.source->ranges.insertMultiRange(
 			    rangeIndex); // We know it's gonna succeed
 		}
 
-		D_PRINT("top note:  %d", topNote);
+		storage_log::debug("top note:  {}"_f, topNote);
 
 		range->topNote = topNote;
 
@@ -857,8 +865,8 @@ skipOctaveCorrection:
 			numWithResultingLoopEndPoints++;
 		}
 
-		if (ALPHA_OR_BETA_VERSION && !thisSample->isProjectReferenced()) {
-			FREEZE_WITH_ERROR("E216"); // I put this here to try and catch an E004 Luc got
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(thisSample->isProjectReferenced(), "E216"_f);
 		}
 		thisSample->removeReason("E394"); // Remove that temporary reason we added above
 
@@ -874,7 +882,7 @@ skipOctaveCorrection:
 		return false;
 	}
 
-	D_PRINTLN("distinct ranges: %d", numSamples);
+	storage_log::debug("distinct ranges: {}"_f, numSamples);
 
 	// The builder above rebuilt the whole range collection: record it.
 	deluge::edits::recordRanges(*request_.target.sound, request_.target.sourceIndex);
@@ -910,6 +918,42 @@ skipOctaveCorrection:
 	return true;
 }
 
+namespace {
+
+/// @return The name a kit drum takes from @p sample's file: its filename past @p prefix_length characters, its
+///         extension cut, made unique among @p kit's drums; none when it cannot be made unique.
+std::optional<std::string> newDrumName(Kit& kit, const Sample& sample, int32_t prefix_length) {
+	std::string name{&sample.filePath.c_str()[prefix_length]};
+	if (const std::size_t dot = name.rfind('.'); dot != std::string::npos) {
+		name.resize(dot);
+	}
+	if (kit.getDrumFromName(name.c_str()) != nullptr && kit.makeDrumNameUnique(&name, 2) != Error::NONE) {
+		return std::nullopt;
+	}
+	return name;
+}
+
+/// @brief @p kit adopts @p drum, named @p name (or its placeholder with none), in @p step.
+/// @return Its kit row; none when the kit could not take it, the drum let go then.
+std::optional<deluge::project::KitRowId> adoptDrum(Kit& kit, SoundDrum& drum, const deluge::edits::StepOpening& step,
+                                                   std::optional<std::string> name) {
+	std::optional<deluge::project::KitRowId> id;
+	if (kit.id()) {
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::AdoptKitRowDrum adopt{deluge::project::TrackId{*kit.id()}, drum,
+		                                     std::move(name).value_or(std::string{drum.getDrumName()})};
+		(void)deluge::edits::apply(ctx, adopt, step);
+		id = adopt.id();
+	}
+	if (!id) {
+		deluge::bridge::drop_held_params(&drum); // it never reached the kit
+		AudioEngine::retire(&drum);
+	}
+	return id;
+}
+
+} // namespace
+
 bool FolderImport::finishKit() {
 	const int32_t numSamples = numSamples_;
 	Sample** sortArea = sortArea_;
@@ -917,6 +961,11 @@ bool FolderImport::finishKit() {
 
 	Kit* kit = getCurrentKit();
 	SoundDrum* firstDrum = (SoundDrum*)request_.target.sound;
+	// The further drums and their rows are the sample visit's edits, in its step
+	// (with none open, as from a spec, a step of their own)
+	const deluge::edits::StepOpening step = deluge::edits::PreviewScope::open_step().value_or(
+	    deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::ALLOWED});
+	std::vector<deluge::project::KitRowId> added;
 
 	{
 
@@ -994,11 +1043,16 @@ getOut:
 
 				Sound::initParams(&paramManager);
 
-				// The drum is a sample drum before addDrum binds it, so its record starts as one.
+				// The drum is a sample drum before the kit adopts it, so its record starts as one.
 				drum->setupAsSample(&paramManager);
-				kit->addDrum(drum);
 				drum->nameIsDiscardable = true;
 				deluge::bridge::park_params(*currentSong, drum, *getCurrentClip(), paramManager, false); // for setDrum
+				const std::optional<deluge::project::KitRowId> id =
+				    adoptDrum(*kit, *drum, step, newDrumName(*kit, *thisSample, prefixAndDirLength));
+				if (!id) {
+					goto getOut;
+				}
+				added.push_back(*id);
 			}
 
 			AudioFileHolder* holder = range->getAudioFileHolder();
@@ -1010,29 +1064,13 @@ getOut:
 
 			deluge::storage::browse::autoDetectSideChainSending(drum, 0, thisSample->filePath.c_str());
 
-			std::string newName;
-			newName = &thisSample->filePath.c_str()[prefixAndDirLength];
-			Error error = Error::NONE;
-			if (error == Error::NONE) {
-
-				char const* newNameChars = newName.c_str();
-				char const* dotAddress = strrchr(newNameChars, '.');
-				if (dotAddress) {
-					int32_t dotPos = (uintptr_t)dotAddress - (uintptr_t)newNameChars;
-					newName.resize(dotPos);
+			if (s == 0) {
+				// The further drums are named as the kit adopts them
+				if (std::optional<std::string> name = newDrumName(*kit, *thisSample, prefixAndDirLength)) {
+					deluge::edits::laneSettingFor(*drum, "name",
+					                              deluge::serialization::Value::make_text(std::move(*name)));
 				}
-
-				if (kit->getDrumFromName(newName.c_str())) {
-					error = kit->makeDrumNameUnique(&newName, 2);
-					if (error != Error::NONE) {
-						goto skipNameStuff;
-					}
-				}
-
-				deluge::edits::laneSettingFor(*drum, "name",
-				                              deluge::serialization::Value::make_text(std::string{newName.c_str()}));
 			}
-skipNameStuff:
 
 			deluge::edits::settingFor(
 			    *drum, "osc1/loopMode",
@@ -1040,9 +1078,7 @@ skipNameStuff:
 			        (thisSample->getLengthInMSec() < 2002) ? SampleRepeatMode::Once : SampleRepeatMode::Cut)));
 
 #if ALPHA_OR_BETA_VERSION
-			if (!thisSample->isProjectReferenced()) {
-				FREEZE_WITH_ERROR("E217"); // I put this here to try and catch an E004 Luc got
-			}
+			deluge::contract::check(thisSample->isProjectReferenced(), "E217"_f);
 #endif
 			thisSample->removeReason("E395");
 		}
@@ -1050,11 +1086,16 @@ skipNameStuff:
 		delugeDealloc(sortArea);
 	}
 
-	// Make NoteRows for all these new Drums
-	getCurrentKit()->resetDrumTempValues();
-	firstDrum->noteRowAssignedTemp = 1;
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	getCurrentInstrumentClip()->assignDrumsToNoteRows(currentSong->setupModelStackWithCurrentClip(modelStackMemory));
+	// A row on top of the clip's rows for each new drum, in the kit's order
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	for (const deluge::project::KitRowId id : added) {
+		deluge::edits::AddNoteRow row{deluge::project::ClipId{clip->id()}, std::numeric_limits<int32_t>::max(), id};
+		if (deluge::edits::apply(ctx, row, step) != Error::NONE) {
+			outcome::failed(Error::INSUFFICIENT_RAM, Where::Multisample);
+			return false;
+		}
+	}
 
 	getCurrentInstrument()->beenEdited();
 
@@ -1066,9 +1107,7 @@ void FolderImport::releaseSamples() {
 	// Remove reasons from any samples we loaded in just before
 	for (Sample* thisSample : samples_) {
 #if ALPHA_OR_BETA_VERSION
-		if (!thisSample->isProjectReferenced()) {
-			FREEZE_WITH_ERROR("E213"); // I put this here to try and catch an E004 Luc got
-		}
+		deluge::contract::check(thisSample->isProjectReferenced(), "E213"_f);
 #endif
 		thisSample->removeReason("E392"); // Remove that temporary reason we added
 	}

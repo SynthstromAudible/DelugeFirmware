@@ -18,7 +18,6 @@
 #include "storage/audio/audio_file_holder.h"
 
 #include "base/notify/dirty_set.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "storage/audio/audio_file.h"
@@ -26,6 +25,9 @@
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/load_trace.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 AudioFileHolder::AudioFileHolder() {
 	audioFile = nullptr;
@@ -81,9 +83,7 @@ void AudioFileHolder::setAudioFile(AudioFile* newAudioFile, bool reversed, bool 
 	if (audioFile) {
 		unassignAllClusterReasons();
 #if ALPHA_OR_BETA_VERSION
-		if (!audioFile->isProjectReferenced()) {
-			FREEZE_WITH_ERROR("E220"); // I put this here to try and catch an E004 Luc got
-		}
+		deluge::contract::check(audioFile->isProjectReferenced(), "E220"_f);
 #endif
 		audioFile->removeReason("E391");
 	}

@@ -635,6 +635,42 @@ template <class T>
 	return result;
 }
 
+/// @brief What a put-back of a step leaves a record as: restore3's result, except that a part (or an entry, or a plain
+///        field) changed since keeps @p current's version rather than clashing. A record with no parts() goes back
+///        whole when it still holds @p after, and keeps @p current otherwise; a result `validate` refuses keeps
+///        @p current.
+/// @return The record.
+template <class T>
+[[nodiscard]] T put_back3(const T& before, const T& after, const T& current) {
+	if constexpr (requires { current.parts(); }) {
+		T result = current;
+		std::apply(
+		    [&](auto&... out) {
+			    std::apply(
+			        [&](const auto&... b) {
+				        std::apply(
+				            [&](const auto&... a) {
+					            std::apply(
+					                [&](const auto&... c) { ((void)parts_detail::restore_member(b, a, c, out), ...); },
+					                current.parts());
+				            },
+				            after.parts());
+			        },
+			        before.parts());
+		    },
+		    result.parts());
+		if constexpr (parts_detail::validated<T>) {
+			if (!validate(result)) {
+				return current;
+			}
+		}
+		return result;
+	}
+	else {
+		return current == after ? before : current;
+	}
+}
+
 /// @return The bytes @p before holds that @p after does not share (0 when they are the same record): the record
 ///         itself, each part whose version differs, and every entry of a list or map it holds by value (a copy of the
 ///         record copies them), with the heap a plain field's heap_bytes() names.
@@ -650,6 +686,14 @@ template <class T>
 	    },
 	    before.parts());
 	return bytes == 0 ? 0 : bytes + sizeof(T);
+}
+
+/// @return The bytes a copy of @p record would take: the record itself, and the heap each of its parts holds.
+template <class T>
+[[nodiscard]] std::size_t record_bytes(const T& record) {
+	std::size_t bytes = sizeof(T);
+	std::apply([&](const auto&... part) { ((bytes += parts_detail::heap_bytes(part)), ...); }, record.parts());
+	return bytes;
 }
 
 /// @return Whether T's parts() names every member: as many parts as members (where the compiler counts them), and,

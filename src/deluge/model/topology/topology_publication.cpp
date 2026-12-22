@@ -17,6 +17,7 @@
 
 #include "model/topology/topology_publication.h"
 
+#include "libdeluge/system.h"
 #include "model/clip/clip_array.h"
 #include "model/song/song.h"
 #include "model/topology/render_walk.h"
@@ -25,8 +26,10 @@
 #include "model/topology/topology_snapshot.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/engines/render_domain.h"
 
 import std.compat;
+import deluge.base.concurrency.publication;
 
 #ifdef DELUGE_HOST
 #include "model/clip/clip.h"
@@ -39,37 +42,27 @@ import std.compat;
 namespace deluge::model {
 namespace {
 
-/// The slot owns its snapshot: mutable here so it can be destroyed, handed out const.
-std::atomic<TopologySnapshot*> published{nullptr};
+/// The render's topology snapshot: the published one, the incoming one a song swap takes (built before the swap), and
+/// the one a swap displaced, for the interaction tier to retire (the swap may run on the render).
+deluge::base::concurrency::Publication<TopologySnapshot, AudioEngine::RenderRetire<TopologySnapshot>> g_topology;
 std::atomic<uint32_t> published_gen{0};
 #ifdef DELUGE_HOST
 std::atomic<uint32_t> g_incomplete_publishes{0};
 #endif
 
-void destroy_snapshot(void* snapshot) {
-	delete static_cast<TopologySnapshot*>(snapshot);
-}
-
-/// The snapshot of a song a swap is about to make current, built before the swap; the swap moves it into the slot.
-std::atomic<TopologySnapshot*> incoming{nullptr};
 /// The generation of noted changes the incoming snapshot was built at.
 std::atomic<uint32_t> incoming_gen{0};
-/// The snapshot a swap moved out of the slot, for the interaction tier to retire (the swap may run on the render).
-std::atomic<TopologySnapshot*> swapped_out{nullptr};
 #ifdef DELUGE_HOST
 std::atomic<uint32_t> g_swaps_unpublished{0};
-std::atomic<uint32_t> g_swaps_let_go{0};
 #endif
 
 /// [interaction] Retires the snapshot a swap moved out, if any.
 void retire_swapped_out() {
-	if (swapped_out.load(std::memory_order_acquire) == nullptr) {
+	if (!g_topology.displaced_held()) {
 		return;
 	}
-	AudioEngine::reserveRetirements(1);
-	if (TopologySnapshot* old = swapped_out.exchange(nullptr, std::memory_order_acq_rel); old != nullptr) {
-		AudioEngine::retireMemory(old, &destroy_snapshot);
-	}
+	g_topology.reserve_displaced();
+	g_topology.retire_displaced();
 }
 
 /// [interaction] A snapshot kept with room for the published one's lists, and room on the retire list for the swap,
@@ -78,13 +71,12 @@ std::unique_ptr<TopologySnapshot> spare;
 
 /// Puts @p next in the slot and retires what it held.
 void swap_in(std::unique_ptr<TopologySnapshot> next) {
-	AudioEngine::reserveRetirements(1);
-	if (TopologySnapshot* old = published.exchange(next.release(), std::memory_order_acq_rel); old != nullptr) {
-		AudioEngine::retireMemory(old, &destroy_snapshot);
-	}
+	g_topology.reserve_publish(next.get());
+	g_topology.publish(std::move(next));
 }
 
-/// Makes the spare as roomy as @p like, and the retire list room for one more; on no room the spare stays as it is.
+/// Makes the spare as roomy as @p like, and the retire list room for a publish that replaces @p like; on no room the
+/// spare stays as it is.
 void reserve_spare(const TopologySnapshot& like) noexcept {
 	try {
 		if (!spare) {
@@ -93,7 +85,7 @@ void reserve_spare(const TopologySnapshot& like) noexcept {
 		spare->tracks.reserve(like.tracks.size());
 		spare->session_clips.reserve(like.session_clips.size());
 		spare->arrangement_only_clips.reserve(like.arrangement_only_clips.size());
-		AudioEngine::reserveRetirements(1);
+		g_topology.reserve_publish(&like);
 	} catch (...) {
 		// A later retire withdraws the snapshot instead, as it would with no spare
 	}
@@ -135,7 +127,7 @@ bool publish_topology(::Song& song, uint32_t generation) {
 	swap_in(std::make_unique<TopologySnapshot>(std::move(*built)));
 	// After the swap: a reader that sees this generation sees this snapshot or a newer one
 	published_gen.store(generation, std::memory_order_release);
-	reserve_spare(*published.load(std::memory_order_relaxed));
+	reserve_spare(*g_topology.current());
 	return true;
 }
 
@@ -149,41 +141,31 @@ bool publish_incoming_topology(::Song& song, uint32_t generation) {
 	if (!built || !built->complete) {
 		return false;
 	}
-	AudioEngine::reserveRetirements(1);
 	auto next = std::make_unique<TopologySnapshot>(std::move(*built));
+	g_topology.reserve_stage();
+	// The generation and the snapshot change together: a swap on the render's tick takes both or neither
+	const AudioExcludedSection section;
 	incoming_gen.store(generation, std::memory_order_relaxed);
-	if (TopologySnapshot* old = incoming.exchange(next.release(), std::memory_order_acq_rel); old != nullptr) {
-		AudioEngine::retireMemory(old, &destroy_snapshot);
-	}
+	g_topology.stage(std::move(next));
 	return true;
 }
 
 void discard_incoming_topology() {
-	AudioEngine::reserveRetirements(1);
-	if (TopologySnapshot* old = incoming.exchange(nullptr, std::memory_order_acq_rel); old != nullptr) {
-		AudioEngine::retireMemory(old, &destroy_snapshot);
-	}
+	g_topology.reserve_stage();
+	g_topology.discard_staged();
 }
 
 void promote_incoming_topology(const ::Song& song) noexcept {
-	TopologySnapshot* in = incoming.load(std::memory_order_acquire);
-	if (in == nullptr || in->song != &song) {
+	// Not taken: none for @p song, or the last swap's snapshot not yet retired (two swaps the interaction tier has not
+	// caught up with)
+	if (!g_topology.take_staged([&](const TopologySnapshot& in) { return in.song == &song; })) {
 		note_topology_change(); // the next publish point refreshes and publishes the song from its runtime
 #ifdef DELUGE_HOST
 		g_swaps_unpublished.fetch_add(1, std::memory_order_relaxed);
 #endif
 		return;
 	}
-	incoming.store(nullptr, std::memory_order_release);
-	TopologySnapshot* old = published.exchange(in, std::memory_order_acq_rel);
 	published_gen.store(incoming_gen.load(std::memory_order_relaxed), std::memory_order_release);
-	TopologySnapshot* none = nullptr;
-	if (old != nullptr && !swapped_out.compare_exchange_strong(none, old, std::memory_order_acq_rel)) {
-		// A swap the interaction tier has not caught up with yet holds the slot: this one is let go of, not freed
-#ifdef DELUGE_HOST
-		g_swaps_let_go.fetch_add(1, std::memory_order_relaxed);
-#endif
-	}
 }
 
 void retire_swapped_out_publications() {
@@ -201,7 +183,7 @@ void discard_incoming() noexcept {
 		discard_incoming_topology();
 		discard_incoming_tracks();
 	} catch (...) {
-		// No room on the retire list: what is left is let go of at the next swap's publish
+		// No room on the retire list: what is left stays, and the next stage retires it
 	}
 }
 
@@ -211,20 +193,19 @@ uint32_t swaps_unpublished() noexcept {
 }
 
 bool incoming_held() noexcept {
-	return incoming.load(std::memory_order_acquire) != nullptr || incoming_tracks_held();
+	return g_topology.staged() != nullptr || incoming_tracks_held();
 }
 
 bool swapped_out_held() noexcept {
-	return swapped_out.load(std::memory_order_acquire) != nullptr || swapped_out_tracks_held();
-}
-
-uint32_t swaps_let_go() noexcept {
-	return g_swaps_let_go.load(std::memory_order_relaxed) + track_swaps_let_go();
+	return g_topology.displaced_held() || swapped_out_tracks_held();
 }
 #endif
 
 void republish_topology_without(const void* object) noexcept {
-	const TopologySnapshot* current = published.load(std::memory_order_relaxed);
+	// The render held off throughout: a song swap on its tick cannot take a successor between the read of the current
+	// snapshot and the publish of the one built from it
+	const AudioExcludedSection section;
+	const TopologySnapshot* current = g_topology.current();
 	if (current == nullptr || (current->song != object && !snapshot_names(*current, object))) {
 		return; // nothing published names it
 	}
@@ -234,7 +215,7 @@ void republish_topology_without(const void* object) noexcept {
 			clear_published_topology();
 		} catch (...) {
 			// No room on the retire list: the snapshot is let go of, not freed
-			(void)published.exchange(nullptr, std::memory_order_acq_rel);
+			(void)g_topology.withdraw_unretired();
 		}
 		return;
 	}
@@ -250,18 +231,18 @@ void republish_topology_without(const void* object) noexcept {
 	                     [&](const Clip* clip) { return clip != object; });
 	next->song = current->song;
 	next->complete = current->complete;
-	// The retire list has the room reserve_spare made for this swap
-	TopologySnapshot* old = published.exchange(next.release(), std::memory_order_acq_rel);
 	try {
-		AudioEngine::retireMemory(old, &destroy_snapshot);
+		g_topology.reserve_publish(next.get()); // reserve_spare made this room, unless another retire since took it
 	} catch (...) {
 		// No room after all: the old snapshot is let go of, not freed
+		(void)g_topology.withdraw_unretired();
 	}
-	reserve_spare(*published.load(std::memory_order_relaxed));
+	g_topology.publish(std::move(next));
+	reserve_spare(*g_topology.current());
 }
 
 const TopologySnapshot* published_topology() noexcept {
-	return published.load(std::memory_order_acquire);
+	return g_topology.current();
 }
 
 uint32_t published_generation() noexcept {

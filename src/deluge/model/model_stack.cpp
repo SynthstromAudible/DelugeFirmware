@@ -16,7 +16,6 @@
  */
 
 #include "model/model_stack.h"
-#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
@@ -35,6 +34,9 @@
 #include "processing/sound/sound_drum.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using namespace deluge::modulation::params;
 
@@ -43,9 +45,7 @@ using namespace deluge::modulation::params;
 ModelStackWithThreeMainThings* ModelStackWithTimelineCounter::addNoteRowAndExtraStuff(int32_t noteRowIndex,
                                                                                       NoteRow* newNoteRow) const {
 
-	if (!newNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
-		FREEZE_WITH_ERROR("E389");
-	}
+	deluge::contract::check(newNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression(), "E389"_f);
 
 	ModelStackWithThreeMainThings* toReturn = (ModelStackWithThreeMainThings*)this;
 

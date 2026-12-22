@@ -1,5 +1,4 @@
 #pragma once
-#include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -12,6 +11,7 @@ import std.compat;
 
 import deluge.midi.device_id;
 import deluge.ui.gfx.oled.geometry;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::shell {
 
@@ -305,10 +305,10 @@ struct Action {
 /// nothing, or ask for a repaint while letting the event fall through.
 ///
 /// Eight actions is well past what any single event produces (the busiest path is a pop
-/// plus a push plus a popup); a ninth is dropped by `base::FixedVector::push_back` rather than growing.
+/// plus a push plus a popup); a ninth is dropped by `base::containers::FixedVector::push_back` rather than growing.
 struct Result {
 	bool handled = false;
-	base::FixedVector<Action, 8> actions;
+	base::containers::FixedVector<Action, 8> actions;
 
 	/// @brief The "I did nothing with this" result: not handled, no actions.
 	static Result unhandled() { return {}; }

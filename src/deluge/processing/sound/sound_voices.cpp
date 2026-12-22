@@ -20,7 +20,6 @@
 /// (voice_setup.h) and hands it over, and the host the sound's voice pool draws on.
 
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
 #include "memory/stack_guard.h"
@@ -31,7 +30,9 @@
 #include "model/voice/voice_setup.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
+#include "processing/audio_log.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/engines/render_stats.h"
 #include "processing/sound/param_dump.h"
 #include "processing/sound/sound.h"
 #include "storage/audio/audio_file_holder.h"
@@ -45,6 +46,9 @@
 #include "util/misc.h"
 #include "util/synth_noise.h"
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::audio::audio_log;
 
 using deluge::synth::SourceSlot;
 
@@ -185,7 +189,7 @@ bool Sound::voiceSampleZoneChanged(SoundVoice& voice, ModelStackWithSoundFlags& 
 			bool stillActive = voice.part.ports(u, s).sample.zoneChanged(&voice.part.guides[s], sample, reversed,
 			                                                             markerType, loopingType, voiceRating(voice));
 			if (!stillActive) {
-				D_PRINTLN("returned false ---------");
+				audio_log::debug("returned false ---------"_f);
 				voiceUnisonPartSource->unassign(false);
 			}
 			else {
@@ -331,12 +335,6 @@ void SoundVoiceHost::voice_rendered(SoundVoice& voice, const deluge::synth::matr
 	sound->dumpVoiceSources(voice, controlBlock, config, values);
 }
 
-#if defined(DELUGE_STREAM_BENCH)
 void SoundVoiceHost::countVoice(uint32_t cycles, bool renders) const {
-	const auto kind = static_cast<size_t>(sound->voiceKind());
-	deluge::bench::render_profile::g_totals.voice_render += cycles;
-	++deluge::bench::render_profile::g_totals.voice_blocks;
-	deluge::bench::render_profile::g_totals.voice_render_by_kind[kind] += cycles;
-	deluge::bench::render_profile::g_totals.voice_frames_by_kind[kind] += renders ? benchFrames : 0;
+	deluge::render_stats::voice_render(static_cast<size_t>(sound->voiceKind()), cycles, renders ? blockFrames : 0);
 }
-#endif

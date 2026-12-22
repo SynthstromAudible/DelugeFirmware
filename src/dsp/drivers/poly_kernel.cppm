@@ -14,10 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-module;
-
-#include <cassert>
-
 /// @file
 /// @brief poly_kernel: a float processor, generator or mixer kernel written once over its value type, so Poly and Bank
 /// can step a copy per lane with each lane's own coefficients; set_lane and get_lane move one lane between a packed
@@ -26,6 +22,7 @@ export module deluge.dsp.drivers:poly_kernel;
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.base.contract;
 import deluge.dsp.vector;
 
 export namespace deluge::dsp {
@@ -249,7 +246,7 @@ void set_lane(P& packed, std::size_t lane, const S& scalar) {
 template <class P, class S>
 void place_lane(P& packed, std::size_t lane, const S& scalar) {
 	if constexpr (std::same_as<P, S>) {
-		assert(lane == 0);
+		deluge::contract::audit(lane == 0);
 		static_cast<void>(lane);
 		packed = scalar;
 	}

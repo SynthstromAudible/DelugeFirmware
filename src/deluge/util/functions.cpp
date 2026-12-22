@@ -16,7 +16,6 @@
  */
 
 #include "util/functions.h"
-#include "base/string_format.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "effects/words.h"
@@ -39,6 +38,7 @@
 import std.compat;
 import deluge.music.western;
 import deluge.music.note_length;
+import deluge.base.text.number_format;
 
 namespace params = deluge::modulation::params;
 using namespace deluge;
@@ -269,7 +269,9 @@ int32_t stringToUIntOrError(char const* __restrict__ mem) {
 void getInstrumentPresetFilename(char const* filePrefix, int16_t presetNumber, int8_t presetSubslotNumber,
                                  char* fileName) {
 	strcpy(fileName, filePrefix);
-	intToString(presetNumber, &fileName[strlen(fileName)], 3);
+	std::array<char, 8> digits{};
+	(void)deluge::base::text::format_int(digits, presetNumber, 3);
+	strcat(fileName, digits.data());
 	if (presetSubslotNumber != -1) {
 		char* prefixPos = fileName + strlen(fileName);
 		*prefixPos = presetSubslotNumber + 65;
@@ -773,7 +775,9 @@ void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutD
 		thisChar++;
 	}
 	if (appendOctaveNo) {
-		intToString(octave, thisChar, 1); // terminates the string for us
+		std::array<char, 12> digits{};
+		(void)deluge::base::text::format_int(digits, octave);
+		strcpy(thisChar, digits.data()); // terminates the string for us
 	}
 	else {
 		*thisChar = 0;

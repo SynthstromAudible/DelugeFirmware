@@ -104,7 +104,6 @@ bool FileReader::readFileClusterIfNecessary() {
 
 bool FileReader::readFileCluster() {
 
-	AudioEngine::logAction("readFileCluster");
 	if (memoryBased) {
 		return true;
 	}
@@ -297,7 +296,6 @@ uint64_t StorageManager::stagingNextRunUs(const StagingState& state) {
 
 StorageManager::StagedOpen StorageManager::openDocumentStaged(char const* path, char const* firstTagName,
                                                               char const* altTagName, StagingState* state) {
-	AudioEngine::logAction("openDocumentStaged");
 	const StagedOpen staged = stageDocument(path, state);
 	if (staged != StagedOpen::Opened) {
 		return staged;
@@ -426,7 +424,6 @@ bool StorageManager::documentIsJson(char const* path) {
 }
 
 Error StorageManager::openDocumentSynchronously(char const* path, char const* firstTagName, char const* altTagName) {
-	AudioEngine::logAction("openDocumentSynchronously");
 	releaseDocumentStaging();
 	Error staged = readWholeFileSynchronously(path, &documentStaging);
 	if (staged != Error::NONE) {

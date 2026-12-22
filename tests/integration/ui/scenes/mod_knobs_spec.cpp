@@ -49,6 +49,7 @@
 #include "modulation/params/arp_param_set.h"
 #include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/set_kind.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
 #include "project/doc_output.h"
@@ -212,6 +213,15 @@ InstrumentClip* add_synth_clip(Song* song, const char* name) {
 	return clip;
 }
 
+/// @brief @p pm's patched set, or null where it holds none (a kit's, an audio track's or a song's manager). Unlike
+///        getPatchedParamSet, asking is not a contract check.
+PatchedParamSet* patched_of(ParamManager& pm) {
+	ParamCollection* second = pm.summaries[1].paramCollection;
+	return second != nullptr && second->kind() == deluge::players::SetKind::PATCHED
+	           ? static_cast<PatchedParamSet*>(second)
+			   : nullptr;
+}
+
 /// @brief Every stored param value in @p pm, by identity: the patched set then the unpatched set.
 ///
 /// The model-side readback the central example compares: what is actually in the model, not what either side reported
@@ -220,7 +230,7 @@ InstrumentClip* add_synth_clip(Song* song, const char* name) {
 /// @return One entry per param, patched set first.
 std::vector<int32_t> param_snapshot(ParamManager& pm) {
 	std::vector<int32_t> out;
-	if (PatchedParamSet* patched = pm.getPatchedParamSet(); patched != nullptr) {
+	if (PatchedParamSet* patched = patched_of(pm); patched != nullptr) {
 		for (int32_t i = 0; i < patched->getNumParams(); i++) {
 			out.push_back(deluge::players::shownValue(*patched, i));
 		}
@@ -278,7 +288,7 @@ std::string sole_change(const std::vector<int32_t>& before, const std::vector<in
 /// @param pm    The param manager to seed.
 /// @param value The value to write into every param.
 void seed_params(ParamManager& pm, int32_t value) {
-	if (PatchedParamSet* patched = pm.getPatchedParamSet(); patched != nullptr) {
+	if (PatchedParamSet* patched = patched_of(pm); patched != nullptr) {
 		for (int32_t i = 0; i < patched->getNumParams(); i++) {
 			setValueForTest(*patched, i, value);
 		}

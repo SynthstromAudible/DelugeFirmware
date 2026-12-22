@@ -31,6 +31,8 @@ public:
 	virtual void updated(uint32_t step) = 0;
 	/// @brief Step @p step made or took away a clip: its clip views' scroll, before and after, is the start.
 	virtual void clip_scroll_home(uint32_t step) = 0;
+	/// @brief Step @p step opened after it moved instrument clip @p clip's rows: @p y_scroll is its scroll before it.
+	virtual void clip_y_scroll_before(uint32_t step, project::ClipId clip, int32_t y_scroll) = 0;
 	/// @brief Step @p step is gone: nothing reverts it again.
 	virtual void dropped(uint32_t step) = 0;
 	/// @return The bytes kept for step @p step, which count against the undo budget with the step's own.

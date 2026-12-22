@@ -22,10 +22,10 @@ static RING: Shared = Shared(UnsafeCell::new(Ring {
 }));
 
 /// IRQ and FIQ masked until dropped, then the previous mask restored. Each asm statement is a compiler barrier.
-struct Masked(u32);
+pub struct Masked(u32);
 
 impl Masked {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let cpsr: u32;
         // SAFETY: reads CPSR and masks IRQ and FIQ; Drop restores the previous mask.
         unsafe { core::arch::asm!("mrs {0}, cpsr", "cpsid if", out(reg) cpsr) };
@@ -169,25 +169,11 @@ pub fn heartbeat() {
         let mut body = [0u8; 64];
         let n = heartbeat_body(
             &mut body,
-            build_id(),
+            crate::services::build_id(),
             embassy_time::TICK_HZ as u32,
             ticks,
             ring.writer.total_drops(),
         );
         write(ring, || ticks, &body[..n]);
     });
-}
-
-/// The linker's build id, from the note `linker/build_id.x` places.
-fn build_id() -> &'static [u8] {
-    unsafe extern "C" {
-        static __deluge_build_id_note: [u32; 3];
-    }
-    // SAFETY: the note is loaded and laid out as an ELF note: name size, id size, type, the name padded to 4, the id.
-    unsafe {
-        let note = &raw const __deluge_build_id_note;
-        let [name_size, id_size, _] = *note;
-        let id = note.cast::<u8>().add(12 + ((name_size as usize + 3) & !3));
-        core::slice::from_raw_parts(id, (id_size as usize).min(32))
-    }
 }

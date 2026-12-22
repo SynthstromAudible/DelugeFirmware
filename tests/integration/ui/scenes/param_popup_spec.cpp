@@ -33,6 +33,7 @@
 #include "gui/ui/shell_host/param_names.h"
 #include "hid/display/display.h"
 #include "libdeluge/board.h"
+#include "libdeluge/tier.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -133,7 +134,8 @@ struct SpyDisplay final : deluge::hid::Display {
 	void popupText(char const*, PopupType) override {}
 	void popupTextTemporary(char const*, PopupType) override {}
 	void cancelPopup() override {}
-	void freezeWithError(char const*) override {}
+	void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/, DelugeTier /*context*/) override {
+	}
 	void displayError(Error) override {}
 	void removeWorkingAnimation() override {}
 	void displayLoadingAnimationText(char const*, bool, bool) override {}

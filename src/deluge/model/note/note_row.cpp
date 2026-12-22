@@ -16,12 +16,10 @@
  */
 #include "model/note/note_row.h"
 #include "arp/params.h"
-#include "base/panic.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
@@ -72,8 +70,8 @@
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "project/while_recording.h"
+#include "serialization/value.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/c_string.h"
 #include "util/container/ordered_pos_vector.h"
@@ -83,7 +81,13 @@
 #include "util/string.h"
 #include "util/structural_edit_probe.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
+#include "model/model_log.h"
 #include <string.h>
+
+using deluge::model::model_log;
 
 using deluge::project::Iterance;
 
@@ -601,9 +605,7 @@ addNewNote:
 	// Swap the new temporary note data into the permanent place
 	notes.swap(newNotes);
 
-#if ENABLE_SEQUENTIALITY_TESTS
 	notes.testSequentiality("E318");
-#endif
 
 	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
 
@@ -908,9 +910,7 @@ thatsDone:
 	// Swap the new temporary note data into the permanent place
 	notes.swap(newNotes);
 
-#if ENABLE_SEQUENTIALITY_TESTS
 	notes.testSequentiality("E319");
-#endif
 
 	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
 
@@ -1035,7 +1035,7 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 			int32_t areaEndPosThisScreen = areaBeginPosThisScreen + squareWidthThisScreen;
 			if (areaEndPosThisScreen > effectiveLength) {
 				squareWidthThisScreen = effectiveLength - areaBeginPosThisScreen;
-				D_PRINTLN("square width cut short:  %d", newNumNotesThisScreen);
+				model_log::debug("square width cut short:  {}"_f, newNumNotesThisScreen);
 
 				// If that's ended up 0 or negative, there's nothing for us to do. Though there'd probably be no harm if
 				// this check wasn't here, and in a perfect world maybe we'd check this before deciding how many search
@@ -1127,15 +1127,13 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 		newNotes.erase(newNotes.begin() + nextIndexToCopyTo, newNotes.begin() + nextIndexToCopyTo + numToDelete);
 	}
 	else if (numToDelete < 0) { // If we overshot somehow
-		FREEZE_WITH_ERROR("E329");
+		deluge::contract::fail("E329"_f);
 	}
 
 	// Swap the new temporary note data into the permanent place
 	notes.swap(newNotes);
 
-#if ENABLE_SEQUENTIALITY_TESTS
 	notes.testSequentiality("E328");
-#endif
 
 	return Error::NONE;
 }
@@ -1209,7 +1207,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 	if (nudgeOffset >= 0 && (numScreens - 1) * wrapEditLevel + editPos + 1 == effectiveLength) {
 		Note* __restrict__ lastSourceNote = &notes[numSourceNotes - 1];
 		if (lastSourceNote->pos == effectiveLength - 1) {
-			D_PRINTLN("wrapping right");
+			model_log::debug("wrapping right"_f);
 			destNote = &newNotes[nextIndexToCopyTo];
 			*destNote = *lastSourceNote;
 			destNote->pos = 0;
@@ -1226,7 +1224,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 			if (destNote->length > maxLength) {
 				// But only if that next note won't itself get nudged!
 				if (((uint32_t)nextSourceNote->pos % wrapEditLevel) != editPos) {
-					D_PRINTLN("constraining length in right wrap");
+					model_log::debug("constraining length in right wrap"_f);
 					destNote->length = maxLength;
 				}
 			}
@@ -1276,7 +1274,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 				if (noteToNudge->pos == preNudgeNotePos) {
 					// Ok, we've got one we'll be nudging left.
-					D_PRINTLN("nudging note left");
+					model_log::debug("nudging note left"_f);
 
 					if (preNudgeNotePos == 0) {
 						wrappingLeft = true;
@@ -1290,7 +1288,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 							int32_t postNudgeNotePos = preNudgeNotePos - 1;
 							int32_t maxLength = postNudgeNotePos - destNote->pos;
 							if (destNote->length > maxLength) {
-								D_PRINTLN("constraining length of prev note");
+								model_log::debug("constraining length of prev note"_f);
 								destNote->length = maxLength;
 							}
 						}
@@ -1315,7 +1313,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 				// If there was a nudge note, it will be the last one we copied. If so...
 				if (destNote->pos == preNudgeNotePos) {
-					D_PRINTLN("nudging note right");
+					model_log::debug("nudging note right"_f);
 
 					int32_t postNudgeNotePos = preNudgeNotePos + 1;
 					destNote->pos = postNudgeNotePos; // Nudge it
@@ -1340,11 +1338,11 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 					else { // Or if there's no more Notes, in which case wrap length
 						Note* __restrict__ firstNote = &newNotes[0];
 						maxLength = firstNote->pos + effectiveLength - postNudgeNotePos;
-						D_PRINTLN("potentially wrapping note length");
+						model_log::debug("potentially wrapping note length"_f);
 					}
 
 					if (destNote->length > maxLength) {
-						D_PRINTLN("constraining right-nudged note length");
+						model_log::debug("constraining right-nudged note length"_f);
 						destNote->length = maxLength;
 					}
 				}
@@ -1372,7 +1370,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 	// If a nudged note wrapped around left
 	if (wrappingLeft) {
-		D_PRINTLN("placing left-wrapped nudged note at end");
+		model_log::debug("placing left-wrapped nudged note at end"_f);
 
 		int32_t nudgedPos = effectiveLength - 1;
 
@@ -1405,11 +1403,11 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 	// Or a less extreme case where we just nudged the very first Note left and it didn't wrap - but we still need to
 	// check the final Note's length
 	else if (firstNoteGotNudgedLeft) {
-		D_PRINTLN("checking cos first note got nudged left");
+		model_log::debug("checking cos first note got nudged left"_f);
 		Note* __restrict__ firstDestNote = &newNotes[0];
 		int32_t maxLength = firstDestNote->pos + effectiveLength - destNote->pos;
 		if (destNote->length > maxLength) {
-			D_PRINTLN("yup, constraining last note's length");
+			model_log::debug("yup, constraining last note's length"_f);
 			destNote->length = maxLength;
 		}
 	}
@@ -1423,9 +1421,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 	// Swap the new temporary note data into the permanent place
 	notes.swap(newNotes);
 
-#if ENABLE_SEQUENTIALITY_TESTS
 	notes.testSequentiality("E327");
-#endif
 
 	return Error::NONE;
 }
@@ -1554,9 +1550,7 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 		curr->length = std::min(maxLength, curr->length);
 	}
 
-#if ENABLE_SEQUENTIALITY_TESTS
 	notes.testSequentiality("E452");
-#endif
 	return Error::NONE;
 }
 
@@ -2058,7 +2052,7 @@ void NoteRow::attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack
 
 	int32_t timeAgo = AudioEngine::audioSampleTimer - noteOnTime;
 
-	D_PRINTLN("timeAgo:  %d", timeAgo);
+	model_log::debug("timeAgo:  {}"_f, timeAgo);
 
 	if (timeAgo < 0) { // Gregory J got this. And Vinz
 #if ALPHA_OR_BETA_VERSION
@@ -2099,7 +2093,7 @@ void NoteRow::attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack
 	             sound->allowsVeryLateNoteStart(((InstrumentClip*)modelStack->getTimelineCounter()), thisParamManager)))
 	    || timeAgo < kAmountNoteOnLatenessAllowed) {
 
-		D_PRINTLN("doing late");
+		model_log::debug("doing late"_f);
 
 		if (!allows) {
 			swungTicksBeforeLastActionedOne = 0;
@@ -2760,9 +2754,9 @@ Error NoteRow::readSoundParams(Deserializer& reader, InstrumentClip* parentClip,
 // The model reads a note's missing lift as the engine defaults it.
 static_assert(kDefaultLiftValue == deluge::project::kDefaultLift);
 
-Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& node, int32_t* minY,
+Error NoteRow::readFromTree(Deserializer& reader, const deluge::serialization::Value& node, int32_t* minY,
                             InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos) {
-	using deluge::storage::Value;
+	using deluge::serialization::Value;
 	auto& treeReader = deluge::storage::treeReaderOf(reader);
 	drum = nullptr; // a kit row's drum is resolved by the clip's load, from the id read below
 	int32_t newBendRange = -1;
@@ -3157,17 +3151,14 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 						paramManager.cloneParamCollectionsFrom(paramManagerForDrum, false, true);
 
 						// If there also was no RAM...
-						if (!paramManager.containsAnyMainParamCollections()) {
-							FREEZE_WITH_ERROR("E101");
-						}
+						deluge::contract::check(paramManager.containsAnyMainParamCollections(), "E101"_f);
 					}
 
 					// If there is no NoteRow for this Drum... Oh dear. Make a blank ParamManager and pray?
 					else {
 						Error error = paramManager.setupWithPatching();
-						if (error != Error::NONE) {
-							FREEZE_WITH_ERROR("E010"); // If there also was no RAM, we're really in trouble.
-						}
+						// If there also was no RAM, we're really in trouble.
+						deluge::contract::check(error == Error::NONE, "E010"_f);
 						Sound::initParams(&paramManager);
 
 						// This is at least not ideal, so we'd better tell the user
@@ -3217,9 +3208,8 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 	// A MIDI or gate drum's row holds its own arp's set, as a sound drum's row holds its sound's, starting at its
 	// drum's values.
 	else if (newDrum != nullptr && paramManager.getArpParamSet() == nullptr) {
-		if (paramManager.setupArpOnly(deluge::arp::Owner::ROW) != Error::NONE) {
-			FREEZE_WITH_ERROR("E010"); // If there was no RAM, we're really in trouble.
-		}
+		// If there was no RAM, we're really in trouble.
+		deluge::contract::check(paramManager.setupArpOnly(deluge::arp::Owner::ROW) == Error::NONE, "E010"_f);
 		paramManager.getArpParamSet()->set_words(newDrum->arpSettings.host_values);
 	}
 

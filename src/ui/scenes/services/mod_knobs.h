@@ -63,7 +63,6 @@
 ///          points use the last `now_ms` the service was ticked with.
 
 #include "base/notify/dirty_set.h"
-#include "base/panic.h"
 #include "effects/state.h"
 #include "project/note_address.h"
 #include "project/owner_key.h"
@@ -84,6 +83,9 @@
 #include "ui/shell/service.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::ui::scenes::bind {
 struct Ports;
@@ -116,9 +118,7 @@ public:
 	         deluge::ui::shell::InputLowering& lowering, const deluge::ui::controls::Board& board)
 	    : stack_(stack), lowering_(lowering), board_(board),
 	      guest_(popup, stack, now_ms_, view_.root_is_timeline_view) {
-		if (board.slots > KnobPresentation::kKnobCount) {
-			freezeWithError("E-board");
-		}
+		deluge::contract::check(board.slots <= KnobPresentation::kKnobCount, "E-board"_f);
 	}
 
 	/// @brief The board the knobs and mod buttons are on: a caller mapping a physical control for them maps it through

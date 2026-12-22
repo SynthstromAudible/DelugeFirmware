@@ -18,11 +18,13 @@
 #pragma once
 
 #include "base/error.h"
-#include "base/panic.h"
+#include "serialization/value.h"
 #include "storage/deserializer.h"
-#include "storage/value.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::storage {
 
@@ -51,7 +53,7 @@ class ValueTreeDeserializer final : public Deserializer {
 public:
 	/// @param root   The tree to read; must outlive the reader.
 	/// @param format The format the tree was parsed from.
-	explicit ValueTreeDeserializer(const Value& root, SourceFormat format = SourceFormat::Json)
+	explicit ValueTreeDeserializer(const serialization::Value& root, SourceFormat format = SourceFormat::Json)
 	    : root_(&root), format_(format) {
 		reset();
 	}
@@ -84,14 +86,14 @@ public:
 	/// first read or once exhausted). Lets a tree-native loader read a node's fields directly while the streaming
 	/// interface still drives the rest. Read-only; does not advance the cursor.
 	/// @return The current node, or null.
-	[[nodiscard]] const Value* currentValue() const { return pending_; }
+	[[nodiscard]] const serialization::Value* currentValue() const { return pending_; }
 
 	/// @brief The element whose entries the reader is reading.
 	///
 	/// That is the Map just named and not yet entered (as a reader is handed an element: its tag read, its
 	/// contents next), else the innermost element it has entered.
 	/// @return The element, or null when there is none.
-	[[nodiscard]] const Value* currentElement() const {
+	[[nodiscard]] const serialization::Value* currentElement() const {
 		if (pending_ != nullptr && pending_->is_map()) {
 			return pending_;
 		}
@@ -101,7 +103,7 @@ public:
 	/// @brief The whole document this reader reads: a song's version, in old files, sits beside the song rather
 	///        than in it.
 	/// @return The root of the tree.
-	[[nodiscard]] const Value& root() const { return *root_; }
+	[[nodiscard]] const serialization::Value& root() const { return *root_; }
 
 	/// @brief Position the cursor at a scalar Value so the char-at-a-time value readers
 	///        (prepareToReadTagOrAttributeValueOneCharAtATime / readNextCharsOfTagOrAttributeValue / …) read from
@@ -112,9 +114,9 @@ public:
 	/// @param scalarNode The scalar to read from.
 	/// @param body       Callable run with the cursor positioned at @p scalarNode.
 	template <typename F>
-	void readScalarValue(const Value& scalarNode, F&& body) {
+	void readScalarValue(const serialization::Value& scalarNode, F&& body) {
 		auto savedStack = stack_;
-		const Value* savedPending = pending_;
+		const serialization::Value* savedPending = pending_;
 		std::size_t savedCharCursor = charCursor_;
 		int32_t savedCallerDepth = callerDepth_;
 
@@ -138,9 +140,9 @@ public:
 	/// @param childObject The object node whose children @p body reads.
 	/// @param body        Callable run with the cursor rooted at @p childObject.
 	template <typename F>
-	void readChildObject(const Value& childObject, F&& body) {
+	void readChildObject(const serialization::Value& childObject, F&& body) {
 		auto savedStack = stack_;
-		const Value* savedPending = pending_;
+		const serialization::Value* savedPending = pending_;
 		std::size_t savedCharCursor = charCursor_;
 		int32_t savedCallerDepth = callerDepth_;
 
@@ -155,7 +157,7 @@ public:
 
 private:
 	struct Frame {
-		const Value* node;
+		const serialization::Value* node;
 		std::size_t index = 0;
 	};
 
@@ -168,7 +170,7 @@ private:
 	// Establish a fresh, self-consistent sub-cursor rooted at childObject (the state readChildObject runs
 	// `body` in). childObject becomes the sole frame, so the sub-reader's readNextTagOrAttributeName() loop
 	// reads its children directly and terminates when exhausted -- in both JSON and XML mode.
-	void enterChildObject(const Value& childObject);
+	void enterChildObject(const serialization::Value& childObject);
 
 	// --- XML mode (SourceFormat::Xml) ---
 	// These mirror XMLDeserializer's contract over the all-ordered-maps tree parse_xml() produces.
@@ -183,11 +185,11 @@ private:
 	// reader, even before we descend into it).
 	[[nodiscard]] int32_t xmlFileDepth() const;
 
-	const Value* root_;
+	const serialization::Value* root_;
 	std::vector<Frame> stack_;
 	// The Value most recently produced by readNextTagOrAttributeName() (or the root, before the
 	// first call) -- what match()/readTagOrAttributeValue*() act on. Null once consumed/exhausted.
-	const Value* pending_ = nullptr;
+	const serialization::Value* pending_ = nullptr;
 	// Cursor into the pending scalar for the one-char/n-chars-at-a-time reading methods.
 	std::size_t charCursor_ = 0;
 	SourceFormat format_;
@@ -204,9 +206,7 @@ private:
 /// @return The tree reader behind @p reader.
 inline ValueTreeDeserializer& treeReaderOf(Deserializer& reader) {
 	ValueTreeDeserializer* tree = reader.asTreeReader();
-	if (tree == nullptr) {
-		FREEZE_WITH_ERROR("TRE1");
-	}
+	deluge::contract::check(tree != nullptr, "TRE1"_f);
 	return *tree;
 }
 

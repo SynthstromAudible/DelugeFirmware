@@ -272,7 +272,7 @@ void Shell::rebuild_service_list() {
 			seen = seen || already == service;
 		}
 		if (!seen) {
-			(void)service_list_.push_back(service);
+			(void)service_list_.try_push_back(service);
 		}
 	}
 }
@@ -749,7 +749,7 @@ void Shell::tick(uint32_t now_ms) {
 	last_ms_ = now_ms;
 	up_at_last_tick_.clear();
 	for (Scene* scene : stack_.scenes()) {
-		(void)up_at_last_tick_.push_back(scene);
+		(void)up_at_last_tick_.try_push_back(scene);
 	}
 	// A scene that started waiting on the card this tick holds what arrives before the next one.
 	sync_sd_busy(/*may_release=*/false);
@@ -849,9 +849,9 @@ void Shell::pump_input(uint32_t now_ms) {
 		if (event.kind == UiEvent::Kind::Pad && !pads_arrived_) {
 			const std::span<Scene* const> scenes = stack_.scenes();
 			for (size_t k = 0; k < scenes.size(); k++) {
-				(void)stacked_at_pads_.push_back(scenes[k]);
+				(void)stacked_at_pads_.try_push_back(scenes[k]);
 				if (!covered(k)) {
-					(void)pad_readers_.push_back(scenes[k]);
+					(void)pad_readers_.try_push_back(scenes[k]);
 				}
 			}
 			pads_arrived_ = true;
@@ -902,7 +902,7 @@ void Shell::append_rendered(Scene* scene) {
 			return;
 		}
 	}
-	(void)rendered_this_tick_.push_back(scene);
+	(void)rendered_this_tick_.try_push_back(scene);
 }
 
 size_t Shell::oled_lowest(SurfaceRole role) const {

@@ -1,8 +1,9 @@
 # Fixed-point formats and operations
 
-The Deluge instrument computes in fixed point. `src/base/fixed_point.cppm` (the module `deluge.base.fixed_point`) gives each value a type that
-carries its format, and gives each operation a name that states its overflow and rounding. This page covers the
-notation, how to choose an operation, the Cortex-A9 instructions behind them, and the rules at the edges.
+The Deluge instrument computes in fixed point. `src/base/numeric/fixed_point.cppm` (the module
+`deluge.base.numeric.fixed_point`) gives each value a type that carries its format, and gives each operation a name that
+states its overflow and rounding. This page covers the notation, how to choose an operation, the Cortex-A9 instructions
+behind them, and the rules at the edges.
 
 The float instrument does not use these types.
 
@@ -102,10 +103,10 @@ they compile to their instruction under any inliner, the probes' included.
 
 ### The high-word multiplies are asm
 
-`src/base/high_word_asm.h` holds `smmul`, `smmulr`, `smmla`, `smmlar`, `smmls` and `smmlsr` as inline
-asm, the one implementation behind both `bench/raw_ops.h`'s raw helpers and, at run time on ARM, `deluge.base.fixed_point`'s
-`mul` family. Moving a kernel from the helpers to the types therefore leaves its instructions as they were. The portable
-C bodies are the constant-evaluated and host forms.
+`src/base/numeric/high_word.cppm` holds `smmul`, `smmulr`, `smmla`, `smmlar`, `smmls` and `smmlsr` as inline
+asm, the one implementation behind both `bench/raw_ops.h`'s raw helpers and, at run time on ARM,
+`deluge.base.numeric.fixed_point`'s `mul` family. Moving a kernel from the helpers to the types therefore leaves its
+instructions as they were. The portable C bodies are the constant-evaluated and host forms.
 
 Clang has no intrinsic for `smmul`, so plain C means the idiom `(int32_t)(((int64_t)a * b) >> 32)`. Clang's loop
 vectorizer widens loops of that idiom into NEON, which is 3–7× slower on the A9: `vmull.s32` + `vshrn.i64`, or a `umull`
@@ -343,7 +344,8 @@ source change, so an empty result is not the gate. Each changed function is clas
   supersaw's Argon passes over raw words, the only views outside the specs. The specs view their raw references' buffers
   with it.
 - **`scripts/check_fixed_point_raw.py`** counts three things per file outside the core headers that define them
-  (`base/fixed_point.cppm`, `vector/fixed_point.cppm`, `dsp/core/buffer_view.cppm`, `high_word_asm.h` and `bench/raw_ops.h`):
+  (`base/numeric/fixed_point.cppm`, `vector/fixed_point.cppm`, `dsp/core/buffer_view.cppm`,
+  `deluge.base.numeric.high_word` and `bench/raw_ops.h`):
   - raw sites, meaning raw helper calls and DSP-instruction asm;
   - seam views, meaning `typed_view` and `raw_view` calls;
   - boundary crossings, meaning `from_raw`, `.raw()`, `->raw()` and `reinterpret_bits`.

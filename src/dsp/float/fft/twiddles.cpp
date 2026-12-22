@@ -71,10 +71,9 @@
 
 #include "dsp/float/fft/twiddles.h"
 #include "dsp/float/fft/complex.h"
-
-#include <cassert>
 import std.compat;
 import deluge.dsp.core;
+import deluge.base.contract;
 
 namespace deluge::dsp::fp::fft {
 
@@ -90,9 +89,9 @@ constexpr int32_t kAlgorithmDefault = 0; // the factor list's closing flag: a po
 } // namespace
 
 Layout lay_out(std::span<std::byte> storage, int32_t magnitude) {
-	assert(magnitude >= kMinMagnitude && magnitude <= kMaxMagnitude);
-	assert(storage.size() >= storage_bytes(magnitude));
-	assert(reinterpret_cast<std::uintptr_t>(storage.data()) % 8 == 0);
+	deluge::contract::audit(magnitude >= kMinMagnitude && magnitude <= kMaxMagnitude);
+	deluge::contract::audit(storage.size() >= storage_bytes(magnitude));
+	deluge::contract::audit(reinterpret_cast<std::uintptr_t>(storage.data()) % 8 == 0);
 	const std::size_t half = std::size_t{1} << (magnitude - 1);
 	auto* factors = reinterpret_cast<int32_t*>(storage.data());
 	auto* stage = reinterpret_cast<Complex*>(factors + (kMaxFactors * 2));
@@ -109,7 +108,7 @@ Layout lay_out(std::span<std::byte> storage, int32_t magnitude) {
 
 void factor(Twiddles& twiddles) {
 	const int32_t length = twiddles.complex_length();
-	assert(twiddles.magnitude >= kMinMagnitude && twiddles.magnitude <= kMaxMagnitude);
+	deluge::contract::audit(twiddles.magnitude >= kMinMagnitude && twiddles.magnitude <= kMaxMagnitude);
 	std::span<int32_t> facbuf = twiddles.factors;
 	int32_t n = length;
 	int32_t p = 0;

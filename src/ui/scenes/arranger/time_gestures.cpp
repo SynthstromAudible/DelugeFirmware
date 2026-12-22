@@ -8,7 +8,6 @@
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/arranger/results.h"
 
-#include "base/divide.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
@@ -33,10 +32,11 @@
 
 import std.compat;
 
-import deluge.base.bits;
+import deluge.base.numeric.bits;
 import deluge.music.note_length;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::arranger {
 
@@ -100,13 +100,13 @@ void ArrangerScene::show_bars_and_beats(int32_t ticks) const {
 		return;
 	}
 	// Bars, beats and sixteenths counted from one.
-	const int32_t bar = deluge::base::increase_magnitude(kBarTicks, model_->transport.input_tick_magnitude());
+	const int32_t bar = deluge::base::numeric::increase_magnitude(kBarTicks, model_->transport.input_tick_magnitude());
 	if (bar < 16) {
 		return;
 	}
-	const base::Quotient bars = base::divide(ticks, bar);
-	const base::Quotient beats = base::divide(bars.remainder, bar >> 2);
-	const int64_t sixteenths = base::trunc_div(beats.remainder, bar >> 4);
+	const base::numeric::Quotient bars = base::numeric::divide(ticks, bar);
+	const base::numeric::Quotient beats = base::numeric::divide(bars.remainder, bar >> 2);
+	const int64_t sixteenths = base::numeric::trunc_div(beats.remainder, bar >> 4);
 	base::notify::Notice n{};
 	char* at = n.text;
 	char* const end = n.text + sizeof(n.text) - 1;
@@ -245,7 +245,7 @@ void ArrangerScene::scroll_by(int32_t squares) {
 	    std::clamp(r->length() - 1 + zoom, int32_t{0}, project::kMaxSequenceLength - (zoom << 4));
 	int32_t scroll = nav.x_scroll + amount;
 	if (scroll > max_scroll && zoom > 0) {
-		scroll = static_cast<int32_t>(base::trunc_div(max_scroll, zoom)) * zoom;
+		scroll = static_cast<int32_t>(base::numeric::trunc_div(max_scroll, zoom)) * zoom;
 	}
 	if (scroll != nav.x_scroll) {
 		set_scroll(scroll);
@@ -312,10 +312,11 @@ void ArrangerScene::zoom(int8_t offset) {
 	int64_t scroll = before.x_scroll;
 	const std::optional<int32_t> play = r->play_position();
 	if (play && ports_->follow != nullptr && ports_->follow->following()) {
-		scroll = std::max<int64_t>(0, *play - deluge::base::increase_magnitude(*play - before.x_scroll, magnitude));
+		scroll =
+		    std::max<int64_t>(0, *play - deluge::base::numeric::increase_magnitude(*play - before.x_scroll, magnitude));
 	}
 	scroll = std::min<int64_t>(scroll, project::kMaxSequenceLength - (int64_t{zoom} << 4));
-	scroll = base::floor_div(scroll + (zoom >> 1), zoom) * zoom;
+	scroll = base::numeric::floor_div(scroll + (zoom >> 1), zoom) * zoom;
 	bind::ArrangementNavigation after = before;
 	after.x_scroll = static_cast<int32_t>(scroll);
 	after.x_zoom = zoom;
@@ -333,8 +334,8 @@ bool ArrangerScene::slide_scroll_to(int32_t x_scroll) {
 	if (nav.x_zoom == 0) {
 		return false;
 	}
-	const int64_t squares = base::trunc_div(x_scroll > nav.x_scroll ? x_scroll - nav.x_scroll : nav.x_scroll - x_scroll,
-	                                        static_cast<int32_t>(nav.x_zoom));
+	const int64_t squares = base::numeric::trunc_div(
+	    x_scroll > nav.x_scroll ? x_scroll - nav.x_scroll : nav.x_scroll - x_scroll, static_cast<int32_t>(nav.x_zoom));
 	if (squares <= 1) {
 		return false;
 	}
@@ -391,7 +392,7 @@ void ArrangerScene::follow_frame() {
 	}
 	const bind::ArrangementNavigation nav = r->navigation();
 	if (nav.x_zoom != 0) {
-		const int64_t square = base::floor_div(*play - nav.x_scroll, static_cast<int32_t>(nav.x_zoom));
+		const int64_t square = base::numeric::floor_div(*play - nav.x_scroll, static_cast<int32_t>(nav.x_zoom));
 		if (square < 0 || square >= kMainColumns) {
 			follow->stop(); // the cursor has left the screen
 		}
@@ -439,8 +440,8 @@ void ArrangerScene::playback_ended(bool shown) {
 	}
 	set_scroll(scroll);
 	// Slid when the view is shown with nothing held and it moves more than a square; otherwise it jumps.
-	const int64_t squares = base::trunc_div(scroll > nav.x_scroll ? scroll - nav.x_scroll : nav.x_scroll - scroll,
-	                                        static_cast<int32_t>(nav.x_zoom));
+	const int64_t squares = base::numeric::trunc_div(
+	    scroll > nav.x_scroll ? scroll - nav.x_scroll : nav.x_scroll - scroll, static_cast<int32_t>(nav.x_zoom));
 	if (shown && m == Mode::None && squares > 1) {
 		slides_.ask_scroll(static_cast<int8_t>(scroll > nav.x_scroll ? 1 : -1),
 		                   static_cast<uint8_t>(std::min<int64_t>(squares, kMainColumns)));

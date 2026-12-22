@@ -14,9 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-module;
-
-#include <cassert>
 
 /// @file
 /// @brief detail::Copies<K, N>: the per-lane coefficients, state and mode that Poly and Bank share.
@@ -24,6 +21,7 @@ export module deluge.dsp.drivers:copies;
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.base.contract;
 import :poly_kernel;
 
 namespace deluge::dsp::detail {
@@ -39,10 +37,10 @@ class Copies {
 public:
 	/// @brief Sets lane @p lane from @p settings. Its mode must be the lanes' mode once any lane is configured.
 	void configure(std::size_t lane, const K::Settings& settings) {
-		assert(lane < N);
+		deluge::contract::audit(lane < N);
 		const typename K::Coefficients c = K::coefficients(settings);
 		if constexpr (has_modes<K>) {
-			assert(!configured_ || c.mode == coefficients_.mode);
+			deluge::contract::audit(!configured_ || c.mode == coefficients_.mode);
 			coefficients_.mode = c.mode;
 		}
 		set_lane(coefficients_, lane, c);
@@ -60,7 +58,7 @@ public:
 	/// @brief Lane @p lane's state to K's reset state: State{}, or whatever K's `static void reset(State&)` quirk sets
 	/// when K declares one, as Mono::reset.
 	void reset(std::size_t lane) {
-		assert(lane < N);
+		deluge::contract::audit(lane < N);
 		reset_lane(state_, lane);
 	}
 
@@ -73,7 +71,7 @@ public:
 	/// @return What @p Event returns, by value.
 	template <auto Event, typename... A>
 	decltype(auto) on(std::size_t lane, A&&... args) {
-		assert(lane < N);
+		deluge::contract::audit(lane < N);
 		typename K::State s = get_lane<typename K::State>(this->packed_state(), lane);
 		const typename K::Coefficients c = get_lane(this->coefficients(), lane, shared_);
 		using Result = decltype(detail::run_event<K, Event>(c, s, std::forward<A>(args)...));
@@ -104,7 +102,7 @@ public:
 	}
 	/// @brief Lane @p lane's state.
 	[[nodiscard]] K::State state(std::size_t lane) const {
-		assert(lane < N);
+		deluge::contract::audit(lane < N);
 		return get_lane<typename K::State>(state_, lane);
 	}
 
@@ -179,7 +177,7 @@ protected:
 	void set_packed_state(const PackedState& s) { state_ = s; }
 	/// @brief Lane @p lane's coefficient fields to K's `Coefficients{}`; the shared members (the mode) are untouched.
 	void clear_lane_coefficients(std::size_t lane) {
-		assert(lane < N);
+		deluge::contract::audit(lane < N);
 		set_lane(coefficients_, lane, typename K::Coefficients{});
 	}
 	/// @brief Lane @p lane of @p s to K's reset state, through the one reset rule (detail::reset_state), so a reset

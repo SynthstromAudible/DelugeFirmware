@@ -17,7 +17,6 @@
 
 #include "equality/equality.h"
 #include "controls_test_plugins.h"
-#include "mock_panic.h"
 #include "support/tree_of.h"
 
 #include "instruments/classic/cable_codec.h"
@@ -51,6 +50,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+import deluge.base.contract;
 
 namespace deluge::project {
 
@@ -475,16 +475,19 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 	if (!a) {
 		return std::unexpected("has no song");
 	}
-	deluge::test::clear_freeze();
-	serialization::Value encoded = encode_song(*a, kWriter, deluge::project::test::test_plugins());
-	if (!deluge::test::last_freeze().empty()) {
-		// E466: an element the encode built holds a key twice.
-		return std::unexpected("its encode froze with " + deluge::test::last_freeze());
+	// A violation here is the probe's own finding (E466: an element the encode built holds a key twice), reported as
+	// the encode's failure.
+	std::optional<serialization::Value> encoded;
+	try {
+		const deluge::contract::ExpectViolation scope;
+		encoded.emplace(encode_song(*a, kWriter, deluge::project::test::test_plugins()));
+	} catch (const deluge::contract::Violation& violation) {
+		return std::unexpected("its encode violated " + violation.text);
 	}
 	if (faults.on_encoded) {
-		faults.on_encoded(encoded);
+		faults.on_encoded(*encoded);
 	}
-	const std::string written = serialization::write_json(encoded);
+	const std::string written = serialization::write_json(*encoded);
 	auto reparsed = serialization::parse_json(written);
 	if (!reparsed) {
 		return std::unexpected("its JSON does not parse");

@@ -14,10 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-module;
-
-#include <cassert>
-
 /// @file
 /// @brief Poly<K, N>: N copies of a float kernel (processor, mixer or generator), one per NEON lane, each with its own
 /// settings and its own signal.
@@ -25,6 +21,7 @@ export module deluge.dsp.drivers:poly;
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.base.contract;
 import deluge.dsp.vector;
 import :copies;
 import :poly_kernel;
@@ -190,10 +187,10 @@ private:
 	void render(const Inputs& in, const Outputs& out) {
 		const std::size_t n = block_length(out[0]);
 		for ([[maybe_unused]] const auto& spans : in) {
-			assert(block_length(spans) == n);
+			deluge::contract::audit(block_length(spans) == n);
 		}
 		for ([[maybe_unused]] const auto& spans : out) {
-			assert(block_length(spans) == n);
+			deluge::contract::audit(block_length(spans) == n);
 		}
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run<M>(in, out, n); });
 	}
@@ -209,14 +206,14 @@ private:
 					n = spans[l].size();
 					first = false;
 				}
-				assert(spans[l].size() == n);
+				deluge::contract::audit(spans[l].size() == n);
 			}
 		}
 		return n;
 	}
 
 	[[nodiscard]] static constexpr LaneMask bit(std::size_t lane) {
-		assert(lane < N);
+		deluge::contract::audit(lane < N);
 		return LaneMask{1} << lane;
 	}
 

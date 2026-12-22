@@ -19,15 +19,16 @@
 // Sound, the drums, the clips) is the business of whoever reads THROUGH this, never of the reader
 // itself -- which is what lets a host test link the parser without linking the instrument model
 // behind it.
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "processing/engines/audio_engine.h"
 #include "serialization/release_version.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <string.h>
 
 /*******************************************************************************
@@ -243,7 +244,7 @@ char const* XMLDeserializer::readNextTagOrAttributeName() {
 #if ALPHA_OR_BETA_VERSION
 		// Can happen with invalid files, though I'm implementing error checks whenever a user alerts me to a scenario.
 		// Fraser got this, Nov 2021.
-		FREEZE_WITH_ERROR("E365");
+		deluge::contract::fail("E365"_f);
 #endif
 		// PAST_ATTRIBUTE_NAME / PAST_EQUALS_SIGN: the caller read an attribute name but never consumed its value.
 		// IN_ATTRIBUTE_NAME: the file ended part-way through an attribute name.
@@ -276,14 +277,7 @@ char const* XMLDeserializer::readNextTagOrAttributeName() {
 	}
 
 	if (*toReturn) {
-		/*
-		for (int32_t t = 0; t < tagDepthCaller; t++) {
-D_PRINTLN("\t");
-		}
-		D_PRINTLN(toReturn);
-		*/
 		tagDepthCaller++;
-		AudioEngine::logAction(toReturn);
 	}
 
 	return toReturn;
@@ -597,8 +591,7 @@ char const* XMLDeserializer::readTagOrAttributeValue() {
 		return "";
 
 	default:
-		FREEZE_WITH_ERROR("BBBB");
-		return ""; // Not in a value - if resumed, report an empty one
+		deluge::contract::fail("BBBB"_f);
 	}
 }
 
@@ -619,8 +612,7 @@ int32_t XMLDeserializer::readTagOrAttributeValueInt() {
 		return 0;
 
 	default:
-		FREEZE_WITH_ERROR("BBBB");
-		return 0; // Not in a value - if resumed, report an empty one
+		deluge::contract::fail("BBBB"_f);
 	}
 }
 
@@ -652,8 +644,7 @@ int XMLDeserializer::readTagOrAttributeValueHexBytes(uint8_t* bytes, int32_t max
 		return 0;
 
 	default:
-		FREEZE_WITH_ERROR("BBBB");
-		return 0; // Not in a value - if resumed, report an empty one
+		deluge::contract::fail("BBBB"_f);
 	}
 }
 
@@ -724,7 +715,7 @@ Error XMLDeserializer::readTagOrAttributeValueString(std::string& string) {
 
 	default:
 		if (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("BBBB");
+			deluge::contract::fail("BBBB"_f);
 		}
 		return Error::FILE_CORRUPTED; // Not in a value - treat like the IN_TAG_PAST_NAME case above
 	}
@@ -755,7 +746,7 @@ bool XMLDeserializer::prepareToReadTagOrAttributeValueOneCharAtATime() {
 
 	default:
 		if (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("CCCC");
+			deluge::contract::fail("CCCC"_f);
 		}
 		return false; // Not somewhere a value can be read from
 	}
@@ -802,7 +793,7 @@ void XMLDeserializer::exitTag(char const* exitTagName, bool closeObject) {
 
 		default:
 			if (ALPHA_OR_BETA_VERSION) {
-				FREEZE_WITH_ERROR("AAAA"); // Really shouldn't be possible anymore, I feel fairly certain...
+				deluge::contract::fail("AAAA"_f); // Really shouldn't be possible anymore, I feel fairly certain...
 			}
 			// Only IN_ATTRIBUTE_NAME gets here, which means the file ended mid-name. No way to make progress, so
 			// bail like the reachedBufferEnd case above
@@ -817,8 +808,6 @@ void XMLDeserializer::exitTag(char const* exitTagName, bool closeObject) {
 }
 
 Error XMLDeserializer::openXMLFile(char const* firstTagName, char const* altTagName, bool ignoreIncorrectFirmware) {
-
-	AudioEngine::logAction("openXMLFile");
 
 	reset();
 

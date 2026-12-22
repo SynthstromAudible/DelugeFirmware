@@ -17,9 +17,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 KIT = ROOT / "src/deluge/model/instrument/kit.cpp"
-# The pool writes outside Kit::relink_drums that remain, each for a kit that holds its rows itself: addDrum's, the
-# removal's (remove_from_pool), and the save's prune. Never raise it.
-KIT_ROW_SPLICES = 3
+# The pool writes outside Kit::relink_drums that remain, each for a kit that holds its rows itself: addDrum's and the
+# removal's (remove_from_pool). Never raise it.
+KIT_ROW_SPLICES = 2
 
 
 def _strip_comments(text: str) -> str:

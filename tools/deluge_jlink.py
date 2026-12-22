@@ -303,7 +303,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="NAME",
-        help="stop with exit 1 at the first event of this name; `panic` names a panic (repeatable)",
+        help="stop with exit 1 at the first event of this name; `panic` names a panic, `CONTRACT` a contract violation "
+        "(repeatable)",
     )
     ap.add_argument(
         "--max-lines",

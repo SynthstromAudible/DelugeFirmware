@@ -40,7 +40,6 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
@@ -71,8 +70,8 @@ import std.compat;
 
 using namespace deluge;
 using namespace gui;
-using deluge::bridge::OwnerPlugin;
 using deluge::bridge::RuntimeParam;
+using deluge::project::OwnerPlugin;
 using deluge::project::ParamTarget;
 
 namespace {
@@ -1400,8 +1399,8 @@ void send_feedback(ParamCollection* collection, int32_t param_id, int32_t knob_p
 	}
 	// In a global effectable's context only its own params are followed, elsewhere a sound's.
 	const params::Kind kind = collection->getParamKind();
-	const bridge::OwnerPlugin owner = midiFollow.isGlobalEffectableContext() ? bridge::OwnerPlugin::GLOBAL_EFFECTABLE
-	                                                                         : bridge::OwnerPlugin::INSTRUMENT;
+	const project::OwnerPlugin owner = midiFollow.isGlobalEffectableContext() ? project::OwnerPlugin::GLOBAL_EFFECTABLE
+	                                                                          : project::OwnerPlugin::INSTRUMENT;
 	const std::optional<project::ParamTarget> target =
 	    kind == params::Kind::None ? std::nullopt : bridge::targetOf(owner, kind, param_id);
 	if (const std::optional<uint8_t> cc = target ? midiFollow.ccOf(owner, *target) : std::nullopt) {

@@ -17,7 +17,6 @@
 
 #include "storage/audio/audio_file_manager.h"
 #include "base/notify/message.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "dsp/float/wavetable/table.h"
 #include "libdeluge/channel.h"
@@ -29,12 +28,14 @@
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #include "runtime/app_loop.h"
 #endif
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/audio_load.h" // the async loader's request/collect pair
@@ -71,10 +72,12 @@ import std.compat;
 #include "storage/wave_table/wave_table.h"
 #include "util/boot.h"
 #include "util/string.h"
-#include "util/try.h"
 
+#include "storage/storage_log.h"
 #include <string.h>
 #include <strings.h>
+
+using deluge::storage::storage_log;
 
 AudioFileManager audioFileManager{};
 
@@ -106,9 +109,8 @@ void AudioFileManager::adoptAudioFileObject(AudioFile* audioFile) {
 	void* p = (mgr != nullptr) ? deluge_resource_adopt(mgr, audioFile, audioFile->allocatedSize(),
 	                                                   DELUGE_RESOURCE_COST_OBJECT, nullptr, audioFileEvict)
 	                           : nullptr;
-	if (p == nullptr) {
-		FREEZE_WITH_ERROR("RAF1"); // resource chunk table exhausted adopting an AudioFile object
-	}
+	// resource chunk table exhausted adopting an AudioFile object
+	deluge::contract::check(p != nullptr, "RAF1"_f);
 	// Record the slot handle so the object's reason count (leaseCount / isProjectReferenced) is O(1).
 	audioFile->resourceSlot = deluge_resource_slot_of(mgr, p);
 }
@@ -149,7 +151,7 @@ void AudioFileManager::init() {
 		}
 		Cluster::set_size(clusterBytes);
 
-		D_PRINTLN("Cluster::size  %d clusterSizeMagnitude  %d", Cluster::size, Cluster::size_magnitude);
+		storage_log::debug("Cluster::size  {} clusterSizeMagnitude  {}"_f, Cluster::size, Cluster::size_magnitude);
 		cardEjected = false;
 		cardReadOnce = true;
 	}
@@ -188,7 +190,7 @@ void AudioFileManager::cardReinserted() {
 			goto clusterSizeChangedButItsOk;
 		}
 
-		D_PRINTLN("cluster size increased and we're in trouble");
+		storage_log::warn("cluster size increased and we're in trouble"_f);
 		cardDisabled = true;
 		deluge::base::notify::notice(deluge::base::notify::Message::RebootToUseThisSdCard);
 	}
@@ -198,7 +200,7 @@ void AudioFileManager::cardReinserted() {
 	else if (newClusterSize < Cluster::size) {
 
 clusterSizeChangedButItsOk:
-		D_PRINTLN("cluster size changed, and smaller than original so it's ok");
+		storage_log::debug("cluster size changed, and smaller than original so it's ok"_f);
 		AudioEngine::killAllVoices(); // Will also stop synth voices - too bad.
 
 		for (int32_t e = 0; e < static_cast<int32_t>(audioFiles.size()); e++) {
@@ -335,9 +337,11 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(std::string& filePath, s
 		}
 		if (dir.has_value()) {
 			while (true) {
-				std::optional<DelugeDirEntry> entry = D_TRY_CATCH(dir->read(), error, {
-					return Error::SD_CARD; // error if invalid
-				});
+				const auto read = dir->read();
+				if (!read) {
+					return Error::SD_CARD;
+				}
+				const std::optional<DelugeDirEntry>& entry = *read;
 
 				if (!entry.has_value()) {
 					break; // Break on end of dir
@@ -369,7 +373,7 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(std::string& filePath, s
 
 	highestUsedAudioRecordingNumber[folderID]++;
 
-	D_PRINTLN("new file: --------------  %d", highestUsedAudioRecordingNumber[folderID]);
+	storage_log::debug("new file: --------------  {}"_f, highestUsedAudioRecordingNumber[folderID]);
 
 	filePath = audioRecordingFolderNames[folderID];
 
@@ -512,7 +516,7 @@ void AudioFileManager::deleteUnusedAudioFileFromMemoryIndexUnknown(AudioFile& au
 	int32_t i = audioFiles.searchForExactObject(&audioFile);
 	if (i < 0) {
 #if ALPHA_OR_BETA_VERSION
-		FREEZE_WITH_ERROR("E401"); // Leo got. And me! But now I've solved.
+		deluge::contract::fail("E401"_f);
 #endif
 	}
 	else {

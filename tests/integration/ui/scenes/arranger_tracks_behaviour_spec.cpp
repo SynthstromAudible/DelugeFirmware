@@ -122,7 +122,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 		side.enter();
 		Hand hand{side};
 		for (InstrumentClip* clip : InstrumentClips::everywhere(currentSong)) {
-			clip->inScaleMode = false;
+			clip->set_in_scale_mode(false);
 		}
 		deluge::ui::scenes::spec::PopupCapture popups;
 		hand.press(ButtonId::YEnc);

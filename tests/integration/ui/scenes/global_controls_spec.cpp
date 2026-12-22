@@ -1955,7 +1955,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		    .to_equal(std::vector<Call>{{.kind = K::FILL, .flag = true}, {.kind = K::FILL, .flag = false}});
 	});
 
-	it("on fakes: SYNC_SCALING sets and clears the clip through the installed writes and forgets undo; a refused clip does neither", _ {
+	it("on fakes: SYNC_SCALING sets and clears the clip through the installed writes and keeps the history; a refused clip writes nothing", _ {
 		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;
@@ -1970,7 +1970,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		services::view_state().set_current_view(services::MenuView{.clip = deluge::project::ClipAddress{.clip_id = kClip}});
 		using DeviceKind = bind::test::RecordingDeviceActions::Kind;
 
-		// An arrangement-only clip, then one recording linearly: refused, with neither the write nor the forgetting.
+		// An arrangement-only clip, then one recording linearly: refused, with no write.
 		host.clips.arrangement_only[kClip] = true;
 		const Result arrangement = rig.press(ButtonId::SyncScaling, true, 47'000);
 		rig.press(ButtonId::SyncScaling, false, 47'005);
@@ -1984,19 +1984,18 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(host.device_actions.calls.size()).to_equal(size_t{0});
 		host.clips.recording_linearly[kClip] = false;
 
-		// The set: the song's sync-scaling clip becomes this one, then undo cannot reach past it.
+		// The set: the song's sync-scaling clip becomes this one, and the history stays (the write is an undo step).
 		rig.press(ButtonId::SyncScaling, true, 47'200);
 		rig.press(ButtonId::SyncScaling, false, 47'205);
 		expect(host.writes.requests.size()).to_equal(size_t{1});
-		expect(host.device_actions.calls).to_equal(std::vector<DeviceKind>{DeviceKind::DELETE_ALL_LOGS});
+		expect(host.device_actions.calls).to_equal(std::vector<DeviceKind>{});
 
 		// The clear, once the record holds the clip.
 		model.transport.sync_scaling_clip_id = kClip;
 		rig.press(ButtonId::SyncScaling, true, 47'300);
 		rig.press(ButtonId::SyncScaling, false, 47'305);
 		expect(host.writes.requests.size()).to_equal(size_t{2});
-		expect(host.device_actions.calls)
-		    .to_equal(std::vector<DeviceKind>{DeviceKind::DELETE_ALL_LOGS, DeviceKind::DELETE_ALL_LOGS});
+		expect(host.device_actions.calls).to_equal(std::vector<DeviceKind>{});
 
 		const std::array<int32_t, 2> want{static_cast<int32_t>(kClip), -1};
 		for (size_t i = 0; i < host.writes.requests.size() && i < want.size(); ++i) {

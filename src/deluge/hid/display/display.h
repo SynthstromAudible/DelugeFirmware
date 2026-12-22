@@ -1,8 +1,9 @@
 #pragma once
 #include "base/error.h"
 #include "base/notify/message.h"
-#include "base/string_format.h"
+#include "libdeluge/tier.h"
 import std.compat;
+import deluge.base.text.number_format;
 
 extern "C" {}
 
@@ -47,7 +48,7 @@ public:
 	virtual void displayPopup(uint8_t val, int8_t numFlashes = 3, bool alignRight = false, uint8_t drawDot = 255,
 	                          int32_t blinkSpeed = 1, PopupType type = PopupType::GENERAL) {
 		char valStr[4] = {0};
-		intToString(val, valStr, 1);
+		(void)deluge::base::text::format_int(valStr, val);
 		displayPopup(valStr, numFlashes, alignRight, drawDot, blinkSpeed, type);
 	}
 
@@ -55,7 +56,9 @@ public:
 	virtual void popupTextTemporary(char const* text, PopupType type = PopupType::GENERAL) = 0;
 
 	virtual void cancelPopup() = 0;
-	virtual void freezeWithError(char const* text) = 0;
+	/// @brief Draws the halt screen (`halt_screen.h`) straight to the panel and returns: the halt hook's last step,
+	///        from any context, after which the device stops.
+	virtual void showHalt(std::uint32_t site, std::span<const std::uint8_t> build_id, DelugeTier context) = 0;
 	virtual void displayError(Error error) = 0;
 
 	virtual void removeWorkingAnimation() = 0;

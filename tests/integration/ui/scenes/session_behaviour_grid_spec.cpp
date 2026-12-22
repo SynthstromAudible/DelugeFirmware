@@ -10,13 +10,19 @@
 #include "definitions_cxx.hpp"
 #include "model/clip/clip.h"
 #include "model/output.h"
+#include "model/session/session_model.h"
 #include "model/song/song.h"
+#include "processing/audio_output.h"
+#include "project/doc_output.h"
+#include "project/lane_write_scope.h"
 #include "support/session_behaviour.h"
 
 #include <cstdint>
+#include <expected>
 #include <string>
 #include <vector>
 
+#include "support/printers/doc_output_printer.h"
 #include "support/session_song.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -26,6 +32,7 @@
 
 namespace sb = deluge::ui::test::session_behaviour;
 namespace ss = deluge::ui::test::session;
+namespace sm = deluge::model::session_model;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 using sb::Play;
@@ -35,6 +42,31 @@ namespace {
 /// @brief The eight-clip song on its grid layout, in the Edit mode.
 void to_grid(Play& p) {
 	p.layout();
+}
+
+/// @return Each session clip's output, in the list's order.
+std::vector<const Output*> outputs(const Play& p) {
+	std::vector<const Output*> out;
+	for (int32_t i = 0; i < p.clips(); ++i) {
+		out.push_back(p.clip(i)->output);
+	}
+	return out;
+}
+
+/// @return @p clip's place in the session list; -1 when it is not there.
+int32_t clip_index(const Play& p, const Clip* clip) {
+	for (int32_t i = 0; i < p.clips(); ++i) {
+		if (p.clip(i) == clip) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+/// @return @p output's track record, by value; an empty one when the song has none.
+deluge::project::DocOutput output_record(const Output& output) {
+	const deluge::project::DocOutput* record = currentSong->project.output_structure.find(output.id().value_or(0));
+	return record != nullptr ? *record : deluge::project::DocOutput{};
 }
 
 /// @brief How many session clips are of type letter @p type.
@@ -275,8 +307,7 @@ describe session_grid_edit("scenes/session the grid's Edit mode", $ {
 		expect(p.clips()).to_equal(8);
 	});
 
-	it("copies a held clip onto another track's pad as that track's clip, clearing the undo history", _ {
-		// A copy onto another track has no undo step: origin/main keeps no history across it.
+	it("copies a held clip onto another track's pad as that track's clip, as one undo step", _ {
 		Play p;
 		to_grid(p);
 		p.edit_mode();
@@ -284,12 +315,81 @@ describe session_grid_edit("scenes/session the grid's Edit mode", $ {
 		const uint8_t from_y = p.grid_y(0);
 		const uint8_t to_x = p.grid_x(5);
 		const Output* const target = p.clip(5)->output;
+		const std::vector<const Output*> before = outputs(p);
 		p.down(from_x, from_y).down(to_x, 7 - 3).up(to_x, 7 - 3).up(from_x, from_y);
 		expect(p.clips()).to_equal(9);
 		expect(p.clip(0)->output).to_equal(target);
 		expect(p.section(0)).to_equal(3);
-		expect(p.undo_depth()).to_equal(0);
+		expect(p.undo_depth()).to_equal(1);
 		expect(p.idle()).to_be_true();
+		expect(p.undo()).to_be_true();
+		expect(outputs(p)).to_equal(before);
+	});
+
+	it("a synth clip copied onto another synth track is one step after older ones, which one undo takes back", _ {
+		Play p;
+		Clip* const source = p.clip(0);
+		Output* const target = p.clip(2)->output;
+		expect(sm::grid_create_clip(1, source->output, source, nullptr).has_value()).to_be_true(); // an older step
+		const std::vector<const Output*> before = outputs(p);
+		expect(p.undo_depth()).to_equal(1);
+
+		const std::expected<Clip*, sm::EditRefusal> made = sm::grid_create_clip(3, target, source, nullptr);
+
+		expect(made.has_value()).to_be_true();
+		expect(made.has_value() ? (*made)->output : nullptr).to_equal(target);
+		expect(p.undo_depth()).to_equal(2);
+		expect(p.undo()).to_be_true();
+		expect(outputs(p)).to_equal(before);
+		expect(p.undo_depth()).to_equal(1);
+	});
+
+	it("a clip copied onto a kit track is one step, its copy the kit's clip", _ {
+		Play p;
+		Clip* const source = p.clip(0);
+		Output* const kit = p.clip(3)->output;
+		expect(sm::grid_create_clip(1, source->output, source, nullptr).has_value()).to_be_true(); // an older step
+		const std::vector<const Output*> before = outputs(p);
+
+		const std::expected<Clip*, sm::EditRefusal> made = sm::grid_create_clip(3, kit, source, nullptr);
+
+		expect(made.has_value()).to_be_true();
+		expect(made.has_value() ? (*made)->output : nullptr).to_equal(kit);
+		expect(made.has_value() ? clip_index(p, *made) : -1).not_().to_equal(-1);
+		expect(p.undo_depth()).to_equal(2);
+		expect(p.undo()).to_be_true();
+		expect(outputs(p)).to_equal(before);
+	});
+
+	it("an audio clip copied onto another audio track is one step, whose undo gives both tracks' records back", _ {
+		Play p;
+		Clip* const source = p.clip(7);
+		auto* const from = static_cast<AudioOutput*>(source->output);
+		const std::expected<Clip*, sm::EditRefusal> track = sm::grid_create_clip(1, nullptr, source, nullptr);
+		expect(track.has_value()).to_be_true(); // a new audio track, its own step
+		if (!track.has_value()) {
+			return;
+		}
+		auto* const target = static_cast<AudioOutput*>((*track)->output);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			from->setInputChannel(from->inputChannel == AudioInputChannel::LEFT ? AudioInputChannel::RIGHT
+			                                                                    : AudioInputChannel::LEFT);
+		}
+		const deluge::project::DocOutput target_before = output_record(*target);
+		const deluge::project::DocOutput source_before = output_record(*from);
+		const std::vector<const Output*> before = outputs(p);
+		expect(p.undo_depth()).to_equal(1);
+
+		const std::expected<Clip*, sm::EditRefusal> made = sm::grid_create_clip(3, target, source, nullptr);
+
+		expect(made.has_value() ? (*made)->output : nullptr).to_equal(static_cast<Output*>(target));
+		expect(target->inputChannel).to_equal(from->inputChannel);
+		expect(p.undo_depth()).to_equal(2);
+		expect(p.undo()).to_be_true();
+		expect(outputs(p)).to_equal(before);
+		expect(output_record(*target)).to_equal(target_before);
+		expect(output_record(*from)).to_equal(source_before);
 	});
 
 	it("edits a held section's repeats at once, its release arming nothing", _ {

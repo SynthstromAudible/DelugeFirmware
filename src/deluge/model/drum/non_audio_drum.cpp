@@ -16,7 +16,6 @@
  */
 
 #include "model/drum/non_audio_drum.h"
-#include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
 #include "definitions.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/arp_bridge.h"
@@ -25,12 +24,15 @@
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 // The engine's copy of the record's channel (the drum is bound before any read: adopt precedes tag reads at load;
 // runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.
 uint8_t NonAudioDrum::channel() const {
-	if (ALPHA_OR_BETA_VERSION && model() == nullptr) {
-		FREEZE_WITH_ERROR("Dr3C");
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		deluge::contract::check(model() != nullptr, "Dr3C"_f);
 	}
 	return channel_;
 }

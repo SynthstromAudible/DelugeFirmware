@@ -83,13 +83,18 @@ More instructions available via:
 
 Release builds do not send debug messages over sysex, so you need to build and fliash either "relwithdebinfo" or "debug".
 
-To make debug log prints in your code, which will be sent to the console, here is a code example:
+To log from your code, use your area's channel (a header beside the code, such as `storage/storage_log.h`) and a
+`"…"_f` format; each call compiles to a record that `deluge-events` decodes, with its file and line:
 
 ```
-#include "io/debug/log.h" // at the top of the file
+#include "storage/storage_log.h" // at the top of the file
+using namespace deluge::log::literals;
+using deluge::storage::storage_log;
 
-D_PRINTLN("my log message which prints an integer value %d", theIntegerValue);
+storage_log::debug("my log message which prints an integer value {}"_f, theIntegerValue);
 ```
+
+A channel's level sets what it sends: `trace`, `debug`, `info`, `warn`, `error` or `off`. Release builds compile every log call out.
 
 ### Useful extra debug options
 

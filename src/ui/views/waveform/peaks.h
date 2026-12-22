@@ -4,9 +4,8 @@
 /// @brief What a waveform's columns show: each column's peak, or why it has none, and the bars a renderer draws from a
 ///        peak.
 
-#include "base/divide.h"
-
 import std.compat;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::views::waveform {
 
@@ -101,7 +100,7 @@ struct Bar {
 		if (offset <= -limit) {
 			return kLow;
 		}
-		return base::trunc_div(offset * kOnePad, span);
+		return base::numeric::trunc_div(offset * kOnePad, span);
 	};
 	int64_t bottom = scaled(peak.min);
 	int64_t top = scaled(peak.max);
@@ -130,7 +129,7 @@ struct Bar {
 		return 256;
 	}
 	// Below max_peak the Q16 ratio is under 2^16, and magnitude << 16 is under 2^47: exact.
-	return static_cast<int32_t>(base::trunc_div(magnitude << 16, max_peak) >> 8);
+	return static_cast<int32_t>(base::numeric::trunc_div(magnitude << 16, max_peak) >> 8);
 }
 
 /// @brief A window's columns as one read answers them: each a peak, pending or past the end.

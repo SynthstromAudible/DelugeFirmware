@@ -10,6 +10,7 @@
 #include "model/clip/scale_mode.h"
 #include "model/edits/change_scale.h"
 #include "model/edits/scale_change_request.h"
+#include "model/edits/set_clip_scale_mode.h"
 #include "model/song/song.h"
 import std.compat;
 
@@ -36,7 +37,7 @@ void entered() {
 }
 
 int32_t exit(InstrumentClip& clip, Song& song) {
-	const int32_t adjust = model::exit_scale_mode(clip, song);
+	const int32_t adjust = edits::leave_scale_mode(song, clip);
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_EXIT_SCALE_MODE, kColoursUnasked);
 	return adjust;
 }

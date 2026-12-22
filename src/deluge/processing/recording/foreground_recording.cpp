@@ -17,13 +17,15 @@
 
 #include "processing/recording/foreground_recording.h"
 #include "base/error.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
 #include "util/notify.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::recording {
 
@@ -38,7 +40,7 @@ bool setupRecordingToFile(AudioInputChannel newMode, int32_t newNumChannels, Aud
 	// Already recording - don't orphan the running recorder by overwriting it
 	if (AudioEngine::foregroundRecordingSource() > AudioInputChannel::NONE) {
 #if ALPHA_OR_BETA_VERSION
-		FREEZE_WITH_ERROR("E242");
+		deluge::contract::fail("E242"_f);
 #endif
 		return false;
 	}
@@ -106,10 +108,7 @@ void slowRoutine() {
 		// setForegroundRecording() always publishes the recorder before the channel, so this can't happen - but don't
 		// let it become a silent hang: StemExport's yield loop waits on the channel, which only finishRecording()
 		// clears, so quietly skipping would wedge the export forever with nothing on screen.
-		if (recorder == nullptr) {
-			FREEZE_WITH_ERROR("E250");
-			return;
-		}
+		deluge::contract::check(recorder != nullptr, "E250"_f);
 		// Settled, not merely terminal: an aborted recorder may still be closing its file.
 		if (recorder->settled()) {
 			finishRecording();

@@ -19,10 +19,8 @@
 #include "arp/params.h"
 #include "arp/values.h"
 #include "base/notify/dirty_set.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
@@ -83,21 +81,27 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "serialization/value.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
-#include "util/c_string.h"
 #include "util/functions.h" // stringToInt (id-first drum peek)
 #include "util/sound_menu_open.h"
 #include "util/string.h"
 #include "util/structural_edit_probe.h"
 import std.compat;
 import deluge.midi.protocol;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
+#include "model/model_log.h"
 #include <cstddef>
 #include <cstring>
 import deluge.dsp.core;
+import deluge.base.text.number_format;
+
+using deluge::model::model_log;
 
 namespace params = deluge::modulation::params;
 
@@ -220,29 +224,6 @@ std::optional<int32_t> Kit::index_of(const Drum* drum) const {
 	return at != rows.end() ? std::optional{static_cast<int32_t>(at - rows.begin())} : std::nullopt;
 }
 
-void Kit::discard_pruned_drum(Song& song, Drum* drum) {
-	if (drum->type == DrumType::SOUND) {
-		auto* soundDrum = static_cast<SoundDrum*>(drum);
-		deluge::bridge::drop_held_params(soundDrum);
-		if (std::optional<uint32_t> drumId = drum->id()) { // retire its tree stores
-			deluge::bridge::release_owner_lanes(song, deluge::project::OwnerId::drum(*drumId));
-		}
-		// No row plays the drum, so there is no note to stop: the render only reaches a drum in renderingDrums, and
-		// lets go of its voices when it lets go of the retired drum
-		renderingDrums.remove(soundDrum);
-		drumRemoved(soundDrum);
-		renderingDrums.remove(soundDrum); // a sequencer note-on between may have re-inserted it
-		soundDrum->kit = nullptr;
-		AudioEngine::retire(soundDrum);
-		return;
-	}
-	// MIDI and gate drums have no voices and are never in renderingDrums: nothing for the render to let go of
-	drumRemoved(drum);
-	void* toDealloc = dynamic_cast<void*>(drum);
-	drum->~Drum();
-	delugeDealloc(toDealloc);
-}
-
 void Kit::relink_drums(std::span<Drum* const> drums, const Song& song) {
 	if (drums.size() == pool_.size() && std::ranges::all_of(drums, [&](const Drum* drum) { return holds(drum); })) {
 		return;
@@ -257,9 +238,7 @@ Kit::~Kit() {
 	    deluge::project::LaneWrite::Load}; // the records follow a kit going
 #if ALPHA_OR_BETA_VERSION
 	// A drum still in the rendering list here would be walked by the render after it is destroyed below.
-	if (!renderingDrums.empty()) {
-		FREEZE_WITH_ERROR("E462");
-	}
+	deluge::contract::check(renderingDrums.empty(), "E462"_f);
 #endif
 	// Reset arpeggiator
 	arpeggiator.reset();
@@ -341,11 +320,10 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 	int32_t selectedDrumIndex = -1;
 	int32_t drumIndex = 0;
 
-	// The order the drums are written in, which becomes the kit's: first those the first clip's rows play, in its rows'
-	// order, then the others in the kit's order. Saving the song, a drum no row of any clip plays is dropped (so it
-	// does not count in the drums' places); saving the kit alone, one no row plays is not written but stays.
+	// The order the drums are written in: first those the first clip's rows play, in its rows' order, then the others
+	// in the kit's order. Saving the song, a drum no row of any clip plays is left out of the file (so it does not
+	// count in the drums' places); the save reads the kit and changes nothing in it.
 	std::vector<Drum*> order;
-	std::vector<Drum*> pruned;
 	Clip* clipToTakeDrumOrderFrom = clipForSavingOutputOnly;
 	if (!clipToTakeDrumOrderFrom) {
 		clipToTakeDrumOrderFrom = song->getClipWithOutput(this, false, NULL);
@@ -363,7 +341,6 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 			continue;
 		}
 		if (!clipForSavingOutputOnly && activeClip && !song->findNoteRowForDrum(this, thisDrum)) {
-			pruned.push_back(thisDrum);
 			continue;
 		}
 		order.push_back(thisDrum);
@@ -400,56 +377,6 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 
 	writer.writeArrayEnding("soundSources");
 
-	// A pruned drum's deletion can no longer be undone into a row naming it: findNoteRowForDrum() does not see the
-	// deleted clips the undo log keeps, whose rows still name their drums. Discard the log first: it holds only
-	// detached clips, which the save walks none of, and discarding it hands them to the render rather than freeing
-	// them here.
-	if (!pruned.empty() && song == currentSong) {
-		actionLogger.deleteAllLogs();
-	}
-	deluge::project::Kit* rows = song != nullptr ? deluge::model::kit_record(*song, *this) : nullptr;
-	if (rows != nullptr) {
-		// The records take the new order and lose the pruned rows; the reconciler makes the list follow, and the pruned
-		// drums, hibernated by it, are let go of for good
-		{
-			deluge::model::RecordOperation operation{song};
-			rows->rows.clear();
-			for (const Drum* drum : order) {
-				if (const std::optional<uint32_t> drum_id = drum->id()) {
-					rows->rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*drum_id}});
-				}
-			}
-		}
-		deluge::model::kit_rows_reordered(*song);
-		deluge::model::reconcile_kit(*song, *this);
-		for (const Drum* drum : pruned) {
-			if (const std::optional<uint32_t> drum_id = drum->id()) {
-				song->live.drum_hibernation.let_go(*song, deluge::project::KitRowId{*drum_id});
-			}
-		}
-	}
-	else {
-		// A kit no song's records hold keeps its own rows, and its pool loses the pruned drums
-		{
-			AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
-			noteDrumListEdit(song);
-			own_rows_.rows.clear();
-			for (Drum* drum : order) {
-				if (const std::optional<uint32_t> drum_id = drum->id()) {
-					own_rows_.rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*drum_id}});
-				}
-			}
-			for (Drum* drum : pruned) {
-				if (const std::optional<uint32_t> drum_id = drum->id()) {
-					(void)pool_.take(deluge::project::KitRowId{*drum_id});
-				}
-			}
-		}
-		for (Drum* drum : pruned) {
-			discard_pruned_drum(*song, drum);
-		}
-	}
-
 	if (selectedDrumIndex != -1) {
 		writer.writeTag((char*)"selectedDrumIndex", selectedDrumIndex);
 	}
@@ -475,7 +402,7 @@ void Kit::writeDrumToFile(Serializer& writer, Drum* thisDrum, ParamManager* para
 
 Error Kit::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
 	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
-	const deluge::storage::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
+	const deluge::serialization::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	if (element == nullptr) {
 		return Error::FILE_CORRUPTED;
 	}
@@ -576,8 +503,8 @@ Error Kit::readDrumFromFile(Deserializer& reader, Song* song, Clip* clip, DrumTy
 	// the element is the one a JSON reader has entered as well as the one an XML reader has just named. A drum with
 	// no id (old song / standalone) mints one in adoptDrum.
 	if (song != nullptr) {
-		if (const deluge::storage::Value* drumNode = deluge::storage::treeReaderOf(reader).currentElement()) {
-			if (const deluge::storage::Value* idNode = drumNode->find("id")) {
+		if (const deluge::serialization::Value* drumNode = deluge::storage::treeReaderOf(reader).currentElement()) {
+			if (const deluge::serialization::Value* idNode = drumNode->find("id")) {
 				newDrum->setId(static_cast<uint32_t>(stringToInt(idNode->str().c_str())));
 			}
 		}
@@ -604,7 +531,6 @@ Error Kit::readDrumFromFile(Deserializer& reader, Song* song, Clip* clip, DrumTy
 deluge::storage::Walk Kit::walkSampleDemands(deluge::storage::SampleLoadVisitor& visitor) {
 	// A kit read on its own also looks for its samples in its own folder. Within a song's load, in the song's.
 	visitor.beginInstrumentScope(dirPath, name, ThingType::KIT, deluge::storage::ScopeRule::WhenReading);
-	AudioEngine::logAction("Kit::loadAllSamples");
 	deluge::storage::Walk walk = deluge::storage::Walk::Continue;
 	for (Drum* thisDrum : drums()) {
 		if (visitor.drumCheckpoint() == deluge::storage::Walk::Stop
@@ -621,7 +547,6 @@ deluge::storage::Walk Kit::walkSampleDemands(deluge::storage::SampleLoadVisitor&
 // Caller must check that there is an activeClip.
 deluge::storage::Walk Kit::walkCrucialSampleDemands(deluge::storage::SampleLoadVisitor& visitor) {
 	visitor.beginInstrumentScope(dirPath, name, ThingType::KIT, deluge::storage::ScopeRule::Always);
-	AudioEngine::logAction("Kit::loadCrucialSamplesOnly");
 	for (int32_t i = 0; i < std::ssize(((InstrumentClip*)activeClip)->noteRows); i++) {
 		NoteRow* thisNoteRow = &((InstrumentClip*)activeClip)->noteRows[i];
 		if (!thisNoteRow->muted() && !thisNoteRow->hasNoNotes() && thisNoteRow->drum) {
@@ -674,7 +599,7 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 		// song at all) would be in no row
 		if (!pool_.add(newDrum)) {
 #if ALPHA_OR_BETA_VERSION
-			FREEZE_WITH_ERROR("E477");
+			deluge::contract::fail("E477"_f);
 #endif
 			// The kit cannot hold it, and its caller has let go of it: it goes, unbound and never rendered
 			if (song != nullptr && newDrum->doc() != nullptr) {
@@ -767,7 +692,7 @@ void Kit::drumRemoved(Drum* drum) {
 	// renderContent() would use it after it's freed. Remove it in all builds.
 	if (drum->type == DrumType::SOUND && renderingDrums.contains(static_cast<SoundDrum*>(drum))) {
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E321");
+			deluge::contract::fail("E321"_f);
 		}
 		renderingDrums.remove(static_cast<SoundDrum*>(drum));
 	}
@@ -823,13 +748,13 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 		// Only SoundDrums may be in this list - don't render anything else as one
 		if (thisDrum->type != DrumType::SOUND) {
 			if constexpr (ALPHA_OR_BETA_VERSION) {
-				FREEZE_WITH_ERROR("E253");
+				deluge::contract::fail("E253"_f);
 			}
 			return;
 		}
 
-		if (ALPHA_OR_BETA_VERSION && soundDrum->skippingRendering) {
-			FREEZE_WITH_ERROR("E254");
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(!soundDrum->skippingRendering, "E254"_f);
 		}
 
 		ParamManager* drumParamManager;
@@ -1111,13 +1036,13 @@ void Kit::resyncLFOs(bool reset_state) {
 // newName must be allowed to be edited by this function
 Error Kit::makeDrumNameUnique(std::string* name, int32_t startAtNumber) {
 
-	D_PRINTLN("making unique newName:");
+	model_log::debug("making unique newName:"_f);
 
 	int32_t originalLength = name->size();
 
 	do {
 		char numberString[12];
-		intToString(startAtNumber, numberString);
+		(void)deluge::base::text::format_int(numberString, startAtNumber);
 		(*name).resize(originalLength);
 		(*name).append(numberString);
 		startAtNumber++;
@@ -1138,9 +1063,7 @@ void Kit::setupWithoutActiveClip(ModelStack* modelStack) {
 			SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 
 			ParamManager* paramManager = deluge::bridge::held_params(soundDrum, nullptr);
-			if (!paramManager) {
-				FREEZE_WITH_ERROR("E174");
-			}
+			deluge::contract::check(paramManager, "E174"_f);
 		}
 	}
 	bindPlayer();
@@ -1182,9 +1105,7 @@ void Kit::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 				SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 
 				ParamManager* paramManager = deluge::bridge::held_params(soundDrum, nullptr);
-				if (!paramManager) {
-					FREEZE_WITH_ERROR("E172");
-				}
+				deluge::contract::check(paramManager, "E172"_f);
 
 				soundDrum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(
 				    (ParamManagerForTimeline*)paramManager, modelStack->song);
@@ -2044,13 +1965,12 @@ void Kit::audition_on(Song& song, InstrumentClip* clip, deluge::project::KitRowI
 		if (noteRow->isDroning(stack->getLoopLength()) && noteRow->sequenced) {
 			return;
 		}
-		if (!noteRow->paramManager.containsAnyMainParamCollections() && drum->type == DrumType::SOUND) {
-			FREEZE_WITH_ERROR("E313"); // Vinz got this!
-		}
+		deluge::contract::check(
+		    !(!noteRow->paramManager.containsAnyMainParamCollections() && drum->type == DrumType::SOUND), "E313"_f);
 	}
 	else if (drum->type == DrumType::SOUND && stack->paramManager == nullptr) {
 		// Ron got this, June 2020, while "dragging" a row vertically in arranger
-		FREEZE_WITH_ERROR("E314");
+		deluge::contract::fail("E314"_f);
 	}
 
 	noteOnPreKitArp(stack, drum, velocity, mpe, from_channel);
@@ -2081,9 +2001,9 @@ void Kit::audition_off(Song& song, InstrumentClip* clip, deluge::project::KitRow
 		return;
 	}
 
-	if (drum->type == DrumType::SOUND && noteRow == nullptr && stack->paramManager == nullptr) {
-		FREEZE_WITH_ERROR("E312"); // Should make ALPHA_OR_BETA_VERSION after V3.0.0 release
-	}
+	// Should make ALPHA_OR_BETA_VERSION after V3.0.0 release
+	deluge::contract::check(!(drum->type == DrumType::SOUND && noteRow == nullptr && stack->paramManager == nullptr),
+	                        "E312"_f);
 
 	noteOffPreKitArp(stack, drum);
 

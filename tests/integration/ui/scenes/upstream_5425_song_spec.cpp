@@ -360,7 +360,7 @@ Error load_error(std::string_view xml, std::optional<std::size_t> fail_bytes = s
 	Song* song = new (memory) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	std::optional<deluge::storage::Value> tree = parseDocument(xml, deluge::storage::DocumentFormat::XML);
+	std::optional<deluge::serialization::Value> tree = parseDocument(xml, deluge::storage::DocumentFormat::XML);
 	if (!tree) {
 		return Error::FILE_CORRUPTED;
 	}

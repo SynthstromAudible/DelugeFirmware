@@ -48,6 +48,7 @@
 #include "playback/render_requests.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
+#include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 #include "scenarios/drivers/driver.h"
@@ -109,7 +110,7 @@ Song* load_fixture() {
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
 	const auto format = deluge::storage::formatOfPath(kFixture);
-	std::optional<deluge::storage::Value> tree = parseDocument(xml, format);
+	std::optional<deluge::serialization::Value> tree = parseDocument(xml, format);
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
 		deluge::storage::ValueTreeDeserializer adapter(*tree, sourceFormatOf(format));
@@ -185,7 +186,10 @@ void entering_scale_mode_keeps_the_key() {
 	ClipStack at{song};
 	add_note(at, 61, 0);
 	add_note(at, 64, 0);
-	at.clip->inScaleMode = false;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		at.clip->set_in_scale_mode(false);
+	}
 	song->project.scale.key.root = 2;
 	song->project.scale.key.mode = kDorian;
 	song->setRootNoteForClipEnteringScaleMode(2, *at.clip);
@@ -469,13 +473,16 @@ void a_root_change_and_entering_scale_mode_undo() {
 	undo();
 	check(song->project.scale.key.root == root, "undo puts the root back");
 
-	at.clip->inScaleMode = false;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		at.clip->set_in_scale_mode(false);
+	}
 	const deluge::project::ClipAddress address{.clip_id = at.clip->id()};
 	check(change(song, scale::EnterScaleMode{.clip = address, .root = 0}) == Error::NONE,
 	      "entering scale mode applies");
-	check(at.clip->inScaleMode, "the clip is in scale mode");
+	check(at.clip->in_scale_mode(), "the clip is in scale mode");
 	undo();
-	check(!at.clip->inScaleMode, "undo takes it out again");
+	check(!at.clip->in_scale_mode(), "undo takes it out again");
 }
 
 void at_the_undo_limit_older_steps_go() {
@@ -660,7 +667,10 @@ void a_clip_out_of_scale_mode_is_not_copied() {
 		for (int32_t n = 0; n < kNotes; n++) {
 			add_note(at, 60, n * 48);
 		}
-		at.clip->inScaleMode = false;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			at.clip->set_in_scale_mode(false);
+		}
 	}
 	deluge::memory::failNextAllocationOfSize(kNotes * sizeof(Note)); // what copying that clip's row would take
 	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "a scale change applies");

@@ -148,12 +148,13 @@ public:
 
 	/// @brief The drum creator's result on @p row, a kit clip's row: a new drum of @p type, selected (the scene names
 	///        it). A MIDI or gate drum and its kit row are one undo step, and a row already playing a drum of that
-	///        type is refused; a sound drum ends in the synth preset browser for the row, which clears the history.
+	///        type is refused; a sound drum ends in the synth preset browser for the row, whose visit is one undo step.
 	///        The row's old drum is the caller's to silence first, as its audition ends before the drum changes.
 	/// @return Whether the drum was made or the browser opened; the error when no drum could be made.
 	virtual std::expected<bool, ErrorCode> create_drum(project::NoteRowAddress row, project::DrumType type) = 0;
 	/// @brief The drum creator's result for a new row at @p end of @p clip, a kit clip: the row made, then its drum as
-	///        `create_drum` makes it, the row in the drum's undo step.
+	///        `create_drum` makes it, the row in the drum's undo step (a sound's: the browser visit's, which a cancel
+	///        undoes, row and all).
 	/// @return The row made; none when refused; the error when no row or no drum could be made.
 	virtual std::expected<std::optional<project::NoteRowAddress>, ErrorCode>
 	create_drum_row(project::ClipAddress clip, KitRowEnd end, project::DrumType type) = 0;

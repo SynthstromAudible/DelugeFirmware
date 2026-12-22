@@ -23,11 +23,10 @@
 #include "model/song/song.h"
 #include "scenarios/drivers/tree_load.h"
 #include "serialization/parse_json.h"
+#include "serialization/parse_xml.h"
+#include "serialization/value.h"
 #include "storage/document_format.h"
-#include "storage/parse_json.h"
-#include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 
 #include "serialization/write_json.h"
@@ -85,8 +84,8 @@ static long saveJson(Song* song, char* out, uint32_t outCap) {
 // writable/outlive the call. Returns the Song or nullptr (code in *loadErr).
 static Song* loadFromXml(char* xml, size_t xmlLen, Error* loadErr) {
 	Song* song = freshSong();
-	std::optional<deluge::storage::Value> tree =
-	    deluge::storage::parse_xml(std::string_view(reinterpret_cast<const char*>(xml), static_cast<size_t>(xmlLen)));
+	std::optional<deluge::serialization::Value> tree = deluge::serialization::parse_xml(
+	    std::string_view(reinterpret_cast<const char*>(xml), static_cast<size_t>(xmlLen)));
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
 		deluge::storage::ValueTreeDeserializer adapter(*tree, deluge::storage::SourceFormat::Xml);
@@ -106,7 +105,7 @@ static Song* loadFromXml(char* xml, size_t xmlLen, Error* loadErr) {
 // Load a song from JSON bytes via the Value tree (parse_json -> ValueTreeDeserializer{Json}).
 static Song* loadFromJson(char* json, size_t jsonLen, Error* loadErr) {
 	Song* song = freshSong();
-	auto tree = deluge::storage::parse_json(
+	auto tree = deluge::serialization::parse_json(
 	    std::string_view(reinterpret_cast<const char*>(json), static_cast<size_t>(jsonLen)));
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {

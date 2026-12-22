@@ -26,8 +26,8 @@
 #include "dsp/float/wavetable/table.h"
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
+import deluge.base.contract;
 
 namespace deluge::dsp::fp::wavetable {
 
@@ -108,11 +108,12 @@ void map_frames(const Scratch& scratch, uint32_t in_frames, uint32_t out_frames,
 
 TableBuilder::TableBuilder(Source source, Kind kind, Scratch scratch, TransformFor transforms)
     : source_{source}, kind_{kind}, scratch_{scratch}, transforms_{transforms} {
-	assert(check(source) == BuildError::NONE);
+	deluge::contract::audit(check(source) == BuildError::NONE);
 	[[maybe_unused]] const ScratchSizes sizes = scratch_sizes(source, kind);
-	assert(scratch.spectra_in.size() >= sizes.spectra_in && scratch.spectra_out.size() >= sizes.spectra_out
-	       && scratch.weights.size() >= sizes.weights && scratch.block.size() >= sizes.block
-	       && scratch.cycle.size() >= sizes.cycle && scratch.bins.size() >= sizes.bins);
+	deluge::contract::audit(scratch.spectra_in.size() >= sizes.spectra_in
+	                        && scratch.spectra_out.size() >= sizes.spectra_out
+	                        && scratch.weights.size() >= sizes.weights && scratch.block.size() >= sizes.block
+	                        && scratch.cycle.size() >= sizes.cycle && scratch.bins.size() >= sizes.bins);
 }
 
 std::span<f32> TableBuilder::cycle_input() const {
@@ -121,7 +122,7 @@ std::span<f32> TableBuilder::cycle_input() const {
 
 BuildError TableBuilder::add_cycle() {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	assert(added_ < source_.cycles);
+	deluge::contract::audit(added_ < source_.cycles);
 	auto n = static_cast<std::size_t>(source_.cycle_size);
 	std::size_t bin_step = 1; // bins per harmonic
 	if (std::has_single_bit(n)) {
@@ -159,9 +160,12 @@ BuildError TableBuilder::add_cycle() {
 
 BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBands> gains) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	assert(added_ == source_.cycles);
 	const uint32_t frames = frames_for(kind_, source_.cycles);
-	assert(table.size() >= table_samples(frames));
+	// Under the switch, not only inside audit: evaluated early, the reads move the code around them.
+	if constexpr (deluge::contract::kAudit) {
+		deluge::contract::audit(added_ == source_.cycles);
+		deluge::contract::audit(table.size() >= table_samples(frames));
+	}
 	std::fill(table.begin(), table.begin() + static_cast<std::ptrdiff_t>(table_samples(frames)), int16_t{0});
 	// The frame axis: resampled above kMaxFrames, upsampled and smoothed for a rotating table.
 	std::span<f32> spectra = scratch_.spectra_in;
@@ -186,7 +190,7 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 		std::size_t band_stride = kSpectrumFloats;
 		if (kind_ == Kind::ROTATING && frames > 1 && static_cast<f32>(top) < cutoff) {
 			band_stride = 2 * (top + 1);
-			assert(scratch_.spectra_in.size() >= frames * band_stride);
+			deluge::contract::audit(scratch_.spectra_in.size() >= frames * band_stride);
 			const std::size_t in_stride = kSpectrumFloats; // the mapped spectra, read
 			const std::size_t out_stride = band_stride;    // the compact copy, written
 			const std::size_t count = band_stride;         // the band's harmonics 0…top, as floats

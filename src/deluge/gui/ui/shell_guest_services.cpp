@@ -61,7 +61,6 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -70,6 +69,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "project/device_settings.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/while_recording.h"
 #include "storage/load/song_loader.h"
@@ -804,7 +804,7 @@ public:
 		if (rootUI == &performanceView) {
 			const auto [kind, id] = *lane;
 			const std::optional<deluge::project::ParamTarget> target =
-			    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, kind, id);
+			    deluge::bridge::targetOf(deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE, kind, id);
 			return target && performanceViewShowsParam(target->id, knob_pos);
 		}
 		return false;

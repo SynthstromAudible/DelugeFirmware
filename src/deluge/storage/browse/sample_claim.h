@@ -26,6 +26,7 @@
 
 import std.compat;
 
+class AudioClip;
 class AudioFile;
 class AudioFileHolder;
 class Sample;
@@ -187,5 +188,11 @@ extern SampleClaim sampleClaim;
 /// @param source   The source holding the sample; only a ONCE repeat mode qualifies.
 /// @param fileName The sample's file name or path.
 void autoDetectSideChainSending(SoundDrum* drum, int32_t s, char const* fileName);
+
+/// @brief Land the sample @p clip's holder has just loaded on the clip: its record takes the loaded window, with the
+///        pitch, direction and attack a new sample starts with, and the clip takes @p length. In an open preview both
+///        are its step's, and a later landing in the same visit joins them (one length, one set of record versions);
+///        with none, the length changes directly.
+void land_audio_clip_sample(AudioClip& clip, int32_t length);
 
 } // namespace deluge::storage::browse

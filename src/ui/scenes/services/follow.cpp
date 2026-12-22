@@ -1,9 +1,9 @@
 #include "ui/scenes/services/follow.h"
 
-#include "base/divide.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 
 import std.compat;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::services {
 
@@ -17,7 +17,7 @@ constexpr uint32_t kNearShift = 4;
 /// @brief The square @p pos falls in on a screen scrolled to @p x_scroll, @p x_zoom ticks a square: rounded down, so a
 ///        position left of the screen is a negative square.
 [[nodiscard]] int32_t square_of(int32_t pos, int32_t x_scroll, uint32_t x_zoom) {
-	return static_cast<int32_t>(base::floor_div(int64_t{pos} - x_scroll, int64_t{x_zoom}));
+	return static_cast<int32_t>(base::numeric::floor_div(int64_t{pos} - x_scroll, int64_t{x_zoom}));
 }
 
 } // namespace
@@ -38,7 +38,7 @@ std::optional<int32_t> Follow::scroll_for(int32_t pos, const bind::ArrangementNa
 	if (!following_ || nav.x_zoom == 0) {
 		return std::nullopt;
 	}
-	const int64_t wanted = (base::floor_div(pos, nav.x_zoom) - squares_behind_) * int64_t{nav.x_zoom};
+	const int64_t wanted = (base::numeric::floor_div(pos, nav.x_zoom) - squares_behind_) * int64_t{nav.x_zoom};
 	if (wanted == nav.x_scroll) {
 		return std::nullopt;
 	}
@@ -55,7 +55,7 @@ int32_t Follow::scroll_at_end(int32_t started_at_pos, const bind::ArrangementNav
 	}
 	const int64_t zoom = nav.x_zoom;
 	const int64_t at_end =
-	    std::max<int64_t>(0, (base::floor_div(started_at_pos + (zoom >> 1), zoom) - squares_behind_) * zoom);
+	    std::max<int64_t>(0, (base::numeric::floor_div(started_at_pos + (zoom >> 1), zoom) - squares_behind_) * zoom);
 	const int64_t near = nav.x_zoom >> kNearShift;
 	if (at_end > start_scroll_ - near && at_end < start_scroll_ + near) {
 		return start_scroll_;

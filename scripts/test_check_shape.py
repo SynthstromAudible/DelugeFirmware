@@ -344,6 +344,69 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(self.run_main_output("--update", "--adopt", HOUSE)[0], 2)
 
 
+class Runner(unittest.TestCase):
+    """default_runner(): every checked file's modules are built before any file is judged, as the tidy and includes
+    gates build theirs; a build during the parallel pass would rewrite a module another file's clang-tidy is reading."""
+
+    def test_every_files_modules_are_built_before_the_first_is_judged(self):
+        events = []
+
+        def inputs(repo, config, database, path):
+            events.append(("inputs", path))
+            return mock.Mock(entry={"file": path})
+
+        def build(entries):
+            events.append(("build", [e["file"] for e in entries]))
+
+        def judge(repo, path, *args, **kwargs):
+            events.append(("judge", path))
+            return mock.Mock(output="")
+
+        with contextlib.ExitStack() as stack:
+            for name, value in [
+                ("current_database", mock.Mock(return_value=[])),
+                ("version_problem", mock.Mock(return_value=None)),
+                ("tidy_binary", mock.Mock(return_value="clang-tidy")),
+                ("build_compiler", mock.Mock(return_value="cc")),
+                ("staged_tree", mock.Mock(return_value=None)),
+                ("shared_inputs", inputs),
+                ("build_modules", mock.Mock(side_effect=build, return_value=None)),
+                ("shared_pass", judge),
+            ]:
+                stack.enter_context(mock.patch.object(cs, name, value))
+            run = cs.default_runner(cs.REPO, None, ["a.h", "b.cpp"])
+            run("a.h")
+            run("b.cpp")
+        self.assertEqual(
+            events,
+            # A borrowed entry's flags name the modules built when they are read: each file's are read again once the
+            # build has made them.
+            [
+                ("inputs", "a.h"),
+                ("inputs", "b.cpp"),
+                ("build", ["a.h", "b.cpp"]),
+                ("inputs", "a.h"),
+                ("judge", "a.h"),
+                ("inputs", "b.cpp"),
+                ("judge", "b.cpp"),
+            ],
+        )
+
+    def test_a_failed_build_is_why_the_gate_cannot_run(self):
+        with contextlib.ExitStack() as stack:
+            for name, value in [
+                ("current_database", mock.Mock(return_value=[])),
+                ("version_problem", mock.Mock(return_value=None)),
+                ("tidy_binary", mock.Mock(return_value="clang-tidy")),
+                ("build_compiler", mock.Mock(return_value="cc")),
+                ("shared_inputs", mock.Mock(return_value=mock.Mock(entry={}))),
+                ("build_modules", mock.Mock(return_value="ninja failed")),
+            ]:
+                stack.enter_context(mock.patch.object(cs, name, value))
+            runner = cs.default_runner(cs.REPO, None, ["a.h"])
+        self.assertEqual(runner, "check_shape: ninja failed")
+
+
 class Renames(unittest.TestCase):
     def test_staged_renames_reads_git(self):
         repo = Repo()

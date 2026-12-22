@@ -42,9 +42,6 @@ class Deserializer;
 namespace deluge::serialization {
 class Value;
 }
-namespace deluge::storage {
-using deluge::serialization::Value;
-}
 
 class Clip : public TimelineCounter {
 
@@ -143,7 +140,7 @@ public:
 	///
 	/// Called by Song::readClipsFromFile right after construction. The base reads the fields shared by both clip types.
 	/// @param clipNode The clip's tree node.
-	virtual void readShellFromTree(const deluge::storage::Value& clipNode);
+	virtual void readShellFromTree(const deluge::serialization::Value& clipNode);
 
 	virtual void copyBasicsFrom(Clip const* otherClip);
 	void setupForRecordingAsAutoOverdub(Clip* existingClip, Song* song, OverDubType newOverdubNature);

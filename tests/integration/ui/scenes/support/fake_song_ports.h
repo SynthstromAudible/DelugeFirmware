@@ -248,6 +248,7 @@ struct FakePresetLoad final : bind::PresetLoad {
 		calls.emplace_back("cancel");
 		return std::exchange(running, std::nullopt).has_value();
 	}
+	void end() override { calls.emplace_back("end"); }
 	void cancel_loads() override {
 		calls.emplace_back("cancel_loads");
 		running.reset();

@@ -16,12 +16,11 @@
  */
 
 #include "processing/sound/sound_drum.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
-#include "mem_functions.h"
 #include "model/action/action_logger.h"
+#include "model/action/rebuilt_sample_loads.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/audition_holds.h"
@@ -45,6 +44,9 @@
 #include "util/misc.h"
 #include <cstddef>
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <cstring>
 
 const std::string& SoundDrum::path() const {
@@ -151,9 +153,14 @@ void SoundDrum::projectRecord() {
 		deluge::bridge::applyArpRecord(arpSettings, *record->arp, false);
 	}
 	if (followSlot() && kit != nullptr) {
-		// The ranges built again load their samples, found as the kit's are (in its folder first)
-		deluge::storage::BlockingSampleLoad load{true, nullptr};
+		// The ranges built again load their samples, found as the kit's are (in its folder first). An undo's or redo's
+		// bind what is in memory and read the rest in after it: the reversion never waits on the card
+		const bool reverting = actionLogger.reverting();
+		deluge::storage::BlockingSampleLoad load{!reverting, nullptr};
 		(void)kit->walkSampleDemands(load);
+		if (reverting) {
+			deluge::model::rebuiltSampleLoads.note(*kit);
+		}
 	}
 }
 
@@ -235,9 +242,7 @@ SoundDrum::~SoundDrum() {
 #if ALPHA_OR_BETA_VERSION
 	// Still in its kit's rendering list: the render would walk into freed memory. Whatever destroys a drum takes it out
 	// first (the render's let-go of a retired drum does, by ending its voices).
-	if (static_cast<RenderingDrumsLink*>(this)->is_linked()) {
-		FREEZE_WITH_ERROR("E461");
-	}
+	deluge::contract::check(!static_cast<RenderingDrumsLink*>(this)->is_linked(), "E461"_f);
 #endif
 }
 

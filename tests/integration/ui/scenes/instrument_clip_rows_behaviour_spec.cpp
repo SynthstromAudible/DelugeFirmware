@@ -236,37 +236,38 @@ describe instrument_clip_rows_behaviour_spec_body("scenes/instrument_clip rows b
 
 	// ---- scale mode --------------------------------------------------------------------------------------------
 
-	it("toggles scale mode with a short press of SCALE and changes no note, and the undo log is emptied", _ {
+	it("toggles scale mode with a short press of SCALE and changes no note, each toggle an undo step of its own", _ {
 		Run r{ic::SongKind::SYNTH};
 		const std::vector<ic::NoteKey> notes = Run::notes();
-		expect(Run::clip().inScaleMode).to_be_true();
+		expect(Run::clip().in_scale_mode()).to_be_true();
 		r.play(cn::Steps{}.pad(0, r.rows.empty));
 		expect(Run::undo_depth()).to_equal(1);
 		r.play(cn::Steps{}.tap(ButtonId::Scale));
-		expect(Run::clip().inScaleMode).to_be_false();
-		expect(Run::undo_depth()).to_equal(0);
+		expect(Run::clip().in_scale_mode()).to_be_false();
+		expect(Run::undo_depth()).to_equal(2);
 		r.play(cn::Steps{}.tap(ButtonId::Scale));
-		expect(Run::clip().inScaleMode).to_be_true();
+		expect(Run::clip().in_scale_mode()).to_be_true();
+		expect(Run::undo_depth()).to_equal(3);
 		expect(Run::notes().size()).to_equal(notes.size() + 1);
 	});
 
 	it("does not toggle scale mode when SCALE is held past a short press", _ {
 		Run r{ic::SongKind::SYNTH};
 		r.play(cn::Steps{}.hold(ButtonId::Scale).idle(600).release(ButtonId::Scale));
-		expect(Run::clip().inScaleMode).to_be_true();
+		expect(Run::clip().in_scale_mode()).to_be_true();
 	});
 
 	it("refuses scale mode on a kit: the clip's mode, rows and notes are untouched", _ {
 		Run r{ic::SongKind::KIT};
 		const std::vector<int64_t> drums = Run::drum_order();
 		const std::vector<ic::NoteKey> notes = Run::notes();
-		const bool in_scale = Run::clip().inScaleMode;
+		const bool in_scale = Run::clip().in_scale_mode();
 		r.play(cn::Steps{}.pad(0, r.rows.r0));
 		expect(Run::undo_depth()).to_equal(1);
 		r.play(cn::Steps{}.tap(ButtonId::Scale));
 		// A kit has no scale to change, so the undo log is kept.
 		expect(Run::undo_depth()).to_equal(1);
-		expect(Run::clip().inScaleMode).to_equal(in_scale);
+		expect(Run::clip().in_scale_mode()).to_equal(in_scale);
 		expect(Run::drum_order()).to_equal(drums);
 		expect(Run::notes().size()).to_equal(notes.size() + 1);
 	});
@@ -277,9 +278,9 @@ describe instrument_clip_rows_behaviour_spec_body("scenes/instrument_clip rows b
 		r.play(cn::Steps{}.down(kAuditionColumn, r.rows.r2).tap(ButtonId::Scale).up(kAuditionColumn, r.rows.r2));
 		const int32_t root = static_cast<int32_t>(currentSong->project.scale.key.root);
 		expect(same_pitch_class(root, pitch)).to_equal(0);
-		expect(Run::clip().inScaleMode).to_be_true();
+		expect(Run::clip().in_scale_mode()).to_be_true();
 		expect(Run::clip().getYNoteFromYDisplay(r.rows.r2, currentSong)).to_equal(pitch);
-		expect(Run::undo_depth()).to_equal(0);
+		expect(Run::undo_depth()).to_equal(1); // the root's step
 	});
 
 	it("makes the root the pitch of the pad pressed while SCALE is held alone, and the release does not toggle scale mode", _ {
@@ -287,17 +288,17 @@ describe instrument_clip_rows_behaviour_spec_body("scenes/instrument_clip rows b
 		const int32_t pitch = Run::clip().getYNoteFromYDisplay(r.rows.r1, currentSong);
 		r.play(cn::Steps{}.hold(ButtonId::Scale).pad(kAuditionColumn, r.rows.r1).release(ButtonId::Scale).idle(200));
 		expect(same_pitch_class(static_cast<int32_t>(currentSong->project.scale.key.root), pitch)).to_equal(0);
-		expect(Run::clip().inScaleMode).to_be_true();
+		expect(Run::clip().in_scale_mode()).to_be_true();
 	});
 
 	it("enters scale mode on an audition's pitch from outside it, the pitch as the root", _ {
 		Run r{ic::SongKind::SYNTH};
 		// The rows slide to their new places before pads are taken again.
 		r.play(cn::Steps{}.tap(ButtonId::Scale).idle(400));
-		expect(Run::clip().inScaleMode).to_be_false();
+		expect(Run::clip().in_scale_mode()).to_be_false();
 		const int32_t pitch = Run::clip().getYNoteFromYDisplay(r.rows.r1, currentSong);
 		r.play(cn::Steps{}.down(kAuditionColumn, r.rows.r1).tap(ButtonId::Scale).up(kAuditionColumn, r.rows.r1));
-		expect(Run::clip().inScaleMode).to_be_true();
+		expect(Run::clip().in_scale_mode()).to_be_true();
 		expect(same_pitch_class(static_cast<int32_t>(currentSong->project.scale.key.root), pitch)).to_equal(0);
 	});
 
@@ -324,9 +325,9 @@ describe instrument_clip_rows_behaviour_spec_body("scenes/instrument_clip rows b
 	it("opens the scale list for SHIFT and SCALE in scale mode and leaves the mode as it was", _ {
 		Run r{ic::SongKind::SYNTH};
 		r.play(cn::Steps{}.chord({ButtonId::Shift}, ButtonId::Scale));
-		expect(Run::clip().inScaleMode).to_be_true();
+		expect(Run::clip().in_scale_mode()).to_be_true();
 		r.play(cn::Steps{}.back());
-		expect(Run::clip().inScaleMode).to_be_true();
+		expect(Run::clip().in_scale_mode()).to_be_true();
 	});
 });
 // NOLINTEND(readability-function-cognitive-complexity)

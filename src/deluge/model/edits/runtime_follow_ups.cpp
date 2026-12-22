@@ -1,5 +1,8 @@
 #include "model/edits/runtime_follow_ups.h"
 
+#include "base/error.h"
+#include "base/notify/outcome.h"
+#include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
@@ -12,6 +15,8 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
+#include "project/doc_audio_clip.h"
+#include "util/outcome.h"
 import std.compat;
 
 extern bool allowResyncingDuringClipLengthChange; // song.cpp: lowered across the undo of a run a lengthening replaces
@@ -42,12 +47,24 @@ void note_placed(Song& song, ::InstrumentClip& clip, ::NoteRow& row, int32_t pos
 	}
 }
 
-void clip_length_changed(Song& song, ::Clip& clip, uint32_t old_length, bool may_resync) {
+namespace {
+
+/// @brief Runs @p body with a model stack naming @p clip in @p song.
+template <class Body>
+void with_clip_stack(Song& song, ::Clip& clip, Body&& body) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, &song)->addTimelineCounter(&clip);
+	body(setupModelStackWithSong(memory, &song)->addTimelineCounter(&clip));
+}
+
+} // namespace
+
+void clip_length_changed(Song& song, ::Clip& clip, uint32_t old_length, bool may_resync) {
 	clip.output->clipLengthChanged(song, &clip, static_cast<int32_t>(old_length));
-	if (playbackHandler.isEitherClockActive() && song.isClipActive(&clip)) {
-		deluge::playback::MoveSection section{"Song::setClipLength"};
+	if (!playbackHandler.isEitherClockActive() || !song.isClipActive(&clip)) {
+		return;
+	}
+	deluge::playback::MoveSection section{"Song::setClipLength"};
+	with_clip_stack(song, clip, [&](auto* stack) {
 		if (may_resync) {
 			if (allowResyncingDuringClipLengthChange) {
 				currentPlaybackMode->reSyncClip(stack, false, false); // no resume: that comes below
@@ -57,7 +74,37 @@ void clip_length_changed(Song& song, ::Clip& clip, uint32_t old_length, bool may
 			playbackHandler.expectEvent();
 		}
 		clip.resumePlayback(stack);
+	});
+}
+
+void sample_restored(Song& song, ::AudioClip& clip) {
+	const deluge::project::DocAudioClip* record = clip.doc();
+	if (record == nullptr) {
+		return;
 	}
+	const bool same_sample = clip.sampleHolder.filePath == record->file_path
+	                         && clip.sampleHolder.startPos == record->start_pos
+	                         && clip.sampleHolder.endPos == record->end_pos;
+	if (!same_sample) {
+		clip.unassignVoiceSampleAndFile(true); // the old sample's voice and file go
+	}
+	clip.deriveEngineFromDoc();
+	if (same_sample) {
+		return;
+	}
+	if (clip.sampleHolder.filePath.empty()) {
+		clip.dropSample();
+	}
+	else {
+		if (const Error error = clip.sampleHolder.loadFile(false, false, true); error != Error::NONE) {
+			deluge::outcome::failed(error, deluge::base::notify::Where::SessionEdit); // the clip stays, with no sample
+		}
+		if (playbackHandler.isEitherClockActive() && song.isClipActive(&clip)) {
+			deluge::playback::MoveSection section{"runtime::sample_restored"};
+			with_clip_stack(song, clip, [&](auto* stack) { clip.resumePlayback(stack); });
+		}
+	}
+	clip.notify_content_changed(); // a view drawing its waveform starts again
 }
 
 } // namespace deluge::edits::runtime

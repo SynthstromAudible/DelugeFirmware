@@ -16,6 +16,7 @@
  */
 
 #include "model/action/action.h"
+#include "model/edits/record_pairs.h"
 
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -194,9 +195,16 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 			continue;
 		}
 		for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-			// After an error it is too late to stop: call no more reverts
+			// After an error it is too late to stop: call no more reverts. A lenient put-back carries on: what a
+			// failing inverse would have put back stands
 			if (error == Error::NONE && c->reverts_in_pass == pass) {
-				error = c->revert(time, modelStack);
+				const Error reverted = c->revert(time, modelStack);
+				if (reverted != Error::NONE && deluge::edits::LenientPutBack::active()) {
+					deluge::edits::LenientPutBack::note_stood();
+				}
+				else {
+					error = reverted;
+				}
 			}
 		}
 	}

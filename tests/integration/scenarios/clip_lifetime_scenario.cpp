@@ -764,8 +764,8 @@ bool soundLeg() {
 }
 
 /// Installed around a deletion and the blocks after it, for SIGABRT and SIGSEGV. Every way a deletion (or a render
-/// reading what it left dangling) can end the process arrives here: a firmware freeze (FREEZE_WITH_ERROR aborts on the
-/// host BSP), a std::terminate (via the handler above) and a fault. The leg still reports its counts, marked aborted=1
+/// reading what it left dangling) can end the process arrives here: a contract violation (which aborts on the
+/// host), a std::terminate (via the handler above) and a fault. The leg still reports its counts, marked aborted=1
 /// with the step it died in, and the run its result, before the process dies with the signal it was going to die with.
 /// @note Not async-signal-safe: snprintf and fflush may run here while the signal interrupted stdio or the allocator.
 ///       Accepted for a host-only diagnostic that is about to die anyway, as in sound_lifetime_scenario.cpp; the line
@@ -876,9 +876,8 @@ void deleteLeg() {
 		// The kit's render kills the voices of a drum its clip has no row for, so the note held since the setup is
 		// gone by now -- but the drum stays in the set the render walks. Said before the save, which may end the
 		// process.
-		// A deleted clip of the same kit, kept by the undo log. The save prunes the orphan drum, and a logged clip
-		// may have a row naming a pruned drum, so the save discards the log first -- retiring this clip in the middle
-		// of the kit's own write.
+		// A deleted clip of the same kit, kept by the undo log. The save reads the song only: it leaves the orphan
+		// drum out of the file and keeps both the drum and the log.
 		g_step = "undoHeldKitClip";
 		Clip* held = cloneIntoSession(g_victim);
 		if (held != nullptr && makeArrangementOnly(held)) {

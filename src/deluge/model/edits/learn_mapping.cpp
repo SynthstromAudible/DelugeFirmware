@@ -6,7 +6,6 @@
 #include "model/edits/setting_step.h"
 
 #include "instruments/classic/params.h"
-#include "io/debug/log.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
@@ -20,11 +19,11 @@
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
+#include "model/model_log.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
-#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
@@ -34,12 +33,16 @@
 #include "modulation/patch/patch_cable.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/while_recording.h"
 #include "synth/modulation/cable.h"
 
 import std.compat;
 import deluge.midi.protocol;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 namespace deluge::edits {
 
@@ -65,7 +68,7 @@ void applyToCurrentSong(Edit& edit) {
 	Context ctx{*currentSong, currentSong->project};
 	if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 		// A gesture names only what the song holds; a refusal here is a gesture and the song out of step.
-		D_PRINTLN("mapping refused: its owner is not in the song");
+		model_log::info("mapping refused: its owner is not in the song"_f);
 	}
 }
 
@@ -85,8 +88,8 @@ std::optional<deluge::project::OwnerParamTarget> knobTargetIn(const deluge::mode
 	}
 	const bool isSound = effects->sound != nullptr;
 	return deluge::project::OwnerParamTarget{
-	    *address, deluge::bridge::controlTargetOf(param, isSound ? deluge::bridge::OwnerPlugin::INSTRUMENT
-		                                                         : deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE)};
+	    *address, deluge::bridge::controlTargetOf(param, isSound ? deluge::project::OwnerPlugin::INSTRUMENT
+		                                                         : deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE)};
 }
 
 /// The kit whose row @p drum is.
@@ -321,7 +324,7 @@ Error learnedMappingIn(::Song& song, deluge::project::MappingTarget target, cons
 void learnedMappingFor(deluge::project::MappingTarget target, const ::LearnedMIDI& learned,
                        std::optional<InputLearn> input) {
 	if (currentSong != nullptr && learnedMappingIn(*currentSong, target, learned, input) != Error::NONE) {
-		D_PRINTLN("mapping refused: its owner is not in the song");
+		model_log::info("mapping refused: its owner is not in the song"_f);
 	}
 }
 

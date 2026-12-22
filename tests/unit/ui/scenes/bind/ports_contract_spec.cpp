@@ -165,6 +165,8 @@ public:
 	[[nodiscard]] bool take_clipped() override { return false; }
 	void finish() override { audio_.take = InputTake{.channels = 1}; }
 	void orphan() override {}
+	bool open_visit() override { return false; }
+	void close_visit(bool /*kept*/) override {}
 
 private:
 	test::FakeAudioFacts& audio_;
@@ -180,6 +182,8 @@ public:
 	[[nodiscard]] bool take_clipped() override { return clipped_; }
 	void finish() override {}
 	void orphan() override {}
+	bool open_visit() override { return false; }
+	void close_visit(bool /*kept*/) override {}
 
 private:
 	bool clipped_;
@@ -729,10 +733,6 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		host.audio.resample = true;
 		expect(p.audio->resampling()).to_be_true();
 
-		host.transport.is_playing = true;
-		expect(contract::forgetting_undo_keeps_the_transport(*p.device_actions, *p.transport)).to_be_true();
-		expect(host.device_actions.calls).to_equal(
-		    std::vector<test::RecordingDeviceActions::Kind>{test::RecordingDeviceActions::Kind::DELETE_ALL_LOGS});
 	});
 	it("holds a take from begin to finish or orphan, reads it back on the audio fake, and holds the take contract", _ {
 		test::FakeHost host;

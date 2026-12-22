@@ -19,8 +19,8 @@
 #include "dsp/float/osc/saw_bands.h"
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
+import deluge.base.contract;
 
 /// @file
 /// @brief The band-limited triangle set: the saw set's layout, so saw_band_for picks a band for either.
@@ -50,7 +50,7 @@ void build_tri_bands();
 /// @brief The triangle bands: @ref kTriBands bands of `band_size(b) + 1` samples, one after another (band_offset).
 /// @pre build_tri_bands() has run.
 [[nodiscard]] [[gnu::always_inline]] inline const f32* tri_bands() {
-	assert(detail::tri_bands_built);
+	deluge::contract::audit(detail::tri_bands_built);
 	return detail::tri_band_storage.data();
 }
 

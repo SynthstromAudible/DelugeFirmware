@@ -220,7 +220,7 @@ shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, con
 	if ((event.button == ButtonId::Scale && scale_button(event.on, ctx))
 	    || kit_row_button(event.button, event.on, ctx)) {
 		r.handled = true;
-		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 		return r;
 	}
 	if (stem_export_button(event.button, event.on)) {
@@ -234,7 +234,7 @@ shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, con
 	if (event.button == ButtonId::CrossScreen) {
 		cross_screen_button(event.on, ctx);
 		r.handled = true;
-		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 		return r;
 	}
 	if (event.button == ButtonId::SyncScaling && sync_scaling_fill(event.on, ctx)) {
@@ -246,7 +246,7 @@ shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, con
 			triplets_button();
 		}
 		r.handled = true;
-		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 		return r;
 	}
 	if (event.button == ButtonId::XEnc) {
@@ -257,7 +257,7 @@ shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, con
 	}
 	else if (mode_button(event.button, event.on, ctx)) {
 		r.handled = true;
-		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -274,7 +274,7 @@ shell::Result InstrumentClipScene::pad_input(const shell::UiEvent& event, const 
 	if (const services::NoteEditSession* s = session(); s != nullptr && s->owner() == services::NoteSurface::MENU_NOTE
 	                                                    && event.x >= kMainColumns && event.velocity == 0) {
 		r.handled = true;
-		(void)r.actions.push_back(
+		(void)r.actions.try_push_back(
 		    shell::Action{.kind = shell::Action::Kind::Remove, .pop_to = shell::SceneKind::FirstApp});
 		return r;
 	}
@@ -352,7 +352,7 @@ shell::Result InstrumentClipScene::encoder_input(const shell::UiEvent& event, co
 	}
 	if (held) {
 		r.handled = true;
-		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	}
 	return r;
 }

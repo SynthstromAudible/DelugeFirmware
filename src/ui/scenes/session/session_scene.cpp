@@ -44,7 +44,7 @@ using shell::UiEvent;
 
 [[nodiscard]] Result repaint() {
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -592,7 +592,7 @@ Result SessionScene::open_clip_settings(project::ClipAddress clip) {
 	ctx.addresses.clip = clip;
 	context_menu::context_menu_scene().open(ctx);
 	Result r = handled();
-	(void)r.actions.push_back(
+	(void)r.actions.try_push_back(
 	    shell::Action{.kind = shell::Action::Kind::Push,
 		              .id = shell::SceneId{.kind = context_menu::kContextMenuSceneKind,
 		                                   .arg = static_cast<uint16_t>(context_menu::DescriptorId::ClipSettings)}});

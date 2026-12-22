@@ -52,8 +52,8 @@ BUILD_CONFIGS = {
 }
 
 # Cargo profile per CMake config. RelWithDebInfo ships the optimised Rust half:
-# it is the device dev build (-O2 + ThinLTO, and ENABLE_TEXT_OUTPUT is defined
-# for it, so D_PRINTLN survives — see src/deluge/CMakeLists.txt).
+# it is the device dev build (-O2 + ThinLTO, with log sites compiled in down to
+# the debug level — see DELUGE_LOG_FLOOR in src/base/CMakeLists.txt).
 CARGO_RELEASE_CONFIGS = {"Release", "RelWithDebInfo"}
 
 
@@ -79,7 +79,7 @@ def argparser() -> argparse.ArgumentParser:
         choices=list(BUILD_CONFIGS.keys()) + list(BUILD_CONFIGS.values()),
         help=(
             "Build configuration (default: release). release = shipping image, "
-            "no D_PRINTLN output. relwithdebinfo = device dev build, same -O2 "
+            "no log sites. relwithdebinfo = device dev build, same -O2 "
             "plus debug logging. debug = -Og plus debug logging; whether that is "
             "fast enough for glitch-free audio on hardware is UNMEASURED (see "
             "DELUGE_DEBUG_OPT_LEVEL in the root CMakeLists)."
@@ -209,7 +209,13 @@ def device_cxx_env(root: Path, config: str, runtimes: str) -> dict[str, str]:
         f"-Wl,--thinlto-cache-dir={root / 'target' / Path(RUST_TARGET).stem / 'thinlto-cache'}",
         "-Wl,--thinlto-cache-policy=cache_size_bytes=1g",
     ]
-    rustflags = ["-Clinker-plugin-lto", "-Clinker-flavor=gcc"]
+    # Unwind tables for every Rust function, core's included (it is built from source), though panics abort: a halt's
+    # backtrace unwinds through them (deluge_contract_emit_backtrace).
+    rustflags = [
+        "-Clinker-plugin-lto",
+        "-Clinker-flavor=gcc",
+        "-Cforce-unwind-tables=yes",
+    ]
     for arg in link_args:
         rustflags.append(f"-Clink-arg={arg}")
     rustflags += path_remap_flags(root)

@@ -29,8 +29,8 @@
 #include "util/audio_format_helpers.h"
 
 import std.compat;
-#include <cassert>
 import deluge.dsp.core;
+import deluge.base.contract;
 
 namespace {
 
@@ -153,7 +153,10 @@ Error WaveTableCycleReader::load_sample_cluster() {
 }
 
 Error WaveTableCycleReader::read_cycle(std::span<int32_t> cycle) {
-	assert(cycle.size() == static_cast<std::size_t>(format_.cycle_size));
+	if constexpr (deluge::contract::kAudit) { // audit evaluates its condition even when off, and this read reschedules
+	                                          // the loop
+		deluge::contract::audit(cycle.size() == static_cast<std::size_t>(format_.cycle_size));
+	}
 	const int32_t byte_depth = format_.byte_depth;
 	int32_t* destination = cycle.data();
 	int32_t source_bytes_left = format_.cycle_size * byte_depth;

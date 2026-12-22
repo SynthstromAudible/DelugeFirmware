@@ -18,7 +18,8 @@ connection, so wait (`--wait`, or `DELUGE_RIG_WAIT=1`) rather than retry. A hold
 silent for 30 seconds, lets go. Tools from a checkout without the lock neither take it nor see it.
 
 **What comes over RTT.** The device writes one binary event stream on RTT up channel 0: framed records the image's
-`.deluge.sites` section describes, Rust `log` records, text, heartbeats and panics. `tools/deluge-events` decodes it
+`.deluge.sites` section describes, Rust `log` records, text, heartbeats, panics and contract violations with their
+backtraces ([contracts.md](contracts.md)). `tools/deluge-events` decodes it
 against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats); the capture links
 (`deluge_jlink.py`, `rig_session.py`, and the tools that run them) read through it. `deluge_jlink.py --save-stream
 FILE` keeps the stream for decoding later. An image without the build-id note, built before the stream, is read as
@@ -32,9 +33,9 @@ theirs, never by matching text. Captures are saved as `.events.jsonl`, one event
 lists the events the tools read and the fields each reads, and the `device-events-contract` gate holds the sources to
 that list: to add or rename a field, change the site, `device_events.py` and the tool together.
 
-For a capture by hand, `deluge_jlink.py`'s `--until-event NAME` stops at the first event of that name,
-`--fail-on-event NAME` fails on one (`panic` names a panic), and `--save-events FILE` writes the events as JSONL;
-`--until` and `--fail-on` still match the display lines.
+For a capture by hand, `deluge_jlink.py`'s `--until-event NAME` stops at the first event of that name, `--fail-on-event
+NAME` fails on one (`panic` names a panic, `CONTRACT` a contract violation), and `--save-events FILE` writes the events
+as JSONL; `--until` and `--fail-on` still match the display lines.
 
 **Archived ELFs.** The decoder needs the ELF the device runs, found by the build id in the stream's heartbeats. CI
 uploads each firmware build's ELF as the artifact `deluge-elf-<build id>`, and a release carries it as the asset
@@ -43,14 +44,17 @@ or the release asset) and give `tools/deluge-events` the directory with `--elf-d
 looks for `<build id>.elf` there before scanning the directory's ELFs.
 
 **Channel levels.** Each log channel has a runtime level, set by the hash of its name (32-bit FNV-1a).
-`tools/deluge-events --elf X --channels` lists an image's channels with their hashes. The Rust `log` calls are one
-channel, `rust`. To set a level over RTT, give `deluge_jlink.py` `--level storage=warn` (repeatable; the levels are
-trace, debug, info, warn, error and off), or type `L <hash> <level>` on the J-Link RTT telnet port, with the level as
-a digit from 0 (trace) to 5 (off). The rig harness reads the same lines among its gestures, and
+`tools/deluge-events --elf X --channels` lists an image's channels with their hashes. The app logs on one channel per
+area, each declared in a `<area>_log.h` beside its code: `storage`, `sample`, `model`, `playback`, `audio`, `midi`,
+`hid`, `ui`, `util`, `fault`, `memory`, `runtime`, `boot`, `settings`, `bench` and `debug`, with `stream_bench` in the
+stream bench's image. A line's level follows its text: a failure is warn, a refused edit info, the rest debug. The Rust
+`log` calls are one channel, `rust`. To set a level over RTT, give `deluge_jlink.py` `--level storage=warn` (repeatable;
+the levels are trace, debug, info, warn, error and off), or type `L <hash> <level>` on the J-Link RTT telnet port, with
+the level as a digit from 0 (trace) to 5 (off). The rig harness reads the same lines among its gestures, and
 `DeviceSession.set_level` sends one. The device answers with `CHANNEL-LEVEL hash=… level=… records=N`, N being the
 number of records it set. A missing answer is unconfirmed, not failed: the answer is an info record on the `rust`
-channel, so with `rust` at warn or above, the command that sets it included, there is none. A runtime level cannot bring back a call below the channel's compile-time
-floor: that call is not in the image.
+channel, so with `rust` at warn or above, the command that sets it included, there is none. A runtime level cannot bring
+back a call below the channel's compile-time floor: that call is not in the image.
 
 **The MIDI debug cable.** Without a probe, the event ring reaches the host over MIDI. `./dbt sysex-logging --elf
 <the image's ELF> [--level storage=warn ...]` turns the drain on, and the device then sends the ring's frames as sysex
@@ -60,6 +64,11 @@ from the ring. The device says `EVENTS-DRAIN on=true` before it starts, and `del
 The probe keeps reading the ring for 10 to 12 s after its session ends (`device_check.py --no-park`, say), so the
 cable misses what is logged in that time; a new J-Link session stops it at once.
 A DIN cable carries about 3 KB/s, so a busy stream drops frames there; the drop frames show where.
+
+**A halt on request.** Debug subcommand 5 (`F0 00 21 7B 01 03 05 F7`) makes an alpha or beta image fail a contract
+check, `SYSEX-HALT requested`, so a rig can watch a halt end to end: the `CONTRACT` event, its `BACKTRACE`, the halt
+screen and the pad report, then no more heartbeats. Subcommand 0 (`… 03 00 01 F7` on, `… 03 00 00 F7` off) turns the
+debug cable on and off, and 4 sets a channel's level (above).
 
 **Do not halt or attach to an image that booted from the app slot, or to the loader in its first seconds.** A halt there
 can leave the loader stuck with interrupts masked (it then stops serving USB), and a gdb attach
@@ -259,7 +268,7 @@ Per image, each metric's mean ± standard deviation [min–max]; with `--compare
 whether the two images' ranges are **apart** or overlap. Metrics come from the phase histograms, the
 underruns, every `STREAM-BENCH-<TAG>` event with a `phase` field, the load phases and the arm time,
 any other named event's numeric fields, and any Rust log message or text line of the form `TAG key=value ...` (so a
-temporary site, `log::info!` or `D_PRINTLN` with that shape is summarised with no parser change).
+temporary site or `log::info!` with that shape is summarised with no parser change).
 
 `tools/stream_bench.py --from-capture FILE --out DIR` re-reads a saved capture (its `.events.jsonl`).
 
@@ -276,9 +285,10 @@ tools/deluge_trace/deluge_trace.py run --elf IMAGE.elf --text --profile \
 tools/deluge_trace/deluge_trace.py profile RUN_DIR --elf IMAGE.elf --focus REGEX
 ```
 
-with a temporary `D_PRINTLN("TRACE-STOP")` where the trace should end. The capture reads the stream undecoded on the
-Pi, so `--until` and `--fail-on` match the text a text record, a Rust log record or a panic carries; a site carries
-only its arguments, so no pattern matches one (the bench's own events among them).
+with a temporary `deluge_log("TRACE-STOP\n")` (`libdeluge/system.h`, a text record) where the trace should end. The
+capture reads the stream undecoded on the Pi, so `--until` and `--fail-on` match the text a text record, a Rust log
+record or a panic carries; a site carries only its arguments, so no pattern matches one (the bench's own events among
+them).
 
 It stops the rig's JLinkRemoteServer for the capture, which opens the probe on the Pi and reads no RTT while the
 server runs, and starts it again afterwards.
@@ -292,6 +302,48 @@ function instead.
 
 What the trace, the PMU and the L2 cache's counters can each see, how they connect on the chip, and how to combine
 them for a cache question: [debug_and_trace.md](debug_and_trace.md).
+
+### Profiling: spans, counters and stats in Perfetto
+
+`deluge.base.profile` (`src/base/profile.cppm`) marks where time goes, in the event stream the log uses. A channel
+type gives `span("name {arg}"_f, args…)`, whose result ends the span when it leaves scope, and `count("name"_f,
+value)`, a counter track's sample. `profile::add<"channel", "name">(value)` adds a sample to a stat: count, min, max
+and sum. All three are at trace level on their channel. Below the image's `DELUGE_LOG_FLOOR` they are nothing, and
+the default floor on the device is debug, so a profiling image is built with `-DDELUGE_LOG_FLOOR=trace`. Below a
+channel's runtime level a span costs about 12 cycles.
+
+The channels:
+
+| channel | what it marks |
+| --- | --- |
+| `audio` | each block (`block`), the players' block work (`players`), the master chain (`master`); the render stats (below) |
+| `audio_detail` | each output (`output {name}`), track chain (`track chain`) and sound's effects (`sound fx`) |
+| `ui` | the pad pass (`grid`) and the OLED pass (`oled`) that draw |
+
+What it costs at trace, measured on the rig (`DELUGE_DSP_BENCH_CASES=profile`, A9 at 396.77 MHz): a log line or a
+counter about 1,430 cycles (3.6 µs), a span (its begin and its end) about 3,400 (8.6 µs), a stat add 14. Reading the
+clock is 570 of a frame's cycles. `audio`'s three spans a block are under 1% of a 128-frame block; `audio_detail`
+has a span per output and per chain, a few percent of a block, so turn it on only to look inside a block.
+
+Capture with the channels at trace, then write the trace:
+
+```sh
+tools/bench_image.py --out .superpowers/profile.elf   # the stream bench, at DELUGE_LOG_FLOOR=trace
+python3 tools/deluge_jlink.py .superpowers/profile.elf --select IP=pi-top --timeout 120 --quiet \
+    --level audio=trace --level ui=trace --save-stream play.stream --until-event STREAM-BENCH-DONE
+cargo run -q --release -p deluge-events -- --elf .superpowers/profile.elf --perfetto play.pftrace play.stream
+```
+
+and open `play.pftrace` at ui.perfetto.dev. Each execution context is a track: `audio` (the audio tier),
+`storage` and `interaction`; a span sits on the track of the context it ran in. Counters and stats are counter tracks named by channel and name (a stat's mean and max are two), and log lines are instants on a `log` track. The stream's heartbeats carry its drop count: a capture with the
+audio channel at trace drops nothing over the probe's RTT link.
+
+A stat on a channel at trace is reported at each heartbeat, then reset. The render's stats
+(`src/deluge/processing/engines/render_stats.h`) are voice render cycles and frames by voice kind, Sound patching,
+note-ons, the players' block work, the voices the cull and the voice budget took, and the CPU direness. The stream
+bench turns the heartbeat's reports off (`deluge_stats_set_reporting`) and takes the stats per phase for its
+`STREAM-BENCH-RENDER` and `STREAM-BENCH-VOICEKIND` lines, so a stream-bench capture has no stat counter tracks: its
+render stats are in those lines.
 
 Main's own A/B bench lives in a shared clone of `main` (see the memory notes). An image built there before the
 event stream writes text lines, which this checkout's tools do not parse: read its captures with that clone's own

@@ -16,17 +16,18 @@
  */
 
 #include "memory/general_memory_allocator.h"
-#include "base/panic.h"
 #include "deluge_base_alloc.h"
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h"    // resource manager: the sole SDRAM reclaim coordinator
 #include "deluge_storage_sample_fill.h" // deluge_streamed_chunk_payload_offset(): Rust chunk's slot geometry
 #include "memory/heaps.h"
-#include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h" // setCardRead() — commit the cluster size before slab sizing
 #include "storage/cluster/cluster.h"          // kChunkPayloadOffset/kChunkTrailingGuard + Cluster::size: slab slot
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace {
 // Under DELUGE_DETERMINISTIC_ALLOC (the off-target sim / golden builds only) every block is zeroed before it's
@@ -186,16 +187,11 @@ void* GeneralMemoryAllocator::alloc(uint32_t requiredSize, bool mayUseOnChipRam)
 		if (address != nullptr) {
 			return finalizeAlloc(address, requiredSize);
 		}
-
-		AudioEngine::logAction("internal allocation failed");
 	}
 
 	// Otherwise the external SDRAM pool (the resource manager evicts under pressure via the heap's
 	// reclaim hook).
 	address = allocExternal(requiredSize);
-	if (address == nullptr) {
-		AudioEngine::logAction("external allocation failed");
-	}
 	return finalizeAlloc(address, requiredSize);
 }
 
@@ -209,11 +205,8 @@ void GeneralMemoryAllocator::dealloc(void* address) {
 void GeneralMemoryAllocator::checkEverythingOk(char const* errorString) {
 	// Walk each heap's physical block chain (deluge_heap_check is read-only and never allocates), the
 	// new-allocator replacement for the legacy MemoryRegion boundary-tag walk. A null heap (e.g. no frunk
-	// on a given BSP) is vacuously ok. Any corruption freezes with the caller's context string, exactly
-	// as the old walk did.
+	// on a given BSP) is vacuously ok. Any corruption halts with the caller's context string.
 	bool ok = deluge_heap_check(deluge::memory::sram_heap()) && deluge_heap_check(deluge::memory::sdram_heap())
 	          && deluge_heap_check(deluge::memory::frunk_heap());
-	if (!ok) [[unlikely]] {
-		FREEZE_WITH_ERROR(errorString);
-	}
+	deluge::contract::check(ok, "{}"_f, errorString);
 }

@@ -21,6 +21,7 @@
 #include "definitions_cxx.hpp" // Error
 #include "model/lane_change.h"
 #include "modulation/params/cable_structure.h"
+#include "modulation/params/lane_retire.h"
 #include "modulation/params/param.h"
 #include "processing/players/set_kind.h"
 #include "project/lane_view.h"
@@ -28,6 +29,7 @@
 #include "project/param_layers.h"
 
 import std.compat;
+import deluge.base.concurrency.publication;
 
 class ParamManagerForTimeline;
 class Sound;
@@ -37,7 +39,6 @@ struct AutoParamState;
 namespace deluge::project {
 struct ParamNode;
 }
-using deluge::project::ParamNode;
 class AutoParam;
 class CopiedParamAutomation;
 class TimelineCounter;
@@ -227,9 +228,7 @@ public:
 
 	/// @brief [render] or [interaction] The snapshot the render plays this collection's lanes from; nullptr before its
 	///        first publish.
-	[[nodiscard]] const deluge::modulation::LaneSnapshot* published() const {
-		return published_.load(std::memory_order_acquire);
-	}
+	[[nodiscard]] const deluge::modulation::LaneSnapshot* published() const { return lanes_.current(); }
 
 	/// @brief [render] or [interaction] How many snapshots this collection has published: a change says its published
 	///        lanes changed.
@@ -284,18 +283,15 @@ private:
 	/// @brief [interaction] Lane @p key's baseline in the model, uncounted: baselineOf() without the render-read count,
 	///        for the publication's walk over every base.
 	[[nodiscard]] int32_t modelBaseline(int32_t key) const;
-	/// [interaction] -> [render] Swapped only with the render held off, or by the render itself at a staged swap; read
-	/// by the render once per collection event.
-	std::atomic<const deluge::modulation::LaneSnapshot*> published_{nullptr};
-	/// [interaction] -> [render] The snapshot the render publishes itself at an arrangement take's loop end: its lanes
-	/// with the next repeat appended, built and set on the interaction tier, taken by the render. It shares lanes with
-	/// published_.
-	std::atomic<const deluge::modulation::LaneSnapshot*> staged_{nullptr};
-	/// [render] -> [interaction] The snapshot the render's last swap replaced, for the interaction tier to retire. It
-	/// shares lanes with published_.
-	std::atomic<const deluge::modulation::LaneSnapshot*> superseded_{nullptr};
-	/// [interaction] The source collection's publications() when staged_ was built: a staged repeat built from other
-	/// source lanes is built again.
+	/// [interaction] -> [render] The published lane snapshot, which the render reads once per collection event; the
+	/// next repeat's, staged for the render to take at an arrangement take's loop end; and the one a take displaced,
+	/// for the interaction tier to retire. The staged and displaced snapshots share lanes with the published one.
+	using LaneSlot =
+	    deluge::base::concurrency::Publication<deluge::modulation::LaneSnapshot, deluge::modulation::LaneRetire,
+		                                       deluge::modulation::LaneSnapshotDelete>;
+	LaneSlot lanes_;
+	/// [interaction] The source collection's publications() when the staged snapshot was built: a staged repeat built
+	/// from other source lanes is built again.
 	uint32_t stagedAgainst_ = 0;
 	/// [interaction] or [render] Counted at each snapshot published or swapped in: unlike the snapshot's address, never
 	/// the same for two snapshots.

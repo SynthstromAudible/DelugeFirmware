@@ -9,7 +9,7 @@ export import deluge.ui.gfx.grid.pad_grid;
 
 export namespace deluge::ui::gfx::grid {
 // Pure frame→frame transitions. The caller owns timing; `out` must share `dims()` with the inputs
-// -- a precondition, checked with `deluge::base::expects` in each function, because a
+// -- a precondition, checked with `deluge::contract::expects` in each function, because a
 // mismatch indexes one of the grids past its own extent.
 
 /// @brief Occupancy for one grid, in the layout `ui::core::PadMask` uses: one `uint32_t` per
@@ -22,8 +22,8 @@ export namespace deluge::ui::gfx::grid {
 ///       destination pad (explode(), expand_collapse()) need to distinguish "black" from "nothing
 ///       here" -- not the same thing on device: legacy's `View::renderMacros` can paint an armed
 ///       clip's pad black on the flash-off frame while still marking it occupied, and that
-///       occupancy reaches both animation paths this file ports. Legacy blends that black in
-///       through `drawSquare`, darkening what is underneath.
+///       occupancy reaches both animation paths this file ports. `draw_square` blends that black
+///       in, darkening what is underneath.
 /// @note **Empty span.** An empty span means "derive occupancy from the pad: non-black is
 ///       occupied", which is right for most callers -- just not the flash-off case above. A
 ///       non-empty span must be exactly `cols()` long (contract) and is authoritative.
@@ -33,7 +33,7 @@ export namespace deluge::ui::gfx::grid {
 ///       legacy's only precedent for a pre-drawn destination pad.
 using OccupancyMask = std::span<const uint32_t>;
 
-/// @brief Draw @p square_colour at @p intensity over @p square, legacy `drawSquare`: what the pad already holds gives
+/// @brief Draw @p square_colour at @p intensity over @p square: what the pad already holds gives
 ///        way in proportion to how much colour the new one adds, and @p occupancy_mask tracks how full the pad is.
 ///
 /// Legacy's fifth parameter, `occupancyFromWhichColourCame`, is dropped: legacy's own use of it is dead (it leaves the
@@ -191,8 +191,8 @@ void zoom(const PadGrid& from, const PadGrid& to, ZoomParams params, PadGrid& ou
 /// @note Ports legacy `PadLEDs::renderExplodeAnimation`.
 ///
 /// Each lit source pad is spread bilinearly across the (up to) four destination pads its scaled
-/// position straddles, accumulated with the same occupancy-weighted blend as legacy's
-/// `drawSquare`. `out` starts black, so the sidebar ends up black too.
+/// position straddles, accumulated with `draw_square`'s occupancy-weighted blend. `out` starts
+/// black, so the sidebar ends up black too.
 ///
 /// @warning Preconditions: `main_cols` must be a power of two (the scaling divides by it with a
 ///          shift, to keep exact floor arithmetic); `out` must not alias `from` (`out` is cleared

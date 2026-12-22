@@ -6,4 +6,4 @@ a per-row dirty mask), `GridDimensions` with the Deluge's own `kDelugeGrid`, and
 
 Rules (enforced by `scripts/check_layers.py`, as the `ui-gfx-grid-pad-grid` library in `scripts/layers.toml`):
 - May import only `deluge.ui.gfx.color`, `deluge.base.contract` and the C/C++ standard library.
-- An index out of range is a precondition (`deluge::base::expects`), never clipped.
+- An index out of range is a precondition (`deluge::contract::expects`), never clipped.

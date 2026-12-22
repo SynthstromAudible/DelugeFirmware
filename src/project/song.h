@@ -23,6 +23,7 @@
 #include "project/baselines.h"
 #include "project/chain_writer.h"
 #include "project/clip_address.h"
+#include "project/clip_mode.h"
 #include "project/clip_params.h"
 #include "project/clip_structure.h"
 #include "project/controller_mapping.h"
@@ -129,11 +130,11 @@ public:
 	/// @param address The clip's address.
 	void removeDocClip(const ClipAddress& address);
 
-	/// @brief An AudioClip's DOM-owned DocAudioClip, created if absent (bound as the clip's `docAudioClip_` in the
-	/// AudioClip constructor). A separate store from DocClip.
+	/// @brief A write of an AudioClip's versioned DocAudioClip, made if absent (the AudioClip reads and writes it
+	/// through doc() and docWrite()). A separate store from DocClip.
 	/// @param address The clip's address.
 	/// @return The clip's DocAudioClip.
-	DocAudioClip& getOrCreateDocAudioClip(const ClipAddress& address);
+	RecordWriter<DocAudioClip> getOrCreateDocAudioClip(const ClipAddress& address);
 	/// @brief Drop an AudioClip's descriptor record on destruction.
 	/// @param address The clip's address.
 	void removeDocAudioClip(const ClipAddress& address);
@@ -166,6 +167,8 @@ public:
 	DrumStructure drum_structure;            // per-drum structural records (channel/note…), keyed by Drum::id
 	AudioClipStructure audio_clip_structure; // per-AudioClip descriptor records, keyed by Clip::id
 	OutputStructure output_structure;        // per-output identity records (name/colour…), keyed by Output::id
+	/// Each instrument clip's mode (scale mode), keyed by Clip::id. Public, as every other part of the song.
+	ClipModes clip_modes; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 	/// The song's tracks, their devices and arrangement instances, and its clip lists, in order.
 	Topology topology;
 

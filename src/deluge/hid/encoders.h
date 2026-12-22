@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "hid/encoder_acceleration.h"
+#include "ui/widgets/core/encoder_acceleration.h"
 import std.compat;
 
 namespace deluge::hid::encoders {
@@ -162,8 +162,8 @@ public:
 			if (run.edges == 0) {
 				continue; // a fold that added up to nothing: `main` acts only `if (offset != 0)`
 			}
-			action(
-			    static_cast<int8_t>(run.edges * acceleration_.advance(run.edges, run.time, kGoldEncoderAcceleration)));
+			action(static_cast<int8_t>(
+			    run.edges * acceleration_.advance(run.edges, run.time, ui::widgets::core::kGoldEncoderAcceleration)));
 		}
 		return count != 0;
 	}
@@ -177,7 +177,7 @@ private:
 
 	std::array<Run, kMaxRuns> runs_{};
 	size_t count_ = 0;
-	EncoderAcceleration acceleration_;
+	ui::widgets::core::EncoderAcceleration acceleration_;
 	bool hold_at_center_ = false;
 };
 

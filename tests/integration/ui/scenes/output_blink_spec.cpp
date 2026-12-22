@@ -5,6 +5,7 @@
 #include "gui/ui/shell_host/engine_host.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
+#include "project/lane_write_scope.h"
 
 #include "support/song_fixture.h"
 
@@ -66,7 +67,10 @@ describe output_blink_spec_body("engine host's OutputTypeBlink", ${
 	it("blinks a synth's type and lights the clip's keyboard, scale and cross-screen LEDs", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.clip->onKeyboardScreen = true;
-		f.clip->inScaleMode = true;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.clip->set_in_scale_mode(true);
+		}
 		f.clip->wrapEditing = true;
 		light_all();
 		blink(OutputType::SYNTH, f.clip->id());
@@ -77,7 +81,10 @@ describe output_blink_spec_body("engine host's OutputTypeBlink", ${
 	it("puts SCALE out for a kit's clip in scale mode", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		f.clip->onKeyboardScreen = false;
-		f.clip->inScaleMode = true;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.clip->set_in_scale_mode(true);
+		}
 		f.clip->wrapEditing = false;
 		light_all();
 		blink(OutputType::KIT, f.clip->id());

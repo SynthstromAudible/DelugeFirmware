@@ -16,11 +16,9 @@
  */
 
 #include "model/song/song.h"
-#include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/message.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -31,7 +29,6 @@
 #include "hid/display/oled.h"
 #include "hid/matrix/matrix_driver.h"
 #include "instruments/classic/deluge_synth.h"
-#include "io/debug/log.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
@@ -145,6 +142,7 @@
 #include "project/while_recording.h"
 #include "serialization/release_version.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
@@ -153,7 +151,6 @@
 #include "storage/load/song_loader.h"
 #include "storage/save/view_record.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/audio_format_helpers.h"
 #include "util/c_string.h"
@@ -425,8 +422,6 @@ Song::~Song() {
 		deleteClipObject(clip, true, InstrumentRemoval::NONE);
 	}
 
-	AudioEngine::logAction("s4");
-
 	// Free all ParamManagers which are backed up
 	deleteAllBackedUpParamManagers();
 
@@ -436,6 +431,7 @@ Song::~Song() {
 
 #include "host/chains/params.h"
 #include "libdeluge/system.h"
+#include "model/model_log.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
@@ -453,6 +449,13 @@ Song::~Song() {
 #include "util/structural_edit_probe.h"
 
 import deluge.music.key_change;
+import deluge.base.contract;
+import deluge.base.numeric.int_limits;
+import deluge.base.profile;
+
+using namespace deluge::site::literals;
+
+using deluge::model::model_log;
 
 using deluge::storage::load::songLoader;
 
@@ -484,9 +487,8 @@ void Song::bindSongParamStore() {
 	}
 	deluge::project::DocParamSet& store = *songSlot;
 #if ALPHA_OR_BETA_VERSION
-	if (static_cast<int32_t>(store.params.size()) != unpatchedEngine->getNumParams()) {
-		FREEZE_WITH_ERROR("E4B0"); // DOM/engine song-global param-count mismatch
-	}
+	// DOM/engine song-global param-count mismatch
+	deluge::contract::check(static_cast<int32_t>(store.params.size()) == unpatchedEngine->getNumParams(), "E4B0"_f);
 #endif
 	// idempotent if the <songParams> path already bound it
 	unpatchedEngine->bindTreeStore({.model = &project, .owner = deluge::bridge::SongMaster{}});
@@ -563,7 +565,6 @@ void ClipArray::noteEdit() const {
 void Song::deleteAllOutputs(Output** prevPointer) {
 
 	while (*prevPointer) {
-		AudioEngine::logAction("s6");
 		Output* toDelete = *prevPointer;
 		{
 			AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
@@ -1211,10 +1212,7 @@ Clip* Song::getNextSessionClipWithOutput(int32_t offset, Output* output, Clip* p
 void Song::writeToFile(Serializer& writer) {
 
 	// The model's parts are written only as their codecs encode them, which only a JSON writer takes.
-	if (writer.format() != deluge::storage::DocumentFormat::JSON) {
-		FREEZE_WITH_ERROR("SW01");
-		return;
-	}
+	deluge::contract::check(writer.format() == deluge::storage::DocumentFormat::JSON, "SW01"_f);
 	setupClipIndexesForSaving();
 	writer.reset();
 	writer.writeOpeningTagBeginning("song", true, false);
@@ -1727,7 +1725,7 @@ std::optional<uint32_t> highestOutputId(const deluge::serialization::Value& node
 
 Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
-	D_PRINTLN("DEBUG: readFromFile");
+	model_log::debug("song read from file"_f);
 	// Outputs added while the file is read are adopted once ids are known (assignMissingIds), not as they are added.
 	struct ReadingFromFile {
 		bool& reading;
@@ -1747,19 +1745,17 @@ Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 
 	arrangementClipsMayLackInstances = true;
 
-	D_PRINTLN("");
-	D_PRINTLN("loading song!!!!!!!!!!!!!!");
+	model_log::debug("loading song!!!!!!!!!!!!!!"_f);
 
 	char const* tagName;
 
-	const deluge::storage::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
+	const deluge::serialization::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	if (element == nullptr || !reader.match('{')) {
 		return Error::FILE_CORRUPTED;
 	}
 	int32_t fileSelectedKind = 0;
 	int32_t fileSelectedId = -1;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		// D_PRINTLN(tagName); delayMS(30);
 		switch (first_four_chars(tagName)) {
 
 		case charsToIntegerConstant('x', 'S', 'c', 'r'):
@@ -2152,7 +2148,7 @@ loadOutput:
 						return result;
 					}
 					if (ALPHA_OR_BETA_VERSION) {
-						D_PRINTLN("unknown tag:  %s", tagName);
+						model_log::debug("unknown tag:  {}"_f, tagName);
 					}
 					reader.exitTag(tagName);
 				}
@@ -2195,8 +2191,6 @@ loadOutput:
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
-	int32_t count = 0;
-
 	// Match all Clips up with their Output
 	// For each Clip in session and arranger
 	std::array<ClipArray*, 2> const arrays{
@@ -2206,11 +2200,6 @@ loadOutput:
 	for (ClipArray* clipArray : arrays) {
 		for (int32_t c = 0; c < std::ssize(*clipArray); c++) {
 			Clip* thisClip = (*clipArray)[c]; // TODO: deal with other Clips too!
-
-			if (!(count & 31)) {
-				AudioEngine::logAction("aaa0");
-			}
-			count++;
 
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(thisClip);
 
@@ -2331,11 +2320,9 @@ loadOutput:
 		}
 	}
 
-	AudioEngine::logAction("matched up");
-
 	anyOutputsSoloingInArrangement = false;
 
-	D_PRINTLN("aaa1");
+	model_log::debug("aaa1"_f);
 
 	// Match all instances up with their Clip. And while we're at it, check if any Outputs are soloing in
 	// arranger
@@ -2413,7 +2400,7 @@ loadOutput:
 
 	arrangementClipsMayLackInstances = false; // All arrangement instances are valid now.
 
-	D_PRINTLN("aaa2");
+	model_log::debug("aaa2"_f);
 
 	// Ensure no arrangement-only Clips with no instance
 	// For each Clip in arrangement
@@ -2448,16 +2435,12 @@ loadOutput:
 		setInputTickScaleClip(newInputTickScaleClip);
 	}
 
-	D_PRINTLN("aaa3");
-	AudioEngine::logAction("aaa3.1");
+	model_log::debug("aaa3"_f);
 
 	reassessWhetherAnyClipsSoloing();
 
-	AudioEngine::logAction("aaa4.2");
-
 	setupPatchingForAllParamManagers();
 	deluge::model::settleLoadedDelays(*this);
-	AudioEngine::logAction("aaa4.3");
 
 	// The DOM is the sole owner of the song-global unpatched automation node storage (project.master_params'
 	// global-effectable block); the engine set owner-resolves to it, so every edit and undo operates on DOM-owned data
@@ -2528,9 +2511,7 @@ loadOutput:
 	int32_t playbackWillStartInArrangerAtPos =
 	    playbackHandler.playbackState ? persistentView.lastClipInstanceEnteredStartPos : -1;
 
-	AudioEngine::logAction("aaa5.1");
 	sortOutWhichClipsAreActiveWithoutSendingPGMs(modelStack, playbackWillStartInArrangerAtPos);
-	AudioEngine::logAction("aaa5.2");
 
 	// Advance the serial-id counters past every id restored from the file, so any object created
 	// after load gets a fresh, non-colliding id.
@@ -2565,10 +2546,10 @@ readClip:
 			// Read the clip's shell (id + the three pure DocClip fields) tree-natively from the Value node, construct
 			// the clip with its file id (the ctor binds clip_structure[id]), then delegate the rest to the streaming
 			// readFromFile, which has no handlers for the shell tags and skips them.
-			const deluge::storage::Value* clipNode = deluge::storage::treeReaderOf(reader).currentValue();
+			const deluge::serialization::Value* clipNode = deluge::storage::treeReaderOf(reader).currentValue();
 			uint32_t loadedId = 0;
 			if (clipNode != nullptr) {
-				if (const deluge::storage::Value* n = clipNode->find("id")) {
+				if (const deluge::serialization::Value* n = clipNode->find("id")) {
 					loadedId = static_cast<uint32_t>(stringToInt(n->str().c_str()));
 				}
 			}
@@ -2583,20 +2564,20 @@ readClip:
 
 			// Shell fields: pure setters on the bound store.
 			if (clipNode != nullptr) {
-				if (const deluge::storage::Value* n = clipNode->find("section")) {
+				if (const deluge::serialization::Value* n = clipNode->find("section")) {
 					newClip->setSection(
 					    std::min<uint8_t>(stringToInt(n->str().c_str()), (uint8_t)(kMaxNumSections - 1)));
 				}
-				if (const deluge::storage::Value* n = clipNode->find("colourOffset")) {
+				if (const deluge::serialization::Value* n = clipNode->find("colourOffset")) {
 					newClip->setColourOffset(stringToInt(n->str().c_str()));
 				}
-				if (const deluge::storage::Value* n = clipNode->find("launchStyle")) {
+				if (const deluge::serialization::Value* n = clipNode->find("launchStyle")) {
 					newClip->setLaunchStyle(
 					    deluge::project::parse_launch_style(n->str()).value_or(LaunchStyle::DEFAULT));
 				}
 				// loopLength: "length" is the current attribute name, "trackLength" the legacy alias. Clamp to >=1 and
 				// seed originalLength.
-				const deluge::storage::Value* lenNode = clipNode->find("length");
+				const deluge::serialization::Value* lenNode = clipNode->find("length");
 				if (lenNode == nullptr) {
 					lenNode = clipNode->find("trackLength");
 				}
@@ -2606,21 +2587,21 @@ readClip:
 				}
 
 				// Plain base-clip attributes: pure field writes.
-				if (const deluge::storage::Value* n = clipNode->find("isPlaying")) {
+				if (const deluge::serialization::Value* n = clipNode->find("isPlaying")) {
 					newClip->activeIfNoSolo = (stringToInt(n->str().c_str()) != 0);
 				}
-				if (const deluge::storage::Value* n = clipNode->find("isSoloing")) {
+				if (const deluge::serialization::Value* n = clipNode->find("isSoloing")) {
 					newClip->soloingInSessionMode = (stringToInt(n->str().c_str()) != 0);
 				}
-				if (const deluge::storage::Value* n = clipNode->find("isArmedForRecording")) {
+				if (const deluge::serialization::Value* n = clipNode->find("isArmedForRecording")) {
 					newClip->armedForRecording = (stringToInt(n->str().c_str()) != 0);
 				}
 				// "status" is the legacy back-compat form of isPlaying/isSoloing (status==2 -> playing, never soloing).
-				if (const deluge::storage::Value* n = clipNode->find("status")) {
+				if (const deluge::serialization::Value* n = clipNode->find("status")) {
 					newClip->soloingInSessionMode = false;
 					newClip->activeIfNoSolo = (stringToInt(n->str().c_str()) == 2);
 				}
-				if (const deluge::storage::Value* n = clipNode->find("sequenceDirection")) {
+				if (const deluge::serialization::Value* n = clipNode->find("sequenceDirection")) {
 					newClip->setSequenceDirectionModeRaw(
 					    deluge::project::parse_sequence_direction(n->str()).value_or(SequenceDirection::FORWARD));
 				}
@@ -2628,19 +2609,19 @@ readClip:
 				// Selection / sync-scale hints: read the flag, then perform the Song-state side effect. Clips are
 				// processed in file order, so these last-wins singletons resolve the same as if fired mid-readFromFile.
 				// isSyncScaleClip is guarded by synthetic/syncscale.XML.
-				if (const deluge::storage::Value* n = clipNode->find("beingEdited")) {
+				if (const deluge::serialization::Value* n = clipNode->find("beingEdited")) {
 					if (stringToInt(n->str().c_str())) {
 						setCurrentClip(newClip);
 						runtimeView.inClipMinderViewOnLoad = true;
 					}
 				}
-				if (const deluge::storage::Value* n = clipNode->find("selected")) {
+				if (const deluge::serialization::Value* n = clipNode->find("selected")) {
 					if (stringToInt(n->str().c_str())) {
 						setCurrentClip(newClip);
 						runtimeView.inClipMinderViewOnLoad = false;
 					}
 				}
-				const deluge::storage::Value* syncNode = clipNode->find("isSyncScaleClip");
+				const deluge::serialization::Value* syncNode = clipNode->find("isSyncScaleClip");
 				if (syncNode == nullptr) {
 					syncNode = clipNode->find("isSyncScaleTrack"); // legacy alias
 				}
@@ -2650,7 +2631,7 @@ readClip:
 
 				// muteMidiCommand: a nested <note> object, read tree-natively via LearnedMIDI::readFromTree. Covered by
 				// the corpus song carrying a muteMidiCommand (song_roundtrip + json_roundtrip).
-				if (const deluge::storage::Value* muteNode = clipNode->find("muteMidiCommand")) {
+				if (const deluge::serialization::Value* muteNode = clipNode->find("muteMidiCommand")) {
 					newClip->muteMIDICommand.readNoteFromTree(*muteNode, reader);
 				}
 
@@ -2792,7 +2773,6 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
-	AudioEngine::logAction("Start output render");
 	deluge::model::for_each_output(*this, [&](Output& output) {
 		if (!output.inValidState) {
 			return;
@@ -2805,16 +2785,12 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 			// (control requests and MIDI) must not wait that long. Offline export renders on the interaction tier,
 			// where this is what keeps the other tiers out.
 			AudioExcludedSection renderSection;
+			const auto profiled =
+			    deluge::profile::audio_detail::span("output {name}"_f, deluge::site::capped<24>(output.name));
 			output.renderOutput(modelStack, outputBuffer, reverbBuffer, reverbAmountAdjust, sideChainHitPending,
 			                    !isClipActiveNow, isClipActiveNow);
 		}
-#if DO_AUDIO_LOG
-		char buf[64];
-		snprintf(buf, sizeof(buf), "complete: %s", output.name.c_str());
-		AudioEngine::logAction(buf);
-#endif
 	});
-	AudioEngine::logAction("done rendering outputs");
 	// If recording the "MIX", this is the place where we want to grab it - before any master FX or volume applied
 	// Go through each SampleRecorder, feeding them audio
 	for (SampleRecorder* recorder = AudioEngine::firstRecorder; recorder; recorder = recorder->next) {
@@ -2827,7 +2803,6 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 			recorder->feedAudio(outputBuffer, true);
 		}
 	}
-	AudioEngine::logAction("done recorders");
 
 	// The master's inputs are read before the tick below; its chain renders in the engine, around the reverb.
 	const deluge::effects::MasterChainInputs master = deluge::model::masterChainInputs(*this, volumePostFX);
@@ -2837,7 +2812,6 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 		// The song's track player ticks its params
 		trackPlayer_.tick_samples(static_cast<int32_t>(outputBuffer.size()));
 	}
-	AudioEngine::logAction("done render");
 	return master;
 }
 
@@ -2851,7 +2825,7 @@ namespace {
 uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_time_big) {
 	const float scaled = (float)gap * new_time_big / old_time_big;
 	constexpr float kTwoTo32 = 4294967296.0f;
-	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : deluge::base::kMaxOf<uint32_t>;
+	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : deluge::base::numeric::kMaxOf<uint32_t>;
 }
 
 } // namespace
@@ -3513,11 +3487,7 @@ void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRe
 	if (!songBeingDestroyedToo) {
 		// Callers must remove any instances referencing this Clip first, or the arrangement is left pointing at
 		// freed memory - and pickAnActiveClipIfPossible() would pick this Clip back up mid-destruction (E411/E412).
-		if (clip->output && clip->output->clipHasInstance(*this, clip)) {
-			FREEZE_WITH_ERROR("E455");
-			// If resumed, remove them ourselves rather than leave them dangling
-			clip->output->deleteAnyInstancesOfClip(*this, clip);
-		}
+		deluge::contract::check(!(clip->output && clip->output->clipHasInstance(*this, clip)), "E455"_f);
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, this, clip);
@@ -3535,9 +3505,8 @@ void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRe
 	// From ~Song(): the whole song is unreachable, so nothing the render reads can reach the clip.
 #if ALPHA_OR_BETA_VERSION
 	if (clip->type == ClipType::AUDIO) {
-		if (((AudioClip*)clip)->recorder) {
-			FREEZE_WITH_ERROR("i001"); // Trying to diversify Qui's E278
-		}
+		// Trying to diversify Qui's E278
+		deluge::contract::check(!(((AudioClip*)clip)->recorder), "i001"_f);
 	}
 #endif
 
@@ -3921,10 +3890,10 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 	deluge::modulation::LaneOperation operation;
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		if (thisOutput == newOutput) {
-			// NOTIFY-DEFERRED: FREEZE_WITH_ERROR() on the next line never returns to the UI tick, so a
+			// NOTIFY-DEFERRED: the fail on the next line never returns to the UI tick, so a
 			// queued cancel would never drain.
 			deluge::base::notify::notice_cancel_popup();
-			FREEZE_WITH_ERROR("i009");
+			deluge::contract::fail("i009"_f);
 		}
 	}
 
@@ -4401,14 +4370,11 @@ void Song::setupPatchingForAllParamManagers() {
 
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(instrumentClip);
 
-		AudioEngine::logAction("aaa4.26");
 		((Instrument*)instrumentClip->output)->setupPatching(modelStackWithTimelineCounter);
-		AudioEngine::logAction("aaa4.27");
 	}
 }
 
 void Song::deleteBackedUpParamManagersForClip(Clip* clip) {
-	AudioEngine::logAction("Song::deleteBackedUpParamManagersForClip");
 	deluge::bridge::clip_destroyed(*this, *clip); // each owner's lanes for it become the owner's clipless lanes
 }
 
@@ -4601,8 +4567,6 @@ void Song::sendAllMIDIPGMs() {
 void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
                                                         int32_t playbackWillStartInArrangerAtPos) {
 
-	AudioEngine::logAction("aaa5.11");
-
 	// If beginning playback in arranger, that's where we figure out which Clips are active - on their Outputs, and
 	// generally
 	if (playbackWillStartInArrangerAtPos != -1) {
@@ -4623,15 +4587,8 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 	// their Output
 	else {
 
-		int32_t count = 0;
-
 		for (int32_t c = 0; c < std::ssize(live.clips.session_clips); c++) {
 			Clip* clip = live.clips.session_clips[c];
-
-			if (!(count & 3)) {
-				AudioEngine::logAction("aaa5.114");
-			}
-			count++;
 
 			// If Clip is supposedly active...
 			if (isClipActive(clip)) {
@@ -4653,8 +4610,6 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 			}
 		}
 
-		AudioEngine::logAction("aaa5.115");
-
 		// We still want as many Outputs as possible to have activeClips, even if those Clips are not "active".
 		// First, try arranger-only Clips
 		for (Output* output = live.media.first_output; output; output = output->next) {
@@ -4664,17 +4619,10 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 			output->pickAnActiveClipIfPossible(modelStack, false, PgmChangeSend::NEVER, false);
 		}
 	}
-	AudioEngine::logAction("aaa5.12");
-
-	int32_t count = 0;
 
 	// And finally, go through session Clips again, giving any more to Instruments that can be given
 	for (int32_t c = 0; c < std::ssize(live.clips.session_clips); c++) {
 		Clip* clip = live.clips.session_clips[c];
-		if (!(count & 7)) {
-			AudioEngine::logAction("aaa5.125");
-		}
-		count++;
 
 		// And if beginning arranger playback, some additional setting up to do at the same time
 		if (playbackWillStartInArrangerAtPos != -1) {
@@ -4689,8 +4637,6 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 			clip->output->setActiveClip(modelStack->addTimelineCounter(clip), PgmChangeSend::NEVER);
 		}
 	}
-
-	AudioEngine::logAction("aaa5.13");
 
 	// Now, we want to ensure (in case of bad song file data) that any Output that doesn't have an activeClip (aka
 	// doesn't have ANY Clip) definitely does have a backedUpParamManager. Only for audio Instruments
@@ -4736,10 +4682,8 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 					SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 					if (!deluge::bridge::held_params(soundDrum,
 					                                 NULL)) { // If no backedUpParamManager...
-						if (!findParamManagerForDrum(kit,
-						                             soundDrum)) { // If no ParamManager with a NoteRow somewhere...
-							FREEZE_WITH_ERROR("E102");
-						}
+						// If no ParamManager with a NoteRow somewhere...
+						deluge::contract::check(findParamManagerForDrum(kit, soundDrum), "E102"_f);
 					}
 				}
 			}
@@ -4749,8 +4693,6 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 getOut:
 		output = nextOutput;
 	}
-
-	AudioEngine::logAction("aaa5.14");
 }
 
 // Can assume that no soloing when this is called, i.e. any Clips in here which say they're active actually are
@@ -4870,9 +4812,7 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 		if (getClipWithOutput(thisOutput)) {}
 
 		else {
-			if (!deluge::bridge::has_params(*this, thisOutput)) {
-				FREEZE_WITH_ERROR(errorMessageNormal);
-			}
+			deluge::contract::check(deluge::bridge::has_params(*this, thisOutput), "{}"_f, errorMessageNormal);
 		}
 	}
 
@@ -4886,13 +4826,12 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 		// If has Clip, it shouldn't!
 		if (getClipWithOutput(thisInstrument)) {
 			// gtridr got, V4.0.0-beta2. Before I fixed memory corruption issues, so hopefully could just be that.
-			FREEZE_WITH_ERROR("E056");
+			deluge::contract::fail("E056"_f);
 		}
 
 		else {
-			if (!deluge::bridge::has_params(*this, static_cast<Output*>(thisInstrument))) {
-				FREEZE_WITH_ERROR(errorMessageHibernating);
-			}
+			deluge::contract::check(deluge::bridge::has_params(*this, static_cast<Output*>(thisInstrument)), "{}"_f,
+			                        errorMessageHibernating);
 		}
 	}
 #endif
@@ -5691,17 +5630,16 @@ void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAbove
 	// arrangement-only list when instances play it), is one undo step of Edits: the merge of an instance's back-to-back
 	// repeats, a unique clone handed in for each further instance, then the RemoveClip, which keeps the clip unlisted
 	// or moves it to the arrangement-only list. A track's last clip takes its track with it, by a DeleteTrack in the
-	// same step; the song's last track cannot go, so a gesture's delete of its last clip, which records nothing, clears
-	// the history instead.
+	// same step. The song's last track cannot go, and no gesture reaches its last clip (session_model::remove_clip
+	// refuses the final clip). A pending overdub's delete records nothing: no step holds the placeholder.
 	bool track_keeps_another = false;
 	for (Clip* other : AllClips::everywhere(this)) {
 		track_keeps_another = track_keeps_another || (other != clip && other->output == clip->output);
 	}
 	const bool takes_track = !track_keeps_another && !clip->output->clipHasInstance(*this, clip);
-	const bool by_edit = undoable && !clip->isPendingOverdub && (!takes_track || getNumOutputs() > 1);
-	if (undoable && !by_edit) {
-		actionLogger.deleteAllLogs();
-	}
+	deluge::contract::check(!(undoable && !clip->isPendingOverdub && takes_track && getNumOutputs() <= 1),
+	                        "a gesture deleted the song's last clip"_f);
+	const bool by_edit = undoable && !clip->isPendingOverdub;
 	// The gesture's step: opened by its first Edit, then joined by the rest
 	const deluge::edits::StepOpening opening{
 	    .type = ActionType::CLIP_DELETE, .addition = ActionAddition::NOT_ALLOWED, .break_history_without_step = true};
@@ -5942,7 +5880,7 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 		}
 		anyDeleted = true;
 	}
-	D_PRINTLN("Deleted pending overdubs");
+	model_log::debug("Deleted pending overdubs"_f);
 	return anyDeleted;
 }
 
@@ -6218,7 +6156,7 @@ void Song::cullAudioClipVoice() {
 	if (bestClip) {
 		// cull the audio clip voice with the lowest immunity
 		bestClip->unassignVoiceSample(false);
-		D_PRINTLN("audio clip voice culled!");
+		model_log::debug("audio clip voice culled!"_f);
 	}
 }
 

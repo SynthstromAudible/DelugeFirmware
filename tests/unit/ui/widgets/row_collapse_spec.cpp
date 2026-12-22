@@ -11,7 +11,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.base.bits;
+import deluge.base.numeric.bits;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 
@@ -23,8 +23,8 @@ namespace uitest = deluge::ui::test;
 namespace colors = deluge::ui::gfx::colors;
 
 // The note-row collapse `PadLEDs::renderNoteRowExpandOrCollapse` draws, as a component: each step checked against
-// `renderInstrumentClipCollapseAnimation` (in `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`) and `drawSquare`
-// transcribed over an image.
+// `renderInstrumentClipCollapseAnimation` (in `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`) and the legacy pad
+// compositing transcribed over an image.
 
 namespace {
 
@@ -48,7 +48,7 @@ RowCollapse moving_rows(bool spreading) {
 	return s;
 }
 
-/// `drawSquare` (hid/led/draw_square.h), transcribed.
+/// The legacy pad compositing, transcribed with its integer divide: the oracle the widget must match.
 Color legacy_draw_square(const Color& squareColour, int32_t intensity, const Color& square, uint8_t* occupancyMask) {
 	int32_t modifiedIntensity = intensity;
 	int32_t colourRemainingAmount = 65536;
@@ -57,8 +57,8 @@ Color legacy_draw_square(const Color& squareColour, int32_t intensity, const Col
 		colourRemainingAmount = (maxOldOccupancy << 16) / *occupancyMask;
 	}
 	int32_t newOccupancyMaskValue =
-	    static_cast<int32_t>(deluge::base::rshift_round(*occupancyMask * colourRemainingAmount, 16)
-	                         + deluge::base::rshift_round(modifiedIntensity, 10));
+	    static_cast<int32_t>(deluge::base::numeric::rshift_round(*occupancyMask * colourRemainingAmount, 16)
+	                         + deluge::base::numeric::rshift_round(modifiedIntensity, 10));
 	*occupancyMask = std::min<int32_t>(64, newOccupancyMaskValue);
 	return Color::blend2(square, squareColour, colourRemainingAmount, modifiedIntensity);
 }

@@ -62,7 +62,7 @@ struct TransposeClip {
 			midi->setChannel(MIDI_CHANNEL_TRANSPOSE);
 		}
 		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
-		clip->inScaleMode = true;
+		clip->set_in_scale_mode(true);
 	}
 	TransposeClip(const TransposeClip&) = delete;
 	TransposeClip& operator=(const TransposeClip&) = delete;
@@ -101,7 +101,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 		it("leaves scale mode on a MIDI transpose clip when no export runs", _ {
 			TransposeClip t;
 			InstrumentClipRootHooks::focus_regained();
-			expect(as_int(t.clip->inScaleMode)).to_equal(0, "the control: chromatic transpose leaves scale mode");
+			expect(as_int(t.clip->in_scale_mode())).to_equal(0, "the control: chromatic transpose leaves scale mode");
 		});
 
 		it("keeps a MIDI transpose clip in scale mode while an export runs", _ {
@@ -109,25 +109,25 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			const deluge::ui::test::StemExportGuard guard;
 			guard.start_mixdown();
 			InstrumentClipRootHooks::focus_regained();
-			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the export's mode closed it in main");
+			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the export's mode closed it in main");
 		});
 
 		it("leaves scale mode from the exit itself whatever UI mode is set: the callers decide when it runs", _ {
 			TransposeClip t;
 			const ModeHeld held{UI_MODE_AUDITIONING};
 			MIDITranspose::exitScaleModeForMIDITransposeClips();
-			expect(as_int(t.clip->inScaleMode)).to_equal(0);
+			expect(as_int(t.clip->in_scale_mode())).to_equal(0);
 		});
 
 		it("keeps a MIDI transpose clip in scale mode while a UI mode is set, from each root that regains focus", _ {
 			TransposeClip t;
 			const ModeHeld held{UI_MODE_AUDITIONING};
 			InstrumentClipRootHooks::focus_regained();
-			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the instrument clip's root");
+			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the instrument clip's root");
 			KeyboardRootHooks::focus_regained();
-			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the keyboard's root");
+			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the keyboard's root");
 			AutomationRootHooks::focus_regained();
-			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the automation view's root");
+			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the automation view's root");
 		});
 
 		it("keeps a MIDI transpose clip in scale mode while an export runs, from the keyboard's and the automation view's roots", _ {
@@ -135,21 +135,21 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			const deluge::ui::test::StemExportGuard guard;
 			guard.start_mixdown();
 			KeyboardRootHooks::focus_regained();
-			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the keyboard's root");
+			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the keyboard's root");
 			AutomationRootHooks::focus_regained();
-			expect(as_int(t.clip->inScaleMode)).to_equal(1, "the automation view's root");
+			expect(as_int(t.clip->in_scale_mode())).to_equal(1, "the automation view's root");
 		});
 
 		it("leaves scale mode on a MIDI transpose clip with no mode and no export, from the keyboard's and the automation view's roots", _ {
 			{
 				TransposeClip t;
 				KeyboardRootHooks::focus_regained();
-				expect(as_int(t.clip->inScaleMode)).to_equal(0, "the keyboard's root");
+				expect(as_int(t.clip->in_scale_mode())).to_equal(0, "the keyboard's root");
 			}
 			{
 				TransposeClip t;
 				AutomationRootHooks::focus_regained();
-				expect(as_int(t.clip->inScaleMode)).to_equal(0, "the automation view's root");
+				expect(as_int(t.clip->in_scale_mode())).to_equal(0, "the automation view's root");
 			}
 		});
 

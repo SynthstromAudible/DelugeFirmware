@@ -1,8 +1,7 @@
 
 #pragma once
 
-#include "io/debug/log.h"
-#include "mem_functions.h"
+#include "util/util_log.h"
 import std.compat;
 template <class Enum, std::size_t N>
 class EnumStringMap {
@@ -39,8 +38,8 @@ public:
 			}
 		}
 
-		char popup[25];
-		D_PRINTLN(popup, "no match for:%s", str);
+		using namespace deluge::log::literals;
+		deluge::util_log::debug("no match for: {}"_f, str);
 
 		return fallback;
 	}

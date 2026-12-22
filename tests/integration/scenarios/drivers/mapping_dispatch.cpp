@@ -289,7 +289,7 @@ Song* loadSong(std::string_view text, FILE* err) {
 	Song* song = new (memory) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	std::optional<deluge::storage::Value> tree = parseDocument(text, deluge::storage::DocumentFormat::XML);
+	std::optional<deluge::serialization::Value> tree = parseDocument(text, deluge::storage::DocumentFormat::XML);
 	if (!tree) {
 		std::fprintf(err, "MAPPING-DISPATCH FAIL the song does not parse\n");
 		return nullptr;

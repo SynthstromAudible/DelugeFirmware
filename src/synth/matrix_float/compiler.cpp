@@ -19,7 +19,7 @@
 #include "synth/matrix_float/program.h"
 
 import std.compat;
-#include <cassert>
+import deluge.base.contract;
 
 namespace deluge::synth::matrix_float {
 
@@ -147,7 +147,8 @@ void mark_pooled(const ModulatorScopes& scopes, Program& out) {
 	}
 	if (env1_cables == 1 && candidate >= 0) {
 		// The pool's gain multiplies its cables: the evaluator leaves this one out by a factor of 1
-		assert(out.dests[pass.target[static_cast<std::size_t>(candidate)]].space.kind == ModSpace::Scale);
+		deluge::contract::audit(out.dests[pass.target[static_cast<std::size_t>(candidate)]].space.kind
+		                        == ModSpace::Scale);
 		out.pooled = static_cast<int8_t>(candidate);
 		out.pooled_slot = pass.slot[static_cast<std::size_t>(candidate)];
 		int env1_reads = 0;

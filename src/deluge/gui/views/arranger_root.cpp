@@ -24,7 +24,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/views/arranger_view.h"
 
-#include "base/divide.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
@@ -80,6 +79,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 import std.compat;
+import deluge.base.numeric.divide;
 
 namespace {
 
@@ -89,8 +89,8 @@ using deluge::ui::scenes::arranger::arranger_scene;
 ///         scroll too.
 [[nodiscard]] int32_t arrangement_column(int32_t pos) {
 	const auto& persistent = currentSong->persistentView;
-	return static_cast<int32_t>(deluge::base::floor_div(int64_t{pos} - persistent.xScroll[NAVIGATION_ARRANGEMENT],
-	                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT]));
+	return static_cast<int32_t>(deluge::base::numeric::floor_div(
+	    int64_t{pos} - persistent.xScroll[NAVIGATION_ARRANGEMENT], persistent.xZoom[NAVIGATION_ARRANGEMENT]));
 }
 
 /// @return Whether the scene holds an instance: not one kept only for its screen on the way into its clip.
@@ -511,8 +511,9 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		persistent.xScroll[NAVIGATION_CLIP] =
 		    into_clip < 0
 		        ? 0
-		        : static_cast<int32_t>(
-		              deluge::base::trunc_div(deluge::base::divide(into_clip, loop_length).remainder, screen) * screen);
+		        : static_cast<int32_t>(deluge::base::numeric::trunc_div(
+		                                   deluge::base::numeric::divide(into_clip, loop_length).remainder, screen)
+		                               * screen);
 	}
 
 	const deluge::project::ClipAddress address{clip.id()};
@@ -532,18 +533,18 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 	const uint32_t arrangement_zoom = persistent.xZoom[NAVIGATION_ARRANGEMENT];
 	// The repeat of the clip the pressed column falls in (16.16 squares).
 	int64_t x_start_big = int64_t{arrangement_column(instance_start + window.start)} << 16;
-	const int64_t clip_length_big = deluge::base::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
+	const int64_t clip_length_big = deluge::base::numeric::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
 	if (clip_length_big != 0) {
 		while (((x_start_big + clip_length_big) >> 16) <= x) {
 			x_start_big += clip_length_big;
 		}
 	}
 	using deluge::ui::scenes::services::ClipTransitionSpec;
-	ClipTransitionSpec spec{
-	    .x_start_big = static_cast<int32_t>(x_start_big),
-	    .x_width_big = static_cast<int32_t>(deluge::base::trunc_div(window.end - window.start, arrangement_zoom) << 16),
-	    .y_origin_big = y << 16,
-	    .duration_ms = kClipCollapseSpeed};
+	ClipTransitionSpec spec{.x_start_big = static_cast<int32_t>(x_start_big),
+	                        .x_width_big = static_cast<int32_t>(
+	                            deluge::base::numeric::trunc_div(window.end - window.start, arrangement_zoom) << 16),
+	                        .y_origin_big = y << 16,
+	                        .duration_ms = kClipCollapseSpeed};
 	if (waveform) {
 		// No fade after it: the audio clip view has no sidebar to fade in.
 		spec.kind = ClipTransitionSpec::Kind::WaveformExplode;
@@ -593,10 +594,10 @@ bool arrangerTransitionToArrangementEditor() {
 	const deluge::gui::ClipTimeWindow window = deluge::gui::clip_time_window();
 	const int32_t loop_length = clip->loopLength();
 	const uint32_t arrangement_zoom = persistent.xZoom[NAVIGATION_ARRANGEMENT];
-	const int64_t clip_length_big = deluge::base::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
+	const int64_t clip_length_big = deluge::base::numeric::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
 	constexpr int64_t kMiddleBig = int64_t{kDisplayWidth >> 1} << 16;
 	int64_t x_start_big = int64_t{arrangement_column(instance->pos + window.start)} << 16;
-	const int64_t extra_repeats = deluge::base::trunc_div(instance->length - 1, loop_length);
+	const int64_t extra_repeats = deluge::base::numeric::trunc_div(instance->length - 1, loop_length);
 	int64_t distance = 0;
 	for (int64_t i = 0; i < extra_repeats; ++i) {
 		if (i == 0) {
@@ -614,12 +615,12 @@ bool arrangerTransitionToArrangementEditor() {
 	}
 
 	using deluge::ui::scenes::services::ClipTransitionSpec;
-	ClipTransitionSpec spec{
-	    .x_start_big = static_cast<int32_t>(x_start_big),
-	    .x_width_big = static_cast<int32_t>(deluge::base::trunc_div(window.end - window.start, arrangement_zoom) << 16),
-	    .y_origin_big = row << 16,
-	    .duration_ms = kClipCollapseSpeed,
-	    .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs};
+	ClipTransitionSpec spec{.x_start_big = static_cast<int32_t>(x_start_big),
+	                        .x_width_big = static_cast<int32_t>(
+	                            deluge::base::numeric::trunc_div(window.end - window.start, arrangement_zoom) << 16),
+	                        .y_origin_big = row << 16,
+	                        .duration_ms = kClipCollapseSpeed,
+	                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs};
 	if (audio) {
 		const std::optional<deluge::ui::widgets::grid::WaveformTransition> waveform =
 		    deluge::ui::scenes::services::waveform_source(deluge::gui::shell_host::host_ports(), currentSong->project,

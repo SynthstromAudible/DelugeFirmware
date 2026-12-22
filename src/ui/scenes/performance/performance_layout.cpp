@@ -38,10 +38,13 @@ void PerformanceScene::poll_layout() {
 		return;
 	case bind::LayoutRead::Ready:
 		layout_pending_ = false;
+		// `focusRegained`'s read: its writes are no gesture's, folded into the newest step
+		if (ports_->performance != nullptr) {
+			ports_->performance->fold_writes(true);
+		}
 		apply_layout(read);
-		// `focusRegained`: the read's own undo steps are not the user's.
-		if (ports_->device_actions != nullptr) {
-			ports_->device_actions->delete_all_logs();
+		if (ports_->performance != nullptr) {
+			ports_->performance->fold_writes(false);
 		}
 		return;
 	}
@@ -115,7 +118,11 @@ void PerformanceScene::save_layout() {
 }
 
 void PerformanceScene::load_layout() {
-	// `loadPerformanceViewLayout`: the view reset, then the layout last read or written, its latches set again.
+	// `loadPerformanceViewLayout`: the view reset, then the layout last read or written, its latches set again, in one
+	// step of their own
+	if (ports_ != nullptr && ports_->performance != nullptr) {
+		ports_->performance->close_step();
+	}
 	reset_view();
 	bind::PerformanceLayout from{};
 	for (size_t x = 0; x < kColumns; x++) {
@@ -130,8 +137,8 @@ void PerformanceScene::load_layout() {
 		                                                  .previous_knob_pos = press.previous_knob_pos};
 	}
 	apply_layout(from);
-	if (ports_ != nullptr && ports_->device_actions != nullptr) {
-		ports_->device_actions->delete_all_logs();
+	if (ports_ != nullptr && ports_->performance != nullptr) {
+		ports_->performance->close_step();
 	}
 }
 

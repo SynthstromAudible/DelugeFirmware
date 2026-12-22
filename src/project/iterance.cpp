@@ -1,8 +1,7 @@
 #include "project/iterance.h"
 
-#include "base/divide.h"
-
 import std.compat;
+import deluge.base.numeric.divide;
 
 namespace deluge::project {
 
@@ -13,7 +12,7 @@ bool Iterance::passes(uint32_t repeat, bool ending) const {
 		}
 		return steps == kIteranceFirst.steps ? repeat == 0 : ending;
 	}
-	const auto step = base::divide(int64_t{repeat}, int64_t{divisor}).remainder;
+	const auto step = base::numeric::divide(int64_t{repeat}, int64_t{divisor}).remainder;
 	return steps[static_cast<std::size_t>(step)];
 }
 

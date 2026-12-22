@@ -16,7 +16,6 @@
  */
 
 #include "processing/players/lane_engine.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "memory/heaps.h"
 #include "modulation/automation/auto_param.h"
@@ -34,6 +33,9 @@
 #include "project/lane_write_scope.h"
 #include "project/param_layers.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::players {
 
@@ -60,9 +62,7 @@ void step_lane(PlayedSetCore& set, int32_t s, const Advance& advance) {
 	where.recording = advance.recording;
 	// The kernel indexes the lane it is handed into the copy it writes: while recording they are one lane
 	if constexpr (ALPHA_OR_BETA_VERSION) {
-		if (copy != nullptr && lane.nodes.data() != copy->nodes().data()) {
-			FREEZE_WITH_ERROR("E483");
-		}
+		deluge::contract::check(!(copy != nullptr && lane.nodes.data() != copy->nodes().data()), "E483"_f);
 	}
 	const int32_t before = set.value(s);
 	const lane_play::Step step = lane_play::step(lane, set.state(s), where, copy, plays_published);

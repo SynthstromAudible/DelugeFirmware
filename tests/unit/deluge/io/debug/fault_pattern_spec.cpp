@@ -179,6 +179,9 @@ void deluge_fault_pad_write(uint8_t byte) noexcept {
 	sent.push_back(byte);
 }
 
+// The fault report fades the codec first; the recording board has none.
+void deluge_audio_fade_out() noexcept {
+}
 void deluge_fault_pad_flush() noexcept {
 	flushes++;
 }
@@ -259,8 +262,8 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 		expect(pointerAt(pairs, 1).value).to_equal(uint32_t{0});
 	});
 
-	it("draws a freeze from its caller, with no faulting instruction", _{
-		fault_handler_print_freeze_pointers(0x2001, 0);
+	it("draws a contract halt from its caller, with no faulting instruction", _{
+		deluge_fault_pattern_draw(0, DELUGE_CPU_FAULT_CONTRACT, 0x2001, 0);
 
 		auto pairs = columnPairs();
 		expect(pointerAt(pairs, 0).value).to_equal(uint32_t{0x1fff});
@@ -276,7 +279,7 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 		for (Case const& c : {Case{DELUGE_CPU_FAULT_UNDEFINED, "green"}, Case{DELUGE_CPU_FAULT_PREFETCH_ABORT, "blue"},
 		                      Case{DELUGE_CPU_FAULT_DATA_ABORT, "red"}, Case{DELUGE_CPU_FAULT_RESERVED, "magenta"},
 		                      Case{DELUGE_CPU_FAULT_RUST_PANIC, "orange"},
-		                      Case{DELUGE_CPU_FAULT_FREEZE, "yellow"}, Case{DELUGE_CPU_FAULT_SVC, "cyan"}}) {
+		                      Case{DELUGE_CPU_FAULT_CONTRACT, "yellow"}, Case{DELUGE_CPU_FAULT_SVC, "cyan"}}) {
 			reset();
 			deluge_fault_pattern_draw(0, c.type, 0, 0);
 			expect(commit(columnPairs()).colour).to_equal(c.colour);
@@ -312,6 +315,28 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 		auto pairs = columnPairs();
 		expect(pointerAt(pairs, 2).value).to_equal(uint32_t{0x2fff});
 		expect(pointerAt(pairs, 3).value).to_equal(uint32_t{0});
+	});
+
+	it("lists, for the stream, the faulting instruction, the interrupted code's return address, then the stack's", _{
+		stack = deviceStack({0x3001, 0, 0, 0x4001, 0, 0, 0, 0});
+		std::array<uint32_t, 8> pcs{};
+		const uint32_t count = deluge_fault_collect_pcs(0x1234, 0x2001, address(stack[0]), pcs.data(), pcs.size());
+		expect(std::vector(pcs.begin(), pcs.begin() + count))
+		    .to_equal(std::vector<uint32_t>{0x1234, 0x2001, 0x3001, 0x4001});
+	});
+
+	it("keeps the stream's first slot for the faulting instruction even when it is not code", _{
+		std::array<uint32_t, 8> pcs{};
+		const uint32_t count = deluge_fault_collect_pcs(0x4, 0x2001, 0, pcs.data(), pcs.size());
+		expect(std::vector(pcs.begin(), pcs.begin() + count)).to_equal(std::vector<uint32_t>{0x4, 0x2001});
+	});
+
+	it("stops the stream's chain at the room it is given", _{
+		stack = deviceStack({0x3001, 0, 0, 0x4001, 0, 0, 0x5001, 0});
+		std::array<uint32_t, 3> pcs{};
+		expect(deluge_fault_collect_pcs(0x1234, 0x2001, address(stack[0]), pcs.data(), pcs.size()))
+		    .to_equal(uint32_t{3});
+		expect(pcs[2]).to_equal(uint32_t{0x3001});
 	});
 });
 

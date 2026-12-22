@@ -599,7 +599,12 @@ pub extern "C" fn deluge_audio_overruns() -> u32 {
     0
 }
 
+/// The host sink plays nothing after a halt: the process has ended.
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_audio_fade_out() {}
+
 abi_pin!(
+    deluge_audio_fade_out,
     deluge_audio_await_block,
     deluge_audio_block_frames,
     deluge_audio_drive,

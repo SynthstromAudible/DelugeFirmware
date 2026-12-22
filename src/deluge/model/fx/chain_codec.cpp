@@ -49,8 +49,8 @@
 #include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "serialization/schema/extras.h"
+#include "serialization/value.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "synth/modulation/cable.h"
 #include "util/functions.h"
@@ -269,7 +269,7 @@ Error readEffectTag(Deserializer& reader, const char* tagName, EffectsOwner owne
 	}
 	else if (std::strcmp(tagName, "midiKnobs") == 0) {
 		// The model's codec reads the learned knobs; the song's table takes them once a song holds this owner.
-		if (const storage::Value* knobs = storage::treeReaderOf(reader).currentValue()) {
+		if (const serialization::Value* knobs = storage::treeReaderOf(reader).currentValue()) {
 			owner.knobs->loaded = bridge::loadedKnobsOf(*knobs, owner.sound != nullptr);
 		}
 		reader.exitTag("midiKnobs");

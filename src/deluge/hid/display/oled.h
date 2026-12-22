@@ -20,6 +20,7 @@
 #include "base/error.h"
 #include "board_config.h"
 #include "gui/l10n/language.h"
+#include "libdeluge/tier.h"
 import std.compat;
 #ifdef __cplusplus
 #include "display.h"
@@ -27,12 +28,6 @@ import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
-
-#define OLED_LOG_TIMING (0 && ENABLE_TEXT_OUTPUT)
-
-#if OLED_LOG_TIMING
-#include "io/debug/log.h"
-#endif
 
 namespace deluge::hid::display {
 
@@ -81,14 +76,7 @@ public:
 
 	/// Call this after doing any rendering work so the next trip through the UI rendering loop actually sends the image
 	/// via \ref sendMainImage.
-	static void markChanged() {
-#if OLED_LOG_TIMING
-		if (!needsSending) {
-			D_PRINTLN("Fresh dirty mark");
-		}
-#endif
-		needsSending = true;
-	}
+	static void markChanged() { needsSending = true; }
 
 	void consoleTimerEvent();
 	static void scrollingAndBlinkingTimerEvent();
@@ -155,7 +143,7 @@ public:
 	void removeWorkingAnimation() override;
 	void timerRoutine() override;
 	void consoleText(char const* text) override;
-	void freezeWithError(char const* text) override;
+	void showHalt(std::uint32_t site, std::span<const std::uint8_t> build_id, DelugeTier context) override;
 
 	//************************ Display Interface stuff ***************************/
 

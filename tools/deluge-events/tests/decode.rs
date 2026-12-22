@@ -236,3 +236,196 @@ fn channels_lists_each_channel_with_its_hash() {
     let (out, _) = decoded_from(&args, &[][..]);
     assert_eq!(out, "e0613999 audio\n1d3fbde7 rust\n12345678 (unnamed)\n");
 }
+
+/// The test ELF with a contract site beside the log site: id 40, `E380 voice {} gone` with one u32.
+fn contract_elf(dir: &std::path::Path) -> std::path::PathBuf {
+    let mut sites = vec![0u8; 16];
+    sites.extend_from_slice(&0x100u32.to_le_bytes());
+    sites.extend_from_slice(&[1, 2, 1, 5, 4, 0, 0, 0, 3]);
+    sites.extend_from_slice(b"audion={}");
+    sites.resize(40, 0);
+    let format = b"E380 voice {} gone";
+    sites.extend_from_slice(&0x200u32.to_le_bytes());
+    sites.extend_from_slice(&[2, 4, 1, 8, format.len() as u8, 0, 0, 0, 3]);
+    sites.extend_from_slice(b"contract");
+    sites.extend_from_slice(format);
+    let note = build_id_note(&[1, 2, 3, 4]);
+    let path = dir.join("contract.elf");
+    std::fs::write(
+        &path,
+        build_elf(&[
+            (".note.gnu.build-id", 7, 2, 0x2000_0000, &note),
+            (".deluge.sites", 1, 0, 0, &sites),
+        ]),
+    )
+    .unwrap();
+    path
+}
+
+/// A heartbeat, then the contract site's frame with argument 7.
+fn contract_stream() -> Vec<u8> {
+    let mut s = heartbeat([1, 2, 3, 4]);
+    s.extend_from_slice(&[7, 40, 0xf4, 0x03, 7, 0, 0, 0]);
+    s
+}
+
+#[test]
+fn a_contract_site_renders_as_a_contract_event() {
+    let scratch = Scratch::new("contract");
+    let elf = contract_elf(&scratch.0);
+    let (out, _) = decoded_from(
+        &Args {
+            elf: Some(elf.clone()),
+            ..Args::default()
+        },
+        &contract_stream()[..],
+    );
+    assert_eq!(out, "0.500000 CONTRACT E380 voice 7 gone\n");
+    let (out, _) = decoded_from(
+        &Args {
+            elf: Some(elf),
+            json: true,
+            ..Args::default()
+        },
+        &contract_stream()[..],
+    );
+    let line = out.lines().find(|l| l.contains(r#""site":40"#)).unwrap();
+    assert!(line.contains(r#""kind":"contract""#), "{line}");
+    assert!(line.contains(r#""event":"CONTRACT""#), "{line}");
+    assert!(
+        line.ends_with(r#","display":"0.500000 CONTRACT E380 voice 7 gone"}"#),
+        "{line}"
+    );
+}
+
+#[test]
+fn site_names_a_record_by_its_hex_id_and_refuses_an_unknown_one() {
+    let scratch = Scratch::new("site");
+    let elf = contract_elf(&scratch.0);
+    let args = Args {
+        elf: Some(elf.clone()),
+        site: Some("0x28".into()),
+        ..Args::default()
+    };
+    let (out, _) = decoded_from(&args, &[][..]);
+    assert_eq!(out, "0x28 contract contract error - E380 voice {} gone\n");
+    let args = Args {
+        elf: Some(elf.clone()),
+        site: Some("28".into()),
+        ..Args::default()
+    };
+    let (bare, _) = decoded_from(&args, &[][..]);
+    assert_eq!(
+        bare, out,
+        "an id as the halt screen shows it, without 0x, is the same id"
+    );
+    let args = Args {
+        elf: Some(elf),
+        site: Some("2c".into()),
+        ..Args::default()
+    };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    assert_eq!(run(&args, &[][..], &mut out, &mut err), 2);
+    assert!(
+        String::from_utf8(err).unwrap().contains("no site 0x2c in"),
+        "the error names the id"
+    );
+}
+
+#[test]
+fn a_contract_site_is_not_a_channel() {
+    let scratch = Scratch::new("contract-channels");
+    let args = Args {
+        elf: Some(contract_elf(&scratch.0)),
+        channels: true,
+        ..Args::default()
+    };
+    let (out, _) = decoded_from(&args, &[][..]);
+    assert_eq!(out, "e0613999 audio\n1d3fbde7 rust\n");
+}
+
+/// The contract stream, then a backtrace of two PCs: `[flags 0][count 2][pc u32 LE × 2]`.
+fn contract_and_backtrace_stream() -> Vec<u8> {
+    let mut s = contract_stream();
+    s.extend_from_slice(&[12, 5, 0, 0, 2]);
+    s.extend_from_slice(&0x2001_0004u32.to_le_bytes());
+    s.extend_from_slice(&0x2002_0010u32.to_le_bytes());
+    s
+}
+
+#[test]
+fn a_violation_is_followed_by_its_backtrace() {
+    let scratch = Scratch::new("backtrace");
+    let elf = contract_elf(&scratch.0);
+    let (out, _) = decoded_from(
+        &Args {
+            elf: Some(elf),
+            ..Args::default()
+        },
+        &contract_and_backtrace_stream()[..],
+    );
+    assert_eq!(
+        out,
+        "0.500000 CONTRACT E380 voice 7 gone\n0.500000 BACKTRACE (unwound)\n  #0 0x20010004\n  #1 0x20020010\n"
+    );
+}
+
+/// The simulator's stream: a heartbeat with no build id (a 1 GHz clock), then a record at a host address, then a
+/// frame naming it with a u32 argument.
+fn self_describing_stream() -> Vec<u8> {
+    let mut hb = vec![0u8, 0, 1, 0];
+    hb.extend_from_slice(&1_000_000_000u32.to_le_bytes());
+    hb.extend_from_slice(&0u64.to_le_bytes());
+    hb.extend_from_slice(&0u32.to_le_bytes());
+    let mut s = vec![hb.len() as u8];
+    s.extend_from_slice(&hb);
+    // Record 0x5555_0000 (LEB128), log, info, one u32, channel "audio", format "n={}".
+    let id = [0x80, 0x80, 0xd4, 0xaa, 0x05];
+    let mut record = vec![6, 0];
+    record.extend_from_slice(&id);
+    record.extend_from_slice(&[1, 2, 1, 3, 5]);
+    record.extend_from_slice(b"audio");
+    record.extend_from_slice(&4u16.to_le_bytes());
+    record.extend_from_slice(b"n={}");
+    s.push(record.len() as u8);
+    s.extend_from_slice(&record);
+    // The frame, 2000 ns later, argument 9.
+    let mut frame = id.to_vec();
+    frame.extend_from_slice(&[0xd0, 0x0f, 9, 0, 0, 0]);
+    s.push(frame.len() as u8);
+    s.extend_from_slice(&frame);
+    s
+}
+
+#[test]
+fn a_stream_that_carries_its_records_decodes_without_an_elf() {
+    let (out, err) = decoded_from(&Args::default(), &self_describing_stream()[..]);
+    assert_eq!(out, "0.000002 INFO  [audio] n=9\n", "stderr: {err}");
+    assert_eq!(err, "");
+}
+
+#[test]
+fn perfetto_writes_a_spans_slice_on_its_contexts_track() {
+    let mut s = self_describing_stream();
+    // Record 0x40, a span on "audio" named "block"; its begin then its end, in the audio context (2).
+    let mut record = vec![6, 0, 0x40, 3, 0, 0, 5];
+    record.extend_from_slice(b"audio");
+    record.extend_from_slice(&5u16.to_le_bytes());
+    record.extend_from_slice(b"block");
+    s.push(record.len() as u8);
+    s.extend_from_slice(&record);
+    s.extend_from_slice(&[3, 0x40, 10, 2, 3, 0x40, 10, 0x82]);
+    let dir = std::env::temp_dir().join(format!("deluge-events-perfetto-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("trace.pftrace");
+    let args = Args {
+        perfetto: Some(path.clone()),
+        ..Args::default()
+    };
+    let (out, _) = decoded_from(&args, &s[..]);
+    assert_eq!(out, "0.000002 INFO  [audio] n=9\n");
+    let trace = std::fs::read(&path).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let has = |needle: &[u8]| trace.windows(needle.len()).any(|w| w == needle);
+    assert!(has(b"audio") && has(b"block") && has(b"n=9"), "{trace:?}");
+}

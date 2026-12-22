@@ -21,7 +21,6 @@
 #include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h"
 #include "control/midi_dispatch.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -31,7 +30,6 @@
 #include "hid/display/display.h"
 #include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
-#include "io/debug/log.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
@@ -99,7 +97,6 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "util/c_string.h"
 #include "util/etl_string.h"
 #include "util/misc.h"
 #include "util/notify.h"
@@ -113,11 +110,18 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
+#include "playback/playback_log.h"
 
 import std.compat;
 import deluge.midi.protocol;
 import deluge.midi.wire;
 import deluge.dsp.core;
+import deluge.base.contract;
+import deluge.base.text.number_format;
+
+using namespace deluge::site::literals;
+
+using deluge::playback::playback_log;
 
 PlaybackHandler playbackHandler{};
 
@@ -240,7 +244,7 @@ void PlaybackHandler::slowRoutine() {
 	}
 	if (pendingGlobalMIDICommand != GlobalMIDICommand::NONE) {
 
-		D_PRINTLN("actioning pending command -----------------------------------------");
+		playback_log::debug("actioning pending command -----------------------------------------"_f);
 
 		// Snapshot which command (UNDO vs REDO) and clear the pending flag now, before handing it over. A
 		// reversion whose samples have to be loaded outlives this call, and slowRoutine() can be re-entered
@@ -253,9 +257,9 @@ void PlaybackHandler::slowRoutine() {
 		if (actionLogger.allowedToDoReversion()) {
 
 			if (ALPHA_OR_BETA_VERSION && pendingGlobalMIDICommandNumClustersWritten) {
-				char buffer[12];
-				intToString(pendingGlobalMIDICommandNumClustersWritten, buffer);
-				deluge::base::notify::notice(std::string_view(buffer));
+				std::array<char, 12> buffer{};
+				deluge::base::notify::notice(
+				    deluge::base::text::format_int(buffer, pendingGlobalMIDICommandNumClustersWritten));
 			}
 
 			// The reversion runs on the interaction tier: it loads the files its consequences will bind
@@ -273,12 +277,12 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency, const deluge
 	// If not currently playing
 	if (!playbackState) {
 		setupPlaybackUsingInternalClock(request, buttonPressLatency);
-		D_PRINTLN("Play");
+		playback_log::debug("Play"_f);
 	}
 
 	// Or if currently playing...
 	else {
-		D_PRINTLN("~Play");
+		playback_log::debug("~Play"_f);
 
 		const bool isArrangerView = play_target_.arrangement_screen;
 		const bool isRestartShortcutPressed = request.restart_shortcut;
@@ -1414,11 +1418,7 @@ int64_t PlaybackHandler::getCurrentInternalTickCount(uint32_t* timeRemainder) {
 	}
 
 #if ALPHA_OR_BETA_VERSION
-	if (internalTickCount < 0) {
-		// Trying to narrow down "nofg" error, which Ron got most recently (Nov 2021). Wait no, he didn't have
-		// playback on!
-		FREEZE_WITH_ERROR("E429");
-	}
+	deluge::contract::check(internalTickCount >= 0, "E429"_f);
 #endif
 
 	return internalTickCount;
@@ -1467,8 +1467,8 @@ goAgain:
 
 		// Should now be impossible for them to be at the same time, since we should be looking at one in the future
 		// and one not
-		if (ALPHA_OR_BETA_VERSION && timeBetweenInputTicks <= 0) {
-			FREEZE_WITH_ERROR("E337");
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(timeBetweenInputTicks > 0, "E337"_f);
 		}
 
 		currentInputTick =
@@ -1530,7 +1530,6 @@ int32_t PlaybackHandler::getInternalTickTime(int64_t internalTickCount) {
 
 // Caller must remove OLED working animation.
 void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
-	AudioEngine::logAction("PlaybackHandler::doSongSwap start");
 
 	if (currentSong) {
 
@@ -1660,7 +1659,6 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	// What the swap changes that only the interaction tier writes -- the knobs, MIDI follow's stored clips, the load's
 	// mode and animation: done at once on the interaction tier, asked for on the render (an armed launch).
 	deluge::playback::songSwappedOut(outgoing);
-	AudioEngine::logAction("PlaybackHandler::doSongSwap end");
 }
 
 void PlaybackHandler::analogClockRisingEdge(uint32_t time) {
@@ -1755,7 +1753,7 @@ void PlaybackHandler::setupPlaybackUsingExternalClock(bool switchingFromInternal
 }
 
 void PlaybackHandler::positionPointerReceived(uint16_t position) {
-	D_PRINTLN("position");
+	playback_log::debug("position"_f);
 	uint32_t pos = static_cast<uint32_t>(position) * 6;
 
 	if (currentSong->project.transport.inside_world_tick_magnitude >= 0) {
@@ -1792,7 +1790,7 @@ void PlaybackHandler::startMessageReceived() {
 	if (ignoringMidiClockInput || !midiInClockEnabled) {
 		return;
 	}
-	D_PRINTLN("start");
+	playback_log::debug("start"_f);
 	// If we already are playing
 	if (playbackState) {
 
@@ -1815,7 +1813,7 @@ bool PlaybackHandler::startIgnoringMidiClockInputIfNecessary() {
 
 	if (isInternalClockActive()
 	    && (int32_t)(AudioEngine::audioSampleTimer - timeLastMIDIStartOrContinueMessageSent) < 50 * 44) {
-		D_PRINTLN("ignoring midi clock input");
+		playback_log::debug("ignoring midi clock input"_f);
 		ignoringMidiClockInput = true;
 		return true;
 	}
@@ -1830,7 +1828,7 @@ void PlaybackHandler::continueMessageReceived() {
 		return;
 	}
 
-	D_PRINTLN("continue");
+	playback_log::debug("continue"_f);
 	// If we already are playing
 	if (playbackState) {
 
@@ -1867,7 +1865,6 @@ void PlaybackHandler::clockMessageReceived(uint32_t time) {
 	if (ignoringMidiClockInput || !midiInClockEnabled) {
 		return;
 	}
-	// D_PRINTLN("clock");
 
 	if (playbackState) {
 		inputTick(false, time);
@@ -2017,8 +2014,8 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 			// If we've done this enough times, don't do it again
 			if (lastInputTickReceived >= kNumInputTicksToAllowTempoTargeting) {
 				tempoMagnitudeMatchingActiveNow = false;
-				D_PRINTLN("finished tempo magnitude matching. magnitude =  %d",
-				          currentSong->project.transport.inside_world_tick_magnitude);
+				playback_log::debug("finished tempo magnitude matching. magnitude =  {}"_f,
+				                    currentSong->project.transport.inside_world_tick_magnitude);
 			}
 		}
 	}
@@ -2029,7 +2026,7 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 	if (lastInputTickReceived != 0) {
 		uint32_t timeLastInputTickTook = timeThisInputTick - timeLastInputTicks[0];
 
-		D_PRINTLN("time since last:  %d", timeLastInputTickTook);
+		playback_log::debug("time since last:  {}"_f, timeLastInputTickTook);
 
 		uint32_t internalTicksPer;
 		uint32_t inputTicksPer;
@@ -2064,8 +2061,6 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 		if ((lowpassedTimePerInternalTick >> 2) > quarter_raised(deluge::dsp::q<30>(1.05), stickyTimePerInternalTick)
 		    || (stickyTimePerInternalTick >> 2)
 		           > quarter_raised(deluge::dsp::q<30>(1.05), lowpassedTimePerInternalTick)) {
-			// D_PRINTLN("5% tempo jump");
-			// D_PRINTLN(lowpassedTimePerInternalTick);
 			slowpassedTimePerInternalTick = lowpassedTimePerInternalTick << slowpassedTimePerInternalTickSlowness;
 			stickyTimePerInternalTick = lowpassedTimePerInternalTick;
 
@@ -2077,7 +2072,6 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 		         || (stickyTimePerInternalTick >> 2)
 		                > quarter_raised(deluge::dsp::q<30>(1.01),
 		                                 slowpassedTimePerInternalTick >> slowpassedTimePerInternalTickSlowness)) {
-			// D_PRINTLN("1% tempo jump");
 			stickyTimePerInternalTick = lowpassedTimePerInternalTick =
 			    slowpassedTimePerInternalTick >> slowpassedTimePerInternalTickSlowness;
 

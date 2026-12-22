@@ -16,7 +16,6 @@
  */
 
 #include "model/sample/sample.h"
-#include "base/panic.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -28,7 +27,6 @@
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "dsp/fixed/timestretch/perc_analysis.h"
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/sample/pitch_scan.h"
@@ -44,13 +42,19 @@
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 #include "deluge_storage_resource.h" // resource manager: a Sample is an Asset, its SAMPLE clusters the Chunks
+#include "model/sample/sample_log.h"
 #include "synth/sources/sample/perc_fill.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/misc.h"
 import deluge.dsp.core;
+
+using deluge::sample::sample_log;
 
 namespace {
 // While a Sample's length is still unknown (mid-recording), its cluster count is the number of clusters
@@ -76,9 +80,7 @@ size_t liveRecorderClusterCount(const Sample& sample) {
 
 #if SAMPLE_DO_LOCKS
 #define LOCK_ENTRY                                                                                                     \
-	if (lock) {                                                                                                        \
-		FREEZE_WITH_ERROR("i024");                                                                                     \
-	}                                                                                                                  \
+	deluge::contract::check(!lock, "i024"_f);                                                                          \
 	lock = true;
 #define LOCK_EXIT lock = false;
 #else
@@ -386,7 +388,6 @@ void Sample::deleteCache(SampleCache* cache) {
 
 	    cache->~SampleCache();
 	    pitchAdjustmentCaches.deleteElement(i);
-	    D_PRINTLN("cache deleted");
 	}
 	*/
 }
@@ -399,8 +400,9 @@ deluge::synth::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t e
 	deluge::synth::PercFill fill;
 	// A fill touches at most two perc chunks; a third would go unleased
 	auto touch = [&fill](deluge::synth::PercChunk chunk) {
-		if (!fill.touch(chunk) && ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("PCF3");
+		const bool leased = fill.touch(chunk);
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(leased, "PCF3"_f);
 		}
 	};
 
@@ -420,8 +422,6 @@ deluge::synth::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t e
 	}
 
 	LOCK_ENTRY
-
-	AudioEngine::logAction("fillPercCache");
 
 	fill.filled_end = startPosSamples; // Until we find a zone
 
@@ -452,9 +452,8 @@ deluge::synth::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t e
 			                                       reinterpret_cast<void*>(static_cast<intptr_t>(reversed)),
 			                                       DELUGE_RESOURCE_COST_CPU_PERC, DELUGE_RESOURCE_BACKING_SLAB)
 			        : DELUGE_RESOURCE_NO_ASSET;
-			if (percCacheAssetId[reversed] == DELUGE_RESOURCE_NO_ASSET) {
-				FREEZE_WITH_ERROR("RPC1"); // resource asset table exhausted (raise kAssetCap)
-			}
+			// resource asset table exhausted (raise kAssetCap)
+			deluge::contract::check(percCacheAssetId[reversed] != DELUGE_RESOURCE_NO_ASSET, "RPC1"_f);
 			deluge_resource_set_construct(mgr, percCacheAssetId[reversed], percCacheConstruct);
 			deluge_resource_set_self_protect(mgr, percCacheAssetId[reversed], true);
 			// per-cluster independent (percCacheClusterStolen trims one slot) → NOT evict_tail_first
@@ -475,8 +474,6 @@ deluge::synth::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t e
 				LOCK_EXIT
 				return fill;
 			}
-
-			// D_PRINTLN("allocated percCacheMemory");
 		}
 	}
 
@@ -532,10 +529,7 @@ doReturnNoError:
 			if (percCacheDoneWithClusters) {
 				percClusterIndexStart =
 				    (uint32_t)startPosSamples >> (Cluster::size_magnitude + kPercBufferReductionMagnitude);
-				if (percClusterIndexStart >= numPercCacheClusters) {
-					FREEZE_WITH_ERROR("E138");
-					goto doReturnNoError; // Indexing percCacheClusters would be out of bounds
-				}
+				deluge::contract::check(percClusterIndexStart < numPercCacheClusters, "E138"_f);
 				ComputedChunk* clusterHere = percCacheClusters[reversed][percClusterIndexStart];
 #if ALPHA_OR_BETA_VERSION
 				if (!clusterHere) {
@@ -543,8 +537,8 @@ doReturnNoError:
 					// That's actually allowed if we're right at the start of that cluster. But otherwise...
 					if (startPosSamples & ((1 << (Cluster::size_magnitude + kPercBufferReductionMagnitude)) - 1)) {
 						// If Cluster has been stolen, the zones should have been updated, so we shouldn't be here
-						D_PRINTLN("startPosSamples: %d", startPosSamples);
-						FREEZE_WITH_ERROR("E139");
+						sample_log::debug("startPosSamples: {}"_f, startPosSamples);
+						deluge::contract::fail("E139"_f);
 					}
 				}
 #endif
@@ -568,12 +562,12 @@ doReturnNoError:
 					                              >> (Cluster::size_magnitude + kPercBufferReductionMagnitude);
 					if (percClusterIndexEnd != percClusterIndexStart) {
 						if (percClusterIndexEnd >= numPercCacheClusters) {
-							FREEZE_WITH_ERROR("E140");
+							deluge::contract::fail("E140"_f);
 						}
 						else if (!percCacheClusters[reversed][percClusterIndexEnd]) {
 							// If Cluster has been stolen, the zones should have been updated, so we shouldn't be here
 #if ALPHA_OR_BETA_VERSION
-							FREEZE_WITH_ERROR("E141");
+							deluge::contract::fail("E141"_f);
 #endif
 						}
 						else {
@@ -684,12 +678,8 @@ doLoading:
 		int32_t percPixelCount;
 		if (percCacheDoneWithClusters) {
 			int32_t percClusterIndex = startPosSamples >> (Cluster::size_magnitude + kPercBufferReductionMagnitude);
-			if (percClusterIndex >= numPercCacheClusters) {
-				FREEZE_WITH_ERROR("E136");
-				goto getOut; // Writing to percCacheClusters would be out of bounds
-			}
+			deluge::contract::check(percClusterIndex < numPercCacheClusters, "E136"_f);
 			if (!percCacheClusters[reversed][percClusterIndex]) {
-				// D_PRINTLN("allocating perc cache Cluster!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
 				//  We tell it not to steal any other per cache Cluster from this Sample - not because those Clusters
 				//  are definitely a high priority to keep, but because doing so would probably alter our
 				//  percCacheZones, which we're currently working with, which could really muck things up. Scenario only
@@ -801,7 +791,7 @@ doLoading:
 	{
 		uint16_t endTime = MTU2.TCNT_0;
 		uint16_t timeTaken = endTime - startTime;
-		D_PRINTLN("perc cache fill time:  %d", timeTaken);
+		sample_log::debug("perc cache fill time:  {}"_f, timeTaken);
 	}
 #endif
 
@@ -823,7 +813,6 @@ getOut:
 	fill.lookahead = deluge::synth::PercFill::Lookahead::MoveTo;
 	fill.lookahead_byte = sourceBytePos;
 
-	AudioEngine::logAction("/fillPercCache");
 	return fill;
 }
 
@@ -861,7 +850,7 @@ Sample::perc_at(int32_t pixellatedPos, deluge::dsp::fixed::sample_read::Directio
 		int32_t ourCluster = pixellatedPos >> Cluster::size_magnitude;
 		if (!percCacheClusters[reversed][ourCluster]) {
 #if ALPHA_OR_BETA_VERSION
-			FREEZE_WITH_ERROR("E142");
+			deluge::contract::fail("E142"_f);
 #endif
 			return std::nullopt; // Caller treats this as "no perc cache here"
 		}
@@ -903,36 +892,24 @@ Sample::perc_at(int32_t pixellatedPos, deluge::dsp::fixed::sample_read::Directio
 void Sample::percCacheClusterStolen(ComputedChunk* cluster) {
 	LOCK_ENTRY
 
-	D_PRINTLN("percCacheClusterStolen -----------------------------------------------------------!!");
+	sample_log::debug("percCacheClusterStolen -----------------------------------------------------------!!"_f);
 	int32_t reversed = (cluster->type == Cluster::Type::PERC_CACHE_REVERSED);
 	int32_t playDirection = reversed ? -1 : 1;
 	int32_t comparison = reversed ? GREATER_OR_EQUAL : LESS;
 
 #if ALPHA_OR_BETA_VERSION
-	if (cluster->type != Cluster::Type::PERC_CACHE_FORWARDS && cluster->type != Cluster::Type::PERC_CACHE_REVERSED) {
-		FREEZE_WITH_ERROR("E149");
-	}
+	deluge::contract::check(
+	    !(cluster->type != Cluster::Type::PERC_CACHE_FORWARDS && cluster->type != Cluster::Type::PERC_CACHE_REVERSED),
+	    "E149"_f);
 #endif
 	// No slot can point to this Cluster in either of these cases, so there's nothing for us to forget
-	if (!percCacheClusters[reversed]) {
-		FREEZE_WITH_ERROR("E134");
-		LOCK_EXIT
-		return;
-	}
-	if (cluster->cluster_index >= numPercCacheClusters) {
-		FREEZE_WITH_ERROR("E135");
-		LOCK_EXIT
-		return;
-	}
+	deluge::contract::check(percCacheClusters[reversed], "E134"_f);
+	deluge::contract::check(cluster->cluster_index < numPercCacheClusters, "E135"_f);
 	ComputedChunk* clusterInSlot = percCacheClusters[reversed][cluster->cluster_index];
 #if ALPHA_OR_BETA_VERSION
-	if (!clusterInSlot) {
-		FREEZE_WITH_ERROR("i034"); // Trying to track down Steven G's E133 (Feb 2021).
-	}
+	deluge::contract::check(clusterInSlot, "i034"_f);
 #endif
-	if (clusterInSlot && deluge::cluster::lease_count(clusterInSlot->resource_slot)) {
-		FREEZE_WITH_ERROR("i035"); // Trying to track down Steven G's E133 (Feb 2021).
-	}
+	deluge::contract::check(!(clusterInSlot && deluge::cluster::lease_count(clusterInSlot->resource_slot)), "i035"_f);
 
 	percCacheClusters[reversed][cluster->cluster_index] = nullptr;
 
@@ -971,7 +948,7 @@ void Sample::percCacheClusterStolen(ComputedChunk* cluster) {
 				try {
 					percCacheZones[reversed].insert(percCacheZones[reversed].begin() + iNew, newZone);
 				} catch (deluge::exception&) {
-					D_PRINTLN("insert fail");
+					sample_log::warn("insert fail"_f);
 				}
 				LOCK_EXIT
 				return;
@@ -1049,7 +1026,7 @@ bool Sample::midiNoteWithoutScan(bool doingSingleCycle) {
 
 void Sample::setMidiNoteFromFrequency(float hz) {
 	midiNote = (hz == 0) ? MIDI_NOTE_ERROR : 69 + log2f(hz / 440) * 12;
-	D_PRINTLN("midiNote:  %d", midiNote);
+	sample_log::debug("midiNote:  {}"_f, midiNote);
 }
 
 uint32_t Sample::getLengthInMSec() {
@@ -1221,14 +1198,12 @@ examineHarmonic:
 		lastHFound = h;
 
 #if PITCH_DETECT_DEBUG_LEVEL >= 2
-		D_PRINTLN("found harmonic  %d . value  %d ,  %d", h, heightTable[currentIndex],
-		          (heightRelativeToSurroundings * 100) >> 18);
-		float fundamentalPeriod = (float)PITCH_DETECT_WINDOW_SIZE / fundamentalIndexForContinuedHarmonicInvestigation;
+		sample_log::debug("found harmonic  {} . value  {} ,  {}"_f, h, heightTable[currentIndex],
+		                  (heightRelativeToSurroundings * 100) >> 18);
+		float fundamentalPeriod = (float)kPitchDetectWindowSize / fundamentalIndexForContinuedHarmonicInvestigation;
 		float freqBeforeAdjustment = (float)sampleRate / fundamentalPeriod;
 		float freq = freqBeforeAdjustment / (1 << numDoublings);
-		D_PRINT("%. proposed freq: ");
-		Debug::printfloat(freq);
-		D_PRINTLN(". uc:  %d", uncertaintyCount);
+		sample_log::debug("proposed freq {}, uncertainty {}"_f, freq, uncertaintyCount);
 		delayMS(30);
 #endif
 	}
@@ -1246,7 +1221,6 @@ examineHarmonic:
 
 			// if (primeTotals[p] >= (total - primeTotals[p]) / (thisPrime - 1) * threshold) return 0;
 			if (primeTotals[p] * (thisPrime - 1) >= (total - primeTotals[p]) * threshold) {
-				// D_PRINTLN("failing due to prime thing");
 				return 0;
 			}
 		}
@@ -1295,22 +1269,9 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 	// Only written at peaks, so clear out whatever the allocator left here
 	memset(floatIndexTable, 0, (kPitchDetectWindowSize >> 2) * sizeof(float));
 
-	/*
-	D_PRINTLN("doing fft ---------------- %d", PITCH_DETECT_WINDOW_SIZE_MAGNITUDE);
-	uint16_t startTime = MTU2.TCNT_0;
-	*/
-
 	// Perform the FFT
 	fftCFG->forward({fftInput, kPitchDetectWindowSize}, {fftOutput, (kPitchDetectWindowSize >> 1) + 1});
 
-	// D_PRINTLN("fft done");
-
-	/*
-	uint16_t endTime = MTU2.TCNT_0;
-	uint16_t time = endTime - startTime;
-	D_PRINTLN("fft time uSec:  %d", timerCountToUS(time));
-	*/
-	AudioEngine::logAction("bypassing culling in pitch detection");
 	AudioEngine::bypassCulling = true;
 
 	// Go through complex-number FFT result, converting to positive (pythagorassed) heights
@@ -1325,14 +1286,10 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 		fftHeights[i] = thisValue;
 
 #if PITCH_DETECT_DEBUG_LEVEL >= 2
+		sample_log::debug("fft {}: {}"_f, i, thisValue);
 		if (!(i & 31)) {
-			D_PRINTLN("");
-			D_PRINT(i);
-			D_PRINT(": ");
 			delayMS(50);
 		}
-		D_PRINT(thisValue);
-		D_PRINT(", ");
 #endif
 	}
 
@@ -1380,10 +1337,6 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 	// would otherwise be picked up as one with no floatIndexTable entry behind it
 	fftHeights[(kPitchDetectWindowSize >> 1) - 1] = 0;
 
-#if PITCH_DETECT_DEBUG_LEVEL
-	D_PRINTLN("");
-#endif
-
 	int32_t minFreqAdjusted = minFreqHz * (1 << lengthDoublings);
 	float minFundamentalPeriod = (float)sampleRate / minFreqAdjusted;
 	int32_t minFundamentalPeakIndex = (float)kPitchDetectWindowSize / minFundamentalPeriod; // Rounds down
@@ -1416,14 +1369,11 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 		if (PITCH_DETECT_DEBUG_LEVEL >= 2 || strengthHere > bestStrength) {
 			delayMS(10);
 
-			float fundamentalPeriod = (float)PITCH_DETECT_WINDOW_SIZE / fundamentalIndexHere;
+			float fundamentalPeriod = (float)kPitchDetectWindowSize / fundamentalIndexHere;
 			float freqBeforeAdjustment = (float)sampleRate / fundamentalPeriod;
 			float freq = freqBeforeAdjustment / (1 << lengthDoublings);
 
-			D_PRINTLN("strength  %d  at i  %d , freq  %d", strengthHere, i, freq);
-#if PITCH_DETECT_DEBUG_LEVEL >= 2
-			D_PRINTLN("");
-#endif
+			sample_log::debug("strength  {}  at i  {} , freq  {}"_f, strengthHere, i, freq);
 		}
 #endif
 
@@ -1436,20 +1386,16 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 
 	// If no peaks found, print out the FFT for debugging
 	if (!bestStrength) {
-		D_PRINTLN("no peaks found.");
+		sample_log::debug("no peaks found."_f);
 
-		D_PRINTLN("searching  %d  to  %d", minFundamentalPeakIndex, maxFundamentalPeakIndex);
+		sample_log::debug("searching  {}  to  {}"_f, minFundamentalPeakIndex, maxFundamentalPeakIndex);
 
 #if PITCH_DETECT_DEBUG_LEVEL
-		for (int32_t i = 0; i < (PITCH_DETECT_WINDOW_SIZE >> 1); i++) {
+		for (int32_t i = 0; i < (kPitchDetectWindowSize >> 1); i++) {
+			sample_log::debug("fft {}: {}"_f, i, fftHeights[i]);
 			if (!(i & 31)) {
-				D_PRINTLN("");
-				D_PRINT(i);
-				D_PRINT(": ");
 				delayMS(50);
 			}
-			D_PRINT(fftHeights[i]);
-			D_PRINT(", ");
 		}
 #endif
 		return {PitchVerdict::Kind::Failed, 0};
@@ -1466,15 +1412,14 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 	    && lengthDoublings < defaultLengthDoublings + deluge::sample::kMaxLengthDoublings) {
 
 #if PITCH_DETECT_DEBUG_LEVEL
-		float freq = freqBeforeAdjustment / (1 << lengthDoublings);
-		D_PRINTLN("proposed freq: ");
+		sample_log::debug("proposed freq: {}"_f, freqBeforeAdjustment / (1 << lengthDoublings));
 #endif
 		// Only do one doubling at a time - this can help to correct an incorrect reading
 		return {PitchVerdict::Kind::LongerLength, 0};
 	}
 
 	float freq = freqBeforeAdjustment / (1 << lengthDoublings);
-	D_PRINTLN("freq: %.2f", freq);
+	sample_log::debug("freq: {}"_f, freq);
 	return {PitchVerdict::Kind::Found, freq};
 }
 

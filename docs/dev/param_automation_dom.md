@@ -25,7 +25,7 @@ ParamManager
 ```
 
 - **Leaf (`AutoParam`) is already nearly value-shaped.** `ParamNode`
-  (`modulation/params/param_node.h`) is a clean POD: `{int32 value, pos (Positionable), bool
+  (`project/param_node.h`) is a clean POD: `{int32 value, pos (Positionable), bool
   interpolated}`. `AutoParam` (`modulation/automation/auto_param.h`) = the played value (`played_`) + a
   `ParamNodeVector nodes`. `AutoParam::writeToFile` (`auto_param.cpp:1856`) emits a compact hex blob:
   `0x` + the value (8 hex: the played value from this writer, the base from the model's save) + per-node `value`(8 hex) + `pos|interpolated<<31`(8 hex).
