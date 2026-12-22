@@ -473,3 +473,78 @@ fn fill_once_wakes_the_app_only_when_the_queue_drains() {
         "a re-enqueued chunk awaiting retry must not wake the app"
     );
 }
+
+/// The span frames `fill_once` writes, as (span name, end?), through a sink that admits every channel at trace.
+mod spans {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicU8, Ordering};
+
+    use dlog::{Sink, StatRecord};
+
+    static SPANS: Mutex<Vec<(String, bool)>> = Mutex::new(Vec::new());
+
+    /// A host span's name: its id is its site record's address.
+    fn name(body: &[u8]) -> String {
+        let mut id = 0u64;
+        for (i, b) in body.iter().enumerate() {
+            id |= u64::from(b & 0x7f) << (7 * i);
+            if b & 0x80 == 0 {
+                break;
+            }
+        }
+        // SAFETY: a host span's id is the address of its 'static site record.
+        let site = unsafe { &*(id as usize as *const dlog::__private::HostSite) };
+        // SAFETY: the record's format is its macro's 'static text.
+        let format = unsafe { std::slice::from_raw_parts(site.format, site.format_len) };
+        String::from_utf8(format.to_vec()).unwrap()
+    }
+
+    fn emit(_: &[u8]) {}
+
+    fn emit_span(body: &[u8], end: bool) {
+        SPANS.lock().unwrap().push((name(body), end));
+    }
+
+    fn register_channel(_: &'static str, level: &'static AtomicU8) {
+        level.store(dlog::Level::Trace as u8, Ordering::Relaxed);
+    }
+
+    fn register_stat(_: &'static StatRecord) {}
+
+    static SINK: Sink = Sink {
+        emit,
+        emit_span,
+        register_channel,
+        register_stat,
+    };
+
+    /// Runs @p f and returns the span frames it wrote.
+    pub fn captured(f: impl FnOnce()) -> Vec<(String, bool)> {
+        dlog::set_sink(&SINK);
+        SPANS.lock().unwrap().clear();
+        f();
+        std::mem::take(&mut *SPANS.lock().unwrap())
+    }
+}
+
+/// Each popped chunk is a `chunk` span around its `begin`, `read` and `finish`; each pop is a `pop` span of its own.
+#[test]
+fn fill_once_spans_each_chunk_and_its_phases() {
+    let _guard = serial();
+    let ops = FakeOps::new(vec![one_chunk(0, true)], /* read_result = */ true);
+    ops.enqueue(0, 10);
+
+    let frames = spans::captured(|| embassy_futures::block_on(fill_once(&ops)));
+
+    let shown: Vec<String> = frames
+        .iter()
+        .map(|(name, end)| format!("{}{name}", if *end { "/" } else { "" }))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            "pop", "/pop", "chunk", "begin", "/begin", "read", "/read", "finish", "/finish",
+            "/chunk", "pop", "/pop",
+        ]
+    );
+}

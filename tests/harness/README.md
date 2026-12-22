@@ -133,9 +133,8 @@ on top of level 0. A script that passes at level 2 is meant to run, unmodified, 
    guards against a script that grows a later step by accident.
 2. **Level 2**: call `uitest::expect_script_goldens(self, "<name>", registry, services, opts)`
    from an `it(...)` block in `tests/unit/ui/shell/scripts_spec.cpp` (or a spec beside it under
-   `tests/unit/ui/shell/`); it reads the script by name from `UI_SCRIPTS_DIR` and diffs
-   `UI_GOT_DIR` against `GOLDEN_ROOT`'s `ui/shell/` (all three set in `tests/trees/host/CMakeLists.txt`;
-   `GOLDEN_ROOT` from `tests/support/cmake/golden.cmake`).
+   `tests/unit/ui/shell/`); it reads the script by name from `ui_scripts_dir()` and diffs
+   `got_dir()`'s `shell/` against `golden_root()`'s `ui/shell/` (all three in `tests/support/test_paths.h`).
    **Level 3**: nothing to wire up -- the `ui-scripts` gate runs every script in
    `tests/ui-scripts/app` on each of its cards; record its goldens with `./dbt test --update ui-scripts`.
 3. Run once with no golden recorded -- it fails, naming the missing golden directory. That

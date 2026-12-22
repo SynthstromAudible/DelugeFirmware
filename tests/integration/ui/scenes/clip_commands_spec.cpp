@@ -71,6 +71,8 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -640,7 +642,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 	// The host builds each command from its address, so its object names no instrument clip view member: the clip
 	// screen's colours and zoom it shows are the screen's shims.
 	it("links against no instrument clip view member", _ {
-		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/clip_commands.cpp.o";
+		const std::string object = deluge::test::app_object_dir().string() + "/gui/ui/shell_host/clip_commands.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
 		std::vector<std::string> members;
 		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {

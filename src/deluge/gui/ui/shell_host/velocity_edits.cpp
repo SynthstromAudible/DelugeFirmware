@@ -20,7 +20,6 @@
 #include "ui/scenes/bind/ports/note_edits.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/ui.h"

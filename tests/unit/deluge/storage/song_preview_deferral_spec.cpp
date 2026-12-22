@@ -22,6 +22,8 @@
 #include <cstring>
 #include <string>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -33,10 +35,10 @@ struct Target {
 	bool toStore;
 };
 
-/// Read a repository source file, by a path under DELUGE_REPO_ROOT (the driver defines it).
-std::string readSource(auto& self, const char* path) {
-	std::FILE* f = std::fopen(path, "rb");
-	expect(f).not_().to_be_null(std::string{path});
+/// Read a repository source file, by a path under the checkout (deluge::test::repo_root()).
+std::string readSource(auto& self, const std::string& path) {
+	std::FILE* f = std::fopen(path.c_str(), "rb");
+	expect(f).not_().to_be_null(path);
 	if (f == nullptr) {
 		return {};
 	}
@@ -154,7 +156,7 @@ describe song_preview_deferral_group("song preview deferral", ${
 	///      green.
 	it("every preview request drops what the one before it owed", _ {
 		const std::string source =
-		    readSource(self, DELUGE_REPO_ROOT "/src/deluge/gui/ui/shell_host/song_browser_ports.cpp");
+		    readSource(self, (deluge::test::repo_root() / "src/deluge/gui/ui/shell_host/song_browser_ports.cpp").string());
 
 		// 1. The request's body: from its signature to the first closing brace indented one tab (where an in-class
 		//    member's body closes). It fails loudly rather than silently if the shape changes.

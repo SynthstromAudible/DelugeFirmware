@@ -23,7 +23,7 @@
 cmake_minimum_required(VERSION 3.24)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
 project(DelugeDspUbsan)
-include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/compile_cache.cmake)
 
 if(NOT (UNIX AND NOT APPLE))
   message(FATAL_ERROR "the dsp UBSan tree is Linux only: its UBSan runtime is the toolchain's Linux one")

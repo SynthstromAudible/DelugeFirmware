@@ -8,7 +8,7 @@
 cmake_minimum_required(VERSION 3.24)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
 project(DelugeTsan)
-include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/compile_cache.cmake)
 if(NOT (UNIX AND NOT APPLE))
   message(FATAL_ERROR "the ThreadSanitizer tree is Linux only: its TSan runtime is the toolchain's Linux one")
 endif()

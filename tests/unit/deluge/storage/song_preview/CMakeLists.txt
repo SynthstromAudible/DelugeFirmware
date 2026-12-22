@@ -1,6 +1,6 @@
 # Specs for src/deluge/storage/song_preview: the preview's decode against the real deserializer stack on an
 # in-memory card (mock_file_io.cpp, mock_storage.cpp), and the preview window's bound, so no other spec shares this
-# binary. DEFINITIONS: DELUGE_REPO_ROOT, under which both read the checked-in JSON song fixture.
+# binary. Both read the checked-in JSON song fixture under the checkout (support/test_paths.h).
 deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
   SOURCES
     ${DELUGE_REPO_ROOT}/src/deluge/storage/song_preview.cpp
@@ -34,6 +34,4 @@ deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
     ${DELUGE_REPO_ROOT}/src/deluge
     ${DELUGE_REPO_ROOT}/include
     ${DELUGE_REPO_ROOT}/tests/support/mocks
-  DEFINITIONS
-    DELUGE_REPO_ROOT="${DELUGE_REPO_ROOT}"
 )

@@ -12,11 +12,12 @@ does both; and the songs it plays with
 first song, and measures three phases: `idle` (loaded, stopped), `steady` (playing) and
 `load-while-playing` (the second song loaded while the first plays). src/deluge/bench/stream_bench.h
 documents the events (tools/device_events.py lists the fields read here); this script runs
-deluge_jlink.py until the STREAM-BENCH-DONE event, failing on a panic, and reads the events from its
---json result. --from-capture parses a saved capture (JSONL, one event per line) instead.
+deluge_jlink.py until the STREAM-BENCH-DONE event, failing on a panic, with the `audio_timing` channel at trace (the
+platform's render and USB audio stats, which tools/audio_timing.py reads from the saved events), and reads the events
+from its --json result. --from-capture parses a saved capture (JSONL, one event per line) instead.
 
 Lines the firmware still writes as text, or as Rust log messages, of the form `TAG key=value ...` with
-TAG in capitals and dashes (SD-PHASE, LOADER-OPEN, AUDIO-TIMING), are kept by tag with their numeric
+TAG in capitals and dashes (SD-PHASE, LOADER-OPEN), are kept by tag with their numeric
 values, as are named events from elsewhere (LOAD-STAGE, LOAD-BEGIN).
 
 Each histogram is log2: bucket 0 holds 0, bucket i holds [2^(i-1), 2^i) of its unit. The table gives
@@ -218,6 +219,8 @@ def parse_capture(events: list[dict]) -> dict:
             run["done"] = f["failures"]
         elif name == "STREAM-BENCH-ARMED":
             run["armed_ms"] = f["ms"]
+        elif name == "STREAM-BENCH-PHASE-START":
+            pass  # A bound for tools/audio_timing.py's stats; it has no numbers.
         elif name and name.startswith("STREAM-BENCH-") and "phase" in f:
             # Any other per-phase event: its numeric values are kept by tag.
             tag = name.removeprefix("STREAM-BENCH-")
@@ -376,6 +379,8 @@ def run_probe(args: argparse.Namespace) -> tuple[int, list[dict]]:
         "panic",
         "--json",
         "--quiet",
+        "--level",
+        "audio_timing=trace",
         "--timeout",
         str(args.timeout),
     ]

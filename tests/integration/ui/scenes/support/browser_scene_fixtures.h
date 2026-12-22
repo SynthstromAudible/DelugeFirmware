@@ -42,6 +42,7 @@
 #include "support/menu_context.h"
 #include "support/mocks/fake_surfaces.h"
 
+#include "support/test_paths.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
@@ -180,7 +181,7 @@ struct CleanBrowser {
 /// from C), which is what the `repinComparator` example needs. Putting them at the top level would
 /// have changed every recorded golden for a fixture detail.
 struct ScratchCard {
-	std::filesystem::path dir = std::filesystem::path(DELUGE_REPO_ROOT) / "tests/fixtures/scenes_spec/browser_scene";
+	std::filesystem::path dir = deluge::test::repo_root() / "tests/fixtures/scenes_spec/browser_scene";
 	SdRoot root{dir.string()};
 };
 

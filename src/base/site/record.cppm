@@ -49,8 +49,8 @@ template <fixed_string Channel, fixed_string F, Kind K, Level L, class... A>
 
 static_assert(
     sizeof(void*) != 8
-        || (sizeof(Record) == 48 && offsetof(Record, arg_types) == 8 && offsetof(Record, channel_len) == 24
-            && offsetof(Record, format_len) == 40),
+        || (sizeof(Record) == 72 && offsetof(Record, arg_types) == 8 && offsetof(Record, channel_len) == 24
+            && offsetof(Record, format_len) == 40 && offsetof(Record, file) == 48 && offsetof(Record, line) == 64),
     "DelugeEventsSite's layout on a 64-bit host, as the device crate's abi_layout! holds the Rust side to it");
 
 } // namespace deluge::site

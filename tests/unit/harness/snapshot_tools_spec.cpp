@@ -10,11 +10,9 @@
 #include <string_view>
 #include <vector>
 
-#include "cppspec.hpp"
+#include "support/test_paths.h"
 
-#ifndef DELUGE_REPO_ROOT
-#error "DELUGE_REPO_ROOT must be defined by CMake"
-#endif
+#include "cppspec.hpp"
 
 // Exercises scripts/ui_snapshot_diff.py and scripts/pbm2png.py end to end via
 // `std::system`, against fixture directories this spec writes into a temp dir it owns. These are
@@ -56,7 +54,7 @@ std::string recording(const fs::path& dir) {
 }
 
 std::string repo_script(const char* name) {
-	return std::string(DELUGE_REPO_ROOT) + "/scripts/" + name;
+	return (deluge::test::repo_root() / "scripts/").string() + name;
 }
 
 /// @brief A fresh temp directory under the system temp dir, removed by the caller when done.

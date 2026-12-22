@@ -1,6 +1,6 @@
-//! Channel records and the level commands that reach them. The C++ channels' records and the Rust log backend's one
-//! `rust` channel lie in `.deluge.channels`, between the linker's start and end symbols; a host names a channel by
-//! the FNV-1a hash of its name and sets its level there.
+//! Channel records and the level commands that reach them. The C++ channels' records and the Rust channels'
+//! (`dlog::channel!`, `crate::dlog_channels`) lie in `.deluge.channels`, between the linker's start and end symbols;
+//! a host names a channel by the FNV-1a hash of its name and sets its level there.
 
 use core::sync::atomic::{AtomicU8, Ordering};
 
@@ -40,17 +40,6 @@ pub fn set_level(records: &[ChannelRecord], hash: u32, level: u8) -> usize {
     }
     set
 }
-
-/// The level of the `rust` channel, which gates every Rust `log` call: debug until a host says otherwise.
-pub static RUST_LEVEL: AtomicU8 = AtomicU8::new(1);
-
-#[cfg(target_os = "none")]
-#[used]
-#[unsafe(link_section = ".deluge.channels")]
-static RUST_CHANNEL: ChannelRecord = ChannelRecord {
-    hash: channel_hash(b"rust"),
-    level: &RUST_LEVEL,
-};
 
 /// Every channel record in the image; none in a host build.
 pub fn records() -> &'static [ChannelRecord] {
@@ -204,6 +193,7 @@ mod tests {
 
     #[test]
     fn the_rust_channel_starts_at_debug() {
-        assert_eq!(RUST_LEVEL.load(Ordering::Relaxed), 1);
+        assert_eq!(crate::dlog_channels::rust.level.load(Ordering::Relaxed), 1);
+        assert_eq!(crate::dlog_channels::rust.hash(), channel_hash(b"rust"));
     }
 }

@@ -82,6 +82,7 @@ pub fn init(mut channel: rtt_target::UpChannel) {
 pub fn ready() {
     let _ = with_ring(|ring| ring.writer.set_ready());
     heartbeat();
+    super::irq::announce();
 }
 
 /// Writes one event frame, @p body being `[site LEB128][payload]`. A panic raised while the ring is held loses its

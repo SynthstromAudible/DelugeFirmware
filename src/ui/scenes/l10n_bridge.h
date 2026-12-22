@@ -7,8 +7,9 @@ namespace deluge::ui::scenes {
 ///
 /// `l10n::getView(static_cast<l10n::String>(string_id))`. Matches `ui::shell::TextLookup`, so this
 /// is what `deluge_profile()` (`ui/scenes/profile.h`) fills the shell's `BoardProfile::text` hook with.
-/// @param string_id The `l10n::String` id, as stored on disk or baked into a menu node, or the id of a
-///                  `base::notify::Message` (`base::notify::id_of`), which resolves to its string.
+/// @param string_id The `l10n::String` id, as a menu node carries it, or the id of a `base::notify::Message`
+///                  (`base::notify::id_of`), which resolves to its string. Ids are never saved: they may change from
+///                  one build to the next.
 /// @return The resolved text.
 std::string_view text_lookup(uint16_t string_id);
 

@@ -186,6 +186,10 @@ void beginPhase(const char* phase) {
 	// The bench takes the render stats per phase: the heartbeat must not take them between.
 	deluge_stats_set_reporting(false);
 	std::ignore = render_stats::take();
+	// The platform's stats (on `audio_timing`, at trace in a bench run) are reported, not taken: what they gathered
+	// since the last phase goes out before its start, and tools/audio_timing.py reads only what follows.
+	deluge_stats_report_now();
+	sb_log::info("STREAM-BENCH-PHASE-START phase={phase}"_f, name(phase));
 }
 
 /// Ends the measured phase: captures its counters, then reports them a line per tick and goes on to @p next.
@@ -199,6 +203,8 @@ void endPhase(Stage next) {
 	g.underrun_wait = underrunWaits() - g.underrun_wait_base;
 	g.underrun_unassign = underrunUnassigns() - g.underrun_unassign_base;
 	g.render = totals(render_stats::take());
+	// After the render stats' take, so it reports only the platform's: the phase's, before its STREAM-BENCH-PHASE.
+	deluge_stats_report_now();
 	g.line = 0;
 	g.after_report = next;
 	enter(Stage::Report);

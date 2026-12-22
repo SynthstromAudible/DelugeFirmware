@@ -101,6 +101,41 @@ describe profile_core("deluge.base.profile", ${
 		expect(logs.text()).to_equal("note on count=1 min=5 max=5 mean=5");
 	});
 
+	it("reports a stat another library registers", _ {
+		static constexpr std::array<std::uint8_t, 4> kTypes{DELUGE_EVENTS_U32, DELUGE_EVENTS_U32, DELUGE_EVENTS_U32,
+		                                                    DELUGE_EVENTS_U64};
+		static constexpr std::string_view kChannel = "spec_profile";
+		static constexpr std::string_view kName = "foreign";
+		static const DelugeEventsSite kSite{
+		    .kind = DELUGE_EVENTS_KIND_STAT,
+		    .level = DELUGE_EVENTS_TRACE,
+		    .arg_count = kTypes.size(),
+		    .reserved = 0,
+		    .arg_types = kTypes.data(),
+		    .channel = kChannel.data(),
+		    .channel_len = kChannel.size(),
+		    .format = kName.data(),
+		    .format_len = kName.size(),
+		    .file = nullptr,
+		    .file_len = 0,
+		    .line = 0,
+		};
+		static std::atomic<std::uint8_t> level{DELUGE_EVENTS_TRACE};
+		static DelugeStat stat{
+		    .site = reinterpret_cast<std::uintptr_t>(&kSite),
+		    .level = &level,
+		    .count = 1,
+		    .min = 7,
+		    .max = 7,
+		    .reserved = 0,
+		    .sum = 7,
+		};
+		deluge_stat_register(&stat);
+		const log::Capture logs;
+		deluge_stats_report_now();
+		expect(logs.text()).to_equal("foreign count=1 min=7 max=7 mean=7");
+	});
+
 	it("writes an event file whose frames carry their records", _ {
 		const auto path = std::filesystem::temp_directory_path()
 		                  / std::format("base_profile_spec_{}.events", std::chrono::steady_clock::now().time_since_epoch().count());

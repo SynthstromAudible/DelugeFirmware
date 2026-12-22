@@ -18,13 +18,15 @@
 #include <utility>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 
 namespace {
 std::string read(const std::string& name) {
-	std::ifstream in(std::string(DELUGE_INSTRUMENT_FIXTURES) + "/" + name);
+	std::ifstream in(deluge::test::tests_root() / "unit/instruments/classic/fixtures" / name);
 	std::stringstream text;
 	text << in.rdbuf();
 	return text.str();

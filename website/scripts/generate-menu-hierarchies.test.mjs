@@ -67,7 +67,9 @@ test("siblings that differ only in their bounds, spelling or pads are one row", 
       format: { text: ["0", "60"] },
       range: { max: 60, min: 0, step: 1 },
     }),
-    submenu(4, "Sound", [], { shortcuts: [{ cells: [], layer: 1, version: 3 }] }),
+    submenu(4, "Sound", [], {
+      shortcuts: [{ cells: [], layer: 1, version: 3 }],
+    }),
     submenu(5, "Sound", []),
   ])
   assert.deepEqual(labels(convertTree(root, "s", noTags)), ["Rhythm", "Sound"])

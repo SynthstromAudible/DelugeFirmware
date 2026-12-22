@@ -21,6 +21,8 @@
 #include <system_error>
 #include <utility>
 
+#include "support/test_paths.h"
+
 #include "support/script_runner.h"
 
 #include "cppspec.hpp"
@@ -308,7 +310,7 @@ describe shell_scripts("shell script harness (level 2)", $ {
 		// Explicit facts, read out of the run's own output rather than trusting the goldens: the
 		// pad the script pressed is lit white while held and gone once released, and each counter
 		// step redraws the OLED (so no two of the three counter frames are the same image).
-		const std::string dir = std::string(UI_GOT_DIR) + "/shell/input/";
+		const std::string dir = (deluge::test::got_dir() / "shell/input/").string();
 		const std::string idle = read_text(dir + "idle.state");
 		expect(idle).not_().to_contain("pad 2 3");
 		// The declared LED states, not the levels `flush` resolved: `Play` is steady, `Record`
@@ -330,7 +332,7 @@ describe shell_scripts("shell script harness (level 2)", $ {
 
 	it("refuses an encoder step it would have to narrow", _ {
 		DemoRegistry r;
-		const std::string out = std::string(UI_GOT_DIR) + "/shell/encoder-overflow";
+		const std::string out = (deluge::test::got_dir() / "shell/encoder-overflow").string();
 		std::error_code ec;
 		std::filesystem::remove_all(out, ec);
 
@@ -350,7 +352,7 @@ describe shell_scripts("shell script harness (level 2)", $ {
 
 	it("reports an unknown command's line and writes nothing", _ {
 		DemoRegistry r;
-		const std::string out = std::string(UI_GOT_DIR) + "/shell/frobnicate";
+		const std::string out = (deluge::test::got_dir() / "shell/frobnicate").string();
 		std::error_code ec;
 		std::filesystem::remove_all(out, ec);
 
@@ -368,7 +370,7 @@ describe shell_scripts("shell script harness (level 2)", $ {
 
 	it("reports an unknown button by its own script line", _ {
 		DemoRegistry r;
-		const std::string out = std::string(UI_GOT_DIR) + "/shell/unknown-button";
+		const std::string out = (deluge::test::got_dir() / "shell/unknown-button").string();
 		std::error_code ec;
 		std::filesystem::remove_all(out, ec);
 
@@ -384,7 +386,7 @@ describe shell_scripts("shell script harness (level 2)", $ {
 
 	it("rejects a pad step whose coordinate is off the grid (M-2)", _ {
 		DemoRegistry r;
-		const std::string out = std::string(UI_GOT_DIR) + "/shell/pad-off-grid";
+		const std::string out = (deluge::test::got_dir() / "shell/pad-off-grid").string();
 		std::error_code ec;
 		std::filesystem::remove_all(out, ec);
 
@@ -405,7 +407,7 @@ describe shell_scripts("shell script harness (level 2)", $ {
 
 	it("sizes the surfaces from a board step", _ {
 		DemoRegistry r;
-		const std::string out = std::string(UI_GOT_DIR) + "/shell/board-step";
+		const std::string out = (deluge::test::got_dir() / "shell/board-step").string();
 		std::error_code ec;
 		std::filesystem::remove_all(out, ec);
 
@@ -444,15 +446,15 @@ describe shell_scripts("shell script harness (level 2)", $ {
 		// to detect) and assert on the diff helper directly.
 		DemoRegistry good;
 		DemoRegistryExtraPixel bad;
-		const std::string out_good = std::string(UI_GOT_DIR) + "/shell/two-registry-mismatch-good";
-		const std::string out_bad = std::string(UI_GOT_DIR) + "/shell/two-registry-mismatch-bad";
+		const std::string out_good = (deluge::test::got_dir() / "shell/two-registry-mismatch-good").string();
+		const std::string out_bad = (deluge::test::got_dir() / "shell/two-registry-mismatch-bad").string();
 		std::error_code ec;
 		std::filesystem::remove_all(out_good, ec);
 		std::filesystem::remove_all(out_bad, ec);
 
 		uitest::RunOptions opts;
 		opts.initial_scene = SceneId{kDemo, 0};
-		const std::string script = read_text(std::string(UI_SCRIPTS_DIR) + "/popup.txt");
+		const std::string script = read_text((deluge::test::ui_scripts_dir() / "popup.txt").string());
 
 		const uitest::RunResult a = uitest::run_script(script, good.reg, Services{}, out_good, opts);
 		const uitest::RunResult b = uitest::run_script(script, bad.reg, Services{}, out_bad, opts);
@@ -474,7 +476,7 @@ describe shell_scripts("shell script harness (level 2)", $ {
 		// capacity. Writing a truncated golden with no diagnostic would be wrong;
 		// it must be a run error that names the snapshot.
 		FillRegistry r;
-		const std::string out = std::string(UI_GOT_DIR) + "/shell/state-overflow";
+		const std::string out = (deluge::test::got_dir() / "shell/state-overflow").string();
 		std::error_code ec;
 		std::filesystem::remove_all(out, ec);
 

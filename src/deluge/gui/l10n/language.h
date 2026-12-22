@@ -1,56 +1,39 @@
 #pragma once
-#include "gui/l10n/strings.h"
-#include "util/misc.h"
+// The legacy names of deluge.ui.l10n's locale (src/ui/l10n), until the migration's last wave: `Language` is `Locale`,
+// `built_in::english` is `kEnglish`, and `chosenLanguage` reads and selects the locale in use.
+#include "gui/l10n/strings.h" // IWYU pragma: keep — its bridge lets deluge::ui code spell these names l10n::X
 import std.compat;
+import deluge.ui.l10n;
 
 namespace deluge::l10n {
 
-class Language;
-constexpr size_t kMaxNumLanguages = 4;
-extern Language const* chosenLanguage;
+using Language = deluge::ui::l10n::Locale;
 
-class Language {
-	using entry_type = std::pair<l10n::String, std::string_view>;
+/// @brief `l10n::chosenLanguage`: assigning it selects a locale (`ui::l10n::select`), reading it gives the one in use.
+///
+/// Constant-initialized and stateless, so assigning it from a global's constructor (`OLED()`) is safe whatever the
+/// order of static initialization: the selection itself lives behind `ui::l10n::current()`.
+///
+/// Not copyable: a copy would read whatever is selected when it is read, so `auto saved = chosenLanguage;` would
+/// restore nothing; save a `const Language*`. Assigning null selects English.
+struct ChosenLanguage {
+	constexpr ChosenLanguage() = default;
+	ChosenLanguage(const ChosenLanguage&) = delete;
+	ChosenLanguage& operator=(const ChosenLanguage&) = delete;
 
-public:
-	using map_type = std::array<std::optional<std::string_view>, kNumStrings>;
-
-	Language(std::string name, Language const* fallback = nullptr) : name_(std::move(name)) {
-		std::copy(fallback->map_.cbegin(), fallback->map_.cend(), this->map_.begin());
-	};
-
-	/** @brief Builder-style constructor for creating localization language maps (compile-time only) */
-	consteval Language(char const* name, std::initializer_list<entry_type> stringmaps,
-	                   const Language* fallback = nullptr)
-	    : name_(name), fallback_(fallback) {
-
-		// Replace with stringmap values for valid entries
-		for (auto [string_id, s] : stringmaps) {
-			map_.at(util::to_underlying(string_id)) = s;
-		}
-	}
-
-	[[nodiscard]] constexpr map_type::value_type get(String entry) const { return map_.at(util::to_underlying(entry)); }
-
-	constexpr Language& add(String entry, map_type::value_type value) {
-		size_t idx = util::to_underlying(entry);
-		map_[idx] = value;
+	// NOLINTNEXTLINE(misc-unconventional-assign-operator): selects, as the legacy pointer's assignment did
+	const ChosenLanguage& operator=(const Language* language) const {
+		deluge::ui::l10n::select(language != nullptr ? *language : deluge::ui::l10n::kEnglish);
 		return *this;
 	}
-
-	[[nodiscard]] constexpr std::string_view name() const { return name_; }
-
-	[[nodiscard]] constexpr bool hasFallback() const { return fallback_ != nullptr; }
-	[[nodiscard]] constexpr const Language& fallback() const { return *fallback_; }
-
-private:
-	std::string name_{};
-	map_type map_{};
-	const Language* fallback_ = nullptr;
+	// NOLINTNEXTLINE(google-explicit-constructor): reads as the legacy pointer did
+	operator const Language*() const { return &deluge::ui::l10n::current(); }
 };
+
+inline constexpr ChosenLanguage chosenLanguage{};
 
 } // namespace deluge::l10n
 
 namespace deluge::l10n::built_in {
-extern deluge::l10n::Language english;
+inline constexpr const deluge::l10n::Language& english = deluge::ui::l10n::kEnglish;
 } // namespace deluge::l10n::built_in

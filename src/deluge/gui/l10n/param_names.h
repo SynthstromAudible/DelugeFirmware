@@ -21,6 +21,7 @@
 /// @brief The params' display names, in the current language, keyed by the neutral kinds and ids.
 
 #include "effects/words.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — its bridge lets deluge::ui code spell these names l10n::X
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
 #include "project/owner_plugin.h"

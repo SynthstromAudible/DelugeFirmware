@@ -22,13 +22,15 @@
 #include <string_view>
 #include <utility>
 
+#include "support/test_paths.h"
+
 #include <cppspec.hpp>
 
 using namespace deluge::project;
 
 namespace {
 std::string fixture() {
-	std::ifstream in(DELUGE_MODEL_RECORDS);
+	std::ifstream in(deluge::test::tests_root() / "unit/project/equality/model_records.XML");
 	std::stringstream text;
 	text << in.rdbuf();
 	return text.str();
