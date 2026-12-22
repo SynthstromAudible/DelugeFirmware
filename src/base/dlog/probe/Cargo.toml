@@ -6,4 +6,5 @@ description = "Sites built for the device target, whose .deluge.sites records to
 publish = false
 
 [dependencies]
-dlog = { path = ".." }
+# At the trace floor, so its span and stat sites are compiled in.
+dlog = { path = "..", features = ["floor-trace"] }

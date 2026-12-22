@@ -1,7 +1,7 @@
 //! A channel: a name and its runtime level. A C++ channel of the same name has the same hash, so one level setting
 //! moves both.
 
-use core::sync::atomic::{AtomicU8, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use crate::Level;
 
@@ -24,6 +24,8 @@ pub struct Channel {
     hash: u32,
     /// The runtime level, a `Level` as its byte; the channel record points the platform at it.
     pub level: AtomicU8,
+    /// A host's: whether the sink has the level.
+    registered: AtomicBool,
 }
 
 impl Channel {
@@ -34,6 +36,7 @@ impl Channel {
             name,
             hash: hash(name.as_bytes()),
             level: AtomicU8::new(Level::Debug as u8),
+            registered: AtomicBool::new(false),
         }
     }
 
@@ -52,8 +55,21 @@ impl Channel {
     /// Whether an event at @p level passes the channel's runtime level.
     #[inline(always)]
     #[must_use]
-    pub fn admits(&self, level: Level) -> bool {
+    pub fn admits(&'static self, level: Level) -> bool {
+        if cfg!(not(target_os = "none")) && !self.registered.load(Ordering::Relaxed) {
+            self.register();
+        }
         level as u8 >= self.level.load(Ordering::Relaxed)
+    }
+
+    /// A host's: hands the level to the sink once one is set, so `DELUGE_LOG` reaches it.
+    #[cold]
+    fn register(&'static self) {
+        if let Some(sink) = crate::sink::sink()
+            && !self.registered.swap(true, Ordering::Relaxed)
+        {
+            (sink.register_channel)(self.name, &self.level);
+        }
     }
 
     /// Sets the runtime level.

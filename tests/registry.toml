@@ -552,7 +552,7 @@ run = ["python3", "-m", "unittest", "test_deluge_events"]
 name = "dlog-device-records"
 template = "unittest"
 path = "tools"
-gates = "Rust log sites built for the device write their records, location and channel into .deluge.sites as C++'s do"
+gates = "Rust log, span and stat sites built for the device write their records, locations, channels and stats where C++'s do"
 areas = ["tooling", "libraries"]
 run = ["python3", "-m", "unittest", "test_dlog_device_records"]
 

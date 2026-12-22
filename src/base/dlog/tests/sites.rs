@@ -20,7 +20,16 @@ fn emit(body: &[u8]) {
 
 fn emit_span(_: &[u8], _: bool) {}
 
-static SINK: Sink = Sink { emit, emit_span };
+fn register_channel(_: &'static str, _: &'static core::sync::atomic::AtomicU8) {}
+
+fn register_stat(_: &'static dlog::StatRecord) {}
+
+static SINK: Sink = Sink {
+    emit,
+    emit_span,
+    register_channel,
+    register_stat,
+};
 
 fn capture(f: impl FnOnce()) -> Vec<Vec<u8>> {
     dlog::set_sink(&SINK);
@@ -48,7 +57,9 @@ fn text(p: *const u8, n: usize) -> &'static str {
 
 #[test]
 fn a_host_site_emits_its_record_address_and_arguments() {
-    let _serial = SERIAL.lock().unwrap();
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let line = line!() + 1;
     let frames = capture(|| dlog::info!("tests", "n={} d={count}", 7u32, -1i16));
     assert_eq!(frames.len(), 1);
@@ -70,7 +81,9 @@ fn a_host_site_emits_its_record_address_and_arguments() {
 
 #[test]
 fn a_site_keeps_one_id_and_two_sites_have_two() {
-    let _serial = SERIAL.lock().unwrap();
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let frames = capture(|| {
         for i in 0..2u8 {
             dlog::warn!("tests", "again {}", i);
@@ -84,7 +97,9 @@ fn a_site_keeps_one_id_and_two_sites_have_two() {
 
 #[test]
 fn a_site_below_its_channels_level_emits_nothing_and_evaluates_no_argument() {
-    let _serial = SERIAL.lock().unwrap();
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     dlog_channels::quiet.set_level(Level::Warn);
     let mut evaluated = false;
     let frames = capture(|| {

@@ -1,5 +1,8 @@
 //! What the site macros expand to. Not an API: its shape follows the macros.
 
+pub use crate::span::end as span_end;
+pub use crate::stat::HostStat;
+
 use core::cell::UnsafeCell;
 use core::hint::spin_loop;
 use core::sync::atomic::{AtomicU8, Ordering};

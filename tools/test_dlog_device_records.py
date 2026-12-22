@@ -5,10 +5,11 @@
 """dlog's device records: `python3 -m unittest test_dlog_device_records` (from tools/).
 
 Gate dlog-device-records:
-    builds src/base/dlog/probe for the device target and reads its object's `.deluge.sites` and `.deluge.channels`:
-    each Rust log site's record is DelugeEventsDeviceSite's header, its argument type codes in order, its channel and
-    format, and its location tail (file at a 2-byte boundary, line at a 4-byte one), and its channel's record holds the
-    FNV-1a hash C++ gives the name
+    builds src/base/dlog/probe for the device target, at the trace floor, and reads its object's `.deluge.sites`,
+    `.deluge.channels` and `.deluge.stats`: each Rust log site's record is DelugeEventsDeviceSite's header, its argument type codes in order, its channel and
+    format, and its location tail (file at a 2-byte boundary, line at a 4-byte one); a span's and a stat's records are
+    trace sites of their kinds, a stat's accumulator is an empty 32-byte DelugeStat in `.deluge.stats`, and its
+    channel's record holds the FNV-1a hash C++ gives the name
 """
 
 import json
@@ -101,13 +102,14 @@ class ProbeRecords(unittest.TestCase):
             for f in msg["filenames"]
             if f.endswith(".rlib")
         )
-        cls.sites, cls.channels = b"", b""
+        cls.sites, cls.channels, cls.stats = b"", b"", b""
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([llvm_tool("llvm-ar"), "x", rlib], cwd=tmp, check=True)
             for obj in sorted(Path(tmp).glob("*.o")):
                 for name, attr in (
                     (".deluge.sites", "sites"),
                     (".deluge.channels", "channels"),
+                    (".deluge.stats", "stats"),
                 ):
                     dump = Path(tmp) / f"{obj.name}{name}"
                     got = subprocess.run(
@@ -123,12 +125,17 @@ class ProbeRecords(unittest.TestCase):
                         setattr(cls, attr, getattr(cls, attr) + dump.read_bytes())
 
     def test_each_site_writes_its_record_with_its_types_in_order(self):
-        recs = records(self.sites)
-        self.assertEqual([(r["kind"], r["level"]) for r in recs], [(1, 2), (1, 3)])
-        self.assertEqual([r["codes"] for r in recs], [[3, 6], [6, 3, 12]])
+        recs = sorted(records(self.sites), key=lambda r: r["line"])
+        self.assertEqual(
+            [(r["kind"], r["level"]) for r in recs], [(1, 2), (1, 3), (3, 0), (5, 0)]
+        )
+        self.assertEqual(
+            [r["codes"] for r in recs], [[3, 6], [6, 3, 12], [6], [3, 3, 3, 4]]
+        )
         self.assertEqual({r["channel"] for r in recs}, {"probe"})
         self.assertEqual(
-            [r["format"] for r in recs], ["a={} b={}", "b={} a={count} s={}"]
+            [r["format"] for r in recs],
+            ["a={} b={}", "b={} a={count} s={}", "sum {}", "sum"],
         )
 
     def test_each_record_carries_its_file_and_line(self):
@@ -138,12 +145,17 @@ class ProbeRecords(unittest.TestCase):
             if "dlog::" in text and "!(" in text
         ]
         recs = records(self.sites)
-        self.assertEqual([r.get("line") for r in recs], lines[-2:])
+        self.assertEqual(sorted(r.get("line") for r in recs), lines[-4:])
         for r in recs:
             self.assertTrue(r["file"].endswith("probe/src/lib.rs"), r["file"])
             self.assertFalse(
                 r["file"].startswith("/"), "the build remaps paths to the repository"
             )
+
+    def test_a_stat_is_a_device_stat_record_in_its_section(self):
+        self.assertEqual(len(self.stats), 32)
+        _, _, count, low, high, _, total = struct.unpack("<IIIIIIQ", self.stats)
+        self.assertEqual((count, low, high, total), (0, 0xFFFFFFFF, 0, 0))
 
     def test_the_channel_record_holds_its_names_hash(self):
         self.assertEqual(len(self.channels), 8)

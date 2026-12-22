@@ -23,7 +23,18 @@
 //! }
 //! ```
 //!
-//! and its channel is declared in the crate's `dlog_channels`:
+//! A span brackets a closure, never an await; a future is instrumented instead:
+//!
+//! ```compile_fail
+//! mod dlog_channels {
+//!     dlog::channel!(storage);
+//! }
+//! fn main() {
+//!     let _ = dlog::span!("storage", "read", async {});
+//! }
+//! ```
+//!
+//! and a site's channel is declared in the crate's `dlog_channels`:
 //!
 //! ```compile_fail
 //! mod dlog_channels {
@@ -39,6 +50,8 @@ mod arg;
 mod body;
 mod channel;
 mod sink;
+mod span;
+mod stat;
 
 #[doc(hidden)]
 pub mod __private {
@@ -50,8 +63,10 @@ pub use arg::Arg;
 pub use body::Body;
 pub use channel::{Channel, hash};
 pub use sink::{Sink, emit, emit_span, set_sink};
+pub use span::{Instrument, Instrumented, SpanSite};
+pub use stat::{StatRecord, StatValues};
 
-pub use dlog_macros::{debug, error, info, trace, warn};
+pub use dlog_macros::{count, debug, error, info, span, span_site, stat, trace, warn};
 
 /// Declares channel @p name: `pub static <name>: dlog::Channel`, at debug, and on the device its record in
 /// `.deluge.channels`, so the host's level requests reach it. A crate's sites find their channels in its

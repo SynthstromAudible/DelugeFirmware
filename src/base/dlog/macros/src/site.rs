@@ -185,3 +185,195 @@ pub fn log_site(record: &Record, input: SiteArgs) -> syn::Result<TokenStream> {
         }
     }})
 }
+
+/// `"channel", "name", value`: a counter's or a stat's site.
+pub struct SampleArgs {
+    pub channel: LitStr,
+    pub name: LitStr,
+    pub value: Expr,
+}
+
+impl Parse for SampleArgs {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let channel: LitStr = input.parse()?;
+        input.parse::<Token![,]>()?;
+        let name: LitStr = input.parse()?;
+        input.parse::<Token![,]>()?;
+        let value: Expr = input.parse()?;
+        input.parse::<Option<Token![,]>>()?;
+        if !input.is_empty() {
+            return Err(input.error("one value: the sample"));
+        }
+        Ok(Self {
+            channel,
+            name,
+            value,
+        })
+    }
+}
+
+const TRACE: Record = Record {
+    kind: 0,
+    level: 0,
+    level_name: "Trace",
+};
+
+/// A counter's or a stat's name: no placeholders.
+fn sample_name(name: &LitStr, what: &str) -> syn::Result<String> {
+    let text = name.value();
+    match placeholders(&text) {
+        Ok(0) => Ok(text),
+        Ok(_) => Err(syn::Error::new(
+            name.span(),
+            format!("a {what}'s name has no placeholders: its one value is the sample"),
+        )),
+        Err(e) => Err(syn::Error::new(name.span(), e)),
+    }
+}
+
+/// A span around a closure: `"channel", "format", args…, || body`.
+pub fn span_closure(kind: u8, input: SiteArgs) -> syn::Result<TokenStream> {
+    let mut args = input.args;
+    let body = match args.pop() {
+        Some(Expr::Closure(closure)) if closure.asyncness.is_none() => closure,
+        Some(other) => {
+            return Err(syn::Error::new_spanned(
+                other,
+                "a span's last argument is the closure it brackets (`|| …`): a span never crosses an await; \
+                 instrument a future with `.instrument(dlog::span_site!(…))`",
+            ));
+        }
+        None => {
+            return Err(syn::Error::new(
+                input.format.span(),
+                "a span's last argument is the closure it brackets",
+            ));
+        }
+    };
+    let channel = channel_path(&input.channel)?;
+    let format = input.format.value();
+    let wanted = placeholders(&format).map_err(|e| syn::Error::new(input.format.span(), e))?;
+    if wanted != args.len() || args.len() > MAX_ARGS {
+        return Err(syn::Error::new(
+            input.format.span(),
+            format!(
+                "the format has {wanted} placeholders and the span {} arguments (at most {MAX_ARGS})",
+                args.len()
+            ),
+        ));
+    }
+    let refs: Vec<Ident> = (0..args.len())
+        .map(|i| format_ident!("__dlog_a{i}"))
+        .collect();
+    let id = id_expr(
+        &Record { kind, ..TRACE },
+        &input.channel.value(),
+        &format,
+        &refs,
+    );
+    Ok(quote! {{
+        let body = #body;
+        if ::dlog::FLOOR as u8 <= ::dlog::Level::Trace as u8 && #channel.admits(::dlog::Level::Trace) {
+            #(let #refs = &(#args);)*
+            let id: u64 = #id;
+            let mut begin = ::dlog::Body::new(id);
+            #(::dlog::Arg::put(#refs, &mut begin);)*
+            let open = match begin.frame() {
+                Some(frame) => {
+                    ::dlog::emit_span(frame, false);
+                    true
+                }
+                None => false,
+            };
+            let out = body();
+            if open {
+                ::dlog::__private::span_end(id);
+            }
+            out
+        } else {
+            body()
+        }
+    }})
+}
+
+/// A span site with no arguments, for an instrumented future: `"channel", "name"`.
+pub fn span_site_value(kind: u8, input: SiteArgs) -> syn::Result<TokenStream> {
+    if !input.args.is_empty() {
+        return Err(syn::Error::new(
+            input.format.span(),
+            "an instrumented future's span has a fixed name: no arguments",
+        ));
+    }
+    let channel = channel_path(&input.channel)?;
+    let name = sample_name(&input.format, "future's span")?;
+    let id = id_expr(
+        &Record { kind, ..TRACE },
+        &input.channel.value(),
+        &name,
+        &[],
+    );
+    Ok(quote! {
+        if ::dlog::FLOOR as u8 <= ::dlog::Level::Trace as u8 {
+            ::dlog::SpanSite::new(#id, &#channel)
+        } else {
+            ::dlog::SpanSite::off()
+        }
+    })
+}
+
+/// One counter sample.
+pub fn count_site(kind: u8, input: SampleArgs) -> syn::Result<TokenStream> {
+    let channel = channel_path(&input.channel)?;
+    let name = sample_name(&input.name, "counter")?;
+    let value = &input.value;
+    let refs = [format_ident!("__dlog_a0")];
+    let id = id_expr(
+        &Record { kind, ..TRACE },
+        &input.channel.value(),
+        &name,
+        &refs,
+    );
+    Ok(quote! {{
+        if ::dlog::FLOOR as u8 <= ::dlog::Level::Trace as u8 && #channel.admits(::dlog::Level::Trace) {
+            let __dlog_a0 = &(#value);
+            let mut body = ::dlog::Body::new(#id);
+            ::dlog::Arg::put(__dlog_a0, &mut body);
+            if let Some(frame) = body.frame() {
+                ::dlog::emit(frame);
+            }
+        }
+    }})
+}
+
+/// One stat sample: its record's frames carry count, min, max (u32) and sum (u64).
+pub fn stat_site(kind: u8, input: SampleArgs) -> syn::Result<TokenStream> {
+    let channel = channel_path(&input.channel)?;
+    let name = sample_name(&input.name, "stat")?;
+    let value = &input.value;
+    let refs: Vec<Ident> = (0..4).map(|i| format_ident!("__dlog_f{i}")).collect();
+    let id = id_expr(
+        &Record { kind, ..TRACE },
+        &input.channel.value(),
+        &name,
+        &refs,
+    );
+    Ok(quote! {{
+        if ::dlog::FLOOR as u8 <= ::dlog::Level::Trace as u8 {
+            let sample: u32 = #value;
+            let (__dlog_f0, __dlog_f1, __dlog_f2, __dlog_f3) = (&0u32, &0u32, &0u32, &0u64);
+            let id: u64 = #id;
+            #[cfg(target_os = "none")]
+            {
+                #[used]
+                #[unsafe(link_section = ".deluge.stats")]
+                static STAT: ::dlog::StatRecord = ::dlog::StatRecord::new(&#channel.level);
+                STAT.add(id as usize, sample);
+            }
+            #[cfg(not(target_os = "none"))]
+            {
+                static STAT: ::dlog::__private::HostStat = ::dlog::__private::HostStat::new(&#channel);
+                STAT.add(id as usize, sample);
+            }
+        }
+    }})
+}

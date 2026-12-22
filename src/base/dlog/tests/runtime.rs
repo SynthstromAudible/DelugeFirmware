@@ -14,7 +14,16 @@ fn emit_span(body: &[u8], end: bool) {
     FRAMES.lock().unwrap().push((body.to_vec(), Some(end)));
 }
 
-static SINK: Sink = Sink { emit, emit_span };
+fn register_channel(_: &'static str, _: &'static core::sync::atomic::AtomicU8) {}
+
+fn register_stat(_: &'static dlog::StatRecord) {}
+
+static SINK: Sink = Sink {
+    emit,
+    emit_span,
+    register_channel,
+    register_stat,
+};
 
 #[test]
 fn arguments_encode_little_endian_after_the_site() {
