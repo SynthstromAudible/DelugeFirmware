@@ -412,10 +412,39 @@ RULES = [
         "2026-08-26-ui-notifications-design.md",
     ),
     (
+        # No count in the baseline: a hit anywhere in NON_UI fails. `model-calls-ui` is the same for every file but
+        # `instrument_clip_minder.cpp` (the clip screen's own minder, which moves with the clip screens) and
+        # `playback_handler.cpp`'s `setLedStates` (the transport LEDs the legacy panel and the MIDI learn flow still
+        # read back).
         "model-calls-display",
         NON_UI,
         "symbol",
         r"\bdisplay->",
+        "2026-08-26-ui-notifications-design.md",
+    ),
+    (
+        # The names of the UI's helpers (the legacy views' free functions, the UI mode macros and readers, the held
+        # buttons, the UI timer's names) that `model-calls-ui`'s list does not carry. An engine that needs the UI to do
+        # something raises an outcome (`ViewFollowUp` for a step on a view); one that needs a UI fact is handed it by
+        # the UI.
+        "engines-no-view-names",
+        (NON_UI, "src/deluge/model/clip/instrument_clip_minder.{h,cpp}"),
+        "symbol",
+        (
+            r"\b(UI_MODE_\w+|isUIModeWithinRange\(|isNoUIModeActive\(|enterUIMode\(|exitUIMode\(|"
+            r"sessionRequestRendering\(|renderingNeededRegardlessOfUI\(|TimerName::|Buttons::\w+|"
+            r"arrangerIs\(|automation_is\(|instrumentClipIs\(|rootUIIsClipMinderScreen\(|"
+            r"rootUIRefusesRecordToggle\(|arrangerHoldingInstance\(|arrangerLastInteractedArrangementPos\(|"
+            r"arrangerReassessFollow\(|arrangerKeepPressFromActing\(|arrangerPlaybackStartedWithScroll\(|"
+            r"arrangerShowsSongScreen\(|arrangerExitSubModeWithoutAction\(|arrangerRefreshRows\(|"
+            r"arrangerOpenAsRoot\(|arrangerScrollToTopLeft\(|arrangerTransitionToArrangementEditor\(|"
+            r"sessionTransitionTo\w+\(|sessionClipForLayout\(|sessionClipIndexForLayout\(|"
+            r"sessionKeepPressFromActing\(|sessionSetLedStates\(|instrumentClipMinderSetLedStates\(|"
+            r"refreshTripletsLed\(|undoClip(?:Scroll|Zoom)\(|automation_on_arranger_view\(|"
+            r"automation_root_view\(|automation_reset_shortcut_blinking\(|performanceViewShowsParam\(|"
+            r"transitionToArrangerOrSession\(|noteEditorOpen\(|noteRowEditorOpen\(|patternLoadOpen\(|"
+            r"scaleListOpen\()"
+        ),
         "2026-08-26-ui-notifications-design.md",
     ),
     (

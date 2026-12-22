@@ -65,7 +65,6 @@ src/deluge/io/midi/usb_endpoints.cpp	notices-outside-ui	2
 src/deluge/model/action/action.cpp	interaction-model-stacks	3
 src/deluge/model/action/action.h	interaction-model-stacks	5
 src/deluge/model/action/action_logger.cpp	interaction-model-stacks	3
-src/deluge/model/action/action_logger.cpp	model-calls-ui	1
 src/deluge/model/action/action_logger.cpp	notices-outside-ui	4
 src/deluge/model/action/action_logger.h	interaction-model-stacks	2
 src/deluge/model/channel/recording_changes.cpp	interaction-model-stacks	2
@@ -265,4 +264,3 @@ src/deluge/storage/load/preset_acquirer.cpp	interaction-model-stacks	3
 src/deluge/storage/load/preset_load_session.cpp	interaction-model-stacks	13
 src/deluge/storage/startup_song.cpp	notices-outside-ui	8
 src/deluge/storage/storage_manager.cpp	notices-outside-ui	4
-src/deluge/util/functions.h	model-calls-ui	1

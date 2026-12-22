@@ -31,10 +31,6 @@ import std.compat;
 import deluge.music.western;
 import deluge.dsp.core;
 
-class UI;
-
-extern UI* getCurrentUI();
-
 extern const uint8_t modButtonX[];
 extern const uint8_t modButtonY[];
 

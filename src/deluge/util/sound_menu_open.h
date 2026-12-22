@@ -49,7 +49,7 @@ ParamManagerForTimeline* soundMenuStackParams();
 std::optional<deluge::project::OwnerKey> soundMenuOwner();
 
 /// @brief Whether the menu is the guest's frontmost scene and the guest is the current UI, whatever the menu's
-///        root: the guest's `getCurrentUI() == &soundEditor`.
+///        root.
 bool menuCurrent();
 
 /// @brief The menu re-reads its focused value from the model (`MenuScene::read_value_again`) when it is frontmost,
