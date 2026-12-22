@@ -218,7 +218,7 @@ inline constexpr float kExciterCeiling = 1.f;
 			u = u + u_step;
 		}
 	}
-	else if (coeffs.type == Exciter::PITCHED) {
+	else if (coeffs.type == Exciter::PITCHED_NOISE) {
 		pitched::render_periodic(n, coeffs.increment, coeffs.steps, pitched::kWaveforms[state.waveform], state.pitched,
 		                         out);
 		lowpass_in_place(n, lowpass(coeffs.pole, gain), state, out);

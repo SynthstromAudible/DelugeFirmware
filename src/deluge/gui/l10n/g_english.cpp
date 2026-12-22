@@ -936,7 +936,7 @@ Language english{
         {STRING_FOR_PLUCK, "Pluck"},
         {STRING_FOR_STRIKE, "Strike"},
         {STRING_FOR_NOISE, "Noise"},
-        {STRING_FOR_PITCHED, "Pitched"},
+        {STRING_FOR_PITCHED_NOISE, "Pitched"},
         {STRING_FOR_PULSED, "Pulsed"},
         {STRING_FOR_STRING, "String"},
         {STRING_FOR_BAR, "Bar"},

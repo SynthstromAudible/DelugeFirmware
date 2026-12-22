@@ -55,7 +55,7 @@ float timbre_of(float u) {
 
 /// @p samples of a periodic exciter at @p hz and timbre @p u with no resonator, at the Voice's default gain
 std::vector<double> periodic(double hz, float u, float colour, int samples, int block = 128) {
-	Voice voice{Exciter::PITCHED, Resonator::OFF, hz, 0.f, 0.f, timbre_of(u), colour};
+	Voice voice{Exciter::PITCHED_NOISE, Resonator::OFF, hz, 0.f, 0.f, timbre_of(u), colour};
 	return voice.render(samples, block);
 }
 
@@ -291,7 +291,7 @@ describe physical_exciter(
 	    it(
 	        "treats periodic and pulse exciters as sustained", _ {
 		        expect(engine::sustained(Exciter::NOISE)).to_be_true();
-		        expect(engine::sustained(Exciter::PITCHED)).to_be_true();
+		        expect(engine::sustained(Exciter::PITCHED_NOISE)).to_be_true();
 		        expect(engine::sustained(Exciter::PULSED)).to_be_true();
 		        expect(engine::sustained(Exciter::PLUCK)).to_be_false();
 		        expect(engine::sustained(Exciter::STRIKE)).to_be_false();
@@ -299,7 +299,7 @@ describe physical_exciter(
 
 	    it(
 	        "keeps a periodic or pulse exciter going for the whole note", _ {
-		        for (const Exciter type : {Exciter::PITCHED, Exciter::PULSED}) {
+		        for (const Exciter type : {Exciter::PITCHED_NOISE, Exciter::PULSED}) {
 			        Voice voice{type, Resonator::OFF, 220., 0.f, 0.f};
 			        const std::vector<double> out = voice.render(88200);
 			        expect(rms(std::span{out}.last(4410))).to_be_greater_than(1e-3);
@@ -329,7 +329,7 @@ describe physical_exciter(
 
 	    it(
 	        "sounds the same after every note-on", _ {
-		        Voice voice{Exciter::PITCHED, Resonator::OFF, 220., 0.f, 0.f};
+		        Voice voice{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f};
 		        const std::vector<double> first = voice.render(4410);
 		        voice.state.retrigger();
 		        const std::vector<double> second = voice.render(4410);
@@ -418,7 +418,7 @@ describe physical_exciter(
 		        constexpr int kSamples = 22050;
 		        // 220 to 440 Hz passes 344.5 Hz, where the most steps a period may have drops from 128 to 64. At u = 1
 		        // it has the most
-		        Voice gliding{Exciter::PITCHED, Resonator::OFF, 220., 0.f, 0.f, timbre_of(1.f), 1.f};
+		        Voice gliding{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre_of(1.f), 1.f};
 		        const std::vector<double> glide =
 		            gliding.render(kSamples, 128, 0x1p30f, false, [](Voice& voice, int done) {
 			            voice.setup.increment = increment_of(220. + (220. * done / kSamples));

@@ -104,16 +104,16 @@ inline constexpr size_t kNumModes = 8;
 
 /// The oscillator type pad
 enum class Exciter : uint8_t {
-	PLUCK,   ///< A burst of noise, a fraction of the note's period to a few periods long
-	STRIKE,  ///< One smooth pulse: a mallet
-	NOISE,   ///< Noise for as long as it's let through, thinned out to dust at the bottom of its timbre
-	PITCHED, ///< A random waveform repeated at the note's pitch, the same on every play, from buzzy to rich
-	PULSED,  ///< A pulse train at the note's pitch, from a plain buzz to velvet noise as its signs turn random
+	PLUCK,         ///< A burst of noise, a fraction of the note's period to a few periods long
+	STRIKE,        ///< One smooth pulse: a mallet
+	NOISE,         ///< Noise for as long as it's let through, thinned out to dust at the bottom of its timbre
+	PITCHED_NOISE, ///< A random waveform repeated at the note's pitch, the same on every play, from buzzy to rich
+	PULSED,        ///< A pulse train at the note's pitch, from a plain buzz to velvet noise as its signs turn random
 };
 
 /// Whether @p e goes on for as long as the note does (a bow), rather than being over in a moment
 constexpr bool sustained(Exciter e) {
-	return e == Exciter::NOISE || e == Exciter::PITCHED || e == Exciter::PULSED;
+	return e == Exciter::NOISE || e == Exciter::PITCHED_NOISE || e == Exciter::PULSED;
 }
 
 /// The warper type pad

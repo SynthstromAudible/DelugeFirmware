@@ -124,7 +124,7 @@ public:
 		using enum l10n::String;
 		if (physical()) {
 			return {l10n::getView(STRING_FOR_PLUCK), l10n::getView(STRING_FOR_STRIKE), l10n::getView(STRING_FOR_NOISE),
-			        l10n::getView(STRING_FOR_PITCHED), l10n::getView(STRING_FOR_PULSED)};
+			        l10n::getView(STRING_FOR_PITCHED_NOISE), l10n::getView(STRING_FOR_PULSED)};
 		}
 		if (paired()) {
 			return {l10n::getView(STRING_FOR_SINE), l10n::getView(STRING_FOR_SQUARE), l10n::getView(STRING_FOR_SAW)};

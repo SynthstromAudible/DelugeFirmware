@@ -295,11 +295,11 @@ describe physical_routing(
 		        // lightly damped bar's: it goes into the bar at the bar's make-up over the string's, as the bar's own
 		        // would. Resonator 1's level is 0, so only the bar is heard
 		        constexpr int kSamples = 88200;
-		        Voice a{Exciter::PITCHED, Resonator::STRING, 220., 1.f, 0.f};
+		        Voice a{Exciter::PITCHED_NOISE, Resonator::STRING, 220., 1.f, 0.f};
 		        a.setup.level = 0.f;
-		        Voice b{Exciter::PITCHED, Resonator::BAR, 220., 0.1f, 0.5f};
+		        Voice b{Exciter::PITCHED_NOISE, Resonator::BAR, 220., 0.1f, 0.5f};
 		        b.setup.exciter_on = false;
-		        Voice reference{Exciter::PITCHED, Resonator::BAR, 220., 0.1f, 0.5f};
+		        Voice reference{Exciter::PITCHED_NOISE, Resonator::BAR, 220., 0.1f, 0.5f};
 		        for (Voice* v : {&a, &b, &reference}) {
 			        v->setup.gain = {kTypicalGain, kTypicalGain};
 		        }

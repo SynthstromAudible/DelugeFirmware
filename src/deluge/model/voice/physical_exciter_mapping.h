@@ -43,7 +43,7 @@ inline constexpr std::array kPhysicalExciterMappings{
     PhysicalExciterMapping{OscType::SAW, Exciter::PLUCK},
     PhysicalExciterMapping{OscType::SINE, Exciter::STRIKE},
     PhysicalExciterMapping{OscType::SQUARE, Exciter::NOISE},
-    PhysicalExciterMapping{OscType::TRIANGLE, Exciter::PITCHED},
+    PhysicalExciterMapping{OscType::TRIANGLE, Exciter::PITCHED_NOISE},
     PhysicalExciterMapping{OscType::ANALOG_SAW_2, Exciter::PULSED},
     PhysicalExciterMapping{OscType::ANALOG_SQUARE, Exciter::NOISE},
 };

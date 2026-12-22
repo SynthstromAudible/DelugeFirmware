@@ -357,7 +357,7 @@ describe physical_part(
 						        return rms(std::span{out}.subspan(kHeldSamples / 2));
 					        };
 					        const double noise = held(Exciter::NOISE, 0.f);
-					        for (const Exciter exciter : {Exciter::PITCHED, Exciter::PULSED}) {
+					        for (const Exciter exciter : {Exciter::PITCHED_NOISE, Exciter::PULSED}) {
 						        for (const float u : {0.f, 0.5f, 1.f}) {
 							        const double db = 20. * std::log10(held(exciter, (2.f * u) - 1.f) / noise);
 							        if (std::getenv("DELUGE_PRINT_GRID") != nullptr) {
@@ -365,7 +365,7 @@ describe physical_part(
 								                    resonator == Resonator::STRING ? "string"
 								                    : resonator == Resonator::BAR  ? "bar"
 								                                                   : "drum",
-								                    exciter == Exciter::PITCHED ? "pitched" : "pulsed", hz,
+								                    exciter == Exciter::PITCHED_NOISE ? "pitched" : "pulsed", hz,
 								                    static_cast<double>(damping), static_cast<double>(u), db);
 							        }
 							        // A level map to tune by ear: the 4-step pitched tone puts nearly all its power in
@@ -394,7 +394,7 @@ describe physical_part(
 			        voice.state.retrigger();
 			        return voice.render(kSamples);
 		        };
-		        for (const Exciter exciter : {Exciter::PITCHED, Exciter::PULSED}) {
+		        for (const Exciter exciter : {Exciter::PITCHED_NOISE, Exciter::PULSED}) {
 			        for (const double hz : {220., 880.}) {
 				        // Noise into the same string clips some too: a pulse train with its signs flipped drives it
 				        // much as noise does, so it may clip as much as noise, or 0.1 % of samples if that's more
@@ -418,7 +418,7 @@ describe physical_part(
 					        }
 					        if (std::getenv("DELUGE_PRINT_GRID") != nullptr) {
 						        std::printf("clip %s %g Hz u %g: peak %.3f, %.0f over 0.99 (allowed %.0f)\n",
-						                    exciter == Exciter::PITCHED ? "pitched" : "pulsed", hz,
+						                    exciter == Exciter::PITCHED_NOISE ? "pitched" : "pulsed", hz,
 						                    static_cast<double>(u), loudest, loud, allowed);
 					        }
 					        expect(loudest).to_be_greater_than(1e-3);

@@ -26,7 +26,7 @@
 #include <cstdint>
 
 /// @file
-/// @brief The core of the pitched exciters (PITCHED and PULSED): a fixed random waveform table, how many steps a
+/// @brief The core of the pitched exciters (PITCHED_NOISE and PULSED): a fixed random waveform table, how many steps a
 /// period is cut into, the loop that repeats a waveform crossfaded between two step counts, and the one that places a
 /// pulse train with randomly flipped signs.
 ///

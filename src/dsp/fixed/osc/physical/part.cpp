@@ -121,7 +121,7 @@ constexpr float kHoldDropPerPeriod = 0.3f;
 }
 
 /// A periodic exciter's level before its colour make-up: its dry output mostly under half saturate()'s ceiling
-constexpr float kPitchedLevel = 0.3f;
+constexpr float kPitchedNoiseLevel = 0.3f;
 /// A pulse train's level before its colour make-up: its pulses, about 1 at their tallest, under half saturate()'s
 /// ceiling
 constexpr float kPulseLevel = 0.45f;
@@ -129,7 +129,7 @@ constexpr float kPulseLevel = 0.45f;
 /// What a periodic exciter's sustain make-up (sustain_makeup()) is scaled by, so it's about as loud as noise into the
 /// same resonator: one for each, as their dry levels differ. A periodic exciter's is centred on noise. A pulse train's
 /// is 3.1 dB under that, about the most that keeps an undamped string at 220 Hz under clipping at half-scale gain
-constexpr float kPitchedSustainMakeup = 0.441f;
+constexpr float kPitchedNoiseSustainMakeup = 0.441f;
 constexpr float kPulseSustainMakeup = 1.85f;
 /// A pulse train with its signs flipped at random (u = 1): its scale, which the steady train's (kPulseSustainMakeup)
 /// fades to as μ² falls. Its pulses land on the same point of every period, so in a resonator at their pitch they add
@@ -137,9 +137,10 @@ constexpr float kPulseSustainMakeup = 1.85f;
 /// 220 Hz clips now and then, at half-scale gain. Kept for its level, louder over clipping
 constexpr float kPulseNoisyMakeup = 1.f;
 
-/// Whether @p exciter repeats at the note's period (PITCHED, PULSED), so it builds up in a resonator at its pitch
+/// Whether @p exciter repeats at the note's period (PITCHED_NOISE, PULSED), so it builds up in a resonator at its
+/// pitch
 [[gnu::always_inline]] inline bool periodic(Exciter exciter) {
-	return exciter == Exciter::PITCHED || exciter == Exciter::PULSED;
+	return exciter == Exciter::PITCHED_NOISE || exciter == Exciter::PULSED;
 }
 
 /// What a periodic exciter (@p coeffs) is scaled by into @p resonator, at pitch @p ratio of the note's, so a held note
@@ -149,7 +150,7 @@ constexpr float kPulseNoisyMakeup = 1.f;
 /// decays to over the resonator's period at @p damping (decay_rate()), it builds up in power by (1 + g)/(1 − g) times
 /// what noise does, which adds up in power only. A pulse train's signs, flipped with a chance f, line up by
 /// μ² = (1 − 2f)² besides, which makes it 1 + μ²·2g/(1 − g). So it's scaled by k·√((1 − g)/(1 + (2μ² − 1)·g)), k
-/// being kPitchedSustainMakeup or kPulseSustainMakeup.
+/// being kPitchedNoiseSustainMakeup or kPulseSustainMakeup.
 ///
 /// With no flips, as a periodic waveform has none, μ² is exactly 1, so it's k·√((1 − g)/(1 + g)). It's worked out from
 /// the settings, not from the output. 1 for any other exciter, and with no resonator
@@ -178,7 +179,7 @@ constexpr float kPulseNoisyMakeup = 1.f;
 	const Argon<float> one{1.f};
 	const Argon<float> power = ((one - g) * neon::reciprocal<2>(one + (g * signs))).Max(Argon<float>{1e-12f});
 	const float pulse_scale = kPulseNoisyMakeup + ((kPulseSustainMakeup - kPulseNoisyMakeup) * mean_sign * mean_sign);
-	const float scale = coeffs.type == Exciter::PITCHED ? kPitchedSustainMakeup : pulse_scale;
+	const float scale = coeffs.type == Exciter::PITCHED_NOISE ? kPitchedNoiseSustainMakeup : pulse_scale;
 	return (power * neon::reciprocal_sqrt<2>(power) * scale).GetLane<0>();
 }
 
@@ -221,8 +222,8 @@ struct TimbreSides {
 	return {.down = is_negative_bits(timbre) ? size : 0.f, .up = is_positive_bits(timbre) ? size : 0.f};
 }
 
-/// Timbre as one sweep from its bottom to its top, for the exciters it takes one way (PITCHED, PULSED): u = (timbre +
-/// 1)/2, from 0 at −25 on the menu to 1 at +25. A NaN's 0
+/// Timbre as one sweep from its bottom to its top, for the exciters it takes one way (PITCHED_NOISE, PULSED):
+/// u = (timbre + 1)/2, from 0 at −25 on the menu to 1 at +25. A NaN's 0
 [[gnu::always_inline]] inline float unipolar_timbre(float timbre) {
 	const float u = (timbre + 1.f) * 0.5f;
 	return u > 0.f ? std::min(u, 1.f) : 0.f;
@@ -268,7 +269,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		coeffs.level = makeup;
 		break;
 	}
-	case Exciter::PITCHED: {
+	case Exciter::PITCHED_NOISE: {
 		// From u = 0 up to 1, 4 steps a period up to the most the note can use, never more than it has samples:
 		// 2^b steps, crossfaded between the step counts either side of b (pitched.h's steps_for())
 		coeffs.increment = increment;
@@ -277,7 +278,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		// its make-up is noise's at the cutoff over the steps, and colour leaves it as loud at every pitch and step
 		// count. The steps are 2^b, b's fraction and all, so the make-up follows the crossfade without a jump
 		const float steps = exp2_lane(coeffs.steps.log2);
-		coeffs.level = kPitchedLevel * colour_makeup(colour_pole(harmonics * reciprocal_lane(steps)));
+		coeffs.level = kPitchedNoiseLevel * colour_makeup(colour_pole(harmonics * reciprocal_lane(steps)));
 		// It has no harmonics above half its steps
 		coeffs.bandwidth = min_lane(harmonics, 0.5f * steps);
 		break;
