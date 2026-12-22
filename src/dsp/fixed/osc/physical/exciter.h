@@ -34,7 +34,8 @@ struct ExciterCoeffs {
 	Exciter type;
 	uint32_t length; ///< A strike's or pluck's length in samples
 	float step;      ///< 1 / length: how far through it each sample goes
-	/// Noise: a sample is let through when its random number's magnitude, Q31, is this or more. 0 lets all through
+	/// Noise: a sample is let through when its random number's magnitude, Q31, is this or more. In bursts the test
+	/// is made once per hold, on the hold's first sample, and passes the length of the hold. 0 lets all through
 	uint32_t threshold;
 	float pole;  ///< The colour lowpass's pole (0 lets everything through)
 	float level; ///< The type's own level, so they come out about as loud as each other
@@ -47,15 +48,16 @@ struct ExciterCoeffs {
 	/// How many steps a periodic exciter cuts its period into, crossfaded between two counts (pitched.h's steps_for())
 	pitched::Steps steps{};
 	float flip = 0.f; ///< The chance a pulse has its sign flipped
-	/// Noise: how far its hold clock steps each sample, UQ32. A new value is taken each time it wraps and held until
-	/// the next. 0 takes a new value every sample holding nothing
+	/// Noise: how far its hold clock steps each sample, UQ32. A hold begins each time it wraps: a new value is taken
+	/// and kept until the next, or in bursts the hold is let through or not. 0 takes a new value every sample,
+	/// holding nothing
 	uint32_t hold = 0;
 	/// Noise: the most a hold's clock step may differ from hold, either way. Each hold draws its own step, so the
 	/// holds vary in length. Under 2^31, under hold, and no more than what's left between hold and 2^32. 0 holds each
 	/// for the same time
 	uint32_t hold_jitter = 0;
 	/// The most its output may reach, as a multiple of what other exciters' may (kExciterCeiling times its gain):
-	/// over 1 for thinned noise, whose clicks are made taller than that
+	/// over 1 for noise thinned to bursts, whose peaks go over that
 	float ceiling = 1.f;
 	/// Noise: whether threshold thins it a hold at a time, not a sample at a time. A hold that's let through is a
 	/// burst of noise, every sample ±1, and one that isn't is silent
@@ -321,8 +323,8 @@ inline constexpr float kExciterCeiling = 1.f;
 	}
 	else {
 		// A pluck is noise fading out across its length, straight down to 0. Noise that goes on has a step of 0, so
-		// it never fades, and its threshold may thin it to dust. Wherever its position has got to, that times a
-		// step of 0 is 0
+		// it never fades: its threshold may thin it, to dust or to bursts, or it may be held. Wherever its position
+		// has got to, that times a step of 0 is 0
 		filtered(n, lowpass(coeffs.pole, gain), state, out, coeffs.threshold, static_cast<float>(state.position),
 		         coeffs.step, coeffs.hold, coeffs.hold_jitter, coeffs.bursts);
 	}

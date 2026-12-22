@@ -106,7 +106,7 @@ inline constexpr size_t kNumModes = 8;
 enum class Exciter : uint8_t {
 	PLUCK,         ///< A burst of noise, a fraction of the note's period to a few periods long
 	STRIKE,        ///< One smooth pulse: a mallet
-	NOISE,         ///< Noise for as long as it's let through, thinned out to dust at the bottom of its timbre
+	NOISE,         ///< Noise for as long as it's let through: thinned below timbre 0, held for longer above it
 	PITCHED_NOISE, ///< A random waveform repeated at the note's pitch, the same on every play, from buzzy to rich
 	PULSED,        ///< A pulse train at the note's pitch, from a plain buzz to velvet noise as its signs turn random
 };
@@ -135,9 +135,9 @@ struct ExciterState {
 	uint32_t position;
 	/// The colour lowpass's last output
 	float lowpass;
-	/// Held noise's clock (exciter.h's filtered()), UQ32 cycles: a new value's taken each time it wraps
+	/// Noise's hold clock (exciter.h's filtered()), UQ32 cycles: a hold begins each time it wraps
 	uint32_t hold_phase;
-	/// The noise value held since the clock last wrapped
+	/// The noise value held since the clock last wrapped. In bursts, the last sample: 0 if its hold wasn't let through
 	float held;
 	/// The random number, Q31, drawn for the hold in progress: how far its clock's step is from the hold's own, as a
 	/// share of the most it may be (exciter.h's filtered())

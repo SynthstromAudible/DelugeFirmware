@@ -43,27 +43,26 @@ up keeps driving it, for a bowed or blown sound.
 
 The menus are the same menus the complex mode uses, with these meanings:
 
-| Menu                            | In this mode                                                                                                                                | Range         |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `OSCILLATOR 1 / 2 > TYPE`       | the exciter: `PLUCK`, `STRIKE`, `NOISE`, `PITCHED` or `PULSED`                                                                              |               |
-| `OSCILLATOR 1 / 2 > TIMBRE`     | how hard it plucks or strikes, how dense or grainy the noise is, how rich a pitched tone is, how crackly a pulse is                      | -25 to +25    |
-| `OSCILLATOR 1 / 2 > COLOUR`     | how bright a pluck, the noise, a pitched tone or a pulse is                                                                                 | -25 to +25    |
-| `OSCILLATOR 1 / 2 > POSITION`   | where along the resonator it plucks or strikes                                                                                              | 0 to 50       |
-| `MODULATOR 1 / 2 > TYPE`        | the resonator: `OFF`, `STRING`, `BAR`, `BELL`, `DRUM`                                                                                       |               |
-| `MODULATOR 1 / 2 > RATIO`       | the resonator's pitch as a multiple of the note's                                                                                           | 0.01 to 32.00 |
-| `MODULATOR 1 / 2 > SHAPE`       | a string's stiffness, or the shape of a bar, bell or drum                                                                                   | 0 to 50       |
-| `MODULATOR 1 / 2 > DAMPING`     | how quickly the resonator dies away, 0 rings longest                                                                                        | 0 to 50       |
-| `MODULATOR 2 > ROUTING`         | how the exciters feed the resonators: `PAIRS`, `CHAIN` or `PARALLEL`                                                                        |               |
-| `OSC MIXER > MOD1 / MOD2 LEVEL` | how loud the resonator is heard                                                                                                             | 0 to 50       |
+| Menu                            | In this mode                                                                                                         | Range         |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `OSCILLATOR 1 / 2 > TYPE`       | the exciter: `PLUCK`, `STRIKE`, `NOISE`, `PITCHED` or `PULSED`                                                       |               |
+| `OSCILLATOR 1 / 2 > TIMBRE`     | how hard it plucks or strikes, how sparse or coarse the noise is, how rich a pitched tone is, how crackly a pulse is | -25 to +25    |
+| `OSCILLATOR 1 / 2 > COLOUR`     | how bright a pluck, the noise, a pitched tone or a pulse is                                                          | -25 to +25    |
+| `OSCILLATOR 1 / 2 > POSITION`   | where along the resonator it plucks or strikes                                                                       | 0 to 50       |
+| `MODULATOR 1 / 2 > TYPE`        | the resonator: `OFF`, `STRING`, `BAR`, `BELL`, `DRUM`                                                                |               |
+| `MODULATOR 1 / 2 > RATIO`       | the resonator's pitch as a multiple of the note's                                                                    | 0.01 to 32.00 |
+| `MODULATOR 1 / 2 > SHAPE`       | a string's stiffness, or the shape of a bar, bell or drum                                                            | 0 to 50       |
+| `MODULATOR 1 / 2 > DAMPING`     | how quickly the resonator dies away, 0 rings longest                                                                 | 0 to 50       |
+| `MODULATOR 2 > ROUTING`         | how the exciters feed the resonators: `PAIRS`, `CHAIN` or `PARALLEL`                                                 |               |
+| `OSC MIXER > MOD1 / MOD2 LEVEL` | how loud the resonator is heard                                                                                      | 0 to 50       |
 
 (The patch cable destinations keep their names from the other modes for now)
 
 ### Switching into the mode
 
 - Velocity is patched to each exciter's `TIMBRE`, so harder notes turn it up: a pluck or strike is harder, noise
-  denser or grainier, a pitched tone richer and a pulse more crackly. It's patched to `COLOUR` too, for every exciter but a
-  strike, so harder notes are brighter. If a clip has no room for those patch cables (with Track Link, any clip sharing
-  the sound), the mode still changes and the Deluge says why the cables weren't added.
+  goes from sparse to dense to coarse, a pitched tone is richer and a pulse more crackly. It's patched to `COLOUR`
+  too, for every exciter but a strike, so harder notes are brighter.
 - `POSITION` starts at 0.
 - Each resonator's `DAMPING` starts at 0, so it rings as long as it can, and its `LEVEL` at 50, full.
 - `ROUTING` starts at `PAIRS`.
@@ -91,8 +90,9 @@ A hit, like a mallet.
 
 A burst of noise, or with the oscillator's volume held up, a steady breath or bow.
 
-- `TIMBRE` below 0 makes the noise sparser, down to crackle. Above 0 it holds each value for longer, for a
-  coarser, more digital grain, down at +25 to a value held for each cycle of the note.
+- `TIMBRE` at 0 is a smooth hiss. Below 0 the noise gets sparser, down to scattered ticks at -25, and stays about as
+  loud. Above 0 each value is held for longer, for a coarser, more digital grain. At +25 a value is held for about a
+  cycle of the note, which gives the noise a trace of the note's pitch.
 - `COLOUR` is how bright the noise is.
 
 ### Pitched

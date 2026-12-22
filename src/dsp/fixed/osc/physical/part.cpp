@@ -275,9 +275,9 @@ struct TimbreSides {
 	return u > 0.f ? std::min(u, 1.f) : 0.f;
 }
 
-/// An exciter's settings from its params. Timbre is how hard (strike, pluck), how dense (noise), how many steps
-/// (periodic), or how many signs are flipped (pulses); colour how bright, as a lowpass at 1 to 64 times the note's
-/// frequency
+/// An exciter's settings from its params. Timbre is how hard (strike, pluck), how dense below 0 and how long held
+/// above it (noise), how many steps (periodic), or how many signs are flipped (pulses); colour how bright, as a
+/// lowpass at 1 to 64 times the note's frequency
 ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t increment) {
 	const float timbre = clamp_lane(params.timbre, -1.f, 1.f);
 	const float hard = (timbre + 1.f) * 0.5f; // 0 to 1
@@ -340,8 +340,8 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		break;
 	}
 	case Exciter::NOISE: {
-		// From timbre 0 up, all of it (threshold 0): below that, thinned to 1 in 2^12 at the bottom
-		// by letting through only samples within 2^(12·timbre) of ±1
+		// At timbre 0, all of it (threshold 0). Below that it's thinned, to 1 sample in 2^12 at the bottom, and made
+		// up to be as loud: as clicks, the samples within 2^(12·timbre) of ±1, or once those are too few, as bursts.
 		// A NaN timbre comes out of the NEON clamp as the A9's default NaN, which is positive: not below 0, as < has it
 		coeffs.level = kNoiseLevel * makeup;
 		if (is_negative_bits(timbre)) {
@@ -371,8 +371,8 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 			coeffs.ceiling =
 			    Argon<float>{height * (kDustHeadroom / kExciterCeiling)}.Max(Argon<float>{1.f}).GetLane<0>();
 		}
-		// From timbre 0 up, held for P^timbre samples, P the note's period: a new value every sample at 0, once a
-		// period at +1. timbre_sides() makes a NaN's 0: nothing held
+		// From timbre 0 up, held for P^timbre samples, P the note's period: a new value every sample at 0, about once
+		// a period at +1, each hold's length varying (kHoldJitter). timbre_sides() makes a NaN's 0: nothing held
 		const float up = timbre_sides(timbre).up;
 		if (is_positive_bits(up)) {
 			const float period = period_of(increment);

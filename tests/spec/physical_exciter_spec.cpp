@@ -332,13 +332,13 @@ describe physical_exciter(
 	        });
 
 	    it(
-	        "thins noise to dust at the bottom of its timbre", _ {
+	        "thins noise to scattered bursts at the bottom of its timbre", _ {
 		        Voice dust{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, -1.f, 1.f};
 		        const std::vector<double> out = dust.render(static_cast<int>(kSampleRate));
-		        const auto clicks = std::count_if(out.begin(), out.end(), [](double v) { return std::abs(v) > 0.01; });
+		        const auto active = std::count_if(out.begin(), out.end(), [](double v) { return std::abs(v) > 0.01; });
 		        // About 11 bursts a second, one for every 4096 samples, each about 85 samples long: about a fiftieth of
 		        // the samples
-		        expect(static_cast<double>(clicks)).to_be_between(85., 2000.);
+		        expect(static_cast<double>(active)).to_be_between(85., 2000.);
 	        });
 
 	    it(
@@ -594,8 +594,7 @@ describe physical_exciter(
 	        "leaves noise at timbre 0, and a pluck, bit for bit as they were", _ {
 		        // Hashes of 8820 samples, in blocks of 128, that pin noise at timbre 0, where it's held for a sample,
 		        // and a pluck, which shares its loop, at −1, 0 and 1, as they were before noise was held. Noise at
-		        // timbre −1 and −0.5 is pinned as it is with its make-up (dust_makeup()). All with no resonator, at
-		        // 220 Hz, colour 0
+		        // timbre −1 and −0.5 is pinned as it is now, in bursts. All with no resonator, at 220 Hz, colour 0
 		        struct Pinned {
 			        Exciter type;
 			        float timbre;
@@ -710,7 +709,7 @@ describe physical_exciter(
 	    it(
 	        "keeps thinned noise as loud as plain noise", _ {
 		        for (const float colour : {-1.f, 0.f, 1.f}) {
-			        // At the typical gain: at the Voice's own, half scale, the tallest clicks would clip at full scale
+			        // At the typical gain: at the Voice's own, half scale, a burst's peaks could clip at full scale
 			        const auto level = [colour](float timbre) {
 				        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre, colour};
 				        return rms(voice.render(8 * 44100, 128, kTypicalGain));
@@ -719,8 +718,7 @@ describe physical_exciter(
 			        for (const float timbre : {-0.25f, -0.5f}) {
 				        expect(std::abs(20. * std::log10(level(timbre) / plain))).to_be_less_than(1.5);
 			        }
-			        // Down to the bottom, where the thinning takes 31 dB and there are few clicks to measure: its
-			        // clicks go over the ceiling other exciters are held to
+			        // Down to the bottom, where the thinning takes 31 dB and there are few bursts to measure
 			        for (const float timbre : {-0.75f, -1.f}) {
 				        expect(std::abs(20. * std::log10(level(timbre) / plain))).to_be_less_than(3.);
 			        }
