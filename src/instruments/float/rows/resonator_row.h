@@ -20,6 +20,7 @@
 #include "instruments/float/engine_row.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
+#include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
 #include "serialization/value.h"
 #include "synth/pool/bank_shapes.h"
@@ -63,6 +64,15 @@ inline constexpr uint32_t kResonatorParamCount = 16; ///< The row's params.
 /// @brief The resonator engine row.
 struct ResonatorRow {
 	static constexpr std::string_view kName = "resonator"; ///< The engine's name in files.
+	static constexpr plugin::EngineKind kViewKind =
+	    plugin::EngineKind::FloatResonator; ///< What its engine view reads as.
+	/// @brief The resonator's engine-view extras for a voice @p age_samples old: `[0]` the seconds since its strike,
+	/// `[1..16]` its mode levels (NaN: the string has no modes of its own yet).
+	static void report(uint32_t age_samples, const RowContext& context,
+	                   std::array<float, plugin::kEngineViewExtra>& extra) {
+		extra[0] = static_cast<float>(age_samples) / context.sample_rate;
+		std::fill(extra.begin() + 1, extra.begin() + 17, std::numeric_limits<float>::quiet_NaN());
+	}
 	using Sound = synth::fp::ResonatorSound;
 	using Chain = synth::fp::ResonatorToneChain;
 	using Shared = std::tuple<synth::fp::ResonatorStage::Shared, synth::fp::ShaperStage::Shared,

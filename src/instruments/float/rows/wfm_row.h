@@ -22,6 +22,7 @@
 #include "instruments/float/engine_row.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
+#include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
 #include "serialization/value.h"
 #include "synth/pool/bank_shapes.h"
@@ -83,7 +84,8 @@ wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const V> value
 
 /// @brief The Wavetable FM engine row.
 struct WfmRow {
-	static constexpr std::string_view kName = "wfm"; ///< The engine's name in files.
+	static constexpr std::string_view kName = "wfm";                              ///< The engine's name in files.
+	static constexpr plugin::EngineKind kViewKind = plugin::EngineKind::FloatWfm; ///< What its engine view reads as.
 	using Sound = synth::fp::WfmSound;
 	using Chain = synth::fp::WfmToneChain;
 	using Shared =
