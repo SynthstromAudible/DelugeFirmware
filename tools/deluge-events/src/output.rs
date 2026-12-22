@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::path::PathBuf;
 
-use deluge_base_events::stream::{DeviceSite, Event};
+use deluge_base_events::stream::{DeviceSite, Event, TaskEvent};
 use deluge_base_events::{
     KIND_CONTRACT, KIND_COUNTER, KIND_SPAN, KIND_STAT, LEVEL_NAMES, event_name, json_string,
     render_json, render_text,
@@ -220,6 +220,12 @@ impl Context {
             Event::IrqSlot { slot, irq, .. } if meta => {
                 format!("{seconds:.6} context {slot} is irq {irq}")
             }
+            // An executor's idle names no task.
+            Event::Task {
+                executor,
+                what: TaskEvent::Idle,
+                ..
+            } if meta => format!("{seconds:.6} task idle on {}", self.data_name(*executor)),
             Event::Task {
                 executor,
                 task,
@@ -352,7 +358,9 @@ impl Context {
                     what.name()
                 );
                 key_str(&mut o, "executor_name", &self.data_name(*executor));
-                key_str(&mut o, "task_name", &self.data_name(*task));
+                if *what != TaskEvent::Idle {
+                    key_str(&mut o, "task_name", &self.data_name(*task));
+                }
             }
             Event::Heartbeat {
                 build_id,
@@ -644,6 +652,29 @@ mod tests {
         assert!(json.contains(r#""kind":"span""#), "{json}");
         assert!(json.contains(r#""context":2,"end":false"#), "{json}");
         assert!(!json.contains("display"), "{json}");
+    }
+
+    #[test]
+    fn an_executors_idle_names_no_task() {
+        let c = Context::default();
+        let task = |what, task| Event::Task {
+            ticks: 0,
+            executor: 0x2005_de08,
+            task,
+            what,
+        };
+        assert_eq!(
+            c.text(&task(TaskEvent::Idle, 0), 0.0, true).unwrap(),
+            "0.000000 task idle on 0x2005de08"
+        );
+        assert_eq!(
+            c.text(&task(TaskEvent::Begin, 0x2005_19e0), 0.0, true)
+                .unwrap(),
+            "0.000000 task begin 0x200519e0 on 0x2005de08"
+        );
+        let json = c.json(&task(TaskEvent::Idle, 0), 0.0);
+        assert!(json.contains(r#""executor_name":"0x2005de08""#), "{json}");
+        assert!(!json.contains("task_name"), "{json}");
     }
 
     #[test]

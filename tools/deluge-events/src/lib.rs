@@ -369,11 +369,13 @@ fn trace_event(t: &mut perfetto::Writer, c: &Context, decoder: &Decoder, e: &Eve
             what,
         } => {
             use deluge_base_events::stream::TaskEvent;
-            let name = c.data_name(*task);
             match what {
-                TaskEvent::Ready => t.task_ready(&name, ns(*ticks)),
-                TaskEvent::Begin => t.task_begin(&c.data_name(*executor), &name, ns(*ticks)),
-                TaskEvent::End | TaskEvent::Gone => t.task_end(&name, ns(*ticks)),
+                TaskEvent::Ready => t.task_ready(&c.data_name(*task), ns(*ticks)),
+                TaskEvent::Begin => {
+                    t.task_begin(&c.data_name(*executor), &c.data_name(*task), ns(*ticks));
+                }
+                TaskEvent::End | TaskEvent::Gone => t.task_end(&c.data_name(*task), ns(*ticks)),
+                // An idle carries no task (its id is 0).
                 TaskEvent::New | TaskEvent::Idle => {}
             }
         }
