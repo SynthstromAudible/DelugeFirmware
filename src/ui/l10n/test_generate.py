@@ -71,7 +71,7 @@ class Emits(unittest.TestCase):
     def test_the_ids_are_the_keys_in_order(self):
         ids, _ = generate(CATALOG, None)
         body = re.search(
-            r"enum class TextId : uint16_t \{(.*?)\};", ids, re.DOTALL
+            r"enum class TextId : std::uint16_t \{(.*?)\};", ids, re.DOTALL
         ).group(1)
         self.assertEqual(
             re.findall(r"^\s*(\w+),", body, re.MULTILINE),

@@ -454,6 +454,18 @@ may_include = [
     "gui/l10n/strings.h",
 ]
 
+# The strings the UI shows (deluge.ui.l10n): the ids, the catalogs and the locale in use. The tables' SDRAM placement
+# is its one include.
+[[library]]
+name = "ui-l10n"
+root = "src/ui/l10n"
+prefix = "ui/l10n/"
+may_include = ["board_config.h"]
+# Its own partitions that generate.py writes into the build tree (the ids and the English table), which no scanned
+# root declares.
+modules = ["deluge.ui.l10n:id", "deluge.ui.l10n:english_table"]
+clean = true
+
 # The drawing primitives: geometry, dimensions and style arrive as values, and oled and grid never include each
 # other.
 [[library]]

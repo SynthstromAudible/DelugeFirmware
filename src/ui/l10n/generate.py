@@ -95,7 +95,7 @@ def _id_partition(entries: list[Entry], legacy: Mapping[str, str] | None) -> str
         "import std;\n\n",
         "export namespace deluge::ui::l10n {\n\n",
         "/// @brief A string the UI shows, by its catalog key (src/ui/l10n/catalog/english.json).\n",
-        "enum class TextId : uint16_t {\n",
+        "enum class TextId : std::uint16_t {\n",
     ]
     lines += [f"\t{key},\n" for key, _, _ in entries]
     if legacy is not None:
@@ -110,7 +110,7 @@ def _id_partition(entries: list[Entry], legacy: Mapping[str, str] | None) -> str
         "/// @brief How many strings there are: one past the last `TextId`.\n",
         f"inline constexpr std::size_t kTextCount = {len(entries)};\n\n",
         "/// @brief A short label: the string it shortens, and where its text starts in the table.\n",
-        "struct ShortEntry {\n\tTextId id;\n\tuint16_t offset;\n};\n\n",
+        "struct ShortEntry {\n\tTextId id;\n\tstd::uint16_t offset;\n};\n\n",
         "} // namespace deluge::ui::l10n\n",
     ]
     return "".join(lines)
@@ -142,14 +142,14 @@ def _table_partition(entries: list[Entry]) -> str:
             _HEADER,
             "module;\n",
             '#include "board_config.h"\n',
-            "module deluge.ui.l10n:english_table;\n",
+            "export module deluge.ui.l10n:english_table;\n",
             "import :id;\n",
             "import std;\n\n",
             "namespace deluge::ui::l10n::detail {\n\n",
             "/// @brief Every English text, then every short label, each followed by a NUL.\n",
             f"PLACE_SDRAM_RODATA inline constexpr char kEnglishText[] =\n{literal};\n\n",
             "/// @brief Where each text starts, by `TextId`; the last is where the texts end.\n",
-            "PLACE_SDRAM_RODATA inline constexpr std::array<uint16_t, kTextCount + 1> kEnglishOffsets{{\n",
+            "PLACE_SDRAM_RODATA inline constexpr std::array<std::uint16_t, kTextCount + 1> kEnglishOffsets{{\n",
             "".join(f"\t{offset},\n" for offset in offsets[: len(texts) + 1]),
             "}};\n\n",
             "/// @brief The short labels, by `TextId` order.\n",
