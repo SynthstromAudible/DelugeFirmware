@@ -18,6 +18,7 @@
 #include "storage/wave_table/float_wave_table.h"
 
 #include "base/error.h"
+#include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/table.h"
 #include "dsp/float/wavetable/table_builder.h"
 #include "io/file.hpp"
@@ -33,6 +34,7 @@
 #include "storage/wave_table/float_table_cache_io.h"
 #include "storage/wave_table/indexed_block_reader.h"
 #include "storage/wave_table/wave_table_cycle_reader.h"
+#include "synth/engines/drawing/frame_cache.h"
 
 import std.compat;
 
@@ -83,6 +85,10 @@ FloatWaveTable::FloatWaveTable(wt::Kind kind)
     : AudioFile(float_file_type(kind)), table_{kind, {.alloc = table_alloc, .release = table_release}} {
 }
 
+FloatWaveTable::~FloatWaveTable() {
+	synth::drawing::drop_frames(this);
+}
+
 Error FloatWaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, uint32_t audioDataStartPosBytes,
                                     uint32_t audioDataLengthBytes, int32_t byteDepth, RawDataFormat rawDataFormat) {
 	times_ = {};
@@ -122,6 +128,7 @@ Error FloatWaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, u
 	const bool cached = load_cached(filePath, key, table_).has_value();
 	times_.read_us = runtime::nowUs() - t;
 	if (cached) {
+		cache_drawing_frames();
 		return Error::NONE;
 	}
 
@@ -162,7 +169,17 @@ Error FloatWaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, u
 		table_.set_note(FloatTable::LoadNote::BUILT_CACHE_NOT_WRITTEN);
 	}
 	times_.store_us = runtime::nowUs() - t;
+	cache_drawing_frames();
 	return Error::NONE;
+}
+
+void FloatWaveTable::cache_drawing_frames() {
+	// Band 0, the fullest: each frame's row runs on into a guard sample the reads interpolate into
+	const wt::View& v = table_.view();
+	const auto stride = static_cast<uint32_t>(wt::row_samples(0));
+	synth::drawing::cache_frames(std::span<const int16_t>{v.samples, wt::stored_frames(v.frames) * stride}, v.frames,
+	                             static_cast<uint32_t>(dsp::fp::band_size(0)), stride, 0x1p-15F * v.gain[0],
+	                             synth::drawing::frames_for(this));
 }
 
 } // namespace deluge::storage
