@@ -32,6 +32,7 @@ add_library(deluge_ui_widgets_oled STATIC
   oled/fields.cpp
   oled/graphs.cpp
   oled/objects.cpp
+  oled/marks.cpp
   oled/timeline_strips.cpp
   oled/keys.cpp
   oled/counters.cpp

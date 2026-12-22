@@ -1,6 +1,7 @@
 #include "ui/widgets/oled/cycles.h"
 
 #include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/marks.h"
 
 import std.compat;
 import deluge.ui.gfx.oled.font;
@@ -20,16 +21,6 @@ float sample_at(std::span<const float> samples, float u) {
 /// @brief The row @p v (clamped to ±1) sits on, @p amp rows each way about @p centre.
 int32_t row_for(float v, int32_t centre, int32_t amp) {
 	return centre - static_cast<int32_t>(std::lround(std::clamp(v, -1.f, 1.f) * static_cast<float>(amp)));
-}
-
-/// @brief A 5×5 handle centred on (@p x, @p y): hollow, or with its centre filled.
-void handle_at(OledFrame& f, int32_t x, int32_t y, bool filled) {
-	const gfx::oled::Rect r{.x = x - 2, .y = y - 2, .w = 5, .h = 5};
-	f.clear(r);
-	f.rect(r);
-	if (filled) {
-		f.invert({.x = x - 1, .y = y - 1, .w = 3, .h = 3});
-	}
 }
 
 /// @brief Every other column of row @p y from @p x0 to @p x1.
@@ -130,10 +121,10 @@ void string_cycle(OledFrame& f, gfx::oled::Rect body, std::span<const float> dis
 		dotted_column(f, along(ends.pickup), body.y, last);
 	}
 	if (ends.strike >= 0.f) {
-		handle_at(f, along(ends.strike), last - 2, false);
+		handle(f, along(ends.strike), last - 2, false);
 	}
 	if (ends.bow >= 0.f) {
-		handle_at(f, along(ends.bow), last - 2, true);
+		handle(f, along(ends.bow), last - 2, true);
 	}
 }
 
