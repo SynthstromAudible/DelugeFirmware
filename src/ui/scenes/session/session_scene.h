@@ -164,6 +164,8 @@ public:
 	[[nodiscard]] bool learning() const;
 	/// @brief No hold, no arming view, X not held, not learning: legacy's `UI_MODE_NONE`.
 	[[nodiscard]] bool idle() const;
+	/// @brief Whether a stem export runs, not yet cancelled or finished (`main`'s `StemExport::processStarted`).
+	[[nodiscard]] bool stem_export_running() const;
 	/// @brief The arranger's pressed instance handed over as the rows layout's held clip (legacy's writes into the
 	///        session's held-clip fields after `goToSongView`): @p clip held by the pad (@p x, @p y), on row @p row,
 	///        its release doing nothing more.

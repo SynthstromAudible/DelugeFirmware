@@ -9,6 +9,7 @@
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "support/fake_song_ports.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -285,6 +286,42 @@ describe session_scene_select("scenes/session SessionScene's select press", $ {
 	});
 });
 
+describe session_scene_stem_export("scenes/session SessionScene during a clip stem export", $ {
+	// `origin/main:src/deluge/gui/views/session_view.cpp` `SessionView::buttonAction`: every button but BACK is taken
+	// and does nothing while the export runs, and BACK offers its cancel.
+	it("offers the export's cancel on BACK and takes every other button, doing nothing, while one runs", _ {
+		CountdownFacts facts;
+		bind::test::RecordingRootViews views;
+		bind::test::FakeAudioFacts audio;
+		bind::Ports ports{};
+		ports.session = &facts;
+		ports.root_views = &views;
+		ports.audio = &audio;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		const deluge::ui::shell::UiContext ctx{{}, {}, false, false, 100, deluge::ui::shell::deluge_profile()};
+		const auto press = [](deluge::ui::shell::ButtonId b) {
+			return deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = true, .button = b};
+		};
+
+		audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .mixdown = false};
+		for (const deluge::ui::shell::ButtonId b :
+		     {deluge::ui::shell::ButtonId::Keyboard, deluge::ui::shell::ButtonId::Clip,
+		      deluge::ui::shell::ButtonId::SelectEnc, deluge::ui::shell::ButtonId::Play}) {
+			expect(scene.handle(press(b), ctx).handled).to_equal(true, "taken while exporting");
+		}
+		expect(views.calls).to_equal(std::vector<std::string>{}, "no view opened");
+		(void)scene.handle(press(deluge::ui::shell::ButtonId::Back), ctx);
+		expect(views.calls).to_equal(std::vector<std::string>{"stem export cancel"});
+
+		// Cancelled: the buttons act again, as `main`'s cleared `processStarted` let them.
+		audio.export_progress->running = false;
+		(void)scene.handle(press(deluge::ui::shell::ButtonId::Keyboard), ctx);
+		expect(views.calls).to_equal(std::vector<std::string>{"stem export cancel", "performance"});
+		scene.set_ports(nullptr);
+	});
+});
+
 describe session_scene("scenes/session SessionScene's playheads", $ {
 	it("counts down the top row over a queued launch's last sixteen sixteenths, and nowhere else", _ {
 		CountdownFacts facts;
@@ -455,4 +492,4 @@ describe session_scene("scenes/session SessionScene's playheads", $ {
 });
 // clang-format on
 
-DELUGE_SPEC(session_scene_spec, session_scene, session_scene_select, session_scene_landing)
+DELUGE_SPEC(session_scene_spec, session_scene, session_scene_select, session_scene_landing, session_scene_stem_export)

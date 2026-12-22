@@ -1,7 +1,9 @@
 #include "ui/scenes/session/session_scene.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -155,6 +157,11 @@ void SessionScene::on_resume() {
 	grid_end_press();
 }
 
+bool SessionScene::stem_export_running() const {
+	const bind::AudioFacts* const audio = bind::port_of(ports_, &bind::Ports::audio);
+	return audio != nullptr && audio->stem_export().value_or(bind::StemExportProgress{.running = false}).running;
+}
+
 bool SessionScene::idle() const {
 	// LOAD or SAVE held are the global controls' modes, legacy's `UI_MODE_HOLDING_LOAD_BUTTON` and its twin.
 	const bool controls_mode = controls_ != nullptr && (controls_->holding_load() || controls_->holding_save());
@@ -274,6 +281,15 @@ Result SessionScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	now_ms_ = ctx.now_ms;
 	// A new track's preset landed since the last event: its clip is taken before this event reads the session.
 	land_pending_track();
+	// While a stem export runs only BACK acts, and it offers the export's cancel (`SessionView::buttonAction`'s first
+	// arm and its BACK arm in `origin/main:src/deluge/gui/views/session_view.cpp`).
+	if (const bool button = event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton;
+	    button && stem_export_running()) {
+		if (event.button == ButtonId::Back && event.on && root_views() != nullptr) {
+			root_views()->open_stem_export_cancel();
+		}
+		return handled();
+	}
 	// Under the host's transition into a clip or back, nothing reaches the session (legacy's transition modes) but
 	// the two arms legacy runs in any mode: X_ENC, and SESSION pressed with RECORD held (the arrangement record).
 	if (const bind::SessionFacts* f = facts(); f != nullptr && f->transitioning()) {
