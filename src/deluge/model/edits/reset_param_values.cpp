@@ -17,12 +17,13 @@
 
 #include "model/edits/reset_param_values.h"
 
+#include "model/edits/set_song_settings.h"
+
 #include "base/error.h"
 #include "host/chains/params.h"
 #include "model/action/action_logger.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
-#include "model/edits/restore_tempo.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/song/song.h"
@@ -127,9 +128,7 @@ std::expected<Inverse, Error> RestoreParamSet::apply(Context& ctx) {
 	if (lanes == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	const std::optional<uint64_t> clock_now =
-	    clock_ ? std::optional{ctx.model.transport.samples_per_timer_tick_big} : std::nullopt;
-	Inverse inverse = make_inverse<RestoreParamSet>(set_, *lanes, clock_now);
+	Inverse inverse = make_inverse<RestoreParamSet>(set_, *lanes);
 	const project::DocParamManager before = *lanes;
 	{
 		// The whole set is replaced: lists the render scans are reshaped and may reallocate
@@ -137,10 +136,6 @@ std::expected<Inverse, Error> RestoreParamSet::apply(Context& ctx) {
 		*lanes = lanes_;
 	}
 	follow_param_set(ctx.song, set_, before);
-	if (clock_) {
-		RestoreTempo tempo{*clock_};
-		(void)tempo.apply(ctx);
-	}
 	return inverse;
 }
 
@@ -179,8 +174,6 @@ std::expected<Inverse, Error> ResetParamValues::apply(Context& ctx) {
 	if (lanes == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	const std::optional<int64_t> tempo_before = tempo_of(ctx.model, set_);
-	const uint64_t clock_before = ctx.model.transport.samples_per_timer_tick_big;
 	const project::DocParamManager before = *lanes;
 	bool reset = false;
 	{
@@ -190,16 +183,10 @@ std::expected<Inverse, Error> ResetParamValues::apply(Context& ctx) {
 		                               bridge::depthOfCableWord);
 	}
 	if (!reset) {
-		return Inverse{make_inverse<RestoreParamSet>(set_, before, std::nullopt)};
+		return Inverse{make_inverse<RestoreParamSet>(set_, before)};
 	}
 	follow_param_set(ctx.song, set_, before);
-	// A tempo the reset moved is the clock's: undo puts the clock back with it
-	const bool moves_clock = tempo_before != tempo_of(ctx.model, set_);
-	if (moves_clock) {
-		ctx.song.updateBPMFromAutomation();
-	}
-	return Inverse{
-	    make_inverse<RestoreParamSet>(set_, before, moves_clock ? std::optional{clock_before} : std::nullopt)};
+	return Inverse{make_inverse<RestoreParamSet>(set_, before)};
 }
 
 bool ResetParamValues::changes(Context& ctx, const project::OwnerKey& set) {
@@ -216,12 +203,21 @@ Error reset_param_values(Context& ctx, const project::OwnerKey& set) {
 	if (!ResetParamValues::changes(ctx, set)) {
 		return Error::NONE;
 	}
+	const std::optional<int64_t> tempo_before = tempo_of(ctx.model, set);
 	ResetParamValues edit{set};
-	return apply(ctx, edit,
-	             StepOpening{.type = ActionType::MISC,
-	                         .addition = ActionAddition::NOT_ALLOWED,
-	                         .require_step = true,
-	                         .from_menu = true});
+	const Error error = apply(ctx, edit,
+	                          StepOpening{.type = ActionType::MISC,
+	                                      .addition = ActionAddition::NOT_ALLOWED,
+	                                      .require_step = true,
+	                                      .from_menu = true});
+	// A tempo the reset moved is the song's set tempo too, folded into the reset's step: undo puts it back with the
+	// lanes
+	const std::optional<int64_t> tempo_after = tempo_of(ctx.model, set);
+	if (error == Error::NONE && tempo_after && tempo_before != tempo_after) {
+		SetSongSettings tempo{[bpm = static_cast<float>(*tempo_after) / 100](::Song& song) { song.setBPMInner(bpm); }};
+		return apply(ctx, tempo);
+	}
+	return error;
 }
 
 } // namespace deluge::edits

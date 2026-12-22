@@ -20,7 +20,6 @@
 #include "base/error.h"
 #include "base/notify/outcome.h"
 #include "board_config.h"
-#include "gui/l10n/strings.h"
 #include "io/stall_bound.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_prefix.h"
@@ -47,7 +46,7 @@ PLACE_SDRAM_BSS std::array<uint8_t, DELUGE_FILE_PREFIX_CAPACITY> g_buffer;
 
 void readErrorPopup() {
 	outcome::failed(Error::NONE, base::notify::Where::Cartridge,
-	                static_cast<uint16_t>(l10n::String::STRING_FOR_DX_ERROR_READ_ERROR));
+	                std::to_underlying(base::notify::DxCartridgeError::ReadError));
 }
 
 bool libdelugeBooted() {

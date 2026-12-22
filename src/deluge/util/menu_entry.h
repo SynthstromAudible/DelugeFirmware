@@ -18,63 +18,43 @@
 #pragma once
 
 /// @file
-/// @brief The one call that opens the menu in `shellHostUI`'s place.
+/// @brief The one call that opens the menu on the shell guest: the guest becomes the current UI and the menu's node is
+///        pushed.
 ///
-/// The *first tenant* of the shell guest: every place legacy enters `soundEditor` becomes `openUI(&shellHostUI)` plus
-/// a `Menu{node}` push. There are fourteen such places, and each routes
-/// here; the table is in `gui/ui/menu_entry.cpp`.
+/// Every place that enters the sound menu routes here; the table is in `gui/ui/menu_entry.cpp`.
 ///
 /// @par Why this is its own translation unit
 ///
-/// The same reason `gui/ui/shell_guest_services.h` gives, one layer out: the gated call sites are
-/// ordinary legacy views, and making each of them name `deluge::ui::scenes::menu::context_for`,
-/// `MenuScene::roots()` and `SceneId` would put `src/ui/scenes` includes into eight `gui/views/` and
-/// `model/clip/` translation units for four lines of work apiece. `MenuNode` below exists for
-/// exactly that reason: it is how a caller names a *specific node* without naming the
+/// The callers are ordinary legacy views. Making each of them name `deluge::ui::scenes::menu::context_for`,
+/// `MenuScene::roots()` and `SceneId` would put `src/ui/scenes` includes into every one of them for four lines of
+/// work apiece. `MenuNode` below is how a caller names a specific node without naming the
 /// `deluge::ui::scenes::menu::nodes` namespace.
 ///
 /// @par Why the header is in `util/` and the implementation in `gui/ui/`
 ///
-/// **One of the gated call sites is `model/clip/instrument_clip_minder.cpp`**, and that file is
-/// inside the `model-includes-ui` rule's glob (`scripts/layers.toml`) -- so a `gui/ui/` header there would
-/// raise that ratchet, which may only shrink. Keeping the count level by *displacing*
-/// another `gui/` include trades a dead coupling for a live one and leaves the number saying
-/// nothing changed.
+/// One caller, `model/clip/instrument_clip_minder.cpp`, sits below the UI, and a header from `gui/ui/` in it would be
+/// an include of the UI from the model. So the declaration lives outside `gui/` and the implementation stays inside
+/// it, `util/notify.h`'s shape: a light header any layer may include, with the UI half in `gui/ui/`. The header
+/// includes only `board_layout.hpp`, `deluge.ui.gfx.color` and `<cstdint>`, and forward-declares `class Clip`; every
+/// `src/ui/scenes` and `gui/` dependency stays in `gui/ui/menu_entry.cpp`.
 ///
-/// So the declaration lives outside `gui/` and the implementation stays inside it, which is
-/// `util/notify.h`'s shape exactly -- a light header any layer may include, with the UI half in
-/// `gui/ui/notify_drain.cpp`.
-///
-/// **The load-bearing fact:** `src/deluge/util` is *itself* inside `check_layer_rules.py`'s
-/// `NON_UI` glob (`src/deluge/{model,playback,processing,storage,io,modulation,memory,sync,util,
-/// dsp}/**`). So this header is judged by the very rule the split is about, and it passes on its
-/// own terms -- it includes only `definitions_cxx.hpp`, `deluge.ui.gfx.color` and `<cstdint>`, and forward-declares
-/// `class Clip`. Every `src/ui/scenes` and `gui/` dependency stays in `gui/ui/menu_entry.cpp`, where the rule would
-/// judge it if it moved.
-///
-/// @par What works, and what does not
-///
-/// This is what a user gets by default, and none of it is discoverable from a green test suite:
+/// @par What the menu does
 ///
 ///  1. **Every `MenuAction` the menu's items file has a body.** `gui::ui::dispatchShellActions` drains the outbox once
 ///     per guest tick, so `perform_editor`, `start_stem_export`, `set_clip_length`, `song_midi_learn` and
-///     `configure_song_macros` do what their legacy items do. What each arm still owes is recorded per arm at
+///     `configure_song_macros` do what their items do. What each arm still owes is recorded per arm at
 ///     `gui/ui/shell_action_dispatch.h`.
-///  2. **A file chosen in the browser scene is claimed.** The browser's host
-///     (`gui/ui/browser_host.cpp`, installed by `wireShellGuestServices`) performs the sample
-///     claim (`SampleClaim`) on the press, so the sample really loads; and `shellSampleClaimDone`'s success arm
-///     then calls `MenuScene::reroot_to_scene_opener_page()` (`ui/scenes/menu/menu_scene.h`), which is
-///     legacy's `maybeGetParentMenu` re-rooting in `MenuState`'s own terms rather than the heading
-///     pair's -- so a claimed file lands on the source page with the file selector focused, not one
-///     BACK press further in. **One qualification**: the recorder's identical pair is unpaid
-///     (`nodes::AudioRecorderItem::on_focus`). Shift+select on a file does not diverge --
-///     `BrowserScene` decides it with the press, as legacy's `editingKit() && shift` branch does.
-///  3. **`perform_editor` shows the performance view's own mode.** It reads
-///     `UiFacts::performance_editing_mode()`, which the host answers from the performance scene's mode, so the
-///     item and the view cannot disagree.
+///  2. **A file chosen in the browser scene is claimed.** The browser's host (`gui/ui/browser_host.cpp`, installed by
+///     `wireShellGuestServices`) performs the sample claim (`SampleClaim`) on the press, so the sample loads; and
+///     `shellSampleClaimDone`'s success arm then calls `MenuScene::reroot_to_scene_opener_page()`
+///     (`ui/scenes/menu/menu_scene.h`), so a claimed file lands on the source page with the file selector focused.
+///     The recorder's identical pair is unpaid (`nodes::AudioRecorderItem::on_focus`). Shift+select on a file is
+///     decided by `BrowserScene` with the press.
+///  3. **`perform_editor` shows the performance view's own mode.** It reads `UiFacts::performance_editing_mode()`,
+///     which the host answers from the performance scene's mode, so the item and the view cannot disagree.
 ///  4. **The settings items that write flash notify the owner.** Each writes its DEVICE row through the device port,
-///     whose store sets the flash setting and does the rest of main's `writeCurrentValue`: for the two screensaver
-///     items (`origin/main:src/deluge/gui/menu_item/defaults/screensaver.h`), `Screensaver::settingsChanged()`.
+///     whose store sets the flash setting and does the rest of the write: for the two screensaver items,
+///     `Screensaver::settingsChanged()`.
 
 #include "board_layout.hpp"
 

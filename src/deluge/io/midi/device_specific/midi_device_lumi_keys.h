@@ -138,17 +138,17 @@ enum class ColourZone { ROOT = 0, GLOBAL };
 
 /// @name The hooks, each for one LUMI Keys device
 /// @{
-void on_connected(deluge::midi::Device& device);
+void on_connected(deluge::midi::Device& device, bool colours_follow_clip);
 void on_change_root_note(deluge::midi::Device& device);
 void on_change_scale(deluge::midi::Device& device);
 void on_enter_scale_mode(deluge::midi::Device& device);
 void on_exit_scale_mode(deluge::midi::Device& device);
-void on_midi_learn(deluge::midi::Device& device);
-void on_recalculate_colour(deluge::midi::Device& device);
-void on_transition_to_session_view(deluge::midi::Device& device);
+void on_midi_learn(deluge::midi::Device& device, bool colours_follow_clip);
+void on_recalculate_colour(deluge::midi::Device& device, bool colours_follow_clip);
+void on_transition_to_session_view(deluge::midi::Device& device, bool colours_follow_clip);
 void on_transition_to_clip_view(deluge::midi::Device& device);
-void on_transition_to_arranger_view(deluge::midi::Device& device);
-void on_write_hosted_device_to_file(deluge::midi::Device& device);
+void on_transition_to_arranger_view(deluge::midi::Device& device, bool colours_follow_clip);
+void on_write_hosted_device_to_file(deluge::midi::Device& device, bool colours_follow_clip);
 /// @}
 
 } // namespace lumi_keys

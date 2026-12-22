@@ -396,8 +396,7 @@ bool SampleClaim::stepDecideSample() {
 		// load sample with time stretching
 		uint64_t lengthInSamplesAt44 = (uint64_t)audioClip->sampleHolder.getDurationInSamples(true) * kSampleRate
 		                               / ((Sample*)audioClip->sampleHolder.audioFile)->sampleRate;
-		uint32_t sampleLengthInTicks =
-		    (lengthInSamplesAt44 << 32) / currentSong->project.transport.samples_per_timer_tick_big;
+		uint32_t sampleLengthInTicks = (lengthInSamplesAt44 << 32) / currentSong->timing().samples_per_timer_tick_big;
 
 		int32_t newLength = 3;
 		while (newLength * 1.41 < sampleLengthInTicks) {

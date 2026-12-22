@@ -49,7 +49,7 @@ import deluge.dsp.drivers;
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;
 
-// The spec's own float arithmetic rounds as written, so its twin under unsafe-math float flags holds the same results.
+// The spec's own float arithmetic rounds as written, whatever float flags it is built with.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 static_assert(pool_stage<BlepStage> && pool_stage<SvfStage> && pool_stage<AmpStage>);

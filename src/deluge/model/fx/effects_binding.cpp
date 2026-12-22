@@ -37,8 +37,7 @@ deluge::effects::SongDefaults songDefaults(int32_t tick_magnitude) {
 deluge::effects::SongDefaults songDefaults() {
 	// The song being loaded, or else the current one; with none, the stored default magnitude
 	const Song* song = preLoadedSong != nullptr ? preLoadedSong : currentSong;
-	return songDefaults(song != nullptr ? song->project.transport.input_tick_magnitude()
-	                                    : FlashStorage::defaultMagnitude);
+	return songDefaults(song != nullptr ? song->getInputTickMagnitude() : FlashStorage::defaultMagnitude);
 }
 
 EffectsBinding::EffectsBinding() {

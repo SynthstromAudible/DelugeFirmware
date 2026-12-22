@@ -16,6 +16,7 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_host/midi_devices.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/midi_io.h"
@@ -56,10 +57,8 @@
 
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "hid/led/pad_leds.h"
 
 #include "io/midi/device_registry.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/usb/usb_audio.h"
@@ -1205,7 +1204,7 @@ describe tables_3_midi_follow_learn("scenes::menu settings and other roots table
 		r.shell.tick(0);
 		deluge::ui::scenes::spec::PopupCapture popups;
 		expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiNoteOn, 4, 60, 100)).to_be_true();
-		expect(follow_state(0)).to_equal(std::string{displayName(fake_cable())} + "/4");
+		expect(follow_state(0)).to_equal(std::string{deluge::gui::shell_host::displayName(fake_cable())} + "/4");
 		expect(popups.seen()).to_equal(std::vector<std::string>{popup_of(String::STRING_FOR_LEARNED)});
 	});
 
@@ -1330,7 +1329,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		expect(got.empty()).to_be_false();
 		if (!got.empty()) {
 			expect(got[0].value).to_equal(deluge::midi::kDin.value);
-			expect(device_name(got[0])).to_equal(std::string{displayName(MIDIDeviceManager::dinMIDIPorts)});
+			expect(device_name(got[0])).to_equal(std::string{deluge::gui::shell_host::displayName(MIDIDeviceManager::dinMIDIPorts)});
 		}
 	});
 
@@ -1922,9 +1921,9 @@ describe tables_4_items("scenes::menu settings items: the pad colours, the curso
 		std::copy(std::begin(saved), std::end(saved), FlashStorage::padColours);
 	});
 
-	it("edits PadLEDs::flashCursor, in main's own option order", _ {
+	it("edits FlashStorage::flashCursor, in main's own option order", _ {
 		const TablesRoot& settings = installed_root("settings");
-		const uint8_t saved = PadLEDs::flashCursor;
+		const uint8_t saved = FlashStorage::flashCursor;
 
 		// FAST / DISABLED / SLOW is `FLASH_CURSOR_FAST` 0, `_OFF` 1, `_SLOW` 2 (`hid/led/pad_leds.h`) -- a value order,
 		// not a reading order, so getting it wrong would silently mean "off" where the user asked for "slow". Each
@@ -1938,15 +1937,15 @@ describe tables_4_items("scenes::menu settings items: the pad colours, the curso
 		}
 		expect(names).to_equal(std::vector<std::string>{"Fast", "Disabled", "Slow"});
 		for (int32_t v = 0; v <= 2; v++) {
-			PadLEDs::flashCursor = static_cast<uint8_t>(v == 0 ? 2 : 0);
+			FlashStorage::flashCursor = static_cast<uint8_t>(v == 0 ? 2 : 0);
 			menu::bindings::write(nodes::flash_status, settings.ctx, v);
-			expect(int32_t(PadLEDs::flashCursor)).to_equal(v);
+			expect(int32_t(FlashStorage::flashCursor)).to_equal(v);
 
-			PadLEDs::flashCursor = static_cast<uint8_t>(v);
+			FlashStorage::flashCursor = static_cast<uint8_t>(v);
 			expect(menu::bindings::read(nodes::flash_status, settings.ctx)).to_equal(v);
 		}
 		covered.insert(&nodes::flash_status);
-		PadLEDs::flashCursor = saved;
+		FlashStorage::flashCursor = saved;
 	});
 
 	it("round-trips the shortcuts version through the port's own copy", _ {

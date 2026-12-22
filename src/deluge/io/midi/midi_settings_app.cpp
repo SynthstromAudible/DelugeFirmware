@@ -18,7 +18,6 @@
 #include "io/midi/midi_settings_app.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
@@ -33,7 +32,6 @@
 #include "project/midi_settings_store.h"
 #include "storage/byte_channel.h"
 #include "storage/flash_storage.h"
-#include "util/notify.h"
 
 import std.compat;
 import deluge.midi.device;
@@ -298,7 +296,7 @@ void save_done(bool ok, void* /*ctx*/) {
 /// Tells each hosted device's specific handler its settings were written, as saving the device table always has.
 void tell_hosted_devices() {
 	MIDIDeviceManager::forEachHostedDevice([](Device& device) {
-		callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE);
+		callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE, coloursFollowClipNow());
 	});
 }
 
@@ -433,7 +431,6 @@ bool unsaved() {
 }
 
 void reset_follow() {
-	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_RESET_MIDI_FOLLOW);
 	capture();
 	project::reset_follow(g_store);
 	apply();
@@ -441,7 +438,6 @@ void reset_follow() {
 }
 
 void reset_devices() {
-	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_RESET_MIDI_DEVICES);
 	capture();
 	project::reset_devices(g_store, &factory_device);
 	apply();

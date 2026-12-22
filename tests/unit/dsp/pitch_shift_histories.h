@@ -22,13 +22,12 @@
 
 #include "pitch_shift_workloads.h"
 
-#include "dsp/fixed/pitch_shift/input_history.h"
-
 #include <cstdint>
 #include <memory>
 #include <type_traits>
 #include <vector>
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace pitch_shift_histories {
 

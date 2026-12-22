@@ -12,6 +12,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/root_views.h"
+#include "gui/ui/shell_note_mode.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
@@ -19,7 +20,6 @@
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
-#include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
 import std;
 

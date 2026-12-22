@@ -1,8 +1,8 @@
-#include "dsp/fixed/filter/filter_modes.h"
 #include "effects/filter_slots.h"
 #include "effects/words.h"
 
 #include <cppspec.hpp>
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::effects;
 using deluge::dsp::fixed::HighPassSlot;

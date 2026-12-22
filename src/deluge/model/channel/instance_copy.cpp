@@ -622,8 +622,7 @@ void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass
 		// Undo, walking back, stops the overdub, then removes it; redo adds it back, then turns it on
 		oldest(make_consequence<ConsequenceOverdubBegun>(start.clip));
 		oldest(make_consequence<ConsequenceEdit>(edits::make_inverse<edits::RemoveClip>(start.clip)));
-		step->xScrollClip[BEFORE] = 0; // for undoing looping, as a clip's existence was recorded
-		step->xScrollClip[AFTER] = 0;
+		actionLogger.note_clip_scroll_home(*step); // for undoing looping, as a clip's existence was recorded
 	}
 	if (step != nullptr && step == actionLogger.firstAction[BEFORE]) {
 		actionLogger.updateAction(step); // its view's scroll, now the recording is in it

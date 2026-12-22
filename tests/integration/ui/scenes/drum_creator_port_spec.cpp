@@ -263,7 +263,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		}
 		expect(deluge::storage::load::drum_is_randomizable(drum)).to_be_false();
 		expect(creator().randomize(current_clip())).to_be_false();
-		expect(currentUIMode).to_equal(mode);
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(mode);
 
 		MultiRange* range = static_cast<SoundDrum*>(drum)->sourceResources[0].getOrCreateFirstRange();
 		expect(range).not_().to_be_null();
@@ -273,7 +273,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		range->getAudioFileHolder()->filePath = "SAMPLES/NONE.WAV";
 		expect(deluge::storage::load::drum_is_randomizable(drum)).to_be_true();
 		expect(creator().randomize(current_clip())).to_be_true();
-		expect(currentUIMode).to_equal(static_cast<uint32_t>(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES));
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(static_cast<uint32_t>(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES));
 		deluge::storage::load::randomizeDrums.cancelWalk();
 		range->getAudioFileHolder()->filePath.clear();
 		currentUIMode = mode;

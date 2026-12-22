@@ -31,6 +31,7 @@ import std.compat;
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 
@@ -407,8 +408,11 @@ public:
 	void clearMPEUpUntilNextNote(ModelStackWithNoteRow* modelStack, int32_t pos, int32_t wrapEditLevel,
 	                             bool shouldJustDeleteNodes = false);
 	SequenceDirection getEffectiveSequenceDirectionMode(ModelStackWithNoteRow const* modelStack);
+	/// @param whileRecording What the write does while the lane records: SHIFT held where the value came from deletes
+	///                       the lane's automation instead.
 	bool recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStackWithNoteRow, int32_t newValueBig,
-	                                     int32_t expressionDimension, bool forDrum);
+	                                     int32_t expressionDimension, bool forDrum,
+	                                     deluge::project::WhileRecording whileRecording);
 	void setSequenceDirectionMode(ModelStackWithNoteRow* modelStack, SequenceDirection newMode);
 	bool isAuditioning(ModelStackWithNoteRow* modelStack);
 

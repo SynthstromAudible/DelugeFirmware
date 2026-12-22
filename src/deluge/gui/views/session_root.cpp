@@ -27,6 +27,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -362,7 +363,7 @@ void gridToClip(Clip* clip) {
 		                                        .x_width_big = 1 << 16,
 		                                        .duration_ms = kClipCollapseSpeed},
 		                     UI_MODE_EXPLODE_ANIMATION, {.root = &audioClipView});
-		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
+		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW, kColoursUnasked);
 		return;
 	}
 	const bool keyboard = view == ClipView::KEYBOARD;
@@ -377,7 +378,7 @@ void gridToClip(Clip* clip) {
 		                   .duration_ms = kClipCollapseSpeed,
 		                   .then_fade_ms = fade ? deluge::ui::scenes::services::kTransitionFadeMs : 0u},
 	    UI_MODE_EXPLODE_ANIMATION, {.root = clip_view_root(view), .zooms = !keyboard});
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW, kColoursUnasked);
 }
 
 /// @brief The grid's implode back from the current clip's view (`gridTransitionToSessionView`).
@@ -400,7 +401,8 @@ void gridBack() {
 		                                        .duration_ms = kClipCollapseSpeed,
 		                                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs},
 		                     UI_MODE_IMPLODE_ANIMATION, toSession());
-		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW,
+		                                 deluge::gui::ui::device_colours_follow_clip());
 		return;
 	}
 	play_clip_transition(ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::Implode,
@@ -411,7 +413,8 @@ void gridBack() {
 	                                        .duration_ms = kClipCollapseSpeed,
 	                                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs},
 	                     UI_MODE_IMPLODE_ANIMATION, toSession());
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW,
+	                                 deluge::gui::ui::device_colours_follow_clip());
 }
 
 } // namespace
@@ -461,7 +464,8 @@ void sessionTransitionToViewForClip(Clip* clip) {
 	                                        .cadence_ms = kClipExpandCollapseRefreshMs},
 	                     UI_MODE_INSTRUMENT_CLIP_EXPANDING, {.root = clip_view_root(destination), .zooms = !keyboard});
 	if (clip->type == ClipType::INSTRUMENT) {
-		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW,
+		                                 deluge::gui::ui::device_colours_follow_clip());
 	}
 }
 
@@ -486,7 +490,8 @@ void sessionTransitionToSessionView() {
 		else {
 			fadeBackFromShown(); // no sample: straight back
 		}
-		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW,
+		                                 deluge::gui::ui::device_colours_follow_clip());
 		return;
 	}
 	const bool keyboard = destination == ClipView::KEYBOARD;
@@ -498,5 +503,6 @@ void sessionTransitionToSessionView() {
 	                        .then_fade_ms = kFadeSpeed};
 	spec.collapse = rowsCollapse(*clip, keyboard, toRow, false);
 	play_clip_transition(spec, UI_MODE_INSTRUMENT_CLIP_COLLAPSING, toSession());
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW,
+	                                 deluge::gui::ui::device_colours_follow_clip());
 }

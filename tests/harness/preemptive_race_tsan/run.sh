@@ -137,6 +137,9 @@ site_parts() {
     elif [[ "$site" =~ \ in\ (.+)$ ]]; then
         SITE_FUNC="${BASH_REMATCH[1]}"
     fi
+    # A name attached to a C++ module demangles with its module (`FilterSet@deluge.dsp.fixed.filter`); the catalogue
+    # names functions as written in the source, so the tags go.
+    SITE_FUNC="$(sed -E 's/@[A-Za-z0-9_.]+(:[A-Za-z0-9_.]+)?//g' <<<"$SITE_FUNC")"
 }
 
 # classify_block BLOCK — BLOCK is one \037-joined finding from extract_findings(). Prints "<status> <line>" for

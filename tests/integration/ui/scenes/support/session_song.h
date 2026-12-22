@@ -48,7 +48,7 @@ namespace detail {
 inline InstrumentClip* add_instrument_clip(Song* song, OutputType type, uint8_t section) {
 	namespace spec = deluge::ui::scenes::spec;
 	InstrumentClip* clip = spec::detail::place<InstrumentClip>(*song);
-	clip->setLoopLength(kDefaultClipLength << song->project.transport.inside_world_tick_magnitude);
+	clip->setLoopLength(kDefaultClipLength << song->settings().clock_scale);
 	(void)song->live.clips.session_clips.insertClipAt(clip, song->live.clips.session_clips.size());
 	ParamManagerForTimeline params;
 	Instrument* instrument = nullptr;
@@ -101,7 +101,7 @@ inline Clip* add_clip_on_same_output(Song* song, Clip* source, uint8_t section) 
 inline AudioClip* add_audio_clip(Song* song, uint8_t section) {
 	namespace spec = deluge::ui::scenes::spec;
 	auto* clip = spec::detail::place<AudioClip>(*song);
-	clip->setLoopLength(kDefaultClipLength << song->project.transport.inside_world_tick_magnitude);
+	clip->setLoopLength(kDefaultClipLength << song->settings().clock_scale);
 	clip->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&clip->paramManager);
 	(void)song->live.clips.session_clips.insertClipAt(clip, song->live.clips.session_clips.size());

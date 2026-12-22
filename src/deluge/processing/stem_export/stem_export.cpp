@@ -17,12 +17,10 @@
 
 #include "processing/stem_export/stem_export.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/message.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
 #include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
 #include "io/file.hpp"
 #include "libdeluge/channel.h"
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
@@ -58,6 +56,7 @@
 #include <string.h>
 
 import std.compat;
+import deluge.base.contract;
 import deluge.music.core;
 
 using namespace deluge;
@@ -104,29 +103,26 @@ StemExport::StemExport() {
 	lastExportFolderPath.clear();
 }
 
-/// Starts the stem export process: sets up UI mode and timer, prepares instruments/clips/kit rows for
+/// Starts the stem export process: marks it running, prepares instruments/clips/kit rows for
 /// exporting, and returns immediately. Everything after this runs a step at a time from
 /// exportRoutine(), so the launching menu handler is free the moment this returns - and, more to the
 /// point, the UI keeps running for the whole export, which is what lets the user cancel it.
 void StemExport::startStemExportProcess(StemExportType stemExportType) {
+	// One export at a time: a second's recorder beside the first's would freeze the recording set-up
+	deluge::contract::expects(!isExportInFlight());
+
 	// in case playback is active when you start stem export, stop it.
 	stopPlayback();
 
 	currentStemExportType = stemExportType;
 	processStarted = true;
 
-	// exit save UI mode and turn off save button LED
-	exitUIMode(UI_MODE_HOLDING_SAVE_BUTTON);
-	indicator_leds::setLedState(IndicatorLED::SAVE, false);
-
 	// sets up the recording mode
 	playbackHandler.recordButtonPressed();
 
-	// enter stem export UI mode to prevent other actions from taking place while exporting stems
 	// restart file numbering for stem export
 	audioFileManager.highestUsedAudioRecordingNumber[util::to_underlying(AudioRecordingFolder::STEMS)] = -1;
-	enterUIMode(UI_MODE_STEM_EXPORT);
-	indicator_leds::blinkLed(IndicatorLED::BACK);
+	running_ = true;
 
 	exportTotal = prepareElements();
 
@@ -203,7 +199,7 @@ void StemExport::armNextRun() {
 
 void StemExport::startNextElement() {
 	// Cancelled, or nothing left to walk.
-	if (exportIndex < 0 || !isUIModeActive(UI_MODE_STEM_EXPORT)) {
+	if (exportIndex < 0 || !running_) {
 		exportPhase = ExportPhase::FINISH;
 		return;
 	}
@@ -215,7 +211,7 @@ void StemExport::startNextElement() {
 	}
 
 	// Empty slot, or a stem that is skipped (or the export was aborted while starting it - the phase
-	// above catches that on the next pass, from the UI mode).
+	// above catches that on the next pass, from running_).
 	exportIndex--;
 	exportPhase = ExportPhase::NEXT_ELEMENT;
 }
@@ -277,7 +273,7 @@ void StemExport::driveElement() {
 	}
 
 	// Cancelled mid-element: stop walking and tear down.
-	if (!isUIModeActive(UI_MODE_STEM_EXPORT)) {
+	if (!running_) {
 		exportPhase = ExportPhase::FINISH;
 		return;
 	}
@@ -308,7 +304,7 @@ void StemExport::finishExport() {
 
 	// if process wasn't cancelled, then we got here because we finished
 	// exporting all the stems, so let's finish up
-	if (isUIModeActive(UI_MODE_STEM_EXPORT)) {
+	if (running_) {
 		finishStemExportProcess(currentStemExportType, exportTotal);
 	}
 	else {
@@ -332,18 +328,17 @@ void StemExport::finishExport() {
 
 /// Stop stem export process
 void StemExport::stopStemExportProcess() {
-	abortStemExportProcess(deluge::l10n::String::STRING_FOR_STOP_EXPORT_STEMS);
+	abortStemExportProcess(deluge::base::notify::Message::ExportCancelled);
 }
 
 /// Stop stem export process, telling the user why it couldn't continue
-void StemExport::abortStemExportProcess(deluge::l10n::String reason) {
-	exitUIMode(UI_MODE_STEM_EXPORT);
+void StemExport::abortStemExportProcess(deluge::base::notify::Message reason) {
+	running_ = false;
 	stopPlayback();
 	highestUsedStemFolderNumber++;
-	// `reason` is already an l10n id, so raise it as one: the notice carries the id and the drain
-	// looks the text up, instead of copying a resolved string into the notice's fixed text buffer.
+	// The notice carries the code and the drain looks the text up, instead of copying a resolved string into the
+	// notice's fixed text buffer.
 	deluge::base::notify::notice(reason);
-	indicator_leds::setLedState(IndicatorLED::BACK, false);
 	// The export sees the cancel on its next run, wherever it is parked.
 	deluge::runtime::appLoop.request(jobId);
 }
@@ -352,7 +347,8 @@ void StemExport::abortStemExportProcess(deluge::l10n::String reason) {
 void StemExport::startOutputRecordingUntilLoopEndAndSilence() {
 	timePlaybackStopped = 0xFFFFFFFF;
 	timeThereWasLastSomeActivity = 0xFFFFFFFF;
-	playbackHandler.playButtonPressed(kInternalButtonPressLatency);
+	// RECORD is armed, but the export's start counts in nothing.
+	playbackHandler.playButtonPressed(kInternalButtonPressLatency, {.allow_count_in = false});
 	if (playbackHandler.isEitherClockActive()) {
 		// default - record the MIX (before SongFX)
 		AudioInputChannel channel = AudioInputChannel::MIX;
@@ -391,8 +387,8 @@ void StemExport::stopOutputRecording() {
 	if (!playbackHandler.isEitherClockActive() && playbackHandler.recording == RecordingMode::OFF) {
 		// if silence is found and you are currently resampling, stop recording soon
 		// if not exporting to silence, stop recording soon
-		// if you cancelled stem export and exited out of UI mode, stop recording soon
-		if (!isUIModeActive(UI_MODE_STEM_EXPORT) || !exportToSilence || (exportToSilence && checkForSilence())) {
+		// if you cancelled stem export, stop recording soon
+		if (!running_ || !exportToSilence || (exportToSilence && checkForSilence())) {
 			deluge::recording::endRecordingSoon();
 			stopRecording = false;
 		}
@@ -478,7 +474,7 @@ int32_t StemExport::disarmAllInstrumentsForStemExport(StemExportType stemExportT
 				    3) the output type is not MIDI or CV
 				*/
 				OutputType outputType = output->type;
-				if (!output->mutedInArrangementMode && !output->isEmpty(false) && outputType != OutputType::MIDI_OUT
+				if (!output->mutedInArrangementMode && !output->isEmpty() && outputType != OutputType::MIDI_OUT
 				    && outputType != OutputType::CV) {
 					output->exportStem = true;
 					totalNumStemsToExport++;
@@ -543,7 +539,7 @@ int32_t StemExport::disarmAllClipsForStemExport() {
 				    2) the output type is not MIDI or CV
 				*/
 				OutputType outputType = clip->output->type;
-				if (!clip->isEmpty(false) && outputType != OutputType::MIDI_OUT && outputType != OutputType::CV) {
+				if (!clip->isEmpty() && outputType != OutputType::MIDI_OUT && outputType != OutputType::CV) {
 					clip->exportStem = true;
 					totalNumStemsToExport++;
 				}
@@ -767,7 +763,7 @@ bool StemExport::startElement(int32_t index, const StemElement& element) {
 	if (currentStemExportType == StemExportType::MIXDOWN) {
 		// No per-element scroll or mute to update, and one file rather than one per element.
 		if (!setWavFileNameForStemExport(currentStemExportType, nullptr, 0)) {
-			abortStemExportProcess(deluge::l10n::String::STRING_FOR_STEM_NAME_TOO_LONG);
+			abortStemExportProcess(deluge::base::notify::Message::StemNameTooLong);
 			return false;
 		}
 		// start resampling which ends when end of arrangement is reached and audio is silent
@@ -820,7 +816,7 @@ bool StemExport::startCurrentStemExport(StemExportType stemExportType, Output* o
 
 	// set wav file name for stem to be exported
 	if (!setWavFileNameForStemExport(stemExportType, output, indexNumber, drum)) {
-		abortStemExportProcess(deluge::l10n::String::STRING_FOR_STEM_NAME_TOO_LONG);
+		abortStemExportProcess(deluge::base::notify::Message::StemNameTooLong);
 		return false;
 	}
 
@@ -852,13 +848,12 @@ void StemExport::finishCurrentStemExport(StemExportType stemExportType, bool* mu
 }
 
 // if we know how many stems to export, we can check if we've already exported all the
-// stems and are therefore done and should exit out of the stem export UI mode
+// stems and are therefore done and should end the export
 void StemExport::finishStemExportProcess(StemExportType stemExportType, int32_t elementsProcessed) {
 	// The DONE window opens from the UI's drain, replacing the cancel window if it is up.
 	deluge::base::notify::raise(deluge::base::notify::Dirty::StemExportFinished);
 
-	// exit out of the stem export UI mode
-	exitUIMode(UI_MODE_STEM_EXPORT);
+	running_ = false;
 
 	// update folder number in case this same song is exported again
 	highestUsedStemFolderNumber++;
@@ -867,10 +862,6 @@ void StemExport::finishStemExportProcess(StemExportType stemExportType, int32_t 
 	updateScrollPosition(stemExportType, elementsProcessed);
 
 	processStarted = false;
-
-	indicator_leds::setLedState(IndicatorLED::BACK, false);
-
-	return;
 }
 
 /// resets scroll position so that you can see the current clip or first clip
@@ -883,8 +874,10 @@ void StemExport::updateScrollPosition(StemExportType stemExportType, int32_t ind
 		}
 	}
 	else if (stemExportType == StemExportType::TRACK || stemExportType == StemExportType::MIXDOWN) {
-		// reset arranger view scrolling so we're back at the top left of the arrangement
-		arrangerScrollToTopLeft(indexNumber - kDisplayHeight);
+		// The arrangement's rows and scroll back at the top left. The arranger scene refreshes its rows when it sees
+		// the export end.
+		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = 0;
+		currentSong->persistentView.arrangementYScroll = indexNumber - kDisplayHeight;
 	}
 	else if (stemExportType == StemExportType::DRUM) {
 		// reset clip view scrolling so we're back at the top left of the kit

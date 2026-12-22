@@ -46,6 +46,7 @@
 #include "project/doc_output.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "storage/flash_storage.h"
 #include "support/global_guest_menu.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -77,6 +78,7 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/led_frame.h"
 
+#include "base/notify/dirty_set.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -121,6 +123,7 @@
 #include "instruments/classic/state_access.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -446,6 +449,26 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
 		expect(recorder_scene().next_timer().has_value()).to_be_false();
+	});
+
+	// --- the finished sample, as a fact ---------------------------------------------------------
+
+	it("tells the views its sample is ready once the capture finishes, whatever view is up", _ {
+		Guards g;
+		Rig r;
+		r.open();
+		r.tick(0);
+		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		// Everything it was asked for is captured: the next block it is fed ends the capture.
+		rec->numSamplesToRunBeforeBeginningCapturing = 0;
+		rec->numSamplesCaptured = 0;
+		rec->sample->lengthInSamples = 0;
+		rec->status = RecorderStatus::CAPTURING_DATA_WAITING_TO_STOP;
+		(void)deluge::base::notify::dirty().drain();
+		std::array<StereoSample, 4> block{};
+		rec->feedAudio(block);
+		const int32_t raised = deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::SampleReady) ? 1 : 0;
+		expect(raised).to_equal(1);
 	});
 
 	// --- stopping -----------------------------------------------------------------------------
@@ -982,12 +1005,12 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		// `AudioRecorder::opened`'s `PadLEDs::clearTickSquares(true)`.
 		Guards g;
 		Rig r;
-		const uint8_t saved_cursor = PadLEDs::flashCursor;
-		PadLEDs::flashCursor = FLASH_CURSOR_FAST; // nothing to send to the pads
+		const uint8_t saved_cursor = FlashStorage::flashCursor;
+		FlashStorage::flashCursor = FLASH_CURSOR_FAST; // nothing to send to the pads
 		PadLEDs::slowFlashSquares[2] = 3;
 		r.open();
 		expect(static_cast<int32_t>(PadLEDs::slowFlashSquares[2])).to_equal(255);
-		PadLEDs::flashCursor = saved_cursor;
+		FlashStorage::flashCursor = saved_cursor;
 	});
 
 	it("clears the clipping flag when it reports it, so one clip is one popup", _ {

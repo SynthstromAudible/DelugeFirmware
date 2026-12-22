@@ -19,14 +19,11 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "effects/words.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/types.h"
 #include "modulation/params/param.h"
 #include "processing/audio_output.h"
-#include "processing/sound/sound.h"
 #include "project/midi_channels.h"
 #include "project/track_kind.h"
 #include "util/lookuptables/note_letters.h"
@@ -97,60 +94,6 @@ char const* sourceToString(PatchSource source) {
 
 	case PatchSource::Y:
 		return "y";
-
-	default:
-		return "none";
-	}
-}
-
-char const* getSourceDisplayName(PatchSource s) {
-	using enum l10n::String;
-
-	switch (s) {
-	case PatchSource::LfoGlobal1:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_LFO_GLOBAL_1);
-
-	case PatchSource::LfoGlobal2:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_LFO_GLOBAL_2);
-
-	case PatchSource::LfoLocal1:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_LFO_LOCAL_1);
-
-	case PatchSource::LfoLocal2:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_LFO_LOCAL_2);
-
-	case PatchSource::Envelope0:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_ENVELOPE_0);
-
-	case PatchSource::Envelope1:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_ENVELOPE_1);
-
-	case PatchSource::Envelope2:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_ENVELOPE_2);
-
-	case PatchSource::Envelope3:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_ENVELOPE_3);
-
-	case PatchSource::Velocity:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_VELOCITY);
-
-	case PatchSource::Note:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_NOTE);
-
-	case PatchSource::Sidechain:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_SIDECHAIN);
-
-	case PatchSource::Random:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_RANDOM);
-
-	case PatchSource::Aftertouch:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_AFTERTOUCH);
-
-	case PatchSource::X:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_X);
-
-	case PatchSource::Y:
-		return l10n::get(STRING_FOR_PATCH_SOURCE_Y);
 
 	default:
 		return "none";

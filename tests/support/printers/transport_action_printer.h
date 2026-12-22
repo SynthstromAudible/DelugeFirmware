@@ -32,13 +32,14 @@
 /// a spec linked with others that print the same type must agree with them.
 namespace deluge::ui::scenes::bind::test {
 
-/// @brief Prints a recorded action as its kind's value, its flag and its clip's id, e.g. `{kind 7, flag 1, clip 0}`.
+/// @brief Prints a recorded action as its kind's value, its flag, fine step, offset and its clip's id, e.g.
+///        `{kind 7, flag 1, fine 0, offset -1, clip 0}`.
 /// @param os   The stream to print to.
 /// @param call The recorded action.
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const RecordingTransportActions::Call& call) {
-	return os << "{kind " << static_cast<int>(std::to_underlying(call.kind)) << ", flag " << call.flag << ", clip "
-	          << call.clip.clip_id << "}";
+	return os << "{kind " << static_cast<int>(std::to_underlying(call.kind)) << ", flag " << call.flag << ", fine "
+	          << call.fine << ", offset " << static_cast<int>(call.offset) << ", clip " << call.clip.clip_id << "}";
 }
 
 } // namespace deluge::ui::scenes::bind::test

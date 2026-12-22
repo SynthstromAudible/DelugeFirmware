@@ -46,7 +46,7 @@ using deluge::dsp::test::RawFrame;
 /// @brief A model as a song file saves it.
 enum class Model : uint8_t { FREEVERB, MUTABLE, DIGITAL };
 
-/// @brief The knobs as Song::project.reverb holds them, each a fraction 0 to 1.
+/// @brief The knobs as the song's settings hold them, each a fraction 0 to 1.
 struct Knobs {
 	float room_size, damping, width, hpf, lpf;
 };

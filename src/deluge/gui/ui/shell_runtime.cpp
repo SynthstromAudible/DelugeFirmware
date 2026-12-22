@@ -36,9 +36,11 @@
 #include "libdeluge/control_surface.h"
 #include "libdeluge/scheduler.h"             // getSystemTime()
 #include "processing/engines/audio_engine.h" // audioSampleTimer
+#include "project/while_recording.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -68,6 +70,9 @@ ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, con
 	// `Shell::set_screensaver_idle_ms` from `Screensaver::settingsChanged()`, and `lowering.hold_time_ms` through
 	// `InputLowering::set_hold_time_ms` on every event a host feeds.
 	surfaces_.observe(shell_.stack());
+	// The scenes stacked are part of what the engine's decisions are made of (a menu's note editor, a pattern load,
+	// the scale list), so the engine hears each change of them.
+	shell_.stack().set_observer(&send_engine_decisions);
 }
 
 bool ShellRuntime::legacy_button_held(uint8_t x, uint8_t y) {
@@ -255,4 +260,8 @@ PLACE_SDRAM_BSS deluge::gui::ui::ShellRuntime theShellRuntime{
 
 deluge::gui::ui::ShellRuntime& deluge::gui::ui::shellRuntime() {
 	return theShellRuntime;
+}
+
+deluge::project::WhileRecording deluge::gui::ui::userWriteWhileRecording() {
+	return deluge::project::while_recording(theShellRuntime.shell().lowering().shift());
 }

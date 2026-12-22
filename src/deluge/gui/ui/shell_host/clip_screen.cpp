@@ -4,6 +4,7 @@
 ///        and the legacy clip screens run one copy.
 
 #include "gui/ui/shell_host/clip_screen.h"
+#include "gui/ui/shell_host/cc_names.h"
 
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
@@ -141,7 +142,7 @@ public:
 		const OutputType old_type = clip->output->type;
 		// A clip does not change to or from a kit while it or its output holds notes.
 		if (old_type != new_type && (old_type == OutputType::KIT || new_type == OutputType::KIT)
-		    && (!clip->isEmpty() || !clip->output->isEmpty())) {
+		    && InstrumentClip::refusedForNotes(clip, clip->output)) {
 			return false;
 		}
 		return deluge::gui::ui::openPresetLoadBrowser(new_type, *static_cast<Instrument*>(clip->output), clip);
@@ -211,7 +212,7 @@ public:
 		}
 		const deluge::project::OwnerKey key{.owner = deluge::project::OwnerId::clip(getCurrentInstrumentClip()->id())};
 		etl::string<30> name;
-		(void)instrument->appendCCName(name, new_cc);
+		(void)deluge::gui::shell_host::append_cc_name(name, new_cc, instrument->getNameFromCC(new_cc));
 		return MidiCcName{.name = std::string{name.c_str()},
 		                  .automated = instrument->doesAutomationExistOnMIDIParam(*currentSong, key, new_cc)};
 	}

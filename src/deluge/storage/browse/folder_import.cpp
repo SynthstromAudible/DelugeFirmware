@@ -30,6 +30,7 @@
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "util/outcome.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
@@ -1000,13 +1001,15 @@ getOut:
 				if (lane && lane->auto_param != nullptr && deluge::bridge::doc_of(*lane)->nodes().empty()) {
 					if (const std::optional<deluge::project::ParamAddress> address = lane->address) {
 						deluge::edits::Context ctx{*currentSong, currentSong->project};
-						deluge::edits::SetParamValue edit{*address,
-						                                  2147483647,
-						                                  0,
-						                                  0,
-						                                  deluge::edits::SetParamValue::Resolve::EXACT,
-						                                  true,
-						                                  deluge::edits::SetParamValue::Write::SETUP};
+						deluge::edits::SetParamValue edit{
+						    *address,
+						    2147483647,
+						    deluge::project::WhileRecording::Record, // a setup write records nothing
+						    0,
+						    0,
+						    deluge::edits::SetParamValue::Resolve::EXACT,
+						    true,
+						    deluge::edits::SetParamValue::Write::SETUP};
 						deluge::edits::apply(ctx, edit);
 					}
 				}

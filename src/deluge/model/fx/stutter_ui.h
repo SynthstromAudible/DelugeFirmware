@@ -18,19 +18,15 @@
 #pragma once
 
 /// @file
-/// @brief The UI half of a stutter gesture: the UI modes a stutter begins in, and entering and leaving
-/// UI_MODE_STUTTERING with the LED redraw. Declared here for model/fx's stutter functions and defined by the app's UI
-/// (gui/ui/stutter_ui.cpp), so model/ calls no UI of its own.
+/// @brief The UI half of a stutter gesture: entering and leaving UI_MODE_STUTTERING with the LED redraw. Declared
+/// here for model/fx's stutter functions and defined by the app's UI (gui/ui/stutter_ui.cpp), so model/ calls no UI of
+/// its own.
 
 #include "project/owner_key.h"
 
 import std;
 
 namespace deluge::model::stutter_ui {
-
-/// @return Whether the UI is in a mode a stutter may begin in: none, a clip held in song view, an arranger track
-/// auditioned, or auditioning.
-[[nodiscard]] bool mayBegin();
 
 /// @brief A stutter began: the LEDs are redrawn for @p owner when given, then the UI enters UI_MODE_STUTTERING.
 /// @param owner The owner stuttering, or none.

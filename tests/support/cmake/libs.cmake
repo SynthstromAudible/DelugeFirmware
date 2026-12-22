@@ -99,8 +99,8 @@ foreach(library deluge_storage_audio_stream_kernels deluge_storage_sample_conver
 endforeach()
 
 # The app's code the DSP library reaches outside itself: the lookup tables and the noise stream. On the device these are
-# app objects; here they are one archive, so a driver pulls in only what its code reaches. Nothing in it depends on a
-# library.
+# app objects; here they are one archive, so a driver pulls in only what its code reaches. The noise stream is the fixed
+# backend's generator, so the archive links that library for its module.
 add_library(deluge_test_dsp_closure STATIC EXCLUDE_FROM_ALL
   ${DELUGE_REPO_ROOT}/src/deluge/util/lookuptables/lookuptables.cpp
   ${DELUGE_REPO_ROOT}/src/deluge/util/synth_noise.cpp)
@@ -108,10 +108,10 @@ target_include_directories(deluge_test_dsp_closure PRIVATE
   ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/tests/support/mocks)
 set_target_properties(deluge_test_dsp_closure PROPERTIES
   CXX_STANDARD ${DELUGE_CXX_STANDARD} CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
+target_link_libraries(deluge_test_dsp_closure PRIVATE deluge_dsp_fixed)
 
 # Each library names the archives it reaches, link-only, so every link line puts them after it. The synth library
 # reaches the effects' saturation.
-target_link_libraries(deluge_dsp_fixed PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_dsp_float PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_synth PRIVATE $<LINK_ONLY:deluge_effects> $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_instruments_float PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
@@ -127,13 +127,16 @@ endforeach()
 #
 # <library>_<suffix>: <library> built again from its own sources, with its own properties and usage requirements, plus
 # OPTIONS. A spec driver that holds code to other compile flags links the variant, so the library code it reaches is
-# built under those flags too.
+# built under those flags too. A module library's interfaces are its own alone: the variant links the library for them.
 function(deluge_test_library_variant library suffix)
   cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "OPTIONS")
   set(variant ${library}_${suffix})
   get_target_property(sources ${library} SOURCES)
   get_target_property(source_dir ${library} SOURCE_DIR)
   list(TRANSFORM sources PREPEND ${source_dir}/ REGEX "^[^/$]")
+  # A module has one home: the variant compiles the library's other sources (its implementation units among them)
+  # under its options, and takes the interfaces from the library itself.
+  list(FILTER sources EXCLUDE REGEX "\\.cppm$")
   add_library(${variant} STATIC EXCLUDE_FROM_ALL ${sources})
   foreach(property COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES INCLUDE_DIRECTORIES LINK_LIBRARIES
                    INTERFACE_COMPILE_DEFINITIONS INTERFACE_COMPILE_OPTIONS INTERFACE_INCLUDE_DIRECTORIES
@@ -144,15 +147,18 @@ function(deluge_test_library_variant library suffix)
       set_property(TARGET ${variant} PROPERTY ${property} ${value})
     endif()
   endforeach()
+  get_target_property(module_sets ${library} CXX_MODULE_SETS)
+  if(module_sets)
+    target_link_libraries(${variant} PUBLIC ${library})
+  endif()
   target_compile_options(${variant} PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:${arg_OPTIONS}>")
 endfunction()
 
-# The flag sets the dsp specs are held to beside the tree's own: unsafe-math float flags, and the fused multiply-add an
-# FMA target runs (x86 only: the A9 has none and an arm64 host rejects -mfma).
+# The flag sets specs are held to beside the tree's own: unsafe-math float flags (divide.h's specs), and the fused
+# multiply-add an FMA target runs (x86 only: the A9 has none and an arm64 host rejects -mfma), which the float library's
+# variant is built with.
 set(DELUGE_TEST_UNSAFE_MATH_OPTIONS -O2 -funsafe-math-optimizations)
 set(DELUGE_TEST_FMA_OPTIONS -mfma)
-deluge_test_library_variant(deluge_dsp_fixed unsafe_math OPTIONS ${DELUGE_TEST_UNSAFE_MATH_OPTIONS})
-deluge_test_library_variant(deluge_dsp_float unsafe_math OPTIONS ${DELUGE_TEST_UNSAFE_MATH_OPTIONS})
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|i[3-6]86")
   deluge_test_library_variant(deluge_dsp_float fma OPTIONS ${DELUGE_TEST_FMA_OPTIONS})
 endif()

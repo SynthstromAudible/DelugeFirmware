@@ -117,7 +117,8 @@ std::optional<EditRefusal> type_change_refused(::Output& output, OutputType type
 	if (output.type == OutputType::AUDIO) {
 		return EditRefusal::CantConvertType;
 	}
-	if ((output.type == OutputType::KIT || type == OutputType::KIT) && !output.isEmpty()) {
+	if ((output.type == OutputType::KIT || type == OutputType::KIT)
+	    && InstrumentClip::refusedForNotes(nullptr, &output)) {
 		return EditRefusal::NotEmpty;
 	}
 	return std::nullopt;
@@ -142,15 +143,17 @@ public:
 		auto* instrument = static_cast<Instrument*>(clip->output);
 		// A kit's track changes, or a track becomes a kit, only while the clip and its track are empty.
 		if ((instrument->type == OutputType::KIT || type == OutputType::KIT)
-		    && (!clip->isEmpty() || !clip->output->isEmpty())) {
+		    && InstrumentClip::refusedForNotes(instrument_clip, clip->output)) {
 			return std::unexpected{EditRefusal::NotEmpty};
 		}
 		if (!grid_layout()) {
 			if (instrument->type == type) {
 				return {};
 			}
+			// The song view and the automation view both send it, with their own roots.
 			const bool taken =
-			    change_output_type(type, *instrument_clip, true, storage::PresetConsumer::SessionRowsChangeType);
+			    change_output_type(type, *instrument_clip, true, storage::PresetConsumer::SessionRowsChangeType,
+				                   deluge::gui::ui::root_is_session_view());
 			// MIDI and CV change at once, and fail only when no channel is free; a synth or kit waits on the
 			// preset's acquisition, whose completion redraws the row.
 			if (type == OutputType::MIDI_OUT || type == OutputType::CV) {

@@ -294,7 +294,7 @@ struct Rig {
 		setRootUILowLevel(&performanceView);
 		deluge::gui::shell_host::focus_knobs_on(f.song, false);
 		if (session_song && session_song->playing) {
-			playbackHandler.setupPlaybackUsingInternalClock(0, false);
+			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		}
 		if (previous != nullptr && previous != saved_song && previous != currentSong) {
 			AudioEngine::retire(previous);

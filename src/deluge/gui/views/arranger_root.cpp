@@ -26,6 +26,8 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
+#include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
@@ -68,10 +70,10 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/widgets/grid/waveform_collapse.h"
 #include "util/outcome.h"
-#include "util/pattern_load_open.h"
 
 #include "board_config.h"
 #include "board_layout.hpp"
+#include "processing/stem_export/stem_export.h"
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -161,13 +163,14 @@ void graphics_routine_following(bool follow) {
 
 /// @brief The UI modes under which the arranger follows the play cursor under another root, none held included; 0
 ///        ends the list.
-constexpr std::array<uint32_t, 5> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
-                                                 UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM,
-                                                 UI_MODE_STEM_EXPORT, 0};
+constexpr std::array<uint32_t, 4> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
+                                                 UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM, 0};
 
-/// @return Whether the arranger takes an audition pad's press under another root in the UI mode now.
+/// @return Whether the arranger takes an audition pad's press under another root in the UI mode now: not during a
+///         record count-in or a stem export, each a mode of its own in `main`.
 [[nodiscard]] bool audition_press_taken() {
-	return currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+	return (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)
+	       && !deluge::gui::ui::engine_mode_active();
 }
 
 /// @brief The audio input selector opened over the root for @p output's track, the rows of the root that do not show
@@ -304,7 +307,7 @@ void arrangerArmingModeFollows(bool arming) {
 	if (arming && !automation_is(getRootUI())) {
 		return;
 	}
-	if (arming && currentUIMode == UI_MODE_NONE) {
+	if (arming && currentUIMode == UI_MODE_NONE && !deluge::gui::ui::engine_mode_active()) {
 		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
 	}
 	else if (!arming && currentUIMode == UI_MODE_VIEWING_RECORD_ARMING) {
@@ -440,28 +443,12 @@ void arrangerPlaybackStartedWithScroll(int32_t x_scroll) {
 	deluge::gui::shared_arrangement_follow().playback_started(x_scroll);
 }
 
-void arrangerExitSubModeWithoutAction() {
-	if (isUIModeActive(UI_MODE_STUTTERING)) {
-		deluge::gui::shell_host::end_knobs_stutter();
-	}
-	arranger_scene().exit_sub_mode();
-	if (isUIModeActive(UI_MODE_MIDI_LEARN)) {
-		deluge::gui::ui::sharedMidiLearn().end();
-	}
-}
-
 void arrangerRefreshRows(bool redraw) {
 	arranger_scene().refresh_rows();
 	if (redraw) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	}
-}
-
-void arrangerScrollToTopLeft(int32_t y_scroll) {
-	deluge::gui::shell_host::set_arrangement_navigation(0, currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT],
-	                                                    y_scroll);
-	arrangerRefreshRows(false);
 }
 
 void arrangerRefreshHeldRowModTarget() {
@@ -576,7 +563,7 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		deluge::gui::play_clip_transition(spec, UI_MODE_EXPLODE_ANIMATION,
 		                                  {.root = deluge::gui::clip_view_root(view), .zooms = !keyboard});
 	}
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW, kColoursUnasked);
 	return true;
 }
 
@@ -658,6 +645,7 @@ bool arrangerTransitionToArrangementEditor() {
 	deluge::gui::play_clip_transition(spec, UI_MODE_IMPLODE_ANIMATION,
 	                                  {.root = &arrangerView, .no_fade_if_following = true});
 	deluge::gui::shared_arrangement_follow().stop(); // judged again where the screen lands
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW,
+	                                 deluge::gui::ui::device_colours_follow_clip());
 	return true;
 }

@@ -136,8 +136,8 @@ Outcome outcome_of(const Side& side, std::string text) {
 			}
 		}
 	}
-	out.room = model.reverb.room_size;
-	out.damping = model.reverb.damping;
+	out.room = model.settings.get()->reverb.room_size;
+	out.damping = model.settings.get()->reverb.damping;
 	out.stuttering = side.song->live.stutter.active();
 	out.text = std::move(text);
 	return out;

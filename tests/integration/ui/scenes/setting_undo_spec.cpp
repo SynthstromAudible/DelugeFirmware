@@ -15,6 +15,7 @@
 #include "integration/scenarios/drivers/driver.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/step_views.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/reversible_edit.h"
@@ -425,7 +426,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		expect(sound_effects(*r.f.song, r.slot).delay.type).to_equal(DelayType::Digital);
 	});
 
-	it("keeps what there is to redo when a setting no step holds is written", _ {
+	it("opens a step for the song's swing interval, which drops what there was to redo", _ {
 		const ViewUp view;
 		SynthRig r;
 		expect(delay_type(r.where, "digital")).to_be_true();
@@ -438,8 +439,8 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		deluge::edits::SetSetting edit{song, "swingInterval", deluge::serialization::Value::make_integer(interval)};
 		expect(deluge::gui::shell_host::setting_applied(edit, deluge::gui::shell_host::setting_run(std::string{"swing"})))
 		    .to_be_true();
-		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
-		expect(steps()).to_equal(std::size_t{0});
+		expect(actionLogger.firstAction[AFTER]).to_be_null();
+		expect(steps()).to_equal(std::size_t{1});
 	});
 
 	it("names a kit row as a setup write, with no step of its own", _ {
@@ -466,9 +467,13 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		const std::size_t held = actionLogger.undo_memory_bytes();
 		expect(delay_type(r.where, "digital")).to_be_true();
 		const std::size_t step_bytes = actionLogger.undo_memory_bytes() - held;
+		// The UI's record of where the step was made counts with it
+		const deluge::model::StepViews* const views = actionLogger.step_views();
+		const std::size_t view_bytes =
+		    views != nullptr ? views->memory_bytes(actionLogger.firstAction[BEFORE]->id) : std::size_t{0};
 		// The instrument part's state is a copy of its own, which the step holds and counts
 		expect(step_bytes).to_be_greater_than(sizeof(deluge::instruments::classic::SoundState));
-		expect(step_bytes).to_be_less_than(sizeof(Action) + kSlotPartBytes
+		expect(step_bytes).to_be_less_than(sizeof(Action) + view_bytes + kSlotPartBytes
 		                                   + sizeof(deluge::instruments::classic::SoundState) + 512);
 	});
 });

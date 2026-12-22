@@ -16,7 +16,6 @@
  */
 
 #include "synth/sources/source_slot.h"
-#include "dsp/fixed/noise/cong.h"
 #include "synth/engines/engine_table.h"
 #include "synth/sources/source.h"
 #include "synth/sources/source_state.h"
@@ -28,6 +27,7 @@
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::synth {
 

@@ -19,7 +19,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "project/transport.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/device_reader.h"
@@ -317,14 +316,14 @@ namespace deluge::ui::scenes::bind::contract {
 
 /// @brief A tempo grab on a clip that is not an audio clip leaves the transport as it was: the song's tempo, which a
 ///        grab sets, and whether it plays.
-/// @param record The song's transport record, whose tick length is the tempo a grab writes.
-[[nodiscard]] inline bool grab_tempo_off_an_audio_clip_does_nothing(TransportActions& actions, const Transport& t,
-                                                                    const project::Transport& record,
-                                                                    project::ClipAddress not_audio) {
+/// @param tempo_now Reads the song's set tempo, the tick length a grab writes.
+template <std::invocable TempoNow>
+[[nodiscard]] bool grab_tempo_off_an_audio_clip_does_nothing(TransportActions& actions, const Transport& t,
+                                                             TempoNow tempo_now, project::ClipAddress not_audio) {
 	const bool playing = t.playing();
-	const uint64_t tempo = record.samples_per_timer_tick_big;
+	const uint64_t tempo = tempo_now();
 	actions.grab_tempo(not_audio);
-	return t.playing() == playing && record.samples_per_timer_tick_big == tempo;
+	return t.playing() == playing && tempo_now() == tempo;
 }
 
 /// @brief The foreground recorder's source is one of the four.

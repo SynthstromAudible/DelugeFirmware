@@ -18,7 +18,6 @@
 // exp_curve: the exponential curve every param is shaped by — a preset scaled by 2^(adjustment / 2^26 + 2).
 
 #include "curves_reference.h"
-#include "dsp/fixed/curves/exp_curve.h"
 #include "raw_curves.h"
 
 #include <cstdint>
@@ -26,6 +25,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.fixed.curves;
 
 using deluge::dsp::Q;
 using deluge::dsp::test::raw_curves::exp_curve;

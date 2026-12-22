@@ -1,0 +1,552 @@
+#include "gui/ui/undo_navigation.h"
+
+#include "base/notify/dirty_set.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/ui.h"
+#include "gui/ui/undo_record.h"
+#include "gui/views/arranger_root.h"
+#include "gui/views/audio_clip_root.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
+#include "gui/views/keyboard_root.h"
+#include "gui/views/session_root.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/action/step_views.h"
+#include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
+#include "model/song/clip_iterators.h"
+#include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "project/edit_keep_alive.h"
+#include "project/topology/ids.h"
+#include "util/exceptions.h"
+#include "util/functions.h"
+
+import std.compat;
+
+namespace deluge::gui::ui {
+namespace {
+
+/// @return Whether @p ui is a clip screen; false for none.
+bool is_clip_minder(UI* ui) {
+	return ui != nullptr && ui->toClipMinder() != nullptr;
+}
+
+/// @return @p clip's view state now: an instrument clip's, none for another kind. A kit's selected row the kit does
+///         not hold is let go of.
+std::optional<ClipViewMemo> memo_of(::Clip& clip) {
+	if (clip.type != ClipType::INSTRUMENT) {
+		return std::nullopt;
+	}
+	auto& instrument_clip = static_cast<::InstrumentClip&>(clip);
+	ClipViewMemo memo{.clip = clip.id(),
+	                  .affect_entire = instrument_clip.affectEntire,
+	                  .wrap_editing = instrument_clip.wrapEditing,
+	                  .wrap_edit_level = instrument_clip.wrapEditLevel};
+	memo.y_scroll[BEFORE] = instrument_clip.yScroll;
+	if (clip.output->type == OutputType::KIT) {
+		Kit* const kit = static_cast<Kit*>(clip.output);
+		if (kit->selected_drum() != nullptr) {
+			if (!kit->holds(kit->selected_drum())) {
+				kit->select_drum(nullptr); // a selection the kit does not hold
+			}
+			else {
+				memo.selected_drum = kit->selected_drum()->id();
+			}
+		}
+	}
+	return memo;
+}
+
+/// @brief Puts @p memo back on @p clip, its scroll as it was at @p time; the gold knobs follow a kit's selected row
+///        that changed while they edit that row, not the whole clip.
+void restore(const ClipViewMemo& memo, ::InstrumentClip& clip, TimeType time) {
+	clip.yScroll = memo.y_scroll[time];
+	clip.affectEntire = memo.affect_entire;
+	clip.wrapEditing = memo.wrap_editing;
+	clip.wrapEditLevel = memo.wrap_edit_level;
+	if (clip.output->type != OutputType::KIT) {
+		return;
+	}
+	Kit* const kit = static_cast<Kit*>(clip.output);
+	Drum* const before = kit->selected_drum();
+	kit->select_drum(memo.selected_drum ? kit->drumWithId(*memo.selected_drum) : nullptr);
+	if (!clip.affectEntire && before != kit->selected_drum()) {
+		project::edit_keep_alive().request_focus(clip.id());
+		base::notify::raise(base::notify::Dirty::ModTarget);
+	}
+}
+
+/// @brief The song-wide view now, as the step's view @p time.
+void take_song_view(UndoView& view, TimeType time) {
+	const auto& persistent = currentSong->persistentView;
+	view.song_y_scroll[time] = currentSong->getYScrollSongViewWithoutPendingOverdubs();
+	view.clip_x_scroll[time] = persistent.xScroll[NAVIGATION_CLIP];
+	view.clip_x_zoom[time] = static_cast<int32_t>(persistent.xZoom[NAVIGATION_CLIP]);
+	view.arranger_y_scroll[time] = persistent.arrangementYScroll;
+	view.arranger_x_scroll[time] = persistent.xScroll[NAVIGATION_ARRANGEMENT];
+	view.arranger_x_zoom[time] = static_cast<int32_t>(persistent.xZoom[NAVIGATION_ARRANGEMENT]);
+}
+
+/// The one animation an undo or redo shows, at most.
+enum class Animation {
+	NONE,
+	SCROLL,
+	ZOOM,
+	CLIP_MINDER_TO_SESSION,
+	SESSION_TO_CLIP_MINDER,
+	ENTER_KEYBOARD_VIEW,
+	EXIT_KEYBOARD_VIEW,
+	CHANGE_CLIP,
+	CLIP_MINDER_TO_ARRANGEMENT,
+	ARRANGEMENT_TO_CLIP_MINDER,
+	SESSION_TO_ARRANGEMENT,
+	ARRANGEMENT_TO_SESSION,
+	ENTER_AUTOMATION_VIEW,
+	EXIT_AUTOMATION_VIEW,
+};
+
+/// @brief The UI's half of undo: its record of where each step was made, and the navigation around a revert.
+class UndoNavigation final : public ::deluge::model::StepViews {
+public:
+	bool opened(uint32_t step) override {
+		try {
+			UndoView view{.root = getRootUI(),
+			              .affect_entire = currentSong->persistentView.affectEntire,
+			              .triplets_on = currentSong->persistentView.tripletsOn,
+			              .triplets_level = currentSong->persistentView.tripletsLevel};
+			for (::Clip* clip : AllClips::everywhere(currentSong)) {
+				if (const std::optional<ClipViewMemo> memo = memo_of(*clip)) {
+					view.clips.push_back(*memo);
+				}
+			}
+			take_song_view(view, BEFORE);
+			(void)record_.add(step, std::move(view));
+		} catch (deluge::exception&) {
+			return false; // no room for the step's view: no step
+		}
+		return true;
+	}
+
+	void updated(uint32_t step) override {
+		UndoView* const view = record_.find(step);
+		if (view == nullptr) {
+			return;
+		}
+		// Each kept clip's scroll after the step, by id. This runs at every recorded note: the states were taken in
+		// the walk's order, so each clip is looked for where the last one was found first
+		auto& clips = view->clips;
+		std::size_t expected = 0;
+		for (::Clip* clip : AllClips::everywhere(currentSong)) {
+			if (clip->type != ClipType::INSTRUMENT || clips.empty()) {
+				continue;
+			}
+			const uint32_t id = clip->id();
+			std::size_t at = expected < clips.size() && clips[expected].clip == id ? expected : clips.size();
+			for (std::size_t i = 0; at == clips.size() && i < clips.size(); i++) {
+				if (clips[i].clip == id) {
+					at = i;
+				}
+			}
+			if (at < clips.size()) {
+				clips[at].y_scroll[AFTER] = static_cast<::InstrumentClip*>(clip)->yScroll;
+				expected = at + 1;
+			}
+		}
+		take_song_view(*view, AFTER);
+	}
+
+	void clip_scroll_home(uint32_t step) override {
+		if (UndoView* const view = record_.find(step)) {
+			view->clip_x_scroll = {0, 0};
+		}
+	}
+
+	void clip_y_scroll_before(uint32_t step, ::deluge::project::ClipId clip, int32_t y_scroll) override {
+		UndoView* const view = record_.find(step);
+		if (view == nullptr) {
+			return;
+		}
+		for (ClipViewMemo& memo : view->clips) {
+			if (memo.clip == std::to_underlying(clip)) {
+				memo.y_scroll[BEFORE] = y_scroll;
+				return;
+			}
+		}
+	}
+
+	void dropped(uint32_t step) override { record_.forget(step); }
+
+	[[nodiscard]] std::size_t memory_bytes(uint32_t step) const override { return record_.memory_bytes(step); }
+
+	void heads_changed() override { send_step_gates(); }
+
+	void reverting(const ::deluge::model::RevertNote& note) override;
+	void reverted(const ::deluge::model::RevertNote& note) override;
+
+	UndoRecord& record() { return record_; }
+
+private:
+	UndoRecord record_;
+
+	// What the revert's first half decided, for its second.
+	Animation animation_ = Animation::NONE;
+	::Clip* step_clip_ = nullptr;
+	std::vector<std::size_t> states_after_revert_;
+};
+
+void UndoNavigation::reverting(const ::deluge::model::RevertNote& note) {
+	animation_ = Animation::NONE;
+	states_after_revert_.clear();
+	// The step's clip and its clips' view states, by id: those the song holds now are brought back before the revert,
+	// where undo's animations draw them; those the revert brings back, after it
+	step_clip_ = note.current_clip ? currentSong->clipForId(std::to_underlying(*note.current_clip)) : nullptr;
+	if (!note.navigate) {
+		return;
+	}
+	UndoView* const view = record_.find(note.step);
+	if (view == nullptr) {
+		// A step the record does not hold navigates nowhere: only the current clip, the song's, comes back
+		if (step_clip_ != nullptr) {
+			currentSong->setCurrentClip(step_clip_);
+		}
+		return;
+	}
+	const TimeType time = note.time;
+	try {
+		states_after_revert_.reserve(view->clips.size());
+	} catch (deluge::exception&) {
+		// No room: clips the revert brings back keep the view state they had
+	}
+
+	auto& persistent = currentSong->persistentView;
+	const uint32_t songZoomBeforeTransition = persistent.xZoom[NAVIGATION_CLIP];
+	const uint32_t arrangerZoomBeforeTransition = persistent.xZoom[NAVIGATION_ARRANGEMENT];
+
+	// If it's an arrangement record action...
+	if (note.type == ActionType::ARRANGEMENT_RECORD) {
+		// If user is in song view or arranger view, just stay in that UI.
+		if (arrangerIs(getCurrentUI()) || getCurrentUI() == &sessionView) {
+			view->root = getRootUI();
+
+			// If in arranger view, don't go scrolling anywhere - that'd just visually confuse things
+			if (arrangerIs(getCurrentUI())) {
+				view->arranger_x_scroll[time] = persistent.xScroll[NAVIGATION_ARRANGEMENT];
+			}
+		}
+	}
+	RootUI* const made_in = view->root;
+
+	// We only want to display one animation
+
+	// A browser can undo its preview while still open. Restore the data underneath it without navigating away or
+	// treating the overlay as a timeline screen for scroll/zoom animations. A step whose clip the song does not hold
+	// now (the revert may bring it back) takes no animation: they enter or change to that clip
+	const bool step_clip_held = !note.current_clip || step_clip_ != nullptr;
+	Animation whichAnimation = Animation::NONE;
+	if (note.update_visually && getCurrentUI() == getRootUI() && step_clip_held) {
+
+		// Switching between session / arranger
+		if (made_in == &sessionView && arrangerIs(getCurrentUI())) {
+			whichAnimation = Animation::ARRANGEMENT_TO_SESSION;
+		}
+		else if (arrangerIs(made_in) && getCurrentUI() == &sessionView) {
+			whichAnimation = Animation::SESSION_TO_ARRANGEMENT;
+		}
+
+		// Switching between session and clip view
+		else if (made_in == &sessionView && is_clip_minder(getCurrentUI())) {
+			whichAnimation = Animation::CLIP_MINDER_TO_SESSION;
+		}
+		else if (is_clip_minder(made_in) && getCurrentUI() == &sessionView) {
+			whichAnimation = Animation::SESSION_TO_CLIP_MINDER;
+		}
+
+		// Entering / exiting arranger
+		else if (arrangerIs(made_in) && is_clip_minder(getCurrentUI())) {
+			whichAnimation = Animation::CLIP_MINDER_TO_ARRANGEMENT;
+		}
+		else if (is_clip_minder(made_in) && arrangerIs(getCurrentUI())) {
+			whichAnimation = Animation::ARRANGEMENT_TO_CLIP_MINDER;
+		}
+
+		// Then entering or exiting keyboard view
+		else if (made_in == &keyboardScreen && getCurrentUI() != &keyboardScreen) {
+			whichAnimation = Animation::ENTER_KEYBOARD_VIEW;
+		}
+		else if (made_in != &keyboardScreen && getCurrentUI() == &keyboardScreen) {
+			whichAnimation = Animation::EXIT_KEYBOARD_VIEW;
+		}
+
+		// Then entering or exiting automation view
+		else if (automation_is(made_in) && !automation_is(getCurrentUI())) {
+			whichAnimation = Animation::ENTER_AUTOMATION_VIEW;
+		}
+		else if (!automation_is(made_in) && automation_is(getCurrentUI())) {
+			whichAnimation = Animation::EXIT_AUTOMATION_VIEW;
+		}
+
+		// Or if we've changed Clip but ended up back in the same view...
+		else if (is_clip_minder(getCurrentUI()) && getCurrentClip() != step_clip_) {
+			whichAnimation = Animation::CHANGE_CLIP;
+		}
+
+		// Or if none of those is happening, we might like to do a horizontal zoom or scroll - only if [vertical
+		// scroll isn't changed], and we're not on keyboard view
+		else if (getCurrentUI() != &keyboardScreen) {
+			if (arrangerIs(getCurrentUI())) {
+				if (static_cast<int32_t>(persistent.xZoom[NAVIGATION_ARRANGEMENT]) != view->arranger_x_zoom[time]) {
+					whichAnimation = Animation::ZOOM;
+				}
+				else if (persistent.xScroll[NAVIGATION_ARRANGEMENT] != view->arranger_x_scroll[time]) {
+					whichAnimation = Animation::SCROLL;
+				}
+			}
+			else {
+				if (static_cast<int32_t>(persistent.xZoom[NAVIGATION_CLIP]) != view->clip_x_zoom[time]) {
+					whichAnimation = Animation::ZOOM;
+				}
+				else if (persistent.xScroll[NAVIGATION_CLIP] != view->clip_x_scroll[time]) {
+					whichAnimation = Animation::SCROLL;
+				}
+			}
+		}
+	}
+
+	// Change some stuff that'll need to get changed in any case
+	persistent.xZoom[NAVIGATION_CLIP] = view->clip_x_zoom[time];
+	persistent.xZoom[NAVIGATION_ARRANGEMENT] = view->arranger_x_zoom[time];
+
+	// Restore states of each Clip
+	for (std::size_t i = 0; i < view->clips.size(); i++) {
+		const ClipViewMemo& memo = view->clips[i];
+		::Clip* const clip = currentSong->clipForId(memo.clip);
+		if (clip == nullptr) {
+			if (states_after_revert_.size() < states_after_revert_.capacity()) {
+				states_after_revert_.push_back(i);
+			}
+		}
+		else if (clip->type == ClipType::INSTRUMENT) {
+			restore(memo, *static_cast<::InstrumentClip*>(clip), time);
+		}
+	}
+
+	// Vertical scroll
+	persistent.songViewYScroll = view->song_y_scroll[time];
+	persistent.arrangementYScroll = view->arranger_y_scroll[time];
+
+	// Other stuff
+	persistent.affectEntire = view->affect_entire;
+	persistent.tripletsOn = view->triplets_on;
+	persistent.tripletsLevel = view->triplets_level;
+
+	// Now do the animation we decided on - for animations which we prefer to set up before reverting the actual action
+	if (whichAnimation == Animation::SCROLL && arrangerIs(getCurrentUI())
+	    && !arrangerInitiateXScroll(view->arranger_x_scroll[time])) {
+		whichAnimation = Animation::NONE;
+	}
+	if (whichAnimation != Animation::SCROLL || !arrangerIs(getCurrentUI())) {
+		if (!arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
+			// Have to do this if we didn't do the actual scroll animation yet some scrolling happened
+			persistent.xScroll[NAVIGATION_ARRANGEMENT] = view->arranger_x_scroll[time];
+		}
+	}
+
+	if (whichAnimation == Animation::SCROLL && !arrangerIs(getCurrentUI())) {
+		undoClipScroll(view->clip_x_scroll[time]);
+	}
+	else if (arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
+		// Have to do this if we didn't do the actual scroll animation yet some scrolling happened
+		persistent.xScroll[NAVIGATION_CLIP] = view->clip_x_scroll[time];
+	}
+
+	animation_ = whichAnimation;
+	if (whichAnimation == Animation::ZOOM) {
+		if (arrangerIs(getCurrentUI())) {
+			arrangerInitiateXZoom(howMuchMoreMagnitude(view->arranger_x_zoom[time], arrangerZoomBeforeTransition),
+			                      view->arranger_x_scroll[time], arrangerZoomBeforeTransition);
+		}
+		else {
+			undoClipZoom(howMuchMoreMagnitude(view->clip_x_zoom[time], songZoomBeforeTransition),
+			             view->clip_x_scroll[time], songZoomBeforeTransition);
+		}
+	}
+	else if (whichAnimation == Animation::CLIP_MINDER_TO_SESSION) {
+		sessionTransitionToSessionView();
+	}
+	else if (whichAnimation == Animation::SESSION_TO_CLIP_MINDER && step_clip_ != nullptr) {
+		sessionTransitionToViewForClip(step_clip_);
+		return; // the transition makes the clip current
+	}
+
+	// Swap currentClip over. Can only do this after calling transitionToSessionView()
+	if (step_clip_ != nullptr) { // none for a song not yet in a clip view, or a clip the revert brings back
+		currentSong->setCurrentClip(step_clip_);
+	}
+}
+
+void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
+	if (!note.navigate) {
+		return;
+	}
+	// The clips the revert brought back: their view states, and the step's clip if it was one of them
+	if (const UndoView* const view = record_.find(note.step)) {
+		for (const std::size_t i : states_after_revert_) {
+			const ClipViewMemo& memo = view->clips[i];
+			::Clip* const clip = currentSong->clipForId(memo.clip);
+			if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
+				restore(memo, *static_cast<::InstrumentClip*>(clip), note.time);
+			}
+		}
+	}
+	states_after_revert_.clear();
+	if (step_clip_ == nullptr && note.current_clip) {
+		if (::Clip* const clip = currentSong->clipForId(std::to_underlying(*note.current_clip))) {
+			currentSong->setCurrentClip(clip);
+		}
+	}
+
+	const UndoView* const view = record_.find(note.step);
+	RootUI* const made_in = view != nullptr ? view->root : nullptr;
+	// Some "animations", we prefer to do after we've reverted the action
+	switch (std::exchange(animation_, Animation::NONE)) {
+	case Animation::ENTER_KEYBOARD_VIEW:
+		changeRootUI(&keyboardScreen);
+		break;
+	case Animation::EXIT_KEYBOARD_VIEW:
+		changeRootUI(getCurrentClip()->onAutomationClipView ? &automation_root_view() : &instrumentClipRootView());
+		break;
+	case Animation::ENTER_AUTOMATION_VIEW:
+		changeRootUI(&automation_root_view());
+		break;
+	case Animation::EXIT_AUTOMATION_VIEW:
+		automation_reset_shortcut_blinking();
+		if (getCurrentClip()->type == ClipType::INSTRUMENT) {
+			changeRootUI(&instrumentClipRootView());
+		}
+		else {
+			changeRootUI(&audioClipView);
+		}
+		break;
+	case Animation::CHANGE_CLIP:
+		// A step made under no root (none was open) stays in the view on screen
+		if (made_in != nullptr && made_in != getCurrentUI()) {
+			changeRootUI(made_in);
+		}
+		else {
+			getCurrentUI()->focusRegained();
+			// if changing clips, the section / clip name may need to be refreshed on the display
+			renderUIsForOled();
+			// The view stays but its clip changed under it: the pads redraw for the clip now current
+			renderingNeededRegardlessOfUI();
+		}
+		break;
+	case Animation::CLIP_MINDER_TO_ARRANGEMENT:
+	case Animation::SESSION_TO_ARRANGEMENT:
+		arrangerOpenAsRoot();
+		break;
+	case Animation::ARRANGEMENT_TO_CLIP_MINDER:
+		if (getCurrentClip()->type == ClipType::AUDIO) {
+			changeRootUI(&audioClipView);
+		}
+		else if (getCurrentInstrumentClip()->onKeyboardScreen) {
+			changeRootUI(&keyboardScreen);
+		}
+		else if (getCurrentClip()->onAutomationClipView) {
+			changeRootUI(&automation_root_view());
+		}
+		else {
+			changeRootUI(&instrumentClipRootView());
+		}
+		break;
+	case Animation::ARRANGEMENT_TO_SESSION:
+		changeRootUI(&sessionView);
+		break;
+	default:
+		break;
+	}
+}
+
+/// The UI modes an undo or redo works in, besides none.
+constexpr uint32_t kReversionUIModes[] = {
+    UI_MODE_AUDITIONING,
+    UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
+    UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
+    UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
+    0,
+};
+
+/// An undo or redo runs only from an unobstructed root, in one of those modes, not while the root refuses it, and not
+/// during a record count-in or a stem export, whose modes the list does not name.
+bool reversionAllowed() {
+	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
+		return false;
+	}
+	return isUIModeWithinRange(kReversionUIModes) && !engine_mode_active();
+}
+
+UndoNavigation& navigation() {
+	PLACE_SDRAM_DATA static UndoNavigation navigation;
+	return navigation;
+}
+
+} // namespace
+
+void installUndoNavigation() {
+	actionLogger.set_step_views(&navigation());
+	actionLogger.set_reversion_gate(&reversionAllowed);
+	send_step_gates();
+}
+
+UndoRecord& undo_record() {
+	return navigation().record();
+}
+
+UndoView* undo_view(const Action& step) {
+	return navigation().record().find(step.id);
+}
+
+void note_clip_y_scroll_after(const Action& step, const InstrumentClip& clip) {
+	UndoView* const view = undo_view(step);
+	if (view == nullptr) {
+		return;
+	}
+	for (ClipViewMemo& memo : view->clips) {
+		if (memo.clip == clip.id()) {
+			memo.y_scroll[AFTER] = clip.yScroll;
+			return;
+		}
+	}
+}
+
+void send_step_gates() {
+	if (actionLogger.step_views() != &navigation()) {
+		actionLogger.set_step_gates(std::nullopt); // no record: every step's root is the one on screen
+		return;
+	}
+	const RootUI* const root = getRootUI();
+	const bool no_mode = isNoUIModeActive();
+	ActionLogger::StepGates gates;
+	const auto made_here = [&](const Action& step) {
+		const UndoView* const view = undo_view(step);
+		return view != nullptr && view->root == root;
+	};
+	if (const Action* const newest = actionLogger.firstAction[BEFORE]; newest != nullptr && made_here(*newest)) {
+		gates.joinable = newest->id;
+	}
+	for (const TimeType time : {BEFORE, AFTER}) {
+		if (const Action* const head = actionLogger.firstAction[time];
+		    head != nullptr && (no_mode || made_here(*head))) {
+			gates.revertible[time] = head->id;
+		}
+	}
+	actionLogger.set_step_gates(gates);
+}
+
+} // namespace deluge::gui::ui

@@ -47,6 +47,8 @@
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/file_io.h"
+#include "project/lane_write_scope.h"
+#include "project/song_settings.h"
 #include "runtime/app_loop.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -337,7 +339,13 @@ void runTick() {
 	}
 	case Stage::Mark: {
 		// Stamp the value, then save through the REAL ENTER gesture.
-		currentSong->project.transport.inside_world_tick_magnitude = kProbeMagnitude;
+		{
+			const deluge::project::DefaultWriteScope seed{
+			    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.clock_scale = kProbeMagnitude;
+			currentSong->writeSettings(written);
+		}
 		g_expectedMagnitude = currentSong->getInputTickMagnitude();
 		SongLoadChannelProbe::typeName(kSaveName);
 		SongLoadChannelProbe::pressEnter();
@@ -372,7 +380,13 @@ void runTick() {
 	}
 	case Stage::Decoy: {
 		// Overwrite the value in memory. From here, reading it back correctly REQUIRES a real parse.
-		currentSong->project.transport.inside_world_tick_magnitude = kDecoyMagnitude;
+		{
+			const deluge::project::DefaultWriteScope seed{
+			    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = currentSong->settings();
+			written.clock_scale = kDecoyMagnitude;
+			currentSong->writeSettings(written);
+		}
 		g_stage = Stage::LoadBack;
 		break;
 	}
@@ -383,7 +397,7 @@ void runTick() {
 	}
 	case Stage::CancelStart: {
 		// cancel_in_stage: the song plays while the load stages, with the byte channel holding its read.
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		g_songBefore = currentSong;
 		g_uiBefore = getCurrentUI();
 		g_orphansBefore = StorageManager::orphanedStagingCount();
@@ -421,8 +435,7 @@ void runTick() {
 		const bool dropped = !songLoader.loadInFlight();
 		// A load cancelled while it stages has taken nothing down: what was in front of it still is.
 		const bool browserStayed = getCurrentUI() == g_uiBefore && currentUIMode == UI_MODE_NONE;
-		const bool songKept = currentSong == g_songBefore
-		                      && currentSong->project.transport.inside_world_tick_magnitude == kDecoyMagnitude;
+		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
 		const bool animation = deluge::base::notify::working_up();
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;
@@ -446,8 +459,7 @@ void runTick() {
 		if (++g_cancelTicks < kAfterTicks) {
 			break;
 		}
-		const bool songKept = currentSong == g_songBefore
-		                      && currentSong->project.transport.inside_world_tick_magnitude == kDecoyMagnitude;
+		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
 		const bool browserStayed = getCurrentUI() == g_uiBefore;
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;
@@ -628,7 +640,7 @@ void runTick() {
 		break;
 	}
 	case Stage::NextList: {
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		g_tierBefore = deluge::storage::bytes::interactionTierIo(deluge::storage::bytes::IoTier::Browser);
 		currentSong->loadNextSong();
@@ -685,7 +697,7 @@ void runTick() {
 		break;
 	}
 	case Stage::NextCancel: {
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		const uint8_t modeBefore = currentUIMode;
 		currentSong->loadNextSong();
@@ -733,7 +745,7 @@ void runTick() {
 	case Stage::NextLanding: {
 		// The clock stops while the listing is out: in the same step, so no answer can land the listing first.
 		if (!playbackHandler.isEitherClockActive()) {
-			playbackHandler.setupPlaybackUsingInternalClock(0, false);
+			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		}
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		currentSong->loadNextSong();
@@ -761,7 +773,7 @@ void runTick() {
 		break;
 	}
 	case Stage::NextStemExport: {
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		currentSong->loadNextSong();
 		if (!songLoader.listingNextSong()) {
@@ -791,7 +803,7 @@ void runTick() {
 	case Stage::NextOtherAnimation: {
 		// Another feature raises the working animation while the listing is out; the listing then ends with nothing
 		// (the clock stops). The UI is live through LIST, so the animation is that feature's, and stays.
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		currentSong->loadNextSong();
 		if (!songLoader.listingNextSong()) {
@@ -820,7 +832,7 @@ void runTick() {
 	}
 	case Stage::NextRename: {
 		// The current song is no longer the one the listing was asked over when it lands: nothing loads.
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		currentSong->loadNextSong();
 		if (!songLoader.listingNextSong()) {
@@ -850,7 +862,7 @@ void runTick() {
 	case Stage::NextStall: {
 		// The card never answers the listing's open: it ends with the stall bound, silently, nothing loaded. Last of
 		// the legs that list: the channel holds this open for its whole hold.
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextStallHoldMs);
 		g_errorNotices = 0;
 		deluge::base::notify::set_notice_observer(
@@ -895,7 +907,7 @@ void runTick() {
 		if (currentSong->project.metadata.name != kSaveName) {
 			g_report.fail("NEXT-YIELD %s is not the current song", kSaveName);
 		}
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		changeRootUI(&sessionView); // the clip views draw the current audio clip as an instrument clip
 		(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Load);
@@ -955,7 +967,7 @@ void runTick() {
 	}
 	case Stage::NextUnsaved: {
 		// Playing, so the refusal is the missing folder's and not the stopped clock's.
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		const std::string dirBefore = currentSong->project.metadata.dir_path;
 		currentSong->project.metadata.dir_path.clear();
 		currentSong->loadNextSong();
@@ -971,7 +983,7 @@ void runTick() {
 	case Stage::NextClear: {
 		// Last: the clear leaves a blank song and no playback.
 		if (!playbackHandler.isEitherClockActive()) {
-			playbackHandler.setupPlaybackUsingInternalClock(0, false);
+			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		}
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		currentSong->loadNextSong();

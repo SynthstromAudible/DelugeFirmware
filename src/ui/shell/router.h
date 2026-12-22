@@ -65,6 +65,11 @@ public:
 	///                 construction.
 	void set_services(Services services) { services_ = services; }
 
+	/// @brief Hand @p event to the global controls alone, applying its result: an input no scene takes, as the tempo
+	///        encoder's turn under a UI over the root.
+	/// @return Whether the global controls took it.
+	bool route_to_global_controls(const UiEvent& event, const UiContext& ctx);
+
 	/// @brief Offer a button the root scene declined, after a UI over it handed the button down, to
 	///        `View::buttonAction`'s arms (`GlobalControls::handed_down_button`).
 	/// main's root views answer a handed-down button through their own `buttonAction`, which ends in

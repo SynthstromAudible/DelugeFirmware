@@ -16,6 +16,7 @@
  */
 
 #include "storage/audio/audio_file_manager.h"
+#include "base/notify/message.h"
 #include "definitions.h"
 #include "dsp/float/wavetable/table.h"
 #include "libdeluge/channel.h"
@@ -35,7 +36,6 @@ using namespace deluge::site::literals;
 #include "runtime/app_loop.h"
 #endif
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "io/file.hpp"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/audio_load.h" // the async loader's request/collect pair
@@ -192,7 +192,7 @@ void AudioFileManager::cardReinserted() {
 
 		storage_log::warn("cluster size increased and we're in trouble"_f);
 		cardDisabled = true;
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_REBOOT_TO_USE_THIS_SD_CARD);
+		deluge::base::notify::notice(deluge::base::notify::Message::RebootToUseThisSdCard);
 	}
 
 	// If cluster size decreased, we have to stop all current samples from ever sounding again. Pretty big trouble

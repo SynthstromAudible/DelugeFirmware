@@ -1,4 +1,5 @@
 #include "ui/scenes/preset_load/preset_load_scene.h"
+#include "base/notify/dirty_set.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 
 #include "base/error.h"
@@ -182,6 +183,12 @@ bool PresetLoadScene::on_enter(const SceneId& /*id*/) {
 	}
 	open_type(type_);
 	return true;
+}
+
+void PresetLoadScene::on_model_changed(const base::notify::DirtySet& dirty) {
+	if (dirty.has(base::notify::Dirty::FavouritesBank)) {
+		favourites_.changed();
+	}
 }
 
 void PresetLoadScene::on_exit() {

@@ -20,6 +20,7 @@
 #include "processing/sound/sound_instrument.h"
 
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -61,7 +62,8 @@ ParamAddress lpf_on(spec::SongFixture& fx) {
 /// @brief A gold knob's write of @p value to the LPF frequency.
 bool knob_write(spec::SongFixture& fx, int32_t value) {
 	deluge::edits::Context ctx{*fx.song, fx.song->project};
-	deluge::edits::SetParamValue write{lpf_on(fx), value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue write{lpf_on(fx), value, deluge::project::WhileRecording::Record,
+	                                   0,          0,     deluge::edits::SetParamValue::Resolve::WRITE};
 	return deluge::edits::apply(ctx, write) == Error::NONE;
 }
 

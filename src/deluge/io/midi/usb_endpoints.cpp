@@ -16,10 +16,10 @@
  */
 
 #include "io/midi/usb_endpoints.h"
+#include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
 #include "board_config.h"  // PLACE_SDRAM_TEXT: a unit plugged in or pulled out
 #include "deluge/deluge.h" // usbInitializationPeriodComplete
-#include "gui/l10n/strings.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -213,7 +213,7 @@ PLACE_SDRAM_TEXT void UsbEndpoints::disconnect(uint8_t slot) {
 	MIDIDeviceManager::recountSmallestMPEZones();
 	markMappingDevicesChanged();
 	if (usbInitializationPeriodComplete()) {
-		base::notify::notice(l10n::String::STRING_FOR_USB_DEVICE_DETACHED, base::notify::Notice::Kind::Console);
+		base::notify::notice(base::notify::Message::UsbDeviceDetached, base::notify::Notice::Kind::Console);
 	}
 }
 

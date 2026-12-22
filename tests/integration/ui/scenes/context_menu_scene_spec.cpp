@@ -21,6 +21,7 @@
 #include "hid/display/screensaver.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/song.h"
 #include "support/printers/pitch_class_set_printer.h"
@@ -249,8 +250,11 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		expect(static_cast<int>(d.options.back())).to_equal(static_cast<int>(String::STRING_FOR_USER_SCALE));
 		deluge::project::Song model;
 		model.scale.key.mode = deluge::test::preset_steps("dorian");
-		model.scale.disabled_scales.add(deluge::test::preset("dorian")); // listed anyway: it is the current one
-		model.scale.disabled_scales.add(deluge::test::preset("lydian"));
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed
+			model.settings.write()->disabled_scales.add(deluge::test::preset("dorian")); // listed anyway: the current one
+			model.settings.write()->disabled_scales.add(deluge::test::preset("lydian"));
+		}
 		MenuContext ctx{};
 		ctx.model = &model;
 		std::array<uint8_t, context_menu::kMaxOptions> listed{};

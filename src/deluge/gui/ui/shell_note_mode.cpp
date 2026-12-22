@@ -33,7 +33,6 @@
 #include "hid/button.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
-#include "util/note_editor_open.h"
 #include "util/sound_menu_open.h" // menuCurrent
 
 #include "ui/scenes/menu/chains.h"

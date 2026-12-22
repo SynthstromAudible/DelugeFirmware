@@ -28,6 +28,7 @@
 #include "project/param_automation.h"
 #include "project/shared.h"
 #include "project/song.h"
+#include "project/song_settings.h"
 #include "project/topology/topology.h"
 
 import std.compat;
@@ -132,6 +133,16 @@ void MasterChainRecord::restore(Song& song, const Key& /*key*/, Shared<Record> v
 }
 MasterChainRecord::Noted MasterChainRecord::on_noted(Song& song, Noted noted) {
 	return song.master_effects.on_noted(noted);
+}
+
+Shared<SongSettings> SongSettingsRecord::live(const Song& song, const Key& /*key*/) {
+	return song.settings.version();
+}
+void SongSettingsRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version) {
+	song.settings.restore(std::move(version));
+}
+SongSettingsRecord::Noted SongSettingsRecord::on_noted(Song& song, Noted noted) {
+	return song.settings.on_noted(noted);
 }
 
 Shared<MappingTable::Entries> MappingRecords::live(const Song& song, const Key& /*key*/) {

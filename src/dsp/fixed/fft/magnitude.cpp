@@ -14,10 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/fixed/fft/magnitude.h"
-#include "dsp/fixed/fft/complex.h"
+
+module deluge.dsp.fixed.fft;
 
 import std.compat;
+import :complex;
+import :magnitude;
 
 namespace deluge::dsp::fixed::fft {
 

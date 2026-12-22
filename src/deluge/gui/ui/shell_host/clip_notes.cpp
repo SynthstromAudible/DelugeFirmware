@@ -107,8 +107,7 @@ public:
 			out.alert_session = kit_audition(*clip, velocity, note.note) || out.alert_session;
 		}
 		else {
-			deluge::model::live_note::NoteOn on{.velocity = velocity,
-			                                    .in_count_in = isUIModeActive(UI_MODE_RECORD_COUNT_IN)};
+			deluge::model::live_note::NoteOn on{.velocity = velocity, .in_count_in = playbackHandler.count_in_active()};
 			std::ranges::copy(mpe, on.mpe.begin());
 			(void)deluge::model::live_note::melodic_on(*stack->addTimelineCounter(instrument.getActiveClip()),
 			                                           static_cast<MelodicInstrument&>(instrument), note.note, on,

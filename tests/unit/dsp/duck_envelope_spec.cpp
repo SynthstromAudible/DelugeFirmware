@@ -22,8 +22,6 @@
 // owner resolves them: an attack of 37640 per sample (222 samples), a release of 3680 (2279 samples). Each block
 // configures before it advances, as the owner does.
 
-#include "dsp/fixed/dynamics/duck_envelope.h"
-#include "dsp/fixed/dynamics/hit_strength.h"
 #include "raw_words.h"
 
 #include <cstddef>
@@ -37,6 +35,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.dynamics;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

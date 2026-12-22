@@ -12,6 +12,7 @@
 #include "project/song.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/track_edits.h"
@@ -88,7 +89,15 @@ const bind::ArrangementTrack* ArrangerScene::track_facts(project::TrackId track)
 
 void ArrangerScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	tracks_now_.reset();
-	reconcile_tracks();
+	// A stem export puts the arrangement's scroll back at the top left as it ends: the rows are read again from there.
+	if (const bool exporting = stem_export_running(); std::exchange(export_seen_, exporting) && !exporting) {
+		refresh_rows();
+	}
+	reconcile_tracks(dirty.has(base::notify::Dirty::OutputChanged));
+	// The rows the arrangement's row scroll puts on screen: an undo puts the scroll back under the view.
+	if (const bind::ArrangementRows* const rows = rows_port(); rows != nullptr && rows->rows_on_screen() != rows_) {
+		refresh_rows();
+	}
 	// The squares go at once when the pad driver's are cleared (a keyboard or a waveform over the view), and when
 	// playback stops, as `PlaybackHandler::endPlayback` clears them.
 	if (dirty.has(base::notify::Dirty::TickSquares)
@@ -154,6 +163,11 @@ void ArrangerScene::on_resume() {
 Mode ArrangerScene::mode() const {
 	if (stem_export_running()) {
 		return Mode::StemExport;
+	}
+	// A record count-in was a mode of its own in `main`, which every arm asking for no mode refused.
+	if (const bind::Transport* const transport = bind::port_of(ports_, &bind::Ports::transport);
+	    transport != nullptr && transport->count_in_active()) {
+		return Mode::Other;
 	}
 	if (held_instance_) {
 		return Mode::HoldingInstance;
@@ -478,6 +492,14 @@ uint32_t ArrangerScene::rows_not_showing(project::TrackId track) const {
 		}
 	}
 	return rows;
+}
+
+bool ArrangerScene::draws_song_readout(shell::SongReadout what) const {
+	if (what == shell::SongReadout::KeyAndScale || !holding_instance_alone() || entering_clip()) {
+		return true;
+	}
+	const bind::TrackAudition* const audition = ports_ != nullptr ? ports_->track_audition : nullptr;
+	return audition != nullptr && audition->knobs_stuttering();
 }
 
 bool ArrangerScene::claims_live_pad(uint8_t x, uint8_t /*y*/) const {

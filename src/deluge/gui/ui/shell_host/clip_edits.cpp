@@ -24,6 +24,7 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui/ui.h"
+#include "gui/ui/undo_navigation.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -223,7 +224,7 @@ public:
 	KitRowStep& operator=(const KitRowStep&) = delete;
 	~KitRowStep() {
 		if (InstrumentClip* clip = instrument_clip_at(clip_); step_ != nullptr && clip != nullptr) {
-			step_->updateYScrollClipViewAfter(*clip);
+			::deluge::gui::ui::note_clip_y_scroll_after(*step_, *clip);
 		}
 	}
 

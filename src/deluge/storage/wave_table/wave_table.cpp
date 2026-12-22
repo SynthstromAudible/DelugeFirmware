@@ -17,10 +17,6 @@
 
 #include "storage/wave_table/wave_table.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/fft/complex.h"
-#include "dsp/fixed/fft/real_fft.h"
-#include "dsp/fixed/wavetable/band_builder.h"
-#include "dsp/fixed/wavetable/wave_table_data.h"
 #include "memory/allocate_unique.h"
 #include "memory/fast_allocator.h"
 #include "model/sample/sample.h"
@@ -34,6 +30,8 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 import std.compat;
+import deluge.dsp.fixed.fft;
+import deluge.dsp.fixed.wavetable;
 
 using deluge::dsp::fixed::BandBuilder;
 using deluge::dsp::fixed::BandGeometry;

@@ -31,6 +31,7 @@
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -98,6 +99,7 @@
 #include "project/record_store.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include <algorithm>
@@ -608,7 +610,12 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		static_cast<Kit*>(f.instrument)->select_drum(drum);
 		f.clip->affectEntire = false;
-		f.song->project.mod_knob_mode = 3;
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = f.song->settings();
+			written.mod_knob_mode = 3;
+			f.song->writeSettings(written);
+		}
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			f.song->project.output_structure.write(*f.instrument->id())->mod_knob_mode = 5;
@@ -629,7 +636,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	it("ends the knobs' stutter when a clip press ends on the session, and when the arranger leaves a sub-mode", _ {
+	it("ends the knobs' stutter when a clip press ends on the session, and when the arranger ends a hold", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
@@ -643,11 +650,11 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
 
 		// The knobs on the clip again, as a held instance points them, and its stutter ended with the arranger's
-		// sub-mode.
+		// hold.
 		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		(void)deluge::bridge::stutterAt(*f.song, owner, true);
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
-		arrangerExitSubModeWithoutAction();
+		deluge::gui::shell_host::track_audition().end_knobs_stutter();
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
 		currentUIMode = UI_MODE_NONE;
 		deluge::gui::shell_host::release_knobs();
@@ -732,7 +739,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 			return param != nullptr && !param->nodes().empty();
 		};
 		deluge::edits::Context ctx{*a.song, a.song->project};
-		deluge::edits::SetParamValue seed{pan_of(a), 1 << 28, 0, 48};
+		deluge::edits::SetParamValue seed{pan_of(a), 1 << 28, deluge::project::WhileRecording::Record, 0, 48};
 		expect(deluge::edits::apply(ctx, seed)).to_equal(Error::NONE);
 		expect(automated(a)).to_be_true();
 		expect(automated(b)).to_be_false();
@@ -770,14 +777,14 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		                                .id = deluge::instruments::classic::param::kPan,
 		                                .clip_id = f.clip->id()};
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::SetParamValue seed{pan, 1 << 28, 0, 48};
+		deluge::edits::SetParamValue seed{pan, 1 << 28, deluge::project::WhileRecording::Record, 0, 48};
 		expect(deluge::edits::apply(ctx, seed)).to_equal(Error::NONE);
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::forget_played_automation();
 
 		deluge::edits::SetParamValue setup{pan,
 		                                   -(1 << 28),
-		                                   0,
+		                                   deluge::project::WhileRecording::Record, 0,
 		                                   0,
 		                                   deluge::edits::SetParamValue::Resolve::EXACT,
 		                                   true,
@@ -1044,11 +1051,11 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 			int32_t index = 0;
 			NoteRow* row = f.clip->getNoteRowForYNote(61, &index);
 			(void)row->recordPolyphonicExpressionEvent(
-			    setupModelStackWithTimelineCounter(memory, f.song, f.clip)->addNoteRow(index, row), 1 << 28, 2, false);
+			    setupModelStackWithTimelineCounter(memory, f.song, f.clip)->addNoteRow(index, row), 1 << 28, 2, false, deluge::project::WhileRecording::Record);
 			expect(pressure_at(61, 96)).to_equal(0);
 			row = f.clip->getNoteRowForYNote(60, &index);
 			(void)row->recordPolyphonicExpressionEvent(
-			    setupModelStackWithTimelineCounter(memory, f.song, f.clip)->addNoteRow(index, row), 1 << 28, 2, false);
+			    setupModelStackWithTimelineCounter(memory, f.song, f.clip)->addNoteRow(index, row), 1 << 28, 2, false, deluge::project::WhileRecording::Record);
 			expect(pressure_at(60, 96)).to_equal(1 << 28);
 			expect(pressure_at(60, 0)).to_equal(0);
 			expect(pressure_at(60, 144)).to_equal(0);

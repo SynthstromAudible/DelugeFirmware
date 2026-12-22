@@ -17,8 +17,6 @@
 
 #include "synth/sources/sample/sample_source.h"
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
-#include "dsp/fixed/interpolation/limits.h"
-#include "dsp/fixed/sample_format.h"
 #include "synth/sources/sample/stretch_ratio.h"
 #include "synth/sources/sample/time_stretch_adjust.h"
 #include "synth/sources/source.h"
@@ -26,6 +24,8 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.interpolation;
 
 namespace deluge::synth {
 

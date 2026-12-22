@@ -35,7 +35,20 @@ namespace {
 }
 } // namespace
 
+namespace {
+/// @brief Calls the stack's observer as an operation ends, by whichever of its returns.
+struct NotifyOnExit {
+	void (*observer)();
+	~NotifyOnExit() {
+		if (observer != nullptr) {
+			observer();
+		}
+	}
+};
+} // namespace
+
 bool SceneStack::push(SceneId id) {
+	const NotifyOnExit notify{observer_};
 	Scene* scene = reg_.find(id.kind);
 	if (scene == nullptr || n_ == kStackDepth) {
 		// Nothing was touched, so nothing changed. Flagging this would make a caller that retries a
@@ -89,6 +102,7 @@ bool SceneStack::push(SceneId id) {
 }
 
 void SceneStack::pop(SceneKind to) {
+	const NotifyOnExit notify{observer_};
 	if (n_ == 0) {
 		return; // nothing popped, so nothing changed -- see `push`'s note on the refusal path
 	}
@@ -126,6 +140,7 @@ void SceneStack::pop(SceneKind to) {
 }
 
 bool SceneStack::remove(SceneKind kind) {
+	const NotifyOnExit notify{observer_};
 	// Find the topmost scene of `kind`, searching downward from the top -- same search `pop(kind)`
 	// does, but here it names the one scene to excise rather than a floor to pop down to.
 	size_t i = n_;
@@ -170,6 +185,7 @@ bool SceneStack::remove(SceneKind kind) {
 }
 
 bool SceneStack::replace_root(SceneId id) {
+	const NotifyOnExit notify{observer_};
 	if (reg_.find(id.kind) == nullptr) {
 		// Nothing to replace the stack with, so leave it standing rather than emptying it into a
 		// state the caller did not ask for -- and, nothing having moved, flag nothing.
@@ -218,6 +234,7 @@ bool SceneStack::replace_root(SceneId id) {
 }
 
 bool SceneStack::insert_root(SceneId id) {
+	const NotifyOnExit notify{observer_};
 	Scene* scene = reg_.find(id.kind);
 	const bool replacing = n_ > 0 && stack_[0]->is_root();
 	if (scene == nullptr || (!replacing && n_ == kStackDepth)) {
@@ -262,6 +279,7 @@ bool SceneStack::insert_root(SceneId id) {
 }
 
 bool SceneStack::replace_top(SceneId id) {
+	const NotifyOnExit notify{observer_};
 	Scene* scene = reg_.find(id.kind);
 	if (scene == nullptr) {
 		return false; // untouched stack, unflagged -- see `push`'s note on the refusal path
@@ -307,6 +325,7 @@ bool SceneStack::replace_top(SceneId id) {
 }
 
 void SceneStack::reset() {
+	const NotifyOnExit notify{observer_};
 	changed_ = true;
 	if (n_ > 0) {
 		++root_generation_;
@@ -321,6 +340,7 @@ void SceneStack::reset() {
 }
 
 void SceneStack::pop_to_root() {
+	const NotifyOnExit notify{observer_};
 	if (n_ == 0 || !stack_[0]->is_root()) {
 		reset();
 		return;

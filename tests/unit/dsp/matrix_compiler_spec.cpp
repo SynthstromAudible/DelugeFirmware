@@ -27,6 +27,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kMaxSampleValue;
 
 using namespace deluge::synth;
 using namespace deluge::synth::matrix;

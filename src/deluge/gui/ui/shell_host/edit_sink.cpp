@@ -5,9 +5,11 @@
 #include "effects/settings.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/cc_names.h"
 #include "gui/ui/shell_host/control_facts.h"
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/ports.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/take_visit.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -38,7 +40,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/edits/set_setting.h"
-#include "model/edits/set_sync_scaling.h"
+#include "model/edits/set_song_settings.h"
 #include "model/edits/setting_step.h"
 #include "model/edits/version_visit.h"
 #include "model/instrument/kit.h"
@@ -271,8 +273,9 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 	const Error error =
 	    where.affect_entire && where.kit_output && request.target.whole_kit && where.clip && where.slot
 	            && where.slot->kind == project::SlotAddress::Kind::DRUM
-	        ? deluge::model::control_write_kit(*currentSong, *where.kit_output, where.clip->clip_id, write, {})
-	        : deluge::model::control_write(*currentSong, write, {});
+	        ? deluge::model::control_write_kit(*currentSong, *where.kit_output, where.clip->clip_id, write, {},
+	                                           deluge::gui::ui::userWriteWhileRecording())
+	        : deluge::model::control_write(*currentSong, write, {}, deluge::gui::ui::userWriteWhileRecording());
 	if (error != Error::NONE) {
 		refusals_++;
 		ui_log::info("menu write refused: param {}"_f, static_cast<unsigned>(address->id.value));
@@ -307,7 +310,7 @@ void HostEditSink::write_cable_target(const WriteRequest& request) {
 	                                  .value = request.param_value,
 	                                  .source = deluge::model::ControlSource::CableMenu,
 	                                  .polarity = polarity},
-	                                 {})
+	                                 {}, deluge::gui::ui::userWriteWhileRecording())
 	    != Error::NONE) {
 		refusals_++;
 	}
@@ -343,7 +346,8 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 		                                   : deluge::model::ControlSource::Knob;
 	if (deluge::model::control_write(
 	        *currentSong, {.address = address, .value = value, .source = source},
-	        {.region_length = length, .follows_playing = resolution == Resolution::Follow, .region_pos = pos})
+	        {.region_length = length, .follows_playing = resolution == Resolution::Follow, .region_pos = pos},
+	        deluge::gui::ui::userWriteWhileRecording())
 	    != Error::NONE) {
 		refusals_++;
 		return false;
@@ -508,10 +512,12 @@ void HostEditSink::apply(const WriteRequest& request) {
 	}
 	if (model && model->group == project::SettingGroupId::SONG && request.target.path == "syncScalingClip") {
 		// The SYNC_SCALING gesture: a step of its own, whose undo gives back the clip and the tick magnitudes
-		edits::SetSyncScaling edit{request.menu_value < 0 ? std::nullopt
-		                                                  : std::optional{static_cast<uint32_t>(request.menu_value)}};
-		if (!applied(edit,
-		             edits::StepOpening{.type = ActionType::SETTING_EDIT, .addition = ActionAddition::NOT_ALLOWED})) {
+		const std::optional<uint32_t> id =
+		    request.menu_value < 0 ? std::nullopt : std::optional{static_cast<uint32_t>(request.menu_value)};
+		if (edits::set_sync_scaling_clip(
+		        *currentSong, id,
+		        edits::StepOpening{.type = ActionType::SETTING_EDIT, .addition = ActionAddition::NOT_ALLOWED})
+		    != Error::NONE) {
 			refusals_++;
 			ui_log::info("menu write refused: syncScalingClip {}"_f, static_cast<int>(request.menu_value));
 		}
@@ -723,7 +729,7 @@ HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32
 	}
 	const auto* midi = std::get_if<deluge::ui::scenes::bind::MidiFocus>(&focus.owner);
 	if (currentSong == nullptr || midi == nullptr || !midi->clip || !gui::ui::ui_mode_is(UI_MODE_NONE)
-	    || !gui::ui::clip_minder_current()) {
+	    || gui::ui::engine_mode_active() || !gui::ui::clip_minder_current()) {
 		return std::nullopt;
 	}
 	const project::DocOutput* output = currentSong->project.output_structure.find(midi->track.output_id);
@@ -747,9 +753,11 @@ HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32
 	}
 	gui::ui::set_ui_mode(UI_MODE_SELECTING_MIDI_CC);
 	InstrumentClipMinder::editingMIDICCForWhichModKnob = static_cast<uint8_t>(knob);
-	// The CC as the current MIDI output's device names it, as legacy's `drawMIDIControlNumber` names it
+	// The CC as the current MIDI output's device names it, as a MIDI track's own CC names read
 	etl::string<30> name;
-	(void)static_cast<MIDIInstrument*>(getCurrentOutput())->appendCCName(name, MIDIInstrument::engineCcOf(cc));
+	auto* const instrument = static_cast<MIDIInstrument*>(getCurrentOutput());
+	const int32_t engine_cc = MIDIInstrument::engineCcOf(cc);
+	(void)deluge::gui::shell_host::append_cc_name(name, engine_cc, instrument->getNameFromCC(engine_cc));
 	return deluge::ui::controls::MidiCcChoice{.name = std::string{name.c_str()}, .automated = automated};
 }
 

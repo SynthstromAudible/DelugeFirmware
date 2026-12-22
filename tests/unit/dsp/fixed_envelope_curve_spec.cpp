@@ -18,8 +18,6 @@
 // fixed::EnvelopeCurve: main's normalised envelope curve in integers, against its formula at every eighth of an octave
 // the curve control gives, its ends, its order and its inverse; and the exponential under it.
 
-#include "dsp/fixed/envelope/curve.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -29,6 +27,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.envelope;
 
 using namespace deluge::dsp;
 using fixed::EnvelopeCurve;

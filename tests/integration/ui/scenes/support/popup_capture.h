@@ -14,8 +14,6 @@
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "hid/display/display.h"
 #include "libdeluge/tier.h"
 #include "ui/scenes/l10n_bridge.h"
@@ -319,8 +317,8 @@ private:
 		return {};
 	}
 
-	/// @return The English text of l10n string @p id.
-	static std::string string_text(uint16_t id) { return deluge::l10n::get(static_cast<deluge::l10n::String>(id)); }
+	/// @return The English text of l10n string @p id, or of the engine message it names.
+	static std::string string_text(uint16_t id) { return std::string{deluge::ui::scenes::text_lookup(id)}; }
 
 	/// @return A banner as an event's text: the title, a newline, the value.
 	static std::string banner(std::string_view title, std::string_view value) {

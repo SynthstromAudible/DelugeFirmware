@@ -19,6 +19,7 @@
 #include "base/notify/dirty_set.h"
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
+#include "gui/l10n/strings.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
@@ -76,6 +77,7 @@ using namespace deluge::site::literals;
 #if DELUGE_WAVETABLE_LOAD_BENCH
 #include "bench/wavetable_load_bench.h"
 #endif
+#include "gui/ui/string_notice.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
@@ -110,7 +112,6 @@ using namespace deluge::site::literals;
 #include "storage/startup_song.h"
 #include "storage/storage_manager.h"
 #include "util/misc.h"
-#include "util/notify.h"
 #include <stdlib.h>
 
 #include "gui/ui/shell_guest_services.h"
@@ -257,8 +258,8 @@ bool picSaysOLEDPresent = false;
 namespace Deluge {
 void factoryReset() {
 	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_FACTORY_RESET);
-	FlashStorage::factoryReset(false);
-	runtimeFeatureSettings.factoryReset(false);
+	FlashStorage::factoryReset();
+	runtimeFeatureSettings.factoryReset();
 	deluge::midi::settings::factory_reset();
 }
 } // namespace Deluge
@@ -383,6 +384,7 @@ void setupBlankSong() {
 		AudioExcludedSection section; // the render's song and its snapshot change together
 		currentSong = preLoadedSong;
 		deluge::model::promote_incoming(*currentSong);
+		playbackHandler.adopt_clock(*currentSong);
 	}
 	preLoadedSong = nullptr;
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were for no song
@@ -722,7 +724,7 @@ static void deluge_boot(const DelugeBoard* board) {
 	//   * **The menu highlighting** (flash byte 175) is pushed by `gui::ui::pushShellHighlighting`, from the
 	//     settings item, a factory reset, the device port's store for the `ui/menuHighlighting` row and the call
 	//     below.
-	//   * **The play-cursor flash** (flash byte 36) needs no push: the scenes read `PadLEDs::flashCursor` through
+	//   * **The play-cursor flash** (flash byte 36) needs no push: the scenes read `FlashStorage::flashCursor` through
 	//     the device port's `pads/playCursor` row where they draw it.
 
 	// Number the menu tree. Idempotent (a function-local static), and normally already done by

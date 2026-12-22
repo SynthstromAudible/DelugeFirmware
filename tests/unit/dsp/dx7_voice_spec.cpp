@@ -3,12 +3,6 @@
 // samples and lives as long as the reference voice with the device's modern arithmetic (run_reference_vector), which
 // equals the recorded reference wherever the voice stays under MkI; and it draws its noise as many times.
 
-#include "dsp/fixed/dx7/graph.h"
-#include "dsp/fixed/dx7/lfo.h"
-#include "dsp/fixed/dx7/operator.h"
-#include "dsp/fixed/dx7/patch.h"
-#include "dsp/fixed/dx7/tables.h"
-#include "dsp/fixed/dx7/voice.h"
 #include "dx7_workload_records.h"
 #include "dx7_workloads.h"
 #include "reference_dx7.h"
@@ -22,6 +16,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.dx7;
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 namespace dw = dx7_workloads;

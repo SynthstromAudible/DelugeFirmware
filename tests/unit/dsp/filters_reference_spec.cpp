@@ -22,9 +22,6 @@
 // render is pinned (filter_workload_records.h): each block's output and draws, the values drawn, and the state at the
 // end; the firmware's renders must equal the same pins.
 
-#include "dsp/fixed/filter/fade_in.h"
-#include "dsp/fixed/filter/filter_modes.h"
-#include "dsp/fixed/filter/filter_set.h"
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
 #include "kernel_filters.h"
@@ -47,6 +44,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.filter;
 
 namespace {
 

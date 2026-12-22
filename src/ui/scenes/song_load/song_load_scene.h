@@ -12,6 +12,7 @@
 /// the load, and comes back to browsing if the stage fails (its error shown). Once the loader has begun, it takes
 /// every UI down, this one with it; the rest of the load has no browser.
 
+#include "base/notify/dirty_set.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -63,6 +64,8 @@ public:
 	                                 const deluge::ui::shell::UiContext& ctx) override;
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
+	/// @brief A favourites bank finished loading (`Dirty::FavouritesBank`): the row shows it, its flash starting over.
+	void on_model_changed(const base::notify::DirtySet& dirty) override;
 	std::optional<uint32_t> next_timer() const override;
 	/// The listing is moved on every tick, drawn or not: a browser something covers still lands its folder and lets
 	/// input go.

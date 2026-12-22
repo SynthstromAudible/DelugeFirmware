@@ -4,11 +4,15 @@
 ///        presenter specs'.
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "hid/led/indicator_leds.h"
+#include "model/song/song.h"
+#include "support/current_song.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -20,6 +24,10 @@ using notify::OutcomeKind;
 
 void handle(OutcomeKind kind, notify::Payload payload = {}) {
 	deluge::gui::shell_host::handleOutcome({kind, payload});
+}
+
+[[nodiscard]] int on(bool v) {
+	return v ? 1 : 0;
 }
 
 /// Whether @p led is blinking.
@@ -60,13 +68,13 @@ describe engine_host_outcomes("the engine host's arms", $ {
 	it("closes the loading gate for an import and opens only its own mode again", _ {
 		using notify::GateOwner;
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{true, GateOwner::FolderImport});
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{false, GateOwner::FolderImport});
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 
 		currentUIMode = UI_MODE_STUTTERING;
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{false, GateOwner::SampleClaim});
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_STUTTERING});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_STUTTERING});
 	});
 
 	it("leaves the output's change unraised under a UI that is not the shell's", _ {
@@ -77,15 +85,35 @@ describe engine_host_outcomes("the engine host's arms", $ {
 		expect(notify::dirty().drain().has(notify::Dirty::OutputChanged)).to_be_false();
 	});
 
+	it("starts the arranger's follow from the scroll the playback began at", _ {
+		deluge::gui::shared_arrangement_follow().playback_started(0);
+		handle(OutcomeKind::ViewFollowUp,
+		       notify::FollowUpOutcome{notify::FollowUp::ArrangementPlaybackBegan, static_cast<uint32_t>(-48)});
+		expect(deluge::gui::shared_arrangement_follow().start_scroll()).to_equal(-48);
+		deluge::gui::shared_arrangement_follow().reset();
+	});
+
+	it("judges the arranger's follow again at the raise, off with the song's mode off or nothing playing", _ {
+		deluge::ui::scenes::spec::SongFixture song = deluge::ui::scenes::spec::make_synth_song();
+		deluge::test::make_current(song.song);
+		const deluge::ui::scenes::bind::ArrangementNavigation nav{.x_scroll = 0, .x_zoom = 96};
+		for (const auto what : {notify::FollowUp::ArrangerFollowReassess, notify::FollowUp::ArrangerFollowReassessAt}) {
+			deluge::gui::shared_arrangement_follow().reassess(true, 0, nav);
+			expect(on(deluge::gui::shared_arrangement_follow().following())).to_equal(1);
+			song.song->persistentView.arrangerAutoScrollModeActive = true;
+			handle(OutcomeKind::ViewFollowUp, notify::FollowUpOutcome{what, 0});
+			expect(on(deluge::gui::shared_arrangement_follow().following())).to_equal(0);
+		}
+	});
+
 	it("does nothing with an outcome whose payload is not its kind's", _ {
 		currentUIMode = UI_MODE_STUTTERING;
 		still(IndicatorLED::RECORD);
 		handle(OutcomeKind::GateChanged);
-		handle(OutcomeKind::SongArmChanged);
 		handle(OutcomeKind::RecordArmChanged);
 		handle(OutcomeKind::ViewFollowUp);
 		handle(OutcomeKind::OutputTypeBlink);
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_STUTTERING});
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_STUTTERING});
 		expect(blinking(IndicatorLED::RECORD)).to_be_false();
 	});
 });

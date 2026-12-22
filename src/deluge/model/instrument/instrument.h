@@ -22,6 +22,7 @@
 #include "model/output.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/player_block.h"
+#include "project/while_recording.h"
 #include "storage/flash_storage.h"
 
 #include <strings.h>
@@ -110,8 +111,13 @@ public:
 	void projectRecord(Song& song) override;
 
 	virtual bool isNoteRowStillAuditioningAsLinearRecordingEnded(NoteRow* noteRow) = 0;
+	/// @brief A value the instrument's own input moved: a MIDI channel's pitch bend, Y axis or aftertouch, or the
+	/// panel's mod wheel column.
+	/// @param whileRecording What the write does while its lane records: SHIFT held where it came from deletes the
+	///                       lane's automation instead.
 	virtual void processParamFromInputMIDIChannel(int32_t cc, int32_t newValue,
-	                                              ModelStackWithTimelineCounter* modelStack) = 0;
+	                                              ModelStackWithTimelineCounter* modelStack,
+	                                              deluge::project::WhileRecording whileRecording) = 0;
 
 	char const* getNameXMLTag() override { return "presetName"; }
 	virtual char const* getSlotXMLTag() { return "presetSlot"; }

@@ -415,7 +415,7 @@ describe menu_records("a menu's questions, answered from the record", ${
 			expect(ctx.ports.writes).to_be_null();
 			const deluge::project::DocClip before =
 			    *c.song->project.resolveClip(deluge::project::ClipAddress{c.clip->id()});
-			const auto swing = c.song->project.groove.swing_interval;
+			const auto swing = c.song->settings().groove.swing_interval;
 			std::vector<const menu::Node*> stack{menu::MenuScene::roots().begin(), menu::MenuScene::roots().end()};
 			while (!stack.empty()) {
 				const menu::Node* node = stack.back();
@@ -434,7 +434,7 @@ describe menu_records("a menu's questions, answered from the record", ${
 				}
 			}
 			expect(*c.song->project.resolveClip(deluge::project::ClipAddress{c.clip->id()})).to_equal(before);
-			expect(c.song->project.groove.swing_interval).to_equal(swing);
+			expect(c.song->settings().groove.swing_interval).to_equal(swing);
 		}
 		expect(written).to_be_greater_than(size_t{100});
 		deluge::ui::scenes::spec::make_current(playing.song);

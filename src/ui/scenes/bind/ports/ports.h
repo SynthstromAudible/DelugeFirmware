@@ -179,4 +179,18 @@ template <typename Port>
 	return ports != nullptr ? ports->*member : nullptr;
 }
 
+/// @brief Whether a record count-in or a stem export runs (the export from its start to its cancel or finish). Each was
+///        an exclusive UI mode in `main` (`UI_MODE_RECORD_COUNT_IN`, `UI_MODE_STEM_EXPORT`), so a scene's "no mode"
+///        test, and every mode list naming neither, refuses while this holds.
+/// @param ports The installed set, or null.
+/// @return Whether either runs; false with no set, or none of the two ports.
+[[nodiscard]] inline bool engine_mode_active(const Ports* ports) {
+	const Transport* const transport = port_of(ports, &Ports::transport);
+	if (transport != nullptr && transport->count_in_active()) {
+		return true;
+	}
+	const AudioFacts* const audio = port_of(ports, &Ports::audio);
+	return audio != nullptr && audio->stem_export().value_or(StemExportProgress{.running = false}).running;
+}
+
 } // namespace deluge::ui::scenes::bind

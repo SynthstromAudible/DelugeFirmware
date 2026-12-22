@@ -21,7 +21,6 @@
 // included, which nothing reads.
 
 #include "delay_workloads.h"
-#include "dsp/fixed/delay/delay_processor.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -29,6 +28,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.delay;
 
 using deluge::dsp::StereoSample;
 using deluge::dsp::fixed::DelayProcessor;

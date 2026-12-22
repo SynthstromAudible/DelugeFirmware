@@ -22,8 +22,6 @@
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
 #include "dsp/float/dynamics/level_detector.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "io/file.hpp"
 #include "io/stream.hpp"
 #include "libdeluge/channel.h"
@@ -56,6 +54,9 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kBitDepth;
 
 using namespace deluge::site::literals;
 
@@ -1867,9 +1868,7 @@ void SampleRecorder::finishCapturing() {
 	// and payload writes before it takes over as producer in finalizeRecordedFile(). See B3.
 	status.store(RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING, std::memory_order_release);
 
-	if (getRootUI()) {
-		deluge::base::notify::raise(deluge::base::notify::Dirty::SampleReady);
-	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::SampleReady);
 	if (outputRecordingFrom) {
 		outputRecordingFrom->removeRecorder();
 	}

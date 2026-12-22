@@ -17,26 +17,8 @@
 
 #include "model/clip/clip_minder.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h"
 #include "hid/button.h"
-#include "model/song/song.h"
 
 ActionResult ClipMinder::buttonAction(deluge::hid::Button b, bool on) {
 	return ActionResult::NOT_DEALT_WITH;
-}
-
-/// Called by button action of active clip view when b == SESSION_VIEW
-void ClipMinder::transitionToArrangerOrSession() {
-	// should we transition to Arranger View?
-	if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1
-	    || getCurrentClip()->isArrangementOnlyClip()) {
-		// try to transition to Arranger View
-		if (arrangerTransitionToArrangementEditor()) {
-			// successfully transitioned
-			return;
-		}
-	}
-	// if we didn't transition to arranger, then transition to Session View
-	sessionTransitionToSessionView();
 }

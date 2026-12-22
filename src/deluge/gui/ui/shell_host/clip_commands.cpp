@@ -11,6 +11,7 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/clip_commands.h"
 #include "gui/ui/shell_note_mode.h"
+#include "gui/ui/undo_navigation.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
@@ -20,6 +21,7 @@
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/ui.h"
+#include "gui/ui/undo_record.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/buttons.h"
 #include "model/action/action.h"
@@ -224,9 +226,9 @@ public:
 				                    .error = bind::ErrorCode{.code = static_cast<int16_t>(std::to_underlying(error))}}};
 		}
 		(void)instrumentClipZoomToMax(false);
-		if (step != nullptr) {
-			step->xZoomClip[AFTER] = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-			step->xScrollClip[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
+		if (::deluge::gui::ui::UndoView* const view = step != nullptr ? ::deluge::gui::ui::undo_view(*step) : nullptr) {
+			view->clip_x_zoom[AFTER] = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+			view->clip_x_scroll[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
 		}
 		instrumentClipDisplayZoomLevel();
 		return {};

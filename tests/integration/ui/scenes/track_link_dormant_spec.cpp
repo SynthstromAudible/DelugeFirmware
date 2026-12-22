@@ -36,6 +36,7 @@
 #include "project/param_automation.h"
 #include "project/param_node.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
@@ -159,7 +160,11 @@ bool cleared_with_dormant_curve(Loaded& loaded, bool clear_route = true) {
 	}
 	deluge::edits::Context ctx{song, song.project};
 	for (const auto [pos, value] : {std::pair{0, kLow}, std::pair{static_cast<int32_t>(kHalf), kHigh}}) {
-		deluge::edits::SetParamValue write{*address, value, pos, static_cast<int32_t>(kHalf),
+		deluge::edits::SetParamValue write{*address,
+		                                   value,
+		                                   deluge::project::WhileRecording::Record,
+		                                   pos,
+		                                   static_cast<int32_t>(kHalf),
 		                                   deluge::edits::SetParamValue::Resolve::EXACT};
 		if (deluge::edits::apply(ctx, write) != Error::NONE) {
 			return false;

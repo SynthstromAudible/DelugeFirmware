@@ -16,10 +16,10 @@
  */
 
 #include "synth/engines/block_controls.h"
-#include "dsp/fixed/vca/ramp.h" // deluge::dsp::Ramp
 #include "synth/sources/source.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
 
 namespace deluge::synth {
 

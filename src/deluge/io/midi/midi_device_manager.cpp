@@ -16,11 +16,10 @@
  */
 
 #include "io/midi/midi_device_manager.h"
+#include "base/notify/message.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: connect, disconnect, boot and settings paths
 #include "definitions_cxx.hpp"
 #include "deluge/deluge.h" // setTimeUSBInitializationEnds (app-owned popup-suppression window)
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "hid/display/display.h"
 #include "io/midi/device_app.h"
 #include "io/midi/device_specific/specific_midi_device.h"
@@ -36,7 +35,6 @@
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/misc.h"
-#include "util/notify.h"
 import std.compat;
 import deluge.midi.device;
 import deluge.midi.protocol;
@@ -208,19 +206,19 @@ void slowRoutine() {
 	     usbEvent = deluge_midi_poll_usb_host_event()) {
 		switch (usbEvent) {
 		case DELUGE_USB_HOST_HUB_ATTACHED:
-			consoleTextIfAllBootedUp(deluge::l10n::get(deluge::l10n::String::STRING_FOR_USB_HUB_ATTACHED));
+			consoleMessageIfAllBootedUp(deluge::base::notify::Message::UsbHubAttached);
 			// A hub enumerates many devices at once; suppress the per-device
 			// popups for ~2s (was setTimeUSBInitializationEnds(44100 << 1)).
 			setTimeUSBInitializationEnds(kSampleRate * 2);
 			break;
 		case DELUGE_USB_HOST_DEVICE_DETACHED:
-			consoleTextIfAllBootedUp(deluge::l10n::get(deluge::l10n::String::STRING_FOR_USB_DEVICE_DETACHED));
+			consoleMessageIfAllBootedUp(deluge::base::notify::Message::UsbDeviceDetached);
 			break;
 		case DELUGE_USB_HOST_DEVICE_NOT_RECOGNIZED:
-			consoleTextIfAllBootedUp(deluge::l10n::get(deluge::l10n::String::STRING_FOR_USB_DEVICE_NOT_RECOGNIZED));
+			consoleMessageIfAllBootedUp(deluge::base::notify::Message::UsbDeviceNotRecognized);
 			break;
 		case DELUGE_USB_HOST_DEVICES_MAX:
-			consoleTextIfAllBootedUp(deluge::l10n::get(deluge::l10n::String::STRING_FOR_USB_DEVICES_MAX));
+			consoleMessageIfAllBootedUp(deluge::base::notify::Message::UsbDevicesMax);
 			break;
 		case DELUGE_USB_HOST_NONE:
 			break;
@@ -234,7 +232,7 @@ void slowRoutine() {
 
 		// A device's connect hook runs here, on the routine after it connected
 		if (device.attachment().freshly_connected) {
-			callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_CONNECTED);
+			callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_CONNECTED, coloursFollowClipNow());
 			// Must be set to false here or the hook will run forever
 			device.attachment().freshly_connected = false;
 		}

@@ -41,7 +41,11 @@ const controls::KnobFocus kKitChain{.owner = controls::ChainFocus{.chain = {proj
 /// The song in mode @p mode.
 project::Song song_in_mode(uint8_t mode) {
 	project::Song song{};
-	song.mod_knob_mode = mode;
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		song.settings.write()->mod_knob_mode = mode;
+	}
 	return song;
 }
 

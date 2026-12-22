@@ -283,10 +283,10 @@ void Output::deleteAnyInstancesOfClip(Song& song, Clip* clip) {
 // audio file (for audio clip) if so, then we need to check if there are other clip's assigned to that output which have
 // notes or audio files because we don't want to change the output type for all the clips assigned to that output if
 // some have notes / audio files
-bool Output::isEmpty(bool displayPopup) {
+bool Output::isEmpty() {
 	// loop through the output selected to see if any of the clips in arranger are not empty
 	for (const deluge::model::InstanceView instance : deluge::model::instances_of(*currentSong, *this)) {
-		if (instance.clip && !instance.clip->isEmpty(displayPopup)) {
+		if (instance.clip && !instance.clip->isEmpty()) {
 			return false;
 		}
 	}
@@ -294,13 +294,13 @@ bool Output::isEmpty(bool displayPopup) {
 	// loop through the output selected to see if any of the clips in the song are not empty
 	for (Clip* clip : AllClips::everywhere(currentSong)) {
 		if (clip->output == this) {
-			if (!clip->isEmpty(displayPopup)) {
+			if (!clip->isEmpty()) {
 				return false;
 			}
 		}
 	}
 	for (Clip* clip : deluge::channel::pending_made_clips(*currentSong)) {
-		if (clip->output == this && !clip->isEmpty(displayPopup)) {
+		if (clip->output == this && !clip->isEmpty()) {
 			return false; // a take the render made since the last commit
 		}
 	}

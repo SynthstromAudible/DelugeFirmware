@@ -51,6 +51,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/runtime_check.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/layered_drum_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/analog_drum_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/analog_drum_voicing.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/reverb_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/dx7_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/fm_cases.cpp

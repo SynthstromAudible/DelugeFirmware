@@ -25,6 +25,7 @@
 #include "playback/mode/playback_mode.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
+#include "storage/flash_storage.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
 #include "support/root_input.h"
@@ -491,7 +492,7 @@ struct Rig {
 
 	/// @brief Start the song on the internal clock, as PLAY does, with no count-in: from the arrangement's start when
 	///        the arranger is the root.
-	static void play() { playbackHandler.setupPlaybackUsingInternalClock(0, false); }
+	static void play() { playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false}); }
 	/// @brief Stop the transport, if it runs.
 	static void stop() {
 		if (playbackHandler.playbackState != 0) {
@@ -569,7 +570,7 @@ class ShimSide final : public diff::Side {
 public:
 	explicit ShimSide(Rig& rig)
 	    : rig_(rig), idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()),
-	      flash_cursor_(PadLEDs::flashCursor) {
+	      flash_cursor_(FlashStorage::flashCursor) {
 		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
 	}
 	~ShimSide() override {
@@ -583,7 +584,7 @@ public:
 		deluge::ui::scenes::session::session_scene().reset();
 		deluge::ui::scenes::arranger::arranger_scene().reset();
 		AudioEngine::audioSampleTimer = saved_samples_;
-		PadLEDs::flashCursor = flash_cursor_;
+		FlashStorage::flashCursor = flash_cursor_;
 	}
 	ShimSide(const ShimSide&) = delete;
 	ShimSide& operator=(const ShimSide&) = delete;
@@ -629,7 +630,7 @@ public:
 		::PadLEDs::greyoutRows = 0;
 		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
 		std::ranges::fill(::PadLEDs::slowFlashColours, 0);
-		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
 		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
 		deluge::gui::forget_clip_transitions();
 		nullifyUIs();

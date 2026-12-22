@@ -15,12 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The sample read head's window check and chunk walk (dsp/fixed/sample_read/read_head.h) against the legacy reader's
+// The sample read head's window check and chunk walk (dsp/fixed/sample_read/read_head.cppm) against the legacy reader's
 // records (R1 to R6), and by hand: a frame straddling two chunks, a level copy at its chunk's end, R1's and R2's
 // quirks and the walk's bound.
-
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/sample_read/read_head.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +30,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 namespace r = time_stretcher_records;

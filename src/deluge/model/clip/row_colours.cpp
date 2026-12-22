@@ -9,9 +9,9 @@ namespace {
 uint32_t hook_count = 0;
 } // namespace
 
-void row_colours_changed() {
+void row_colours_changed(bool colours_follow_clip) {
 	++hook_count;
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_RECALCULATE_COLOUR);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_RECALCULATE_COLOUR, colours_follow_clip);
 }
 
 uint32_t row_colour_hook_count() {

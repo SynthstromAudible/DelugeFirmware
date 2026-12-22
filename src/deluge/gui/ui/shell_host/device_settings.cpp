@@ -494,7 +494,7 @@ std::optional<Value> load_pads_and_screen(const SettingInfo& row) {
 												  : ShortcutsVersion::V3));
 	}
 	if (path == device_path::kPlayCursor) {
-		return choice(row, PadLEDs::flashCursor);
+		return choice(row, FlashStorage::flashCursor);
 	}
 	if (path == device_path::kTextKeyboardLayout) {
 		return choice(row, std::to_underlying(FlashStorage::keyboardLayout));
@@ -541,10 +541,10 @@ std::optional<DeviceWrite> store_pads_and_screen(std::string_view path, int32_t 
 		// Leaving the slow flash clears its tick squares, judged on the value being replaced while it is still the
 		// current one (`flash::Status::writeCurrentValue` in
 		// `origin/main:src/deluge/gui/menu_item/flash/status.h`).
-		if (PadLEDs::flashCursor == FLASH_CURSOR_SLOW) {
+		if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW) {
 			PadLEDs::clearTickSquares(true);
 		}
-		PadLEDs::flashCursor = static_cast<uint8_t>(stored);
+		FlashStorage::flashCursor = static_cast<uint8_t>(stored);
 		return DeviceWrite::STORED;
 	}
 	if (path == device_path::kTextKeyboardLayout) {

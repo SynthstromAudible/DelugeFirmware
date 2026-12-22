@@ -21,12 +21,7 @@
 #include "board_config.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "deluge_storage_resource.h"         // deluge_resource_stats (loader instrumentation)
-#include "dsp/fixed/dynamics/hit_strength.h" // combine_hit_strengths
-#include "dsp/fixed/mix/mix_in_peak.h"
-#include "dsp/fixed/mix/output_fold.h"
-#include "dsp/fixed/sample_read/stage.h"
-#include "dsp/fixed/vca/pan.h"
+#include "deluge_storage_resource.h" // deluge_resource_stats (loader instrumentation)
 #include "dsp/float/dynamics/level_detector.h"
 #include "effects/master_chain.h"
 #include "effects/reverb.h"
@@ -54,6 +49,8 @@
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/set_song_settings.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/instrument/kit.h"
@@ -133,6 +130,10 @@ using namespace deluge::site::literals;
 #include "processing/engines/render_domain.h"
 #include "util/model_retire_queue.h"
 import deluge.dsp.core;
+import deluge.dsp.fixed.mix;
+import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.dynamics;
 
 using deluge::audio::audio_log;
 
@@ -2139,14 +2140,15 @@ void publishReverbSettings(const deluge::project::ReverbSettings& knobs) {
 }
 
 void getReverbParamsFromSong(Song* song) {
-	setReverbModel(static_cast<deluge::effects::ReverbModel>(song->project.reverb.model));
-	publishReverbSettings(song->project.reverb);
-	reverbPan = song->project.reverb.pan;
-	reverbSidechainVolume = song->project.reverb.sidechain_volume;
-	reverbSidechainShape = song->project.reverb.sidechain_shape;
-	reverbSidechainSettings.attack = song->project.reverb.sidechain_attack;
-	reverbSidechainSettings.release = song->project.reverb.sidechain_release;
-	reverbSidechainSettings.sync_level = song->project.reverb.sidechain_sync;
+	const deluge::project::ReverbSettings& settings = song->settings().reverb;
+	setReverbModel(static_cast<deluge::effects::ReverbModel>(settings.model));
+	publishReverbSettings(settings);
+	reverbPan = settings.pan;
+	reverbSidechainVolume = settings.sidechain_volume;
+	reverbSidechainShape = settings.sidechain_shape;
+	reverbSidechainSettings.attack = settings.sidechain_attack;
+	reverbSidechainSettings.release = settings.sidechain_release;
+	reverbSidechainSettings.sync_level = settings.sidechain_sync;
 }
 
 VoiceSample* solicitVoiceSample() {
@@ -2449,8 +2451,12 @@ void retire(Clip* clip) {
 		if (currentSong->getCurrentClip() == clip) {
 			currentSong->setCurrentClip(nullptr);
 		}
-		if (currentSong->live.sync_scaling_clip == clip) {
-			currentSong->setSyncScalingClipRaw(nullptr);
+		if (currentSong->live.sync_scaling_clip == clip
+		    || currentSong->settings().sync_scaling.clip_id == std::optional<uint32_t>{clip->id()}) {
+			// The settings let go of the clip in the newest step: its undo brings both back
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			deluge::edits::SetSongSettings clear{[](Song& song) { song.setSyncScalingClipRaw(nullptr); }};
+			(void)deluge::edits::apply(ctx, clear);
 		}
 	}
 	if (deluge::project::edit_keep_alive().forget_clip(clip->id())) {

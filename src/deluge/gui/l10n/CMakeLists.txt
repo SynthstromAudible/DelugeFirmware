@@ -6,6 +6,7 @@ add_library(deluge_l10n STATIC
   ${CMAKE_CURRENT_LIST_DIR}/l10n.cpp
   ${CMAKE_CURRENT_LIST_DIR}/effect_names.cpp
   ${CMAKE_CURRENT_LIST_DIR}/error_messages.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/message_text.cpp
   ${CMAKE_CURRENT_LIST_DIR}/param_names.cpp
   ${CMAKE_CURRENT_LIST_DIR}/setting_names.cpp
   ${CMAKE_CURRENT_LIST_DIR}/short_label.cpp)

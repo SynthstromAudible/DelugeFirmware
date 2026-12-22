@@ -15,6 +15,7 @@
 /// The loads are `bind::PresetLoad`'s: the scene hands it the selected entry, and reads back how a load ended. The
 /// loader shows a load's error itself. `bind::PresetLoadRow` is the table's index.
 
+#include "base/notify/dirty_set.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -74,6 +75,8 @@ public:
 	                                 const deluge::ui::shell::UiContext& ctx) override;
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
+	/// @brief A favourites bank finished loading (`Dirty::FavouritesBank`): the row shows it, its flash starting over.
+	void on_model_changed(const base::notify::DirtySet& dirty) override;
 	std::optional<uint32_t> next_timer() const override;
 	/// The listing is moved on every tick, drawn or not: a browser something covers still lands its folder and lets
 	/// input go.

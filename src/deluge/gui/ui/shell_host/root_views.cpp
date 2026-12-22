@@ -1,6 +1,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/engine_host.h"
@@ -24,7 +25,6 @@
 #include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
-#include "model/clip/clip_minder.h"
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
 #include "model/session/output_swaps.h"
@@ -43,6 +43,7 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "processing/stem_export/stem_export.h"
 #include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -233,7 +234,8 @@ void sessionToClipView(std::optional<deluge::project::ClipAddress> address) {
 
 void updateCompressorLeds() {
 	static int counter = 0;
-	if (currentUIMode != UI_MODE_NONE) {
+	// A record count-in or a running stem export held the UI mode `main` reads here as busy.
+	if (currentUIMode != UI_MODE_NONE || deluge::gui::ui::engine_mode_active()) {
 		return;
 	}
 	// The compressor view is the song's: the meter is the master compressor's.
@@ -322,6 +324,21 @@ void forgetRootViewOpens() {
 	host.pending_entry = AutomationEntry{};
 }
 
+namespace {
+/// @brief Leaves a clip screen for the arranger when the clip belongs there and the arranger takes it, otherwise for
+/// the
+///        session.
+void transitionToArrangerOrSession() {
+	if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1
+	    || getCurrentClip()->isArrangementOnlyClip()) {
+		if (arrangerTransitionToArrangementEditor()) {
+			return;
+		}
+	}
+	sessionTransitionToSessionView();
+}
+} // namespace
+
 void dispatchRootViewOpens() {
 	HostRootViews& host = host_root_views();
 	const HostRootViews::Open open = std::exchange(host.pending, HostRootViews::Open::NONE);
@@ -330,8 +347,8 @@ void dispatchRootViewOpens() {
 		// `AudioClipView::buttonAction`'s SESSION short-press arm: its timer goes before the transition starts.
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		if (::RootUI* root = getRootUI(); root != nullptr) {
-			if (ClipMinder* minder = root->toClipMinder(); minder != nullptr) {
-				minder->transitionToArrangerOrSession();
+			if (root->toClipMinder() != nullptr) {
+				transitionToArrangerOrSession();
 			}
 		}
 		break;

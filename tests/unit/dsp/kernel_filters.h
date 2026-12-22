@@ -28,12 +28,6 @@
 
 #pragma once
 
-#include "dsp/fixed/filter/fade_in.h"
-#include "dsp/fixed/filter/filter_modes.h"
-#include "dsp/fixed/filter/high_pass_ladder.h"
-#include "dsp/fixed/filter/low_pass_ladder.h"
-#include "dsp/fixed/filter/one_pole.h"
-#include "dsp/fixed/filter/svf.h"
 #include "filter_workloads.h"
 #include "reference_filters.h"
 #include "util/synth_noise.h"
@@ -46,6 +40,7 @@
 #include <type_traits>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.filter;
 
 namespace kernel_filters {
 

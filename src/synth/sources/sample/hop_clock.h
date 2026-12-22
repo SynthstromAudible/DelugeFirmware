@@ -16,10 +16,10 @@
  */
 #pragma once
 
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "synth/sources/sample/stretch_context.h"
 
 import std.compat;
+import deluge.dsp.fixed.sample_read;
 import deluge.base.numeric.int_limits;
 
 namespace deluge::synth {

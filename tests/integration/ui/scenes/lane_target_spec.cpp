@@ -41,6 +41,7 @@
 #include <variant>
 
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "support/lane_stacks.h"
 #include "support/song_fixture.h"
 
@@ -291,7 +292,7 @@ describe lane_target("a lane target", ${
 			                                    .id = bridge::cable_depth(PatchSource::LfoGlobal1, pitch),
 			                                    .clip_id = f.clip->id()};
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar};
+			deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 			expect(deluge::edits::apply(ctx, made)).to_equal(Error::NONE);
 			changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 			actionLogger.deleteAllLogs();

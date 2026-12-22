@@ -19,7 +19,6 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
-#include "gui/l10n/strings.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"
@@ -38,7 +37,6 @@
 #include "storage/settings_log.h"
 #include "util/functions.h"
 #include "util/misc.h"
-#include "util/notify.h"
 
 #include <modulation/patch/patch_cable.h>
 
@@ -299,6 +297,8 @@ Polarity defaultPatchCablePolarity = Polarity::Bipolar;
 
 uint8_t shortcutsVersion = kShortcutsVersion3;
 
+uint8_t flashCursor = FLASH_CURSOR_SLOW;
+
 /// The six pad colours (`flash_storage.h`). Zero-initialised here and given real defaults by
 /// `resetSettings`; `gui::menu_item::Colour::value` is a reference onto one of these.
 uint8_t padColours[NUM_PAD_COLOUR_SLOTS] = {};
@@ -366,7 +366,7 @@ void resetSettings() {
 	playbackHandler.midiInClockEnabled = true;
 	playbackHandler.tempoMagnitudeMatchingEnabled = false;
 
-	PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
+	flashCursor = FLASH_CURSOR_SLOW;
 
 	midiEngine.midiThru = false;
 	midiEngine.midiTakeover = MIDITakeoverMode::JUMP;
@@ -463,10 +463,7 @@ void resetSettings() {
 	keptUsbAudioMode = {};
 }
 
-void factoryReset(bool showPopup) {
-	if (showPopup) {
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_RESET_FLASH);
-	}
+void factoryReset() {
 	resetSettings();
 	writeSettings();
 }
@@ -531,7 +528,7 @@ void readSettings() {
 	playbackHandler.midiInClockEnabled = buffer[52];
 	playbackHandler.tempoMagnitudeMatchingEnabled = buffer[35];
 
-	PadLEDs::flashCursor = buffer[36];
+	flashCursor = buffer[36];
 
 	midiEngine.midiThru = buffer[37];
 
@@ -1059,7 +1056,7 @@ void writeSettings() {
 	buffer[34] = playbackHandler.midiOutClockEnabled;
 	buffer[52] = playbackHandler.midiInClockEnabled;
 	buffer[35] = playbackHandler.tempoMagnitudeMatchingEnabled;
-	buffer[36] = PadLEDs::flashCursor;
+	buffer[36] = flashCursor;
 	buffer[37] = midiEngine.midiThru;
 	buffer[38] =
 	    midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::PLAYBACK_RESTART)].channelOrZone + 1;

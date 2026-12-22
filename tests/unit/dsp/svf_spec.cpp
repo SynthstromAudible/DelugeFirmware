@@ -21,9 +21,6 @@
 // lengths cycling 1–9, 24, 64 and 128. Each block's output, the gain, and the whole state (integrators, coefficients
 // and fade) must agree, and what the kernels render must equal the record.
 
-#include "dsp/fixed/filter/filter_modes.h"
-#include "dsp/fixed/filter/svf.h"
-
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
 #include "kernel_filters.h"
@@ -41,6 +38,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

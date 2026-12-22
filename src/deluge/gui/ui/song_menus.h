@@ -33,4 +33,8 @@ bool openClipSettings(const Clip& clip);
 ///         open guest.
 [[nodiscard]] bool contextMenuIsUp();
 
+/// @return Whether the scale list (the SelectScale context menu) is up: its change of scale is an undo step, though the
+///         list is a menu over the view.
+bool scaleListOpen();
+
 } // namespace deluge::gui::ui

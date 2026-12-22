@@ -14,6 +14,8 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/shell_host/transport.h"
+#include "gui/ui/shell_host/transport_actions.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -29,6 +31,8 @@
 #include "project/launch_style.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/transport_actions.h"
 
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
@@ -195,8 +199,9 @@ public:
 	}
 
 	void loop_command(bool layering) override {
-		playbackHandler.tryLoopCommand(layering ? GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING
-		                                        : GlobalMIDICommand::LOOP);
+		if (transport().loop_allowed()) {
+			transport_actions().loop(layering);
+		}
 	}
 
 	void disarm(project::ClipAddress address) override {

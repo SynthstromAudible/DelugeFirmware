@@ -1,0 +1,49 @@
+# Undo and redo made in another view than the step's: a note added in the boot synth clip, SESSION, and BACK in the
+# song view, which takes the user back into the clip (the song view's transition into it, read mid-way and settled)
+# with the note gone; SHIFT+BACK redoes it in the clip. Then SESSION twice opens the arranger, a press on the synth's
+# empty time makes an instance, SESSION and a press on the synth's clip pad enter the clip, and BACK in the clip
+# takes the user back to the arranger with the instance gone; SHIFT+BACK redoes it there.
+# Inputs follow a01's timing (a press 120 ms, a snapshot 300 ms after its input); transitions get 1000 ms.
+# card: content/bare.img
+100     pad 2 3 down
+220     pad 2 3 up
+520     snapshot note_added
+1520    button Session down
+1640    button Session up
+2640    snapshot in_song
+3640    button Back down
+3760    button Back up
+3860    snapshot undo_mid
+4760    snapshot undo_in_clip
+5760    button Shift down
+6010    button Back down
+6130    button Back up
+6380    button Shift up
+6680    snapshot redo_in_clip
+7680    button Session down
+7800    button Session up
+8800    button Session down
+8920    button Session up
+9920    snapshot arranger
+10920   pad 0 7 down
+11040   pad 0 7 up
+11340   pad 0 6 down
+11460   pad 0 6 up
+11760   pad 0 5 down
+11880   pad 0 5 up
+12180   snapshot arranged
+13180   button Session down
+13300   button Session up
+14300   snapshot song_again
+15300   pad 0 7 down
+15420   pad 0 7 up
+16420   snapshot in_clip
+17420   button Back down
+17540   button Back up
+17640   snapshot undo_arranged_mid
+18640   snapshot undo_in_arranger
+19640   button Shift down
+19890   button Back down
+20010   button Back up
+20260   button Shift up
+20560   snapshot redo_in_arranger

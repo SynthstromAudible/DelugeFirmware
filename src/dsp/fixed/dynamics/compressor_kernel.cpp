@@ -15,21 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/dynamics/compressor_kernel.h"
+module;
 
 #include "base/sample_rate.h" // base::kSampleRate
-#include "dsp/fixed/shaping/antialiased_tanh.h"
+
+module deluge.dsp.fixed.dynamics;
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.shaping;
+import :compressor_kernel;
 
 namespace deluge::dsp::fixed {
-
-namespace {
-/// @brief Q31's full scale as a float: 2^31, the float nearest 2^31 − 1. The mean and the rms are of the samples'
-/// words.
-constexpr float kFullScaleFloat = 0x1p31F;
-} // namespace
 
 float ratio_fraction(Q<31> ratio) {
 	return 0.5f + to_float(ratio) / 2;
@@ -81,31 +78,6 @@ void Compressor::reset(State& s) {
 	s.makeup = 0;
 	s.mean = 0;
 	s.seeded = false;
-}
-
-void Compressor::seed(State& s, StereoSample first) {
-	AntialiasedTanh::seed(kSaturator, s.loop.saturation_l, first.l);
-	AntialiasedTanh::seed(kSaturator, s.loop.saturation_r, first.r);
-	s.seeded = true;
-}
-
-void Compressor::finish_level(const Coefficients& c, State& s) {
-	measure(c, s.loop, s.loop.pending);
-	const float last_mean = s.mean;
-	const auto ns = static_cast<float>(s.n * 2);
-	// The sum is under 2^38, so its two words meet exactly in a double, which rounds once to float as a direct
-	// conversion does, without the library call a 64-bit integer conversion makes.
-	const auto sum = static_cast<uint64_t>(s.loop.sum);
-	const double exact = static_cast<double>(static_cast<uint32_t>(sum >> 32)) * 0x1p32
-	                     + static_cast<double>(static_cast<uint32_t>(sum));
-	s.mean = (static_cast<float>(exact) / kFullScaleFloat) / ns;
-	// A one-pole IIR rather than a long FIR: close, and far cheaper. The more samples in the block, the more weight on
-	// its own mean, so the response keeps its speed when the blocks grow under load.
-	s.mean = (s.mean * ns + last_mean) / (1 + ns);
-	const float rms = kFullScaleFloat * std::sqrt(s.mean);
-
-	// 0 to about 21.5 (full scale); the DAC clips at about 16.
-	s.log_rms = std::log(std::max(rms, 1.0f));
 }
 
 } // namespace deluge::dsp::fixed

@@ -18,9 +18,6 @@
 // duck_gain at both scalings against the two expressions it replaces (the track chain's and the reverb return's), over
 // the duck's whole range and the depths a patch cable's amount gives, negative ones included, and its neutral values.
 
-#include "dsp/fixed/dynamics/duck_gain.h"
-
-#include "dsp/fixed/noise/noise.h"
 #include "reference_effects.h"
 
 #include <array>
@@ -30,6 +27,8 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.dynamics;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

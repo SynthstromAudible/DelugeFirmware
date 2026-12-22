@@ -16,7 +16,6 @@
  */
 
 #pragma once
-#include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
@@ -29,11 +28,13 @@
 #include "model/timeline_counter.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/structure_follow.h"
+#include "playback/clock_timing.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
 #include "project/owner_plugin.h"
 #include "project/song.h"
+#include "project/song_settings.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/preset_acquisition.h"
@@ -192,7 +193,8 @@ public:
 	deluge::music::PitchClassSet anchorsInScaleModeClips(const deluge::music::Key& lineageKey,
 	                                                     InstrumentClip* clipToSkip = nullptr);
 
-	void setTempoFromNumSamples(double newTempoSamples, bool shouldLogAction);
+	/// @brief The set tempo becomes @p newTempoSamples samples per timer tick (at least the shortest tick).
+	void setTempoFromNumSamples(double newTempoSamples);
 	void setupDefault();
 	/// @brief Take the song's own params as its baselines (project::take_song_baselines), binding their store first
 	/// where it is not yet, and have the song's set play over them. A load and a new song run it.
@@ -200,8 +202,17 @@ public:
 	/// @brief Bind the song set to its store in `project.master_params`, seeding the store from the engine's defaults
 	/// where the song has none.
 	void bindSongParamStore();
-	void setBPM(float tempoBPM, bool shouldLogAction);
-	void setTempoFromParams(int32_t magnitude, int8_t whichValue, bool shouldLogAction);
+	/// @brief The set tempo and the master tempo lane become @p tempoBPM: the lane at the live position, or from a
+	///        held arranger pad to its next node.
+	void setBPM(float tempoBPM);
+	/// @brief The master tempo lane alone becomes @p tempoBPM, as setBPM writes it: folded into the newest step.
+	void setTempoLane(float tempoBPM);
+	/// @brief The set tempo alone becomes @p tempoBPM at the clock's magnitude.
+	void setBPMInner(float tempoBPM);
+	/// @return The samples per timer tick @p tempoBPM plays at the clock's magnitude.
+	[[nodiscard]] double samplesPerTimerTickAt(float tempoBPM) const;
+	/// @return The tempo of metronome value @p whichValue at @p magnitude orders from the song's input magnitude.
+	[[nodiscard]] float bpmFromParams(int32_t magnitude, int8_t whichValue) const;
 	void deleteSoundsWhichWontSound();
 	/// @brief [interaction] Delete a clip the caller has already taken out of this song's arrays. Unless
 	///        @p songBeingDestroyedToo, prepares it for destruction and hands it to AudioEngine::retire(), so it is
@@ -243,10 +254,18 @@ public:
 	int32_t convertSyncLevelFromInternalValueToFileValue(int32_t internalValue);
 	std::string getSongFullPath();
 	void setSongFullPath(const char* fullPath);
-	int32_t getInputTickMagnitude() const {
-		return project.transport.inside_world_tick_magnitude
-		       + project.transport.inside_world_tick_magnitude_offset_from_bpm;
-	}
+	/// @return The input tick magnitude the clock plays: the clock scale with its match and sync scaling's offset.
+	int32_t getInputTickMagnitude() const { return timing().input_tick_magnitude(); }
+	/// @return The input tick magnitude a save writes sync levels against: the settings' as set, with no match.
+	[[nodiscard]] int32_t getSavedInputTickMagnitude() const { return settings().input_tick_magnitude(); }
+	/// @return The song's settings as set.
+	[[nodiscard]] const deluge::project::SongSettings& settings() const { return *project.settings.get(); }
+	/// @return What the clock plays for this song: the playback handler's clock for the current song, its settings'
+	///         for another.
+	[[nodiscard]] deluge::playback::ClockTiming timing() const;
+	/// @brief [interaction] The settings become @p after where they differ, and the runtime follows them
+	///        (bridge::project_song_settings).
+	void writeSettings(const deluge::project::SongSettings& after);
 
 	// The project model (deluge::project::Song), which ::Song, the controller, owns
 	// (docs/dev/project_model_extraction.md). Named `project` rather than `model` because `model` is already the
@@ -261,14 +280,14 @@ public:
 	// View/UI state that is serialized to the song file (scroll/zoom/layout/triplets/etc.).
 	PersistentViewState persistentView;
 
-	// project.transport.inside_world_tick_magnitude is how many orders of magnitude faster internal ticks are going
+	// The clock's inside-world magnitude is how many orders of magnitude faster internal ticks are going
 	// than input ticks. Used in combination with inputTickScale, which is usually 1, but is different if there's an
 	// inputTickScaleClip. So, e.g. if it is 1, the inside world is spinning twice as fast as the external world, so
 	// MIDI sync coming in representing an 8th-note would be interpreted internally as a quarter-note (because two
 	// internal 8th-notes would have happened, twice as fast, making a quarter-note).
 	//
 	// Sometimes we do weird stuff to the magnitude for sync-scaling, which would make BPM values look weird. So we
-	// keep project.transport.inside_world_tick_magnitude_offset_from_bpm separately.
+	// keep sync scaling's offset from the BPM separately.
 
 	uint8_t sectionToReturnToAfterSongEnd{};
 
@@ -389,7 +408,10 @@ public:
 	/// @return The master chain's inputs for the half before the reverb, read before that tick.
 	deluge::effects::MasterChainInputs renderAudio(std::span<StereoSample> outputBuffer,
 	                                               deluge::dsp::Q<31>* reverbBuffer, int32_t sideChainHitPending);
-	void setTimePerTimerTick(uint64_t newTimeBig, bool shouldLogAction = false);
+	/// @brief The set tempo becomes @p newTimeBig samples per timer tick (UQ32.32).
+	void setTimePerTimerTick(uint64_t newTimeBig);
+	/// @brief The set swing becomes @p amount (-49..49).
+	void setSwingAmount(int8_t amount);
 	bool hasAnySwing();
 	void resyncLFOs(bool reset_state = false);
 	void ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Sound* sound);
@@ -494,7 +516,7 @@ public:
 	bool arrangementHasAnyClipInstances();
 	void resumeClipsClonedForArrangementRecording();
 	void setParamsInAutomationMode(bool newState);
-	bool shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequirement = nullptr);
+	bool shouldOldOutputBeReplaced(Clip* clip, bool from_song_view, Availability* availabilityRequirement = nullptr);
 	/// @brief Navigate a MIDI or CV output through its channels. A Synth or Kit is acquired by InstrumentLoad and
 	///        applied by applyNavigateThroughPresets(); this returns @p output unchanged for one.
 	Output* navigateThroughPresetsForInstrument(Output* output, int32_t offset,
@@ -586,7 +608,7 @@ public:
 	[[nodiscard]] bool isPlayingAutomationNow() const override;
 	[[nodiscard]] bool backtrackingCouldLoopBackToEnd() const override;
 	[[nodiscard]] int32_t getPosAtWhichPlaybackWillCut(ModelStackWithTimelineCounter const* modelStack) const override;
-	[[nodiscard]] ActiveModOwner getActiveModOwner() override;
+	[[nodiscard]] ActiveModOwner getActiveModOwner(bool song_or_arranger_root) override;
 	void expectEvent() override;
 	TimelineCounter* getTimelineCounterToRecordTo() override;
 
@@ -599,9 +621,10 @@ public:
 	// END ~ new Automation Arranger View Variables
 
 	// Song level transpose control (encoder actions)
-	void commandTranspose(int32_t interval);
 	int32_t masterTransposeInterval = 0;
-	void transpose(int32_t interval);
+	/// @brief Transpose every scale-mode clip by @p interval (times the master interval, when it is set).
+	/// @return Whether any clip is in scale mode: false changes nothing.
+	[[nodiscard]] bool transpose(int32_t interval);
 	void adjustMasterTransposeInterval(int32_t interval);
 	void displayMasterTransposeInterval();
 
@@ -618,6 +641,8 @@ public:
 	// Tempo automation
 	void clearTempoAutomation();
 	void updateBPMFromAutomation();
+	/// @brief The tempo automation last played is forgotten: the next tick it plays takes the clock again.
+	void forgetAutomatedTempo() { intBPM = 0; }
 
 	float calculateBPM() {
 		float timePerTimerTick = getTimePerTimerTickFloat();
@@ -625,12 +650,13 @@ public:
 	}
 	float calculateBPM(float timePerTimerTick) {
 
-		if (project.transport.inside_world_tick_magnitude > 0) {
-			timePerTimerTick *= ((uint32_t)1 << (project.transport.inside_world_tick_magnitude));
+		const int32_t magnitude = timing().inside_world_tick_magnitude();
+		if (magnitude > 0) {
+			timePerTimerTick *= ((uint32_t)1 << magnitude);
 		}
 		float tempoBPM = (float)110250 / timePerTimerTick;
-		if (project.transport.inside_world_tick_magnitude < 0) {
-			tempoBPM *= ((uint32_t)1 << (-project.transport.inside_world_tick_magnitude));
+		if (magnitude < 0) {
+			tempoBPM *= ((uint32_t)1 << (-magnitude));
 		}
 		return tempoBPM;
 	}
@@ -638,17 +664,10 @@ public:
 	int8_t defaultAudioClipOverdubOutputCloning = -1; // -1 means no default set
 
 	// Threshold
-	void changeThresholdRecordingMode(int8_t offset);
-	void displayThresholdRecordingMode();
-	/// @brief Whether the threshold readout `displayThresholdRecordingMode` raised is still up: a turn while it is
-	///        edits the mode, and the record button's release takes it down.
-	[[nodiscard]] bool thresholdRecordingModePopupUp() const;
 	ThresholdRecordingMode thresholdRecordingMode;
 
 private:
 	uint32_t colourSeed_{};
-	/// The threshold readout's token; see `thresholdRecordingModePopupUp`.
-	deluge::base::notify::PopupToken threshold_popup_ = 0;
 	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
 	                    InstrumentClip* clipEnteringScaleMode);
 	void inputTickScalePotentiallyJustChanged(uint32_t oldScale);
@@ -658,7 +677,6 @@ private:
 	void deleteAllBackedUpParamManagersWithClips();
 	void deleteAllOutputs(Output** prevPointer);
 	void setupClipIndexesForSaving();
-	void setBPMInner(float tempoBPM, bool shouldLogAction);
 	void clearTempoAutomation(float tempoBPM);
 	int32_t intBPM{0};
 

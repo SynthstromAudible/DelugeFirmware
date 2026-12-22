@@ -223,12 +223,23 @@ public:
 	void clear_tempo_automation() override {}
 	void show_swing_interval() override {}
 	void show_tempo() override {}
+	void nudge_clock(int8_t) override {}
+	void turn_swing_interval(int8_t) override {}
+	void turn_swing_amount(int8_t) override {}
+	void edit_clock_out_scale(int8_t) override {}
+	void turn_tempo(int8_t, TempoStep, bool) override {}
 	void undo(bool) override {}
 	void begin_output_recording() override {}
 	void end_recording_soon() override {}
 	void stop_output_recording_at_loop_end() override {}
 	void select_turn_while_playing(int8_t) override {}
 	void fill(bool) override {}
+	void play_by_midi() override {}
+	void restart_playback() override {}
+	void request_reversion(bool) override {}
+	void loop(bool) override {}
+	void transpose(bool, int32_t) override {}
+	void next_song() override {}
 	void grab_tempo(deluge::project::ClipAddress) override { transport_.is_playing = true; }
 
 private:
@@ -246,12 +257,23 @@ public:
 	void clear_tempo_automation() override {}
 	void show_swing_interval() override {}
 	void show_tempo() override {}
+	void nudge_clock(int8_t) override {}
+	void turn_swing_interval(int8_t) override {}
+	void turn_swing_amount(int8_t) override {}
+	void edit_clock_out_scale(int8_t) override {}
+	void turn_tempo(int8_t, TempoStep, bool) override {}
 	void undo(bool) override {}
 	void begin_output_recording() override {}
 	void end_recording_soon() override {}
 	void stop_output_recording_at_loop_end() override {}
 	void select_turn_while_playing(int8_t) override {}
 	void fill(bool) override {}
+	void play_by_midi() override {}
+	void restart_playback() override {}
+	void request_reversion(bool) override {}
+	void loop(bool) override {}
+	void transpose(bool, int32_t) override {}
+	void next_song() override {}
 	void grab_tempo(deluge::project::ClipAddress) override { record_.samples_per_timer_tick_big += uint64_t{1} << 32; }
 
 private:
@@ -650,7 +672,8 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		p.transport_actions->stop_output_recording_at_loop_end();
 		p.transport_actions->fill(true);
 		deluge::project::Transport record{.samples_per_timer_tick_big = uint64_t{20} << 32};
-		expect(contract::grab_tempo_off_an_audio_clip_does_nothing(*p.transport_actions, *p.transport, record,
+		const auto tempo_now = [&record] { return record.samples_per_timer_tick_big; };
+		expect(contract::grab_tempo_off_an_audio_clip_does_nothing(*p.transport_actions, *p.transport, tempo_now,
 		                                                           deluge::project::ClipAddress{.clip_id = 9}))
 		    .to_be_true();
 		using Call = test::RecordingTransportActions::Call;
@@ -682,16 +705,16 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 
 		// A tempo grab that starts the transport, or writes the tempo, breaks the tempo-grab case; the recorder keeps it.
 		PlayingTempoGrab grabbing{still};
-		expect(contract::grab_tempo_off_an_audio_clip_does_nothing(grabbing, still, record,
+		expect(contract::grab_tempo_off_an_audio_clip_does_nothing(grabbing, still, tempo_now,
 		                                                           deluge::project::ClipAddress{.clip_id = 9}))
 		    .to_be_false();
 		still.is_playing = false;
 		TempoWritingGrab writing{record};
-		expect(contract::grab_tempo_off_an_audio_clip_does_nothing(writing, still, record,
+		expect(contract::grab_tempo_off_an_audio_clip_does_nothing(writing, still, tempo_now,
 		                                                           deluge::project::ClipAddress{.clip_id = 9}))
 		    .to_be_false();
 		expect(still.is_playing).to_be_false();
-		expect(contract::grab_tempo_off_an_audio_clip_does_nothing(unwired, still, record,
+		expect(contract::grab_tempo_off_an_audio_clip_does_nothing(unwired, still, tempo_now,
 		                                                           deluge::project::ClipAddress{.clip_id = 9}))
 		    .to_be_true();
 	});

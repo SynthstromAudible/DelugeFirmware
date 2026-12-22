@@ -32,6 +32,9 @@
 #include "synth/voice/sound_config.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kMaxSampleValue;
 
 namespace params = deluge::modulation::params;
 using deluge::synth::NoteSetup;

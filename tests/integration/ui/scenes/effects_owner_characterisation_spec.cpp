@@ -33,6 +33,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/fx_chain.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "support/param_values.h"
 
@@ -185,7 +186,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			const std::size_t before = loose->synth->core().delay().reserve();
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* rate = looseParam(*f.song, *loose, params::GLOBAL_DELAY_RATE, memory);
-			rate->autoParam->setCurrentValueInResponseToUserInput(INT32_MIN, deluge::bridge::target_of(*rate, std::nullopt));
+			rate->autoParam->setCurrentValueInResponseToUserInput(INT32_MIN, deluge::bridge::target_of(*rate, std::nullopt), deluge::project::WhileRecording::Record);
 			expect(loose->synth->core().delay().reserve()).to_equal(before);
 			spec::make_current(nullptr);
 		});
@@ -199,9 +200,9 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			                                deluge::effects::DelayType::Off))));
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* feedback = looseParam(*f.song, *loose, params::GLOBAL_DELAY_FEEDBACK, memory);
-			feedback->autoParam->setCurrentValueInResponseToUserInput(INT32_MIN, deluge::bridge::target_of(*feedback, std::nullopt));
+			feedback->autoParam->setCurrentValueInResponseToUserInput(INT32_MIN, deluge::bridge::target_of(*feedback, std::nullopt), deluge::project::WhileRecording::Record);
 			expect(int(effectsOf(loose->synth).delay.type)).to_equal(int(deluge::effects::DelayType::Off), "the delay type at no feedback");
-			feedback->autoParam->setCurrentValueInResponseToUserInput(0, deluge::bridge::target_of(*feedback, std::nullopt));
+			feedback->autoParam->setCurrentValueInResponseToUserInput(0, deluge::bridge::target_of(*feedback, std::nullopt), deluge::project::WhileRecording::Record);
 			expect(int(effectsOf(loose->synth).delay.type))
 			    .not_()
 			    .to_equal(int(deluge::effects::DelayType::Off), "the delay type with feedback");
@@ -222,7 +223,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			ModelStackWithAutoParam* rate =
 			    setupModelStackWithThreeMainThingsButNoNoteRow(memory, f.song, &synth, f.clip, &f.clip->paramManager)
 			        ->getPatchedAutoParamFromId(params::GLOBAL_DELAY_RATE);
-			rate->autoParam->setCurrentValueInResponseToUserInput(INT32_MIN, deluge::bridge::target_of(*rate, std::nullopt));
+			rate->autoParam->setCurrentValueInResponseToUserInput(INT32_MIN, deluge::bridge::target_of(*rate, std::nullopt), deluge::project::WhileRecording::Record);
 			expect(synth.core().delay().reserve()).to_be_greater_than(before);
 			spec::make_current(nullptr);
 		});

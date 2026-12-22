@@ -101,7 +101,7 @@ std::optional<project::KnobModeOwner> knob_mode_owner(const KnobFocus& focus) {
 
 uint8_t knob_mode(const project::Song& song, const KnobFocus& focus, const Board& board) {
 	if (std::holds_alternative<SongFocus>(focus.owner)) {
-		return capped(song.mod_knob_mode, board);
+		return capped(song.settings.get()->mod_knob_mode, board);
 	}
 	if (const std::optional<uint32_t> id = mode_output(focus)) {
 		const project::DocOutput* output = song.output_structure.find(*id);

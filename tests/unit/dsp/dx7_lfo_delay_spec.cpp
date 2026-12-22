@@ -1,7 +1,6 @@
 // dx7::LfoDelay through Control, against the reference voice's LFO delay for every delay byte over 600 blocks of
 // every length: the increments, the value and the position each block.
 
-#include "dsp/fixed/dx7/lfo_delay.h"
 #include "dx7_workloads.h"
 #include "instruments/classic/dx7_init_voice.h"
 #include "reference_dx7.h"
@@ -13,6 +12,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.dx7;
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Control;

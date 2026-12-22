@@ -2,20 +2,6 @@
 #include "bench/counters.h"
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
-#include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/fixed/delay/feedback_shaper.h"
-#include "dsp/fixed/dynamics/duck_envelope.h"
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h"
-#include "dsp/fixed/filter/fade_in.h"
-#include "dsp/fixed/filter/filter_modes.h"
-#include "dsp/fixed/filter/filter_set.h"
-#include "dsp/fixed/filter/one_pole.h"
-#include "dsp/fixed/filter/shift_tracker.h"
-#include "dsp/fixed/mix/dry_wet.h"
-#include "dsp/fixed/noise/congruential_step.h"
-#include "dsp/fixed/shaping/antialiased_tanh.h"
-#include "dsp/fixed/shaping/tanh.h"
 #include "unit/dsp/raw_words.h"
 #include "util/synth_noise.h"
 
@@ -44,6 +30,12 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.mix;
+import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.filter;
+import deluge.dsp.fixed.delay;
+import deluge.dsp.fixed.dynamics;
 
 using namespace deluge::bench;
 using deluge::test::matchers::address_of;

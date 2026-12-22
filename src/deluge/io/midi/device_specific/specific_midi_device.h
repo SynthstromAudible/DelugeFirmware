@@ -41,8 +41,25 @@ enum class SpecificDeviceHook {
 	HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE ///< A hosted device's entry is saved (usually after changing settings).
 };
 
+/// @brief What a hook that never recolours is given for `colours_follow_clip`.
+inline constexpr bool kColoursUnasked = false;
+
 /// @brief Tells @p device of @p hook, if it is a device with hooks (by its USB ids).
-void callSpecificDeviceHook(deluge::midi::Device& device, SpecificDeviceHook hook);
+/// @param colours_follow_clip Whether the controller's colours follow the current clip right now: the UI's answer at
+/// the
+///        moment the hook fires, which only the hooks that recolour read (`kColoursUnasked` for the others).
+void callSpecificDeviceHook(deluge::midi::Device& device, SpecificDeviceHook hook, bool colours_follow_clip);
 
 /// @brief Tells every listed hosted device of @p hook.
-void iterateAndCallSpecificDeviceHook(SpecificDeviceHook hook);
+/// @param colours_follow_clip As for callSpecificDeviceHook.
+void iterateAndCallSpecificDeviceHook(SpecificDeviceHook hook, bool colours_follow_clip);
+
+/// @brief The UI's answer to whether the controllers' colours follow the current clip, for the firers that run outside
+///        the UI (a device connecting, the device table saved).
+using ColoursFollowClipFn = bool (*)();
+
+/// @brief Installs the UI's answer; without one no UI mode can be held, so the colours follow the clip.
+void setColoursFollowClip(ColoursFollowClipFn answer);
+
+/// @return The installed answer now.
+[[nodiscard]] bool coloursFollowClipNow();

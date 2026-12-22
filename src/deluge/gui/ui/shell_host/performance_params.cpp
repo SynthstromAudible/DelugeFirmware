@@ -9,6 +9,7 @@
 #include "gui/l10n/setting_names.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/performance_params.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
@@ -80,7 +81,8 @@ public:
 			 .source = deluge::model::ControlSource::Performance},
 		    {.region_length = static_cast<int32_t>(deluge::gui::shell_host::mod_length()),
 			 .performance = true,
-			 .region_pos = static_cast<int32_t>(deluge::gui::shell_host::mod_pos())});
+			 .region_pos = static_cast<int32_t>(deluge::gui::shell_host::mod_pos())},
+		    deluge::gui::ui::userWriteWhileRecording());
 		return true;
 	}
 

@@ -20,9 +20,6 @@
 // asserting the chunk tiling + cycle walk in isolation; the per-sample sinc render is golden-covered.
 // Dual-arch (x86 SIMDe + ARM/QEMU) via CTest — pure index logic, kept dual-arch for parity.
 
-#include "dsp/fixed/wavetable/wave_table_data.h"
-#include "dsp/fixed/wavetable/wavetable_cycle_chunker.h"
-#include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -35,6 +32,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.wavetable;
 
 namespace {
 using deluge::dsp::Q;
@@ -100,8 +98,8 @@ std::size_t mismatches() {
 			value2 = kValues[(k / kValues.size()) % kValues.size()];
 			blend = kBlends[k / (kValues.size() * kValues.size())];
 		}
-		const auto got = deluge::dsp::fixed::wavetable_detail::morph(Q<30>::from_raw(value1), Q<30>::from_raw(value2),
-		                                                             deluge::dsp::UQ<32>::from_raw(blend));
+		const auto got = deluge::dsp::fixed::morph_cycles(Q<30>::from_raw(value1), Q<30>::from_raw(value2),
+		                                                  deluge::dsp::UQ<32>::from_raw(blend));
 		bad += got.raw() != raw_morph(value1, value2, blend) ? 1 : 0;
 	}
 	return bad;
@@ -113,8 +111,7 @@ std::size_t level_changes() {
 	std::uint32_t s = 0x6c65'7665u;
 	for (int k = 0; k < (1 << 12); ++k) {
 		const auto value = Q<30>::from_raw(static_cast<int32_t>(xorshift(s)));
-		const auto got =
-		    deluge::dsp::fixed::wavetable_detail::morph(value, value, deluge::dsp::UQ<32>::from_raw(xorshift(s)));
+		const auto got = deluge::dsp::fixed::morph_cycles(value, value, deluge::dsp::UQ<32>::from_raw(xorshift(s)));
 		bad += got != value ? 1 : 0;
 	}
 	return bad;

@@ -314,7 +314,7 @@ struct Rig {
 		}
 	}
 	/// @brief Start the song on the internal clock, as PLAY does, with no count-in.
-	static void play() { playbackHandler.setupPlaybackUsingInternalClock(0, false); }
+	static void play() { playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false}); }
 };
 
 /// @brief A frame's screen while a UI is open over the view: the menus' and browsers' own specs compare those.

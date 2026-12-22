@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include "gui/l10n/strings.h"
+#include "base/notify/outcome.h"
 #include "util/misc.h"
 import std.compat;
 
@@ -78,24 +78,24 @@ public:
 	}
 	/**
 	 * Loads sysex buffer
-	 * Returns EMPTY_STRING if it was parsed successfully
-	 * otherwise a string describing the error.
+	 * Returns DxCartridgeError::None if it was parsed successfully
+	 * otherwise the error.
 	 */
-	deluge::l10n::String load(std::span<std::byte> stream) {
-		using deluge::l10n::String;
+	deluge::base::notify::DxCartridgeError load(std::span<std::byte> stream) {
+		using deluge::base::notify::DxCartridgeError;
 		const std::byte* pos = stream.data();
 
 		size_t minMsgSize = 163;
 
 		if (stream.size() < minMsgSize) {
 			std::ranges::copy(stream, &voiceData[6]);
-			return String::STRING_FOR_DX_ERROR_FILE_TOO_SMALL;
+			return DxCartridgeError::FileTooSmall;
 		}
 
 		if (pos[0] != std::byte{0xF0}) {
 			// it is not, just copy the first 4096 bytes
 			std::copy_n(pos, 4096, &voiceData[6]);
-			return String::STRING_FOR_DX_ERROR_NO_SYSEX_START;
+			return DxCartridgeError::NoSysexStart;
 		}
 
 		size_t i;
@@ -106,26 +106,26 @@ public:
 			}
 		}
 		if (i == stream.size()) {
-			return String::STRING_FOR_DX_ERROR_NO_SYSEX_END;
+			return DxCartridgeError::NoSysexEnd;
 		}
 
 		int msgSize = i + 1;
 
 		if (msgSize != kSysexSize && msgSize != kSmallSysexSize) {
-			return String::STRING_FOR_DX_ERROR_INVALID_LEN;
+			return DxCartridgeError::InvalidLength;
 		}
 
 		std::copy_n(pos, msgSize, voiceData.begin());
 		size_t dataSize = (msgSize == kSysexSize) ? 4096 : 155;
 		if (sysexChecksum({&voiceData[6], dataSize}) != pos[msgSize - 2]) {
-			return String::STRING_FOR_DX_ERROR_CHECKSUM_FAIL;
+			return DxCartridgeError::ChecksumFail;
 		}
 
 		if (voiceData[1] != std::byte{67} || (voiceData[3] != std::byte{9} && voiceData[3] != std::byte{0})) {
-			return String::STRING_FOR_DX_ERROR_SYSEX_ID;
+			return DxCartridgeError::SysexId;
 		}
 
-		return String::EMPTY_STRING;
+		return DxCartridgeError::None;
 	}
 
 	bool isCartridge() { return voiceData[3] == std::byte{9}; }

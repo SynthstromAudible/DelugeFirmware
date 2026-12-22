@@ -23,7 +23,7 @@ import std.compat;
 /// @file
 /// @brief The float FFT's tables: a power-of-two factor list, the stage twiddles and the real split's twiddles, laid
 /// out with the transform's scratch over one block the caller lends. The layout is the fixed transform's
-/// (dsp/fixed/fft/twiddles.h), in float.
+/// (dsp/fixed/fft/twiddles.cppm), in float.
 namespace deluge::dsp::fp::fft {
 
 inline constexpr int32_t kMinMagnitude = 4;  ///< 16 points: the smallest real transform

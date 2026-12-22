@@ -3,6 +3,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
+#include "gui/ui/undo_navigation.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -143,12 +144,12 @@ describe step_owner("an undo step found by its owner", ${
 		const RecordingPass first = deluge::playback::current_pass();
 		Action* const first_step = step_of(first);
 		fill(first_step, *f.clip);
-		const int32_t scroll_after = first_step->xScrollClip[AFTER];
+		const int32_t scroll_after = deluge::gui::ui::undo_view(*first_step)->clip_x_scroll[AFTER];
 		deluge::playback::begin_pass();
 		fill(step_of(deluge::playback::current_pass()), *f.clip);
 		f.song->persistentView.xScroll[NAVIGATION_CLIP] = scroll_after + 96;
 		expect(step_of(first)).to_equal(first_step);
-		expect(first_step->xScrollClip[AFTER]).to_equal(scroll_after);
+		expect(deluge::gui::ui::undo_view(*first_step)->clip_x_scroll[AFTER]).to_equal(scroll_after);
 		f.song->persistentView.xScroll[NAVIGATION_CLIP] = scroll_after;
 		fresh();
 	});

@@ -92,7 +92,7 @@ describe playback_start_spec_body("PlaybackHandler start-up under a preempting r
 		reset_to_stopped();
 
 		deluge::playback::setRenderInjection(deluge::playback::InjectAt::StartBeforeClock, render_block_in_startup);
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge::playback::setRenderInjection(deluge::playback::InjectAt::StartBeforeClock, nullptr);
 
 		expect(g_preemptions).to_equal(1);

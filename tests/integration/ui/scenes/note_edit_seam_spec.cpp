@@ -60,7 +60,6 @@
 
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
-#include "util/note_editor_open.h"
 
 #include "gui/ui/shell_host/note_row_edits.h"
 

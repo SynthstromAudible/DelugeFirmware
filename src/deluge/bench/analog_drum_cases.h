@@ -18,15 +18,13 @@
 #pragma once
 
 #include "bench/analog_drums.h"
-#include "dsp/fixed/envelope/expo_decay.h"
-#include "dsp/fixed/envelope/strike.h"
-#include "dsp/fixed/filter/chamberlin_svf.h"
-#include "dsp/fixed/filter/leaky_integrator.h"
-#include "dsp/fixed/osc/square_cluster.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.envelope;
+import deluge.dsp.fixed.osc;
+import deluge.dsp.fixed.filter;
 
 /// @file
 /// @brief The analog-drum list's cases: the fixed drum kernels in Mono (none is lane-packable), and the four

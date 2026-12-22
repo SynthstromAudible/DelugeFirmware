@@ -15,7 +15,8 @@ Error RecordExpressionValue::apply(Context& ctx) {
 		return Error::UNSPECIFIED;
 	}
 	// No node pruning in a linear run: the value may be sent on as MIDI.
-	lane->auto_param->setCurrentValueInResponseToUserInput(value_, *lane, true, livePos_, false, mpeMode_);
+	lane->auto_param->setCurrentValueInResponseToUserInput(value_, *lane, whileRecording_, true, livePos_, false,
+	                                                       mpeMode_);
 	return Error::NONE;
 }
 

@@ -7,6 +7,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/learned_midi.h"
@@ -151,7 +152,10 @@ public:
 		store(midiEngine.midiFollowChannelType[std::to_underlying(input)], binding);
 	}
 
-	void end_press_session() override { iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_MIDI_LEARN); }
+	void end_press_session() override {
+		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_MIDI_LEARN,
+		                                 deluge::gui::ui::device_colours_follow_clip());
+	}
 
 	void clear_mono_expression(uint32_t output_id) override {
 		if (currentSong == nullptr) {

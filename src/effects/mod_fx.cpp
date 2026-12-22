@@ -16,11 +16,11 @@
  */
 
 #include "effects/mod_fx.h"
-#include "dsp/fixed/noise/cong.h"
 #include "effects/words.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::effects {
 

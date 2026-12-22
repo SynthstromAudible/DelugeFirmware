@@ -15,12 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 // The hard-sync arithmetic in raw Q31 (resetter_reciprocal, SyncedPhasor's reset and SyncWindower), copied verbatim as
-// the oracle for their typed forms in dsp/fixed/sync. The reciprocal here is the unfixed one: it is the oracle
+// the oracle for their typed forms in dsp/fixed/osc. The reciprocal here is the unfixed one: it is the oracle
 // only for increments of 0 and 65537 to 0xFFFF0000, and negative outside them. SyncWindower takes its reciprocal as a
 // parameter, so that with the fixed one it is the oracle for every increment.
 #pragma once
 
-#include "dsp/fixed/osc/sine_table.h"
 #include "raw_words.h"
 
 #include <algorithm>
@@ -29,6 +28,7 @@
 #include <optional>
 #include <span>
 import deluge.dsp.core;
+import deluge.dsp.fixed.osc;
 
 namespace sync_reference {
 

@@ -139,6 +139,7 @@ add_library(deluge_ui_scenes STATIC
     services/load_save_presenter.cpp
     services/clip_transition.cpp
     services/edit_presenter.cpp
+    services/song_readouts.cpp
     services/output_type_leds.cpp
     # The menu entry's pure decisions: a shortcut pad's press and the SHIFT overview. See `services/menu_entry.h`.
     services/menu_entry.cpp

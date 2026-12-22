@@ -57,6 +57,7 @@
 ///      the warning on `Action` in `ui/shell/scene.h`.
 ///
 #include "base/error.h"
+#include "base/notify/dirty_set.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/favourites.h"
@@ -382,6 +383,8 @@ public:
 	                                 const deluge::ui::shell::UiContext& ctx) override;
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
+	/// @brief A favourites bank finished loading (`Dirty::FavouritesBank`): the row shows it, its flash starting over.
+	void on_model_changed(const base::notify::DirtySet& dirty) override;
 	std::optional<uint32_t> next_timer() const override;
 	/// The listing is moved on every tick, drawn or not: a browser something covers still lands its folder and lets
 	/// input go.

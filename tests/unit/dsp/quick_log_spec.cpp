@@ -18,10 +18,9 @@
 // quick_log: a fast log2 approximation of an unsigned value — the magnitude in the bits from 25 up, the bits below the
 // leading one beneath it. The values were recorded from the app's quickLog.
 
-#include "dsp/fixed/curves/quick_log.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.curves;
 
 using deluge::dsp::fixed::quick_log;
 

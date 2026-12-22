@@ -18,10 +18,10 @@
 #include "processing/render_scratch.h"
 
 #include "board_config.h" // PLACE_INTERNAL_FRUNK, CACHE_LINE_SIZE
-#include "dsp/fixed/filter/filter_set.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.filter;
 
 namespace deluge::render {
 

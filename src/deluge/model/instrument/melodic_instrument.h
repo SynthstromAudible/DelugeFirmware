@@ -23,6 +23,7 @@
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "modulation/arpeggiator.h"
+#include "project/while_recording.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include "util/containers.h"
@@ -95,8 +96,8 @@ public:
 	/// @return The lane, or none where @p cc turns nothing here or the owner does not resolve.
 	virtual std::optional<deluge::bridge::LaneTarget> learnedLaneFor(::Song& song, const deluge::project::OwnerKey& key,
 	                                                                 int32_t cc, bool create);
-	void processParamFromInputMIDIChannel(int32_t cc, int32_t newValue,
-	                                      ModelStackWithTimelineCounter* modelStack) override;
+	void processParamFromInputMIDIChannel(int32_t cc, int32_t newValue, ModelStackWithTimelineCounter* modelStack,
+	                                      deluge::project::WhileRecording whileRecording) override;
 
 	void polyphonicExpressionEventPossiblyToRecord(ModelStackWithTimelineCounter* modelStack, int32_t newValue,
 	                                               int32_t expressionDimension, int32_t channelOrNoteNumber,

@@ -14,13 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/fixed/interpolation/interpolator.h"
-#include "dsp/fixed/interpolation/limits.h"
-#include "dsp/fixed/interpolation/sinc_interpolation.h"   // SincWindow, blend_sinc_kernel, windowed_sinc_dot
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h" // kWindowedSincKernel
+
+module deluge.dsp.fixed.interpolation;
+
 import std.compat;
-import deluge.dsp.core;
 import argon;
+import deluge.dsp.core;
+import :interpolator;
+import :limits;
+import :sinc_interpolation;
+import :windowed_sinc_kernel;
 
 namespace deluge::dsp::fixed {
 

@@ -48,6 +48,7 @@
 #include "support/lane_stacks.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
+#include "support/popup_capture.h"
 #include "support/received_midi.h"
 #include "support/value_records.h"
 #include "ui/controls/knob_math.h"
@@ -424,6 +425,18 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		s.useSynth();
 		sendCc(kChannel, kCc, kValue);
 		expect(knobPosOf(*s.song, synthPorta)).to_equal(36);
+	});
+
+	it("says it cannot control a kit row's portamento, with follow showing its params", _ {
+		FollowWorld follow;
+		Songs s;
+		RootView root;
+		deluge::test::midi_settings::follow_cc(kCc, unpatched(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO));
+		midiEngine.midiFollowDisplayParam = true;
+		s.useKit(false);
+		const deluge::ui::scenes::spec::PopupCapture popups;
+		sendCc(kChannel, kCc, kValue);
+		expect(popups.seen_text()).to_equal(std::string{"popup: Can't control: \nPortamento\n"});
 	});
 
 	it("keeps the position a CC last had between messages, as a PICKUP takeover reads it", _ {
