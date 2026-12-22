@@ -23,6 +23,8 @@ Language seven_segment{
         {STRING_FOR_PLUCK, "PLUC"},
         {STRING_FOR_STRIKE, "STRK"},
         {STRING_FOR_NOISE, "NOIS"},
+        {STRING_FOR_PITCHED, "PTCH"},
+        {STRING_FOR_PULSED, "PULS"},
         {STRING_FOR_STRING, "STRG"},
         {STRING_FOR_BAR, "BAR"},
         {STRING_FOR_BELL, "BELL"},

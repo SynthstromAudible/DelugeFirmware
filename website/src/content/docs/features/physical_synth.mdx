@@ -10,8 +10,9 @@ import { Badge } from "@astrojs/starlight/components"
 
 <Badge text="c1.4 Feature" variant="tip" />
 
-`PHYSICAL` (`PHYS` on 7SEG) is a fifth synth mode. Each oscillator is an exciter, a pluck, a strike or a breath of
-noise, and each modulator is a resonator it sets ringing: a string, a bar, a bell or a drum.
+`PHYSICAL` (`PHYS` on 7SEG) is a fifth synth mode. Each oscillator is an exciter, a pluck, a strike, a breath of
+noise, a repeating tone or a buzzing pulse, and each modulator is a resonator it sets ringing: a string, a bar, a bell
+or a drum.
 
 It's released early so people can try it and say what they think. Share your feedback on the
 [Deluge Community Discord](https://discord.gg/s2MnkFqZgj).
@@ -42,26 +43,27 @@ up keeps driving it, for a bowed or blown sound.
 
 The menus are the same menus the complex mode uses, with these meanings:
 
-| Menu                            | In this mode                                                         | Range         |
-| ------------------------------- | -------------------------------------------------------------------- | ------------- |
-| `OSCILLATOR 1 / 2 > TYPE`       | the exciter: `PLUCK`, `STRIKE` or `NOISE`                            |               |
-| `OSCILLATOR 1 / 2 > TIMBRE`     | how hard it plucks or strikes, or how dense the noise                | -25 to +25    |
-| `OSCILLATOR 1 / 2 > COLOUR`     | how bright a pluck or the noise is                                   | -25 to +25    |
-| `OSCILLATOR 1 / 2 > POSITION`   | where along the resonator it plucks or strikes                       | 0 to 50       |
-| `MODULATOR 1 / 2 > TYPE`        | the resonator: `OFF`, `STRING`, `BAR`, `BELL`, `DRUM`                |               |
-| `MODULATOR 1 / 2 > RATIO`       | the resonator's pitch as a multiple of the note's                    | 0.01 to 32.00 |
-| `MODULATOR 1 / 2 > SHAPE`       | a string's stiffness, or the shape of a bar, bell or drum            | 0 to 50       |
-| `MODULATOR 1 / 2 > DAMPING`     | how quickly the resonator dies away, 0 rings longest                 | 0 to 50       |
-| `MODULATOR 2 > ROUTING`         | how the exciters feed the resonators: `PAIRS`, `CHAIN` or `PARALLEL` |               |
-| `OSC MIXER > MOD1 / MOD2 LEVEL` | how loud the resonator is heard                                      | 0 to 50       |
+| Menu                            | In this mode                                                                                                                                | Range         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `OSCILLATOR 1 / 2 > TYPE`       | the exciter: `PLUCK`, `STRIKE`, `NOISE`, `PITCHED` or `PULSED`                                                                              |               |
+| `OSCILLATOR 1 / 2 > TIMBRE`     | how hard it plucks or strikes, how dense the noise is, how rich a pitched tone is, how crackly a pulse is                                | -25 to +25    |
+| `OSCILLATOR 1 / 2 > COLOUR`     | how bright a pluck, the noise, a pitched tone or a pulse is                                                                                 | -25 to +25    |
+| `OSCILLATOR 1 / 2 > POSITION`   | where along the resonator it plucks or strikes                                                                                              | 0 to 50       |
+| `MODULATOR 1 / 2 > TYPE`        | the resonator: `OFF`, `STRING`, `BAR`, `BELL`, `DRUM`                                                                                       |               |
+| `MODULATOR 1 / 2 > RATIO`       | the resonator's pitch as a multiple of the note's                                                                                           | 0.01 to 32.00 |
+| `MODULATOR 1 / 2 > SHAPE`       | a string's stiffness, or the shape of a bar, bell or drum                                                                                   | 0 to 50       |
+| `MODULATOR 1 / 2 > DAMPING`     | how quickly the resonator dies away, 0 rings longest                                                                                        | 0 to 50       |
+| `MODULATOR 2 > ROUTING`         | how the exciters feed the resonators: `PAIRS`, `CHAIN` or `PARALLEL`                                                                        |               |
+| `OSC MIXER > MOD1 / MOD2 LEVEL` | how loud the resonator is heard                                                                                                             | 0 to 50       |
 
 (The patch cable destinations keep their names from the other modes for now)
 
 ### Switching into the mode
 
-- Velocity is patched to each exciter's `TIMBRE`, so harder notes pluck or strike harder, and to its `COLOUR` for a
-  pluck or noise, so they're brighter too. If a clip has no room for those patch cables (with Track Link, any clip
-  sharing the sound), the mode still changes and the Deluge says why the cables weren't added.
+- Velocity is patched to each exciter's `TIMBRE`, so harder notes turn it up: a pluck or strike is harder, noise
+  denser, a pitched tone richer and a pulse more crackly. It's patched to `COLOUR` too, for every exciter but a
+  strike, so harder notes are brighter. If a clip has no room for those patch cables (with Track Link, any clip sharing
+  the sound), the mode still changes and the Deluge says why the cables weren't added.
 - `POSITION` starts at 0.
 - Each resonator's `DAMPING` starts at 0, so it rings as long as it can, and its `LEVEL` at 50, full.
 - `ROUTING` starts at `PAIRS`.
@@ -91,6 +93,21 @@ A burst of noise, or with the oscillator's volume held up, a steady breath or bo
 
 - `TIMBRE` is how dense the noise is, from sparse crackle to a smooth hiss.
 - `COLOUR` is how bright the noise is.
+
+### Pitched
+
+A tone of noise that repeats at the note's pitch and sounds the same every time.
+
+- `TIMBRE` is how rich the tone is, across its whole range: a simple buzz at -25, up to a dense, noisy tone at +25.
+- `COLOUR` is how bright it is.
+
+### Pulsed
+
+A buzzing pulse, like a bow or a reed.
+
+- `TIMBRE` breaks the buzz up, across its whole range: a clean pulse at -25, turning to an even crackle with no
+  pitch at +25.
+- `COLOUR` is how bright it is.
 
 ### Position
 

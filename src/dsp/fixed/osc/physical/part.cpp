@@ -120,8 +120,117 @@ constexpr float kHoldDropPerPeriod = 0.3f;
 	return r.GetLane<0>() * 4294967296.f;
 }
 
-/// An exciter's settings from its params. Timbre is how hard (strike, pluck) or how dense (noise); colour how bright,
-/// as a lowpass at 1 to 64 times the note's frequency
+/// A periodic exciter's level before its colour make-up: its dry output mostly under half saturate()'s ceiling
+constexpr float kPitchedLevel = 0.3f;
+/// A pulse train's level before its colour make-up: its pulses, about 1 at their tallest, under half saturate()'s
+/// ceiling
+constexpr float kPulseLevel = 0.45f;
+
+/// What a periodic exciter's sustain make-up (sustain_makeup()) is scaled by, so it's about as loud as noise into the
+/// same resonator: one for each, as their dry levels differ. A periodic exciter's is centred on noise. A pulse train's
+/// is 3.1 dB under that, about the most that keeps an undamped string at 220 Hz under clipping at half-scale gain
+constexpr float kPitchedSustainMakeup = 0.441f;
+constexpr float kPulseSustainMakeup = 1.85f;
+/// A pulse train with its signs flipped at random (u = 1): its scale, which the steady train's (kPulseSustainMakeup)
+/// fades to as μ² falls. Its pulses land on the same point of every period, so in a resonator at their pitch they add
+/// up to one click going round with its height wandering, peakier than noise: at this scale an undamped string at
+/// 220 Hz clips now and then, at half-scale gain. Kept for its level, louder over clipping
+constexpr float kPulseNoisyMakeup = 1.f;
+
+/// Whether @p exciter repeats at the note's period (PITCHED, PULSED), so it builds up in a resonator at its pitch
+[[gnu::always_inline]] inline bool periodic(Exciter exciter) {
+	return exciter == Exciter::PITCHED || exciter == Exciter::PULSED;
+}
+
+/// What a periodic exciter (@p coeffs) is scaled by into @p resonator, at pitch @p ratio of the note's, so a held note
+/// builds up in it about as loud as noise does.
+///
+/// Its harmonics fall on the resonator's, so each period adds to what's still ringing. With g what the fundamental
+/// decays to over the resonator's period at @p damping (decay_rate()), it builds up in power by (1 + g)/(1 − g) times
+/// what noise does, which adds up in power only. A pulse train's signs, flipped with a chance f, line up by
+/// μ² = (1 − 2f)² besides, which makes it 1 + μ²·2g/(1 − g). So it's scaled by k·√((1 − g)/(1 + (2μ² − 1)·g)), k
+/// being kPitchedSustainMakeup or kPulseSustainMakeup.
+///
+/// With no flips, as a periodic waveform has none, μ² is exactly 1, so it's k·√((1 − g)/(1 + g)). It's worked out from
+/// the settings, not from the output. 1 for any other exciter, and with no resonator
+[[gnu::always_inline]] inline float sustain_makeup(const ExciterCoeffs& coeffs, Resonator resonator,
+                                                   const SourceParams& resonator_params, uint32_t increment,
+                                                   float ratio) {
+	if (!periodic(coeffs.type) || resonator == Resonator::OFF) {
+		return 1.f;
+	}
+	const float period = period_of(increment);
+	const Argon<float> over_ratio = neon::reciprocal<2>(Argon<float>{ratio});
+	// log2 of what the mode at the note's pitch decays by over the resonator's period. A string's fundamental decays
+	// at decay_rate(); a modal family's mode at ratio 1 at that times its bends' decay (modal_decays(): its slope
+	// factor is 1 there, and it doesn't radiate), which is a drum's kDrumDecay
+	float factor = 1.f;
+	if (resonator != Resonator::STRING) {
+		using namespace modal_internal;
+		factor = clamp_bends(family_bends(resonator, resonator_params.shape)).decay;
+	}
+	const Argon<float> decay = Argon<float>{decay_rate(resonator_params.colour) * factor * period} * over_ratio;
+	// g, held to 64 octaves down (0, near enough)
+	const Argon<float> g = fast_exp2(decay.Min(Argon<float>{64.f}) * -1.f);
+	// 2μ² − 1, μ being a pulse's sign on average
+	const float mean_sign = 1.f - (2.f * coeffs.flip);
+	const float signs = (2.f * mean_sign * mean_sign) - 1.f;
+	const Argon<float> one{1.f};
+	const Argon<float> power = ((one - g) * neon::reciprocal<2>(one + (g * signs))).Max(Argon<float>{1e-12f});
+	const float pulse_scale = kPulseNoisyMakeup + ((kPulseSustainMakeup - kPulseNoisyMakeup) * mean_sign * mean_sign);
+	const float scale = coeffs.type == Exciter::PITCHED ? kPitchedSustainMakeup : pulse_scale;
+	return (power * neon::reciprocal_sqrt<2>(power) * scale).GetLane<0>();
+}
+
+/// What a pulse train (PULSED) at phase @p increment is scaled by, into a resonator or none: √(P / P₂₂₀), P being its
+/// period in samples and P₂₂₀ 220 Hz's. A train's power goes as its pulse rate, so this keeps it about as loud at every
+/// pitch as it is at 220 Hz. P / P₂₂₀ is held to at most 4, so it's at most 2 and a note below 55 Hz is as loud as
+/// 55 Hz's, its pulses no taller. 1 for any other exciter
+[[gnu::always_inline]] inline float pulse_rate_level(Exciter exciter, uint32_t increment) {
+	if (exciter != Exciter::PULSED) {
+		return 1.f;
+	}
+	// 1/√(increment over 220 Hz's), that held to at least 1/4 (55 Hz's)
+	constexpr float kOver220 = 44100.f / (220.f * 4294967296.f);
+	const Argon<float> rate = (Argon<uint32_t>{increment}.ConvertTo<float>() * kOver220).Max(Argon<float>{0.25f});
+	return neon::reciprocal_sqrt<2>(rate).GetLane<0>();
+}
+
+/// The colour lowpass's pole for a cutoff of @p cutoff (over the sample rate, held to at most 1): e^(−2π·cutoff)
+[[gnu::always_inline]] inline float colour_pole(float cutoff) {
+	return exp2_lane(min_lane(cutoff, 1.f) * (-6.28318531f * 1.44269504f));
+}
+
+/// White noise comes out of a lowpass with pole @p pole at √((1 − pole) / (1 + pole)) of its RMS: what makes that up,
+/// to at most 16 times, so colour changes how bright noise is and not how loud
+[[gnu::always_inline]] inline float colour_makeup(float pole) {
+	const Argon<float> p{pole};
+	const Argon<float> power = (Argon<float>{1.f} - p) * neon::reciprocal<1>(Argon<float>{1.f} + p);
+	Argon<float> makeup = neon::reciprocal_sqrt<1>(power.Max(Argon<float>{1.f / 256.f}));
+	return makeup.GetLane<0>();
+}
+
+/// Timbre's size below 0 and above it, each 0 for a NaN, from its bits: a NaN's size bits are above 1's
+struct TimbreSides {
+	float down; ///< −timbre below 0, else 0
+	float up;   ///< timbre above 0, else 0
+};
+[[gnu::always_inline]] inline TimbreSides timbre_sides(float timbre) {
+	const uint32_t size_bits = std::bit_cast<uint32_t>(timbre) & 0x7FFFFFFFu;
+	const float size = size_bits <= std::bit_cast<uint32_t>(1.f) ? std::bit_cast<float>(size_bits) : 0.f;
+	return {.down = is_negative_bits(timbre) ? size : 0.f, .up = is_positive_bits(timbre) ? size : 0.f};
+}
+
+/// Timbre as one sweep from its bottom to its top, for the exciters it takes one way (PITCHED, PULSED): u = (timbre +
+/// 1)/2, from 0 at −25 on the menu to 1 at +25. A NaN's 0
+[[gnu::always_inline]] inline float unipolar_timbre(float timbre) {
+	const float u = (timbre + 1.f) * 0.5f;
+	return u > 0.f ? std::min(u, 1.f) : 0.f;
+}
+
+/// An exciter's settings from its params. Timbre is how hard (strike, pluck), how dense (noise), how many steps
+/// (periodic), or how many signs are flipped (pulses); colour how bright, as a lowpass at 1 to 64 times the note's
+/// frequency
 ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t increment) {
 	const float timbre = clamp_lane(params.timbre, -1.f, 1.f);
 	const float hard = (timbre + 1.f) * 0.5f; // 0 to 1
@@ -145,12 +254,9 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	const float colour = clamp_lane(params.colour, -1.f, 1.f);
 	const float harmonics = exp2_lane(3.f + (3.f * colour));
 	const float cutoff = harmonics * static_cast<float>(increment) * (1.f / 4294967296.f); // over the sample rate
-	coeffs.pole = exp2_lane(min_lane(cutoff, 1.f) * (-6.28318531f * 1.44269504f));
-	// White noise comes out of the lowpass at √((1 − pole) / (1 + pole)) of its RMS: made up (to at most 16 times),
-	// so colour changes how bright noise is and not how loud
-	const Argon<float> pole{coeffs.pole};
-	const Argon<float> power = (Argon<float>{1.f} - pole) * neon::reciprocal<1>(Argon<float>{1.f} + pole);
-	Argon<float> makeup = neon::reciprocal_sqrt<1>(power.Max(Argon<float>{1.f / 256.f}));
+	coeffs.pole = colour_pole(cutoff);
+	const float makeup = colour_makeup(coeffs.pole);
+	coeffs.bandwidth = harmonics; // the colour lowpass's corner
 	switch (type) {
 	case Exciter::STRIKE:
 		break;
@@ -159,7 +265,31 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		const float length = clamp_lane(exp2_lane(1.f - (3.f * hard)) * period_of(increment), 4.f, 16384.f);
 		coeffs.length = static_cast<uint32_t>(length);
 		coeffs.step = reciprocal_lane(length);
-		coeffs.level = makeup.GetLane<0>();
+		coeffs.level = makeup;
+		break;
+	}
+	case Exciter::PITCHED: {
+		// From u = 0 up to 1, 4 steps a period up to the most the note can use, never more than it has samples:
+		// 2^b steps, crossfaded between the step counts either side of b (pitched.h's steps_for())
+		coeffs.increment = increment;
+		coeffs.steps = pitched::steps_for(unipolar_timbre(timbre), increment);
+		// Its steps are its samples: it's flat up to half of them, where noise is flat up to half the sample rate. So
+		// its make-up is noise's at the cutoff over the steps, and colour leaves it as loud at every pitch and step
+		// count. The steps are 2^b, b's fraction and all, so the make-up follows the crossfade without a jump
+		const float steps = exp2_lane(coeffs.steps.log2);
+		coeffs.level = kPitchedLevel * colour_makeup(colour_pole(harmonics * reciprocal_lane(steps)));
+		// It has no harmonics above half its steps
+		coeffs.bandwidth = min_lane(harmonics, 0.5f * steps);
+		break;
+	}
+	case Exciter::PULSED: {
+		// From u = 0 up to 1, each pulse's sign flips with a chance of u/2: a plain pulse train at 0, and at 1 signs
+		// as random as velvet noise's
+		coeffs.increment = increment;
+		coeffs.flip = 0.5f * unipolar_timbre(timbre);
+		// Noise's make-up leaves it as loud at every colour: a pulse train with a period of P samples has, in any band
+		// that holds a few of its harmonics, 1/P of white noise's power, so the lowpass takes as much of it as of noise
+		coeffs.level = kPulseLevel * makeup;
 		break;
 	}
 	case Exciter::NOISE:
@@ -169,10 +299,9 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		if (is_negative_bits(timbre)) {
 			coeffs.threshold = static_cast<uint32_t>(2147483647.f * (1.f - exp2_lane(12.f * timbre)));
 		}
-		coeffs.level = 0.125f * makeup.GetLane<0>(); // it doesn't stop: a resonator builds it up
+		coeffs.level = 0.125f * makeup; // it doesn't stop: a resonator builds it up
 		break;
 	}
-	coeffs.bandwidth = harmonics; // the colour lowpass's corner
 	return coeffs;
 }
 
@@ -360,11 +489,11 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	return combed;
 }
 
-/// How far sharp @p family starts when struck or plucked by @p exciter (modal.h's kPitchDrop): none for noise, which
-/// drives it evenly
+/// How far sharp @p family starts when struck or plucked by @p exciter (modal.h's kPitchDrop): none for a sustained
+/// one, which drives it evenly
 [[gnu::always_inline]] inline float pitch_drop(Resonator family, Exciter exciter) {
 	const auto index = std::clamp<int32_t>(static_cast<int32_t>(family) - static_cast<int32_t>(Resonator::BAR), 0, 2);
-	return exciter == Exciter::NOISE ? 0.f : modal_internal::kPitchDrop[index];
+	return sustained(exciter) ? 0.f : modal_internal::kPitchDrop[index];
 }
 
 /// A resonator's @p increment, pulled sharp by its stretch: a modal head's from modal_stretch(), a string's from
@@ -461,10 +590,10 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	resonator.stretch = 2.f * depth * twang * reciprocal_lane(twang + modal_internal::kStretchEnergy);
 }
 
-/// How far sharp a string starts when struck or plucked by @p exciter (string.h's kStringPitchDrop): none for noise,
-/// which drives it evenly
+/// How far sharp a string starts when struck or plucked by @p exciter (string.h's kStringPitchDrop): none for a
+/// sustained one, which drives it evenly
 [[gnu::always_inline]] inline float string_pitch_drop(Exciter exciter) {
-	return exciter == Exciter::NOISE ? 0.f : kStringPitchDrop;
+	return sustained(exciter) ? 0.f : kStringPitchDrop;
 }
 
 /// The squares of @p count samples of a string's @p line, from @p at on its ring, summed
@@ -742,7 +871,7 @@ struct Excitation {
 /// Whether a source's exciter runs this block: it's part of the note, its gain isn't 0 and, for a strike or a pluck,
 /// it isn't over
 [[gnu::always_inline]] inline bool exciter_runs(const SourceSetup& setup) {
-	const bool over = setup.exciter != Exciter::NOISE && setup.state->exciter.position == ExciterState::kOver;
+	const bool over = !sustained(setup.exciter) && setup.state->exciter.position == ExciterState::kOver;
 	return setup.exciter_on && !setup.gain.is_zero() && !over;
 }
 
@@ -758,8 +887,9 @@ struct Excitation {
 /// with its @p coeffs, and return the block.
 ///
 /// Its gain is the source's, averaged over the block, and scaled by 28·step if its own resonator takes it in by its
-/// area (by_area()). A written excitation is saturated if kSaturateExciters, and zeroed past @p n to the next
-/// multiple of 8, as far as the loops read.
+/// area (by_area()). A written excitation is saturated if kSaturateExciters, then scaled by a pulse train's level for
+/// its rate (pulse_rate_level()) and its sustain make-up for its own resonator (sustain_makeup()), and zeroed past @p n
+/// to the next multiple of 8, as far as the loops read.
 Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& coeffs, int32_t n, float* excitation) {
 	Excitation block{.samples = excitation, .written = false, .bandwidth = coeffs.bandwidth};
 	constexpr float kQ31 = 1.f / 2147483648.f;
@@ -768,12 +898,19 @@ Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& c
 		gain *= 28.f * coeffs.step;
 	}
 	block.written = render_exciter(coeffs, gain, n, setup.state->exciter, excitation);
-	if constexpr (kSaturateExciters) {
-		if (block.written) {
-			saturate(excitation, n, kExciterCeiling * gain);
-		}
-	}
 	if (block.written) {
+		const float after =
+		    pulse_rate_level(setup.exciter, setup.increment)
+		    * sustain_makeup(coeffs, setup.resonator, setup.resonator_params, setup.increment, setup.ratio);
+		if constexpr (kSaturateExciters) {
+			saturate(excitation, n, kExciterCeiling * gain, after);
+		}
+		else {
+			const Argon<float> scale{after};
+			for (int32_t i = 0; i < n; i += 4) {
+				(Argon<float>::Load(excitation + i) * scale).StoreTo(excitation + i);
+			}
+		}
 		pad_block(excitation, n);
 	}
 	return block;
@@ -790,11 +927,27 @@ Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& c
 	return into_area ? area : reciprocal_lane(area);
 }
 
+/// What @p home's exciter, rendered at its sustain make-up for its own resonator (sustain_makeup()), is scaled by into
+/// @p target's resonator: its make-up there over its own. 1 for an exciter that isn't periodic. @p coeffs are home's
+/// exciter's (exciter_coeffs())
+[[gnu::always_inline]] inline float cross_sustain(const ExciterCoeffs& coeffs, const SourceSetup& home,
+                                                  const SourceSetup& target) {
+	if (!periodic(coeffs.type)) {
+		return 1.f;
+	}
+	const float own = sustain_makeup(coeffs, home.resonator, home.resonator_params, home.increment, home.ratio);
+	const float there =
+	    sustain_makeup(coeffs, target.resonator, target.resonator_params, target.increment, target.ratio);
+	return there * reciprocal_lane(own);
+}
+
 /// An exciter feeding a resonator other than its own (Routing::PARALLEL)
 struct CrossFeed {
 	const float* samples; ///< Its block, or null if it wrote nothing this block
-	float strike;         ///< Its strike scaling into the resonator over its own resonator's (cross_strike())
-	float bandwidth;      ///< Its bandwidth (exciter_coeffs()), for its make-up at the resonator's position
+	/// Its strike scaling into the resonator over its own resonator's (cross_strike()), times its sustain make-up for
+	/// the resonator over its own's (cross_sustain())
+	float strike;
+	float bandwidth; ///< Its bandwidth (exciter_coeffs()), for its make-up at the resonator's position
 };
 
 /// What drives a resonator for a block: whatever exciters feed it, and the settings that come from them
@@ -812,9 +965,10 @@ struct ResonatorDrive {
 	/// Where the resonator is struck (strike_position()), from the home exciter's shape whichever exciters feed it
 	float position;
 	/// How far sharp it's pulled at its stretch level: the deepest any exciter feeding it pulls it (drop_into()), 0
-	/// if only noise feeds it, or nothing (Chain's resonator 2)
+	/// if only sustained exciters feed it, or nothing (Chain's resonator 2)
 	float depth;
-	/// A noise exciter, a bow, feeds it: its twang energy stretches it (ResonatorState::twang_energy), not its energy
+	/// A sustained exciter, a bow, feeds it: its twang energy stretches it (ResonatorState::twang_energy), not its
+	/// energy
 	bool bowed;
 	bool struck; ///< A strike or pluck feeding it wrote this block
 
@@ -823,7 +977,8 @@ struct ResonatorDrive {
 	float* feed;
 };
 
-/// How far sharp @p exciter pulls @p family at its stretch level (string_pitch_drop(), pitch_drop()): none for noise
+/// How far sharp @p exciter pulls @p family at its stretch level (string_pitch_drop(), pitch_drop()): none for a
+/// sustained one
 [[gnu::always_inline]] inline float drop_into(Resonator family, Exciter exciter) {
 	return family == Resonator::STRING ? string_pitch_drop(exciter) : pitch_drop(family, exciter);
 }
@@ -837,7 +992,7 @@ struct Feeder {
 /// Set @p drive's depth, bowed and struck from the exciters feeding its resonator, @p family: @p home and @p other. An
 /// exciter feeds it while it's part of the note (SourceSetup::exciter_on), its strike or pluck over or not and its gain
 /// 0 or not, so a twang's depth holds for the note. The depth is the deepest either pulls it (drop_into()), by NEON's
-/// max, which keeps a lone exciter's bit for bit; bowed if either is noise; struck if a strike or pluck wrote
+/// max, which keeps a lone exciter's bit for bit; bowed if either is sustained; struck if a strike or pluck wrote
 [[gnu::always_inline]] inline void set_feeders(ResonatorDrive& drive, Resonator family, Feeder home, Feeder other) {
 	Argon<float> depth{0.f};
 	bool bowed = false;
@@ -846,10 +1001,10 @@ struct Feeder {
 		if (feeder.setup == nullptr || !feeder.setup->exciter_on) {
 			continue;
 		}
-		const bool noise = feeder.setup->exciter == Exciter::NOISE;
+		const bool sustain = sustained(feeder.setup->exciter);
 		depth = depth.Max(Argon<float>{drop_into(family, feeder.setup->exciter)});
-		bowed = bowed || noise;
-		struck = struck || (!noise && feeder.wrote);
+		bowed = bowed || sustain;
+		struck = struck || (!sustain && feeder.wrote);
 	}
 	drive.depth = depth.GetLane<0>();
 	drive.bowed = bowed;
@@ -1038,9 +1193,10 @@ template <class CrossScale>
 
 /// Render a modal resonator's block, a bar, bell or drum, added into @p out.
 ///
-/// A drum's modes are pulled sharp by how loud they ring. A bar's and a bell's never are, nor any driven by noise
-/// alone (pitch_drop()). The modes' coefficients come from the source's cache. The block's level says when the modes
-/// have gone quiet. Its output steps from the last block's output level to this one's (common.h's OutputLevel).
+/// A drum's modes are pulled sharp by how loud they ring. A bar's and a bell's never are, nor any driven by sustained
+/// exciters alone (pitch_drop()). The modes' coefficients come from the source's cache. The block's level says when
+/// the modes have gone quiet. Its output steps from the last block's output level to this one's (common.h's
+/// OutputLevel).
 ///
 /// @param drive What drives it. Its input's bandwidth sets the modes' input weights. The other exciter, if it feeds it,
 /// is summed in once they're known (modal_cross_scale()). Its feed, if any, is stored as the modes play.
@@ -1214,7 +1370,8 @@ void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing rou
 			            {.setup = crosses[m] ? setups[other] : nullptr, .wrote = crossing});
 			if (crossing) {
 				drive.cross = {.samples = excitations[other].samples,
-				               .strike = cross_strike(coeffs[other], setups[other]->resonator, setup.resonator),
+				               .strike = cross_strike(coeffs[other], setups[other]->resonator, setup.resonator)
+				                         * cross_sustain(coeffs[other], *setups[other], setup),
 				               .bandwidth = coeffs[other].bandwidth};
 			}
 			drive.input.written = excitations[m].written || crossing;

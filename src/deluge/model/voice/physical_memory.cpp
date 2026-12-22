@@ -75,7 +75,7 @@ bool PhysicalVoiceMemory::acquirePart() {
 	// A spare's own storage held its free-list link: the part's constructed fresh over it
 	parts_ = std::construct_at(reinterpret_cast<Part*>(alignUp(allocation, alignof(Part))));
 	static uint32_t seed = 0;
-	parts_->sources = {SourceState::starting(seed), SourceState::starting(seed + 8)};
+	parts_->sources = {SourceState::starting(seed, 0), SourceState::starting(seed + 8, 1)};
 	seed += 16;
 	parts_->allocation = allocation;
 	numParts_ = 1;

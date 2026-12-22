@@ -16,13 +16,14 @@
  */
 #pragma once
 
+#include "dsp/fixed/osc/pitched.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 /// @file
-/// @brief What the physical engine keeps between blocks, apart from the kernels so a voice can hold it without the
-/// DSP headers.
+/// @brief What the physical engine keeps between blocks, apart from its kernels so a voice can hold it without them.
+/// It takes in only the engine-neutral pitched-exciter core (pitched.h), and with it Argon.
 namespace deluge::dsp::fixed::physical {
 
 /// A string's delay line is a kStringLength-sample ring. The taps read up to 3 samples before and 7 after it; the
@@ -103,10 +104,17 @@ inline constexpr size_t kNumModes = 8;
 
 /// The oscillator type pad
 enum class Exciter : uint8_t {
-	PLUCK,  ///< A burst of noise, a fraction of the note's period to a few periods long
-	STRIKE, ///< One smooth pulse: a mallet
-	NOISE,  ///< Noise for as long as it's let through, thinned out to dust at the bottom of its timbre
+	PLUCK,   ///< A burst of noise, a fraction of the note's period to a few periods long
+	STRIKE,  ///< One smooth pulse: a mallet
+	NOISE,   ///< Noise for as long as it's let through, thinned out to dust at the bottom of its timbre
+	PITCHED, ///< A random waveform repeated at the note's pitch, the same on every play, from buzzy to rich
+	PULSED,  ///< A pulse train at the note's pitch, from a plain buzz to velvet noise as its signs turn random
 };
+
+/// Whether @p e goes on for as long as the note does (a bow), rather than being over in a moment
+constexpr bool sustained(Exciter e) {
+	return e == Exciter::NOISE || e == Exciter::PITCHED || e == Exciter::PULSED;
+}
 
 /// The warper type pad
 enum class Resonator : uint8_t {
@@ -127,6 +135,10 @@ struct ExciterState {
 	uint32_t position;
 	/// The colour lowpass's last output
 	float lowpass;
+	/// A pitched exciter's phase, a pulse's carry and the sign flips' generator
+	pitched::PitchedState pitched;
+	/// Which of pitched::kWaveforms a periodic exciter repeats
+	uint8_t waveform;
 };
 
 /// What a modal resonator's modes keep between blocks
@@ -303,12 +315,18 @@ struct SourceState {
 	ResonatorState resonator;
 	CoefficientCache coefficients;
 
-	/// A source about to sound for the first time. @p seed keeps sources' noise apart
-	static constexpr SourceState starting(uint32_t seed) {
+	/// A source about to sound for the first time. @p seed keeps sources' noise and sign flips apart, and @p waveform
+	/// is which of pitched::kWaveforms a periodic exciter repeats
+	static constexpr SourceState starting(uint32_t seed, uint8_t waveform = 0) {
 		SourceState state{};
 		for (uint32_t lane = 0; lane < 8; lane++) {
 			state.exciter.noise[lane] = ((seed + lane) * 0x9E3779B9u) | 1u; // odd, for the full period
 		}
+		// Hashed, not stepped by φ as the noise lanes are: parts' seeds run on 16 apart and their two sources 8 apart,
+		// so any seed·φ would be another source's noise lane, stepped by the same multiply into the same sequence
+		state.exciter.pitched.random = pitched::lowbias32(seed + 0x6A09E667u) | 1u; // offset: lowbias32(0) is 0
+		state.exciter.pitched.reset();
+		state.exciter.waveform = waveform;
 		state.resonator.quiet = true;
 		state.resonator.output_level = -1.f;               // its first block starts at its own level
 		state.resonator.string.comb.since = kStringLength; // a new line's silent: nothing kept to keep off
@@ -316,9 +334,11 @@ struct SourceState {
 		return state;
 	}
 
-	/// Strike or pluck again (a note on). A resonator still ringing goes on ringing
+	/// Strike or pluck again (a note on), and start a periodic exciter's waveform from the top, so every note sounds
+	/// the same. A resonator still ringing goes on ringing
 	void retrigger() {
 		exciter.position = 0;
+		exciter.pitched.reset();
 		resonator.quiet = false;
 		resonator.struck = 0.f;
 		resonator.string.comb.primed = false;

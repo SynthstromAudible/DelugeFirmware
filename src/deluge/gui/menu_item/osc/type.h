@@ -49,7 +49,7 @@ public:
 
 	/// SynthMode::VIRTUAL_ANALOG offers only the waves its engine has a core for, in this order
 	static constexpr std::array kAnalogTypes{OscType::SINE, OscType::SQUARE, OscType::SAW};
-	/// SynthMode::PHYSICAL offers its exciters, each stored as one of those: pluck, strike, noise
+	/// SynthMode::PHYSICAL offers its exciters, each stored as one of those: pluck, strike, noise, pitched, pulsed
 	static constexpr auto kPhysicalTypes = deluge::model::voice::kPhysicalOscillatorTypes;
 
 	/// Whether the mode offers its own short list of types (kAnalogTypes or kPhysicalTypes)
@@ -123,7 +123,8 @@ public:
 		(void)optType;
 		using enum l10n::String;
 		if (physical()) {
-			return {l10n::getView(STRING_FOR_PLUCK), l10n::getView(STRING_FOR_STRIKE), l10n::getView(STRING_FOR_NOISE)};
+			return {l10n::getView(STRING_FOR_PLUCK), l10n::getView(STRING_FOR_STRIKE), l10n::getView(STRING_FOR_NOISE),
+			        l10n::getView(STRING_FOR_PITCHED), l10n::getView(STRING_FOR_PULSED)};
 		}
 		if (paired()) {
 			return {l10n::getView(STRING_FOR_SINE), l10n::getView(STRING_FOR_SQUARE), l10n::getView(STRING_FOR_SAW)};
