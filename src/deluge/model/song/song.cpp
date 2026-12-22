@@ -18,13 +18,13 @@
 #include "model/song/song.h"
 #include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/message.h"
 #include "base/notify/outcome.h"
 #include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
@@ -5153,7 +5153,7 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 				newChannel = CVInstrument::navigateChannels(newChannel, offset);
 
 				if (newChannel == oldChannel) {
-					deluge::base::notify::notice(l10n::String::STRING_FOR_NO_FREE_CHANNEL_SLOTS_AVAILABLE_IN_SONG);
+					deluge::base::notify::notice(deluge::base::notify::Message::NoFreeChannelSlotsAvailableInSong);
 					return output;
 				}
 				if (newChannel == CVInstrumentMode::both) {
@@ -5198,7 +5198,7 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 
 				if (newChannel == oldChannel && newChannelSuffix == oldChannelSuffix) {
 					oldNonAudioInstrument->setChannel(oldChannel); // Put it back
-					deluge::base::notify::notice(l10n::String::STRING_FOR_NO_FREE_CHANNEL_SLOTS_AVAILABLE_IN_SONG);
+					deluge::base::notify::notice(deluge::base::notify::Message::NoFreeChannelSlotsAvailableInSong);
 					return output;
 				}
 
@@ -5369,7 +5369,7 @@ Instrument* Song::changeOutputType(Instrument* oldInstrument, OutputType newOutp
 
 			// If we've searched all channels...
 			if (newSlot == oldSlot) {
-				deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NO_AVAILABLE_CHANNELS);
+				deluge::base::notify::notice(deluge::base::notify::Message::NoAvailableChannels);
 				return nullptr;
 			}
 		}
@@ -5659,7 +5659,7 @@ Instrument* Song::getNonAudioInstrumentToSwitchTo(OutputType newOutputType, Avai
 
 		// If we've searched all channels...
 		if (newSlot == oldSlot) {
-			deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NO_UNUSED_CHANNELS_AVAILABLE);
+			deluge::base::notify::notice(deluge::base::notify::Message::NoUnusedChannelsAvailable);
 			return nullptr;
 		}
 	}

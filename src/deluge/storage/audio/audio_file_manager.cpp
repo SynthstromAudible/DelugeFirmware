@@ -16,6 +16,7 @@
  */
 
 #include "storage/audio/audio_file_manager.h"
+#include "base/notify/message.h"
 #include "base/panic.h"
 #include "definitions.h"
 #include "dsp/float/wavetable/table.h"
@@ -33,7 +34,6 @@ import std.compat;
 #include "runtime/app_loop.h"
 #endif
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/midi/midi_settings_app.h"
@@ -190,7 +190,7 @@ void AudioFileManager::cardReinserted() {
 
 		D_PRINTLN("cluster size increased and we're in trouble");
 		cardDisabled = true;
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_REBOOT_TO_USE_THIS_SD_CARD);
+		deluge::base::notify::notice(deluge::base::notify::Message::RebootToUseThisSdCard);
 	}
 
 	// If cluster size decreased, we have to stop all current samples from ever sounding again. Pretty big trouble

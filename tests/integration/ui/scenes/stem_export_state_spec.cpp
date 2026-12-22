@@ -4,6 +4,7 @@
 
 #include "definitions_cxx.hpp"
 #include "processing/stem_export/stem_export.h"
+#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 #include "support/stem_export_run.h"
 
@@ -38,6 +39,16 @@ describe stem_export_state("a stem export's running state", $ {
 			expect(state_of(stemExport)).to_equal(State::Idle, "cancelled");
 			deluge::ui::test::drain_stem_export(stemExport);
 			expect(state_of(stemExport)).to_equal(State::Idle, "torn down");
+		});
+
+		it("says the export was cancelled when it is cancelled", _ {
+			static deluge::ui::scenes::spec::SongFixture fixture = deluge::ui::scenes::spec::make_synth_song();
+			const deluge::ui::test::StemExportGuard guard;
+			guard.start_mixdown();
+			deluge::ui::scenes::spec::PopupCapture popups;
+			stemExport.stopStemExportProcess();
+			expect(popups.seen_text()).to_equal(std::string{"popup: Export Cancelled\n"});
+			deluge::ui::test::drain_stem_export(stemExport);
 		});
 
 		it("ends when the export finishes", _ {

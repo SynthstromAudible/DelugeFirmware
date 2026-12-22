@@ -19,12 +19,12 @@
 #include "arp/params.h"
 #include "arp/values.h"
 #include "base/function_ref.h"
+#include "base/notify/message.h"
 #include "base/notify/outcome.h"
 #include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "io/debug/log.h"
@@ -4027,15 +4027,17 @@ bool InstrumentClip::isScrollWithinRange(int32_t scrollAmount, int32_t newYNote)
 	return true;
 }
 
-bool InstrumentClip::isEmpty(bool displayPopup) {
+bool InstrumentClip::isEmpty() {
 	// does this clip have notes?
-	if (containsAnyNotes()) {
-		if (displayPopup) {
-			deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_CLIP_NOT_EMPTY);
-		}
-		return false;
+	return !containsAnyNotes();
+}
+
+bool InstrumentClip::refusedForNotes(InstrumentClip* clip, Output* output) {
+	if ((clip != nullptr && !clip->isEmpty()) || (output != nullptr && !output->isEmpty())) {
+		deluge::base::notify::notice(deluge::base::notify::Message::ClipNotEmpty);
+		return true;
 	}
-	return true;
+	return false;
 }
 
 bool InstrumentClip::containsAnyNotes() {

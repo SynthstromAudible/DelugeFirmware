@@ -143,7 +143,7 @@ public:
 		const OutputType old_type = clip->output->type;
 		// A clip does not change to or from a kit while it or its output holds notes.
 		if (old_type != new_type && (old_type == OutputType::KIT || new_type == OutputType::KIT)
-		    && (!clip->isEmpty() || !clip->output->isEmpty())) {
+		    && InstrumentClip::refusedForNotes(clip, clip->output)) {
 			return false;
 		}
 		return deluge::gui::ui::openPresetLoadBrowser(new_type, *static_cast<Instrument*>(clip->output), clip);

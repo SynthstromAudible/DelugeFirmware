@@ -141,7 +141,13 @@ public:
 	/// Return true if successfully shifted. Instrument clips always succeed
 	bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount,
 	                       bool shiftSequenceAndMPE) override;
-	bool isEmpty(bool displayPopup = true) override;
+	bool isEmpty() override;
+	/// @brief Whether a change to or from a kit is refused for notes: @p clip, when given, or @p output, when given,
+	///        holds some. Says "Clip not empty" when it does.
+	/// @param clip   The clip changing type, or nullptr to ask only of the track.
+	/// @param output The track it changes, or nullptr to ask only of the clip.
+	/// @return Whether the change is refused.
+	static bool refusedForNotes(InstrumentClip* clip, Output* output);
 	bool containsAnyNotes();
 	ModelStackWithNoteRow* getNoteRowOnScreen(int32_t yDisplay, ModelStackWithTimelineCounter* modelStack);
 	NoteRow* getNoteRowOnScreen(int32_t yDisplay, Song* song, int32_t* getIndex = nullptr);

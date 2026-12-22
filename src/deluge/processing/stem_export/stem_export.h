@@ -19,8 +19,8 @@
 
 #include "processing/stem_export/stem_search_policy.h"
 
+#include "base/notify/message.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "io/stall_bound.h"
 #include "processing/sound/sound_drum.h"
 #include "runtime/app_loop.h"
@@ -38,7 +38,7 @@ public:
 	// start & stop process
 	void startStemExportProcess(StemExportType stemExportType);
 	void stopStemExportProcess();
-	void abortStemExportProcess(deluge::l10n::String reason);
+	void abortStemExportProcess(deluge::base::notify::Message reason);
 	void startOutputRecordingUntilLoopEndAndSilence();
 	void stopPlayback();
 	void stopOutputRecording();

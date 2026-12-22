@@ -57,7 +57,6 @@
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/audio_load.h"       // deluge_audio_load_set_latency_ms
@@ -108,8 +107,8 @@
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "unit/dsp/wavetable_band_crc.h"
 
+#include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_slice_ops.h"
@@ -1819,7 +1818,7 @@ void sendNextSongDuringSlice() {
 		g_nextNoticed = g_nextNoticed
 		                || (i >= queuedBefore
 		                    && queued[i].string_id
-		                           == static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_NEXT_SONG_AFTER_SLICE));
+		                           == deluge::base::notify::id_of(deluge::base::notify::Message::NextSongAfterSlice));
 		(void)deluge::base::notify::notices().push(queued[i]);
 	}
 	// The job that lets it go, run while the slice is still out: it must keep holding it.

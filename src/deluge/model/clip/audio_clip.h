@@ -225,7 +225,7 @@ public:
 
 	ParamManagerForTimeline* getCurrentParamManager() override;
 
-	bool isEmpty(bool displayPopup = true) override;
+	bool isEmpty() override;
 
 protected:
 	bool cloneOutput(ModelStackWithTimelineCounter* modelStack) override;

@@ -20,6 +20,7 @@
 #include "base/panic.h"
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
+#include "gui/l10n/strings.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
@@ -74,6 +75,7 @@ import deluge.base.log;
 #if DELUGE_WAVETABLE_LOAD_BENCH
 #include "bench/wavetable_load_bench.h"
 #endif
+#include "gui/ui/string_notice.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
@@ -108,7 +110,6 @@ import deluge.base.log;
 #include "storage/startup_song.h"
 #include "storage/storage_manager.h"
 #include "util/misc.h"
-#include "util/notify.h"
 #include <stdlib.h>
 
 #include "gui/ui/shell_guest_services.h"

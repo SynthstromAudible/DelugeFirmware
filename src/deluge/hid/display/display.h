@@ -1,5 +1,6 @@
 #pragma once
 #include "base/error.h"
+#include "base/notify/message.h"
 #include "base/string_format.h"
 import std.compat;
 
@@ -79,3 +80,7 @@ public:
 extern deluge::hid::Display* display;
 
 extern "C" void consoleTextIfAllBootedUp(char const* text);
+
+/// @brief Show the engine message @p message on the console, once the USB hub's start-up period is over.
+/// @param message The code the engine raised; the UI says it in the user's language.
+void consoleMessageIfAllBootedUp(deluge::base::notify::Message message);

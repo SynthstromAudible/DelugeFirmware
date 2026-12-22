@@ -306,7 +306,7 @@ public:
 	PatchSource lastSelectedPatchSource;
 	// END ~ new Automation Clip View Variables
 
-	virtual bool isEmpty(bool displayPopup = true) = 0;
+	virtual bool isEmpty() = 0;
 
 	// Setup the name per clip on session/song/grid view and to be selectable on the arranger
 	std::string name{};

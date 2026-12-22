@@ -447,7 +447,7 @@ std::expected<Clip*, EditRefusal> convert_to_audio(Clip& clip) {
 	    || currentSong->getClipWithOutput(clip.output, false, &clip)) {
 		return refuse(EditRefusal::InstrumentHasClips);
 	}
-	if (!static_cast<InstrumentClip&>(clip).isEmpty()) {
+	if (InstrumentClip::refusedForNotes(static_cast<InstrumentClip*>(&clip), nullptr)) {
 		return std::unexpected{EditRefusal::NotEmpty};
 	}
 	// One step: the audio track takes the track's place, and its audio clip the clip's

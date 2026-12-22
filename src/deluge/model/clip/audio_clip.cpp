@@ -1644,7 +1644,7 @@ ParamManagerForTimeline* AudioClip::getCurrentParamManager() {
 	return &paramManager;
 }
 
-bool AudioClip::isEmpty(bool displayPopup) {
+bool AudioClip::isEmpty() {
 	if (sampleHolder.audioFile) {
 		return false;
 	}

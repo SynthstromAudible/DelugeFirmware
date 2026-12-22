@@ -382,7 +382,8 @@ bool change_output_type(OutputType type, ::InstrumentClip& clip, bool do_blink, 
 		return false;
 	}
 	// Only an empty clip on an empty track changes to or from a kit.
-	if ((old_type == OutputType::KIT || type == OutputType::KIT) && (!clip.isEmpty() || !clip.output->isEmpty())) {
+	if ((old_type == OutputType::KIT || type == OutputType::KIT)
+	    && ::InstrumentClip::refusedForNotes(&clip, clip.output)) {
 		return false;
 	}
 	// MIDI and CV read no card, so they swap at once, through the same completion the acquisition runs.

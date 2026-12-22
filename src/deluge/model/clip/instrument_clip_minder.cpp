@@ -99,7 +99,7 @@ bool InstrumentClipMinder::beginNewInstrumentAcquisition(OutputType newOutputTyp
 	// don't allow clip type change if clip is not empty
 	// only impose this restriction if switching to/from kit clip
 	if ((oldOutputType != newOutputType) && ((oldOutputType == OutputType::KIT) || (newOutputType == OutputType::KIT))
-	    && (!clip->isEmpty() || !clip->output->isEmpty())) {
+	    && InstrumentClip::refusedForNotes(clip, clip->output)) {
 		return false;
 	}
 
@@ -156,8 +156,7 @@ gotError:
 	}
 
 	if (newName.empty()) {
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NO_FURTHER_UNUSED_INSTRUMENT_NUMBERS,
-		                                         0, false);
+		deluge::ui::scenes::services::show_no_unused_instrument_number();
 		return nullptr;
 	}
 
@@ -176,17 +175,14 @@ gotError:
 	clip->backupPresetSlot();
 
 	if (newOutputType == OutputType::KIT) {
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NEW_KIT_CREATED,
-		                             deluge::base::notify::Notice::Kind::Console);
+		deluge::ui::scenes::services::show_new_instrument(deluge::ui::scenes::services::NewInstrumentKind::Kit);
 	}
 	else {
 		if (is_dx) {
-			deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NEW_FM_SYNTH_CREATED,
-			                             deluge::base::notify::Notice::Kind::Console);
+			deluge::ui::scenes::services::show_new_instrument(deluge::ui::scenes::services::NewInstrumentKind::FmSynth);
 		}
 		else {
-			deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NEW_SYNTH_CREATED,
-			                             deluge::base::notify::Notice::Kind::Console);
+			deluge::ui::scenes::services::show_new_instrument(deluge::ui::scenes::services::NewInstrumentKind::Synth);
 		}
 	}
 
@@ -425,7 +421,7 @@ void InstrumentClipMinder::cycleThroughScales() {
 bool InstrumentClipMinder::setScale(deluge::music::ScaleChoice newScale) {
 	const Error error = deluge::edits::change_scale(*currentSong, deluge::edits::scale::SetPresetScale{newScale});
 	if (error != Error::NONE) {
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_CANT_CHANGE_SCALE, 0, false);
+		deluge::ui::scenes::services::show_cant_change_scale();
 		return false;
 	}
 	displayScaleName(newScale);

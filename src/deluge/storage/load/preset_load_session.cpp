@@ -134,7 +134,7 @@ bool PresetLoadSession::canChangeType(OutputType type) const {
 	// Switching to or from a kit needs the target clip and output empty. Arranger browsing replaces an output without a
 	// target clip; the current clip may belong to another track.
 	return !(((outputType_ == OutputType::KIT) || (type == OutputType::KIT))
-	         && ((clip_ != nullptr && !clip_->isEmpty()) || !instrumentToReplace_->isEmpty()));
+	         && InstrumentClip::refusedForNotes(clip_, instrumentToReplace_));
 }
 
 bool PresetLoadSession::changeToCv(bool clip_screen) {

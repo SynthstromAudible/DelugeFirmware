@@ -5,6 +5,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/project_bridge/param_held.h"
+#include "support/popup_capture.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
@@ -109,6 +110,20 @@ describe preset_load_session("the preset browse session", $ {
 		row->notes[0].setLength(24);
 		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_be_false();
 		expect(presetLoadSession.canChangeType(OutputType::MIDI_OUT)).to_be_true();
+	});
+
+	it("says the clip is not empty when a clip with notes is refused a change to a kit, and says nothing when it is let", _ {
+		Scope scope;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_be_true();
+		expect(popups.seen_text()).to_equal(std::string{});
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, scope.song.song, scope.song.clip);
+		NoteRow* const row = scope.song.clip->getOrCreateNoteRowForYNote(60, stack)->getNoteRow();
+		(void)row->notes.insertAt(0);
+		row->notes[0].setLength(24);
+		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_be_false();
+		expect(popups.seen_text()).to_equal(std::string{"popup: Clip not empty\n"});
 	});
 
 	it("decides nothing to load for no entry (FILE NOT FOUND), a folder, or the instrument already in place", _ {

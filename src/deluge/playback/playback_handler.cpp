@@ -18,6 +18,7 @@
 #include "playback/playback_handler.h"
 #include "base/function_ref.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "base/panic.h"
@@ -205,12 +206,12 @@ bool PlaybackHandler::holdNextSongIfBusy() {
 	// kit, and only the guest it would take down finishes it. Each hold says so.
 	if (deluge::recording::inputTakeInProgress()) {
 		nextSongPending_ = true;
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NEXT_SONG_AFTER_TAKE);
+		deluge::base::notify::notice(deluge::base::notify::Message::NextSongAfterTake);
 		return true;
 	}
 	if (deluge::gui::ui::shellSliceOut()) {
 		nextSongPending_ = true;
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NEXT_SONG_AFTER_SLICE);
+		deluge::base::notify::notice(deluge::base::notify::Message::NextSongAfterSlice);
 		deluge::runtime::appLoop.request(slowJob);
 		return true;
 	}
@@ -311,7 +312,7 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency, const deluge
 					forceResetPlayPos(currentSong, false, request);
 				}
 				else {
-					deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_FOLLOWING_EXTERNAL_CLOCK);
+					deluge::base::notify::notice(deluge::base::notify::Message::FollowingExternalClock);
 				}
 			}
 		}
@@ -2310,7 +2311,7 @@ void PlaybackHandler::commandNudgeClock(int8_t offset) {
 			numInputTicksToSkip++; // Perform one less tick
 		}
 	}
-	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_SYNC_NUDGED);
+	deluge::base::notify::notice(deluge::base::notify::Message::SyncNudged);
 }
 
 void PlaybackHandler::commandEditClockOutScale(int8_t offset) {
@@ -2679,7 +2680,7 @@ void PlaybackHandler::grabTempoFromClip(Clip* clip) {
 
 	if (clip->type != ClipType::AUDIO || clip->getCurrentlyRecordingLinearly()
 	    || !((AudioClip*)clip)->sampleHolder.audioFile) {
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_CANT_GRAB_TEMPO_FROM_CLIP);
+		deluge::base::notify::notice(deluge::base::notify::Message::CantGrabTempoFromClip);
 		return;
 	}
 
@@ -3117,11 +3118,11 @@ doCreateNextOverdub:
 					}
 				}
 				else {
-					deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_AUDIO_TRACK_HAS_NO_INPUT_CHANNEL);
+					deluge::base::notify::notice(deluge::base::notify::Message::AudioTrackHasNoInputChannel);
 				}
 			}
 			else {
-				deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_CREATE_OVERDUB_FROM_WHICH_CLIP);
+				deluge::base::notify::notice(deluge::base::notify::Message::CreateOverdubFromWhichClip);
 			}
 		}
 	}

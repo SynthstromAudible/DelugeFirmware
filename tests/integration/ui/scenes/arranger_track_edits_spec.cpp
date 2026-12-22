@@ -215,8 +215,10 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		FourTracks song;
 		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
 		expect(with_an_undo_step(song)).to_equal(1);
+		deluge::ui::scenes::spec::PopupCapture refused_popups;
 		expect(refusal_of(tracks.change_track_type(song.track(2), TrackKind::SYNTH)))
 		    .to_equal(static_cast<int>(EditRefusal::NotEmpty));
+		expect(refused_popups.seen_text()).to_equal(std::string{"popup: Clip not empty\n"});
 		expect(song.order()).to_equal(std::string{kFour});
 		expect(refusal_of(tracks.change_track_type(song.track(3), TrackKind::MIDI_OUT))).to_equal(kDone);
 		expect(song.order()).to_equal(std::string{kSynthToMidi});

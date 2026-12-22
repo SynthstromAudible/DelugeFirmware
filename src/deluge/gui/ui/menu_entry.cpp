@@ -18,6 +18,7 @@
 #include "util/menu_entry.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/ui/browser_host.h" // publishMenuTarget
@@ -28,6 +29,7 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_runtime.h"
+#include "gui/ui/string_notice.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"

@@ -17,6 +17,7 @@
 #include "modulation/automation/lane_ops.h"
 
 #include "base/error.h"
+#include "base/notify/message.h"
 #include "base/panic.h"
 #include "definitions.h"
 #include "model/lane_change.h"
@@ -28,7 +29,6 @@
 #include "project/lane_records.h"
 #include "project/lane_write_scope.h"
 
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -210,7 +210,7 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 					Action* action =
 					    actionLogger.getNewAction(ActionType::AUTOMATION_DELETE, ActionAddition::NOT_ALLOWED);
 					delete_automation(lane, action);
-					deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_PARAMETER_AUTOMATION_DELETED);
+					deluge::base::notify::notice(deluge::base::notify::Message::ParameterAutomationDeleted);
 				}
 				return;
 			}

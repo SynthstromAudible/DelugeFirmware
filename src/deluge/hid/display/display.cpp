@@ -1,5 +1,8 @@
 #include "display.h"
+#include "base/notify/message.h"
 #include "deluge/deluge.h"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/message_text.h"
 #include "io/debug/log.h" // D_PRINTLN — freezeWithError logs the code before it stops the world
 #include <cstdio>
 import std.compat;
@@ -34,6 +37,10 @@ extern "C" void freezeWithError(char const* error) {
 
 extern "C" void displayPopup(char const* text) {
 	display->displayPopup(text);
+}
+
+void consoleMessageIfAllBootedUp(deluge::base::notify::Message message) {
+	consoleTextIfAllBootedUp(deluge::l10n::get(deluge::l10n::message_string(message)));
 }
 
 extern "C" void consoleTextIfAllBootedUp(char const* text) {

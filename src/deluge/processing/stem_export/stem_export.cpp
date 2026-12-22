@@ -17,6 +17,7 @@
 
 #include "processing/stem_export/stem_export.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/message.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "hid/display/oled.h"
@@ -323,16 +324,16 @@ void StemExport::finishExport() {
 
 /// Stop stem export process
 void StemExport::stopStemExportProcess() {
-	abortStemExportProcess(deluge::l10n::String::STRING_FOR_STOP_EXPORT_STEMS);
+	abortStemExportProcess(deluge::base::notify::Message::ExportCancelled);
 }
 
 /// Stop stem export process, telling the user why it couldn't continue
-void StemExport::abortStemExportProcess(deluge::l10n::String reason) {
+void StemExport::abortStemExportProcess(deluge::base::notify::Message reason) {
 	running_ = false;
 	stopPlayback();
 	highestUsedStemFolderNumber++;
-	// `reason` is already an l10n id, so raise it as one: the notice carries the id and the drain
-	// looks the text up, instead of copying a resolved string into the notice's fixed text buffer.
+	// The notice carries the code and the drain looks the text up, instead of copying a resolved string into the
+	// notice's fixed text buffer.
 	deluge::base::notify::notice(reason);
 	// The export sees the cancel on its next run, wherever it is parked.
 	deluge::runtime::appLoop.request(jobId);
@@ -469,7 +470,7 @@ int32_t StemExport::disarmAllInstrumentsForStemExport(StemExportType stemExportT
 				    3) the output type is not MIDI or CV
 				*/
 				OutputType outputType = output->type;
-				if (!output->mutedInArrangementMode && !output->isEmpty(false) && outputType != OutputType::MIDI_OUT
+				if (!output->mutedInArrangementMode && !output->isEmpty() && outputType != OutputType::MIDI_OUT
 				    && outputType != OutputType::CV) {
 					output->exportStem = true;
 					totalNumStemsToExport++;
@@ -534,7 +535,7 @@ int32_t StemExport::disarmAllClipsForStemExport() {
 				    2) the output type is not MIDI or CV
 				*/
 				OutputType outputType = clip->output->type;
-				if (!clip->isEmpty(false) && outputType != OutputType::MIDI_OUT && outputType != OutputType::CV) {
+				if (!clip->isEmpty() && outputType != OutputType::MIDI_OUT && outputType != OutputType::CV) {
 					clip->exportStem = true;
 					totalNumStemsToExport++;
 				}
@@ -758,7 +759,7 @@ bool StemExport::startElement(int32_t index, const StemElement& element) {
 	if (currentStemExportType == StemExportType::MIXDOWN) {
 		// No per-element scroll or mute to update, and one file rather than one per element.
 		if (!setWavFileNameForStemExport(currentStemExportType, nullptr, 0)) {
-			abortStemExportProcess(deluge::l10n::String::STRING_FOR_STEM_NAME_TOO_LONG);
+			abortStemExportProcess(deluge::base::notify::Message::StemNameTooLong);
 			return false;
 		}
 		// start resampling which ends when end of arrangement is reached and audio is silent
@@ -811,7 +812,7 @@ bool StemExport::startCurrentStemExport(StemExportType stemExportType, Output* o
 
 	// set wav file name for stem to be exported
 	if (!setWavFileNameForStemExport(stemExportType, output, indexNumber, drum)) {
-		abortStemExportProcess(deluge::l10n::String::STRING_FOR_STEM_NAME_TOO_LONG);
+		abortStemExportProcess(deluge::base::notify::Message::StemNameTooLong);
 		return false;
 	}
 
