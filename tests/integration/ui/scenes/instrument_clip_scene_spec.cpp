@@ -7,18 +7,21 @@
 #include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
+#include "project/keyboard_state.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "serialization/value.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
@@ -107,11 +110,19 @@ struct NamingScreen final : bind::ClipScreen {
 	bool open_midi_device_browser(bool) override { return false; }
 	std::expected<bool, bind::PatternRefusal> open_pattern_load(bind::PatternPaste, bool) override { return false; }
 	bool open_preset_load(deluge::project::TrackKind) override { return false; }
-	bool open_menu(bind::MenuOpening) override { return false; }
-	bind::ClearedWhat clear_clip() override { return bind::ClearedWhat::Everything; }
+	bool open_menu(bind::MenuOpening) override {
+		++menus;
+		return false;
+	}
+	bind::ClearedWhat clear_clip() override {
+		++clears;
+		return bind::ClearedWhat::Everything;
+	}
 	void navigate_presets(int8_t) override {}
 	[[nodiscard]] bool selecting_midi_cc() const override { return false; }
 	bind::MidiCcTurn turn_midi_cc(int8_t, bool) override { return std::nullopt; }
+	int menus = 0;  ///< the sound menus opened
+	int clears = 0; ///< the clears asked for
 	[[nodiscard]] bind::ClipScreenName name(ClipAddress) const override {
 		return {.type_text = "SYNTH", .name = "LEAD", .info = "Section 1"};
 	}
@@ -122,6 +133,24 @@ struct NamingScreen final : bind::ClipScreen {
 	}
 	bool open_scale_list() override { return false; }
 	mutable int32_t keys_shown = 0; ///< how many times the key was read to be shown
+};
+
+/// @brief The keyboard facts' current clip, a synth, which the clip screens' own arms (SELECT, BACK) act on.
+struct CurrentClip final : bind::KeyboardFacts {
+	std::array<uint8_t, 128> none{};
+	[[nodiscard]] std::optional<bind::KeyboardClip> current() const override { return bind::KeyboardClip{}; }
+	[[nodiscard]] std::optional<deluge::project::KeyboardState>
+	keyboard_state(deluge::project::ClipAddress) const override {
+		return deluge::project::KeyboardState{};
+	}
+	[[nodiscard]] bind::PadColour note_colour(deluge::project::ClipAddress, int32_t) const override { return {}; }
+	[[nodiscard]] std::span<const uint8_t> highlighted_notes() const override { return none; }
+	[[nodiscard]] std::span<const uint8_t> norns_notes() const override { return none; }
+	[[nodiscard]] uint32_t highlights_generation() const override { return 0; }
+	[[nodiscard]] bool note_in_open_range(int32_t) const override { return false; }
+	[[nodiscard]] bind::KeyboardSettings settings() const override { return {}; }
+	[[nodiscard]] bind::TickSquare recording_tick_square() const override { return {}; }
+	[[nodiscard]] bool note_names_shown() const override { return false; }
 };
 
 /// @brief A clip screen holding SAVE or LOAD as `held` says, recording the pattern browsers it opens.
@@ -1154,6 +1183,60 @@ describe instrument_clip_modes("scenes/instrument_clip InstrumentClipScene mode 
 		ModeFixture g;
 		g.pad(15, true, 1010, {}, 1);
 		expect(g.views.calls).to_equal(Calls{"shortcut 15 1 on"});
+	});
+
+	// `origin/main:src/deluge/playback/playback_handler.cpp` `setupPlaybackUsingInternalClock` set
+	// `UI_MODE_RECORD_COUNT_IN` and `StemExport::startStemExportProcess` `UI_MODE_STEM_EXPORT`: every arm of
+	// `InstrumentClipView::buttonAction` and `InstrumentClipMinder::buttonAction` asking for no mode refused under them.
+	it("opens no sound menu on SELECT during a record count-in, as it does from rest", _ {
+		ModeFixture f;
+		CurrentClip current;
+		f.ports.keyboard = &current;
+		deluge::ui::scenes::bind::test::FakeTransport transport;
+		f.ports.transport = &transport;
+		(void)f.button(ButtonId::SelectEnc, true, 1000);
+		(void)f.button(ButtonId::SelectEnc, false, 1010);
+		expect(f.screen.menus).to_equal(1, "the control: from rest");
+		transport.count_in = 4;
+		(void)f.button(ButtonId::SelectEnc, true, 1020);
+		(void)f.button(ButtonId::SelectEnc, false, 1030);
+		expect(f.screen.menus).to_equal(1, "none during the count-in");
+	});
+
+	it("leaves for no other view on KEYBOARD, CLIP or SESSION while a drum stem export runs", _ {
+		ModeFixture f;
+		deluge::ui::scenes::bind::test::FakeAudioFacts audio;
+		f.ports.audio = &audio;
+		audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .mixdown = false};
+		for (const ButtonId b : {ButtonId::Keyboard, ButtonId::Clip, ButtonId::Session}) {
+			(void)f.button(b, true, 1000);
+			(void)f.button(b, false, 1010);
+		}
+		expect(f.views.calls).to_equal(Calls{});
+	});
+
+	it("neither clears the clip on BACK with X held nor edits a square or a mute pad during a record count-in", _ {
+		ModeFixture f;
+		CurrentClip current;
+		f.ports.keyboard = &current;
+		deluge::ui::scenes::bind::test::FakeTransport transport;
+		f.ports.transport = &transport;
+		(void)f.button(ButtonId::Back, true, 990, holding(ButtonId::XEnc));
+		expect(f.screen.clears).to_equal(1, "the control: BACK with X held from rest");
+		transport.count_in = 4;
+		(void)f.button(ButtonId::Back, true, 1000, holding(ButtonId::XEnc));
+		(void)f.button(ButtonId::Back, false, 1010, holding(ButtonId::XEnc));
+		expect(f.screen.clears).to_equal(1, "BACK with X held");
+		f.writes.pressed = head_at(2 * OneRowClip::kZoom, OneRowClip::kZoom);
+		f.pad(2, true, 1020);
+		f.pad(2, false, 1030);
+		expect(f.writes.calls).to_equal(Calls{}, "the grid");
+		f.pad(ic::kMuteColumn, true, 1040);
+		f.pad(ic::kMuteColumn, false, 1050);
+		expect(f.row_edits.calls).to_equal(Calls{}, "the mute pad");
+		transport.count_in = 0;
+		f.pad(ic::kMuteColumn, true, 1060);
+		expect(f.row_edits.calls.size()).to_equal(size_t{1}, "the control: the mute pad after the count-in");
 	});
 });
 // clang-format on

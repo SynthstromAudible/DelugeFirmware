@@ -320,6 +320,30 @@ describe session_scene_stem_export("scenes/session SessionScene during a clip st
 		expect(views.calls).to_equal(std::vector<std::string>{"stem export cancel", "performance"});
 		scene.set_ports(nullptr);
 	});
+
+	// `UI_MODE_RECORD_COUNT_IN` (`origin/main:src/deluge/playback/playback_handler.cpp`
+	// `setupPlaybackUsingInternalClock`) closed every arm of `SessionView::buttonAction` asking for no mode.
+	it("leaves for no other view on KEYBOARD during a record count-in, as it does from rest", _ {
+		CountdownFacts facts;
+		bind::test::RecordingRootViews views;
+		bind::test::FakeTransport transport;
+		bind::Ports ports{};
+		ports.session = &facts;
+		ports.root_views = &views;
+		ports.transport = &transport;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		const deluge::ui::shell::UiContext ctx{{}, {}, false, false, 100, deluge::ui::shell::deluge_profile()};
+		const deluge::ui::shell::UiEvent keyboard{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = true,
+		                                          .button = deluge::ui::shell::ButtonId::Keyboard};
+		transport.count_in = 4;
+		(void)scene.handle(keyboard, ctx);
+		expect(views.calls).to_equal(std::vector<std::string>{}, "none during the count-in");
+		transport.count_in = 0;
+		(void)scene.handle(keyboard, ctx);
+		expect(views.calls).to_equal(std::vector<std::string>{"performance"}, "the control: from rest");
+		scene.set_ports(nullptr);
+	});
 });
 
 describe session_scene("scenes/session SessionScene's playheads", $ {

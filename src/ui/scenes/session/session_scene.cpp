@@ -165,8 +165,9 @@ bool SessionScene::stem_export_running() const {
 bool SessionScene::idle() const {
 	// LOAD or SAVE held are the global controls' modes, legacy's `UI_MODE_HOLDING_LOAD_BUTTON` and its twin.
 	const bool controls_mode = controls_ != nullptr && (controls_->holding_load() || controls_->holding_save());
+	// A record count-in and a stem export were modes of their own.
 	return !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view() && !x_enc_held_
-	       && !learning() && !controls_mode && !picker_ && !pending_grid_track_;
+	       && !learning() && !controls_mode && !picker_ && !pending_grid_track_ && !bind::engine_mode_active(ports_);
 }
 
 void SessionScene::land_pending_track() {
@@ -346,6 +347,11 @@ Result SessionScene::pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
 			launch->switch_to_session();
 		}
 		return repaint();
+	}
+	// A record count-in is a mode of its own: the status pads (`View::clipStatusPadAction`'s switch) and the section
+	// pads (`SessionView::sectionPadAction`, from no mode) do nothing under it.
+	if (bind::engine_mode_active(ports_)) {
+		return handled();
 	}
 	const std::optional<bind::SessionClipFact> clip = clip_on_row(y);
 	// A pending overdub's sidebar pad, pressed with nothing held, removes it.
@@ -715,9 +721,9 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 	const int8_t offset = static_cast<int8_t>(event.delta);
 	switch (event.encoder) {
 	case widgets::core::EncoderRole::Select:
-		// Learn is a mode of its own, and X held makes any hold another: SELECT turns nothing under either (legacy's
-		// switch on the exact mode).
-		if (learning() || x_enc_held_) {
+		// Learn is a mode of its own, as are a record count-in and a stem export, and X held makes any hold another:
+		// SELECT turns nothing under any of them (legacy's switch on the exact mode).
+		if (learning() || x_enc_held_ || bind::engine_mode_active(ports_)) {
 			return handled();
 		}
 		if (launch_.select_turn(offset)) {
@@ -778,7 +784,8 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 		}
 		// Legacy scrolls from no mode, a held clip or the arming view, and under the song menu's learn; X held, a
 		// status or section hold, or held LEARN hold the view still.
-		if (x_enc_held_ || launch_.held_section() || launch_.status_held() || (learning() && !learning_from_menu_)) {
+		if (x_enc_held_ || launch_.held_section() || launch_.status_held() || (learning() && !learning_from_menu_)
+		    || bind::engine_mode_active(ports_)) {
 			return handled();
 		}
 		if (f->grid_layout()) {
@@ -958,7 +965,9 @@ void SessionScene::tick(uint32_t dt_ms) {
 void SessionScene::advance() {
 	land_pending_track();
 	follow_linear_recording();
-	(void)launch_.tick(now_ms_, record_held_);
+	// The arming view opens from a held RECORD, not during a record count-in or a stem export (each a mode in `main`,
+	// whose timer opened it from no mode).
+	(void)launch_.tick(now_ms_, record_held_ && !bind::engine_mode_active(ports_));
 	advance_pulse();
 }
 

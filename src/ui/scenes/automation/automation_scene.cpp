@@ -493,8 +493,10 @@ Result AutomationScene::leave(Leave to) {
 }
 
 bool AutomationScene::idle() const {
+	// A record count-in was a mode of its own in `main`.
 	const services::NoteEditSession* s = session();
-	return !track_audition_ && !arranger_row_held() && (s == nullptr || (s->count() == 0 && !s->auditioning()));
+	return !track_audition_ && !arranger_row_held() && (s == nullptr || (s->count() == 0 && !s->auditioning()))
+	       && !bind::engine_mode_active(ports_);
 }
 
 bool AutomationScene::idle_but_auditions() const {
@@ -732,9 +734,10 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	if (arming() && mode() != Mode::Overview && (!shortcut || !on)) {
 		return handled();
 	}
-	// A slide running or SCALE held: an editor's pads take no press, as `main`'s edit pads take none in the scroll,
-	// zoom and scale-button modes (`editPadActionUIModes`); the shortcuts still select.
-	if (on && (sliding() || scale_pressed_ms_) && mode() != Mode::Overview && !shortcut) {
+	// A slide running, SCALE held or a record count-in: an editor's pads take no press, as `main`'s edit pads take none
+	// in the scroll, zoom, scale-button and count-in modes (`editPadActionUIModes`); the shortcuts still select.
+	if (on && (sliding() || scale_pressed_ms_ || bind::engine_mode_active(ports_)) && mode() != Mode::Overview
+	    && !shortcut) {
 		return handled();
 	}
 	if (mode() == Mode::Param && (!shortcut || !on)) {
@@ -1099,7 +1102,8 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 					}
 				}
 			}
-			else if (auditioning && !pressed && ports_->note_row_edits != nullptr) {
+			else if (auditioning && !pressed && !bind::engine_mode_active(ports_)
+			         && ports_->note_row_edits != nullptr) {
 				if (const std::optional<services::SelectedRow> selected = selected_row()) {
 					services::show_events(ports_->note_row_edits->change_euclidean_events(selected->row, offset));
 				}

@@ -515,10 +515,18 @@ void AudioClipScene::exit_ui_mode(uint32_t mode) {
 
 bool AudioClipScene::ui_mode_active(uint32_t mode) const {
 	// `isUIModeActive` (`gui/ui/ui.cpp`).
+	const uint32_t word = mode_word();
 	if (mode > kExclusiveUiModesMask) {
-		return (ui_mode_ & mode) != 0u;
+		return (word & mode) != 0u;
 	}
-	return (ui_mode_ & kExclusiveUiModesMask) == mode;
+	return (word & kExclusiveUiModesMask) == mode;
+}
+
+uint32_t AudioClipScene::mode_word() const {
+	if (deluge::ui::scenes::bind::engine_mode_active(ports_)) {
+		return (ui_mode_ & ~kExclusiveUiModesMask) | kUiModeEngine;
+	}
+	return ui_mode_;
 }
 
 // -- Buttons ------------------------------------------------------------------------------------
@@ -568,7 +576,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	if (b == ButtonId::Session) {
 		r.handled = true; // every path of this arm reaches the DEALT_WITH at the end of `AudioClipView::buttonAction`
 		if (on) {
-			if (ui_mode_ == kUiModeNone) {
+			if (mode_word() == kUiModeNone) {
 				ui_mode_ = kUiModeHoldingSongButton;
 				// Legacy measures in `AudioEngine::audioSampleTimer`; this layer has no
 				// clock (`shell-no-clock`) and takes the shell's `now_ms`, exactly as
@@ -625,7 +633,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	if (b == ButtonId::XEnc) {
 		r.handled = true;
 		if (ctx.held.has(ButtonId::YEnc)) {
-			if (on && ui_mode_ == kUiModeNone) {
+			if (on && mode_word() == kUiModeNone) {
 				clip_length_to_sample_length();
 				(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			}
@@ -680,7 +688,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	// **The exact comparison is legacy's**: with the song button also held, `ui_mode_` is
 	// `kUiModeHoldingSongButton | kUiModeHoldingHorizontalEncoder` and this arm does not match, so
 	// `BACK` goes back to being undo. See the class docstring for why this arm is load-bearing.
-	if (b == ButtonId::Back && ui_mode_ == kUiModeHoldingHorizontalEncoder) {
+	if (b == ButtonId::Back && mode_word() == kUiModeHoldingHorizontalEncoder) {
 		r.handled = true; // claimed on release too -- the `if (on)` of legacy's `BACK` arm guards the body, not the arm
 		if (on) {
 			const uint16_t popup = clear_clip();
@@ -925,7 +933,7 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 	// ---- Y_ENC (or X_ENC held + CLIP): shift the clip's contents (`ClipView::horizontalEncoderAction`'s second arm,
 	// in `origin/main:src/deluge/gui/views/clip_view.cpp`) ----
 	if ((no_ui_mode_active() && ctx.held.has(ButtonId::YEnc))
-	    || (ui_mode_ == kUiModeHoldingHorizontalEncoder && ctx.held.has(ButtonId::Clip))) {
+	    || (mode_word() == kUiModeHoldingHorizontalEncoder && ctx.held.has(ButtonId::Clip))) {
 		// The clip's contents by whole squares at the current zoom, through the clip port, which applies legacy's
 		// `ShiftClip` with its undo step. Claimed either way: legacy's arm returns, so a Y_ENC turn never reaches
 		// `GlobalControls`.
@@ -973,7 +981,7 @@ Result AudioClipScene::nav_horizontal_encoder_action(int32_t offset, const UiCon
 
 	if (ui_mode_active(kUiModeHoldingHorizontalEncoder)) {
 		// Exclusively.
-		if (ui_mode_ == kUiModeHoldingHorizontalEncoder) {
+		if (mode_word() == kUiModeHoldingHorizontalEncoder) {
 			// `TimelineView::horizontalEncoderAction`'s zoom arm, whose state half is `TimelineState::zoom` -- the
 			// max-zoom delay, the zoom limits and the scroll realignment included.
 			const timeline::ZoomOutcome outcome = timeline_.zoom(offset, max_zoom(), ctx.now_ms);

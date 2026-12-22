@@ -427,6 +427,26 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		expect(undo_depth()).to_equal(0);
 	});
 
+	// `origin/main:src/deluge/gui/views/audio_clip_view.cpp` `AudioClipView::buttonAction` clears from
+	// `UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON` exactly, which a record count-in's mode beside it broke.
+	it("does not clear the sample with the horizontal encoder held and BACK during a record count-in", _ {
+		spec_fixture::QuietAudio quiet;
+		Rig r;
+		RootGuard root;
+		Input in;
+		r.reseed(Sentinel{});
+		r.open_scene_only();
+		fresh_log();
+		const int32_t saved = playbackHandler.ticksLeftInCountIn;
+		playbackHandler.ticksLeftInCountIn = 96;
+		(void)in.press(ButtonId::XEnc, true);
+		(void)in.press(ButtonId::Back, true);
+		(void)in.press(ButtonId::Back, false);
+		(void)in.press(ButtonId::XEnc, false);
+		playbackHandler.ticksLeftInCountIn = saved;
+		expect(r.f.clip->sampleHolder.audioFile).to_equal(r.sample);
+	});
+
 	it("does not clear the sample on BACK alone", _ {
 		spec_fixture::QuietAudio quiet;
 		Rig r;

@@ -13,6 +13,7 @@
 
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -116,7 +117,10 @@ bool InstrumentClipScene::select_opens_editor(project::ClipAddress clip) {
 		return false;
 	}
 	// Only the notes' or the audition's own mode is on: `main` tests the mode for equality, so a quantize turn running
-	// over held auditions, a kit row dragged or a held SCALE leaves SELECT to the clip screen's arm.
+	// over held auditions, a kit row dragged, a held SCALE or a record count-in leaves SELECT to the clip screen's arm.
+	if (bind::engine_mode_active(ports_)) {
+		return false;
+	}
 	if (quantize_.running() || state_.dragging_kit_row || state_.new_kit_row.has_value()
 	    || state_.scale_pressed_ms.has_value()) {
 		return false;

@@ -12,6 +12,7 @@
 #include "project/song.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/track_edits.h"
@@ -162,6 +163,11 @@ void ArrangerScene::on_resume() {
 Mode ArrangerScene::mode() const {
 	if (stem_export_running()) {
 		return Mode::StemExport;
+	}
+	// A record count-in was a mode of its own in `main`, which every arm asking for no mode refused.
+	if (const bind::Transport* const transport = bind::port_of(ports_, &bind::Ports::transport);
+	    transport != nullptr && transport->count_in_active()) {
+		return Mode::Other;
 	}
 	if (held_instance_) {
 		return Mode::HoldingInstance;
