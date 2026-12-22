@@ -58,6 +58,13 @@ struct Visited<FunctionRef<void(Item&)>> {
 template <auto F, std::size_t I>
 using VisitedObject = Visited<std::remove_cvref_t<typename Signature<F>::template Arg<I>>>::Type;
 
+// The writers' contract messages, made here rather than in their lambdas: clang 23 leaves a consteval `_f` call inside
+// a lambda in a function template unevaluated, and the call then fails to link.
+/// @brief A caller-context codec written without its context.
+inline constexpr auto kCodecWithoutContext = "a codec that takes a caller context is written through one"_f;
+/// @brief A plugin node written without its caller context.
+inline constexpr auto kNodeWithoutContext = "a plugin node is written through its caller context"_f;
+
 } // namespace detail
 
 /// @brief The object itself: the getter of an optional or a variant whose held value, or whose kinds' fields, describe
@@ -104,8 +111,7 @@ template <auto Write, auto Read>
 		        .write =
 		            [](const void* member, const ScalarRule& rule, Writer& out, const WalkContext& context) {
 			            const Context* caller = context.caller<Context>();
-			            deluge::contract::audit(caller != nullptr,
-						                        "a codec that takes a caller context is written through one"_f);
+			            deluge::contract::audit(caller != nullptr, detail::kCodecWithoutContext);
 			            if (caller == nullptr) {
 				            out.null();
 				            return;
@@ -254,7 +260,7 @@ template <auto HasState, auto Write, auto Read, auto Ready = nullptr>
 	        .write =
 	            [](const void* member, Writer& out, const WalkContext& context) {
 		            const Context* caller = context.caller<Context>();
-		            deluge::contract::audit(caller != nullptr, "a plugin node is written through its caller context"_f);
+		            deluge::contract::audit(caller != nullptr, detail::kNodeWithoutContext);
 		            if (caller == nullptr) {
 			            out.null();
 			            return;
