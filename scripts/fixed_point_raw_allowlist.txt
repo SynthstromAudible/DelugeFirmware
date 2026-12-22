@@ -129,7 +129,7 @@ src/dsp/fixed/shaping/bit_depth.cppm raw=0 boundary=6
 src/dsp/fixed/shaping/sample_rate_reducer.cppm raw=0 boundary=16
 src/dsp/fixed/shaping/tanh.cppm raw=0 boundary=4
 src/dsp/fixed/shaping/wavefolder.cppm raw=0 boundary=6
-src/dsp/fixed/stutter/stutter_kernel.h raw=0 boundary=2
+src/dsp/fixed/stutter/stutter_kernel.cppm raw=0 boundary=2
 src/dsp/fixed/timestretch/cache_tail.cppm raw=0 boundary=3
 src/dsp/fixed/timestretch/crossfade.cppm raw=0 boundary=2
 src/dsp/fixed/timestretch/hop_planner.cppm raw=0 boundary=15

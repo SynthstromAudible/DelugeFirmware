@@ -18,7 +18,6 @@
 // The Stutter kernel (dsp/fixed/stutter/stutter_kernel.h) driven as its engine component drives it, against the
 // stutter reference (reference_stutter.h) over every workload (stutter_workloads.h): block by block, and as recorded.
 
-#include "dsp/fixed/stutter/stutter_kernel.h"
 #include "effects/state.h"
 #include "raw_frame.h"
 #include "reference_stutter.h"
@@ -35,6 +34,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.delay;
+import deluge.dsp.fixed.stutter;
 
 namespace {
 

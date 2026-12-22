@@ -60,7 +60,7 @@ src/dsp/fixed/sample_read/quad_mix.cppm	house-enumerator-case	2
 src/dsp/fixed/sample_read/quad_mix.cppm	readability-identifier-naming	1
 src/dsp/fixed/sample_read/read_head.cppm	house-enumerator-case	5
 src/dsp/fixed/shaping/clip.cppm	house-enumerator-case	2
-src/dsp/fixed/stutter/stutter_kernel.h	house-enumerator-case	4
+src/dsp/fixed/stutter/stutter_kernel.cppm	house-enumerator-case	4
 src/dsp/fixed/timestretch/crossfade.cppm	readability-identifier-naming	2
 src/dsp/fixed/timestretch/hop_planner.cppm	house-enumerator-case	4
 src/dsp/fixed/timestretch/hop_planner.cppm	readability-identifier-naming	2

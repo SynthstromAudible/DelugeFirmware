@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief Stutter: the stutter as one frame kernel that records a tape, then plays it back.
+export module deluge.dsp.fixed.stutter:stutter_kernel;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.delay;
 
-/// @file
-/// @brief Stutter: the stutter as one frame kernel that records a tape, then plays it back.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The stutter over a tape it is handed, as a processor kernel of stereo frames, rendered in place as
 /// `Mono<Stutter>::render_block(block, block)`. Both channels share one tape head.
@@ -105,7 +105,7 @@ struct Stutter {
 
 	/// @brief The coefficients for @p s. The tape form is the tape's after this block's setup, by the rule the setup
 	/// itself takes (DelayTape::resamples_at).
-	[[nodiscard]] [[gnu::always_inline]] static Coefficients coefficients(const Settings& s) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Coefficients coefficients(const Settings& s) {
 		return {.tape = s.tape,
 		        .rate = s.rate,
 		        .mode = {.phase = s.playing ? Phase::PLAY : Phase::RECORD,
@@ -113,7 +113,8 @@ struct Stutter {
 	}
 
 	/// @brief Sets the tape up for the block's rate.
-	[[nodiscard]] [[gnu::always_inline]] static Block prepare(const Coefficients& c, State& /*s*/, std::size_t /*n*/) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Block prepare(const Coefficients& c, State& /*s*/,
+	                                                                    std::size_t /*n*/) {
 		// The tape takes the rate's int32_t image.
 		c.tape->setup_for_render(static_cast<int32_t>(c.rate));
 		return {};
@@ -176,13 +177,13 @@ struct Stutter {
 
 	/// @brief Event: recording begins over a tape of @p frames played samples, then plays @p reversed, turning at
 	/// each end with @p ping_pong.
-	static void start(State& s, int32_t frames, bool reversed, bool ping_pong) {
+	static constexpr void start(State& s, int32_t frames, bool reversed, bool ping_pong) {
 		s = {.frames_left = frames, .reverse = reversed, .ping_pong = ping_pong, .playing = false};
 	}
 
 	/// @brief Event, after a recording block whose frames ran out: the head to @p tape's start (its end when
 	/// reversed), then play.
-	static void finish_block(State& s, DelayTape& tape) {
+	static constexpr void finish_block(State& s, DelayTape& tape) {
 		tape.set_current(s.reverse ? tape.end() - 1 : tape.begin());
 		s.playing = true;
 	}
@@ -191,7 +192,8 @@ private:
 	/// @return The taps @p a and @p b weighed by @p strength1 and @p strength2 (Q16, summing to 65536), Q31. Each
 	/// weight is reformatted to Q30, so each product is Q29; the sum and its reformat to Q31 wrap, as the hardware's
 	/// add and shift do.
-	[[nodiscard]] [[gnu::always_inline]] static Q<31> mix(Q<31> a, Q<31> b, int32_t strength1, int32_t strength2) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Q<31> mix(Q<31> a, Q<31> b, int32_t strength1,
+	                                                                int32_t strength2) {
 		const Q<29> sum = add_wrap(mul(a, as_wrap<Q<30>>(Q<16>::from_raw(strength1))),
 		                           mul(b, as_wrap<Q<30>>(Q<16>::from_raw(strength2))));
 		return as_wrap<Q<31>>(sum);
