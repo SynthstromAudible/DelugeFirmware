@@ -358,7 +358,9 @@ pub fn stat_site(kind: u8, input: SampleArgs) -> syn::Result<TokenStream> {
         &refs,
     );
     Ok(quote! {{
-        if ::dlog::FLOOR as u8 <= ::dlog::Level::Trace as u8 {
+        // Never called: keeps what the sample reads used below the floor, where the site is nothing.
+        let _ = || #value;
+        ::dlog::__if_trace! {
             let sample: u32 = #value;
             let (__dlog_f0, __dlog_f1, __dlog_f2, __dlog_f3) = (&0u32, &0u32, &0u32, &0u64);
             let id: u64 = #id;

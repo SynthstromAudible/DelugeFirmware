@@ -1,39 +1,60 @@
 //! Interrupt contexts: each GIC interrupt a handler is registered for gets a context slot (16 upward, in registration
-//! order), so a span inside its handler lands on its own track instead of the tier it interrupted. The SDK's `trace`
-//! feature calls the hooks here on registration and around each handler; the stream names each slot's interrupt in an
+//! order), so a span inside its handler lands on its own track instead of the tier it interrupted. Spans exist only at
+//! the trace floor, and so do the slots: there the HAL's `trace` feature calls the hooks here on registration and
+//! around each handler, and below it no interrupt pays for them. The stream names each slot's interrupt in an
 //! `IRQ_SLOT` frame with each heartbeat, so a reader that attaches late learns them too, and on each registration once
 //! the stream is up.
 
-use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicUsize, Ordering};
+#[cfg(feature = "floor-trace")]
+use core::sync::atomic::AtomicBool;
+use core::sync::atomic::{AtomicU8, AtomicU16, AtomicUsize, Ordering};
 
 /// `IRQ_SLOT`, the reserved site that names a slot's interrupt.
+#[cfg(feature = "floor-trace")]
 const IRQ_SLOT: u8 = 7;
 
 /// The image's slots.
+#[cfg(feature = "floor-trace")]
 static TABLE: Table = Table::new();
 /// The stream is up: a registration writes its slot's frame.
+#[cfg(feature = "floor-trace")]
 static ANNOUNCING: AtomicBool = AtomicBool::new(false);
 
 /// The slot of the interrupt whose handler is running, if any: the context id a span there carries.
+#[cfg(feature = "floor-trace")]
 pub fn current() -> Option<u8> {
     TABLE.current()
 }
 
+/// Below the trace floor no interrupt has a slot.
+#[cfg(not(feature = "floor-trace"))]
+pub fn current() -> Option<u8> {
+    None
+}
+
 /// Writes every slot's `IRQ_SLOT` frame, and from now on each new one's as it is registered. At each heartbeat.
+#[cfg(feature = "floor-trace")]
 pub fn announce() {
     ANNOUNCING.store(true, Ordering::Relaxed);
     TABLE.for_each_slot(emit_slot);
 }
 
+/// Below the trace floor there are no slots to name.
+#[cfg(not(feature = "floor-trace"))]
+pub fn announce() {}
+
+#[cfg(feature = "floor-trace")]
 fn emit_slot(slot: u8, irq: u16) {
     let [lo, hi] = irq.to_le_bytes();
     crate::trace::emit(&[IRQ_SLOT, slot, lo, hi]);
 }
 
 /// rza1-hal's hook: a handler was registered for GIC interrupt @p id. `[task]`
+#[cfg(feature = "floor-trace")]
 #[unsafe(no_mangle)]
 pub fn _rza1_trace_irq_registered(id: u16) {
-    match TABLE.registered(id) {
+    // Masked: a registration from another context must not take the same slot.
+    match critical_section::with(|_| TABLE.registered(id)) {
         Some(slot) if ANNOUNCING.load(Ordering::Relaxed) => emit_slot(slot, id),
         Some(_) => {}
         None if TIER_SGIS.contains(&id) => {}
@@ -52,12 +73,14 @@ pub fn _rza1_trace_irq_registered(id: u16) {
 
 /// rza1-hal's hook: interrupt @p id's handler is about to run; returns what [`_rza1_trace_irq_exit`] restores.
 /// `[isr]`
+#[cfg(feature = "floor-trace")]
 #[unsafe(no_mangle)]
 pub fn _rza1_trace_irq_enter(id: u16) -> u8 {
     TABLE.enter(id)
 }
 
 /// rza1-hal's hook: the handler entered with @p saved has returned. `[isr]`
+#[cfg(feature = "floor-trace")]
 #[unsafe(no_mangle)]
 pub fn _rza1_trace_irq_exit(saved: u8) {
     TABLE.exit(saved);
@@ -97,7 +120,7 @@ impl Table {
         if let Some(slot) = self.slot_of(irq) {
             return Some(slot);
         }
-        // Registration runs in one context at a time (boot, then the tasks that start drivers).
+        // The caller masks interrupts around a registration, so two never take one slot.
         let n = self.count.load(Ordering::Relaxed);
         if n == SLOTS {
             return None;
@@ -138,8 +161,8 @@ impl Table {
     /// Calls @p f with each slot and its interrupt.
     pub fn for_each_slot(&self, mut f: impl FnMut(u8, u16)) {
         let n = self.count.load(Ordering::Acquire);
-        for i in 0..n {
-            f(FIRST_SLOT + i as u8, self.irqs[i].load(Ordering::Relaxed));
+        for (i, irq) in self.irqs[..n].iter().enumerate() {
+            f(FIRST_SLOT + i as u8, irq.load(Ordering::Relaxed));
         }
     }
 }

@@ -333,11 +333,12 @@ channel):
 | `platform` | the gate timer's handler (`gate timer`) |
 | `rust` | the `log` crate's calls, and the dlog sites that keep that name |
 
-**Interrupts get tracks.** A span inside an interrupt handler is on that interrupt's own track, `irq <n>`, not the
+**Interrupts get tracks at the trace floor.** A span inside an interrupt handler is on that interrupt's own track, `irq <n>`, not the
 tier it interrupted. Each GIC interrupt the platform registers takes a context id from 16 (at most 112), and the stream
 names them (`IRQ_SLOT` frames at boot and at each heartbeat, so a capture that starts late still learns them). The
 audio and storage executors' SGIs take none: their work is their tiers'. The hook that tells the platform an interrupt
-was entered is the HAL's `trace` feature (`rza1-hal`), on in every image.
+was entered is the HAL's `trace` feature (`rza1-hal`), which the trace floor turns on: below it no interrupt pays for
+the lookup, and there are no spans to place.
 
 **Tasks get tracks at the trace floor.** At `DELUGE_LOG_FLOOR=trace` the Embassy executors report each task's spawn,
 wakes, polls and end (`TASK` frames). `deluge-events` names each task by its ELF symbol and draws its polls as slices on

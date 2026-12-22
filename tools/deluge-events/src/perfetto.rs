@@ -78,8 +78,9 @@ pub struct Writer {
     /// Each track's uuid, by whether it is a counter track and its name: a counter never shares a slice track.
     tracks: HashMap<(bool, String), u64>,
     names: HashMap<String, u64>,
-    /// The slices open on each context's track.
-    open: HashMap<u8, u32>,
+    /// Each context's open slices, innermost last, by the track each began on: one ends there even if its context
+    /// was named since.
+    open: HashMap<u8, Vec<u64>>,
     /// The contexts the stream named (an interrupt's slot).
     context_names: HashMap<u8, String>,
     /// Each task's poll in progress, and when it was last woken and not yet polled.
@@ -116,28 +117,25 @@ impl Writer {
     /// A span's start on @p context's track at @p ts_ns, named @p name.
     pub fn slice_begin(&mut self, context: u8, ts_ns: u64, name: &str) {
         let track = self.track(&self.context_name(context), false);
-        *self.open.entry(context).or_default() += 1;
+        self.open.entry(context).or_default().push(track);
         self.event(ts_ns, track, SLICE_BEGIN, Some(name), None);
     }
 
     /// The end of @p context's innermost open span at @p ts_ns; nothing when none is open (its begin was lost).
     pub fn slice_end(&mut self, context: u8, ts_ns: u64) {
-        let Some(depth) = self.open.get_mut(&context).filter(|d| **d > 0) else {
+        let Some(track) = self.open.get_mut(&context).and_then(Vec::pop) else {
             return;
         };
-        *depth -= 1;
-        let track = self.track(&self.context_name(context), false);
         self.event(ts_ns, track, SLICE_END, None, None);
     }
 
     /// Ends every open slice at @p ts_ns: the stream lost frames here, so no end before this point is still to come
     /// in order, and one after it must not close a slice begun before.
     pub fn end_all(&mut self, ts_ns: u64) {
-        let mut open: Vec<(u8, u32)> = self.open.drain().filter(|&(_, d)| d > 0).collect();
-        open.sort_unstable();
-        for (context, depth) in open {
-            let track = self.track(&self.context_name(context), false);
-            for _ in 0..depth {
+        let mut open: Vec<(u8, Vec<u64>)> = self.open.drain().collect();
+        open.sort_unstable_by_key(|&(context, _)| context);
+        for (_, tracks) in open {
+            for track in tracks.into_iter().rev() {
                 self.event(ts_ns, track, SLICE_END, None, None);
             }
         }

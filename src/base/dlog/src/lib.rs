@@ -140,3 +140,61 @@ pub const FLOOR: Level = match FEATURE_FLOOR {
     None if cfg!(target_os = "none") => Level::Debug,
     None => Level::Trace,
 };
+
+/// A trace-level site's items, kept only when trace is compiled in: an item nested in a branch `FLOOR` makes dead is
+/// not removed with it, and a `#[used]` record (a stat's) would stay in the image.
+#[doc(hidden)]
+#[cfg(any(
+    feature = "floor-trace",
+    all(
+        not(any(
+            feature = "floor-debug",
+            feature = "floor-info",
+            feature = "floor-warn",
+            feature = "floor-error",
+            feature = "floor-off"
+        )),
+        not(target_os = "none")
+    )
+))]
+#[macro_export]
+macro_rules! __if_trace {
+    ($($t:tt)*) => { $($t)* };
+}
+
+/// Below the trace floor a trace-level site is nothing.
+#[doc(hidden)]
+#[cfg(not(any(
+    feature = "floor-trace",
+    all(
+        not(any(
+            feature = "floor-debug",
+            feature = "floor-info",
+            feature = "floor-warn",
+            feature = "floor-error",
+            feature = "floor-off"
+        )),
+        not(target_os = "none")
+    )
+)))]
+#[macro_export]
+macro_rules! __if_trace {
+    ($($t:tt)*) => {};
+}
+
+// `__if_trace!`'s condition is FLOOR's at trace.
+const _: () = assert!(
+    cfg!(any(
+        feature = "floor-trace",
+        all(
+            not(any(
+                feature = "floor-debug",
+                feature = "floor-info",
+                feature = "floor-warn",
+                feature = "floor-error",
+                feature = "floor-off"
+            )),
+            not(target_os = "none")
+        )
+    )) == matches!(FLOOR, Level::Trace)
+);

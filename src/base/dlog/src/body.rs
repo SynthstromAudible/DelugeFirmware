@@ -9,7 +9,9 @@ pub struct Body {
 
 impl Body {
     /// The most bytes a body holds: a frame is `[len u8][site][Δt][payload]`, and the writer adds Δt (at least one
-    /// byte) to the site and payload the body holds.
+    /// byte) to the site and payload the body holds. A span's frame also carries its context byte, so a span body
+    /// this full, or a frame whose Δt takes more than a byte, is refused by the writer and counted as a drop, after
+    /// which the reader closes the slices it had open.
     pub const CAPACITY: usize = 254;
 
     /// A body naming site @p id.

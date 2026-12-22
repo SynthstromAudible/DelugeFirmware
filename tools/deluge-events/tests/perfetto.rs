@@ -143,6 +143,29 @@ fn a_named_context_takes_its_name() {
 }
 
 #[test]
+fn a_slice_open_when_its_context_is_named_ends_on_the_track_it_began_on() {
+    let mut w = Writer::new();
+    w.slice_begin(17, 1_000, "handler");
+    w.name_context(17, "irq 73");
+    w.slice_end(17, 2_000);
+    w.slice_begin(17, 3_000, "dma");
+    w.end_all(4_000);
+    let p = packets(&w.finish());
+    let t = tracks(&p);
+    let uuid = |name: &str| t.iter().find(|t| t.1 == name).unwrap().0;
+    let (before, after) = (uuid("context 17"), uuid("irq 73"));
+    assert_eq!(
+        events(&p),
+        vec![
+            (1_000, 1, before, None),
+            (2_000, 2, before, None),
+            (3_000, 1, after, None),
+            (4_000, 2, after, None),
+        ]
+    );
+}
+
+#[test]
 fn a_tasks_polls_are_slices_on_its_track_under_its_executor_and_its_wait_a_counter() {
     let mut w = Writer::new();
     w.task_ready("heartbeat_task", 100_000);

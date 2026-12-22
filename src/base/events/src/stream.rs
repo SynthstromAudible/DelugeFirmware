@@ -74,7 +74,7 @@ impl TaskEvent {
 pub const BACKTRACE_SCANNED: u8 = 1;
 /// A backtrace's flags: the stack held more frames than the frame carries.
 pub const BACKTRACE_TRUNCATED: u8 = 2;
-/// The first record's offset in `.deluge.sites`: ids below it are the reserved sites (those after IRQ_SLOT unused).
+/// The first record's offset in `.deluge.sites`: ids below it are the reserved sites (those after TASK unused).
 pub const FIRST_RECORD: usize = 16;
 /// The stream clock's rate until a heartbeat gives it: the device's embassy-time clock, in microseconds.
 pub const DEFAULT_TICK_HZ: u32 = 1_000_000;

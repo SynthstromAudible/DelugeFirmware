@@ -9,7 +9,7 @@ Gate dlog-device-records:
     `.deluge.channels` and `.deluge.stats`: each Rust log site's record is DelugeEventsDeviceSite's header, its argument type codes in order, its channel and
     format, and its location tail (file at a 2-byte boundary, line at a 4-byte one); a span's and a stat's records are
     trace sites of their kinds, a stat's accumulator is an empty 32-byte DelugeStat in `.deluge.stats`, and its
-    channel's record holds the FNV-1a hash C++ gives the name
+    channel's record holds the FNV-1a hash C++ gives the name; built below the trace floor, no stat keeps a record
 """
 
 import json
@@ -74,55 +74,59 @@ def records(section: bytes) -> list[dict]:
     return out
 
 
+def probe_sections(*cargo_args: str) -> tuple[bytes, bytes, bytes]:
+    """The probe built for the device with @p cargo_args: its objects' `.deluge.sites`, `.deluge.channels` and
+    `.deluge.stats`, each concatenated."""
+    build = subprocess.run(
+        [
+            "cargo",
+            "build",
+            "-p",
+            "dlog-probe",
+            "--target",
+            TARGET,
+            "--message-format=json",
+            *cargo_args,
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if build.returncode != 0:
+        raise AssertionError(build.stderr[-2000:])
+    rlib = next(
+        f
+        for line in build.stdout.splitlines()
+        if (msg := json.loads(line)).get("reason") == "compiler-artifact"
+        and msg["target"]["name"] == "dlog_probe"
+        for f in msg["filenames"]
+        if f.endswith(".rlib")
+    )
+    found = {".deluge.sites": b"", ".deluge.channels": b"", ".deluge.stats": b""}
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run([llvm_tool("llvm-ar"), "x", rlib], cwd=tmp, check=True)
+        for obj in sorted(Path(tmp).glob("*.o")):
+            for name in found:
+                dump = Path(tmp) / f"{obj.name}{name}"
+                got = subprocess.run(
+                    [
+                        llvm_tool("llvm-objcopy"),
+                        f"--dump-section={name}={dump}",
+                        str(obj),
+                    ],
+                    capture_output=True,
+                    check=False,
+                )
+                if got.returncode == 0:
+                    found[name] += dump.read_bytes()
+    return found[".deluge.sites"], found[".deluge.channels"], found[".deluge.stats"]
+
+
 class ProbeRecords(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        build = subprocess.run(
-            [
-                "cargo",
-                "build",
-                "-p",
-                "dlog-probe",
-                "--target",
-                TARGET,
-                "--message-format=json",
-            ],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if build.returncode != 0:
-            raise AssertionError(build.stderr[-2000:])
-        rlib = next(
-            f
-            for line in build.stdout.splitlines()
-            if (msg := json.loads(line)).get("reason") == "compiler-artifact"
-            and msg["target"]["name"] == "dlog_probe"
-            for f in msg["filenames"]
-            if f.endswith(".rlib")
-        )
-        cls.sites, cls.channels, cls.stats = b"", b"", b""
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run([llvm_tool("llvm-ar"), "x", rlib], cwd=tmp, check=True)
-            for obj in sorted(Path(tmp).glob("*.o")):
-                for name, attr in (
-                    (".deluge.sites", "sites"),
-                    (".deluge.channels", "channels"),
-                    (".deluge.stats", "stats"),
-                ):
-                    dump = Path(tmp) / f"{obj.name}{name}"
-                    got = subprocess.run(
-                        [
-                            llvm_tool("llvm-objcopy"),
-                            f"--dump-section={name}={dump}",
-                            str(obj),
-                        ],
-                        capture_output=True,
-                        check=False,
-                    )
-                    if got.returncode == 0:
-                        setattr(cls, attr, getattr(cls, attr) + dump.read_bytes())
+        cls.sites, cls.channels, cls.stats = probe_sections()
 
     def test_each_site_writes_its_record_with_its_types_in_order(self):
         recs = sorted(records(self.sites), key=lambda r: r["line"])
@@ -160,6 +164,13 @@ class ProbeRecords(unittest.TestCase):
     def test_the_channel_record_holds_its_names_hash(self):
         self.assertEqual(len(self.channels), 8)
         self.assertEqual(struct.unpack_from("<I", self.channels)[0], fnv1a(b"probe"))
+
+
+class BelowTheTraceFloor(unittest.TestCase):
+    def test_a_stat_site_keeps_no_record(self):
+        # The probe's `trace` feature off: dlog at its device default, the debug floor.
+        _, _, stats = probe_sections("--no-default-features")
+        self.assertEqual(stats, b"")
 
 
 if __name__ == "__main__":
