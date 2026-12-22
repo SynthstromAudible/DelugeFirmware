@@ -1,7 +1,8 @@
 """Tests for cmake/compile_cache.cmake: each DELUGE_COMPILE_CACHE mode's build graph.
 
 Gate compile-cache-selftest:
-    ccache wraps each compile in ccache, off in nothing, and sccache refuses stock CMake; with the CMake
+    ccache wraps each compile in ccache, off in nothing, -D wins over the environment, and sccache on stock CMake falls
+    back to ccache when the environment asks for it and is refused when -D chooses it; with the CMake
     scripts/build/build_cmake_bmi.sh builds (when it is installed), sccache wraps every compile rule, module scans and
     module units included, in relpath_launcher.py
 """
@@ -23,6 +24,13 @@ PATCHED = (
         os.environ.get("DELUGE_CMAKE_BMI", Path.home() / ".local/opt/cmake-deluge-bmi")
     )
     / "bin/cmake"
+)
+
+PATCHED_ON_PATH = (
+    "deluge-bmi"
+    in subprocess.run(
+        ["cmake", "--version"], capture_output=True, text=True, check=True
+    ).stdout
 )
 
 PROJECT = """cmake_minimum_required(VERSION 3.30)
@@ -65,12 +73,16 @@ class Modes(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def configure(self, cmake: str, mode: str) -> subprocess.CompletedProcess[str]:
+    def configure(
+        self, cmake: str, mode: str, explicit: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        """Configures build-<mode> with the environment asking for @p mode, and -DDELUGE_COMPILE_CACHE=@p explicit."""
         env = {
             **os.environ,
             "PATH": f"{self.bin}:{os.environ['PATH']}",
             "DELUGE_COMPILE_CACHE": mode,
         }
+        chosen = [f"-DDELUGE_COMPILE_CACHE={explicit}"] if explicit else []
         return subprocess.run(
             [
                 cmake,
@@ -81,6 +93,7 @@ class Modes(unittest.TestCase):
                 "-G",
                 "Ninja",
                 f"-DCMAKE_CXX_COMPILER={clang()}",
+                *chosen,
             ],
             env=env,
             capture_output=True,
@@ -117,17 +130,23 @@ class Modes(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("choose ccache, sccache or off", result.stderr)
 
-    @unittest.skipIf(
-        "deluge-bmi"
-        in subprocess.run(
-            ["cmake", "--version"], capture_output=True, text=True, check=True
-        ).stdout,
-        "the CMake on the PATH is the patched one",
-    )
-    def test_sccache_refuses_stock_cmake(self):
+    @unittest.skipIf(PATCHED_ON_PATH, "the CMake on the PATH is the patched one")
+    def test_sccache_asked_by_the_environment_falls_back_to_ccache_on_stock_cmake(self):
         result = self.configure("cmake", "sccache")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("build_cmake_bmi.sh", result.stderr)
+        self.assertIn("Compile cache: ccache", result.stdout)
+
+    @unittest.skipIf(PATCHED_ON_PATH, "the CMake on the PATH is the patched one")
+    def test_sccache_chosen_by_d_refuses_stock_cmake(self):
+        result = self.configure("cmake", "sccache", explicit="sccache")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("build_cmake_bmi.sh", result.stderr)
+
+    def test_d_wins_over_the_environment(self):
+        result = self.configure("cmake", "sccache", explicit="off")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Compile cache: off", result.stdout)
 
     @unittest.skipUnless(
         PATCHED.exists(), "the CMake build_cmake_bmi.sh builds is not installed"
