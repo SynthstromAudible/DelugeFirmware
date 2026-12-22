@@ -19,7 +19,7 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
+#include "gui/l10n/strings.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"

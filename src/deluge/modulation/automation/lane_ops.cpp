@@ -27,7 +27,7 @@
 #include "project/lane_records.h"
 #include "project/lane_write_scope.h"
 
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
+#include "gui/l10n/strings.h"
 #include "hid/buttons.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"

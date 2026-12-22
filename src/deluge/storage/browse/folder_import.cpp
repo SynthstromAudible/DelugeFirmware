@@ -35,7 +35,6 @@
 #include "libdeluge/clock.h" // deluge_clock_now
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "io/file.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"

@@ -20,7 +20,6 @@
 #include "base/error.h"
 #include "base/notify/outcome.h"
 #include "board_config.h"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/l10n/strings.h"
 #include "io/stall_bound.h"
 #include "libdeluge/channel.h"
@@ -28,7 +27,6 @@
 #include "storage/browse/dx_cartridge_bank.h"
 #include "storage/byte_channel.h" // noteIoTier, for the inline read
 #include "util/boot.h"
-#include "util/notify.h"
 #include "util/outcome.h"
 
 import std.compat;

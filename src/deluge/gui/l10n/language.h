@@ -1,6 +1,7 @@
 #pragma once
 // The legacy names of deluge.ui.l10n's locale (src/ui/l10n), until the migration's last wave: `Language` is `Locale`,
 // `built_in::english` is `kEnglish`, and `chosenLanguage` reads and selects the locale in use.
+#include "gui/l10n/strings.h" // IWYU pragma: keep — its bridge lets deluge::ui code spell these names l10n::X
 import std.compat;
 import deluge.ui.l10n;
 

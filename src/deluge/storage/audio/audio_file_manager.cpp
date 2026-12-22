@@ -35,7 +35,7 @@ using namespace deluge::site::literals;
 #include "runtime/app_loop.h"
 #endif
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
+#include "gui/l10n/strings.h"
 #include "io/file.hpp"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/audio_load.h" // the async loader's request/collect pair

@@ -18,7 +18,7 @@
 #include "model/favourite/favourite_manager.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
+#include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "io/file.hpp"
 #include "model/favourite/favourites_policy.h"

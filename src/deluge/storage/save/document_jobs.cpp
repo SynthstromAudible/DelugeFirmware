@@ -3,7 +3,6 @@
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/midi_instrument.h"
