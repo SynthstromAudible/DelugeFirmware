@@ -79,6 +79,8 @@ pub struct Writer {
     names: HashMap<String, u64>,
     /// The slices open on each context's track.
     open: HashMap<u8, u32>,
+    /// The contexts the stream named (an interrupt's slot).
+    context_names: HashMap<u8, String>,
     started: bool,
 }
 
@@ -87,19 +89,29 @@ impl Writer {
         Self::default()
     }
 
-    /// The name of context @p context's track: the tiers by name, any other id by number.
-    pub fn context_name(context: u8) -> String {
+    /// Names context @p context's track @p name, from its next slice on.
+    pub fn name_context(&mut self, context: u8, name: &str) {
+        self.context_names.insert(context, name.into());
+    }
+
+    /// The name of context @p context's track: the tiers by name, a context the stream named by that, any other id
+    /// by number.
+    pub fn context_name(&self, context: u8) -> String {
         match context {
             0 => "interaction".into(),
             1 => "storage".into(),
             2 => "audio".into(),
-            n => format!("context {n}"),
+            n => self
+                .context_names
+                .get(&n)
+                .cloned()
+                .unwrap_or_else(|| format!("context {n}")),
         }
     }
 
     /// A span's start on @p context's track at @p ts_ns, named @p name.
     pub fn slice_begin(&mut self, context: u8, ts_ns: u64, name: &str) {
-        let track = self.track(&Self::context_name(context), false);
+        let track = self.track(&self.context_name(context), false);
         *self.open.entry(context).or_default() += 1;
         self.event(ts_ns, track, SLICE_BEGIN, Some(name), None);
     }
@@ -110,7 +122,7 @@ impl Writer {
             return;
         };
         *depth -= 1;
-        let track = self.track(&Self::context_name(context), false);
+        let track = self.track(&self.context_name(context), false);
         self.event(ts_ns, track, SLICE_END, None, None);
     }
 
@@ -120,7 +132,7 @@ impl Writer {
         let mut open: Vec<(u8, u32)> = self.open.drain().filter(|&(_, d)| d > 0).collect();
         open.sort_unstable();
         for (context, depth) in open {
-            let track = self.track(&Self::context_name(context), false);
+            let track = self.track(&self.context_name(context), false);
             for _ in 0..depth {
                 self.event(ts_ns, track, SLICE_END, None, None);
             }

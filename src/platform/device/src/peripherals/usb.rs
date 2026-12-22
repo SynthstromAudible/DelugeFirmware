@@ -70,12 +70,14 @@ struct MeteredUsbInterrupt;
 impl rza1_hal::interrupt::Handler<rza1_hal::interrupt::typelevel::USB0> for MeteredUsbInterrupt {
     unsafe fn on_interrupt() {
         let began = crate::services::deluge_cycle_count();
-        // SAFETY: the caller's contract: this is USB0's interrupt.
-        unsafe {
-            <rza1_hal::usb::DualRoleInterruptHandler<rza1_hal::peripherals::USB0> as rza1_hal::interrupt::Handler<
-                rza1_hal::interrupt::typelevel::USB0,
-            >>::on_interrupt()
-        };
+        dlog::span!("usb", "interrupt", || {
+            // SAFETY: the caller's contract: this is USB0's interrupt.
+            unsafe {
+                <rza1_hal::usb::DualRoleInterruptHandler<rza1_hal::peripherals::USB0> as rza1_hal::interrupt::Handler<
+                    rza1_hal::interrupt::typelevel::USB0,
+                >>::on_interrupt()
+            }
+        });
         crate::work_cycles::add_interrupt(
             crate::services::deluge_cycle_count().wrapping_sub(began),
         );

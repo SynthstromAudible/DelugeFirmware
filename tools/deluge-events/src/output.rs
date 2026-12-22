@@ -196,10 +196,14 @@ impl Context {
                     site.channel, site.format
                 )
             }
+            Event::IrqSlot { slot, irq, .. } if meta => {
+                format!("{seconds:.6} context {slot} is irq {irq}")
+            }
             Event::Heartbeat { .. }
             | Event::Drop { .. }
             | Event::Resync { .. }
-            | Event::Record { .. } => return None,
+            | Event::Record { .. }
+            | Event::IrqSlot { .. } => return None,
         })
     }
 
@@ -299,6 +303,9 @@ impl Context {
             }
             Event::Drop { count, .. } => {
                 let _ = write!(o, ",\"kind\":\"drop\",\"count\":{count}");
+            }
+            Event::IrqSlot { slot, irq, .. } => {
+                let _ = write!(o, ",\"kind\":\"irq_slot\",\"slot\":{slot},\"irq\":{irq}");
             }
             Event::Heartbeat {
                 build_id,

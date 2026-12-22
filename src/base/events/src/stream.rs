@@ -16,11 +16,16 @@ pub const BACKTRACE: u64 = 5;
 /// [arg_count u8][arg types…][channel_len u8][channel…][format_len u16 LE][format…]`. Once a stream has carried one,
 /// a frame's site id is valid when a record declared it.
 pub const RECORD: u64 = 6;
+/// An interrupt context's name: `[slot u8][irq u16 LE]`, the context id spans inside that GIC interrupt's handler
+/// carry. Written for each slot when the stream starts and on each registration after.
+pub const IRQ_SLOT: u64 = 7;
+/// The last reserved site this decoder knows: a frame naming a later one below FIRST_RECORD is out of step.
+const LAST_RESERVED: u64 = IRQ_SLOT;
 /// A backtrace's flags: its PCs are a stack scan's guesses, not an unwind's frames.
 pub const BACKTRACE_SCANNED: u8 = 1;
 /// A backtrace's flags: the stack held more frames than the frame carries.
 pub const BACKTRACE_TRUNCATED: u8 = 2;
-/// The first record's offset in `.deluge.sites`: ids below it are the reserved sites (those after RECORD unused).
+/// The first record's offset in `.deluge.sites`: ids below it are the reserved sites (those after IRQ_SLOT unused).
 pub const FIRST_RECORD: usize = 16;
 /// The stream clock's rate until a heartbeat gives it: the device's embassy-time clock, in microseconds.
 pub const DEFAULT_TICK_HZ: u32 = 1_000_000;
@@ -174,6 +179,12 @@ pub enum Event {
         id: u64,
         site: DeviceSite,
     },
+    /// Context @p slot is GIC interrupt @p irq: spans inside its handler carry it.
+    IrqSlot {
+        ticks: u64,
+        slot: u8,
+        irq: u16,
+    },
     /// The stream was out of step (bytes lost or garbled): @p bytes were passed over to find the next whole frame.
     Resync {
         ticks: u64,
@@ -289,10 +300,10 @@ impl Decoder {
     fn frame(&mut self, frame: &[u8]) -> Option<Vec<Event>> {
         let (id, a) = read_leb(frame)?;
         let (delta, b) = read_leb(&frame[a..])?;
-        // The reserved sites are RECORD and below. A stream with inline records names only the sites they declared
+        // The reserved sites are LAST_RESERVED and below. A stream with inline records names only the sites they declared
         // (a host's ids are its records' addresses); otherwise records sit at 4-byte steps in a section under 64 KiB
         // (`linker/sites.x`), and are the image's own once it is known.
-        let record = id > RECORD;
+        let record = id > LAST_RESERVED;
         let valid = match (&self.inline, record) {
             (_, false) => true,
             (Some(declared), true) => declared.contains(&id),
@@ -376,6 +387,11 @@ impl Decoder {
                     id: declared,
                     site,
                 });
+            }
+            IRQ_SLOT => {
+                let (&slot, rest) = payload.split_first()?;
+                let irq = u16::from_le_bytes(rest.try_into().ok()?);
+                events.push(Event::IrqSlot { ticks, slot, irq });
             }
             id => events.push(Event::Log {
                 ticks,
@@ -486,6 +502,28 @@ mod tests {
         let mut f = vec![(2 + payload.len()) as u8, site, delta];
         f.extend_from_slice(payload);
         f
+    }
+
+    #[test]
+    fn an_irq_slot_frame_names_the_interrupt_a_context_is() {
+        let mut d = Decoder::new();
+        let mut bytes = frame(7, 1, &[16, 73, 0]);
+        bytes.extend(frame(7, 2, &[17, 0x0a, 0x01]));
+        assert_eq!(
+            d.feed(&bytes),
+            vec![
+                Event::IrqSlot {
+                    ticks: 1,
+                    slot: 16,
+                    irq: 73
+                },
+                Event::IrqSlot {
+                    ticks: 3,
+                    slot: 17,
+                    irq: 266
+                },
+            ]
+        );
     }
 
     fn leb(mut v: u64) -> Vec<u8> {

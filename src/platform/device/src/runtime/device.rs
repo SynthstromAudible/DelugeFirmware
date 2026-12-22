@@ -97,6 +97,11 @@ const STREAM_SGI: u8 = 9;
 /// The storage SGI's GIC priority: less urgent than [`AUDIO_SGI_PRIORITY`], so audio preempts
 /// it, and below PMR (31), so it is forwarded.
 const STREAM_SGI_PRIORITY: Priority = Priority::P24;
+// The event stream runs these interrupts as their tiers, not as interrupt contexts of their own.
+const _: () = assert!(
+    crate::trace::irq::TIER_SGIS[0] == AUDIO_SGI as u16
+        && crate::trace::irq::TIER_SGIS[1] == STREAM_SGI as u16
+);
 
 /// Drives [`STREAM_EXEC`] from [`STREAM_SGI`]. The HAL dispatch acks and EOIs around it.
 ///
@@ -447,13 +452,14 @@ async fn app_task() {
 }
 
 /// Every 4 s, a heartbeat: a late reader checks its ELF and re-anchors its clock, and a quiet stream still reports
-/// drops. Then the stats' reports.
+/// drops. Then the interrupt contexts' names and the stats' reports.
 #[cfg(feature = "rtt")]
 #[embassy_executor::task]
 async fn heartbeat_task() {
     loop {
         embassy_time::Timer::after_secs(4).await;
         crate::trace::heartbeat();
+        crate::trace::irq::announce();
         crate::trace::stats::heartbeat();
     }
 }

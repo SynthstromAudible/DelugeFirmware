@@ -360,6 +360,7 @@ fn trace_event(t: &mut perfetto::Writer, c: &Context, decoder: &Decoder, e: &Eve
         // Frames were lost here: a slice open now may have ended among them, and an end after this point must not
         // close a slice begun before.
         Event::Drop { ticks, .. } | Event::Resync { ticks, .. } => t.end_all(ns(*ticks)),
+        Event::IrqSlot { slot, irq, .. } => t.name_context(*slot, &format!("irq {irq}")),
         _ => {}
     }
 }
@@ -382,6 +383,7 @@ fn print(
         | Event::Drop { ticks, .. }
         | Event::Heartbeat { ticks, .. }
         | Event::Record { ticks, .. }
+        | Event::IrqSlot { ticks, .. }
         | Event::Resync { ticks, .. } => *ticks,
     });
     if args.json {

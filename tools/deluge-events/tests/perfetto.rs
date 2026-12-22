@@ -113,6 +113,19 @@ fn each_context_has_its_own_named_track() {
 }
 
 #[test]
+fn a_named_context_takes_its_name() {
+    let mut w = Writer::new();
+    w.name_context(16, "irq 73");
+    w.slice_begin(16, 0, "dma");
+    w.slice_begin(17, 0, "x");
+    let names: Vec<String> = tracks(&packets(&w.finish()))
+        .into_iter()
+        .map(|t| t.1)
+        .collect();
+    assert_eq!(names, ["irq 73", "context 17"]);
+}
+
+#[test]
 fn a_counter_sample_lands_on_its_own_counter_track() {
     let mut w = Writer::new();
     w.counter("refill queue", 5_000, Sample::Int(7));
