@@ -265,7 +265,7 @@ void decode_op(const serialization::Value& o, synth::fp::WfmOpSound& op) {
 template <class V>
 synth::fp::WfmPartControlsT<V>
 detail::wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const V> values,
-                     std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context) {
+                     std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context) {
 	synth::fp::WfmPartControlsT<V> c;
 	// Each operator's frequency per lane: the note's, times its snapped ratio and fine, or its fixed Hz; then its
 	// detune
@@ -273,7 +273,7 @@ detail::wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const 
 		const float note = parts[l].on.note + parts[l].tuning;
 		const float f1 = 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate;
 		for (std::size_t k = 0; k < kWfmOps; ++k) {
-			const auto lane = [&](WfmOpParam p) { return dsp::fp::lane_of(at(values, wfm_op_param(k, p)), l); };
+			const auto lane = [&](WfmOpParam p) { return dsp::lane_of(at(values, wfm_op_param(k, p)), l); };
 			const float fine = std::clamp(std::isnan(lane(WfmOpParam::Fine)) ? 0.f : lane(WfmOpParam::Fine), -1.f, 1.f);
 			const float hz =
 			    std::clamp(std::isnan(lane(WfmOpParam::FixedHz)) ? 440.f : lane(WfmOpParam::FixedHz), 1.f, 10000.f);
@@ -285,7 +285,7 @@ detail::wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const 
 				f = f1 * snapped_ratio(lane(WfmOpParam::Coarse));
 				f = fine == 0.f ? f : f * std::exp2(fine / 12.f);
 			}
-			dsp::fp::put_lane(c.op[k].frequency, l, detune == 0.f ? f : f * std::exp2(detune / 1200.f));
+			dsp::put_lane(c.op[k].frequency, l, detune == 0.f ? f : f * std::exp2(detune / 1200.f));
 		}
 	}
 	for (std::size_t k = 0; k < kWfmOps; ++k) {
@@ -377,7 +377,7 @@ bool WfmRow::decode_sound(const serialization::Value& value, Sound& sound) {
 
 template <class V>
 void WfmRow::controls(const Shared& shared, std::span<const V> values,
-                      std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+                      std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
                       BlocksT<V>& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks) = synth::fp::WfmStage::block<V>(

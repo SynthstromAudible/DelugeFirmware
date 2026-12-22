@@ -18,8 +18,8 @@
 #pragma once
 
 #include "dsp/fp/delay/delay_line.h"
-#include "dsp/fp/math/detail.h"
 #include "dsp/fp/math/param_ramp.h"
+#include "dsp/fp/math/saturators.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -183,8 +183,8 @@ struct Bore {
 		const V b_odd = delay::read_linear_written<L>(m.b_back, s.b_index, db, b_oldest);
 
 		// The driven end.
-		const V u = (c.drive_pole * s.drive) + (detail::finite_or_zero(x) * V{kInputGain});
-		const V driven = detail::cubic_clip((V{kDriveGain} * u) - (a_odd * c.reflection));
+		const V u = (c.drive_pole * s.drive) + (finite_or_zero(x) * V{kInputGain});
+		const V driven = cubic_clip((V{kDriveGain} * u) - (a_odd * c.reflection));
 		// The junction.
 		const V junction = ((c.junction_pole * s.junction) + a_even) - b_odd;
 		const V scattered = c.junction_k * junction;

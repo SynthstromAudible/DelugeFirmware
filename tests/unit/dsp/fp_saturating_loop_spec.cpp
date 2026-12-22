@@ -22,7 +22,7 @@
 // digest.
 
 #include "dsp/fp/delay/delay_line.h"
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/physical/saturating_loop.h"
 
 #include "fp_kernel_records.h"

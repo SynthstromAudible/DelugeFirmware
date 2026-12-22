@@ -17,12 +17,12 @@
 #pragma once
 
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/osc/u32_pack.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/shaper_stage.h"
 
 import std.compat;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief A float row's tone: its shaper slot and its filter/amp, the sound's choices of each and the blocks a row
@@ -150,11 +150,10 @@ void tone_blocks(const ToneParamsT<V>& p, float sample_rate, FilterAmpPath path,
 	filter_amp.level = p.level;
 	filter_amp.colour = p.colour;
 	filter_amp.attack = p.pitch * V{2.F};
-	for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
-		const VactrolRates rates =
-		    vactrol_rates(dsp::fp::lane_of(p.decay, l), dsp::fp::lane_of(p.colour, l), sample_rate);
-		dsp::fp::put_lane(filter_amp.short_decay, l, rates.short_decay);
-		dsp::fp::put_lane(filter_amp.decay_tail, l, rates.decay_tail);
+	for (std::size_t l = 0; l < dsp::kLanesOf<V>; ++l) {
+		const VactrolRates rates = vactrol_rates(dsp::lane_of(p.decay, l), dsp::lane_of(p.colour, l), sample_rate);
+		dsp::put_lane(filter_amp.short_decay, l, rates.short_decay);
+		dsp::put_lane(filter_amp.decay_tail, l, rates.decay_tail);
 	}
 }
 

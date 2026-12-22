@@ -19,7 +19,7 @@
 // harmonic, sparse amplitudes leaving the rest silent, MI's levels, click-free amplitude ramps, every Poly lane
 // equal to its Mono, NaN settings clamped, digests pinning the output.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/osc/harmonic_bank.h"
 
 #include "fp_kernel_records.h"

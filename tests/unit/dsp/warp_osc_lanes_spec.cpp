@@ -21,7 +21,6 @@
 
 #include "dsp/fp/math/sine.h"
 #include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/u32_pack.h"
 #include "dsp/fp/warp/warp_osc.h"
 
 #include <algorithm>
@@ -43,7 +42,6 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
-import deluge.dsp.fixed.osc;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

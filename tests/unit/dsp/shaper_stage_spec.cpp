@@ -18,7 +18,7 @@
 // The shaper slot as a pool stage: the input exactly at amount 0 and in NONE, each kernel at full depth and fully wet
 // at amount 1, every bank width as its lanes alone, and bounded on loud inputs and wild amounts.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/shaping/bit_crush.h"
 #include "dsp/fp/shaping/clip_drive.h"
 #include "dsp/fp/shaping/folder.h"
@@ -161,7 +161,7 @@ template <class V>
 through_bank(ShaperKind kind, LaneLayout layout, const std::vector<std::vector<f32>>& in,
              const std::vector<f32>& amounts, ShaperStage::StateT<V>& state, bool rotate = true,
              std::span<const std::size_t> sizes = kRagged) {
-	constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+	constexpr std::size_t kN = dsp::kLanesOf<V>;
 	const ShaperStage::Shared shared{.kind = kind, .layout = layout};
 	std::vector<std::vector<f32>> out(kN, std::vector<f32>(in[0].size()));
 	std::size_t at = 0;

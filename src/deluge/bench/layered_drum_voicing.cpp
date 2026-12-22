@@ -15,18 +15,24 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fp/physical/layered_drum_voicing.h"
+#include "bench/layered_drum_voicing.h"
 
 #include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/filter/chamberlin_svf.h"
 #include "dsp/fp/math/clamp.h"
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
 #include "dsp/fp/math/sine.h"
 
 import std.compat;
 import deluge.dsp.core;
 
-namespace deluge::dsp::fp::voicing {
+namespace deluge::bench::layered_drum {
+
+using dsp::fp::clamp_nan_low;
+using dsp::fp::kOff;
+using dsp::fp::Program;
+using dsp::fp::Segment;
+using dsp::fp::sine_unit;
 
 namespace {
 
@@ -43,7 +49,7 @@ constexpr double kSpeedOfSound = 343.0;
 
 /// e^{-x} for x >= 0, library-free.
 [[nodiscard]] double exp_neg(double x) {
-	return ::deluge::dsp::fp::detail::exp_negative(x);
+	return dsp::fp::exp_negative(x);
 }
 
 /// What both resonators share: λ, D and B.
@@ -210,8 +216,7 @@ constexpr double kSpan = 2147483648.0;
 /// − 1).
 [[nodiscard]] Segment<f32> arc(double from, double target, double aim, double length, f32 next) {
 	const double octaves = std::log2((from - aim) / (target - aim));
-	return ::deluge::dsp::fp::detail::segment(static_cast<f32>(target), static_cast<f32>(length),
-	                                          static_cast<f32>(octaves), next);
+	return dsp::fp::segment(static_cast<f32>(target), static_cast<f32>(length), static_cast<f32>(octaves), next);
 }
 
 /// The one-pole fall of time constant @p tau samples from @p from toward @p aim, ending at @p target: an @ref arc as
@@ -285,9 +290,9 @@ Envelope::Settings layered_drum_amp_eg(LayeredDrumEg eg, f32 attack, f32 release
 		const double high = curve(0.98);
 		const double low = curve(0.9);
 		p.segments[0] = fall(high, low, fall_aim(), tau, 1.F);
-		p.segments[1] = ::deluge::dsp::fp::detail::segment(1.F, 1.F, 0.F, 2.F);
+		p.segments[1] = dsp::fp::segment(1.F, 1.F, 0.F, 2.F);
 		p.segments[2] = fall(1.0, low, fall_aim(), tau, 3.F);
-		p.segments[3] = ::deluge::dsp::fp::detail::segment(1.F, 1.F, 0.F, 4.F);
+		p.segments[3] = dsp::fp::segment(1.F, 1.F, 0.F, 4.F);
 		p.segments[4] = fall(1.0, 0.0, fall_aim(), release_samples / 8.0, kOff);
 		p.restart = static_cast<f32>(high);
 		break;
@@ -361,4 +366,4 @@ f32 layered_drum_drive(f32 drive) {
 	return static_cast<f32>(clamp_nan_low(static_cast<double>(drive), 0.0, 1.0));
 }
 
-} // namespace deluge::dsp::fp::voicing
+} // namespace deluge::bench::layered_drum

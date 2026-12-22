@@ -19,7 +19,7 @@
 
 #include "dsp/fp/delay/delay_line.h"
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
 #include "dsp/fp/math/param_ramp.h"
 
 import std.compat;
@@ -219,7 +219,7 @@ struct String {
 		const f32 bridge = dispersion < 0.f ? -dispersion : 0.f;
 		const f32 noise_filter = clamp(settings.noise_filter, 1e-4f, 1.f);
 		const f32 fc = clamp(settings.loop_cutoff, 1e-4f, 0.49f);
-		const auto g = static_cast<f32>(detail::tan_pi(static_cast<double>(fc)));
+		const auto g = static_cast<f32>(tan_pi(static_cast<double>(fc)));
 		const f32 a1 = 1.f / (1.f + (g * (g + 2.f)));
 		const f32 a2 = g * a1;
 		return {.delay = delay,

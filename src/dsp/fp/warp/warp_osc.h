@@ -23,7 +23,6 @@
 #include "dsp/fp/osc/band_read.h"
 #include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/osc/tri_bands.h"
-#include "dsp/fp/osc/u32_pack.h"
 #include "dsp/fp/warp/output_warps.h"
 #include "dsp/fp/warp/phase_warps.h"
 #include "dsp/fp/wavetable/read.h"
@@ -35,7 +34,6 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.base.contract;
-import deluge.dsp.fixed.osc;
 
 /// @file
 /// @brief fp::warp::Osc: one oscillator with two warp slots, rendered stage-major at 1× or 2×.
@@ -769,7 +767,7 @@ struct OscRender {
 			if (!any(ramp.step < V{0.f}) && !any(ramp.step > V{0.f})) {
 				// The position holds in every lane: its frame and fraction are the block's, resolved once.
 				const wavetable::Frame<V> frame = wavetable::frame_at<V>(r.row_bytes, r.stored, ramp.value);
-				const P row = wavetable::detail::to_u32(r.row_bytes);
+				const P row = wavetable::to_u32(r.row_bytes);
 				for (std::size_t i = 0; i < out.size(); ++i) {
 					out[i] = r.at_frame(phase[i], frame, row);
 				}
@@ -906,7 +904,7 @@ struct OscRender {
 		if (!scan && !any(ramp.step < V{0.f}) && !any(ramp.step > V{0.f})) {
 			// The position holds in every lane: its frame and fraction are the block's, resolved once (as read_all).
 			const wavetable::Frame<V> frame = wavetable::frame_at<V>(r.row_bytes, r.stored, ramp.value);
-			const P row = wavetable::detail::to_u32(r.row_bytes);
+			const P row = wavetable::to_u32(r.row_bytes);
 			for (std::size_t i = 0; i < out.size(); ++i) {
 				V y = r.at_frame(phase[i], frame, row);
 				if (!dry_phase.empty()) {

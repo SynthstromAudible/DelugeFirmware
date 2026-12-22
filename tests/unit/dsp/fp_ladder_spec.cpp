@@ -20,8 +20,8 @@
 // morph between presets, and its stability at every setting.
 
 #include "dsp/fp/filter/ladder.h"
-#include "dsp/fp/flush_to_zero.h"
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/flush_to_zero.h"
+#include "dsp/fp/math/saturators.h"
 
 #include "fp_kernel_records.h"
 
@@ -217,8 +217,8 @@ describe fp_ladder_spec_body("the float ladder", ${
 			f32 last = -2.F;
 			for (int i = -5000; i <= 5000; ++i) {
 				const f32 x = static_cast<f32>(i) * 1e-3F;
-				const f32 y = fp::detail::soft_clip(x);
-				expect(bits(fp::detail::soft_clip(-x))).to_equal(bits(-y));
+				const f32 y = fp::soft_clip(x);
+				expect(bits(fp::soft_clip(-x))).to_equal(bits(-y));
 				// Monotone to within one rounding step where the curve is flat near the knee.
 				to_be_at_least(expect(y), last - 1.2e-7F);
 				expect(y).to_be_within(1.F).of(0);
@@ -228,20 +228,20 @@ describe fp_ladder_spec_body("the float ladder", ${
 		it("passes small signals with unity slope", _ {
 			fp::FlushToZero ftz;
 			for (const f32 x : {1e-6F, 1e-4F, 1e-3F}) {
-				expect(fp::detail::soft_clip(x) / x).to_be_within(std::nextafter(1e-5F, 0.0F)).of(1.F);
+				expect(fp::soft_clip(x) / x).to_be_within(std::nextafter(1e-5F, 0.0F)).of(1.F);
 			}
-			expect(fp::detail::soft_clip_slope(0.F)).to_equal(1.F);
+			expect(fp::soft_clip_slope(0.F)).to_equal(1.F);
 		});
 		it("lands on ±1 at the knee and beyond, with no slope", _ {
 			fp::FlushToZero ftz;
-			for (const f32 x : {fp::detail::kSoftClipLimit, 2.F, 10.F, 1e30F}) {
-				expect(fp::detail::soft_clip(x)).to_equal(1.F);
-				expect(fp::detail::soft_clip(-x)).to_equal(-1.F);
-				expect(fp::detail::soft_clip_slope(x)).to_equal(0.F);
+			for (const f32 x : {fp::kSoftClipLimit, 2.F, 10.F, 1e30F}) {
+				expect(fp::soft_clip(x)).to_equal(1.F);
+				expect(fp::soft_clip(-x)).to_equal(-1.F);
+				expect(fp::soft_clip_slope(x)).to_equal(0.F);
 			}
-			const f32 just_below = std::nextafter(fp::detail::kSoftClipLimit, 0.F);
-			expect(fp::detail::soft_clip(just_below)).to_be_within(std::nextafter(1e-6F, 0.0F)).of(1.F);
-			expect(fp::detail::soft_clip_slope(just_below)).to_be_less_than(1e-10F);
+			const f32 just_below = std::nextafter(fp::kSoftClipLimit, 0.F);
+			expect(fp::soft_clip(just_below)).to_be_within(std::nextafter(1e-6F, 0.0F)).of(1.F);
+			expect(fp::soft_clip_slope(just_below)).to_be_less_than(1e-10F);
 		});
 		it("matches the closed form's slope inside the knee", _ {
 			fp::FlushToZero ftz;
@@ -249,7 +249,7 @@ describe fp_ladder_spec_body("the float ladder", ${
 				const f32 x = static_cast<f32>(i) * 0.01F;
 				const double l2 = 1.875 * 1.875;
 				const double t = 1.0 - (static_cast<double>(x) * static_cast<double>(x)) / l2;
-				expect(static_cast<double>(fp::detail::soft_clip_slope(x)))
+				expect(static_cast<double>(fp::soft_clip_slope(x)))
 				    .to_be_within(std::nextafter(1e-6, 0.0))
 				    .of(t * t);
 			}
@@ -261,11 +261,11 @@ describe fp_ladder_spec_body("the float ladder", ${
 			for (std::size_t l = 0; l < 4; ++l) {
 				x.set(l, in[l]);
 			}
-			const Pack<f32, 4> y = fp::detail::soft_clip(x);
-			const Pack<f32, 4> d = fp::detail::soft_clip_slope(x);
+			const Pack<f32, 4> y = fp::soft_clip(x);
+			const Pack<f32, 4> d = fp::soft_clip_slope(x);
 			for (std::size_t l = 0; l < 4; ++l) {
-				expect(bits(y.get(l))).to_equal(bits(fp::detail::soft_clip(in[l])));
-				expect(bits(d.get(l))).to_equal(bits(fp::detail::soft_clip_slope(in[l])));
+				expect(bits(y.get(l))).to_equal(bits(fp::soft_clip(in[l])));
+				expect(bits(d.get(l))).to_equal(bits(fp::soft_clip_slope(in[l])));
 			}
 		});
 	});

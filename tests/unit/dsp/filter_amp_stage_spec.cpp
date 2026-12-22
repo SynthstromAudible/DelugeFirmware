@@ -23,7 +23,7 @@
 #include "dsp/fp/envelope/vactrol.h"
 #include "dsp/fp/filter/low_pass_gate.h"
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
 

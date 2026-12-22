@@ -19,7 +19,6 @@
 // The voice pool spec's fake chain: a ramp generator and a velocity gate with a counted release, each written once
 // over V so a lane's result is the scalar's bit for bit.
 
-#include "dsp/fp/osc/u32_pack.h"
 #include "synth/pool/stage.h"
 
 #include <algorithm>
@@ -30,6 +29,7 @@
 #include <tuple>
 #include <type_traits>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 namespace pool_fake {
 
@@ -60,7 +60,7 @@ struct Ramp {
 	template <class V>
 	struct StateT {
 		V value{};
-		deluge::dsp::fp::U32Of<V> ticks{};
+		deluge::dsp::U32Of<V> ticks{};
 		// NOLINTNEXTLINE(readability-identifier-naming)
 		static constexpr auto fields = std::tuple{&StateT::value, &StateT::ticks};
 	};
@@ -95,7 +95,7 @@ struct Ramp {
 		                     V /*x*/) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 			st.value = st.value + b.step;
-			st.ticks = st.ticks + deluge::dsp::fp::U32Of<V>{uint32_t{1}};
+			st.ticks = st.ticks + deluge::dsp::U32Of<V>{uint32_t{1}};
 			return ((st.value + c.offset) * V{scale}) + V{bias};
 		}
 	};

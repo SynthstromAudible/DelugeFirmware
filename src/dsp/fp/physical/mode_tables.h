@@ -20,7 +20,6 @@
 #include "dsp/fp/math/clamp.h"
 #include "dsp/fp/math/exp2_fast.h"
 #include "dsp/fp/math/sine.h"
-#include "dsp/fp/osc/u32_pack.h"
 #include "dsp/fp/physical/modal_voice.h"
 
 import std.compat;

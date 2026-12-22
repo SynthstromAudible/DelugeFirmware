@@ -22,7 +22,7 @@
 #include "dsp/fp/filter/one_pole.h"
 #include "dsp/fp/filter/smoother.h"
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 
 #include "fp_kernel_records.h"
 

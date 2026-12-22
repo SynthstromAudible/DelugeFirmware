@@ -209,13 +209,13 @@ bool ResonatorRow::decode_sound(const serialization::Value& value, Sound& sound)
 
 template <class V>
 void ResonatorRow::controls(const Shared& shared, std::span<const V> values,
-                            std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+                            std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
                             BlocksT<V>& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	auto& source = std::get<0>(blocks);
 	for (std::size_t l = 0; l < parts.size(); ++l) {
 		const float note = parts[l].on.note + parts[l].tuning;
-		dsp::fp::put_lane(source.frequency, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
+		dsp::put_lane(source.frequency, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
 	}
 	source.exciter_shape = values[kResonatorExciterShape]; // each part's kind reads it (ResonatorStage::exciter_scale)
 	source.decay = values[kResonatorDecay] * V{context.sample_rate}; // seconds to samples: each part's gain from it

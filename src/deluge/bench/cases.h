@@ -41,7 +41,7 @@
 #include "dsp/fp/filter/one_pole.h"
 #include "dsp/fp/filter/smoother.h"
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/mod/drift.h"
 #include "dsp/fp/osc/blep_oscillator.h"
 #include "dsp/fp/osc/saw_bands.h"

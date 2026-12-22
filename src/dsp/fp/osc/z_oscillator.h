@@ -129,7 +129,7 @@ struct ZOscillator {
 		V carrier_phase = s.carrier_phase + f0;
 		const auto reset = discontinuity_phase >= one;
 		discontinuity_phase = select(reset, discontinuity_phase - one, discontinuity_phase);
-		const V reset_time = detail::event_time(discontinuity_phase * reciprocal(two_f0));
+		const V reset_time = event_time(discontinuity_phase * reciprocal(two_f0));
 		const auto carrier_wrapped = carrier_phase >= one;
 		const V before_reset = one - reset_time;
 		const V before = z(select(carrier_wrapped, one, half), one, s.formant_phase + (before_reset * f1),
@@ -141,7 +141,7 @@ struct ZOscillator {
 		V formant_phase = s.formant_phase + f1;
 		formant_phase = select(formant_phase >= one, formant_phase - one, formant_phase);
 		s.formant_phase = select(reset, reset_time * f1, formant_phase);
-		carrier_phase = select(detail::both(reset, carrier_phase > one), discontinuity_phase * half, carrier_phase);
+		carrier_phase = select(both(reset, carrier_phase > one), discontinuity_phase * half, carrier_phase);
 		carrier_phase = select(carrier_phase >= one, carrier_phase - one, carrier_phase);
 		s.carrier_phase = carrier_phase;
 		s.discontinuity_phase = discontinuity_phase;
@@ -167,7 +167,7 @@ private:
 		const V discontinuity = sine_unit(f + phase_shift);
 		const auto contoured = shape < V{0.5F};
 		const V doubled = shape * V{2.F};
-		ramp_down = select(detail::both(contoured, c >= V{0.5F}), ramp_down * doubled, ramp_down);
+		ramp_down = select(both(contoured, c >= V{0.5F}), ramp_down * doubled, ramp_down);
 		const V contour =
 		    select(contoured, one + ((sine_unit(c + V{0.25F}) - one) * doubled), sine_unit(c + (shape * V{0.5F})));
 		return ((ramp_down * (offset + discontinuity)) - offset) * contour;

@@ -19,7 +19,7 @@
 // MI sample by sample (and, on the host, its spectral envelope and alias floor); the reset BLEP removes the reset's
 // step; every Poly lane equals its Mono; NaN settings clamp; digests pin the outputs.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/osc/grainlet.h"
 #include "dsp/fp/osc/z_oscillator.h"
 

@@ -72,7 +72,7 @@ void RealFft::forward(std::span<const f32> in, std::span<Complex> out) const {
 	const auto* samples = reinterpret_cast<const Complex*>(in.data());
 	Complex* transformed = scratch_.data();
 	Complex* buffer = scratch_.data() + ncfft;
-	detail::complex_forward(transformed, samples, twiddles_, buffer);
+	complex_forward(transformed, samples, twiddles_, buffer);
 	detail::split_forward(out.data(), transformed, twiddles_.super.data(), ncfft);
 }
 
@@ -84,7 +84,7 @@ void RealFft::inverse(std::span<const Complex> in, std::span<f32> out) const {
 	Complex* split = scratch_.data();
 	Complex* buffer = scratch_.data() + ncfft;
 	detail::split_inverse(split, in.data(), twiddles_.super.data(), ncfft);
-	detail::complex_inverse(reinterpret_cast<Complex*>(out.data()), split, twiddles_, buffer);
+	complex_inverse(reinterpret_cast<Complex*>(out.data()), split, twiddles_, buffer);
 }
 
 } // namespace deluge::dsp::fp::fft

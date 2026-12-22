@@ -19,13 +19,13 @@
 
 #include "bench/cases.h"
 #include "board_config.h"
-#include "dsp/fp/osc/u32_pack.h"
 #include "dsp/fp/physical/voicing.h"
 #include "effects/kinds/sympathetic.h"
 
 import std.compat;
 import deluge.base.contract;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 import deluge.dsp.fixed.noise;
 
 namespace deluge::bench {
@@ -300,7 +300,7 @@ void ReciprocalCase<Hardware>::block(std::size_t n) {
 		}
 		else {
 			// The portable seed: the exponent negated through the bits (0x7EF311C7 − bits), then three Newton steps.
-			r = dsp::fp::from_bits(dsp::fp::U32Pack<4>{0x7EF311C7U} - dsp::fp::bits(x));
+			r = dsp::from_bits(dsp::U32Pack<4>{0x7EF311C7U} - dsp::bits(x));
 			for (int k = 0; k < 3; ++k) {
 				r = r * (P{2.f} - (x * r));
 			}

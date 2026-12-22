@@ -19,7 +19,6 @@
 // position; the last frame at position 1.
 
 #include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/u32_pack.h"
 #include "dsp/fp/wavetable/read.h"
 
 #include <algorithm>

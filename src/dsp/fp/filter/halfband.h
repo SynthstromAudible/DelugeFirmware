@@ -47,8 +47,7 @@ struct HalfbandStateT {
 	static constexpr auto fields = std::tuple{&HalfbandStateT::history};
 };
 
-namespace detail {
-/// One output from the kHalfbandLength inputs at @p x, oldest first.
+/// @brief One output from the kHalfbandLength inputs at @p x, oldest first.
 template <class V>
 [[nodiscard]] [[gnu::always_inline]] inline V halfband_window(const V* x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -65,6 +64,7 @@ template <class V>
 	return (a + b) + c;
 }
 
+namespace detail {
 /// Outputs from the windows at @p x, @p x + 2, …, one per element of @p out. A scalar takes them two at a time: a
 /// pair's windows share all but two of their loads, and its two independent chains fill each other's latency. A pack
 /// takes them one at a time, since a pair's windows and the twelve tap vectors do not fit its sixteen q registers.

@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -73,7 +73,7 @@ struct OnePole {
 		constexpr f32 kHighest = 0.49f;
 		const f32 requested = settings.cutoff;
 		const f32 fc = std::clamp(requested >= kLowest ? requested : kLowest, kLowest, kHighest);
-		const f32 g = static_cast<f32>(detail::tan_pi(static_cast<double>(fc)));
+		const f32 g = static_cast<f32>(tan_pi(static_cast<double>(fc)));
 		return {.G = g / (1.f + g), .mode = settings.mode};
 	}
 

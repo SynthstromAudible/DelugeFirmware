@@ -21,7 +21,7 @@
 // stages each as a scalar copy stepped at their split.
 
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 
 #include <algorithm>
 #include <array>
@@ -297,7 +297,7 @@ using Env = Mono<fp::Envelope>;
 /// A sweep: from 1 (its restart level) to exactly 0 in @p time samples along a curve steep at the start.
 [[nodiscard]] fp::Program sweep(f32 time) {
 	fp::Program p;
-	p.segments[0] = fp::detail::segment(0.f, time, 8.f, fp::kOff);
+	p.segments[0] = fp::segment(0.f, time, 8.f, fp::kOff);
 	p.restart = 1.f;
 	return p;
 }

@@ -92,17 +92,17 @@ template <class V>
 	for (std::size_t l = 0; l < parts.size(); ++l) {
 		const Part& p = parts[l];
 		for (std::size_t k = 0; k < kWfmOps; ++k) {
-			dfp::put_lane(c.op[k].frequency, l, p.note * p.ratio[k]);
-			dfp::put_lane(c.op[k].position, l, p.position[k]);
-			dfp::put_lane(c.op[k].out, l, p.out[k]);
-			dfp::put_lane(c.op[k].mod, l, p.mod[k]);
-			dfp::put_lane(c.op[k].attack, l, p.attack);
-			dfp::put_lane(c.op[k].decay, l, p.decay);
-			dfp::put_lane(c.op[k].sustain, l, p.sustain);
-			dfp::put_lane(c.op[k].release, l, p.release);
+			deluge::dsp::put_lane(c.op[k].frequency, l, p.note * p.ratio[k]);
+			deluge::dsp::put_lane(c.op[k].position, l, p.position[k]);
+			deluge::dsp::put_lane(c.op[k].out, l, p.out[k]);
+			deluge::dsp::put_lane(c.op[k].mod, l, p.mod[k]);
+			deluge::dsp::put_lane(c.op[k].attack, l, p.attack);
+			deluge::dsp::put_lane(c.op[k].decay, l, p.decay);
+			deluge::dsp::put_lane(c.op[k].sustain, l, p.sustain);
+			deluge::dsp::put_lane(c.op[k].release, l, p.release);
 			for (std::size_t i = 0; i < kWfmOps; ++i) {
-				dfp::put_lane(c.phase_depth[k][i], l, p.phase_depth[k][i]);
-				dfp::put_lane(c.position_depth[k][i], l, p.position_depth[k][i]);
+				deluge::dsp::put_lane(c.phase_depth[k][i], l, p.phase_depth[k][i]);
+				deluge::dsp::put_lane(c.position_depth[k][i], l, p.position_depth[k][i]);
 			}
 		}
 	}
@@ -144,7 +144,7 @@ template <class V>
 [[nodiscard]] StageRun<V> run_stage(const WfmSound& sound, std::span<const Part> parts, std::size_t blocks,
                                     std::size_t n = kBlock, Schedule schedule = Schedule::Split,
                                     std::size_t release_block = SIZE_MAX) {
-	constexpr std::size_t kN = dfp::kLanesOf<V>;
+	constexpr std::size_t kN = deluge::dsp::kLanesOf<V>;
 	const WfmStage::Shared shared = wfm_shared_for(sound, schedule);
 	const std::size_t rate = std::to_underlying(shared.rate);
 	const WfmStage::BlockT<V> block = WfmStage::block<V>(shared, controls_of<V>(parts));
@@ -172,14 +172,14 @@ template <class V>
 			for (std::size_t k = 0; k < kWfmOps; ++k) {
 				for (std::size_t i = 0; i < n * rate; ++i) {
 					r.env[l][k].push_back(
-					    dfp::lane_of(wfm::env_at(glide.from[k], glide.step[k], static_cast<f32>(i)), l));
+					    deluge::dsp::lane_of(wfm::env_at(glide.from[k], glide.step[k], static_cast<f32>(i)), l));
 				}
 			}
 		}
 		WfmStage::render_block<V>(shared, {}, block, state, std::span<V>{io});
 		for (std::size_t l = 0; l < kN; ++l) {
 			for (const V& x : io) {
-				r.out[l].push_back(dfp::lane_of(x, l));
+				r.out[l].push_back(deluge::dsp::lane_of(x, l));
 			}
 		}
 	}
@@ -200,15 +200,15 @@ template <class V>
 		v.ops[k] = wfm_test::RefOp{.on = sound.ops[k].on,
 		                           .sine = sound.ops[k].shape == WfmShape::Sine,
 		                           .table = sound.ops[k].table,
-		                           .band = dfp::lane_of(b.band_index, l),
-		                           .inc = dfp::lane_of(b.inc, l),
-		                           .position = dfp::lane_of(b.position, l),
-		                           .out = dfp::lane_of(b.out, l),
-		                           .mod = dfp::lane_of(b.mod, l),
+		                           .band = deluge::dsp::lane_of(b.band_index, l),
+		                           .inc = deluge::dsp::lane_of(b.inc, l),
+		                           .position = deluge::dsp::lane_of(b.position, l),
+		                           .out = deluge::dsp::lane_of(b.out, l),
+		                           .mod = deluge::dsp::lane_of(b.mod, l),
 		                           .env = env[k]};
 		for (std::size_t i = 0; i < kWfmOps; ++i) {
-			v.phase_depth[k][i] = dfp::lane_of(block.phase_depth[k][i], l);
-			v.position_depth[k][i] = dfp::lane_of(block.position_depth[k][i], l);
+			v.phase_depth[k][i] = deluge::dsp::lane_of(block.phase_depth[k][i], l);
+			v.position_depth[k][i] = deluge::dsp::lane_of(block.position_depth[k][i], l);
 		}
 	}
 	return v;
@@ -218,7 +218,7 @@ template <class V>
 template <class V>
 [[nodiscard]] std::size_t differing(const WfmSound& sound, std::size_t blocks = 4, Schedule schedule = Schedule::Split,
                                     std::size_t n = kBlock, f32 scale = 1.f) {
-	constexpr std::size_t kN = dfp::kLanesOf<V>;
+	constexpr std::size_t kN = deluge::dsp::kLanesOf<V>;
 	std::array<Part, kN> parts{};
 	for (std::size_t l = 0; l < kN; ++l) {
 		parts[l] = part_for(l, scale);

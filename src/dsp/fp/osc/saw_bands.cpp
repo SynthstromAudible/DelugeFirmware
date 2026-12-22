@@ -17,7 +17,7 @@
 #include "dsp/fp/osc/saw_bands.h"
 
 #include "board_config.h"
-#include "dsp/fp/osc/detail/quarter_sine.h"
+#include "dsp/fp/osc/quarter_sine.h"
 
 import std.compat;
 import deluge.dsp.core;

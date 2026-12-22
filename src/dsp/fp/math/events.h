@@ -23,7 +23,7 @@ import deluge.dsp.vector;
 /// @file
 /// @brief Per-lane conditions and event times for kernels whose events (a wrap, an edge, a reset) are evaluated with
 /// masks instead of branches, so the lanes of a pack stay in lockstep.
-namespace deluge::dsp::fp::detail {
+namespace deluge::dsp::fp {
 
 /// @brief Both of two per-lane conditions: && on a scalar's bools, & on a pack's masks.
 template <class M>
@@ -53,4 +53,4 @@ template <class V>
 	return min(select(t > V{0.F}, t, V{0.F}), V{1.F});
 }
 
-} // namespace deluge::dsp::fp::detail
+} // namespace deluge::dsp::fp

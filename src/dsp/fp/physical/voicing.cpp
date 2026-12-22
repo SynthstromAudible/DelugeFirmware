@@ -17,7 +17,7 @@
 
 #include "dsp/fp/physical/voicing.h"
 
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -32,7 +32,7 @@ using Table = std::array<f32, kTableSize>;
 
 /// e^x for x >= 0, libm-free.
 [[nodiscard]] double exp_positive(double x) {
-	return 1.0 / fp::detail::exp_negative(x);
+	return 1.0 / exp_negative(x);
 }
 
 /// cos(π·x) for x in [0, 1], libm-free: a 14-term Taylor series in π·x on [0, π/2], the upper half by symmetry.
@@ -170,7 +170,7 @@ f32 svf_shift(f32 cutoff_semitones) {
 f32 semitones_to_ratio(f32 semitones) {
 	// NaN takes 0 semitones, a ratio of 1.
 	const double x = !std::isnan(semitones) ? static_cast<double>(semitones) * (std::numbers::ln2 / 12.0) : 0.0;
-	return static_cast<f32>(x >= 0.0 ? exp_positive(x) : fp::detail::exp_negative(-x));
+	return static_cast<f32>(x >= 0.0 ? exp_positive(x) : exp_negative(-x));
 }
 
 SpreadGains spread_gains(f32 spread) {

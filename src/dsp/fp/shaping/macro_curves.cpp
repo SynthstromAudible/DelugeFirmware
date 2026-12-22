@@ -18,7 +18,7 @@
 #include "dsp/fp/shaping/macro_curves.h"
 
 #include "board_config.h"
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -106,7 +106,7 @@ constexpr double kPi = std::numbers::pi;
 	if (y == 0.0) {
 		return 0.0;
 	}
-	return y < 0.0 ? -fp::detail::tan_pi(-y / kPi) : fp::detail::tan_pi(y / kPi);
+	return y < 0.0 ? -tan_pi(-y / kPi) : tan_pi(y / kPi);
 }
 
 constexpr std::size_t kHalf = 128; ///< lookup_tables.py's WAVESHAPER_SIZE for the waveshaper.
@@ -161,7 +161,7 @@ void write_ws(std::size_t c, F formula) {
 /// lookup_tables.py's fold before its normalisation, at x: a sine fold windowed into an arctangent.
 [[nodiscard]] double fold_at(double x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	const double window = fp::detail::exp_negative(8.0 * x * x); // exp(−4x²)²
+	const double window = exp_negative(8.0 * x * x); // exp(−4x²)²
 	return (sin_pi(8.0 * x) * window) + (atan_any(3.0 * x) * (1.0 - window));
 }
 

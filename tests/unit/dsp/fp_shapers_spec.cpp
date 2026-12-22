@@ -19,7 +19,7 @@
 // curves match MI's tables; the shaper and the folders match MI's waveshaping loop; the build runs once; every
 // Poly lane equals its Mono; NaN settings and inputs clamp; digests pin the outputs.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/shaping/bit_crush.h"
 #include "dsp/fp/shaping/clip_drive.h"
 #include "dsp/fp/shaping/folder.h"

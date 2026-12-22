@@ -18,7 +18,7 @@
 // The modal voice: each mode rings as the SVF band-pass's pole does and peaks at Q; a glide keeps a mode's energy;
 // four groups are the sum of each alone; the longest decay stays bounded; a zeroed state is at rest.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/physical/modal_bank.h"
 #include "dsp/fp/physical/modal_resonator.h"
 #include "dsp/fp/physical/modal_voice.h"

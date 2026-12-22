@@ -17,8 +17,7 @@
 // Slot-owned lines: a pool stage's per-part line follows the part's slot, not its lane, so it survives every re-lay,
 // is the part's alone, starts silent in a reused slot, and a parked lane touches none.
 
-#include "dsp/fp/flush_to_zero.h"
-#include "dsp/fp/osc/u32_pack.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
@@ -39,6 +38,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::synth::fp;
 using deluge::dsp::f32;
@@ -90,9 +90,9 @@ struct EchoStage {
 	};
 	template <class V>
 	struct StateT {
-		deluge::dsp::fp::U32Of<V> line{}; ///< The slot plus one; 0 in a parked lane.
-		deluge::dsp::fp::U32Of<V> write{};
-		deluge::dsp::fp::U32Of<V> filled{};
+		deluge::dsp::U32Of<V> line{}; ///< The slot plus one; 0 in a parked lane.
+		deluge::dsp::U32Of<V> write{};
+		deluge::dsp::U32Of<V> filled{};
 		// NOLINTNEXTLINE(readability-identifier-naming)
 		static constexpr auto fields = std::tuple{&StateT::line, &StateT::write, &StateT::filled};
 	};
@@ -102,7 +102,7 @@ struct EchoStage {
 	static void render_block(const Shared& /*shared*/, const CoefficientsT<V>& c, const BlockT<V>& b, StateT<V>& st,
 	                         std::span<V> io, const Lines& lines) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		for (std::size_t l = 0; l < deluge::dsp::fp::kLanesOf<V>; ++l) {
+		for (std::size_t l = 0; l < deluge::dsp::kLanesOf<V>; ++l) {
 			std::byte* at = lines.at(echo_lane(st.line, l));
 			if (at == nullptr) {
 				continue;
@@ -148,7 +148,7 @@ struct LoopStage {
 	static void render_block(const Shared& /*shared*/, const CoefficientsT<V>& c, const BlockT<V>& b, StateT<V>& st,
 	                         std::span<V> io, const Lines& lines) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		for (std::size_t l = 0; l < deluge::dsp::fp::kLanesOf<V>; ++l) {
+		for (std::size_t l = 0; l < deluge::dsp::kLanesOf<V>; ++l) {
 			std::byte* at = lines.at(echo_lane(st.line, l));
 			if (at == nullptr) {
 				continue;

@@ -21,7 +21,7 @@
 // finite; reset(offset) zeroes the phase on its sample; NaN settings clamp; every Poly lane equals its Mono bit for
 // bit; its output is pinned by digest.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/osc/table_oscillator.h"
 #include "dsp/fp/osc/tzfm_oscillator.h"

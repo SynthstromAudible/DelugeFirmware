@@ -125,7 +125,7 @@ struct Grainlet {
 		V carrier_phase = s.carrier_phase + f0;
 		const auto reset = carrier_phase >= one;
 		carrier_phase = select(reset, carrier_phase - one, carrier_phase);
-		const V reset_time = detail::event_time(carrier_phase * reciprocal(f0));
+		const V reset_time = event_time(carrier_phase * reciprocal(f0));
 		const V before_reset = one - reset_time;
 		const V before = grainlet(one, s.formant_phase + (before_reset * f1),
 		                          ramp_subsample(shape - b.carrier_shape, b.carrier_shape, before_reset),

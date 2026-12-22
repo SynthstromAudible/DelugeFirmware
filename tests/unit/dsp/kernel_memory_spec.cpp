@@ -19,7 +19,7 @@
 // step's last argument; under Poly one Memory serves every lane and the kernel lays it out, so a lane over its own
 // region equals a Mono over a buffer of its own, bit for bit.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 
 #include <array>
 #include <bit>

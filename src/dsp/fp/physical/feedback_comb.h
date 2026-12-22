@@ -18,8 +18,8 @@
 #pragma once
 
 #include "dsp/fp/delay/delay_line.h"
-#include "dsp/fp/math/detail.h"
 #include "dsp/fp/math/param_ramp.h"
+#include "dsp/fp/math/saturators.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -125,8 +125,7 @@ struct FeedbackComb {
 		s.delay = s.delay + b.delay;
 		// Taps older than the samples written read 0; a full line has written them all.
 		const V oldest = select(s.filled >= length, length, s.filled);
-		const V y =
-		    detail::finite_or_zero(x) + (c.feedback * delay::read_linear_written<L>(m.line, s.write_index, d, oldest));
+		const V y = finite_or_zero(x) + (c.feedback * delay::read_linear_written<L>(m.line, s.write_index, d, oldest));
 		delay::write<L>(m.line, s.write_index, y);
 		s.write_index = delay::step_back(m.line, s.write_index);
 		s.filled = min(s.filled + one, length);

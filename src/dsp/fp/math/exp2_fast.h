@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/osc/u32_pack.h"
-
 import std;
 import deluge.dsp.core;
 import deluge.dsp.vector;

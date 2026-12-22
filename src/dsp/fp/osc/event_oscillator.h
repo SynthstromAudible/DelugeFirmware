@@ -187,7 +187,7 @@ struct EventOscillator {
 		if constexpr (M == Mode::SAW) {
 			const auto wrap = phase >= one;
 			phase = select(wrap, phase - one, phase);
-			const V t = detail::event_time(phase * inv_f);
+			const V t = event_time(phase * inv_f);
 			this_sample = select(wrap, this_sample - this_blep(t), this_sample);
 			next_sample = select(wrap, next_sample - next_blep(t), next_sample);
 			next_sample = next_sample + phase;
@@ -202,17 +202,17 @@ struct EventOscillator {
 
 			// The notch, crossed by a cycle below it; else the wrap.
 			const auto low = s.high < V{0.5F};
-			const auto edge = detail::both(low, phase >= pw);
-			const V edge_time = detail::event_time((phase - pw) * reciprocal((s.previous_pw - pw) + f));
+			const auto edge = both(low, phase >= pw);
+			const V edge_time = event_time((phase - pw) * reciprocal((s.previous_pw - pw) + f));
 			const V notch = ((V{kNotchDepth} + one) - pw) * notch_amount;
 			const V edge_this = (notch * this_blep(edge_time)) - (triangle_step * this_integrated_blep(edge_time));
 			const V edge_next = (notch * next_blep(edge_time)) - (triangle_step * next_integrated_blep(edge_time));
 			this_sample = select(edge, this_sample + edge_this, this_sample);
 			next_sample = select(edge, next_sample + edge_next, next_sample);
 
-			const auto wrap = detail::both(detail::either(s.high > V{0.5F}, phase < pw), phase >= one);
+			const auto wrap = both(either(s.high > V{0.5F}, phase < pw), phase >= one);
 			phase = select(wrap, phase - one, phase);
-			const V wrap_time = detail::event_time(phase * inv_f);
+			const V wrap_time = event_time(phase * inv_f);
 			const V drop = V{kNotchDepth + 1.F} * notch_amount;
 			const V wrap_this = (triangle_step * this_integrated_blep(wrap_time)) - (drop * this_blep(wrap_time));
 			const V wrap_next = (triangle_step * next_integrated_blep(wrap_time)) - (drop * next_blep(wrap_time));
@@ -250,26 +250,26 @@ struct EventOscillator {
 				reset = advanced >= one;
 				master_phase = select(reset, advanced - one, advanced);
 				if constexpr (kSync) {
-					reset_time = detail::event_time(master_phase * reciprocal(master_frequency));
+					reset_time = event_time(master_phase * reciprocal(master_frequency));
 					V at_reset = s.phase + ((one - reset_time) * f);
 					const auto wrapped = at_reset >= one;
 					at_reset = select(wrapped, at_reset - one, at_reset);
-					const auto edged = detail::both(s.high < V{0.5F}, at_reset >= pw);
+					const auto edged = both(s.high < V{0.5F}, at_reset >= pw);
 					const V value = naive_shape(at_reset, pw, slope_up, slope_down, triangle_amount, square_amount);
 					this_sample = select(reset, this_sample - (value * this_blep(reset_time)), this_sample);
 					next_sample = select(reset, next_sample - (value * next_blep(reset_time)), next_sample);
-					events = detail::either(advanced < one, detail::either(wrapped, edged));
+					events = either(advanced < one, either(wrapped, edged));
 				}
 			}
 
 			// The pw edge, crossed by a cycle still below it.
-			const auto edge = detail::both(events, detail::both(s.high < V{0.5F}, phase >= pw));
+			const auto edge = both(events, both(s.high < V{0.5F}, phase >= pw));
 			V edge_time{};
 			if constexpr (M == Mode::SLOPE) {
-				edge_time = detail::event_time((phase - pw) * inv_f);
+				edge_time = event_time((phase - pw) * inv_f);
 			}
 			else {
-				edge_time = detail::event_time((phase - pw) * reciprocal((s.previous_pw - pw) + f));
+				edge_time = event_time((phase - pw) * reciprocal((s.previous_pw - pw) + f));
 			}
 			const V edge_this =
 			    (square_amount * this_blep(edge_time)) - (triangle_step * this_integrated_blep(edge_time));
@@ -280,9 +280,9 @@ struct EventOscillator {
 			V high = select(edge, one, s.high);
 
 			// The wrap, once past the edge.
-			const auto wrap = detail::both(events, detail::both(high > V{0.5F}, phase >= one));
+			const auto wrap = both(events, both(high > V{0.5F}, phase >= one));
 			phase = select(wrap, phase - one, phase);
-			const V wrap_time = detail::event_time(phase * inv_f);
+			const V wrap_time = event_time(phase * inv_f);
 			const V wrap_this =
 			    (triangle_step * this_integrated_blep(wrap_time)) - ((one - triangle_amount) * this_blep(wrap_time));
 			const V wrap_next =

@@ -17,7 +17,7 @@
 #include "dsp/fp/osc/tri_bands.h"
 
 #include "board_config.h"
-#include "dsp/fp/osc/detail/quarter_sine.h"
+#include "dsp/fp/osc/quarter_sine.h"
 #include "dsp/fp/osc/saw_bands.h"
 
 import std.compat;

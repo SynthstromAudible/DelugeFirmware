@@ -18,7 +18,7 @@
 // The FIR-loop string spike: four samples a step are the scalar loop bit for bit; a pluck sounds its fundamental
 // within a cent; the loop stays bounded at full feedback.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/physical/fir_string.h"
 
 #include <algorithm>

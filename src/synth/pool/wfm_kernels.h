@@ -19,7 +19,6 @@
 
 #include "dsp/fp/osc/band_read.h"
 #include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/u32_pack.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -37,14 +36,14 @@ using dsp::f32;
 /// @brief A phase offset of @p cycles cycles as a u32 phase step (wrapping): cycles in 1/2^24 steps, at most ±127
 /// cycles, NaN as 0.
 template <class V>
-[[nodiscard]] [[gnu::always_inline]] inline dsp::fp::U32Of<V> phase_offset(V cycles) {
+[[nodiscard]] [[gnu::always_inline]] inline dsp::U32Of<V> phase_offset(V cycles) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const V scaled = dsp::clamp_lanes(dsp::or_if_nan(cycles, 0.f), -127.f, 127.f) * V{16777216.f};
 	if constexpr (std::same_as<V, f32>) {
 		return static_cast<uint32_t>(static_cast<int32_t>(scaled)) << 8U;
 	}
 	else {
-		return dsp::fp::to_int_bits(scaled) << 8;
+		return dsp::to_int_bits(scaled) << 8;
 	}
 }
 
@@ -71,9 +70,9 @@ template <class V>
 /// @brief A SINE operator's read: the saw set's last band (−(2/π)·sin), rescaled to a sine of peak 1, at @p phase.
 /// @pre build_saw_bands() has run.
 template <class V>
-[[nodiscard]] [[gnu::always_inline]] inline V sine_read(dsp::fp::U32Of<V> phase) {
+[[nodiscard]] [[gnu::always_inline]] inline V sine_read(dsp::U32Of<V> phase) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	using P = dsp::fp::U32Of<V>;
+	using P = dsp::U32Of<V>;
 	constexpr std::size_t kBand = dsp::fp::kSawBands - 1;
 	// Constants, folded here: band_offset is a loop, called each sample if left to run
 	constexpr auto kStart = static_cast<uint32_t>(dsp::fp::band_offset(kBand));

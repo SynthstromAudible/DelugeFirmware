@@ -1384,7 +1384,7 @@ Two rules on the arithmetic itself, because a float kernel's result depends on h
   change at most the sign of a zero. Output is bit-identical across machines per fusion policy (the unfused host build
   equals the A9); fused against unfused is held to a tolerance spec.
 - **Flush-to-zero everywhere.** ARMv7 NEON always flushes denormals; scalar VFP, AArch64 NEON and x86 SSE do only when
-  told. `fp::FlushToZero` (`fp/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
+  told. `fp::FlushToZero` (`fp/math/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
   scalar reference and the float instrument hold it, so every lane agrees with the reference.
 
 The float kernels are `fp::OnePole`, `fp::Smoother` and `fp::Svf` (`fp/filter/`):
@@ -1652,7 +1652,7 @@ oscillation grows until the saturator holds it. `drive` (clamped to [1, 8]) scal
   A9 DRIVE costs about 4 times CLEAN. The tap mixes assume each stage filters the one before, and DRIVE's stages
   each saturate their own input, so its HP and BP are exact at small signals and leak a little of what they reject
   when driven hard (a compensated HP at drive 8 and resonance 2 settles at −0.29 on a DC input of 0.5).
-- **The saturator** `fp::detail::soft_clip` (`fp/math/detail.h`, over V) is the odd quintic
+- **The saturator** `fp::soft_clip` (`fp/math/saturators.h`, over V) is the odd quintic
   `x − 2x³/(3L²) + x⁵/(5L⁴)` on its input clamped to ±L, L = 15/8, ±1 beyond. Its slope `(1 − x²/L²)²` is 1 at 0,
   never negative, and reaches 0 with zero curvature at ±L, so the curve enters the clamp with no corner. It is defined
   by these properties, not as an approximation of tanh: a polynomial that meets the clamp cannot also follow tanh
@@ -1728,7 +1728,7 @@ keeps the shared members of the coefficients that are not fields (every part's m
 
 ## Voicing and the engine boundary
 
-A voicing (`fp/physical/voicing`, `fp/physical/layered_drum_voicing`, the bench's `analog_drum_voicing`) turns
+A voicing (`fp/physical/voicing`, the bench's `layered_drum_voicing` and `analog_drum_voicing`) turns
 a model's knobs into its kernels' settings, once per block. It does two different jobs, and they belong at different
 layers:
 
@@ -1888,7 +1888,7 @@ and the hard-clip DRIVE).
 | `RandomSlope` | processor (input: noise) | the random modulator, its target taken mid-ramp |
 | `ChamberlinSvf` (LOW, BAND, HIGH) | mixer (audio, cutoff) | the noise sources' filter, swept per sample |
 | `Folder` PARABOLIC, `BitCrush`, `ClipDrive` | processor | the part stage: FOLD, BIT, DRIVE |
-| `detail::cubic_clip` | helper | clamp to ±1, then x − x³/8: both resonators' saturator |
+| `cubic_clip` | helper | clamp to ±1, then x − x³/8: both resonators' saturator |
 
 The exp sweep and the amp EG are `fp::Envelope` programs (below), the smoothing after them `fp::OnePole`, the sine
 modulator `TzfmOscillator` SINE at zero input, negated: no new kernel for any of them.
@@ -1918,7 +1918,7 @@ k = log2((F − aim)/(T − aim)) octaves over τ·ln((F − aim)/(T − aim)) s
 fall c(1 − t/T) is a curve of 8/ln 2 octaves over T, landing on exactly 0, and the EXP attack c(x) one of −8/ln 2.
 The start level F is the program's restart or the stage before's target, so every drum program sets `restart`.
 
-**Closed forms, no tables.** The voicing (`fp/physical/layered_drum_voicing.{h,cpp}`) is closed forms throughout:
+**Closed forms, no tables.** The voicing (the bench's `layered_drum_voicing.{h,cpp}`) is closed forms throughout:
 c(x) = (e^{8x} − 1)/(e^8 − 1), the period from TUNE, the bore's r, g, ω and far gain (the far end is the
 impulse-invariant critically damped two-pole, −0.9577·(ω/fs)²·p), the envelopes' lengths, the noise filters' corners,
 and the BIT curve ⌊6.6·((1 − x)/x)^p⌋ with p = 1 + 0.28(1 − x). Every rate-dependent constant is given at 48 kHz (the
@@ -2379,7 +2379,7 @@ its data-cache stalls 12,290 and 24,883), so those ratios measure where the data
 - **Not yet described here.** These are in the library but this document does not cover them yet:
   `fp/warp/` (the phase-warp oscillator), `EnvBank` (`fp/envelope/block_envelope.h`), `ModalResonator`
   (`fp/physical/modal_resonator.h`), the pool's resonator stages (`src/synth/pool/`), `fp/wavetable/`,
-  `fp/fft/` and `U32Pack` (`fp/osc/u32_pack.h`).
+  `fp/fft/` and `U32Pack` (`vector/u32_pack.cppm`).
 
 ## Measuring
 

@@ -19,8 +19,8 @@
 // with the decay its Q implies; the gains split it between the channels and ramp across a block; and the three
 // placements (Mono, Poly with lanes as voices, Bank with lanes as modes) agree with Mono bit for bit.
 
-#include "dsp/fp/flush_to_zero.h"
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/physical/modal_bank.h"
 
 #include "fp_kernel_records.h"
@@ -344,7 +344,7 @@ describe fp_modal_bank_spec_body("fp::ModalBank", ${
 		std::vector<f32> l(128), r(128);
 		bank.render_block(fp::Signal{in}, fp::Buffer{l}, fp::Buffer{r});
 		// From rest the band-pass's first sample is a2·x, a2 = g/(1 + g(g + 1/q)): heard at gain 1, not 1/128.
-		const f32 g = fp::detail::fast_tan_pi(0.02f);
+		const f32 g = fp::fast_tan_pi(0.02f);
 		const f32 a2 = g / (1.f + (g * (g + 0.2f)));
 		to_be_at_most(expect(std::fabs(l[0] - a2)), 1e-5f * a2);
 		to_be_at_most(expect(std::fabs(r[0] - (0.5f * a2))), 1e-5f * a2);

@@ -16,8 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fp/osc/u32_pack.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
@@ -60,12 +58,12 @@ template <class V>
 		return series(f) * std::bit_cast<f32>(static_cast<uint32_t>(n + 127) << 23);
 	}
 	else {
-		using U = dsp::fp::U32Of<V>;
+		using U = dsp::U32Of<V>;
 		x = clamp_lanes(x, -126.f, 126.f);
 		// As the scalar's: n's lanes are int32 bits, and the wrapping u32 arithmetic is int32's
-		const U n = dsp::fp::to_int_bits(x + V{128.5f}) - U{128U};
-		const V f = x - dsp::fp::from_int_bits(n);
-		return series(f) * dsp::fp::from_bits((n + U{127U}) << 23);
+		const U n = dsp::to_int_bits(x + V{128.5f}) - U{128U};
+		const V f = x - dsp::from_int_bits(n);
+		return series(f) * dsp::from_bits((n + U{127U}) << 23);
 	}
 }
 

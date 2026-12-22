@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "dsp/fp/math/events.h"
 #include "dsp/fp/math/param_ramp.h"
 
 import std.compat;
@@ -103,18 +104,6 @@ struct QuadratureSine {
 		s.x = s.x + (e * s.y);
 		s.y = s.y - (e * s.x);
 		return {.l = s.x, .r = s.y};
-	}
-
-private:
-	/// @brief Both of two per-lane conditions.
-	template <class M>
-	[[nodiscard]] static M both(M a, M b) {
-		if constexpr (std::same_as<M, bool>) {
-			return a && b;
-		}
-		else {
-			return a & b;
-		}
 	}
 };
 

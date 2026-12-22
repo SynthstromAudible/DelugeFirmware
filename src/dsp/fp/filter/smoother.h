@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -85,7 +85,7 @@ struct Smoother {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		f32 rate = 1.f;
 		if (settings.mode == Mode::EXPONENTIAL && settings.time > 0.f) {
-			rate = static_cast<f32>(1.0 - detail::exp_negative(1.0 / static_cast<double>(settings.time)));
+			rate = static_cast<f32>(1.0 - exp_negative(1.0 / static_cast<double>(settings.time)));
 		}
 		return {.target = settings.target, .rate = rate, .mode = settings.mode};
 	}

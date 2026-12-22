@@ -17,7 +17,7 @@
 // fp::Drift: its uniform draw (mean 0, variance 1/3), its one-pole smoothing (lag-1 autocorrelation 1 − a), its
 // reproducibility from a seed, the independence of differently seeded voices, and its stream pinned by digest.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/mod/drift.h"
 
 #include "fp_kernel_records.h"

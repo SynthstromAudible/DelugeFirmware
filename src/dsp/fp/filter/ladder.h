@@ -16,7 +16,8 @@
  */
 #pragma once
 
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
+#include "dsp/fp/math/saturators.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -37,7 +38,7 @@ namespace deluge::dsp::fp {
 /// **Response.** The output is w₀·u + w₁·y₁ + w₂·y₂ + w₃·y₃ + w₄·y₄, five weights per lane set by @ref coefficients:
 /// lanes of one Poly may run different responses, and a response can morph between two presets.
 ///
-/// **Flavour.** The mode: CLEAN saturates the resolved input once (@ref detail::soft_clip), so drive and resonance
+/// **Flavour.** The mode: CLEAN saturates the resolved input once (@ref soft_clip), so drive and resonance
 /// compress rather than grow without bound. DRIVE saturates every stage's input; its loop has no closed form, so the
 /// linear solution predicts u, a trial pass through the saturating stages (state untouched) gives the loop's error
 /// f = u − in_gain·x + k·y₄, and one step u ← u − f·r corrects it with the linear loop's slope — no division, a fixed
@@ -124,7 +125,7 @@ struct Ladder {
 		const f32 k = clamped(settings.resonance, 0.F, 4.5F);
 		const f32 drive = clamped(settings.drive, 1.F, 8.F);
 		const f32 morph = clamped(settings.morph, 0.F, 1.F);
-		const double g = detail::tan_pi(static_cast<double>(fc));
+		const double g = tan_pi(static_cast<double>(fc));
 		const double big_g = g / (1.0 + g);
 		const double g4 = (big_g * big_g) * (big_g * big_g);
 		const auto k_d = static_cast<double>(k);
@@ -182,11 +183,11 @@ struct Ladder {
 	[[nodiscard]] [[gnu::always_inline]] static std::array<V, 5> saturated_stages(const CoefficientsT<V>& c,
 	                                                                              StateT<V>& s, V u) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const V clipped = detail::soft_clip(u);
+		const V clipped = soft_clip(u);
 		std::array<V, 5> taps{clipped, clipped, clipped, clipped, clipped};
 		V in = clipped;
 		for (std::size_t i = 0; i < 4; ++i) {
-			const V v = ((i == 0 ? in : detail::soft_clip(in)) - s.s[i]) * c.G;
+			const V v = ((i == 0 ? in : soft_clip(in)) - s.s[i]) * c.G;
 			const V y = v + s.s[i];
 			s.s[i] = y + v;
 			taps[i + 1] = y;
@@ -205,7 +206,7 @@ struct Ladder {
 		const V driven = c.in_gain * x;
 		const V u = (driven - (c.k * feedback)) * c.r;
 		if constexpr (M == Mode::CLEAN) {
-			return mix(stages(c, s, detail::soft_clip(u)), c.w);
+			return mix(stages(c, s, soft_clip(u)), c.w);
 		}
 		else {
 			StateT<V> trial = s;

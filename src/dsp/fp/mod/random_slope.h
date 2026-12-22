@@ -18,8 +18,8 @@
 #pragma once
 
 #include "dsp/fp/math/countdown.h"
-#include "dsp/fp/math/detail.h"
 #include "dsp/fp/math/param_ramp.h"
+#include "dsp/fp/math/saturators.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -115,7 +115,7 @@ struct RandomSlope {
 		advanced = select(advanced >= one, advanced - V{2.F}, advanced);
 		s.phase = advanced;
 		s.prev = select(crossed, s.next, s.prev);
-		s.next = select(crossed, detail::finite_or_zero(x), s.next);
+		s.next = select(crossed, finite_or_zero(x), s.next);
 		return out;
 	}
 };

@@ -20,7 +20,7 @@
 // mid-ramp; its output stays within its input's range; NaN settings clamp; every Poly lane equals its Mono bit for
 // bit; its output is pinned by digest.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/mod/random_slope.h"
 
 #include "fp_kernel_records.h"

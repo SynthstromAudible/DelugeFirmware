@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 
 #include <algorithm>
 #include <array>

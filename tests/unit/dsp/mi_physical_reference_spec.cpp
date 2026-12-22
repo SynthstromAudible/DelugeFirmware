@@ -21,7 +21,7 @@
 // first half second has the same level (1 dB). It guards the voicing, not the kernels' arithmetic. Host only.
 
 #include "dsp/fp/delay/delay_line.h"
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/physical/modal_bank.h"
 #include "dsp/fp/physical/string.h"
 #include "dsp/fp/physical/voicing.h"

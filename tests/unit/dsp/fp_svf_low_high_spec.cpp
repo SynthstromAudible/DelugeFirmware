@@ -21,7 +21,7 @@
 
 #include "dsp/fp/filter/svf.h"
 #include "dsp/fp/filter/svf_low_high.h"
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 
 #include "fp_kernel_records.h"
 

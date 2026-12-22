@@ -66,9 +66,8 @@ namespace detail {
 /// @brief The warp controls of each lane of V from the row's @p values (by id, a lane per part) and each lane's note
 /// in @p parts: the pitch per lane by std::exp2, exactly, the rest as V.
 template <class V>
-[[nodiscard]] synth::fp::WarpPartControlsT<V> warp_controls(std::span<const V> values,
-                                                            std::span<const PartInput, dsp::fp::kLanesOf<V>> parts,
-                                                            const RowContext& context);
+[[nodiscard]] synth::fp::WarpPartControlsT<V>
+warp_controls(std::span<const V> values, std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context);
 } // namespace detail
 
 /// @brief The warp engine row.
@@ -102,7 +101,7 @@ struct WarpRow {
 	/// per bank, the coefficients over its lanes. V is f32 (one part), Pack<f32, 2> or Pack<f32, 4>.
 	template <class V>
 	static void controls(const Shared& shared, std::span<const V> values,
-	                     std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+	                     std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
 	                     BlocksT<V>& blocks);
 	/// @return @p sound as the state's value: each oscillator's shape, slots and SUPER count, the noise and the tone.
 	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);

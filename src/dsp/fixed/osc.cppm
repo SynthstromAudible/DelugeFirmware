@@ -29,7 +29,6 @@ export import :sine;
 export import :sine_table;
 export import :square_cluster;
 export import :supersaw;
-export import :supersaw_tuning;
 export import :sync_windower;
 export import :synced_oscillator;
 export import :synced_phasor;

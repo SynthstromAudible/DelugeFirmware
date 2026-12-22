@@ -14,22 +14,23 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import argon;
-import deluge.base.contract;
 
 /// @file
-/// @brief fp::U32Pack: N u32 lanes on one NEON register, the float oscillators' phase and table-index type, and the
+/// @brief dsp::U32Pack: N u32 lanes on one NEON register, the float oscillators' phase and table-index type, and the
 /// conversions between it and f32.
 /// @details Phase is UQ0.32 cycles: 2^32 is one cycle, so a sum wraps for free and `phase × k` is the k-th harmonic's
 /// phase for free. The integer operations need no float pragma; the conversions to and from f32 are exact as each one's
 /// documentation says, so a lane's result is the scalar's bit for bit. It is its own type rather than a specialisation
 /// of Pack<uint32_t, N>, whose lane-array form the fixed-point lanes' raw conversions use.
-namespace deluge::dsp::fp {
+export module deluge.dsp.vector:u32_pack;
+
+import std.compat;
+import deluge.dsp.core;
+import argon;
+import deluge.base.contract;
+import :pack_f32;
+
+export namespace deluge::dsp {
 
 /// @brief N u32 lanes on one NEON register, as Argon's vector: a phase per voice, or a table index per voice.
 template <std::size_t N>
@@ -139,7 +140,9 @@ template <std::size_t N>
 	return Pack<f32, N>{ints.template ConvertTo<float>()};
 }
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 template <class V>
 struct U32For;
 template <>
@@ -150,7 +153,9 @@ template <std::size_t N>
 struct U32For<Pack<f32, N>> {
 	using type = U32Pack<N>;
 };
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief The phase type that goes with signal type @p V: uint32_t for f32, U32Pack<N> for Pack<f32, N>.
 template <class V>
@@ -282,4 +287,4 @@ void put_lane(U32Pack<N>& v, std::size_t lane, uint32_t x) {
 	v.set(lane, x);
 }
 
-} // namespace deluge::dsp::fp
+} // namespace deluge::dsp

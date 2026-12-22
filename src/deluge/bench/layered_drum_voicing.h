@@ -30,8 +30,15 @@ import deluge.dsp.core;
 /// block, in scalar code.
 /// @details Every curve is a closed form. Knobs are in [0, 1] (a byte / 255); the rate is an argument, and every
 /// constant given at 48 kHz (the resonator's) is converted from it, so the kernels keep their times at any rate. All of
-/// it is libm-free (fp/math/detail.h), so every target computes the same settings.
-namespace deluge::dsp::fp::voicing {
+/// it is libm-free (fp/math/coefficients.h), so every target computes the same settings.
+namespace deluge::bench::layered_drum {
+
+using dsp::f32;
+using dsp::fp::Bore;
+using dsp::fp::ChamberlinSvf;
+using dsp::fp::Envelope;
+using dsp::fp::FeedbackComb;
+using dsp::fp::SaturatingLoop;
 
 /// @brief The layered drum's 0 → 1 curve c(x) = (e^{8x} − 1)/(e^8 − 1): dB-linear over about 70 dB above its foot,
 /// exactly 0 at 0 and 1 at 1, monotone. @p x is clamped to [0, 1]; NaN takes 0.
@@ -127,4 +134,4 @@ enum class LayeredDrumEg : uint8_t {
 /// @brief DRIVE → fp::ClipDrive's drive: d itself.
 [[nodiscard]] f32 layered_drum_drive(f32 drive);
 
-} // namespace deluge::dsp::fp::voicing
+} // namespace deluge::bench::layered_drum

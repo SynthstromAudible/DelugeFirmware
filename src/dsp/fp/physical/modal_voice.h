@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
 #include "dsp/fp/math/sine.h"
 #include "dsp/fp/physical/modal_resonator.h"
 
@@ -117,7 +117,7 @@ private:
 	/// b = r·sin θ = g·√(4 − k²)/c0; the peak scale is 2Q(1 − r).
 	[[gnu::always_inline]] static void pole(V f, V q, V& a, V& b, V& radius, V& scale) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const V g = detail::fast_tan_pi(f);
+		const V g = fast_tan_pi(f);
 		const V k = reciprocal(q);
 		const V inv_c0 = reciprocal(V{1.f} + (g * (g + k)));
 		a = (V{1.f} - (g * g)) * inv_c0;

@@ -29,7 +29,6 @@ import deluge.dsp.vector;
 /// value type.
 namespace deluge::dsp::fp {
 
-namespace detail {
 /// @brief @p x^(1/@p n) in double by Newton's method, for constants: no library call.
 [[nodiscard]] consteval double nth_root(double x, int n) {
 	double y = 1.0;
@@ -42,7 +41,6 @@ namespace detail {
 	}
 	return y;
 }
-} // namespace detail
 
 /// @brief The vactrol's state s in [0, 1], following a target through a one-pole that rises fast and falls by a short
 /// decay plus a tail that lengthens as s falls. A processor: in LEVEL its input is the target (clamped to [0, 1], NaN
@@ -60,7 +58,7 @@ struct Vactrol {
 	using step_type = f32;  ///< One step per sample.
 
 	/// MI's rising coefficient, 0.6 per 12-sample block, per sample: 1 − 0.4^(1/12).
-	static constexpr f32 kRise = static_cast<f32>(1.0 - detail::nth_root(0.4, 12));
+	static constexpr f32 kRise = static_cast<f32>(1.0 - nth_root(0.4, 12));
 
 	/// @brief What drives the target.
 	enum class Mode : uint8_t {
@@ -133,7 +131,7 @@ struct Vactrol {
 			const auto fire = Countdown<V>::fires(s.countdown);
 			const auto rising = select(fire, one, s.rising) > V{0.5F};
 			const V raised = s.level + c.attack;
-			const auto topped = detail::both(rising, raised >= one);
+			const auto topped = both(rising, raised >= one);
 			s.level = select(rising, select(topped, one, raised), s.level);
 			s.rising = select(rising, select(topped, zero, one), zero);
 			target = select(s.rising > V{0.5F}, s.level, zero);

@@ -18,9 +18,9 @@
 #include "bench/layered_drum_cases.h"
 
 #include "bench/cases.h"
+#include "bench/layered_drum_voicing.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/physical/layered_drum_voicing.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -32,7 +32,7 @@ namespace {
 
 using dsp::f32;
 using Layout = dsp::fp::delay::Layout;
-namespace vv = dsp::fp::voicing;
+namespace vv = bench::layered_drum;
 using P4 = dsp::Pack<f32, 4>;
 
 constexpr f32 kRate = 44100.f;

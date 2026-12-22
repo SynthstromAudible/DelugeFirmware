@@ -19,8 +19,8 @@
 
 #include "dsp/fp/delay/delay_line.h"
 #include "dsp/fp/math/clamp.h"
-#include "dsp/fp/math/detail.h"
 #include "dsp/fp/math/param_ramp.h"
+#include "dsp/fp/math/saturators.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -30,7 +30,7 @@ import deluge.dsp.core;
 /// a line its owner holds.
 namespace deluge::dsp::fp {
 
-/// @brief The layered drum's string: one line read at the period D through @ref detail::cubic_clip and written back
+/// @brief The layered drum's string: one line read at the period D through @ref cubic_clip and written back
 /// with the input, and a tap at D/2 added to the output. A processor over owner-held Memory, one line per lane.
 /// @details Per sample, in this order:
 /// ```
@@ -151,8 +151,8 @@ struct SaturatingLoop {
 		// line has written them all.
 		const V oldest = select(s.filled >= length, length, s.filled);
 
-		const V y = detail::cubic_clip(c.loop_gain * delay::read_linear_written<L>(m.line, s.write_index, d, oldest));
-		delay::write<L>(m.line, s.write_index, detail::finite_or_zero(x) + y);
+		const V y = cubic_clip(c.loop_gain * delay::read_linear_written<L>(m.line, s.write_index, d, oldest));
+		delay::write<L>(m.line, s.write_index, finite_or_zero(x) + y);
 		const V centre = delay::read_linear_written<L>(m.line, s.write_index, d * V{0.5f}, oldest);
 		const V out = y + (tap_gain * centre);
 		s.write_index = delay::step_back(m.line, s.write_index);

@@ -189,7 +189,7 @@ and retires it; the interaction tier frees a retired generation at its next call
 flat read, `FloatWavetable`, or warp's rotating `WAVETABLE_2D`, `FloatWavetable2D`) and the render rate it reads at
 (`table_rate`, 1 or 2). A path is a file (relative to the host's root) or a built-in, `builtin:harmonic-scan`,
 `builtin:vowels`, `builtin:sine-saw` or `builtin:drawbars`, generated from spectra by the table builder
-(`dsp/fp/wavetable/builtin/builtin.h`); its request carries its read rate (`builtin:vowels@88200`, the sample rate times the
+(`dsp/fp/wavetable/builtin.h`); its request carries its read rate (`builtin:vowels@88200`, the sample rate times the
 render rate), since Vowels' formants sit at fixed frequencies and it builds each band for that band's pitch. A new layer
 names its row's built-ins (`default_tables`: warp both oscillators Sine → Saw; Wavetable FM's six operators Sine → Saw,
 Harmonic scan, Vowels, Drawbars, Sine → Saw, Harmonic scan); a saved layer reads back the paths it saved. The leases

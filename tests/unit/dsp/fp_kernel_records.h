@@ -22,7 +22,7 @@
 /// @brief The float kernels' output digests (FNV-1a over the output bits), per fusion policy: the unfused record
 /// holds on the x86 host and on the A9 under qemu; the fused record on the x86 host built with -mfma.
 // The SVF's, SvfLowHigh's, the modal bank's and the voice slice's records, pinned 2026-12-04, take their gains from
-// Svf::terms (detail::fast_tan_pi, dsp::reciprocal): each coefficient within 8 ulps of a double-precision path's; the
+// Svf::terms (fast_tan_pi, dsp::reciprocal): each coefficient within 8 ulps of a double-precision path's; the
 // SVF's low-pass output over noise, 7 cutoffs × 5 Qs, within 9.7e-5 of the double coefficients' at a peak of 9.8
 // (1e-5 relative, about −100 dB).
 namespace records {

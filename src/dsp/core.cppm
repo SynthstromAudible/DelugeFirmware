@@ -17,8 +17,9 @@
 
 /// @file
 /// @brief deluge.dsp.core: the DSP library's vocabulary (the fixed-point formats in deluge::dsp, the sample and block
-/// types, stereo pairs and frames, lane packs, modes) and the kernel framework (the kernel concepts, kernel_ops). The
-/// drivers that run kernels and the vector machinery are built on it. Rules: core/README.md.
+/// types, stereo pairs and frames, lane packs, modes, the supersaw's tuning both backends share) and the kernel
+/// framework (the kernel concepts, kernel_ops). The drivers that run kernels and the vector machinery are built on it.
+/// Rules: core/README.md.
 export module deluge.dsp.core;
 
 export import :fixed_point;
@@ -33,3 +34,4 @@ export import :buffer_view;
 export import :lanes;
 export import :phasor;
 export import :wrapping;
+export import :supersaw_tuning;

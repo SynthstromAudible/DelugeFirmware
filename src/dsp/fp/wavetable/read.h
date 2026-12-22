@@ -17,7 +17,6 @@
 #pragma once
 
 #include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/u32_pack.h"
 #include "dsp/fp/wavetable/table.h"
 
 import std.compat;
@@ -32,16 +31,17 @@ import deluge.dsp.vector;
 /// int16 widened to Q15 f32 by a zip and the fixed-point convert.
 namespace deluge::dsp::fp::wavetable {
 
-namespace detail {
-
 /// @brief @p x (non-negative, below 2^31) as u32, truncated.
 [[nodiscard]] [[gnu::always_inline]] inline uint32_t to_u32(f32 x) {
 	return static_cast<uint32_t>(static_cast<int32_t>(x));
 }
+/// @brief Each lane of @p x (non-negative, below 2^31) as u32, truncated.
 template <std::size_t N>
 [[nodiscard]] [[gnu::always_inline]] inline U32Pack<N> to_u32(Pack<f32, N> x) {
 	return to_int_bits(x);
 }
+
+namespace detail {
 
 [[nodiscard]] [[gnu::always_inline]] inline f32 lower(f32 a, f32 b) {
 	return std::min(a, b);
@@ -151,7 +151,7 @@ template <class V>
 	const f32 top = static_cast<f32>(stored_frames - 1);
 	const V fy = y * V{top};
 	const V jf = detail::lower(trunc_nonnegative(fy), V{top - 1.f});
-	return {.row_offset = detail::to_u32(jf * row_bytes), .ty = fy - jf};
+	return {.row_offset = to_u32(jf * row_bytes), .ty = fy - jf};
 }
 
 /// @brief The bilinear read at phase @p x of @p frame in the band at @p band_byte_offset bytes into the table at
@@ -191,8 +191,7 @@ template <class V>
 template <class V>
 [[nodiscard]] [[gnu::always_inline]] inline V read_flat(const std::byte* base, U32Of<V> band_byte_offset, U32Of<V> bits,
                                                         V row_bytes, uint32_t stored_frames, U32Of<V> x, V y) {
-	return read_cell<V>(base, band_byte_offset, bits, detail::to_u32(row_bytes),
-	                    frame_at<V>(row_bytes, stored_frames, y), x);
+	return read_cell<V>(base, band_byte_offset, bits, to_u32(row_bytes), frame_at<V>(row_bytes, stored_frames, y), x);
 }
 
 /// @brief read_flat over @p t's band @p band, for one lane.

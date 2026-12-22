@@ -148,20 +148,20 @@ template <class V>
 [[nodiscard]] synth::fp::WfmPartControlsT<V> controls() {
 	constexpr std::array<dsp::f32, kWfmOps> kRatio{1.f, 2.f, 3.f, 0.5f, 1.5f, 5.f};
 	synth::fp::WfmPartControlsT<V> c;
-	for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
+	for (std::size_t l = 0; l < dsp::kLanesOf<V>; ++l) {
 		const dsp::f32 note = (110.f * std::pow(1.5f, static_cast<dsp::f32>(l))) / kSampleRate;
 		for (std::size_t k = 0; k < kWfmOps; ++k) {
-			dsp::fp::put_lane(c.op[k].frequency, l, note * kRatio[k]);
-			dsp::fp::put_lane(c.op[k].position, l, 0.35f + (0.15f * static_cast<dsp::f32>(l)));
-			dsp::fp::put_lane(c.op[k].out, l, 0.4f);
-			dsp::fp::put_lane(c.op[k].mod, l, 0.7f);
-			dsp::fp::put_lane(c.op[k].attack, l, 10.f);
-			dsp::fp::put_lane(c.op[k].decay, l, 1000.f);
-			dsp::fp::put_lane(c.op[k].sustain, l, 0.7f);
-			dsp::fp::put_lane(c.op[k].release, l, 1000.f);
+			dsp::put_lane(c.op[k].frequency, l, note * kRatio[k]);
+			dsp::put_lane(c.op[k].position, l, 0.35f + (0.15f * static_cast<dsp::f32>(l)));
+			dsp::put_lane(c.op[k].out, l, 0.4f);
+			dsp::put_lane(c.op[k].mod, l, 0.7f);
+			dsp::put_lane(c.op[k].attack, l, 10.f);
+			dsp::put_lane(c.op[k].decay, l, 1000.f);
+			dsp::put_lane(c.op[k].sustain, l, 0.7f);
+			dsp::put_lane(c.op[k].release, l, 1000.f);
 			for (std::size_t i = 0; i < kWfmOps; ++i) {
-				dsp::fp::put_lane(c.phase_depth[k][i], l, 0.5f);
-				dsp::fp::put_lane(c.position_depth[k][i], l, 0.5f);
+				dsp::put_lane(c.phase_depth[k][i], l, 0.5f);
+				dsp::put_lane(c.position_depth[k][i], l, 0.5f);
 			}
 		}
 	}
@@ -196,7 +196,7 @@ dsp::f32 WfmCase<N>::peak() const {
 	dsp::f32 p = 0.f;
 	for (std::size_t i = 0; i < n_; ++i) {
 		for (std::size_t l = 0; l < N; ++l) {
-			const dsp::f32 x = std::fabs(dsp::fp::lane_of(r.io[i], l));
+			const dsp::f32 x = std::fabs(dsp::lane_of(r.io[i], l));
 			if (!std::isfinite(x)) {
 				return x;
 			}

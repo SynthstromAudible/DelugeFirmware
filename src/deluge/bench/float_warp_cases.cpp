@@ -36,7 +36,7 @@ constexpr std::size_t kRenderMax = 2 * kMaxBlock;
 /// @brief One voice type's blocks at the render rate.
 template <class V>
 struct WarpBlocks {
-	using P = dsp::fp::U32Of<V>;
+	using P = dsp::U32Of<V>;
 	alignas(16) std::array<V, kRenderMax> render{}; ///< The oscillator's render-rate output.
 	alignas(16) std::array<V, kRenderMax> signal{}; ///< The modulator.
 	alignas(16) std::array<P, kRenderMax> phase{};  ///< The oscillator's phase scratch.
@@ -107,10 +107,10 @@ void FloatWarpCase<N>::setup(std::size_t n) {
 	b.osc.reset();
 	b.decimator.reset();
 	const dsp::f32 render_f0 = lane_frequency(0) / static_cast<dsp::f32>(factor);
-	const uint32_t master_inc = dsp::fp::increment_of(render_f0);
+	const uint32_t master_inc = dsp::increment_of(render_f0);
 	for (std::size_t i = 0; i < n * factor; ++i) {
 		b.signal[i] = V{triangle_at(2.f * render_f0, i)};
-		b.master[i] = dsp::fp::U32Of<V>{static_cast<uint32_t>(i + 1) * master_inc};
+		b.master[i] = dsp::U32Of<V>{static_cast<uint32_t>(i + 1) * master_inc};
 	}
 }
 
@@ -123,7 +123,7 @@ void FloatWarpCase<N>::block(std::size_t n) {
 	const std::span<const V> signal{b.signal.data(), render_n};
 	in.signal = {signal, signal};
 	if (settings_.modes[0] == dsp::fp::warp::Mode::SYNC_HARD) {
-		in.master = {std::span<const dsp::fp::U32Of<V>>{b.master.data(), render_n}, {}};
+		in.master = {std::span<const dsp::U32Of<V>>{b.master.data(), render_n}, {}};
 	}
 	const std::span<V> render{b.render.data(), render_n};
 	b.osc.render(render, std::span{b.phase.data(), render_n}, in);

@@ -407,16 +407,6 @@ template <Direction D>
 	mixed_radix<D>(out, in, twiddles.factors, twiddles.stage.data(), buffer);
 }
 
-/// @brief The unscaled forward complex transform (sign −1) of the tables' half-length.
-inline void complex_forward(Complex* out, const Complex* in, const Twiddles& twiddles, Complex* buffer) {
-	complex_transform<Direction::FORWARD>(out, in, twiddles, buffer);
-}
-
-/// @brief The unscaled inverse complex transform (sign +1) of the tables' half-length.
-inline void complex_inverse(Complex* out, const Complex* in, const Twiddles& twiddles, Complex* buffer) {
-	complex_transform<Direction::INVERSE>(out, in, twiddles, buffer);
-}
-
 /// @brief The forward real split: from the half-length complex transform @p src (ncfft values) to the real
 ///        transform's ncfft + 1 bins in @p dst: X_k = ½[(Z_k + Z*_{n−k}) + W^k (Z_k − Z*_{n−k})] with the twiddle's
 ///        sign folded in, and the two ends from Z_0. ncfft ≥ 8.
@@ -497,3 +487,17 @@ inline void complex_inverse(Complex* out, const Complex* in, const Twiddles& twi
 }
 
 } // namespace deluge::dsp::fp::fft::detail
+
+namespace deluge::dsp::fp::fft {
+
+/// @brief The unscaled forward complex transform (sign −1) of the tables' half-length.
+inline void complex_forward(Complex* out, const Complex* in, const Twiddles& twiddles, Complex* buffer) {
+	detail::complex_transform<detail::Direction::FORWARD>(out, in, twiddles, buffer);
+}
+
+/// @brief The unscaled inverse complex transform (sign +1) of the tables' half-length.
+inline void complex_inverse(Complex* out, const Complex* in, const Twiddles& twiddles, Complex* buffer) {
+	detail::complex_transform<detail::Direction::INVERSE>(out, in, twiddles, buffer);
+}
+
+} // namespace deluge::dsp::fp::fft

@@ -18,7 +18,7 @@
 #pragma once
 
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
 #include "dsp/fp/physical/modal_bank.h"
 
 import std.compat;
@@ -141,9 +141,9 @@ private:
 			const V zero{0.f};
 			const V one{1.f};
 			const auto at_rest = select(abs(ic1) <= zero, abs(ic2), one) <= zero;
-			const V g1 = detail::fast_tan_pi(c_.frequency[i]);
+			const V g1 = fast_tan_pi(c_.frequency[i]);
 			const V k1 = reciprocal(c_.q[i]);
-			g0 = select(at_rest, g1, detail::fast_tan_pi(prev_.frequency[i]));
+			g0 = select(at_rest, g1, fast_tan_pi(prev_.frequency[i]));
 			k0 = select(at_rest, k1, reciprocal(prev_.q[i]));
 			const V inv{1.f / static_cast<f32>(n)};
 			dg = (g1 - g0) * inv;

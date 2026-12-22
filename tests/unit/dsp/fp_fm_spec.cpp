@@ -19,7 +19,7 @@
 // MI's levels for its ratios, amounts and feedbacks; feedback stays bounded and tails stay finite; a SinePm fed
 // nothing is a sine; every Poly lane equals its Mono; NaN settings clamp; digests pin the outputs.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/osc/fm_pair.h"
 #include "dsp/fp/osc/sine_pm.h"
 

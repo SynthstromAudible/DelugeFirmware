@@ -20,7 +20,7 @@
 // depth; a block rendered in chunks equals it whole; under CPU pressure it renders at 1x with its warps; a parked
 // lane is silent; noise is the part's own.
 
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/osc/tri_bands.h"
 #include "dsp/fp/warp/warp_osc.h"

@@ -18,7 +18,6 @@
 
 #include "dsp/fp/envelope/curve.h"
 #include "dsp/fp/envelope/stages.h"
-#include "dsp/fp/osc/u32_pack.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -73,18 +72,17 @@ struct Curves {
 	f32 release = 8.f;
 };
 
-namespace detail {
-/// An attack to 1 in @p length samples, entering @p next.
+/// @brief An attack to 1 in @p length samples, entering @p next.
 [[nodiscard]] inline Segment<f32> attack_segment(f32 length, f32 curve, f32 next) {
 	return {
 	    .target = 1.f, .length = length, .curve = curve, .next = next, .fall = length, .follow = 0.f, .resume = 1.f};
 }
-/// A stage to @p target in @p length samples, entering @p next.
+/// @brief A stage to @p target in @p length samples, entering @p next.
 [[nodiscard]] inline Segment<f32> segment(f32 target, f32 length, f32 curve, f32 next) {
 	return {
 	    .target = target, .length = length, .curve = curve, .next = next, .fall = length, .follow = 0.f, .resume = 0.f};
 }
-/// A stage that stays at @p level until a gate event.
+/// @brief A stage that stays at @p level until a gate event.
 [[nodiscard]] inline Segment<f32> hold_segment(f32 level) {
 	return {.target = level,
 	        .length = kForever,
@@ -94,39 +92,38 @@ namespace detail {
 	        .follow = 0.f,
 	        .resume = 0.f};
 }
-} // namespace detail
 
 /// @brief Attack, decay, sustain, release. Lengths in samples, as for every program; under a sample counts as one.
 [[nodiscard]] inline Program adsr(f32 attack, f32 decay, f32 sustain, f32 release, const Curves& curves) {
 	Program p;
-	p.segments[0] = detail::attack_segment(attack, curves.attack, 1.f);
-	p.segments[1] = detail::segment(sustain, decay, curves.decay, 2.f);
-	p.segments[2] = detail::hold_segment(sustain);
-	p.segments[3] = detail::segment(0.f, release, curves.release, kOff);
+	p.segments[0] = attack_segment(attack, curves.attack, 1.f);
+	p.segments[1] = segment(sustain, decay, curves.decay, 2.f);
+	p.segments[2] = hold_segment(sustain);
+	p.segments[3] = segment(0.f, release, curves.release, kOff);
 	p.release = 3.f;
 	return p;
 }
 /// @brief Attack then decay to 0, ignoring gate-off.
 [[nodiscard]] inline Program ad(f32 attack, f32 decay, const Curves& curves) {
 	Program p;
-	p.segments[0] = detail::attack_segment(attack, curves.attack, 1.f);
-	p.segments[1] = detail::segment(0.f, decay, curves.decay, kOff);
+	p.segments[0] = attack_segment(attack, curves.attack, 1.f);
+	p.segments[1] = segment(0.f, decay, curves.decay, kOff);
 	return p;
 }
 /// @brief Attack, a hold at 1 for @p hold samples, then decay to 0, ignoring gate-off.
 [[nodiscard]] inline Program ahd(f32 attack, f32 hold, f32 decay, const Curves& curves) {
 	Program p;
-	p.segments[0] = detail::attack_segment(attack, curves.attack, 1.f);
-	p.segments[1] = detail::segment(1.f, hold, 0.f, 2.f);
-	p.segments[2] = detail::segment(0.f, decay, curves.decay, kOff);
+	p.segments[0] = attack_segment(attack, curves.attack, 1.f);
+	p.segments[1] = segment(1.f, hold, 0.f, 2.f);
+	p.segments[2] = segment(0.f, decay, curves.decay, kOff);
 	return p;
 }
 /// @brief Attack, a hold at 1 while the gate is, release.
 [[nodiscard]] inline Program asr(f32 attack, f32 release, const Curves& curves) {
 	Program p;
-	p.segments[0] = detail::attack_segment(attack, curves.attack, 1.f);
-	p.segments[1] = detail::hold_segment(1.f);
-	p.segments[2] = detail::segment(0.f, release, curves.release, kOff);
+	p.segments[0] = attack_segment(attack, curves.attack, 1.f);
+	p.segments[1] = hold_segment(1.f);
+	p.segments[2] = segment(0.f, release, curves.release, kOff);
 	p.release = 2.f;
 	return p;
 }
@@ -141,7 +138,7 @@ namespace detail {
 	                 .fall = release,
 	                 .follow = 1.f,
 	                 .resume = 0.f};
-	p.segments[1] = detail::segment(0.f, release, curves.release, kOff);
+	p.segments[1] = segment(0.f, release, curves.release, kOff);
 	p.release = 1.f;
 	return p;
 }
@@ -149,20 +146,20 @@ namespace detail {
 /// goes to @p levels[3], where it stays. @p times are the stages' lengths.
 [[nodiscard]] inline Program four_segment(std::array<f32, 4> levels, std::array<f32, 4> times) {
 	Program p;
-	p.segments[0] = detail::segment(levels[0], times[0], 0.f, 1.f);
-	p.segments[1] = detail::segment(levels[1], times[1], 0.f, 2.f);
-	p.segments[2] = detail::segment(levels[2], times[2], 0.f, 3.f);
-	p.segments[3] = detail::hold_segment(levels[2]);
-	p.segments[4] = detail::segment(levels[3], times[3], 0.f, 5.f);
-	p.segments[5] = detail::hold_segment(levels[3]);
+	p.segments[0] = segment(levels[0], times[0], 0.f, 1.f);
+	p.segments[1] = segment(levels[1], times[1], 0.f, 2.f);
+	p.segments[2] = segment(levels[2], times[2], 0.f, 3.f);
+	p.segments[3] = hold_segment(levels[2]);
+	p.segments[4] = segment(levels[3], times[3], 0.f, 5.f);
+	p.segments[5] = hold_segment(levels[3]);
 	p.release = 4.f;
 	return p;
 }
 /// @brief Straight to @p high and to @p low in @p time samples each, forever.
 [[nodiscard]] inline Program looping(f32 low, f32 high, f32 time) {
 	Program p;
-	p.segments[0] = detail::segment(high, time, 0.f, 1.f);
-	p.segments[1] = detail::segment(low, time, 0.f, 0.f);
+	p.segments[0] = segment(high, time, 0.f, 1.f);
+	p.segments[1] = segment(low, time, 0.f, 0.f);
 	return p;
 }
 

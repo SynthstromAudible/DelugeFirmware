@@ -20,9 +20,9 @@
 // and scales with the rate; the string's comb delay follows BODY and TUNE; the tube's poles stay inside the unit
 // circle; every setting is finite across the knobs' range.
 
+#include "bench/layered_drum_voicing.h"
 #include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/filter/chamberlin_svf.h"
-#include "dsp/fp/physical/layered_drum_voicing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -38,7 +38,7 @@ import deluge.dsp.core;
 import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
-namespace vv = deluge::dsp::fp::voicing;
+namespace vv = deluge::bench::layered_drum;
 
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 

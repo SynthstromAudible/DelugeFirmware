@@ -19,7 +19,7 @@
 // packing; with the envelope amplifier within a share of the part's peak, its packing gain error.
 
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/osc/tri_bands.h"
 #include "dsp/fp/warp/warp_osc.h"

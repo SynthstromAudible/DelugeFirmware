@@ -17,7 +17,7 @@
 
 /// @file
 /// @brief The supersaw's tuning, shared by the fixed Supersaw and the float warp engine's SUPER.
-export module deluge.dsp.fixed.osc:supersaw_tuning;
+export module deluge.dsp.core:supersaw_tuning;
 
 import std.compat;
 

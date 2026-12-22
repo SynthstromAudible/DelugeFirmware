@@ -18,7 +18,6 @@
 // The rotated wavetable's arithmetic: the mirror, the rotated coordinates (exactly flat at θ = 0), wraps by the
 // shortest step and their fraction, and the capped event list.
 
-#include "dsp/fp/osc/u32_pack.h"
 #include "dsp/fp/wavetable/rotate.h"
 
 #include <cstddef>

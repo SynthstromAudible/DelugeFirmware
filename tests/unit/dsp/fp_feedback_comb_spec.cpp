@@ -20,7 +20,7 @@
 // clamp; every Poly lane equals its Mono bit for bit; its output is pinned by digest.
 
 #include "dsp/fp/delay/delay_line.h"
-#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/physical/feedback_comb.h"
 
 #include "fp_kernel_records.h"

@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/fp/math/detail.h"
+#include "dsp/fp/math/coefficients.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -43,7 +43,7 @@ public:
 	/// @brief Sets the time constant and restarts the stream from @p settings.seed, the value at 0.
 	void configure(const Settings& settings) {
 		const f32 time = settings.time_blocks >= 1.F ? settings.time_blocks : 1.F;
-		a_ = static_cast<f32>(1.0 - detail::exp_negative(1.0 / static_cast<double>(time)));
+		a_ = static_cast<f32>(1.0 - exp_negative(1.0 / static_cast<double>(time)));
 		reseed(settings.seed);
 	}
 
@@ -71,7 +71,7 @@ public:
 	[[nodiscard]] f32 coefficient() const { return a_; }
 
 private:
-	f32 a_ = static_cast<f32>(1.0 - detail::exp_negative(1.0 / 64.0));
+	f32 a_ = static_cast<f32>(1.0 - exp_negative(1.0 / 64.0));
 	uint32_t x_ = 1;
 	f32 value_ = 0.F;
 };

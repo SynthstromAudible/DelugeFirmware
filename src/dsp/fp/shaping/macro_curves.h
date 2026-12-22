@@ -50,7 +50,7 @@ extern bool macro_curves_built;
 /// call does nothing.
 /// @details Heavily based on Mutable Instruments' code, copyright 2016 Emilie Gillet (MIT License): the formulas of
 /// resources/lookup_tables.py, evaluated in double with no library function but the correctly rounded square
-/// root (series for the sines, cosines, arctangent and tangent, and fp::detail::exp_negative), and stored as f32. The
+/// root (series for the sines, cosines, arctangent and tangent, and exp_negative), and stored as f32. The
 /// waveshaper curves are the odd extension of each formula over 129 points, scaled by 32767/32768 as MI's int16
 /// tables read, unrounded.
 void build_macro_curves();

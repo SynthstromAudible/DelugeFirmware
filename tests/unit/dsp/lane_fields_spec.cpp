@@ -17,7 +17,6 @@
 
 // set_lane and get_lane over a struct with an f32 field and a u32 field: the u32 moves exactly, other lanes stay.
 
-#include "dsp/fp/osc/u32_pack.h"
 #include "dsp/fp/warp/warp_osc.h"
 
 #include <cstddef>
@@ -36,7 +35,7 @@ namespace {
 template <class V>
 struct Mixed {
 	V level{};
-	fp::U32Of<V> phase{};
+	U32Of<V> phase{};
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields = std::tuple{&Mixed::level, &Mixed::phase};
 };

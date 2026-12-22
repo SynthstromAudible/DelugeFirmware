@@ -93,7 +93,7 @@ struct ResonatorRow {
 	/// @brief A bank's block controls, lane l from the row's @p values (by id, as V) and the note of `parts[l]`.
 	template <class V>
 	static void controls(const Shared& shared, std::span<const V> values,
-	                     std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+	                     std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
 	                     BlocksT<V>& blocks);
 	/// @return @p sound as the state's value: its exciter and resonator, and its tone.
 	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);

@@ -106,7 +106,7 @@ double complex_forward_error(int32_t m) {
 	const std::vector<ff::Complex> x = random_complex(n, static_cast<uint32_t>(m));
 	std::vector<ff::Complex> out(n);
 	std::vector<ff::Complex> buffer(n);
-	ff::detail::complex_forward(out.data(), x.data(), t.layout.twiddles, buffer.data());
+	ff::complex_forward(out.data(), x.data(), t.layout.twiddles, buffer.data());
 	double worst = 0.0;
 	for (std::size_t k : bins_to_check(n)) {
 		const auto [re, im] = dft_bin(x, k, -1);
@@ -123,8 +123,8 @@ double complex_round_trip_error(int32_t m) {
 	std::vector<ff::Complex> spectrum(n);
 	std::vector<ff::Complex> back(n);
 	std::vector<ff::Complex> buffer(n);
-	ff::detail::complex_forward(spectrum.data(), x.data(), t.layout.twiddles, buffer.data());
-	ff::detail::complex_inverse(back.data(), spectrum.data(), t.layout.twiddles, buffer.data());
+	ff::complex_forward(spectrum.data(), x.data(), t.layout.twiddles, buffer.data());
+	ff::complex_inverse(back.data(), spectrum.data(), t.layout.twiddles, buffer.data());
 	double worst = 0.0;
 	for (std::size_t j = 0; j < n; ++j) {
 		worst = std::max({worst, std::abs(back[j].r - n * static_cast<double>(x[j].r)),
