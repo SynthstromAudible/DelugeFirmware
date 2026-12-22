@@ -103,6 +103,7 @@ unnoticed.
 | `EachContextsMenusAreWalkedAsTheFirmwareShowsThem` | Each context's menus walk, with each selection set to each value, without reaching unbuilt firmware; with `DELUGE_MENU_HIERARCHY_DUMP` set, written there for the website's check |
 | `ADrumsMenuOpenedAfterAffectEntireIsTurnedOffEditsTheDrum` | A drum's menu, opened with select after AFFECT ENTIRE is turned off, edits the drum, and its master menu opens without freezing (E411) |
 | `ADrumsMenuOpenedInTheAutomationEditorAfterAffectEntireIsTurnedOffEditsTheDrum` | The same, with select pressed in the automation editor |
+| `AClipsTypeChangedInTheGridLeavesNothingOfTheOldInstrumentToUndo` | Ignored until fixed (`GESTURE_TESTS.md`, finding 19): a clip's type changed in the grid layout leaves nothing of the old instrument to undo, so back doesn't revert a gold knob's turn of the synth against the new MIDI clip's parameters (E412) |
 
 The five from `AnInstrumentsOwnUse...` to `...TrackSolo...` each cover one of the checks which stop a message kept
 for a song's write from doing again what it did as it arrived (`Output::SongWrite::replaying()`): removing any one

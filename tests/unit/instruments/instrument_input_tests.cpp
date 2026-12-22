@@ -1864,6 +1864,51 @@ TEST(InstrumentInputTests, TheSaveButtonLeavesAClipTheGridIsEntering) {
 	sessionView.modEncoderAction(0, -1);
 }
 
+// A clip's type changed in the grid layout, its pad held and MIDI pressed, leaves nothing of the old instrument to
+// undo, as the rows layout, the clip view and the arranger don't. The grid changes the track's instrument
+// (Song::changeOutputType(), in SessionView's grid type change) without clearing the undo history, so back then
+// reverts a gold knob's turn of the synth against the clip's new MIDI parameters, and the synth, asked to repatch the
+// parameter, freezes reading a patch cable set they haven't (E412; GESTURE_TESTS.md, finding 19). Ignored until fixed.
+IGNORE_TEST(InstrumentInputTests, AClipsTypeChangedInTheGridLeavesNothingOfTheOldInstrumentToUndo) {
+	Instruments world;
+	world.song->setCurrentClip(world.synth_clip);
+	deluge::gui::setRootUILowLevel(&instrumentClipView);
+	view.setActiveModControllableTimelineCounter(world.synth_clip);
+	struct Leave {
+		~Leave() {
+			view.setActiveModControllableTimelineCounter(currentSong);
+			firmware_host::showNoUI();
+			currentUIMode = UI_MODE_NONE;
+			currentSong->sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
+		}
+	} leave;
+	// The second mod button: the LPF's frequency on the top gold knob, a patched parameter.
+	*world.synth->getModKnobMode() = 1;
+	instrumentClipView.modEncoderAction(1, -5);
+	CHECK(actionLogger.firstAction[BEFORE] != nullptr);
+
+	deluge::gui::setRootUILowLevel(&sessionView);
+	Buttons::buttonAction(deluge::hid::button::SESSION_VIEW, true, false);
+	sessionView.selectEncoderAction(1);
+	Buttons::buttonAction(deluge::hid::button::SESSION_VIEW, false, false);
+	CHECK(currentSong->sessionLayout == SessionLayoutType::SessionLayoutTypeGrid);
+	// The blue mode pad, at the sidebar's second row from the top: the grid's edit mode, where a held clip's type
+	// changes.
+	sessionView.padAction(kDisplayWidth + 1, kDisplayHeight - 2, 127);
+	sessionView.padAction(kDisplayWidth + 1, kDisplayHeight - 2, 0);
+	const auto at = gridPadHolding(world.synth_clip);
+	sessionView.padAction(at[0], at[1], 127);
+	Buttons::buttonAction(deluge::hid::button::MIDI, true, false);
+	Buttons::buttonAction(deluge::hid::button::MIDI, false, false);
+	sessionView.padAction(at[0], at[1], 0);
+	CHECK(world.synth_clip->output->type == OutputType::MIDI_OUT);
+
+	POINTERS_EQUAL(nullptr, actionLogger.firstAction[BEFORE]);
+	Buttons::buttonAction(deluge::hid::button::BACK, true, false);
+	Buttons::buttonAction(deluge::hid::button::BACK, false, false);
+	CHECK(world.synth_clip->output->type == OutputType::MIDI_OUT);
+}
+
 namespace {
 // A drum's menu, opened with select after AFFECT ENTIRE is turned off, edits the drum. A pad pressed in the clip view
 // while AFFECT ENTIRE was on left the sound editor set up for the kit (SoundEditor::potentialShortcutPadAction()), and
