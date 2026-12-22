@@ -31,7 +31,6 @@ FetchContent_Declare(simde
         GIT_REPOSITORY https://github.com/stellar-aria/simde
         GIT_TAG f8768bd93b7c2790937c83c05762ace78cbe4c7d
 )
-# CppSpec 2.1.0 (toroidal-code/cppspec#16): expect(x).to(matcher<M>(args...)) runs a project's matcher in one expression.
 FetchContent_Declare(CppSpec
-        URL https://github.com/toroidal-code/cppspec/archive/5450ebbc184469a4829c4ca65ffece5105e97d9c.tar.gz
+        URL https://github.com/toroidal-code/cppspec/archive/refs/tags/v2.1.0.tar.gz
 )
