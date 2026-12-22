@@ -153,7 +153,6 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/audio_format_helpers.h"
-#include "util/c_string.h"
 #include "util/colour_seed.h"
 #include "util/etl_string.h"
 #include "util/functions.h"
@@ -167,6 +166,8 @@
 #include <stdint.h>
 
 import std;
+import deluge.base.text.hex;
+import deluge.base.text.ascii;
 import deluge.dsp.core;
 
 extern "C" {}
@@ -1266,9 +1267,8 @@ void Song::writeToFile(Serializer& writer) {
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 			for (int32_t colour = 0; colour < 3; colour++) {
-				char buffer[3];
-				byteToHex(view.preview[y][x][colour], buffer);
-				writer.write(buffer);
+				std::array<char, 3> buffer{};
+				writer.write(deluge::base::text::format_hex(buffer, view.preview[y][x][colour]).data());
 			}
 		}
 	}
@@ -4202,7 +4202,7 @@ void Song::markAllInstrumentsAsEdited() {
 AudioOutput* Song::getAudioOutputFromName(std::string_view name) {
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		if (thisOutput->type == OutputType::AUDIO) {
-			if (deluge::string::caselessEquals(thisOutput->name.c_str(), name)) {
+			if (deluge::base::text::caseless_equal(thisOutput->name.c_str(), name)) {
 				return (AudioOutput*)thisOutput;
 			}
 		}
@@ -5380,21 +5380,14 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput, bool list) {
 	// Find highest number existent so far
 	for (Output* output = live.media.first_output; output; output = output->next) {
 		if (output->type == OutputType::AUDIO) {
-			char const* nameChars = output->name.c_str();
-			if (memcasecmp(nameChars, "AUDIO", 5)) {
+			// An output named AUDIO and a number, the case of AUDIO aside.
+			const std::string_view name{output->name.c_str()};
+			if (name.size() < 5 || !deluge::base::text::caseless_equal(name.substr(0, 5), "AUDIO")
+			    || !deluge::base::text::all_digits(name.substr(5))) {
 				continue;
 			}
 
-			int32_t nameLength = strlen(nameChars);
-			if (nameLength < 1) {
-				continue;
-			}
-
-			if (!memIsNumericChars(&nameChars[5], nameLength - 5)) {
-				continue;
-			}
-
-			int32_t number = stringToInt(&nameChars[5]);
+			int32_t number = stringToInt(name.data() + 5);
 			if (number > highestNumber) {
 				highestNumber = number;
 			}

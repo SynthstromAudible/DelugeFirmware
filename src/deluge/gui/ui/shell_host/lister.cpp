@@ -27,11 +27,11 @@
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "util/name_compare.h"
-#include "util/string.h"
 
 #include <strings.h>
 
 import std.compat;
+import deluge.base.text.ascii;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -272,7 +272,7 @@ ListerPoll HostLister::poll() {
 							: error);
 		}
 		// The asked-for folder is missing: the default folder, and when that is missing too, the default folder made.
-		job.stage = deluge::string::caselessEquals(job.dir, fallback) ? Stage::Create : Stage::Default;
+		job.stage = base::text::caseless_equal(job.dir, fallback) ? Stage::Create : Stage::Default;
 		job.dir = fallback;
 		job.spec.start_at.clear();
 		job.open.reset();

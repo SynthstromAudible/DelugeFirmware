@@ -1,5 +1,6 @@
 /// @file
-/// @brief ASCII text: case folding, caseless equality and digit runs, for the names a user types and the card holds.
+/// @brief ASCII text: case folding, caseless equality and prefixes, and digit runs, for the names a user types and the
+/// card holds.
 ///        Bytes outside A to Z fold to themselves, as the C locale's tolower does.
 
 export module deluge.base.text.ascii;
@@ -21,6 +22,11 @@ export namespace deluge::base::text {
 /// @return Whether @p a and @p b are the same length and differ at most in the case of A to Z.
 [[nodiscard]] constexpr bool caseless_equal(std::string_view a, std::string_view b) {
 	return std::ranges::equal(a, b, std::ranges::equal_to{}, to_lower, to_lower);
+}
+
+/// @return Whether @p text begins with @p prefix, the case of A to Z aside: true for the empty prefix.
+[[nodiscard]] constexpr bool caseless_starts_with(std::string_view text, std::string_view prefix) {
+	return text.size() >= prefix.size() && caseless_equal(text.substr(0, prefix.size()), prefix);
 }
 
 /// @return Whether every character of @p text is a digit: true for the empty text.

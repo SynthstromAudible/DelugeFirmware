@@ -19,9 +19,9 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "storage/storage_manager.h"
-#include "util/c_string.h"
 
 import std.compat;
+import deluge.base.text.hex;
 
 import deluge.ui.gfx.color;
 
@@ -77,7 +77,11 @@ bool runPreviewWalk(FileDeserializer* reader, Color (*imageStore)[kDisplayWidth 
 
 				for (int32_t x = startX; x < endX; x++) {
 					for (int32_t colour = 0; colour < 3; colour++) {
-						imageStore[y][x][colour] = hexToByte(hexChars);
+						const auto channel = base::text::parse_hex<uint8_t>(std::string_view{hexChars, 2});
+						if (!channel) {
+							goto stopLoadingPreview;
+						}
+						imageStore[y][x][colour] = *channel;
 						hexChars += 2;
 					}
 					imageStore[y][x] = imageStore[y][x].grey_out(6500000);

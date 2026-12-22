@@ -1,12 +1,10 @@
 #include "util/string.h"
 #include "definitions_cxx.hpp"
 #include "printf.h"
-#include "util/c_string.h" // intToHex
 #include "util/etl_string.h"
 #include "util/lookuptables/note_letters.h"
 
 #include <etl/string.h>
-#include <strings.h> // strncasecmp
 
 import std.compat;
 import deluge.music.western;
@@ -110,14 +108,6 @@ std::string noteNameForFileName(int32_t noteCode, deluge::music::western::Spelli
 	return name;
 }
 
-bool caselessEquals(std::string_view a, std::string_view b) {
-	size_t n = a.size();
-	if (b.size() != n) {
-		return false;
-	}
-	return strncasecmp(a.data(), b.data(), n) == 0;
-}
-
 void appendInt(etl::istring& out, int32_t number, int32_t minDigits) {
 	std::array<char, 16> buf{}; // int32 is at most 11 chars (sign + 10 digits) + null; minDigits padding is bounded by
 	                            // callers.
@@ -125,89 +115,10 @@ void appendInt(etl::istring& out, int32_t number, int32_t minDigits) {
 	out.append(text.data(), text.size());
 }
 
-void appendHex(etl::istring& out, uint32_t number, int32_t minDigits) {
-	char buf[16]; // up to 8 hex digits + null.
-	intToHex(number, buf, minDigits);
-	out.append(buf, std::strlen(buf));
-}
-
 void appendFloat(etl::istring& out, float number, int32_t minDecimals, int32_t maxDecimals) {
 	std::array<char, 64> buf{}; // the widest finite float in fixed notation, its decimals and the terminator
 	const std::string_view text = deluge::base::text::format_fixed(buf, number, minDecimals, maxDecimals);
 	out.append(text.data(), text.size());
-}
-
-void removeSpaces(etl::istring& s) {
-	size_t write = 0;
-	for (size_t read = 0; read < s.size(); ++read) {
-		if (std::isspace(static_cast<unsigned char>(s[read])) == 0) {
-			s[write++] = s[read];
-		}
-	}
-	s.resize(write);
-}
-
-bool isValidUtf8(std::string_view text) {
-	const auto* bytes = reinterpret_cast<const unsigned char*>(text.data());
-	const size_t size = text.size();
-
-	size_t i = 0;
-	while (i < size) {
-		const unsigned char lead = bytes[i];
-
-		// The lead byte fixes the sequence length AND, in four cases, narrows the range its FIRST
-		// trailing byte may take. That narrowing is what rejects an overlong encoding (0xE0, 0xF0), a
-		// surrogate (0xED) and a code point past U+10FFFF (0xF4) without decoding anything. Every
-		// remaining trailing byte is just 10xxxxxx.
-		size_t length = 0;
-		unsigned char firstTrailingLow = 0x80U;
-		unsigned char firstTrailingHigh = 0xBFU;
-		if (lead < 0x80U) {
-			length = 1; // ASCII
-		}
-		else if (lead >= 0xC2U && lead <= 0xDFU) {
-			length = 2; // 0xC0/0xC1 are excluded: they could only encode an overlong ASCII byte
-		}
-		else if (lead == 0xE0U) {
-			length = 3;
-			firstTrailingLow = 0xA0U; // no overlong
-		}
-		else if (lead == 0xEDU) {
-			length = 3;
-			firstTrailingHigh = 0x9FU; // no surrogate (U+D800..U+DFFF)
-		}
-		else if (lead >= 0xE1U && lead <= 0xEFU) {
-			length = 3;
-		}
-		else if (lead == 0xF0U) {
-			length = 4;
-			firstTrailingLow = 0x90U; // no overlong
-		}
-		else if (lead == 0xF4U) {
-			length = 4;
-			firstTrailingHigh = 0x8FU; // nothing past U+10FFFF
-		}
-		else if (lead >= 0xF1U && lead <= 0xF3U) {
-			length = 4;
-		}
-		else {
-			return false; // a stray continuation byte, or a lead byte no sequence can start with
-		}
-
-		if (i + length > size) {
-			return false; // truncated
-		}
-		if (length > 1 && (bytes[i + 1] < firstTrailingLow || bytes[i + 1] > firstTrailingHigh)) {
-			return false;
-		}
-		for (size_t trailing = 2; trailing < length; trailing++) {
-			if ((bytes[i + trailing] & 0xC0U) != 0x80U) {
-				return false;
-			}
-		}
-		i += length;
-	}
-	return true;
 }
 
 } // namespace deluge::string

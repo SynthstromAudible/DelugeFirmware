@@ -39,7 +39,7 @@ constexpr int32_t kSlotBleedY = 1;
 /// until it clears the column edges, centred at the bottom of the box, with side ticks filling
 /// the leftover width of a multi-slot column.
 void column_label(OledFrame& f, const Column& col, int32_t label_y, int32_t slot_x, int32_t slot_w, bool is_selected) {
-	// Strip spaces into the fixed-size buffer, matching legacy's removeSpaces.
+	// Strip spaces into the fixed-size buffer.
 	char buf[kTextBufferSize];
 	size_t len = 0;
 	for (const char c : col.label) {

@@ -24,7 +24,6 @@
 #include "libdeluge/types.h"
 #include "modulation/params/param.h"
 #include "processing/audio_output.h"
-#include "processing/sound/sound.h"
 #include "project/midi_channels.h"
 #include "project/track_kind.h"
 #include "util/lookuptables/note_letters.h"
@@ -36,6 +35,7 @@
 #include <strings.h>
 
 import std.compat;
+import deluge.base.text.ascii;
 import deluge.music.western;
 import deluge.music.note_length;
 import deluge.base.text.number_format;
@@ -162,20 +162,6 @@ char const* sourceToStringShort(PatchSource source) {
 	default:
 		return "----";
 	}
-}
-
-bool memIsNumericChars(char const* mem, int32_t size) {
-	for (int32_t i = 0; i < size; i++) {
-		if (*mem < 48 || *mem >= 58) {
-			return false;
-		}
-		mem++;
-	}
-	return true;
-}
-
-bool stringIsNumericChars(std::string_view str) {
-	return memIsNumericChars(str.data(), str.size());
 }
 
 char const* getThingName(OutputType outputType) {
@@ -892,7 +878,7 @@ bool doesFilenameFitPrefixFormat(char const* fileName, char const* filePrefix, i
 		return false;
 	}
 
-	if (!memIsNumericChars(&fileName[prefixLength], 3)) {
+	if (!deluge::base::text::all_digits(std::string_view{&fileName[prefixLength], 3})) {
 		return false;
 	}
 

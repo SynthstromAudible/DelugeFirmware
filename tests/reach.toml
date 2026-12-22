@@ -1266,8 +1266,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/util/audio_format_helpers.h" = "all"
 "src/deluge/util/audio_owned_list.h" = "all"
 "src/deluge/util/boot.h" = "all"
-"src/deluge/util/c_string.cpp" = ["audio-clip-edit-diff", "clip-clone-roundtrip", "clip-lifetime", "document-save-channel", "drum-rebuild", "edit-undo-redo", "embassy-layout-invariance", "engine-settings", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "main-keys", "mapping-dispatch", "model-decode-diff", "param-projection", "param-record-diff", "pattern-load", "preset-load", "preset-roundtrip", "recorder-write", "render-audio-stretch-arranged", "render-audio-stretch-late", "render-master-arranger", "render-song-corpus", "render-song-corpus-rebuilt", "sample-claim", "sample-collect-channel", "sample-load-tree", "save-roundtrip", "serializer-check", "song-edit-roundtrip", "song-load-channel", "song-preview-ab", "song-roundtrip", "song-save-channel", "song-settings", "startup-failsafe", "stem-export", "ui-scenes-spec", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "xml-replay-diff"]
-"src/deluge/util/c_string.h" = "all"
 "src/deluge/util/cfunctions.h" = "all"
 "src/deluge/util/colour_seed.cpp" = { except = ["corpus-guard"] }
 "src/deluge/util/colour_seed.h" = { except = ["corpus-guard"] }

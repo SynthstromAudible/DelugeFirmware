@@ -9,7 +9,6 @@ deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
     ${DELUGE_REPO_ROOT}/src/deluge/storage/Deserializer.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/storage/JsonDeserializer.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/io/file.cpp
-    ${DELUGE_REPO_ROOT}/src/deluge/util/c_string.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/storage_channel_mocks.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_file_io.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_storage.cpp
@@ -25,6 +24,7 @@ deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
     deluge_base_numeric
     deluge_base_containers
     deluge_base_concurrency
+    deluge_base_text # the deserializers' hex fields
     deluge_ui_gfx_grid
     deluge_ui_gfx_oled
     deluge_music

@@ -57,6 +57,7 @@ auto be_all_digits() {
 static_assert(text::caseless_equal("Kick", "KICK"));
 static_assert(!text::caseless_equal("Kick", "Kick "));
 static_assert(text::all_digits("0123"));
+static_assert(text::caseless_starts_with("samples/Kick.wav", "SAMPLES/"));
 
 // clang-format off
 describe ascii("deluge.base.text.ascii", ${
@@ -80,6 +81,14 @@ describe ascii("deluge.base.text.ascii", ${
 		expect("a123!").not_().to(equal_caselessly("A123"));
 		expect("a123!").not_().to(equal_caselessly("A123?"));
 		expect("\xC9").not_().to(equal_caselessly("\xE9"));
+	});
+
+	it("finds a prefix without case, the whole text and an empty prefix included", _ {
+		expect(text::caseless_starts_with("samples/kick.wav", "SAMPLES/")).to_be_true();
+		expect(text::caseless_starts_with("SAMPLES", "samples")).to_be_true();
+		expect(text::caseless_starts_with("KICK", "")).to_be_true();
+		expect(text::caseless_starts_with("SAMPLE", "SAMPLES")).to_be_false();
+		expect(text::caseless_starts_with("XSAMPLES", "SAMPLES")).to_be_false();
 	});
 
 	it("finds names made of digits, an empty one included", _ {

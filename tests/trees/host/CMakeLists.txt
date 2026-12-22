@@ -155,7 +155,6 @@ add_library(deluge_spec STATIC
   ${_src}/deluge/storage/value_tree_deserializer.cpp
   ${_src}/deluge/util/audio_format_helpers.cpp
   ${_src}/deluge/util/string.cpp
-  ${_src}/deluge/util/c_string.cpp
   ${_src}/deluge/util/lookuptables/lookuptables.cpp
   ${_tests}/support/mocks/mock_display.cpp
   ${_tests}/support/mocks/mock_display_c_abi.cpp

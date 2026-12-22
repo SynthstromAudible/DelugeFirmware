@@ -394,6 +394,8 @@ may_include = [
     # the FPU division helpers (an iterance steps its cycle with no integer divide), an integer type's limits as
     # constants, and fixed point (a song file's fractions are Q31 words)
     "base/numeric/",
+    # caseless names
+    "base/text/",
 ]
 
 # What a control does: the MIDI dispatcher, over the MIDI library's message and the project's target types.
@@ -451,6 +453,8 @@ may_include = [
     "base/contract/",
     # the moved-notes list `bind/ports/note_writes.h` answers with
     "base/containers/",
+    # caseless file names
+    "base/text/",
     "gui/l10n/setting_names.h",
     "gui/l10n/strings.h",
 ]

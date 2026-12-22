@@ -28,6 +28,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.base.text.utf8;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
@@ -1348,7 +1349,7 @@ bool AudioFileManager::admissibleAsyncLoadPath(std::string_view path) {
 	// `cstr_to_path`/`decode_candidates`), and both must: a path this accepts and the loader refuses is
 	// a load that can never complete, while one this refuses and the loader would have accepted only
 	// costs a synchronous load.
-	return path.size() < DELUGE_PATH_MAX && deluge::string::isValidUtf8(path);
+	return path.size() < DELUGE_PATH_MAX && deluge::base::text::is_valid_utf8(path);
 }
 
 bool AudioFileManager::admissibleAsyncCandidates(const char* candidates, uint32_t numCandidates) {

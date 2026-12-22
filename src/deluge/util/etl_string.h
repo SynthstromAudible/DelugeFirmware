@@ -24,15 +24,8 @@ inline void append(etl::istring& out, std::string_view sv) {
 /// Matches `StringBuf::appendInt` / `intToString`.
 void appendInt(etl::istring& out, int32_t number, int32_t minDigits = 1);
 
-/// Append a hexadecimal integer in a field of at least `minDigits`.
-/// Matches `StringBuf::appendHex` / `intToHex`.
-void appendHex(etl::istring& out, uint32_t number, int32_t minDigits = 1);
-
 /// Append a float with between `minDecimals` and `maxDecimals` fractional digits (trailing
 /// zeros trimmed down to `minDecimals`). Matches `StringBuf::appendFloat` / `floatToString`.
 void appendFloat(etl::istring& out, float number, int32_t minDecimals, int32_t maxDecimals);
-
-/// Remove all whitespace characters from `s`, in place. Matches `StringBuf::removeSpaces`.
-void removeSpaces(etl::istring& s);
 
 } // namespace deluge::string

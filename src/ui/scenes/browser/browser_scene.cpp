@@ -66,6 +66,7 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+import deluge.base.text.ascii;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.icons;
@@ -91,41 +92,6 @@ namespace {
 
 constexpr uint16_t sid(String s) {
 	return static_cast<uint16_t>(s);
-}
-
-// ---------------------------------------------------------------------------------------------
-// Small local helpers. `util/` is outside this layer's include allowance
-// (`scripts/layers.toml`'s `scenes-includes-outside`), so the handful of things the legacy
-// browser borrows from it are spelled out here rather than included -- the same call
-// `rename_scene.cpp` already made.
-
-/// @brief `charCaseEqual` (`util/functions.cpp`): equal ignoring ASCII letter case.
-bool char_case_equal(char a, char b) {
-	const char la = (a >= 'A' && a <= 'Z') ? static_cast<char>(a + 32) : a;
-	const char lb = (b >= 'A' && b <= 'Z') ? static_cast<char>(b + 32) : b;
-	return la == lb;
-}
-
-/// @brief `memcasecmp` == 0 over the first @p n characters (`util/functions.cpp`).
-/// @param a First string.
-/// @param b Second string.
-/// @param n How many characters to compare.
-/// @return True when @p a is at least @p n long and matches @p b's first @p n, ignoring case.
-bool case_prefix_equal(std::string_view a, std::string_view b, size_t n) {
-	if (a.size() < n || b.size() < n) {
-		return false;
-	}
-	for (size_t i = 0; i < n; i++) {
-		if (!char_case_equal(a[i], b[i])) {
-			return false;
-		}
-	}
-	return true;
-}
-
-/// @brief `deluge::string::caselessEquals` (`util/string.h`), re-spelled locally for the same reason.
-bool caseless_equals(std::string_view a, std::string_view b) {
-	return a.size() == b.size() && case_prefix_equal(a, b, a.size());
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -179,7 +145,7 @@ void sample_start_at(const menu::MenuContext& ctx, std::string& dir, std::string
 	const std::optional<std::string> held = sample_path(ctx);
 	std::string last;
 	std::string_view path = held ? std::string_view{*held} : std::string_view{};
-	if (path.empty() || !case_prefix_equal(path, "SAMPLES/", 8)) {
+	if (path.empty() || !base::text::caseless_starts_with(path, "SAMPLES/")) {
 		last = ctx.ports.card != nullptr ? ctx.ports.card->last_sample_path() : std::string{};
 		path = last;
 		if (path.empty()) {
@@ -200,7 +166,7 @@ void sample_start_at(const menu::MenuContext& ctx, std::string& dir, std::string
 uint16_t sample_folder_refusal(std::string_view dir, std::string_view name) {
 	// "Don't allow user to go into TEMP clips folder" (`SampleBrowser::enterKeyPress` in
 	// `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`).
-	if (caseless_equals(name, "TEMP") && caseless_equals(dir, "SAMPLES/CLIPS")) {
+	if (base::text::caseless_equal(name, "TEMP") && base::text::caseless_equal(dir, "SAMPLES/CLIPS")) {
 		return sid(String::STRING_FOR_TEMP_FOLDER_CANT_BE_BROWSED);
 	}
 	return 0;
