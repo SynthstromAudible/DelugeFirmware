@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The Stutter kernel (dsp/fixed/stutter/stutter_kernel.h) driven as its engine component drives it, against the
+// The Stutter kernel (dsp/fixed/stutter/stutter_kernel.cppm) driven as its engine component drives it, against the
 // stutter reference (reference_stutter.h) over every workload (stutter_workloads.h): block by block, and as recorded.
 
 #include "effects/state.h"
