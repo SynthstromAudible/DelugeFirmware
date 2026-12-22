@@ -21,7 +21,7 @@
 #include "io/midi/device_specific/launch_control_xl_sysex.h"
 #include <cstdint>
 
-/// A Novation Launch Control XL (MK2), whose mute / solo buttons MIDI Follow lights
+/// A Novation Launch Control XL (MK1/MK2), whose mute / solo buttons MIDI Follow lights
 /// (MidiFollow::trackFeedbackChanged()). Plugged into the Deluge, it's one of these, known by its USB ID. Through a
 /// computer, it's whatever answers the identity request on USB port 3, the SysEx port
 class MIDIDeviceLaunchControlXL final : public MIDICableUSBHosted {

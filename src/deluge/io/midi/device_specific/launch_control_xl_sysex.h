@@ -23,8 +23,8 @@
 #include <cstdint>
 #include <span>
 
-/// The SysEx a Novation Launch Control XL (MK2) understands and answers with, from its Programmer's Reference Guide.
-/// The identity reply isn't in the guide: it's what the units send
+/// The SysEx a Novation Launch Control XL (MK1/MK2) understands and answers with, from its Programmer's Reference
+/// Guide. The identity reply isn't in the guide: it's what the units send
 namespace launch_control_xl {
 
 /// The universal identity request, which the unit answers with its identity reply
