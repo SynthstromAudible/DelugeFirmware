@@ -46,12 +46,12 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/drum/drum.h"
 #include "model/edits/add_note.h"
@@ -4804,21 +4804,9 @@ void audioClipResizeTarget(Song* song) {
 	song->setCurrentClip(nullptr);
 }
 
-// AudioClip set-sample undo, guarding ConsequenceAudioClipSetSample::revert's model-setter
-// routing (setSampleFilePath/setSampleEndPos).
-//
-// revert() unconditionally runs those two setters, then branches: filePathToRevertTo.empty() skips loadFile()
-// entirely, but the non-empty branch calls sampleHolder.loadFile() -- which needs a real file on disk. As
-// audioClipMarkerTarget documents above, this harness's load_song() never opens real sample files, so a
-// set-sample-then-undo case that lands in the non-empty branch is not driveable headless. The empty branch IS
-// driveable, and still exercises exactly the setter routing under test: start from a clip with NO sample assigned
-// (filePath already empty, like a freshly-created/blank audio track slot), then replicate the mutation
-// AudioClip::finishLinearRecording performs (`model/clip/audio_clip.cpp`: record the consequence *before* mutating
-// filePath/endPos, then set them) -- i.e. simulate "a sample got set onto a blank clip". Undoing that action makes
-// filePathToRevertTo == "" at revert time, landing in the empty branch, which still round-trips filePath/endPos
-// through setSampleFilePath/setSampleEndPos back to the record + sampleHolder. That's a genuine regression
-// guard on the revert: if the setter routing broke (e.g. reverted to the wrong record, or stopped writing
-// the record), this fails.
+// An audio take's sample landing in its step (channel::land_audio_take, what the drain does with a finished take),
+// undone and redone through the record. The harness reads no sample files, so the clip starts with no sample: the
+// undo empties it again (no file to bind), and the redo binds the take's path, which no file stands behind.
 void audioClipSetSampleTarget(Song* song) {
 	AudioClip* clip = nullptr;
 	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
@@ -4848,18 +4836,17 @@ void audioClipSetSampleTarget(Song* song) {
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 
-	// Mirrors AudioClip::finishLinearRecording (`model/clip/audio_clip.cpp`): the consequence is recorded BEFORE
-	// mutating filePath/endPos ("Call this *before* you change the Sample or its filePath" -- the comment on
-	// `Action::recordAudioClipSampleChange` in `action.cpp`).
 	Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
 	check(action != nullptr, "set-sample: harness opened an Action");
-	action->recordAudioClipSampleChange(clip);
-	check(action->firstConsequence != nullptr, "set-sample: recordAudioClipSampleChange added a consequence");
-
 	const char* newFilePath = "SAMPLES/GOLDEN_TEST_SAMPLE.WAV";
 	uint64_t newEndPos = oldEndPos + 88200; // arbitrary, guaranteed-different value
-	clip->setSampleFilePath(newFilePath);
-	clip->setSampleEndPos(newEndPos);
+	const std::optional<deluge::channel::AudioTakeFinish> finish =
+	    deluge::channel::AudioTakeFinish::of(newFilePath, 0, newEndPos, false);
+	check(finish.has_value(), "set-sample: the take's finish fits");
+	if (action != nullptr && finish) {
+		deluge::channel::land_audio_take(*song, *clip, *finish, action);
+	}
+	check(action != nullptr && action->firstConsequence != nullptr, "set-sample: the step holds the take's sample");
 	actionLogger.closeAction(ActionType::RECORD);
 
 	check(clip->sampleHolder.filePath == newFilePath, "set-sample: filePath set (sampleHolder)");

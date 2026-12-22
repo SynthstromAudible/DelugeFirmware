@@ -23,6 +23,7 @@
 
 import std.compat;
 
+class Action;
 class AudioClip;
 class Song;
 
@@ -53,7 +54,7 @@ struct RecordingChange {
 		NOTE_MOVED_OUT,      ///< The note @ref before left @ref row (moved into the next overdub).
 		NOTE_ADDED,          ///< The note @ref after was added to @ref row.
 		NOTE_DEFERRED,       ///< The note @ref after waits for the drain to make the clip's row at @ref y and add it.
-		AUDIO_TAKE_FINISHED, ///< An audio take took its sample; its record's state before is entry @ref audio_take.
+		AUDIO_TAKE_FINISHED, ///< An audio take took its sample: entry @ref audio_take, its record to land.
 		TAKE_ABORTED,        ///< An audio take was aborted: a step holding only its start goes.
 	};
 	Kind kind = Kind::NONE;
@@ -61,7 +62,8 @@ struct RecordingChange {
 	project::ClipId clip{};         ///< The take's clip.
 	project::NoteRowId row{};       ///< NOTE_LENGTHENED, NOTE_MOVED_OUT, NOTE_ADDED: the row.
 	int16_t y = 0;                  ///< NOTE_DEFERRED: the pitch of the row to make.
-	bool record = true;             ///< NOTE_DEFERRED: whether its add is undone with the take (not a moved note's).
+	bool record = true;             ///< NOTE_DEFERRED: whether its add is undone with the take (not a moved note's);
+	                                ///< AUDIO_TAKE_FINISHED: whether its sample is (not an unfinished auto-overdub's).
 	bool row_defaults = false;      ///< NOTE_DEFERRED: whether it takes the new row's probability, iterance and fill.
 	bool still_active = false;      ///< NOTE_DEFERRED: whether its note may still sound into the row; when not, the row
 	                                ///< ignores note-ons at its start, so the struck note is not played twice.
@@ -73,23 +75,31 @@ struct RecordingChange {
 	Note after;                     ///< NOTE_LENGTHENED, NOTE_ADDED, NOTE_DEFERRED: the note as it is.
 };
 
-/// @brief An audio take's sample record before the take, in fixed buffers: what its undo puts back.
-struct AudioTakeBefore {
-	std::array<char, kFilenameBufferSize> path{}; ///< The sample's file path, or empty.
-	std::array<char, kFilenameBufferSize> name{}; ///< The clip's name.
+/// @brief A finished audio take's sample, in fixed buffers: what its record takes when the take lands.
+struct AudioTakeFinish {
+	std::array<char, kFilenameBufferSize> path{}; ///< The sample's file path, which names the clip too.
+	uint64_t start_pos = 0;                       ///< The sample's start, in samples.
 	uint64_t end_pos = 0;                         ///< The sample's end, in samples.
+	bool pre_margin = false; ///< Whether the take kept a margin before its start: its attack softens it.
 
-	/// @brief @p clip's sample record as it is.
-	/// @return The state, or nothing when its path or name is longer than the card allows.
-	[[nodiscard]] static std::optional<AudioTakeBefore> of(const AudioClip& clip);
+	/// @brief A take's finish of the sample at @p path, its window @p start_pos to @p end_pos.
+	/// @return The finish, or nothing when @p path is longer than the card allows.
+	[[nodiscard]] static std::optional<AudioTakeFinish> of(std::string_view path, uint64_t start_pos, uint64_t end_pos,
+	                                                       bool pre_margin);
 };
 
 /// @brief [audio] [interaction] Notes @p change; on a full table the history breaks at the next drain.
 void note_recording_change(RecordingChange change);
 
-/// @brief [audio] [interaction] Notes that @p clip's audio take is taking its sample: its record's state before goes
-///        in the audio-takes table. On a full table, or a state that does not fit, the history breaks at the drain.
-void note_audio_take_finished(const AudioClip& clip);
+/// @brief [audio] [interaction] Notes that @p clip's audio take took its sample, @p finish: the drain lands it in the
+///        clip's record (land_audio_take()), its undo in the take's step when @p record. On a full table the history
+///        breaks at the drain.
+void note_audio_take_finished(const AudioClip& clip, const AudioTakeFinish& finish, bool record);
+
+/// @brief [interaction] Writes @p finish into @p clip's sample record (its path, window and attack) and names the clip
+///        after its sample; with @p step, the step holds the writes as its undo, which puts the record and the name
+///        back as they were.
+void land_audio_take(::Song& song, AudioClip& clip, const AudioTakeFinish& finish, Action* step);
 
 /// @brief [interaction] Records every change noted in @p song, in order, by id into its pass's RECORD step, and makes
 ///        the notes that waited for a row. Only where no gesture holds a step.

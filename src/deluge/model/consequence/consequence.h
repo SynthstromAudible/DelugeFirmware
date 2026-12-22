@@ -76,13 +76,6 @@ public:
 	[[nodiscard]] uint8_t revert_pass() const noexcept { return reverts_first() ? 0 : reverts_last() ? 2 : 1; }
 	/// @return The bytes this record holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
-	/// @brief The file this consequence's revert() will bind, if it binds one.
-	///
-	/// deluge::model::Reversion asks every consequence this BEFORE reverting and loads what comes back, so revert()
-	/// finds the file in memory and reads nothing. A consequence that binds no file returns null, which is almost
-	/// all of them.
-	/// @return The file path revert() needs bound first, or null if it needs none.
-	[[nodiscard]] virtual const std::string* filePathNeededForRevert() const { return nullptr; }
 	Consequence* next{};
 	uint8_t type;
 	/// The pass Action::revert takes this record in (revert_pass()): read for every record before any goes back.

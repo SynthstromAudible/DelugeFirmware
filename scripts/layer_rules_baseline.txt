@@ -91,9 +91,6 @@ src/deluge/model/clip/note_regrouper.cpp	interaction-model-stacks	4
 src/deluge/model/clip/note_regrouper.cpp	note-row-stacks	4
 src/deluge/model/clip/note_regrouper.h	interaction-model-stacks	3
 src/deluge/model/consequence/consequence.h	interaction-model-stacks	2
-src/deluge/model/consequence/consequence_audio_clip_set_sample.cpp	interaction-model-stacks	2
-src/deluge/model/consequence/consequence_audio_clip_set_sample.cpp	notices-outside-ui	1
-src/deluge/model/consequence/consequence_audio_clip_set_sample.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_cc_delta.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_cc_delta.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_edit.cpp	interaction-model-stacks	1

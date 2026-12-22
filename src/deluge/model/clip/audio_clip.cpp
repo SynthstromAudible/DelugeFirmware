@@ -29,6 +29,7 @@
 #include "model/clip/clip_writes.h"
 #include "model/consequence/consequence_output_existence.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/sample_writes.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/model_log.h"
@@ -286,21 +287,6 @@ void AudioClip::finishLinearRecording(ModelStackWithTimelineCounter* modelStack,
 		return;
 	}
 
-	// The sample record before the take, for its undo: before sampleHolder.filePath is set. The render notes it for
-	// the commit; the interaction tier records it at once, before the take's length (the tempoless finish)
-	if (deluge::memory::onRenderTier()) {
-		if (!isUnfinishedAutoOverdub) {
-			deluge::channel::note_audio_take_finished(*this);
-		}
-	}
-	else {
-		// Have to do this before setting currentlyRecordingLinearly to false, for vertical scroll reasons
-		Action* action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
-		if (action != nullptr && !isUnfinishedAutoOverdub) {
-			action->recordAudioClipSampleChange(this);
-		}
-	}
-
 	recorder->pointerHeldElsewhere = false;
 
 	recorder->endSyncedRecording(buttonLatencyForTempolessRecord); // Must call before setSample(), cos it sets up
@@ -314,15 +300,11 @@ void AudioClip::finishLinearRecording(ModelStackWithTimelineCounter* modelStack,
 	if (!isEmpty()) {
 		// Not our own clear(), which aborts the recorder we're about to take the sample from if no clock is running
 		Clip::clear(nullptr, modelStack, true, true);
-		clearSample(nullptr);
+		unassignVoiceSampleAndFile(true); // the sample it had goes; the record follows when the take lands
 	}
-	auto ao = (AudioOutput*)output;
-	// if we're a sampler then turn off monitoring
-	// if (ao->mode == AudioOutputMode::sampler) {
-	// 	ao->mode = AudioOutputMode::player;
-	// }
 	originalLength = loopLength();
-	setSampleFilePath(recorder->sample->filePath.c_str());
+	// The engine plays the take at once; the record takes it when the take lands, on the interaction tier
+	sampleHolder.filePath = recorder->sample->filePath;
 	sampleHolder.setAudioFile(recorder->sample, sampleControls.isCurrentlyReversed(), true,
 	                          CLUSTER_ENQUEUE); // Enqueues a fetch of the first Cluster(s) - the recorder's private
 	                                            // capture buffers aren't shared residency, so cluster 0 is cold at
@@ -330,19 +312,24 @@ void AudioClip::finishLinearRecording(ModelStackWithTimelineCounter* modelStack,
 	                                            // call this after endSyncedRecording(), which puts some final values
 	                                            // in the Sample
 
-	// setAudioFile (manuallySelected) just set startPos/endPos on the sampleHolder cache but not the
-	// record; reflect the resolved window into the record so save persists the recorded length, not a stale zone.
-	syncSampleRecordFromEngine();
-
-	if (recorder->recordingExtraMargins) {
-		setAttack(kAudioClipDefaultAttackIfPreMargin); // TODO: make these undoable?
-	}
-
+	const std::optional<deluge::channel::AudioTakeFinish> finish = deluge::channel::AudioTakeFinish::of(
+	    sampleHolder.filePath, sampleHolder.startPos, sampleHolder.endPos, recorder->recordingExtraMargins);
+	const bool recordsUndo = !isUnfinishedAutoOverdub;
 	isUnfinishedAutoOverdub = false;
-
 	recorder = nullptr;
 
-	setName(sampleHolder.filePath.c_str());
+	if (!finish) {
+		actionLogger.note_record_failed(); // a path the card refuses: the take plays, and no record names it
+		return;
+	}
+	if (deluge::memory::onRenderTier()) {
+		deluge::channel::note_audio_take_finished(*this, *finish, recordsUndo);
+		return;
+	}
+	// The tempoless finish, on the interaction tier: it lands at once, in the take's step
+	Action* const step =
+	    recordsUndo ? actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass()) : nullptr;
+	deluge::channel::land_audio_take(*modelStack->song, *this, *finish, step);
 }
 
 Clip* AudioClip::cloneAsNewOverdub(ModelStackWithTimelineCounter* modelStackOldClip, OverDubType newOverdubNature) {
@@ -1553,20 +1540,19 @@ void AudioClip::clearSample(Action* action) {
 
 	// we're not actually deleting the song, but we don't want to keep this sample cached since we can't get it
 	// back anyway
-	if (action) {
-		// Must happen first: it records the path and end the clip has now
-		action->recordAudioClipSampleChange(this);
-	}
-
 	unassignVoiceSampleAndFile(true);
-	setSampleFilePath("");
-	setName("");
+	if (action != nullptr && currentSong != nullptr) {
+		deluge::edits::record_sample_writes(*action, *currentSong, *this, "", [&] { setSampleFilePath(""); });
+	}
+	else {
+		setSampleFilePath("");
+		setName("");
+	}
 
 	// Now that the clip is empty, deactivate it so a looper doesn't sit active-but-empty (which never re-arms
 	// to record, since Song::getClipWithOutputAboutToBeginLinearRecording requires the clip to be inactive). A
-	// fresh empty clip is inactive, so this matches "should be the same as an empty clip". Mirrors the
-	// undo-revert behaviour in ConsequenceAudioClipSetSample::revert. Guarded on `action` to skip the call from
-	// finishLinearRecording, which is about to set a new sample.
+	// fresh empty clip is inactive, so this matches "should be the same as an empty clip", and what an undo that
+	// empties a clip does (AudioClip::dropSample).
 	if (action && playbackHandler.playbackState && playbackHandler.recording == RecordingMode::NORMAL) {
 		activeIfNoSolo = false;
 	}

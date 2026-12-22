@@ -11,7 +11,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/settings.h"
-#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -24,7 +23,6 @@
 #include "model/instrument/kit.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/slot_bridge.h"
-#include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
@@ -36,9 +34,9 @@
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
-#include "storage/audio/audio_file_manager.h"
 #include "storage/multi_range/multi_range.h"
 #include "support/preset_card.h"
+#include "support/resident_sample.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -79,31 +77,6 @@ std::size_t steps() {
 	}
 	return count;
 }
-
-/// @brief A sample resident at @p path for the scope, as a take the recorder leaves in memory.
-struct Resident {
-	Sample* sample;
-	explicit Resident(const char* path) : sample{new (deluge::memory::alloc_external(sizeof(Sample), 16)) Sample} {
-		audioFileManager.adoptAudioFileObject(sample);
-		sample->addReason();
-		sample->filePath = path;
-		sample->numChannels = 1;
-		sample->byteDepth = 3;
-		sample->lengthInSamples = 44100;
-		sample->audioDataLengthBytes = 44100 * 3;
-		(void)audioFileManager.audioFiles.insertElement(sample);
-	}
-	~Resident() {
-		const int32_t i = audioFileManager.audioFiles.searchForExactObject(sample);
-		if (i >= 0) {
-			audioFileManager.audioFiles.erase(audioFileManager.audioFiles.begin() + i);
-		}
-	}
-	Resident(const Resident&) = delete;
-	Resident& operator=(const Resident&) = delete;
-	Resident(Resident&&) = delete;
-	Resident& operator=(Resident&&) = delete;
-};
 
 /// @brief A kit song with two sound drums, each on a row and with a range on source 0, made current with no history.
 ///        The take visit is closed not kept at the end, should a case leave it open.
@@ -218,7 +191,7 @@ describe take_visit("a take visit", ${
 	it("a kept take is one step after a step made during it, and its undo gives back the name and the sample", _ {
 		const ViewUp view;
 		TakeRig r;
-		const Resident take{"SAMPLES/RECORD/REC001.WAV"};
+		const spec::Resident take{"SAMPLES/RECORD/REC001.WAV"};
 		const std::string old_name = r.first->name();
 		const std::string old_file = r.file(*r.first);
 		expect(deluge::gui::ui::open_take_visit()).to_be_true();
@@ -312,7 +285,7 @@ describe take_visit("a take visit", ${
 	it("a take whose row went during it does not attach, and ends not kept", _ {
 		const ViewUp view;
 		TakeRig r;
-		const Resident take{"SAMPLES/RECORD/REC002.WAV"};
+		const spec::Resident take{"SAMPLES/RECORD/REC002.WAV"};
 		const SlotAddress gone = r.slot(*r.first);
 		expect(deluge::gui::ui::open_take_visit()).to_be_true();
 		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
@@ -351,7 +324,7 @@ describe take_visit("a take visit", ${
 	it("a kept take after RECORD is one step with the browser's row, and one undo puts back what was before the browser", _ {
 		const ViewUp view;
 		TakeRig r;
-		const Resident take{"SAMPLES/RECORD/REC003.WAV"};
+		const spec::Resident take{"SAMPLES/RECORD/REC003.WAV"};
 		const std::vector<const Drum*> drums = r.drums();
 		const std::vector<const Drum*> rows = r.rows();
 		const std::string old_file = r.file(*r.first);

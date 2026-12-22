@@ -23,10 +23,8 @@
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/edits/lane_states.h"
 #include "model/edits/param_address_for.h"
@@ -356,14 +354,3 @@ void Action::recordParamChange(const deluge::project::ParamAddress& address, con
 }
 
 // Call this *before* you change the Sample or its filePath
-void Action::recordAudioClipSampleChange(AudioClip* clip) {
-	// for some unknown reason this doesn't work on live looping?
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceAudioClipSetSample));
-	if (consMemory) {
-		ConsequenceAudioClipSetSample* cons = new (consMemory) ConsequenceAudioClipSetSample(*clip);
-		addConsequence(cons);
-	}
-	else {
-		actionLogger.note_record_failed();
-	}
-}

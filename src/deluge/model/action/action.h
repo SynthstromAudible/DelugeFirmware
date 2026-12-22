@@ -79,7 +79,6 @@ public:
 	/// @brief Record @p lane, by its address, whether or not this Action holds a record of it.
 	void recordParamChangeDefinitely(const deluge::bridge::LaneTarget& lane, bool stealData);
 	void prepareForDestruction(int32_t whichQueueActionIn, Song* song);
-	void recordAudioClipSampleChange(AudioClip* clip);
 	void deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool destructing = false);
 	/// @return The bytes this step holds: itself, its records and its facts, for the undo budget.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept;
