@@ -26,6 +26,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
+#include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 #include "project/owner_plugin.h"
 #include "support/midi_live_group.h"
@@ -295,7 +296,10 @@ describe instrument_redraws("Instruments redraw as dirty facts", $ {
 describe midi_redraws("MIDI transpose and the favourites redraw as dirty facts", $ {
 	it("asks for the grid when a transpose note moves the song's key", _ {
 		Fresh f;
-		f.fixture.clip->set_in_scale_mode(false); // no clip has rows to move: the song's key is what changes
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.fixture.clip->set_in_scale_mode(false); // no clip has rows to move: the song's key is what changes
+		}
 		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
 		MIDITranspose::doTranspose(true, 62);
 		const DirtySet raised = drained();

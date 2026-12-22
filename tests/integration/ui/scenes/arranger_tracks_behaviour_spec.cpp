@@ -11,6 +11,7 @@
 #include "model/instrument/kit.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "project/lane_write_scope.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
 #include "support/outcome_capture.h"
@@ -122,7 +123,10 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 		side.enter();
 		Hand hand{side};
 		for (InstrumentClip* clip : InstrumentClips::everywhere(currentSong)) {
-			clip->set_in_scale_mode(false);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				clip->set_in_scale_mode(false);
+			}
 		}
 		deluge::ui::scenes::spec::PopupCapture popups;
 		hand.press(ButtonId::YEnc);

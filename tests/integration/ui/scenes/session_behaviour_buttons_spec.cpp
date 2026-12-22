@@ -16,6 +16,7 @@
 #include "model/topology/render_instances.h"
 #include "model/topology/topology_snapshot.h"
 #include "playback/playback_handler.h"
+#include "project/lane_write_scope.h"
 #include "support/popup_capture.h"
 #include "support/session_behaviour.h"
 
@@ -147,7 +148,10 @@ describe session_buttons("scenes/session the buttons that leave the session or c
 		Play p;
 		for (Clip* clip : currentSong->live.clips.session_clips) {
 			if (clip->type == ClipType::INSTRUMENT) {
-				static_cast<InstrumentClip*>(clip)->set_in_scale_mode(false);
+				{
+					const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+					static_cast<InstrumentClip*>(clip)->set_in_scale_mode(false);
+				}
 			}
 		}
 		deluge::ui::scenes::spec::PopupCapture popups;

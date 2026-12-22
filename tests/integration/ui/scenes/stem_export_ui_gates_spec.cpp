@@ -62,7 +62,10 @@ struct TransposeClip {
 			midi->setChannel(MIDI_CHANNEL_TRANSPOSE);
 		}
 		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
-		clip->set_in_scale_mode(true);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			clip->set_in_scale_mode(true);
+		}
 	}
 	TransposeClip(const TransposeClip&) = delete;
 	TransposeClip& operator=(const TransposeClip&) = delete;

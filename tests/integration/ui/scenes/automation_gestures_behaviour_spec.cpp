@@ -17,6 +17,7 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_node.h"
 #include "support/automation_rig.h"
@@ -402,7 +403,10 @@ describe automation_gestures_behaviour_spec_body("scenes/automation gestures beh
 		run.settle();
 		for (Clip* clip : currentSong->live.clips.session_clips) {
 			if (clip->type == ClipType::INSTRUMENT) {
-				static_cast<InstrumentClip*>(clip)->set_in_scale_mode(false);
+				{
+					const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+					static_cast<InstrumentClip*>(clip)->set_in_scale_mode(false);
+				}
 			}
 		}
 		deluge::ui::scenes::spec::PopupCapture popups;
