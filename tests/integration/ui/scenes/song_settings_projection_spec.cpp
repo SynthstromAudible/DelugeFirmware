@@ -10,8 +10,11 @@
 #include "gui/views/session_root.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
+#include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/clock_timing.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -27,7 +30,11 @@
 #include "support/song_fixture.h"
 
 #include <cstdint>
+#include <cstdlib>
+#include <format>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -35,6 +42,8 @@
 
 #include "host/chains/params.h"
 #include "model/action/action_logger.h"
+
+#include "integration/scenarios/drivers/driver.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -94,6 +103,31 @@ void play_tempo_lane(Song& song, float bpm) {
 	                                  deluge::edits::SetParamValue::Resolve::EXACT};
 	(void)deluge::edits::apply(ctx, lane);
 	song.updateBPMFromAutomation();
+}
+
+/// @return The number @p song saves under @p key, none when its save says none.
+std::optional<int64_t> saved_number(Song& song, std::string_view key) {
+	std::vector<char> buffer(1u << 20);
+	const long length = deluge::scenarios::driver::saveSongCapture(song, buffer.data(), buffer.size());
+	const std::string text = length > 0 ? std::string(buffer.data(), static_cast<size_t>(length)) : std::string{};
+	for (const std::string& head : {std::format("\"{}\": ", key), std::format("{}=\"", key)}) {
+		if (const size_t at = text.find(head); at != std::string::npos) {
+			return std::strtoll(text.c_str() + at + head.size(), nullptr, 10);
+		}
+	}
+	return std::nullopt;
+}
+
+/// Playback on the external clock, matching its magnitude, fed input ticks at twice the rate the tempo expects.
+void feed_double_rate_ticks() {
+	playbackHandler.setupPlaybackUsingExternalClock();
+	AudioEngine::audioSampleTimer = 1'000'000;
+	playbackHandler.inputTick();
+	const uint32_t gap = static_cast<uint32_t>(playbackHandler.targetedTimePerInputTick / 2);
+	for (int32_t tick = 0; tick < 4; tick++) {
+		AudioEngine::audioSampleTimer += gap;
+		playbackHandler.inputTick();
+	}
 }
 
 } // namespace
@@ -232,6 +266,126 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 			const auto [have, want] = clocks_of(*song);
 			expect(have).to_equal(want);
 		}
+	});
+
+	it("returns the clock to the set tempo when playback ends under tempo automation", _ {
+		Song* song = fresh_song();
+		spec::QuietAudio quiet;
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
+		play_tempo_lane(*song, bpm + 20.0F);
+		expect(playbackHandler.clock().tempo_from_automation).to_be_true();
+		playbackHandler.endPlayback();
+		{
+			const auto [have, want] = clocks_of(*song);
+			expect(have).to_equal(want);
+		}
+	});
+
+	it("takes a knob turn under automation into the record, and the automation's next value takes the clock again", _ {
+		Song* song = fresh_song();
+		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		const uint64_t set = settings_of(*song).samples_per_timer_tick_big;
+		const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
+		play_tempo_lane(*song, bpm + 20.0F);
+		expect(deluge::edits::set_tempo_bpm(*song, bpm + 5.0F,
+		                                    {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::ALLOWED}))
+		    .to_equal(Error::NONE);
+		const uint64_t turned = settings_of(*song).samples_per_timer_tick_big;
+		expect(turned).not_().to_equal(set);
+		{
+			const auto [have, want] = clocks_of(*song);
+			expect(have).to_equal(want);
+		}
+		play_tempo_lane(*song, bpm + 30.0F);
+		expect(playbackHandler.clock().tempo_from_automation).to_be_true();
+		expect(playbackHandler.clock().samples_per_timer_tick_big).not_().to_equal(turned);
+		expect(settings_of(*song).samples_per_timer_tick_big).to_equal(turned);
+		playbackHandler.end_automated_tempo();
+		nullifyUIs();
+		actionLogger.deleteAllLogs();
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			song->setTimePerTimerTick(set);
+		}
+	});
+
+	it("saves the set tempo while tempo automation plays", _ {
+		Song* song = fresh_song();
+		const uint64_t set = settings_of(*song).samples_per_timer_tick_big;
+		const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
+		play_tempo_lane(*song, bpm + 20.0F);
+		expect(playbackHandler.clock().samples_per_timer_tick_big).not_().to_equal(set);
+		expect(saved_number(*song, "timePerTimerTick")).to_equal(std::optional<int64_t>{static_cast<int64_t>(set >> 32)});
+		playbackHandler.end_automated_tempo();
+	});
+
+	it("matches an external clock in the clock alone, saving the set scale and keeping the match through a clock-in scale", _ {
+		Song* song = fresh_song();
+		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		spec::QuietAudio quiet;
+		const bool matching_before = playbackHandler.tempoMagnitudeMatchingEnabled;
+		playbackHandler.tempoMagnitudeMatchingEnabled = true;
+		const int32_t scale = settings_of(*song).clock_scale;
+		const int32_t steps_before = steps();
+		feed_double_rate_ticks();
+		expect(playbackHandler.clock().match_adjustment).to_equal(-1);
+		expect(settings_of(*song).clock_scale).to_equal(scale);
+		expect(steps()).to_equal(steps_before);
+		expect(saved_number(*song, "inputTickMagnitude"))
+		    .to_equal(std::optional<int64_t>{settings_of(*song).input_tick_magnitude()});
+		playbackHandler.commandEditClockOutScale(1);
+		expect(settings_of(*song).clock_scale).to_equal(scale + 1);
+		expect(playbackHandler.clock().match_adjustment).to_equal(-1);
+		playbackHandler.endPlayback();
+		// The next match starts from the scale as set
+		playbackHandler.setupPlaybackUsingExternalClock();
+		expect(playbackHandler.clock().match_adjustment).to_equal(0);
+		playbackHandler.endPlayback();
+		playbackHandler.tempoMagnitudeMatchingEnabled = matching_before;
+		nullifyUIs();
+		actionLogger.deleteAllLogs();
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings settings = song->settings();
+			settings.clock_scale = scale;
+			song->writeSettings(settings);
+		}
+	});
+
+	it("gives a swapped-in song's record the tempo playing, when the swap keeps it", _ {
+		Song* const before = currentSong;
+		spec::SongFixture outgoing = spec::make_synth_song();
+		spec::SongFixture incoming = spec::make_synth_song();
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			incoming.song->setTimePerTimerTick(uint64_t{41} << 32);
+		}
+		deluge::test::make_current(outgoing.song);
+		spec::QuietAudio quiet;
+		const bool preserve_before = playbackHandler.songSwapShouldPreserveTempo;
+		const bool matching_before = playbackHandler.tempoMagnitudeMatchingEnabled;
+		playbackHandler.songSwapShouldPreserveTempo = true;
+		playbackHandler.tempoMagnitudeMatchingEnabled = false;
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		const uint64_t playing = playbackHandler.clock().samples_per_timer_tick_big;
+		const int32_t difference =
+		    settings_of(*incoming.song).clock_scale - playbackHandler.clock().inside_world_tick_magnitude();
+		AudioEngine::songSwapAboutToHappen();
+		(void)deluge::bridge::publish_incoming(*incoming.song); // as a load publishes it before arming the swap
+		preLoadedSong = incoming.song;
+		playbackHandler.doSongSwap(true);
+		expect(currentSong).to_equal(incoming.song);
+		expect(settings_of(*incoming.song).samples_per_timer_tick_big)
+		    .to_equal(difference >= 0 ? playing >> difference : playing << -difference);
+		{
+			const auto [have, want] = clocks_of(*incoming.song);
+			expect(have).to_equal(want);
+		}
+		playbackHandler.endPlayback();
+		playbackHandler.songSwapShouldPreserveTempo = preserve_before;
+		playbackHandler.tempoMagnitudeMatchingEnabled = matching_before;
+		deluge::test::make_current(before);
 	});
 });
 // clang-format on

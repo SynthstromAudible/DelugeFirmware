@@ -1738,6 +1738,9 @@ void PlaybackHandler::setupPlaybackUsingExternalClock(bool switchingFromInternal
 
 	tempoMagnitudeMatchingActiveNow = (!switchingFromInternalClock && !fromContinueCommand
 	                                   && tempoMagnitudeMatchingEnabled && !usingAnalogClockInput);
+	if (tempoMagnitudeMatchingActiveNow) {
+		clock_.match_adjustment = 0; // a match starts from the clock scale as set
+	}
 	// Tempo magnitude matching just wouldn't really make sense if playing from a "continue" command, because each
 	// time we realise the tempo is actually double or half, that'd mean we'd have to re-interpret the
 	// start-position at the new magnitude, so completely jump the play-cursor to a different place, whose first
