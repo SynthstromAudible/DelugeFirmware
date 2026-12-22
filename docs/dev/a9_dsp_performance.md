@@ -815,7 +815,7 @@ throughout.
 - Copying the play head's state per segment instead of stepping it in place (`kStateInPlace = false`) is slower (+7%
   to +24%): the head's interpolator window is 64 bytes.
 
-The read head (`ReadHead`, src/dsp/fixed/sample_read/read_head.h) replaced the reader on 2026-11-23. One run each on
+The read head (`ReadHead`, src/dsp/fixed/sample_read/read_head.cppm) replaced the reader on 2026-11-23. One run each on
 the rig, against the reader, cycles per sample:
 
 | case | n=32 | n=64 | n=128 |

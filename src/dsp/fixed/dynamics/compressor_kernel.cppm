@@ -74,8 +74,8 @@ struct CompressorKnobs {
 /// 2. Each channel is multiplied by its gain and saturated through an antialiased tanh at drive 3 (@ref kSaturator),
 ///    which keeps it within ±2^26.
 /// 3. In @ref Mode::BLEND only, the frame as it came in is mixed back at the dry level: `dry_wet_blend`'s arithmetic
-///    (fixed/mix/dry_wet.h). The step reads its input frame before the wrapper stores the output, so the blend runs in
-///    place with no scratch.
+///    (fixed/mix/dry_wet.cppm). The step reads its input frame before the wrapper stores the output, so the blend runs
+///    in place with no scratch.
 /// 4. The frame before, held in `pending`, is measured: high-passed by each channel's detector, the larger unsigned
 ///    magnitude squared (the high word of an unsigned 32×32 product) into the block's 64-bit sum. A block of 128 frames
 ///    sums at most 2^37, so the sum never wraps, and a detector output of INT32_MIN measures 2^31. The measurement runs
@@ -264,7 +264,7 @@ struct Compressor {
 		};
 
 		if constexpr (M == Mode::BLEND) {
-			// dry_wet_blend's arithmetic (fixed/mix/dry_wet.h), its dry level from the coefficients: two Q31 × Q31
+			// dry_wet_blend's arithmetic (fixed/mix/dry_wet.cppm), its dry level from the coefficients: two Q31 × Q31
 			// products, Q30, the sum lifted back to Q31.
 			const Q<31> wet = c.wet;
 			const Q<31> dry = c.dry;

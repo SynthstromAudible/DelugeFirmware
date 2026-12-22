@@ -1,16 +1,18 @@
 # The DSP library: the component architecture
 
 The shape every DSP library component takes, and the conventions every component
-follows. `src/dsp/` is the L0 DSP library: freestanding,
-header-first C++23 that may include only `base/`, `plugin/types/`, Argon, the
-standard library and its own headers, plus the root `board_config.h`
-(`scripts/layers.toml`'s `dsp` library). Its SIMD is Argon: `scripts/check_raw_neon.py` (the `raw-neon` gate) holds
+follows. `src/dsp/` is the L0 DSP library: freestanding C++23 modules that may
+use only `base/`, `plugin/types/`, Argon, the standard library and its own
+modules, plus the root `board_config.h` (`scripts/layers.toml`'s `dsp` library).
+The fixed-point backend is one module per directory, `deluge.dsp.fixed.<dir>`
+(`fixed/<dir>.cppm`, its partitions in `fixed/<dir>/`), all in the one library
+`deluge_dsp_fixed`. Its SIMD is Argon: `scripts/check_raw_neon.py` (the `raw-neon` gate) holds
 `arm_neon.h`, NEON intrinsics and types and NEON-register asm out of `src/` but for `dsp/vector/fixed_point.cppm`,
 and an operation Argon lacks is added to Argon. The constants it once took from
-`definitions_cxx.hpp` are its own: the sample format in `fixed/sample_format.h`,
-the interpolator's widest kernel in `fixed/interpolation/limits.h` and the pitch
-shifter's sizes in `fixed/pitch_shift/limits.h`; `definitions_cxx.hpp` re-exports
-them by their app names. Related:
+`definitions_cxx.hpp` are its own: the sample format in `fixed/sample_format.cppm`,
+the interpolator's widest kernel in `fixed/interpolation/limits.cppm` and the pitch
+shifter's sizes in `fixed/pitch_shift/limits.cppm`; the app imports them from those
+modules. Related:
 [synth_phase1_l0_plan.md](synth_phase1_l0_plan.md),
 [synth_oscillator_plan.md](synth_oscillator_plan.md).
 
@@ -97,12 +99,21 @@ modes (see [Modes](#modes)).
 **Everything per sample is `[[gnu::always_inline]]`.** The app's translation
 units inline only the cheapest calls, at an inline threshold of 5 at compile time
 and at the ThinLTO link (`CMakeLists.txt`), so a function above that stays a
-call unless it is `always_inline`. The wrappers are header templates instantiated in those
+call unless it is `always_inline`. The wrappers are templates instantiated in those
 translation units, so the DSP library's own `-finline-functions` does not reach
 them. Every function a kernel calls per sample or per vector (its `step`, the
 `Phasor` accessors, `base::constexpr_for` and its lane lambdas, the noise
 step) is therefore `[[gnu::always_inline]]`. Code that runs once per block needs
 no attribute.
+
+**Bodies in the interface.** In a module a function defined in its class is not
+implicitly inline: it is emitted out of line unless it is `constexpr`, so every
+in-class body in a `.cppm` is `constexpr` (an interface object defines nothing
+but its module initializer). A module's implementation units (`.cpp`) are compiled
+one by one, outside the unity batches, so a body one of them defines does not
+inline into another: what a per-sample or per-block caller in another file needs
+inlined lives in the interface (`WindowedSincKernel::variant`, declaring the tap
+table it indexes; `Compressor::seed` and `finish_level`).
 
 **The tail rule.** A wrapper writes every sample of the block, whatever its
 length; a block that is not a lane multiple ends with one partial step (see
@@ -262,7 +273,7 @@ instantiates it.
 
 ### A frame step over external memory: `Delay`
 
-`Delay` (`fixed/delay/delay_kernel.h`) is the reference for a fused component
+`Delay` (`fixed/delay/delay_kernel.cppm`) is the reference for a fused component
 whose step writes memory it does not own. It is a processor kernel of stereo
 frames, rendered in place as `Mono<Delay>::render_block(block, block)`. Each
 frame reads the primary tape at its head, runs the feedback chain
@@ -299,7 +310,7 @@ next frame is read.
 
 ### Block arithmetic in `prepare`, block inputs by event: `Compressor`
 
-`Compressor` (`fixed/dynamics/compressor_kernel.h`) is the reference for a
+`Compressor` (`fixed/dynamics/compressor_kernel.cppm`) is the reference for a
 processor kernel whose per-frame work follows arithmetic done once per block on
 values that arrive with each block. It is the RMS feedback compressor as one
 fused frame kernel of stereo frames, rendered in place as
@@ -358,7 +369,7 @@ fused frame kernel of stereo frames, rendered in place as
 
 ### A kernel over memory an engine component owns: `ModFx`
 
-`ModFx` (`fixed/mod_fx/mod_fx_kernel.h`) is the reference for a moded kernel
+`ModFx` (`fixed/mod_fx/mod_fx_kernel.cppm`) is the reference for a moded kernel
 whose memory belongs to an engine component. It is the mod FX as one processor
 kernel of stereo frames, rendered in place as `Mono<ModFx<>>::render_block(block, block, noise)`
 by `effects::ModFx` (`effects/mod_fx.{h,cpp}`). The kernel knows modes,
@@ -425,7 +436,7 @@ levels, its events and its `finish_level` call), and belongs beside
 
 ### Derived knob state and a send cursor: `Granular`
 
-`Granular` (`fixed/granular/granular_kernel.h`) is the granular effect as one
+`Granular` (`fixed/granular/granular_kernel.cppm`) is the granular effect as one
 processor kernel of stereo frames, rendered in place as
 `Mono<Granular<>>::render_block(block, block, noise)` by `effects::Granular`
 (`effects/granular.{h,cpp}`). The kernel knows a ring it is pointed at,
@@ -542,7 +553,7 @@ interaction tier lends it: `effects::DelayArena`
 
 ### A kernel over a tape its engine component owns, handed over by the song: `Stutter`
 
-`Stutter` (`fixed/stutter/stutter_kernel.h`) is the stutter as one processor
+`Stutter` (`fixed/stutter/stutter_kernel.cppm`) is the stutter as one processor
 kernel of stereo frames, rendered in place as `Mono<Stutter>::render_block(block, block)`
 by `effects::Stutter` (`effects/stutter.{h,cpp}`). The kernel knows
 the tape it is pointed at, the rate and whether it records or plays; the
@@ -625,7 +636,7 @@ each hop. Its pieces split by rate:
 
 ### A float kernel and a fixed one over one buffer, the model chosen per block: the reverb
 
-The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`fixed/reverb/freeverb.h`, q31) and
+The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`fixed/reverb/freeverb.cppm`, q31) and
 `fp::Plate` (`float/reverb/plate.h`, float, modes MUTABLE and DIGITAL), each rendered in place over the master block as
 `Mono<K>::render_block(block, block)` by one component, `effects::Reverb` (`effects/reverb.{h,cpp}`).
 
@@ -686,12 +697,12 @@ for line. The specs drive the adapters themselves (`effects::Bitcrush`, `Equaliz
 against it over every block size, on x86 and qemu-ARM; the monitoring kernels are held to it directly, and the
 engine's monitoring decision to a copy of the function it replaced.
 
-- **`duck_gain<DuckScale>` (`fixed/dynamics/duck_gain.h`).** A sidechain's duck as a squared level, once per block,
+- **`duck_gain<DuckScale>` (`fixed/dynamics/duck_gain.cppm`).** A sidechain's duck as a squared level, once per block,
   so a function rather than a kernel form. One law at two output scales, both named: `CLIP` (2^27 unducked, a clip
   chain's post-reverb volume) and `REVERB_RETURN` (2^29 unducked, the reverb's return). `effects::Sidechain::level`
   is the one place a duck becomes a level; `TrackChain` and `effects::Reverb` (which owns its return's `Sidechain`
   and a `ReturnDuck`, the depth and shape `AudioEngine::updateReverbParams` chooses) both call it.
-- **`SendAndVolume` (`fixed/vca/send_and_volume.h`).** A block-staged stereo kernel. Each block starts the gains at
+- **`SendAndVolume` (`fixed/vca/send_and_volume.cppm`).** A block-staged stereo kernel. Each block starts the gains at
   this block's volumes, works out the ramp's step from the last block's post-reverb volume and folds the pan in; then
   `process` runs four frames to a pair of NEON vectors (the gains for frames f and f + 1 in one vector, the four
   frames' channel sums for the send in another, each product the high word as the frame arithmetic's) and the
@@ -699,7 +710,7 @@ engine's monitoring decision to a copy of the function it replaced.
   as `Granular`'s is (`set_send` points it at the block's reverb input). Named quirk: the ramp starts at this block's
   gain and steps before the first frame, ending one block's change past its target. `prime` and `forget` are
   events.
-- **`ShelfPair` (`fixed/filter/shelf_pair.h`).** The EQ's two shelves. Not `OnePole`: the steps truncate, and the
+- **`ShelfPair` (`fixed/filter/shelf_pair.cppm`).** The EQ's two shelves. Not `OnePole`: the steps truncate, and the
   treble's is doubled while the bass's is not. Modes `BOTH`, `BASS`, `TREBLE` step only the bands that are on, so a
   flat band's memory holds; the adapter skips the kernel with both flat. The band coefficients are computed every
   block, so nothing is held between blocks and a clone copies nothing.
@@ -707,11 +718,11 @@ engine's monitoring decision to a copy of the function it replaced.
   interpolator (its `start` event zeroes the last input, the grab and the low position each time the effect switches
   on). `effects::Bitcrush` composes them and returns `BitcrushBlock{volume_shift}`, which the chain applies to its own
   post-FX volume.
-- **`Click` (`fixed/osc/click.h`).** The metronome's square, its aliasing named, gated between blocks after 1000
+- **`Click` (`fixed/osc/click.cppm`).** The metronome's square, its aliasing named, gated between blocks after 1000
   frames (`prepare` closes the gate; `trigger` and `sounding` are events). `Metronome` takes the song's post-FX
   volume from the engine, which reads it only while the click sounds.
-- **Monitoring (`fixed/mix/output_fold.h`, `fixed/mix/track_monitor.h`).** `output_monitor_fold` is the output
-  stage's per-sample fold by a shift (`STEREO`, `LEFT_ONLY`, `DIFFERENTIAL`), a function in a header free of the
+- **Monitoring (`fixed/mix/output_fold.cppm`, `fixed/mix/track_monitor.cppm`).** `output_monitor_fold` is the output
+  stage's per-sample fold by a shift (`STEREO`, `LEFT_ONLY`, `DIFFERENTIAL`), a function in a partition free of the
   kernel framework. `TrackMonitor` is an audio track's mixer kernel: the input at an amplitude ramped across the
   block, folded (`STEREO`, `LEFT`, `RIGHT`, `BALANCED`, `COMBINE`, the halves by division) and added; its State is
   reset by each block's `prepare`, so the track runs a local `Mono` over the block's input copied out of the ring.
@@ -824,12 +835,11 @@ static value_type advance(const Coefficients&, State&, std::size_t n);
   `Coefficients` first), run on the wrapper's state through `Control::on` (see
   [`Control<K>`](#controlk-delugedspdriverscontrol)).
 
-`fixed::DuckEnvelope` (`fixed/dynamics/duck_envelope.h`) is the reference control
+`fixed::DuckEnvelope` (`fixed/dynamics/duck_envelope.cppm`) is the reference control
 kernel: the sidechain's duck, with `advance`, the events `hit`, `hit_at` and
 `stop`, and its quirks named where they are carried. Two hits arriving before a
-block combine by `combine_hit_strengths`, which `fixed/dynamics/hit_strength.h`
-holds as the one home of that rule. The header is free of the kernel core, so a
-caller that only combines hits needs no argon.
+block combine by `combine_hit_strengths`, which `fixed/dynamics/hit_strength.cppm`
+holds as the one home of that rule. The partition is free of the kernel core.
 
 A zero rate is a `DuckEnvelope` stage that never ends: the stage holds at its
 start, and placing a late hit divides by no zero. The owner's settings give one,
@@ -2010,7 +2020,7 @@ Each oscillator is a **stateful generator** that owns its phase:
   `SyncedPhasor` for hard sync.
 - `WavetableOscillator`: renders a `WaveTableData` view of the bands; the app's
   `WaveTable` owns loading and band management.
-- `BandBuilder` (`fixed/wavetable/band_builder.h`): builds a wavetable's bands a
+- `BandBuilder` (`fixed/wavetable/band_builder.cppm`): builds a wavetable's bands a
   cycle at a time from the cycles the app's reader hands it, into storage it is
   lent, allocating nothing: band 0 straight from a power-of-two cycle, every
   other band (and band 0 of any other cycle) from the cycle's spectrum through
@@ -2220,7 +2230,7 @@ memory.
   - **Cost.** What these passes cost, and what fusing the set into one loop could save, is measured in
     [a9_dsp_performance.md](a9_dsp_performance.md#filters).
 
-The compressor (`fixed/dynamics/compressor_kernel.h`) is a kernel, `Compressor`, which its owner
+The compressor (`fixed/dynamics/compressor_kernel.cppm`) is a kernel, `Compressor`, which its owner
 `RmsFeedbackCompressor` (`rms_feedback_compressor.h`) renders as `Mono<Compressor>` (see
 [Block arithmetic in `prepare`, block inputs by event](#block-arithmetic-in-prepare-block-inputs-by-event-compressor)).
 Its State holds the shared kernels' States: two `OnePole` detectors stepped HIGH_PASS, and two `AntialiasedTanh`
