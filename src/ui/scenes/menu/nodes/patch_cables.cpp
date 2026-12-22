@@ -66,6 +66,7 @@
 #include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -121,38 +122,10 @@ void append(char* out, size_t& len, size_t cap, std::string_view s) {
 	}
 }
 
-/// @brief A menu-unit cable value (-5000..5000) as "-12.34" -- the `floatToString(level / 100, ..., 2, 2)` in
-///        `PatchCables::renderOptions` (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp`), without the float.
+/// @brief A menu-unit cable value (-5000..5000) as "-12.34".
 void append_cable_value(char* out, size_t& len, size_t cap, int32_t value) {
-	if (value < 0) {
-		append(out, len, cap, "-");
-		value = -value;
-	}
-	char digits[8];
-	size_t d = 0;
-	int32_t whole = value / 100;
-	do {
-		digits[d++] = static_cast<char>('0' + whole % 10);
-		whole /= 10;
-	} while (whole != 0 && d < sizeof(digits));
-	while (d > 0) {
-		if (len + 1 < cap) {
-			out[len++] = digits[--d];
-		}
-		else {
-			--d;
-		}
-	}
-	const int32_t frac = value % 100;
-	if (len + 1 < cap) {
-		out[len++] = '.';
-	}
-	if (len + 1 < cap) {
-		out[len++] = static_cast<char>('0' + frac / 10);
-	}
-	if (len + 1 < cap) {
-		out[len++] = static_cast<char>('0' + frac % 10);
-	}
+	std::array<char, 24> digits{};
+	append(out, len, cap, base::text::format_decimal(digits, value, 2));
 }
 
 // ---------------------------------------------------------------------------------------------
