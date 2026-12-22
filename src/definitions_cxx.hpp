@@ -408,6 +408,13 @@ enum class LFOType : uint8_t {
 
 constexpr int32_t kNumLFOTypes = util::to_underlying(LFOType::WARBLER) + 1;
 
+/// What a sound, kit, audio clip or the song's compressor is: the original single-band RMS compressor or DOTT, the
+/// 3-band OTT-style one (dsp/compressor/multiband.h). Both use the compressor threshold, 0 being off.
+enum class CompressorMode : uint8_t {
+	SINGLE,
+	MULTIBAND,
+};
+
 enum class ModFXType : uint8_t {
 	NONE,
 	FLANGER,

@@ -28,21 +28,71 @@ std::array<MenuItem*, 3> child2 = {
     &filterRoutingMenu,
 };
 Submenu soundFiltersMenu{STRING_FOR_FILTERS, child2};
+audio_compressor::Mode compMode{STRING_FOR_MODE, STRING_FOR_MODE};
 audio_compressor::CompParam threshold{STRING_FOR_THRESHOLD, STRING_FOR_COMP_THRESHOLD_MENU_TITLE, params::UNPATCHED_COMPRESSOR_THRESHOLD, BAR};
 audio_compressor::Ratio compRatio{STRING_FOR_RATIO, STRING_FOR_RATIO};
 audio_compressor::Blend compBlend{STRING_FOR_BLEND, STRING_FOR_BLEND};
 audio_compressor::Attack compAttack{STRING_FOR_ATTACK, STRING_FOR_ATTACK};
 audio_compressor::Release compRelease{STRING_FOR_RELEASE, STRING_FOR_RELEASE};
 audio_compressor::SideHPF compHPF{STRING_FOR_HPF, STRING_FOR_HPF};
-std::array<MenuItem*, 6> child3 = {
+audio_compressor::dott::Ratio dottRatio{STRING_FOR_RATIO, STRING_FOR_RATIO};
+audio_compressor::dott::Blend dottBlend{STRING_FOR_BLEND, STRING_FOR_BLEND};
+audio_compressor::dott::Attack dottAttack{STRING_FOR_ATTACK, STRING_FOR_ATTACK};
+audio_compressor::dott::Release dottRelease{STRING_FOR_RELEASE, STRING_FOR_RELEASE};
+audio_compressor::dott::Character dottCharacter{STRING_FOR_COMPRESSOR_CHARACTER, STRING_FOR_COMPRESSOR_CHARACTER};
+audio_compressor::dott::Vibe dottVibe{STRING_FOR_COMPRESSOR_VIBE, STRING_FOR_COMPRESSOR_VIBE};
+audio_compressor::dott::UpDownSkew dottSkew{STRING_FOR_COMPRESSOR_UP_DOWN_SKEW, STRING_FOR_COMPRESSOR_UP_DOWN_SKEW};
+audio_compressor::dott::OutputGain dottOutputGain{STRING_FOR_COMPRESSOR_OUTPUT_GAIN, STRING_FOR_COMPRESSOR_OUTPUT_GAIN};
+audio_compressor::dott::CrossoverType dottCrossoverType{STRING_FOR_COMPRESSOR_CROSSOVER_TYPE, STRING_FOR_COMPRESSOR_CROSSOVER_TYPE};
+audio_compressor::dott::SoftClip dottSoftClip{STRING_FOR_COMPRESSOR_SOFT_CLIP, STRING_FOR_COMPRESSOR_SOFT_CLIP};
+audio_compressor::dott::LowCrossover dottLowCrossover{STRING_FOR_COMPRESSOR_LOW_CROSSOVER, STRING_FOR_COMPRESSOR_LOW_CROSSOVER};
+audio_compressor::dott::HighCrossover dottHighCrossover{STRING_FOR_COMPRESSOR_HIGH_CROSSOVER, STRING_FOR_COMPRESSOR_HIGH_CROSSOVER};
+audio_compressor::dott::BandThreshold<0> dottLowThreshold{STRING_FOR_COMPRESSOR_LOW_THRESHOLD, STRING_FOR_COMPRESSOR_LOW_THRESHOLD};
+audio_compressor::dott::BandRatio<0> dottLowRatio{STRING_FOR_COMPRESSOR_LOW_RATIO, STRING_FOR_COMPRESSOR_LOW_RATIO};
+audio_compressor::dott::BandBandwidth<0> dottLowBandwidth{STRING_FOR_COMPRESSOR_LOW_BANDWIDTH, STRING_FOR_COMPRESSOR_LOW_BANDWIDTH};
+audio_compressor::dott::BandLevel<0> dottLowLevel{STRING_FOR_COMPRESSOR_LOW_LEVEL, STRING_FOR_COMPRESSOR_LOW_LEVEL};
+audio_compressor::dott::BandThreshold<1> dottMidThreshold{STRING_FOR_COMPRESSOR_MID_THRESHOLD, STRING_FOR_COMPRESSOR_MID_THRESHOLD};
+audio_compressor::dott::BandRatio<1> dottMidRatio{STRING_FOR_COMPRESSOR_MID_RATIO, STRING_FOR_COMPRESSOR_MID_RATIO};
+audio_compressor::dott::BandBandwidth<1> dottMidBandwidth{STRING_FOR_COMPRESSOR_MID_BANDWIDTH, STRING_FOR_COMPRESSOR_MID_BANDWIDTH};
+audio_compressor::dott::BandLevel<1> dottMidLevel{STRING_FOR_COMPRESSOR_MID_LEVEL, STRING_FOR_COMPRESSOR_MID_LEVEL};
+audio_compressor::dott::BandThreshold<2> dottHighThreshold{STRING_FOR_COMPRESSOR_HIGH_THRESHOLD, STRING_FOR_COMPRESSOR_HIGH_THRESHOLD};
+audio_compressor::dott::BandRatio<2> dottHighRatio{STRING_FOR_COMPRESSOR_HIGH_RATIO, STRING_FOR_COMPRESSOR_HIGH_RATIO};
+audio_compressor::dott::BandBandwidth<2> dottHighBandwidth{STRING_FOR_COMPRESSOR_HIGH_BANDWIDTH, STRING_FOR_COMPRESSOR_HIGH_BANDWIDTH};
+audio_compressor::dott::BandLevel<2> dottHighLevel{STRING_FOR_COMPRESSOR_HIGH_LEVEL, STRING_FOR_COMPRESSOR_HIGH_LEVEL};
+std::array<MenuItem*, 31> child3 = {
+    &compMode,
     &threshold,
     &compRatio,
     &compBlend,
     &compAttack,
     &compRelease,
     &compHPF,
+    &dottRatio,
+    &dottBlend,
+    &dottAttack,
+    &dottRelease,
+    &dottCharacter,
+    &dottVibe,
+    &dottSkew,
+    &dottOutputGain,
+    &dottCrossoverType,
+    &dottSoftClip,
+    &dottLowCrossover,
+    &dottHighCrossover,
+    &dottLowThreshold,
+    &dottLowRatio,
+    &dottLowBandwidth,
+    &dottLowLevel,
+    &dottMidThreshold,
+    &dottMidRatio,
+    &dottMidBandwidth,
+    &dottMidLevel,
+    &dottHighThreshold,
+    &dottHighRatio,
+    &dottHighBandwidth,
+    &dottHighLevel,
 };
-HorizontalMenu audioCompMenu{STRING_FOR_COMMUNITY_FEATURE_MASTER_COMPRESSOR, child3};
+submenu::CompressorHorizontalMenu audioCompMenu{STRING_FOR_COMMUNITY_FEATURE_MASTER_COMPRESSOR, child3};
 unison::CountToStereoSpread numUnisonMenu{STRING_FOR_UNISON_NUMBER, STRING_FOR_UNISON_NUMBER_MENU_TITLE};
 unison::Detune unisonDetuneMenu{STRING_FOR_UNISON_DETUNE, STRING_FOR_UNISON_DETUNE_MENU_TITLE};
 unison::StereoSpread unison::stereoSpreadMenu{STRING_FOR_UNISON_STEREO_SPREAD, STRING_FOR_UNISON_STEREO_SPREAD_MENU_TITLE};

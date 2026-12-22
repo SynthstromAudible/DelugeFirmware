@@ -48,6 +48,9 @@ class ParamManager;
 class Serializer;
 class Serializer;
 class Deserializer;
+namespace deluge::dsp {
+class MultibandCompressor;
+}
 
 /// Which saturation, bitcrush and decimation a sound, kit, audio clip or song runs
 enum class DistortionMode : uint8_t {
@@ -194,6 +197,10 @@ public:
 	ModFXType modFXType_;
 	ModFXProcessor modfx{};
 	RMSFeedbackCompressor compressor;
+	/// Single-band (compressor above) or DOTT (multibandCompressor). MULTIBAND always has multibandCompressor set.
+	CompressorMode compressorMode{CompressorMode::SINGLE};
+	/// DOTT, allocated the first time it's chosen or loaded and then kept, settings and all, until this is deleted
+	deluge::dsp::MultibandCompressor* multibandCompressor{nullptr};
 	GranularProcessor* grainFX{nullptr};
 	TrioFX* trioFX{nullptr}; ///< Allocated while the mod FX is the trio.
 
@@ -212,6 +219,19 @@ protected:
 	void processFX(std::span<StereoSample> buffer, ModFXType modFXType, int32_t modFXRate, int32_t modFXDepth,
 	               const Delay::State& delayWorkingState, int32_t* postFXVolume, ParamManager* paramManager,
 	               bool anySoundComingIn, q31_t reverbSendAmount);
+
+public:
+	/// Runs DOTT over buffer if it's the compressor mode and threshold (0 to ONE_Q31, the compressor threshold) is on.
+	/// Goes where the mod FX and stutter are done, before reverb send and volume.
+	void processMultibandCompressor(std::span<StereoSample> buffer, q31_t threshold);
+	[[nodiscard]] bool multibandCompressorOn() const { return compressorMode == CompressorMode::MULTIBAND; }
+	/// Switches the compressor between single-band and DOTT, allocating DOTT if this is its first use.
+	/// @return false if out of memory, leaving the mode as it was
+	bool setCompressorMode(CompressorMode mode);
+	/// DOTT, allocated if it wasn't, for editing its settings whatever the mode. nullptr if out of memory.
+	deluge::dsp::MultibandCompressor* getOrCreateMultibandCompressor();
+
+protected:
 	void switchDelayPingPong();
 	void switchDelayAnalog();
 	void switchDelaySyncType();
@@ -254,6 +274,10 @@ protected:
 	void disableTrio();
 
 private:
+	void writeMultibandCompressorToFile(Serializer& writer) const;
+	void readMultibandCompressorFromFile(Deserializer& reader);
+	bool multibandCompressorRanLastTime_{false};
+
 	static bool isBitcrushingEnabled(int32_t value) { return value >= -2113929216; }
 	static bool isSRREnabled(int32_t value) { return value != INT32_MIN; }
 	void doEQ(bool doBass, bool doTreble, int32_t* inputL, int32_t* inputR, int32_t bassAmount, int32_t trebleAmount);

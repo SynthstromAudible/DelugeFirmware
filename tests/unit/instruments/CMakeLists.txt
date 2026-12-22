@@ -9,6 +9,7 @@ add_executable(InstrumentTests
   automation_editor.cpp
   automation_region_tests.cpp
   automation_view_tests.cpp
+  compressor_mode_tests.cpp
   menu_hierarchy_tests.cpp
   instrument_input_tests.cpp
   knob_value_tests.cpp

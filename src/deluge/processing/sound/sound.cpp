@@ -2784,11 +2784,15 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	          !voices_.empty(), reverbSendAmount >> 1);
 	processStutter(sound_stereo, paramManager);
 
+	q31_t comp_threshold = paramManager->getUnpatchedValueForRender(params::UNPATCHED_COMPRESSOR_THRESHOLD);
+	// DOTT's thresholds are absolute levels, so it runs before the volume (the single-band compressor runs after it,
+	// compensating for it)
+	processMultibandCompressor(sound_stereo, comp_threshold);
+
 	processReverbSendAndVolume(sound_stereo, reverbBuffer, postFXVolume, postReverbVolume, reverbSendAmount, 0, true);
 
-	q31_t comp_threshold = paramManager->getUnpatchedValueForRender(params::UNPATCHED_COMPRESSOR_THRESHOLD);
 	compressor.setThreshold(comp_threshold);
-	if (comp_threshold > 0) {
+	if (comp_threshold > 0 && !multibandCompressorOn()) {
 		compressor.renderVolNeutral(sound_stereo, postFXVolume);
 	}
 	else {
