@@ -4,19 +4,12 @@
 // is deliberately NOT included here -- that header pulls in l10n.h and more, and this library
 // must stay light. Callers pass static_cast<uint8_t>(PopupType::X) instead of a typed overload.
 //
-// deluge::l10n::String only appears here by value/reference and by static_cast, so a forward
-// declaration is enough -- this header does NOT include "gui/l10n/strings.h". That keeps this
-// widely-included header (processing/audio_output.h and others) from pulling a gui/ header into
-// model/playback/storage/io translation units. Callers that name an actual l10n::String
-// enumerator (not just the type) must already include "gui/l10n/strings.h" or "gui/l10n/l10n.h"
-// themselves, same as they would for any other enum they use by value.
+// deluge::l10n::String is deluge.ui.l10n's TextId (gui/l10n/strings.h, a light header over that module); notices carry
+// it as its integer.
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp" // Error
+#include "gui/l10n/strings.h"
 import std.compat;
-
-namespace deluge::l10n {
-enum class String : size_t;
-}
 
 namespace deluge::base::notify {
 

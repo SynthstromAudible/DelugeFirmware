@@ -27,8 +27,4 @@ inline constexpr Locale kEnglish{kEnglishCatalog};
 /// @brief Use @p locale from now on. It must outlive its use.
 void select(const Locale& locale);
 
-/// @brief Where the locale in use is held, for the legacy `l10n::chosenLanguage` (src/deluge/gui/l10n) to alias
-///        until the migration's last wave. Nothing else uses it.
-[[nodiscard]] const Locale*& selected_slot();
-
 } // namespace deluge::ui::l10n

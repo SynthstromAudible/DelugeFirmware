@@ -20,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/words.h"
 #include "gui/l10n/l10n.h"
-#include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/clock.h"
@@ -106,7 +105,6 @@ char const* sourceToString(PatchSource source) {
 
 char const* getSourceDisplayName(PatchSource s) {
 	using enum l10n::String;
-	auto lang = l10n::chosenLanguage;
 
 	switch (s) {
 	case PatchSource::LfoGlobal1:

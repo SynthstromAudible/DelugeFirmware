@@ -15,8 +15,8 @@ column. Its first key is `Empty`. `src/ui/l10n/generate.py` turns it into the tw
 and build time, into the build tree; nothing generated is tracked. Ids are not saved anywhere, so a key may go anywhere in the file.
 
 While `src/deluge/gui/l10n` is migrated, `catalog/legacy_names.json` gives each key its legacy enumerator, which
-`TextId` also carries as an alias (`STRING_FOR_ERROR_SD_CARD = ErrorSdCard`), and `selected_slot()` backs the legacy
-`l10n::chosenLanguage`. Both go in the migration's last wave, with `src/deluge/gui/l10n` itself.
+`TextId` also carries as an alias (`STRING_FOR_ERROR_SD_CARD = ErrorSdCard`). They go in the migration's last wave,
+with `src/deluge/gui/l10n` itself.
 
 Rules (`scripts/layers.toml`, library `ui-l10n`, held `clean = true`):
 - Includes only `board_config.h`, for the tables' SDRAM placement; imports only the standard library.

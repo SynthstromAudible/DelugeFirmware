@@ -2,17 +2,20 @@ module deluge.ui.l10n;
 
 namespace deluge::ui::l10n {
 
-const Locale*& selected_slot() {
-	static constinit const Locale* selected = &kEnglish;
-	return selected;
+namespace {
+/// @brief Where the locale in use is held: `kEnglish` until `select` names another.
+const Locale*& selected() {
+	static constinit const Locale* locale = &kEnglish;
+	return locale;
 }
+} // namespace
 
 const Locale& current() {
-	return *selected_slot();
+	return *selected();
 }
 
 void select(const Locale& locale) {
-	selected_slot() = &locale;
+	selected() = &locale;
 }
 
 } // namespace deluge::ui::l10n
