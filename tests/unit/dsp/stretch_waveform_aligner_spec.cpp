@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The time stretcher's waveform aligner (dsp/fixed/timestretch/waveform_aligner.h) against the legacy stretcher's
+// The time stretcher's waveform aligner (dsp/fixed/timestretch/waveform_aligner.cppm) against the legacy stretcher's
 // records: the search's setup (A1), the moving averages (A2), the search's limit (A3), and each recorded alignment
 // (A4 to A6), whole and with its frames split at chunk boundaries; and an abandoned search starting at phase 0
 // (decision 7).

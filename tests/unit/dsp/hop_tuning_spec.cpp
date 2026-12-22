@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The time stretcher's hop tuning (dsp/fixed/timestretch/hop_tuning.h) against the legacy stretcher's records: every
+// The time stretcher's hop tuning (dsp/fixed/timestretch/hop_tuning.cppm) against the legacy stretcher's records: every
 // ratio the goldens' hops asked for, and a sweep of the whole range, each knot and both sides of each band edge (T1 to
 // T3 of docs/dev/time_stretcher_contracts.md).
 

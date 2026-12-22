@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The time stretcher's perc analysis (dsp/fixed/timestretch/perc_analysis.h) against the legacy stretcher's records:
+// The time stretcher's perc analysis (dsp/fixed/timestretch/perc_analysis.cppm) against the legacy stretcher's records:
 // the perc store's size (P1), the shared slope follower over the words the legacy fill read (P2), each pixel's byte
 // (P3), whole recorded runs whole and split, and the zones a fill continues or opens (P5).
 

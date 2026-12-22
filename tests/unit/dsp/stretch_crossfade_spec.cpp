@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The time stretcher's crossfade ramps and head gains (dsp/fixed/timestretch/crossfade.h) against the legacy
+// The time stretcher's crossfade ramps and head gains (dsp/fixed/timestretch/crossfade.cppm) against the legacy
 // stretcher's records: each ramp's step (X1) over the goldens and a sweep of frame counts, and each segment's head
 // gains (X2) over the goldens.
 

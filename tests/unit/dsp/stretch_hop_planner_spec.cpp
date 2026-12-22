@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The time stretcher's hop planner (dsp/fixed/timestretch/hop_planner.h) against the legacy stretcher's records: the
+// The time stretcher's hop planner (dsp/fixed/timestretch/hop_planner.cppm) against the legacy stretcher's records: the
 // jitter (B1), the repitched widths (B2), the perc search (B3), the back edge (B4), the hop and crossfade lengths (B5),
 // the past-end test (B6), the pre-margin loop crossfade (B7), the start clamp (B8), and each recorded hop's plan whole.
 
