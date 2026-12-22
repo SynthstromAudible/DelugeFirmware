@@ -26,6 +26,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_set.h"
 #include "panel.h"
+#include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include <algorithm>
@@ -562,10 +563,19 @@ ViewGestures clipView(Stage& stage) {
 }
 
 // A world a sequence starts from, built from its first line, which adds the gestures and checks it needs.
+// The device's playback mode is the session's from start-up (deluge.cpp) and never unset; the tests set it only while
+// playback runs. A scenario starts from it as the device does, so e.g. an audition pad pressed while stopped, on a clip
+// not its output's active one, asks the session whether the output is free rather than reading a null mode.
+// The automation view remembers whether it shows the arrangement, which the ways into a clip reset (e.g.
+// SessionView::transitionToViewForClip()); a world starts in a view without them, so a sequence that ended in the
+// arranger's automation view would leave the next one's clip automation view taken for the arrangement's.
 class Scenario {
 public:
-	virtual ~Scenario() = default;
-	Scenario() = default;
+	virtual ~Scenario() {
+		currentPlaybackMode = nullptr;
+		automationView.onArrangerView = false;
+	}
+	Scenario() { currentPlaybackMode = &session; }
 	Scenario(const Scenario&) = delete;
 	Scenario& operator=(const Scenario&) = delete;
 	Scenario(Scenario&&) = delete;
