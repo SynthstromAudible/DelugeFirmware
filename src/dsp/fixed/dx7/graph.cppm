@@ -64,8 +64,8 @@ export module deluge.dsp.fixed.dx7:graph;
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
-import :mki_feedback_stack;
 import :fm_operator;
+import :mki_feedback_stack;
 import :tables;
 
 export namespace deluge::dsp::fixed::dx7 {

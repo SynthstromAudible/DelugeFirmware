@@ -17,7 +17,7 @@
 
 /// @file
 /// @brief Tanh<Drive>: @ref tanh at a compile-time drive, as a stateless processor kernel, so that it can sit in a
-/// chain. It has its own header so that a caller of the plain function needs no kernel core.
+/// chain. It is its own partition so that `:tanh`, the plain function, stays free of the kernel core.
 export module deluge.dsp.fixed.shaping:tanh_kernel;
 
 import std.compat;

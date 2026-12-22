@@ -17,7 +17,7 @@
 
 /// @file
 /// @brief TrackMonitor: an audio track's monitoring, the input at a ramped amplitude folded into its output, as a mixer
-/// kernel. The output stage's fold is @ref output_monitor_fold (output_fold.h).
+/// kernel. The output stage's fold is @ref output_monitor_fold (output_fold.cppm).
 export module deluge.dsp.fixed.mix:track_monitor;
 
 import std.compat;

@@ -26,8 +26,8 @@ import :stage;
 export namespace deluge::dsp::fixed::sample_read {
 
 /// @file
-/// @brief The sample read's interpolation over staging (stage.h): each output's taps read straight from memory at its
-/// position, four outputs reduced together, instead of a window slid and fed one output at a time.
+/// @brief The sample read's interpolation over staging (stage.cppm): each output's taps read straight from memory at
+/// its position, four outputs reduced together, instead of a window slid and fed one output at a time.
 ///
 /// A position is the staging slot of an output's newest tap and the phase between it and the next. A step is the
 /// sliding window's: the phase on by the increment, the slot down by the phase's whole part. Staging is newest first,

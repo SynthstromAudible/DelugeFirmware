@@ -239,8 +239,8 @@ may_include = [
     "synth/voice/sound_config.h",
     "synth/voice/unison.h",
     "dsp/fixed/pitch/",
-    # the fixed-point types its state holds, and the filter slots' modes its block facts name (the filter module's,
-    # which carries them)
+    # the fixed-point types its state holds, and the filter slots' modes its block facts name
+    # (`deluge.dsp.fixed.filter`'s `:filter_modes`)
     "base/fixed_point.cppm",
     "dsp/fixed/filter.cppm",
     # the components' states, which the instrument's state is composed of

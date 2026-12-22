@@ -283,9 +283,8 @@ Home: src/dsp/fixed/timestretch/perc_analysis.cppm. The per-pixel analysis of a 
 and its zones (which stretches of source are filled); this component only computes them. The per-frame slope follower
 and the per-pixel byte are the pitch shifter's own, `SlopeFollower` and `percussiveness`
 (src/dsp/fixed/head_search/slope_follower.cppm), shared (decision 6): one follower and one byte exist, and the follower
-rounds each pole's step where the legacy's floors, a difference accepted by name (P2). No layering rule between the
-DSP library's directories forbids `timestretch/` including `pitch_shift/`, as the shifter already includes
-`timestretch/crossfade.h`.
+rounds each pole's step where the legacy's floors, a difference accepted by name (P2). Both engines import them from
+`deluge.dsp.fixed.head_search`, which neither engine owns, so neither depends on the other.
 
 ```cpp
 /// The source's slope, followed: the shifter's follower, over folded frames (a quarter of each channel's word, summed
@@ -652,7 +651,7 @@ Measured on the device images of the rewrite's last code commit and of its branc
 ### The read's NEON data plane
 
 The resampled sinc read and the native read run a staged data plane (`src/dsp/fixed/sample_read/stage.cppm`,
-`gather.h`, `quad_mix.h`, `native_quads.h`).
+`gather.cppm`, `quad_mix.cppm`, `native_quads.cppm`).
 The sinc read decodes its run's frames into planar int16 staging, newest first, after the window's sixteen taps, reads
 each output's taps straight from staging four outputs at a time, and mixes four frames at a time; the native read masks
 and mixes four frames at a time straight from the run. The control plane (the walk, the window check, the leases) and
@@ -863,7 +862,7 @@ Each is a decision, its options kept as the rationale; the chosen one is marked.
      cases and the render-song audio gates; step 1 measures the reader's own functions' coverage, and step 8 the read
      head's.
 9. **The aligner's search, shared with the pitch shifter.** `deluge::dsp::fixed::pitch_shift::WaveformAligner`
-   (`src/dsp/fixed/pitch_shift/waveform_aligner.cppm`) runs the same search over the same `crossfade.h` metrics: three
+   (`src/dsp/fixed/pitch_shift/waveform_aligner.cppm`) runs the same search over the same window metrics (`src/dsp/fixed/head_search/window_metrics.cppm`): three
    moving averages slid a frame at a time, the best difference kept, a turn at a worse first step of the first pass
    searching forward, the backward pass starting one frame back, and a sub-sample phase placed at a sign flip of the
    summed change by the same division and the same one-frame correction. Read in play order (backwards when reversed),
@@ -876,9 +875,9 @@ Each is a decision, its options kept as the rationale; the chosen one is marked.
      (how far it reaches, and whether a frame is readable) and parameterised by the flip count, the first pass's
      direction and whether the search turns (the shifter's pitch-down search is one way); the shifter's
      `WaveformAligner` and the stretcher's aligner become its two users, each keeping its own set-up and, for the
-     stretcher, A5's final phase sum. The loop's sign, offset and phase rules then exist once. The shifter already
-     includes `crossfade.h` from `timestretch/`, so the dependency runs the way it does today, and the shifter's goldens
-     and unit specs check its side bit for bit in the same step (step 6).
+     stretcher, A5's final phase sum. The loop's sign, offset and phase rules then exist once. The search and its metrics
+     live in `deluge.dsp.fixed.head_search`, which both engines import, and the shifter's goldens and unit specs check
+     its side bit for bit in the same step (step 6).
    - (b) Keep two: the stretcher's own aligner, the shifter's untouched. No shifter change during this rewrite, at the
      cost of two copies of a loop whose order of operations is the contract.
    - (c) Write the stretcher's own in step 6, and merge the two as a step of their own after step 8.

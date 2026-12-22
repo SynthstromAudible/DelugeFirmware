@@ -70,12 +70,12 @@ src/dsp/fixed/delay/delay_kernel.cppm raw=0 boundary=2
 src/dsp/fixed/delay/delay_tape.cppm raw=0 boundary=4
 src/dsp/fixed/delay/feedback_shaper.cppm raw=0 boundary=2
 src/dsp/fixed/dx7/envelope.cpp raw=0 boundary=5
+src/dsp/fixed/dx7/fm_operator.cppm raw=0 boundary=9
 src/dsp/fixed/dx7/graph.cpp raw=0 view=2 boundary=2
 src/dsp/fixed/dx7/lfo.cppm raw=0 boundary=9
 src/dsp/fixed/dx7/lfo_delay.cppm raw=0 boundary=1
 src/dsp/fixed/dx7/mki_feedback_stack.cppm raw=0 boundary=5
 src/dsp/fixed/dx7/modern_vector_operator.cppm raw=0 boundary=10
-src/dsp/fixed/dx7/fm_operator.cppm raw=0 boundary=9
 src/dsp/fixed/dx7/pitch_envelope.cppm raw=0 boundary=2
 src/dsp/fixed/dx7/voice.cppm raw=0 boundary=15
 src/dsp/fixed/dynamics/compressor_kernel.cppm raw=0 boundary=14

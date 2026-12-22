@@ -62,9 +62,9 @@ module deluge.dsp.fixed.dx7;
 import std.compat;
 import deluge.base.contract;
 import :algorithms;
+import :fm_operator;
 import :graph;
 import :modern_vector_operator;
-import :fm_operator;
 
 #ifdef DELUGE_DX7_NEON_KERNEL
 import deluge.dsp.core;

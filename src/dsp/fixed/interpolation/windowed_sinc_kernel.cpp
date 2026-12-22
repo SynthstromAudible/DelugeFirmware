@@ -23,9 +23,7 @@ import :windowed_sinc_kernel;
 namespace deluge::dsp::fixed {
 namespace detail {
 
-// The one windowed-sinc table (was duplicated as the legacy dsp/interpolate `windowedSincKernel`
-// and a private copy in the DSP library; now the single source for both the wavetable renderer and sample
-// playback). Values verbatim from the original.
+// The one windowed-sinc table, read by the wavetable renderer and sample playback.
 // clang-format off
 alignas(kSincKernelAlignment) const int16_t
     kWindowedSincTaps[kSincKernelVariants][kSincKernelPhaseSteps][kSincKernelTaps] = {

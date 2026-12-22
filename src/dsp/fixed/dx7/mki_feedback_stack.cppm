@@ -50,8 +50,8 @@ export module deluge.dsp.fixed.dx7:mki_feedback_stack;
 import std.compat;
 import deluge.dsp.core;
 import :algorithms;
-import :lookup;
 import :fm_operator;
+import :lookup;
 import :tables;
 
 export namespace deluge::dsp::fixed::dx7 {
