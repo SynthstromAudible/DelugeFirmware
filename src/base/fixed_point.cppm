@@ -17,6 +17,8 @@
 
 module;
 
+// For int16x2_t and the __ssat/__usat macros. Its functions are `static`, so TU-local: an importer's instantiation of
+// an operation could not name them, and the operations call the __builtin_arm_* each one forwards to instead.
 #ifdef __ARM_FEATURE_DSP
 #include <arm_acle.h>
 #endif
@@ -329,7 +331,7 @@ template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q<F> add_sat(Q<F> a, Q<F> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<F>::from_raw(__qadd(a.raw(), b.raw()));
+		return Q<F>::from_raw(__builtin_arm_qadd(a.raw(), b.raw()));
 #endif
 	}
 	return Q<F>::from_raw(detail::portable::qadd(a.raw(), b.raw()));
@@ -339,7 +341,7 @@ template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q<F> sub_sat(Q<F> a, Q<F> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<F>::from_raw(__qsub(a.raw(), b.raw()));
+		return Q<F>::from_raw(__builtin_arm_qsub(a.raw(), b.raw()));
 #endif
 	}
 	return Q<F>::from_raw(detail::portable::qsub(a.raw(), b.raw()));
@@ -354,7 +356,7 @@ template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q<F> add_double_sat(Q<F> a, Q<F> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<F>::from_raw(__qadd(a.raw(), __qdbl(b.raw())));
+		return Q<F>::from_raw(__builtin_arm_qadd(a.raw(), __builtin_arm_qadd(b.raw(), b.raw())));
 #endif
 	}
 	return Q<F>::from_raw(detail::portable::qdadd(a.raw(), b.raw()));
@@ -364,7 +366,7 @@ template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q<F> sub_double_sat(Q<F> a, Q<F> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<F>::from_raw(__qsub(a.raw(), __qdbl(b.raw())));
+		return Q<F>::from_raw(__builtin_arm_qsub(a.raw(), __builtin_arm_qadd(b.raw(), b.raw())));
 #endif
 	}
 	return Q<F>::from_raw(detail::portable::qdsub(a.raw(), b.raw()));
@@ -426,8 +428,8 @@ template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q16x2<F> add_sat(Q16x2<F> a, Q16x2<F> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q16x2<F>::from_raw(
-		    static_cast<std::uint32_t>(__qadd16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
+		return Q16x2<F>::from_raw(static_cast<std::uint32_t>(
+		    __builtin_arm_qadd16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
 #endif
 	}
 	return Q16x2<F>::from_raw(detail::portable::lanes16(
@@ -438,8 +440,8 @@ template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q16x2<F> sub_sat(Q16x2<F> a, Q16x2<F> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q16x2<F>::from_raw(
-		    static_cast<std::uint32_t>(__qsub16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
+		return Q16x2<F>::from_raw(static_cast<std::uint32_t>(
+		    __builtin_arm_qsub16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
 #endif
 	}
 	return Q16x2<F>::from_raw(detail::portable::lanes16(
@@ -450,8 +452,8 @@ template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q16x2<F> halving_add(Q16x2<F> a, Q16x2<F> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q16x2<F>::from_raw(
-		    static_cast<std::uint32_t>(__shadd16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
+		return Q16x2<F>::from_raw(static_cast<std::uint32_t>(
+		    __builtin_arm_shadd16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
 #endif
 	}
 	return Q16x2<F>::from_raw(detail::portable::lanes16(
@@ -611,7 +613,7 @@ requires(A + B >= 16 && A + B - 16 <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 16> mul(Q<A> a, Q16<B> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<A + B - 16>::from_raw(__smulwb(a.raw(), static_cast<int16x2_t>(b.raw())));
+		return Q<A + B - 16>::from_raw(__builtin_arm_smulwb(a.raw(), static_cast<int16x2_t>(b.raw())));
 #endif
 	}
 	return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.raw()));
@@ -622,7 +624,7 @@ requires(A + B >= 16 && A + B - 16 <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 16> mla(Q<A + B - 16> acc, Q<A> a, Q16<B> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<A + B - 16>::from_raw(__smlawb(a.raw(), static_cast<int16x2_t>(b.raw()), acc.raw()));
+		return Q<A + B - 16>::from_raw(__builtin_arm_smlawb(a.raw(), static_cast<int16x2_t>(b.raw()), acc.raw()));
 #endif
 	}
 	return Q<A + B - 16>::from_raw(detail::wrap_add(acc.raw(), detail::mul_word_half(a.raw(), b.raw())));
@@ -633,7 +635,7 @@ requires(A + B >= 16 && A + B - 16 <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 16> mul_bottom(Q<A> a, Q16x2<B> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<A + B - 16>::from_raw(__smulwb(a.raw(), static_cast<int16x2_t>(b.raw())));
+		return Q<A + B - 16>::from_raw(__builtin_arm_smulwb(a.raw(), static_cast<int16x2_t>(b.raw())));
 #endif
 	}
 	return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.lo().raw()));
@@ -644,7 +646,7 @@ requires(A + B >= 16 && A + B - 16 <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 16> mul_top(Q<A> a, Q16x2<B> b) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<A + B - 16>::from_raw(__smulwt(a.raw(), static_cast<int16x2_t>(b.raw())));
+		return Q<A + B - 16>::from_raw(__builtin_arm_smulwt(a.raw(), static_cast<int16x2_t>(b.raw())));
 #endif
 	}
 	return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.hi().raw()));
@@ -655,7 +657,8 @@ template <int A, int B>
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B> dot(Q16x2<A> x, Q16x2<B> y) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<A + B>::from_raw(__smuad(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw())));
+		return Q<A + B>::from_raw(
+		    __builtin_arm_smuad(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw())));
 #endif
 	}
 	return Q<A + B>::from_raw(
@@ -666,7 +669,8 @@ template <int A, int B>
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B> dot_diff(Q16x2<A> x, Q16x2<B> y) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<A + B>::from_raw(__smusd(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw())));
+		return Q<A + B>::from_raw(
+		    __builtin_arm_smusd(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw())));
 #endif
 	}
 	return Q<A + B>::from_raw(
@@ -677,7 +681,8 @@ template <int A, int B>
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B> dot_acc(Q<A + B> acc, Q16x2<A> x, Q16x2<B> y) noexcept {
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return Q<A + B>::from_raw(__smlad(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw()), acc.raw()));
+		return Q<A + B>::from_raw(
+		    __builtin_arm_smlad(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw()), acc.raw()));
 #endif
 	}
 	return add_wrap(acc, dot(x, y));
@@ -692,7 +697,7 @@ template <int A, int B>
 	if !consteval {
 #ifdef __ARM_FEATURE_DSP
 		return Q64<A + B>::from_raw(
-		    __smlald(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw()), acc.raw()));
+		    __builtin_arm_smlald(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw()), acc.raw()));
 #endif
 	}
 	return portable();
@@ -733,7 +738,7 @@ template <int N>
 	if constexpr (N == 1) {
 		if !consteval {
 #ifdef __ARM_FEATURE_DSP
-			return __qadd(x, x);
+			return __builtin_arm_qadd(x, x);
 #endif
 		}
 		return portable::qadd(x, x);
