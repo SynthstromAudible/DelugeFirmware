@@ -174,6 +174,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 			expect(as_int(playbackHandler.count_in_active())).to_equal(1, "the control: the count-in starts");
 			playbackHandler.endPlayback();
+			expect(as_int(playbackHandler.count_in_active())).to_equal(0, "a stop ends the count-in");
 		});
 
 		it("starts an export's playback with no count-in, whatever count-in the song asks for", _ {

@@ -673,6 +673,8 @@ void PlaybackHandler::endPlayback() {
 	}
 
 	ignoringMidiClockInput = false;
+	// A stop ends a count-in under way: nothing reads it as running once playback has stopped.
+	ticksLeftInCountIn = 0;
 
 	bool wasRecordingArrangement = (recording == RecordingMode::ARRANGEMENT);
 
