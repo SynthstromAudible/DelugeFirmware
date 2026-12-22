@@ -34,7 +34,7 @@ pub async fn oled_render() {
     super::control::begin_oled_frame().await;
     oled::init().await;
     super::control::end_oled_frame();
-    log::info!("deluge-rust: OLED initialised");
+    dlog::info!("platform", "deluge-rust: OLED initialised");
 
     let mut fb = oled::FrameBuffer::new();
     // Show a blank panel at once rather than power-up garbage.
@@ -126,7 +126,10 @@ pub extern "C" fn deluge_display_busy_n(_index: u8) -> bool {
 /// asynchronously after the PIC handshake.
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_display_init() {
-    log::info!("deluge-rust: deluge_display_init (OLED init runs in oled_render task)");
+    dlog::info!(
+        "platform",
+        "deluge-rust: deluge_display_init (OLED init runs in oled_render task)"
+    );
 }
 
 /// Draws a framebuffer synchronously, bypassing the render task, and returns: the halt screen. A no-op until the

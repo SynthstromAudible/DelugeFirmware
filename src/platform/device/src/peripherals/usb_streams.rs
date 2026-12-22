@@ -19,7 +19,7 @@ pub trait PacketSink {
 }
 
 /// What was queued since the last [`take_counts`](ToHostSender::take_counts).
-#[cfg(any(test, feature = "audio-timing"))]
+#[cfg(any(test, feature = "floor-trace"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SendCounts {
     pub packets: u32,
@@ -46,7 +46,7 @@ pub struct ToHostSender<S> {
     /// Frames packed, and queued, since the stream started.
     written: u32,
     sent: u32,
-    #[cfg(any(test, feature = "audio-timing"))]
+    #[cfg(any(test, feature = "floor-trace"))]
     counts: SendCounts,
 }
 
@@ -67,19 +67,19 @@ impl<S: PacketSink> ToHostSender<S> {
             generation: 0,
             written: 0,
             sent: 0,
-            #[cfg(any(test, feature = "audio-timing"))]
+            #[cfg(any(test, feature = "floor-trace"))]
             counts: SendCounts::default(),
         }
     }
 
     /// The stream it queues on.
-    #[cfg(any(test, feature = "audio-timing"))]
+    #[cfg(any(test, feature = "floor-trace"))]
     pub fn sink(&self) -> &S {
         &self.sink
     }
 
     /// What was queued since the last take.
-    #[cfg(any(test, feature = "audio-timing"))]
+    #[cfg(any(test, feature = "floor-trace"))]
     pub fn take_counts(&mut self) -> SendCounts {
         core::mem::take(&mut self.counts)
     }
@@ -121,7 +121,7 @@ impl<S: PacketSink> ToHostSender<S> {
                 break;
             }
             self.sent = self.sent.wrapping_add(n as u32);
-            #[cfg(any(test, feature = "audio-timing"))]
+            #[cfg(any(test, feature = "floor-trace"))]
             {
                 let ahead = ahead as u32;
                 self.counts.packets = self.counts.packets.wrapping_add(1);
@@ -179,7 +179,7 @@ impl<T: WireTap> FromHostTracker<T> {
     }
 
     /// The frames that arrived since the last take.
-    #[cfg(any(test, feature = "audio-timing"))]
+    #[cfg(any(test, feature = "floor-trace"))]
     pub fn take_received(&mut self) -> u32 {
         core::mem::take(&mut self.received)
     }

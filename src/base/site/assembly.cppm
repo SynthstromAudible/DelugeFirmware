@@ -120,8 +120,7 @@ static_assert(sizeof(DelugeEventsDeviceSite) == 12 && offsetof(DelugeEventsDevic
                   && offsetof(DelugeEventsDeviceSite, kind) == 4 && offsetof(DelugeEventsDeviceSite, level) == 5
                   && offsetof(DelugeEventsDeviceSite, arg_count) == 6
                   && offsetof(DelugeEventsDeviceSite, channel_len) == 7
-                  && offsetof(DelugeEventsDeviceSite, format_len) == 8
-                  && offsetof(DelugeEventsDeviceSite, reserved) == 10,
+                  && offsetof(DelugeEventsDeviceSite, format_len) == 8 && offsetof(DelugeEventsDeviceSite, flags) == 10,
               "device_record_asm writes DelugeEventsDeviceSite's fields in this order: .long, 4 × .byte, 2 × .short");
 
 } // namespace deluge::site

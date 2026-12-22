@@ -20,10 +20,13 @@ code_only = []
 [hot]
 # Code on a deadline: the audio and streaming tiers' tasks, the interrupt entry and every bound interrupt handler.
 # An SDRAM fetch there competes with sample streaming for the one 16-bit SDRAM bus.
+# The audio and streaming executors run in their SGIs' dispatches (named so a rename fails the gate); LTO inlines
+# InterruptExecutor::on_interrupt into them in some builds (the trace floor's executor hooks), so it is no root.
 roots = [
   '^_irq_handler$',
   '^rza1_hal::interrupt::dispatch_to::<',
-  '^<embassy_executor::platform::interrupt::InterruptExecutor>::on_interrupt$',
+  '^rza1_hal::interrupt::dispatch_to::<rza1_hal::interrupt::typelevel::SGI8, deluge_platform_device::runtime::device::AudioSgi>$',
+  '^rza1_hal::interrupt::dispatch_to::<rza1_hal::interrupt::typelevel::SGI9, deluge_platform_device::runtime::device::StreamSgi>$',
 ]
 # The app's audio and streaming tiers' tasks: a DSP bench image starts neither (check_placement.py --bench-image).
 app_roots = [

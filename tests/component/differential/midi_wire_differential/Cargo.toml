@@ -10,7 +10,7 @@ publish = false
 license = "GPL-3.0-or-later"
 
 [dev-dependencies]
-deluge_midi = { package = "deluge-midi", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "f6d8164300349e35b34848cc6dbb9cecf58928ae" }
+deluge_midi = { package = "deluge-midi", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e" }
 
 [build-dependencies]
 cc = "1"

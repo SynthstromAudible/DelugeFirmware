@@ -10,5 +10,3 @@ pub mod host;
 pub(crate) mod ports;
 pub mod render;
 pub(crate) mod ring;
-pub mod timing_probe;
-pub mod usb_service_probe;

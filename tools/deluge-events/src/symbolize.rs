@@ -32,13 +32,53 @@ pub fn frames(elf: &Path, addresses: &[u32]) -> HashMap<u32, Vec<Frame>> {
     run(elf, addresses).map_or_else(HashMap::new, |out| parse_frames(&out, addresses))
 }
 
+/// The data symbol each of @p addresses lies in, in @p elf; none for an address in no symbol, and empty when the
+/// symbolizer cannot run.
+pub fn data_names(elf: &Path, addresses: &[u32]) -> HashMap<u32, String> {
+    if addresses.is_empty() {
+        return HashMap::new();
+    }
+    let input: String = addresses.iter().map(|a| format!("DATA {a:#x}\n")).collect();
+    query(elf, &["--obj"], input).map_or_else(HashMap::new, |out| parse_data(&out, addresses))
+}
+
+/// llvm-symbolizer's `DATA` answers for @p addresses: each a block of the symbol's name, its start and size, and a
+/// location; `??` for an address in no symbol.
+pub fn parse_data(output: &str, addresses: &[u32]) -> HashMap<u32, String> {
+    output
+        .split("\n\n")
+        .zip(addresses)
+        .filter_map(|(block, &address)| {
+            let name = block.lines().next()?.trim();
+            (!name.is_empty() && name != "??").then(|| (address, name.to_owned()))
+        })
+        .collect()
+}
+
+/// A data symbol's name as a reader knows it: an Embassy task's pool by its task function, any other by its last
+/// path segment.
+pub fn short_data_name(symbol: &str) -> &str {
+    let mut segments = symbol.rsplit("::");
+    match segments.next() {
+        Some("POOL") => segments.next().unwrap_or(symbol),
+        Some(last) => last,
+        None => symbol,
+    }
+}
+
 /// llvm-symbolizer's output for @p addresses in @p elf; None when it cannot run or there is nothing to ask.
 fn run(elf: &Path, addresses: &[u32]) -> Option<String> {
     if addresses.is_empty() {
         return None;
     }
+    let input: String = addresses.iter().map(|a| format!("{a:#x}\n")).collect();
+    query(elf, &["--inlining", "--obj"], input)
+}
+
+/// llvm-symbolizer, run with @p args and @p elf, answering @p input; None when it cannot run.
+fn query(elf: &Path, args: &[&str], input: String) -> Option<String> {
     let child = Command::new(program())
-        .args(["--inlining", "--obj"])
+        .args(args)
         .arg(elf)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -47,7 +87,6 @@ fn run(elf: &Path, addresses: &[u32]) -> Option<String> {
     let Ok(mut child) = child else {
         return None;
     };
-    let input: String = addresses.iter().map(|a| format!("{a:#x}\n")).collect();
     // Written from a thread while the output is read here: the symbolizer answers as it reads, so with both on this
     // thread a large image fills its output pipe, it stops reading, and the write never ends.
     let writer = child.stdin.take().map(|mut stdin| {
@@ -155,5 +194,33 @@ mod tests {
         assert_eq!(found[&0x10], ("/src/b.cpp".into(), 42));
         assert_eq!(found[&0x20], ("/src/c.cpp".into(), 7));
         assert!(!found.contains_key(&0x30));
+    }
+}
+
+#[cfg(test)]
+mod data_tests {
+    use super::*;
+
+    #[test]
+    fn a_data_symbol_is_cut_to_the_name_a_reader_knows() {
+        assert_eq!(
+            short_data_name("deluge_platform_device::runtime::device::heartbeat_task::POOL"),
+            "heartbeat_task"
+        );
+        assert_eq!(
+            short_data_name("deluge_platform_device::runtime::device::AUDIO_EXEC"),
+            "AUDIO_EXEC"
+        );
+    }
+
+    #[test]
+    fn data_answers_give_each_address_its_symbol() {
+        let output = "a::b::heartbeat_task::POOL\n537205216 64\nsrc/x.rs:457\n\n??\n0 0\n\n";
+        let got = parse_data(output, &[0x2005_19e8, 0x10]);
+        assert_eq!(
+            got.get(&0x2005_19e8).map(String::as_str),
+            Some("a::b::heartbeat_task::POOL")
+        );
+        assert_eq!(got.get(&0x10), None);
     }
 }

@@ -299,6 +299,7 @@ async fn boot_task() {
         unsafe { sys::deluge_startup_skip_settings_prelude() };
     }
 
+    deluge_platform_device::trace::dlog_sink::install();
     log::info!("golden_vt_render: deluge_app_init() (registers the app's jobs)");
     // SAFETY: called once, before anything else touches the app state.
     unsafe { sys::deluge_app_init(board::deluge_board()) };

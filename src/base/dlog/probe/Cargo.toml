@@ -1,0 +1,14 @@
+[package]
+name = "dlog-probe"
+version = "0.1.0"
+edition = "2024"
+description = "Sites built for the device target, whose .deluge.sites records tools/test_dlog_device_records.py checks."
+publish = false
+
+[features]
+# At the trace floor, so its span and stat sites are compiled in; off, the test checks what a lower floor leaves.
+default = ["trace"]
+trace = ["dlog/floor-trace"]
+
+[dependencies]
+dlog = { path = ".." }
