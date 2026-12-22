@@ -31,7 +31,6 @@
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
-#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/transport.h"
@@ -304,10 +303,7 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 		write_sync_scaling(writes, -1);
 	}
 
-	// Undo cannot reach past this. `setTimeBaseScaleLedState()` has no port: `leds()` recomputes it every tick.
-	if (bind::DeviceActions* const device = bind::port_of(ports_, &bind::Ports::device_actions); device != nullptr) {
-		device->delete_all_logs();
-	}
+	// The write is an undo step. `setTimeBaseScaleLedState()` has no port: `leds()` recomputes it every tick.
 }
 
 void GlobalControls::handle_settings_menu(Result& result) {

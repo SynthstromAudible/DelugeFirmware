@@ -185,6 +185,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "util/notify.h"
@@ -5648,6 +5649,125 @@ std::pair<InstrumentClip*, InstrumentClip*> two_view_clips(Song* song) {
 		}
 	}
 	return {nullptr, nullptr};
+}
+
+/// The song's sync-scaling state: its clip, the input tick scale and the tick magnitude.
+struct SyncScalingState {
+	const Clip* clip;
+	uint32_t scale;
+	int32_t magnitude;
+	bool operator==(const SyncScalingState&) const = default;
+};
+
+SyncScalingState sync_scaling_state(Song& song) {
+	return {song.getSyncScalingClip(), song.getInputTickScale(),
+	        static_cast<int32_t>(song.project.transport.inside_world_tick_magnitude)};
+}
+
+/// @brief The SYNC_SCALING gesture's write: the song's sync-scaling clip becomes the one numbered @p clip_id (none for
+///        -1), through the app's write port, as the global controls write it; its step closed.
+void write_sync_scaling(int32_t clip_id) {
+	(void)deluge::gui::shell_host::host_ports().writes->write(
+	    {.target = {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+		            .path = "syncScalingClip",
+		            .group = deluge::project::SettingGroupId::SONG},
+		 .menu_value = clip_id});
+	if (actionLogger.firstAction[BEFORE] != nullptr) {
+		actionLogger.firstAction[BEFORE]->openForAdditions = false;
+	}
+}
+
+/// @return Two session clips of different lengths, neither recording nor arrangement-only; null when the song has none.
+std::pair<Clip*, Clip*> two_scaling_clips(Song* song) {
+	Clip* first = nullptr;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->output == nullptr || clip->getCurrentlyRecordingLinearly() || clip->isArrangementOnlyClip()) {
+			continue;
+		}
+		if (first == nullptr) {
+			first = clip;
+		}
+		else if (clip->loopLength() != first->loopLength()) {
+			return {first, clip};
+		}
+	}
+	return {nullptr, nullptr};
+}
+
+/// @return Whether the step numbered @p serial is still in the undo log.
+bool step_logged(uint32_t serial) {
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		if (step->serial == serial) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Sync scaling set to one clip, moved to another, then cleared, each an undo step after an older one, which stays:
+/// each undo gives back the clip, input tick scale and tick magnitude before it, and each redo those after.
+void syncScalingTarget(Song* song) {
+	auto [a, b] = two_scaling_clips(song);
+	if (a == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-sync-scaling\n");
+		return;
+	}
+	std::fprintf(io.out, "# target sync-scaling\n");
+	write_sync_scaling(-1);
+	Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+	const uint32_t olderSerial = older != nullptr ? older->serial : 0;
+	actionLogger.closeAction(ActionType::MISC);
+	for (const int32_t to : {static_cast<int32_t>(a->id()), static_cast<int32_t>(b->id()), -1}) {
+		const SyncScalingState before = sync_scaling_state(*song);
+		const Action* const prior = actionLogger.firstAction[BEFORE];
+		write_sync_scaling(to);
+		const SyncScalingState after = sync_scaling_state(*song);
+		check(after.clip == (to < 0 ? nullptr : song->clipForId(static_cast<uint32_t>(to))),
+		      "sync-scaling: the write sets the clip");
+		check(actionLogger.firstAction[BEFORE] != prior, "sync-scaling: the write is an undo step");
+		revert_checked(BEFORE, false, false);
+		check(sync_scaling_state(*song) == before, "sync-scaling: undo gives back the clip, scale and magnitude");
+		revert_checked(AFTER, false, false);
+		check(sync_scaling_state(*song) == after, "sync-scaling: redo gives back the clip, scale and magnitude");
+	}
+	check(olderSerial != 0 && step_logged(olderSerial), "sync-scaling: the older step survives the gesture");
+}
+
+/// Sync scaling set to a clip, cleared, and the clip deleted: undoing the delete brings the clip back by its id, and
+/// undoing the clear makes it the sync-scaling clip again.
+void syncScalingClipGoneTarget(Song* song) {
+	// A session clip with no arrangement instances, and another left (the last may not go): its delete takes it out of
+	// the song, not to the arrangement's list
+	Clip* a = nullptr;
+	const auto real =
+	    std::ranges::count_if(song->live.clips.session_clips, [](const Clip* clip) { return !clip->isPendingOverdub; });
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (a == nullptr && real > 1 && clip->output != nullptr && !clip->getCurrentlyRecordingLinearly()
+		    && !clip->output->clipHasInstance(*song, clip)) {
+			a = clip;
+		}
+	}
+	if (a == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-sync-scaling-gone\n");
+		return;
+	}
+	std::fprintf(io.out, "# target sync-scaling-clip-gone\n");
+	const uint32_t id = a->id();
+	write_sync_scaling(static_cast<int32_t>(id));
+	const SyncScalingState set = sync_scaling_state(*song);
+	write_sync_scaling(-1);
+	check(deluge::model::session_model::remove_clip(*a, true).has_value(), "sync-scaling-gone: the clip goes");
+	if (actionLogger.firstAction[BEFORE] != nullptr) {
+		actionLogger.firstAction[BEFORE]->openForAdditions = false;
+	}
+	check(song->clipForId(id) == nullptr, "sync-scaling-gone: the clip is gone");
+	revert_checked(BEFORE, false, false);
+	check(song->clipForId(id) != nullptr, "sync-scaling-gone: undo brings the clip back by its id");
+	revert_checked(BEFORE, false, false);
+	const SyncScalingState back = sync_scaling_state(*song);
+	check(back.clip == song->clipForId(id) && back.scale == set.scale && back.magnitude == set.magnitude,
+	      "sync-scaling-gone: undoing the clear makes the clip the sync-scaling clip again");
+	write_sync_scaling(-1);
 }
 
 /// A step that reorders two clips, with their view states changed after it opened: undo and redo with navigation give
@@ -11847,6 +11967,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	ccStartOnRenderTarget(song);
 	knobMoveTarget(song);
 	undoAcrossClipDeleteTarget(song);
+	syncScalingTarget(song);
+	syncScalingClipGoneTarget(song);
 	recordExpressionTarget(song);
 	workingCopiesTarget(song);
 	stagedSnapshotTarget(song);

@@ -602,6 +602,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/resize_audio_clip.cpp" = ["edit-undo-redo", "render-audio-stretch-length", "render-audio-stretch-marker", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/resize_audio_clip.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/restore_tempo.cpp" = ["edit-undo-redo"]
+"src/deluge/model/edits/set_sync_scaling.cpp" = ["edit-undo-redo", "ui-scenes-spec"]
+"src/deluge/model/edits/set_sync_scaling.h" = ["edit-undo-redo", "ui-scenes-spec"]
 "src/deluge/model/edits/restore_tempo.h" = ["document-save-channel", "edit-undo-redo", "ui-scenes-spec"]
 "src/deluge/model/edits/reversible_edit.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/reversible_edit.h" = "all"

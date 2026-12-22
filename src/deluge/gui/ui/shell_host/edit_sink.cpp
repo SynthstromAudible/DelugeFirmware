@@ -39,6 +39,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/edits/set_setting.h"
+#include "model/edits/set_sync_scaling.h"
 #include "model/edits/setting_step.h"
 #include "model/edits/version_visit.h"
 #include "model/instrument/kit.h"
@@ -504,6 +505,17 @@ void HostEditSink::apply(const WriteRequest& request) {
 	if (kind == Kind::MODEL && !model) {
 		refusals_++;
 		ui_log::info("menu write refused: {} has no owner"_f, request.target.path);
+		return;
+	}
+	if (model && model->group == project::SettingGroupId::SONG && request.target.path == "syncScalingClip") {
+		// The SYNC_SCALING gesture: a step of its own, whose undo gives back the clip and the tick magnitudes
+		edits::SetSyncScaling edit{request.menu_value < 0 ? std::nullopt
+		                                                  : std::optional{static_cast<uint32_t>(request.menu_value)}};
+		if (!applied(edit,
+		             edits::StepOpening{.type = ActionType::SETTING_EDIT, .addition = ActionAddition::NOT_ALLOWED})) {
+			refusals_++;
+			ui_log::info("menu write refused: syncScalingClip {}"_f, static_cast<int>(request.menu_value));
+		}
 		return;
 	}
 	const std::span<const plugin::SettingInfo> table = model                  ? project::table_of(model->group)
