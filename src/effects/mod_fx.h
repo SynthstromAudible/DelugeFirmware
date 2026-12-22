@@ -18,7 +18,6 @@
 #pragma once
 
 #include "dsp/fixed/mod_fx/mod_fx_kernel.h"
-#include "dsp/fixed/noise/cong.h"
 #include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/words.h"
@@ -26,6 +25,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::effects {
 

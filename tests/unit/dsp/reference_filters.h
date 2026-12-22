@@ -38,7 +38,6 @@
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
-#include "dsp/fixed/mix/dry_wet.h"
 #include "dsp/fixed/shaping/tanh.h"
 #include "dsp/fixed/shaping/tanh_table.h"
 #include "raw_curves.h"
@@ -62,6 +61,7 @@
 /// off in its body (and only there), wherever it is inlined.
 #define DELUGE_REFERENCE_LEGACY_ARITHMETIC __attribute__((no_sanitize("signed-integer-overflow")))
 import deluge.dsp.core;
+import deluge.dsp.fixed.mix;
 
 namespace filters_reference {
 

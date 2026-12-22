@@ -16,13 +16,13 @@
  */
 #pragma once
 
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/vca/ramp.h"                  // deluge::dsp::Ramp
 #include "dsp/fixed/wavetable/wave_table_data.h" // deluge::dsp::fixed::WaveTableData (storage-independent view)
 #include "synth/sources/backend.h"
 #include "synth/types/osc_type.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.vca;
 
 namespace deluge::synth {
 

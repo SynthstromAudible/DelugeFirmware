@@ -22,11 +22,11 @@
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
-#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 /// @file
 /// @brief LowPassLadder: the transistor-ladder low-pass as a processor kernel, its noise a policy.

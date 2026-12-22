@@ -20,7 +20,6 @@
 // table and a TableOscillator as the wrapped generator; bit-exact equivalence with the legacy
 // renderOscSync on the real band-limited tables is the golden harness's job.
 
-#include "dsp/fixed/bandlimited/table.h"
 #include "dsp/fixed/osc/sync_windower.h"
 #include "dsp/fixed/osc/synced_oscillator.h"
 #include "dsp/fixed/osc/table_oscillator.h"
@@ -34,6 +33,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.bandlimited;
 
 namespace {
 using deluge::dsp::fixed::Resetter;

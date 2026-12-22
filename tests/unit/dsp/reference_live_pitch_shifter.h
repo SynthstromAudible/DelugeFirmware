@@ -30,7 +30,6 @@
 #include "dsp/fixed/interpolation/sinc_interpolation.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
-#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/shaping/tanh.h"
 #include "synth/sources/input/input_channel.h"
 #include <algorithm>
@@ -41,6 +40,7 @@
 #include <cstring>
 #include <utility>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 // The legacy arithmetic, verbatim.
 // NOLINTBEGIN

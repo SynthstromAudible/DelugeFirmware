@@ -14,14 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/bandlimited/band_limited_table.h"
+export module deluge.dsp.fixed.noise:triangle;
 
-namespace deluge::dsp::fixed {
+import deluge.dsp.core;
 
-/// @brief The band-limited triangle wave kernel: its six anti-aliasing bands (its own pitch
-/// ladder, distinct from the standard get_table_number ladder), owning their LUTs.
-[[nodiscard]] const BandlimitedTable& triangle_bandlimited_table();
+export namespace deluge::dsp {
 
-} // namespace deluge::dsp::fixed
+/// @brief A triangle distribution on [−1, 1), centred on 0 (Irwin–Hall of two), from two uniform Q31 draws: the sum of
+/// their halves, each floored, so it never leaves the range.
+[[nodiscard, gnu::always_inline]] constexpr Q<31> triangle(Q<31> u1, Q<31> u2) {
+	return add_wrap(halve_floor(u1), halve_floor(u2));
+}
+
+} // namespace deluge::dsp

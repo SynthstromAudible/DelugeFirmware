@@ -19,9 +19,7 @@
 // MI's Mix.
 
 #include "dsp/fixed/filter/leaky_integrator.h"
-#include "dsp/fixed/mix/dry_wet.h"
 #include "dsp/fixed/shaping/clip.h"
-#include "dsp/fixed/vca/multiply.h"
 
 #include "analog_drum_kernel_records.h"
 #include "analog_drum_spec_helpers.h"
@@ -42,6 +40,8 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.mix;
+import deluge.dsp.fixed.vca;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

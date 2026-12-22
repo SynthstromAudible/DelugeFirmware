@@ -14,10 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.dsp.fixed.vca:ramp;
+
 import deluge.dsp.core;
 
-namespace deluge::dsp {
+export namespace deluge::dsp {
 
 /// @brief A linear gain ramp: a value advancing by a fixed per-sample increment, the amplitude-domain analogue of
 /// @ref Phasor (which ramps phase). It carries the ramp's parameters (start value and slope); the VCA components

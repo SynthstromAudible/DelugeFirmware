@@ -14,11 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.dsp.fixed.bandlimited:table;
 
 import std.compat;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief A band-limited wave lookup table: the int16 samples plus the magnitude that
 /// says how the phase indexes them.

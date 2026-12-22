@@ -14,11 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/bandlimited/band_limited_table.h"
+export module deluge.dsp.fixed.bandlimited:analog_square;
 
-namespace deluge::dsp::fixed {
+import :band_limited_table;
+
+export namespace deluge::dsp::fixed {
 
 /// @brief The band-limited "analog" square kernel: 20 anti-aliased bands (sounds distinct enough
 /// from the digital square that it never falls back to crude), owning their LUTs.

@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/fixed/bandlimited/waves.h" // square, triangle_half_scale
 #include "dsp/fixed/osc/sine_table.h"    // kSineTable
 #include "dsp/fixed/osc/synced_phasor.h" // SyncedPhasor
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.bandlimited;
 
 namespace deluge::dsp::fixed {
 

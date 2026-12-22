@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief TrackMonitor: an audio track's monitoring, the input at a ramped amplitude folded into its output, as a mixer
+/// kernel. The output stage's fold is @ref output_monitor_fold (output_fold.h).
+export module deluge.dsp.fixed.mix:track_monitor;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief TrackMonitor: an audio track's monitoring, the input at a ramped amplitude folded into its output, as a mixer
-/// kernel. The output stage's fold is @ref output_monitor_fold (output_fold.h).
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief An audio track's monitoring: the input frame at an amplitude ramped across the block, folded, added to the
 /// track's output frame.
@@ -72,7 +72,8 @@ struct TrackMonitor {
 	}
 
 	/// @brief Starts the amplitude at the block's start and works out its step over @p n frames.
-	[[nodiscard]] [[gnu::always_inline]] static Block prepare(const Coefficients& c, State& s, std::size_t n) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Block prepare(const Coefficients& c, State& s,
+	                                                                    std::size_t n) {
 		s.amplitude = c.amplitude_start;
 		// Raw: the ramp's step is the change over the block in double, truncated
 		return {.increment = Q<30>::from_raw(static_cast<int32_t>(

@@ -18,7 +18,6 @@
 #pragma once
 
 #include "dsp/fixed/filter/filter_set.h"
-#include "dsp/fixed/noise/cong.h"
 #include "effects/bitcrush.h"
 #include "effects/chain_core.h"
 #include "effects/delay_arena.h"
@@ -29,6 +28,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::effects {
 

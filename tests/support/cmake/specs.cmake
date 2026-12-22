@@ -179,9 +179,10 @@ function(deluge_specs_driver name)
   endif()
   deluge_golden_root(${name})
   # The base and DSP modules (deluge_dsp_vector brings deluge_dsp_core): the spec printers and the fixed-point and
-  # sample types every layer's headers name import them, and the DSP specs import the drivers.
+  # sample types every layer's headers name import them, the DSP specs import the drivers, and definitions_cxx.hpp
+  # imports the fixed backend's sample format.
   target_link_libraries(${name} PRIVATE deluge_spec_main c++spec deluge_base_modules deluge_dsp_vector deluge_dsp_drivers
-                                        ${arg_LIBRARIES})
+                                        deluge_dsp_fixed ${arg_LIBRARIES})
   # deluge_base_log: the area channel headers the code under test includes import it. Only trees with the event
   # renderer its host sink calls link it (the ARM tree's specs compile no code that logs).
   if(TARGET deluge_events_c)

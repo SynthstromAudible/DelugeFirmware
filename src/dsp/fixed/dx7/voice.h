@@ -48,12 +48,12 @@
 #include "dsp/fixed/dx7/pitch_envelope.h"
 #include "dsp/fixed/dx7/tables.h"
 #include "dsp/fixed/dx7/voice_scaling.h"
-#include "dsp/fixed/noise/cong.h"
 
 import std.compat;
 #include <math.h> // NOLINT(*-deprecated-headers): the unqualified exp is libm's double overload, which the records pin
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 /// @file
 /// @brief A DX7 voice: one note of a patch, its envelopes, pitches and LFO delay around the six-operator graph.

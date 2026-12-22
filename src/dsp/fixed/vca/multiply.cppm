@@ -15,14 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief Multiply: one signal times another, a VCA or a ring modulator, as a mixer kernel.
+export module deluge.dsp.fixed.vca:multiply;
 
 import std;
 import deluge.dsp.core;
 
-/// @file
-/// @brief Multiply: one signal times another, a VCA or a ring modulator, as a mixer kernel.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief a × g in Q<N>: a signal times a control signal (MI's hat VCA, the FM drum's AM). Stateless.
 /// @details The product rounds half up at Q(2N − 31), the doubled high word (`vqrdmulh`), then widens to Q<N>,

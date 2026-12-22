@@ -18,11 +18,11 @@
 #include "bench/macro_cases.h"
 
 #include "bench/cases.h"
-#include "dsp/fixed/noise/noise.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/shaping/macro_curves.h"
 
 import std.compat;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::bench {
 

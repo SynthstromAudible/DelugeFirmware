@@ -26,7 +26,6 @@
 #include "base/int_limits.h"
 #include "board_config.h" // PLACE_SDRAM_BSS, the codec ring's size
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_read/read_head.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
@@ -37,6 +36,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::bench {
 

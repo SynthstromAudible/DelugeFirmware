@@ -15,18 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/vca/pan.h"
+/// @file
+/// @brief SendAndVolume: the reverb send, and the post-FX and post-reverb volumes with pan ramped across a block, as a
+/// processor kernel over stereo frames.
+export module deluge.dsp.fixed.vca:send_and_volume;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import :pan;
 
-/// @file
-/// @brief SendAndVolume: the reverb send, and the post-FX and post-reverb volumes with pan ramped across a block, as a
-/// processor kernel over stereo frames.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The reverb send, then the post-FX and post-reverb volumes with pan, over stereo frames; the post-reverb
 /// volume ramps across the block from the last block's.
@@ -107,12 +106,12 @@ struct SendAndVolume {
 	};
 
 	/// @brief One frame's reverb send: (l + r) × @p send_gain, Q31.
-	[[nodiscard]] [[gnu::always_inline]] static Q<31> send_of(StereoSample x, Q<31> send_gain) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Q<31> send_of(StereoSample x, Q<31> send_gain) {
 		return mul_as_wrap<Q<31>>(add_wrap(x.l, x.r), send_gain);
 	}
 
 	/// @brief The coefficients for @p s.
-	[[nodiscard]] [[gnu::always_inline]] static Coefficients coefficients(const Settings& s) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Coefficients coefficients(const Settings& s) {
 		const bool panned = s.pan != Q<31>{} && s.stereo;
 		const bool send = s.reverb_send != Q<31>{};
 		return {
@@ -197,7 +196,8 @@ struct SendAndVolume {
 	/// @param s The gains, set; the last volume, read and then replaced.
 	/// @param n The block's length, at least 1.
 	/// @return The per-frame steps (zero unless ramping).
-	[[nodiscard]] [[gnu::always_inline]] static Steps start_block(const Coefficients& c, State& s, std::size_t n) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Steps start_block(const Coefficients& c, State& s,
+	                                                                        std::size_t n) {
 		const Volume post_fx = c.post_fx_volume;
 		auto gain_l = mul_as_wrap<Volume>(c.post_reverb_volume, post_fx);
 		Volume gain_r = gain_l;
@@ -249,21 +249,23 @@ struct SendAndVolume {
 	/// @brief Points the send cursor at the reverb input for the next block's first frame.
 	/// @param s The state.
 	/// @param send The reverb input, one value per frame of the block.
-	static void set_send(State& s, Q<31>* send) { s.loop.send = send; }
+	static constexpr void set_send(State& s, Q<31>* send) { s.loop.send = send; }
 
 	/// @brief Sets the volume a first ramp starts from; @ref kUnset leaves it for @ref prime.
 	/// @param s The state.
 	/// @param post_reverb_volume The volume, Q27, or kUnset.
-	static void start_from(State& s, Volume post_reverb_volume) { s.last_post_reverb_volume = post_reverb_volume; }
+	static constexpr void start_from(State& s, Volume post_reverb_volume) {
+		s.last_post_reverb_volume = post_reverb_volume;
+	}
 
 	/// @brief Unsets the volume the next ramp starts from.
 	/// @param s The state.
-	static void forget(State& s) { s.last_post_reverb_volume = kUnset; }
+	static constexpr void forget(State& s) { s.last_post_reverb_volume = kUnset; }
 
 	/// @brief Sets the volume the next ramp starts from, while it is @ref kUnset.
 	/// @param s The state.
 	/// @param post_reverb_volume The volume, Q27.
-	static void prime(State& s, Volume post_reverb_volume) {
+	static constexpr void prime(State& s, Volume post_reverb_volume) {
 		if (s.last_post_reverb_volume == kUnset) {
 			s.last_post_reverb_volume = post_reverb_volume;
 		}

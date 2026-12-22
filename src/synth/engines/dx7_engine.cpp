@@ -16,7 +16,6 @@
  */
 
 #include "synth/engines/dx7_engine.h"
-#include "dsp/fixed/vca/pan.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
@@ -31,6 +30,7 @@
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
 
 namespace deluge::synth {
 

@@ -22,11 +22,11 @@
 #include "dsp/fixed/filter/high_pass_ladder.h"
 #include "dsp/fixed/filter/low_pass_ladder.h"
 #include "dsp/fixed/filter/svf.h"
-#include "dsp/fixed/noise/cong.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::dsp::fixed {
 

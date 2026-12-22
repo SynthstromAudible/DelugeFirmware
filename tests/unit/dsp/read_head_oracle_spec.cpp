@@ -19,7 +19,6 @@
 // through the same control plane over generated chunks.
 
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
-#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/read_head.h"
 
@@ -39,6 +38,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace {
 using deluge::dsp::Q;

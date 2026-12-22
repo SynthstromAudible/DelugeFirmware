@@ -14,13 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/vca/ramp.h"
+export module deluge.dsp.fixed.vca:crude_amplitude;
+
 import std.compat;
 import deluge.dsp.core;
+import :ramp;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The crude oscillators' VCA: out = mix + (raw * amplitude) with a *rounded* 32x32
 /// multiply-accumulate, the amplitude ramping one increment per sample.
@@ -45,13 +46,13 @@ public:
 
 	/// @param amplitude starting amplitude; the 32x32 MAC scales raw by `amplitude / 2^32`
 	/// @param increment per-sample amplitude step, in the same units
-	CrudeAmplitude(Q<31> amplitude, Q<31> increment) : amplitude_{amplitude}, increment_{increment} {}
+	constexpr CrudeAmplitude(Q<31> amplitude, Q<31> increment) : amplitude_{amplitude}, increment_{increment} {}
 
 	/// Build from an amplitude @ref deluge::dsp::Ramp (its value + per-sample increment).
-	explicit CrudeAmplitude(Ramp ramp) : amplitude_{ramp.value()}, increment_{ramp.increment()} {}
+	constexpr explicit CrudeAmplitude(Ramp ramp) : amplitude_{ramp.value()}, increment_{ramp.increment()} {}
 
 	/// out = raw * amplitude + mix (raw == @p input_a, mix == @p input_b), scalar rounded MAC.
-	void render_block(dsp::Signal<Q<31>> input_a, dsp::Signal<Q<31>> input_b, dsp::Buffer<Q<31>> output) {
+	constexpr void render_block(dsp::Signal<Q<31>> input_a, dsp::Signal<Q<31>> input_b, dsp::Buffer<Q<31>> output) {
 		for (std::size_t i = 0; i < output.size(); ++i) {
 			amplitude_ = add_wrap(amplitude_, increment_);
 			// The mix block holds Q30 words, the sum's format

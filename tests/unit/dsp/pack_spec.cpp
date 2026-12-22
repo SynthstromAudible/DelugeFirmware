@@ -25,7 +25,6 @@
 
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
-#include "dsp/fixed/noise/noise.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 #include "raw_words.h"
 
@@ -40,6 +39,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 using namespace deluge::dsp;
 

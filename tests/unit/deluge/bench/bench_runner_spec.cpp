@@ -12,8 +12,6 @@
 #include "dsp/fixed/filter/filter_set.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
-#include "dsp/fixed/mix/dry_wet.h"
-#include "dsp/fixed/noise/congruential_step.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 #include "dsp/fixed/shaping/tanh.h"
 #include "unit/dsp/raw_words.h"
@@ -44,6 +42,8 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.mix;
 
 using namespace deluge::bench;
 using deluge::test::matchers::address_of;

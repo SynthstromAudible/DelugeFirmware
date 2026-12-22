@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "dsp/fixed/mix/dry_wet.h"
-
 import std;
 import deluge.dsp.core;
+import deluge.dsp.fixed.mix;
 
 /// @file
 /// @brief FadeIn: the fade a filter runs after being switched on, from its dry input to its output, as a mixer kernel

@@ -14,14 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/bandlimited/band_limited_table.h"
+/// @file
+/// @brief deluge.dsp.fixed.mix: dry/wet mixing, peak-tracked mixing in, and the output monitor's fold.
+export module deluge.dsp.fixed.mix;
 
-namespace deluge::dsp::fixed {
-
-/// @brief The band-limited square wave kernel (also the band for the perfect-pulse ring-mod):
-/// its anti-aliased square bands, owning their LUTs and exposing only the band set.
-[[nodiscard]] const BandlimitedTable& square_bandlimited_table();
-
-} // namespace deluge::dsp::fixed
+export import :dry_wet;
+export import :mix_in_peak;
+export import :output_fold;
+export import :track_monitor;

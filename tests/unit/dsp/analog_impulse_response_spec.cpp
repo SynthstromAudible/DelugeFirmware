@@ -31,7 +31,6 @@
 #include "raw_words.h"
 
 #include "bench/reference_impulse_response.h"
-#include "dsp/fixed/noise/noise.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -47,6 +46,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

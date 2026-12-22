@@ -14,7 +14,6 @@
 #include "param_regions.h"
 #include "reference_patcher.h"
 
-#include "dsp/fixed/noise/cong.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
@@ -28,6 +27,7 @@
 #include <span>
 #include <utility>
 #include <vector>
+import deluge.dsp.fixed.noise;
 
 namespace deluge::synth::test {
 

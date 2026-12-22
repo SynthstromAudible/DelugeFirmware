@@ -3,7 +3,6 @@
 // the warm-up, the fade and after the latch.
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/mix/output_fold.h"
 #include "processing/engines/input_monitor.h"
 
 #include <array>
@@ -12,6 +11,7 @@
 #include <utility>
 
 #include "cppspec.hpp"
+import deluge.dsp.fixed.mix;
 
 using deluge::audio::InputMonitor;
 using deluge::audio::MonitorDecision;

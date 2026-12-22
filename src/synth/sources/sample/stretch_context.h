@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/timestretch/cache_tail.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::synth {
 

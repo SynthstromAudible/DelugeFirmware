@@ -18,12 +18,12 @@
 #include "board_config.h" // CACHE_LINE_SIZE
 #include "dsp/fixed/dx7/graph.h"
 #include "dsp/fixed/dx7/lfo.h"
-#include "dsp/fixed/noise/cong.h"
 #include "processing/dx7/dx_engine.h"
 #include "processing/dx7/dx_patch.h"
 #include "util/synth_noise.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::dsp {
 

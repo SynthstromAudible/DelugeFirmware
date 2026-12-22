@@ -25,7 +25,6 @@
 
 #include "dsp/fixed/filter/one_pole.h"
 
-#include "dsp/fixed/noise/noise.h"
 #include "raw_words.h"
 #include "reference_filters.h"
 
@@ -43,6 +42,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

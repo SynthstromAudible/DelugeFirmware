@@ -34,8 +34,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/bandlimited/waves.h" // triangle
-#include "dsp/fixed/osc/sine_table.h"    // kSineTable
+#include "dsp/fixed/osc/sine_table.h" // kSineTable
 #include "raw_frame.h"
 #include "raw_words.h"
 #include "util/synth_noise.h"
@@ -47,6 +46,7 @@
 #include <utility>
 #include <variant>
 import deluge.dsp.core;
+import deluge.dsp.fixed.bandlimited;
 
 namespace deluge::dsp::test {
 

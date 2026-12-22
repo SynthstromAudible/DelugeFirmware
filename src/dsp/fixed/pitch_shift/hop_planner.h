@@ -17,15 +17,15 @@
 #pragma once
 
 #include "dsp/fixed/head_search/limits.h"
-#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/percussive_search.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
 #include "dsp/fixed/pitch_shift/waveform_aligner.h"
-#include "dsp/fixed/sample_format.h" // kMaxSampleValue
 
 import std.compat;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.sample_format;
 
 /// @file
 /// @brief The live pitch shifter's next hop: where its new head starts, and how long the hop runs.

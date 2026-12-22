@@ -24,7 +24,6 @@
 
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/head_search/window_metrics.h"
-#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
@@ -33,6 +32,7 @@
 #include <cstdint>
 #include <cstdlib>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 // The legacy arithmetic, verbatim.
 // NOLINTBEGIN

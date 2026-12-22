@@ -15,27 +15,20 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/va/va_shapes.h"
-#include "dsp/fixed/bandlimited/analog_saw.h"
-#include "dsp/fixed/bandlimited/analog_square.h"
-#include "dsp/fixed/bandlimited/band_limited_table.h"
-#include "dsp/fixed/bandlimited/saw.h"
-#include "dsp/fixed/bandlimited/square.h"
-#include "dsp/fixed/bandlimited/triangle.h"
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
 #include "dsp/fixed/osc/crude_oscillators.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "dsp/fixed/osc/sync_windower.h"
 #include "dsp/fixed/osc/synced_oscillator.h"
 #include "dsp/fixed/osc/synced_phasor.h"
-#include "dsp/fixed/vca/amplitude.h"
-#include "dsp/fixed/vca/crude_amplitude.h"
-#include "dsp/fixed/vca/ramp.h"
 #include "synth/sources/source.h"
 #include "synth/types/osc_type.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.tables;
+import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.bandlimited;
 
 namespace deluge::synth::va_shape {
 namespace {

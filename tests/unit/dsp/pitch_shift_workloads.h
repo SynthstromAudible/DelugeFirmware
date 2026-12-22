@@ -27,7 +27,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/noise/cong.h"
 #include "reference_live_pitch_shifter.h"
 #include "synth/sources/input/input_channel.h"
 
@@ -42,6 +41,7 @@
 #include <ostream>
 #include <vector>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace pitch_shift_workloads {
 

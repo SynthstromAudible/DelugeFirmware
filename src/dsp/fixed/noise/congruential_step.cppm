@@ -14,14 +14,26 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/bandlimited/band_limited_table.h"
+/// @file
+/// @brief The synth's noise step, defined once for @ref Cong and @ref SeededNoise.
+export module deluge.dsp.fixed.noise:congruential_step;
 
-namespace deluge::dsp::fixed {
+import std.compat;
 
-/// @brief The band-limited "analog" sawtooth kernel: 20 bands sampled from two mystery synths
-/// (the lower 8 from one, the rest from another), owning their LUTs.
-[[nodiscard]] const BandlimitedTable& analog_saw_bandlimited_table();
+export namespace deluge::dsp::fixed {
+
+/// @brief The synth's noise step: x' = 69069·x + 1234567 (uint32, wrapping).
+struct CongruentialStep {
+	static constexpr uint32_t kMultiplier = 69069;  ///< The linear congruential multiplier.
+	static constexpr uint32_t kIncrement = 1234567; ///< The linear congruential increment.
+
+	/// @brief Steps the generator state.
+	/// @param x The current state.
+	/// @return The next state, which is also the next noise sample (reinterpreted as q31).
+	[[nodiscard, gnu::always_inline]] static constexpr uint32_t next(uint32_t x) {
+		return kMultiplier * x + kIncrement;
+	}
+};
 
 } // namespace deluge::dsp::fixed

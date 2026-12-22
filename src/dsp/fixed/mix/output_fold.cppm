@@ -15,14 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief The output stage's monitoring fold: the input frame by a fixed shift, to add to the output.
+export module deluge.dsp.fixed.mix:output_fold;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief The output stage's monitoring fold: the input frame by a fixed shift, to add to the output.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief How the output stage folds an input frame.
 enum class OutputFold : uint8_t {

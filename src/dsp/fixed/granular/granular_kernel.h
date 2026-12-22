@@ -21,12 +21,11 @@
 #include "base/sample_rate.h" // base::kSampleRate
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/one_pole.h"
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/noise/triangle.h"
-#include "dsp/fixed/vca/pan.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.vca;
 
 /// @file
 /// @brief Granular: the granular effect as one processor kernel of stereo frames.

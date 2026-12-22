@@ -24,7 +24,6 @@
 #include "dsp/fixed/head_search/limits.h"
 #include "dsp/fixed/interpolation/limits.h"
 #include "dsp/fixed/pitch_shift/limits.h"
-#include "dsp/fixed/sample_format.h"
 #include "effects/words.h"
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/voice_priority.h"
@@ -50,6 +49,7 @@
 import std.compat;
 
 import deluge.ui.gfx.oled.metrics;
+import deluge.dsp.fixed.sample_format;
 
 #if ALPHA_OR_BETA_VERSION
 // #define TEST_VECTOR 1

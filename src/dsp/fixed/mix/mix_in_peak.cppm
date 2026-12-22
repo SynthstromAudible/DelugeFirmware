@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief A return rendered on its own, added into the mix, with the largest magnitude it held: how the engine runs the
+/// reverb for as long as its own output is audible (main #5385).
+export module deluge.dsp.fixed.mix:mix_in_peak;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief A return rendered on its own, added into the mix, with the largest magnitude it held: how the engine runs the
-/// reverb for as long as its own output is audible (main #5385).
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief Adds @p source into @p dest frame by frame, wrapping as the reverbs' own adds do, so rendering a return on
 /// its own and adding it gives what rendering it straight into @p dest would; returns the largest magnitude in

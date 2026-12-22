@@ -45,16 +45,12 @@
 #include "dsp/fixed/filter/shift_tracker.h"
 #include "dsp/fixed/interpolation/interpolator.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
-#include "dsp/fixed/mix/dry_wet.h"
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
 #include "dsp/fixed/osc/crude_oscillators.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "dsp/fixed/osc/supersaw.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 #include "dsp/fixed/shaping/tanh_kernel.h"
-#include "dsp/fixed/vca/amplitude.h"
-#include "dsp/fixed/vca/crude_amplitude.h"
-#include "dsp/fixed/vca/ramp.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "dsp/float/envelope/envelope.h"
@@ -85,6 +81,8 @@ import deluge.dsp.core;
 import argon;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.mix;
+import deluge.dsp.fixed.vca;
 
 namespace deluge::bench {
 

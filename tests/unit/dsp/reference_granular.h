@@ -40,7 +40,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/one_pole.h"
-#include "dsp/fixed/vca/pan.h"
 #include "granular_ring.h"
 #include "raw_frame.h"
 #include "raw_words.h"
@@ -53,6 +52,7 @@
 #include <cstdint>
 #include <span>
 import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
 
 namespace deluge::dsp::test {
 

@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/hop_scheduler.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
@@ -26,6 +25,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::synth {
 

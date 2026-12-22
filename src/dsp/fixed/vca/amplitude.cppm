@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/vca/ramp.h"
+export module deluge.dsp.fixed.vca:amplitude;
+
 import std.compat;
-import deluge.dsp.core;
 import argon;
+import deluge.dsp.core;
 import deluge.dsp.vector;
+import :ramp;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The voice VCA, as a mixer kernel: scales a raw wave block by a per-sample ramped amplitude and sums it into
 /// the existing mix — `out = (raw * amp) + mix`.
@@ -61,21 +62,22 @@ struct Amplitude {
 	}
 
 	/// @brief The ramp for @p s.
-	[[nodiscard]] static Coefficients coefficients(const Settings& s) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& s) {
 		return {.start = as_floor<QVec<30>>(QVec<31>::from_raw(
 		            Argon<int32_t>{s.amplitude.raw()}.MultiplyAdd(s.increment.raw(), Argon<int32_t>::Iota(1)))),
 		        .increment = QVec<30>::splat(reinterpret_bits<Q<30>>(scale_shl_wrap<1>(s.increment)))};
 	}
 
 	/// @brief Starts the block's ramp at the settings' amplitude.
-	[[nodiscard, gnu::always_inline]] static EmptyBlock prepare(const Coefficients& c, State& s, std::size_t /*n*/) {
+	[[nodiscard, gnu::always_inline]] static constexpr EmptyBlock prepare(const Coefficients& c, State& s,
+	                                                                      std::size_t /*n*/) {
 		s.amplitude = c.start;
 		return {};
 	}
 
 	/// @brief Four samples: @p raw (Q31) scaled by the advancing amplitude, summed with @p mix (Q30); the sum, Q30.
-	[[nodiscard, gnu::always_inline]] static QVec<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& s,
-	                                                       QVec<31> raw, QVec<31> mix) {
+	[[nodiscard, gnu::always_inline]] static constexpr QVec<31> step(const Coefficients& c, const EmptyBlock& /*b*/,
+	                                                                 State& s, QVec<31> raw, QVec<31> mix) {
 		const QVec<30> scaled = mul_doubling_sat(s.amplitude, raw);
 		s.amplitude = add_wrap(s.amplitude, c.increment);
 		// The mix block holds Q30 words, the sum's format

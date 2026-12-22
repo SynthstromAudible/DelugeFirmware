@@ -27,8 +27,6 @@
 #include "dsp/fixed/dx7/modern_vector_operator.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/noise/noise.h"
 #include "instruments/classic/dx7_init_voice.h"
 #include "reference_dx7.h"
 
@@ -44,6 +42,7 @@
 #include <vector>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 namespace dx7_workloads {
 

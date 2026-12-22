@@ -18,7 +18,6 @@
 #pragma once
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/noise/triangle.h"
 #include "libdeluge/types.h"
 #include "project/track_kind.h"
 #include "util/cfunctions.h" // IWYU pragma: export — the helpers with C linkage, which the legacy tree reaches here
@@ -30,6 +29,7 @@
 import std.compat;
 import deluge.music.western;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 class UI;
 

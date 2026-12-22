@@ -19,7 +19,6 @@
 
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/filter_set.h"
-#include "dsp/fixed/noise/cong.h"
 #include "effects/filter_slots.h"
 #include "effects/param_fragment.h"
 #include "effects/state.h"
@@ -28,6 +27,7 @@
 #include <cstddef>
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::effects {
 

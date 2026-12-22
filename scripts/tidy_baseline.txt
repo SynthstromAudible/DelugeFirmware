@@ -46,11 +46,11 @@ src/dsp/fixed/filter/shelf_pair.h	house-enumerator-case	3
 src/dsp/fixed/filter/shift_tracker.h	house-enumerator-case	2
 src/dsp/fixed/filter/svf.h	house-enumerator-case	2
 src/dsp/fixed/interpolation/windowed_sinc_kernel.cpp	modernize-avoid-c-arrays	1
-src/dsp/fixed/mix/dry_wet.h	house-enumerator-case	1
-src/dsp/fixed/mix/dry_wet.h	readability-identifier-naming	1
-src/dsp/fixed/mix/output_fold.h	house-enumerator-case	2
-src/dsp/fixed/mix/output_fold.h	readability-identifier-naming	1
-src/dsp/fixed/mix/track_monitor.h	house-enumerator-case	5
+src/dsp/fixed/mix/dry_wet.cppm	house-enumerator-case	1
+src/dsp/fixed/mix/dry_wet.cppm	readability-identifier-naming	1
+src/dsp/fixed/mix/output_fold.cppm	house-enumerator-case	2
+src/dsp/fixed/mix/output_fold.cppm	readability-identifier-naming	1
+src/dsp/fixed/mix/track_monitor.cppm	house-enumerator-case	5
 src/dsp/fixed/mod_fx/mod_fx_kernel.h	house-enumerator-case	8
 src/dsp/fixed/mod_fx/mod_fx_kernel.h	readability-identifier-naming	3
 src/dsp/fixed/pitch_shift/play_head.h	house-enumerator-case	3
@@ -67,8 +67,8 @@ src/dsp/fixed/timestretch/hop_planner.h	readability-identifier-naming	2
 src/dsp/fixed/timestretch/perc_analysis.h	house-enumerator-case	2
 src/dsp/fixed/head_search/waveform_search.h	house-enumerator-case	3
 src/dsp/fixed/head_search/waveform_search.h	readability-identifier-naming	1
-src/dsp/fixed/vca/send_and_volume.h	house-enumerator-case	2
-src/dsp/fixed/vca/send_and_volume.h	readability-identifier-naming	2
+src/dsp/fixed/vca/send_and_volume.cppm	house-enumerator-case	2
+src/dsp/fixed/vca/send_and_volume.cppm	readability-identifier-naming	2
 src/dsp/float/delay/delay_line.h	house-enumerator-case	2
 src/dsp/float/envelope/vactrol.h	house-enumerator-case	2
 src/dsp/float/fft/radix.h	house-enumerator-case	2

@@ -14,15 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/fixed/bandlimited/band_limited_table.h"
+/// @file
+/// @brief deluge.dsp.fixed.bandlimited: the band-limited waveform tables: saw, square, triangle, and the analog saw and
+/// square.
+export module deluge.dsp.fixed.bandlimited;
 
-namespace deluge::dsp::fixed {
-
-/// @brief The band-limited sawtooth wave kernel: its anti-aliased bands (the harmonic-limited
-/// saw tables, one per pitch range above the crude region), owning their own LUTs and exposing
-/// only the band set. Pair with a @ref BandLimitedTableOscillator.
-[[nodiscard]] const BandlimitedTable& saw_bandlimited_table();
-
-} // namespace deluge::dsp::fixed
+export import :analog_saw;
+export import :analog_square;
+export import :band_limited_table;
+export import :saw;
+export import :square;
+export import :table;
+export import :triangle;
+export import :waves;

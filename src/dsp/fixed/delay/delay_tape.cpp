@@ -16,11 +16,11 @@
  */
 
 #include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/fixed/sample_format.h"
 
 import std.compat;
 import deluge.base.contract;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_format;
 
 namespace deluge::dsp::fixed {
 

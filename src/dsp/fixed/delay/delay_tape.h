@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "dsp/fixed/sample_format.h" // kMaxSampleValue
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_format;
 
 namespace deluge::dsp::fixed {
 

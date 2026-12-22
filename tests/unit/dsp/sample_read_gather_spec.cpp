@@ -21,7 +21,6 @@
 #include "dsp/fixed/sample_read/gather.h"
 
 #include "dsp/fixed/interpolation/interpolator.h"
-#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_read/stage.h"
 
 #include <array>
@@ -34,6 +33,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fixed.noise;
 
 namespace {
 using deluge::dsp::Q;

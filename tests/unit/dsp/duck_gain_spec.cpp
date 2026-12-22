@@ -20,7 +20,6 @@
 
 #include "dsp/fixed/dynamics/duck_gain.h"
 
-#include "dsp/fixed/noise/noise.h"
 #include "reference_effects.h"
 
 #include <array>
@@ -30,6 +29,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

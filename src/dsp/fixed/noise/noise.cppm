@@ -14,17 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fixed/noise/cong.h"
-
-import std.compat;
-import deluge.dsp.core;
 
 /// @file
 /// @brief SeededNoise: a private noise stream as a generator component.
+export module deluge.dsp.fixed.noise:noise;
 
-namespace deluge::dsp::fixed {
+import std.compat;
+import deluge.dsp.core;
+import :cong;
+
+export namespace deluge::dsp::fixed {
 
 /// @brief A private noise stream with the synth's step, as a generator: for specs and components that want their own.
 class SeededNoise {

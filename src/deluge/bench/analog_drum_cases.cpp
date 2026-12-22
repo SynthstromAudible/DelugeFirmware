@@ -19,9 +19,9 @@
 
 #include "bench/analog_drum_voicing.h"
 #include "bench/cases.h"
-#include "dsp/fixed/noise/noise.h"
 
 import std.compat;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::bench {
 

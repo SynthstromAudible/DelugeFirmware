@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief The dry/wet blend: the arithmetic the filters' fade runs and the compressor writes out by hand, and
+/// DryWetBlend, a mixer kernel running it at a level constant per block.
+export module deluge.dsp.fixed.mix:dry_wet;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief The dry/wet blend: the arithmetic the filters' fade runs and the compressor writes out by hand, and
-/// DryWetBlend, a mixer kernel running it at a level constant per block.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief dry × (1 − level) + wet × level, Q31, in the rounding the filters' fade and the compressor use.
 /// @details The wet product keeps its high word truncated; the dry product is accumulated onto it rounded; the sum,

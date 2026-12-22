@@ -38,16 +38,16 @@
 #include "dsp/fixed/envelope/strike.h"
 #include "dsp/fixed/filter/chamberlin_svf.h"
 #include "dsp/fixed/filter/leaky_integrator.h"
-#include "dsp/fixed/mix/dry_wet.h"
 #include "dsp/fixed/osc/sine.h"
 #include "dsp/fixed/osc/square_cluster.h"
 #include "dsp/fixed/shaping/analog_drum_overdrive.h"
 #include "dsp/fixed/shaping/clip.h"
-#include "dsp/fixed/vca/multiply.h"
 
 import std.compat;
 import deluge.dsp.core;
 import argon;
+import deluge.dsp.fixed.mix;
+import deluge.dsp.fixed.vca;
 
 /// @file
 /// @brief MI's four drums assembled from the fixed drum kernels and analog_drum_voicing: the layer above the kernels,

@@ -14,15 +14,19 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-import deluge.dsp.core;
 
-namespace deluge::dsp {
+/// @file
+/// @brief The fixed library's sample format: 24-bit PCM, and the 1.0 its rates and crossfades count to.
+export module deluge.dsp.fixed.sample_format;
 
-/// @brief A triangle distribution on [−1, 1), centred on 0 (Irwin–Hall of two), from two uniform Q31 draws: the sum of
-/// their halves, each floored, so it never leaves the range.
-[[nodiscard, gnu::always_inline]] constexpr Q<31> triangle(Q<31> u1, Q<31> u2) {
-	return add_wrap(halve_floor(u1), halve_floor(u2));
-}
+import std.compat;
 
-} // namespace deluge::dsp
+export namespace deluge::dsp::fixed {
+
+/// The bits of a PCM sample.
+inline constexpr int32_t kBitDepth = 24;
+
+/// 2^24: the largest value a 24-bit sample magnitude reaches, and the unit a read rate or crossfade counts to.
+inline constexpr int32_t kMaxSampleValue = 1 << kBitDepth;
+
+} // namespace deluge::dsp::fixed

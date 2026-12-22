@@ -15,12 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.dsp.fixed.vca:pan;
 
 import std.compat;
 import deluge.dsp.core;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief The amplitudes of the two channels at a pan position (1073741823 is unity).
 struct PanAmplitudes {

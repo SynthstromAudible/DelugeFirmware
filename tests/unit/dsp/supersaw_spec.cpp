@@ -20,7 +20,6 @@
 // Run on x86 (SIMDe) + ARM/QEMU via CTest.
 
 #include "dsp/fixed/osc/supersaw.h"
-#include "dsp/fixed/vca/ramp.h"
 #include "synth/sources/source.h"
 #include "synth/sources/supersaw/supersaw_source.h"
 #include <algorithm>
@@ -37,6 +36,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
 
 namespace {
 using deluge::dsp::Q;

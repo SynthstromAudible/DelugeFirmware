@@ -23,7 +23,6 @@
 
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/mod_fx/mod_fx_kernel.h"
-#include "dsp/fixed/noise/cong.h"
 #include "mod_fx_workloads.h"
 #include "raw_frame.h"
 #include "reference_mod_fx.h"
@@ -43,6 +42,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 using deluge::dsp::Mono;
 using deluge::dsp::StereoSample;

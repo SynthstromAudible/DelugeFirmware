@@ -15,14 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/supersaw/supersaw_source.h"
-#include "dsp/fixed/bandlimited/band_limited_table.h" // get_table_number
 #include "dsp/fixed/osc/supersaw.h"
-#include "dsp/fixed/vca/amplitude.h"
-#include "dsp/fixed/vca/ramp.h"
 #include "synth/sources/source.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.bandlimited;
 
 namespace deluge::synth {
 

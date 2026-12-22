@@ -14,16 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fixed/noise/congruential_step.h"
-
-import std.compat;
 
 /// @file
 /// @brief Cong, the synth's noise generator, and the noise_stream concept a kernel's per-block noise satisfies.
+export module deluge.dsp.fixed.noise:cong;
 
-namespace deluge::dsp::fixed {
+import std.compat;
+import :congruential_step;
+
+export namespace deluge::dsp::fixed {
 
 /// @brief A noise stream: a plain value (copyable as bytes, so a wrapper can hold it in a register for a block and
 /// write it back) whose `next()` steps it and returns the draw.

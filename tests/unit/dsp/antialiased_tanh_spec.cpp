@@ -30,7 +30,6 @@
 
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 
-#include "dsp/fixed/noise/noise.h"
 #include "dsp/fixed/shaping/tanh.h"
 #include "dsp/fixed/shaping/tanh_kernel.h"
 #include "dsp/fixed/shaping/tanh_table.h"
@@ -51,6 +50,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

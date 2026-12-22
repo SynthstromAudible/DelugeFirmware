@@ -22,7 +22,6 @@
 // segments must tile the block and no head may pass now, the frame not yet written (Q14).
 
 #include "board_config.h"
-#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
 #include "hop_scheduler_records.h"
@@ -49,6 +48,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 namespace {
 namespace golden = deluge::test::golden;

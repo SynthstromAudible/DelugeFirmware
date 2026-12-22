@@ -1,14 +1,13 @@
 #include "bench/cases.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "dsp/fixed/bandlimited/saw.h"
-#include "dsp/fixed/bandlimited/square.h"
 #include "dsp/fixed/curves/param_curve.h"
-#include "dsp/fixed/noise/noise.h"
 #include "dsp/fixed/osc/synced_oscillator.h"
 #include <cstddef>
 
 import std.compat;
 import deluge.base.contract;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.bandlimited;
 
 namespace deluge::bench {
 namespace {
