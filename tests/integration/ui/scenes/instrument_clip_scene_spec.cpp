@@ -715,6 +715,22 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		expect(f.creator.calls).to_equal(std::vector<std::string>{"dragging on", "dragging off"});
 	});
 
+	// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp` `InstrumentClipView::padAction`'s mute arm drags only
+	// with `isUIModeActiveExclusively(UI_MODE_AUDITIONING)`; a record count-in beside the audition sends the press to
+	// the mute pads, whose `mutePadActionUIModes` refuse it too.
+	it("neither drags nor mutes the selected kit row from its mute pad during a record count-in", _ {
+		EditFixture f;
+		deluge::ui::scenes::bind::test::FakeTransport transport;
+		f.ports.transport = &transport;
+		f.rows.kit = true;
+		f.audition_row0(1000);
+		transport.count_in = 4;
+		f.pad(ic::kMuteColumn, true, 1050);
+		f.pad(ic::kMuteColumn, false, 1150);
+		expect(f.creator.calls).to_equal(std::vector<std::string>{}, "no drag");
+		expect(f.row_edits.calls).to_equal(std::vector<std::string>{}, "no mute");
+	});
+
 	it("opens the drum creator on a pad row with no drum, chooses a drum with SELECT and makes its row on release", _ {
 		EditFixture f;
 		f.rows.kit = true;
