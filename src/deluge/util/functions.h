@@ -20,7 +20,6 @@
 #include "libdeluge/types.h"
 #include "project/track_kind.h"
 #include "util/cfunctions.h" // IWYU pragma: export — the helpers with C linkage, which the legacy tree reaches here
-#include "util/name_compare.h" // IWYU pragma: export — strcmpspecial and the other name comparisons, which the legacy tree reaches here
 #include "util/synth_noise.h"
 
 #include <etl/string.h>

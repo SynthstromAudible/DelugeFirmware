@@ -5,7 +5,6 @@
 #include "definitions_cxx.hpp"
 #include "storage/browse/walks/next_song_listing.h"
 #include "ui/scenes/bind/ports/lister.h"
-#include "util/name_compare.h"
 
 #include "fakes.h"
 
@@ -18,6 +17,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.storage.files.name_order;
+
 using deluge::storage::browse::nextSongIn;
 using deluge::storage::browse::NextSongListing;
 
@@ -29,10 +30,9 @@ using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::test::FakeLister;
 
 /// The browsers' order, as the host's lister sorts.
-int browsers_order(const char* a, const char* b, bool /*note_names*/) {
-	shouldInterpretNoteNames = false;
-	octaveStartsFromA = false;
-	return strcmpspecial(a, b);
+int browsers_order(const char* a, const char* b, bool note_names) {
+	const std::weak_ordering o = deluge::storage::files::compare_names(a, b, {.note_names = note_names});
+	return o < 0 ? -1 : (o > 0 ? 1 : 0);
 }
 
 FolderListing folder(const std::vector<std::string>& names) {

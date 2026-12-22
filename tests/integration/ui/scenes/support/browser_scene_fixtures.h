@@ -29,7 +29,6 @@
 #include "base/notify/dirty_set.h"
 #include "hid/display/display.h"
 #include "model/sample/last_file_path_loaded.h"
-#include "util/name_compare.h"
 
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
@@ -146,10 +145,6 @@ struct CleanBrowser {
 		browser_scene().preview_settled(false);
 		deluge::model::lastFilePathLoaded().clear();
 		Deferred::reset();
-		// The comparator's globals decide what `strcmpspecial` *means*, so a stale `true` turns a
-		// later example's expected order into a different valid order rather than into a crash.
-		shouldInterpretNoteNames = false;
-		octaveStartsFromA = false;
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::base::notify::Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}

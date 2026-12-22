@@ -70,7 +70,7 @@ src/                      directories and CMakeLists.txt only
     midi/                 MIDI runtime: follow, learn, routing
     clap/                 external .clap hosting
   storage/                deluge::storage
-    files/                browse, load and save, the settings store
+    files/                browse, load and save, the settings store (name order: `name_order`)
     stream/               sample streaming (crate)
     resource/             the resource manager (crate)
     sample/               convert/, fill/, peaks/, reader/, source/ (crates); peaks/ is the sample-owned waveform
@@ -142,7 +142,7 @@ Rules inside the layers:
 
 Inside the layer, a concern may use the root; `containers` and `concurrency` may use `numeric`; any other edge is a
 row in `scripts/layers.toml`. Base stays standard library only: a piece that needs `music/` or the card (note names,
-the browser's file ordering) belongs to the library whose meaning it is, not to base.
+the browser's file ordering, now `src/storage/files`) belongs to the library whose meaning it is, not to base.
 
 ### Where today's directories go
 

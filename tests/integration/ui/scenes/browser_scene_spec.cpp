@@ -98,7 +98,6 @@
 #include "storage/flash_storage.h"
 #include "storage/load/instrument_load.h"
 #include "storage/multi_range/multisample_range.h"
-#include "util/name_compare.h"
 
 #include "support/browser_scene_fixtures.h"
 #include "support/fake_ports.h"
@@ -1995,11 +1994,10 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		expect(browser_scene().cursor()).to_equal(1);
 	});
 
-	it("searches under the order the listing sorted with, not whatever is pinned now", _ {
+	it("searches under the order the listing sorted with", _ {
 		// The sample descriptor interprets note names, so the listing leaves `CLIPS` ordered C3, A3, C4, and a search
-		// is a binary search over exactly that order. The comparator's globals (`util/name_compare.h`) are shared with
-		// legacy's browsers and the save browser's name search, so the listing searches in its own order whatever
-		// they were left pinned to.
+		// is a binary search over exactly that order: the listing's own `deluge::storage::files::compare_names`, note
+		// names on.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -2020,10 +2018,7 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		expect(browser_scene().file_index()).to_equal(1);
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"A3"});
 
-		// Something else re-pins the comparator. Under the plain order a search for "A3.WAV" stops at C3 (index 0);
-		// under the listing's own it is at index 1.
-		shouldInterpretNoteNames = false;
-		octaveStartsFromA = false;
+		// The search uses the listing's own order: "A3.WAV" is at index 1, where a plain order would stop at C3.
 		expect(browser_scene().search_index("A3.WAV")).to_equal(1);
 	});
 

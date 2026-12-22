@@ -26,12 +26,12 @@
 #include "storage/make_folder.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/lister.h"
-#include "util/name_compare.h"
 
 #include <strings.h>
 
 import std.compat;
 import deluge.base.text.ascii;
+import deluge.storage.files.name_order;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -42,11 +42,10 @@ using deluge::ui::scenes::bind::ListingOutcome;
 using deluge::ui::scenes::bind::ListingSpec;
 using deluge::ui::scenes::bind::ListingStep;
 
-/// The names' order: `strcmpspecial`, as main's browser sorts, octaves from C, note names as the listing asks.
+/// The names' order: the browser's, note names as the listing asks.
 int name_order(const char* a, const char* b, bool note_names) {
-	shouldInterpretNoteNames = note_names;
-	octaveStartsFromA = false;
-	return strcmpspecial(a, b);
+	const std::weak_ordering o = deluge::storage::files::compare_names(a, b, {.note_names = note_names});
+	return o < 0 ? -1 : (o > 0 ? 1 : 0);
 }
 
 /// @return Whether @p name has one of @p extensions (NULL-terminated), ignoring case.

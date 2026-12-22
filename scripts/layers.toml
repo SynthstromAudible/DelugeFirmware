@@ -353,6 +353,15 @@ may_include = [
 ]
 
 [[library]]
+name = "storage-files"
+root = "src/storage/files"
+prefix = "storage/files/"
+clean = true
+may_include = [
+    "base/text/",
+]
+
+[[library]]
 name = "ui-views-waveform"
 root = "src/ui/views/waveform"
 prefix = "ui/views/waveform/"
