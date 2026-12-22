@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// The sample read's four-frame mix (dsp/fixed/sample_read/quad_mix.h) against the scalar reads' per-frame mix: the
+// The sample read's four-frame mix (dsp/fixed/sample_read/quad_mix.cppm) against the scalar reads' per-frame mix: the
 // amplitude stepped before each frame, the cache's top three bytes of each pre-condense word, the condense, and
 // mixed_in, for every layout and a last call of 1 to 3 frames.
 

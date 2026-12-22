@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live input's slope follower and percussiveness (dsp/fixed/head_search/slope_follower.h) against the
+// The live input's slope follower and percussiveness (dsp/fixed/head_search/slope_follower.cppm) against the
 // loop the pitch shifter's input buffer ran, copied below over words: every step's slope and memory, over random and
 // full-scale inputs, and the measure over the cases its integer arithmetic turns on.
 

@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The sample read head's reads and read loop (dsp/fixed/sample_read/read_head.h) against the legacy reader's records:
-// its native, windowed-sinc and linear runs (R7 to R9) and its whole reads (R11), with their faults.
+// The sample read head's reads and read loop (dsp/fixed/sample_read/read_head.cppm) against the legacy reader's
+// records: its native, windowed-sinc and linear runs (R7 to R9) and its whole reads (R11), with their faults.
 
 #include <cstddef>
 #include <cstdint>

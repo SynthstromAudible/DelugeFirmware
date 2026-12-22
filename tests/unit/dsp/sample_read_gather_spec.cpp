@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// The sample read's gathers (dsp/fixed/sample_read/gather.h) against the sliding window they replace: each output's
+// The sample read's gathers (dsp/fixed/sample_read/gather.cppm) against the sliding window they replace: each output's
 // taps read from staging, newest first, equal the window an Interpolator slid by the same steps holds, and each
 // output's word equals its interpolation's, for every rate, kernel and output count.
 

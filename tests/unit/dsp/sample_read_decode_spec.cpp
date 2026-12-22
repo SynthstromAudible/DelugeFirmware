@@ -14,9 +14,9 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// The sample read's staging (dsp/fixed/sample_read/stage.h): a run's frames decoded to planar int16 taps newest first,
-// each the top halfword of the 32-bit read ending at its sample's top byte, for every byte depth, layout, start byte
-// and direction; and the window's history copied in and out.
+// The sample read's staging (dsp/fixed/sample_read/stage.cppm): a run's frames decoded to planar int16 taps newest
+// first, each the top halfword of the 32-bit read ending at its sample's top byte, for every byte depth, layout, start
+// byte and direction; and the window's history copied in and out.
 
 #include <array>
 #include <cstddef>

@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// The sample read head's reads (dsp/fixed/sample_read/read_head.h) against the scalar kernels they replaced
+// The sample read head's reads (dsp/fixed/sample_read/read_head.cppm) against the scalar kernels they replaced
 // (read_kernels_oracle.h), word for word: every byte depth, layout, start byte, chunk size, direction, rate and width,
 // through the same control plane over generated chunks.
 

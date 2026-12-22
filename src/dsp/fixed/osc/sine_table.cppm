@@ -28,7 +28,7 @@ export namespace deluge::dsp::fixed {
 /// phase. Used wherever the synth needs "sine at this phase" rather than a free-running oscillator — the LFO's
 /// sine waveform, the envelope's sine-shaped fast-release, the oscillator-sync seam crossfade, and GUI easing.
 ///
-/// This is **not** the vector @ref sine (dsp/fixed/osc/sine.h): that one is the SIMD FM-synthesis sine over
+/// This is **not** the vector @ref sine (dsp/fixed/osc/sine.cppm): that one is the SIMD FM-synthesis sine over
 /// a different (interleaved-diff) table. They are deliberately two evaluators with different call shapes; the
 /// `SineTable` / `kSineTable` naming keeps them unambiguous. Reconciling the two is a behaviour-changing job left
 /// to the re-baselined audible pass.

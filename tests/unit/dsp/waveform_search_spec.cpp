@@ -16,7 +16,7 @@
  */
 
 // The waveform search shared by the time stretcher's and the pitch shifter's aligners
-// (dsp/fixed/head_search/waveform_search.h): that it stops after its shape's sign flips, and abandons where a frame
+// (dsp/fixed/head_search/waveform_search.cppm): that it stops after its shape's sign flips, and abandons where a frame
 // cannot be read. The pitch shifter's aligner runs on it, so waveform_aligner_spec and the shifter's workload specs pin
 // it against the shifter's reference too.
 
