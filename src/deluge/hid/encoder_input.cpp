@@ -16,6 +16,7 @@
  */
 
 #include "hid/encoder_input.h"
+#include "gui/ui/threshold_readout.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -24,8 +25,6 @@
 #include "hid/led/pad_leds.h"
 #include "libdeluge/encoder_io.h"
 #include "model/song/song.h"
-#include "playback/playback_handler.h"
-#include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/load/song_loader.h"
 #include "util/functions.h"
@@ -157,7 +156,7 @@ bool interpretEncoders() {
 		}
 		else if (Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
 			if (currentSong) {
-				currentSong->changeThresholdRecordingMode(saturatedDelta);
+				deluge::gui::ui::threshold_readout::turn(*currentSong, saturatedDelta);
 			}
 		}
 		// With every UI taken down by a load, the select encoder sets the armed swap's loop count.

@@ -229,13 +229,12 @@ public:
 		return sm::record_arrangement(::deluge::gui::ui::play_request());
 	}
 
-	void transpose(int8_t offset, bool master) override {
+	bool transpose(int8_t offset, bool master) override {
 		if (master) {
 			currentSong->adjustMasterTransposeInterval(offset);
+			return true;
 		}
-		else {
-			currentSong->transpose(offset);
-		}
+		return currentSong->transpose(offset);
 	}
 
 	void toggle_affect_entire() override { shell_host::toggle_affect_entire(); }

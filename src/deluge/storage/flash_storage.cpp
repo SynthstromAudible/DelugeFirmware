@@ -38,7 +38,6 @@
 #include "storage/settings_log.h"
 #include "util/functions.h"
 #include "util/misc.h"
-#include "util/notify.h"
 
 #include <modulation/patch/patch_cable.h>
 
@@ -465,10 +464,7 @@ void resetSettings() {
 	keptUsbAudioMode = {};
 }
 
-void factoryReset(bool showPopup) {
-	if (showPopup) {
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_RESET_FLASH);
-	}
+void factoryReset() {
 	resetSettings();
 	writeSettings();
 }

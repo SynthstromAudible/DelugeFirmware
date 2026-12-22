@@ -34,6 +34,7 @@
 #include "gui/l10n/language.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_host/cc_names.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_runtime.h"
@@ -1484,7 +1485,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*instrument->id()}, lane.mode);
 				const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 				etl::string<30> name;
-				instrument->appendCCName(name, MIDIInstrument::engineCcOf(lane.cc));
+				deluge::gui::shell_host::append_cc_name(name, MIDIInstrument::engineCcOf(lane.cc), instrument->getNameFromCC(MIDIInstrument::engineCcOf(lane.cc)));
 				std::string expected = name.c_str();
 				if (pressed == automated) {
 					expected += "\n(automated)";
@@ -1524,7 +1525,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 		for (const auto& [knob, cc] : {std::pair{0, Cc{.kind = Cc::Kind::NUMBER, .number = 75}}, std::pair{1, Cc{}}}) {
 			etl::string<30> name;
-			instrument->appendCCName(name, MIDIInstrument::engineCcOf(cc));
+			deluge::gui::shell_host::append_cc_name(name, MIDIInstrument::engineCcOf(cc), instrument->getNameFromCC(MIDIInstrument::engineCcOf(cc)));
 			const deluge::ui::controls::MidiCcChoice chosen =
 			    sink.midi_cc_select(focus, knob, true).value_or(deluge::ui::controls::MidiCcChoice{.name = "(none)"});
 			expect(chosen.name).to_equal(std::string{name.c_str()});

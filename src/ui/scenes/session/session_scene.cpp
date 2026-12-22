@@ -21,6 +21,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/song_notices.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/widgets/core/led_frame.h"
 
@@ -754,7 +755,9 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 		}
 		// Y_ENC held with no mode up: the song transposed.
 		if (idle() && ctx.held.has(ButtonId::YEnc)) {
-			e->transpose(offset, ctx.shift);
+			if (!e->transpose(offset, ctx.shift)) {
+				services::cant_transpose();
+			}
 			return repaint();
 		}
 		// Legacy scrolls from no mode, a held clip or the arming view, and under the song menu's learn; X held, a

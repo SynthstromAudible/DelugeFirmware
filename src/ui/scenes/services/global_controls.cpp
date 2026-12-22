@@ -550,6 +550,7 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 			if (ctx.shift) {
 				if (a != nullptr) {
 					a->clear_tempo_automation();
+					base::notify::notice_string(std::to_underlying(l10n::String::STRING_FOR_AUTOMATION_CLEARED));
 				}
 			}
 			else if (ctx.held.has(ButtonId::TapTempo)) {

@@ -12,6 +12,7 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/cc_names.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/automation_root.h"
 
@@ -647,7 +648,7 @@ private:
 	/// @p midi's name for @p cc.
 	[[nodiscard]] static std::string cc_text(::MIDIInstrument& midi, int32_t cc) {
 		etl::string<30> text;
-		(void)midi.appendCCName(text, cc);
+		(void)deluge::gui::shell_host::append_cc_name(text, cc, midi.getNameFromCC(cc));
 		return {text.c_str()};
 	}
 

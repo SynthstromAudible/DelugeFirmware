@@ -108,7 +108,8 @@ public:
 	/// @param master SHIFT is down: the master transpose interval moves by @p offset instead, and the song is left as
 	/// it
 	///        is.
-	virtual void transpose(int8_t offset, bool master) = 0;
+	/// @return Whether anything moved: false when the song has no scale-mode clip to transpose.
+	virtual bool transpose(int8_t offset, bool master) = 0;
 	/// @brief @p clip's colour moved @p offset steps.
 	virtual void shift_clip_colour(project::ClipAddress clip, int8_t offset) = 0;
 	/// @brief @p clip moved one place along the session's order (@p direction +1 up, -1 down), as the rows layout's

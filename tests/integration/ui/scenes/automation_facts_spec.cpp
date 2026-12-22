@@ -8,6 +8,7 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/cc_names.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/automation_root.h"
 #include "modulation/patch/patch_cable.h"
@@ -916,7 +917,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		for (const uint8_t cc : {uint8_t{7}, uint8_t{20}, uint8_t{CC_NUMBER_PITCH_BEND}, uint8_t{CC_NUMBER_AFTERTOUCH},
 		                         uint8_t{CC_NUMBER_Y_AXIS}}) {
 			etl::string<30> name;
-			(void)midi->appendCCName(name, cc);
+			(void)deluge::gui::shell_host::append_cc_name(name, cc, midi->getNameFromCC(cc));
 			expect(facts().cc_name(owner, cc)).to_equal(std::string{name.c_str()}, std::format("CC {}", cc));
 			// The label alone, as `RenameMidiCCUI::getCurrentName` reads it: empty where the CC has none.
 			expect(facts().cc_label(owner, cc)).to_equal(std::string{cc == 7 ? "Cutoff" : ""}, std::format("CC {} own", cc));

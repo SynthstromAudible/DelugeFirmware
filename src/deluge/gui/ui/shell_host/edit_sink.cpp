@@ -6,6 +6,7 @@
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/cc_names.h"
 #include "gui/ui/shell_host/control_facts.h"
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/ports.h"
@@ -731,9 +732,11 @@ HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32
 	}
 	gui::ui::set_ui_mode(UI_MODE_SELECTING_MIDI_CC);
 	InstrumentClipMinder::editingMIDICCForWhichModKnob = static_cast<uint8_t>(knob);
-	// The CC as the current MIDI output's device names it, as legacy's `drawMIDIControlNumber` names it
+	// The CC as the current MIDI output's device names it, as a MIDI track's own CC names read
 	etl::string<30> name;
-	(void)static_cast<MIDIInstrument*>(getCurrentOutput())->appendCCName(name, MIDIInstrument::engineCcOf(cc));
+	auto* const instrument = static_cast<MIDIInstrument*>(getCurrentOutput());
+	const int32_t engine_cc = MIDIInstrument::engineCcOf(cc);
+	(void)deluge::gui::shell_host::append_cc_name(name, engine_cc, instrument->getNameFromCC(engine_cc));
 	return deluge::ui::controls::MidiCcChoice{.name = std::string{name.c_str()}, .automated = automated};
 }
 

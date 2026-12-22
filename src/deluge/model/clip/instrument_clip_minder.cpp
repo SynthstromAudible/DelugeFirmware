@@ -61,8 +61,6 @@
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
-#include <etl/string.h>
-
 import std.compat;
 import deluge.music.core;
 
@@ -89,24 +87,6 @@ void InstrumentClipMinder::selectEncoderAction(int32_t offset) {
 	}
 }
 
-// GCC is fine with 29 or 5 for the size, but does not like that it could be either
-#pragma GCC push
-#pragma GCC diagnostic ignored "-Wstack-usage="
-void InstrumentClipMinder::drawMIDIControlNumber(int32_t controlNumber, bool automationExists) {
-
-	etl::string<30> buffer;
-
-	MIDIInstrument* midiInstrument = (MIDIInstrument*)getCurrentOutput();
-	bool usedCustomName = midiInstrument->appendCCName(buffer, controlNumber);
-	bool doScroll = usedCustomName && buffer.size() > 4;
-
-	if (automationExists) {
-		buffer.append("\n");
-		buffer.append("(automated)");
-	}
-	(void)deluge::base::notify::notice_popup(buffer.c_str(), 0, true);
-}
-#pragma GCC pop
 // Ask InstrumentLoad for new-instrument creation: naming a free preset slot reads the card, which
 // InstrumentLoad's walk does before createNewInstrument() below runs with the name it found. The
 // clip-not-empty guard runs HERE, before any card access, matching deluge::model::output_swaps::change_output_type()'s

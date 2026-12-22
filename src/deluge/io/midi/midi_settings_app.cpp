@@ -33,7 +33,6 @@
 #include "project/midi_settings_store.h"
 #include "storage/byte_channel.h"
 #include "storage/flash_storage.h"
-#include "util/notify.h"
 
 import std.compat;
 import deluge.midi.device;
@@ -433,7 +432,6 @@ bool unsaved() {
 }
 
 void reset_follow() {
-	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_RESET_MIDI_FOLLOW);
 	capture();
 	project::reset_follow(g_store);
 	apply();
@@ -441,7 +439,6 @@ void reset_follow() {
 }
 
 void reset_devices() {
-	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_RESET_MIDI_DEVICES);
 	capture();
 	project::reset_devices(g_store, &factory_device);
 	apply();

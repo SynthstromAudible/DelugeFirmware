@@ -16,6 +16,7 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_host/midi_devices.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/midi_io.h"
@@ -58,7 +59,6 @@
 #include "gui/l10n/strings.h"
 
 #include "io/midi/device_registry.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/usb/usb_audio.h"
@@ -1204,7 +1204,7 @@ describe tables_3_midi_follow_learn("scenes::menu settings and other roots table
 		r.shell.tick(0);
 		deluge::ui::scenes::spec::PopupCapture popups;
 		expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiNoteOn, 4, 60, 100)).to_be_true();
-		expect(follow_state(0)).to_equal(std::string{displayName(fake_cable())} + "/4");
+		expect(follow_state(0)).to_equal(std::string{deluge::gui::shell_host::displayName(fake_cable())} + "/4");
 		expect(popups.seen()).to_equal(std::vector<std::string>{popup_of(String::STRING_FOR_LEARNED)});
 	});
 
@@ -1329,7 +1329,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		expect(got.empty()).to_be_false();
 		if (!got.empty()) {
 			expect(got[0].value).to_equal(deluge::midi::kDin.value);
-			expect(device_name(got[0])).to_equal(std::string{displayName(MIDIDeviceManager::dinMIDIPorts)});
+			expect(device_name(got[0])).to_equal(std::string{deluge::gui::shell_host::displayName(MIDIDeviceManager::dinMIDIPorts)});
 		}
 	});
 

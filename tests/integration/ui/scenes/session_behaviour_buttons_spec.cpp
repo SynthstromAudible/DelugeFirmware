@@ -10,11 +10,13 @@
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/views/arranger_root.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
 #include "model/topology/topology_snapshot.h"
 #include "playback/playback_handler.h"
+#include "support/popup_capture.h"
 #include "support/session_behaviour.h"
 
 #include <cstdint>
@@ -139,6 +141,18 @@ describe session_buttons("scenes/session the buttons that leave the session or c
 		p.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc);
 		expect(p.rows_scroll()).to_equal(scroll);
 		expect(static_cast<int32_t>(currentSong->project.scale.key.root)).not_().to_equal(root);
+	});
+
+	it("says why the song view transposed nothing when no clip is in a scale", _ {
+		Play p;
+		for (Clip* clip : currentSong->live.clips.session_clips) {
+			if (clip->type == ClipType::INSTRUMENT) {
+				static_cast<InstrumentClip*>(clip)->inScaleMode = false;
+			}
+		}
+		deluge::ui::scenes::spec::PopupCapture popups;
+		p.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc);
+		expect(popups.last_popup()).to_equal(std::string{"Can't Transpose: No Scale Mode Clips"});
 	});
 
 	it("is the song view for an output swap's gesture while the session is the root", _ {

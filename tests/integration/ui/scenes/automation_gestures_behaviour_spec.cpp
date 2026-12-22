@@ -22,6 +22,7 @@
 #include "support/automation_rig.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/popup_capture.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -394,6 +395,20 @@ describe automation_gestures_behaviour_spec_body("scenes/automation gestures beh
 		run.feed(Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc));
 		run.settle();
 		expect(currentSong->masterTransposeInterval).to_equal(interval);
+	});
+
+	it("says why the arrangement's lanes transposed nothing when no clip is in a scale", _ {
+		RootRun run{K::ARRANGEMENT};
+		run.settle();
+		for (Clip* clip : currentSong->live.clips.session_clips) {
+			if (clip->type == ClipType::INSTRUMENT) {
+				static_cast<InstrumentClip*>(clip)->inScaleMode = false;
+			}
+		}
+		deluge::ui::scenes::spec::PopupCapture popups;
+		run.feed(Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc));
+		run.settle();
+		expect(popups.last_popup()).to_equal(std::string{"Can't Transpose: No Scale Mode Clips"});
 	});
 
 	it("mutes the track of a status pad in the arrangement's params and unmutes it on the next press, no other track", _ {

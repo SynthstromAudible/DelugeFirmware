@@ -86,7 +86,7 @@ public:
 
 	inline const char* getStartupSong() { return startupSong.c_str(); }
 	void init();
-	void factoryReset(bool showPopup = true);
+	void factoryReset();
 	/// @brief Read the settings, preferring the channel.
 	/// @param onDone Told how the channel operation ended, when the channel took it.
 	/// @return Whether the CHANNEL accepted the read -- i.e. whether @p onDone will be called.

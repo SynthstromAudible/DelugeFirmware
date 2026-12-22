@@ -4,6 +4,7 @@
 ///        and the legacy clip screens run one copy.
 
 #include "gui/ui/shell_host/clip_screen.h"
+#include "gui/ui/shell_host/cc_names.h"
 
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
@@ -212,7 +213,7 @@ public:
 		}
 		const deluge::project::OwnerKey key{.owner = deluge::project::OwnerId::clip(getCurrentInstrumentClip()->id())};
 		etl::string<30> name;
-		(void)instrument->appendCCName(name, new_cc);
+		(void)deluge::gui::shell_host::append_cc_name(name, new_cc, instrument->getNameFromCC(new_cc));
 		return MidiCcName{.name = std::string{name.c_str()},
 		                  .automated = instrument->doesAutomationExistOnMIDIParam(*currentSong, key, new_cc)};
 	}

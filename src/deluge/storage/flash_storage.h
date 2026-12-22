@@ -185,7 +185,7 @@ extern uint16_t black_encoder_multiplier;
 void readSettings();
 void writeSettings();
 void resetSettings();
-void factoryReset(bool showPopup = true);
+void factoryReset();
 void resetAutomationSettings();
 
 /// True when readSettings() recovered MIDI-follow settings from a pre-c1.3 save, where they lived in flash. While this

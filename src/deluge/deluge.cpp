@@ -254,8 +254,8 @@ bool picSaysOLEDPresent = false;
 namespace Deluge {
 void factoryReset() {
 	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_FACTORY_RESET);
-	FlashStorage::factoryReset(false);
-	runtimeFeatureSettings.factoryReset(false);
+	FlashStorage::factoryReset();
+	runtimeFeatureSettings.factoryReset();
 	deluge::midi::settings::factory_reset();
 }
 } // namespace Deluge

@@ -16,8 +16,6 @@
  */
 
 #include "io/midi/device_app.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "storage/storage_manager.h"
@@ -29,26 +27,6 @@ using deluge::midi::Device;
 using deluge::midi::DeviceKind;
 using deluge::midi::Direction;
 using deluge::midi::UpstreamPort;
-
-char const* displayName(const Device& device) {
-	switch (device.kind()) {
-	case DeviceKind::Din:
-		return deluge::l10n::get(deluge::l10n::String::STRING_FOR_DIN_PORTS);
-	case DeviceKind::UsbUpstream:
-		switch (device.upstream_port()) {
-		case UpstreamPort::Midi:
-			return deluge::l10n::get(deluge::l10n::String::STRING_FOR_UPSTREAM_USB_PORT_1);
-		case UpstreamPort::Mpe:
-			return deluge::l10n::get(deluge::l10n::String::STRING_FOR_UPSTREAM_USB_PORT_2);
-		case UpstreamPort::Sysex:
-			return deluge::l10n::get(deluge::l10n::String::STRING_FOR_UPSTREAM_USB_PORT_3_SYSEX);
-		}
-		return "";
-	case DeviceKind::UsbDownstream:
-		return device.name().c_str();
-	}
-	return "";
-}
 
 namespace {
 /// How a file names the computer's port @p port.

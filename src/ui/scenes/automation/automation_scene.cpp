@@ -36,6 +36,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/row_edit_notices.h"
 #include "ui/scenes/services/scale_outcome.h"
+#include "ui/scenes/services/song_notices.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
@@ -1073,7 +1074,9 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 		if (!ctx.held.has(ButtonId::YEnc) || ports_ == nullptr || ports_->session_edits == nullptr) {
 			return handled();
 		}
-		ports_->session_edits->transpose(offset, ctx.shift);
+		if (!ports_->session_edits->transpose(offset, ctx.shift)) {
+			services::cant_transpose();
+		}
 		return repainted();
 	case Vertical::Nothing:
 		return handled();

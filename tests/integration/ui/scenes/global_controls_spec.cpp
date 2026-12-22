@@ -905,6 +905,19 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.press(ButtonId::TempoEnc, true, 9'050).handled).to_be_true();
 	});
 
+	it("says the tempo automation was cleared when SHIFT and the tempo encoder's button are pressed", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		release_all_legacy_buttons();
+		GcRig rig;
+		rig.gc.set_model(&fixture.song->project);
+		expect(reset_transport(100'000)).to_be_true();
+		deluge::ui::scenes::spec::PopupCapture popups;
+		rig.press(ButtonId::Shift, true, 9'000);
+		rig.press(ButtonId::TempoEnc, true, 9'005);
+		rig.press(ButtonId::Shift, false, 9'010);
+		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: Automation cleared"});
+	});
+
 	it("SAVE/LOAD decision: holds, then reaches the unported open on a short press", _ {
 		// Main's `SAVE` arm (`origin/main:src/deluge/gui/views/view.cpp`). The open itself is the host's; what is
 		// asserted is every decision above it.

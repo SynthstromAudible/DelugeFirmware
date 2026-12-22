@@ -19,8 +19,6 @@
 #include "base/string_format.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -56,13 +54,11 @@
 #include "project/param_layers.h"
 #include "project/setting_group.h"
 #include "storage/storage_manager.h"
-#include "util/etl_string.h"
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
 import deluge.midi.protocol;
 #include <cstring>
-#include <etl/string.h>
 #include <strings.h>
 import deluge.dsp.core;
 
@@ -174,35 +170,6 @@ MIDIInstrument::learnedLaneFor(::Song& song, const deluge::project::OwnerKey& ke
 	    key.owner, {deluge::project::ParamSpace::MIDI_CC, deluge::plugin::ParamId{static_cast<uint32_t>(cc)}},
 	    key.clip_id);
 	return create ? deluge::bridge::lane_exact(song, address) : deluge::bridge::lane_exact_found(song, address);
-}
-
-bool MIDIInstrument::appendCCName(etl::istring& buf, int32_t cc) {
-	if (cc == CC_NUMBER_NONE) {
-		buf.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_PARAM));
-	}
-	else if (cc == CC_NUMBER_PITCH_BEND) {
-		buf.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PITCH_BEND));
-	}
-	else if (cc == CC_NUMBER_AFTERTOUCH) {
-		buf.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CHANNEL_PRESSURE));
-	}
-	else if (cc == CC_EXTERNAL_MOD_WHEEL || cc == CC_NUMBER_Y_AXIS) {
-		buf.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MOD_WHEEL));
-	}
-	else {
-		if (cc >= 0 && cc < kNumRealCCNumbers) {
-			std::string_view name = getNameFromCC(cc);
-			// if we have a name for this midi cc set by the user, display that instead of the cc number
-			if (!name.empty()) {
-				buf.append(name.data());
-				return true;
-			}
-		}
-		// if we don't have a midi cc name set, draw CC number instead
-		buf.append("CC ");
-		deluge::string::appendInt(buf, cc);
-	}
-	return false;
 }
 
 void MIDIInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,

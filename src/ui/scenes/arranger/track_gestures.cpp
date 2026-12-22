@@ -25,6 +25,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/song_notices.h"
 #include "ui/scenes/services/track_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -385,7 +386,9 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 Result ArrangerScene::vertical_turn(int8_t offset, const UiContext& ctx) {
 	if (ctx.held.has(ButtonId::YEnc)) {
 		if (mode() == Mode::None && !x_enc_mode_ && ports_ != nullptr && ports_->session_edits != nullptr) {
-			ports_->session_edits->transpose(offset, ctx.shift);
+			if (!ports_->session_edits->transpose(offset, ctx.shift)) {
+				services::cant_transpose();
+			}
 		}
 		return handled();
 	}

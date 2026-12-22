@@ -18,14 +18,13 @@
 #include "model/song/song.h"
 #include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
@@ -3470,7 +3469,6 @@ void Song::clearTempoAutomation() {
 	deluge::edits::DeleteParamAutomation edit{tempoAddress(), ActionAddition::ALLOWED,
 	                                          deluge::edits::SetParamValue::Resolve::EXACT};
 	deluge::edits::apply(editCtx, edit);
-	deluge::base::notify::notice(l10n::String::STRING_FOR_AUTOMATION_CLEARED);
 }
 
 void Song::setBPMInner(float tempoBPM, bool shouldLogAction) {
@@ -6496,17 +6494,16 @@ void Song::displayCurrentRootNoteAndScaleName() {
 	                                                          .when_changed = false});
 }
 
-void Song::transpose(int32_t interval) {
-	if (anyScaleModeClips()) {
-		if (masterTransposeInterval != 0) {
-			interval *= currentSong->masterTransposeInterval;
-		}
-		transposeAllScaleModeClips(interval);
-		displayCurrentRootNoteAndScaleName();
+bool Song::transpose(int32_t interval) {
+	if (!anyScaleModeClips()) {
+		return false;
 	}
-	else {
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_CANT_TRANSPOSE);
+	if (masterTransposeInterval != 0) {
+		interval *= currentSong->masterTransposeInterval;
 	}
+	transposeAllScaleModeClips(interval);
+	displayCurrentRootNoteAndScaleName();
+	return true;
 }
 
 void Song::adjustMasterTransposeInterval(int32_t interval) {
@@ -6554,59 +6551,6 @@ void Song::updateBPMFromAutomation() {
 		setBPMInner((float)currentTempo / 100, false);
 		intBPM = currentTempo;
 	}
-}
-
-void Song::changeThresholdRecordingMode(int8_t offset) {
-	// have we displayed the current threshold recording mode?
-	// if yes, allow user to edit threshold recording mode
-	if (thresholdRecordingModePopupUp()) {
-		int8_t newThresholdRecordingMode = util::to_underlying(currentSong->thresholdRecordingMode);
-		if (offset < 0) {
-			newThresholdRecordingMode = std::clamp(int8_t(newThresholdRecordingMode + offset),
-			                                       kFirstThresholdRecordingMode, newThresholdRecordingMode);
-		}
-		else if (offset > 0) {
-			newThresholdRecordingMode = std::clamp(int8_t(newThresholdRecordingMode + offset),
-			                                       newThresholdRecordingMode, kLastThresholdRecordingMode);
-		}
-
-		currentSong->thresholdRecordingMode = static_cast<ThresholdRecordingMode>(newThresholdRecordingMode);
-	}
-
-	displayThresholdRecordingMode();
-}
-
-void Song::displayThresholdRecordingMode() {
-	etl::string<40> popupMsg;
-	popupMsg.append("Threshold: ");
-
-	switch (currentSong->thresholdRecordingMode) {
-	case ThresholdRecordingMode::OFF:
-		popupMsg.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_DISABLED));
-		break;
-
-	case ThresholdRecordingMode::LOW:
-		popupMsg.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_LOW));
-		break;
-
-	case ThresholdRecordingMode::MEDIUM:
-		popupMsg.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MEDIUM));
-		break;
-
-	case ThresholdRecordingMode::HIGH:
-		popupMsg.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_HIGH));
-		break;
-
-	default:
-		break;
-	}
-
-	threshold_popup_ = deluge::base::notify::notice_popup(
-	    popupMsg.c_str(), static_cast<uint8_t>(PopupType::THRESHOLD_RECORDING_MODE), true);
-}
-
-bool Song::thresholdRecordingModePopupUp() const {
-	return deluge::base::notify::popup_up(threshold_popup_);
 }
 
 //    for (Output* output = firstOutput; output; output = output->next) {

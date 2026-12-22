@@ -7,10 +7,14 @@
 /// session clip; the arrangement shows a track a row from the first.
 
 #include "gui/ui/ui.h"
+#include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
+#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
+#include "support/outcome_capture.h"
+#include "support/popup_capture.h"
 #include "support/preset_card.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 
@@ -110,6 +114,22 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 		hand.rows(1);
 		hand.release(ButtonId::YEnc);
 		expect(currentSong->masterTransposeInterval).to_equal(interval);
+	});
+
+	it("says why the arranger transposed nothing when no clip is in a scale", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		Hand hand{side};
+		for (InstrumentClip* clip : InstrumentClips::everywhere(currentSong)) {
+			clip->inScaleMode = false;
+		}
+		deluge::ui::scenes::spec::PopupCapture popups;
+		hand.press(ButtonId::YEnc);
+		hand.rows(1);
+		hand.release(ButtonId::YEnc);
+		uitest::present_outcomes();
+		expect(popups.last_popup()).to_equal(std::string{"Can't Transpose: No Scale Mode Clips"});
 	});
 
 	it("does nothing on a status pad past the last track", _ {
