@@ -66,7 +66,6 @@
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/song_save.h"
-#include "util/string.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -76,6 +75,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deluge.base.text.number_format;
 
 using deluge::storage::load::songLoader;
 
@@ -365,7 +366,7 @@ void runTick() {
 		// run starts by clearing them rather than by hoping.
 		for (int32_t t = 0; t < 16; t++) {
 			std::string temp = "SONGS/TEMP";
-			temp.append(deluge::string::fromInt(t, 4));
+			temp.append(deluge::base::text::int_text(t, 4));
 			temp.append(deluge::storage::extensionOf(deluge::storage::kSongSaveFormat));
 			(void)deluge::io::unlink(temp);
 		}

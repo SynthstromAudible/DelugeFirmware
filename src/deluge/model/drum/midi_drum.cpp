@@ -28,9 +28,9 @@
 #include "project/lane_write_scope.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
-#include "util/string.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 import deluge.base.contract;
 import deluge.music.western;
 
@@ -159,9 +159,9 @@ std::string MIDIDrum::getDrumName() {
 		buffer.append("\n");
 	}
 	buffer.append("MIDI CH");
-	buffer.append(deluge::string::fromInt(channelToDisplay));
+	buffer.append(deluge::base::text::int_text(channelToDisplay));
 	buffer.append(": ");
-	buffer.append(deluge::string::fromInt(note()));
+	buffer.append(deluge::base::text::int_text(note()));
 	buffer.append(" (");
 	std::array<char, deluge::music::western::kNoteTextSize> noteLabel{};
 	buffer.append(

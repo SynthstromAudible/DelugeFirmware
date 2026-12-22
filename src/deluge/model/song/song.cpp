@@ -154,18 +154,17 @@
 #include "storage/value_tree_deserializer.h"
 #include "util/audio_format_helpers.h"
 #include "util/colour_seed.h"
-#include "util/etl_string.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/outcome.h"
-#include "util/string.h"
 
 #include <cstring>
 #include <etl/string.h>
 #include <stdint.h>
 
 import std;
+import deluge.base.text.number_format;
 import deluge.base.text.hex;
 import deluge.base.text.ascii;
 import deluge.dsp.core;
@@ -5398,7 +5397,7 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput, bool list) {
 	std::string newName;
 	newName = "AUDIO";
 
-	newName.append(deluge::string::fromInt(highestNumber + 1));
+	newName.append(deluge::base::text::int_text(highestNumber + 1));
 
 	ParamManagerForTimeline newParamManager;
 	Error error = newParamManager.setupUnpatched();
@@ -6405,7 +6404,8 @@ void Song::displayMasterTransposeInterval() {
 		popupMsg.append("Encoder");
 	}
 	else {
-		deluge::string::appendInt(popupMsg, masterTransposeInterval);
+		std::array<char, 12> digits{};
+		popupMsg.append(deluge::base::text::format_int(digits, masterTransposeInterval).data());
 		popupMsg.append(" Semitones");
 	}
 	deluge::base::notify::notice(std::string_view(popupMsg));

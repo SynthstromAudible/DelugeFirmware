@@ -35,7 +35,6 @@
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
-#include "util/etl_string.h"
 import std.compat;
 import deluge.base.log;
 import deluge.base.contract;
@@ -805,7 +804,7 @@ void OLED::removeWorkingAnimation() {
 
 void OLED::displayNotification(std::string_view param_title, std::optional<std::string_view> param_value) {
 	etl::string<25> titleBuf;
-	deluge::string::append(titleBuf, param_title);
+	titleBuf.append(param_title.data(), param_title.size());
 
 	constexpr uint8_t start_x = 0;
 	constexpr uint8_t end_x = OLED_MAIN_WIDTH_PIXELS - 1;

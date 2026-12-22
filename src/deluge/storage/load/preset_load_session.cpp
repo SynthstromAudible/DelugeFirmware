@@ -35,8 +35,8 @@
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include "util/outcome.h"
-#include "util/string.h"
 import std.compat;
+import deluge.base.text.number_format;
 
 namespace deluge::storage::load {
 
@@ -369,7 +369,7 @@ std::string PresetLoadSession::unusedVariation(const std::string& oldName) const
 	}
 	for (;; ++oldNumber) {
 		newName.resize(numberStart);
-		newName.append(deluge::string::fromInt(oldNumber + 1));
+		newName.append(deluge::base::text::int_text(oldNumber + 1));
 		if (hooks_.nameListed == nullptr || !hooks_.nameListed(newName)) {
 			return newName;
 		}

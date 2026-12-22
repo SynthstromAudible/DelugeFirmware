@@ -94,7 +94,6 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "util/etl_string.h"
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/outcome.h"
@@ -2221,7 +2220,8 @@ void PlaybackHandler::commandDisplaySwingInterval() {
 		text.append("off");
 	}
 	else {
-		deluge::string::appendInt(text, clock_.swing_amount + 50);
+		std::array<char, 12> digits{};
+		text.append(deluge::base::text::format_int(digits, clock_.swing_amount + 50).data());
 	}
 	text.append("\n");
 	syncValueToString(deluge::plugin::index_of(clock_.swing_interval), text, currentSong->getInputTickMagnitude());
@@ -2240,7 +2240,8 @@ void PlaybackHandler::commandDisplaySwingAmount() {
 		text.append("off");
 	}
 	else {
-		deluge::string::appendInt(text, clock_.swing_amount + 50);
+		std::array<char, 12> digits{};
+		text.append(deluge::base::text::format_int(digits, clock_.swing_amount + 50).data());
 	}
 	text.append("\n");
 	syncValueToString(deluge::plugin::index_of(clock_.swing_interval), text, currentSong->getInputTickMagnitude());
@@ -2590,7 +2591,8 @@ void PlaybackHandler::getTempoStringForOLED(float tempoBPM, etl::istring& buffer
 	}
 	else {
 		int32_t numDecimalPlaces = (tempoBPM >= 1000 || isExternalClockActive()) ? 0 : 2;
-		deluge::string::appendFloat(buffer, tempoBPM, 0, numDecimalPlaces);
+		std::array<char, 64> digits{}; // the widest finite float in fixed notation, its decimals and the terminator
+		buffer.append(deluge::base::text::format_fixed(digits, tempoBPM, 0, numDecimalPlaces).data());
 	}
 }
 

@@ -112,8 +112,8 @@
 #include "util/notify.h"
 #include "util/outcome.h"
 #include "util/render_model_writes.h"
-#include "util/string.h"
 import std.compat;
+import deluge.base.text.number_format;
 import deluge.base.text.ascii;
 #include <strings.h>
 
@@ -2890,7 +2890,7 @@ someError:
 		if (!strcmp(tagName, "instrumentPresetSlot")) {
 			int32_t slotHere = reader.readTagOrAttributeValueInt();
 			std::string slotChars;
-			slotChars = deluge::string::fromInt(slotHere, 3);
+			slotChars = deluge::base::text::int_text(slotHere, 3);
 			slotChars.append(instrumentPresetName);
 			instrumentPresetName = slotChars;
 		}

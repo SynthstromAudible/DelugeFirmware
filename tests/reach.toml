@@ -1294,7 +1294,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/util/container/enum_to_string_map.hpp" = "all"
 "src/deluge/util/container/ordered_pos_vector.h" = "all"
 "src/deluge/util/containers.h" = "all"
-"src/deluge/util/etl_string.h" = "all"
 "src/deluge/util/exceptions.h" = "all"
 "src/deluge/util/functions.cpp" = { except = ["corpus-guard"] }
 "src/deluge/util/functions.h" = "all"
@@ -1313,8 +1312,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/util/sample_preview_open.h" = { except = ["corpus-guard"] }
 "src/deluge/util/shell_slice_out.h" = "all"
 "src/deluge/util/sound_menu_open.h" = "all"
-"src/deluge/util/string.cpp" = { except = ["audio-tick-hold", "cable-decode", "clock-input", "corpus-guard", "document-version", "favourites-channel", "idle-job-rates", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-dump", "param-projection", "param-table-check", "param-target-check", "patch-routing", "peak-sidecars", "preset-parse", "preset-roundtrip", "scale-change", "settings-channel", "sound-lifetime", "staging-release", "startup-failsafe", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "voice-pins", "xml-replay-diff"] }
-"src/deluge/util/string.h" = "all"
 "src/deluge/util/structural_edit_probe.cpp" = "all"
 "src/deluge/util/structural_edit_probe.h" = "all"
 "src/deluge/util/synth_noise.cpp" = { except = ["corpus-guard"] }

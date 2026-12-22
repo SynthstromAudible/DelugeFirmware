@@ -63,8 +63,8 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/outcome.h"
-#include "util/string.h"
 import std.compat;
+import deluge.base.text.number_format;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
@@ -472,7 +472,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			if (kit->id()) {
 				deluge::edits::Context ctx{*currentSong, currentSong->project};
 				deluge::edits::AdoptKitRowDrum adopt{deluge::project::TrackId{*kit->id()}, *newDrum,
-				                                     std::string{deluge::string::fromInt(i + 1)}};
+				                                     std::string{deluge::base::text::int_text(i + 1)}};
 				(void)deluge::edits::apply(ctx, adopt, step);
 				id = adopt.id();
 			}

@@ -49,9 +49,9 @@
 #include "util/boot.h"
 #include "util/functions.h"
 #include "util/outcome.h"
-#include "util/string.h"
 #include <strings.h>
 import std.compat;
+import deluge.base.text.number_format;
 import deluge.base.text.ascii;
 
 using namespace deluge;
@@ -699,7 +699,7 @@ void SongSaver::runTempNamePhase() {
 	}
 
 	docWritePath_ = "SONGS/TEMP";
-	docWritePath_.append(deluge::string::fromInt(docTempNumber_, 4));
+	docWritePath_.append(deluge::base::text::int_text(docTempNumber_, 4));
 	docWritePath_.append(deluge::storage::extensionOf(deluge::storage::kSongSaveFormat));
 
 	if (docInline()) {
