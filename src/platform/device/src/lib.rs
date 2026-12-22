@@ -130,6 +130,9 @@ mod dlog_channels {
     dlog::channel!(audio_timing);
     dlog::channel!(usb);
     dlog::channel!(platform);
+    /// The Embassy executors' task frames (`trace::tasks`): written only while this is at trace.
+    #[cfg(feature = "executor-trace")]
+    dlog::channel!(tasks);
     #[cfg(all(target_os = "none", feature = "floor-trace"))]
     dlog::channel!(bench);
 }

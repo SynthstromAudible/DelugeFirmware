@@ -2,6 +2,9 @@
 //! polls and frees tasks, and each writes a `TASK` frame naming the executor and the task by their addresses, which
 //! the decoder names by their symbols. A task's wait from its wake to its poll is the decoder's to derive.
 //!
+//! The frames come at hundreds of kilobytes a second, more than the probe drains, so they are written only while the
+//! `tasks` channel is at trace (`--level tasks=trace`); otherwise each hook is a load and a branch.
+//!
 //! A wake may come from an interrupt; a frame written while the ring is held elsewhere is lost, not nested.
 
 /// `TASK`, the reserved site of these frames.
@@ -29,8 +32,15 @@ fn body(what: What, executor: u32, task: u32) -> [u8; 10] {
     b
 }
 
+/// The `tasks` channel is at trace: the hooks write.
+fn wanted() -> bool {
+    crate::dlog_channels::tasks.admits(dlog::Level::Trace)
+}
+
 fn emit(what: What, executor: u32, task: u32) {
-    crate::trace::emit(&body(what, executor, task));
+    if wanted() {
+        crate::trace::emit(&body(what, executor, task));
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -70,6 +80,21 @@ fn _embassy_trace_executor_idle(executor_id: u32) {
 mod tests {
     use super::*;
     use deluge_base_events::stream::{Decoder, Event, TaskEvent};
+
+    #[test]
+    fn the_hooks_write_only_while_the_tasks_channel_is_at_trace() {
+        let level = &crate::dlog_channels::tasks.level;
+        assert!(!wanted(), "a channel starts at debug");
+        level.store(
+            dlog::Level::Trace as u8,
+            core::sync::atomic::Ordering::Relaxed,
+        );
+        assert!(wanted());
+        level.store(
+            dlog::Level::Debug as u8,
+            core::sync::atomic::Ordering::Relaxed,
+        );
+    }
 
     #[test]
     fn a_frame_decodes_as_the_task_event_it_names() {

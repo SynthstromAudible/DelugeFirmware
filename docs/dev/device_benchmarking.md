@@ -331,6 +331,7 @@ channel):
 | `storage` | the streaming fill: each pop (`pop`), and each chunk (`chunk`) with its `begin`, `read` (an instrumented future: a slice per poll) and `finish` |
 | `usb` | the USB0 interrupt handler (`interrupt`) |
 | `platform` | the gate timer's handler (`gate timer`) |
+| `tasks` | the Embassy executors' task frames (see below); off until raised |
 | `rust` | the `log` crate's calls, and the dlog sites that keep that name |
 
 **Interrupts get tracks at the trace floor.** A span inside an interrupt handler is on that interrupt's own track, `irq <n>`, not the
@@ -340,12 +341,14 @@ audio and storage executors' SGIs take none: their work is their tiers'. The hoo
 was entered is the HAL's `trace` feature (`rza1-hal`), which the trace floor turns on: below it no interrupt pays for
 the lookup, and there are no spans to place.
 
-**Tasks get tracks at the trace floor.** At `DELUGE_LOG_FLOOR=trace` the Embassy executors report each task's spawn,
-wakes, polls and end (`TASK` frames). `deluge-events` names each task by its ELF symbol and draws its polls as slices on
-track `task <name>`, under its executor's (`EXECUTOR`, `AUDIO_EXEC`, `STREAM_EXEC`), and the time from a wake to the
-next poll as counter `<name> wait us`: how long a ready task waited for its executor. Other images carry no hooks.
-A trace-floor image's task frames come at about 100 KB/s, more than the probe's RTT link drains, so a capture of one
-drops frames (the heartbeats count them): raise only the channels you need, and expect gaps in the task tracks.
+**Tasks get tracks at the trace floor, on request.** At `DELUGE_LOG_FLOOR=trace` the Embassy executors can report each
+task's spawn, wakes, polls and end (`TASK` frames), while the `tasks` channel is at trace (`--level tasks=trace`; it
+starts at debug, so the stream bench and other captures carry none). `deluge-events` names each task by its ELF symbol
+and draws its polls as slices on track `task <name>`, under its executor's (`EXECUTOR`, `AUDIO_EXEC`, `STREAM_EXEC`),
+and the time from a wake to the next poll as counter `<name> wait us`: how long a ready task waited for its executor.
+Other images carry no hooks. The frames come at a few hundred kilobytes a second, more than the probe's RTT link
+drains, so a capture with them drops frames (the heartbeats count them): raise `tasks` for a short look, with few other
+channels, and expect gaps.
 
 The platform's sites cost a little more than C++'s (the same bench case, `deluge_trace_bench_platform`, cycles per
 call): a written log line about 1,700 against C++'s 1,440, a span about 4,400 against 3,900, a counter about 1,770
