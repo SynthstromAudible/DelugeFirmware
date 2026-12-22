@@ -40,6 +40,8 @@
 #include <utility>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
@@ -239,7 +241,7 @@ SongDocument kit_clip_song() {
 }
 
 std::string fixture(std::string_view name) {
-	std::ifstream in{std::string{DELUGE_LAYERED_SAVES} + "/" + std::string{name}};
+	std::ifstream in{deluge::test::fixtures_root() / "layered_saves" / name};
 	std::stringstream text;
 	text << in.rdbuf();
 	return text.str();

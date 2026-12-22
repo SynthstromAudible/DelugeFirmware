@@ -24,7 +24,6 @@
 #include "libdeluge/types.h"
 #include "modulation/params/param.h"
 #include "processing/audio_output.h"
-#include "processing/sound/sound.h"
 #include "project/midi_channels.h"
 #include "project/track_kind.h"
 #include "util/lookuptables/note_letters.h"

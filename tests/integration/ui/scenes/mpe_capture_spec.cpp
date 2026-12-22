@@ -34,6 +34,8 @@
 #include <string>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -243,7 +245,7 @@ describe mpe_capture_group("model MPE capture: MPE input written into the notes 
 	// The instruments report a note's MPE through the model's capture, and a kit posts the row its MIDI input selects,
 	// so their objects name no clip view member.
 	it("leaves the instruments naming no clip view member", _ {
-		const std::string dir = std::string{DELUGE_APP_OBJECT_DIR} + "/model/";
+		const std::string dir = deluge::test::app_object_dir().string() + "/model/";
 		const std::string kit = dir + "instrument/kit.cpp.o";
 		const std::string melodic = dir + "instrument/melodic_instrument.cpp.o";
 		const std::string note_row = dir + "note/note_row.cpp.o";

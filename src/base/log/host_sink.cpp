@@ -179,7 +179,8 @@ private:
 		} while (value != 0);
 	}
 
-	/// Site @p id's record, its format cut to keep the frame within the stream's 255-byte frames.
+	/// Site @p id's record, its format cut to keep the frame within the stream's 255-byte frames; its location, when it
+	/// has one and it fits after the format.
 	static std::vector<std::uint8_t> record_payload(std::uintptr_t id) {
 		const auto* site = reinterpret_cast<const site::Record*>(id);
 		std::vector<std::uint8_t> out;
@@ -196,6 +197,11 @@ private:
 		const std::size_t format_len = std::min<std::size_t>(site->format_len, room);
 		append(out, static_cast<std::uint16_t>(format_len));
 		out.insert(out.end(), site->format, site->format + format_len);
+		if (site->file != nullptr && 2 + site->file_len + 4 <= room - format_len) {
+			append(out, static_cast<std::uint16_t>(site->file_len));
+			out.insert(out.end(), site->file, site->file + site->file_len);
+			append(out, site->line);
+		}
 		return out;
 	}
 
@@ -456,6 +462,14 @@ extern "C" void deluge_stats_report_now() noexcept {
 
 /// The host has no heartbeat: its stats are reported when asked, so there is nothing to turn off.
 extern "C" void deluge_stats_set_reporting(bool /*on*/) noexcept {
+}
+
+extern "C" void deluge_log_register_channel(const char* name, std::size_t length, void* level) noexcept {
+	deluge::log::register_channel({name, length}, *static_cast<std::atomic<std::uint8_t>*>(level));
+}
+
+extern "C" void deluge_stat_register(DelugeStat* stat) noexcept {
+	deluge::log::register_stat(*stat);
 }
 
 extern "C" void deluge_trace_set_level(std::uint32_t hash, std::uint8_t level) noexcept {

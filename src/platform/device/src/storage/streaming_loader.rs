@@ -201,60 +201,73 @@ pub trait FillOps {
 /// Wakes the app (`DELUGE_WAKE_STORAGE`) once the queue is drained (not on the re-enqueue path,
 /// where one chunk is still waiting for a retry).
 pub async fn fill_once<O: FillOps>(ops: &O) {
+    use dlog::Instrument;
     loop {
-        let chunk = ops.next();
+        let chunk = dlog::span!("storage", "pop", || ops.next());
         if chunk.is_null() {
             crate::app_loop::wake(crate::app_loop::WAKE_STORAGE);
             return;
         }
-        // SAFETY (every `ops` call on `chunk` below): `chunk` is live. It is this iteration's
-        // `next()`, and each path ends at its one `release_owned` or `enqueue_lowest`.
-
-        if unsafe { ops.is_unloadable(chunk) } {
-            // Already de-queued by `next()`, so skipping cannot loop.
-            unsafe { ops.release_owned(chunk) };
-            continue;
+        let drained_on = fill_chunk(ops, chunk)
+            .instrument(dlog::span_site!("storage", "chunk"))
+            .await;
+        if !drained_on {
+            return;
         }
-
-        let d = unsafe { ops.begin(chunk) };
-        if !d.ok {
-            // Unloadable or a geometry error; already de-queued, so skip it.
-            unsafe { ops.release_owned(chunk) };
-            continue;
-        }
-
-        // SAFETY: `d.ok`, so per `FillOps::begin`'s contract `dest` is valid and exclusive for
-        // `num_sectors * 512` bytes.
-        let buf =
-            unsafe { core::slice::from_raw_parts_mut(d.dest, (d.num_sectors as usize) * 512) };
-        #[cfg(feature = "host_app")]
-        {
-            let us = FILL_READ_LATENCY_US.load(core::sync::atomic::Ordering::Relaxed);
-            if us > 0 {
-                embassy_time::Timer::after_micros(u64::from(us)).await;
-            }
-        }
-        let read_ok = ops.read(&d, buf).await;
-
-        if read_ok {
-            // For a fire-and-forget enqueuer the chunk is now ready but unleased: a cache hit for
-            // whoever asked, and evictable again (a requester that loses that race re-requests).
-            unsafe {
-                ops.finish(chunk, true);
-                ops.release_owned(chunk);
-            }
-            continue;
-        }
-
-        // Read failed. Dropping a chunk nobody else leases also bounds retries of a permanently
-        // failing read (a pulled card).
-        if unsafe { ops.external_lease_count(chunk) } == 0 {
-            unsafe { ops.release_owned(chunk) };
-            continue;
-        }
-        unsafe { ops.enqueue_lowest(chunk) };
-        return;
     }
+}
+
+/// Fills one popped `chunk`, a `chunk` span with its `begin`, `read` and `finish` inside; false when it went back on
+/// the queue and the drain stops.
+///
+/// SAFETY (every `ops` call on `chunk` below): `chunk` is live. It is [`fill_once`]'s `next()`, and each path ends at
+/// its one `release_owned` or `enqueue_lowest`.
+async fn fill_chunk<O: FillOps>(ops: &O, chunk: *mut c_void) -> bool {
+    use dlog::Instrument;
+    if unsafe { ops.is_unloadable(chunk) } {
+        // Already de-queued by `next()`, so skipping cannot loop.
+        unsafe { ops.release_owned(chunk) };
+        return true;
+    }
+
+    let d = dlog::span!("storage", "begin", || unsafe { ops.begin(chunk) });
+    if !d.ok {
+        // Unloadable or a geometry error; already de-queued, so skip it.
+        unsafe { ops.release_owned(chunk) };
+        return true;
+    }
+
+    // SAFETY: `d.ok`, so per `FillOps::begin`'s contract `dest` is valid and exclusive for
+    // `num_sectors * 512` bytes.
+    let buf = unsafe { core::slice::from_raw_parts_mut(d.dest, (d.num_sectors as usize) * 512) };
+    #[cfg(feature = "host_app")]
+    {
+        let us = FILL_READ_LATENCY_US.load(core::sync::atomic::Ordering::Relaxed);
+        if us > 0 {
+            embassy_time::Timer::after_micros(u64::from(us)).await;
+        }
+    }
+    let read_ok = ops
+        .read(&d, buf)
+        .instrument(dlog::span_site!("storage", "read"))
+        .await;
+
+    if read_ok {
+        // For a fire-and-forget enqueuer the chunk is now ready but unleased: a cache hit for
+        // whoever asked, and evictable again (a requester that loses that race re-requests).
+        dlog::span!("storage", "finish", || unsafe { ops.finish(chunk, true) });
+        unsafe { ops.release_owned(chunk) };
+        return true;
+    }
+
+    // Read failed. Dropping a chunk nobody else leases also bounds retries of a permanently
+    // failing read (a pulled card).
+    if unsafe { ops.external_lease_count(chunk) } == 0 {
+        unsafe { ops.release_owned(chunk) };
+        return true;
+    }
+    unsafe { ops.enqueue_lowest(chunk) };
+    false
 }
 
 // Production wiring: only where the app's C symbols are linked (device, and host under

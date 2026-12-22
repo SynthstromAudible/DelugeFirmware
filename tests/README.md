@@ -55,6 +55,7 @@ builds only `golden-vt-render`.
 | dsp-diff | component | script | differential | gate | the ARM/NEON DSP fast paths must be byte-identical to the portable host fallback | dsp | nightly | unit | ~5m |
 | log-round-trip | component | script | differential | gate | a fixture's log records render the same in host form and in device form (asm records, frames decoded by deluge-events), each at its call line | platform | pr | unit | ~1m |
 | deluge-events-link | unit | script | unit | gate | the capture links read a device that writes the event stream through its decoder, keeping the decoder across a reconnect | tooling | pr | tooling | ~1s |
+| dlog-device-records | unit | script | unit | gate | Rust log, span and stat sites built for the device write their records, locations, channels and stats where C++'s do | tooling, libraries | pr | tooling | ~1s |
 | device-events-contract | unit | script | unit | gate | every event the tools read is a site, or a Rust log message, with the fields the tools read | tooling, libraries | pr | tooling | ~1s |
 | elf-build-id | unit | script | unit | gate | CI files each firmware ELF under the GNU build id its event stream's heartbeat names | tooling | pr | tooling | ~1s |
 | log-round-trip-selftest | unit | script | unit | gate | the log round trip's comparison: a record's text, fields or call line that differs is a difference | platform | pr | tooling | ~1s |
@@ -182,7 +183,7 @@ builds only `golden-vt-render`.
 | recorder-write | integration | scenario | property | gate | a real recording must still read back byte-correctly | platform, host-app, storage, model, ui, synth | nightly | app | ~10m |
 | unit | unit | ctest | unit | gate | the test directories under tests/unit that name the host tree (the DSP library specs among them), and the gfx-layer and layer-rules checks, on the host | all | pr | unit-cpp | ~5s |
 | unit-arm | unit | ctest | unit | gate | the DSP library, NEON, model, effects, instrument, music, waveform view, serialization, plugin, host-chain and bench specs and model equality hold on ARM | dsp, synth, effects, model, ui, bench, test-support | pr | unit-cpp-variants | ~5s |
-| crates | unit | cargo | unit | gate | every #[test] in the core libraries: the allocator, the event renderer and its CLI, the resource manager, the sample crates and the build identity | platform, storage, model | pr | unit | ~20s |
+| crates | unit | cargo | unit | gate | every #[test] in the core libraries: the allocator, dlog, the event renderer and its CLI, the resource manager, the sample crates and the build identity | platform, storage, model | pr | unit | ~20s |
 | peaks-loom | unit | cargo | property | gate | the peak index's fold-then-publish protocol under loom: a full mask implies every child's value is folded | storage | nightly | unit | ~30s |
 | bsp-host | unit | cargo | unit | gate | the Rust BSP's host tests and in-crate #[test]s | platform | pr | unit | ~30s |
 | sample-convert | unit | cargo | unit | gate | deluge_storage_sample_convert's sample format conversions agree with the app C++ the host test tree builds | storage | pr | storage | ~1m |
@@ -254,9 +255,14 @@ builds only `golden-vt-render`.
 | layers-selftest | unit | script | unit | gate | the include-layer checker holds each library to what it declares, counts each rule, and refuses a new src/ directory, a shadowed path and legacy growth | tooling | pr | tooling | ~1s |
 | module-layout-selftest | unit | script | unit | gate | a C++ module unit sits where its name says: the interface at src/a/b.cppm, partitions under src/a/b/, implementation units at src/a/b.cpp or under src/a/b/ | tooling | pr | tooling | ~1s |
 | build-paths-selftest | unit | script | unit | gate | a build script that compiles C++ with cc::Build and a script that runs a C++ compiler on our sources are refused: only CMake compiles our C++ | tooling | pr | tooling | ~1s |
+| flag-paths-selftest | unit | script | unit | gate | no CMake file gives a compile definition a checkout or build directory, so two checkouts of one commit compile alike | tooling | pr | tooling | ~1s |
+| relpath-launcher-selftest | unit | script | unit | gate | the sccache launcher sends one compile from two checkouts of a commit as one command, keeps outside paths, and passes scans through | tooling | pr | tooling | ~1s |
+| compile-cache-selftest | unit | script | unit | gate | each DELUGE_COMPILE_CACHE mode wraps the compiles it should, and the sccache mode refuses a CMake that names module files absolutely | tooling | pr | tooling | ~1s |
 | link-closure-selftest | unit | script | unit | gate | a tree's link closure lists every static library its roots reach, each after what it links, and no imported or system library | tooling | pr | tooling | ~1s |
 | scale-ids | unit | script | unit | gate | the upgrader names the built-in scales by the firmware's ids in the firmware's order, so a converted song disables the scales it did | tooling | pr | tooling | ~1s |
 | gates-selftest | unit | script | unit | gate | the shape gate holds each file to its baseline, the move gate refuses a copy out of src/deluge, the include gate combines the build configs' verdicts | tooling | pr | tooling | ~1s |
+| l10n-catalog-selftest | unit | script | unit | gate | the legacy string ids convert to the catalog's CamelCase keys in strings.h's order, refusing a shared key or a missing text | ui, tooling | pr | tooling | ~1s |
+| l10n-generate-selftest | unit | script | unit | gate | the l10n generator writes every text byte for byte at its offset and refuses a catalog it cannot generate | ui, tooling | pr | tooling | ~1s |
 | shape | unit | script | unit | gate | every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files | libraries, tidy | pr | tooling | ~260s |
 | moves | unit | script | unit | gate | no file on the branch is a copy of a file in src/deluge: code leaves the legacy tree by rewrite | all | pr | tooling | ~5s |
 | registry-selftest | unit | script | unit | gate | this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal | tooling | pr | tooling | ~1s |

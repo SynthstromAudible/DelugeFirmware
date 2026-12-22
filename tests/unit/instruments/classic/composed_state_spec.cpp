@@ -19,6 +19,8 @@
 #include "synth/engines/engine_state.h"
 #include "synth/sources/source_state.h"
 
+#include "support/test_paths.h"
+
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
@@ -142,7 +144,7 @@ describe composed_state("a sound's flat record as the state it plays and what it
 	});
 
 	it("answers every question about every engine with every pair of oscillator kinds as recorded", _ {
-		const std::string path = std::string(GOLDEN_ROOT) + "/" + kReferenceGolden;
+		const std::string path = (deluge::test::golden_root() / kReferenceGolden).string();
 		const std::string table = reference_table();
 		if (deluge::test::golden::updating()) {
 			deluge::test::golden::write_if_changed(path, table);

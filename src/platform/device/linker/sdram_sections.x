@@ -137,6 +137,8 @@ SECTIONS {
         *libdeluge_app_gui.a:*(.text .text.*)
         /* The UI's strings code (gui/l10n), a library of its own, built without LTO for the same reason. */
         *libdeluge_l10n.a:*(.text .text.*)
+        /* deluge.ui.l10n (src/ui/l10n), its strings library, the same way. */
+        *libdeluge_ui_l10n.a:*(.text .text.*)
         /* The C++ library's float to text and back (Ryu's and fast_float's or llvm-libc's tables among them,
          * ~150 KB), which only the settings and project documents' load and save reach, through the schema
          * walk's real scalars. libstdc++'s (DELUGE_RUNTIMES=gnu), then libc++'s (llvm). libc++'s charconv.cpp

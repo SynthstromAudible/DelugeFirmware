@@ -19,6 +19,8 @@
 #include <utility>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -27,7 +29,7 @@ import deluge.ui.gfx.color;
 using deluge::ui::gfx::Color;
 
 namespace {
-constexpr const char* kJsonFixture = DELUGE_REPO_ROOT "/tests/support/data/songs/JsonPreview.Json";
+const std::filesystem::path kJsonFixture = deluge::test::tests_root() / "support/data/songs/JsonPreview.Json";
 
 using Row = Color[kDisplayWidth + kSideBarWidth];
 

@@ -1,10 +1,11 @@
 //! One event as a text line or a JSON object.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::path::PathBuf;
 
-use deluge_base_events::stream::{DeviceSite, Event};
+use deluge_base_events::stream::{DeviceSite, Event, TaskEvent};
 use deluge_base_events::{
     KIND_CONTRACT, KIND_COUNTER, KIND_SPAN, KIND_STAT, LEVEL_NAMES, event_name, json_string,
     render_json, render_text,
@@ -21,6 +22,36 @@ pub struct Context {
     pub locations: HashMap<u32, (String, u32)>,
     pub elf: Option<Elf>,
     pub elf_path: Option<PathBuf>,
+    /// The data symbols named so far (Embassy tasks and executors), by address.
+    pub data_names: RefCell<HashMap<u32, String>>,
+}
+
+impl Context {
+    /// The name of the data at @p address (an Embassy task's pool by its task, an executor by its static): the ELF's
+    /// symbol, asked once; its address in hex with no ELF or no symbol.
+    pub fn data_name(&self, address: u32) -> String {
+        if let Some(name) = self.data_names.borrow().get(&address) {
+            return name.clone();
+        }
+        let name = self
+            .elf_path
+            .as_deref()
+            .and_then(|elf| symbolize::data_names(elf, &[address]).remove(&address))
+            .map_or_else(
+                || format!("{address:#010x}"),
+                |symbol| symbolize::short_data_name(&symbol).to_owned(),
+            );
+        self.data_names.borrow_mut().insert(address, name.clone());
+        name
+    }
+
+    /// @p site's file and line: the record's own when it carries them, else its symbolized address.
+    pub fn location_of<'a>(&'a self, site: &'a DeviceSite) -> Option<(&'a str, u32)> {
+        site.location
+            .as_ref()
+            .or_else(|| self.locations.get(&site.at))
+            .map(|(file, line)| (file.as_str(), *line))
+    }
 }
 
 /// A backtrace's PC as the address to symbolize: a return address is past its call, so the call is the byte before;
@@ -162,7 +193,7 @@ impl Context {
                             render_text(&s.site(), args)
                         )
                     };
-                    if let Some((file, l)) = self.locations.get(&s.at) {
+                    if let Some((file, l)) = self.location_of(s) {
                         let _ = write!(line, " ({file}:{l})");
                     }
                     line
@@ -186,10 +217,32 @@ impl Context {
                     site.channel, site.format
                 )
             }
+            Event::IrqSlot { slot, irq, .. } if meta => {
+                format!("{seconds:.6} context {slot} is irq {irq}")
+            }
+            // An executor's idle names no task.
+            Event::Task {
+                executor,
+                what: TaskEvent::Idle,
+                ..
+            } if meta => format!("{seconds:.6} task idle on {}", self.data_name(*executor)),
+            Event::Task {
+                executor,
+                task,
+                what,
+                ..
+            } if meta => format!(
+                "{seconds:.6} task {} {} on {}",
+                what.name(),
+                self.data_name(*task),
+                self.data_name(*executor)
+            ),
             Event::Heartbeat { .. }
             | Event::Drop { .. }
             | Event::Resync { .. }
-            | Event::Record { .. } => return None,
+            | Event::Record { .. }
+            | Event::IrqSlot { .. }
+            | Event::Task { .. } => return None,
         })
     }
 
@@ -205,7 +258,11 @@ impl Context {
                 Some(s) => {
                     let kind = kind_name(s.kind);
                     let _ = write!(o, ",\"kind\":\"{kind}\",\"site\":{id}");
-                    if let Some((file, line)) = self.locations.get(&s.at) {
+                    // A counter's or stat's format is its name: the key its readers group samples by.
+                    if s.kind == KIND_COUNTER || s.kind == KIND_STAT {
+                        key_str(&mut o, "name", &s.format);
+                    }
+                    if let Some((file, line)) = self.location_of(s) {
                         key_str(&mut o, "file", file);
                         let _ = write!(o, ",\"line\":{line}");
                     }
@@ -290,6 +347,25 @@ impl Context {
             Event::Drop { count, .. } => {
                 let _ = write!(o, ",\"kind\":\"drop\",\"count\":{count}");
             }
+            Event::IrqSlot { slot, irq, .. } => {
+                let _ = write!(o, ",\"kind\":\"irq_slot\",\"slot\":{slot},\"irq\":{irq}");
+            }
+            Event::Task {
+                executor,
+                task,
+                what,
+                ..
+            } => {
+                let _ = write!(
+                    o,
+                    ",\"kind\":\"task\",\"what\":\"{}\",\"executor\":{executor},\"task\":{task}",
+                    what.name()
+                );
+                key_str(&mut o, "executor_name", &self.data_name(*executor));
+                if *what != TaskEvent::Idle {
+                    key_str(&mut o, "task_name", &self.data_name(*task));
+                }
+            }
             Event::Heartbeat {
                 build_id,
                 tick_hz,
@@ -340,10 +416,33 @@ mod tests {
                 arg_types: vec![3],
                 channel: "audio".into(),
                 format: "n={n}".into(),
+                location: None,
             },
         );
         c.locations.insert(0x100, ("src/a.cpp".into(), 12));
         c
+    }
+
+    #[test]
+    fn a_records_own_location_wins_over_symbolizing_its_address() {
+        let mut c = context();
+        c.sites.get_mut(&16).unwrap().location = Some(("src/lib.rs".into(), 7));
+        let event = Event::Log {
+            ticks: 0,
+            id: 16,
+            args: vec![5, 0, 0, 0],
+        };
+        assert!(
+            c.text(&event, 0.0, false)
+                .unwrap()
+                .ends_with("(src/lib.rs:7)"),
+            "{:?}",
+            c.text(&event, 0.0, false)
+        );
+        assert!(
+            c.json(&event, 0.0)
+                .contains("\"file\":\"src/lib.rs\",\"line\":7")
+        );
     }
 
     #[test]
@@ -529,6 +628,7 @@ mod tests {
             arg_types,
             channel: "audio".into(),
             format: format.into(),
+            location: None,
         };
         c.sites.insert(32, site(3, "block", vec![]));
         c.sites.insert(36, site(4, "refill queue", vec![3]));
@@ -559,6 +659,29 @@ mod tests {
     }
 
     #[test]
+    fn an_executors_idle_names_no_task() {
+        let c = Context::default();
+        let task = |what, task| Event::Task {
+            ticks: 0,
+            executor: 0x2005_de08,
+            task,
+            what,
+        };
+        assert_eq!(
+            c.text(&task(TaskEvent::Idle, 0), 0.0, true).unwrap(),
+            "0.000000 task idle on 0x2005de08"
+        );
+        assert_eq!(
+            c.text(&task(TaskEvent::Begin, 0x2005_19e0), 0.0, true)
+                .unwrap(),
+            "0.000000 task begin 0x200519e0 on 0x2005de08"
+        );
+        let json = c.json(&task(TaskEvent::Idle, 0), 0.0);
+        assert!(json.contains(r#""executor_name":"0x2005de08""#), "{json}");
+        assert!(!json.contains("task_name"), "{json}");
+    }
+
+    #[test]
     fn counters_and_stats_are_their_own_kinds() {
         let c = profile_context();
         let counter = log(36, 7u32.to_le_bytes().to_vec());
@@ -566,7 +689,11 @@ mod tests {
             c.text(&counter, 0.0, false).unwrap(),
             "0.000000 COUNT [audio] refill queue 7"
         );
-        assert!(c.json(&counter, 0.0).contains(r#""kind":"counter""#));
+        let json = c.json(&counter, 0.0);
+        assert!(
+            json.contains(r#""kind":"counter""#) && json.contains(r#""name":"refill queue""#),
+            "{json}"
+        );
         let mut p = Vec::new();
         for v in [2u32, 10, 30] {
             p.extend_from_slice(&v.to_le_bytes());
@@ -579,7 +706,9 @@ mod tests {
         );
         let json = c.json(&stat, 0.0);
         assert!(
-            json.contains(r#""kind":"stat""#) && json.contains(r#""sum":40"#),
+            json.contains(r#""kind":"stat""#)
+                && json.contains(r#""name":"voice render""#)
+                && json.contains(r#""sum":40"#),
             "{json}"
         );
     }

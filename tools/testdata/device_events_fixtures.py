@@ -63,6 +63,31 @@ def panic_event(message: str, t: float = 0.0) -> dict:
     return {"t": t, "kind": "panic", "text": message, "display": f"PANIC: {message}"}
 
 
+def stat_event(
+    name: str,
+    /,
+    count: int,
+    min: int,
+    max: int,
+    sum: int,
+    t: float = 0.0,
+    channel: str = "audio_timing",
+) -> dict:
+    """A stat's report as deluge-events writes it: its name, its text (the name and its figures), and its samples'
+    count, min, max and sum."""
+    mean = sum // count if count else 0
+    return {
+        "t": t,
+        "kind": "stat",
+        "site": 16,
+        "name": name,
+        "channel": channel,
+        "level": "trace",
+        "text": f"{name} count={count} min={min} max={max} mean={mean}",
+        "fields": {"count": count, "min": min, "max": max, "sum": sum},
+    }
+
+
 def sb(name: str, /, t: float = 0.0, level: str = "info", **fields) -> dict:
     """A stream bench event (channel stream_bench)."""
     return log_event(name, t=t, level=level, channel="stream_bench", **fields)

@@ -8,11 +8,13 @@
 #include <string_view>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {
-constexpr const char* kJsonFixture = DELUGE_REPO_ROOT "/tests/support/data/songs/JsonPreview.Json";
+const std::filesystem::path kJsonFixture = deluge::test::tests_root() / "support/data/songs/JsonPreview.Json";
 
 /// Where the `preview` attribute's payload ENDS: the offset one past its closing quote, or -1 if the
 /// file has no preview attribute.

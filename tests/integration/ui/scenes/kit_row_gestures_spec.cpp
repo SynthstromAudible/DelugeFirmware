@@ -75,6 +75,8 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/ports.h"
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -213,7 +215,7 @@ std::string file_text(const std::filesystem::path& path) {
 
 /// The song the save cases write, as its save writes it: re-recorded with `./dbt test --update ui-scenes-spec`.
 const std::filesystem::path kPrunedKitSave =
-    std::filesystem::path{DELUGE_REPO_ROOT} / "tests/golden/ui/scenes/kit_save/pruned_kit_song.json";
+    deluge::test::repo_root() / "tests/golden/ui/scenes/kit_save/pruned_kit_song.json";
 
 /// @brief Redo the newest undone step.
 void redo() {
@@ -779,7 +781,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	// The host builds each kit-row, scale and instrument edit from the model, so its object names no instrument clip
 	// view member.
 	it("links against no instrument clip view member for the kit rows", _ {
-		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/clip_edits.cpp.o";
+		const std::string object = deluge::test::app_object_dir().string() + "/gui/ui/shell_host/clip_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
 		std::vector<std::string> members;
 		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {

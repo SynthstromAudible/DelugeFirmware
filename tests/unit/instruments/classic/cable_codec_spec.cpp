@@ -15,6 +15,8 @@
 #include <utility>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
@@ -23,7 +25,7 @@ using deluge::serialization::Value;
 
 namespace {
 std::vector<CableState> decodeFixture(const std::string& name, Value& doc) {
-	std::ifstream in(std::string(DELUGE_INSTRUMENT_FIXTURES) + "/" + name);
+	std::ifstream in(deluge::test::tests_root() / "unit/instruments/classic/fixtures" / name);
 	std::stringstream text;
 	text << in.rdbuf();
 	doc = *deluge::serialization::parse_xml(text.str());

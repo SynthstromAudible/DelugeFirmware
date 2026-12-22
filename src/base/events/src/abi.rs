@@ -19,6 +19,9 @@ pub struct DelugeEventsSite {
     pub channel_len: usize,
     pub format: *const c_char,
     pub format_len: usize,
+    pub file: *const c_char,
+    pub file_len: usize,
+    pub line: u32,
 }
 
 /// `DelugeEventsValue`.

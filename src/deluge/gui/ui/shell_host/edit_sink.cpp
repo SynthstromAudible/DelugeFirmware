@@ -3,7 +3,6 @@
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/cc_names.h"

@@ -31,12 +31,14 @@ deluge_platform_build_identity = { path = "build_identity" }
 embassy-sync = "0.8.0"
 embassy-futures = "0.1.2"
 log = "0.4"
+# The platform's Rust log, span and stat sites, written into the event stream (`trace::dlog_sink`).
+dlog = { path = "../../base/dlog" }
 rtt-target = { version = "0.6", optional = true }
 heapless = { version = "0.8", default-features = false }
 
 # The header decoder the audio loader walks headers through, and whose C ABI the app calls.
 # deluge-sdk's `deluge-audio-format`, at the pin below; `c-abi` exports what the app calls.
-deluge_audio_format = { package = "deluge-audio-format", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "f6d8164300349e35b34848cc6dbb9cecf58928ae", features = ["c-abi"] }
+deluge_audio_format = { package = "deluge-audio-format", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e", features = ["c-abi"] }
 deluge_storage_sample_fill = { path = "../../storage/sample/fill", features = ["native_fill"] }
 
 # deluge-sdk, pinned by revision. `dbt build` and `dbt sim` pass `src/platform/device/local-sdk.toml`
@@ -46,21 +48,21 @@ deluge_storage_sample_fill = { path = "../../storage/sample/fill", features = ["
 # and its own C `rza1_cpu_fault_report` (every CPU fault vector calls it), not the BSP's
 # `fault-blink` handler. `zero-init-below-image` puts `.bss` and the MMU table below the image, so the
 # `__sram_heap_base` in linker/sdram_sections.x can start the heap right after the constructor list.
-deluge-bsp = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "f6d8164300349e35b34848cc6dbb9cecf58928ae", default-features = false, features = [
+deluge-bsp = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e", default-features = false, features = [
     "flash",
     "zero-init-below-image",
     # The USB host role: hosted MIDI devices (`peripherals::usb_host`).
     "usb-host-core",
 ] }
 # The MIDI wire codecs and the connections that carry them (DIN, the computer, hosted devices).
-deluge-midi = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "f6d8164300349e35b34848cc6dbb9cecf58928ae" }
+deluge-midi = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e" }
 # The USB-MIDI and USB Audio Class 2.0 device classes.
-usb-classes = { package = "deluge-usb-classes", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "f6d8164300349e35b34848cc6dbb9cecf58928ae", features = [
+usb-classes = { package = "deluge-usb-classes", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e", features = [
     "device-audio",
     "device-midi",
 ] }
 # The chip HAL. `unstable-driver-steal`: the fault path stops the PIC TX DMA through `Dma::steal`.
-rza1-hal = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "f6d8164300349e35b34848cc6dbb9cecf58928ae", features = [
+rza1-hal = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e", features = [
     "rza1l",
     "unstable-driver-steal",
     # The L2 cache controller's by-address maintenance (`peripherals::usb_audio`).
@@ -136,7 +138,7 @@ block-device-adapters = { package = "deluge-block-device-adapters", version = "0
 aligned = { version = "0.4", optional = true }
 # The desktop simulator window for `sim`, and its panel/audio link (`deluge_simulator::link`), which
 # `sim_panel` plugs into deluge-bsp's host-panel hook.
-deluge-simulator = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "f6d8164300349e35b34848cc6dbb9cecf58928ae", optional = true }
+deluge-simulator = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e", optional = true }
 
 [features]
 default = ["host-runtime"]
@@ -154,16 +156,22 @@ host-runtime = [
 ## The event stream over a debug probe: selects the RTT linker script and layout, and owns RTT up channel 0.
 rtt = ["dep:rtt-target", "deluge-bsp/rtt"]
 
-## Compiles every Rust `log` call out (the log crate's max_level_off): Release images, as DELUGE_LOG_FLOOR does C++'s.
-log-off = ["log/max_level_off"]
+## The Rust sites' compile-time log floor, the one DELUGE_LOG_FLOOR gives C++'s (scripts/tasks/task-build.py picks it):
+## dlog's sites and the `log` crate's calls below it are compiled out. The trace floor also tracks Embassy's tasks.
+floor-trace = ["dlog/floor-trace", "log/max_level_trace", "executor-trace", "rza1-hal/trace"]
+floor-debug = ["dlog/floor-debug", "log/max_level_debug"]
+floor-info = ["dlog/floor-info", "log/max_level_info"]
+floor-warn = ["dlog/floor-warn", "log/max_level_warn"]
+floor-error = ["dlog/floor-error", "log/max_level_error"]
+floor-off = ["dlog/floor-off", "log/max_level_off"]
+
+## Embassy's task tracks on the event stream: each task's spawn, wakes, polls and end as frames (`trace::tasks`).
+executor-trace = ["embassy-executor/trace"]
 
 ## The rig harness (`peripherals::rig_harness`): panel state out and script gestures in over RTT,
 ## for driving a device on the probe rig. Never in a shipping image.
 rig-harness = ["rtt"]
 
-## The audio-timing probe: each render's time against the queue it had, the render task's wake
-## lateness and the drive's overruns, printed as an `AUDIO-TIMING` line every two seconds of audio. Never in a shipping image.
-audio-timing = ["rtt"]
 
 ## USB audio's DMA rings in SDRAM rather than SRAM, to measure what that costs the render. Measured: no better than
 ## SRAM (it is the default), so not for shipping images.

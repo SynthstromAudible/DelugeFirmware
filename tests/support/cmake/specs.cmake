@@ -4,7 +4,7 @@
 # A tree's root sets DELUGE_TEST_TREE and its compile options, then includes this file: what it makes available is
 # built with those options.
 include_guard(GLOBAL)
-include(${CMAKE_CURRENT_LIST_DIR}/golden.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/test_paths.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deps.cmake)
 
 get_filename_component(DELUGE_REPO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../.. ABSOLUTE)
@@ -67,10 +67,6 @@ endfunction()
 # options leave off.
 option(DELUGE_TEST_SANITIZERS "Build the spec drivers with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 
-# Each spec driver precompiles CppSpec's headers once instead of every spec parsing them: ~1.1 s less per spec TU, and
-# 30-40% less summed compile time for dsp_specs. -DDELUGE_TEST_PCH=OFF builds them as before.
-option(DELUGE_TEST_PCH "Precompile CppSpec's headers for each spec driver" ON)
-
 # Applies the sanitizers to one target. Nothing is instrumented globally: the CppSpec and etl dependencies are fetched
 # third-party code, and a sanitizer report from inside them is not a finding about ours. ASan's runtime intercepts
 # malloc/free process-wide regardless, so the uninstrumented framework objects are still covered for heap errors.
@@ -105,7 +101,7 @@ endfunction()
 # tests/, so a header from another test directory is named by its path there ("support/golden_update.h",
 # "harness/ui_script.h", "unit/dsp/raw_words.h"). NEON links argon as deluge_test_neon() does.
 # DEFINITIONS are compile definitions for the driver's own sources (the specs and SOURCES).
-# Every executable gets GOLDEN_ROOT (golden.cmake).
+# Every executable links the tree's test paths (test_paths.cmake: the golden root, the checkout, got/).
 function(deluge_specs_driver name)
   cmake_parse_arguments(PARSE_ARGV 1 arg "NEON" ""
     "TREES;ONLY_HOST;ONLY_ARM;ONLY_UBSAN;SOURCES;LIBRARIES;INCLUDES;DEFINITIONS")
@@ -177,7 +173,7 @@ function(deluge_specs_driver name)
   if(arg_DEFINITIONS)
     target_compile_definitions(${name} PRIVATE ${arg_DEFINITIONS})
   endif()
-  deluge_golden_root(${name})
+  deluge_test_paths(${name})
   # The base and DSP modules (deluge_dsp_vector brings deluge_dsp_core): the spec printers and the fixed-point and
   # sample types every layer's headers name import them, the DSP specs import the drivers, and the DSP specs and the app
   # headers the specs compile (the voice, the engines, the effects) import the fixed backend's modules.
@@ -188,27 +184,6 @@ function(deluge_specs_driver name)
   # renderer its host sink calls link it (the ARM tree's specs compile no code that logs).
   if(TARGET deluge_events_c)
     target_link_libraries(${name} PRIVATE deluge_base_log)
-  endif()
-  # The precompiled header holds CppSpec's macro-free DSL and matcher headers. cppspec.hpp stays out: its `context`, `$`
-  # and `_` macros must come after the project headers (spec_main.h), and with #pragma once the later include of
-  # cppspec.hpp adds just the macros. Only the specs get it: SOURCES (the code under test and mocks) never include
-  # CppSpec, and force-including it would let them compile with a missing include of their own that only a PCH-off build
-  # shows. A spec that needs per-source flags must skip it too (SKIP_PRECOMPILE_HEADERS), or clang refuses the mismatch.
-  #
-  # ccache refuses a compile that uses a precompiled header unless its sloppiness allows pch_defines and time_macros,
-  # so the driver's compiles (its specs and SOURCES) go through a launcher that sets those two and nothing else:
-  # include_file_mtime/ctime would let ccache cache a compile whose header changed while it ran. It replaces any
-  # sloppiness set in ccache.conf for these compiles. time_macros means a cached spec keeps its __DATE__/__TIME__;
-  # none uses them. Library targets keep ccache's default checks.
-  if(DELUGE_TEST_PCH)
-    target_precompile_headers(${name} PRIVATE <class_description.hpp> <expectations/expectation.hpp>)
-    if(arg_SOURCES)
-      set_source_files_properties(${arg_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-    endif()
-    if(DELUGE_CCACHE_PROGRAM AND CMAKE_CXX_COMPILER_LAUNCHER STREQUAL DELUGE_CCACHE_PROGRAM)
-      set_property(TARGET ${name} PROPERTY CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env
-        CCACHE_SLOPPINESS=pch_defines,time_macros ${DELUGE_CCACHE_PROGRAM})
-    endif()
   endif()
   target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${DELUGE_REPO_ROOT}/tests ${arg_INCLUDES})
   if(arg_NEON)

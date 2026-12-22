@@ -16,15 +16,19 @@
  */
 
 #include "gui/l10n/short_label.h"
-
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+
 import std;
+import deluge.ui.l10n;
 
 namespace deluge::l10n {
 
+std::optional<std::string_view> shortForm(String id) {
+	return deluge::ui::l10n::current().catalog.short_text(id);
+}
+
 std::string_view shortLabel(String id) {
-	return shortForm(id).value_or(getView(id));
+	return deluge::ui::l10n::current().catalog.label(id);
 }
 
 } // namespace deluge::l10n

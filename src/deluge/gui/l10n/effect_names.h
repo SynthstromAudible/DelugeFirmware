@@ -21,6 +21,7 @@
 /// @brief The effects' display names, in the current language, keyed by their neutral words.
 
 #include "effects/words.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — its bridge lets deluge::ui code spell these names l10n::X
 
 import std.compat;
 

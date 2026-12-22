@@ -5,7 +5,7 @@ Gate bench-tooling:
     the bench tools' host side: stream_bench_matrix flattens a run into named metrics (histograms, underruns, tagged
     phase lines, the arm time, load phases, log lines), summarises each image's runs as mean, deviation and range,
     leaves incomplete runs out, and marks two images' ranges apart or overlapping; bench_image points the SDK override
-    at another checkout and refuses an override with nothing to redirect; audio_timing reads AUDIO-TIMING records per
+    at another checkout and refuses an override with nothing to redirect; audio_timing reads the audio_timing stats per
     stream-bench phase and fits the per-render overhead from two fixed window sizes; rig refuses a park image whose parking
     it cannot see
 """
