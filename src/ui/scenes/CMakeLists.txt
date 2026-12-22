@@ -114,6 +114,8 @@ add_library(deluge_ui_scenes STATIC
     services/guest_knob_presentation.cpp
     # What a gold knob's push and a mod button's press do, over the song's records. See `services/knob_push.h`.
     services/knob_push.cpp
+    # How a live engine drawing paces its repaints. See `services/engine_pacing.h`.
+    services/engine_pacing.cpp
     # The instrument clip screen's minder buttons, for the keyboard and the clip scene. See `services/clip_controls.h`.
     services/clip_controls.cpp
     services/clip_launch.cpp
