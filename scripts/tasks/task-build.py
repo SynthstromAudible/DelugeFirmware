@@ -398,19 +398,28 @@ def check_tree_is_clang(build_dir: str) -> int:
     return 1
 
 
-def device_feature_args(cargo_extra: list[str], build_type: str) -> list[str]:
-    """The device build's features: `rtt`, without the host binary's default `host-runtime`; Release adds `log-off`,
-    which compiles Rust's `log` calls out as DELUGE_LOG_FLOOR does C++'s.
+def cached_floor(build_dir: Path) -> str:
+    """The log floor (DELUGE_LOG_FLOOR) the C++ tree at @p build_dir was configured with; empty when unset."""
+    cache = Path(build_dir) / "CMakeCache.txt"
+    if cache.is_file():
+        for line in cache.read_text().splitlines():
+            if line.startswith("DELUGE_LOG_FLOOR:"):
+                return line.split("=", 1)[-1].strip()
+    return ""
+
+
+def device_feature_args(
+    cargo_extra: list[str], build_type: str, floor: str
+) -> list[str]:
+    """The device build's features: `rtt`, without the host binary's default `host-runtime`, and the Rust sites' log
+    floor, the one @p floor (DELUGE_LOG_FLOOR) gives C++'s: when empty, off in Release and debug otherwise.
 
     A caller that passes `--no-default-features` itself is choosing the feature set, so it is left to it.
     """
     if "--no-default-features" in cargo_extra:
         return []
-    return [
-        "--no-default-features",
-        "--features",
-        "rtt,log-off" if build_type == "Release" else "rtt",
-    ]
+    level = floor or ("off" if build_type == "Release" else "debug")
+    return ["--no-default-features", "--features", f"rtt,floor-{level}"]
 
 
 def sdk_config_args(root: Path) -> list[str]:
@@ -513,7 +522,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         cargo_args += ["--release"]
     if args.verbose:
         cargo_args += ["--verbose"]
-    cargo_args += device_feature_args(cargo_extra, config)
+    cargo_args += device_feature_args(
+        cargo_extra, config, cached_floor(Path(BUILD_DIR))
+    )
     cargo_args += cargo_extra
     cargo_args += sdk_config_args(root)
     if args.clippy:

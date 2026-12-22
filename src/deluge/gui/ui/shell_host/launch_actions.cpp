@@ -13,7 +13,6 @@
 #include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/transport.h"
 #include "gui/ui/shell_host/transport_actions.h"

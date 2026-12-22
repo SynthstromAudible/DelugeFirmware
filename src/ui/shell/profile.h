@@ -78,7 +78,7 @@ struct ButtonSet {
 };
 static_assert(static_cast<int>(ButtonId::Count) <= 64);
 
-/// @brief The shell's l10n bridge: a string id (as stored on disk / baked into a board profile)
+/// @brief The shell's l10n bridge: a string id (as a notice or a board profile carries it; never saved)
 /// to display text. The shell has no l10n of its own; a board profile supplies this bridge, or
 /// `nullptr` to fall back to rendering the id as digits (`BoardProfile::text_or_digits`).
 /// @param string_id The id to resolve.

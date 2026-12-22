@@ -19,12 +19,11 @@ build_config = "RelWithDebInfo"
 # ./dbt configure writes it (the driver asks for that rather than running it).
 configure = []
 
-# The host test tree configured on its own and never built: without the specs' precompiled header, which would hide a
-# spec's missing include of CppSpec.
+# The host test tree configured on its own and never built.
 [config.host]
 database = "build/includes-host/compile_commands.json"
 build_config = "Debug"
-configure = ["cmake", "-S", "tests/trees/host", "-B", "build/includes-host", "-G", "Ninja Multi-Config", "-DDELUGE_TEST_PCH=OFF"]
+configure = ["cmake", "-S", "tests/trees/host", "-B", "build/includes-host", "-G", "Ninja Multi-Config"]
 
 # The host simulator app, configured on its own as `./dbt test` configures build/host-app, and never built: it compiles
 # the legacy tree with DELUGE_HOST, whose code neither the device nor the host tests see.

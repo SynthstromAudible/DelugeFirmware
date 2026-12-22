@@ -1,10 +1,16 @@
 //! The event stream: the frames the device writes into RTT up channel 0 for `deluge-events` to decode. C++ call sites
 //! reach it through `deluge_trace_emit`; text, Rust `log` calls and panics through the reserved sites here.
 
+#[cfg(all(target_os = "none", feature = "floor-trace"))]
+mod bench;
 pub mod channels;
+pub mod dlog_sink;
 pub mod drain;
+pub mod irq;
 pub mod log_backend;
 pub mod stats;
+#[cfg(feature = "executor-trace")]
+pub mod tasks;
 pub mod truncate;
 pub mod writer;
 
@@ -29,15 +35,16 @@ pub fn now() -> u64 {
     0
 }
 
-/// A span frame's body: @p body with the caller's context id appended (its tier, its top bit set on the end frame).
-/// None when @p body leaves no room for it.
+/// A span frame's body: @p body with the caller's context id appended (its interrupt's slot inside a handler, else
+/// its tier; its top bit set on the end frame). None when @p body leaves no room for it.
 pub fn span_body(body: &[u8], end: bool) -> Option<([u8; writer::MAX_FRAME], usize)> {
     let mut out = [0u8; writer::MAX_FRAME];
     if body.len() >= out.len() {
         return None;
     }
     out[..body.len()].copy_from_slice(body);
-    out[body.len()] = crate::tier::current() as u8 | if end { 0x80 } else { 0 };
+    let context = irq::current().unwrap_or(crate::tier::current() as u8);
+    out[body.len()] = context | if end { 0x80 } else { 0 };
     Some((out, body.len() + 1))
 }
 

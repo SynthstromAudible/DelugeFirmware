@@ -37,19 +37,11 @@
 #include <system_error>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 
 import deluge.ui.gfx.grid.pad_grid;
-
-#ifndef UI_SCRIPTS_DIR
-#error "UI_SCRIPTS_DIR must be defined by CMake"
-#endif
-#ifndef GOLDEN_ROOT
-#error "GOLDEN_ROOT must be defined by CMake (deluge_golden_root, tests/support/cmake/golden.cmake)"
-#endif
-#ifndef UI_GOT_DIR
-#error "UI_GOT_DIR must be defined by CMake"
-#endif
 
 /// Level 2 of the UI test harness: drive the real `Shell` over `FakeSurfaceSet` from a
 /// UI script, write `.pbm`/`.state` snapshots, and diff them against the recorded goldens.
@@ -825,9 +817,9 @@ inline RunResult expect_script_goldens(Self& self, std::string_view script_name,
                                        Services services, RunOptions opts = {}) {
 	namespace fs = std::filesystem;
 	const std::string name{script_name};
-	const fs::path script = fs::path(UI_SCRIPTS_DIR) / (name + ".txt");
-	const fs::path got = fs::path(UI_GOT_DIR) / "shell" / name;
-	const fs::path golden = fs::path(GOLDEN_ROOT) / "ui" / "shell" / name;
+	const fs::path script = deluge::test::ui_scripts_dir() / (name + ".txt");
+	const fs::path got = deluge::test::got_dir() / "shell" / name;
+	const fs::path golden = deluge::test::golden_root() / "ui" / "shell" / name;
 
 	// Each expectation names its script, file or run in its message, which a failure prints above the values.
 	std::ifstream in(script);
@@ -849,7 +841,7 @@ inline RunResult expect_script_goldens(Self& self, std::string_view script_name,
 	if (opts.second_registry != nullptr) {
 		// Two-registry run (RunOptions::second_registry): the second run's directory is
 		// a sibling of the first, never the golden tree -- this mode never touches goldens at all.
-		const fs::path got_second = fs::path(UI_GOT_DIR) / "shell" / (name + "-second");
+		const fs::path got_second = deluge::test::got_dir() / "shell" / (name + "-second");
 		fs::remove_all(got_second, ec);
 		const RunResult second = run_script(text.str(), *opts.second_registry, services, got_second.string(), opts);
 		expect(detail::error_text(second)).to_equal(std::string{}, name + " (second run) did not run to completion");

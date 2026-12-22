@@ -15,7 +15,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
 endif()
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
 project(DelugeTestsArm)
-include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/compile_cache.cmake)
 # The DSP library's DX7 kernel (fixed/dx7/neon_fm_kernel.s) and the dsp specs' test-local copy of it are assembled here.
 enable_language(ASM)
 

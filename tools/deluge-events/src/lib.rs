@@ -57,6 +57,7 @@ pub fn load(path: &Path) -> Result<Context, String> {
         locations,
         elf: Some(elf),
         elf_path: Some(path.to_path_buf()),
+        data_names: Default::default(),
     })
 }
 
@@ -136,8 +137,7 @@ fn site_line(ctx: &Context, id: u64) -> Option<String> {
         .copied()
         .unwrap_or("?");
     let location = ctx
-        .locations
-        .get(&s.at)
+        .location_of(s)
         .map_or_else(|| "-".to_string(), |(file, line)| format!("{file}:{line}"));
     Some(format!(
         "{id:#x} {kind} {} {level} {location} {}",
@@ -361,6 +361,24 @@ fn trace_event(t: &mut perfetto::Writer, c: &Context, decoder: &Decoder, e: &Eve
         // Frames were lost here: a slice open now may have ended among them, and an end after this point must not
         // close a slice begun before.
         Event::Drop { ticks, .. } | Event::Resync { ticks, .. } => t.end_all(ns(*ticks)),
+        Event::IrqSlot { slot, irq, .. } => t.name_context(*slot, &format!("irq {irq}")),
+        Event::Task {
+            ticks,
+            executor,
+            task,
+            what,
+        } => {
+            use deluge_base_events::stream::TaskEvent;
+            match what {
+                TaskEvent::Ready => t.task_ready(&c.data_name(*task), ns(*ticks)),
+                TaskEvent::Begin => {
+                    t.task_begin(&c.data_name(*executor), &c.data_name(*task), ns(*ticks));
+                }
+                TaskEvent::End | TaskEvent::Gone => t.task_end(&c.data_name(*task), ns(*ticks)),
+                // An idle carries no task (its id is 0).
+                TaskEvent::New | TaskEvent::Idle => {}
+            }
+        }
         _ => {}
     }
 }
@@ -383,6 +401,8 @@ fn print(
         | Event::Drop { ticks, .. }
         | Event::Heartbeat { ticks, .. }
         | Event::Record { ticks, .. }
+        | Event::IrqSlot { ticks, .. }
+        | Event::Task { ticks, .. }
         | Event::Resync { ticks, .. } => *ticks,
     });
     if args.json {

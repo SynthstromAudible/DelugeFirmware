@@ -192,20 +192,22 @@ fn poll_from_host() -> (u32, Option<Depth>, Option<u32>) {
     })
 }
 
-/// What the streams did since the last take, for the audio-timing probe's line. Called by the render.
-#[cfg(feature = "audio-timing")]
-pub(crate) fn take_service_stats() -> crate::audio::usb_service_probe::UsbDmaStats {
+/// Records what the streams did since the last call as `audio_timing` stats: the packets and frames queued for the host,
+/// the times its DMA ran dry, the fewest and most packets queued ahead (two samples), the frames from the host, and
+/// the USB interrupt's time. Called by each render, at the trace floor.
+#[cfg(feature = "floor-trace")]
+pub(crate) fn record_service_stats() {
     static TAKEN_CYCLES: AtomicU32 = AtomicU32::new(0);
     static TAKEN_STOPS: AtomicU32 = AtomicU32::new(0);
     // The USB task builds the streams after the render starts: until it has, there is nothing to read (and SENDER may
     // be mid-write). BUILT is stored after them.
     if !BUILT.load(Ordering::Acquire) {
-        return crate::audio::usb_service_probe::UsbDmaStats::EMPTY;
+        return;
     }
     let now = crate::work_cycles::interrupt_cycles();
     let cycles = now.wrapping_sub(TAKEN_CYCLES.swap(now, Ordering::Relaxed));
-    let interrupt_us =
-        (u64::from(cycles) * 1_000_000 / u64::from(crate::services::deluge_cycle_hz())) as u32;
+    // On the FPU: the A9 has no integer divide.
+    let us_per_cycle = 1e6 / crate::services::deluge_cycle_hz() as f32;
     // SAFETY: the audio tier's, as [`send_block`] is.
     let (counts, stops) = unsafe {
         (*addr_of_mut!(SENDER))
@@ -219,14 +221,27 @@ pub(crate) fn take_service_stats() -> crate::audio::usb_service_probe::UsbDmaSta
             .as_mut()
             .map_or(0, FromHostTracker::take_received)
     });
-    crate::audio::usb_service_probe::UsbDmaStats {
-        in_packets: counts.packets,
-        in_frames: counts.frames,
-        in_stops: stops.wrapping_sub(TAKEN_STOPS.swap(stops, Ordering::Relaxed)),
-        in_ahead: counts.ahead,
-        out_frames: received,
-        interrupt_us,
+    dlog::stat!("audio_timing", "usb in packets", counts.packets);
+    dlog::stat!("audio_timing", "usb in frames", counts.frames);
+    dlog::stat!(
+        "audio_timing",
+        "usb in stops",
+        stops.wrapping_sub(TAKEN_STOPS.swap(stops, Ordering::Relaxed))
+    );
+    // One site, so one record: both ends of the range are its samples.
+    for ahead in counts
+        .ahead
+        .into_iter()
+        .flat_map(|(fewest, most)| [fewest, most])
+    {
+        dlog::stat!("audio_timing", "usb in ahead", ahead);
     }
+    dlog::stat!("audio_timing", "usb out frames", received);
+    dlog::stat!(
+        "audio_timing",
+        "usb interrupt us",
+        (cycles as f32 * us_per_cycle) as u32
+    );
 }
 
 /// Adds the USB audio function to `builder` and takes its isochronous endpoints to DMA streams on the two channels.

@@ -120,6 +120,23 @@ mod sys_layout {
     include!(concat!(env!("OUT_DIR"), "/libdeluge_layout.rs"));
 }
 
+/// The platform's log channels: each area's dlog sites, and `rust`, which also gates the `log` crate's calls;
+/// `audio_timing` holds only stats (the render's against its queue, the USB audio streams'), so raising it to trace
+/// for a bench reports them without the audio spans.
+mod dlog_channels {
+    dlog::channel!(rust);
+    dlog::channel!(storage);
+    dlog::channel!(audio);
+    dlog::channel!(audio_timing);
+    dlog::channel!(usb);
+    dlog::channel!(platform);
+    /// The Embassy executors' task frames (`trace::tasks`): written only while this is at trace.
+    #[cfg(feature = "executor-trace")]
+    dlog::channel!(tasks);
+    #[cfg(all(target_os = "none", feature = "floor-trace"))]
+    dlog::channel!(bench);
+}
+
 pub mod app_loop;
 pub mod boot;
 #[cfg(target_os = "none")]

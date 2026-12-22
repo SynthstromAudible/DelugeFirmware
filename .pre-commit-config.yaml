@@ -128,6 +128,13 @@ repos:
         language: system
         pass_filenames: false
         files: (build\.rs|\.(sh|py|bash))$
+      - id: flag-paths
+        name: flag paths
+        description: no compile definition names a checkout or build directory (paths go in the tree's generated test paths)
+        entry: python3 scripts/check_flag_paths.py
+        language: system
+        pass_filenames: false
+        files: (CMakeLists\.txt|\.cmake)$
       - id: std-imports
         name: std imports
         description: C++ under src/ includes no C++ standard header textually (scripts/check_std_imports.py --fix rewrites)

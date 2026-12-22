@@ -21,7 +21,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"

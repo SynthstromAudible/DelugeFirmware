@@ -705,10 +705,8 @@ Automation automation_of(const deluge::project::DocAutoParam* lane) {
 // clang-format off
 describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
-	// Legacy's param naming resolves l10n strings, and nothing here boots the app, so
-	// `l10n::chosenLanguage` is otherwise left null (`gui/l10n/l10n.cpp`) and
-	// `getParamDisplayName` dereferences it -- the same `before_all` every other spec in this
-	// directory needs, for the same reason.
+	// Legacy's param naming resolves l10n strings: pin English (selected from the start, as
+	// deluge.ui.l10n's `current()` reads it), the same `before_all` the other specs here keep.
 	before_all([] { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; });
 
 	it("clamps a turn as main's View::calculateKnobPosForModEncoderTurn does", _ {

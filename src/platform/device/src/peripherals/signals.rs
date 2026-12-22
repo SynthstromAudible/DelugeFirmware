@@ -133,13 +133,15 @@ struct GateTimerHandler;
 
 impl Handler<typelevel::TGI2A> for GateTimerHandler {
     unsafe fn on_interrupt() {
-        // Filled before the source can be unmasked: only `arm` unmasks it.
-        if let Some(timer) = GATE_TIMER.try_get() {
-            // Clearing before disarming keeps the GIC line from re-triggering.
-            timer.clear_flag();
-            timer.disarm();
-        }
-        crate::timed_output::device::service(|_| ());
+        dlog::span!("platform", "gate timer", || {
+            // Filled before the source can be unmasked: only `arm` unmasks it.
+            if let Some(timer) = GATE_TIMER.try_get() {
+                // Clearing before disarming keeps the GIC line from re-triggering.
+                timer.clear_flag();
+                timer.disarm();
+            }
+            crate::timed_output::device::service(|_| ());
+        });
     }
 }
 

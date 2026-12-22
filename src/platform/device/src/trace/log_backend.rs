@@ -73,7 +73,9 @@ impl log::Log for Backend {
         passes(
             metadata.level(),
             log::max_level(),
-            super::channels::RUST_LEVEL.load(core::sync::atomic::Ordering::Relaxed),
+            crate::dlog_channels::rust
+                .level
+                .load(core::sync::atomic::Ordering::Relaxed),
         )
     }
 

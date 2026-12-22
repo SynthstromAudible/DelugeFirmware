@@ -549,6 +549,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_deluge_events"]
 
 [[harness]]
+name = "dlog-device-records"
+template = "unittest"
+path = "tools"
+gates = "Rust log, span and stat sites built for the device write their records, locations, channels and stats where C++'s do"
+areas = ["tooling", "libraries"]
+run = ["python3", "-m", "unittest", "test_dlog_device_records"]
+
+[[harness]]
 name = "device-events-contract"
 template = "unittest"
 path = "tools"
@@ -1861,9 +1869,9 @@ runner = "cargo"
 builds = ["test-host"]
 kind = "unit"
 status = "gate"
-gates = "every #[test] in the core libraries: the allocator, the event renderer and its CLI, the resource manager, the sample crates and the build identity"
+gates = "every #[test] in the core libraries: the allocator, dlog, the event renderer and its CLI, the resource manager, the sample crates and the build identity"
 areas = ["platform", "storage", "model"]
-run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_base_events", "-p", "deluge-events", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
+run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "dlog", "-p", "dlog-macros", "-p", "deluge_base_events", "-p", "deluge-events", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
 junit = "${CARGO_TARGET_DIR}/nextest/ci/junit.xml"
 requires = ["cargo", "cargo-nextest", "cmake", "clang"]
 tier = "pr"
@@ -2706,6 +2714,31 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_build_paths"]
 
 [[harness]]
+name = "flag-paths-selftest"
+template = "unittest"
+path = "scripts"
+gates = "no CMake file gives a compile definition a checkout or build directory, so two checkouts of one commit compile alike"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_check_flag_paths"]
+
+[[harness]]
+name = "relpath-launcher-selftest"
+template = "unittest"
+path = "scripts/build"
+gates = "the sccache launcher sends one compile from two checkouts of a commit as one command, keeps outside paths, and passes scans through"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_relpath_launcher"]
+
+[[harness]]
+name = "compile-cache-selftest"
+template = "unittest"
+path = "scripts/build"
+gates = "each DELUGE_COMPILE_CACHE mode wraps the compiles it should, and the sccache mode refuses a CMake that names module files absolutely"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_compile_cache"]
+requires = ["cmake", "clang"]
+
+[[harness]]
 name = "link-closure-selftest"
 template = "unittest"
 path = "scripts/tasks"
@@ -2729,6 +2762,22 @@ path = "scripts"
 gates = "the shape gate holds each file to its baseline, the move gate refuses a copy out of src/deluge, the include gate combines the build configs' verdicts"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_tidy_scope", "test_check_shape", "test_check_moves", "test_enumerator_case", "test_rename_enumerators", "test_check_model_words", "test_check_includes"]
+
+[[harness]]
+name = "l10n-catalog-selftest"
+template = "unittest"
+path = "scripts/codemods"
+gates = "the legacy string ids convert to the catalog's CamelCase keys in strings.h's order, refusing a shared key or a missing text"
+areas = ["ui", "tooling"]
+run = ["python3", "-m", "unittest", "test_l10n_catalog"]
+
+[[harness]]
+name = "l10n-generate-selftest"
+template = "unittest"
+path = "src/ui/l10n"
+gates = "the l10n generator writes every text byte for byte at its offset and refuses a catalog it cannot generate"
+areas = ["ui", "tooling"]
+run = ["python3", "-m", "unittest", "test_generate"]
 
 [[harness]]
 name = "shape"
@@ -2764,7 +2813,7 @@ template = "unittest"
 path = "scripts/tasks"
 gates = "this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_scenario_gate", "test_test_selection", "test_registry_diff", "test_reach", "test_golden_update", "test_zero_sections", "test_memory_routines", "test_check_setting_menus", "test_check_history_wipes", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root", "test_runtimes_switch", "test_transitional_marks", "test_oracle_reach"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_scenario_gate", "test_test_selection", "test_registry_diff", "test_reach", "test_golden_update", "test_zero_sections", "test_memory_routines", "test_check_setting_menus", "test_check_history_wipes", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root", "test_runtimes_switch", "test_device_features", "test_transitional_marks", "test_oracle_reach"]
 
 [[harness]]
 name = "schema-lock-selftest"

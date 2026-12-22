@@ -33,8 +33,10 @@ pub fn pack_golden_fixture(repo_root: &Path, fixture: &str) -> PathBuf {
 ///
 /// Panics if the reconstruction or the upgrade fails.
 pub fn golden_fixture_tree(repo_root: &Path, fixture: &str) -> PathBuf {
-    log::info!(
-        "streaming-scenario: the '{fixture}' card tree (scripts/reconstruct_golden_fixture.sh)"
+    dlog::info!(
+        "storage",
+        "streaming-scenario: the '{fixture}' card tree (scripts/reconstruct_golden_fixture.sh)",
+        fixture
     );
     let output = Command::new("bash")
         .arg(repo_root.join("scripts/reconstruct_golden_fixture.sh"))

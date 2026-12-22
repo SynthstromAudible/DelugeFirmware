@@ -62,6 +62,8 @@
 #include <utility>
 #include <vector>
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -157,7 +159,7 @@ struct DxSong {
 /// DX7/SUB/BANK2.SYX  the same voices named "SUB 0" to "SUB 31"
 /// ```
 struct DxCard {
-	spec::SdRoot root{std::string(DELUGE_REPO_ROOT) + "/tests/fixtures/scenes_spec/dx_cartridge"};
+	spec::SdRoot root{(deluge::test::repo_root() / "tests/fixtures/scenes_spec/dx_cartridge").string()};
 };
 
 /// @brief The shared read answered by the scripted channel, PENDING for good, while it lives.
