@@ -25,8 +25,10 @@
 #include "serialization/value.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/bind/ports/transport.h"
@@ -1410,6 +1412,22 @@ void AudioClipScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back), kOff);
 	(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Session),
 	                ui_mode_active(kUiModeHoldingSongButton) ? kOn : kOff);
+	// An undo that brings an instrument clip back under this screen (a conversion to an audio clip undone) leaves it
+	// current with this screen up: its type, scale and wrap LEDs then light as on the instrument clip's own screen
+	// (`origin/main:src/deluge/model/action/action_logger.cpp`: a revert writes a clip screen's instrument LEDs)
+	const bind::KeyboardFacts* const facts = bind::port_of(ports_, &bind::Ports::keyboard);
+	const std::optional<bind::KeyboardClip> clip = facts != nullptr ? facts->current() : std::nullopt;
+	if (!clip) {
+		return;
+	}
+	const auto led = [](ButtonId b) { return static_cast<deluge::ui::widgets::core::LedId>(b); };
+	(void)frame.set(led(ButtonId::Synth), clip->kind == project::TrackKind::SYNTH ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Kit), clip->kind == project::TrackKind::KIT ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Midi), clip->kind == project::TrackKind::MIDI_OUT ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Cv), clip->kind == project::TrackKind::CV ? kOn : kOff);
+	const bind::ClipScreen* const screen = bind::port_of(ports_, &bind::Ports::clip_screen);
+	(void)frame.set(led(ButtonId::CrossScreen), screen != nullptr && screen->wrap_editing(clip->clip) ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Scale), clip->in_scale_mode && clip->kind != project::TrackKind::KIT ? kOn : kOff);
 }
 
 void AudioClipScene::render_oled(SurfaceRole role, OledFrame& f) {
