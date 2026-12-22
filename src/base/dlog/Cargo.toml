@@ -1,0 +1,18 @@
+[package]
+name = "dlog"
+version = "0.1.0"
+edition = "2024"
+description = "Typed call-site events for Rust: the records and frames deluge.base.log and deluge.base.profile write for C++."
+publish = false
+
+[features]
+## The compile-time floor: sites below it are compiled out with their records. At most one; with none, debug on the
+## device and trace on a host, as DELUGE_LOG_FLOOR's empty value is for C++.
+floor-trace = []
+floor-debug = []
+floor-info = []
+floor-warn = []
+floor-error = []
+floor-off = []
+
+[dependencies]

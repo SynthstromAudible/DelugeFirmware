@@ -7,8 +7,9 @@
 # The cargo gates in tests/registry.toml run from here, each selecting its packages with `-p`:
 #
 # Gate crates:
-#     every #[test] in the core libraries: the allocator, the resource manager, the sample fill/reader/source/stream
-#     crates, the MIDI wire layer (with its conformance and UMP layout vectors) and the deluge_test_rust umbrella
+#     every #[test] in the core libraries: the allocator, the Rust call-site events (dlog), the resource manager, the
+#     sample fill/reader/source/stream crates, the MIDI wire layer (with its conformance and UMP layout vectors) and the
+#     deluge_test_rust umbrella
 #
 # Gate bsp-host:
 #     the Rust BSP's host tests and in-crate #[test]s: the tier meter and tier latch, the file byte/directory/prefix
@@ -41,6 +42,7 @@
 resolver = "2"
 members = [
     "src/base/alloc",
+    "src/base/dlog",
     "src/base/events",
     "tools/deluge-events",
     "src/storage/resource",
@@ -101,6 +103,8 @@ opt-level = "s"
 [profile.release.package.deluge_storage_resource]
 opt-level = "s"
 [profile.release.package.deluge_base_alloc]
+opt-level = "s"
+[profile.release.package.dlog]
 opt-level = "s"
 [profile.release.package.rza1-hal]
 opt-level = "s"

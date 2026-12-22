@@ -1524,6 +1524,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "dlog"
+version = "0.1.0"
+
+[[package]]
 name = "dlopen2"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
