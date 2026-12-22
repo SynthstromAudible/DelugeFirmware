@@ -70,6 +70,16 @@ void deluge_stats_report_now(void) DELUGE_NOEXCEPT;
 /// phase, turns it off.
 void deluge_stats_set_reporting(bool on) DELUGE_NOEXCEPT;
 
+/// [task] [audio] Host only: put channel @p name (@p length bytes, alive for the program) of another library — the
+/// platform's Rust sites — under the host's level rules (`DELUGE_LOG`, deluge_trace_set_level), as its own channels
+/// are. @p level is the channel's runtime level, one atomic byte (a DELUGE_EVENTS_* level), alive for the program. On
+/// the device the platform finds such channels in `.deluge.channels` instead. Defined by the host log sink.
+void deluge_log_register_channel(const char* name, size_t length, void* level) DELUGE_NOEXCEPT;
+
+/// [task] [audio] Host only: add @p stat, of another library and alive for the program, to the stats the host
+/// reports. On the device the platform finds such stats in `.deluge.stats` instead. Defined by the host log sink.
+void deluge_stat_register(DelugeStat* stat) DELUGE_NOEXCEPT;
+
 #ifdef __cplusplus
 }
 #endif

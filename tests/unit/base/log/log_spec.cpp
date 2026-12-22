@@ -126,6 +126,16 @@ describe log_core("deluge.base.log", ${
 		expect(logs.text()).to_equal("shown\nshown again");
 	});
 
+	it("puts a channel another library declares under the same rules", _ {
+		static std::atomic<std::uint8_t> level{DELUGE_EVENTS_DEBUG};
+		constexpr std::string_view kName = "spec_foreign";
+		deluge_log_register_channel(kName.data(), kName.size(), &level);
+		log::set_level_from("spec_foreign=error");
+		expect(level.load()).to_equal(std::uint8_t{DELUGE_EVENTS_ERROR});
+		deluge_trace_set_level(deluge::site::channel_hash("spec_foreign"), DELUGE_EVENTS_TRACE);
+		expect(level.load()).to_equal(std::uint8_t{DELUGE_EVENTS_TRACE});
+	});
+
 	it("sends records to the innermost capture only", _ {
 		const log::Capture outer;
 		{

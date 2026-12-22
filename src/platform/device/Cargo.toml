@@ -31,6 +31,8 @@ deluge_platform_build_identity = { path = "build_identity" }
 embassy-sync = "0.8.0"
 embassy-futures = "0.1.2"
 log = "0.4"
+# The platform's Rust log, span and stat sites, written into the event stream (`trace::dlog_sink`).
+dlog = { path = "../../base/dlog" }
 rtt-target = { version = "0.6", optional = true }
 heapless = { version = "0.8", default-features = false }
 

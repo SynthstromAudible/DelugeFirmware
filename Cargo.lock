@@ -1398,6 +1398,7 @@ dependencies = [
  "deluge_storage_sample_reader",
  "deluge_storage_sample_source",
  "deluge_storage_stream",
+ "dlog",
  "embassy-executor",
  "embassy-futures",
  "embassy-sync",

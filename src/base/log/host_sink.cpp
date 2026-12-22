@@ -464,6 +464,14 @@ extern "C" void deluge_stats_report_now() noexcept {
 extern "C" void deluge_stats_set_reporting(bool /*on*/) noexcept {
 }
 
+extern "C" void deluge_log_register_channel(const char* name, std::size_t length, void* level) noexcept {
+	deluge::log::register_channel({name, length}, *static_cast<std::atomic<std::uint8_t>*>(level));
+}
+
+extern "C" void deluge_stat_register(DelugeStat* stat) noexcept {
+	deluge::log::register_stat(*stat);
+}
+
 extern "C" void deluge_trace_set_level(std::uint32_t hash, std::uint8_t level) noexcept {
 	deluge::log::set_level_by_hash(hash, level);
 }

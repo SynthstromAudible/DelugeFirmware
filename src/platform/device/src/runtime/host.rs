@@ -46,6 +46,7 @@ async fn host_app_task() {
         }
     }
 
+    crate::trace::dlog_sink::install();
     log::info!("deluge_platform_device: host deluge_app_init() (registers the app's jobs)");
     unsafe { sys::deluge_app_init(board::deluge_board()) };
     boot::mark_finished();

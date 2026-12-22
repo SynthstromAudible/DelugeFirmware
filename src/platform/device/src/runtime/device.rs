@@ -203,6 +203,7 @@ pub fn start() -> ! {
     // `core::fmt`'s template reads to `__aeabi_uread4`, a plain `ldr`. With no logger set, the
     // `log` macros return before formatting, so the HAL's own pre-MMU lines are dropped, not run.
     crate::trace::log_backend::install();
+    crate::trace::dlog_sink::install();
     log::info!("deluge-rust: boot — Rust/Embassy BSP for RZ/A1L");
     log::info!("deluge-rust: clocks/MMU/cache/SDRAM/GIC up");
 

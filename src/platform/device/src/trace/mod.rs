@@ -2,6 +2,7 @@
 //! reach it through `deluge_trace_emit`; text, Rust `log` calls and panics through the reserved sites here.
 
 pub mod channels;
+pub mod dlog_sink;
 pub mod drain;
 pub mod log_backend;
 pub mod stats;
