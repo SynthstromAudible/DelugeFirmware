@@ -1,0 +1,21 @@
+setup arranger 96 15 7 9
+song
+record
+record
+toggleClipView
+playOrStop
+record
+cvMenu
+mKnob 0 -1
+mTurn -3
+mSelect
+song
+undo
+song
+undo
+arAutomation
+undo
+toggleClipView
+cvShortcut 6 5
+toggleClipView
+mTurn 2

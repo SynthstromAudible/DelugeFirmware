@@ -1,0 +1,22 @@
+setup arranger 96 11 7 13
+song
+svLayout 1
+svScroll -1
+playOrStop
+svHoldTurn 16 7 0 1
+svLayout 1
+song
+record
+playOrStop
+playOrStop
+record
+playOrStop
+song
+svHoldTap 9 4 0 7
+playOrStop
+double
+song
+svLayout 1
+svTap 2 7
+song
+svSelect 1

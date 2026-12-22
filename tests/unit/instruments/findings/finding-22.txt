@@ -1,0 +1,33 @@
+setup arranger 48 12 7 -1
+arScroll 1
+song
+svDelete 3 7
+song
+arScroll 1
+arDragRow 5 4 1
+arZoom 1
+arAutomation
+toggleClipView
+arScroll 1
+arScroll -1
+arDragRow 15 0 -1
+arDrag 1 1 3
+arDrag 14 2 -1
+arZoom 1
+arScroll 1
+arResize 10 7 15
+arHold 11 6
+arAutomation
+song
+arDragRow 0 6 -1
+arDrag 12 4 2
+arDrag 4 0 -1
+arTime 1
+arScroll -1
+arTime 1
+undo
+arDrag 14 0 -2
+arTap 12 6
+double
+undo
+undo

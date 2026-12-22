@@ -1,0 +1,9 @@
+setup arranger 96 6 6 6
+arDrag 7 7 -3
+arDrag 3 7 -3
+arDrag 7 7 -3
+arDrag 7 7 -3
+arDrag 8 7 -3
+arDrag 5 7 -3
+arDrag 7 7 -3
+undo

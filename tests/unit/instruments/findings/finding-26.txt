@@ -1,0 +1,21 @@
+setup automation 0 36 0 1 1
+double
+double
+double
+double
+double
+double
+double
+double
+double
+double
+zoom 1
+zoom 1
+zoom 1
+zoom 1
+zoom 1
+zoom 1
+zoom 1
+zoom 1
+zoom 1
+double

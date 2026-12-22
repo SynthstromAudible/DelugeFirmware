@@ -29,6 +29,7 @@ All under `tests/unit/instruments/`:
 | `automation_view.h` | The buttons, pads and encoders as the unit tests press them, `ParamEditor` (the editor on one parameter) and `Playback` |
 | `gestures.py` | Searches seeds, summarizes failures, replays and shrinks a sequence |
 | `gesture_fuzzer.cpp` | The same sequences, with libFuzzer making the choices: coverage-guided ([FUZZING.md](FUZZING.md)) |
+| `findings/` | The shrunk sequence of each open finding without a test yet, `finding-N.txt`, to give `gestures.py replay` |
 
 ## Quick start
 
@@ -226,8 +227,9 @@ action with the state after undo then redo would catch much across all of the ab
 
 ## Findings
 
-Found by these tests and the earlier freeze search. Open ones have an ignored test in `freeze_tests.cpp`, or their
-shrunk sequence until one is written. Fixed ones give the test that covers them, and the pull request the fix went to
+Found by these tests and the earlier freeze search. Open ones have an ignored test in `freeze_tests.cpp` (or in their
+view's tests), or their shrunk sequence in `findings/` until one is written: `gestures.py replay
+findings/finding-N.txt`, with the default options. Fixed ones give the test that covers them, and the pull request the fix went to
 upstream in (on this branch already).
 
 | # | What | Builds which stop | Status |
@@ -250,6 +252,14 @@ upstream in (on this branch already).
 | 16 | E441: the song's automation pasted in the arranger's automation view leaves a node at 2147483646, the arrangement's last tick (the song's loop has no end, `Song::getLoopLength()`). Inserting time in the arranger (shift and the horizontal encoder) then moves that node past the largest position, where it wraps to a negative one, and the next edit of the parameter in the arranger's automation editor finds its nodes out of order | Without `NDEBUG` only (confirmed in delugemu); release builds keep the node out of order, and the editor shows a stray value at the arrangement's start until the next edit | Fixed in #5484: `AutomationViewTests.TheSongsAutomationPastedAtTheStartMovesWithTimeInsertedInTheArranger`. `AutoParam::paste()` adds no node before a paste at the song's start, where nothing plays before it. Seeds 237, 1409, 2598 and 2743 pass, as does the sequence shrunk from seed 2743 (20 gestures, ending `paste`, three taps, `zoom 1`, `song`, `arTime 1`) |
 | 17 | E411: a synth clip's automation editor left on a patched parameter, then the clip changed to CV (its pad held and CV pressed in the song view) and entered: the automation view opens on the synth's parameter, which `MelodicInstrument::getModelStackWithParam()` looks up in the CV clip's patched parameters, which it hasn't (`ParamManager::getPatchedParamSetSummary()`) | Every build (reproduced in delugemu on a release build) | Fixed in #5486: `AutomationViewTests.AClipChangedToAnotherOutputTypeInTheSongViewOpensItsAutomationOverview`. `InstrumentClip::changeInstrument()` clears the clip's automation selection when its output type changes. The test also covers a change to MIDI, where the editor opened a CC numbered as the synth's parameter. Found by seed 1893 once the `affectEntire` gesture was generated; shrunk: `setup arranger 48 8 7 4`, `song`, `svTap 1 7`, `toggleClipView`, `song`, `toggleClipView`, `tap 3 5`, `song`, `svCreate 12 7 3`, `svTap 4 7` |
 | 18 | `iiii` or E428: a clip the arrangement isn't playing left active, with nothing moving it on. An instance taken from under the arrangement's playhead, its making undone (`ConsequenceClipInstanceExistence::revert()`, then `Arrangement::reversionDone()`) or the instance deleted (`Arrangement::rowEdited()`), left its clip active, where the instance's end takes it out (`Arrangement::doTickForward()`); an instance made under the playhead on a track muted in the arrangement made its clip active (`rowEdited()`), though the arrangement plays nothing of the track. The clip's position is then counted on from the arrangement's last event, so a gold knob turned on it while recording, once that event is further back than the clip's length, records past the clip's end (`AutoParam::homogenizeRegion()`) | All but release builds (confirmed on the device); release builds keep a node past the clip's end | Fixed on this branch, not yet in a pull request: `AutomationViewTests.AClipTheArrangementIsntPlayingRecordsNoAutomation`. `Arrangement::rowEdited()` takes a clip whose instance under the playhead goes out of playback, and resumes an instance made there only on a track the arrangement plays; `Arrangement::reversionDone()` takes out a track's clip with no instance under the playhead. Seed 3029 passes. Found by seed 3029 (by the muted track); on the device: RECORD and PLAY in the arranger of a new song, a pad tapped on the synth's row under the playhead, BACK before the instance ends, the clip entered, and a gold knob turned some seconds later |
+| 19 | E412: a clip's type changed in the grid layout keeps the undo history, which the rows layout, the clip view and the arranger clear when they change a track's instrument (`Song::changeOutputType()`, from `SessionView`'s grid type change). Back then reverts a gold knob's turn of the old synth against the new MIDI clip's parameters, and the synth, asked to repatch the parameter, reads a patch cable set they haven't | Every build (confirmed in delugemu) | Open: `InstrumentInputTests.AClipsTypeChangedInTheGridLeavesNothingOfTheOldInstrumentToUndo`, ignored until fixed (the clip's pad held, MIDI pressed, then back); shrunk: `findings/finding-19.txt` (10 gestures). Found in seeds 1 to 50000, and by seeds 64809 and 137025 |
+| 20 | E411: the automation view left set for the arrangement. An undo from the arranger's automation view going back to the song view, then a clip entered from there, keeps the view's `onArrangerView` (`SessionView::transitionToViewForClip()` resets it only for a clip last left in its automation view). The clip button from a sound menu opened over the clip view (shift and a pad) then goes to the automation view taking itself for the arranger's, and SELECT turned in the menu edits through the song's model stack (`SoundEditor::getCurrentModelStack()`), where `Sound::allowNoteTails()` finds no sound's parameters | Every build | Open: shrunk `findings/finding-20.txt` (21 gestures). Found by seed 82033, and seed 54187 after other seeds. Not yet tried on the device |
+| 21 | Clip instances overlapping after an arranger drag is undone. `ArrangerView::putDraggedClipInstanceInNewPosition()` keeps a pointer to the dragged instance across `ensureEnoughSpaceAllocated(1)` (since #5376), which moves the track's instances within their memory when they wrap round its end; the pointer then points at the next instance, which the drag's undo records in the dragged one's place, so the undo puts an instance back over another | None; the instances overlap on the device. Not reproduced in delugemu, whose memory leaves the array different room | Open: shrunk `findings/finding-21.txt` (seven drags and an undo). Found by `GestureFuzzer` |
+| 22 | Clip instances overlapping after a clip's doubling is undone. The doubling lengthens the clip's arranger instance only up to the next instance (`Output::clipLengthChanged()`), and the undo shortens only instances as long as the doubled clip, so the instance cut short stays long; undoing an earlier time insertion in the arranger then moves the next instance back over it | None; the instances overlap on the device (tried in delugemu without a result either way) | Open: shrunk `findings/finding-22.txt` (33 gestures). Found by seeds 93891 and 108364 |
+| 23 | E428: a clip shortened (shift and the horizontal encoder) while the arrangement plays and records, the arrangement's playhead past its instance's new end. The instance is shortened with the clip, but the clip stays active, and a gold knob turned on it records at its loop's end (`AutoParam::homogenizeRegion()`). Finding 18's kind, reached another way | All but release builds | Open: shrunk `findings/finding-23.txt` (54 gestures). Found by seed 128486 |
+| 24 | E378: a clip's notes shifted (the vertical encoder held and the horizontal turned) while linear recording. Recording leaves a note pressed up to the loop's end at the loop's length (`InstrumentClip`'s linear recording), and the shift (`NoteRow::shiftHorizontally()`) wraps it onto another note's position, leaving the row's notes out of order | Without `NDEBUG` only; release builds keep the notes out of order | Open: shrunk `findings/finding-24.txt` (35 gestures). Found by seed 123803. On the device, the shift must come between the audition pad's press and the loop's end (a slow tempo helps) |
+| 25 | Segfault: the grid layout's next section, armed by SELECT turned during playback (`Session::userWantsToArmNextSection()`), can be an empty one. Launched with nothing else playing, it arms the section after it (`Session::armNextSection()`), which finds no clip to wait for and reads the null clip's length (`Session::userWantsToArmClipsToStartOrSolo()`). The grid's search for the next section also reads one past the last (`c <= kMaxNumSections`) | None seen: a release build in delugemu went on; the device reads near address 0 without faulting | Open: shrunk `findings/finding-25.txt` (22 gestures). Found by seed 124837 |
+| 26 | Division by zero: a zoom to the maximum across 9 octaves, e.g. a clip doubled ten times, zoomed in nine steps, then shift and the horizontal encoder pressed. `PadLEDs::renderZoomWithProgress()` shifts the in-image's scale left by the zoom's magnitude, which overflows to 0 | None; the device's divide returns 0, at worst a wrong frame of the zoom | Open: shrunk `findings/finding-26.txt` (20 gestures), made from a fresh song. Found by seeds 65520, 73305, 87925 and 145289, each only after other seeds |
 
 CI's default seeds stop at 200.
 
@@ -284,7 +294,7 @@ CI's default seeds stop at 200.
 
 ## Status
 
-As of 20 December 2026.
+As of 21 December 2026.
 
 ### What this branch holds
 
@@ -304,13 +314,24 @@ and 17), and #5499's held notes' knob region and whole-loop automation, with, in
    allocator by name, which the leak check needs once the search reaches Grain (see "Harness problems to fix"), and
    the gesture search generating the `affectEntire` gesture again;
 7. finding 18's test and fix, not yet a pull request: a clip the arrangement isn't playing left active;
+8. the scenarios started in the session's playback mode and the clip automation view, as the device starts, and stem
+   export left out of the menu gestures; then findings 19 to 26 from the last search and fuzzer run: finding 19's
+   ignored test, and the others' shrunk sequences in `findings/`. None of them is fixed here yet.
 
 Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
 requests merges, rebase this branch onto `main`, dropping its commits.
 
 ### Open, most important first
 
-1. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
+1. **Finding 20 (E411).** Stops every build; reachable on the device by the panel's own buttons, not yet tried there.
+2. **Finding 19 (E412).** Stops every build; confirmed in delugemu.
+3. **Findings 21 and 22.** An undo leaves clip instances overlapping in the arrangement: no freeze seen, but the
+   arrangement is wrong from then on.
+4. **Finding 23 (E428).** Stops all but release builds.
+5. **Finding 24 (E378).** Stops builds without `NDEBUG`; release builds keep the notes out of order.
+6. **Finding 25.** A null clip read and a read past the sections; no effect seen on the device.
+7. **Finding 26.** A division by zero in the zoom's animation; at worst a wrong frame on the device.
+8. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
 
 Not bugs, but worth knowing:
 
@@ -324,8 +345,6 @@ These fail fuzzer inputs without a device bug behind them:
 - **Leaks that aren't.** Stem export keeps a file name in a global between tests, which the leak check reports.
   Release the stem export's name after each test. (The Trio and Grain mod FX were freed with `delete`, which the tests'
   allocator never saw; they're now given back to the allocator by name.)
-- **Waits that never end.** The menu gestures can start a drum's stem export, which waits for the SD card. The menu
-  walker should skip stem export.
 - **Undefined behaviour under UBSan.** `GestureTests.RandomGesturesKeepEveryCheck`, built with `-DTESTS_UBSAN=ON`,
   stops in `song.cpp`'s preset navigation (`Song::navigateThroughPresetsForInstrument()`, at
   `removeWorkingAnimationAndGetOut`), which casts the display to `OLED` whenever `display->haveOLED()`. On the device
@@ -338,22 +357,24 @@ A lead, not yet a finding: before the scenarios reset the arranger's last instan
 The earlier seeds had made its new instances 384 ticks long. Seed 315 alone passes, so it hasn't been reproduced from
 a fresh song.
 
-### The last fuzzer run
+### The last search and fuzzer run
 
-The last run (both fuzzers with `-fork`, two hours, on this branch after the recording fixes, from the previous run's
-corpus) saved 598 gesture inputs; `ModelStackFuzzer` found nothing.
+On this branch at #5486 (20 December 2026): `gestures.py search 1 150000`, then both fuzzers with `-fork` for two
+hours, from the previous run's corpus.
 
-- 578 were memory left by the automation view's copied automation, which the scenarios didn't free (a harness leak;
-  their destructors free it now).
-- 18 were finding 4 and one was finding 15, both fixed since.
-- One was finding 14.
-- Separately, two inputs failed only after other inputs in the same process, never on their own.
+- Seeds 1 to 50000: finding 19; six of finding 14, which this branch doesn't hold; and four segfaults from the
+  scenarios' playback mode, which was null where the device's never is (a harness problem, fixed).
+- Seeds 50001 to 150000: findings 20 and 22 to 26, and 19 again. Two stem exports waiting for the card (seeds 92040 and
+  128803) and the automation view left set for the arrangement from one sequence to the next (seed 95450) were the
+  harness's, and are fixed; with them, seed 146089's memory leak, seen only after other seeds, passes.
+- `GestureFuzzer` found finding 21; `ModelStackFuzzer` found nothing.
 
 ### Next
 
+- Fix findings 19 to 26, each a test then a fix: the open ones' tests can be written from their shrunk sequences.
 - Make finding 18's fix a pull request.
-- Run a search (`gestures.py search 1 50000`), and both fuzzers from the last run's corpus for longer. The corpus
-  replays as the same gestures, but they're now made on the panel, so what it finds has changed.
+- Try finding 20 on the device.
+- Run both fuzzers from the last run's corpus for longer.
 - For the `next` branch: a sequence's UI script (`--script`) is in the format of that branch's UI scripts, so a
   search there can start by playing them through its host build (`golden_vt_render`), comparing what each freezes.
 - Fix the harness problems above, so that a fuzzer run's failures are all worth reading.

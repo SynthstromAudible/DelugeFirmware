@@ -1,0 +1,54 @@
+setup arranger 48 3 5 4
+arTime -1
+arToSession 4 1
+svTap 4 7
+song
+song
+toggleClipView
+toggleClipView
+toggleClipView
+record
+playOrStop
+copy
+advance 1504
+longPress 3 2 3 6
+song
+arZoom 1
+record
+arResize 7 5 14
+arTap 6 3
+song
+svScroll -1
+svCreate 9 0 2
+svHoldTap 1 2 8 5
+svScroll -1
+svDelete 12 3
+svHoldTap 12 7 12 2
+svKnob 0 1
+svSelect -1
+svHoldTap 9 1 4 1
+affectEntire
+svHoldTurn 6 4 1 1
+svHorizontal 1
+toggleClipView
+cvPaste 1
+advance 1384
+cvZoom 1
+affectEntire
+redo
+cvShortcut 7 3
+toggleClipView
+toggleClipView
+mKnob 0 1
+record
+mPad 9 5
+cvRowLength 3 -1
+cvKnob 0 -2
+cvDeleteAuto 1
+record
+cvNote 0 1
+record
+cvCopy 1
+undo
+cvLength -1
+cvKnob 0 1

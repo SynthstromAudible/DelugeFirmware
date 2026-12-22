@@ -1,0 +1,35 @@
+setup automation 0 36 0 1 1
+zoom 1
+length -1
+length 1
+toggleClipView
+cvRowLength 7 1
+record
+toggleClipView
+record
+playOrStop
+record
+playOrStop
+length -1
+double
+playOrStop
+scroll -1
+padSelection
+redo
+length -1
+knobOnHeld 8 4 0 2
+padSelection
+toggleClipView
+cvTurnOnNote 14 4 -1
+cvNudge 3 4 1
+undo
+cvDeleteAuto 1
+cvNote 0 2
+noop
+noop
+cvTurnOnNote 0 7 -12
+toggleClipView
+zoom 1
+undo
+cvAudition 7
+cvShiftNotes 1

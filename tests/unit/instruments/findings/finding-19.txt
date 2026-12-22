@@ -1,0 +1,10 @@
+setup arranger 48 13 4 15
+song
+svLayout 1
+song
+song
+toggleClipView
+cvKnob 1 3
+song
+svCreate 0 7 2
+undo
