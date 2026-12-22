@@ -21,7 +21,6 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h"
-#include "gui/ui/ui.h"
 #include "harness/streaming_underrun.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/streaming_loader.h"

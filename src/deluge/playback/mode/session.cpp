@@ -20,8 +20,6 @@
 #include "base/notify/outcome.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h"
 #include "io/midi/midi_follow.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"

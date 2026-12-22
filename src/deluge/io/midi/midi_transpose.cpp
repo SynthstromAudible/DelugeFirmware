@@ -2,8 +2,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h" // IWYU pragma: keep — host-app: member access into incomplete type 'RootUI'
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"

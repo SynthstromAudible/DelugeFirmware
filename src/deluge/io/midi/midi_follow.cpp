@@ -20,9 +20,6 @@
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/arranger_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/session_root.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "io/midi/follow_host.h"
@@ -69,7 +66,6 @@
 import std.compat;
 
 using namespace deluge;
-using namespace gui;
 using deluge::bridge::RuntimeParam;
 using deluge::project::OwnerPlugin;
 using deluge::project::ParamTarget;
