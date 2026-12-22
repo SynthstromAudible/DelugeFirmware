@@ -31,6 +31,7 @@
 #include "model/edits/lane_states.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_states.h"
+#include "model/edits/take_facts.h"
 #include "modulation/action/action_type.h"
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
@@ -44,6 +45,9 @@
 #include "modulation/automation/record_events.h"
 #include "processing/engines/audio_engine.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 Action::Action(ActionType newActionType) {
 	firstConsequence = nullptr;
@@ -121,7 +125,61 @@ std::size_t Action::memory_bytes() const noexcept {
 	for (const Consequence* consequence = firstConsequence; consequence != nullptr; consequence = consequence->next) {
 		bytes += consequence->memory_bytes();
 	}
-	return bytes;
+	return bytes + facts_.capacity() * sizeof(deluge::edits::TakeFact);
+}
+
+bool Action::add_fact(deluge::edits::TakeFact fact) noexcept {
+	try {
+		facts_.push_back(fact);
+	} catch (...) {
+		return false;
+	}
+	return true;
+}
+
+bool Action::add_fact_oldest(deluge::edits::TakeFact fact) noexcept {
+	try {
+		facts_.insert(facts_.begin(), fact);
+	} catch (...) {
+		return false;
+	}
+	return true;
+}
+
+void Action::take_facts_of(Action& newer) {
+	facts_.insert(facts_.end(), newer.facts_.begin(), newer.facts_.end());
+	newer.facts_.clear();
+}
+
+void Action::hand_facts(TimeType time, ::Song& song, bool before_records) {
+	if (facts_.empty()) {
+		return;
+	}
+	deluge::edits::TakeHandler* const handler = deluge::edits::take_handler();
+	if (handler == nullptr) {
+		deluge::contract::fail("E491"_f); // no app installed what a take's undo does
+		return;
+	}
+	const bool undo = time == BEFORE;
+	// A take's start is the step's oldest: undo reaches it last, redo first. The others are its newest
+	const bool takes = undo != before_records;
+	const auto hand = [&](deluge::edits::TakeFact& fact) {
+		if (std::holds_alternative<deluge::edits::TakeBegan>(fact) != takes) {
+			return;
+		}
+		if (undo) {
+			handler->undo(song, fact);
+		}
+		else {
+			handler->redo(song, fact);
+		}
+	};
+	if (undo) {
+		std::ranges::for_each(facts_ | std::views::reverse, hand);
+	}
+	else {
+		std::ranges::for_each(facts_, hand);
+	}
 }
 
 void Action::add_consequence(ConsequenceRecord record) {
@@ -185,6 +243,7 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 	// Records freeing what others need (a route's slot) go first, records reading what the step's versions put back go
 	// last, the rest between, each pass in the list's order. Which pass a record is in is read before any reverts: a
 	// reverted record holds its way back, which may not free.
+	hand_facts(time, *modelStack->song, true);
 	std::array<bool, 3> passes{};
 	for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
 		c->reverts_in_pass = c->revert_pass();
@@ -219,6 +278,9 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 		thisConsequence = nextConsequence;
 	}
 	firstConsequence = newFirstConsequence;
+	if (error == Error::NONE) {
+		hand_facts(time, *modelStack->song, false);
+	}
 	return error;
 }
 

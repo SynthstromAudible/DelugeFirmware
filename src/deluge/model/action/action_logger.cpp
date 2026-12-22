@@ -74,7 +74,7 @@ void ActionLogger::deleteLastActionIfEmpty() {
 		// There are probably more cases where we might want to do this, but I've only done it for recording so far
 		// Paul: reinstating the original for now because it seems there are broken pointers in this list which lead to
 		// crashes, we need to fix after release while (!firstAction[BEFORE]->firstConsequence) {
-		if (firstAction[BEFORE]->type == ActionType::RECORD && !firstAction[BEFORE]->firstConsequence) {
+		if (firstAction[BEFORE]->type == ActionType::RECORD && firstAction[BEFORE]->empty()) {
 
 			deleteLastAction();
 		}
@@ -267,7 +267,7 @@ void ActionLogger::free_held_step(Action* step) noexcept {
 }
 
 bool ActionLogger::put_back_held(Action& step) {
-	if (step.firstConsequence == nullptr) {
+	if (step.empty()) {
 		return false; // it holds nothing: nothing to put back
 	}
 	const bool was_reverting = std::exchange(reverting_, true);
@@ -583,7 +583,7 @@ void ActionLogger::deleteAllLogs() {
 }
 
 void ActionLogger::drop_newest_step_if_empty() {
-	if (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->firstConsequence == nullptr) {
+	if (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->empty()) {
 		deleteLastAction();
 	}
 }
@@ -621,6 +621,9 @@ void ActionLogger::close_fold() {
 			}
 			last->next = into->firstConsequence;
 			into->firstConsequence = std::exchange(newest->firstConsequence, nullptr);
+		}
+		if (held) {
+			into->take_facts_of(*newest);
 		}
 		deleteLastAction();
 	}

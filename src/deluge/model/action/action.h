@@ -23,6 +23,7 @@
 #include "definitions_cxx.hpp"
 #include "model/action/step_owner.h"
 #include "model/consequence/consequence.h"
+#include "model/edits/take_facts.h"
 #include "modulation/action/action_type.h" // ActionType (re-exported here so existing users are unaffected)
 #include "util/container/enum_to_string_map.hpp"
 import std.compat;
@@ -80,8 +81,23 @@ public:
 	void prepareForDestruction(int32_t whichQueueActionIn, Song* song);
 	void recordAudioClipSampleChange(AudioClip* clip);
 	void deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool destructing = false);
-	/// @return The bytes this step holds: itself and its records, for the undo budget.
+	/// @return The bytes this step holds: itself, its records and its facts, for the undo budget.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept;
+
+	/// @brief Adds @p fact as the step's newest: undo hands it over first of its kind, redo last.
+	/// @return Whether there was room for it.
+	[[nodiscard]] bool add_fact(deluge::edits::TakeFact fact) noexcept;
+	/// @brief Adds @p fact as the step's oldest: for what began before the step's other facts, recorded after them.
+	/// @return Whether there was room for it.
+	[[nodiscard]] bool add_fact_oldest(deluge::edits::TakeFact fact) noexcept;
+	/// @return Whether the step holds any take facts.
+	[[nodiscard]] bool holds_facts() const noexcept { return !facts_.empty(); }
+	/// @return The step's take facts, oldest first.
+	[[nodiscard]] std::span<const deluge::edits::TakeFact> facts() const noexcept { return facts_; }
+	/// @brief Takes @p newer's facts in as this step's newest, leaving @p newer none: a fold of @p newer into it.
+	void take_facts_of(Action& newer);
+	/// @return Whether the step holds nothing: no records and no facts.
+	[[nodiscard]] bool empty() const noexcept { return firstConsequence == nullptr && facts_.empty(); }
 
 	ActionType type;
 	bool openForAdditions;
@@ -105,6 +121,14 @@ public:
 	uint32_t serial{};
 
 private:
+	/// @brief Hands the facts of one group to the take handler: on undo (@p time BEFORE) overdubs' and playback's
+	///        before the records (@p before_records) and takes' after them, newest first; on redo the reverse, oldest
+	///        first. Each keeps the place its consequence had: a take's start is the step's oldest, the others newest.
+	void hand_facts(TimeType time, ::Song& song, bool before_records);
+
+	/// What began with the take, oldest first.
+	std::vector<deluge::edits::TakeFact> facts_;
+
 	void recordParamChange(const deluge::project::ParamAddress& address, const deluge::bridge::LaneTarget& lane,
 	                       bool stealData);
 };
