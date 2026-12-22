@@ -27,8 +27,8 @@ public:
 	bool match() override { return text::caseless_equal(std::string_view{this->actual()}, this->expected()); }
 };
 
-auto equal_caselessly(std::string other) {
-	return CppSpec::matcher<EqualCaselessly>(std::move(other));
+auto equal_caselessly(const std::string& other) {
+	return CppSpec::matcher<EqualCaselessly>(other);
 }
 
 /// Matches a text whose every character is a digit, by `all_digits`.
