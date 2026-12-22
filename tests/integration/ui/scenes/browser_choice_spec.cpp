@@ -132,6 +132,8 @@
 
 #include "support/menu_context.h"
 
+#include "support/test_paths.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -163,7 +165,7 @@ namespace {
 /// boot
 ///        (`tests/integration/checks/scenes_spec_cards.txt`). Constructing one checks it is the installed card.
 struct ScratchCard {
-	std::filesystem::path dir = std::filesystem::path(DELUGE_REPO_ROOT) / "tests/fixtures/scenes_spec/browser_choice";
+	std::filesystem::path dir = deluge::test::repo_root() / "tests/fixtures/scenes_spec/browser_choice";
 	spec::SdRoot root{dir.string()};
 };
 

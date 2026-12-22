@@ -25,6 +25,7 @@
 #include "support/song_load.h"
 #include "synth/modulation/cable.h"
 
+#include "support/test_paths.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -84,7 +85,7 @@ inline std::string lpf(int32_t value) {
 
 /// A #5425 fixture's text.
 inline std::string fixture(std::string_view name) {
-	const std::filesystem::path path = std::filesystem::path(DELUGE_REPO_ROOT) / "tests/fixtures/upstream_5425" / name;
+	const std::filesystem::path path = deluge::test::repo_root() / "tests/fixtures/upstream_5425" / name;
 	std::ifstream file{path};
 	std::stringstream text;
 	text << file.rdbuf();

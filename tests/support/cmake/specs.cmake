@@ -4,7 +4,7 @@
 # A tree's root sets DELUGE_TEST_TREE and its compile options, then includes this file: what it makes available is
 # built with those options.
 include_guard(GLOBAL)
-include(${CMAKE_CURRENT_LIST_DIR}/golden.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/test_paths.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deps.cmake)
 
 get_filename_component(DELUGE_REPO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../.. ABSOLUTE)
@@ -105,7 +105,7 @@ endfunction()
 # tests/, so a header from another test directory is named by its path there ("support/golden_update.h",
 # "harness/ui_script.h", "unit/dsp/raw_words.h"). NEON links argon as deluge_test_neon() does.
 # DEFINITIONS are compile definitions for the driver's own sources (the specs and SOURCES).
-# Every executable gets GOLDEN_ROOT (golden.cmake).
+# Every executable links the tree's test paths (test_paths.cmake: the golden root, the checkout, got/).
 function(deluge_specs_driver name)
   cmake_parse_arguments(PARSE_ARGV 1 arg "NEON" ""
     "TREES;ONLY_HOST;ONLY_ARM;ONLY_UBSAN;SOURCES;LIBRARIES;INCLUDES;DEFINITIONS")
@@ -177,7 +177,7 @@ function(deluge_specs_driver name)
   if(arg_DEFINITIONS)
     target_compile_definitions(${name} PRIVATE ${arg_DEFINITIONS})
   endif()
-  deluge_golden_root(${name})
+  deluge_test_paths(${name})
   # The base and DSP modules (deluge_dsp_vector brings deluge_dsp_core): the spec printers and the fixed-point and
   # sample types every layer's headers name import them, the DSP specs import the drivers, and the DSP specs and the app
   # headers the specs compile (the voice, the engines, the effects) import the fixed backend's modules.

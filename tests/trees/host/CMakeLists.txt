@@ -199,14 +199,8 @@ target_link_libraries(deluge_spec PUBLIC
   deluge_base_containers deluge_base_concurrency deluge_base_text deluge_ui_l10n)
 target_include_directories(deluge_spec PUBLIC ${_src}/deluge ${_src} ${_tests}/support/mocks
                                                   ${DELUGE_REPO_ROOT}/include)
-# The trees the UI specs read and write besides the goldens (GOLDEN_ROOT, which every spec driver gets from
-# tests/support/cmake/golden.cmake): the level-2 scripts, and the scratch the runner writes its snapshots into before
-# diffing them.
-target_compile_definitions(deluge_spec PUBLIC
-  DELUGE_REPO_ROOT="${DELUGE_REPO_ROOT}"
-  UI_SCRIPTS_DIR="${_tests}/ui-scripts/shell"
-  UI_GOT_DIR="${CMAKE_CURRENT_BINARY_DIR}/got"
-)
+# The paths its sources read and write (support/test_paths.h).
+deluge_test_paths(deluge_spec)
 # tests/ for "harness/..." and "support/golden_update.h".
 target_include_directories(deluge_spec PRIVATE ${_tests})
 

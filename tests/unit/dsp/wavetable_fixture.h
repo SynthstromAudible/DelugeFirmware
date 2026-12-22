@@ -19,6 +19,7 @@
 
 #include "raw_words.h"
 
+#include "support/test_paths.h"
 #include <algorithm>
 #include <bit>
 #include <cstddef>
@@ -141,9 +142,9 @@ namespace detail {
 	return f;
 }
 
-/// @brief The golden root (tests/golden), from the GOLDEN_ROOT definition every spec driver gets.
+/// @brief The golden root (tests/golden).
 [[nodiscard]] inline std::filesystem::path golden_root() {
-	return std::filesystem::path{GOLDEN_ROOT};
+	return deluge::test::golden_root();
 }
 
 } // namespace wavetable_fixture

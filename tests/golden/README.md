@@ -6,7 +6,7 @@ in `tests/integration/corpus/` (its README says how they run).
 ## Layout
 
 One directory per consumer: what reads it, and which registry entry re-records it (`./dbt test --update <entry>`).
-C++ specs name a golden by its path under `GOLDEN_ROOT` (`tests/support/cmake/golden.cmake`), e.g.
+C++ specs name a golden by its path under `deluge::test::golden_root()` (`tests/support/test_paths.h`), e.g.
 `ui/gfx/oled/icons.pbm`; Python checks by its repository path, and the corpus runners through `driver.GOLDEN`.
 
 | Directory | Holds | Read by | Re-recorded by |
