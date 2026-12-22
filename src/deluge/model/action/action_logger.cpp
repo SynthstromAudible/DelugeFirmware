@@ -273,13 +273,18 @@ void ActionLogger::free_held_step(Action* step) noexcept {
 }
 
 bool ActionLogger::put_back_held(Action& step) {
+	if (step.firstConsequence == nullptr) {
+		return false; // it holds nothing: nothing to put back
+	}
 	const bool was_reverting = std::exchange(reverting_, true);
+	const bool was_putting_back = std::exchange(putting_back_, true);
 	bool kept = false;
 	{
 		const deluge::edits::LenientPutBack lenient;
 		revertAction(&step, false, false, BEFORE); // no view moves: the visit's screen stays as it is
 		kept = lenient.kept();
 	}
+	putting_back_ = was_putting_back;
 	reverting_ = was_reverting;
 	return kept;
 }
@@ -544,7 +549,9 @@ enum class Animation {
 // doNavigation and updateVisually are only false when doing one of those undo-Clip-resize things as part of another
 // Clip resize
 void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavigation, TimeType time) {
-	currentSong->deletePendingOverdubs();
+	if (!putting_back_) {
+		currentSong->deletePendingOverdubs(); // an undo's; a visit's put-back is no undo, and leaves them armed
+	}
 
 	// The step's clip and its clips' view states, by id: those the song holds now are brought back before the revert,
 	// where undo's animations draw them; those the revert brings back, after it

@@ -1779,6 +1779,17 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		expect(r.scene.recording()).to_be_false();
 	});
 
+	it("refuses a second entry while its take runs, leaving the take's visit open, though a load has begun", _ {
+		recorder_fakes::FakesRig r;
+		expect(r.enter(r.kit_ctx())).to_be_true();
+		r.host.order.clear();
+		r.host.card.replacing = true;
+		expect(r.enter(r.kit_ctx())).to_be_false();
+		expect(r.host.order).to_equal(std::vector<std::string_view>{});
+		expect(r.scene.recording()).to_be_true();
+		r.scene.on_exit();
+	});
+
 	it("still ends the audition when the take cannot begin, and refuses the entry", _ {
 		recorder_fakes::FakesRig r;
 		deluge::ui::scenes::spec::PopupCapture popups;

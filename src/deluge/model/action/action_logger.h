@@ -206,6 +206,7 @@ private:
 	Action* fold_redo_aside_{nullptr};                  ///< The redo history set aside while they run.
 	bool history_broken_{false};                        ///< A failed record broke the history: settle() drops it.
 	bool reverting_{false};                             ///< An undo or redo is running.
+	bool putting_back_{false};                          ///< A visit's held step is being put back.
 };
 
 extern ActionLogger actionLogger;

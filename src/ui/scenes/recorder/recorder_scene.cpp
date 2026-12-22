@@ -145,6 +145,11 @@ bind::TakeActions* RecorderScene::takes() const {
 bool RecorderScene::on_enter(const SceneId& id) {
 	(void)id;                   // No instance argument: there is exactly one recorder screen.
 	last_enter_refused_ = true; // until the take has begun
+	if (armed_) {
+		// The other half of legacy's "already recording" refusal -- this scene's own take still being held. A `Scene`
+		// is a singleton, so a second entry really can find one; the running take's visit stays its own.
+		return false;
+	}
 	// `opened()`'s first refusal: a load is running that may swap out what the take would attach to. A refused take
 	// leaves no trace: a visit a drum creator opened for the row it made is closed, the row going with it.
 	if (ctx_.ports.card != nullptr && ctx_.ports.card->output_may_be_replaced()) {
@@ -154,11 +159,6 @@ bool RecorderScene::on_enter(const SceneId& id) {
 	}
 	if (!can(ctx_)) {
 		refuse_visit();
-		return false;
-	}
-	if (armed_) {
-		// The other half of legacy's "already recording" refusal -- this scene's own take still
-		// being held. A `Scene` is a singleton, so a second entry really can find one.
 		return false;
 	}
 

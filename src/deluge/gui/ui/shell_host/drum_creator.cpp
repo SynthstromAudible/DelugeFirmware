@@ -397,6 +397,9 @@ Error enter_drum_creator(project::NoteRowAddress address, bool record, bool row_
 	const std::optional<bridge::RowTarget> target = bridge::row_target(*currentSong, address);
 	::InstrumentClip* ic = target.has_value() ? current_kit_clip({.clip_id = target->clip->id()}) : nullptr;
 	if (ic == nullptr) {
+		if (record) {
+			ui::close_take_visit(ui::TakeVisitEnd::NotKept); // no take: the visit its row opened goes
+		}
 		return Error::NO_ERROR_BUT_GET_OUT;
 	}
 	// Back with no file undoes the visit when that leaves no trace: the row it made goes, or the row's drum comes back

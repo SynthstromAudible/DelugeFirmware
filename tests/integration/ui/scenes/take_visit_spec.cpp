@@ -4,7 +4,9 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/sample_visit.h"
+#include "gui/ui/shell_host/drum_creator.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/session_edits.h"
 #include "gui/ui/take_visit.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -25,9 +27,12 @@
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
 #include "project/instrument_slot.h"
 #include "project/kit_row_address.h"
+#include "project/note_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
@@ -267,8 +272,41 @@ describe take_visit("a take visit", ${
 		if (made != nullptr) {
 			expect(r.name(*made, "KICK", bind::WriteCause::Gesture)).to_be_true();
 		}
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
+		expect(deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept)).to_equal(std::optional{deluge::edits::VisitCancel::Partly});
 		expect(r.rows_in_kit()).to_be_true();
+	});
+
+	it("a take not kept after its made row went during it keeps the history, and leaves no row on a drum the kit does not hold", _ {
+		const ViewUp view;
+		TakeRig r;
+		expect(r.gesture(*r.second, "sine")).to_equal(Error::NONE); // an older step
+		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(r.creator_row()).to_equal(Error::NONE);
+		const std::optional<deluge::project::NoteRowId> made = r.f.clip->noteRows[0].row_id();
+		expect(made.has_value()).to_be_true();
+		if (made) {
+			// The row's delete, a step of its own: the held step's row is gone when the take is not kept
+			deluge::edits::Context ctx{*r.f.song, r.f.song->project};
+			deluge::edits::RemoveNoteRow remove{deluge::project::ClipId{r.f.clip->id()}, *made};
+			expect(deluge::edits::apply(ctx, remove, deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::NOT_ALLOWED})).to_equal(Error::NONE);
+		}
+		expect(deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept)).to_equal(std::optional{deluge::edits::VisitCancel::Partly});
+		expect(steps()).to_equal(std::size_t{2});
+		expect(r.rows_in_kit()).to_be_true();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+	});
+
+	it("a take not kept leaves an overdub armed before it armed", _ {
+		const ViewUp view;
+		TakeRig r;
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		const auto armed = deluge::gui::shell_host::session_edits().pending_overdub(deluge::project::ClipAddress{.clip_id = r.f.clip->id()}, 1, false);
+		expect(armed.has_value()).to_be_true();
+		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(r.creator_row()).to_equal(Error::NONE);
+		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
+		expect(r.f.song->hasAnyPendingNextOverdubs()).to_be_true();
+		playbackHandler.endPlayback();
 	});
 
 	it("a take whose row went during it does not attach, and ends not kept", _ {
@@ -335,6 +373,15 @@ describe take_visit("a take visit", ${
 		(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::ToTake);
 		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept); // the recorder refused: no take visit opened
 		expect(std::pair{steps(), actionLogger.preview_open()}).to_equal(std::pair{std::size_t{1}, false});
+	});
+
+	it("a take's creator on a row of no current kit clip closes the take's visit", _ {
+		const ViewUp view;
+		TakeRig r;
+		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		const deluge::project::NoteRowAddress nowhere{.clip = deluge::project::ClipId{0xFFFF'FFF0u}};
+		expect(deluge::gui::shell_host::enter_drum_creator(nowhere, true)).to_equal(Error::NO_ERROR_BUT_GET_OUT);
+		expect(deluge::gui::ui::take_running()).to_be_false();
 	});
 
 	it("undo is refused while a take runs", _ {

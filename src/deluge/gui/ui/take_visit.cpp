@@ -27,9 +27,12 @@ namespace deluge::gui::ui {
 namespace {
 
 deluge::edits::VersionVisit& visit() {
-	// Undo and redo wait for the take: its sound, source and range must not change under it
-	static deluge::edits::VersionVisit take{ActionType::SETTING_EDIT, deluge::edits::VisitReversion::Refused};
-	return take;
+	// Undo and redo wait for the take: its sound, source and range must not change under it. Never destroyed: at
+	// the program's end the history and the song it would put back into may already be gone
+	alignas(deluge::edits::VersionVisit) static std::byte storage[sizeof(deluge::edits::VersionVisit)];
+	static deluge::edits::VersionVisit* const take =
+	    new (storage) deluge::edits::VersionVisit{ActionType::SETTING_EDIT, deluge::edits::VisitReversion::Refused};
+	return *take;
 }
 
 } // namespace
@@ -50,17 +53,16 @@ deluge::edits::VersionVisit* take_visit() {
 	return visit().is_open() ? &visit() : nullptr;
 }
 
-void close_take_visit(TakeVisitEnd end) {
+std::optional<deluge::edits::VisitCancel> close_take_visit(TakeVisitEnd end) {
 	if (!visit().is_open()) {
 		settle_sample_visit(); // a browser's RECORD no take followed: its visit stands as Left leaves it
-		return;                // never opened, or a history wipe (a song load) let go of it
+		return std::nullopt;   // never opened, or a history wipe (a song load) let go of it
 	}
 	if (end == TakeVisitEnd::Kept) {
 		visit().commit();
+		return std::nullopt;
 	}
-	else {
-		(void)visit().cancel();
-	}
+	return visit().cancel();
 }
 
 bool take_running() {

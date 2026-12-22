@@ -83,8 +83,7 @@ public:
 	[[nodiscard]] bool adopt_newest();
 
 	/// @brief [interaction] Links the held step as the history's newest, ending the redo history; a held step that
-	/// holds
-	///        nothing is freed. Closes the visit.
+	///        holds nothing is freed. Closes the visit.
 	void commit();
 	/// @brief [interaction] Puts back what the held step holds, newest first, part by part, and frees it. Closes the
 	///        visit.

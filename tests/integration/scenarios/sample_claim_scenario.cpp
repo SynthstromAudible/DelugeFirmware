@@ -1088,12 +1088,18 @@ bool checkKitUndoLoad() {
 	return false;
 }
 
-/// A take attached to the synth's oscillator 1 (SC-TAKE-UNDO), then its eviction legs (SC-TAKE-EVICT): each sample out
-/// of memory before the reversion that binds it again, which reads nothing from the card and loads it after.
+/// A take attached to the synth's oscillator 1, or a kit drum's (SC-TAKE-UNDO), then its eviction legs (SC-TAKE-EVICT):
+/// each sample out of memory before the reversion that binds it again, which reads nothing from the card and loads it
+/// after.
 constexpr const char* kTakeSample = kStereoSample;
+/// A kit drum's take: a file no leg before the kit's holds (the stereo sample the fallback legs bind stays leased).
+constexpr const char* kDrumTakeSample = kSliceSample;
 enum class TakeStage : uint8_t { Idle, RedoLoad, UndoLoad };
 struct TakeEvict {
 	TakeStage stage{TakeStage::Idle};
+	Sound* sound{nullptr};    ///< what the take was attached to
+	SoundDrum* drum{nullptr}; ///< the kit drum it was, whose row's undo leases check follows, or none
+	std::string take_path;
 	std::string old_path;
 	int32_t ticks{0};
 	bool redone{false};
@@ -1102,9 +1108,9 @@ struct TakeEvict {
 TakeEvict g_takeEvict;
 constexpr int32_t kMaxTakeLoadTicks = 2000;
 
-/// @return Whether the synth's oscillator 1 range 0 holds the sample at @p path, bound.
-bool synthBound(const std::string& path) {
-	AudioFileHolder* holder = firstHolder(*g_synth, 0);
+/// @return Whether @p sound's oscillator 1 range 0 holds the sample at @p path, bound.
+bool takeBound(Sound& sound, const std::string& path) {
+	AudioFileHolder* holder = firstHolder(sound, 0);
 	return holder != nullptr && holder->audioFile != nullptr && holder->filePath == path
 	       && holder->audioFile->filePath == path;
 }
@@ -1115,32 +1121,33 @@ bool evict(const std::string& path) {
 	return leasesOn(path) < 0;
 }
 
-/// The take attached through the recorder's request, then undone, redone and undone: the undo binds the old sample
-/// again and the redo the take, as records the engine follows. Then the eviction legs, in the ticks after.
-void checkTakeUndo() {
-	AudioFileHolder* holder = firstHolder(*g_synth, 0);
+/// The take attached to @p sound (the synth, or the kit drum @p drum) through the recorder's request, then undone,
+/// redone and undone: the undo binds the old sample again and the redo the take, as records the engine follows. Then
+/// the eviction legs, in the ticks after.
+void checkTakeUndo(Sound& sound, deluge::project::SlotAddress slot, SoundDrum* drum = nullptr) {
+	const char* const on = drum != nullptr ? "drum" : "synth";
+	AudioFileHolder* holder = firstHolder(sound, 0);
 	const std::string old_path = holder != nullptr ? holder->filePath : std::string{};
-	std::string take_path{kTakeSample};
+	std::string take_path{drum != nullptr ? kDrumTakeSample : kTakeSample};
 	Error error = Error::NONE;
 	AudioFile* take = audioFileManager.getAudioFileFromFilename(take_path, true, &error, AudioFileType::SAMPLE);
-	const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *g_synth->id()};
 	const bool attached =
 	    take != nullptr && deluge::gui::shell_host::host_ports().sound_writes->attach_recording(slot, 0, 0, take_path);
-	const bool took = attached && synthBound(take_path);
+	const bool took = attached && takeBound(sound, take_path);
 	(void)actionLogger.revert(BEFORE, false, false);
-	holder = firstHolder(*g_synth, 0);
+	holder = firstHolder(sound, 0);
 	const std::string undone_path = holder != nullptr ? holder->filePath : std::string{};
-	const bool sound = synthBound(old_path);
+	const bool back = takeBound(sound, old_path);
 	(void)actionLogger.revert(AFTER, false, false);
-	const bool redo = synthBound(take_path);
+	const bool redo = takeBound(sound, take_path);
 	(void)actionLogger.revert(BEFORE, false, false);
-	printf("SC-TAKE-UNDO attached=%d path=%s sound=%d redo=%d\n", took ? 1 : 0, undone_path.c_str(), sound ? 1 : 0,
-	       redo ? 1 : 0);
+	printf("SC-TAKE-UNDO on=%s attached=%d path=%s sound=%d redo=%d\n", on, took ? 1 : 0, undone_path.c_str(),
+	       back ? 1 : 0, redo ? 1 : 0);
 	if (!took) {
-		g_report.fail("TAKE-UNDO the take was not attached to the synth's oscillator");
+		g_report.fail("TAKE-UNDO the take was not attached to the sound's oscillator");
 		return;
 	}
-	if (undone_path != old_path || !sound || !redo) {
+	if (undone_path != old_path || !back || !redo) {
 		g_report.fail("TAKE-UNDO the attach's undo did not give back the sample the oscillator had, or its redo the "
 		              "take");
 		return;
@@ -1149,7 +1156,12 @@ void checkTakeUndo() {
 	const bool gone = evict(take_path);
 	const uint64_t before = deluge_sim_card_reads();
 	(void)actionLogger.revert(AFTER, false, false);
-	g_takeEvict = {.stage = TakeStage::RedoLoad, .old_path = old_path, .reads = deluge_sim_card_reads() - before};
+	g_takeEvict = {.stage = TakeStage::RedoLoad,
+	               .sound = &sound,
+	               .drum = drum,
+	               .take_path = take_path,
+	               .old_path = old_path,
+	               .reads = deluge_sim_card_reads() - before};
 	if (!gone) {
 		g_report.fail("TAKE-EVICT the undone take stayed in memory, so the redo's load goes unseen");
 		g_takeEvict.stage = TakeStage::Idle;
@@ -1163,7 +1175,7 @@ bool checkTakeEvict() {
 	case TakeStage::Idle:
 		return false;
 	case TakeStage::RedoLoad: {
-		const bool bound = synthBound(kTakeSample);
+		const bool bound = takeBound(*g_takeEvict.sound, g_takeEvict.take_path);
 		if (!bound && ++g_takeEvict.ticks < kMaxTakeLoadTicks) {
 			return true;
 		}
@@ -1181,11 +1193,12 @@ bool checkTakeEvict() {
 		return true;
 	}
 	case TakeStage::UndoLoad: {
-		const bool bound = synthBound(g_takeEvict.old_path);
+		const bool bound = takeBound(*g_takeEvict.sound, g_takeEvict.old_path);
 		if (!bound && ++g_takeEvict.ticks < kMaxTakeLoadTicks) {
 			return true;
 		}
-		printf("SC-TAKE-EVICT undone=%d redone=%d revertReads=%llu\n", bound ? 1 : 0, g_takeEvict.redone ? 1 : 0,
+		printf("SC-TAKE-EVICT on=%s undone=%d redone=%d revertReads=%llu\n",
+		       g_takeEvict.drum != nullptr ? "drum" : "synth", bound ? 1 : 0, g_takeEvict.redone ? 1 : 0,
 		       static_cast<unsigned long long>(g_takeEvict.reads));
 		if (!bound || !g_takeEvict.redone) {
 			g_report.fail("TAKE-EVICT a sample out of memory was never read in after the undo or redo that binds it");
@@ -1195,6 +1208,10 @@ bool checkTakeEvict() {
 		}
 		(void)audioFileManager.releaseUnleasedAudioFiles(); // the take out of memory, as the legs after expect it
 		g_takeEvict.stage = TakeStage::Idle;
+		if (SoundDrum* const drum = std::exchange(g_takeEvict.drum, nullptr); drum != nullptr && bound) {
+			checkKitRowUndoLeases(*drum, g_takeEvict.old_path); // the kit leg's own check, the take's legs done
+			return true;
+		}
 		return false;
 	}
 	}
@@ -2624,7 +2641,7 @@ void checkLeg() {
 			g_report.fail("SYNTH-STEP the Select was not one undo step after the older ones, which stay");
 		}
 		if (bound) {
-			checkTakeUndo();
+			checkTakeUndo(*g_synth, {deluge::project::SlotAddress::Kind::OUTPUT, *g_synth->id()});
 		}
 		break;
 	}
@@ -2843,7 +2860,8 @@ void checkLeg() {
 			g_report.fail("KIT the claim bound no file");
 		}
 		else {
-			checkKitRowUndoLeases(*drum, holder->filePath);
+			// The take's legs on the drum first; its kit-row undo leases check follows them
+			checkTakeUndo(*drum, {deluge::project::SlotAddress::Kind::DRUM, *drum->id()}, drum);
 		}
 		break;
 	}

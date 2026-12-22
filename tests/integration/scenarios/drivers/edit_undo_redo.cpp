@@ -5770,6 +5770,35 @@ void syncScalingClipGoneTarget(Song* song) {
 	write_sync_scaling(-1);
 }
 
+/// Sync scaling set to a clip and cleared, then the clip gone with no step (no gesture's delete): undoing the clear is
+/// refused, changing nothing, and the history stays. Late in the run: the clip is gone from the song for good.
+void syncScalingRefusedTarget(Song* song) {
+	Clip* again = nullptr;
+	const auto real =
+	    std::ranges::count_if(song->live.clips.session_clips, [](const Clip* clip) { return !clip->isPendingOverdub; });
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (again == nullptr && real > 1 && clip->output != nullptr && !clip->getCurrentlyRecordingLinearly()
+		    && !clip->output->clipHasInstance(*song, clip)) {
+			again = clip;
+		}
+	}
+	if (again == nullptr) {
+		std::fprintf(io.out, "# no-clip-for-sync-scaling-refused\n");
+		return;
+	}
+	std::fprintf(io.out, "# target sync-scaling-refused\n");
+	const uint32_t id = again->id();
+	write_sync_scaling(static_cast<int32_t>(id));
+	write_sync_scaling(-1);
+	const Action* const clear = actionLogger.firstAction[BEFORE];
+	check(deluge::model::session_model::remove_clip(*again, false).has_value(), "sync-scaling-gone: the clip goes");
+	const SyncScalingState cleared = sync_scaling_state(*song);
+	check(!actionLogger.revert(BEFORE, false, false), "sync-scaling-gone: undoing the clear of a clip gone is refused");
+	check(actionLogger.firstAction[BEFORE] == clear && clear != nullptr,
+	      "sync-scaling-gone: the refused undo keeps the history");
+	check(sync_scaling_state(*song) == cleared, "sync-scaling-gone: the refused undo changes nothing");
+}
+
 /// A step that reorders two clips, with their view states changed after it opened: undo and redo with navigation give
 /// each clip its own state back, wherever the clips are.
 void clipStatesTarget(Song* song) {
@@ -12063,6 +12092,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	knobLaneMatchesFocusTarget(song);
 	laneOpsWithoutAddressTarget(song);
 	laneOpsMatchMembersTarget(song); // it edits nodes and puts them back
+	syncScalingRefusedTarget(song);  // late: a clip goes with no step
 	dropWithClipsTarget(song);       // last: it drops every parked set
 	std::free(xml);
 	std::fprintf(io.out, "EUR-SNAPSHOT stale=%d\n", static_cast<int>(g_lanesStale));

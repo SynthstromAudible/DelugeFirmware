@@ -20,12 +20,13 @@ REPO = Path(__file__).resolve().parent.parent
 SUFFIXES = {".h", ".hpp", ".cpp", ".cppm", ".c"}
 #: A call or declaration of the wipe: the logger's, or a port's.
 WIPE = re.compile(r"\b(deleteAllLogs|delete_all_logs)\s*\(")
-#: The files allowed to wipe, relative to src/, with how many lines name the wipe there; None for any number.
-ALLOWED: dict[str, int | None] = {
+#: The files allowed to wipe, relative to src/, with how many lines name the wipe there.
+ALLOWED: dict[str, int] = {
     "deluge/storage/load/song_loader.cpp": 2,  # a song load, and a load that fails part-way
     "deluge/storage/load/song_actions.cpp": 1,  # the song cleared (a new song)
-    "deluge/model/action/action_logger.cpp": None,  # the logger: its definition and its own resets
-    "deluge/model/action/action_logger.h": None,
+    # the logger: its definition, an undo or redo that failed part-way, and a step it could not keep
+    "deluge/model/action/action_logger.cpp": 3,
+    "deluge/model/action/action_logger.h": 1,  # its declaration
 }
 
 
@@ -55,7 +56,7 @@ def census(src: Path) -> list[str]:
                     f"{path}:{number}: wipes the undo history outside a song load or clear"
                 )
     for rel, want in ALLOWED.items():
-        if want is not None and counts[rel] != want:
+        if counts[rel] != want:
             found.append(
                 f"{src / rel}: names the wipe {counts[rel]} times, the census allows {want}"
             )

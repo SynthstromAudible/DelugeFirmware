@@ -1,3 +1,20 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
 #pragma once
 /// @file
 /// @brief The song's sync-scaling clip as an undo step: the clip whose length scales the input clock.
@@ -31,6 +48,10 @@ public:
 
 	/// @return A SetSyncScaling of the clip and magnitudes replaced; Error::UNSPECIFIED when the clip is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Error::UNSPECIFIED when its clip is no longer in the song: the undo is refused before anything changes.
+	[[nodiscard]] Error refusal(Context& ctx) const override;
+	/// @return Whether it names a clip, which may have gone.
+	[[nodiscard]] bool may_refuse() const noexcept override { return clip_.has_value(); }
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 

@@ -46,10 +46,9 @@ public:
 	///        after.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 	/// @brief Rebases the pairs onto the records as @p ctx's model holds them now, for a step linked after the steps
-	/// made
-	///        since its edits (a visit's, VersionVisit::commit): each record's after is what it holds now, and its
-	///        before that with only this step's changes taken back (project::put_back3), so its undo keeps what those
-	///        steps changed.
+	///        made since its edits (a visit's, VersionVisit::commit): each record's after is what it holds now, and
+	///        its before that with only this step's changes taken back (project::put_back3), so its undo keeps what
+	///        those steps changed.
 	void rebase(const Context& ctx);
 
 	/// @brief Writes into @p into each baselines record's outcome (what apply() gives back), so the step's other
@@ -103,8 +102,9 @@ private:
 	std::size_t pair_bytes_{0}; ///< What its pairs hold (count()).
 };
 
-/// @brief While it lives, a revert of record pairs puts back leniently: a record, or a part of one, changed since
-///        stands rather than clashing (project::put_back3), and nothing is refused. Scopes nest.
+/// @brief While it lives, a revert puts back leniently: a record, or a part of one, changed since stands rather than
+///        clashing (project::put_back3), nothing is refused, and an inverse whose target has gone leaves what it would
+///        have put back as it stands, the step's other inverses still reverting. Scopes nest.
 class LenientPutBack {
 public:
 	LenientPutBack() noexcept;
@@ -115,6 +115,10 @@ public:
 	LenientPutBack& operator=(LenientPutBack&&) = delete;
 	/// @return Whether, since this scope opened, a record or part changed since stood.
 	[[nodiscard]] bool kept() const noexcept;
+	/// @return Whether a lenient scope is open.
+	[[nodiscard]] static bool active() noexcept;
+	/// @brief Notes that what an inverse would have put back stood, its target gone.
+	static void note_stood() noexcept;
 
 private:
 	uint32_t kept_at_open_;

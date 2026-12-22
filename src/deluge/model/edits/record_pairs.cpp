@@ -37,9 +37,6 @@ namespace {
 template <class T>
 concept has_parts = requires(const T& record) { record.parts(); };
 
-/// @return What a record holding @p live goes back to by @p before and @p after: @p before where it holds @p after
-///         (or already holds @p before), by value, else @p live with the parts the step changed taken back; none for a
-///         clash.
 /// How many lenient put-back scopes are open, and how many records or parts changed since have stood under one.
 uint32_t lenient_depth = 0;
 uint32_t lenient_kept = 0;
@@ -51,6 +48,9 @@ template <class T>
 [[nodiscard]] project::Shared<T> lenient_outcome(const project::Shared<T>& before, const project::Shared<T>& after,
                                                  const project::Shared<T>& live);
 
+/// @return What a record holding @p live goes back to by @p before and @p after: @p before where it holds @p after
+///         (or already holds @p before), by value, else @p live with the parts the step changed taken back; none for a
+///         clash.
 template <class T>
 [[nodiscard]] std::optional<project::Shared<T>>
 outcome(const project::Shared<T>& before, const project::Shared<T>& after, const project::Shared<T>& live);
@@ -506,6 +506,14 @@ LenientPutBack::~LenientPutBack() {
 
 bool LenientPutBack::kept() const noexcept {
 	return lenient_kept != kept_at_open_;
+}
+
+bool LenientPutBack::active() noexcept {
+	return lenient_depth > 0;
+}
+
+void LenientPutBack::note_stood() noexcept {
+	++lenient_kept;
 }
 
 } // namespace deluge::edits

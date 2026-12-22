@@ -25,7 +25,8 @@ import std.compat;
 
 namespace deluge::edits {
 class VersionVisit;
-}
+enum class VisitCancel : uint8_t;
+} // namespace deluge::edits
 
 namespace deluge::gui::ui {
 
@@ -41,7 +42,8 @@ bool open_take_visit();
 /// @return The open take visit, or null.
 [[nodiscard]] deluge::edits::VersionVisit* take_visit();
 /// @brief [interaction] Closes the open take visit as @p end says; nothing when none is open.
-void close_take_visit(TakeVisitEnd end);
+/// @return How a take not kept was put back; none for a take kept, or no visit open.
+std::optional<deluge::edits::VisitCancel> close_take_visit(TakeVisitEnd end);
 /// @return Whether a take visit is open: undo and redo are refused, so the take's sound, source and range stay put.
 [[nodiscard]] bool take_running();
 

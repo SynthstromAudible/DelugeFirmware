@@ -19,7 +19,7 @@ import check_history_wipes as chw
 ALLOWED_TREE = {
     "deluge/storage/load/song_loader.cpp": "actionLogger.deleteAllLogs();\nactionLogger.deleteAllLogs();\n",
     "deluge/storage/load/song_actions.cpp": "actionLogger.deleteAllLogs();\n",
-    "deluge/model/action/action_logger.cpp": "void ActionLogger::deleteAllLogs() {}\n\tdeleteAllLogs();\n",
+    "deluge/model/action/action_logger.cpp": "void ActionLogger::deleteAllLogs() {}\n\tdeleteAllLogs();\n\tdeleteAllLogs();\n",
     "deluge/model/action/action_logger.h": "\tvoid deleteAllLogs();\n",
 }
 
@@ -70,6 +70,13 @@ class Census(unittest.TestCase):
     def test_a_load_wiping_once_more_is_found(self):
         tree = {
             "deluge/storage/load/song_actions.cpp": "actionLogger.deleteAllLogs();\nactionLogger.deleteAllLogs();\n"
+        }
+        self.assertEqual(len(self.findings(tree)), 1)
+
+    def test_a_further_wipe_in_the_logger_is_found(self):
+        tree = {
+            "deluge/model/action/action_logger.cpp": "void ActionLogger::deleteAllLogs() {}\n"
+            + "\tdeleteAllLogs();\n" * 3
         }
         self.assertEqual(len(self.findings(tree)), 1)
 

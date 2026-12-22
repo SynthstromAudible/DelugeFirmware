@@ -59,6 +59,7 @@
 #include "synth/sources/source_slot.h"
 #include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
+#include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/outcome.h"
 #include "util/string.h"
@@ -423,21 +424,23 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		const deluge::edits::StepOpening step = deluge::edits::PreviewScope::open_step().value_or(
 		    deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::ALLOWED});
 		std::vector<deluge::project::KitRowId> added;
-		added.reserve(sliceCount - 1);
+		// A failure stops the slicing there: the drums adopted before it still get their rows, then it is returned
+		Error failed = Error::NONE;
 
 		// Do the rest of the Drums
 		for (int32_t i = 1; i < sliceCount; i++) {
 
 			// Make the Drum and its ParamManager
 			ParamManagerForTimeline paramManager;
-			Error error = paramManager.setupWithPatching();
-			if (error != Error::NONE) {
-				return error;
+			if (const Error error = paramManager.setupWithPatching(); error != Error::NONE) {
+				failed = error;
+				break;
 			}
 
 			void* drumMemory = deluge::memory::alloc_fast(sizeof(SoundDrum));
 			if (!drumMemory) {
-				return Error::INSUFFICIENT_RAM;
+				failed = Error::INSUFFICIENT_RAM;
+				break;
 			}
 
 			SoundDrum* newDrum = new (drumMemory) SoundDrum();
@@ -445,7 +448,8 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			MultisampleRange* range = (MultisampleRange*)newDrum->getOrCreateFirstRange(0);
 			if (!range) {
 				AudioEngine::retire(newDrum);
-				return Error::INSUFFICIENT_RAM;
+				failed = Error::INSUFFICIENT_RAM;
+				break;
 			}
 
 			Sound::initParams(&paramManager);
@@ -472,9 +476,15 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			if (!id) {
 				deluge::bridge::drop_held_params(newDrum); // it never reached the kit
 				AudioEngine::retire(newDrum);
-				return Error::INSUFFICIENT_RAM;
+				failed = Error::INSUFFICIENT_RAM;
+				break;
 			}
-			added.push_back(*id);
+			try {
+				added.push_back(*id);
+			} catch (deluge::exception&) {
+				failed = Error::INSUFFICIENT_RAM; // the drum stays the kit's, with no row of its own
+				break;
+			}
 
 			range->sampleHolder.startPos = nextDrumStart;
 			nextDrumStart = (uint64_t)lengthInSamples * (i + 1) / sliceCount;
@@ -495,9 +505,13 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		for (const deluge::project::KitRowId id : added) {
 			deluge::edits::AddNoteRow row{deluge::project::ClipId{clip->id()}, std::numeric_limits<int32_t>::max(), id};
-			if (const Error error = deluge::edits::apply(ctx, row, step); error != Error::NONE) {
-				return error;
+			if (const Error error = deluge::edits::apply(ctx, row, step);
+			    error != Error::NONE && failed == Error::NONE) {
+				failed = error; // the rows after it are still added
 			}
+		}
+		if (failed != Error::NONE) {
+			return failed;
 		}
 	}
 
