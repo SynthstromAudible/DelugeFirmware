@@ -25,7 +25,6 @@
 
 #include "bench/analog_drums.h"
 
-#include "dsp/fixed/envelope/strike.h"
 #include "dsp/fixed/filter/chamberlin_svf.h"
 #include "dsp/fixed/shaping/analog_drum_overdrive.h"
 
@@ -50,6 +49,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.envelope;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::analog_drum;

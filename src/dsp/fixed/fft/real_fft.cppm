@@ -15,14 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/fft/complex.h"
-#include "dsp/fixed/fft/twiddles.h"
+export module deluge.dsp.fixed.fft:real_fft;
 
 import std.compat;
+import :complex;
+import :twiddles;
 
-namespace deluge::dsp::fixed::fft {
+export namespace deluge::dsp::fixed::fft {
 
 /// @brief An unscaled int32 real FFT over lent tables and scratch: forward from 2^m real samples to 2^(m-1)+1 bins,
 ///        inverse back, each output bit for bit as tests/unit/dsp/real_fft_records.h records it. A
@@ -33,7 +32,7 @@ public:
 	/// @param scratch  2^magnitude entries the transforms work in.
 	RealFft(const Twiddles& twiddles, std::span<Complex> scratch);
 
-	[[nodiscard]] int32_t magnitude() const { return twiddles_.magnitude; }
+	[[nodiscard]] constexpr int32_t magnitude() const { return twiddles_.magnitude; }
 
 	/// @brief @p in: 2^m samples; @p out: 2^(m-1)+1 bins. m ≥ kMinForwardMagnitude.
 	void forward(std::span<const int32_t> in, std::span<Complex> out) const;

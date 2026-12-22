@@ -14,21 +14,20 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fixed/curves/exp_curve.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.fixed.tables;
 
 /// @file
 /// @brief The curves that turn a param's combination into its final value around the param's neutral value.
 ///
 /// A combination is Q29 around zero: 2^29 is "1", so a combination c scales by (1 + c / 2^29). Patching gives it
 /// headroom to ±3 (several cables multiplied); the curves saturate rather than wrap.
+export module deluge.dsp.fixed.curves:param_curve;
 
-namespace deluge::dsp::fixed {
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fixed.tables;
+import :exp_curve;
+
+export namespace deluge::dsp::fixed {
 
 /// @brief The curve that turns a param's combination into its final value.
 enum class ParamCurve : uint8_t {

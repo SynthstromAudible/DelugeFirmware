@@ -17,13 +17,13 @@
 
 #include "model/sample/sample_holder_for_clip.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/pitch/fine_tune.h"
 #include "model/sample/clip_increment.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file.h"
 import std.compat;
 import deluge.dsp.fixed.tables;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.pitch;
 
 using deluge::dsp::fixed::kLinearTableInterpolator;
 

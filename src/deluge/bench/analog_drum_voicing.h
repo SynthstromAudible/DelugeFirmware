@@ -33,14 +33,13 @@
 
 #pragma once
 
-#include "dsp/fixed/envelope/expo_decay.h"
-#include "dsp/fixed/envelope/strike.h"
 #include "dsp/fixed/filter/chamberlin_svf.h"
 #include "dsp/fixed/filter/leaky_integrator.h"
 #include "dsp/fixed/osc/square_cluster.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.envelope;
 
 /// @file
 /// @brief MI's voicing: its four drums' knobs turned into the drum kernels' physical settings.

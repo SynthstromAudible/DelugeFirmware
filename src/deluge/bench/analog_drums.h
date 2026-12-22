@@ -34,8 +34,6 @@
 #pragma once
 
 #include "bench/analog_drum_voicing.h"
-#include "dsp/fixed/envelope/expo_decay.h"
-#include "dsp/fixed/envelope/strike.h"
 #include "dsp/fixed/filter/chamberlin_svf.h"
 #include "dsp/fixed/filter/leaky_integrator.h"
 #include "dsp/fixed/osc/sine.h"
@@ -48,6 +46,7 @@ import deluge.dsp.core;
 import argon;
 import deluge.dsp.fixed.mix;
 import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.envelope;
 
 /// @file
 /// @brief MI's four drums assembled from the fixed drum kernels and analog_drum_voicing: the layer above the kernels,

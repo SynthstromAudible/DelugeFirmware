@@ -18,10 +18,10 @@
 #pragma once
 
 #include "base/int_limits.h"
-#include "dsp/fixed/curves/instant_tan.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.curves;
 
 namespace deluge::dsp::fixed {
 

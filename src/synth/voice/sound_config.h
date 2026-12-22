@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/fixed/pitch/fine_tune.h"
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/modulation/envelope_state.h"
@@ -31,6 +30,7 @@
 #include "synth/voice/unison.h"
 
 import std.compat;
+import deluge.dsp.fixed.pitch;
 
 /// @file
 /// @brief A sound's settings as its voices play them.

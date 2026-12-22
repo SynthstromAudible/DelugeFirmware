@@ -19,7 +19,6 @@
 // MI's setters compute; the FM drum's morph maps; and the same knobs at 44.1 kHz give the same seconds and Hz.
 
 #include "bench/analog_drum_voicing.h"
-#include "dsp/fixed/envelope/strike.h"
 
 #include "analog_drum_exact_models.h"
 #include "analog_drum_spec_helpers.h"
@@ -36,6 +35,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.envelope;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

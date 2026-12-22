@@ -16,10 +16,9 @@
  */
 #pragma once
 
-#include "dsp/fixed/curves/quick_log.h"
-
 import std.compat;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.curves;
 
 /// @file
 /// @brief How the live pitch shifter hops at a given shift: its search ranges, onset threshold, crossfade and hop

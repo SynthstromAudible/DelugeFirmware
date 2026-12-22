@@ -15,17 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief A small pitch offset applied to a phase increment.
+export module deluge.dsp.fixed.pitch:fine_tune;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fixed.tables;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.tables;
 
-/// @file
-/// @brief A small pitch offset applied to a phase increment.
-
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief A pitch offset of up to a quarter tone either way, as a ratio a phase increment is multiplied by.
 class FineTune {
@@ -39,11 +38,11 @@ public:
 	constexpr FineTune() noexcept = default;
 
 	/// @brief The offset of @p cents, held to ±50 (past that, cents × kCentStep overflows).
-	[[nodiscard]] static FineTune of_cents(int32_t cents) noexcept { return of_step(step_of(cents)); }
+	[[nodiscard]] static constexpr FineTune of_cents(int32_t cents) noexcept { return of_step(step_of(cents)); }
 
 	/// @brief The offset of a detune step: Q31 of the ±50-cent span, so ±2^31 is ±50 cents.
 	/// @param step The step, unclamped: unison detunes are steps between the parts' cents.
-	[[nodiscard, gnu::always_inline]] static FineTune of_step(int32_t step) noexcept {
+	[[nodiscard, gnu::always_inline]] static constexpr FineTune of_step(int32_t step) noexcept {
 		FineTune tune;
 		// The step offset to an unsigned index across the table: 0 cents is its middle. The table's UQ1.15 ratio
 		// times the interpolator's Q15 blend is the Q2.30 multiplier.
@@ -62,7 +61,7 @@ public:
 	/// @param increment A phase increment (UQ0.32 of a cycle per sample) below 2^31.
 	/// @return The increment read as Q31 times the Q2.30 multiplier, back at Q31: increments stay under 2^31, so the
 	///         bits agree with the unsigned increment.
-	[[nodiscard, gnu::always_inline]] int32_t apply(int32_t increment) const noexcept {
+	[[nodiscard, gnu::always_inline]] constexpr int32_t apply(int32_t increment) const noexcept {
 		// Crossings: a phase increment is a word interface (the engines hold increments as unsigned words).
 		return mul_as_wrap<Q<31>>(Q<31>::from_raw(increment), multiplier_).raw();
 	}

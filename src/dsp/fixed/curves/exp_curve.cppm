@@ -15,13 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.dsp.fixed.curves:exp_curve;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.interpolation;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief One octave of 2^x, from 2^15 to 2^16 (unsigned Q15) in 256 steps plus one.
 // clang-format off

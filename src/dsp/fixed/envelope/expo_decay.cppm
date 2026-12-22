@@ -31,15 +31,15 @@
  * SOFTWARE.
  */
 
-#pragma once
+/// @file
+/// @brief ExpoDecay: a one-shot exponential decay from 1 to 0 in a set time, as a generator kernel.
+export module deluge.dsp.fixed.envelope:expo_decay;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.tables;
 
-/// @file
-/// @brief ExpoDecay: a one-shot exponential decay from 1 to 0 in a set time, as a generator kernel.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief MI's FM drum envelope: a phase that runs from 0 to its end in the set time and holds there, read through
 /// @ref tables::kExpoDecayCurve, so the output falls from 1 to 0 along 1 − (1 − e^(−4x))/(1 − e^(−4·255/256)). Q31,
@@ -71,7 +71,7 @@ struct ExpoDecay {
 	};
 
 	/// @brief The coefficients for @p s, in double so a time from one of MI's increments gives it back.
-	[[nodiscard]] static Coefficients coefficients(const Settings& s) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& s) {
 		const double samples = static_cast<double>(s.time_s) * static_cast<double>(s.sample_rate);
 		const double increment = samples > 0.0 ? std::floor(4294967296.0 / samples) : 4294967295.0;
 		return {.increment = static_cast<uint32_t>(std::fmin(std::fmax(increment, 1.0), 4294967295.0))};
@@ -79,7 +79,7 @@ struct ExpoDecay {
 
 	/// @brief Restart the decay on sample @p offset of the next block.
 	/// @details Two triggers may wait at once, so a flam inside one block restarts twice; a third replaces the later.
-	static void trigger_at(State& s, uint32_t offset) {
+	static constexpr void trigger_at(State& s, uint32_t offset) {
 		const uint32_t in = offset + 1U;
 		if (s.arm_in == 0 || s.arm_in == in) {
 			s.arm_in = in;
@@ -94,7 +94,8 @@ struct ExpoDecay {
 	}
 
 	/// @brief One sample of the level.
-	[[nodiscard]] [[gnu::always_inline]] static Q<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& s) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Q<31> step(const Coefficients& c, const EmptyBlock& /*b*/,
+	                                                                 State& s) {
 		if (s.arm_in > 0) {
 			--s.arm_in;
 			s.arm2_in -= s.arm2_in > 0 ? 1U : 0U;

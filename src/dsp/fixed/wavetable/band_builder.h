@@ -17,10 +17,8 @@
 
 #pragma once
 
-#include "dsp/fixed/fft/complex.h"
-#include "dsp/fixed/fft/real_fft.h"
-
 import std.compat;
+import deluge.dsp.fixed.fft;
 
 namespace deluge::dsp::fixed {
 

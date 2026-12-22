@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "dsp/fixed/curves/exp_curve.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.curves;
 
 /// @file
 /// @brief SampleRateReducer: the bitcrush's sample-rate reduction over stereo frames, as a processor kernel.

@@ -65,7 +65,6 @@
 ///     the end (LP-INVARIANTS)
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -100,6 +99,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+import deluge.dsp.fixed.fft;
 
 // The app headers above can reach `third_party/printf/printf.h`, which aliases `printf` to an embedded printf this
 // harness does not link; the lines this file prints are the gate's output, so they go to the real stdout.

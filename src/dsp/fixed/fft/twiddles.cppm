@@ -15,13 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/fft/complex.h"
+export module deluge.dsp.fixed.fft:twiddles;
 
 import std.compat;
+import :complex;
 
-namespace deluge::dsp::fixed::fft {
+export namespace deluge::dsp::fixed::fft {
 
 inline constexpr int32_t kMinMagnitude = 3;        ///< the smallest transform the band builder runs: an 8-point inverse
 inline constexpr int32_t kMinForwardMagnitude = 4; ///< the smallest forward: 16 points
@@ -37,7 +36,7 @@ struct Twiddles {
 	std::span<Complex> super;   ///< 2^(magnitude-2) split twiddles
 
 	/// @brief The complex half-length the transform runs at: 2^(magnitude-1).
-	[[nodiscard]] int32_t complex_length() const { return int32_t{1} << (magnitude - 1); }
+	[[nodiscard]] constexpr int32_t complex_length() const { return int32_t{1} << (magnitude - 1); }
 };
 
 /// @brief A transform's tables and the scratch it works in, laid out over one block.

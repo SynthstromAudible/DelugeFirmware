@@ -15,16 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/envelope/curve.h"
-
-import std.compat;
-
 /// @file
 /// @brief EnvelopeStage: where an envelope's stage has got to, and the time one that ends hands the next.
+export module deluge.dsp.fixed.envelope:stage;
 
-namespace deluge::dsp::fixed {
+import std.compat;
+import :curve;
+
+export namespace deluge::dsp::fixed {
 
 /// @brief A stage's position, in steps of which it is kEnvelopeStageEnd long.
 /// @details A rate is steps a sample, so a rate that changes is only the next block's: the position carries on, with
@@ -36,7 +34,7 @@ struct EnvelopeStage {
 	/// @param rate Any.
 	/// @param n    At most 128.
 	/// @return The steps past the stage's end when it ended within them, its position then left; nullopt otherwise.
-	[[gnu::always_inline, nodiscard]] std::optional<uint64_t> advance(uint32_t rate, uint32_t n) {
+	[[gnu::always_inline, nodiscard]] constexpr std::optional<uint64_t> advance(uint32_t rate, uint32_t n) {
 		const uint64_t moved = position + (uint64_t{rate} * n);
 		if (moved >= kEnvelopeStageEnd) [[unlikely]] {
 			return moved - kEnvelopeStageEnd;

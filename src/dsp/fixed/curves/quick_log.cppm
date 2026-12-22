@@ -15,11 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.dsp.fixed.curves:quick_log;
 
 import std.compat;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief A fast log2 approximation of an unsigned value: its bit length at 2^25 per octave, plus the value lined up
 /// with its leading one at bit 25 — that one adding another octave, the bits below it a straight-line fraction of the

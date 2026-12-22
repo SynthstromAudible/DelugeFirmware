@@ -15,18 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief deluge.dsp.fixed.fft: the fixed-point FFT and DFT: complex values, radix steps, twiddles and magnitudes.
+export module deluge.dsp.fixed.fft;
 
-import std.compat;
-
-namespace deluge::dsp::fixed::fft {
-
-/// @brief One complex value of the int32 transforms: real then imaginary, two adjacent words, so a span of them is the
-///        interleaved (r, i) layout the radix kernels load and store.
-struct Complex {
-	int32_t r;
-	int32_t i;
-};
-static_assert(sizeof(Complex) == 2 * sizeof(int32_t) && std::is_trivially_copyable_v<Complex>);
-
-} // namespace deluge::dsp::fixed::fft
+export import :complex;
+export import :magnitude;
+export import :radix;
+export import :real_dft;
+export import :real_fft;
+export import :twiddles;

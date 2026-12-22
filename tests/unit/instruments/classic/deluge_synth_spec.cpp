@@ -1,4 +1,3 @@
-#include "dsp/fixed/pitch/fine_tune.h"
 #include "effects/words.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
@@ -21,6 +20,7 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.fixed.pitch;
 
 using namespace deluge::instruments::classic;
 using deluge::dsp::fixed::FineTune;

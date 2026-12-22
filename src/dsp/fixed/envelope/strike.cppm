@@ -31,14 +31,14 @@
  * SOFTWARE.
  */
 
-#pragma once
+/// @file
+/// @brief Strike: a delayed pulse that decays geometrically, with a pedestal while it waits, as a generator kernel.
+export module deluge.dsp.fixed.envelope:strike;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief Strike: a delayed pulse that decays geometrically, with a pedestal while it waits, as a generator kernel.
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief MI's Excitation: a trigger arms a pulse that fires @p delay samples later, jumping the magnitude by the
 /// trigger's |level|, which then decays by a fixed ratio per sample; the output carries the level's sign. Q27, so a
@@ -99,7 +99,7 @@ struct Strike {
 
 	/// @brief The coefficients for @p s at its sample rate. The ratio is computed in double, so a time constant that
 	/// came from a 12-bit ratio (MI's d/4096) gives that ratio back to within a few Q31 LSBs.
-	[[nodiscard]] static Coefficients coefficients(const Settings& s) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& s) {
 		const auto fs = static_cast<double>(s.sample_rate);
 		const auto tau = static_cast<double>(s.decay_tau_s);
 		const double ratio = tau > 0.0 ? std::exp(-1.0 / (tau * fs)) : 0.0;
@@ -116,7 +116,7 @@ struct Strike {
 	/// @brief Trigger a pulse of @p level on sample @p offset of the next block.
 	/// @param offset The trigger's sample within the next block; later offsets carry over into later blocks.
 	/// @param level The pulse's height and sign, Q27.
-	static void trigger_at(const Coefficients& c, State& s, uint32_t offset, Q<27> level) {
+	static constexpr void trigger_at(const Coefficients& c, State& s, uint32_t offset, Q<27> level) {
 		const Waiting w{.in = offset + 1U, .armed = static_cast<int32_t>(c.delay) + 1, .level = level};
 		if (s.first.in == 0 || s.first.in == w.in) {
 			s.first = w;
@@ -134,7 +134,7 @@ struct Strike {
 	/// pending or waiting.
 	/// @details Walks the pending pulse and the waiting triggers in the order they arm: a trigger that arms before the
 	/// pulse ahead of it fires replaces that pulse, so the answer is the first pulse that fires before the next arm.
-	[[nodiscard]] static std::optional<uint32_t> samples_until_fire(const State& s) {
+	[[nodiscard]] static constexpr std::optional<uint32_t> samples_until_fire(const State& s) {
 		std::optional<uint32_t> fire;
 		if (s.countdown > 0) {
 			fire = static_cast<uint32_t>(s.countdown - 1);
@@ -153,10 +153,11 @@ struct Strike {
 	}
 
 	/// @brief Whether a pulse is armed and has not fired: MI's `!done()`, read after the step.
-	[[nodiscard]] static bool pending(const State& s) { return s.countdown > 0; }
+	[[nodiscard]] static constexpr bool pending(const State& s) { return s.countdown > 0; }
 
 	/// @brief One sample.
-	[[nodiscard]] [[gnu::always_inline]] static Q<27> step(const Coefficients& c, const EmptyBlock& /*b*/, State& s) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Q<27> step(const Coefficients& c, const EmptyBlock& /*b*/,
+	                                                                 State& s) {
 		if (s.first.in > 0) {
 			--s.first.in;
 			s.second.in -= s.second.in > 0 ? 1U : 0U;

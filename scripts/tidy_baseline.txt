@@ -21,8 +21,8 @@ src/dsp/fixed/bandlimited/analog_square.cpp	modernize-avoid-c-arrays	21
 src/dsp/fixed/bandlimited/saw.cpp	modernize-avoid-c-arrays	15
 src/dsp/fixed/bandlimited/square.cpp	modernize-avoid-c-arrays	15
 src/dsp/fixed/bandlimited/triangle.cpp	modernize-avoid-c-arrays	8
-src/dsp/fixed/curves/param_curve.h	house-enumerator-case	4
-src/dsp/fixed/curves/param_curve.h	readability-identifier-naming	2
+src/dsp/fixed/curves/param_curve.cppm	house-enumerator-case	4
+src/dsp/fixed/curves/param_curve.cppm	readability-identifier-naming	2
 src/dsp/fixed/delay/delay_kernel.h	house-enumerator-case	6
 src/dsp/fixed/delay/feedback_shaper.h	house-enumerator-case	2
 src/dsp/fixed/dx7/algorithms.h	readability-identifier-naming	7
@@ -33,7 +33,7 @@ src/dsp/fixed/dynamics/compressor_kernel.h	house-enumerator-case	2
 src/dsp/fixed/dynamics/duck_envelope.h	house-enumerator-case	3
 src/dsp/fixed/dynamics/duck_gain.h	house-enumerator-case	1
 src/dsp/fixed/dynamics/duck_gain.h	readability-identifier-naming	1
-src/dsp/fixed/fft/radix.h	house-enumerator-case	2
+src/dsp/fixed/fft/radix.cppm	house-enumerator-case	2
 src/dsp/fixed/filter/chamberlin_svf.h	house-enumerator-case	3
 src/dsp/fixed/filter/filter_modes.h	house-enumerator-case	9
 src/dsp/fixed/filter/filter_modes.h	readability-identifier-naming	5

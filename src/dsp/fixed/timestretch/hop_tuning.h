@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/fixed/curves/quick_log.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.curves;
 
 namespace deluge::dsp::fixed::timestretch {
 

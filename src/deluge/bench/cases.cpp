@@ -1,6 +1,5 @@
 #include "bench/cases.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/osc/synced_oscillator.h"
 #include <cstddef>
 
@@ -8,6 +7,7 @@ import std.compat;
 import deluge.base.contract;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.bandlimited;
+import deluge.dsp.fixed.curves;
 
 namespace deluge::bench {
 namespace {

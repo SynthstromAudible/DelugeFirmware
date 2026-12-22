@@ -15,20 +15,21 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief EnvelopeCurve: main's normalised envelope curve (`modulation/envelope_curve.h` there) in integers.
+export module deluge.dsp.fixed.envelope:curve;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief EnvelopeCurve: main's normalised envelope curve (`modulation/envelope_curve.h` there) in integers.
-
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief A stage's length in position steps: main's, which a rate is a fraction of per sample.
 inline constexpr uint32_t kEnvelopeStageEnd = 1U << 23;
 
-namespace detail {
+} // namespace deluge::dsp::fixed
+
+namespace deluge::dsp::fixed::detail {
 
 /// P(f) of `2^-f = 1 - f·P(f)`, f a Q31 fraction of an octave: degree 4, fitted with P(0) = ln 2 to what the curves'
 /// normalising scales, so a curve errs by at most 2^-20.9. It is exact where an octave starts and low where it ends, so
@@ -48,7 +49,9 @@ namespace detail {
 	return Q<31>::from_raw(static_cast<int32_t>((octaves_q26 << 5) & 0x7FFF'FFFFU)); // Raw: the Q26 fraction's bits
 }
 
-} // namespace detail
+} // namespace deluge::dsp::fixed::detail
+
+export namespace deluge::dsp::fixed {
 
 /// @brief 2^-y for @p octaves_q26, y in octaves (Q26, any value); 1 is full scale. `2^-w` by shift, the rest by
 /// polynomial.
@@ -69,7 +72,9 @@ namespace detail {
 	return int64_t{detail::octave_loss(f).raw()} * f.raw(); // Raw: Q31 × Q31 is Q62
 }
 
-namespace detail {
+} // namespace deluge::dsp::fixed
+
+namespace deluge::dsp::fixed::detail {
 
 /// What normalising a curve of so many eighths of an octave takes.
 struct CurveNorm {
@@ -88,7 +93,9 @@ inline constexpr std::array<CurveNorm, 101> kCurveNorms = [] {
 	return norms;
 }();
 
-} // namespace detail
+} // namespace deluge::dsp::fixed::detail
+
+export namespace deluge::dsp::fixed {
 
 /// @brief One stage's curve: how many eighths of an octave an unnormalised exponential falls over it, -100 to 100.
 /// Positive is steep at the start, negative bends the other way, 0 is a straight line. The classic decay and release
@@ -99,7 +106,7 @@ struct EnvelopeCurve {
 	int8_t eighths = 0; ///< The curve's octaves, in eighths.
 
 	/// @brief The falling curve at @p position, 0 to kEnvelopeStageEnd: full scale at 0 and 0 at the end, exactly.
-	[[gnu::always_inline, nodiscard]] Q<31> falling(uint32_t position) const {
+	[[gnu::always_inline, nodiscard]] constexpr Q<31> falling(uint32_t position) const {
 		if (position == 0) [[unlikely]] {
 			return Q<31>::max();
 		}
@@ -116,7 +123,7 @@ struct EnvelopeCurve {
 
 	/// @brief The least position at which the rising curve, full scale less @ref falling, is at least @p level.
 	/// @details By bisection: 23 evaluations, for a retrigger.
-	[[nodiscard]] uint32_t position_of(Q<31> level) const {
+	[[nodiscard]] constexpr uint32_t position_of(Q<31> level) const {
 		uint32_t low = 0;
 		uint32_t high = kEnvelopeStageEnd;
 		while (low < high) {
@@ -133,7 +140,7 @@ struct EnvelopeCurve {
 
 private:
 	/// The falling curve of a positive k.
-	[[gnu::always_inline, nodiscard]] static Q<31> steep(uint32_t eighths, uint32_t position) {
+	[[gnu::always_inline, nodiscard]] static constexpr Q<31> steep(uint32_t eighths, uint32_t position) {
 		const detail::CurveNorm& norm = detail::kCurveNorms[eighths];
 		const Q<31> above = std::max(sub_wrap(exp2_neg(eighths * position), norm.floor), Q<31>{});
 		// Raw: Q31 × Q27 is Q58, rounded to Q31 and held at full scale

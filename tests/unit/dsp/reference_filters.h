@@ -35,7 +35,6 @@
 
 #pragma once
 
-#include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/shaping/tanh.h"
 #include "dsp/fixed/shaping/tanh_table.h"
@@ -62,6 +61,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fixed.mix;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.curves;
 
 namespace filters_reference {
 

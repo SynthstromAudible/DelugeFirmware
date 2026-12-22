@@ -15,12 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.dsp.fixed.curves:instant_tan;
 
 import std.compat;
 import deluge.dsp.core;
 
-namespace deluge::dsp::fixed {
+export namespace deluge::dsp::fixed {
 
 /// @brief tan from 0 to 1.44 radians in 64 steps plus one, Q28: entry i is tan(0.0225·i)·2^28.
 // clang-format off

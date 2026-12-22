@@ -1,5 +1,5 @@
 /*
- * Copyright © 2020-2023 Synthstrom Audible Limited
+ * Copyright © 2026 Synthstrom Audible Limited
  *
  * This file is part of The Synthstrom Audible Deluge Firmware.
  *
@@ -15,18 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/fft/complex.h"
+export module deluge.dsp.fixed.fft:magnitude;
 
 import std.compat;
+import :complex;
 
-namespace deluge::dsp::fixed::fft {
+export namespace deluge::dsp::fixed::fft {
 
-/// @brief The 0…N/2 bins of an N-point real DFT by table sine and cosine, for a cycle whose length is not a power of
-///        two. Each bin is the Q31 product sum doubled once, as the band builder expects of a forward transform.
-/// @param in  The N samples.
-/// @param out At least N/2 + 1 bins.
-void real_dft(std::span<const int32_t> in, std::span<Complex> out);
+/// @brief An FFT bin's magnitude, √(r² + i²), approximated within about 0.15% for any inputs (INT32_MIN included).
+/// @details Reads √(1 + q²) from a 257-entry table at q = min/max of the two absolute parts, rounded to 1/256, and
+/// scales the larger part by it. The ratio is formed in 32 bits (the A9 has no 64-bit divide): the parts are first
+/// shifted down so the larger fits in 23 bits.
+/// @param bin The bin, real and imaginary parts in the transform's units.
+/// @return The magnitude in the parts' units, saturated at INT32_MAX.
+[[nodiscard]] int32_t magnitude(Complex bin);
 
 } // namespace deluge::dsp::fixed::fft

@@ -44,15 +44,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fixed/fft/complex.h"
-
-import std.compat;
-import deluge.dsp.core;
-import argon;
-import deluge.dsp.vector;
-
 /// @file
 /// @brief The int32 FFT's radix kernels, stage loop and real splits. The values are Q31 sample words, unscaled, and
 /// every sum and difference wraps. Every vector product is a Q31 value times a Q31 twiddle, the saturating doubling
@@ -60,6 +51,14 @@ import deluge.dsp.vector;
 /// 8-point paths differ: the 8-point inverse multiplies by √½ as the exact product floored to Q31, and its real split
 /// sums two Q30 high words and moves the sum to Q31, its top bit wrapping. Each kernel computes its values from
 /// the same operands in the same order the recorded transforms were made with, so they match bit for bit.
+export module deluge.dsp.fixed.fft:radix;
+
+import std.compat;
+import argon;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import :complex;
+
 namespace deluge::dsp::fixed::fft::detail {
 
 enum class Direction : uint8_t { FORWARD, INVERSE };

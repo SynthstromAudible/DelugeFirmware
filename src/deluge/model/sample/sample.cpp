@@ -21,9 +21,6 @@
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
 #include "deluge_storage_sample_reader.h"
-#include "dsp/fixed/fft/complex.h"
-#include "dsp/fixed/fft/magnitude.h"
-#include "dsp/fixed/fft/real_fft.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "dsp/fixed/timestretch/perc_analysis.h"
@@ -56,6 +53,7 @@ using namespace deluge::site::literals;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.fft;
 
 using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 using deluge::dsp::fixed::kMaxSampleValue;
