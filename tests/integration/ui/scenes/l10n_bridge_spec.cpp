@@ -5,9 +5,12 @@
 #include "base/error.h"
 #include "gui/l10n/error_messages.h"
 #include "gui/l10n/l10n.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/scenes/services/source_names.h"
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -34,6 +37,21 @@ describe scenes_l10n_bridge("scenes::l10n_bridge", $ {
 		    .to_equal(std::string("File not found"));
 		expect(std::string(ui::scenes::error_lookup(static_cast<int16_t>(Error::INVALID_SYSEX_FORMAT))))
 		    .to_equal(std::string("You've encountered an unspecified error. Please report this bug."));
+	});
+
+	it("names a patch source with no name of its own \"none\", as legacy getSourceDisplayName does", _ {
+		const auto unknown = ui::scenes::services::source_display_string(static_cast<synth::PatchSource>(255));
+		expect(std::string(ui::scenes::text_lookup(static_cast<uint16_t>(unknown)))).to_equal(std::string("none"));
+	});
+
+	it("gives every string id but the empty one a text", _ {
+		std::vector<size_t> without_text;
+		for (size_t id = 1; id < l10n::kNumStrings; id++) {
+			if (ui::scenes::text_lookup(static_cast<uint16_t>(id)).empty()) {
+				without_text.push_back(id);
+			}
+		}
+		expect(without_text).to_equal(std::vector<size_t>{});
 	});
 
 	it("every Error value yields a non-empty string, the one l10n::error_message gives", _ {
