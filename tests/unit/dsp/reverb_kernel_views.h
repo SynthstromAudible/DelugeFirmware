@@ -21,7 +21,7 @@
 
 #pragma once
 
-#include "dsp/float/reverb/plate.h"
+#include "dsp/fp/reverb/plate.h"
 #include "raw_frame.h"
 #include "reverb_views.h"
 

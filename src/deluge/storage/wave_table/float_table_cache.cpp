@@ -17,9 +17,9 @@
 
 #include "storage/wave_table/float_table_cache.h"
 
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/wavetable/table.h"
-#include "dsp/float/wavetable/table_builder.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/wavetable/table.h"
+#include "dsp/fp/wavetable/table_builder.h"
 #include "storage/audio/audio_file_format.h"
 
 import std.compat;

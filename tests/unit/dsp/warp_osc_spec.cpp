@@ -19,17 +19,17 @@
 // master's period; a noise sync resets on its crossing), slot order, bounded feedback, the 2x path's fundamental, and
 // every lane of a pack equal to the scalar stage in every mode.
 
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/math/blep.h"
-#include "dsp/float/math/param_ramp.h"
-#include "dsp/float/math/sine.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/tri_bands.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/warp/output_warps.h"
-#include "dsp/float/warp/warp_osc.h"
-#include "dsp/float/wavetable/read.h"
-#include "dsp/float/wavetable/rotate.h"
+#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/blep.h"
+#include "dsp/fp/math/param_ramp.h"
+#include "dsp/fp/math/sine.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/osc/tri_bands.h"
+#include "dsp/fp/osc/u32_pack.h"
+#include "dsp/fp/warp/output_warps.h"
+#include "dsp/fp/warp/warp_osc.h"
+#include "dsp/fp/wavetable/read.h"
+#include "dsp/fp/wavetable/rotate.h"
 
 #include <algorithm>
 #include <array>
@@ -48,8 +48,8 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/float/wavetable/table.h"
-#include "float_wavetable_tables.h"
+#include "dsp/fp/wavetable/table.h"
+#include "fp_wavetable_tables.h"
 #include "warp_osc_records.h"
 #include "warp_spec_support.h"
 

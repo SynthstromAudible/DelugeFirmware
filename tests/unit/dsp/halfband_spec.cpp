@@ -18,7 +18,7 @@
 // fp::HalfbandDecimator: unity at DC, flat to 0.2 of its input rate, −74 dB from 0.3, equal to a convolution in
 // double, and each lane equal to the scalar run.
 
-#include "dsp/float/filter/halfband.h"
+#include "dsp/fp/filter/halfband.h"
 
 #include <array>
 #include <cmath>

@@ -635,12 +635,12 @@ each hop. Its pieces split by rate:
 ### A float kernel and a fixed one over one buffer, the model chosen per block: the reverb
 
 The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`fixed/reverb/freeverb.cppm`, q31) and
-`fp::Plate` (`float/reverb/plate.h`, float, modes MUTABLE and DIGITAL), each rendered in place over the master block as
+`fp::Plate` (`fp/reverb/plate.h`, float, modes MUTABLE and DIGITAL), each rendered in place over the master block as
 `Mono<K>::render_block(block, block)` by one component, `effects::Reverb` (`effects/reverb.{h,cpp}`).
 
 - **Two kernels, one interface.** Both take a q31 send by cursor (`set_send`, with the two return levels: a cursor as
   `Granular`'s is, here a mono send read and mixed into stereo frames) and q31 frames in and out. The plate's loop is
-  float, as the models were written and balanced, so it lives in `float/`; its input is the send over `(float)INT32_MAX`
+  float, as the models were written and balanced, so it lives in `fp/`; its input is the send over `(float)INT32_MAX`
   and its output stage is `to_q31_saturating` then the rounded multiply-accumulate, both named in the kernel.
 - **Memory handed in.** `set_memory` points each kernel at the component's buffer: Freeverb's 28,522 words laid out
   end to end by `kLayout` (each line followed by the 128 words a NEON pass runs on into), or the plate's 32,768-float
@@ -662,7 +662,7 @@ The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`f
   its modulated reads not truncated, and its excursion `size_t(16 × kRatio) = 10`. `static_assert`s keep every read
   inside its line, at the LFO's reach (`kLfoMin`, `kLfoMax`): the lanes are nominally 0 to 1, and the recurrence's
   float rounding carries them to about 6.8e-4 past either end, where they settle and stay.
-- **The LFO is a control kernel inside the plate.** `fp::PlateLfo` (`float/reverb/plate_lfo.h`) on
+- **The LFO is a control kernel inside the plate.** `fp::PlateLfo` (`fp/reverb/plate_lfo.h`) on
   `ArgonHalf<float>` is advanced through `kernel_ops::advance_at` when the write index, stepping down, is a multiple of
   32, read every frame through `value()` (`y_0 + 0.5f`), and started by an event that reads the coefficients
   (`Plate::start`), sent after every reset.
@@ -1384,10 +1384,10 @@ Two rules on the arithmetic itself, because a float kernel's result depends on h
   change at most the sign of a zero. Output is bit-identical across machines per fusion policy (the unfused host build
   equals the A9); fused against unfused is held to a tolerance spec.
 - **Flush-to-zero everywhere.** ARMv7 NEON always flushes denormals; scalar VFP, AArch64 NEON and x86 SSE do only when
-  told. `fp::FlushToZero` (`float/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
+  told. `fp::FlushToZero` (`fp/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
   scalar reference and the float instrument hold it, so every lane agrees with the reference.
 
-The float kernels are `fp::OnePole`, `fp::Smoother` and `fp::Svf` (`float/filter/`):
+The float kernels are `fp::OnePole`, `fp::Smoother` and `fp::Svf` (`fp/filter/`):
 
 | Kernel | Modes | Settings per lane |
 |---|---|---|
@@ -1584,7 +1584,7 @@ delay). Nothing is implemented. The design is one `StereoSample` kernel template
 - It needs two `Pack` additions: a gather load, and a strided lane sum.
 - It is built with its first effect (TODO.md).
 
-## The float voice (`float/osc/`, `float/filter/`, `float/envelope/`, `float/vca/`, `float/mod/`)
+## The float voice (`fp/osc/`, `fp/filter/`, `fp/envelope/`, `fp/vca/`, `fp/mod/`)
 
 A voice is a generator, a filter and an amplifier, written once over the value type and run one voice per NEON lane:
 `Poly<Chain<oscillator, filter, fp::Vca<fp::Envelope>>, N>`, the filter `fp::Svf` or `fp::Ladder`. `Poly` runs generators (a source has no input signal to
@@ -1595,7 +1595,7 @@ bit for bit a scalar copy stepped at the lanes' run split (a `Mono` alone takes 
 
 ### Oscillators
 
-Both oscillators share `step_phase` (`float/osc/phase.h`): the phase advances by the increment and wraps into [0, 1)
+Both oscillators share `step_phase` (`fp/osc/phase.h`): the phase advances by the increment and wraps into [0, 1)
 with one compare and subtract, since the increment is below 1.
 
 **`fp::BlepOscillator`** is a saw or a pulse (`Mode::SAW`, `Mode::PULSE`) made from the naive waveform less a two-sample
@@ -1614,7 +1614,7 @@ non-negative value below 2^23, a NEON convert), and the gather loads one `f32` p
 first sample in the set, is a coefficient field. The scalar `gather` and `trunc_nonnegative` overloads in
 `vector/pack_f32.cppm` make the same reads for `Mono`.
 
-**The band set** (`float/osc/saw_bands.h`) is 11 bands of 2048 samples plus a repeated first sample, so an
+**The band set** (`fp/osc/saw_bands.h`) is 11 bands of 2048 samples plus a repeated first sample, so an
 interpolation at the top of the cycle reads inside the band. Band b holds harmonics 1 … 2^(10 − b): band 0 is the
 richest and band 10 a sine. `saw_band_for(inc)` picks the smallest b whose top harmonic h has h · inc < 0.5, so a band
 never aliases at its pitch. The set is 11 · 2049 · 4 = about 90 KB of `f32`.
@@ -1626,7 +1626,7 @@ sparsest band to the richest, each band adding its new harmonics to the band bef
 storage is a global in SDRAM on the device, all-zero until built; the build takes about 0.18 s on the A9, which is why
 it is explicit and not a static constructor. The Gibbs overshoot of a truncated series rides above ±1.
 
-### `Ladder` (`float/filter/ladder.h`)
+### `Ladder` (`fp/filter/ladder.h`)
 
 `fp::Ladder` is a four-pole ladder of its own design (not the q31 ladder's sound): four topology-preserving one-pole
 stages, `y = G·x + β·s` with `G = g/(1 + g)`, `β = 1 − G` and `g = tan(π·fc)`, under a feedback loop solved in closed
@@ -1652,16 +1652,16 @@ oscillation grows until the saturator holds it. `drive` (clamped to [1, 8]) scal
   A9 DRIVE costs about 4 times CLEAN. The tap mixes assume each stage filters the one before, and DRIVE's stages
   each saturate their own input, so its HP and BP are exact at small signals and leak a little of what they reject
   when driven hard (a compensated HP at drive 8 and resonance 2 settles at −0.29 on a DC input of 0.5).
-- **The saturator** `fp::detail::soft_clip` (`float/math/detail.h`, over V) is the odd quintic
+- **The saturator** `fp::detail::soft_clip` (`fp/math/detail.h`, over V) is the odd quintic
   `x − 2x³/(3L²) + x⁵/(5L⁴)` on its input clamped to ±L, L = 15/8, ±1 beyond. Its slope `(1 − x²/L²)²` is 1 at 0,
   never negative, and reaches 0 with zero curvature at ±L, so the curve enters the clamp with no corner. It is defined
   by these properties, not as an approximation of tanh: a polynomial that meets the clamp cannot also follow tanh
   closely. No division, as ARMv7 NEON has no vector divide.
 
 The ladder has no oversampling: on high notes its saturators fold harmonics back into the band (a host measure in
-`float_ladder_spec`; the figures are in [a9_dsp_performance.md](a9_dsp_performance.md#ladder-and-drift)).
+`fp_ladder_spec`; the figures are in [a9_dsp_performance.md](a9_dsp_performance.md#ladder-and-drift)).
 
-### `Drift` (`float/mod/drift.h`)
+### `Drift` (`fp/mod/drift.h`)
 
 `fp::Drift` is per-voice slow noise for wandering a voice's pitch and cutoff: a scalar object, one per voice, stepped
 once per block, not a kernel. Each `next()` draws a uniform value in [−1, 1] from a 32-bit xorshift (shifts 13, 17,
@@ -1672,7 +1672,7 @@ The owner applies the value through `configure`, linearised: a cutoff `fc·(1 + 
 `inc·(1 + d·cents·ln2/1200)` (within 0.03 cent at ±10 cents). Reconfiguring a whole voice chain each block recomputes
 every part's coefficients; the bench's drifting ladder voice measures that cost.
 
-### `Envelope` (`float/envelope/envelope.h`)
+### `Envelope` (`fp/envelope/envelope.h`)
 
 `fp::Envelope` runs a program of up to 8 segments. Every `Segment` goes from the level there is to its `target` in
 `length` samples along main's curve of `curve` octaves (positive is steep at the start, negative at the end, 0 a line),
@@ -1706,7 +1706,7 @@ entered by a gate-on, and the `release` a gate-off enters, or `kOff` to ignore i
   moves), `four_segment` (DX7-shaped) and `looping`, in samples and octaves. A sustain of 0 is a sustain like any
   other: freeing a silent voice is the pool's.
 
-### `Vca<E>` (`float/vca/vca.h`)
+### `Vca<E>` (`fp/vca/vca.h`)
 
 `fp::Vca<E>` is a processor: `y = (x · e) · gain`, in that order, where `e` is the next level of an envelope part `E`.
 `E`'s Settings, Coefficients and State nest in the Vca's, so a lane carries its own program, stage and gain, and the
@@ -1728,7 +1728,7 @@ keeps the shared members of the coefficients that are not fields (every part's m
 
 ## Voicing and the engine boundary
 
-A voicing (`float/physical/voicing`, `float/physical/layered_drum_voicing`, the bench's `analog_drum_voicing`) turns
+A voicing (`fp/physical/voicing`, `fp/physical/layered_drum_voicing`, the bench's `analog_drum_voicing`) turns
 a model's knobs into its kernels' settings, once per block. It does two different jobs, and they belong at different
 layers:
 
@@ -1746,14 +1746,14 @@ realistic settings and the reference specs check the kernels against the MI orig
 assembled in `src/deluge/bench/analog_drums.h`, which are engines in all but name. When an engine for a model lands,
 its knob semantics and assembly move into it, and the physical conversions stay here on the kernels' settings.
 
-## Physical modelling (`float/physical/`, `float/delay/`)
+## Physical modelling (`fp/physical/`, `fp/delay/`)
 
 Two kernels adapted from Mutable Instruments' code (MIT): a modal resonator bank
 and a Karplus-Strong string with dispersion, with a voicing layer that turns MI's knobs into their physical settings.
 MI's code is the source of the algorithms and the knob curves; the kernels follow this document's rules, and a
 host-only spec (`tests/unit/dsp/mi_physical_reference_spec.cpp`) holds them to the MI original's character, not its bits.
 
-### `ModalBank<M>` (`float/physical/modal_bank.h`)
+### `ModalBank<M>` (`fp/physical/modal_bank.h`)
 
 M band-pass modes per copy, each fp::Svf's section (through `svf_tick`, so it rounds as `Svf` does) at its own
 frequency and Q, its band-pass added into left and right through its own two gains, in mode order. A processor with a
@@ -1770,7 +1770,7 @@ stereo output (`StereoPair<V>`).
 - **Gains** ramp per sample to each block's target; a mode at rest (both integrators zero) takes its target at once,
   so an impulse into a fresh or reset bank is heard whole and nothing clicks.
 
-### `String<L>` (`float/physical/string.h`)
+### `String<L>` (`fp/physical/string.h`)
 
 One string per copy: Hermite read, the stiffness allpass and curved bridge (`DISPERSION` mode), the excitation, a
 3-tap FIR damping filter and a Q-0.5 low-pass in the loop, and a linear pickup tap. A mixer (excitation, dispersion
@@ -1789,19 +1789,19 @@ noise) with a stereo output (out, aux) and owner-held `Memory` (its two lines).
 - **Per block / per sample.** Everything that divides is computed in `coefficients` (scalar); the period, the pickup
   delay, the compensation and the FIR's gain and brightness ramp per sample.
 
-### Delay lines (`float/delay/delay_line.h`)
+### Delay lines (`fp/delay/delay_line.h`)
 
 stmlib's `DelayLine` conventions over V: `write`, `step_back`, `read`, `read_linear`, `read_hermite` and the Schroeder
 `allpass`, indices held as integers in floats so a lane equals the scalar line bit for bit, in either layout.
 
-### Voicing (`float/physical/voicing.{h,cpp}`)
+### Voicing (`fp/physical/voicing.{h,cpp}`)
 
 Scalar, per block, the sample rate an argument. `modal_voicing<M>` is MI's `Resonator::ComputeFilters` and its
 amplitudes (Q scaled by fs/48000 so decays in seconds match MI's at any rate), placed by `spread`; `string_voicing` is
 MI's `String` block-rate curves and part.cc's structure → dispersion. MI's tables are regenerated from their formulas
 by `voicing::build_tables()`, called once at boot as `build_saw_bands` is.
 
-## Macro primitives (`float/osc/`, `float/shaping/`, `float/filter/`, `float/envelope/`, `float/math/`)
+## Macro primitives (`fp/osc/`, `fp/shaping/`, `fp/filter/`, `fp/envelope/`, `fp/math/`)
 
 The atomic kernels the Macro engine's MI-style models are built from (families A, B, C and I): each one inseparable
 state and its arithmetic, written over V. How a model wires them (parallel paths, OUT and AUX, blends, oversampling,
@@ -1829,27 +1829,27 @@ HP, the magic circle's x and y, a grain's amplitude and pitch), and holds severa
 loop closes within one sample (the FM pair). Everything else composes above.
 
 **Ramps.** MI's code interpolates its parameters across each 12-sample block; here every setting ramps per sample
-across our block (`float/math/param_ramp.h`). The current value is a State field, the per-sample step a Block field
+across our block (`fp/math/param_ramp.h`). The current value is a State field, the per-sample step a Block field
 computed in `prepare` as `ramp_step(target, value, ramp_inverse(n))`; sample i reads value + i·step (`ramp_next`),
 and an event within a sample reads `ramp_subsample(value, step, t)`. A block's targets are reached at its end, so a
 setting lags up to one block; a ramp can settle a few ulps short of its target, which the specs allow for.
 
 **Triggers carry a sample offset.** An event such as `Vactrol::trigger(state, offset)` arms a per-lane countdown
-(`float/math/countdown.h`, an integer held in a float, −1 idle); the step asks `Countdown::fires`, branch-free, and
+(`fp/math/countdown.h`, an integer held in a float, −1 idle); the step asks `Countdown::fires`, branch-free, and
 the trigger lands on exactly that sample of the next block, or a later one when the offset runs past it (offsets
 are held to 2^24, where the count is still exact). A countdown holds one trigger: of two pending, the earlier is kept,
 so the first of two triggers in a block lands on time. Control kernels (`Decay`, `GrainEnvelope`) take the offset
 into their block arithmetic instead, keeping the earlier pending one the same way.
 
 **Events by mask.** An oscillator's discontinuities (the wrap, the pw edge, a sync reset) are evaluated in MI's
-order with masks (`float/math/events.h`: `both`, `either`, `event_time`), so the lanes of a pack stay in lockstep;
-each is corrected by a polyBLEP placed at its time (`float/math/blep.h`, `osc/reset_blep.h`).
+order with masks (`fp/math/events.h`: `both`, `either`, `event_time`), so the lanes of a pack stay in lockstep;
+each is corrected by a polyBLEP placed at its time (`fp/math/blep.h`, `osc/reset_blep.h`).
 
 **Division and roots.** `Pack<f32, N>` has no division: per-sample reciprocals use `reciprocal` and reciprocal square
 roots `rsqrt` (`vector/pack_f32.cppm`), NEON's estimate refined by two Newton steps, with exact scalar emulations of
 VRECPE/VRECPS and VRSQRTE/VRSQRTS (`vector/recip_estimate.cppm`, held to the instructions by
 `tests/unit/dsp/arm/recip_estimate_neon_parity_spec.cpp`), so a host and every lane take the device's value.
-Sines are `sine_unit` (`float/math/sine.h`), an odd degree-9 polynomial on a quarter period, within 2e-6.
+Sines are `sine_unit` (`fp/math/sine.h`), an odd degree-9 polynomial on a quarter period, within 2e-6.
 
 **Harmonic bank placements.** Lanes as voices: `Poly<HarmonicBank<24>, 4>`. Lanes as harmonics, for one voice:
 `Bank<HarmonicBankStride4<6>, 4, mix::Sum>` configured by `deinterleave_harmonics<6>`, lane l carrying harmonics
@@ -1857,11 +1857,11 @@ first + l + 4j by the stride-4 recurrence c(k + 4) = 2·cos 4θ·c(k) − c(k �
 The two sum in different orders, so each has its own record; they agree within 2e-5.
 
 **Tables.** MI's waveshaper and wavefolder curves are regenerated from `lookup_tables.py`'s formulas once, off the
-audio tier, by `build_macro_curves()` (`float/shaping/macro_curves.{h,cpp}`, SDRAM, libm-free); the fold curves
+audio tier, by `build_macro_curves()` (`fp/shaping/macro_curves.{h,cpp}`, SDRAM, libm-free); the fold curves
 equal MI's tables exactly.
 
 **Checks.** Each kernel's spec holds lane = Mono bit for bit (Poly at 2 and 4, blocks of 128 and 7), NaN and clamp
-behaviour, digest records (`tests/unit/dsp/float_kernel_records.h`), and its fused twin. Character is
+behaviour, digest records (`tests/unit/dsp/fp_kernel_records.h`), and its fused twin. Character is
 checked against vendored MI code (`tests/unit/dsp/reference_mi_macro.h`): sample by sample from a matched start where the
 arithmetic allows (event orderings, phase output, grain oscillators, the gate), by harmonic levels and alias floor
 otherwise. Those spectral checks and the 10^7-sample tail checks run on the host only (`DSP_SPEC_ON_QEMU`).
@@ -1872,7 +1872,7 @@ sample into a `Decimator`, probably an `Oversampled<K, R>` wrapper); per-model v
 `ComputeDetuning`, `Tame`, the per-model curves, the LPG's short_decay and decay_tail with a block size of 1, its
 bypass); and the 6-op models driving `fixed/dx7`.
 
-## Layered-drum kernels (`float/physical/`, `float/osc/`, `float/mod/`, `float/filter/`, `float/shaping/`)
+## Layered-drum kernels (`fp/physical/`, `fp/osc/`, `fp/mod/`, `fp/filter/`, `fp/shaping/`)
 
 A layered drum's sound-making techniques as atomic kernels: building blocks for any Deluge voice, not a drum engine
 of their own. Character lives where it shapes the sound (the string's saturating loop and inverted centre tap, the
@@ -1918,7 +1918,7 @@ k = log2((F − aim)/(T − aim)) octaves over τ·ln((F − aim)/(T − aim)) s
 fall c(1 − t/T) is a curve of 8/ln 2 octaves over T, landing on exactly 0, and the EXP attack c(x) one of −8/ln 2.
 The start level F is the program's restart or the stage before's target, so every drum program sets `restart`.
 
-**Closed forms, no tables.** The voicing (`float/physical/layered_drum_voicing.{h,cpp}`) is closed forms throughout:
+**Closed forms, no tables.** The voicing (`fp/physical/layered_drum_voicing.{h,cpp}`) is closed forms throughout:
 c(x) = (e^{8x} − 1)/(e^8 − 1), the period from TUNE, the bore's r, g, ω and far gain (the far end is the
 impulse-invariant critically damped two-pole, −0.9577·(ω/fs)²·p), the envelopes' lengths, the noise filters' corners,
 and the BIT curve ⌊6.6·((1 − x)/x)^p⌋ with p = 1 + 0.28(1 − x). Every rate-dependent constant is given at 48 kHz (the
@@ -2167,7 +2167,7 @@ These are the reference blocks that later rewrites compose rather than re-derive
 - **`Wavefolder`** (`shaping/wavefolder.cppm`): the voice's pre-filter fold as a scalar `Processor`: the input scaled by the
   fold amount (floored at 0.1) through 3x − 8x³ (4(¾x − 2x³)) twice, shifted down 7. Its doublings and ×8 wrap, as the target's
   shifts do.
-- **`fp::LevelDetector`** (`float/dynamics/level_detector.h`): a block-rate level per channel, the block's mean
+- **`fp::LevelDetector`** (`fp/dynamics/level_detector.h`): a block-rate level per channel, the block's mean
   absolute sample smoothed by a one-pole (1 ms attack, 10 ms release) and reported as its natural log. The reverb's
   gate and the recorder's threshold read it. Its int32 sum of a block's absolute samples wraps above a mean of 2^24,
   about twice the level the render buffer clips at.
@@ -2377,9 +2377,9 @@ its data-cache stalls 12,290 and 24,883), so those ratios measure where the data
   full phase relocation into the engine, per-voice
   noise, the L1 `SourceEngine`/CLAP boundary.
 - **Not yet described here.** These are in the library but this document does not cover them yet:
-  `float/warp/` (the phase-warp oscillator), `EnvBank` (`float/envelope/block_envelope.h`), `ModalResonator`
-  (`float/physical/modal_resonator.h`), the pool's resonator stages (`src/synth/pool/`), `float/wavetable/`,
-  `float/fft/` and `U32Pack` (`float/osc/u32_pack.h`).
+  `fp/warp/` (the phase-warp oscillator), `EnvBank` (`fp/envelope/block_envelope.h`), `ModalResonator`
+  (`fp/physical/modal_resonator.h`), the pool's resonator stages (`src/synth/pool/`), `fp/wavetable/`,
+  `fp/fft/` and `U32Pack` (`fp/osc/u32_pack.h`).
 
 ## Measuring
 

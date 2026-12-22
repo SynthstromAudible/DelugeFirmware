@@ -1,6 +1,6 @@
 # dsp/core
 
-The DSP library's shared layer: what both backends (`fixed/`, the q31 kernels, and `float/`, the f32 kernels) are
+The DSP library's shared layer: what both backends (`fixed/`, the q31 kernels, and `fp/`, the f32 kernels) are
 written in and run by.
 
 The vocabulary and the kernel framework are the module `deluge.dsp.core` (`../core.cppm`, its partitions here).

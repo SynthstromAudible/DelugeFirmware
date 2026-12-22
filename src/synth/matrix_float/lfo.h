@@ -19,7 +19,7 @@
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/math.h"
 
-#include "dsp/float/osc/u32_pack.h"
+#include "dsp/fp/osc/u32_pack.h"
 
 import std.compat;
 import deluge.dsp.core;

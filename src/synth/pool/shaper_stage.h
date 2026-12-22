@@ -16,12 +16,12 @@
  */
 #pragma once
 
-#include "dsp/float/math/param_ramp.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/shaping/bit_crush.h"
-#include "dsp/float/shaping/clip_drive.h"
-#include "dsp/float/shaping/folder.h"
-#include "dsp/float/shaping/table_shaper.h"
+#include "dsp/fp/math/param_ramp.h"
+#include "dsp/fp/osc/u32_pack.h"
+#include "dsp/fp/shaping/bit_crush.h"
+#include "dsp/fp/shaping/clip_drive.h"
+#include "dsp/fp/shaping/folder.h"
+#include "dsp/fp/shaping/table_shaper.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
 

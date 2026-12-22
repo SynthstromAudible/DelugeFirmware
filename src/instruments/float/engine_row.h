@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/float/envelope/envelope.h"
+#include "dsp/fp/envelope/envelope.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
 #include "plugin/types/param.h"

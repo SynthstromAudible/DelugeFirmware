@@ -18,7 +18,7 @@
 // Pack<f32, N>: every operation equals its scalar counterpart lane by lane, bit for bit, at N = 2 and 4, under
 // flush-to-zero; mul_add fuses exactly when kFusedMulAdd says so; the transpose is its own inverse.
 
-#include "dsp/float/flush_to_zero.h"
+#include "dsp/fp/flush_to_zero.h"
 
 #include <array>
 #include <bit>

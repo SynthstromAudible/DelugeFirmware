@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "dsp/float/delay/delay_line.h"
-#include "dsp/float/physical/string.h"
-#include "dsp/float/physical/voicing.h"
+#include "dsp/fp/delay/delay_line.h"
+#include "dsp/fp/physical/string.h"
+#include "dsp/fp/physical/voicing.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 #include "plugin/instrument.h"

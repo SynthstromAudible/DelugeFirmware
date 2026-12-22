@@ -16,8 +16,8 @@
  */
 #pragma once
 
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/osc/u32_pack.h"
+#include "dsp/fp/filter/svf.h"
+#include "dsp/fp/osc/u32_pack.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/shaper_stage.h"

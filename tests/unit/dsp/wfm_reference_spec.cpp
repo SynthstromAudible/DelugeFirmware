@@ -19,7 +19,7 @@
 // index (two cycles per unit send at depth 1), a send's timing (a lower operator's current sample, a higher one's
 // previous, a self send the average of its last two), and the frame position clamped to the table.
 
-#include "dsp/float/osc/saw_bands.h"
+#include "dsp/fp/osc/saw_bands.h"
 #include "synth/pool/wfm_kernels.h"
 
 #include "wfm_reference.h"
@@ -30,7 +30,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "float_wavetable_tables.h"
+#include "fp_wavetable_tables.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>

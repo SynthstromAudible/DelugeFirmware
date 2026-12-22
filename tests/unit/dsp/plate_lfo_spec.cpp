@@ -1,5 +1,5 @@
-// The plate's LFO pair (dsp/float/reverb/plate_lfo.h) against the reference's FxEngine, and what it runs at.
-#include "dsp/float/reverb/plate_lfo.h"
+// The plate's LFO pair (dsp/fp/reverb/plate_lfo.h) against the reference's FxEngine, and what it runs at.
+#include "dsp/fp/reverb/plate_lfo.h"
 #include "reference_reverb.h"
 
 #include <algorithm>

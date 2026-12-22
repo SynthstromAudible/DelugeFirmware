@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/wavetable/table.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/wavetable/table.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"

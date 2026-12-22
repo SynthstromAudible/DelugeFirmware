@@ -18,9 +18,9 @@
 #pragma once
 
 #include "dsp/core/vectorize.h"
-#include "dsp/float/physical/modal_bank.h"
-#include "dsp/float/physical/modal_resonator.h"
-#include "dsp/float/physical/voicing.h"
+#include "dsp/fp/physical/modal_bank.h"
+#include "dsp/fp/physical/modal_resonator.h"
+#include "dsp/fp/physical/voicing.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 #include "plugin/instrument.h"

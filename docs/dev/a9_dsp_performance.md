@@ -1006,7 +1006,7 @@ cost of reconfiguring the whole chain every block (the coefficients in double: t
 ladder's tan_pi and loop terms; and the envelope's program, checked as it is set), not a separate measurement. At n =
 128 that is about 21 cycles per channel-sample, 17% of the voice.
 
-**Aliasing (host).** A measure in `float_ladder_spec` (`aliasing`) drives an additive saw, alias-free, through the
+**Aliasing (host).** A measure in `fp_ladder_spec` (`aliasing`) drives an additive saw, alias-free, through the
 ladder and reports the energy more than 8 bins from every harmonic over the fundamental's, under a four-term
 Blackman-Harris window over 65,536 samples (the saw alone reads −96 dB). Into LP24 at cutoff 0.2: at f0 = 0.0213
 (about 1 kHz), CLEAN at resonance 0 −42.7 dB, CLEAN at resonance 3.5 −25.9 dB, DRIVE at resonance 3.5 and drive 8
@@ -1019,7 +1019,7 @@ the ladder's.
 ## Float warp oscillator
 
 The `float_warp` list (`DELUGE_DSP_BENCH_CASES=float_warp`) times `fp::warp::Osc` (one oscillator with two warp
-slots, `src/dsp/float/warp/warp_osc.h`) over four voices, one per NEON lane, against today's `fp::TableOscillator`
+slots, `src/dsp/fp/warp/warp_osc.h`) over four voices, one per NEON lane, against today's `fp::TableOscillator`
 saw. Lane l plays 110 Hz · 1.5^l; the slots run at depth 0.6; the modulator is a fixed triangle at twice lane 0's pitch
 and a hard sync's master a phasor at lane 0's pitch, both filled at setup. The 2x cases include the half-band
 decimator (`fp::HalfbandDecimator`, 47 taps) that brings them back to the output rate. Three runs of one image on the
@@ -1069,7 +1069,7 @@ voice-sample at the output rate:
 
 ### SUPER: seven copies of the phasor
 
-`Mode::SUPER` (`src/dsp/float/warp/warp_osc.h`) turns the oscillator's phasor into up to seven detuned copies, each
+`Mode::SUPER` (`src/dsp/fp/warp/warp_osc.h`) turns the oscillator's phasor into up to seven detuned copies, each
 read through the oscillator's shape and summed at Szabo's normalised gains; the other slot's warp acts on every copy,
 an output warp once on the sum. Six `float_warp` cases, three runs of one image on the rig (2026-11-30), cycles per
 voice-sample at n = 128, mean ± sd:
@@ -1475,7 +1475,7 @@ designs over 0.3 to 0.5 of the input rate, the passband to 0.2 in every case:
 | allpass, 5 coefficients | −86.9 dB | 5 mul, 10 add | 14.71 ± 0.00 | 63.42 ± 0.01 |
 | allpass, 6 coefficients | −103.8 dB | 6 mul, 12 add | 21.01 ± 0.00 | 58.46 ± 0.00 |
 
-- **The allpass half-band** (`fp::AllpassHalfbandDecimator`, `src/dsp/float/filter/allpass_halfband.h`: two paths of
+- **The allpass half-band** (`fp::AllpassHalfbandDecimator`, `src/dsp/fp/filter/allpass_halfband.h`: two paths of
   first-order sections at the output rate, de Soras' elliptic design) is 3.5× to 4.3× cheaper than the 47-tap FIR on
   Poly4 at a comparable or better stopband. Its sections are recursive, but four voices in the lanes keep the NEON
   pipe busy: 6 issue-empty cycles per voice-sample against the FIR's 25.
@@ -1488,7 +1488,7 @@ designs over 0.3 to 0.5 of the input rate, the passband to 0.2 in every case:
 - **The alias gate barely moves.** With each decimator in `warp_alias_spec`, every mode's 2× alias share is within
   0.8 dB of the 47-tap FIR's except FM linear, which gains with the stopband (−55.0 dB with the FIR, −57.3 with 4
   coefficients, −66.5 with 6): the warps' alias is mostly folded in the 2× render itself, below the decimator's band.
-- **The engine takes the 4-coefficient form** (`warp::Decimator`, `src/dsp/float/warp/warp_osc.h`). `float_warp` after
+- **The engine takes the 4-coefficient form** (`warp::Decimator`, `src/dsp/fp/warp/warp_osc.h`). `float_warp` after
   the change, three rounds, n = 128, the 47-tap FIR's figures in brackets: dry 2× 68.55 (109.52), PM 96.44 (138.01),
   PM with feedback 109.46 (151.32), FM linear 100.91 (142.27), hard sync 84.43 (125.76), squeeze 102.96 (144.29),
   harmonic 105.58 (146.85), fold 116.60 (157.53), two slots 131.16 (172.49), PM on one voice 274.18 (291.12); the
@@ -1702,7 +1702,7 @@ rate, else its shape's) and sums them: two oscillators each of a class cost abou
 
 ### The table build
 
-The `float_wavetable` image also times the build (`wavetable::TableBuilder`, `src/dsp/float/wavetable/`) before its
+The `float_wavetable` image also times the build (`wavetable::TableBuilder`, `src/dsp/fp/wavetable/`) before its
 cases: `BENCH-INFO` lines, PMU cycles, caches as the previous build left them, the transforms built first. The source
 is 2048-sample cycles of a sine morphing to a naive saw; since T1c it is mixed from two precomputed cycles, so the
 figures are the build from samples in memory (a file's read is the loader's). T1 is the first build (996b8514e); T1b

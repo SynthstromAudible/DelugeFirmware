@@ -19,7 +19,7 @@
 // The voice pool spec's fake chain: a ramp generator and a velocity gate with a counted release, each written once
 // over V so a lane's result is the scalar's bit for bit.
 
-#include "dsp/float/osc/u32_pack.h"
+#include "dsp/fp/osc/u32_pack.h"
 #include "synth/pool/stage.h"
 
 #include <algorithm>

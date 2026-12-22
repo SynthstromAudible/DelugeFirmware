@@ -18,8 +18,8 @@
 #include "storage/wave_table/float_wave_table.h"
 
 #include "base/error.h"
-#include "dsp/float/wavetable/table.h"
-#include "dsp/float/wavetable/table_builder.h"
+#include "dsp/fp/wavetable/table.h"
+#include "dsp/fp/wavetable/table_builder.h"
 #include "io/file.hpp"
 #include "libdeluge/file_io.h"
 #include "memory/heaps.h"

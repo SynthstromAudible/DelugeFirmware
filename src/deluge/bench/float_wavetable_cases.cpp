@@ -21,11 +21,11 @@
 #include "bench/cases.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "dsp/float/fft/real_fft.h"
-#include "dsp/float/fft/twiddles.h"
-#include "dsp/float/math/sine.h"
-#include "dsp/float/wavetable/frame_map.h"
-#include "dsp/float/wavetable/table_builder.h"
+#include "dsp/fp/fft/real_fft.h"
+#include "dsp/fp/fft/twiddles.h"
+#include "dsp/fp/math/sine.h"
+#include "dsp/fp/wavetable/frame_map.h"
+#include "dsp/fp/wavetable/table_builder.h"
 
 import std.compat;
 

@@ -4,14 +4,14 @@
 // effect at the next block; reset and parking run a kernel's reset quirk as Mono's reset does; a kernel declaring a
 // loop state is no poly kernel.
 
-#include "dsp/float/filter/ladder.h"
-#include "dsp/float/filter/one_pole.h"
-#include "dsp/float/filter/smoother.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/osc/blep_oscillator.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/table_oscillator.h"
+#include "dsp/fp/filter/ladder.h"
+#include "dsp/fp/filter/one_pole.h"
+#include "dsp/fp/filter/smoother.h"
+#include "dsp/fp/filter/svf.h"
+#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/osc/blep_oscillator.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/osc/table_oscillator.h"
 
 #include <algorithm>
 #include <array>

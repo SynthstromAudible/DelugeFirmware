@@ -16,12 +16,12 @@
  */
 #include "plugin/resources/resource_provider.h"
 
-#include "dsp/float/fft/complex.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/wavetable/build_transforms.h"
-#include "dsp/float/wavetable/builtin/builtin.h"
-#include "dsp/float/wavetable/table.h"
-#include "dsp/float/wavetable/table_builder.h"
+#include "dsp/fp/fft/complex.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/wavetable/build_transforms.h"
+#include "dsp/fp/wavetable/builtin/builtin.h"
+#include "dsp/fp/wavetable/table.h"
+#include "dsp/fp/wavetable/table_builder.h"
 #include "plugin/instrument.h"
 #include "plugin/resources/seams.h"
 

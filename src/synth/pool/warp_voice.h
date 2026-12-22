@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/float/osc/band_read.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/warp/warp_osc.h"
-#include "dsp/float/wavetable/table.h"
+#include "dsp/fp/osc/band_read.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/osc/u32_pack.h"
+#include "dsp/fp/warp/warp_osc.h"
+#include "dsp/fp/wavetable/table.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"

@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "dsp/float/delay/delay_line.h"
-#include "dsp/float/physical/fir_string.h"
-#include "dsp/float/physical/modal_bank.h"
-#include "dsp/float/physical/modal_resonator.h"
-#include "dsp/float/physical/string.h"
+#include "dsp/fp/delay/delay_line.h"
+#include "dsp/fp/physical/fir_string.h"
+#include "dsp/fp/physical/modal_bank.h"
+#include "dsp/fp/physical/modal_resonator.h"
+#include "dsp/fp/physical/string.h"
 
 import std.compat;
 import deluge.dsp.core;

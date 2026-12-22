@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/math/param_ramp.h"
+#include "dsp/fp/filter/svf.h"
+#include "dsp/fp/math/param_ramp.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 #include "plugin/instrument.h"

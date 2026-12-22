@@ -2,7 +2,7 @@
 // deluge.resources, so its leases go to the shared provider the plugin registers. Silent until a table's build has
 // run, then the table, for warp (flat and rotating) and for a Wavetable FM operator.
 
-#include "dsp/float/warp/warp_osc.h"
+#include "dsp/fp/warp/warp_osc.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"

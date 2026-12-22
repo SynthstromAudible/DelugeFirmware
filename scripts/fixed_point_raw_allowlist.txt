@@ -144,8 +144,8 @@ src/dsp/fixed/wavetable/band_builder.cpp raw=0 boundary=4
 src/dsp/fixed/wavetable/wavetable_cycle_chunker.cppm raw=0 boundary=10
 src/dsp/fixed/wavetable/wavetable_oscillator.cppm raw=0 boundary=5
 src/dsp/fixed/wavetable/wavetable_sync_oscillator.cppm raw=0 boundary=1
-src/dsp/float/dynamics/level_detector.cpp raw=0 boundary=2
-src/dsp/float/reverb/plate.h raw=0 boundary=4
+src/dsp/fp/dynamics/level_detector.cpp raw=0 boundary=2
+src/dsp/fp/reverb/plate.h raw=0 boundary=4
 src/effects/chain_core.cpp raw=0 boundary=1
 src/effects/codec.cpp raw=0 boundary=12
 src/effects/delay.cpp raw=0 boundary=6

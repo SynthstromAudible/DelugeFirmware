@@ -1,13 +1,13 @@
 // tests/unit/deluge/storage/wave_table/float_table_spec.cpp
 #include "definitions_cxx.hpp"
-#include "dsp/float/fft/complex.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/wavetable/table.h"
+#include "dsp/fp/fft/complex.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/wavetable/table.h"
 #include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/float_table.h"
 
-#include "dsp/float/wavetable/build_transforms.h"
-#include "dsp/float/wavetable/table_builder.h"
+#include "dsp/fp/wavetable/build_transforms.h"
+#include "dsp/fp/wavetable/table_builder.h"
 
 #include "storage/wave_table/float_table_cache.h"
 

@@ -19,11 +19,11 @@
 // slice's Mono<Chain<BlepOscillator, Svf, Vca<Envelope>>> bit for bit; a value-initialised lane renders silence; the
 // amplifier finishes after its release and after a fade, and not before.
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/osc/blep_oscillator.h"
-#include "dsp/float/vca/vca.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/filter/svf.h"
+#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/osc/blep_oscillator.h"
+#include "dsp/fp/vca/vca.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
 

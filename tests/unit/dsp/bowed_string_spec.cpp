@@ -18,8 +18,8 @@
 // The bowed string: a bowed note sustains at its pitch and level, rings out when the bow lifts, four samples a step as
 // the scalar loop does, reads a dirty line as silence, glides, clamps its pitch and its settings, and stays bounded.
 
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/physical/bowed_string.h"
+#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/physical/bowed_string.h"
 
 #include <algorithm>
 #include <array>

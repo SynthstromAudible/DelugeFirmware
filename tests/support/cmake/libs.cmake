@@ -60,7 +60,7 @@ if(DELUGE_TEST_TREE STREQUAL "host")
   add_subdirectory(${DELUGE_REPO_ROOT}/tests/harness/level3 ${_deluge_libs}/level3 EXCLUDE_FROM_ALL)
 endif()
 
-# The DSP library (deluge_dsp_fixed, deluge_dsp_float) and the synth library (deluge_synth), built as the firmware builds them,
+# The DSP library (deluge_dsp_fixed, deluge_dsp_fp) and the synth library (deluge_synth), built as the firmware builds them,
 # and what they reach outside themselves. Spec directories link them; none compiles their sources. A host tree off Linux
 # builds only the triangle distribution spec of the dsp specs (tests/unit/dsp), which links none of them.
 #
@@ -112,13 +112,13 @@ target_link_libraries(deluge_test_dsp_closure PRIVATE deluge_dsp_fixed)
 
 # Each library names the archives it reaches, link-only, so every link line puts them after it. The synth library
 # reaches the effects' saturation.
-target_link_libraries(deluge_dsp_float PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
+target_link_libraries(deluge_dsp_fp PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_synth PRIVATE $<LINK_ONLY:deluge_effects> $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_instruments_float PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 
 # The dsp, synth and effects libraries and their closures each get argon's backend (deluge_test_neon): the effects'
 # sidechain reaches argon through the vector module and the drivers, which a host without NEON reaches through SIMDe.
-foreach(library deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_float deluge_synth
+foreach(library deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_fp deluge_synth
                 deluge_instruments_float deluge_effects deluge_test_dsp_closure)
   deluge_test_neon(${library})
 endforeach()
@@ -160,5 +160,5 @@ endfunction()
 set(DELUGE_TEST_UNSAFE_MATH_OPTIONS -O2 -funsafe-math-optimizations)
 set(DELUGE_TEST_FMA_OPTIONS -mfma)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|i[3-6]86")
-  deluge_test_library_variant(deluge_dsp_float fma OPTIONS ${DELUGE_TEST_FMA_OPTIONS})
+  deluge_test_library_variant(deluge_dsp_fp fma OPTIONS ${DELUGE_TEST_FMA_OPTIONS})
 endif()

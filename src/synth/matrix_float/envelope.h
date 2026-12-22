@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/float/envelope/envelope.h"
+#include "dsp/fp/envelope/envelope.h"
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/math.h"
 

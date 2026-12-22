@@ -16,9 +16,9 @@
  */
 #pragma once
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/osc/blep_oscillator.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/filter/svf.h"
+#include "dsp/fp/osc/blep_oscillator.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/stage.h"
 

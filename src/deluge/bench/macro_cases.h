@@ -17,19 +17,19 @@
 
 #pragma once
 
-#include "dsp/float/envelope/vactrol.h"
-#include "dsp/float/filter/low_pass_gate.h"
-#include "dsp/float/filter/svf_low_high.h"
-#include "dsp/float/osc/event_oscillator.h"
-#include "dsp/float/osc/fm_pair.h"
-#include "dsp/float/osc/grainlet.h"
-#include "dsp/float/osc/harmonic_bank.h"
-#include "dsp/float/osc/quadrature_sine.h"
-#include "dsp/float/osc/z_oscillator.h"
-#include "dsp/float/shaping/clip_drive.h"
-#include "dsp/float/shaping/folder.h"
-#include "dsp/float/shaping/table_shaper.h"
-#include "dsp/float/shaping/terrain.h"
+#include "dsp/fp/envelope/vactrol.h"
+#include "dsp/fp/filter/low_pass_gate.h"
+#include "dsp/fp/filter/svf_low_high.h"
+#include "dsp/fp/osc/event_oscillator.h"
+#include "dsp/fp/osc/fm_pair.h"
+#include "dsp/fp/osc/grainlet.h"
+#include "dsp/fp/osc/harmonic_bank.h"
+#include "dsp/fp/osc/quadrature_sine.h"
+#include "dsp/fp/osc/z_oscillator.h"
+#include "dsp/fp/shaping/clip_drive.h"
+#include "dsp/fp/shaping/folder.h"
+#include "dsp/fp/shaping/table_shaper.h"
+#include "dsp/fp/shaping/terrain.h"
 
 import std.compat;
 import deluge.dsp.core;

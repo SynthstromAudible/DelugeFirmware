@@ -18,7 +18,7 @@
 // The Wavetable FM engine row: 140 params numbered from 0, each a matrix destination; its controls the stage's, the
 // SVF's and the amplifier's blocks, a bank's lanes one part each; every control guarded; its sound saved and read.
 
-#include "dsp/float/wavetable/table.h"
+#include "dsp/fp/wavetable/table.h"
 #include "filter_amp_matchers.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/matrix.h"
@@ -30,7 +30,7 @@
 #include "synth/pool/shaper_stage.h"
 #include "synth/pool/tone.h"
 
-#include "dsp/float/osc/saw_bands.h"
+#include "dsp/fp/osc/saw_bands.h"
 
 #include <algorithm>
 #include <array>

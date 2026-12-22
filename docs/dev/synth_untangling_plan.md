@@ -146,8 +146,8 @@ per-note-id polyphonic parameter modulation.
    migrate to float32 as an implementation swap, not an interface change.
    Physically this lands as the DSP library's `core/` (numeric-agnostic
    interfaces + q31↔f32 conversion) over parallel `fixed/`
-   (`libdeluge-dsp-fixed`, the bit-exact q31 core) and `float/`
-   (`libdeluge-dsp-float`) backends — see Phase 1.
+   (`libdeluge-dsp-fixed`, the bit-exact q31 core) and `fp/`
+   (`libdeluge-dsp-fp`) backends — see Phase 1.
 
 2. **CLAP at L3 only.** Internal engines use a lean C++ interface (per-voice
    granularity, zero ABI overhead, q31-capable). CLAP appears at instrument
@@ -196,7 +196,7 @@ Thumb and a low inline threshold (5).
 
 | Layer | Directory | Target |
 |---|---|---|
-| L0 DSP primitives | `src/dsp/` | `deluge_dsp_fixed`, `deluge_dsp_float` |
+| L0 DSP primitives | `src/dsp/` | `deluge_dsp_fixed`, `deluge_dsp_fp` |
 | L1 sources, modulation core (envelopes, LFOs, Patcher) | `src/synth/sources/`, `src/synth/modulation/` | `deluge_synth` |
 | L1 engines and their API | `src/synth/engines/` (created by the voice lift) | `deluge_synth` |
 | L2 voice kernel | `src/synth/voice/` (created by the voice lift) | `deluge_synth` |
@@ -389,7 +389,7 @@ allocator, strong numeric aliases, no globals), switch each caller under
 golden-master cover, delete the old implementation, and remove `dsp_legacy/` once
 empty. The library splits into `core/` (numeric-agnostic interfaces +
 q31↔f32 conversion), `fixed/` (the bit-exact q31 core → `libdeluge-dsp-fixed`)
-and `float/` (the float32 edge track → `libdeluge-dsp-float`, structurally
+and `fp/` (the float32 edge track → `libdeluge-dsp-fp`, structurally
 stood up now, populated later). Clean by construction: the include-lint gate
 has no allowlist. Sample/granular/timestretch stay in old `dsp_legacy/` and relocate
 to the Phase-3 `SampleSource` home, not into the DSP library.

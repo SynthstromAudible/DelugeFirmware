@@ -4,13 +4,13 @@
 // the summed Monos, and so do OnePole and Svf banks decaying from an impulse through the flush-to-zero range; reset
 // and state act on one lane; configure between blocks takes effect at the next block.
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/filter/one_pole.h"
-#include "dsp/float/filter/smoother.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/osc/blep_oscillator.h"
-#include "dsp/float/vca/vca.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/filter/one_pole.h"
+#include "dsp/fp/filter/smoother.h"
+#include "dsp/fp/filter/svf.h"
+#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/osc/blep_oscillator.h"
+#include "dsp/fp/vca/vca.h"
 
 #include <algorithm>
 #include <array>

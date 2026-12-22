@@ -19,8 +19,8 @@
 // four lanes at once against four scalars, stages ending inside a block, retriggers, live changes, rest, and the
 // same levels on host and ARM.
 
-#include "dsp/float/envelope/block_envelope.h"
-#include "dsp/float/envelope/envelope.h"
+#include "dsp/fp/envelope/block_envelope.h"
+#include "dsp/fp/envelope/envelope.h"
 #include "synth/matrix_float/envelope.h"
 
 #include <algorithm>

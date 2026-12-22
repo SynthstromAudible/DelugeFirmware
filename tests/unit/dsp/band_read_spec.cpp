@@ -17,10 +17,10 @@
 
 // The triangle bands' spectrum, and read_band from u32 phase: exact at whole indices, linear between, lane for lane.
 
-#include "dsp/float/osc/band_read.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/tri_bands.h"
-#include "dsp/float/osc/u32_pack.h"
+#include "dsp/fp/osc/band_read.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/osc/tri_bands.h"
+#include "dsp/fp/osc/u32_pack.h"
 
 #include <array>
 #include <cstddef>

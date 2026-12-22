@@ -18,7 +18,7 @@
 // fp::U32Pack and the phase conversions: lane results equal the scalar ones, and the conversions are exact where
 // their documentation says so.
 
-#include "dsp/float/osc/u32_pack.h"
+#include "dsp/fp/osc/u32_pack.h"
 
 #include <array>
 #include <cstddef>

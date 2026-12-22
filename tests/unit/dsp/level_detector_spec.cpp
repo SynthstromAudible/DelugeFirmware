@@ -1,4 +1,4 @@
-#include "dsp/float/dynamics/level_detector.h"
+#include "dsp/fp/dynamics/level_detector.h"
 #include "raw_frame.h"
 #include "reference_level_follower.h"
 

@@ -19,8 +19,8 @@
 
 #include "bench/cases.h"
 #include "board_config.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/physical/voicing.h"
+#include "dsp/fp/osc/u32_pack.h"
+#include "dsp/fp/physical/voicing.h"
 #include "effects/kinds/sympathetic.h"
 
 import std.compat;

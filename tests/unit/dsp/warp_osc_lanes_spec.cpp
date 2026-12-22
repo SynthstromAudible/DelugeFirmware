@@ -19,10 +19,10 @@
 // ulps of the exact double-precision code they replaced (kept here as the reference), the band and integer fields
 // equal.
 
-#include "dsp/float/math/sine.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/warp/warp_osc.h"
+#include "dsp/fp/math/sine.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/osc/u32_pack.h"
+#include "dsp/fp/warp/warp_osc.h"
 
 #include <algorithm>
 #include <array>
@@ -36,8 +36,8 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/float/wavetable/table.h"
-#include "float_wavetable_tables.h"
+#include "dsp/fp/wavetable/table.h"
+#include "fp_wavetable_tables.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>

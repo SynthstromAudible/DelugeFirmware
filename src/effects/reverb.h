@@ -16,7 +16,7 @@
  */
 
 #pragma once
-#include "dsp/float/reverb/plate.h"
+#include "dsp/fp/reverb/plate.h"
 #include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/sidechain.h"

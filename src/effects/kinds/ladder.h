@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "dsp/float/filter/ladder.h"
-#include "dsp/float/math/param_ramp.h"
-#include "dsp/float/mod/drift.h"
+#include "dsp/fp/filter/ladder.h"
+#include "dsp/fp/math/param_ramp.h"
+#include "dsp/fp/mod/drift.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 #include "plugin/instrument.h"

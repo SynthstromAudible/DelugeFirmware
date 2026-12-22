@@ -16,15 +16,15 @@
  */
 
 #include "instruments/float/rows/warp_row.h"
-#include "dsp/float/warp/warp_osc.h"
+#include "dsp/fp/warp/warp_osc.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/tone_codec.h"
 #include "instruments/float/rows/tone_controls.h"
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/tri_bands.h"
-#include "dsp/float/shaping/macro_curves.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/osc/tri_bands.h"
+#include "dsp/fp/shaping/macro_curves.h"
 #include "plugin/instrument.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"

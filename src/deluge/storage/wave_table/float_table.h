@@ -22,8 +22,8 @@
 /// of FloatWaveTable, which the audio file manager owns.
 
 #include "base/error.h"
-#include "dsp/float/wavetable/table.h"
-#include "dsp/float/wavetable/table_builder.h"
+#include "dsp/fp/wavetable/table.h"
+#include "dsp/fp/wavetable/table_builder.h"
 #include "storage/wave_table/float_table_cache.h"
 
 import std.compat;

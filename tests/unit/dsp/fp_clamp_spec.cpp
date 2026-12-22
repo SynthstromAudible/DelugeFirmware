@@ -16,7 +16,7 @@
  */
 
 // The float library's NaN-safe clamp: a value held to a range, NaN taking the range's low end.
-#include "dsp/float/math/clamp.h"
+#include "dsp/fp/math/clamp.h"
 
 #include <cmath>
 #include <limits>

@@ -18,13 +18,13 @@
 // SampleLanes<K, N> (lanes as consecutive samples) against Mono<K>: the same output, bit for bit, over blocks of every
 // length (an empty one among them), ramps moving and still; and each kernel's advance against its step's state update.
 
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/math/param_ramp.h"
-#include "dsp/float/shaping/bit_crush.h"
-#include "dsp/float/shaping/clip_drive.h"
-#include "dsp/float/shaping/folder.h"
-#include "dsp/float/shaping/macro_curves.h"
-#include "dsp/float/shaping/table_shaper.h"
+#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/math/param_ramp.h"
+#include "dsp/fp/shaping/bit_crush.h"
+#include "dsp/fp/shaping/clip_drive.h"
+#include "dsp/fp/shaping/folder.h"
+#include "dsp/fp/shaping/macro_curves.h"
+#include "dsp/fp/shaping/table_shaper.h"
 
 #include <array>
 #include <bit>

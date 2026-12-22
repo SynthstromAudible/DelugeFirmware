@@ -19,8 +19,8 @@
 
 #include "bench/cases.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/physical/layered_drum_voicing.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/physical/layered_drum_voicing.h"
 
 import std.compat;
 import deluge.dsp.core;

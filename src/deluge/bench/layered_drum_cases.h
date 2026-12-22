@@ -17,17 +17,17 @@
 
 #pragma once
 
-#include "dsp/float/delay/delay_line.h"
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/filter/chamberlin_svf.h"
-#include "dsp/float/mod/random_slope.h"
-#include "dsp/float/osc/tzfm_oscillator.h"
-#include "dsp/float/physical/bore.h"
-#include "dsp/float/physical/feedback_comb.h"
-#include "dsp/float/physical/saturating_loop.h"
-#include "dsp/float/shaping/bit_crush.h"
-#include "dsp/float/shaping/clip_drive.h"
-#include "dsp/float/shaping/folder.h"
+#include "dsp/fp/delay/delay_line.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/filter/chamberlin_svf.h"
+#include "dsp/fp/mod/random_slope.h"
+#include "dsp/fp/osc/tzfm_oscillator.h"
+#include "dsp/fp/physical/bore.h"
+#include "dsp/fp/physical/feedback_comb.h"
+#include "dsp/fp/physical/saturating_loop.h"
+#include "dsp/fp/shaping/bit_crush.h"
+#include "dsp/fp/shaping/clip_drive.h"
+#include "dsp/fp/shaping/folder.h"
 
 import std.compat;
 import deluge.dsp.core;

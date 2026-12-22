@@ -18,12 +18,12 @@
 // The shaper slot as a pool stage: the input exactly at amount 0 and in NONE, each kernel at full depth and fully wet
 // at amount 1, every bank width as its lanes alone, and bounded on loud inputs and wild amounts.
 
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/shaping/bit_crush.h"
-#include "dsp/float/shaping/clip_drive.h"
-#include "dsp/float/shaping/folder.h"
-#include "dsp/float/shaping/macro_curves.h"
-#include "dsp/float/shaping/table_shaper.h"
+#include "dsp/fp/flush_to_zero.h"
+#include "dsp/fp/shaping/bit_crush.h"
+#include "dsp/fp/shaping/clip_drive.h"
+#include "dsp/fp/shaping/folder.h"
+#include "dsp/fp/shaping/macro_curves.h"
+#include "dsp/fp/shaping/table_shaper.h"
 #include "synth/pool/shaper_stage.h"
 
 #include <algorithm>

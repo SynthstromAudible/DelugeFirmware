@@ -29,7 +29,7 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/float/filter/smoother.h"
+#include "dsp/fp/filter/smoother.h"
 #include "run_kernels.h"
 
 #include "support/spec_main.h"

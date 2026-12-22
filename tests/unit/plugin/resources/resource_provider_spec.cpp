@@ -1,7 +1,7 @@
 // The shared resource provider: leases on paths, one build per (kind, path) run off the caller's thread, views
 // published once built, built-ins and files, and memory returned when the last lease goes.
 
-#include "dsp/float/wavetable/table.h"
+#include "dsp/fp/wavetable/table.h"
 #include "plugin/instrument.h"
 #include "plugin/resources/resource_provider.h"
 #include "plugin/resources/seams.h"

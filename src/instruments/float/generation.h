@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "dsp/float/envelope/block_envelope.h"
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/osc/u32_pack.h"
+#include "dsp/fp/envelope/block_envelope.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/osc/u32_pack.h"
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
 #include "instruments/float/engine_row.h"

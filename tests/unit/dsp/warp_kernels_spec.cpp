@@ -17,9 +17,9 @@
 
 // The warp kernels against references in double, and each lane of a pack against the scalar kernel, bit for bit.
 
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/warp/output_warps.h"
-#include "dsp/float/warp/phase_warps.h"
+#include "dsp/fp/osc/u32_pack.h"
+#include "dsp/fp/warp/output_warps.h"
+#include "dsp/fp/warp/phase_warps.h"
 
 #include <algorithm>
 #include <array>

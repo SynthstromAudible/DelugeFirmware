@@ -19,8 +19,8 @@
 // every Poly lane equals its Mono bit for bit in each channel, a Bank sums each channel in lane order, and one-output
 // kernels are untouched.
 
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/flush_to_zero.h"
+#include "dsp/fp/filter/svf.h"
+#include "dsp/fp/flush_to_zero.h"
 
 #include <array>
 #include <bit>

@@ -1,5 +1,5 @@
 // tests/unit/deluge/storage/wave_table/float_table_cache_spec.cpp
-#include "dsp/float/wavetable/table.h"
+#include "dsp/fp/wavetable/table.h"
 #include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/float_table_cache.h"
 

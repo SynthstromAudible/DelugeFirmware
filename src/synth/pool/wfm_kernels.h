@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "dsp/float/osc/band_read.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/u32_pack.h"
+#include "dsp/fp/osc/band_read.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/osc/u32_pack.h"
 
 import std.compat;
 import deluge.dsp.core;

@@ -19,11 +19,11 @@
 // a low-pass gate; LpgStrike a struck vactrol into the gate; each finishes when it should and stays finite on wild
 // blocks; MI's vactrol rates.
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/envelope/vactrol.h"
-#include "dsp/float/filter/low_pass_gate.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/flush_to_zero.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/envelope/vactrol.h"
+#include "dsp/fp/filter/low_pass_gate.h"
+#include "dsp/fp/filter/svf.h"
+#include "dsp/fp/flush_to_zero.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
 

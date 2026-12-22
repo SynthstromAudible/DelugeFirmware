@@ -22,7 +22,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h" // deluge_resource_stats (loader instrumentation)
-#include "dsp/float/dynamics/level_detector.h"
+#include "dsp/fp/dynamics/level_detector.h"
 #include "effects/master_chain.h"
 #include "effects/reverb.h"
 #include "effects/state.h"

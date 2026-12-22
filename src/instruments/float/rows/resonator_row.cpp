@@ -19,8 +19,8 @@
 #include "instruments/float/rows/tone_codec.h"
 #include "instruments/float/rows/tone_controls.h"
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/shaping/macro_curves.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/shaping/macro_curves.h"
 #include "plugin/instrument.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"

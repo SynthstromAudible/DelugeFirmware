@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "dsp/float/envelope/envelope.h"
+#include "dsp/fp/envelope/envelope.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"

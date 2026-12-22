@@ -16,14 +16,14 @@
  */
 #pragma once
 
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/physical/bowed_string.h"
-#include "dsp/float/physical/exciters.h"
-#include "dsp/float/physical/fdn.h"
-#include "dsp/float/physical/fir_string.h"
-#include "dsp/float/physical/modal_resonator.h"
-#include "dsp/float/physical/modal_voice.h"
-#include "dsp/float/physical/mode_tables.h"
+#include "dsp/fp/osc/u32_pack.h"
+#include "dsp/fp/physical/bowed_string.h"
+#include "dsp/fp/physical/exciters.h"
+#include "dsp/fp/physical/fdn.h"
+#include "dsp/fp/physical/fir_string.h"
+#include "dsp/fp/physical/modal_resonator.h"
+#include "dsp/fp/physical/modal_voice.h"
+#include "dsp/fp/physical/mode_tables.h"
 #include "synth/pool/stage.h"
 
 import std.compat;

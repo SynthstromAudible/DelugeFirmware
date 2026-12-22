@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/envelope/vactrol.h"
-#include "dsp/float/filter/low_pass_gate.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/osc/u32_pack.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/envelope/vactrol.h"
+#include "dsp/fp/filter/low_pass_gate.h"
+#include "dsp/fp/filter/svf.h"
+#include "dsp/fp/osc/u32_pack.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
 

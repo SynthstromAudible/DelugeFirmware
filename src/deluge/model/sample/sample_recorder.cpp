@@ -21,7 +21,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
-#include "dsp/float/dynamics/level_detector.h"
+#include "dsp/fp/dynamics/level_detector.h"
 #include "io/file.hpp"
 #include "io/stream.hpp"
 #include "libdeluge/channel.h"

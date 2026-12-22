@@ -21,9 +21,9 @@
 #include "bench/cases.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/wavetable/table.h"
+#include "dsp/fp/envelope/envelope.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/wavetable/table.h"
 #include "memory/heaps.h"
 #include "synth/pool/tone.h"
 #include "synth/pool/wfm_voice.h"

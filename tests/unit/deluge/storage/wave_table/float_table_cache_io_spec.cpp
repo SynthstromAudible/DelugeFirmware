@@ -1,6 +1,6 @@
 // tests/unit/deluge/storage/wave_table/float_table_cache_io_spec.cpp
 #include "definitions_cxx.hpp"
-#include "dsp/float/osc/saw_bands.h"
+#include "dsp/fp/osc/saw_bands.h"
 #include "libdeluge/file_io.h"
 #include "libdeluge/types.h"
 #include "storage/audio/audio_file_format.h"
@@ -8,7 +8,7 @@
 #include "storage/wave_table/float_table_cache.h"
 #include "storage/wave_table/float_table_cache_io.h"
 
-#include "dsp/float/wavetable/table.h"
+#include "dsp/fp/wavetable/table.h"
 #include "io/file.hpp"
 #include "mock_file_io.h"
 

@@ -22,8 +22,8 @@
 
 #include "bench/cases.h"
 
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/tri_bands.h"
+#include "dsp/fp/osc/saw_bands.h"
+#include "dsp/fp/osc/tri_bands.h"
 
 import std.compat;
 
