@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter's hop scheduler (dsp/fixed/pitch_shift/hop_scheduler.h) over every workload, rendering
+// The live pitch shifter's hop scheduler (dsp/fixed/pitch_shift/hop_scheduler.cppm) over every workload, rendering
 // its heads as the shifter does: each block's hop count and the hop's progress after it (the samples until the hop
 // ends and into it, the crossfade's progress and step, the next crossfade, the onset threshold) are hashed against the
 // scheduler's records (hop_scheduler_records.h; `./dbt test --update unit` re-records them), and on every block the

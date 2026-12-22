@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter's percussive back-search (dsp/fixed/pitch_shift/percussive_search.h) against the old hop
+// The live pitch shifter's percussive back-search (dsp/fixed/pitch_shift/percussive_search.cppm) against the old hop
 // end's (reference_hop_plan.h), over every shift's tuning, random moments and noise, on several histories (the old
 // end compared its averages as floats, the search cross-multiplies: Q6); and the two comparisons over the search's
 // range.

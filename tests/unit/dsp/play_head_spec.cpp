@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter's play head (dsp/fixed/pitch_shift/play_head.h) against the old play head in the oracle
+// The live pitch shifter's play head (dsp/fixed/pitch_shift/play_head.cppm) against the old play head in the oracle
 // (reference_live_pitch_shifter.h), over the same history: placed at a hop, then rendered segment after segment with
 // changing ramps, direct and repitching through each interpolation, mono and stereo, at shifts up and down. Every
 // output word, the cursor and the phase must match after each segment.

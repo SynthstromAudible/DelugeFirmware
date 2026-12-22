@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live input's history (dsp/fixed/pitch_shift/input_history.h) and the synth's LiveInput over it, against
+// The live input's history (dsp/fixed/pitch_shift/input_history.cppm) and the synth's LiveInput over it, against
 // the pitch shifter's input buffer in the oracle (reference_live_pitch_shifter.h): the ring, the percussiveness entries
 // and the count after every block, the moving averages and the written test, for each channel and block length, and
 // LiveInput's once-per-block ingest and its restart when blocks are missed.

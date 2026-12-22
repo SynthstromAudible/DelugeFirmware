@@ -1,4 +1,4 @@
-// The Freeverb kernel (dsp/fixed/reverb/freeverb.h) against the reverb reference over every Freeverb workload.
+// The Freeverb kernel (dsp/fixed/reverb/freeverb.cppm) against the reverb reference over every Freeverb workload.
 #include "raw_frame.h"
 #include "reference_reverb.h"
 #include "reverb_kernel_views.h"

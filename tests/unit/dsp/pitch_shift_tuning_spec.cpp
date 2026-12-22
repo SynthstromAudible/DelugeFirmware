@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter's tuning (dsp/fixed/pitch_shift/pitch_shift_tuning.h) against the block of the old hop
+// The live pitch shifter's tuning (dsp/fixed/pitch_shift/pitch_shift_tuning.cppm) against the block of the old hop
 // end that read it, copied below with its tables (each coarse one given the slot after it that the old code read past
 // at +24, with no weight): at every knot, between knots, on both sides of each table's bounds, and past ±2 octaves.
 

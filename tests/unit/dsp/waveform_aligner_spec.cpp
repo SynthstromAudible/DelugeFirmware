@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter's waveform aligner (dsp/fixed/pitch_shift/waveform_aligner.h) against the old hop end's
+// The live pitch shifter's waveform aligner (dsp/fixed/pitch_shift/waveform_aligner.cppm) against the old hop end's
 // alignment (reference_hop_plan.h): the offset and sub-sample phase over random windows, lengths, extents and
 // directions, both ways first and backward only (quirk Q10), at shifted rates and none, on histories over several
 // laps and under one (quirk Q4), mono and stereo.

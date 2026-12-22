@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter's hop planner (dsp/fixed/pitch_shift/hop_planner.h) against the old hop end it replaced
+// The live pitch shifter's hop planner (dsp/fixed/pitch_shift/hop_planner.cppm) against the old hop end it replaced
 // (reference_hop_plan.h): the new head's cursor, phase and kind, the hop's length, threshold and next crossfade, and
 // the noise drawn, over random old heads, shifts, crossfades and moments, mono and stereo, on several histories. The
 // one difference is Q14's: a repitching head is held far enough behind the latest frame for the rest of the block.
