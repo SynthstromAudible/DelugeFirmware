@@ -728,7 +728,7 @@ HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32
 	}
 	const auto* midi = std::get_if<deluge::ui::scenes::bind::MidiFocus>(&focus.owner);
 	if (currentSong == nullptr || midi == nullptr || !midi->clip || !gui::ui::ui_mode_is(UI_MODE_NONE)
-	    || !gui::ui::clip_minder_current()) {
+	    || gui::ui::engine_mode_active() || !gui::ui::clip_minder_current()) {
 		return std::nullopt;
 	}
 	const project::DocOutput* output = currentSong->project.output_structure.find(midi->track.output_id);

@@ -126,8 +126,8 @@ public:
 			}
 			return;
 		}
-		if ((currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING)) && was_active && !session_used_
-		    && !grid_pad_held) {
+		if ((currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING))
+		    && !deluge::gui::ui::engine_mode_active() && was_active && !session_used_ && !grid_pad_held) {
 			(void)deluge::model::session_model::end_arrangement_record();
 			session_used_ = false;
 		}
@@ -146,7 +146,7 @@ public:
 	[[nodiscard]] bool clip_may_leave() const override {
 		// A row held in the arranger's scene beneath is main's arranger UI mode, which refuses CLIP as any mode does.
 		return (currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING))
-		       && playbackHandler.recording != RecordingMode::ARRANGEMENT
+		       && !deluge::gui::ui::engine_mode_active() && playbackHandler.recording != RecordingMode::ARRANGEMENT
 		       && !(in_arranger() && deluge::ui::scenes::arranger::arranger_scene().holding_row());
 	}
 

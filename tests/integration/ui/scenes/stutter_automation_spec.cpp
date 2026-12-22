@@ -20,6 +20,7 @@
 #include "support/param_values.h"
 
 #include "support/song_fixture.h"
+#include "support/stem_export_run.h"
 
 #include <cstdint>
 
@@ -89,6 +90,36 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 		exitUIMode(UI_MODE_AUDITIONING);
 		expect(deluge::players::shownValue(*unpatched, params::UNPATCHED_STUTTER_RATE)).to_equal(began_at);
 		deluge::test::make_current(saved);
+	});
+
+	it("begins no stutter during a record count-in, nor while a stem export runs, as main's modes refused it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Song* const saved = currentSong;
+		deluge::test::make_current(f.song);
+		f.song->setCurrentClip(f.clip);
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		const auto stutters = [&] {
+			deluge::model::beginStutter(*sound.effectsOwner(), f.clip->paramManager);
+			const bool began = isUIModeActive(UI_MODE_STUTTERING);
+			if (began) {
+				deluge::model::endStutter(&f.clip->paramManager);
+			}
+			return began;
+		};
+		const bool idle = stutters();
+		playbackHandler.ticksLeftInCountIn = 96;
+		const bool counting_in = stutters();
+		playbackHandler.ticksLeftInCountIn = 0;
+		bool exporting = false;
+		{
+			const deluge::ui::test::StemExportGuard guard;
+			guard.start_mixdown();
+			exporting = stutters();
+		}
+		deluge::test::make_current(saved);
+		expect(idle).to_equal(true, "the control: no mode, no count-in, no export");
+		expect(counting_in).to_equal(false, "a record count-in");
+		expect(exporting).to_equal(false, "a stem export");
 	});
 });
 

@@ -1,15 +1,18 @@
 /// @file
-/// @brief What a running stem export closes: main's export held its own UI mode, which every place that asked for "no
-/// UI
-///        mode" read as busy (`origin/main:src/deluge/processing/stem_export/stem_export.cpp` enters it from the start
-///        to the cancel or finish). The export's running state closes the same places: MIDI transpose's exit from
-///        scale mode, an output swap, and the pattern and preset browsers' "a mode is set".
+/// @brief What a running stem export or a record count-in closes: main's export and count-in each held their own UI
+///        mode, which every place that asked for "no UI mode" read as busy
+///        (`origin/main:src/deluge/processing/stem_export/stem_export.cpp` enters the export's from the start to the
+///        cancel or finish; `origin/main:src/deluge/playback/playback_handler.cpp` sets the count-in's). Their running
+///        states close the same places: MIDI transpose's exit from scale mode, an output swap, the pattern and preset
+///        browsers' "a mode is set", and the mod buttons.
 
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/clip_note_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 #include "support/stem_export_run.h"
 
 #include "definitions_cxx.hpp"
@@ -26,6 +29,7 @@
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/shell/profile.h"
 
 #include <cstdint>
 
@@ -34,6 +38,8 @@
 
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
+namespace diff = deluge::ui::test::differential;
+using deluge::ui::shell::ButtonId;
 
 namespace {
 
@@ -189,6 +195,27 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			}
 			expect(as_int(playbackHandler.playbackState != 0)).to_equal(1, "the export plays");
 			expect(as_int(playbackHandler.count_in_active())).to_equal(0, "the export's mode closed the count-in in main");
+		});
+
+		it("leaves the knobs' section alone on a mod button during a record count-in", _ {
+			ne::Rig rig{ne::SongKind::SYNTH};
+			cn::LiveSide live{rig};
+			live.enter();
+			uint32_t at = diff::kFirstFrameMs;
+			const auto press = [&](ButtonId b) {
+				live.feed(diff::Step::press(b, true), ++at);
+				live.feed(diff::Step::press(b, false), ++at);
+			};
+			press(ButtonId::Mod2);
+			expect(deluge::gui::shell_host::knob_mode()).to_equal(2, "the control: a mod button picks its section");
+			const CountIn count_in{1};
+			playbackHandler.recording = RecordingMode::NORMAL;
+			playbackHandler.playButtonPressed(kInternalButtonPressLatency);
+			expect(as_int(playbackHandler.count_in_active())).to_equal(1, "the control: the count-in runs");
+			press(ButtonId::Mod3);
+			const int32_t during = deluge::gui::shell_host::knob_mode();
+			playbackHandler.endPlayback();
+			expect(during).to_equal(2, "the count-in's mode was outside the mod buttons' in main");
 		});
 
 		it("reads a UI mode as set in the pattern and preset browsers while an export runs", _ {

@@ -49,6 +49,10 @@ void send_engine_decisions() {
 	deluge::gui::ui::send_step_gates();
 }
 
+bool engine_mode_active() {
+	return playbackHandler.count_in_active() || stemExport.running();
+}
+
 void publish_ui_mode(uint32_t mode, bool on) {
 	if (on) {
 		enterUIMode(mode);
@@ -88,12 +92,11 @@ bool record_toggle_allowed() {
 }
 
 bool midi_tap_allowed() {
-	return getCurrentUI() == getRootUI() && currentUIMode == UI_MODE_NONE && !playbackHandler.count_in_active()
-	       && !stemExport.running();
+	return getCurrentUI() == getRootUI() && currentUIMode == UI_MODE_NONE && !engine_mode_active();
 }
 
 bool reversion_allowed() {
-	return actionLogger.allowedToDoReversion() && !playbackHandler.count_in_active() && !stemExport.running();
+	return actionLogger.allowedToDoReversion();
 }
 
 bool loop_allowed() {
@@ -136,7 +139,7 @@ bool root_is_song_or_arranger() {
 }
 
 void exit_midi_transpose_scale_mode_if_idle() {
-	if (stemExport.running() || currentUIMode != UI_MODE_NONE
+	if (engine_mode_active() || currentUIMode != UI_MODE_NONE
 	    || getRootUI()->getUIContextType() != UIType::INSTRUMENT_CLIP) {
 		return;
 	}
@@ -144,8 +147,9 @@ void exit_midi_transpose_scale_mode_if_idle() {
 }
 
 bool device_colours_follow_clip() {
-	return isUIModeActive(UI_MODE_NONE) || isUIModeActive(UI_MODE_MIDI_LEARN)
-	       || isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW);
+	return !engine_mode_active()
+	       && (isUIModeActive(UI_MODE_NONE) || isUIModeActive(UI_MODE_MIDI_LEARN)
+	           || isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW));
 }
 
 bool knob_indicator_blinking() {

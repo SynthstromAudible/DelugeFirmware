@@ -158,6 +158,20 @@ describe drum_stem_export("the clip view's drum stem export", $ {
 			expect(stemExport.running()).to_equal(false, "no second export");
 		});
 
+		it("takes no SAVE hold while an export runs, so a short SAVE opens no save browser", _ {
+			using deluge::ui::scenes::services::GlobalControls;
+			LiveExport x;
+			x.save_record();
+			expect(stemExport.running()).to_equal(true, "the control: the export started");
+			GlobalControls& controls = deluge::gui::ui::sharedGlobalControls();
+			const uint32_t opened_before = controls.song_opens(GlobalControls::SongOpen::SaveSong);
+			feed(x.live, cn::Steps{}.hold(ButtonId::Save), x.at);
+			expect(controls.holding_save()).to_equal(false, "no hold while exporting");
+			feed(x.live, cn::Steps{}.release(ButtonId::Save), x.at);
+			const uint32_t opened = controls.song_opens(GlobalControls::SongOpen::SaveSong) - opened_before;
+			expect(opened).to_equal(uint32_t(0));
+		});
+
 		it("offers the export's cancel on BACK while one runs", _ {
 			ExportRig r{ne::SongKind::KIT, ic::SongKind::KIT};
 			r.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .mixdown = false};

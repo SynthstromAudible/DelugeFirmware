@@ -157,6 +157,14 @@ GlobalControls::UiMode GlobalControls::effective_ui_mode() const {
 	if (holding_load_) {
 		return UiMode::HoldingLoad;
 	}
+	if (const bind::Transport* t = bind::port_of(ports_, &bind::Ports::transport);
+	    t != nullptr && t->count_in_active()) {
+		return UiMode::RecordCountIn;
+	}
+	if (const bind::AudioFacts* audio = bind::port_of(ports_, &bind::Ports::audio);
+	    audio != nullptr && audio->stem_export().value_or(bind::StemExportProgress{.running = false}).running) {
+		return UiMode::StemExport;
+	}
 	return view_.ui_mode;
 }
 
@@ -360,15 +368,14 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 			// tail, because legacy's arm reaches the closing `DEALT_WITH` return and so suppresses it.
 			return ViewArm::LearnOwns;
 		}
-		if (mode == UiMode::None && on) {
+		if ((mode == UiMode::None || mode == UiMode::RecordCountIn) && on) {
 			bind::TransportActions* const a = actions();
-			const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);
 			if (ctx.shift) {
 				if (a != nullptr) {
 					a->toggle_metronome();
 				}
 			}
-			else if (t == nullptr || !t->count_in_active()) {
+			else if (mode == UiMode::None) {
 				// Tap tempo, but not during a record count-in.
 				const bool use_normal_tap_tempo_behaviour = !bind::read_device_flag(
 				    bind::port_of(ports_, &bind::Ports::device),

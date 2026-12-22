@@ -361,7 +361,8 @@ bool mod_button_ui_mode_in_range() {
 	using deluge::base::notify::ArmState;
 	const deluge::storage::load::SongLoader& loader = deluge::storage::load::songLoader;
 	const bool swapped_in = loader.arm_engaged() && loader.arm_state() == ArmState::NewSongPlaying;
-	return !swapped_in && isUIModeWithinRange(kModButtonUIModes);
+	// The list names neither a record count-in's mode nor a stem export's.
+	return !swapped_in && isUIModeWithinRange(kModButtonUIModes) && !deluge::gui::ui::engine_mode_active();
 }
 
 const deluge::ui::controls::CompView& knob_comp() {

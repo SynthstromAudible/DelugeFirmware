@@ -166,9 +166,11 @@ void graphics_routine_following(bool follow) {
 constexpr std::array<uint32_t, 4> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
                                                  UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM, 0};
 
-/// @return Whether the arranger takes an audition pad's press under another root in the UI mode now.
+/// @return Whether the arranger takes an audition pad's press under another root in the UI mode now: not during a
+///         record count-in or a stem export, each a mode of its own in `main`.
 [[nodiscard]] bool audition_press_taken() {
-	return currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+	return (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)
+	       && !deluge::gui::ui::engine_mode_active();
 }
 
 /// @brief The audio input selector opened over the root for @p output's track, the rows of the root that do not show
@@ -305,7 +307,7 @@ void arrangerArmingModeFollows(bool arming) {
 	if (arming && !automation_is(getRootUI())) {
 		return;
 	}
-	if (arming && currentUIMode == UI_MODE_NONE && !stemExport.running()) {
+	if (arming && currentUIMode == UI_MODE_NONE && !deluge::gui::ui::engine_mode_active()) {
 		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
 	}
 	else if (!arming && currentUIMode == UI_MODE_VIEWING_RECORD_ARMING) {

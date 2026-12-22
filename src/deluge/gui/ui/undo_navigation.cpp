@@ -3,6 +3,7 @@
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_record.h"
@@ -481,12 +482,13 @@ constexpr uint32_t kReversionUIModes[] = {
     0,
 };
 
-/// An undo or redo runs only from an unobstructed root, in one of those modes, and not while the root refuses it.
+/// An undo or redo runs only from an unobstructed root, in one of those modes, not while the root refuses it, and not
+/// during a record count-in or a stem export, whose modes the list does not name.
 bool reversionAllowed() {
 	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
 		return false;
 	}
-	return isUIModeWithinRange(kReversionUIModes);
+	return isUIModeWithinRange(kReversionUIModes) && !engine_mode_active();
 }
 
 UndoNavigation& navigation() {

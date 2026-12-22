@@ -537,8 +537,8 @@ ActionResult randomize_drum_samples() {
 }
 
 model::output_swaps::SwapContext swap_context() {
-	// A running stem export held the UI mode in `main`, which no swap runs under.
-	return {.ui_idle = !stemExport.running()
+	// A record count-in or a running stem export held the UI mode in `main`, which no swap runs under.
+	return {.ui_idle = !deluge::gui::ui::engine_mode_active()
 	                   && (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW),
 	        .from_song_view = getRootUI() == &sessionView};
 }

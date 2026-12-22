@@ -1,6 +1,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/engine_host.h"
@@ -233,8 +234,8 @@ void sessionToClipView(std::optional<deluge::project::ClipAddress> address) {
 
 void updateCompressorLeds() {
 	static int counter = 0;
-	// A running stem export held the UI mode `main` reads here as busy.
-	if (currentUIMode != UI_MODE_NONE || stemExport.running()) {
+	// A record count-in or a running stem export held the UI mode `main` reads here as busy.
+	if (currentUIMode != UI_MODE_NONE || deluge::gui::ui::engine_mode_active()) {
 		return;
 	}
 	// The compressor view is the song's: the meter is the master compressor's.

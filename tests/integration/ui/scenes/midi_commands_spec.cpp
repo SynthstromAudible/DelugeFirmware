@@ -19,7 +19,10 @@
 #include "hid/buttons.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/midi_engine.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "project/device_settings.h"
@@ -159,6 +162,22 @@ enum class Held : uint8_t { No, Yes };
 
 Held held_of(bool on) {
 	return on ? Held::Yes : Held::No;
+}
+
+/// @brief How many undo steps the log holds.
+int32_t undo_steps() {
+	int32_t n = 0;
+	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
+		++n;
+	}
+	return n;
+}
+
+/// @brief One undo step on the current song: a tempo change.
+void make_step() {
+	const uint64_t big = currentSong->project.transport.samples_per_timer_tick_big;
+	actionLogger.recordTempoChange(big, big + (uint64_t{1} << 32));
+	actionLogger.closeAction(ActionType::TEMPO_CHANGE);
 }
 
 /// @brief A record count-in under way: no UI mode, only playback's own fact.
@@ -391,6 +410,26 @@ describe midi_undo("a learned MIDI UNDO and REDO command", $ {
 			count_in();
 			rig.press();
 			expect(pending_of()).to_equal(Pending::None);
+		});
+		it("run an undo left pending on a busy card from a clean root", _ {
+			Rig rig;
+			actionLogger.deleteAllLogs();
+			make_step();
+			expect(undo_steps()).to_equal(1, "the control's step");
+			pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
+			playbackHandler.slowRoutine();
+			expect(undo_steps()).to_equal(0);
+			actionLogger.deleteAllLogs();
+		});
+		it("leave an undo pending on a busy card undone once a record count-in has begun", _ {
+			Rig rig;
+			actionLogger.deleteAllLogs();
+			make_step();
+			pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
+			count_in();
+			playbackHandler.slowRoutine();
+			expect(undo_steps()).to_equal(1);
+			actionLogger.deleteAllLogs();
 		});
 		it("are not asked for while a stem export runs", _ {
 			Rig rig;

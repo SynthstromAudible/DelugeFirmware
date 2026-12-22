@@ -18,6 +18,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/lane_owner.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "playback/playback_handler.h"
 #include "processing/sound/sound.h"
 
 #include "project/device_settings.h"
@@ -67,6 +68,15 @@ void seat_isomorphic(InstrumentClip* clip) {
 	clip->keyboardState.isomorphic.row_interval = 5;
 	clip->keyboardState.isomorphic.scroll_offset = 60;
 }
+
+/// @brief A record count-in under way for a scope: playback's own fact, no UI mode.
+struct CountIn {
+	int32_t saved = playbackHandler.ticksLeftInCountIn;
+	CountIn() { playbackHandler.ticksLeftInCountIn = 96; }
+	~CountIn() { playbackHandler.ticksLeftInCountIn = saved; }
+	CountIn(const CountIn&) = delete;
+	CountIn& operator=(const CountIn&) = delete;
+};
 
 int32_t keyboard_scroll(InstrumentClip* clip) {
 	return clip->keyboardState.isomorphic.scroll_offset;
@@ -569,6 +579,27 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		currentUIMode = UI_MODE_AUDITIONING | UI_MODE_NOTES_PRESSED;
 		deluge::gui::ui::refreshMenuModeGates();
 		expect(menu_scene().owns(back)).to_be_false();
+	});
+
+	it("BACK, SELECT, LEARN and a select turn do nothing during a record count-in, as main's count-in mode refused them", _ {
+		spec::GlobalGuestGuard guest_guard;
+		spec::UiStackGuard ui_guard;
+		spec::UiModeGuard mode_guard;
+		spec::SongFixture fx = spec::make_synth_song();
+		expect(open_follow_list(fx)).to_be_true();
+		const auto back = deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
+		                                             .on = true,
+		                                             .button = deluge::ui::shell::ButtonId::Back};
+		currentUIMode = UI_MODE_NONE;
+		const CountIn count_in;
+		deluge::gui::ui::refreshMenuModeGates();
+		expect(menu_scene().owns(back)).to_equal(false, "BACK");
+		const int32_t before = menu_scene().state().list[depth()].cursor;
+		shellHostUI.selectEncoderAction(1);
+		(void)shellHostUI.timerCallback();
+		expect(menu_scene().state().list[depth()].cursor).to_equal(before, "the select turn");
+		tap(deluge::hid::button::SELECT_ENC);
+		expect(depth()).to_equal(uint8_t{0}, "SELECT's press");
 	});
 
 	it("a select turn still moves the list in a mode that refuses SELECT's press", _ {

@@ -4,6 +4,7 @@
 
 #include "base/error.h"
 
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/pattern_load_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -14,7 +15,6 @@
 #include "util/notify.h"
 
 #include "base/error.h"
-#include "processing/stem_export/stem_export.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 import std.compat;
 
@@ -88,7 +88,9 @@ public:
 	[[nodiscard]] std::optional<PatternOutcome> take_outcome() override {
 		return std::exchange(outcome_, std::nullopt);
 	}
-	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE || stemExport.running(); }
+	[[nodiscard]] bool ui_mode_set() const override {
+		return currentUIMode != UI_MODE_NONE || deluge::gui::ui::engine_mode_active();
+	}
 
 private:
 	/// @brief A read's end: its own error shown, or the clip redrawn with the pattern in it.

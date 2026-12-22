@@ -11,6 +11,10 @@ import std.compat;
 
 namespace deluge::gui::ui {
 
+/// @return Whether a record count-in or a stem export runs (from its start to its cancel or finish). Each held an
+///         exclusive UI mode in `main`, so every gate that asks for no UI mode, or for a list naming neither, refuses
+///         while this holds.
+[[nodiscard]] bool engine_mode_active();
 /// @brief @p mode (a `UI_MODE_*` value) on or off beside the others: `enterUIMode` / `exitUIMode`.
 void publish_ui_mode(uint32_t mode, bool on);
 /// @brief @p mode the only mode: `currentUIMode = mode` (`UI_MODE_NONE` clears every mode).
@@ -33,8 +37,8 @@ void set_ui_mode(uint32_t mode);
 /// @return Whether TAP TEMPO by MIDI taps now: the current UI is the root, no UI mode is on, and neither a record
 ///         count-in nor a stem export runs (each held a UI mode in `main`).
 [[nodiscard]] bool midi_tap_allowed();
-/// @return Whether an undo or redo may run now: `ActionLogger::allowedToDoReversion`, and neither a record count-in nor
-///         a stem export runs (each held a UI mode in `main`, and neither is in the modes a reversion allows).
+/// @return Whether an undo or redo may run now: `ActionLogger::allowedToDoReversion`, whose gate refuses while a record
+///         count-in or a stem export runs (`engine_mode_active`).
 [[nodiscard]] bool reversion_allowed();
 /// @return Whether LOOP or LAYER may act now: a reversion may, or a record count-in runs.
 [[nodiscard]] bool loop_allowed();
@@ -68,17 +72,17 @@ void end_save_hold();
 ///         clip view, the automation view or the keyboard.
 [[nodiscard]] bool clip_screen_current();
 /// @brief A clip root has regained focus: a chromatic MIDI-transpose clip leaves scale mode, as `main` did when the
-/// root
-///        was idle (no UI mode on, and the root a clip view or the keyboard) and no stem export held its own mode.
+///        root was idle (no UI mode on, and the root a clip view or the keyboard) and neither a count-in nor a stem
+///        export held its own mode.
 void exit_midi_transpose_scale_mode_if_idle();
 /// @return Whether the root view on screen is the song view.
 [[nodiscard]] bool root_is_session_view();
 /// @return Whether the root view on screen is the song view or the arranger: where a kit without affect-entire hands
 ///         the knobs the kit, not its selected row (`TimelineCounter::getActiveModOwner`).
 [[nodiscard]] bool root_is_song_or_arranger();
-/// @return Whether a connected controller's colours follow the current clip now: no mode is on, or learn is, or a clip
-/// is
-///         pressed in the song view. A hook that recolours a Lumi Keys asks it at the moment it fires.
+/// @return Whether a connected controller's colours follow the current clip now: no mode is on (nor a count-in or a
+///         stem export), or learn is, or a clip is pressed in the song view. A hook that recolours a Lumi Keys asks it
+///         at the moment it fires.
 [[nodiscard]] bool device_colours_follow_clip();
 /// @return Whether a gold knob's indicator blinks (`indicator_leds::isKnobIndicatorBlinking`): the automation editor's
 ///         indicators are left alone while one does.

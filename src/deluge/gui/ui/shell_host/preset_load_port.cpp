@@ -163,7 +163,9 @@ public:
 		return static_cast<int16_t>(error);
 	}
 
-	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE || stemExport.running(); }
+	[[nodiscard]] bool ui_mode_set() const override {
+		return currentUIMode != UI_MODE_NONE || deluge::gui::ui::engine_mode_active();
+	}
 	[[nodiscard]] bool root_shows_audition() const override {
 		return deluge::gui::shell_host::root_shows_audition_pads();
 	}

@@ -20,6 +20,7 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/root_views.h"
@@ -1069,12 +1070,13 @@ void ShellHostUI::selectEncoderAction(int8_t offset) {
 		return;
 	}
 	// `SoundEditor::selectEncoderAction`'s gate, after its automation-view forward: the menu edits only in the UI modes
-	// `selectEncoderUIModes` lists, and not in learn mode, which the menu holds itself rather than in `currentUIMode`
-	// (`MenuScene::learn_mode`). The press's gate, a different test, is the menu's (`MenuScene::set_host_mode_gates`).
-	// Only the menu is a sound editor screen; a scene it opened takes its turns as before.
+	// `selectEncoderUIModes` lists (no count-in, no stem export), and not in learn mode, which the menu holds itself
+	// rather than in `currentUIMode` (`MenuScene::learn_mode`). The press's gate, a different test, is the menu's
+	// (`MenuScene::set_host_mode_gates`). Only the menu is a sound editor screen; a scene it opened takes its turns as
+	// before.
 	const deluge::ui::shell::Scene& top = shell().stack().input_top();
 	if (top.kind() == deluge::ui::scenes::menu::kMenuSceneKind
-	    && (!isUIModeWithinRange(selectEncoderUIModes) || menuLearnMode())) {
+	    && (!isUIModeWithinRange(selectEncoderUIModes) || engine_mode_active() || menuLearnMode())) {
 		return;
 	}
 	// `void`: legacy discards nothing because there is nothing to discard

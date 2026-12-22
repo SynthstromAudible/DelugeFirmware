@@ -489,11 +489,15 @@ const deluge::ui::scenes::menu::Node* lastScreen = nullptr;
 } // namespace
 
 void refreshMenuModeGates() {
+	// A record count-in or a stem export held a mode of its own in `main`, which neither gate names.
+	const bool engine = engine_mode_active();
 	const bool selectAndBack =
-	    currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING || currentUIMode == UI_MODE_NOTES_PRESSED
-	    || currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR || currentUIMode == UI_MODE_STUTTERING;
+	    !engine
+	    && (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING
+	        || currentUIMode == UI_MODE_NOTES_PRESSED || currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR
+	        || currentUIMode == UI_MODE_STUTTERING);
 	deluge::ui::scenes::menu_scene().set_host_mode_gates(
-	    {.learn = currentUIMode == UI_MODE_NONE, .select_and_back = selectAndBack});
+	    {.learn = !engine && currentUIMode == UI_MODE_NONE, .select_and_back = selectAndBack});
 }
 
 bool menuLearnMode() {
@@ -592,7 +596,7 @@ std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on
 	// `SoundEditor::buttonAction`'s SAVE arm; `soundMenuOpen` is its `!inSettingsMenu()`.
 	const Clip* clip = rootUIIsClipMinderScreen() ? getCurrentClip() : nullptr;
 	const bool instrument_clip_view = clip != nullptr && clip->type == ClipType::INSTRUMENT;
-	if (on && currentUIMode == UI_MODE_NONE && instrument_clip_view) {
+	if (on && currentUIMode == UI_MODE_NONE && !engine_mode_active() && instrument_clip_view) {
 		if (Buttons::isShiftButtonPressed()) {
 			deluge::ui::scenes::menu_scene().delete_range_press();
 		}
@@ -612,9 +616,11 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 		return std::nullopt;
 	}
 	deluge::ui::scenes::menu::MenuScene& menu = deluge::ui::scenes::menu_scene();
+	// Both arms act on a press from no mode, which a record count-in or a stem export was in `main`.
+	const bool engine = engine_mode_active();
 	if (menu.takes_affect_entire()) {
 		if (on) {
-			if (currentUIMode == UI_MODE_NONE) {
+			if (currentUIMode == UI_MODE_NONE && !engine) {
 				currentUIMode = UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR;
 				menu.set_affect_entire_hold(true);
 			}
@@ -624,6 +630,9 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 			currentUIMode = UI_MODE_NONE;
 			menu.set_affect_entire_hold(false);
 		}
+		return ActionResult::DEALT_WITH;
+	}
+	if (on && engine) {
 		return ActionResult::DEALT_WITH;
 	}
 	const ActionResult result = instrumentClipMinder().InstrumentClipMinder::buttonAction(b, on);

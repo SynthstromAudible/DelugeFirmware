@@ -228,14 +228,17 @@ public:
 	/// to grow a name for it: every test here is against a *specific* mode, so `Other` correctly
 	/// fails all of them.
 	enum class UiMode : uint8_t {
-		None,        ///< `UI_MODE_NONE` (`gui/ui/ui.h`, which is 0).
-		MidiLearn,   ///< `UI_MODE_MIDI_LEARN`. Never set through `ViewState`; see `LearnMode`.
-		Auditioning, ///< `UI_MODE_AUDITIONING` -- read by the `LOAD` release arm of `View::buttonAction`.
-		HoldingSave, ///< `UI_MODE_HOLDING_SAVE_BUTTON` (`View::buttonAction` in
-		             ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
-		HoldingLoad, ///< `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in
-		             ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
-		Other,       ///< Any other mode: active, and none of the above.
+		None,          ///< `UI_MODE_NONE` (`gui/ui/ui.h`, which is 0).
+		MidiLearn,     ///< `UI_MODE_MIDI_LEARN`. Never set through `ViewState`; see `LearnMode`.
+		Auditioning,   ///< `UI_MODE_AUDITIONING` -- read by the `LOAD` release arm of `View::buttonAction`.
+		HoldingSave,   ///< `UI_MODE_HOLDING_SAVE_BUTTON` (`View::buttonAction` in
+		               ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
+		HoldingLoad,   ///< `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in
+		               ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
+		RecordCountIn, ///< `UI_MODE_RECORD_COUNT_IN`: playback counts in a recording (`Transport::count_in_active`).
+		               ///< The TAP_TEMPO arm's SHIFT toggles the metronome in it; every other arm refuses.
+		StemExport,    ///< `UI_MODE_STEM_EXPORT`: a stem export runs (`AudioFacts::stem_export`, not cancelled).
+		Other,         ///< Any other mode: active, and none of the above.
 	};
 
 	/// @brief The root-UI facts this service cannot read for itself, injected exactly as
@@ -326,8 +329,8 @@ public:
 	/// @brief The single `currentUIMode` value, assembled from its three owners.
 	///
 	/// `MidiLearn` outranks everything (it is the mode legacy's own arms test first, in
-	/// `View::buttonAction`), then this service's own two holding modes, then whatever the root scene
-	/// said.
+	/// `View::buttonAction`), then this service's own two holding modes, then a record count-in or a running stem
+	/// export (each an exclusive mode in `main`, which starts only from none), then whatever the root scene said.
 	/// @return The mode as legacy's `currentUIMode` would read.
 	UiMode effective_ui_mode() const;
 	/// @return Whether the session says a clip is armed to launch or stop; false with no session facts.
