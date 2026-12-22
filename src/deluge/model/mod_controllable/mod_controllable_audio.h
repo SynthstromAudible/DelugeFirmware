@@ -194,6 +194,9 @@ public:
 	ModFXType modFXType_;
 	ModFXProcessor modfx{};
 	RMSFeedbackCompressor compressor;
+	/// Stereo width of the output, from -dsp::kMaxStereoWidth (mono) through 0 (unchanged) to dsp::kMaxStereoWidth
+	/// (side doubled). See dsp/stereo_width.h.
+	int8_t stereoWidth{0};
 	GranularProcessor* grainFX{nullptr};
 	TrioFX* trioFX{nullptr}; ///< Allocated while the mod FX is the trio.
 
