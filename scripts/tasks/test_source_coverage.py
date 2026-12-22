@@ -70,7 +70,7 @@ class ScopeTest(unittest.TestCase):
         components = {
             str(path.relative_to(root))
             for directory in ("src/dsp/fixed/timestretch", "src/dsp/fixed/sample_read")
-            for path in (root / directory).glob("*.h")
+            for path in (root / directory).glob("*.cppm")
         }
         whole = {key for key, prefixes in sc.SCOPE.items() if prefixes is None}
         self.assertEqual(whole, WHOLE | components)
