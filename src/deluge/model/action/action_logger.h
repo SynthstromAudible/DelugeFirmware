@@ -68,7 +68,6 @@ public:
 	/// @brief Record @p lane's value change with no automation, unless its param records none (the tempo).
 	void recordUnautomatedParamChange(const deluge::bridge::LaneTarget& lane,
 	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
-	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter);
 	void closeAction(ActionType actionType);
 	void closeActionUnlessCreatedJustNow(ActionType actionType);
 	/// @brief Drops both lists, and lets go of an open preview with the redo history it set aside.

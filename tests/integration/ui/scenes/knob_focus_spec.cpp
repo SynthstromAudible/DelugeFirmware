@@ -31,6 +31,7 @@
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -608,7 +609,12 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		static_cast<Kit*>(f.instrument)->select_drum(drum);
 		f.clip->affectEntire = false;
-		f.song->project.mod_knob_mode = 3;
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			deluge::project::SongSettings written = f.song->settings();
+			written.mod_knob_mode = 3;
+			f.song->writeSettings(written);
+		}
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			f.song->project.output_structure.write(*f.instrument->id())->mod_knob_mode = 5;

@@ -88,14 +88,14 @@ void write_stutter(const MenuContext& ctx, std::string_view path, bool on) {
 // ---------------------------------------------------------------------------------------------
 // Reverb -- engine-wide: the context gives only the song (see `sound_fx.h`'s note)
 //
-// As the legacy items (`gui/menu_item/reverb/`): the song's `project.reverb` is the truth, and each write is a
+// As the legacy items (`gui/menu_item/reverb/`): the song's settings' reverb is the truth, and each write is a
 // SetSetting that projects it onto the engine.
 
 int32_t get_reverb_sidechain_volume(const MenuContext& ctx) {
 	if (ctx.model == nullptr) {
 		return 0;
 	}
-	return ctx.model->reverb.sidechain_volume
+	return ctx.model->settings.get()->reverb.sidechain_volume
 	       / 21474836; // `origin/main:src/deluge/gui/menu_item/reverb/sidechain/volume.h`
 }
 void set_reverb_sidechain_volume(const MenuContext& ctx, int32_t value) {
@@ -111,7 +111,7 @@ int32_t get_reverb_sidechain_sync(const MenuContext& ctx) {
 	}
 	// The sync type is runtime-only for the reverb; the level is the song's.
 	return deluge::plugin::combined_sync_menu(
-	    deluge::plugin::index_of(ctx.model->reverb.sidechain_sync),
+	    deluge::plugin::index_of(ctx.model->settings.get()->reverb.sidechain_sync),
 	    deluge::plugin::sync_type_choice(ctx.ports.audio->reverb_sidechain_sync_type()));
 }
 void set_reverb_sidechain_sync(const MenuContext& ctx, int32_t value) {

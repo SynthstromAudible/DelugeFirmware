@@ -20,6 +20,7 @@
 #include "base/notify/notice_queue.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "playback/clock_timing.h"
 #include "runtime/app_loop.h"
 import std.compat;
 import deluge.midi.device;
@@ -303,7 +304,34 @@ public:
 
 	float calculateBPMForDisplay();
 
+	/// @return What the clock plays (clock_timing.h): read by the render in place of the song's settings.
+	[[nodiscard]] const deluge::playback::ClockTiming& clock() const { return clock_; }
+	/// @brief [interaction] The clock plays @p song's settings as set, nothing playing on its own: a song made current.
+	void adopt_clock(const Song& song);
+	/// The clock's match, published on the current song's model for what shows.
+	void publish_match();
+	/// @brief [interaction] The clock follows the current song's settings where they differ from what it follows:
+	///        the set tempo (ending automation's), the clock scale and sync offset (resyncing the ticks they scale),
+	///        and the swing. An external clock's match stays.
+	void follow_settings(const Song& song);
+	/// @brief [render] Tempo automation plays @p samples_per_timer_tick_big: the clock alone, the settings untouched.
+	void play_automated_tempo(uint64_t samples_per_timer_tick_big);
+	/// @brief [interaction] Tempo automation stops playing: the set tempo plays again.
+	void end_automated_tempo();
+	/// @brief [interaction] A loop recorded with no tempo sets the tempo from its length, in the take's step.
+	/// @return The loop's length in ticks.
+	uint32_t setTempoFromAudioClipLength(uint64_t loopLengthSamples);
+
 private:
+	/// What the clock plays.
+	deluge::playback::ClockTiming clock_;
+	/// The set tempo the clock last followed: a settings write that leaves it plays on automation's.
+	uint64_t followed_tick_{uint64_t{1} << 32};
+	/// @brief The clock plays @p samples_per_timer_tick_big: the gaps to the last and next timer ticks rescale while
+	///        the internal clock plays, and the swung and clock-out ticks are scheduled again.
+	void play_tick_length(uint64_t samples_per_timer_tick_big);
+	/// @brief The internal clock's timer ticks are laid out again for a changed swing interval.
+	void follow_swing_interval();
 	/// The swing readout the tempo encoder raised: a turn while it is up edits the swing it shows.
 	deluge::base::notify::PopupToken swing_popup_ = 0;
 	/// The tempo readout the tempo encoder raised: a turn while it is up edits the tempo.
@@ -363,7 +391,6 @@ private:
 	void sendOutPositionViaMIDI(int32_t pos, bool outputClocksWereSwitchedOff = false);
 	// void scheduleNextTimerTick();
 	bool startIgnoringMidiClockInputIfNecessary();
-	uint32_t setTempoFromAudioClipLength(uint64_t loopLengthSamples, Action* action);
 	void decideOnCurrentPlaybackMode();
 	float getCurrentInternalTickFloatFollowingExternalClock();
 	void scheduleTriggerClockOutTickParamsKnown(uint32_t analogOutTicksPer, uint64_t fractionLastTimerTick,

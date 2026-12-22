@@ -35,9 +35,9 @@
 #include "model/channel/recording_changes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/consequence/consequence.h"
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_param_change.h"
-#include "model/consequence/consequence_tempo_change.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/version_visit.h"
@@ -444,34 +444,6 @@ void ActionLogger::recordUnautomatedParamChange(const deluge::bridge::LaneTarget
 	}
 
 	action->recordParamChangeIfNotAlreadySnapshotted(lane, false);
-}
-
-void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter) {
-
-	Action* action = getNewAction(ActionType::TEMPO_CHANGE, ActionAddition::ALLOWED);
-	if (!action) {
-		return;
-	}
-
-	// A step this joins keeps its oldest tempo: a legacy record's before-value is kept and its after-value updated,
-	// and an edit's inverse already restores the tempo before it (its redo is the tempo undo replaces)
-	if (action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::TEMPO_CHANGE) {
-		static_cast<ConsequenceTempoChange*>(action->firstConsequence)->timePerBig[AFTER] = timePerBigAfter;
-	}
-	else if (action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::CONSEQUENCE_EDIT) {}
-	else {
-
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceTempoChange));
-
-		if (consMemory) {
-			ConsequenceTempoChange* newConsequence =
-			    new (consMemory) ConsequenceTempoChange(timePerBigBefore, timePerBigAfter);
-			action->addConsequence(newConsequence);
-		}
-		else {
-			note_record_failed();
-		}
-	}
 }
 
 // Returns whether anything was reverted.

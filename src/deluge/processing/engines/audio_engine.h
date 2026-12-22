@@ -329,7 +329,7 @@ int32_t* inputRingStart();
 int32_t* inputRingEnd();
 extern int32_t cpuDireness;
 extern InputMonitoringMode inputMonitoringMode;
-/// The reverb sidechain's settings: the song's (project.reverb), or, on auto, those of the owner with the most
+/// The reverb sidechain's settings: the song's settings' reverb, or, on auto, those of the owner with the most
 /// reverb. Its sync type is set only from the menu.
 extern deluge::effects::SidechainState reverbSidechainSettings;
 extern uint32_t timeThereWasLastSomeReverb;
@@ -340,7 +340,7 @@ extern deluge::effects::Reverb reverb;
 /// adds no reverb while it rebuilds. From the interaction tier, or from the render itself in a song swap at a launch;
 /// an audio-tier call during an interaction-tier rebuild is taken up by that rebuild before it commits.
 void setReverbModel(deluge::effects::ReverbModel model);
-/// @brief Publishes the song's reverb knobs (project.reverb), which the render takes up at its next block. From the
+/// @brief Publishes the song's reverb knobs, which the render takes up at its next block. From the
 /// interaction tier, or from the render itself in a song swap at a launch.
 void publishReverbSettings(const deluge::project::ReverbSettings& knobs);
 /// The next tick of the clock every voice's envelope stamps are taken from.

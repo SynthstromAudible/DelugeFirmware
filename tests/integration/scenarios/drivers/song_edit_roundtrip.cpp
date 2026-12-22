@@ -1016,10 +1016,10 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		}
 		std::memcpy(gen2copy, reordered.text().data(), reordered.text().size());
 		Error reorderedError;
-		const deluge::project::Groove expected = reloaded->project.groove;
+		const deluge::project::Groove expected = reloaded->settings().groove;
 		Song* reorderedSong =
 		    load_song(gen2copy, reordered.text().size(), deluge::storage::kSongSaveFormat, &reorderedError);
-		if (!reorderedSong || !(reorderedSong->project.groove == expected)) {
+		if (!reorderedSong || !(reorderedSong->settings().groove == expected)) {
 			std::fprintf(io.err, "GROOVE FAIL: swingInterval ahead of inputTickMagnitude reads differently\n");
 			return 3;
 		}
@@ -1044,10 +1044,10 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		}
 		const int32_t magnitude = song2->getInputTickMagnitude();
 		const int32_t expected = std::min(deluge::project::sync_level_from_file(7, magnitude), int32_t{9});
-		if (deluge::plugin::index_of(song2->project.groove.swing_interval) != expected) {
+		if (deluge::plugin::index_of(song2->settings().groove.swing_interval) != expected) {
 			std::fprintf(io.err,
 			             "GROOVE FAIL: without inputTickMagnitude, swingInterval 7 read as %d, not %d (magnitude %d)\n",
-			             deluge::plugin::index_of(song2->project.groove.swing_interval), expected, magnitude);
+			             deluge::plugin::index_of(song2->settings().groove.swing_interval), expected, magnitude);
 			return 3;
 		}
 		deluge::test::make_current(reloaded);

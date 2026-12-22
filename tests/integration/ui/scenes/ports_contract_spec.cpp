@@ -501,7 +501,8 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 
 		// The fixture's clip is a synth clip: the grab finds no audio clip, and the tempo stays.
 		expect(bind::contract::grab_tempo_off_an_audio_clip_does_nothing(
-		           *p.transport_actions, *p.transport, synth.song->project.transport,
+		           *p.transport_actions, *p.transport,
+		           [&synth] { return synth.song->settings().samples_per_timer_tick_big; },
 		           deluge::project::ClipAddress{.clip_id = synth.clip->id()}))
 		    .to_be_true();
 

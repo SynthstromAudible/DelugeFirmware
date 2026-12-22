@@ -7,6 +7,7 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/song/song.h"
 #include "project/setting_group.h"
+#include "project/song_settings.h"
 import std.compat;
 
 namespace deluge::edits {
@@ -16,7 +17,9 @@ Error SetModKnobMode::apply(Context& ctx) {
 		return Error::UNSPECIFIED;
 	}
 	if (std::holds_alternative<project::SongAddress>(owner_)) {
-		ctx.model.mod_knob_mode = mode_;
+		deluge::project::SongSettings after = ctx.song.settings();
+		after.mod_knob_mode = mode_;
+		ctx.song.writeSettings(after); // folds into the newest step
 		return Error::NONE;
 	}
 	Output* output = deluge::bridge::outputWithId(ctx.song, std::get<project::TrackAddress>(owner_).output_id);

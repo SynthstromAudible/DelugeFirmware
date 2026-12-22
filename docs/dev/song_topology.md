@@ -298,8 +298,8 @@ returns its inverse, another `ReversibleEdit`, made from the state it replaced. 
 undo step as a `ConsequenceEdit`, in the same list as the legacy Consequences, so a step mixing the two undoes and
 redoes in exact reverse order. Undoing a `ConsequenceEdit` applies its inverse and keeps the inverse that returns, which
 redo then applies. Edits that merge into one step, such as successive swing turns, share a `MergeKey`, and the step
-keeps the oldest inverse. `SetSwing` and `SetTempo` are the first; the inverse of `SetTempo` is `RestoreTempo`. The
-arrangement's instances are edited the same way (`model/edits/instance_edits.h`): each Edit names its instance by
+keeps the oldest inverse. The song's settings (tempo, swing, sync scaling, reverb) are a versioned record instead:
+`SetSongSettings` steps hold its versions. The arrangement's instances are edited the same way (`model/edits/instance_edits.h`): each Edit names its instance by
 `InstanceId` and keeps that id, a drag to another row and an undo's re-creation included. Ids are not saved; load mints
 them in output order, then position.
 

@@ -311,7 +311,7 @@ World makeWorld() {
 	w.song->addOutput(w.asleep);
 	w.idle = addSynth(w.song);
 	w.audioClip = spec::detail::place<AudioClip>(*w.song);
-	w.audioClip->setLoopLength(kDefaultClipLength << w.song->project.transport.inside_world_tick_magnitude);
+	w.audioClip->setLoopLength(kDefaultClipLength << w.song->settings().clock_scale);
 	w.audioClip->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&w.audioClip->paramManager);
 	(void)w.song->live.clips.session_clips.insertClipAt(w.audioClip, 0);

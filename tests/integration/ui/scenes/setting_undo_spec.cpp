@@ -425,7 +425,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		expect(sound_effects(*r.f.song, r.slot).delay.type).to_equal(DelayType::Digital);
 	});
 
-	it("keeps what there is to redo when a setting no step holds is written", _ {
+	it("opens a step for the song's swing interval, which drops what there was to redo", _ {
 		const ViewUp view;
 		SynthRig r;
 		expect(delay_type(r.where, "digital")).to_be_true();
@@ -438,8 +438,8 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		deluge::edits::SetSetting edit{song, "swingInterval", deluge::serialization::Value::make_integer(interval)};
 		expect(deluge::gui::shell_host::setting_applied(edit, deluge::gui::shell_host::setting_run(std::string{"swing"})))
 		    .to_be_true();
-		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
-		expect(steps()).to_equal(std::size_t{0});
+		expect(actionLogger.firstAction[AFTER]).to_be_null();
+		expect(steps()).to_equal(std::size_t{1});
 	});
 
 	it("names a kit row as a setup write, with no step of its own", _ {

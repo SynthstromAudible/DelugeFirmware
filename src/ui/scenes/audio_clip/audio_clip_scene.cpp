@@ -1127,7 +1127,7 @@ void AudioClipScene::clip_length_to_sample_length() {
 
 void AudioClipScene::show_zoom_level() const {
 	if (model_ != nullptr) {
-		timeline::show_zoom_level(timeline_.x_zoom, model_->transport.input_tick_magnitude());
+		timeline::show_zoom_level(timeline_.x_zoom, model_->playing_input_tick_magnitude());
 	}
 }
 
@@ -1139,8 +1139,8 @@ void AudioClipScene::show_bars_and_beats(uint32_t number, bool count_from_one) {
 		return;
 	}
 	// `Song::getBarLength`: 96 ticks, by the song's input tick magnitude.
-	const uint32_t one_bar =
-	    static_cast<uint32_t>(deluge::base::numeric::increase_magnitude(96, model_->transport.input_tick_magnitude()));
+	const auto one_bar =
+	    static_cast<uint32_t>(deluge::base::numeric::increase_magnitude(96, model_->playing_input_tick_magnitude()));
 	if (one_bar == 0) {
 		return;
 	}

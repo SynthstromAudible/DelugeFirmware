@@ -273,7 +273,7 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 	}
 
 	bind::WriteSink* const writes = bind::port_of(ports_, &bind::Ports::writes);
-	if (!model_->transport.sync_scaling_clip_id) {
+	if (!model_->settings.get()->sync_scaling.clip_id) {
 		if (!view_.current_ui_is_clip_minder) {
 			// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)`, which is
 			// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`). Here that is a deadline
@@ -682,7 +682,7 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	}
 	else {
 		(void)frame.set(led(ButtonId::SyncScaling),
-		                model_ != nullptr && model_->transport.sync_scaling_clip_id ? kOn : kOff);
+		                model_ != nullptr && model_->settings.get()->sync_scaling.clip_id ? kOn : kOff);
 	}
 
 	// `View::buttonAction`'s own two LEDs: SAVE on while held, off otherwise
@@ -839,7 +839,7 @@ bool GlobalControls::blinking_sync_scaling() const {
 	if (!view_.current_ui_is_clip_minder || model_ == nullptr) {
 		return false;
 	}
-	const std::optional<uint32_t> sync_clip = model_->transport.sync_scaling_clip_id;
+	const std::optional<uint32_t> sync_clip = model_->settings.get()->sync_scaling.clip_id;
 	const std::optional<project::ClipAddress> current = services::view_state().current_view().clip;
 	return sync_clip && current && current->clip_id == *sync_clip;
 }

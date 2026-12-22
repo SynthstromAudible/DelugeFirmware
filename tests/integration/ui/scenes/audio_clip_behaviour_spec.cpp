@@ -334,7 +334,7 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		const ModelSnapshot start = model_snapshot(r);
 		// The sample's frames over the frames a tick lasts at the song's tempo, rounded.
 		const double frames_per_tick =
-		    static_cast<double>(r.f.song->project.transport.samples_per_timer_tick_big) / 4294967296.0;
+		    static_cast<double>(r.f.song->settings().samples_per_timer_tick_big) / 4294967296.0;
 		const double expected = static_cast<double>(kSampleLength) / frames_per_tick;
 		r.scene().set_clip_length_equal_to_sample_length();
 		const int32_t ticks = r.f.clip->loopLength();

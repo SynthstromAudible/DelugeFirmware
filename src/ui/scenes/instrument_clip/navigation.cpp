@@ -77,13 +77,13 @@ void InstrumentClipScene::publish_timeline(int32_t before_scroll, uint32_t befor
 
 void InstrumentClipScene::show_zoom_level() const {
 	if (model_ != nullptr) {
-		timeline::show_zoom_level(timeline_.x_zoom, model_->transport.input_tick_magnitude());
+		timeline::show_zoom_level(timeline_.x_zoom, model_->playing_input_tick_magnitude());
 	}
 }
 
 void InstrumentClipScene::show_bars_and_beats(uint32_t ticks, bool count_from_one) const {
 	if (model_ != nullptr) {
-		timeline::show_bars_and_beats(ticks, count_from_one, model_->transport.input_tick_magnitude());
+		timeline::show_bars_and_beats(ticks, count_from_one, model_->playing_input_tick_magnitude());
 	}
 }
 

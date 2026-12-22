@@ -778,7 +778,7 @@ void Clip::writeDataToFile(Serializer& writer, Song* song) {
 			writer.writeAttribute("selected", 1);
 		}
 	}
-	if (song->project.transport.sync_scaling_clip_id == id()) {
+	if (song->settings().sync_scaling.clip_id == id()) {
 		writer.writeAttribute("isSyncScaleClip", 1);
 	}
 	if (launchStyle() != LaunchStyle::DEFAULT) {

@@ -28,7 +28,7 @@ enum class ReverbModel : uint8_t { FREEVERB, MUTABLE, DIGITAL };
 
 /// @brief A song's reverb send settings and algorithm.
 ///
-/// A component of deluge::project::Song; fields are accessed as `project.reverb.room_size`.
+/// A component of deluge::project::Song; the song's settings hold it.
 struct ReverbSettings {
 	float room_size{0};
 	float hpf{0};

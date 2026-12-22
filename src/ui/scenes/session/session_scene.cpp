@@ -657,7 +657,7 @@ void SessionScene::show_scroll_position(int32_t x_scroll) const {
 		return;
 	}
 	timeline::show_bars_and_beats(static_cast<uint32_t>(x_scroll), /*count_from_one=*/true,
-	                              model_->transport.input_tick_magnitude());
+	                              model_->playing_input_tick_magnitude());
 }
 
 Result SessionScene::rows_horizontal(int8_t offset, const UiContext& ctx) {

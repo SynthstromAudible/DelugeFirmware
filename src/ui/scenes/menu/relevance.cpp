@@ -173,7 +173,7 @@ bool not_non_audio_drum_or_kit_fx(const MenuContext& ctx) {
 
 bool reverb_sidechain_on(const MenuContext& ctx) {
 	return ctx.model != nullptr
-	       && ctx.model->reverb.sidechain_volume
+	       && ctx.model->settings.get()->reverb.sidechain_volume
 	              >= 0; // `Shape::isRelevant` (`origin/main:src/deluge/gui/menu_item/reverb/sidechain/shape.h`)
 }
 

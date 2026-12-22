@@ -5,6 +5,7 @@
 ///        example starts from.
 
 #include "model/song/song.h"
+#include "project/lane_write_scope.h"
 #include "storage/flash_storage.h"
 
 #include <cstddef>
@@ -23,7 +24,7 @@ struct ScalesGuard {
 
 	ScalesGuard() {
 		if (song != nullptr) {
-			saved_song = song->project.scale.disabled_scales;
+			saved_song = song->settings().disabled_scales;
 		}
 	}
 	ScalesGuard(const ScalesGuard&) = delete;
@@ -31,7 +32,13 @@ struct ScalesGuard {
 	~ScalesGuard() {
 		FlashStorage::defaultDisabledScales = saved_flash;
 		if (song != nullptr) {
-			song->project.scale.disabled_scales = saved_song;
+			{
+				const deluge::project::DefaultWriteScope seed{
+				    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+				deluge::project::SongSettings written = song->settings();
+				written.disabled_scales = saved_song;
+				song->writeSettings(written);
+			}
 		}
 	}
 };
