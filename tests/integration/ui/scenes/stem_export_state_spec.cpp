@@ -11,7 +11,10 @@
 #include <cstdint>
 
 #include "cppspec.hpp"
+#include "support/matchers/contract_matchers.h"
 #include "support/spec_main.h"
+
+using deluge::test::matchers::calling;
 
 namespace {
 
@@ -49,6 +52,15 @@ describe stem_export_state("a stem export's running state", $ {
 			stemExport.stopStemExportProcess();
 			expect(popups.seen_text()).to_equal(std::string{"popup: Export Cancelled\n"});
 			deluge::ui::test::drain_stem_export(stemExport);
+		});
+
+		it("refuses a start while an export is in flight", _ {
+			static deluge::ui::scenes::spec::SongFixture fixture = deluge::ui::scenes::spec::make_synth_song();
+			const deluge::ui::test::StemExportGuard guard;
+			guard.start_mixdown();
+			// A second start would make a second recorder while the first's still exists
+			to_violate_contract(expect(calling([] { stemExport.startStemExportProcess(StemExportType::MIXDOWN); })));
+			expect(state_of(stemExport)).to_equal(State::Running, "the first export runs on");
 		});
 
 		it("ends when the export finishes", _ {

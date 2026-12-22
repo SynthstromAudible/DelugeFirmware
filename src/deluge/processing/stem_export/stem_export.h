@@ -36,6 +36,8 @@ public:
 	StemExport();
 
 	// start & stop process
+	/// @brief Starts an export of @p stemExportType.
+	/// @pre No export is in flight (isExportInFlight()): its recorder still exists until its teardown has run.
 	void startStemExportProcess(StemExportType stemExportType);
 	void stopStemExportProcess();
 	void abortStemExportProcess(deluge::base::notify::Message reason);

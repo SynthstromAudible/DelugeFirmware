@@ -56,6 +56,7 @@
 #include <string.h>
 
 import std.compat;
+import deluge.base.contract;
 import deluge.music.core;
 
 using namespace deluge;
@@ -107,6 +108,9 @@ StemExport::StemExport() {
 /// exportRoutine(), so the launching menu handler is free the moment this returns - and, more to the
 /// point, the UI keeps running for the whole export, which is what lets the user cancel it.
 void StemExport::startStemExportProcess(StemExportType stemExportType) {
+	// One export at a time: a second's recorder beside the first's would freeze the recording set-up
+	deluge::contract::expects(!isExportInFlight());
+
 	// in case playback is active when you start stem export, stop it.
 	stopPlayback();
 
