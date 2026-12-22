@@ -282,6 +282,9 @@ protected:
 	int32_t getOctaveDirection(ArpeggiatorSettings* settings);
 	virtual void switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction, bool isRatchet) = 0;
 	void switchAnyNoteOff(ArpReturnInstruction* instruction);
+	/// Hands every note the arp has sounding to the instruction's note-offs and forgets them: the glide notes waiting
+	/// for their offs and, if its gate is open, the active note
+	void switchOffSoundingNotes(ArpReturnInstruction* instruction);
 	bool getRandomProbabilityResult(uint32_t value);
 	int8_t getRandomBipolarProbabilityAmount(uint32_t value);
 	int8_t getRandomWeighted2BitsAmount(uint32_t value);

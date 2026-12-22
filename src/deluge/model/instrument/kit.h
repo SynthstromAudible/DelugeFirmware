@@ -175,6 +175,9 @@ protected:
 
 private:
 	NoteRow* getNoteRowForDrumInActiveClip(ModelStackWithThreeMainThings* modelStack, Drum* drum, int32_t* index);
+	/// Switches off the row the kit arp names, by its index in the active clip (ARP_NOTE_NONE: none)
+	void kitArpRowNoteOff(ModelStackWithTimelineCounter* modelStack, int32_t noteRowIndex,
+	                      int32_t velocity = kDefaultLiftValue);
 	Error readDrumFromFile(Deserializer& reader, Song* song, Clip* clip, DrumType drumType,
 	                       int32_t readAutomationUpToPos);
 	void writeDrumToFile(Serializer& writer, Drum* thisDrum, ParamManager* paramManagerForDrum, bool savingSong,
