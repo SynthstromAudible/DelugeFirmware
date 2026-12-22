@@ -1,0 +1,46 @@
+/// @file
+/// @brief Hexadecimal: fixed-width upper-case fields, as the song and pattern files hold note data and automation,
+///        and their parse.
+
+export module deluge.base.text.hex;
+
+import std.compat;
+import deluge.base.contract;
+
+export namespace deluge::base::text {
+
+/// @brief The low @p digits nibbles of @p value in upper-case hexadecimal, most significant first, zero-padded, written
+///        into @p out with a terminator. A field narrower than the value keeps its low nibbles, as a fixed-width
+///        record holds them.
+/// @pre 1 <= @p digits <= 2 * sizeof(U), and @p out holds @p digits characters and the terminator.
+/// @return The text, without the terminator.
+template <std::unsigned_integral U>
+[[nodiscard]] constexpr std::string_view format_hex(std::span<char> out, U value,
+                                                    int32_t digits = 2 * static_cast<int32_t>(sizeof(U))) {
+	contract::expects(digits >= 1 && digits <= 2 * static_cast<int32_t>(sizeof(U)));
+	const auto count = static_cast<std::size_t>(digits);
+	contract::expects(count < out.size());
+	constexpr std::string_view kDigits = "0123456789ABCDEF";
+	for (std::size_t i = count; i-- > 0;) {
+		out[i] = kDigits[static_cast<std::size_t>(value & 0xFU)];
+		value = static_cast<U>(value >> 4U);
+	}
+	out[count] = '\0';
+	return {out.data(), count};
+}
+
+/// @brief @p text read as one hexadecimal number, in either case.
+/// @return The number; empty if @p text is empty, holds anything but hexadecimal digits (a sign or an `0x` included),
+///         or is too large for `U`.
+template <std::unsigned_integral U>
+[[nodiscard]] constexpr std::optional<U> parse_hex(std::string_view text) {
+	U value{};
+	const char* const last = text.data() + text.size();
+	const auto [end, error] = std::from_chars(text.data(), last, value, 16);
+	if (error == std::errc::invalid_argument || error == std::errc::result_out_of_range || end != last) {
+		return std::nullopt;
+	}
+	return value;
+}
+
+} // namespace deluge::base::text

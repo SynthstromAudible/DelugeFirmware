@@ -58,12 +58,36 @@ template <integer I>
 /// @return The text, without the terminator.
 [[nodiscard]] std::string_view format_slot(std::span<char> out, int32_t slot, int32_t sub_slot, int32_t min_digits = 1);
 
-/// @brief @p value in decimal as a `std::string`: for text built by concatenation, where `std::format` would do and the
-///        device image cannot afford it (its argument scanner links float formatting and the locale).
+/// @brief @p value in decimal as a `std::string`, its digits zero-padded to at least @p min_digits: for text built by
+///        concatenation, where `std::format` would do and the device image cannot afford it (its argument scanner
+///        links float formatting and the locale).
+/// @pre @p min_digits <= 20.
 template <integer I>
-[[nodiscard]] std::string int_text(I value) {
-	std::array<char, std::numeric_limits<std::make_unsigned_t<I>>::digits10 + 3> out{};
-	return std::string{format_int(out, value)};
+[[nodiscard]] std::string int_text(I value, int32_t min_digits = 1) {
+	contract::expects(min_digits <= 20);
+	std::array<char, 1 + 20 + std::numeric_limits<std::make_unsigned_t<I>>::digits10 + 2> out{};
+	return std::string{format_int(out, value, min_digits)};
+}
+
+/// @brief @p value in units of 10^-@p places, as a decimal: the digits zero-padded to at least @p places + 1 so a
+///        whole digit always precedes the point (5 at 2 places is "0.05"), the sign outside the padding ("-0.05"),
+///        written into @p out with a terminator. At no places it is @ref format_int.
+/// @pre 0 <= @p places <= 10, and @p out holds the text and its terminator: 24 bytes hold any `int32_t`.
+/// @return The text, without the terminator.
+[[nodiscard]] constexpr std::string_view format_decimal(std::span<char> out, int32_t value, int32_t places) {
+	contract::expects(places >= 0 && places <= 10);
+	if (places == 0) {
+		return format_int(out, value);
+	}
+	std::array<char, 24> digits{};
+	const std::string_view padded = format_int(digits, value, places + 1);
+	const std::size_t point = padded.size() - static_cast<std::size_t>(places);
+	contract::expects(padded.size() + 1 < out.size());
+	auto cursor = std::ranges::copy(padded.substr(0, point), out.begin()).out;
+	*cursor++ = '.';
+	cursor = std::ranges::copy(padded.substr(point), cursor).out;
+	*cursor = '\0';
+	return {out.data(), padded.size() + 1};
 }
 
 } // namespace deluge::base::text

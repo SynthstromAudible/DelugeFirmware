@@ -29,10 +29,14 @@ target_sources(deluge_base_containers PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CM
 target_compile_features(deluge_base_containers PUBLIC cxx_std_23)
 target_link_libraries(deluge_base_containers PUBLIC deluge_base_contract)
 
-# deluge_base_text — deluge.base.text.*: numbers as text on std::to_chars (number_format). Imports the contract.
+# deluge_base_text — deluge.base.text.*: numbers on std::to_chars (number_format), hexadecimal fields (hex), ASCII case
+# and digits (ascii) and UTF-8 validation (utf8). Imports the contract.
 add_library(deluge_base_text STATIC)
 target_sources(deluge_base_text PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    text/ascii.cppm
+    text/hex.cppm
     text/number_format.cppm
+    text/utf8.cppm
 )
 target_sources(deluge_base_text PRIVATE text/number_format.cpp)
 target_compile_features(deluge_base_text PUBLIC cxx_std_23)

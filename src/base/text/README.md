@@ -1,8 +1,11 @@
 # deluge_base_text
 
-Text the firmware writes: `deluge.base.text.number_format` — integers, fixed decimals and slot names on
-`std::to_chars`, NUL-terminated into the caller's buffer, for saves, names and the screens. The string
-family's pure-text pieces join it as they are rewritten.
+Text the firmware reads and writes, NUL-terminated into the caller's buffer:
+- `deluge.base.text.number_format`: integers, fixed decimals, scaled decimals and slot names on `std::to_chars`, for
+  saves, names and the screens;
+- `deluge.base.text.hex`: fixed-width hexadecimal fields and their parse;
+- `deluge.base.text.ascii`: case folding, caseless equality, digit runs;
+- `deluge.base.text.utf8`: strict UTF-8 validation.
 
 Rules:
 - Imports the contract and the standard library only (`scripts/layers.toml`, row `base-text`); every library may
