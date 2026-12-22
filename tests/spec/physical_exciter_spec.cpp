@@ -593,8 +593,8 @@ describe physical_exciter(
 	    it(
 	        "leaves noise at timbre 0, and a pluck, bit for bit as they were", _ {
 		        // Hashes of 8820 samples, in blocks of 128, that pin noise at timbre 0, where it's held for a sample,
-		        // and a pluck, which shares its loop, at −1, 0 and 1, as they were before noise was held. Noise at
-		        // timbre −1 and −0.5 is pinned as it is now, in bursts. All with no resonator, at 220 Hz, colour 0
+		        // and a pluck at −1, 0 and 1, as they were before noise was held. Noise at timbre −1 and −0.5 is
+		        // pinned as it is now, in bursts. All with no resonator, at 220 Hz, colour 0
 		        struct Pinned {
 			        Exciter type;
 			        float timbre;
