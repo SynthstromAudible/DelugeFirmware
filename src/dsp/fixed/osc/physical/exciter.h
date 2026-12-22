@@ -19,6 +19,7 @@
 #include "dsp/fixed/osc/physical/state.h"
 #include <argon.hpp> // NEON, or SIMDe's stand-in for it on a host
 #include <array>
+#include <bit>
 #include <cstdint>
 
 /// @file
@@ -56,6 +57,9 @@ struct ExciterCoeffs {
 	/// The most its output may reach, as a multiple of what other exciters' may (kExciterCeiling times its gain):
 	/// over 1 for thinned noise, whose clicks are made taller than that
 	float ceiling = 1.f;
+	/// Noise: whether threshold thins it a hold at a time, not a sample at a time. A hold that's let through is a
+	/// burst of noise, every sample ±1, and one that isn't is silent
+	bool bursts = false;
 };
 
 namespace exciter_internal {
@@ -128,6 +132,9 @@ struct Lowpass {
 ///   Within four samples the last value taken is carried along in two lane shifts, all in NEON.
 /// - Its holds vary in length: each hold's clock steps by @p hold give or take up to @p jitter, by a random number
 ///   drawn as the hold begins and carried along as the held value is. The step changes from the next four samples.
+/// - In @p bursts a hold keeps whether its first sample was let through, not that sample's value, and each of its
+///   samples is then its own random number's sign, ±1, or 0: a burst of noise for as long as the hold, or silence.
+///   It isn't faded.
 ///
 /// Both vectors' noise and everything of their lowpass that doesn't wait on its last output come first. Then the
 /// last output, y_last, comes in (settle()).
@@ -137,7 +144,8 @@ struct Lowpass {
 /// than it would have had. It's noise either way. The lowpass, the hold clock and the held value do carry on from the
 /// block's own last sample, so a hold is as long however the blocks fall.
 [[gnu::always_inline]] inline void filtered(int32_t n, const Lowpass& colour, ExciterState& state, float* out,
-                                            uint32_t threshold, float at, float step, uint32_t hold, uint32_t jitter) {
+                                            uint32_t threshold, float at, float step, uint32_t hold, uint32_t jitter,
+                                            bool bursts) {
 	Argon<float> y{state.lowpass};
 	Argon<uint32_t> first_stream = Argon<uint32_t>::Load(&state.noise[0]);
 	Argon<uint32_t> second_stream = Argon<uint32_t>::Load(&state.noise[4]);
@@ -153,6 +161,14 @@ struct Lowpass {
 	const Argon<uint32_t> all{0xFFFFFFFFu};
 	Argon<uint32_t> clock{state.hold_phase};
 	Argon<float> held{state.held};
+	// In bursts what's held is whether the hold's through: all of a float's bits, or none. Between blocks it's kept
+	// as the last sample, 0 if it wasn't
+	const Argon<uint32_t> bursting{bursts ? 0xFFFFFFFFu : 0u};
+	const Argon<uint32_t> sign_bit{0x80000000u};
+	const Argon<uint32_t> one_bits{0x3F800000u}; // 1.f
+	if (bursts) {
+		held = Argon<uint32_t>{std::bit_cast<uint32_t>(state.held) != 0 ? 0xFFFFFFFFu : 0u}.As<float>();
+	}
 	// The hold in progress's draw, and its step: the hold's own, moved by that share of the jitter
 	Argon<int32_t> drawn{state.hold_draw};
 	Argon<uint32_t> clock_step = even_step + drawn.MultiplyFixedQMax(most_jitter).As<uint32_t>();
@@ -169,7 +185,9 @@ struct Lowpass {
 		const auto through = random.Absolute() >= gate; // (an odd seed's numbers are odd: never −2^31)
 		const Argon<float> level = Argon<float>{1.f}.MultiplySubtract(position, fade).Max(Argon<float>{0.f});
 		position = position + Argon<float>{4.f};
-		Argon<float> value = through.Select(random.ConvertTo<float, 31>(), Argon<float>{0.f}) * level;
+		const Argon<float> sample = through.Select(random.ConvertTo<float, 31>(), Argon<float>{0.f}) * level;
+		// What a hold takes: the sample, or in bursts whether it's through
+		Argon<float> value = bursting.BitwiseSelect(Argon<uint32_t>{through.native()}.As<float>(), sample);
 		Argon<uint32_t> phases =
 		    clock + (clock_step * steps_on); // (not const: Argon's const GetLane() doesn't compile)
 		clock = Argon<uint32_t>{phases.GetLane<3>()};
@@ -191,7 +209,9 @@ struct Lowpass {
 		clock_step = even_step + drawn.MultiplyFixedQMax(most_jitter).As<uint32_t>();
 		phases_out = phases;
 		draws_out = draws;
-		return value;
+		// In bursts a sample whose hold is through is ±1, by its own random number's sign
+		const Argon<uint32_t> full = (random.As<uint32_t>() & sign_bit) | one_bits;
+		return bursting.BitwiseSelect((value.As<uint32_t>() & full).As<float>(), value);
 	};
 	// Each loop makes the next one's noise: a stream's a chain of the A9's slow 32-bit multiplies
 	Argon<float> first_noise = noise(first_stream, first_phases, first_draws);
@@ -304,7 +324,7 @@ inline constexpr float kExciterCeiling = 1.f;
 		// it never fades, and its threshold may thin it to dust. Wherever its position has got to, that times a
 		// step of 0 is 0
 		filtered(n, lowpass(coeffs.pole, gain), state, out, coeffs.threshold, static_cast<float>(state.position),
-		         coeffs.step, coeffs.hold, coeffs.hold_jitter);
+		         coeffs.step, coeffs.hold, coeffs.hold_jitter, coeffs.bursts);
 	}
 	if (goes_on) {
 		return true;

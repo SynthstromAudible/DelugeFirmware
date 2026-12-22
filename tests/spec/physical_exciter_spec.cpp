@@ -336,8 +336,9 @@ describe physical_exciter(
 		        Voice dust{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, -1.f, 1.f};
 		        const std::vector<double> out = dust.render(static_cast<int>(kSampleRate));
 		        const auto clicks = std::count_if(out.begin(), out.end(), [](double v) { return std::abs(v) > 0.01; });
-		        // 1 in 4096 let through: about 11 a second, each smeared over a few samples by the lowpass
-		        expect(static_cast<double>(clicks)).to_be_between(2., 200.);
+		        // About 11 bursts a second, one for every 4096 samples, each about 85 samples long: about a fiftieth of
+		        // the samples
+		        expect(static_cast<double>(clicks)).to_be_between(85., 2000.);
 	        });
 
 	    it(
@@ -601,8 +602,8 @@ describe physical_exciter(
 			        uint64_t hash;
 		        };
 		        constexpr std::array<Pinned, 6> kPinned{{
-		            {Exciter::NOISE, -1.f, 0x6E9B2BEABB6C7331u},
-		            {Exciter::NOISE, -0.5f, 0x6D34A4DC0AA1F93Au},
+		            {Exciter::NOISE, -1.f, 0x55A0FCA3F8FC0765u},
+		            {Exciter::NOISE, -0.5f, 0xA48270FC588A3A73u},
 		            {Exciter::NOISE, 0.f, 0xC9E5C023E5C61F60u},
 		            {Exciter::PLUCK, -1.f, 0x399C359D8969BAE2u},
 		            {Exciter::PLUCK, 0.f, 0xE9FEB1F094846625u},
@@ -724,6 +725,41 @@ describe physical_exciter(
 				        expect(std::abs(20. * std::log10(level(timbre) / plain))).to_be_less_than(3.);
 			        }
 		        }
+	        });
+
+	    it(
+	        "widens the sparsest noise's clicks into bursts of noise, which needn't be as tall", _ {
+		        // What other exciters may reach, at the typical gain
+		        constexpr double kCeiling = 0x1p26 / 0x1p31;
+		        const auto bottom = [](float colour) {
+			        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, -1.f, colour};
+			        return voice.render(8 * 44100, 128, kTypicalGain);
+		        };
+		        // As lone clicks, as loud, they'd be up to 4.6 times the ceiling
+		        for (const float colour : {-1.f, 0.f, 1.f}) {
+			        double peak = 0.;
+			        for (const double v : bottom(colour)) {
+				        peak = std::max(peak, std::abs(v));
+			        }
+			        expect(peak).to_be_less_than(2. * kCeiling);
+		        }
+		        // At the brightest colour the lowpass hardly smears them. About as many bursts as there'd be clicks,
+		        // one in 4096 samples, each about 85 samples long (two that land together count as one)
+		        const std::vector<double> out = bottom(1.f);
+		        int bursts = 0;
+		        int sounding = 0;
+		        bool within = false;
+		        for (const double v : out) {
+			        const bool sounds = std::abs(v) > 0.05 * kCeiling;
+			        bursts += (sounds && !within) ? 1 : 0;
+			        sounding += sounds ? 1 : 0;
+			        within = sounds;
+		        }
+		        expect(bursts).to_be_greater_than(50);
+		        expect(bursts).to_be_less_than(130);
+		        const double length = static_cast<double>(sounding) / bursts;
+		        expect(length).to_be_greater_than(80.);
+		        expect(length).to_be_less_than(95.);
 	        });
     });
 

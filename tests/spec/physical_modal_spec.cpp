@@ -82,8 +82,9 @@ describe physical_modal(
 		        for (const Resonator family : {Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
 			        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK, Exciter::NOISE}) {
 				        for (const float hardness : {-1.f, 1.f}) {
-					        // Noise's timbre above 0 holds it: its plain noise is at 0
-					        const float timbre = exciter == Exciter::NOISE ? std::min(hardness, 0.f) : hardness;
+					        // Noise's timbre above 0 holds it: its plain noise is at 0. At −1 its bursts are too few
+					        // for a render this short, which can have none: thinned at −0.5
+					        const float timbre = exciter == Exciter::NOISE ? std::min(0.5f * hardness, 0.f) : hardness;
 					        Voice off{exciter, family, 220.5, 0.5f, 0.5f, timbre};
 					        const double reference = rms(off.render(8192));
 					        for (const float shape : {0.02f, 0.1f, 0.5f, 1.f}) {
