@@ -1,9 +1,9 @@
 #! /usr/bin/env python3
 """Writes the device linker fragment's placement blocks from scripts/layers.toml's [[placement]] table.
 
-Each entry names a library by its path; path = namespace (deluge::<path components after src/>), so its code and
-data are matched by the namespace's mangled form in each function's and object's own section name, which lld keeps
-through ThinLTO. Text goes to .sdram_init inside the __sdram_text range, read-only and initialised data to .sdram_init
+Each entry names a library by its path; path = namespace (deluge::<path components after src/>, or the entry's
+`namespace` where a path component is a C++ keyword), so its code and data are matched by the namespace's mangled form
+in each function's and object's own section name, which lld keeps through ThinLTO. Text goes to .sdram_init inside the __sdram_text range, read-only and initialised data to .sdram_init
 after it, zero-initialised data to .sdram_bss. The blocks sit between `/* BEGIN placement <kind> */` and
 `/* END placement <kind> */` markers in src/platform/device/linker/sdram_sections.x; --check fails when they are stale
 (test_placement runs it in the registry-selftest harness).
@@ -51,6 +51,9 @@ class Placement:
     min_data: int = 0
     min_bss: int = 0
     match: str = "name"
+    namespace: str = (
+        ""  # when the path cannot be one (a C++ keyword in it: src/instruments/float)
+    )
 
 
 def namespace(path: str) -> str:
@@ -58,6 +61,11 @@ def namespace(path: str) -> str:
     if parts[0] != "src":
         raise PlacementError(f"placement: {path} is not under src/")
     return "::".join(("deluge", *parts[1:]))
+
+
+def namespace_of(p: Placement) -> str:
+    """@p p 's namespace: the one it names, else its path's."""
+    return p.namespace or namespace(p.path)
 
 
 def mangled(ns: str) -> str:
@@ -82,6 +90,11 @@ def load(layers_toml: Path) -> list[Placement]:
             )
         if not reason:
             raise PlacementError(f"placement: {path}: every entry says why")
+        ns = entry.get("namespace", "")
+        if ns and not ns.startswith("deluge::"):
+            raise PlacementError(
+                f"placement: {path}: namespace {ns!r} is not under deluge::"
+            )
         match = entry.get("match", "name")
         if match not in MATCHES:
             raise PlacementError(
@@ -96,6 +109,7 @@ def load(layers_toml: Path) -> list[Placement]:
                 int(entry.get("min_data", 0)),
                 int(entry.get("min_bss", 0)),
                 match,
+                ns,
             )
         )
     return out
@@ -107,7 +121,7 @@ def _tag(p: Placement) -> str:
 
 def patterns(p: Placement, sections: tuple[str, ...], kind: str) -> str:
     """The input section patterns that take @p p's symbols of @p kind from @p sections."""
-    m = mangled(namespace(p.path))
+    m = mangled(namespace_of(p))
     if p.match == "defined":
         return " ".join(
             f"{section}.*{prefix}{m}*"
@@ -120,7 +134,7 @@ def patterns(p: Placement, sections: tuple[str, ...], kind: str) -> str:
 def blocks(placements: list[Placement]) -> dict[str, str]:
     text, data, bss, asserts = [], [], [], []
     for p in placements:
-        ns, tag = namespace(p.path), _tag(p)
+        ns, tag = namespace_of(p), _tag(p)
         text += [
             f"/* {ns}: {p.reason} */",
             f"__placement_{tag}_text_start = .;",

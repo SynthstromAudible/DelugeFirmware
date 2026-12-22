@@ -62,6 +62,12 @@ SECTIONS {
         __placement_effects_schema_bss_start = .;
         *(.bss.*_ZN6deluge7effects6schema* .bss.*_ZZN6deluge7effects6schema* .bss.*_ZZNK6deluge7effects6schema* .bss.*_ZGVN6deluge7effects6schema* .bss.*_ZGVZN6deluge7effects6schema* .bss.*_ZGVZNK6deluge7effects6schema*)
         __placement_effects_schema_bss_end = .;
+        __placement_instruments_float_drawing_bss_start = .;
+        *(.bss.*6deluge11instruments2fp7drawing*)
+        __placement_instruments_float_drawing_bss_end = .;
+        __placement_synth_engines_drawing_bss_start = .;
+        *(.bss.*6deluge5synth7drawing*)
+        __placement_synth_engines_drawing_bss_end = .;
         __placement_instruments_classic_schema_bss_start = .;
         *(.bss.*_ZN6deluge11instruments7classic6schema* .bss.*_ZZN6deluge11instruments7classic6schema* .bss.*_ZZNK6deluge11instruments7classic6schema* .bss.*_ZGVN6deluge11instruments7classic6schema* .bss.*_ZGVZN6deluge11instruments7classic6schema* .bss.*_ZGVZNK6deluge11instruments7classic6schema*)
         __placement_instruments_classic_schema_bss_end = .;
@@ -117,6 +123,14 @@ SECTIONS {
         __placement_effects_schema_text_start = .;
         *(.text.*_ZN6deluge7effects6schema* .text.*_ZNK6deluge7effects6schema* .text.*_ZZN6deluge7effects6schema* .text.*_ZZNK6deluge7effects6schema*)
         __placement_effects_schema_text_end = .;
+        /* deluge::instruments::fp::drawing: drawing data, computed on the UI task */
+        __placement_instruments_float_drawing_text_start = .;
+        *(.text.*6deluge11instruments2fp7drawing*)
+        __placement_instruments_float_drawing_text_end = .;
+        /* deluge::synth::drawing: drawing data, computed on the UI task */
+        __placement_synth_engines_drawing_text_start = .;
+        *(.text.*6deluge5synth7drawing*)
+        __placement_synth_engines_drawing_text_end = .;
         /* deluge::instruments::classic::schema: a classic sound's node descriptors, read by the schema walk alone */
         __placement_instruments_classic_schema_text_start = .;
         *(.text.*_ZN6deluge11instruments7classic6schema* .text.*_ZNK6deluge11instruments7classic6schema* .text.*_ZZN6deluge11instruments7classic6schema* .text.*_ZZNK6deluge11instruments7classic6schema*)
@@ -160,6 +174,12 @@ SECTIONS {
         __placement_effects_schema_data_start = .;
         *(.rodata.*_ZN6deluge7effects6schema* .rodata.*_ZNK6deluge7effects6schema* .rodata.*_ZZN6deluge7effects6schema* .rodata.*_ZZNK6deluge7effects6schema* .rodata.*_ZTVN6deluge7effects6schema* .rodata.*_ZTIN6deluge7effects6schema* .rodata.*_ZTSN6deluge7effects6schema* .data.*_ZN6deluge7effects6schema* .data.*_ZNK6deluge7effects6schema* .data.*_ZZN6deluge7effects6schema* .data.*_ZZNK6deluge7effects6schema* .data.*_ZTVN6deluge7effects6schema* .data.*_ZTIN6deluge7effects6schema* .data.*_ZTSN6deluge7effects6schema*)
         __placement_effects_schema_data_end = .;
+        __placement_instruments_float_drawing_data_start = .;
+        *(.rodata.*6deluge11instruments2fp7drawing* .data.*6deluge11instruments2fp7drawing*)
+        __placement_instruments_float_drawing_data_end = .;
+        __placement_synth_engines_drawing_data_start = .;
+        *(.rodata.*6deluge5synth7drawing* .data.*6deluge5synth7drawing*)
+        __placement_synth_engines_drawing_data_end = .;
         __placement_instruments_classic_schema_data_start = .;
         *(.rodata.*_ZN6deluge11instruments7classic6schema* .rodata.*_ZNK6deluge11instruments7classic6schema* .rodata.*_ZZN6deluge11instruments7classic6schema* .rodata.*_ZZNK6deluge11instruments7classic6schema* .rodata.*_ZTVN6deluge11instruments7classic6schema* .rodata.*_ZTIN6deluge11instruments7classic6schema* .rodata.*_ZTSN6deluge11instruments7classic6schema* .data.*_ZN6deluge11instruments7classic6schema* .data.*_ZNK6deluge11instruments7classic6schema* .data.*_ZZN6deluge11instruments7classic6schema* .data.*_ZZNK6deluge11instruments7classic6schema* .data.*_ZTVN6deluge11instruments7classic6schema* .data.*_ZTIN6deluge11instruments7classic6schema* .data.*_ZTSN6deluge11instruments7classic6schema*)
         __placement_instruments_classic_schema_data_end = .;

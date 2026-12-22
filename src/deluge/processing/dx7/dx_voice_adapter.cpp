@@ -75,6 +75,13 @@ void DxVoiceAdapter::unassign() {
 	patch_ = nullptr;
 }
 
+void DxVoiceAdapter::op_levels(std::span<float, 6> out) const {
+	for (std::size_t k = 0; k < out.size(); ++k) {
+		// The voice keeps its ops in the patch's order, op 6 first
+		out[k] = voice_ != nullptr ? voice_->op_level(out.size() - 1 - k) : std::numeric_limits<float>::quiet_NaN();
+	}
+}
+
 void DxVoiceAdapter::keyup() {
 	if (voice_ != nullptr) {
 		voice_->release(settings_of(*patch_, midinote_, velocity_));

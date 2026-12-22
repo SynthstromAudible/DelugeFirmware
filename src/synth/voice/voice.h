@@ -37,6 +37,7 @@
 #include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/types/limits.h"
 #include "synth/types/midi_characteristic.h"
+#include "synth/types/synth_mode.h"
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison_part.h"
@@ -102,6 +103,12 @@ public:
 	void randomize_osc_phases(const SoundConfig& config, dsp::fixed::Cong& noise);
 	/// @brief Plays unison part @p u's DX7 (DX7 mode) through @p port, which must outlive this voice.
 	void bind_dx7(int32_t u, DxVoicePort* port);
+	/// @brief [audio] Unison part 0's DX7 op levels, op k + 1 at @p out[k] (DxVoicePort::op_levels): DX7 mode's
+	/// engine in @p mode Dx7, else source 0's DX7 oscillator; NaN for a voice with no DX7 port.
+	void dx7_op_levels(SynthMode mode, std::span<float, 6> out);
+	/// @brief [audio] Unison part 0's source 0 sample's play position, 0 to 1 (SamplePlaybackPort::play_fraction);
+	/// NaN for no sample port.
+	[[nodiscard]] float sample_play_fraction();
 	void expression_event_immediate(int32_t monophonic_value, int32_t voice_level_value, int32_t s);
 	bool has_release_stage();
 	/// @brief Whether the amplitude envelope is releasing, or past its release.

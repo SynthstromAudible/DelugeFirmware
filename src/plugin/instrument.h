@@ -20,6 +20,7 @@
 #include "plugin/events.h"
 #include "plugin/plugin.h"
 #include "plugin/types/cull_kind.h"
+#include "plugin/types/engine_view.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
@@ -68,6 +69,8 @@ struct ProcessOut {
 	std::span<float> aux_left;         ///< The send's left channel, or empty.
 	std::span<float> aux_right;        ///< The send's right channel, or empty.
 	NoteEnds<64>* note_ends = nullptr; ///< Where NoteEnds go; null when the host takes none.
+	EngineView* engine_view = nullptr; ///< Where the watched sound's engine view goes; null when nothing is watched.
+	uint8_t engine_view_layer = 0;     ///< Which layer of the sound to report into `engine_view`.
 };
 
 /// @brief What the instrument needs next (CLAP's process status).

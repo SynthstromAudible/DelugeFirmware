@@ -23,6 +23,7 @@
 #include "instruments/float/engine_row.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
+#include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
 #include "serialization/value.h"
 #include "synth/pool/bank_shapes.h"
@@ -73,7 +74,8 @@ template <class V>
 
 /// @brief The warp engine row.
 struct WarpRow {
-	static constexpr std::string_view kName = "warp"; ///< The engine's name in files.
+	static constexpr std::string_view kName = "warp";                              ///< The engine's name in files.
+	static constexpr plugin::EngineKind kViewKind = plugin::EngineKind::FloatWarp; ///< What its engine view reads as.
 	using Sound = synth::fp::WarpSound;
 	using Chain = synth::fp::WarpToneChain;
 	using Shared =

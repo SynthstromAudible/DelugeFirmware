@@ -80,6 +80,7 @@ public:
 	[[nodiscard]] int32_t interpolation_buffer_size(uint32_t phaseIncrement) const override;
 	[[nodiscard]] uint32_t pending_samples_late() const override;
 	[[nodiscard]] bool done_first_render_yet() const override;
+	[[nodiscard]] float play_fraction() const override;
 	/// Solicits (or restarts in place) the pooled VoiceSample and sets up its clusters for initial play. Returns false
 	/// only on a hard failure that should silence the whole Voice; true otherwise (including an unplayable sample and
 	/// a late start).

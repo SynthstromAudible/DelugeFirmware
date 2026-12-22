@@ -22,6 +22,7 @@
 #include "instruments/float/engine_row.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
+#include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
 #include "serialization/value.h"
 #include "synth/pool/bank_shapes.h"
@@ -71,6 +72,8 @@ static_assert(kWfmPhaseDepthBase == synth::fp::kWfmOps * kWfmOpParams);
 }
 
 namespace detail {
+/// @return The ratio a coarse value snaps to: 0.5, then 1 to 32 (NaN reads 1).
+[[nodiscard]] float snapped_ratio(float coarse);
 /// @brief The Wavetable FM controls of each lane of V from the row's @p values (by id, a lane per part) and each lane's
 /// note in @p parts, under @p shared (which operators are pitched in Hz).
 template <class V>
@@ -81,7 +84,8 @@ wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const V> value
 
 /// @brief The Wavetable FM engine row.
 struct WfmRow {
-	static constexpr std::string_view kName = "wfm"; ///< The engine's name in files.
+	static constexpr std::string_view kName = "wfm";                              ///< The engine's name in files.
+	static constexpr plugin::EngineKind kViewKind = plugin::EngineKind::FloatWfm; ///< What its engine view reads as.
 	using Sound = synth::fp::WfmSound;
 	using Chain = synth::fp::WfmToneChain;
 	using Shared =

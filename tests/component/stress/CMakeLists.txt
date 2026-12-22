@@ -1,6 +1,6 @@
 # The ThreadSanitizer stress binaries, built in tests/trees/tsan: each a ctest with any report fatal
 # (TSAN_OPTIONS=halt_on_error=1), and a check that a binary carries TSan's runtime, so a clean run is a real negative.
-set(_stress snapshot_primitive_stress sound_registry_stress retire_list_stress)
+set(_stress snapshot_primitive_stress sound_registry_stress retire_list_stress observation_stress)
 foreach(name IN LISTS _stress)
   add_executable(${name} ${name}.cpp)
   target_include_directories(${name} PRIVATE ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)

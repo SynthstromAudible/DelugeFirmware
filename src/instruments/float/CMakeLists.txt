@@ -1,5 +1,6 @@
 # deluge_instruments_float: the float instrument (L3) over the float voice pool and its engine rows.
-add_library(deluge_instruments_float STATIC rows/tone_codec.cpp rows/warp_row.cpp rows/wfm_row.cpp rows/resonator_row.cpp)
+add_library(deluge_instruments_float STATIC rows/tone_codec.cpp rows/warp_row.cpp rows/wfm_row.cpp rows/resonator_row.cpp
+                                          drawing/warp_drawing.cpp drawing/wfm_drawing.cpp drawing/resonator_drawing.cpp)
 target_include_directories(deluge_instruments_float PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../..)
 target_compile_features(deluge_instruments_float PUBLIC cxx_std_23)
 if(DEFINED DELUGE_CXX_STANDARD)
