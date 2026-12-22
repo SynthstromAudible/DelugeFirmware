@@ -15,7 +15,6 @@
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
-#include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
 #include "libdeluge/tier.h"
@@ -106,10 +105,6 @@ public:
 	    : mode_(mode), outer_(active()), saved_display_(display), recorder_(*this) {
 		active() = this;
 		display = &recorder_;
-		// `l10n::chosenLanguage` is null until the app constructs its display; a spec process never does.
-		if (deluge::l10n::chosenLanguage == nullptr) {
-			deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-		}
 		deluge::base::notify::set_notice_observer(&observe);
 	}
 	PopupCapture(const PopupCapture&) = delete;

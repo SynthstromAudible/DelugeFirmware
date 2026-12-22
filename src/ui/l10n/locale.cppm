@@ -4,8 +4,6 @@
 export module deluge.ui.l10n:locale;
 
 import :catalog;
-import :english_table;
-import :id;
 import std;
 
 export namespace deluge::ui::l10n {
@@ -15,16 +13,16 @@ struct Locale {
 	Catalog catalog; ///< Its texts: views over its tables, cheap to hold by value.
 };
 
-/// @brief The built-in English catalog, generated from `catalog/english.json`.
-inline constexpr Catalog kEnglishCatalog{detail::kEnglishText, detail::kEnglishOffsets, detail::kEnglishShorts};
-
-/// @brief The built-in English locale: the one in use until another is selected.
-inline constexpr Locale kEnglish{kEnglishCatalog};
+/// @brief The built-in English locale: the one in use until another is selected. Constant-initialized by the
+///        generated implementation unit, over its tables generated from `catalog/english.json`.
+extern const Locale kEnglish;
 
 /// @brief The locale in use: `kEnglish` until `select` names another. Never null.
 [[nodiscard]] const Locale& current();
 
 /// @brief Use @p locale from now on. It must outlive its use.
 void select(const Locale& locale);
+/// @brief Refused: `select` keeps the locale's address, which a temporary's would leave dangling.
+void select(const Locale&&) = delete;
 
 } // namespace deluge::ui::l10n

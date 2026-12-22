@@ -3,7 +3,7 @@
 // `TextId`, whose STRING_FOR_* enumerators are aliases of its CamelCase ones. The strings themselves are listed in
 // src/ui/l10n/catalog/english.json.
 import std.compat;
-import deluge.ui.l10n;
+import deluge.ui.l10n.id;
 
 namespace deluge::l10n {
 using String = deluge::ui::l10n::TextId;

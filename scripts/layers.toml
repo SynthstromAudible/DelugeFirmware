@@ -461,9 +461,8 @@ name = "ui-l10n"
 root = "src/ui/l10n"
 prefix = "ui/l10n/"
 may_include = ["board_config.h"]
-# Its own partitions that generate.py writes into the build tree (the ids and the English table), which no scanned
-# root declares.
-modules = ["deluge.ui.l10n:id", "deluge.ui.l10n:english_table"]
+# The id module generate.py writes into the build tree, which no scanned root declares.
+modules = ["deluge.ui.l10n.id"]
 clean = true
 
 # The drawing primitives: geometry, dimensions and style arrive as values, and oled and grid never include each

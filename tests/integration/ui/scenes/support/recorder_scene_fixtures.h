@@ -271,7 +271,7 @@ struct DrainedNotices {
 /// @brief Select the built-in English strings for the scope, and put the pointer back.
 ///
 /// `Action::Kind::Popup` resolves through `ui::scenes::text_lookup` -> `l10n::getView`, which
-/// dereferences `chosenLanguage` unguarded; a spec process leaves it null.
+/// reads the selected locale; this pins English for the scope whatever was selected before.
 struct EnglishL10n {
 	const deluge::l10n::Language* saved = deluge::l10n::chosenLanguage;
 	EnglishL10n() { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; }

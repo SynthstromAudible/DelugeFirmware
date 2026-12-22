@@ -13,10 +13,17 @@ using Language = deluge::ui::l10n::Locale;
 ///
 /// Constant-initialized and stateless, so assigning it from a global's constructor (`OLED()`) is safe whatever the
 /// order of static initialization: the selection itself lives behind `ui::l10n::current()`.
+///
+/// Not copyable: a copy would read whatever is selected when it is read, so `auto saved = chosenLanguage;` would
+/// restore nothing; save a `const Language*`. Assigning null selects English.
 struct ChosenLanguage {
+	constexpr ChosenLanguage() = default;
+	ChosenLanguage(const ChosenLanguage&) = delete;
+	ChosenLanguage& operator=(const ChosenLanguage&) = delete;
+
 	// NOLINTNEXTLINE(misc-unconventional-assign-operator): selects, as the legacy pointer's assignment did
 	const ChosenLanguage& operator=(const Language* language) const {
-		deluge::ui::l10n::select(*language);
+		deluge::ui::l10n::select(language != nullptr ? *language : deluge::ui::l10n::kEnglish);
 		return *this;
 	}
 	// NOLINTNEXTLINE(google-explicit-constructor): reads as the legacy pointer did

@@ -16,15 +16,36 @@ const l10n::Catalog& english() {
 	return l10n::kEnglish.catalog;
 }
 
-// A second catalog of two strings, to select: "" and "Zwei".
-constexpr std::array<char, 6> kOtherText{'\0', 'Z', 'w', 'e', 'i', '\0'};
-constexpr std::array<uint16_t, 3> kOtherOffsets{0, 1, 6};
+// A second catalog to select: id 1 reads "Zwei", every other id the empty string (a NUL of its own).
+constexpr auto kOtherText = [] {
+	std::array<char, l10n::kTextCount + 4> text{};
+	std::ranges::copy(std::string_view{"Zwei"}, text.begin() + 1);
+	return text;
+}();
+constexpr auto kOtherOffsets = [] {
+	std::array<std::uint16_t, l10n::kTextCount + 1> offsets{0, 1};
+	for (std::size_t index = 2; index < offsets.size(); ++index) {
+		offsets[index] = static_cast<std::uint16_t>(index + 4);
+	}
+	return offsets;
+}();
 constexpr l10n::Catalog kOtherCatalog{kOtherText, kOtherOffsets, {}};
 constexpr l10n::Locale kOther{kOtherCatalog};
+
+constexpr auto kPastLastId = static_cast<TextId>(l10n::kTextCount);
+constexpr auto kLargestId = static_cast<TextId>(0xFFFF);
+
+/// @brief Whether `select` takes a @p L: a locale it may keep the address of, never a temporary.
+template <class L>
+concept Selectable = requires(L&& locale) { l10n::select(std::forward<L>(locale)); };
+static_assert(Selectable<const l10n::Locale&>);
+static_assert(!Selectable<l10n::Locale>);
 } // namespace
 
 // clang-format off
 describe l10n_catalog("deluge.ui.l10n", $ {
+	after_each([] { l10n::select(l10n::kEnglish); });
+
 	it("gives the empty string for Empty", _ {
 		expect(english().text(TextId::Empty)).to_equal(std::string_view{});
 	});
@@ -49,11 +70,20 @@ describe l10n_catalog("deluge.ui.l10n", $ {
 		expect(english().label(TextId::ErrorSdCard)).to_equal(std::string_view{"SD card error"});
 	});
 
+	it("reads an id past the last as Empty", _ {
+		expect(english().text(kPastLastId)).to_equal(std::string_view{});
+		expect(std::string_view{english().c_str(kPastLastId)}).to_equal(std::string_view{});
+		expect(english().label(kLargestId)).to_equal(std::string_view{});
+	});
+
 	it("reads English until another locale is selected, and the selected one after", _ {
 		expect(static_cast<const void*>(&l10n::current())).to_equal(static_cast<const void*>(&l10n::kEnglish));
 		l10n::select(kOther);
 		expect(l10n::current().catalog.text(static_cast<TextId>(1))).to_equal(std::string_view{"Zwei"});
-		l10n::select(l10n::kEnglish);
+		expect(l10n::current().catalog.text(kLastId)).to_equal(std::string_view{});
+	});
+
+	it("reads English again in the next spec after one selected another", _ {
 		expect(static_cast<const void*>(&l10n::current())).to_equal(static_cast<const void*>(&l10n::kEnglish));
 	});
 });

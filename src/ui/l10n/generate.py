@@ -3,18 +3,21 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""Generate deluge.ui.l10n's TextId partition and English table from the catalog (catalog/english.json).
+"""Generate deluge.ui.l10n's TextId module and English table from the catalog (catalog/english.json).
 
-Writes two module partitions into --out-dir, each only when its text changes:
-- id.cppm, `deluge.ui.l10n:id`: `TextId` (one enumerator per catalog key, in the catalog's order), `kTextCount` and
-  `ShortEntry`; with --legacy-aliases, each key's legacy enumerator (catalog/legacy_names.json) after them as an alias,
-  for the migration from src/deluge/gui/l10n.
-- english_table.cppm, `deluge.ui.l10n:english_table`: every text in one char array, each followed by a NUL, the offset
-  of each text and of the end, and the short labels by id, all in SDRAM read-only data.
+Writes two files into --out-dir, each only when its text changes:
+- id.cppm, the module `deluge.ui.l10n.id`: `TextId` (one enumerator per catalog key, in the catalog's order),
+  `kTextCount` and `ShortEntry`; with --legacy-aliases, each key's legacy enumerator (catalog/legacy_names.json) after
+  them as an alias, for the migration from src/deluge/gui/l10n. It holds no text, so a text edit leaves it alone.
+- english_table.cpp, an implementation unit of `deluge.ui.l10n`: every text in one char array, each followed by a NUL,
+  the offset of each text and of the end, and the short labels by id, all in SDRAM read-only data; and `kEnglish`, the
+  locale over them. No interface unit holds a text, so a text edit rebuilds this one object.
 
-Refuses a duplicate key, a key that is not CamelCase, a catalog whose first key is not Empty, a short label longer than
-kMaxShortLength, more than 65,535 bytes of text (the offsets are uint16_t), and a legacy name for a key the catalog
-lacks. Text bytes outside printable ASCII, and the quote and backslash, are written as escapes, never raw.
+Refuses a duplicate key, a key that is not CamelCase, a catalog whose first key is not Empty, an entry that is neither
+a string nor an object of a string `text`, an optional string `short` and an optional `note`, a text holding a NUL (it would end its C
+string early), an empty short label or one longer than kMaxShortLength, more than 65,535 bytes of text (the offsets
+are uint16_t), and a legacy name for a key the catalog lacks. Text bytes outside printable ASCII, and the quote and
+backslash, are written as escapes, never raw.
 """
 
 from __future__ import annotations
@@ -57,11 +60,11 @@ def _entries(catalog: Mapping | Iterable[tuple[str, object]]) -> list[Entry]:
             value, list
         ):  # a nested object, read as pairs by main's object_pairs_hook
             value = dict(value)
-        text, short = (
-            (value["text"], value.get("short"))
-            if isinstance(value, dict)
-            else (value, None)
-        )
+        text, short = _fields(key, value)
+        if "\0" in text or (short is not None and "\0" in short):
+            raise GenerateError(f"{key} holds a NUL, which would end its text early")
+        if short is not None and not short:
+            raise GenerateError(f"{key}'s short label is empty")
         if short is not None and len(short) > kMaxShortLength:
             raise GenerateError(
                 f"{key}'s short label {short!r} is longer than {kMaxShortLength} characters"
@@ -71,6 +74,24 @@ def _entries(catalog: Mapping | Iterable[tuple[str, object]]) -> list[Entry]:
         first = entries[0][0] if entries else "nothing"
         raise GenerateError(f"the catalog must begin with Empty, not {first}")
     return entries
+
+
+def _fields(key: str, value: object) -> tuple[str, str | None]:
+    """An entry's text and short label: a string is a text alone; an object holds `text` and, optionally, `short` and
+    a `note` for translators (read by no generated file)."""
+    if isinstance(value, str):
+        return value, None
+    if not isinstance(value, dict):
+        raise GenerateError(f"{key} is neither a text nor an object of one")
+    unknown = sorted(set(value) - {"text", "short", "note"})
+    if unknown:
+        raise GenerateError(f"{key} has fields the catalog does not know: {unknown}")
+    if not isinstance(value.get("text"), str):
+        raise GenerateError(f"{key} has no string text")
+    short = value.get("short")
+    if short is not None and not isinstance(short, str):
+        raise GenerateError(f"{key}'s short label is not a string")
+    return value["text"], short
 
 
 def _escape(data: bytes) -> str:
@@ -88,10 +109,10 @@ def _escape(data: bytes) -> str:
     return "".join(out)
 
 
-def _id_partition(entries: list[Entry], legacy: Mapping[str, str] | None) -> str:
+def _id_module(entries: list[Entry], legacy: Mapping[str, str] | None) -> str:
     lines = [
         _HEADER,
-        "export module deluge.ui.l10n:id;\n",
+        "export module deluge.ui.l10n.id;\n",
         "import std;\n\n",
         "export namespace deluge::ui::l10n {\n\n",
         "/// @brief A string the UI shows, by its catalog key (src/ui/l10n/catalog/english.json).\n",
@@ -116,7 +137,7 @@ def _id_partition(entries: list[Entry], legacy: Mapping[str, str] | None) -> str
     return "".join(lines)
 
 
-def _table_partition(entries: list[Entry]) -> str:
+def _table_unit(entries: list[Entry]) -> str:
     texts = [text.encode("utf-8") for _, text, _ in entries]
     shorts = [
         (key, short.encode("utf-8")) for key, _, short in entries if short is not None
@@ -142,34 +163,36 @@ def _table_partition(entries: list[Entry]) -> str:
             _HEADER,
             "module;\n",
             '#include "board_config.h"\n',
-            "export module deluge.ui.l10n:english_table;\n",
-            "import :id;\n",
+            "module deluge.ui.l10n;\n",
             "import std;\n\n",
-            "namespace deluge::ui::l10n::detail {\n\n",
+            "namespace deluge::ui::l10n {\n\n",
+            "namespace {\n\n",
             "/// @brief Every English text, then every short label, each followed by a NUL.\n",
-            f"PLACE_SDRAM_RODATA inline constexpr char kEnglishText[] =\n{literal};\n\n",
+            f"PLACE_SDRAM_RODATA constexpr char kEnglishText[] =\n{literal};\n\n",
             "/// @brief Where each text starts, by `TextId`; the last is where the texts end.\n",
-            "PLACE_SDRAM_RODATA inline constexpr std::array<std::uint16_t, kTextCount + 1> kEnglishOffsets{{\n",
+            "PLACE_SDRAM_RODATA constexpr std::array<std::uint16_t, kTextCount + 1> kEnglishOffsets{{\n",
             "".join(f"\t{offset},\n" for offset in offsets[: len(texts) + 1]),
             "}};\n\n",
             "/// @brief The short labels, by `TextId` order.\n",
-            f"PLACE_SDRAM_RODATA inline constexpr std::array<ShortEntry, {len(shorts)}> kEnglishShorts{{{{\n",
+            f"PLACE_SDRAM_RODATA constexpr std::array<ShortEntry, {len(shorts)}> kEnglishShorts{{{{\n",
             rows,
             "}};\n\n",
-            "} // namespace deluge::ui::l10n::detail\n",
+            "} // namespace\n\n",
+            "constinit const Locale kEnglish{Catalog{kEnglishText, kEnglishOffsets, kEnglishShorts}};\n\n",
+            "} // namespace deluge::ui::l10n\n",
         ]
     )
 
 
 def generate(catalog, legacy: Mapping[str, str] | None) -> tuple[str, str]:
-    """The id partition and the English table partition, as text."""
+    """The id module and the English table's implementation unit, as text."""
     entries = _entries(catalog)
     if legacy is not None:
         keys = {key for key, _, _ in entries}
         missing = sorted(set(legacy) - keys)
         if missing:
             raise GenerateError(f"legacy names for keys the catalog lacks: {missing}")
-    return _id_partition(entries, legacy), _table_partition(entries)
+    return _id_module(entries, legacy), _table_unit(entries)
 
 
 def _write_if_changed(path: Path, text: str) -> None:
@@ -199,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     args.out_dir.mkdir(parents=True, exist_ok=True)
     _write_if_changed(args.out_dir / "id.cppm", ids)
-    _write_if_changed(args.out_dir / "english_table.cppm", table)
+    _write_if_changed(args.out_dir / "english_table.cpp", table)
     return 0
 
 

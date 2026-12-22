@@ -165,8 +165,8 @@ namespace {
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
-/// @brief Per-example reset, exactly `menu_scene_spec.cpp`'s: pick a language (nothing boots here,
-///        so `l10n::chosenLanguage` would otherwise be null) and drain the process-global notice
+/// @brief Per-example reset, exactly `menu_scene_spec.cpp`'s: pin English (the default locale)
+///        and drain the process-global notice
 ///        queue so one example's notification cannot put an overlay on the next one's stack.
 void select_language() {
 	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
