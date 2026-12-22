@@ -32,6 +32,7 @@
 #include "project/param_store_map.h"
 #include "project/record_store.h"
 #include "project/shared.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
@@ -149,6 +150,16 @@ struct BackedParamRecords {
 struct MasterChainRecord {
 	using Key = std::monostate;
 	using Record = FxChain;
+	using Noted = NotedRecord<Record>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
+/// @brief The song's own settings, as one record of parts (song_settings.h).
+struct SongSettingsRecord {
+	using Key = std::monostate;
+	using Record = SongSettings;
 	using Noted = NotedRecord<Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version);

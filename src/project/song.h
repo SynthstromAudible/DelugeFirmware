@@ -43,6 +43,7 @@
 #include "project/scale_settings.h"
 #include "project/shared.h"
 #include "project/slot_writer.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/transport.h"
@@ -167,6 +168,10 @@ public:
 	DrumStructure drum_structure;            // per-drum structural records (channel/note…), keyed by Drum::id
 	AudioClipStructure audio_clip_structure; // per-AudioClip descriptor records, keyed by Clip::id
 	OutputStructure output_structure;        // per-output identity records (name/colour…), keyed by Output::id
+	/// The song's own settings as set: tempo, clock scale, sync scaling, groove, reverb, disabled scales, knob mode.
+	/// The clock plays them composed with what plays on its own. Public, as every other part of the song.
+	NotedRecord<SongSettings> settings{// NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
+	                                   Shared<SongSettings>::make()};
 	/// Each instrument clip's mode (scale mode), keyed by Clip::id. Public, as every other part of the song.
 	ClipModes clip_modes; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 	/// The song's tracks, their devices and arrangement instances, and its clip lists, in order.
