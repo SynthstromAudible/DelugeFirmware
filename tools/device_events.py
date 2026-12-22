@@ -48,6 +48,7 @@ DECLARED: tuple[Event, ...] = (
     _event("BENCH-PARKED", rust=True),
     # The stream bench (src/deluge/bench/stream_bench.cpp), read by tools/stream_bench.py, which keeps every per-phase
     # event's numbers, and tools/audio_timing.py.
+    _event("STREAM-BENCH-PHASE-START", "phase"),
     _event(
         "STREAM-BENCH-PHASE",
         "phase ms underrun_wait underrun_unassign depth_mean_x100 depth_max",
@@ -128,11 +129,8 @@ DECLARED: tuple[Event, ...] = (
     _event("WT-LOAD-BOTH", "distinct"),
     _event("WT-LOAD-FAIL", "what"),
     _event("WT-LOAD-DONE", "failures"),
-    # The audio-timing probes' records (src/platform/device/src/audio), read by tools/audio_timing.py.
-    _event("AUDIO-TIMING", rust=True),
     _event("CHANNEL-LEVEL", rust=True),
     _event("EVENTS-DRAIN", required="on"),
-    _event("USB-AUDIO-TIMING", rust=True),
     # A contract violation (deluge.base.contract), whatever its message: the device halts after it. Read by
     # tools/deluge_jlink.py's --fail-on-event and the rig checks.
     _event("CONTRACT", decoder=True),

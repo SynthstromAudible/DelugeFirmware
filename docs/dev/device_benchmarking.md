@@ -27,7 +27,7 @@ plain text. `deluge_run.py` (probe-rs) only loads and launches: it reads no RTT.
 
 **Events, not lines.** The DSP bench's, the stream bench's and the boot's reports are events: a site whose format
 starts with the event's name (`STREAM-BENCH-PHASE phase={phase} ms={ms} ...`), or a Rust `log` message that does
-(`BENCH-PARKED`, `AUDIO-TIMING`). The decoder's `--json` names each event (`"event"`, the format's first word,
+(`BENCH-PARKED`). The decoder's `--json` names each event (`"event"`, the format's first word,
 `[A-Z][A-Z0-9-]*`) and gives its arguments as `"fields"`, so a tool reads an event by its name and its fields by
 theirs, never by matching text. Captures are saved as `.events.jsonl`, one event per line. `tools/device_events.py`
 lists the events the tools read and the fields each reads, and the `device-events-contract` gate holds the sources to
@@ -212,7 +212,7 @@ script runs on the real Deluge with nobody at it:
 
 1. Build it: `tools/bench_image.py --out harness.elf --no-bench --features rig-harness`. The feature is never in
    a shipping image; its images link with an 80 KiB SRAM heap floor instead of 100 KiB, as every image that is
-   never shipped does (the DSP and streaming benches, `audio-timing`, `usb-rings-sdram`).
+   never shipped does (the DSP and streaming benches, the trace log floor, `usb-rings-sdram`).
 2. Check it boots: `tools/device_check.py harness.elf --expect-harness`.
 3. Compare it with delugemu: `tools/ui_flows.py compare --a-backend device --b-backend emu --build harness.elf
    --out DIR flows…` (the card is the one the flows' headers name); `./dbt test ui-device` runs the device flows this
@@ -351,22 +351,28 @@ event stream writes text lines, which this checkout's tools do not parse: read i
 
 ## Audio timing
 
-The device BSP's `audio-timing` feature reports, every two seconds of audio, what the renders cost against the queue
-they had: an `AUDIO-TIMING` record (a Rust log message) with the renders, frames and time, the longest render, the fewest frames queued for
-the codec when a render began (`min_queued`), the fewest left when one finished (`min_slack`), overruns (a render
-that finished after the codec had played everything queued), the render task's worst wake lateness (how much
-longer than one block after its previous wake it woke, `max_wake_late_us`: how long the audio tier was held off) and
-the drive's own overrun count (`drive_overruns`: blocks the codec reached unwritten, a stall that lapped the ring
-included). The drive renders fixed 128-frame blocks, three queued.
+At the trace log floor (every stream-bench image is at it) the device BSP keeps stats on the `audio_timing` channel of
+what each render cost against the queue it had: `render us` (each render's time: its count is the renders, its sum
+the time, its max the worst), `render frames`, `render queued` (the frames queued for the codec when a render
+began: its min is the closest the queue came to running dry), `render late frames` and `render overruns` (for a
+render the codec caught up with, how far it ran past the write cursor, and one per such render), `wake late us` (how
+much longer than one block after its previous wake the render task woke: how long the audio tier was held off) and
+`drive overruns` (blocks the codec reached unwritten, as the drive counts them, a stall that lapped the ring
+included). The drive renders fixed 128-frame blocks, three queued. Each render is also an `audio` span, `render`,
+around the app's block (the engine's `block` span inside it), seen with `audio` at trace.
 
-A `USB-AUDIO-TIMING` record follows it, with what the USB audio streams did: the packets and frames queued for the host
-(`in_packets`, `in_frames`), how often the DMA to the host ran dry and was started again (`in_stops`), the fewest and
-most packets queued when one was added (`in_ahead_min`, `in_ahead_max`), the frames that came from the host
-(`out_frames`), and `interrupt_us`, the USB interrupt's whole time (control requests and MIDI; the voices' measured
-costs leave it out, `deluge_work_cycle_count`). It reads zero until a host streams: run `arecord` and `aplay` on the
-device from the probe host. The report's `lost frames`, the frames sent less the frames received, is loss only while
-that host follows our implicit feedback. Captures from images that moved the streams in the USB interrupt carry
-`late`, `missed` and the longest gap instead, which the report still reads.
+The USB audio streams' stats sit beside them: `usb in packets` and `usb in frames` (queued for the host), `usb in
+stops` (how often the DMA to the host ran dry and was started again), `usb in ahead` (its min and max are the fewest
+and most packets queued when one was added), `usb out frames` (from the host), and `usb interrupt us`, the USB
+interrupt's whole time (control requests and MIDI; the voices' measured costs leave it out, `deluge_work_cycle_count`).
+They read zero until a host streams: run `arecord` and `aplay` on the device from the probe host. The report's `lost
+frames`, the frames sent less the frames received, is loss only while that host follows our implicit feedback.
+
+A stat keeps only a count, min, max and sum, so the old per-interval line's render-time and render-size histograms,
+the time-against-size fit's sums and the worst render's size are gone until a bucketed stat lands; `overhead` below
+still fits from two captures' means. The stream bench reports the stats at each phase's start
+(`STREAM-BENCH-PHASE-START`, flushing what came before) and at its end, and `stream_bench.py` runs the capture with
+`audio_timing` at trace, so `audio_timing.py` reads each phase's own.
 
 What moving the streams from the interrupt to DMA gives the render, on the stream bench's steady phase (3 interleaved
 rounds each, both 24-bit streams running from the probe host):
@@ -381,12 +387,12 @@ rounds each, both 24-bit streams running from the probe host):
 The rings in SDRAM (the `usb-rings-sdram` feature) do no better than in SRAM. The queue to the host is as deep as the
 codec's three blocks: a render late enough to empty it has left the codec short as well.
 
-Build the feature into a stream-bench image:
+Build a stream-bench image (bench_image.py builds it at the trace floor):
 
     python3 tools/bench_image.py --define DELUGE_DSP_BENCH=OFF \
         --define DELUGE_STREAM_BENCH_SONG_A=SONGS/problem_songs/Cordae/Cordae.XML \
         --define DELUGE_STREAM_BENCH_SONG_B=SONGS/Glitchy_2.XML \
-        --features audio-timing --out X.elf
+        --out X.elf
 
 Run it with `stream_bench_matrix.py` as above, then read the captures:
 

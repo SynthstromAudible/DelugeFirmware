@@ -304,9 +304,9 @@ pub extern "C" fn deluge_audio_drive() -> u32 {
             BLOCK_START_PLAY.store(play, Ordering::Relaxed);
             prepare_input_block(BLOCK_FRAMES);
             RENDER_BLOCKS.fetch_add(1, Ordering::Release);
-            #[cfg(feature = "audio-timing")]
+            #[cfg(feature = "floor-trace")]
             let probe_start = Instant::now();
-            render_ports();
+            dlog::span!("audio", "render", || render_ports());
             write_block(BLOCK_START_WRITE);
             drive.rendered();
             WRITE_END.store(
@@ -316,7 +316,7 @@ pub extern "C" fn deluge_audio_drive() -> u32 {
             if drive.check_written(tx_play_frame()) {
                 OVERRUNS.store(drive.overruns(), Ordering::Relaxed);
             }
-            #[cfg(feature = "audio-timing")]
+            #[cfg(feature = "floor-trace")]
             probe::record_render(
                 BLOCK_FRAMES as u32,
                 // The frames queued ahead of the codec when this render began: the blocks written
@@ -453,60 +453,37 @@ abi_pin!(
     deluge_audio_start,
 );
 
-/// The audio-timing probe's interval, kept by the render (the only writer) and printed every
-/// two seconds of audio.
-#[cfg(feature = "audio-timing")]
+/// The render's stats on `audio_timing`, at the trace floor: each render's time and size against the queue it had,
+/// the render task's wake lateness, the drive's overruns, and the USB audio streams'.
+#[cfg(feature = "floor-trace")]
 mod probe {
-    use crate::audio::timing_probe::TimingStats;
-
-    static mut STATS: TimingStats = TimingStats::EMPTY;
     /// The drive's overrun count at the last render recorded.
     static mut SEEN_OVERRUNS: u32 = 0;
 
-    fn stats() -> &'static mut TimingStats {
-        // SAFETY: only the audio tier touches STATS (the render and the render task, which never
-        // run at once), so no two references are live together.
-        unsafe { &mut *core::ptr::addr_of_mut!(STATS) }
-    }
-
-    /// A render this long is reported at once, on its own `AUDIO-SLOW` line: a trace can stop on it.
-    const SLOW_US: u32 = 10_000;
-
+    /// One render of `frames` frames in `us` µs, begun with `queued` frames queued for the codec, while the codec played
+    /// `played`; `overruns` is the drive's count after it.
     pub(super) fn record_render(frames: u32, queued: u32, us: u32, played: u32, overruns: u32) {
-        if us >= SLOW_US {
-            dlog::info!(
-                "audio",
-                "AUDIO-SLOW us={} frames={} queued={} played={}",
-                us,
-                frames,
-                queued,
-                played
-            );
+        dlog::stat!("audio_timing", "render us", us);
+        dlog::stat!("audio_timing", "render frames", frames);
+        dlog::stat!("audio_timing", "render queued", queued);
+        // The codec played everything queued when the render began: it ran this far past the write cursor.
+        if played >= queued {
+            dlog::stat!("audio_timing", "render late frames", played - queued);
+            dlog::stat!("audio_timing", "render overruns", 1);
         }
-        let s = stats();
-        s.record_render(frames, queued, us, played);
-        // SAFETY: as STATS.
-        s.note_drive_overruns(overruns, unsafe {
-            &mut *core::ptr::addr_of_mut!(SEEN_OVERRUNS)
-        });
-        if s.interval_done() {
-            dlog::info!("audio", "{}", s);
-            dlog::info!(
-                "audio",
-                "{}",
-                crate::peripherals::usb_audio::take_service_stats()
-            );
-            *s = TimingStats::EMPTY;
+        // SAFETY: only the render, on the audio tier, touches SEEN_OVERRUNS.
+        let seen = unsafe { &mut *core::ptr::addr_of_mut!(SEEN_OVERRUNS) };
+        let new = overruns.wrapping_sub(*seen);
+        *seen = overruns;
+        if new != 0 {
+            dlog::stat!("audio_timing", "drive overruns", new);
         }
-    }
-
-    pub(super) fn record_wake_late(late_us: u32) {
-        stats().record_wake_late(late_us);
+        crate::peripherals::usb_audio::record_service_stats();
     }
 }
 
-/// Notes how late the render task woke after its timer's deadline (the audio-timing probe).
-#[cfg(feature = "audio-timing")]
+/// Notes how late the render task woke after its timer's deadline, or after one block past its last wake.
+#[cfg(feature = "floor-trace")]
 pub(crate) fn note_wake_late(late_us: u32) {
-    probe::record_wake_late(late_us);
+    dlog::stat!("audio_timing", "wake late us", late_us);
 }
