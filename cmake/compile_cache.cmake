@@ -29,8 +29,8 @@ endif()
 if(_deluge_cache_mode STREQUAL "sccache")
 	set(_deluge_sccache_missing "")
 	if(NOT CMAKE_VERSION MATCHES "-deluge-bmi$")
-		set(_deluge_sccache_missing "the CMake that scripts/build/build_cmake_bmi.sh builds (this is ${CMAKE_VERSION}, "
-			"which names module files by their absolute path, so no worktree would share them)")
+		string(CONCAT _deluge_sccache_missing "the CMake that scripts/build/build_cmake_bmi.sh builds (this is "
+			"${CMAKE_VERSION}, which names module files by their absolute path, so no worktree would share them)")
 	else()
 		find_program(DELUGE_SCCACHE_PROGRAM sccache)
 		if(NOT DELUGE_SCCACHE_PROGRAM)
