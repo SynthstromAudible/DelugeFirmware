@@ -56,6 +56,8 @@ public:
 };
 
 /// @brief A synth song current over the instrument clip view, no mode, nothing recording; everything back afterwards.
+/// Its teardown takes the UIs down and the engine decisions read the current UI as it does, so an example declares
+/// its own UIs before its World: they outlive it.
 struct World {
 	SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 	Song* const saved = currentSong;
@@ -188,8 +190,8 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 
 describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 	it("opens a step over the root, refuses one with a UI over it, and opens one again when it closes", _ {
-		World w;
 		Overlay over;
+		World w;
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 		actionLogger.deleteAllLogs();
 		expect(openUI(&over)).to_equal(true);
@@ -199,8 +201,8 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 	});
 
 	it("still opens a recording's step and a menu's own edit under a UI over the root", _ {
-		World w;
 		Overlay over;
+		World w;
 		expect(openUI(&over)).to_equal(true);
 		expect(as_int(actionLogger.may_open_step(ActionType::RECORD, false))).to_equal(1);
 		expect(as_int(actionLogger.may_open_step(ActionType::NOTE_EDIT, true))).to_equal(1);
@@ -214,9 +216,9 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 	});
 
 	it("sends with openUI, and again when the UI refuses to open", _ {
-		World w;
 		Overlay over;
 		Refusing refusing;
+		World w;
 		expect(steps_after(false, [&] { (void)openUI(&over); })).to_equal(0);
 		expect(steps_after(true, [&] { closeUI(&over); })).to_equal(1);
 		expect(openUI(&refusing)).to_equal(false);
@@ -224,9 +226,9 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 	});
 
 	it("sends with changeRootUI, setRootUILowLevel and swapOutRootUILowLevel", _ {
-		World w;
 		Overlay over;
 		Overlay other_root; // a root with no scene of its own: the write is all that tells the engine
+		World w;
 		(void)openUI(&over);
 		expect(steps_after(true, [&] { changeRootUI(&other_root); })).to_equal(1);
 		(void)openUI(&over);
@@ -236,10 +238,10 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 	});
 
 	it("sends with changeUIAtLevel and changeUISideways, and again when the change is refused", _ {
-		World w;
 		Overlay over;
 		Overlay other_root;
 		Refusing refusing;
+		World w;
 		(void)openUI(&over);
 		expect(steps_after(true, [&] { (void)changeUIAtLevel(&other_root, 0); })).to_equal(1);
 		(void)openUI(&over);
