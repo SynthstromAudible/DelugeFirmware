@@ -4,10 +4,13 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/move_mod_knob_cc.h"
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/edits/set_mod_knob_mode.h"
+#include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/setting_step.h"
 #include "model/fx/chain_params.h"
@@ -24,6 +27,7 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/midi/midi_param.h"
@@ -129,12 +133,12 @@ describe knob_records("the knob records, by Edit", ${
 		Song* plain = deluge::ui::scenes::spec::load_song(song_xml(""));
 		expect(plain).not_().to_be_null();
 		if (plain != nullptr) {
-			expect(plain->project.mod_knob_mode).to_equal(1);
+			expect(plain->project.settings.get()->mod_knob_mode).to_equal(1);
 		}
 		Song* four = deluge::ui::scenes::spec::load_song(song_xml(R"(activeModFunction="4")"));
 		expect(four).not_().to_be_null();
 		if (four != nullptr) {
-			expect(four->project.mod_knob_mode).to_equal(4);
+			expect(four->project.settings.get()->mod_knob_mode).to_equal(4);
 			expect(deluge::ui::controls::knob_mode(four->project, songFocus(), kDelugeControls)).to_equal(4);
 		}
 		deluge::test::make_current(before);
@@ -145,7 +149,7 @@ describe knob_records("the knob records, by Edit", ${
 		Song* nine = deluge::ui::scenes::spec::load_song(song_xml(R"(activeModFunction="9")"));
 		expect(nine).not_().to_be_null();
 		if (nine != nullptr) {
-			expect(nine->project.mod_knob_mode).to_equal(9);
+			expect(nine->project.settings.get()->mod_knob_mode).to_equal(9);
 			expect(deluge::ui::controls::knob_mode(nine->project, songFocus(), kDelugeControls)).to_equal(kNumModButtons - 1);
 		}
 		deluge::test::make_current(before);
@@ -157,11 +161,37 @@ describe knob_records("the knob records, by Edit", ${
 		deluge::test::make_current(f.song);
 		actionLogger.deleteAllLogs();
 		expect(deluge::edits::modKnobModeFor(KnobModeOwner{deluge::project::SongAddress{}}, 5)).to_be_true();
-		expect(f.song->project.mod_knob_mode).to_equal(uint8_t{5});
+		expect(f.song->project.settings.get()->mod_knob_mode).to_equal(uint8_t{5});
 		expect(deluge::ui::controls::knob_mode(f.song->project, songFocus(), kDelugeControls)).to_equal(uint8_t{5});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		expect(deluge::edits::modKnobModeFor(KnobModeOwner{deluge::project::SongAddress{}}, kNumModButtons))
 		    .to_be_false();
+		deluge::test::make_current(before);
+	});
+
+	it("folds the song's knob mode into the newest step", _ {
+		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
+		Song* const before = currentSong;
+		deluge::test::make_current(f.song);
+		actionLogger.deleteAllLogs();
+		const uint8_t mode = f.song->project.settings.get()->mod_knob_mode;
+		const int8_t swing = f.song->project.settings.get()->groove.swing_amount;
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::SetSongSettings turn{[swing](Song& song) { song.setSwingAmount(swing == 9 ? 8 : 9); }};
+		expect(deluge::edits::apply(ctx, turn,
+		                            {.type = ActionType::SWING_CHANGE, .addition = ActionAddition::NOT_ALLOWED}))
+		    .to_equal(Error::NONE);
+		const Action* const newest = actionLogger.firstAction[BEFORE];
+		expect(newest).not_().to_be_null();
+		expect(deluge::edits::modKnobModeFor(KnobModeOwner{deluge::project::SongAddress{}}, mode == 5 ? 4 : 5))
+		    .to_be_true();
+		expect(actionLogger.firstAction[BEFORE]).to_equal(newest);
+		expect(actionLogger.revert(BEFORE)).to_be_true();
+		expect(f.song->project.settings.get()->mod_knob_mode).to_equal(mode);
+		expect(f.song->project.settings.get()->groove.swing_amount).to_equal(swing);
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
 		deluge::test::make_current(before);
 	});
 
@@ -186,7 +216,7 @@ describe knob_records("the knob records, by Edit", ${
 			expect(record->mod_knob_mode).to_equal(4);
 		}
 		expect(deluge::edits::modKnobModeFor(deluge::project::SongAddress{}, 2)).to_be_true();
-		expect(f.song->project.mod_knob_mode).to_equal(uint8_t{2});
+		expect(f.song->project.settings.get()->mod_knob_mode).to_equal(uint8_t{2});
 		// A track the song does not hold takes no mode.
 		expect(deluge::edits::modKnobModeFor(deluge::project::TrackAddress{0xFFFFFF}, 3)).to_be_false();
 		deluge::test::make_current(before);

@@ -107,8 +107,8 @@ PressLength press_length(const bridge::RowTarget& target, uint32_t start, uint32
 		const int32_t y_note = clip.output->type == OutputType::KIT ? 60 : note_row.y();
 		uint32_t sample_length = sound->hasAnyTimeStretchSyncing(param_manager, true, y_note);
 		if (sample_length != 0) {
-			const uint32_t sample_ticks = (static_cast<uint64_t>(sample_length) << 32)
-			                              / currentSong->project.transport.samples_per_timer_tick_big;
+			const uint32_t sample_ticks =
+			    (static_cast<uint64_t>(sample_length) << 32) / currentSong->timing().samples_per_timer_tick_big;
 			uint32_t desired = effective_length;
 			while ((desired & 1) == 0) {
 				desired >>= 1;
@@ -129,7 +129,7 @@ PressLength press_length(const bridge::RowTarget& target, uint32_t start, uint32
 				out.length =
 				    any_looping
 				        ? static_cast<uint32_t>((static_cast<uint64_t>(sample_length) << 32)
-				                                / currentSong->project.transport.samples_per_timer_tick_big)
+				                                / currentSong->timing().samples_per_timer_tick_big)
 				        : static_cast<uint32_t>(
 				              static_cast<int32_t>((sample_length - 2) / currentSong->getTimePerTimerTickFloat()) + 1);
 			}

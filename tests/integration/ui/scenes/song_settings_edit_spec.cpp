@@ -127,11 +127,11 @@ describe song_settings_edit("SetSetting", $ {
 
 	it("refuses a value outside the row and leaves the record and the song as they were", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		const deluge::project::Groove before = f.song->project.groove;
+		const deluge::project::Groove before = f.song->settings().groove;
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetSetting edit{kSong, "swingInterval", Value::make_integer(99)};
 		expect(static_cast<int>(deluge::edits::apply(ctx, edit))).to_equal(static_cast<int>(Error::UNSPECIFIED));
-		expect(f.song->project.groove).to_equal(before);
+		expect(f.song->settings().groove).to_equal(before);
 	});
 	it("projects every reverb path onto the engine and flags a parameter update", _ {
 		spec::SongFixture f = spec::make_synth_song();
@@ -153,10 +153,10 @@ describe song_settings_edit("SetSetting", $ {
 	it("saves the reverb model from the record", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::edits::songSettingFor("reverb/model", Value::make_integer(2));
-		expect(static_cast<int>(f.song->project.reverb.model))
+		expect(static_cast<int>(f.song->settings().reverb.model))
 		    .to_equal(static_cast<int>(deluge::project::ReverbModel::DIGITAL));
 		expect(static_cast<int>(AudioEngine::reverb.model())).to_equal(static_cast<int>(deluge::effects::ReverbModel::Digital));
-		const Value saved = deluge::project::encode(f.song->project.reverb, 0);
+		const Value saved = deluge::project::encode(f.song->settings().reverb, 0);
 		expect(saved.find("model")).not_().to_be_null();
 		if (saved.find("model") != nullptr) {
 			expect(saved.find("model")->str()).to_equal("2");
@@ -178,9 +178,9 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetSetting disable{kSong, "scales/disabled/3", Value::make_integer(1)};
 		expect(static_cast<int>(deluge::edits::apply(ctx, disable))).to_equal(static_cast<int>(Error::NONE));
-		expect(f.song->project.scale.disabled_scales.contains(deluge::test::preset_at(3))).to_be_true();
+		expect(f.song->settings().disabled_scales.contains(deluge::test::preset_at(3))).to_be_true();
 		deluge::edits::songSettingFor("scales/disabled/3", Value::make_integer(0));
-		expect(f.song->project.scale.disabled_scales.contains(deluge::test::preset_at(3))).to_be_false();
+		expect(f.song->settings().disabled_scales.contains(deluge::test::preset_at(3))).to_be_false();
 	});
 	it("writes every instrument-device path into the record and onto the MIDI instrument", _ {
 		spec::SongFixture f = spec::make_midi_song();
@@ -386,10 +386,16 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::songSettingFor("syncScalingClip", Value::make_integer(f.clip->id()));
 		expect(recorded(*f.song, kSong, "syncScalingClip")).to_equal(std::to_string(f.clip->id()));
 		expect(f.song->getSyncScalingClip()).to_equal(f.clip);
-		const int32_t magnitude = f.song->project.transport.inside_world_tick_magnitude;
-		f.song->setInputTickScaleClip(nullptr);
-		f.song->setInputTickScaleClip(f.clip);
-		expect(f.song->project.transport.inside_world_tick_magnitude).to_equal(magnitude);
+		const int32_t magnitude = f.song->settings().clock_scale;
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			f.song->setInputTickScaleClip(nullptr);
+		}
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			f.song->setInputTickScaleClip(f.clip);
+		}
+		expect(f.song->settings().clock_scale).to_equal(magnitude);
 		deluge::edits::songSettingFor("syncScalingClip", Value::make_integer(-1));
 		expect(f.song->getSyncScalingClip()).to_be_null();
 	});
@@ -397,14 +403,14 @@ describe song_settings_edit("SetSetting", $ {
 	it("clears the sync-scaling clip's id when the clip goes, leaving the tempo as it was", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::edits::songSettingFor("syncScalingClip", Value::make_integer(f.clip->id()));
-		const int32_t magnitude = f.song->project.transport.inside_world_tick_magnitude;
+		const int32_t magnitude = f.song->settings().clock_scale;
 		// The song's own delete: out of its list, then retired.
 		ClipArray& clips = f.song->live.clips.session_clips;
 		clips.erase(clips.begin() + clips.getIndexForClip(f.clip));
 		f.song->deleteClipObject(f.clip, false, InstrumentRemoval::NONE);
 		expect(recorded(*f.song, kSong, "syncScalingClip")).to_equal(std::string{"-1"});
 		expect(f.song->getSyncScalingClip()).to_be_null();
-		expect(f.song->project.transport.inside_world_tick_magnitude).to_equal(magnitude);
+		expect(f.song->settings().clock_scale).to_equal(magnitude);
 	});
 	it("records an audio track's input and the track it records from, by id", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();

@@ -177,10 +177,10 @@ struct MappingRecords {
 };
 
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
-/// param managers after the drums, so a kit row's drum is there when its managers follow, and a clip's mode before its
-/// records.
-using CapturedStores =
-    StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords, ClipModeRecords,
-	          AudioClipRecords, ClipParamRecords, BackedParamRecords, MasterChainRecord, MappingRecords>;
+/// param managers after the drums, so a kit row's drum is there when its managers follow, a clip's mode before its
+/// records, and the song's settings after the clips their sync scaling names.
+using CapturedStores = StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords,
+                                 ClipModeRecords, AudioClipRecords, ClipParamRecords, BackedParamRecords,
+                                 MasterChainRecord, SongSettingsRecord, MappingRecords>;
 
 } // namespace deluge::project

@@ -184,7 +184,7 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 /// `audio_clip.txt` starts real playback, and `AudioClipScene::compute_tick_square` then asks
 /// `Clip::getLivePos()` where the clip is -- which, on a song whose transport a spec started but
 /// whose audio thread never runs, reaches `getActualSwungTickCount`'s external-clock swing branch
-/// and divides by `(uint32_t)(50 + currentSong->project.groove.swing_amount)`
+/// and divides by `(uint32_t)(50 + currentSong->settings().groove.swing_amount)`
 /// (`PlaybackHandler::getActualSwungTickCount`): a **SIGFPE**, not a failure. Holding the latch takes legacy's
 /// own early return (`PlaybackHandler::getNumSwungTicksInSinceLastActionedSwungTick`).
 extern bool currentlyActioningSwungTickOrResettingPlayPos;

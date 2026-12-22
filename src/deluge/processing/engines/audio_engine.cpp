@@ -54,6 +54,8 @@
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/set_song_settings.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/instrument/kit.h"
@@ -2139,14 +2141,15 @@ void publishReverbSettings(const deluge::project::ReverbSettings& knobs) {
 }
 
 void getReverbParamsFromSong(Song* song) {
-	setReverbModel(static_cast<deluge::effects::ReverbModel>(song->project.reverb.model));
-	publishReverbSettings(song->project.reverb);
-	reverbPan = song->project.reverb.pan;
-	reverbSidechainVolume = song->project.reverb.sidechain_volume;
-	reverbSidechainShape = song->project.reverb.sidechain_shape;
-	reverbSidechainSettings.attack = song->project.reverb.sidechain_attack;
-	reverbSidechainSettings.release = song->project.reverb.sidechain_release;
-	reverbSidechainSettings.sync_level = song->project.reverb.sidechain_sync;
+	const deluge::project::ReverbSettings& settings = song->settings().reverb;
+	setReverbModel(static_cast<deluge::effects::ReverbModel>(settings.model));
+	publishReverbSettings(settings);
+	reverbPan = settings.pan;
+	reverbSidechainVolume = settings.sidechain_volume;
+	reverbSidechainShape = settings.sidechain_shape;
+	reverbSidechainSettings.attack = settings.sidechain_attack;
+	reverbSidechainSettings.release = settings.sidechain_release;
+	reverbSidechainSettings.sync_level = settings.sidechain_sync;
 }
 
 VoiceSample* solicitVoiceSample() {
@@ -2449,8 +2452,12 @@ void retire(Clip* clip) {
 		if (currentSong->getCurrentClip() == clip) {
 			currentSong->setCurrentClip(nullptr);
 		}
-		if (currentSong->live.sync_scaling_clip == clip) {
-			currentSong->setSyncScalingClipRaw(nullptr);
+		if (currentSong->live.sync_scaling_clip == clip
+		    || currentSong->settings().sync_scaling.clip_id == std::optional<uint32_t>{clip->id()}) {
+			// The settings let go of the clip in the newest step: its undo brings both back
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			deluge::edits::SetSongSettings clear{[](Song& song) { song.setSyncScalingClipRaw(nullptr); }};
+			(void)deluge::edits::apply(ctx, clear);
 		}
 	}
 	if (deluge::project::edit_keep_alive().forget_clip(clip->id())) {

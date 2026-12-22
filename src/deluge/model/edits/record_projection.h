@@ -29,6 +29,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/shared.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/version_capture.h"
@@ -143,6 +144,16 @@ struct Follow<project::BackedParamRecords> : FollowDefault<project::BackedParamR
 template <>
 struct Follow<project::MasterChainRecord> : FollowDefault<project::MasterChainRecord> {
 	static void restored(Context& ctx, const project::PairsOf<project::MasterChainRecord>& restored);
+};
+
+/// The runtime follows the song's settings (bridge::project_song_settings): the clock, the sync-scaling clip, the
+/// reverb. An undo back below 1000 BPM while playing resets the play position, unless the arrangement records. An undo
+/// refuses to bring back a sync-scaling clip the song no longer holds.
+template <>
+struct Follow<project::SongSettingsRecord> : FollowDefault<project::SongSettingsRecord> {
+	static bool admits(const Context& ctx, const std::monostate& key,
+	                   const project::Shared<project::SongSettings>& back);
+	static void restored(Context& ctx, const project::PairsOf<project::SongSettingsRecord>& restored);
 };
 
 /// The engine fields the table plays (commands, inputs) are projected again from it, and the learned knobs' index is

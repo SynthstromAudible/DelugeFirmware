@@ -30,9 +30,11 @@
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/song_settings_projection.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
@@ -42,6 +44,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/shared.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/version_capture.h"
@@ -215,6 +218,27 @@ void Follow<project::MasterChainRecord>::restored(Context& ctx,
                                                   const project::PairsOf<project::MasterChainRecord>& restored) {
 	if (!restored.empty()) {
 		model::followRecord(*ctx.song.live.master_channel.effectsOwner());
+	}
+}
+
+bool Follow<project::SongSettingsRecord>::admits(const Context& ctx, const std::monostate& /*key*/,
+                                                 const project::Shared<project::SongSettings>& back) {
+	const std::optional<uint32_t> clip = back ? back->sync_scaling.clip_id : std::nullopt;
+	return !clip || ctx.song.clipForId(*clip) != nullptr;
+}
+
+void Follow<project::SongSettingsRecord>::restored(Context& ctx,
+                                                   const project::PairsOf<project::SongSettingsRecord>& restored) {
+	for (const auto& pair : restored) {
+		const project::SongSettings& before = *pair.before;
+		const float bpm_before =
+		    ctx.song.calculateBPM(static_cast<float>(before.samples_per_timer_tick_big) / 4294967296.0F);
+		bridge::project_song_settings(ctx.song, before);
+		const float bpm_now = ctx.song.calculateBPM();
+		if (&ctx.song == currentSong && bpm_before >= 1000 && bpm_now < 1000
+		    && playbackHandler.recording != RecordingMode::ARRANGEMENT) {
+			playbackHandler.forceResetPlayPos(&ctx.song);
+		}
 	}
 }
 

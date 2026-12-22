@@ -31,7 +31,6 @@
 #include "project/doc_clip.h"
 #include "project/drum_structure.h"
 #include "project/fx_chain.h"
-#include "project/groove.h"
 #include "project/instrument_slot.h"
 #include "project/mapping_table.h"
 #include "project/metadata.h"
@@ -39,14 +38,12 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
-#include "project/reverb_settings.h"
 #include "project/scale_settings.h"
 #include "project/shared.h"
 #include "project/slot_writer.h"
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "project/transport.h"
 import std.compat;
 
 namespace deluge::project {
@@ -141,14 +138,8 @@ public:
 	void removeDocAudioClip(const ClipAddress& address);
 
 	Metadata metadata;
-	Groove groove;
-	Transport transport;
 	ScaleSettings scale;
-	ReverbSettings reverb;
 	Arrangement arrangement;
-	/// Which mod button's pair of params the song's own gold knobs edit (its `activeModFunction`), as the song says it;
-	/// a song that says none edits the second. The engine caps it at its last mod button where it uses it.
-	uint8_t mod_knob_mode{1};
 
 	/// The song's own effect params (the host chain's table's ids): the authority for their values and
 	/// automation, projected into the engine's master chain.

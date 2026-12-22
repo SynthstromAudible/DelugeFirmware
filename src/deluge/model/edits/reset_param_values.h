@@ -27,17 +27,15 @@ import std.compat;
 
 namespace deluge::edits {
 
-/// @brief Puts a param set back as it was: the inverse of ResetParamValues, and of itself. A song set holds the clock
-///        too, where the reset moved it.
+/// @brief Puts a param set back as it was: the inverse of ResetParamValues, and of itself. A song set's tempo goes
+///        back with the step's settings record, not here.
 class RestoreParamSet final : public ReversibleEdit {
 public:
 	/// @param set   The set's owner: the song's own params (`master_params`), a track's or drum's set in a clip, or an
 	///              audio clip's.
 	/// @param lanes The set's lanes to put back.
-	/// @param clock The song's samples per timer tick to put back (32.32), where the reset moved it.
-	RestoreParamSet(project::OwnerKey set, project::DocParamManager lanes, std::optional<uint64_t> clock)
-	    : set_(set), lanes_(std::move(lanes)), clock_(clock) {}
-	/// @return A RestoreParamSet of the lanes (and clock) replaced; Error::BUG where the song holds no such set.
+	RestoreParamSet(project::OwnerKey set, project::DocParamManager lanes) : set_(set), lanes_(std::move(lanes)) {}
+	/// @return A RestoreParamSet of the lanes replaced; Error::BUG where the song holds no such set.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes and its lanes'.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
@@ -48,7 +46,6 @@ public:
 private:
 	project::OwnerKey set_;
 	project::DocParamManager lanes_;
-	std::optional<uint64_t> clock_;
 };
 
 /// @brief Returns a set's values to its owner's baselines (#5425's Reset Param Values, project::reset_offsets): every

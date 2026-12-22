@@ -59,6 +59,7 @@
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/features.h"
+#include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -972,7 +973,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(reset_transport(100'000)).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
-		fixture.song->setInputTickScaleClip(nullptr);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			fixture.song->setInputTickScaleClip(nullptr);
+		}
 		expect(fixture.song->getSyncScalingClip()).to_be_null();
 
 		GcRig rig;
@@ -1007,7 +1011,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(reset_transport(100'000)).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
-		fixture.song->setInputTickScaleClip(nullptr);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			fixture.song->setInputTickScaleClip(nullptr);
+		}
 		playbackHandler.recording = RecordingMode::ARRANGEMENT;
 
 		const Result r = rig.press(ButtonId::SyncScaling, true, 20'000);
@@ -1171,7 +1178,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
-		fixture.song->setInputTickScaleClip(nullptr);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			fixture.song->setInputTickScaleClip(nullptr);
+		}
 
 		deluge::ui::widgets::core::LedFrame f;
 		rig.gc.leds(f);
@@ -1194,7 +1204,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
-		fixture.song->setInputTickScaleClip(nullptr);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			fixture.song->setInputTickScaleClip(nullptr);
+		}
 
 		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 		playbackHandler.recording = RecordingMode::NORMAL;
@@ -1221,7 +1234,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// Main's `setTimeBaseScaleLedState` (`origin/main:src/deluge/gui/views/view.cpp`):
 		// solid on when some clip is the sync-scaling clip and we are not in a
 		// clip minder.
-		fixture.song->setInputTickScaleClip(fixture.song->getCurrentClip());
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			fixture.song->setInputTickScaleClip(fixture.song->getCurrentClip());
+		}
 		deluge::ui::widgets::core::LedFrame f3;
 		rig.gc.leds(f3);
 		expect(led_is(f3, ButtonId::SyncScaling, deluge::ui::widgets::core::LedState::Kind::On)).to_be_true();
@@ -1235,7 +1251,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(led_is(f4, ButtonId::SyncScaling, deluge::ui::widgets::core::LedState::Kind::Shared)).to_be_true();
 		expect(led_state(f4, ButtonId::SyncScaling).value_or(deluge::ui::widgets::core::LedState{}).rate)
 		    .to_equal(deluge::ui::widgets::core::BlinkRate::Normal);
-		fixture.song->setInputTickScaleClip(nullptr);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			fixture.song->setInputTickScaleClip(nullptr);
+		}
 	});
 
 	it("LEDs: blinks the CLIP_VIEW LED for the sync-scaling alert, then hands it back", _ {
@@ -1271,7 +1290,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(reset_transport(100'000)).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
-		fixture.song->setInputTickScaleClip(nullptr);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			fixture.song->setInputTickScaleClip(nullptr);
+		}
 
 		rig.press(ButtonId::SyncScaling, true, 27'000);
 		rig.gc.tick(27'000, 0);
@@ -1487,7 +1509,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		GlobalControls::ViewState vs;
 		vs.current_ui_is_clip_minder = true;
 		rig.gc.set_view_state(vs);
-		fixture.song->setInputTickScaleClip(fixture.song->getCurrentClip());
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			fixture.song->setInputTickScaleClip(fixture.song->getCurrentClip());
+		}
 
 		rig.gc.tick(0, 0);
 		expect(rig.gc.next_timer().has_value()).to_be_false();
@@ -1499,7 +1524,13 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		const deluge::ui::widgets::core::BlinkPhase phases[2] = {{.origin_ms = 0, .initially_on = true, .running = true}, {}};
 		expect(deluge::ui::shell::led_next_change(blink, 0, phases).has_value()).to_be_true();
 
-		fixture.song->setInputTickScaleClip(nullptr);
+		{
+
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+
+			fixture.song->setInputTickScaleClip(nullptr);
+
+		}
 		rig.gc.tick(0, 0);
 		deluge::ui::widgets::core::LedFrame g;
 		rig.gc.leds(g);
@@ -1709,7 +1740,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(host.device_actions.calls).to_equal(std::vector<DeviceKind>{});
 
 		// The clear, once the record holds the clip.
-		model.transport.sync_scaling_clip_id = kClip;
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			model.settings.write()->sync_scaling.clip_id = kClip;
+		}
 		rig.press(ButtonId::SyncScaling, true, 47'300);
 		rig.press(ButtonId::SyncScaling, false, 47'305);
 		expect(host.writes.requests.size()).to_equal(size_t{2});

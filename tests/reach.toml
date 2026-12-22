@@ -493,8 +493,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/consequence/consequence_overdub_begun.h" = { except = ["corpus-guard"] }
 "src/deluge/model/consequence/consequence_param_change.cpp" = ["arrangement-take-launches", "arrangement-take-undo-mid", "container-guard", "edit-substrate", "edit-undo-redo", "golden-synth", "param-record-diff", "player-override", "render-stutter-rate", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/consequence/consequence_param_change.h" = "all"
-"src/deluge/model/consequence/consequence_tempo_change.cpp" = ["ui-scenes-spec"]
-"src/deluge/model/consequence/consequence_tempo_change.h" = "all"
 "src/deluge/model/control_layer.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/control_layer.h" = { except = ["corpus-guard"] }
 "src/deluge/model/control_write.cpp" = { except = ["corpus-guard"] }
@@ -602,10 +600,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/reset_param_values.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/resize_audio_clip.cpp" = ["edit-undo-redo", "render-audio-stretch-length", "render-audio-stretch-marker", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/resize_audio_clip.h" = { except = ["corpus-guard"] }
-"src/deluge/model/edits/restore_tempo.cpp" = ["edit-undo-redo"]
-"src/deluge/model/edits/set_sync_scaling.cpp" = ["edit-undo-redo", "ui-scenes-spec"]
-"src/deluge/model/edits/set_sync_scaling.h" = ["edit-undo-redo", "ui-scenes-spec"]
-"src/deluge/model/edits/restore_tempo.h" = ["document-save-channel", "edit-undo-redo", "ui-scenes-spec"]
 "src/deluge/model/edits/reversible_edit.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/reversible_edit.h" = "all"
 "src/deluge/model/edits/row_mute.cpp" = ["edit-undo-redo", "mapping-dispatch", "ui-scenes-spec"]
@@ -654,6 +648,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/set_mod_knob_cc.cpp" = ["ui-scenes-spec"]
 "src/deluge/model/edits/set_mod_knob_cc.h" = ["clip-clone-roundtrip", "container-guard", "drum-rebuild", "edit-undo-redo", "engine-settings", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "mapping-dispatch", "model-decode-diff", "param-record-diff", "preset-load", "render-midi-cc", "render-midi-mpe", "serializer-check", "song-edit-roundtrip", "song-roundtrip", "song-settings", "ui-scenes-spec", "upgrade-differential-corpus", "upgrade-layered"]
 "src/deluge/model/edits/set_mod_knob_mode.cpp" = ["effect-owners", "sample-claim", "ui-scenes-spec"]
+"src/deluge/model/edits/set_song_settings.cpp" = ["edit-undo-redo", "ui-scenes-spec"]
+"src/deluge/model/edits/set_song_settings.h" = "all"
 "src/deluge/model/edits/set_mod_knob_mode.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/set_note_row_length.cpp" = ["edit-undo-redo", "ui-scenes-spec"]
 "src/deluge/model/edits/set_note_row_length.h" = { except = ["corpus-guard"] }
@@ -665,10 +661,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/set_setting.h" = "all"
 "src/deluge/model/edits/set_source_ranges.cpp" = ["audio-load-ab", "card-reinsert", "clear-song-undo", "edit-substrate", "engine-settings", "golden-synth", "load-cancel", "preset-load", "recorder-take", "sample-claim", "sample-load-tree", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/set_source_ranges.h" = "all"
-"src/deluge/model/edits/set_swing.cpp" = ["clear-song-undo", "edit-undo-redo", "ui-scenes-spec"]
-"src/deluge/model/edits/set_swing.h" = "all"
-"src/deluge/model/edits/set_tempo.cpp" = ["edit-undo-redo"]
-"src/deluge/model/edits/set_tempo.h" = "all"
 "src/deluge/model/edits/set_velocity_to_level.cpp" = ["ui-scenes-spec"]
 "src/deluge/model/edits/set_velocity_to_level.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/setting_edit.h" = "all"
@@ -830,6 +822,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/project_bridge/setting_apply.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "clip-lifetime", "clock-input", "corpus-guard", "document-save-channel", "document-version", "favourites-channel", "idle-job-rates", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-projection", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "playhead-moves", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "render-audio-stretch", "render-audio-stretch-arranged", "render-audio-stretch-edges", "render-audio-stretch-late", "render-audio-stretch-length", "render-audio-stretch-marker", "render-audio-stretch-native", "sample-collect-channel", "save-roundtrip", "settings-channel", "song-load-channel", "song-save-channel", "sound-lifetime", "staging-release", "startup-failsafe", "ui-menu-dump", "ui-timer-deadline", "xml-replay-diff"] }
 "src/deluge/model/project_bridge/setting_apply.h" = "all"
 "src/deluge/model/project_bridge/setting_projection.cpp" = ["audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-clone-roundtrip", "clip-lifetime", "container-guard", "document-save-channel", "edit-substrate", "edit-undo-redo", "engine-settings", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-cancel", "model-decode-diff", "preset-load", "recorder-take", "render-audio-stretch-marker", "sample-claim", "sample-load-tree", "serializer-check", "song-edit-roundtrip", "song-load-channel", "song-preview-ab", "song-settings", "stale-ui", "ui-menu-dump", "ui-scenes-spec", "ui-scripts"]
+"src/deluge/model/project_bridge/song_settings_projection.cpp" = ["edit-undo-redo", "ui-scenes-spec"]
+"src/deluge/model/project_bridge/song_settings_projection.h" = "all"
 "src/deluge/model/project_bridge/setting_projection.h" = "all"
 "src/deluge/model/project_bridge/slot_bridge.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/project_bridge/slot_bridge.h" = "all"
@@ -1005,6 +999,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/playback/move_section.h" = "all"
 "src/deluge/playback/playback_handler.cpp" = "all"
 "src/deluge/playback/playback_handler.h" = "all"
+"src/deluge/playback/clock_timing.h" = "all"
 "src/deluge/playback/playback_log.h" = "all"
 "src/deluge/playback/playhead_checks.cpp" = { except = ["audio-clip-edit-diff", "audio-load-ab", "audio-tick-hold", "cable-decode", "clip-clone-roundtrip", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "engine-settings", "favourites-channel", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "midi-converter-reference", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-projection", "param-table-check", "param-target-check", "patch-routing", "path-operations", "peak-sidecars", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-roundtrip", "staging-release", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
 "src/deluge/playback/playhead_checks.h" = "all"
@@ -3181,6 +3176,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/tables_1_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/tables_2_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/tables_3_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/song_settings_projection_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/tempo_change_timing_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/tempo_encoder_routing_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/timeline_behaviour_spec.cpp" = ["ui-scenes-spec"]

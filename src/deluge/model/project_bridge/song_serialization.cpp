@@ -42,6 +42,7 @@
 #include "project/param_codec.h"
 #include "project/reverb_settings.h"
 #include "project/song_codec.h"
+#include "project/song_settings.h"
 #include "project/transport.h"
 #include "serialization/firmware_version.h"
 #include "serialization/tree.h"
@@ -173,23 +174,27 @@ Error loadSong(::Song& song, Deserializer& in) {
 	DecodeContext context = decode_context(*songNode);
 
 	// The tempo starts from the default tick length when the file gives none.
-	Transport transport = song.project.transport;
+	deluge::project::SongSettings settings = song.settings();
+	Transport transport = deluge::project::transport_of(settings);
 	transport.samples_per_timer_tick_big = uint64_t{1} << 32;
 	(void)decode(*songNode, transport);
-	song.project.transport.inside_world_tick_magnitude = transport.inside_world_tick_magnitude;
+	settings.clock_scale = transport.inside_world_tick_magnitude;
 	// The song's sync values are relative to its own magnitude: the file's, or the new song's when the file gives none.
-	context.input_tick_magnitude = song.getInputTickMagnitude();
-	(void)decode(*songNode, song.project.groove, context);
-	// Main's XML holds the key in its own shape; JSON is next's
+	context.input_tick_magnitude = settings.input_tick_magnitude();
+	(void)decode(*songNode, settings.groove, context);
+	// Main's XML holds the key in its own shape; JSON is next's. The disabled presets are the settings'.
 	const deluge::project::SongSource source = tree.format() == deluge::storage::SourceFormat::Xml
 	                                               ? deluge::project::SongSource::MainXml
 	                                               : deluge::project::SongSource::NextJson;
+	song.project.scale.disabled_scales = settings.disabled_scales;
 	(void)decode(*songNode, source, deluge::music::built_in_scales(), song.project.scale);
+	settings.disabled_scales = std::exchange(song.project.scale.disabled_scales, {});
 	// A song saved before the reverb had a choice of algorithm plays freeverb, even with no reverb element at all.
-	song.project.reverb.model = deluge::project::ReverbModel::FREEVERB;
+	settings.reverb.model = deluge::project::ReverbModel::FREEVERB;
 	if (const deluge::serialization::Value* reverb = songNode->find("reverb")) {
-		(void)decode(*reverb, song.project.reverb, context);
+		(void)decode(*reverb, settings.reverb, context);
 	}
+	*song.project.settings.write() = std::move(settings);
 	for (Section& section : song.project.arrangement.sections) {
 		section = Section{};
 	}

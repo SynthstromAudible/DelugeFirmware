@@ -2571,7 +2571,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.set_target_without_timeline(&f.song->live.master_channel);
 		rig.knobs.mod_button_action(3, true);
 		rig.knobs.mod_button_action(3, false);
-		expect(f.song->project.mod_knob_mode).to_equal(uint8_t{3});
+		expect(f.song->settings().mod_knob_mode).to_equal(uint8_t{3});
 	});
 
 	it("a push cycles the filter knob and the record's view and controls follow", _ {
@@ -2763,7 +2763,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 
 		// `itsTheSong` requires the knobs to point at a *song*, and a song's mod-knob mode lives in its record
-		// (`project.mod_knob_mode`).
+		// (the settings' `mod_knob_mode`).
 		spec::SongFixture pf = spec::make_synth_song();
 		deluge::test::make_current(pf.song);
 		pf.song->persistentView.affectEntire = true; // so the SONG resolves a mod controllable (`Song::getActiveModOwner` in `song/song.cpp`)

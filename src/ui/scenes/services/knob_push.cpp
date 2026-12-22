@@ -97,7 +97,7 @@ const char* text(String s) {
 
 /// The song's input tick magnitude, as its transport records it.
 int32_t tick_magnitude(const project::Song& song) {
-	return song.transport.input_tick_magnitude();
+	return song.settings.get()->input_tick_magnitude();
 }
 
 const char* filter_type_name(effects::FilterType type) {
@@ -211,7 +211,8 @@ std::string delay_popup(const project::Song& song, const effects::EffectStates& 
 
 /// The preset nearest @p song's reverb.
 size_t current_reverb_preset(const project::Song& song) {
-	return effects::nearest_reverb_preset_of(song.reverb.room_size, song.reverb.damping);
+	return effects::nearest_reverb_preset_of(song.settings.get()->reverb.room_size,
+	                                         song.settings.get()->reverb.damping);
 }
 
 /// The preset after the one nearest @p song's reverb.

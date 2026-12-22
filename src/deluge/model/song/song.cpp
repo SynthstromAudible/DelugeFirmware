@@ -83,6 +83,7 @@
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
+#include "model/project_bridge/song_settings_projection.h"
 #include "model/sample/sample_recorder.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
@@ -109,10 +110,8 @@
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 #include "plugin/types/param.h"
-#include "plugin/types/sync.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
-#include "processing/engines/cv_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_commands.h"
@@ -140,7 +139,9 @@
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
 #include "project/sequence_direction.h"
+#include "project/shared.h"
 #include "project/song_codec.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "serialization/release_version.h"
@@ -287,9 +288,26 @@ Song::Song() {
 	                                         std::memory_order_relaxed);
 	arrangementClipsMayLackInstances = false;
 	colourSeed_ = deluge::initial_colour_seed();
-	project.transport.inside_world_tick_magnitude = FlashStorage::defaultMagnitude;
-	project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
-	setSyncScalingClipRaw(nullptr);
+	{
+		const deluge::project::RecordWriter<deluge::project::SongSettings> settings = project.settings.write();
+		settings->clock_scale = FlashStorage::defaultMagnitude;
+		settings->sync_scaling = {};
+		settings->disabled_scales = FlashStorage::defaultDisabledScales;
+		settings->groove.swing_amount = 0;
+		settings->groove.swing_interval = static_cast<SyncLevel>(FlashStorage::defaultSwingInterval);
+		deluge::project::ReverbSettings& reverb = settings->reverb;
+		reverb.room_size = (float)30 / 50;
+		reverb.damping = (float)36 / 50;
+		reverb.hpf = 0;
+		reverb.lpf = (float)50 / 50;
+		reverb.width = 1;
+		reverb.pan = 0;
+		reverb.sidechain_volume = deluge::modulation::sidechain_volume_from_preset(-1);
+		reverb.sidechain_shape = -601295438;
+		reverb.sidechain_sync = SYNC_LEVEL_8TH;
+		reverb.model = deluge::project::ReverbModel::MUTABLE;
+	}
+	live.sync_scaling_clip = nullptr;
 	runtimeView.currentClip = nullptr;
 	project.metadata.slot = deluge::project::kNoSlot;
 	project.metadata.sub_slot = -1;
@@ -299,9 +317,8 @@ Song::Song() {
 	persistentView.xScrollForReturnToSongView = 0;
 
 	persistentView.xZoom[NAVIGATION_CLIP] =
-	    increaseMagnitude(kDefaultClipLength, project.transport.inside_world_tick_magnitude - kDisplayWidthMagnitude);
-	persistentView.xZoom[NAVIGATION_ARRANGEMENT] = kDefaultArrangerZoom
-	                                               << project.transport.inside_world_tick_magnitude;
+	    increaseMagnitude(kDefaultClipLength, settings().clock_scale - kDisplayWidthMagnitude);
+	persistentView.xZoom[NAVIGATION_ARRANGEMENT] = kDefaultArrangerZoom << settings().clock_scale;
 	persistentView.xZoomForReturnToSongView = persistentView.xZoom[NAVIGATION_CLIP];
 
 	persistentView.tripletsOn = false;
@@ -311,11 +328,6 @@ Song::Song() {
 	runtimeView.fillModeActive = false;
 
 	project.scale.key = deluge::project::new_song_key();
-	project.scale.disabled_scales = FlashStorage::defaultDisabledScales;
-
-	project.groove.swing_amount = 0;
-
-	project.groove.swing_interval = static_cast<SyncLevel>(FlashStorage::defaultSwingInterval);
 
 	persistentView.songViewYScroll = 1 - kDisplayHeight;
 	persistentView.arrangementYScroll = -kDisplayHeight;
@@ -329,18 +341,6 @@ Song::Song() {
 	persistentView.arrangerAutoScrollModeActive = false;
 
 	runtimeView.paramsInAutomationMode = false;
-
-	// Setup reverb temp variables
-	project.reverb.room_size = (float)30 / 50;
-	project.reverb.damping = (float)36 / 50;
-	project.reverb.hpf = 0;
-	project.reverb.lpf = (float)50 / 50;
-	project.reverb.width = 1;
-	project.reverb.pan = 0;
-	project.reverb.sidechain_volume = deluge::modulation::sidechain_volume_from_preset(-1);
-	project.reverb.sidechain_shape = -601295438;
-	project.reverb.sidechain_sync = SYNC_LEVEL_8TH;
-	project.reverb.model = deluge::project::ReverbModel::MUTABLE;
 
 	// setup base compressor gain to match 1.0
 	live.master_channel.core().compressor().dsp().set_base_gain(0.85f);
@@ -513,13 +513,15 @@ void Song::setupDefault() {
 	seedRandom();
 	colourSeed_ = deluge::initial_colour_seed();
 
-	setBPM(FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_TEMPO), false);
-	project.groove.swing_amount = FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_SWING_AMOUNT) - 50;
+	setBPM(FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_TEMPO));
+	deluge::project::SongSettings defaults = settings();
+	defaults.groove.swing_amount =
+	    static_cast<int8_t>(FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_SWING_AMOUNT) - 50);
 	project.scale.key.root = FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_KEY);
 
 	// Do scale
 	const deluge::music::ScaleRegistry& scales = deluge::music::built_in_scales();
-	project.scale.disabled_scales = deluge::music::with_one_enabled(scales, FlashStorage::defaultDisabledScales);
+	defaults.disabled_scales = deluge::music::with_one_enabled(scales, FlashStorage::defaultDisabledScales);
 	const deluge::music::DefaultScale defaultScale =
 	    deluge::music::default_scale_from_flash_code(FlashStorage::defaultScale);
 	deluge::music::ScaleId whichScale = scales.first();
@@ -529,13 +531,14 @@ void Song::setupDefault() {
 	else if (std::holds_alternative<deluge::music::RandomScale>(defaultScale)) {
 		do {
 			whichScale = *scales.at(static_cast<std::size_t>(random(static_cast<int32_t>(scales.size()) - 1)));
-		} while (project.scale.disabled_scales.contains(whichScale));
+		} while (defaults.disabled_scales.contains(whichScale));
 	}
 	// The user scale and no scale start at the first preset: the user scale isn't stored with the default, and with
 	// no scale mode the *song* still needs a scale.
 
 	// Whichever scale we ended up with, make sure it's enabled.
-	project.scale.disabled_scales.remove(whichScale);
+	defaults.disabled_scales.remove(whichScale);
+	writeSettings(defaults);
 
 	project.scale.key.mode = scales.get(whichScale).steps;
 
@@ -635,7 +638,7 @@ bool Song::completeBlankPreset(const deluge::storage::AcquireResult& acquired) {
 }
 
 bool Song::mayDoubleTempo() {
-	return ((project.transport.samples_per_timer_tick_big >> 33) > kMinTimePerTimerTick);
+	return ((timing().samples_per_timer_tick_big >> 33) > kMinTimePerTimerTick);
 }
 
 // Returns true if a Clip created
@@ -664,7 +667,7 @@ bool Song::ensureAtLeastOneSessionClip() {
 		outOfRam();
 	}
 
-	firstClip->setLoopLength(kDefaultClipLength << project.transport.inside_world_tick_magnitude);
+	firstClip->setLoopLength(kDefaultClipLength << settings().clock_scale);
 
 	ParamManager newParamManager; // Deliberate don't set up.
 
@@ -984,60 +987,86 @@ void Song::seedBendRangesFromEngine(Clip& clip) {
 	}
 }
 
+namespace {
+
+/// @brief @p settings' clock scale and sync offset follow the input tick scale going from @p old_scale to
+///        @p new_scale: the clock scale keeps the input clock's ticks about the same length, the offset keeps, say,
+///        8th-notes looking about the same length on the displayed tempo.
+void rescale_for_input_ticks(deluge::project::SongSettings& settings, uint32_t old_scale, uint32_t new_scale) {
+	uint32_t scaled = new_scale;
+	if ((float)scaled * 1.41 < old_scale) {
+		do {
+			scaled *= 2;
+			settings.clock_scale++;
+		} while ((float)scaled * 1.41 < old_scale);
+	}
+	else {
+		while ((float)old_scale * 1.41 < scaled) {
+			old_scale *= 2;
+			settings.clock_scale--;
+		}
+	}
+
+	uint32_t from_three = 3;
+	scaled = new_scale;
+	settings.sync_scaling.offset_from_bpm = 0;
+	if ((float)scaled * 1.41 < from_three) {
+		do {
+			scaled *= 2;
+			settings.sync_scaling.offset_from_bpm--;
+		} while ((float)scaled * 1.41 < from_three);
+	}
+	else {
+		while ((float)from_three * 1.41 < scaled) {
+			from_three *= 2;
+			settings.sync_scaling.offset_from_bpm++;
+		}
+	}
+}
+
+/// @return The record's sync-scaling clip for @p clip.
+std::optional<uint32_t> sync_clip_id(const Clip* clip) {
+	return clip != nullptr ? std::optional<uint32_t>{clip->id()} : std::nullopt;
+}
+
+} // namespace
+
 void Song::setSyncScalingClipRaw(Clip* clip) {
 	live.sync_scaling_clip = clip;
-	project.transport.sync_scaling_clip_id = clip != nullptr ? std::optional<uint32_t>{clip->id()} : std::nullopt;
+	deluge::project::SongSettings after = settings();
+	after.sync_scaling.clip_id = sync_clip_id(clip);
+	writeSettings(after);
 }
 
 void Song::setInputTickScaleClip(Clip* clip) {
-	uint32_t oldScale = getInputTickScale();
-	setSyncScalingClipRaw(clip);
-	inputTickScalePotentiallyJustChanged(oldScale);
+	const uint32_t oldScale = getInputTickScale();
+	live.sync_scaling_clip = clip;
+	deluge::project::SongSettings after = settings();
+	after.sync_scaling.clip_id = sync_clip_id(clip);
+	rescale_for_input_ticks(after, oldScale, getInputTickScale());
+	writeSettings(after);
 }
 
 void Song::inputTickScalePotentiallyJustChanged(uint32_t oldScale) {
-	uint32_t newScale = getInputTickScale();
+	deluge::project::SongSettings after = settings();
+	rescale_for_input_ticks(after, oldScale, getInputTickScale());
+	writeSettings(after);
+}
 
-	// Chances are we'll have to change the input tick magnitude to account for the magnitudinal difference between
-	// say a 1-based and 9-based time
-	if ((float)newScale * 1.41 < oldScale) {
-		do {
-			newScale *= 2;
-			project.transport.inside_world_tick_magnitude++;
-			// insideWorldTickMagnitudeOffsetFromBPM--;
-		} while ((float)newScale * 1.41 < oldScale);
+deluge::playback::ClockTiming Song::timing() const {
+	if (currentSong == this) {
+		return playbackHandler.clock();
 	}
+	return deluge::playback::ClockTiming::of(settings());
+}
 
-	else {
-		while ((float)oldScale * 1.41 < newScale) {
-			oldScale *= 2;
-			project.transport.inside_world_tick_magnitude--;
-			// insideWorldTickMagnitudeOffsetFromBPM++;
-		}
+void Song::writeSettings(const deluge::project::SongSettings& after) {
+	if (after == settings()) {
+		return;
 	}
-
-	// We then do a very similar process again, to calculate insideWorldTickMagnitudeOffsetFromBPM in such a way
-	// that, say, 8th-notes will always appear about the same length to the user
-
-	oldScale = 3;
-	newScale = getInputTickScale();
-	project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
-
-	if ((float)newScale * 1.41 < oldScale) {
-		do {
-			newScale *= 2;
-			// insideWorldTickMagnitude++;
-			project.transport.inside_world_tick_magnitude_offset_from_bpm--;
-		} while ((float)newScale * 1.41 < oldScale);
-	}
-
-	else {
-		while ((float)oldScale * 1.41 < newScale) {
-			oldScale *= 2;
-			// insideWorldTickMagnitude--;
-			project.transport.inside_world_tick_magnitude_offset_from_bpm++;
-		}
-	}
+	const deluge::project::Shared<deluge::project::SongSettings> before = project.settings.version();
+	*project.settings.write() = after;
+	deluge::bridge::project_song_settings(*this, *before);
 }
 
 // This is a little bit of an ugly hack - normally this is true, but we'll briefly set it to false while doing that
@@ -1273,15 +1302,17 @@ weAreInArrangementEditorOrInClipInstance:
 	writer.writeAttribute("yScrollArrangementView", persistentView.arrangementYScroll);
 	writer.writeAttribute("xScrollArrangementView", persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
 	writer.writeAttribute("xZoomArrangementView", persistentView.xZoom[NAVIGATION_ARRANGEMENT]);
-	writer.writeValue(deluge::project::encode(project.transport));
-	writer.writeValue(deluge::project::encode(project.groove, getInputTickMagnitude()));
+	// The settings as set: tempo automation and an external clock's match are not saved
+	const deluge::project::SongSettings& saved = settings();
+	writer.writeValue(deluge::project::encode(deluge::project::transport_of(saved)));
+	writer.writeValue(deluge::project::encode(saved.groove, saved.input_tick_magnitude()));
 
 	if (persistentView.tripletsOn) {
 		writer.writeAttribute("tripletsLevel", persistentView.tripletsLevel);
 	}
 
 	writer.writeAttribute("affectEntire", persistentView.affectEntire);
-	writer.writeAttribute("activeModFunction", project.mod_knob_mode);
+	writer.writeAttribute("activeModFunction", saved.mod_knob_mode);
 
 	if (const std::optional<deluge::bridge::RuntimeParam> selected = deluge::bridge::selectionPairOf(selectedParam)) {
 		writer.writeAttribute(deluge::bridge::kSelectionIdAttribute, selected->index);
@@ -1301,9 +1332,11 @@ weAreInArrangementEditorOrInClipInstance:
 	writer.writeOpeningTagEnd();
 	// Attributes end
 
-	writer.writeValue(deluge::project::encode(project.scale, deluge::music::built_in_scales()));
+	deluge::project::ScaleSettings scale = project.scale;
+	scale.disabled_scales = saved.disabled_scales;
+	writer.writeValue(deluge::project::encode(scale, deluge::music::built_in_scales()));
 	auto members = deluge::serialization::Value::make_map();
-	members.set("reverb", deluge::project::encode(project.reverb, getInputTickMagnitude()));
+	members.set("reverb", deluge::project::encode(saved.reverb, saved.input_tick_magnitude()));
 	writer.writeValue(members);
 
 	deluge::model::writeEffectTags(writer, *live.master_channel.effectsOwner(), nullptr, false, this,
@@ -1916,7 +1949,7 @@ unknownTag:
 
 			else if (!strcmp(tagName, "activeModFunction")) {
 				// The record keeps what the song says; the knobs use it capped at the board's last section.
-				project.mod_knob_mode = static_cast<uint8_t>(reader.readTagOrAttributeValueInt());
+				project.settings.write()->mod_knob_mode = static_cast<uint8_t>(reader.readTagOrAttributeValueInt());
 				reader.exitTag("activeModFunction");
 			}
 
@@ -2180,10 +2213,10 @@ loadOutput:
 	const deluge::bridge::LayeredRead* layers = reader.layeredRead();
 	if ((tempoLane != nullptr && !tempoLane->nodes().empty())
 	    || (layers != nullptr && layers->form == deluge::bridge::LayeredRead::LaneForm::Absolute)) {
-		setBPMInner(calculateBPM(), false);
+		setBPMInner(calculateBPM());
 	}
 	else {
-		setBPM(calculateBPM(), false);
+		setBPM(calculateBPM());
 	}
 
 	// Ensure all arranger-only Clips have their section as 255
@@ -2821,72 +2854,20 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 	return master;
 }
 
-namespace {
-
-/// @brief @p gap samples scaled by the samples-per-tick ratio @p new_time_big / @p old_time_big (both 32.32).
-///
-/// The product goes through a float: @p new_time_big can be huge, and below about 2 BPM the product overflows even a
-/// `uint64_t`. A product of 2^32 or more saturates to `UINT32_MAX`, as the device's float-to-unsigned conversion does;
-/// every product below it converts exactly as an unchecked conversion would.
-uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_time_big) {
-	const float scaled = (float)gap * new_time_big / old_time_big;
-	constexpr float kTwoTo32 = 4294967296.0f;
-	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : deluge::base::numeric::kMaxOf<uint32_t>;
+void Song::setTimePerTimerTick(uint64_t newTimeBig) {
+	deluge::project::SongSettings after = settings();
+	after.samples_per_timer_tick_big = newTimeBig;
+	writeSettings(after);
 }
 
-} // namespace
-
-void Song::setTimePerTimerTick(uint64_t newTimeBig, bool shouldLogAction) {
-
-	if (shouldLogAction) {
-		actionLogger.recordTempoChange(project.transport.samples_per_timer_tick_big, newTimeBig);
-	}
-
-	// Alter timing of next and last timer ticks
-	if (currentSong == this && playbackHandler.isInternalClockActive()) {
-		uint32_t timeSinceLastTimerTick =
-		    AudioEngine::audioSampleTimer - (uint32_t)(playbackHandler.timeLastTimerTickBig >> 32);
-
-		timeSinceLastTimerTick =
-		    scale_timer_tick_gap(timeSinceLastTimerTick, newTimeBig, project.transport.samples_per_timer_tick_big);
-
-		playbackHandler.timeLastTimerTickBig =
-		    (uint64_t)(uint32_t)(AudioEngine::audioSampleTimer - timeSinceLastTimerTick) << 32;
-
-		uint32_t timeTilNextTimerTick =
-		    (uint32_t)(playbackHandler.timeNextTimerTickBig >> 32) - AudioEngine::audioSampleTimer;
-
-		// A next tick the render has not yet actioned lies behind the timer: its gap wraps to nearly 2^32, and a
-		// slower tempo saturates it, so the tick lands one sample behind the timer and is actioned at once.
-		timeTilNextTimerTick =
-		    scale_timer_tick_gap(timeTilNextTimerTick, newTimeBig, project.transport.samples_per_timer_tick_big);
-
-		playbackHandler.timeNextTimerTickBig = (uint64_t)(AudioEngine::audioSampleTimer + timeTilNextTimerTick) << 32;
-	}
-
-	project.transport.samples_per_timer_tick_big = newTimeBig;
-
-	// Synced delays' tapes follow the tempo: their reserves in the delay arena with them, from the interaction tier.
-	if (currentSong == this && !deluge_in_audio_context() && !deluge::memory::inRenderBlock()) {
-		deluge::model::refreshDelayReserves(*this);
-	}
-
-	project.transport.inverse_samples_per_timer_tick = ((uint64_t)1 << 63) / ((newTimeBig * 3) >> 1);
-
-	// Reschedule upcoming swung, MIDI and trigger clock out ticks
-	if (currentSong == this && playbackHandler.isInternalClockActive()) {
-		playbackHandler.scheduleSwungTickFromInternalClock();
-		if (cvEngine.isTriggerClockOutputEnabled()) {
-			playbackHandler.scheduleTriggerClockOutTick();
-		}
-		if (playbackHandler.currentlySendingMIDIOutputClocks()) {
-			playbackHandler.scheduleMIDIClockOutTick();
-		}
-	}
+void Song::setSwingAmount(int8_t amount) {
+	deluge::project::SongSettings after = settings();
+	after.groove.swing_amount = amount;
+	writeSettings(after);
 }
 
 bool Song::hasAnySwing() {
-	return project.groove.hasSwing();
+	return settings().groove.hasSwing();
 }
 
 void Song::resyncLFOs(bool reset_state) {
@@ -3321,7 +3302,7 @@ deluge::music::ScaleChoice Song::cycleThroughScales(DetachedRowsSink* sink) {
 	while (true) {
 		newScale = deluge::music::step_choice(scales, newScale, deluge::music::Direction::Up);
 		const auto* preset = std::get_if<deluge::music::ScaleId>(&newScale);
-		if ((preset == nullptr || !project.scale.disabled_scales.contains(*preset)) && setScale(newScale, sink)) {
+		if ((preset == nullptr || !settings().disabled_scales.contains(*preset)) && setScale(newScale, sink)) {
 			return newScale;
 		}
 		if (newScale == startScale) {
@@ -3381,20 +3362,21 @@ void Song::ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Sound* sound) 
 	}
 }
 
-void Song::setTempoFromNumSamples(double newTempoSamples, bool shouldLogAction) {
-	uint64_t newTimePerTimerTickBig;
+namespace {
 
-	if (newTempoSamples >= (double)4294967296) {
-		newTimePerTimerTickBig = -1; // Sets it to maximum unsigned 64-bit int32_t
+/// @return @p samples samples per timer tick as UQ32.32, at least the shortest tick, at most the longest.
+uint64_t tick_big_of(double samples) {
+	if (samples >= (double)4294967296) {
+		return std::numeric_limits<uint64_t>::max();
 	}
-	else {
-		newTimePerTimerTickBig = newTempoSamples * 4294967296 + 0.5;
-		if ((newTimePerTimerTickBig >> 32) < kMinTimePerTimerTick) {
-			newTimePerTimerTickBig = (uint64_t)kMinTimePerTimerTick << 32;
-		}
-	}
+	const auto big = static_cast<uint64_t>(samples * 4294967296 + 0.5);
+	return (big >> 32) < kMinTimePerTimerTick ? (uint64_t)kMinTimePerTimerTick << 32 : big;
+}
 
-	setTimePerTimerTick(newTimePerTimerTickBig, shouldLogAction);
+} // namespace
+
+void Song::setTempoFromNumSamples(double newTempoSamples) {
+	setTimePerTimerTick(tick_big_of(newTempoSamples));
 }
 
 namespace {
@@ -3406,7 +3388,12 @@ deluge::project::ParamAddress tempoAddress() {
 }
 } // namespace
 
-void Song::setBPM(float tempoBPM, bool shouldLogAction) {
+void Song::setBPM(float tempoBPM) {
+	setTempoLane(tempoBPM);
+	setBPMInner(tempoBPM);
+}
+
+void Song::setTempoLane(float tempoBPM) {
 	// record it with accuracy of .01. Max tempo is about 20 000bpm so this should fit fine
 	auto intTempo = (int32_t)(tempoBPM * 100);
 	int32_t pos = -1;   // means use the live position
@@ -3428,14 +3415,12 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 		}
 	}
 
-	// Scalar tempo edit (length 0 => the scalar branch's implicit livePos -1). recordUnautomatedParamChange
-	// early-returns for UNPATCHED_TEMPO (tempo has its own recordTempoChange), so this opens no Action;
-	// shouldLogAction is used below for setBPMInner. A held arranger pad makes it a region edit instead.
+	// The lane at the live position (length 0), or a region from a held arranger pad; folded into the newest step,
+	// which the tempo's own write opens
 	deluge::edits::Context editCtx{*this, this->project};
 	deluge::edits::SetParamValue edit{tempoAddress(), intTempo, pos, length,
 	                                  deluge::edits::SetParamValue::Resolve::EXACT};
 	deluge::edits::apply(editCtx, edit);
-	setBPMInner(tempoBPM, shouldLogAction);
 }
 
 void Song::clearTempoAutomation() {
@@ -3446,18 +3431,23 @@ void Song::clearTempoAutomation() {
 	deluge::base::notify::notice(l10n::String::STRING_FOR_AUTOMATION_CLEARED);
 }
 
-void Song::setBPMInner(float tempoBPM, bool shouldLogAction) {
-	if (project.transport.inside_world_tick_magnitude > 0) {
-		tempoBPM *= ((uint32_t)1 << (project.transport.inside_world_tick_magnitude));
-	}
-	double timePerTimerTick = (double)110250 / tempoBPM;
-	if (project.transport.inside_world_tick_magnitude < 0) {
-		timePerTimerTick *= ((uint32_t)1 << (-project.transport.inside_world_tick_magnitude));
-	}
-	setTempoFromNumSamples(timePerTimerTick, shouldLogAction);
+void Song::setBPMInner(float tempoBPM) {
+	setTempoFromNumSamples(samplesPerTimerTickAt(tempoBPM));
 }
 
-void Song::setTempoFromParams(int32_t magnitude, int8_t whichValue, bool shouldLogAction) {
+double Song::samplesPerTimerTickAt(float tempoBPM) const {
+	const int32_t magnitude = timing().inside_world_tick_magnitude();
+	if (magnitude > 0) {
+		tempoBPM *= ((uint32_t)1 << magnitude);
+	}
+	double timePerTimerTick = (double)110250 / tempoBPM;
+	if (magnitude < 0) {
+		timePerTimerTick *= ((uint32_t)1 << (-magnitude));
+	}
+	return timePerTimerTick;
+}
+
+float Song::bpmFromParams(int32_t magnitude, int8_t whichValue) const {
 	float newBPM = metronomeValuesBPM[whichValue];
 	magnitude += getInputTickMagnitude();
 	if (magnitude > 0) {
@@ -3466,8 +3456,7 @@ void Song::setTempoFromParams(int32_t magnitude, int8_t whichValue, bool shouldL
 	else if (magnitude < 0) {
 		newBPM *= ((uint32_t)1 << (0 - magnitude));
 	}
-
-	setBPM(newBPM, shouldLogAction);
+	return newBPM;
 }
 
 void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRemoval instrumentRemovalInstruction) {
@@ -3615,12 +3604,11 @@ void Song::turnSoloingIntoJustPlaying(bool getRidOfArmingToo) {
 }
 
 float Song::getTimePerTimerTickFloat() {
-	return (float)project.transport.samples_per_timer_tick_big / 4294967296;
+	return (float)timing().samples_per_timer_tick_big / 4294967296;
 }
 
 uint32_t Song::getTimePerTimerTickRounded() {
-	return (uint64_t)((uint64_t)project.transport.samples_per_timer_tick_big + (uint64_t)(uint32_t)2147483648uL)
-	       >> 32; // Rounds
+	return (uint64_t)((uint64_t)timing().samples_per_timer_tick_big + (uint64_t)(uint32_t)2147483648uL) >> 32; // Rounds
 }
 
 void Song::addOutput(Output* output, bool atStart) {
@@ -6246,43 +6234,9 @@ AudioClip* Song::makeAudioClipFrom(Clip& oldClip, AudioOutput& output, bool copy
 }
 
 void Song::changeSwingInterval(int32_t newValue) {
-
-	project.groove.swing_interval = static_cast<SyncLevel>(newValue);
-
-	if (playbackHandler.isInternalClockActive()) {
-
-		int32_t leftShift = 10 - deluge::plugin::index_of(project.groove.swing_interval);
-		leftShift = std::max(leftShift, 0_i32);
-		uint32_t doubleSwingInterval = 3 << (leftShift);
-
-		// Rejig the timer tick stuff
-		uint64_t currentInternalTick = playbackHandler.getCurrentInternalTickCount();
-
-		uint64_t startOfSwingWindow = currentInternalTick / doubleSwingInterval * doubleSwingInterval;
-
-		if (startOfSwingWindow != playbackHandler.lastTimerTickActioned) {
-			playbackHandler.timeLastTimerTickBig = (uint64_t)playbackHandler.getInternalTickTime(startOfSwingWindow)
-			                                       << 32;
-
-			playbackHandler.lastTimerTickActioned = startOfSwingWindow;
-		}
-
-		playbackHandler.scheduleNextTimerTick(doubleSwingInterval);
-
-		// Reschedule all the other stuff
-		playbackHandler.swungTickScheduled = false;
-		playbackHandler.scheduleSwungTickFromInternalClock();
-
-		if (playbackHandler.currentlySendingMIDIOutputClocks()) {
-			playbackHandler.midiClockOutTickScheduled = false;
-			playbackHandler.scheduleMIDIClockOutTick();
-		}
-
-		if (cvEngine.isTriggerClockOutputEnabled()) {
-			playbackHandler.triggerClockOutTickScheduled = false;
-			playbackHandler.scheduleTriggerClockOutTick();
-		}
-	}
+	deluge::project::SongSettings after = settings();
+	after.groove.swing_interval = static_cast<SyncLevel>(newValue);
+	writeSettings(after);
 }
 
 uint32_t Song::getSixteenthNoteLength() {
@@ -6507,7 +6461,9 @@ void Song::updateBPMFromAutomation() {
 	int32_t currentTempo =
 	    currentSong->reads(manager).unpatched(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kTempo));
 	if (currentTempo && currentTempo != intBPM) {
-		setBPMInner((float)currentTempo / 100, false);
+		// The clock alone: automation plays, the set tempo stays as set
+		playbackHandler.play_automated_tempo(
+		    tick_big_of(samplesPerTimerTickAt(static_cast<float>(currentTempo) / 100)));
 		intBPM = currentTempo;
 	}
 }

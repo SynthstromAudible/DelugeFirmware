@@ -25,7 +25,7 @@ project::Song song_with_modes() {
 	(*song.output_structure.write(2)).mod_knob_mode = 3;
 	(*song.output_structure.write(4)).mod_knob_mode = 5;
 	(*song.output_structure.write(6)).mod_knob_mode = 9;
-	song.mod_knob_mode = 1;
+	song.settings.write()->mod_knob_mode = 1;
 	return song;
 }
 const project::ClipAddress kClip{7};

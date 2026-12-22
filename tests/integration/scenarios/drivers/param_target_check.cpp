@@ -590,7 +590,7 @@ void checkChainKnobs(Checker& check) {
 		project::FxChain& chain =
 		    clip ? *output->effects.write() : *song->master_effects.write(); // held by nothing else
 		for (int32_t m = 0; m < kNumModButtons; ++m) {
-			song->mod_knob_mode = static_cast<uint8_t>(m);
+			song->settings.write()->mod_knob_mode = static_cast<uint8_t>(m);
 			output->mod_knob_mode = static_cast<uint8_t>(m);
 			for (int32_t k = 0; k < kNumPhysicalModKnobs; ++k) {
 				for (int32_t f = 0; f < 3; ++f) {

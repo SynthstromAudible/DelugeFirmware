@@ -93,7 +93,7 @@ public:
 
 	[[nodiscard]] bool scale_offered(deluge::music::ScaleChoice scale) const override {
 		if (const auto* preset = std::get_if<deluge::music::ScaleId>(&scale)) {
-			return !currentSong->project.scale.disabled_scales.contains(*preset);
+			return !currentSong->settings().disabled_scales.contains(*preset);
 		}
 		return currentSong->project.scale.hasUserScale();
 	}

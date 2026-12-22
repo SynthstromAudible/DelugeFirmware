@@ -9,6 +9,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "project/lane_write_scope.h"
 
 #include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
 #include "support/song_fixture.h"
@@ -43,16 +44,25 @@ describe tempo_change_timing_spec_body("Song::setTimePerTimerTick while the inte
 		expect(fixture.song).not_().to_be_null();
 		deluge::test::make_current(fixture.song);
 		spec::QuietAudio quiet;
-		const uint64_t tempo_before = fixture.song->project.transport.samples_per_timer_tick_big;
+		const uint64_t tempo_before = fixture.song->settings().samples_per_timer_tick_big;
 
-		fixture.song->setTimePerTimerTick(kTenSamples, false);
+		{
+
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+
+			fixture.song->setTimePerTimerTick(kTenSamples);
+
+		}
 		playbackHandler.setupPlaybackUsingInternalClock(0, false);
 		expect(playbackHandler.isInternalClockActive()).to_be_true();
 
 		AudioEngine::audioSampleTimer = kNow;
 		playbackHandler.timeLastTimerTickBig = uint64_t{kNow - 300} << 32;
 		playbackHandler.timeNextTimerTickBig = uint64_t{kNow - 100} << 32;
-		fixture.song->setTimePerTimerTick(kTwentySamples, false);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			fixture.song->setTimePerTimerTick(kTwentySamples);
+		}
 
 		// The last tick's gap is in range: 300 samples at twice the length is 600.
 		expect(static_cast<uint32_t>(playbackHandler.timeLastTimerTickBig >> 32)).to_equal(kNow - 600);
@@ -60,7 +70,10 @@ describe tempo_change_timing_spec_body("Song::setTimePerTimerTick while the inte
 		expect(static_cast<uint32_t>(playbackHandler.timeNextTimerTickBig >> 32)).to_equal(kNow - 1);
 
 		playbackHandler.endPlayback();
-		fixture.song->setTimePerTimerTick(tempo_before, false);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			fixture.song->setTimePerTimerTick(tempo_before);
+		}
 	});
 });
 // clang-format on

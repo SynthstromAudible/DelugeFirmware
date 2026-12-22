@@ -127,6 +127,7 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/reverb_settings.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "scenarios/drum_rebuild.h"
 #include "scenarios/support/scenario_declare.h"
@@ -591,7 +592,9 @@ void readReverbSwitches() {
 
 /// Apply @p switched to the current song's reverb as its menu does, at render block @p block.
 void switchReverb(uint64_t block, const ReverbSwitch& switched) {
-	deluge::project::ReverbSettings& knobs = currentSong->project.reverb;
+	// The record written as the menu's SetSetting writes it; the engine takes it below, as the menu's projection does
+	const deluge::project::RecordWriter<deluge::project::SongSettings> settings = currentSong->project.settings.write();
+	deluge::project::ReverbSettings& knobs = settings->reverb;
 	const std::string& s = switched.setting;
 	if (s == "model") {
 		// gui/menu_item/reverb/model.cpp: Model::writeCurrentValue, whose SetSetting writes the record and rebuilds
@@ -1538,7 +1541,7 @@ void stepPlaying() {
 		runStutters(g_blocksRendered);
 	}
 	if (g_tempoAsked && !g_tempoDone && g_blocksRendered >= g_tempoAt) {
-		currentSong->setBPM(g_tempoBpm, false);
+		currentSong->setBPM(g_tempoBpm);
 		g_tempoDone = true;
 		printf("RS-TEMPO block=%llu bpm=%.1f\n", static_cast<unsigned long long>(g_blocksRendered),
 		       static_cast<double>(g_tempoBpm));
