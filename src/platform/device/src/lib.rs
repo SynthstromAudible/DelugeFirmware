@@ -120,6 +120,15 @@ mod sys_layout {
     include!(concat!(env!("OUT_DIR"), "/libdeluge_layout.rs"));
 }
 
+/// The platform's log channels: each area's dlog sites, and `rust`, which also gates the `log` crate's calls.
+mod dlog_channels {
+    dlog::channel!(rust);
+    dlog::channel!(storage);
+    dlog::channel!(audio);
+    dlog::channel!(usb);
+    dlog::channel!(platform);
+}
+
 pub mod app_loop;
 pub mod boot;
 #[cfg(target_os = "none")]

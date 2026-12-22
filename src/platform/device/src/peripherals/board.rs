@@ -84,7 +84,10 @@ pub extern "C" fn deluge_board_init_early(_have_oled: bool) {
     use core::sync::atomic::{AtomicBool, Ordering};
     static LOGGED: AtomicBool = AtomicBool::new(false);
     if !LOGGED.swap(true, Ordering::Relaxed) {
-        log::info!("stub: deluge_board_init_early (host, no GPIO/CV-DAC hardware)");
+        dlog::info!(
+            "platform",
+            "stub: deluge_board_init_early (host, no GPIO/CV-DAC hardware)"
+        );
     }
 }
 
@@ -134,7 +137,10 @@ pub extern "C" fn deluge_board_init_audio() {
     use core::sync::atomic::{AtomicBool, Ordering};
     static LOGGED: AtomicBool = AtomicBool::new(false);
     if !LOGGED.swap(true, Ordering::Relaxed) {
-        log::info!("stub: deluge_board_init_audio (host, no SSI0 hardware)");
+        dlog::info!(
+            "platform",
+            "stub: deluge_board_init_audio (host, no SSI0 hardware)"
+        );
     }
 }
 

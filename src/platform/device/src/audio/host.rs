@@ -574,7 +574,11 @@ fn render_block(live: Option<&[[f32; 2]]>) {
     }
     if thread_name == "deluge-audio" && !AUDIO_THREAD_RENDER_SEEN.swap(true, Ordering::Relaxed) {
         // The scheduled render reached the separate audio executor thread.
-        log::info!("audio: render #{n} routed onto the \"deluge-audio\" executor thread");
+        dlog::info!(
+            "audio",
+            "audio: render #{n} routed onto the \"deluge-audio\" executor thread",
+            n
+        );
     }
     if n == 1 || n.is_multiple_of(LOG_EVERY) {
         log::info!("audio: rendered {n} blocks (last on thread {thread_name:?})");

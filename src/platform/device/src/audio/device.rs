@@ -474,7 +474,8 @@ mod probe {
 
     pub(super) fn record_render(frames: u32, queued: u32, us: u32, played: u32, overruns: u32) {
         if us >= SLOW_US {
-            log::info!(
+            dlog::info!(
+                "audio",
                 "AUDIO-SLOW us={} frames={} queued={} played={}",
                 us,
                 frames,
@@ -489,8 +490,12 @@ mod probe {
             &mut *core::ptr::addr_of_mut!(SEEN_OVERRUNS)
         });
         if s.interval_done() {
-            log::info!("{}", s);
-            log::info!("{}", crate::peripherals::usb_audio::take_service_stats());
+            dlog::info!("audio", "{}", s);
+            dlog::info!(
+                "audio",
+                "{}",
+                crate::peripherals::usb_audio::take_service_stats()
+            );
             *s = TimingStats::EMPTY;
         }
     }

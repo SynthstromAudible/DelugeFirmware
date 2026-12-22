@@ -1165,7 +1165,8 @@ mod prod {
                 .saturating_duration_since(start)
                 .as_millis();
             if ms >= 20 {
-                log::info!(
+                dlog::info!(
+                    "rust",
                     "LOADER-OPEN ms={} card_reads={} sectors={} card_ms={} hit={} path={}",
                     ms,
                     card.reads,

@@ -204,8 +204,11 @@ pub fn start() -> ! {
     // `log` macros return before formatting, so the HAL's own pre-MMU lines are dropped, not run.
     crate::trace::log_backend::install();
     crate::trace::dlog_sink::install();
-    log::info!("deluge-rust: boot — Rust/Embassy BSP for RZ/A1L");
-    log::info!("deluge-rust: clocks/MMU/cache/SDRAM/GIC up");
+    dlog::info!(
+        "platform",
+        "deluge-rust: boot — Rust/Embassy BSP for RZ/A1L"
+    );
+    dlog::info!("platform", "deluge-rust: clocks/MMU/cache/SDRAM/GIC up");
 
     // Zero the app's SDRAM .bss: the loader placed its SDRAM content.
     unsafe { boot_mem::init_sdram_memory() };
@@ -220,11 +223,11 @@ pub fn start() -> ! {
             boot_mem::RUST_SDRAM_RESERVE,
         )
     };
-    log::info!("deluge-rust: SDRAM memory image ready");
+    dlog::info!("platform", "deluge-rust: SDRAM memory image ready");
 
     // Run C++ global constructors before any application code touches globals.
     unsafe { boot_mem::run_init_array() };
-    log::info!("deluge-rust: C++ global constructors done");
+    dlog::info!("platform", "deluge-rust: C++ global constructors done");
 
     // Clocks, caches, SDRAM and the static constructors are up, and IRQs are still masked.
     // Only a `DELUGE_DSP_BENCH` tree has a bench to run, so a normal image carries neither the call
@@ -414,23 +417,31 @@ async fn app_task() {
             "efatfs: {EFATFS_ARENA_SIZE}-byte arena too small for a DelugeHeap control block"
         );
         FS_ALLOCATOR.init(handle);
-        log::info!(
+        dlog::info!(
+            "platform",
             "efatfs: FS_ALLOCATOR initialised over a {} KiB arena",
             EFATFS_ARENA_SIZE / 1024
         );
 
         match crate::storage::efatfs::device::mount().await {
-            Ok(()) => log::info!("efatfs: mounted"),
+            Ok(()) => dlog::info!("platform", "efatfs: mounted"),
             Err(status) => {
-                log::warn!("efatfs: mount failed ({status}) — streamed samples will not load")
+                dlog::warn!(
+                    "platform",
+                    "efatfs: mount failed ({status}) — streamed samples will not load",
+                    status
+                )
             }
         }
     }
 
-    log::info!("deluge-rust: deluge_app_init() (registers the app's jobs)");
+    dlog::info!(
+        "platform",
+        "deluge-rust: deluge_app_init() (registers the app's jobs)"
+    );
     unsafe { sys::deluge_app_init(board::deluge_board()) };
     boot::mark_finished();
-    log::info!("deluge-rust: boot finished");
+    dlog::info!("platform", "deluge-rust: boot finished");
 
     core::future::pending::<()>().await
 }

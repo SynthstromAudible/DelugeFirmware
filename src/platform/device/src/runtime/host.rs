@@ -40,17 +40,24 @@ async fn host_app_task() {
     // Mount before `deluge_app_init`, so the app's first sample load can open a file. A failed
     // mount does not abort boot, as on the device: streamed samples just won't load.
     match crate::storage::efatfs::host::mount().await {
-        Ok(()) => log::info!("efatfs: mounted (host)"),
+        Ok(()) => dlog::info!("platform", "efatfs: mounted (host)"),
         Err(status) => {
-            log::warn!("efatfs: host mount failed ({status}) — streamed samples will not load")
+            dlog::warn!(
+                "platform",
+                "efatfs: host mount failed ({status}) — streamed samples will not load",
+                status
+            )
         }
     }
 
     crate::trace::dlog_sink::install();
-    log::info!("deluge_platform_device: host deluge_app_init() (registers the app's jobs)");
+    dlog::info!(
+        "platform",
+        "deluge_platform_device: host deluge_app_init() (registers the app's jobs)"
+    );
     unsafe { sys::deluge_app_init(board::deluge_board()) };
     boot::mark_finished();
-    log::info!("deluge_platform_device: host boot finished");
+    dlog::info!("platform", "deluge_platform_device: host boot finished");
 
     core::future::pending::<()>().await
 }
@@ -63,14 +70,17 @@ async fn host_app_task() {
 /// short concurrent soak. With `sim`: runs the emulator until its window closes.
 pub fn main() {
     env_logger::init();
-    log::info!("deluge_platform_device: HOST harness");
+    dlog::info!("platform", "deluge_platform_device: HOST harness");
 
     // Round-trips sector 1 through `deluge_block_write`/`deluge_block_read`, synchronously, before
     // any executor exists. Skipped under `host_app`, where `DELUGE_SD_IMAGE` may name a real FAT
     // image: the pattern would land on FAT32's FSInfo sector, which embedded-fatfs then refuses to
     // mount. The app's own boot exercises the same ABI there.
     #[cfg(feature = "host_app")]
-    log::info!("deluge_platform_device: sd round-trip skipped under host_app");
+    dlog::info!(
+        "platform",
+        "deluge_platform_device: sd round-trip skipped under host_app"
+    );
     #[cfg(not(feature = "host_app"))]
     {
         const TEST_SECTOR: u32 = 1;
@@ -95,7 +105,11 @@ pub fn main() {
             pattern, readback,
             "sd round-trip: readback did not match what was written"
         );
-        log::info!("deluge_platform_device: sd round-trip OK (sector {TEST_SECTOR}, 512 bytes)");
+        dlog::info!(
+            "platform",
+            "deluge_platform_device: sd round-trip OK (sector {TEST_SECTOR}, 512 bytes)",
+            TEST_SECTOR
+        );
     }
 
     // The emulator: the simulator owns the main thread and makes the panel and the audio bridge;
@@ -145,7 +159,8 @@ pub fn main() {
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        log::info!(
+        dlog::info!(
+            "platform",
             "deluge_platform_device: whole-BSP host boot OK (control/display tasks quiescent)"
         );
     }
@@ -266,11 +281,17 @@ pub fn main() {
         let mut boot_ok = false;
         loop {
             if crate::boot::finished() {
-                log::info!("deluge_platform_device: HOST APP boot OK — deluge_app_init returned");
+                dlog::info!(
+                    "platform",
+                    "deluge_platform_device: HOST APP boot OK — deluge_app_init returned"
+                );
                 boot_ok = true;
             }
             if deluge_bsp::oled::boot_frame_captured() {
-                log::info!("deluge_platform_device: HOST APP boot OK — first OLED frame captured");
+                dlog::info!(
+                    "platform",
+                    "deluge_platform_device: HOST APP boot OK — first OLED frame captured"
+                );
                 boot_ok = true;
             }
             if boot_ok {
@@ -290,7 +311,8 @@ pub fn main() {
         let audio_deadline = Instant::now() + Duration::from_secs(5);
         loop {
             if audio_host::audio_thread_render_seen() {
-                log::info!(
+                dlog::info!(
+                    "platform",
                     "deluge_platform_device: HOST APP audio-thread routing OK — render task rendered on \"deluge-audio\""
                 );
                 break;
@@ -323,7 +345,8 @@ pub fn main() {
                 }
                 std::thread::sleep(Duration::from_millis(20));
             };
-            log::info!(
+            dlog::info!(
+                "platform",
                 "deluge_platform_device: HOST APP scenario result: song='{}' boot_ready={} \
                  load_dispatched={} listing_completed={} load_committed={} load_completed={} \
                  playback_started={} playback_confirmed_active={} recording_started={} \
@@ -351,7 +374,8 @@ pub fn main() {
                 && result.cluster_reads > 0
                 && result.recorder_writes > 0;
             if ok {
-                log::info!(
+                dlog::info!(
+                    "platform",
                     "deluge_platform_device: HOST APP scenario PASSED — song streamed + recorded, \
                      real dispatch drained (cluster_reads={}, recorder_writes={})",
                     result.cluster_reads,
@@ -359,7 +383,10 @@ pub fn main() {
                 );
                 hard_exit(0);
             } else {
-                log::error!("deluge_platform_device: HOST APP scenario FAILED (see fields above)");
+                dlog::error!(
+                    "platform",
+                    "deluge_platform_device: HOST APP scenario FAILED (see fields above)"
+                );
                 hard_exit(1);
             }
         }
@@ -384,7 +411,8 @@ pub fn main() {
                 }
                 std::thread::sleep(Duration::from_millis(20));
             };
-            log::info!(
+            dlog::info!(
+                "platform",
                 "deluge_platform_device: HOST APP recorder live-readback probe result: boot_ready={} \
                  initial_state={} final_state={} poll_iterations={} resolved_ready={} \
                  (state: 0=harness-error 1=READY 2=LOADING 3=UNAVAILABLE)",
@@ -395,18 +423,21 @@ pub fn main() {
                 result.resolved_ready,
             );
             if !result.boot_ready || result.initial_state == recorder_probe::STATE_HARNESS_ERROR {
-                log::error!(
+                dlog::error!(
+                    "platform",
                     "deluge_platform_device: HOST APP recorder probe HARNESS FAILURE (see fields above)"
                 );
                 hard_exit(1);
             }
             if result.resolved_ready {
-                log::info!(
+                dlog::info!(
+                    "platform",
                     "deluge_platform_device: HOST APP recorder probe FINDING — a still-recording \
                      sample's data DID resolve READY on this target."
                 );
             } else {
-                log::warn!(
+                dlog::warn!(
+                    "platform",
                     "deluge_platform_device: HOST APP recorder probe FINDING — a still-recording \
                      sample's data did NOT resolve READY on this target within the poll window \
                      (final_state={}) — matches the SR3b routing spike's prediction that the \
@@ -439,7 +470,8 @@ pub fn main() {
                 }
                 std::thread::sleep(Duration::from_millis(20));
             };
-            log::info!(
+            dlog::info!(
+                "platform",
                 "deluge_platform_device: HOST APP recorder finalize probe result: boot_ready={} \
                  initial_state={} final_state={} poll_iterations={} table_clusters={} \
                  expected_clusters={} bytes_ok={} passed={} \
@@ -456,13 +488,15 @@ pub fn main() {
             if !result.boot_ready
                 || result.initial_state == recorder_finalize_probe::STATE_HARNESS_ERROR
             {
-                log::error!(
+                dlog::error!(
+                    "platform",
                     "deluge_platform_device: HOST APP recorder finalize probe HARNESS FAILURE (see fields above)"
                 );
                 hard_exit(1);
             }
             if result.passed {
-                log::info!(
+                dlog::info!(
+                    "platform",
                     "deluge_platform_device: HOST APP recorder finalize probe PASSED — finalized \
                      multi-cluster recording's residency table sized correctly \
                      (table_clusters={} >= expected_clusters={}), region 1 read back READY with \
@@ -472,7 +506,8 @@ pub fn main() {
                 );
                 hard_exit(0);
             } else {
-                log::error!(
+                dlog::error!(
+                    "platform",
                     "deluge_platform_device: HOST APP recorder finalize probe FAILED — SR3b Task 3 \
                      regression present (see fields above)"
                 );
@@ -501,12 +536,12 @@ pub fn main() {
             std::thread::sleep(Duration::from_millis(20));
         }
 
-        log::info!("deluge_platform_device: HOST harness OK");
+        dlog::info!("platform", "deluge_platform_device: HOST harness OK");
         hard_exit(0);
     }
 
     #[cfg(not(feature = "host_app"))]
-    log::info!("deluge_platform_device: HOST harness OK");
+    dlog::info!("platform", "deluge_platform_device: HOST harness OK");
 }
 
 /// Inserts the emulator's card from `DELUGE_SIM_CARD` and returns the path given.

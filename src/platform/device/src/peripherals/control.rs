@@ -63,7 +63,10 @@ static EVENTS: Channel<CriticalSectionRawMutex, DelugeInputEvent, 64> = Channel:
 #[embassy_executor::task]
 pub async fn pic_pump() {
     pic::init().await;
-    log::info!("deluge-rust: PIC initialised, pumping input events");
+    dlog::info!(
+        "platform",
+        "deluge-rust: PIC initialised, pumping input events"
+    );
     let mut parser = pic::Parser::new();
     loop {
         let byte = pic::read_byte().await;
@@ -92,7 +95,8 @@ pub async fn pic_pump() {
             pic::Event::FirmwareVersion(v) => {
                 // Latch the raw byte: high bit = OLED present, low 7 bits = version.
                 BOOT_FW.store((v as u16) | BOOT_FW_RECEIVED, Ordering::Relaxed);
-                log::info!(
+                dlog::info!(
+                    "platform",
                     "deluge-rust: PIC firmware v{} (oled={})",
                     v & 0x7f,
                     (v & 0x80) != 0

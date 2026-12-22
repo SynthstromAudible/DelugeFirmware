@@ -73,7 +73,10 @@ pub async fn render_task() {
     #[cfg(target_os = "none")]
     match deluge_bsp::audio::tx_block_signal() {
         Some(signal) => block_signal_loop(signal).await,
-        None => log::warn!("audio: no transmit block signal; the render ticks on a timer"),
+        None => dlog::warn!(
+            "audio",
+            "audio: no transmit block signal; the render ticks on a timer"
+        ),
     }
     loop {
         let deadline = Instant::now() + period;
