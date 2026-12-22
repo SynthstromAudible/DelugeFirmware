@@ -328,7 +328,7 @@ describe physical_exciter(
 	        });
 
 	    it(
-	        "sounds the same after every note-on", _ {
+	        "picks a different waveform at each note-on", _ {
 		        Voice voice{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f};
 		        const std::vector<double> first = voice.render(4410);
 		        voice.state.retrigger();
@@ -339,7 +339,21 @@ describe physical_exciter(
 			        largest = std::max(largest, std::abs(second[i] - first[i]));
 		        }
 		        expect(rms(std::span{first})).to_be_greater_than(1e-3);
-		        expect(largest).to_be_less_than(1e-5);
+		        expect(largest).to_be_greater_than(0.1 * peak(first));
+	        });
+
+	    it(
+	        "plays the same waveform from the same note-on", _ {
+		        // Its offset and multiplier come from the source's own generator, so two sources started alike match
+		        Voice a{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f};
+		        Voice b{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f};
+		        for (int note = 0; note < 3; note++) {
+			        a.state.retrigger();
+			        b.state.retrigger();
+			        const std::vector<double> first = a.render(2205);
+			        const std::vector<double> second = b.render(2205);
+			        expect(first == second).to_be_true();
+		        }
 	        });
 
 	    it(
@@ -389,11 +403,20 @@ describe physical_exciter(
 
 	    it(
 	        "keeps a periodic exciter about as loud across colour", _ {
+		        // Each note-on draws its own waveform, whose harmonics come out more or less loud, so the level at a
+		        // colour is a mean over eight of them
 		        for (const float u : {0.f, 0.5f, 1.f}) {
 			        std::vector<double> levels;
 			        for (const float colour : {-1.f, 0.f, 1.f}) {
-				        const std::vector<double> out = periodic(220., u, colour, 22050);
-				        levels.push_back(rms(std::span{out}.subspan(1000)));
+				        Voice voice{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre_of(u), colour};
+				        double power = 0.;
+				        for (int note = 0; note < 8; note++) {
+					        voice.state.retrigger();
+					        const std::vector<double> out = voice.render(11025);
+					        const double level = rms(std::span{out}.subspan(1000));
+					        power += level * level;
+				        }
+				        levels.push_back(std::sqrt(power / 8.));
 			        }
 			        const auto [quietest, loudest] = std::minmax_element(levels.begin(), levels.end());
 			        expect(20. * std::log10(*loudest / *quietest)).to_be_less_than(3.);

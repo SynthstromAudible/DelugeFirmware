@@ -43,10 +43,12 @@ uint32_t increment_of(double hz) {
 	return static_cast<uint32_t>(std::lround(hz / 44100. * 4294967296.));
 }
 
-/// @p n samples of waveform 0 at @p increment, cut into @p steps, from a note's start
-std::vector<float> periodic(int32_t n, uint32_t increment, const Steps& steps) {
+/// @p n samples of waveform 0 at @p increment, cut into @p steps, from a note's start: read from @p offset in the
+/// order @p multiplier gives, the table as it stands by default
+std::vector<float> periodic(int32_t n, uint32_t increment, const Steps& steps, uint8_t offset = 0,
+                            uint8_t multiplier = 1) {
 	std::vector<float> out(static_cast<size_t>((n + 7) & ~7));
-	PitchedState state{.phase = 0, .carry = 0.f, .random = 1u};
+	PitchedState state{.phase = 0, .carry = 0.f, .random = 1u, .offset = offset, .multiplier = multiplier};
 	render_periodic(n, increment, steps, kWaveforms[0], state, out.data());
 	out.resize(static_cast<size_t>(n));
 	return out;
@@ -57,15 +59,18 @@ std::vector<float> periodic(int32_t n, uint32_t increment, const Steps& steps) {
 describe pitched(
     "Pitched exciters: core", $ {
 	    it(
-	        "makes every stride of each waveform zero-mean", _ {
+	        "makes every set of steps zero-mean, at every offset", _ {
+		        // A note reads its steps from any offset (PitchedState::offset): every 4 to 256 steps there, any start
 		        for (size_t w = 0; w < 2; w++) {
 			        for (size_t stride = 1; stride <= 64; stride *= 2) {
-				        double sum = 0.;
-				        const size_t count = 256 / stride;
-				        for (size_t j = 0; j < count; j++) {
-					        sum += static_cast<double>(kWaveforms[w][j * stride]);
+				        for (size_t offset = 0; offset < stride; offset++) {
+					        double sum = 0.;
+					        const size_t count = 256 / stride;
+					        for (size_t j = 0; j < count; j++) {
+						        sum += static_cast<double>(kWaveforms[w][offset + (j * stride)]);
+					        }
+					        expect(std::abs(sum / static_cast<double>(count))).to_be_less_than(1e-6);
 				        }
-				        expect(std::abs(sum / static_cast<double>(count))).to_be_less_than(1e-6);
 			        }
 		        }
 	        });
@@ -96,8 +101,8 @@ describe pitched(
 
 	    it(
 	        "pins the waveforms", _ {
-		        constexpr float expected[2][4] = {{0.73867768f, -0.276297033f, 0.631442308f, -0.216541186f},
-		                                          {-0.77637285f, -0.893487632f, 0.106554791f, -0.675884664f}};
+		        constexpr float expected[2][4] = {{0.597807109f, -0.145572945f, 0.693693161f, -0.0228085238f},
+		                                          {-0.709188759f, -0.77133584f, 0.0393860899f, -0.607771397f}};
 		        for (size_t w = 0; w < 2; w++) {
 			        for (size_t i = 0; i < 4; i++) {
 				        expect(static_cast<double>(kWaveforms[w][i]))
@@ -107,37 +112,51 @@ describe pitched(
 	        });
 
 	    it(
-	        "never steps faster than the sample rate", _ {
-		        expect(max_steps_log2(increment_of(20.))).to_equal(8u);
-		        expect(max_steps_log2(increment_of(110.))).to_equal(8u);
-		        expect(max_steps_log2(increment_of(220.))).to_equal(7u);
-		        expect(max_steps_log2(increment_of(440.))).to_equal(6u);
-		        expect(max_steps_log2(increment_of(5000.))).to_equal(3u);
-		        expect(max_steps_log2(increment_of(15000.))).to_equal(2u);
+	        "holds the most steps to about a period's samples, smoothly with the pitch", _ {
+		        // Within 0.09 of log2 of the period's samples, the straight line through each octave's error at most
+		        for (const double hz : {200., 220., 300., 440., 1000., 5000., 10000.}) {
+			        const double exact = std::clamp(std::log2(44100. / hz), 2., 8.);
+			        expect(static_cast<double>(most_steps_log2(increment_of(hz))))
+			            .to_be_between(exact - 0.09, exact + 0.09);
+		        }
+		        expect(most_steps_log2(increment_of(20.))).to_equal(8.f);
+		        expect(most_steps_log2(increment_of(15000.))).to_equal(2.f);
+		        // No jump anywhere from 100 Hz to 15 kHz, octave edges included
+		        float last = most_steps_log2(increment_of(100.));
+		        for (double hz = 100.; hz < 15000.; hz *= 1.001) {
+			        const float now = most_steps_log2(increment_of(hz));
+			        expect(static_cast<double>(last - now)).to_be_between(-1e-6, 0.002);
+			        last = now;
+		        }
 	        });
 
 	    it(
 	        "spreads u over each note's own range of steps", _ {
-		        const auto check = [&](float u, double hz, float log2, uint32_t coarse, uint32_t fine, float blend) {
-			        const Steps steps = steps_for(u, increment_of(hz));
-			        expect(steps.log2).to_equal(log2);
-			        expect(steps.coarse).to_equal(coarse);
-			        expect(steps.fine).to_equal(fine);
-			        expect(steps.blend).to_equal(blend);
+		        // b = 2 + u·(most − 2): 4 steps at u = 0, the most the note can use at u = 1, every note. Coarse is b
+		        // rounded down, fine one more (to at most 8), and the blend b's fraction
+		        const auto check = [&](float u, double hz, float held_u) {
+			        const uint32_t increment = increment_of(hz);
+			        const float b = 2.f + (held_u * (most_steps_log2(increment) - 2.f));
+			        const Steps steps = steps_for(u, increment);
+			        expect(static_cast<double>(steps.log2)).to_be_between(b - 1e-6, b + 1e-6);
+			        expect(steps.coarse).to_equal(static_cast<uint32_t>(b));
+			        expect(steps.fine).to_equal(std::min(static_cast<uint32_t>(b) + 1u, 8u));
+			        expect(static_cast<double>(steps.blend))
+			            .to_be_between(b - std::floor(b) - 1e-6, b - std::floor(b) + 1e-6);
 		        };
-		        // 4 steps at u = 0, the most the note can use at u = 1, every note
-		        check(0.f, 220., 2.f, 2u, 3u, 0.f);
-		        check(0.5f, 220., 4.5f, 4u, 5u, 0.5f);
-		        check(1.f, 220., 7.f, 7u, 7u, 0.f);
-		        check(1.f, 110., 8.f, 8u, 8u, 0.f);
-		        check(1.f, 1760., 4.f, 4u, 4u, 0.f);
-		        check(0.5f, 1760., 3.f, 3u, 4u, 0.f);
+		        for (const double hz : {110., 220., 1760., 15000.}) {
+			        for (const float u : {0.f, 0.25f, 0.5f, 1.f}) {
+				        check(u, hz, u);
+			        }
+		        }
+		        expect(steps_for(0.f, increment_of(220.)).log2).to_equal(2.f);
+		        expect(steps_for(1.f, increment_of(110.)).log2).to_equal(8.f);
 		        // A note too high for more than 4 steps has only those
-		        check(1.f, 15000., 2.f, 2u, 2u, 0.f);
+		        expect(steps_for(1.f, increment_of(15000.)).log2).to_equal(2.f);
 		        // Out of range, and a NaN, held to the ends
-		        check(-1.f, 220., 2.f, 2u, 3u, 0.f);
-		        check(2.f, 220., 7.f, 7u, 7u, 0.f);
-		        check(std::numeric_limits<float>::quiet_NaN(), 220., 2.f, 2u, 3u, 0.f);
+		        check(-1.f, 220., 0.f);
+		        check(2.f, 220., 1.f);
+		        check(std::numeric_limits<float>::quiet_NaN(), 220., 0.f);
 	        });
 
 	    it(
@@ -173,6 +192,46 @@ describe pitched(
 			        expect(coarse[16 * step]).to_equal(fine[16 * step]);
 			        expect(coarse[16 * step]).to_equal(kWaveforms[0][64 * step]);
 		        }
+	        });
+
+	    it(
+	        "reads the steps a note's offset and multiplier pick, coarse ones still every other fine one", _ {
+		        // As above, with step j at entry (multiplier·j·stride + offset) mod 256
+		        constexpr uint8_t kOffset = 37;
+		        constexpr uint8_t kMultiplier = 53;
+		        const std::vector<float> fine =
+		            periodic(64, 1u << 26, {.log2 = 3.f, .coarse = 3, .fine = 3}, kOffset, kMultiplier);
+		        const std::vector<float> coarse =
+		            periodic(64, 1u << 26, {.log2 = 2.f, .coarse = 2, .fine = 2}, kOffset, kMultiplier);
+		        for (size_t step = 0; step < 4; step++) {
+			        expect(coarse[16 * step]).to_equal(fine[16 * step]);
+			        expect(coarse[16 * step]).to_equal(kWaveforms[0][((kMultiplier * step * 64) + kOffset) & 255]);
+		        }
+		        for (size_t step = 0; step < 8; step++) {
+			        expect(fine[8 * step]).to_equal(kWaveforms[0][((kMultiplier * step * 32) + kOffset) & 255]);
+		        }
+	        });
+
+	    it(
+	        "draws a note's offset and an odd multiplier at its start", _ {
+		        PitchedState state{.phase = 123, .carry = 0.f, .random = 1u, .offset = 0, .multiplier = 1};
+		        std::vector<uint32_t> offsets;
+		        std::vector<uint32_t> multipliers;
+		        for (int note = 0; note < 256; note++) {
+			        state.reset();
+			        expect(state.phase).to_equal(0u);
+			        expect(static_cast<uint32_t>(state.offset)).to_be_less_than(64u);
+			        expect(state.multiplier & 1u).to_equal(1u);
+			        offsets.push_back(state.offset);
+			        multipliers.push_back(state.multiplier);
+		        }
+		        std::ranges::sort(offsets);
+		        std::ranges::sort(multipliers);
+		        // Spread over their ranges: most of the 64 offsets and 128 multipliers come up in 256 notes
+		        expect(static_cast<double>(std::ranges::unique(offsets).begin() - offsets.begin()))
+		            .to_be_greater_than(48.);
+		        expect(static_cast<double>(std::ranges::unique(multipliers).begin() - multipliers.begin()))
+		            .to_be_greater_than(80.);
 	        });
 
 	    it(

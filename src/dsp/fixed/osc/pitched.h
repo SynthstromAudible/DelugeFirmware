@@ -50,11 +50,12 @@ namespace detail {
 
 constexpr size_t kTableSize = size_t{1} << kStepsLog2;
 
-/// Waveform @p w: hashed values, made zero-mean at every stride and scaled to a peak of 1.
+/// Waveform @p w: hashed values, made zero-mean in every 4 entries 64 apart and scaled to a peak of 1.
 ///
-/// The 4 entries at stride 64 have their mean taken off. Then at each finer stride only the entries it adds (the odd
-/// multiples of the stride) have their own mean taken off, so the coarser strides stay zero-mean. Cutting the period
-/// into fewer steps therefore drops detail without leaving an offset.
+/// A note reads its steps from an offset (PitchedState::offset): 4 steps are the entries offset, offset + 64,
+/// offset + 128 and offset + 192, and more steps every 32nd, 16th and so on from there. Each such set is made up of the
+/// sets of 4 at 64 apart, so with each of those zero-mean every set of steps a note can read is, from any offset, and
+/// cutting the period into fewer steps drops detail without leaving an offset.
 constexpr std::array<float, kTableSize> make_waveform(uint32_t w) {
 	std::array<double, kTableSize> v{};
 	for (size_t i = 0; i < kTableSize; i++) {
@@ -62,22 +63,13 @@ constexpr std::array<float, kTableSize> make_waveform(uint32_t w) {
 		       / 2147483648.;
 	}
 	constexpr size_t coarsest = kTableSize / 4;
-	double sum = 0.;
-	for (size_t i = 0; i < kTableSize; i += coarsest) {
-		sum += v[i];
-	}
-	for (size_t i = 0; i < kTableSize; i += coarsest) {
-		v[i] -= sum / 4.;
-	}
-	for (size_t stride = coarsest / 2; stride >= 1; stride /= 2) {
-		size_t count = 0;
-		sum = 0.;
-		for (size_t i = stride; i < kTableSize; i += 2 * stride) {
+	for (size_t offset = 0; offset < coarsest; offset++) {
+		double sum = 0.;
+		for (size_t i = offset; i < kTableSize; i += coarsest) {
 			sum += v[i];
-			count++;
 		}
-		for (size_t i = stride; i < kTableSize; i += 2 * stride) {
-			v[i] -= sum / static_cast<double>(count);
+		for (size_t i = offset; i < kTableSize; i += coarsest) {
+			v[i] -= sum / 4.;
 		}
 	}
 	double peak = 0.;
@@ -104,36 +96,56 @@ struct PitchedState {
 	/// from its top, or a pulse train's first pulse at its first sample
 	uint32_t phase;
 	float carry;     ///< The part of a pulse that spills past the block's end
-	uint32_t random; ///< The sign flips' generator state (odd)
+	uint32_t random; ///< The sign flips' and the note's waveform's generator state (odd)
+	/// Where this note reads the table from, 0 to 63: which entries its steps are. Most heard at few steps, where it
+	/// picks wholly other values
+	uint8_t offset;
+	/// What this note's step numbers are multiplied by, odd: the order it reads them in, and so which harmonics come
+	/// out loud. Most heard at many steps; at 4 there are only two orders, a waveform and its reverse
+	uint8_t multiplier;
 
-	/// Starts a note; the carry and the generator carry on
-	void reset() { phase = 0; }
+	/// Starts a note: from the start of a waveform drawn for it, an offset and a multiplier. The carry and the
+	/// generator carry on
+	void reset() {
+		phase = 0;
+		random *= 69069u;
+		offset = static_cast<uint8_t>(random >> 26);
+		random *= 69069u;
+		multiplier = static_cast<uint8_t>((random >> 24) | 1u);
+	}
 };
-
-/// The most steps (as a power of 2) a period at @p increment may be cut into: no more than it has samples, so a step
-/// is never shorter than a sample, and from kMinStepsLog2 up to kStepsLog2
-constexpr uint32_t max_steps_log2(uint32_t increment) {
-	const auto fits = static_cast<uint32_t>(std::countl_zero(increment));
-	return std::clamp(fits, kMinStepsLog2, kStepsLog2);
-}
 
 /// How many steps a period is cut into: 2^log2, a crossfade from 2^coarse steps to 2^fine
 struct Steps {
-	float log2;      ///< b, from kMinStepsLog2 up to the note's max_steps_log2()
+	float log2;      ///< b, from kMinStepsLog2 up to the note's most_steps_log2()
 	uint32_t coarse; ///< b rounded down
-	uint32_t fine;   ///< coarse + 1, held to the note's max_steps_log2()
+	uint32_t fine;   ///< coarse + 1, held to kStepsLog2
 	float blend;     ///< How much of the fine: b's fraction, from 0 up to (not including) 1
 };
 
+/// The most steps a period at @p increment may be cut into, as log2: of the period's samples, 32 − log2(increment),
+/// so a step is about a sample at the shortest, held to kMinStepsLog2 up to kStepsLog2. Not rounded to a whole power
+/// of 2: log2(increment) is read off its float's exponent and mantissa, a straight line within each octave, so it
+/// falls smoothly as the pitch rises and a glide moves the steps smoothly too
+inline float most_steps_log2(uint32_t increment) {
+	const auto bits = std::bit_cast<uint32_t>(static_cast<float>(increment));
+	const float log2_increment = (static_cast<float>(bits) * 0x1p-23f) - 127.f;
+	return std::clamp(32.f - log2_increment, static_cast<float>(kMinStepsLog2), static_cast<float>(kStepsLog2));
+}
+
 /// The steps for @p u, from 0 to 1, at @p increment. 0 is 4 steps (b = 2) and 1 the most the note can use (b = its
-/// max_steps_log2()), with b = 2 + u·(max − 2) in between, so every note has the whole range. A NaN counts as 0
+/// most_steps_log2()), with b = 2 + u·(most − 2) in between, so every note has the whole range. A NaN counts as 0.
+/// Below the most, the finer of the two step counts crossfaded may step a little faster than a sample, by less than
+/// twice, and only as much as b's fraction blends it in
 inline Steps steps_for(float u, uint32_t increment) {
-	const uint32_t most = max_steps_log2(increment);
+	const float most = most_steps_log2(increment);
 	const float held = u > 0.f ? std::min(u, 1.f) : 0.f;
-	// At u = 1 it's the max exactly, rounded down to it
-	const float b = static_cast<float>(kMinStepsLog2) + (held * static_cast<float>(most - kMinStepsLog2));
+	const float b = static_cast<float>(kMinStepsLog2) + (held * (most - static_cast<float>(kMinStepsLog2)));
 	const auto coarse = static_cast<uint32_t>(b);
-	return {.log2 = b, .coarse = coarse, .fine = std::min(coarse + 1u, most), .blend = b - static_cast<float>(coarse)};
+	return {.log2 = b,
+	        .coarse = coarse,
+	        .fine = std::min(coarse + 1u, kStepsLog2),
+	        .blend = b - static_cast<float>(coarse)};
 }
 
 /// The next random number from -2^23 up to (not including) 2^23: the generator's top 24 bits
@@ -144,25 +156,31 @@ inline int32_t next_signed24(PitchedState& s) {
 
 namespace detail {
 
-/// One step count's read of a waveform: the entries between its steps, as a mask on an index and as the index's step
+/// One step count's read of a waveform, for a note's offset and multiplier: step j is entry
+/// (multiplier·j·stride + offset) mod 256, and the entry after it multiplier·stride on
 struct StepRead {
-	uint32_t mask;   ///< The top bits of an 8-bit index a step keeps
-	uint32_t stride; ///< The table entries from one step to the next
-	int32_t shift;   ///< Brings the phase's bits below the step to the top
+	uint32_t mask;       ///< The top bits of an 8-bit index a step keeps: j·stride
+	uint32_t multiplier; ///< The note's, odd
+	uint32_t offset;     ///< The note's, 0 to 63
+	uint32_t next;       ///< The entries from one step to the next: multiplier·stride, mod 256
+	int32_t shift;       ///< Brings the phase's bits below the step to the top
 
-	explicit StepRead(uint32_t steps_log2)
-	    : mask{(0xFFu << (kStepsLog2 - steps_log2)) & 0xFFu}, stride{1u << (kStepsLog2 - steps_log2)},
+	StepRead(uint32_t steps_log2, const PitchedState& state)
+	    : mask{(0xFFu << (kStepsLog2 - steps_log2)) & 0xFFu}, multiplier{state.multiplier}, offset{state.offset},
+	      next{(static_cast<uint32_t>(state.multiplier) << (kStepsLog2 - steps_log2)) & 0xFFu},
 	      shift{static_cast<int32_t>(steps_log2)} {}
 };
 
 /// Lane @p L of @p from and @p to: the table's entries at the start and end of the step @p phase is in, cut as
-/// @p read. The index is worked out on the ARM side and the values loaded straight into the lanes
+/// @p read. The index is worked out on the ARM side and the values loaded straight into the lanes. Multiplying j·stride
+/// by an odd number mod 256 only reorders a step count's entries, so a coarser count still reads every other one of a
+/// finer count's, and the crossfade between them still morphs
 template <size_t L>
 [[gnu::always_inline]] inline void load_step(Argon<float>& from, Argon<float>& to, const float* table, uint32_t phase,
                                              const StepRead& read) {
-	const uint32_t index = (phase >> 24) & read.mask;
+	const uint32_t index = ((read.multiplier * ((phase >> 24) & read.mask)) + read.offset) & (kTableSize - 1);
 	from = from.LoadToLane<L>(table + index);
-	to = to.LoadToLane<L>(table + ((index + read.stride) & (kTableSize - 1)));
+	to = to.LoadToLane<L>(table + ((index + read.next) & (kTableSize - 1)));
 }
 
 } // namespace detail
@@ -170,10 +188,11 @@ template <size_t L>
 /// Render @p n samples of @p waveform, repeated at @p increment and cut into @p steps, into @p out, four at a time. It
 /// writes on through n rounded up to 8, so a filter after it may read whole eights.
 ///
-/// For each step count, a step's start is the phase's top bits, each a table entry 2^(8 − steps) on from the last.
-/// Between one step's entry and the next it's interpolated by the phase's bits below the step. Fewer steps read every
-/// other entry, then every fourth and so on, so a coarser waveform is the finer one with every other step dropped, and
-/// a high note's is the same one with steps dropped.
+/// For each step count, a step's number is the phase's top bits, and its entry that number's place in the order the
+/// note's multiplier reads them, from the note's offset (StepRead). Between one step's entry and the next it's
+/// interpolated by the phase's bits below the step. Fewer steps read every other step, then every fourth and so on, so
+/// a coarser waveform is the finer one with every other step dropped, and a high note's is the same one with steps
+/// dropped.
 ///
 /// Both the coarse and the fine step counts are read every sample, and crossfaded by @p steps' blend, so it morphs
 /// between neighbouring step counts and costs the same at every setting.
@@ -181,8 +200,8 @@ template <size_t L>
 /// The samples past n carry the waveform on, for the filter only: the next block starts at sample n's phase.
 inline void render_periodic(int32_t n, uint32_t increment, const Steps& steps,
                             const std::array<float, detail::kTableSize>& waveform, PitchedState& state, float* out) {
-	const detail::StepRead coarse{steps.coarse};
-	const detail::StepRead fine{steps.fine};
+	const detail::StepRead coarse{steps.coarse, state};
+	const detail::StepRead fine{steps.fine, state};
 	const Argon<float> blend{steps.blend};
 	const float* table = waveform.data();
 	uint32_t phase = state.phase;
