@@ -136,6 +136,31 @@ double autocorrelation(std::span<const double> x, size_t lag) {
 	return product / std::sqrt(early * late);
 }
 
+/// An FNV-1a hash of @p x as Q31 samples, to pin an output bit for bit
+uint64_t hash_of(std::span<const double> x) {
+	uint64_t hash = 0xCBF29CE484222325u;
+	for (const double v : x) {
+		const auto sample = static_cast<uint32_t>(static_cast<int32_t>(std::lround(v * 0x1p31)));
+		for (int byte = 0; byte < 4; byte++) {
+			hash = (hash ^ ((sample >> (8 * byte)) & 0xFFu)) * 0x100000001B3u;
+		}
+	}
+	return hash;
+}
+
+/// The power of @p x at @p hz, by Goertzel over the whole of it
+double power_at(std::span<const double> x, double hz) {
+	const double coefficient = 2. * std::cos(kTau * hz / kSampleRate);
+	double s1 = 0.;
+	double s2 = 0.;
+	for (const double v : x) {
+		const double s0 = v + (coefficient * s1) - s2;
+		s2 = s1;
+		s1 = s0;
+	}
+	return (s1 * s1) + (s2 * s2) - (coefficient * s1 * s2);
+}
+
 } // namespace
 
 describe physical_exciter(
@@ -307,12 +332,13 @@ describe physical_exciter(
 	        });
 
 	    it(
-	        "thins noise to dust at the bottom of its timbre", _ {
+	        "thins noise to scattered bursts at the bottom of its timbre", _ {
 		        Voice dust{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, -1.f, 1.f};
 		        const std::vector<double> out = dust.render(static_cast<int>(kSampleRate));
-		        const auto clicks = std::count_if(out.begin(), out.end(), [](double v) { return std::abs(v) > 0.01; });
-		        // 1 in 4096 let through: about 11 a second, each smeared over a few samples by the lowpass
-		        expect(static_cast<double>(clicks)).to_be_between(2., 200.);
+		        const auto active = std::count_if(out.begin(), out.end(), [](double v) { return std::abs(v) > 0.01; });
+		        // About 11 bursts a second, one for every 4096 samples, each about 85 samples long: about a fiftieth of
+		        // the samples
+		        expect(static_cast<double>(active)).to_be_between(85., 2000.);
 	        });
 
 	    it(
@@ -562,6 +588,176 @@ describe physical_exciter(
 			        expect(all_finite(out)).to_be_true();
 			        expect(peak(out)).to_be_less_than(0.6 + 1e-9);
 		        }
+	        });
+
+	    it(
+	        "leaves noise at timbre 0, and a pluck, bit for bit as they were", _ {
+		        // Hashes of 8820 samples, in blocks of 128, that pin noise at timbre 0, where it's held for a sample,
+		        // and a pluck, which shares its loop, at −1, 0 and 1, as they were before noise was held. Noise at
+		        // timbre −1 and −0.5 is pinned as it is now, in bursts. All with no resonator, at 220 Hz, colour 0
+		        struct Pinned {
+			        Exciter type;
+			        float timbre;
+			        uint64_t hash;
+		        };
+		        constexpr std::array<Pinned, 6> kPinned{{
+		            {Exciter::NOISE, -1.f, 0x55A0FCA3F8FC0765u},
+		            {Exciter::NOISE, -0.5f, 0xA48270FC588A3A73u},
+		            {Exciter::NOISE, 0.f, 0xC9E5C023E5C61F60u},
+		            {Exciter::PLUCK, -1.f, 0x399C359D8969BAE2u},
+		            {Exciter::PLUCK, 0.f, 0xE9FEB1F094846625u},
+		            {Exciter::PLUCK, 1.f, 0x82A02974F6E27E9Fu},
+		        }};
+		        for (const Pinned& pinned : kPinned) {
+			        Voice voice{pinned.type, Resonator::OFF, 220., 0.f, 0.f, pinned.timbre, 0.f};
+			        const std::vector<double> out = voice.render(8820);
+			        expect(hash_of(out)).to_equal(pinned.hash);
+		        }
+	        });
+
+	    it(
+	        "holds noise for about a period of the note at the top of its timbre", _ {
+		        // Held for a period, it's steps at the note's rate, whose spectrum dips at every harmonic, the
+		        // fundamental most: its power there is well under that halfway to its neighbours, where plain noise is
+		        // about even. The holds' lengths vary, so the dip isn't a null. Averaged over quarter seconds
+		        const auto fundamental_share = [](float timbre, int block = 128) {
+			        constexpr int kStretch = 11025;
+			        constexpr int kStretches = 32;
+			        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre, 1.f};
+			        const std::vector<double> out = voice.render(kStretch * kStretches, block);
+			        double on = 0.;
+			        double between = 0.;
+			        for (int s = 0; s < kStretches; s++) {
+				        const std::span<const double> stretch{out.data() + (s * kStretch), kStretch};
+				        on += power_at(stretch, 220.);
+				        between += 0.5 * (power_at(stretch, 110.) + power_at(stretch, 330.));
+			        }
+			        return on / between;
+		        };
+		        const double plain = fundamental_share(0.f);
+		        expect(plain).to_be_greater_than(0.3);
+		        // In any blocks: the noise loop runs whole eights, on past a block's end
+		        for (const int block : {128, 20, 12, 7}) {
+			        const double held = fundamental_share(1.f, block);
+			        expect(held).to_be_less_than(0.5 * plain);
+			        expect(held).to_be_greater_than(0.001 * plain);
+		        }
+	        });
+
+	    it(
+	        "holds noise for the same time in any blocks, and for varying times when its holds are jittered", _ {
+		        constexpr double kPeriod = 44100. / 220.; // 200.45 samples
+		        const auto kHold = static_cast<uint32_t>(4294967296. / kPeriod);
+		        // Each hold's length, but for the first and the last, which the render cuts short
+		        const auto holds = [](uint32_t hold, uint32_t jitter, int block) {
+			        constexpr int kSamples = 40000;
+			        engine::ExciterCoeffs coeffs{
+			            .type = Exciter::NOISE, .length = 0, .step = 0.f, .threshold = 0, .pole = 0.f, .level = 1.f};
+			        coeffs.hold = hold;
+			        coeffs.hold_jitter = jitter;
+			        const ExciterRender rendered = render_exciter_blocks(coeffs, kSamples, block);
+			        std::vector<int> lengths;
+			        int length = 0;
+			        bool begun = false;
+			        for (int i = 1; i < kSamples; i++) {
+				        length++;
+				        if (rendered.output[i] != rendered.output[i - 1]) {
+					        if (begun) {
+						        lengths.push_back(length);
+					        }
+					        begun = true;
+					        length = 0;
+				        }
+			        }
+			        return lengths;
+		        };
+		        for (const int block : {128, 20, 12, 7}) {
+			        // No jitter: every hold the period, to a sample
+			        const std::vector<int> even = holds(kHold, 0, block);
+			        expect(*std::ranges::min_element(even)).to_equal(200);
+			        expect(*std::ranges::max_element(even)).to_equal(201);
+			        // A tenth of the step either way: from 1/1.1 to 1/0.9 of the period, and still the period on
+			        // average
+			        const std::vector<int> jittered = holds(kHold, kHold / 10, block);
+			        const int shortest = *std::ranges::min_element(jittered);
+			        const int longest = *std::ranges::max_element(jittered);
+			        expect(shortest).to_be_greater_than(180);
+			        expect(longest).to_be_less_than(225);
+			        expect(longest - shortest).to_be_greater_than(25);
+			        double sum = 0.;
+			        for (const int length : jittered) {
+				        sum += length;
+			        }
+			        expect(std::abs((sum / static_cast<double>(jittered.size())) - kPeriod)).to_be_less_than(4.);
+		        }
+	        });
+
+	    it(
+	        "keeps held noise about as loud as plain noise", _ {
+		        for (const float colour : {-1.f, 0.f, 1.f}) {
+			        const auto level = [colour](float timbre) {
+				        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre, colour};
+				        return rms(voice.render(88200));
+			        };
+			        const double plain = level(0.f);
+			        for (const float timbre : {0.25f, 0.5f, 0.75f, 1.f}) {
+				        expect(std::abs(20. * std::log10(level(timbre) / plain))).to_be_less_than(3.);
+			        }
+		        }
+	        });
+
+	    it(
+	        "keeps thinned noise as loud as plain noise", _ {
+		        for (const float colour : {-1.f, 0.f, 1.f}) {
+			        // At the typical gain: at the Voice's own, half scale, a burst's peaks could clip at full scale
+			        const auto level = [colour](float timbre) {
+				        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre, colour};
+				        return rms(voice.render(8 * 44100, 128, kTypicalGain));
+			        };
+			        const double plain = level(0.f);
+			        for (const float timbre : {-0.25f, -0.5f}) {
+				        expect(std::abs(20. * std::log10(level(timbre) / plain))).to_be_less_than(1.5);
+			        }
+			        // Down to the bottom, where the thinning takes 31 dB and there are few bursts to measure
+			        for (const float timbre : {-0.75f, -1.f}) {
+				        expect(std::abs(20. * std::log10(level(timbre) / plain))).to_be_less_than(3.);
+			        }
+		        }
+	        });
+
+	    it(
+	        "widens the sparsest noise's clicks into bursts of noise, which needn't be as tall", _ {
+		        // What other exciters may reach, at the typical gain
+		        constexpr double kCeiling = 0x1p26 / 0x1p31;
+		        const auto bottom = [](float colour) {
+			        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, -1.f, colour};
+			        return voice.render(8 * 44100, 128, kTypicalGain);
+		        };
+		        // As lone clicks, as loud, they'd be up to 4.6 times the ceiling
+		        for (const float colour : {-1.f, 0.f, 1.f}) {
+			        double peak = 0.;
+			        for (const double v : bottom(colour)) {
+				        peak = std::max(peak, std::abs(v));
+			        }
+			        expect(peak).to_be_less_than(2. * kCeiling);
+		        }
+		        // At the brightest colour the lowpass hardly smears them. About as many bursts as there'd be clicks,
+		        // one in 4096 samples, each about 85 samples long (two that land together count as one)
+		        const std::vector<double> out = bottom(1.f);
+		        int bursts = 0;
+		        int sounding = 0;
+		        bool within = false;
+		        for (const double v : out) {
+			        const bool sounds = std::abs(v) > 0.05 * kCeiling;
+			        bursts += (sounds && !within) ? 1 : 0;
+			        sounding += sounds ? 1 : 0;
+			        within = sounds;
+		        }
+		        expect(bursts).to_be_greater_than(50);
+		        expect(bursts).to_be_less_than(130);
+		        const double length = static_cast<double>(sounding) / bursts;
+		        expect(length).to_be_greater_than(80.);
+		        expect(length).to_be_less_than(95.);
 	        });
     });
 

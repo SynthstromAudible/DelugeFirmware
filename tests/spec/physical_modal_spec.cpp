@@ -55,12 +55,12 @@ describe physical_modal(
 	    it(
 	        "tunes a drum from a membrane's modes to a timpani's", _ {
 		        // Driven by noise, which leaves it at its pitch: a strike or pluck stretches it sharp (kPitchDrop)
-		        Voice membrane{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, 0.f, 1.f};
+		        Voice membrane{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, 0.f, 0.f};
 		        // The membrane's (2,1) mode at 1.3403 the note, where the timpani's is at 1.51, the 3 : 2 above it. The
 		        // membrane's is struck lightly (weight 0.1), so it stands only about 4.7 times over where the other is
 		        const std::vector<double> d = membrane.render(16384);
 		        expect(level_at(d, 220. * 1.3403) / level_at(d, 220. * 1.510)).to_be_greater_than(3.);
-		        Voice timpani{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, 1.f, 1.f};
+		        Voice timpani{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, 1.f, 0.f};
 		        const std::vector<double> t = timpani.render(16384);
 		        expect(level_at(t, 220. * 1.510) / level_at(t, 220. * 1.3403)).to_be_greater_than(5.);
 	        });
@@ -81,7 +81,10 @@ describe physical_modal(
 	        "keeps a struck mode resonator about as loud wherever it's struck, the knob's first step too", _ {
 		        for (const Resonator family : {Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
 			        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK, Exciter::NOISE}) {
-				        for (const float timbre : {-1.f, 1.f}) {
+				        for (const float hardness : {-1.f, 1.f}) {
+					        // Noise's timbre above 0 holds it: its plain noise is at 0. At −1 its bursts are too few
+					        // for a render this short, which can have none: thinned at −0.5
+					        const float timbre = exciter == Exciter::NOISE ? std::min(0.5f * hardness, 0.f) : hardness;
 					        Voice off{exciter, family, 220.5, 0.5f, 0.5f, timbre};
 					        const double reference = rms(off.render(8192));
 					        for (const float shape : {0.02f, 0.1f, 0.5f, 1.f}) {
