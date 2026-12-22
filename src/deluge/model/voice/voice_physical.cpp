@@ -24,9 +24,9 @@
 /// | Unit          | timbre (or a resonator's ratio) | colour                         | shape                       |
 /// |---------------|---------------------------------|--------------------------------|-----------------------------|
 /// | Exciter s     | Osc s PW: how hard (strike,     | Osc s wave index: how bright   | Osc s feedback (Position):  |
-/// |               | pluck), how dense (noise), how  | (all but strike), ±            | where it strikes, 0 off     |
-/// |               | many steps (pitched), how       |                                |                             |
-/// |               | crackly (pulsed)                |                                |                             |
+/// |               | pluck), how dense or held       | (all but strike), ±            | where it strikes, 0 off     |
+/// |               | (noise), how many steps         |                                |                             |
+/// |               | (pitched), how crackly (pulsed) |                                |                             |
 /// | Resonator m   | ratio: Mod m ratio, its pitch   | Mod m PW: its damping: it      | Mod m feedback: a string's  |
 /// |               | as a ratio of the note's        | rings 8 s at the menu's        | stiffness (0 harmonic), the |
 /// |               |                                 | bottom, 0.5 s at its top       | modes' structure            |

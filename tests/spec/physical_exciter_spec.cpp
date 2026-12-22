@@ -136,6 +136,31 @@ double autocorrelation(std::span<const double> x, size_t lag) {
 	return product / std::sqrt(early * late);
 }
 
+/// An FNV-1a hash of @p x as Q31 samples, to pin an output bit for bit
+uint64_t hash_of(std::span<const double> x) {
+	uint64_t hash = 0xCBF29CE484222325u;
+	for (const double v : x) {
+		const auto sample = static_cast<uint32_t>(static_cast<int32_t>(std::lround(v * 0x1p31)));
+		for (int byte = 0; byte < 4; byte++) {
+			hash = (hash ^ ((sample >> (8 * byte)) & 0xFFu)) * 0x100000001B3u;
+		}
+	}
+	return hash;
+}
+
+/// The power of @p x at @p hz, by Goertzel over the whole of it
+double power_at(std::span<const double> x, double hz) {
+	const double coefficient = 2. * std::cos(kTau * hz / kSampleRate);
+	double s1 = 0.;
+	double s2 = 0.;
+	for (const double v : x) {
+		const double s0 = v + (coefficient * s1) - s2;
+		s2 = s1;
+		s1 = s0;
+	}
+	return (s1 * s1) + (s2 * s2) - (coefficient * s1 * s2);
+}
+
 } // namespace
 
 describe physical_exciter(
@@ -561,6 +586,64 @@ describe physical_exciter(
 			        const std::vector<double> out = pulses(15000., u, 0.f, 22050);
 			        expect(all_finite(out)).to_be_true();
 			        expect(peak(out)).to_be_less_than(0.6 + 1e-9);
+		        }
+	        });
+
+	    it(
+	        "leaves noise at or below timbre 0, and a pluck, bit for bit as they were", _ {
+		        // Hashes of 8820 samples, in blocks of 128, that pin noise at timbre −1, −0.5 and 0, where it's held
+		        // for a sample, and a pluck, which shares its loop, at −1, 0 and 1. All with no resonator, at 220 Hz,
+		        // colour 0
+		        struct Pinned {
+			        Exciter type;
+			        float timbre;
+			        uint64_t hash;
+		        };
+		        constexpr std::array<Pinned, 6> kPinned{{
+		            {Exciter::NOISE, -1.f, 0x42066F83156DDAD5u},
+		            {Exciter::NOISE, -0.5f, 0xF41A7D3E5A7C3708u},
+		            {Exciter::NOISE, 0.f, 0xC9E5C023E5C61F60u},
+		            {Exciter::PLUCK, -1.f, 0x399C359D8969BAE2u},
+		            {Exciter::PLUCK, 0.f, 0xE9FEB1F094846625u},
+		            {Exciter::PLUCK, 1.f, 0x82A02974F6E27E9Fu},
+		        }};
+		        for (const Pinned& pinned : kPinned) {
+			        Voice voice{pinned.type, Resonator::OFF, 220., 0.f, 0.f, pinned.timbre, 0.f};
+			        const std::vector<double> out = voice.render(8820);
+			        expect(hash_of(out)).to_equal(pinned.hash);
+		        }
+	        });
+
+	    it(
+	        "holds noise for a period of the note at the top of its timbre", _ {
+		        // Held for a period, it's steps at the note's rate, whose spectrum has a null at every harmonic: its
+		        // power at the first eight harmonics is far under that halfway between them. Plain noise is about even
+		        const auto harmonic_share = [](float timbre) {
+			        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre, 1.f};
+			        const std::vector<double> out = voice.render(2 * static_cast<int>(kSampleRate));
+			        double on = 0.;
+			        double between = 0.;
+			        for (int k = 1; k <= 8; k++) {
+				        on += power_at(out, 220. * k);
+				        between += power_at(out, 220. * (k + 0.5));
+			        }
+			        return on / between;
+		        };
+		        expect(harmonic_share(1.f)).to_be_less_than(0.1);
+		        expect(harmonic_share(0.f)).to_be_greater_than(0.3);
+	        });
+
+	    it(
+	        "keeps held noise about as loud as plain noise", _ {
+		        for (const float colour : {-1.f, 0.f, 1.f}) {
+			        const auto level = [colour](float timbre) {
+				        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, timbre, colour};
+				        return rms(voice.render(88200));
+			        };
+			        const double plain = level(0.f);
+			        for (const float timbre : {0.25f, 0.5f, 0.75f, 1.f}) {
+				        expect(std::abs(20. * std::log10(level(timbre) / plain))).to_be_less_than(3.);
+			        }
 		        }
 	        });
     });

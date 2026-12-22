@@ -118,7 +118,7 @@ float worst_rise(const std::vector<float>& stretch, size_t from) {
 /// A bow, noise at the default osc volume, into nothing of its own (resonator 2 off), so it feeds resonator 1 in
 /// Parallel and also comes out as it is
 Voice bow() {
-	Voice b{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, 1.f, 0.f};
+	Voice b{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, 0.f, 0.f};
 	b.state = engine::SourceState::starting(9);
 	b.state.retrigger();
 	b.setup.gain = {kTypicalGain, kTypicalGain};
@@ -224,7 +224,7 @@ describe physical_routing(
 			        Voice a{Exciter::STRIKE, Resonator::BAR, kHz, damping, 0.5f, -1.f};
 			        a.setup.exciter_params.shape = shape_for(0.4f);
 			        a.setup.gain = {kTypicalGain, kTypicalGain};
-			        Voice b{Exciter::NOISE, Resonator::OFF, kHz, 0.f, 0.f, 1.f, 0.5f};
+			        Voice b{Exciter::NOISE, Resonator::OFF, kHz, 0.f, 0.f, 0.f, 0.5f};
 			        b.state = engine::SourceState::starting(9);
 			        b.state.retrigger();
 			        b.setup.gain = {noise_gain, noise_gain};
@@ -275,7 +275,7 @@ describe physical_routing(
 	        "passes each exciter out once with both resonators off", _ {
 		        // An OFF resonator takes in only its own exciter, as in Pairs
 		        Voice a{Exciter::STRIKE, Resonator::OFF, 220., 0.f, 0.f, 0.5f};
-		        Voice b{Exciter::NOISE, Resonator::OFF, 330., 0.f, 0.f, 1.f, 0.5f};
+		        Voice b{Exciter::NOISE, Resonator::OFF, 330., 0.f, 0.f, 0.f, 0.5f};
 		        b.state = engine::SourceState::starting(9);
 		        b.state.retrigger();
 		        for (Voice* v : {&a, &b}) {
@@ -346,7 +346,7 @@ describe physical_routing(
 		        constexpr int kBlock = 128;
 		        constexpr int kSamples = 22050;
 		        const auto play = [&](bool pluck, bool dull) {
-			        Voice a{Exciter::NOISE, Resonator::STRING, 220., 0.5f, 0.f, 1.f, 1.f};
+			        Voice a{Exciter::NOISE, Resonator::STRING, 220., 0.5f, 0.f, 0.f, 1.f};
 			        a.setup.exciter_params.shape = 0.1f;
 			        a.setup.gain = {kQuietGain, kQuietGain};
 			        Voice b{Exciter::PLUCK, Resonator::OFF, 220., 0.f, 0.f, 0.f, 0.f};
@@ -565,7 +565,7 @@ describe physical_routing(
 			            {
 		Voice a{Exciter::PLUCK, Resonator::STRING, 220., 0.2f, 0.3f};
 		a.setup.exciter_params.shape = 0.3f;
-		Voice b{Exciter::NOISE, Resonator::OFF, 330., 0.f, 0.f, 1.f, 0.5f};
+		Voice b{Exciter::NOISE, Resonator::OFF, 330., 0.f, 0.f, 0.f, 0.5f};
 		b.state = engine::SourceState::starting(9);
 		b.state.retrigger();
 		for (Voice* v : {&a, &b}) {
@@ -584,7 +584,7 @@ describe physical_routing(
 			            // Both off: the exciters as they are, as Pairs has them
 			            {
 		Voice a{Exciter::STRIKE, Resonator::OFF, 220., 0.f, 0.f, 0.5f};
-		Voice b{Exciter::NOISE, Resonator::OFF, 330., 0.f, 0.f, 1.f, 0.5f};
+		Voice b{Exciter::NOISE, Resonator::OFF, 330., 0.f, 0.f, 0.f, 0.5f};
 		b.state = engine::SourceState::starting(9);
 		b.state.retrigger();
 		for (Voice* v : {&a, &b}) {

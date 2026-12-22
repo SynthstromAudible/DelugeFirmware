@@ -135,6 +135,10 @@ struct ExciterState {
 	uint32_t position;
 	/// The colour lowpass's last output
 	float lowpass;
+	/// Held noise's clock (exciter.h's filtered()), UQ32 cycles: a new value's taken each time it wraps
+	uint32_t hold_phase;
+	/// The noise value held since the clock last wrapped
+	float held;
 	/// A pitched exciter's phase, a pulse's carry and the sign flips' generator
 	pitched::PitchedState pitched;
 	/// Which of pitched::kWaveforms a periodic exciter repeats

@@ -46,6 +46,9 @@ struct ExciterCoeffs {
 	/// How many steps a periodic exciter cuts its period into, crossfaded between two counts (pitched.h's steps_for())
 	pitched::Steps steps{};
 	float flip = 0.f; ///< The chance a pulse has its sign flipped
+	/// Noise: how far its hold clock steps each sample, UQ32. A new value is taken each time it wraps and held until
+	/// the next. 0 takes a new value every sample holding nothing
+	uint32_t hold = 0;
 };
 
 namespace exciter_internal {
@@ -113,6 +116,9 @@ struct Lowpass {
 ///   so the clicks are full size. (The generator's top bits, which this reads, are its best.) 0 lets all through.
 /// - It fades out in a straight line, by @p step a sample, from 1 at sample 0 down to 0. The block starts @p at
 ///   samples in. A step of 0 never fades.
+/// - It's held: a clock steps on by @p hold a sample, and a sample takes the noise's new value only when the clock
+///   wraps, keeping the last one taken until then. A hold of 0 takes every sample's, exactly as if nothing were held.
+///   Within four samples the last value taken is carried along in two lane shifts, all in NEON.
 ///
 /// Both vectors' noise and everything of their lowpass that doesn't wait on its last output come first. Then the
 /// last output, y_last, comes in (settle()).
@@ -121,20 +127,41 @@ struct Lowpass {
 /// worked out past a block's end is dropped: a block that isn't whole eights leaves the next with different noise
 /// than it would have had. It's noise either way. The lowpass does carry on from the block's own last sample.
 [[gnu::always_inline]] inline void filtered(int32_t n, const Lowpass& colour, ExciterState& state, float* out,
-                                            uint32_t threshold, float at, float step) {
+                                            uint32_t threshold, float at, float step, uint32_t hold) {
 	Argon<float> y{state.lowpass};
 	Argon<uint32_t> first_stream = Argon<uint32_t>::Load(&state.noise[0]);
 	Argon<uint32_t> second_stream = Argon<uint32_t>::Load(&state.noise[4]);
 	const Argon<int32_t> gate{static_cast<int32_t>(threshold)};
 	const Argon<float> fade{step};
 	Argon<float> position = Argon<float>{0.f, 1.f, 2.f, 3.f} + at;
-	// A stream's next four samples, thinned and faded
+	// The hold clock: the four samples' phases after each steps on, and whether each wrapped. A hold of 0 counts every
+	// sample as wrapped
+	const Argon<uint32_t> clock_step{hold};
+	const Argon<uint32_t> clock_steps = Argon<uint32_t>{1u, 2u, 3u, 4u} * hold;
+	const Argon<uint32_t> every{hold == 0 ? 0xFFFFFFFFu : 0u};
+	const Argon<uint32_t> all{0xFFFFFFFFu};
+	Argon<uint32_t> clock{state.hold_phase};
+	Argon<float> held{state.held};
+	// A stream's next four samples, thinned and faded, then held
 	const auto noise = [&](Argon<uint32_t>& stream) __attribute__((always_inline)) {
 		const Argon<int32_t> random = next(stream).As<int32_t>();
 		const auto through = random.Absolute() >= gate; // (an odd seed's numbers are odd: never −2^31)
 		const Argon<float> level = Argon<float>{1.f}.MultiplySubtract(position, fade).Max(Argon<float>{0.f});
 		position = position + Argon<float>{4.f};
-		return through.Select(random.ConvertTo<float, 31>(), Argon<float>{0.f}) * level;
+		Argon<float> value = through.Select(random.ConvertTo<float, 31>(), Argon<float>{0.f}) * level;
+		Argon<uint32_t> phases = clock + clock_steps;
+		clock = Argon<uint32_t>{phases.GetLane<3>()};
+		// A lane whose clock didn't wrap keeps the value held before these four, unless a lane before it wrapped: then
+		// it takes that one's, reaching back one lane, then two, to the last that did
+		Argon<uint32_t> taken = Argon<uint32_t>{(phases < clock_step).native()} | every;
+		value = taken.BitwiseSelect(value, held);
+		const Argon<float> one_back = held.Extract<3>(value);
+		value = taken.BitwiseSelect(value, one_back);
+		taken = taken | all.Extract<3>(taken);
+		const Argon<float> two_back = held.Extract<2>(value);
+		value = taken.BitwiseSelect(value, two_back);
+		held = Argon<float>{value.GetLane<3>()};
+		return value;
 	};
 	// Each loop makes the next one's noise: a stream's a chain of the A9's slow 32-bit multiplies
 	Argon<float> first_noise = noise(first_stream);
@@ -150,6 +177,8 @@ struct Lowpass {
 	}
 	first_stream.StoreTo(&state.noise[0]);
 	second_stream.StoreTo(&state.noise[4]);
+	state.hold_phase = clock.GetLane<0>();
+	state.held = held.GetLane<0>();
 	if (n > 0) {
 		state.lowpass = out[n - 1];
 	}
@@ -232,7 +261,7 @@ inline constexpr float kExciterCeiling = 1.f;
 		// it never fades, and its threshold may thin it to dust. Wherever its position has got to, that times a
 		// step of 0 is 0
 		filtered(n, lowpass(coeffs.pole, gain), state, out, coeffs.threshold, static_cast<float>(state.position),
-		         coeffs.step);
+		         coeffs.step, coeffs.hold);
 	}
 	if (goes_on) {
 		return true;

@@ -211,6 +211,21 @@ constexpr float kPulseNoisyMakeup = 1.f;
 	return makeup.GetLane<0>();
 }
 
+/// colour_makeup() for noise held for @p hold samples. Held, its power is packed below its hold rate, @p hold times as
+/// dense there as white noise's: through a lowpass under that rate it comes out @p hold times as strong, and through
+/// one over it about all of it does. Between the two it's taken as H·w / (1 + (H − 1)·w), w being white noise's power
+/// out and H the hold: w at a hold of 1, H·w while that's small, 1 when it's large, and half as much where the hold
+/// rate meets the lowpass's corner, which is where a held spectrum's roll-off takes most from it
+[[gnu::always_inline]] inline float held_makeup(float pole, float hold) {
+	const Argon<float> p{pole};
+	const Argon<float> power = (Argon<float>{1.f} - p) * neon::reciprocal<1>(Argon<float>{1.f} + p);
+	const Argon<float> scaled = power * hold;
+	const Argon<float> held =
+	    scaled * neon::reciprocal<2>(Argon<float>{1.f}.MultiplyAdd(power, Argon<float>{hold - 1.f}));
+	Argon<float> makeup = neon::reciprocal_sqrt<1>(held.Max(Argon<float>{1.f / 256.f}));
+	return makeup.GetLane<0>();
+}
+
 /// Timbre's size below 0 and above it, each 0 for a NaN, from its bits: a NaN's size bits are above 1's
 struct TimbreSides {
 	float down; ///< −timbre below 0, else 0
@@ -293,7 +308,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		coeffs.level = kPulseLevel * makeup;
 		break;
 	}
-	case Exciter::NOISE:
+	case Exciter::NOISE: {
 		// From timbre 0 up, all of it (threshold 0): below that, thinned to 1 in 2^12 at the bottom
 		// by letting through only samples within 2^(12·timbre) of ±1
 		// A NaN timbre comes out of the NEON clamp as the A9's default NaN, which is positive: not below 0, as < has it
@@ -301,7 +316,21 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 			coeffs.threshold = static_cast<uint32_t>(2147483647.f * (1.f - exp2_lane(12.f * timbre)));
 		}
 		coeffs.level = 0.125f * makeup; // it doesn't stop: a resonator builds it up
+		// From timbre 0 up, held for P^timbre samples, P the note's period: a new value every sample at 0, once a
+		// period at +1. timbre_sides() makes a NaN's 0: nothing held
+		const float up = timbre_sides(timbre).up;
+		if (is_positive_bits(up)) {
+			const float period = period_of(increment);
+			const float log2_hold = up * fast_log2(Argon<float>{period}).GetLane<0>();
+			const float hold = exp2_lane(log2_hold);
+			// The clock's step, 2^32 / hold: just under 2^32 at the least hold, a new value nearly every sample
+			coeffs.hold = static_cast<uint32_t>(min_lane(exp2_lane(32.f - log2_hold), 4294967040.f));
+			coeffs.level = 0.125f * held_makeup(coeffs.pole, hold);
+			// Held, it reaches no further than its hold rate: period / hold harmonics
+			coeffs.bandwidth = min_lane(harmonics, period * reciprocal_lane(hold));
+		}
 		break;
+	}
 	}
 	return coeffs;
 }
