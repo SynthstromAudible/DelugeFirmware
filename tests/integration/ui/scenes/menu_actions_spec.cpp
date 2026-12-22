@@ -110,6 +110,7 @@
 #include "support/global_guest_menu.h"
 #include "support/host_flash.h"
 #include "support/song_fixture.h"
+#include "support/stem_export_run.h"
 
 #include "support/mocks/fake_surfaces.h"
 
@@ -1741,6 +1742,24 @@ describe menu_action_stem_export("gui::ui::dispatchShellActions -- StartStemExpo
 		// reddens when the arm's body goes away. That is the price of a verb whose acting half
 		// cannot be run here, and it is why the close is pinned separately rather than trusted.
 		expect(scene().take_action().engaged()).to_be_false();
+	});
+
+	it("starts no second export while a cancelled one still tears down", _ {
+		select_language();
+		UiStackGuard ui_guard;
+		GlobalGuestGuard guest_guard;
+		Rig r;
+		setRootUILowLevel(&sessionView);
+		const deluge::ui::test::StemExportGuard export_guard;
+		stemExport.startStemExportProcess(StemExportType::CLIP);
+		stemExport.stopStemExportProcess();
+		expect(stemExport.isExportInFlight()).to_equal(true, "cancelled, still tearing down");
+		(void)r.open(nodes::stem_export);
+		r.shell.tick(5);
+		r.enter(10);
+		r.shell.tick(20);
+		deluge::gui::ui::dispatchShellActions();
+		expect(stemExport.running()).to_equal(false, "no second export");
 	});
 
 	it("takes the menu scene off the guest's stack, which is exitCompletely()'s half", _ {

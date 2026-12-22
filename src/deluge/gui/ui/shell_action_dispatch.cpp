@@ -206,6 +206,10 @@ void startStemExport() {
 	// (`origin/main:src/deluge/gui/menu_item/stem_export/start.h`). `startStemExportProcess` is one call rather than
 	// four because the fan-out has already chosen; the `std::nullopt` return is that chain's own fall-through, where it
 	// matches nothing and main starts nothing.
+	// An export still in flight (a cancelled one's teardown) keeps its recorder: no second starts beside it.
+	if (stemExport.isExportInFlight()) {
+		return;
+	}
 	if (const std::optional<StemExportType> type = stemExportTypeForRootUI()) {
 		stemExport.startStemExportProcess(*type);
 	}

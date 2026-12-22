@@ -13,6 +13,8 @@
 #include "fakes.h"
 
 #include "playback/playback_handler.h"
+#include "processing/stem_export/stem_export.h"
+#include "support/stem_export_run.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
@@ -80,6 +82,33 @@ struct ExportRig {
 	}
 };
 
+/// @brief The live clip view on a kit song, on the host's own ports: RECORD with SAVE held starts a real export.
+struct LiveExport {
+	ne::Rig rig{ne::SongKind::KIT};
+	cn::LiveSide live{configured(rig)};
+	deluge::ui::test::StemExportGuard guard;
+	uint32_t at = diff::kFirstFrameMs;
+
+	LiveExport() { live.enter(); }
+	static ne::Rig& configured(ne::Rig& rig) {
+		ic::configure(rig, ic::SongKind::KIT, false);
+		return rig;
+	}
+	LiveExport(const LiveExport&) = delete;
+	LiveExport& operator=(const LiveExport&) = delete;
+
+	/// @brief SAVE held, RECORD tapped, SAVE let go.
+	void save_record() {
+		feed(live, cn::Steps{}.hold(ButtonId::Save).tap(ButtonId::Record).release(ButtonId::Save), at);
+	}
+	/// @brief The export's job run until its playback has started, as the app loop runs it.
+	static void run_until_playing() {
+		for (int pass = 0; pass < 64 && playbackHandler.playbackState == 0 && stemExport.isExportInFlight(); ++pass) {
+			stemExport.exportRoutine();
+		}
+	}
+};
+
 } // namespace
 
 // clang-format off
@@ -115,6 +144,18 @@ describe drum_stem_export("the clip view's drum stem export", $ {
 			feed(r.live, cn::Steps{}.tap(ButtonId::Back), r.at);
 			const auto cancels = std::ranges::count(r.views.calls, std::string{"stem export cancel"});
 			expect(cancels).to_equal(0);
+		});
+
+		it("refuses RECORD with SAVE held while a cancelled export still tears down, starting no second export", _ {
+			LiveExport x;
+			x.save_record();
+			expect(stemExport.running()).to_equal(true, "the control: the first export started");
+			LiveExport::run_until_playing();
+			stemExport.stopStemExportProcess();
+			expect(stemExport.isExportInFlight()).to_equal(true, "cancelled, still tearing down");
+			expect(playbackHandler.recording).to_equal(RecordingMode::OFF, "the cancel ended the recording");
+			x.save_record();
+			expect(stemExport.running()).to_equal(false, "no second export");
 		});
 
 		it("offers the export's cancel on BACK while one runs", _ {

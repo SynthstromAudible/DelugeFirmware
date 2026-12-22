@@ -215,10 +215,13 @@ bool InstrumentClipScene::stem_export_button(ButtonId button, bool on) {
 	if (!screen || !screen->kit) {
 		return true;
 	}
+	// Refused too while an export is in flight, a cancelled one's teardown included: one export at a time.
+	const bool exporting = ports_->audio != nullptr && ports_->audio->stem_export().has_value();
 	if (const bind::Transport* transport = ports_->transport;
-	    transport != nullptr
-	    && (transport->clocks_active() || transport->recording() != bind::TransportRecording::OFF
-	        || transport->arrangement_mode())) {
+	    exporting
+	    || (transport != nullptr
+	        && (transport->clocks_active() || transport->recording() != bind::TransportRecording::OFF
+	            || transport->arrangement_mode()))) {
 		base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_CANT_EXPORT_STEMS));
 	}
 	else if (ports_->song_actions != nullptr) {
