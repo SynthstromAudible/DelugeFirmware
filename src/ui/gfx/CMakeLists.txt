@@ -6,6 +6,7 @@ add_library(deluge_ui_gfx_oled STATIC oled/canvas.cpp oled/font.cpp oled/icons.c
 target_sources(deluge_ui_gfx_oled PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     oled/metrics.cppm
     oled/geometry.cppm
+    oled/projection.cppm
     oled/font.cppm
     oled/font/glyph.cppm
     oled/font/faces.cppm
