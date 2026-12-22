@@ -42,7 +42,7 @@ function(_deluge_std_module_sources out)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   # The flags that choose the standard library: CMAKE_CXX_FLAGS, the compiler target and sysroot, and the
   # directory's compile options that apply to C++ (the device toolchain file adds --target and --sysroot as
-  # `$<$<COMPILE_LANGUAGE:C,CXX>:…>`).
+  # `$<$<COMPILE_LANGUAGE:C,CXX>:…>`), but for the prelude, which this function writes.
   separate_arguments(flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")
   if(CMAKE_CXX_COMPILER_TARGET)
     list(APPEND flags "--target=${CMAKE_CXX_COMPILER_TARGET}")
@@ -54,7 +54,7 @@ function(_deluge_std_module_sources out)
   foreach(option IN LISTS options)
     if(option MATCHES "^\\$<\\$<COMPILE_LANGUAGE:([A-Z,]+)>:(.*)>$")
       set(value "${CMAKE_MATCH_2}") # the next MATCHES resets CMAKE_MATCH_<n>
-      if(CMAKE_MATCH_1 MATCHES "(^|,)CXX(,|$)")
+      if(CMAKE_MATCH_1 MATCHES "(^|,)CXX(,|$)" AND NOT value STREQUAL "-include${_DELUGE_STD_PRELUDE}")
         list(APPEND flags "${value}")
       endif()
     elseif(NOT option MATCHES "\\$<")
