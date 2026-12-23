@@ -29,37 +29,15 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 import std.compat;
 
-namespace {
-
-/// @brief `main`'s `AudioClipView::opened` and `focusRegained` statements on the shared legacy state: the clip is off
-///        the automation view, the shared `View` takes its focus and puts the knobs on the clip, and the TRIPLETS LED
-///        is off, which `main`'s `View::focusRegained` sets only for a timeline view (an audio clip is never in
-///        triplets view).
-void audioClipFocusRegained() {
-	::Clip* clip = getCurrentClip();
-	if (clip != nullptr) {
-		clip->onAutomationClipView = false;
-	}
-	indicator_leds::setLedState(IndicatorLED::TRIPLETS, false);
-	deluge::ports::focus_knobs_on(clip);
-}
-
-} // namespace
-
-void AudioClipRootHooks::focus_regained() {
-	audioClipFocusRegained();
-}
-
 // The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
 static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::audio_clip::AudioClipScene>);
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene,
-                                               deluge::gui::ui::NoLegacyMembers, AudioClipRootHooks>
+PLACE_SDRAM_BSS
+deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, deluge::gui::ui::NoLegacyMembers>
     audioClipView{&deluge::ui::scenes::audio_clip::audio_clip_scene,
 	              deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
 	              deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP, .triplets = false}};

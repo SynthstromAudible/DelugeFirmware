@@ -50,6 +50,8 @@ public:
 		ports_ = ports;
 		controls_.set_ports(ports);
 	}
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	void set_global_controls(services::GlobalControls* controls) { global_controls_ = controls; }
 	/// @brief The clip current when the view was last opened: the root host reopens the scene when it changes.
 	[[nodiscard]] const std::optional<project::ClipAddress>& clip() const { return clip_; }
@@ -78,6 +80,7 @@ public:
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kKeyboardSceneKind; }
 	[[nodiscard]] RootFacts root_facts() const override;
+	void root_focus_regained() override;
 	/// @brief Every pad plays or sets something the moment it is pressed: the main pads notes, the sidebar a column.
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override {
 		(void)y;

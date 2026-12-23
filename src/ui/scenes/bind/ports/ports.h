@@ -47,6 +47,7 @@
 #include "ui/scenes/bind/ports/played_automation.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
@@ -120,6 +121,7 @@ struct Ports {
 	PerformanceParams* performance{nullptr};      ///< the song's FX params, as the performance view acts on them
 	PerformanceLayouts* performance_layouts{nullptr}; ///< the performance view's layout file
 	PerformanceRoot* performance_root{nullptr};       ///< the session or arranger under the performance view
+	RootSteps* root_steps{nullptr};                   ///< the host's half of the root views' steps
 	Lister* lister{nullptr};                          ///< lists the folder a browser shows
 	CardActions* card_actions{nullptr};               ///< what a scene asks of the card's files
 	Favourites* favourites{nullptr};                  ///< the browsers' favourites bank

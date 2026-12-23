@@ -30,6 +30,7 @@
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
@@ -1448,6 +1449,12 @@ void AudioClipScene::render_oled(SurfaceRole role, OledFrame& f) {
 
 RootFacts AudioClipScene::root_facts() const {
 	return {.view = RootContext::AudioClip, .knobs = KnobsOn::Clip, .clip_minder = true, .timeline = true};
+}
+
+void AudioClipScene::root_focus_regained() {
+	if (ports_ != nullptr && ports_->root_steps != nullptr) {
+		ports_->root_steps->audio_clip_focus();
+	}
 }
 
 } // namespace deluge::ui::scenes::audio_clip

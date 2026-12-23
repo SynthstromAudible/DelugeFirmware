@@ -42,6 +42,7 @@
 #include "ports/ports.h"
 #include "ports/preset_load.h"
 #include "ports/preset_save.h"
+#include "ports/root_steps.h"
 #include "ports/root_views.h"
 #include "ports/session_edits.h"
 #include "ports/session_facts.h"
@@ -128,6 +129,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .performance = &deluge::ports::performance_params(),
 	    .performance_layouts = &deluge::ports::performance_layouts(),
 	    .performance_root = &deluge::ports::performance_root(),
+	    .root_steps = &deluge::ports::root_steps(),
 	    .lister = &deluge::ports::lister(),
 	    .card_actions = &deluge::ports::card_actions(),
 	    .favourites = &deluge::ports::favourites(),

@@ -22,9 +22,7 @@
 #include "gui/views/keyboard_root.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_root_view.h"
-#include "ports/knob_focus.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -46,14 +44,6 @@ using deluge::ui::gfx::Color;
 namespace {
 
 using deluge::ui::scenes::keyboard::keyboard_scene;
-
-/// @brief `InstrumentClipMinder::focusRegained`'s statements on the shared legacy state: the shared `View` takes its
-///        focus with the knobs on the clip, and a MIDI-transpose clip leaves scale mode. The KEYBOARD and minder LEDs,
-///        and the layout made valid for the clip, are the scene's.
-void keyboardFocusRegained() {
-	deluge::ports::focus_knobs_on(getCurrentInstrumentClip());
-	deluge::gui::ui::exit_midi_transpose_scale_mode_if_idle();
-}
 
 /// @brief The keyboard redrawn, if it is the root.
 void redraw_if_root() {
@@ -77,10 +67,6 @@ void on_root(F change) {
 
 } // namespace
 
-void KeyboardRootHooks::focus_regained() {
-	keyboardFocusRegained();
-}
-
 // The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
 static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::keyboard::KeyboardScene>);
 
@@ -88,8 +74,8 @@ bool keyboard_follow_current_clip() {
 	return keyboardScreen.followCurrentClip();
 }
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene,
-                                               deluge::gui::ui::NoLegacyMembers, KeyboardRootHooks>
+PLACE_SDRAM_BSS
+deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene, deluge::gui::ui::NoLegacyMembers>
     keyboardScreen{&keyboard_scene, deluge::ui::scenes::keyboard::kKeyboardSceneKind,
 	               deluge::gui::ui::RootViewTraits{.type = UIType::KEYBOARD_SCREEN, .triplets = true}};
 

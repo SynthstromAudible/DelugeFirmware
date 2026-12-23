@@ -95,6 +95,8 @@ public:
 		launch_.set_ports(ports);
 		tracks_.set_ports(ports);
 	}
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	/// @brief The shell's MIDI learn, which held LEARN engages and the song menu's MIDI learn enters through
 	///        `enter_midi_learn`; the scene tells it what a pad under learn offers. Not owned; null for none.
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
@@ -136,6 +138,8 @@ public:
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kSessionSceneKind; }
 	[[nodiscard]] RootFacts root_facts() const override;
+	void root_focus_regained() override;
+	void root_frame() override;
 	/// @brief The resting screen draws the tempo and the root note and scale as they stand.
 	[[nodiscard]] bool draws_song_readout(shell::SongReadout /*what*/) const override { return true; }
 	/// @brief The rows layout's status and section columns: a launch, an arm or a section's arming lands at the press.

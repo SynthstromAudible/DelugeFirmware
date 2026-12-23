@@ -19,16 +19,17 @@
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/root_steps.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/shell/profile.h"
 
 #include <cstdint>
@@ -128,7 +129,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			const ModeHeld held{UI_MODE_AUDITIONING};
 			InstrumentClipRootHooks::focus_regained();
 			expect(t.clip->in_scale_mode()).to_equal(true, "the instrument clip's root");
-			KeyboardRootHooks::focus_regained();
+			deluge::ports::root_steps().keyboard_focus();
 			expect(t.clip->in_scale_mode()).to_equal(true, "the keyboard's root");
 			AutomationRootHooks::focus_regained();
 			expect(t.clip->in_scale_mode()).to_equal(true, "the automation view's root");
@@ -138,7 +139,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			TransposeClip t;
 			const deluge::ui::test::StemExportGuard guard;
 			guard.start_mixdown();
-			KeyboardRootHooks::focus_regained();
+			deluge::ports::root_steps().keyboard_focus();
 			expect(t.clip->in_scale_mode()).to_equal(true, "the keyboard's root");
 			AutomationRootHooks::focus_regained();
 			expect(t.clip->in_scale_mode()).to_equal(true, "the automation view's root");
@@ -147,7 +148,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 		it("leaves scale mode on a MIDI transpose clip with no mode and no export, from the keyboard's and the automation view's roots", _ {
 			{
 				TransposeClip t;
-				KeyboardRootHooks::focus_regained();
+				deluge::ports::root_steps().keyboard_focus();
 				expect(t.clip->in_scale_mode()).to_equal(false, "the keyboard's root");
 			}
 			{

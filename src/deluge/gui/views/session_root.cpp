@@ -28,15 +28,12 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/clip_view_transitions.h"
 #include "gui/views/performance_root.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
@@ -66,55 +63,13 @@ import std.compat;
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
 
-namespace {
-
-/// @brief `SessionView::opened` and `focusRegained`'s statements on the shared legacy state: the greyout skips its
-///        fade over arrangement playback, the knobs go back to the song unless a clip is held, the LEDs the view does
-///        not own go out (`CROSS_SCREEN_EDIT`, `SCALE_MODE`, `BACK`) and the shared `View`'s are set, and the song is
-///        no longer inside an arrangement instance.
-void sessionFocusRegained() {
-	if (playbackHandler.playbackState != 0 && currentPlaybackMode == &arrangement) {
-		PadLEDs::skipGreyoutFade();
-	}
-	for (const IndicatorLED led : {IndicatorLED::CROSS_SCREEN_EDIT, IndicatorLED::SCALE_MODE, IndicatorLED::BACK}) {
-		indicator_leds::setLedState(led, false);
-	}
-	if (!deluge::ui::scenes::session::session_scene().held_clip()) {
-		deluge::ports::focus_knobs_on(currentSong);
-	}
-	if (currentSong != nullptr) {
-		currentSong->persistentView.lastClipInstanceEnteredStartPos = -1;
-	}
-}
-
-/// @brief The tempo the resting screen last showed (`SessionView::lastDisplayedTempo`): a change redraws it.
-float shownTempo = 0;
-
-} // namespace
-
-void SessionRootHooks::graphics_routine() {
-	deluge::ports::updateCompressorLeds();
-	deluge::gui::ui::root_knobs::send_vu_meter_if_changed();
-	// `displayPotentialTempoChange`: the screen redrawn when the tempo it shows has moved.
-	if (const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
-	    tempo != shownTempo) {
-		shownTempo = tempo;
-		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		deluge::gui::ui::ShellRuntime::armTickSoon();
-	}
-}
-
-void SessionRootHooks::focus_regained() {
-	sessionFocusRegained();
-}
-
 // The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
 static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::session::SessionScene>);
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene,
-                                               deluge::gui::ui::NoLegacyMembers, SessionRootHooks>
-    sessionView{&deluge::ui::scenes::session::session_scene, deluge::ui::scenes::session::kSessionSceneKind,
-	            deluge::gui::ui::RootViewTraits{.type = UIType::SESSION, .triplets = true}};
+PLACE_SDRAM_BSS
+deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene, deluge::gui::ui::NoLegacyMembers> sessionView{
+    &deluge::ui::scenes::session::session_scene, deluge::ui::scenes::session::kSessionSceneKind,
+    deluge::gui::ui::RootViewTraits{.type = UIType::SESSION, .triplets = true}};
 
 namespace {
 

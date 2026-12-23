@@ -7,6 +7,7 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -122,6 +123,42 @@ struct PerformanceOverPort {
 	~PerformanceOverPort() { performance::performance_scene().set_ports(kept); }
 };
 
+/// @brief The host's half of the root views' steps, recording which ran.
+class RecordingRootSteps final : public bind::RootSteps {
+public:
+	std::vector<std::string> ran;
+
+	void session_focus(bool clip_held) override {
+		ran.emplace_back(clip_held ? "session focus, held" : "session focus");
+	}
+	void session_frame() override { ran.emplace_back("session frame"); }
+	void keyboard_focus() override { ran.emplace_back("keyboard focus"); }
+	void audio_clip_focus() override { ran.emplace_back("audio clip focus"); }
+};
+
+/// @brief The session, keyboard and audio clip scenes over a recording port, their own ports put back after.
+struct ClipViewsOverSteps {
+	RecordingRootSteps steps;
+	bind::Ports ports{};
+	const bind::Ports* session_kept = session::session_scene().ports();
+	const bind::Ports* keyboard_kept = keyboard::keyboard_scene().ports();
+	const bind::Ports* audio_kept = audio_clip::audio_clip_scene().ports();
+
+	ClipViewsOverSteps() {
+		ports.root_steps = &steps;
+		session::session_scene().set_ports(&ports);
+		keyboard::keyboard_scene().set_ports(&ports);
+		audio_clip::audio_clip_scene().set_ports(&ports);
+	}
+	ClipViewsOverSteps(const ClipViewsOverSteps&) = delete;
+	ClipViewsOverSteps& operator=(const ClipViewsOverSteps&) = delete;
+	~ClipViewsOverSteps() {
+		session::session_scene().set_ports(session_kept);
+		keyboard::keyboard_scene().set_ports(keyboard_kept);
+		audio_clip::audio_clip_scene().set_ports(audio_kept);
+	}
+};
+
 } // namespace
 
 // clang-format off
@@ -192,6 +229,16 @@ describe root_facts_spec_body("scenes::RootFacts", $ {
 		p.port.arranger = true;
 		expect(scene.root_facts().view).to_equal(RootContext::Arranger);
 		expect(scene.root_facts().knobs).to_equal(KnobsOn::Song);
+	});
+
+	it("takes the session's, the keyboard's and the audio clip view's steps to the host's half", _ {
+		ClipViewsOverSteps v;
+		session::session_scene().root_focus_regained();
+		session::session_scene().root_frame();
+		keyboard::keyboard_scene().root_focus_regained();
+		audio_clip::audio_clip_scene().root_focus_regained();
+		expect(v.steps.ran).to_equal(std::vector<std::string>{"session focus", "session frame", "keyboard focus",
+		                                                       "audio clip focus"});
 	});
 
 	it("says what each root view is", _ {

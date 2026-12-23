@@ -5,6 +5,7 @@
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
@@ -266,6 +267,18 @@ RootFacts SessionScene::root_facts() const {
 	return {.mode = idle() && !transitioning ? RootMode::None : RootMode::Other,
 	        .song_or_arranger = true,
 	        .song_screen = true};
+}
+
+void SessionScene::root_focus_regained() {
+	if (ports_ != nullptr && ports_->root_steps != nullptr) {
+		ports_->root_steps->session_focus(held_.has_value());
+	}
+}
+
+void SessionScene::root_frame() {
+	if (ports_ != nullptr && ports_->root_steps != nullptr) {
+		ports_->root_steps->session_frame();
+	}
 }
 
 Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {

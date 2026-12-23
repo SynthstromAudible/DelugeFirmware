@@ -33,17 +33,8 @@ class KeyboardScene;
 }
 class Instrument;
 
-/// @brief The keyboard view's hooks (`deluge::gui::ui::RootHooks`' set).
-struct KeyboardRootHooks : deluge::gui::ui::RootHooks {
-	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::FocusRegained>;
-	/// @brief The shared `View` takes its focus with the knobs on the clip; a MIDI-transpose clip leaves scale mode.
-	static void focus_regained();
-};
-
 /// @brief The keyboard view, which legacy code roots (`changeRootUI(&keyboardScreen)`) and compares against.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene, deluge::gui::ui::NoLegacyMembers,
-                                      KeyboardRootHooks>
-    keyboardScreen;
+extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene> keyboardScreen;
 
 /// @name What the code outside the view asks of it (legacy's `KeyboardScreen` members). The layout refresh and the
 ///       instrument change act on the current clip whichever view is the root, as legacy's did; the rest do nothing

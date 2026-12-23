@@ -127,6 +127,8 @@ public:
 	/// no clocks, writes nothing, and is not frame-driven.
 	/// @param ports The set, or null. Borrowed, not owned; it must outlive the scene's use of it.
 	void set_ports(const deluge::ui::scenes::bind::Ports* ports) { ports_ = ports; }
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const deluge::ui::scenes::bind::Ports* ports() const { return ports_; }
 	/// @brief Give the scene the global controls whose clip-arm flash its macros column reads and re-arms.
 	/// @param controls The service, or null (the column then shows the flash's off phase and arms nothing).
 	void set_global_controls(deluge::ui::scenes::services::GlobalControls* controls) { global_controls_ = controls; }
@@ -212,6 +214,7 @@ public:
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 
 	[[nodiscard]] RootFacts root_facts() const override;
+	void root_focus_regained() override;
 	/// @brief False: this scene is the grid base, and paints every pad including the sidebar.
 	bool is_grid_overlay() const override { return false; }
 	/// @brief True: it covers the whole grid, so nothing beneath it draws.

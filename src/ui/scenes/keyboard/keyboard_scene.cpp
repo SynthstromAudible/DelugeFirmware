@@ -10,6 +10,7 @@
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/keyboard/columns/sidebar.h"
 #include "ui/scenes/keyboard/layout.h"
@@ -763,6 +764,12 @@ RootFacts KeyboardScene::root_facts() const {
 	        .knobs = KnobsOn::Clip,
 	        .clip_minder = true,
 	        .greyout = menu::MenuContext::RootGreyout::Nothing};
+}
+
+void KeyboardScene::root_focus_regained() {
+	if (ports_ != nullptr && ports_->root_steps != nullptr) {
+		ports_->root_steps->keyboard_focus();
+	}
 }
 
 } // namespace deluge::ui::scenes::keyboard

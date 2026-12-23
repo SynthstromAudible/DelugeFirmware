@@ -342,6 +342,8 @@ SHELL_HOST_GLUE = (
     "src/deluge/ports/performance_root.cpp",
     "src/deluge/ports/ports.cpp",
     "src/deluge/ports/root_views.cpp",
+    # The root views' steps on the host's state: their focus's LEDs and the knobs' focus, as the views' own.
+    "src/deluge/ports/root_steps.cpp",
     "src/deluge/ports/save_browsers.cpp",
     "src/deluge/ports/song_browsers.cpp",
     "src/deluge/ports/song_menus.cpp",
