@@ -2090,9 +2090,9 @@ public:
 
 /// @brief Which lane edit a LaneEditCase times.
 enum class LaneEdit : uint8_t {
-	WriteOwn,      ///< one node rewritten in a lane whose version nothing else holds: in place
-	WriteHeld,     ///< the same after a snapshot of the lane, as an undo step takes one, which the case then drops
-	ShiftRecorded, ///< a recorded shift by one, its record dropped at once: a copy, the shift, the old version freed
+	WriteOwn,  ///< one node rewritten in a lane whose version nothing else holds: in place
+	WriteHeld, ///< the same after a snapshot of the lane, as an undo step takes one, which the case then drops
+	Shift,     ///< a shift by one: a copy, the shift, the old version freed
 };
 
 /// @brief The lane edit cases: what one edit of a 64-node lane costs, with and without an undo step's hold on it.

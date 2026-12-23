@@ -71,6 +71,11 @@ public:
 	/// @return Whether revert() reads what the step's version pairs put back (a track listed again), so it goes after
 	///         the step's others, undo and redo alike.
 	[[nodiscard]] virtual bool reverts_last() const noexcept { return false; }
+	/// @return Whether it reverts after its step's lane record (ReversibleEdit::follows_lane_record), undo and redo
+	/// alike.
+	[[nodiscard]] virtual bool follows_lane_record() const noexcept { return false; }
+	/// @return Whether it is its step's lane record.
+	[[nodiscard]] virtual bool is_lane_record() const noexcept { return false; }
 	/// @return The pass Action::revert takes this record in: 0 first, 1 with the step's others, 2 last.
 	[[nodiscard]] uint8_t revert_pass() const noexcept { return reverts_first() ? 0 : reverts_last() ? 2 : 1; }
 	/// @return The bytes this record holds, itself included, for the undo budget.

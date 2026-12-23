@@ -6,7 +6,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
-#include "model/edits/lane_records.h"
+#include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
@@ -17,6 +17,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "project/version_capture.h"
 import std.compat;
 
 extern bool shouldResumePlaybackOnNoteRowLengthSet; // note_row.cpp: set false while a revert changes lengths
@@ -28,6 +29,7 @@ uint64_t SetNoteRowLength::merge_scope() const noexcept {
 }
 
 std::expected<Inverse, Error> SetNoteRowLength::apply(Context& ctx) {
+	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address_);
 	if (!target) {
 		return std::unexpected(Error::BUG);
@@ -41,17 +43,14 @@ std::expected<Inverse, Error> SetNoteRowLength::apply(Context& ctx) {
 	const int32_t oldPos = played_ ? played_->first : stack->getLastProcessedPos();
 	const bool hadIndependentPlayPosBefore = played_ ? played_->second : row->hasIndependentPlayPos();
 	Inverse inverse = SetRowNotes::for_run(ctx, *target, true);
-	// A shortening's lanes trimmed and recorded first: the length's own trim then finds nothing past the end
-	std::optional<RecordedLanes> lanes;
+	// A shortening's lanes trimmed first, held by the step's lane record: the length's own trim then finds nothing past
+	// the end
 	if (newLength_ < stack->getLoopLength()) {
 		if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *target->clip, *row)) {
-			lanes = trim_lanes(ctx, std::span{&*owner, 1}, static_cast<uint32_t>(newLength_));
+			(void)trim_lanes(ctx, std::span{&*owner, 1}, static_cast<uint32_t>(newLength_));
 		}
 	}
 	row->setLength(stack, newLength_, oldPos, hadIndependentPlayPosBefore); // might resume playback
-	if (inverse && lanes) {
-		static_cast<SetRowNotes&>(*inverse).hold_lanes(std::move(*lanes));
-	}
 	return inverse;
 }
 

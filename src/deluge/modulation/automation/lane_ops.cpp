@@ -26,7 +26,6 @@
 #include "modulation/automation/lane_command.h"
 #include "modulation/params/param_behaviour.h"
 #include "project/interpolation.h"
-#include "project/lane_records.h"
 #include "project/lane_write_scope.h"
 
 #include "libdeluge/system.h"
@@ -421,17 +420,18 @@ bool reveals_clip_value(const bridge::LaneTarget& lane) {
 // action is optional. If you don't supply it, consequences won't be recorded
 namespace {
 
-/// @brief delete_automation(): the nodes into @p action's record where given, or through the recording kernel into
-///        @p record where given.
-void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<project::LaneRecord>* record,
-                bool shouldNotify, std::optional<int32_t> value_after) {
+/// @brief delete_automation(): the nodes into @p action's record where given, or, where @p changing, through the
+///        changing kernel (the caller's step frame holding the lane).
+/// @return Whether the lane changed (always true but where @p changing).
+bool clear_lane(const bridge::LaneTarget& lane, Action* action, bool changing, bool shouldNotify,
+                std::optional<int32_t> value_after) {
 	if (lane.song != nullptr) {
 		deluge::modulation::commitRecording(*lane.song); // nothing recorded lands after the delete
 	}
 	// The step's frame first, where a step holds the lane: it notes the nodes and id the lane had, which its undo
 	// restores, before the lane is resolved for writing
 	std::optional<edits::LaneCapture> capture;
-	if (record == nullptr && action != nullptr && lane.song != nullptr) {
+	if (!changing && action != nullptr && lane.song != nullptr) {
 		capture.emplace(*action, *lane.song);
 		capture->note(lane);
 	}
@@ -444,12 +444,13 @@ void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<pr
 	// cleared lane plays and what a set no player plays reads, so the two agree.
 	const project::LaneFrame frame = deluge::bridge::frame_of(lane);
 	const bool keeps_shown = wasAutomated && !reveals_clip_value(lane);
-	if (record != nullptr) {
+	bool changed = true;
+	if (changing) {
 		const int64_t clip_after =
 		    value_after   ? project::add_saturating(int64_t{*value_after}, -int64_t{frame.baseline})
 			: keeps_shown ? project::add_saturating(int64_t{shownBefore}, -int64_t{frame.baseline})
 			              : doc.clip_offset;
-		*record = project::clear_recorded(doc, clip_after);
+		changed = project::clear_changed(doc, clip_after);
 	}
 	else {
 		doc.clear_nodes();
@@ -478,19 +479,17 @@ void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<pr
 		                                                                  .automated_before = true,
 		                                                                  .automated_now = false});
 	}
+	return changed;
 }
 
 } // namespace
 
 void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shouldNotify) {
-	clear_lane(lane, action, nullptr, shouldNotify, std::nullopt);
+	(void)clear_lane(lane, action, false, shouldNotify, std::nullopt);
 }
 
-std::optional<project::LaneRecord> delete_automation_recorded(const bridge::LaneTarget& lane, bool shouldNotify,
-                                                              std::optional<int32_t> value_after) {
-	std::optional<project::LaneRecord> record;
-	clear_lane(lane, nullptr, &record, shouldNotify, value_after);
-	return record;
+bool delete_automation_changed(const bridge::LaneTarget& lane, bool shouldNotify, std::optional<int32_t> value_after) {
+	return clear_lane(lane, nullptr, true, shouldNotify, value_after);
 }
 
 void override_from_now(const bridge::LaneTarget& lane) {

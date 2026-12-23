@@ -84,6 +84,7 @@ public:
 	void set_lanes() noexcept { lanes_ = true; }
 	/// @return Whether it holds a step's lane pairs alone (set_lanes()).
 	[[nodiscard]] bool holds_lanes() const noexcept { return lanes_; }
+	[[nodiscard]] bool is_lane_record() const noexcept override { return lanes_; }
 
 private:
 	/// @brief Drops the pairs of drums the step itself made (no version before it) that it has detached since, and

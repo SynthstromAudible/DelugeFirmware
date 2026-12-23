@@ -6,7 +6,7 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
-#include "model/edits/lane_records.h"
+#include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
@@ -17,11 +17,13 @@
 #include "model/song/song.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
+#include "project/version_capture.h"
 import std.compat;
 
 namespace deluge::edits {
 
 std::expected<Inverse, Error> ClearClip::apply(Context& ctx) {
+	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	Clip* clip = ctx.song.clipForId(address_.clip_id);
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
@@ -31,18 +33,16 @@ std::expected<Inverse, Error> ClearClip::apply(Context& ctx) {
 	Inverse inverse = clip->type == ClipType::INSTRUMENT && clearSequenceAndMPE_
 	                      ? SetRowsNotes::of_all(*static_cast<::InstrumentClip*>(clip))
 	                      : make_inverse<SetRowsNotes>(address_);
-	// The lanes, recorded: the MPE (expression) lanes with the sequence, the rest with the automation
+	// The lanes, held by the step's lane record: the MPE (expression) lanes with the sequence, the rest with the
+	// automation
 	const std::vector<LaneOwnerSpan> owners = clip_wide_owners(ctx.song, *clip);
-	std::optional<RecordedLanes> lanes = clear_lanes(ctx, owners, [&](const project::ParamAddress& address) {
+	(void)clear_lanes(ctx, owners, [&](const project::ParamAddress& address) {
 		return address.space == project::ParamSpace::EXPRESSION ? clearSequenceAndMPE_ : clearAutomation_;
 	});
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
-	// The snapshot restores the notes and the record the lanes; an audio sample records into ctx.step
+	// The snapshot restores the notes and the step's lane record the lanes; an audio sample records into ctx.step
 	clip->clear(ctx.step, stack, clearAutomation_, clearSequenceAndMPE_);
-	if (inverse && lanes) {
-		static_cast<SetRowsNotes&>(*inverse).hold_lanes(std::move(*lanes));
-	}
 	return inverse;
 }
 

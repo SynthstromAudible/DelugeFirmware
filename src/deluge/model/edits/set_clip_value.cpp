@@ -23,7 +23,7 @@
 #include "model/clip/clip.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
-#include "model/edits/lane_records.h"
+#include "model/edits/lane_changes.h"
 #include "model/edits/lane_states.h"
 #include "model/edits/record_states.h"
 #include "model/edits/reversible_edit.h"
