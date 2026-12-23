@@ -170,9 +170,9 @@ struct CombState {
 /// What a string keeps between blocks, apart from its samples, which are in its delay line
 struct StringState {
 	uint32_t write; ///< Where the string writes next, below kStringLength
-	/// A string's excitation coming back out (string.h): this much from every sample (the line's full scale 1) ...
-	float cancel;
-	float cancel_left; ///< ... for this many samples more
+	/// The average of what's gone in lately (string.h's average_step()), a lane each for every fourth sample. It's
+	/// taken off what goes in next, or a pluck's or strike's area would stay in the loop as DC
+	std::array<float, 4> average;
 	/// How far back from write the string's line is known clean, up to kStringLength.
 	///
 	/// Every sample this near is the string's own or zeroed. Further back, the line can still hold an old note's
@@ -245,6 +245,7 @@ struct StringCoeffs {
 	float period_samples;      ///< The taps' samples, fraction and all
 	/// The loop's samples at the fundamental: period_samples, plus the allpass's delay there
 	float loop_samples;
+	float over_loop; ///< 1 / loop_samples
 	/// The allpass's coefficient (string.h's stiff_loop()): 1 for none, the loop the taps alone
 	float allpass;
 };
@@ -280,7 +281,7 @@ struct StringMove {
 struct CoefficientCache {
 	enum class Kind : uint8_t { NONE, STRING, MODAL };
 
-	/// A string's coefficients and the inputs they were worked out from (part.cpp's cached_string_coeffs()). The four
+	/// A string's coefficients and the inputs they were worked out from (part.cpp's update_string_coeffs()). The four
 	/// key fields are those inputs: the period after legal_string_period(), the damping held to 1e-12 .. 1, the tone
 	/// and the stiffness. coeffs is what string.h's string_coeffs() made of them, worked out again whenever one of them
 	/// changes

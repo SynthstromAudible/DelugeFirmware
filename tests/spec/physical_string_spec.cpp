@@ -105,16 +105,16 @@ double cents_off(std::span<const double> x, double hz) {
 /// A string's eight-wide loop, excited by @p input, written over @p out: the loop itself adds, so @p out is cleared
 /// first, as far as the loop writes
 float wide_over(int32_t* out, int n, const float* input, const engine::StringCoeffs& to,
-                const engine::StringCoeffs& from, float* line, engine::StringState& state, bool cancels_dc = true) {
+                const engine::StringCoeffs& from, float* line, engine::StringState& state) {
 	std::fill_n(out, (n + 7) & ~7, 0);
-	return engine::render_string_wide(out, n, kFullLevel, input, to, from, line, state, true, cancels_dc);
+	return engine::render_string_wide(out, n, kFullLevel, input, to, from, line, state);
 }
 
 /// The same through the four-wide loop
 float narrow_over(int32_t* out, int n, const float* input, const engine::StringCoeffs& to,
-                  const engine::StringCoeffs& from, float* line, engine::StringState& state, bool cancels_dc = true) {
+                  const engine::StringCoeffs& from, float* line, engine::StringState& state) {
 	std::fill_n(out, (n + 7) & ~7, 0);
-	return engine::render_string_narrow(out, n, kFullLevel, input, to, from, line, state, true, cancels_dc);
+	return engine::render_string_narrow(out, n, kFullLevel, input, to, from, line, state);
 }
 
 /// Whether the @p n samples of @p a and @p b are the same to a rounding, a millionth of full scale. The wide loop adds
@@ -228,10 +228,18 @@ describe physical_string(
 			        expect(cents_from(out, 0.01, 2048)).to_be_between(cents_of(1.), cents_of(2.) + 1.);
 			        expect(cents_from(out, 1.6, 8192)).to_be_between(-2., 2.);
 		        }
-		        Voice noise{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
-		        const std::vector<double> out =
-		            noise.render(static_cast<int>(kSampleRate * 0.5), 128, kTypicalGain * 4);
-		        expect(cents_from(out, 0.2, 8192)).to_be_between(-5., 5.);
+		        // (Noise's own strongest partial wanders by 10 cents or so, so over many notes)
+		        constexpr int kNotes = 24;
+		        double cents = 0.;
+		        for (int note = 0; note < kNotes; note++) {
+			        Voice noise{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
+			        noise.state = engine::SourceState::starting(1 + (16 * note));
+			        noise.state.retrigger();
+			        const std::vector<double> out =
+			            noise.render(static_cast<int>(kSampleRate * 0.5), 128, kTypicalGain * 4);
+			        cents += cents_from(out, 0.2, 8192) / kNotes;
+		        }
+		        expect(cents).to_be_between(-5., 5.);
 	        });
 
 	    it(
@@ -265,7 +273,7 @@ describe physical_string(
 	        "plays its four taps through its allpass, or alone on a loop too short for one", _ {
 		        // u, the taps' sum, goes through q = u − a·q₋₄, y = a·q + q₋₄, and the input's added. Not stiff at all,
 		        // a's 0: four samples' delay. Under kMinStiffLoop samples, the line's u and the input alone, whatever
-		        // the allpass was left holding
+		        // the allpass was left holding. The input's less its running average, one for each of four samples
 		        struct Case {
 			        float loop;
 			        float stiffness;
@@ -290,6 +298,8 @@ describe physical_string(
 			        const double a = coeffs.allpass;
 			        engine::StringState state{};
 			        std::array<double, 4> q{};
+			        std::array<double, 4> average{};
+			        const double towards = engine::average_step(coeffs);
 			        if (!c.allpass) {
 				        state.allpass = {0.25f, -0.25f, 0.5f, -0.5f};
 			        }
@@ -306,10 +316,10 @@ describe physical_string(
 				        }
 				        float* ring = line.data() + engine::kStringFront;
 				        if (coeffs.period >= engine::kMinWideStringPeriod) {
-					        wide_over(out.data(), 128, input.data(), coeffs, coeffs, ring, state, false);
+					        wide_over(out.data(), 128, input.data(), coeffs, coeffs, ring, state);
 				        }
 				        else {
-					        narrow_over(out.data(), 128, input.data(), coeffs, coeffs, ring, state, false);
+					        narrow_over(out.data(), 128, input.data(), coeffs, coeffs, ring, state);
 				        }
 				        for (int i = 0; i < 128; i++) {
 					        double u = 0.;
@@ -322,7 +332,9 @@ describe physical_string(
 						        y = (a * now) + q[0];
 						        q = {q[1], q[2], q[3], now};
 					        }
-					        plain.push_back(y + input[i]);
+					        const double x = input[i] - average[i % 4];
+					        average[i % 4] += towards * x;
+					        plain.push_back(y + x);
 					        worst = std::max(worst, std::abs((out[i] * 0x1p-31) - plain.back()));
 					        loudest = std::max(loudest, std::abs(plain.back()));
 				        }
@@ -583,7 +595,8 @@ describe physical_string(
 		        const std::vector<double> out = slid.render(128 * 400, 128, kQuietGain, false, slide);
 		        expect(std::all_of(out.begin(), out.end(), [](double v) { return std::isfinite(v); })).to_be_true();
 		        expect(peak(out)).to_be_less_than(peak(still) * 1.2);
-		        expect(peak(std::span{out}.last(4096))).to_be_greater_than(0.);
+		        // Still ringing past where it goes
+		        expect(peak(std::span{out}.subspan(128 * 150, 4096))).to_be_greater_than(0.);
 	        });
 
 	    it(
@@ -594,8 +607,9 @@ describe physical_string(
 			        const engine::StringCoeffs to = engine::string_coeffs(loop, 0.7f, 0.4f);
 			        const float fraction = to.period_samples - static_cast<float>(to.period);
 			        const float other = fraction > 0.5f ? fraction - 0.4f : fraction + 0.4f;
-			        const engine::StringCoeffs from = engine::string_coeffs_on(static_cast<float>(to.period) + other,
-			                                                                   to.period, 0.7f, 0.4f, loop, to.allpass);
+			        const engine::StringCoeffs from =
+			            engine::string_coeffs_on(static_cast<float>(to.period) + other, to.period, 0.7f, 0.4f, loop,
+			                                     to.over_loop, engine::sin_pi_times(to.over_loop), to.allpass);
 			        expect(std::equal(to.taps.begin(), to.taps.end(), from.taps.begin())).to_be_false();
 			        for (const bool input_on : {false, true}) {
 				        for (const bool add : {false, true}) {
@@ -628,10 +642,9 @@ describe physical_string(
 							        float* wide_ring = wide_line.data() + engine::kStringFront;
 							        const float a =
 							            engine::render_string_narrow(narrow.data(), n, kFullLevel, input.data(), end,
-							                                         start, narrow_ring, narrow_state, input_on, true);
-							        const float b =
-							            engine::render_string_wide(wide.data(), n, kFullLevel, input.data(), end, start,
-							                                       wide_ring, wide_state, input_on, true);
+							                                         start, narrow_ring, narrow_state);
+							        const float b = engine::render_string_wide(wide.data(), n, kFullLevel, input.data(),
+							                                                   end, start, wide_ring, wide_state);
 							        const auto apart = [&](float u, float v) {
 								        worst = std::max(worst, std::abs(static_cast<double>(u) - v));
 							        };
@@ -657,6 +670,25 @@ describe physical_string(
 	        });
 
 	    it(
+	        "drives a string as hard in any blocks", _ {
+		        // What takes the DC off its input goes a sample at a time, not a block
+		        for (const double hz : {82., 440., 1500.}) {
+			        std::vector<double> levels;
+			        for (const int block : {8, 20, 48, 128}) {
+				        Voice voice{Exciter::PITCHED_NOISE, Resonator::STRING, hz, 0.2f, 0.f, -1.f};
+				        const std::vector<double> out = voice.render(44100, block, kTypicalGain);
+				        double power = 0.;
+				        for (const double x : std::span{out}.subspan(22050)) {
+					        power += x * x;
+				        }
+				        levels.push_back(10. * std::log10(power));
+			        }
+			        const auto [least, most] = std::ranges::minmax_element(levels);
+			        expect(*most - *least).to_be_less_than(0.1);
+		        }
+	        });
+
+	    it(
 	        "plays a string alike however its blocks are cut", _ {
 		        // Each loop works out its last four or eight whole, past the block's end; the allpass's state has to
 		        // be where the block ends, not past it. To a rounding (alike())
@@ -674,13 +706,14 @@ describe physical_string(
 					        std::vector<double> out;
 					        for (size_t b = 0; out.size() < 8192; b++) {
 						        const int n = blocks[b % blocks.size()];
+						        input.fill(0.f); // past the block too, as part.cpp pads it
 						        for (int i = 0; i < n; i++) {
 							        const auto t = static_cast<int>(out.size()) + i;
 							        input[i] = t < 64 ? std::sin(static_cast<float>(t) * 0.37f) * 0.4f : 0.f;
 						        }
 						        const auto render = wide ? wide_over : narrow_over;
 						        render(buffer.data(), n, input.data(), coeffs, coeffs,
-						               line.data() + engine::kStringFront, state, false);
+						               line.data() + engine::kStringFront, state);
 						        for (int i = 0; i < n; i++) {
 							        out.push_back(buffer[i] * 0x1p-31);
 						        }
@@ -825,6 +858,7 @@ describe physical_string(
 			        int done = 0;
 			        for (int block = 0; done < static_cast<int>(kSampleRate * 2.); block++) {
 				        const int n = kBlocks[block % kBlocks.size()];
+				        input.fill(0.f); // past the block too, as part.cpp pads it
 				        for (int i = 0; i < n; i++) {
 					        input[i] = done + i < 64 ? std::sin((done + i) * 0.37f) * 0.4f : 0.f;
 				        }

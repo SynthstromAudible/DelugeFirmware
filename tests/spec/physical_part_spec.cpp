@@ -38,9 +38,8 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	const auto& br = b.state.resonator;
 	return ae.noise == be.noise && ae.position == be.position && ae.lowpass == be.lowpass
 	       && ar.modal.modes == br.modal.modes && ar.modal.previous == br.modal.previous
-	       && ar.string.write == br.string.write && ar.string.cancel == br.string.cancel
-	       && ar.string.cancel_left == br.string.cancel_left && ar.level == br.level && ar.struck == br.struck
-	       && ar.quiet == br.quiet && ar.string.comb.primed == br.string.comb.primed
+	       && ar.string.write == br.string.write && ar.string.average == br.string.average && ar.level == br.level
+	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.string.comb.primed == br.string.comb.primed
 	       && ar.string.comb.left == br.string.comb.left && ar.string.comb.scale == br.string.comb.scale
 	       && ar.string.comb.since == br.string.comb.since && ar.string.clean == br.string.clean
 	       && ar.stretch == br.stretch && ar.string.window == br.string.window

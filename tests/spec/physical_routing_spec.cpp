@@ -341,9 +341,9 @@ describe physical_routing(
 		        // Noise into a string struck near its end runs the comb on, at the scale its colour set at the run's
 		        // start. Exciter 2's tone then comes in. Whether or not the noise has gone dull by then, the tone
 		        // is scaled against the comb's held scale, so it comes out alike. Each tone is the whole less the noise
-		        // on its own: the noise comes in every block either way, so the string takes out the tone's area alike
-		        // (string.h's cancel_dc()). Resonator 2 is off, so the tone also comes out as it is. A tone, not a
-		        // pluck, which would stiffen the string the noise has loosened, and so change how the noise rings
+		        // on its own: the noise comes in every block either way. Resonator 2 is off, so the tone also comes out
+		        // as it is. A tone, not a pluck, which would stiffen the string the noise has loosened, and so change
+		        // how the noise rings
 		        constexpr int kBlock = 128;
 		        constexpr int kSamples = 22050;
 		        const auto play = [&](bool tone, bool dull) {
@@ -416,9 +416,10 @@ describe physical_routing(
 	        "physical_chain: resonator 1 sounding through resonator 2", _ {
 		it(
 		    "feeds resonator 1 into resonator 2", _ {
-			    // The body alone, level 1 at 0: it's what resonator 2 renders from the feed the part left in
-			    // its scratch, as it would from any input. The feed is resonator 1's own samples, before its
-			    // level, times one scale: what it plays at level 1, with resonator 2 at 0
+			    // The body alone, level 1 at 0: it's what resonator 2 renders from the feed, as it would from any
+			    // input. The feed is resonator 1's own samples, before its level, times one scale: what it plays
+			    // at level 1, with resonator 2 at 0. It's read from the part's scratch with a string as resonator
+			    // 2, as the modes write over it
 			    for (const Resonator first : {Resonator::STRING, Resonator::BELL}) {
 				    constexpr int kBlock = 37;
 				    constexpr int kSamples = 8820;
@@ -437,20 +438,31 @@ describe physical_routing(
 				    b.setup.exciter_on = false;
 				    Voice body{b};
 				    Voice silent{b};
+				    silent.setup.resonator = Resonator::STRING;
+				    Voice reader{silent};
+				    std::vector<float> written_over;
 				    std::vector<float> feed;
 				    std::vector<float> same_feed;
-				    const std::vector<double> out = play(0.f, b, feed);
+				    const std::vector<double> out = play(0.f, b, written_over);
+				    play(0.f, reader, feed);
 				    const std::vector<double> own = play(1.f, silent, same_feed);
 				    const engine::ModalCoeffs coeffs = engine::modal_coeffs(
 				        Resonator::BAR, deluge::dsp::fixed::analog::ratio_increment(b.setup.increment, 1.f), 0.3f, 0.5f,
 				        0.f, 0.f, true);
+				    engine::CoefficientCache::Modal modes{};
+				    std::ranges::copy(unpack(coeffs.a1), modes.a1);
+				    std::ranges::copy(unpack(coeffs.minus_a2), modes.minus_a2);
+				    std::ranges::copy(unpack(coeffs.b), modes.b);
 				    std::vector<double> want;
 				    alignas(16) std::array<int32_t, engine::kMaxBlock> buffer{};
+				    alignas(16) std::array<float, engine::kMaxBlock> samples{};
 				    for (size_t done = 0; done < feed.size(); done += kBlock) {
 					    const auto n = static_cast<int32_t>(std::min<size_t>(kBlock, feed.size() - done));
-					    buffer.fill(0); // the modes' loop adds
-					    engine::render_modal(buffer.data(), n, kFullLevel, feed.data() + done, coeffs,
-					                         body.state.resonator.modal);
+					    buffer.fill(0); // add_output() adds
+					    samples.fill(0.f);
+					    std::copy_n(feed.data() + done, n, samples.data());
+					    engine::render_modal(n, samples.data(), modes, body.state.resonator.modal);
+					    engine::add_output(buffer.data(), n, kFullLevel, samples.data());
 					    for (int32_t i = 0; i < n; i++) {
 						    want.push_back(buffer[i] * 0x1p-31);
 					    }

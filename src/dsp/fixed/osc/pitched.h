@@ -234,9 +234,10 @@ inline void render_periodic(int32_t n, uint32_t increment, const Steps& steps, c
 		const Argon<int16_t> of_between = triangle.MultiplyFixedQMax(blend);
 		const Argon<int16_t> of_to = through.ShiftRight<1>().As<int16_t>() - of_between.ShiftRight<1>();
 		// The values are up 7 bits, the most their differences have room for: 1 is 2^14
-		const Argon<int16_t> sum = from.Widen().ShiftLeft<7>()
-		                           + between.SubtractLong(from).ShiftLeft<7>().MultiplyFixedQMax(of_between)
-		                           + to.SubtractLong(from).ShiftLeft<7>().MultiplyFixedQMax(of_to);
+		const Argon<int16_t> start = vshll_n_s8(from, 7);
+		const Argon<int16_t> sum = start
+		                           + (Argon<int16_t>{vshll_n_s8(between, 7)} - start).MultiplyFixedQMax(of_between)
+		                           + (Argon<int16_t>{vshll_n_s8(to, 7)} - start).MultiplyFixedQMax(of_to);
 		sum.GetLow().Widen().ConvertTo<float, 14>().StoreTo(out);
 		sum.GetHigh().Widen().ConvertTo<float, 14>().StoreTo(out + 4);
 	}

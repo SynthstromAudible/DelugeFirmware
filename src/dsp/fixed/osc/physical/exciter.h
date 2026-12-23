@@ -43,7 +43,7 @@ struct ExciterCoeffs {
 	/// How many of the note's harmonics it reaches (its colour lowpass's corner, or a strike's main lobe). Two things
 	/// read it. A string's comb takes it as how much of the comb's dip near 0 Hz it meets (part.cpp's comb_makeup()).
 	/// The modes take it for their input weights, as how much of each mode's power their make-up counts (modal.h's
-	/// modal_input_coeffs(), through part.cpp's cached_modal_coeffs())
+	/// modal_input_coeffs(), through part.cpp's update_modal_coeffs())
 	float bandwidth = 0.f;
 	uint32_t increment = 0; ///< A pitched exciter's phase step per sample, UQ32: the note's
 	/// How many steps a periodic exciter cuts its period into, crossfaded between two counts (pitched.h's steps_for())
@@ -57,9 +57,6 @@ struct ExciterCoeffs {
 	/// holds vary in length. Under 2^31, under hold, and no more than what's left between hold and 2^32. 0 holds each
 	/// for the same time
 	uint32_t hold_jitter = 0;
-	/// The most its output may reach, as a multiple of what other exciters' may (kExciterCeiling times its gain):
-	/// over 1 for noise thinned to bursts, whose peaks go over that
-	float ceiling = 1.f;
 	/// Noise: whether threshold thins it a hold at a time, not a sample at a time. A hold that's let through is a
 	/// burst of noise, every sample ±1, and one that isn't is silent
 	bool bursts = false;
@@ -70,55 +67,6 @@ struct ExciterCoeffs {
 };
 
 namespace exciter_internal {
-
-/// The lowpass y += (1 − pole)(x − y), four samples at once: y = A·y_last + M·x, M lower triangular, its columns and
-/// A worked out once a block (with the block's gain in M, so the output comes out at it)
-struct Lowpass {
-	Argon<float> decay;                 ///< pole^1 .. pole^4
-	Argon<float> decay_far;             ///< pole^5 .. pole^8: the second vector of eight's, from the first's y_last
-	std::array<Argon<float>, 4> column; ///< Column j: gain·(1 − pole)·pole^(k − j) in lane k ≥ j, 0 above
-};
-
-[[gnu::always_inline]] inline Lowpass lowpass(float pole, float gain) {
-	const Argon<float> zero{0.f};
-	const Argon<float> p{pole};
-	const ArgonHalf<float> squared = (p * p).GetLow();
-	const Argon<float> from_zeroth = Argon<float>{1.f, 0.f, 1.f, 0.f} + (p * Argon<float>{0.f, 1.f, 0.f, 1.f});
-	const Argon<float> powers = from_zeroth * Argon<float>{ArgonHalf<float>{1.f}, squared}; // pole^0 .. pole^3
-	Argon<float> decay = powers * p;
-	const Argon<float> first = powers * ((Argon<float>{1.f} - p) * gain);
-	return {
-	    .decay = decay,
-	    .decay_far = decay.Multiply(decay.GetLane<3>()),
-	    .column = {first, zero.Extract<3>(first), zero.Extract<2>(first), zero.Extract<1>(first)},
-	};
-}
-
-/// M·x for four samples of @p x: everything of the lowpass that doesn't wait on its last output. In two sums, so
-/// neither chain is long
-[[gnu::always_inline]] inline Argon<float> feed(const Lowpass& l, Argon<float> x) {
-	// (Multiply() by lane, where operator* would duplicate the lane into a vector first)
-	const Argon<float> first = l.column[0].Multiply(x.GetLane<0>()).MultiplyAdd(l.column[1], x.GetLane<1>());
-	const Argon<float> second = l.column[2].Multiply(x.GetLane<2>()).MultiplyAdd(l.column[3], x.GetLane<3>());
-	return first + second;
-}
-
-/// Eight samples of the lowpass, and the eighth in every lane: the next eight's last output
-struct Settled {
-	Argon<float> first;
-	Argon<float> second;
-	Argon<float> y;
-};
-
-/// Eight samples of the lowpass, from their two fed sums (feed()) and the last output before them, @p y. Each vector
-/// takes y in one multiply-accumulate, the second through pole^5..8 (its own fed sum having the first's lane 3 added
-/// through pole^1..4)
-[[gnu::always_inline]] inline Settled settle(const Lowpass& l, Argon<float> first, Argon<float> second,
-                                             Argon<float> y) {
-	second = second.MultiplyAdd(l.decay, first.GetLane<3>());
-	Argon<float> last = second.MultiplyAdd(l.decay_far, y);
-	return {.first = first.MultiplyAdd(l.decay, y), .second = last, .y = Argon<float>{last.GetLane<3>()}};
-}
 
 /// The next four random numbers, one per lane: multiplicative generators (state · 69069 mod 2^32, period 2^30 from
 /// an odd seed), whose top bits, all that's read, are good enough for noise. A multiply alone, where an LCG's add
@@ -135,113 +83,84 @@ struct Settled {
 }
 
 /// Sustained noise into @p out, eight samples a loop, for @p n samples rounded up to 8. It isn't through its lowpass
-/// yet: that's a loop of its own (lowpass_in_place()), so neither runs out of registers.
+/// yet: that's a loop of its own (lowpass_in_place()), so neither runs out of registers. It's all in 16 bits, plenty
+/// for noise, until it's stored as floats.
 ///
 /// Every kind of noise goes through the one loop, so it costs the same however it's set:
 /// - It's held: a clock steps on by @p hold a sample, and a sample takes its own random number only when the clock
-///   wraps, keeping the last one taken until then. Within four samples the last one taken is carried along in two
+///   wraps, keeping the last one taken until then. Within eight samples the last one taken is carried along in three
 ///   lane shifts. A hold of 0 passes every sample.
 /// - Its holds vary in length: each hold's clock steps by @p hold +- up to @p jitter by the lower bits of
-///   the hold's random number. The step changes from the next four samples.
-/// - @p threshold thins it. A hold is let through only if its random number's size, Q31, is that or more. (The
-///   generator's top bits, which this reads, are its best.) 0 lets all through.
+///   the hold's random number. The step changes from the next eight samples.
+/// - @p threshold thins it. A hold is let through only if its random number's size, Q31, is that or more. 0 lets all
+///   through.
 /// - A hold that's let through is its random number as a float, −1 to 1. In @p bursts each of its samples is its own
 ///   random number's sign instead, ±1: a burst of noise for as long as the hold.
 ///
-/// The loop runs whole eights, on past the block's end, and each stream moves on four numbers a loop. So what's
-/// worked out past a block's end is dropped: a block that isn't whole eights leaves the next with different noise
-/// than it would have had. It's noise either way. The hold clock and the held number do carry on from the block's own
-/// last sample, so a hold is as long however the blocks fall.
-///
-/// It's kept out of line. Inlined into render_exciter(), the compiler shares a register between two of the loop's
-/// values, the step's slow multiplies can't overlap the rest, and the loop takes about a sixth longer (llvm-mca's
-/// Cortex-A9).
+/// The loop runs whole eights, on past the block's end, and its generator moves on once a loop. So what's worked out
+/// past a block's end is dropped: a block that isn't whole eights leaves the next with different noise than it would
+/// have had. It's noise either way. The hold clock and the held number do carry on from the block's own last sample,
+/// so a hold is as long however the blocks fall.
 [[gnu::noinline]] inline void held_noise(int32_t n, ExciterState& state, float* out, uint32_t threshold, uint32_t hold,
                                          uint32_t jitter, bool bursts) {
 	if (n <= 0) {
 		return;
 	}
-	Argon<uint32_t> first_stream = Argon<uint32_t>::Load(&state.noise[0]);
-	Argon<uint32_t> second_stream = Argon<uint32_t>::Load(&state.noise[4]);
-	const Argon<int32_t> gate{static_cast<int32_t>(threshold)};
-	// The hold clock. A hold of 0 is run as the longest step, 2^32 − 1, from the middle of the clock, which wraps at
+	Argon<uint32_t> stream = Argon<uint32_t>::Load(&state.noise[0]);
+	const Argon<int16_t> gate{static_cast<int16_t>(threshold >> 16)};
+	// The hold clock. A hold of 0 is run as the longest step, 2^16 − 1, from the middle of the clock, which wraps at
 	// every sample of a block: it needs no case of its own. The phase kept between blocks is left alone then
 	const bool holds = hold != 0;
-	const Argon<uint32_t> even_step{holds ? hold : 0xFFFFFFFFu};
-	const Argon<int32_t> most_jitter{static_cast<int32_t>(jitter)};
-	const Argon<uint32_t> steps_on{1u, 2u, 3u, 4u};
-	Argon<uint32_t> clock{holds ? state.hold_phase : 0x80000000u};
-	Argon<int32_t> held{state.held};
-	// A hold's step: the even one, moved by a share of the jitter. The share is the low 24 bits of the hold's number,
-	// as Q31. The sample's size is in its top bits, so a hold's length doesn't follow its value
-	const auto step_of = [&](Argon<int32_t> number) __attribute__((always_inline)) {
-		return even_step + number.ShiftLeft(8).MultiplyFixedQMax(most_jitter).As<uint32_t>();
-	};
-	Argon<uint32_t> clock_step = step_of(held);
+	const uint32_t rounded = std::min<uint32_t>(((hold >> 15) + 1) >> 1, 0xFFFFu);
+	const Argon<uint16_t> even_step{static_cast<uint16_t>(holds ? rounded : 0xFFFFu)};
+	const Argon<int16_t> most_jitter{static_cast<int16_t>(jitter >> 16)};
+	const Argon<uint16_t> steps_on{1, 2, 3, 4, 5, 6, 7, 8};
+	Argon<uint16_t> clock{static_cast<uint16_t>(holds ? state.hold_phase >> 16 : 0x8000u)};
+	Argon<int16_t> held{static_cast<int16_t>(state.held)};
 	// In bursts a sample is its own random number, shifted up until it saturates: ±1 by its sign. Otherwise it's the
 	// held number, shifted by 0
-	const Argon<uint32_t> bursting{bursts ? 0xFFFFFFFFu : 0u};
-	const Argon<int32_t> to_full{bursts ? 31 : 0};
-	// Four samples' clock phases, after each has stepped on
-	const auto step_on = [&]() __attribute__((always_inline)) {
-		Argon<uint32_t> phases =
-		    clock + (clock_step * steps_on); // (not const: Argon's const GetLane() doesn't compile)
-		clock = Argon<uint32_t>{phases.GetLane<3>()};
-		return phases;
-	};
-	// The number each of four samples holds, from their own random numbers and clock phases
-	const auto hold_four = [&](Argon<int32_t> random, Argon<uint32_t> phases) __attribute__((always_inline)) {
-		// A lane whose clock didn't wrap keeps the number held before these four, unless a lane before it wrapped: then
-		// it takes that one's, reaching back one lane, then two, to the last that did
-		Argon<uint32_t> taken{(phases < clock_step).native()};
-		Argon<int32_t> number = taken.BitwiseSelect(random, held);
-		number = taken.BitwiseSelect(number, held.Extract<3>(number));
-		// (Lane 0 is marked by lane 3's wrap here. It makes no difference: unwrapped, it already has the held number,
-		// which is all it would be given)
-		taken = taken | taken.Extract<3>(taken);
-		number = taken.BitwiseSelect(number, held.Extract<2>(number));
-		held = Argon<int32_t>{number.GetLane<3>()};
-		clock_step = step_of(held);
-		return number;
-	};
-	// Four samples, from the numbers they hold and their own random numbers
-	const auto samples = [&](Argon<int32_t> number, Argon<int32_t> random) __attribute__((always_inline)) {
-		// (A number is never −2^31, whose size wouldn't fit: a generator's are odd)
-		const Argon<uint32_t> through{(number.Absolute() >= gate).native()};
-		const Argon<int32_t> source = bursting.BitwiseSelect(random, number).ShiftLeftSaturate(to_full);
-		return (source.ConvertTo<float, 31>().As<uint32_t>() & through).As<float>();
-	};
-	// Eight samples into @p at. Their clock phases and held numbers go to @p phases_out and @p held_out, if given
-	const auto eight = [&](float* at, uint32_t* phases_out, int32_t* held_out) __attribute__((always_inline)) {
-		const Argon<int32_t> first_random = next(first_stream).As<int32_t>();
-		const Argon<int32_t> second_random = next(second_stream).As<int32_t>();
-		const Argon<uint32_t> first_phases = step_on();
-		const Argon<int32_t> first_held = hold_four(first_random, first_phases);
-		const Argon<uint32_t> second_phases = step_on();
-		const Argon<int32_t> second_held = hold_four(second_random, second_phases);
-		samples(first_held, first_random).StoreTo(at);
-		samples(second_held, second_random).StoreTo(at + 4);
-		if (phases_out != nullptr) {
-			first_phases.StoreTo(phases_out);
-			second_phases.StoreTo(phases_out + 4);
-			first_held.StoreTo(held_out);
-			second_held.StoreTo(held_out + 4);
-		}
-	};
-	// The loop keeps nothing for the block's end. The last eight are done by a copy of it that stores their clock
-	// phases and held numbers: the block's last sample is among them
-	alignas(16) std::array<uint32_t, 8> phases;
-	alignas(16) std::array<int32_t, 8> numbers;
-	int32_t i = 0;
-	for (; i + 8 < n; i += 8) {
-		eight(out + i, nullptr, nullptr);
+	const Argon<uint16_t> bursting{static_cast<uint16_t>(bursts ? 0xFFFFu : 0u)};
+	const Argon<int16_t> to_full{static_cast<int16_t>(bursts ? 15 : 0)};
+	Argon<uint16_t> phases{0};
+	Argon<int16_t> number{0};
+	for (const float* const end = out + n; out < end; out += 8) {
+		// Eight random numbers from four: each one's top half, and its bottom half mixed with that, as a generator's
+		// bottom bits soon repeat
+		const Argon<uint32_t> four = next(stream);
+		const Argon<int16_t> random = (four ^ (four >> 16)).As<int16_t>();
+		// A hold's step is the even one, moved by a share of the jitter: its number's low byte, as Q15. The sample's
+		// size is in its top bits, so a hold's length doesn't follow its value
+		const Argon<uint16_t> step =
+		    even_step + held.ShiftLeft(8).MultiplyFixedQMax(most_jitter).template As<uint16_t>();
+		phases = clock.MultiplyAdd(step, steps_on);
+		clock = Argon<uint16_t>{vdupq_lane_u16(vget_high_u16(phases), 3)};
+		// A lane whose clock didn't wrap keeps the number held before these eight, unless a lane before it wrapped:
+		// then it takes that one's, reaching back one lane, then two, then four, to the last that did
+		Argon<uint16_t> taken{(phases < step).native()};
+		number = taken.BitwiseSelect(random, held);
+		number = taken.BitwiseSelect(number, held.template Extract<7>(number));
+		// (The first lanes are marked by the last ones' wraps here. It makes no difference: unwrapped, they already
+		// have the held number, which is all they would be given)
+		taken = taken | taken.template Extract<7>(taken);
+		number = taken.BitwiseSelect(number, held.template Extract<6>(number));
+		taken = taken | taken.template Extract<6>(taken);
+		number = taken.BitwiseSelect(number, held.template Extract<4>(number));
+		held = Argon<int16_t>{vdupq_lane_s16(vget_high_s16(number), 3)};
+		const Argon<uint16_t> through{vcgeq_s16(vqabsq_s16(number), gate)};
+		const Argon<int16_t> source = bursting.BitwiseSelect(random, number).ShiftLeftSaturate(to_full);
+		const Argon<int16_t> samples = (source.template As<uint16_t>() & through).template As<int16_t>();
+		Argon<int32_t>{vmovl_s16(vget_low_s16(samples))}.ConvertTo<float, 15>().StoreTo(out);
+		Argon<int32_t>{vmovl_s16(vget_high_s16(samples))}.ConvertTo<float, 15>().StoreTo(out + 4);
 	}
-	eight(out + i, phases.data(), numbers.data());
-	first_stream.StoreTo(&state.noise[0]);
-	second_stream.StoreTo(&state.noise[4]);
+	stream.StoreTo(&state.noise[0]);
+	// The block's last sample is among the last eight
+	alignas(16) std::array<uint16_t, 8> last_phases;
+	alignas(16) std::array<int16_t, 8> numbers;
+	phases.StoreTo(last_phases.data());
+	number.StoreTo(numbers.data());
 	const uint32_t last = static_cast<uint32_t>(n - 1) % 8u;
 	state.held = numbers[last];
-	state.hold_phase = holds ? phases[last] : state.hold_phase;
+	state.hold_phase = holds ? static_cast<uint32_t>(last_phases[last]) << 16 : state.hold_phase;
 }
 
 /// A pluck's noise into @p out, eight samples a loop, for @p n samples rounded up to 8, not yet through its lowpass
@@ -268,16 +187,14 @@ struct Settled {
 
 /// The soft clip of an exciter's output, so none goes past its ceiling c: y = 1.5c·(u − u³/3), u = x / 1.5c held to
 /// ±1. Under 0.3 dB down at half the ceiling, 1.4 dB at it, and smooth into it, so a hard strike stops getting louder
-/// and gets brighter instead. What comes out is then scaled by @p after, in the same multiplies
+/// and gets brighter instead
 ///
 /// That's c·u·(3 − u²)/2, and (3 − a·b)/2 is a single NEON instruction, there for square roots (VRSQRTS)
 struct SoftClip {
-	float scale;      ///< 1.5c
 	float over;       ///< What turns x into u: 1 / 1.5c
-	Argon<float> out; ///< c·after
+	Argon<float> out; ///< c
 
-	[[gnu::always_inline]] SoftClip(float ceiling, float after)
-	    : scale{1.5f * ceiling}, over{reciprocal_lane(scale)}, out{ceiling * after} {}
+	[[gnu::always_inline]] explicit SoftClip(float ceiling) : over{reciprocal_lane(1.5f * ceiling)}, out{ceiling} {}
 	/// Four samples of u to four of y
 	[[gnu::always_inline]] Argon<float> operator()(Argon<float> u) const {
 		// (Held to ±1 by going to Q31 and back, which saturates and needs no register for either)
@@ -286,42 +203,60 @@ struct SoftClip {
 	}
 };
 
-/// The colour lowpass: @p out through it in place, at @p gain, then soft-clipped by @p clip if @p kClip, eight samples
-/// a loop, for @p n samples rounded up to 8. It carries on from the block's own last sample. Everything of both
-/// vectors' lowpass that doesn't wait on its last output comes first. Then the last output comes in (settle())
+/// The colour lowpass, y = g·x + p·y₋₁ with p the @p pole and g its (1 − p) times @p gain: @p out through it in place,
+/// eight samples a loop, for @p n samples rounded up to 8. It carries on from the block's own last sample.
 ///
-/// To clip it runs at the clip's own scale, its output u, so there's nothing to multiply by between the two. What it
-/// carries between blocks isn't at that scale, which moves with the gain.
+/// Four samples at once can't each wait on the one before, so it's split into three steps that don't:
+/// a = g·x + p·(g·x)₋₁, then b = a + p²·a₋₂, then y = b + p⁴·y₋₄. Together they're the same filter.
 ///
-/// Each pass clips and stores the eight before while it filters the next: a vector's own steps each wait on the last,
-/// so on its own it would leave the A9 idle
-template <bool kClip>
-[[gnu::always_inline]] inline void lowpass_in_place(int32_t n, float pole, float gain, const SoftClip& clip,
-                                                    ExciterState& state, float* out) {
+/// Each pass finishes one eight while it starts the next, as each step waits on the last: one eight on its own would
+/// leave the A9 idle
+[[gnu::always_inline]] inline void lowpass_in_place(int32_t n, float pole, float gain, ExciterState& state,
+                                                    float* out) {
 	if (n <= 0) {
 		return;
 	}
-	const Lowpass colour = lowpass(pole, kClip ? gain * clip.over : gain);
-	const auto filter = [&](const float* from, Argon<float> y) __attribute__((always_inline)) {
-		return settle(colour, feed(colour, Argon<float>::Load(from)), feed(colour, Argon<float>::Load(from + 4)), y);
+	const float squared = pole * pole;
+	const ArgonHalf<float> first_powers{pole, squared};
+	const ArgonHalf<float> rest{squared * squared, (1.f - pole) * gain};
+	// What's come of eight samples after the first step, and the last four of what went into it
+	struct Started {
+		Argon<float> first;
+		Argon<float> second;
+		Argon<float> input;
 	};
-	const auto store = [&](const Settled& eight, float* to) __attribute__((always_inline)) {
-		(kClip ? clip(eight.first) : eight.first).StoreTo(to);
-		(kClip ? clip(eight.second) : eight.second).StoreTo(to + 4);
+	const auto start = [&](Argon<float> x1, Argon<float> x2, Argon<float> before) __attribute__((always_inline)) {
+		return Started{.first = multiply_add_lane<0>(x1, before.Extract<3>(x1), first_powers),
+		               .second = multiply_add_lane<0>(x2, x1.Extract<3>(x2), first_powers),
+		               .input = x2};
 	};
-	Settled eight = filter(out, Argon<float>{kClip ? state.lowpass * clip.over : state.lowpass});
+	const auto scaled = [&](const float* from)
+	                        __attribute__((always_inline)) { return multiply_lane<1>(Argon<float>::Load(from), rest); };
+	const Argon<float> zero{0.f};
+	Argon<float> before = zero; // the last four after the first step
+	Argon<float> y = zero;      // the last four out
+	// Nothing's kept of the steps between blocks but the last output: it comes in with the first sample, which is all
+	// it takes
+	Started eight =
+	    start(scaled(out) + (Argon<float>{1.f, 0.f, 0.f, 0.f} * (pole * state.lowpass)), scaled(out + 4), zero);
+	const auto finish = [&](float* to) __attribute__((always_inline)) {
+		const Argon<float> b1 = multiply_add_lane<1>(eight.first, before.Extract<2>(eight.first), first_powers);
+		const Argon<float> b2 = multiply_add_lane<1>(eight.second, eight.first.Extract<2>(eight.second), first_powers);
+		const Argon<float> y1 = multiply_add_lane<0>(b1, y, rest);
+		y = multiply_add_lane<0>(b2, y1, rest);
+		before = eight.second;
+		y1.StoreTo(to);
+		y.StoreTo(to + 4);
+	};
+	float* at = out;
 	for (int32_t left = n - 8; left > 0; left -= 8) {
-		const Settled next = filter(out + 8, eight.y);
-		store(eight, out);
+		const Started next = start(scaled(at + 8), scaled(at + 12), eight.input);
+		finish(at);
 		eight = next;
-		out += 8;
+		at += 8;
 	}
-	store(eight, out);
-	alignas(16) std::array<float, 8> last;
-	eight.first.StoreTo(last.data());
-	eight.second.StoreTo(last.data() + 4);
-	const float carried = last[static_cast<uint32_t>(n - 1) % 8u];
-	state.lowpass = kClip ? carried * clip.scale : carried;
+	finish(at);
+	state.lowpass = out[n - 1];
 }
 
 } // namespace exciter_internal
@@ -332,10 +267,9 @@ inline constexpr bool kSaturateExciters = true;
 /// waveform at that gain peaks at it
 inline constexpr float kExciterCeiling = 1.f;
 
-/// Soft-clip @p n samples of @p out (rounded up to 8, which it must have room for) in place, to @p ceiling and scaled
-/// by @p after (SoftClip)
-[[gnu::always_inline]] inline void saturate(float* out, int32_t n, float ceiling, float after = 1.f) {
-	const exciter_internal::SoftClip clip{ceiling, after};
+/// Soft-clip @p n samples of @p out (rounded up to 8, which it must have room for) in place, to @p ceiling (SoftClip)
+[[gnu::always_inline]] inline void saturate(float* out, int32_t n, float ceiling) {
+	const exciter_internal::SoftClip clip{ceiling};
 	const Argon<float> over{clip.over};
 	for (int32_t i = 0; i < n; i += 8) {
 		const Argon<float> first = clip(Argon<float>::Load(out + i) * over);
@@ -346,16 +280,19 @@ inline constexpr float kExciterCeiling = 1.f;
 }
 
 /// Render @p n samples of the exciter into @p out (which must have room for that rounded up to 8), at @p gain, and if
-/// @p kClip soft-clip it to its ceiling and scale it by its make-up (ExciterCoeffs::after). Returns false, writing
-/// nothing, if there's nothing: a strike or pluck that's over.
+/// @p kMakeUp scale it by its make-up (ExciterCoeffs::after) and soft-clip a strike or a pluck to its ceiling. Returns
+/// false, writing nothing, if there's nothing: a strike or pluck that's over.
+///
+/// A sustained exciter isn't clipped. Its level leaves its peaks well under the ceiling, where the clip would change
+/// it by a small fraction of a dB.
 ///
 /// The gain is the block's, not ramped across it: an exciter is sustained (sustained()) or over in milliseconds, where
 /// a step a block can't be heard
-template <bool kClip = kSaturateExciters>
+template <bool kMakeUp = kSaturateExciters>
 [[gnu::always_inline]] inline bool render_exciter(const ExciterCoeffs& coeffs, float gain, int32_t n,
                                                   ExciterState& state, float* out) {
 	using namespace exciter_internal;
-	const float ceiling = kExciterCeiling * coeffs.ceiling * gain;
+	const float ceiling = kExciterCeiling * gain;
 	gain *= coeffs.level;
 	const bool goes_on = sustained(coeffs.type);
 	if (!goes_on && state.position >= coeffs.length) {
@@ -372,12 +309,9 @@ template <bool kClip = kSaturateExciters>
 			((hump * hump) * (16.f * gain)).StoreTo(out + i);
 			u = u + u_step;
 		}
-		if constexpr (kClip) {
-			saturate(out, n, ceiling, coeffs.after);
-		}
 	}
 	else {
-		// The rest are made without the gain, then go through the colour lowpass, which has it, and the soft clip
+		// The rest are made without the gain, then go through the colour lowpass, which has it
 		if (coeffs.type == Exciter::PITCHED_NOISE) {
 			pitched::render_periodic(n, coeffs.increment, coeffs.steps, pitched::kWaveforms[state.waveform],
 			                         state.pitched, out);
@@ -393,7 +327,12 @@ template <bool kClip = kSaturateExciters>
 			// Noise that goes on: its threshold may thin it, to dust or to bursts, or it may be held
 			held_noise(n, state, out, coeffs.threshold, coeffs.hold, coeffs.hold_jitter, coeffs.bursts);
 		}
-		lowpass_in_place<kClip>(n, coeffs.pole, gain, SoftClip{ceiling, coeffs.after}, state, out);
+		lowpass_in_place(n, coeffs.pole, kMakeUp ? gain * coeffs.after : gain, state, out);
+	}
+	if constexpr (kMakeUp) {
+		if (!goes_on) {
+			saturate(out, n, ceiling);
+		}
 	}
 	if (goes_on) {
 		return true;
