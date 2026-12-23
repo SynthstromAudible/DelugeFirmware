@@ -1,7 +1,6 @@
 /// @file
 /// @brief ASCII text: case folding, caseless equality and prefixes, and digit runs, for the names a user types and the
-/// card holds.
-///        Bytes outside A to Z fold to themselves, as the C locale's tolower does.
+///        card holds. Bytes outside A to Z fold to themselves, as the C locale's tolower does.
 
 export module deluge.base.text.ascii;
 
