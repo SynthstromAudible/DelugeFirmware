@@ -104,11 +104,27 @@ extern uint8_t shortcutsVersion;
 ///        flash the tick squares.
 extern uint8_t flashCursor;
 
+/// @brief A pad-colour setting's value, as `padColours` stores it; `deluge::ui::gfx::colors::kPadChoices` holds the
+///        colour each one paints, in this order.
+enum PadColour : uint8_t {
+	RED,
+	GREEN,
+	BLUE,
+	YELLOW,
+	CYAN,
+	MAGENTA,
+	AMBER,
+	WHITE,
+	PINK,
+};
+
+/// @brief How many values a pad-colour setting has; a stored byte at or past it is out of range.
+inline constexpr uint8_t kNumPadColours = 9;
+
 /// @brief Which of the six pad-colour settings a `padColours` entry holds.
 ///
-/// The order is the COLOURS page's own (`gui/ui/menus.cpp:1248-1253`, `colourMenu`), which is also
-/// the order `readSettings`/`writeSettings` lay the first four out in flash (bytes 74..77, plus 165
-/// and 166 for FILL and ONCE -- see `flash_storage.cpp`).
+/// The order is the COLOURS page's own, which is also the order `readSettings`/`writeSettings` lay the first four
+/// out in flash (bytes 74..77, plus 165 and 166 for FILL and ONCE).
 enum PadColourSlot : uint8_t {
 	PAD_COLOUR_ACTIVE,
 	PAD_COLOUR_STOPPED,
@@ -119,15 +135,9 @@ enum PadColourSlot : uint8_t {
 	NUM_PAD_COLOUR_SLOTS,
 };
 
-/// @brief The six pad colours, each one a `deluge::gui::menu_item::Colour::Option`.
-///
-/// These used to live one-per-object as `menu_item::Colour::value`, a public member of the legacy
-/// menu item itself (`gui/menu_item/colour.h`). They are settings, not menu state -- `readSettings`
-/// and `writeSettings` have always persisted them and `Song::setupDefault`-adjacent code has always
-/// read them -- and a member of a `gui/` class is unreachable from the layers that are not allowed
-/// to name `gui/` at all (`src/ui/scenes`, whose COLOURS page edits exactly these six bytes). So the
-/// bytes live here and `menu_item::Colour::value` is a reference onto one of them. The colour a byte
-/// paints is `deluge::gui::padColourRGB` (`gui/colour/pad_colour.h`).
+/// @brief The six pad-colour settings, each a `PadColour` below `kNumPadColours` (`readSettings` range-guards every
+///        byte). The scenes' COLOURS page edits them; `deluge::ui::gfx::colors::kPadChoices` maps each to the colour
+///        it paints.
 extern uint8_t padColours[NUM_PAD_COLOUR_SLOTS];
 
 /// @brief Which of the three default `{lower, upper}` range settings a `defaultRanges` entry holds.

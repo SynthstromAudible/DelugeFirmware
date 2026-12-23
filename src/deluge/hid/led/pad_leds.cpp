@@ -21,7 +21,6 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/colour/pad_colour.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/clip_transition_running.h"
@@ -136,7 +135,8 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 
 				int32_t colour = 0;
 				if (colours[y] == 1) { // "Muted" colour
-					Color mutedColour = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
+					Color mutedColour =
+					    deluge::ui::gfx::colors::kPadChoices[FlashStorage::padColours[FlashStorage::PAD_COLOUR_MUTED]];
 					auto transform = [](uint8_t& channel, size_t idx) {
 						if (channel >= 64) {
 							channel += (1 << idx);
@@ -222,7 +222,8 @@ Color prepareColour(int32_t x, int32_t y, Color colourSource) {
 	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW && slowFlashSquares[y] == x
 	    && currentUIMode != UI_MODE_HORIZONTAL_SCROLL) {
 		if (slowFlashColours[y] == 1) { // If it's to be the "muted" colour, get that
-			colourSource = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
+			colourSource =
+			    deluge::ui::gfx::colors::kPadChoices[FlashStorage::padColours[FlashStorage::PAD_COLOUR_MUTED]];
 		}
 		else { // Otherwise, pull from a referenced table line
 			colourSource = flashColours[slowFlashColours[y]];

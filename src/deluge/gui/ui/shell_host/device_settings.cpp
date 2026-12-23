@@ -1,7 +1,6 @@
 #include "project/device_settings.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_host/device_settings.h"
 #include "gui/ui/shell_runtime.h"
@@ -79,7 +78,7 @@ static_assert(std::to_underlying(project::ScreensaverMode::STARSCAPE)
               == std::to_underlying(::ScreensaverMode::STARSCAPE));
 static_assert(std::to_underlying(project::ScreensaverMode::DELUGE) == std::to_underlying(::ScreensaverMode::DELUGE));
 static_assert(PREVIEW_OFF == 0 && PREVIEW_ONLY_WHILE_NOT_PLAYING == 1 && PREVIEW_ON == 2);
-static_assert(deluge::gui::RED == 0 && deluge::gui::PINK == 8 && deluge::gui::kNumPadColours == 9);
+static_assert(FlashStorage::RED == 0 && FlashStorage::PINK == 8 && FlashStorage::kNumPadColours == 9);
 static_assert(std::to_underlying(InputMonitoringMode::OFF) == 2 && kNumInputMonitoringModes == 3);
 static_assert(std::to_underlying(usb_audio::OutputSource::LINE_IN) == 1 && usb_audio::kNumOutputSources == 2);
 static_assert(project::kCvOutputCount == NUM_PHYSICAL_CV_CHANNELS && project::kGateOutputCount == NUM_GATE_CHANNELS);

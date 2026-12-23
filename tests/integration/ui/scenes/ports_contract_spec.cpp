@@ -35,7 +35,6 @@
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
 
-#include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_host/audio_facts.h"
 #include "gui/ui/shell_host/take_actions.h"
 #include "gui/ui/shell_host/waveforms.h"
@@ -798,7 +797,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		expect(static_cast<int>(FlashStorage::keyboardLayout)).to_equal(static_cast<int>(KeyboardLayout::QWERTZ));
 		(void)p.device->write(device_path::kPadColourStopped, 8);
 		expect(static_cast<int>(FlashStorage::padColours[FlashStorage::PAD_COLOUR_STOPPED]))
-		    .to_equal(static_cast<int>(deluge::gui::PINK));
+		    .to_equal(static_cast<int>(FlashStorage::PINK));
 		(void)p.device->write(device_path::kSamplePreview, 2);
 		expect(static_cast<int>(FlashStorage::sampleBrowserPreviewMode)).to_equal(PREVIEW_ON);
 		(void)p.device->write(device_path::kFavouritesLayout, 1);

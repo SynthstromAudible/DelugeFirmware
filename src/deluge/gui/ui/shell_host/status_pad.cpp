@@ -17,7 +17,6 @@
 #include "gui/ui/shell_host/status_pad.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/ui.h"
 #include "model/clip/audio_clip.h"
@@ -29,6 +28,8 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/widgets/grid/sidebar.h"
+
+import deluge.ui.gfx.palette;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -68,11 +69,14 @@ deluge::ui::widgets::grid::StatusPad status_pad_of(const Clip& clip, bool allow_
 
 deluge::ui::widgets::grid::StatusColours status_colours() {
 	deluge::ui::widgets::grid::StatusColours colours = deluge::ui::widgets::grid::kDefaultStatusColours;
-	colours.active = padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE);
-	colours.stopped = padColourRGB(FlashStorage::PAD_COLOUR_STOPPED);
-	colours.solo = padColourRGB(FlashStorage::PAD_COLOUR_SOLOED);
-	colours.fill = padColourRGB(FlashStorage::PAD_COLOUR_FILL);
-	colours.once = padColourRGB(FlashStorage::PAD_COLOUR_ONCE);
+	const auto chosen = [](FlashStorage::PadColourSlot slot) {
+		return deluge::ui::gfx::colors::kPadChoices[FlashStorage::padColours[slot]];
+	};
+	colours.active = chosen(FlashStorage::PAD_COLOUR_ACTIVE);
+	colours.stopped = chosen(FlashStorage::PAD_COLOUR_STOPPED);
+	colours.solo = chosen(FlashStorage::PAD_COLOUR_SOLOED);
+	colours.fill = chosen(FlashStorage::PAD_COLOUR_FILL);
+	colours.once = chosen(FlashStorage::PAD_COLOUR_ONCE);
 	return colours;
 }
 

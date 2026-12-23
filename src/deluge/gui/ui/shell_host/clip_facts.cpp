@@ -1,6 +1,5 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "definitions_cxx.hpp"
-#include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/clip_facts.h"
 #include "gui/ui/shell_note_mode.h"
@@ -29,6 +28,7 @@ import std.compat;
 
 import deluge.music.core;
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 using deluge::ui::gfx::Color;
 
@@ -54,8 +54,10 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 	    .scale_mode_button = currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED,
 	    .selecting_ranges = selecting_ranges,
 	    .note_row_editor = deluge::gui::ui::noteRowEditorOpen(),
-	    .active = pad_colour(deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE)),
-	    .muted = pad_colour(deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED)),
+	    .active =
+	        pad_colour(deluge::ui::gfx::colors::kPadChoices[FlashStorage::padColours[FlashStorage::PAD_COLOUR_ACTIVE]]),
+	    .muted =
+	        pad_colour(deluge::ui::gfx::colors::kPadChoices[FlashStorage::padColours[FlashStorage::PAD_COLOUR_MUTED]]),
 	};
 	const deluge::music::Key& key = currentSong->project.scale.key;
 	const Drum* const selected = kit ? static_cast<Kit*>(clip.output)->selected_drum() : nullptr;

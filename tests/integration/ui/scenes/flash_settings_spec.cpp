@@ -3,7 +3,6 @@
 ///        and the default-range draws.
 
 #include "definitions_cxx.hpp"
-#include "gui/colour/pad_colour.h"
 #include "libdeluge/flash.h"
 #include "libdeluge/usb.h"
 #include "project/device_settings.h"
@@ -193,30 +192,21 @@ describe flash_play_cursor("the play-cursor form is flash byte 36, kept by the s
 
 describe flash_pad_colours("a pad-colour setting paints main's colour for its value", $ {
 	it("paints each of the nine values as main's Colour::getRGB does", _ {
-		SettingsGuard guard;
 		namespace c = deluge::ui::gfx::colors;
-		const Color want[deluge::gui::kNumPadColours] = {c::red,  c::enabled, c::blue,  c::yellow_orange, c::cyan,
-		                                               c::magenta, c::amber, c::white, c::pink};
-		for (uint8_t v = 0; v < deluge::gui::kNumPadColours; v++) {
-			FlashStorage::padColours[FlashStorage::PAD_COLOUR_ACTIVE] = v;
-			expect(deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE)).to_equal(want[v]);
+		const Color want[] = {c::red, c::enabled, c::blue, c::yellow_orange, c::cyan, c::magenta, c::amber, c::white, c::pink};
+		expect(std::size(c::kPadChoices)).to_equal(std::size_t{FlashStorage::kNumPadColours});
+		for (uint8_t v = 0; v < FlashStorage::kNumPadColours; v++) {
+			expect(c::kPadChoices[v]).to_equal(want[v]);
 		}
-	});
-
-	it("reads the slot it is asked for", _ {
-		SettingsGuard guard;
-		FlashStorage::padColours[FlashStorage::PAD_COLOUR_ACTIVE] = deluge::gui::RED;
-		FlashStorage::padColours[FlashStorage::PAD_COLOUR_MUTED] = deluge::gui::BLUE;
-		expect(deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED)).to_equal(deluge::ui::gfx::colors::blue);
 	});
 
 	it("reads a stored colour past the nine as the slot's default, which has a colour to paint", _ {
 		SettingsGuard guard;
 		deluge::ui::scenes::spec::ErasedFlash flash;
-		FlashStorage::padColours[FlashStorage::PAD_COLOUR_ACTIVE] = deluge::gui::PINK;
-		read_settings_with_byte(74, deluge::gui::kNumPadColours); // byte 74 is the active colour
+		FlashStorage::padColours[FlashStorage::PAD_COLOUR_ACTIVE] = FlashStorage::PINK;
+		read_settings_with_byte(74, FlashStorage::kNumPadColours); // byte 74 is the active colour
 		expect(static_cast<int32_t>(FlashStorage::padColours[FlashStorage::PAD_COLOUR_ACTIVE]))
-		    .to_equal(static_cast<int32_t>(deluge::gui::GREEN));
+		    .to_equal(static_cast<int32_t>(FlashStorage::GREEN));
 	});
 });
 

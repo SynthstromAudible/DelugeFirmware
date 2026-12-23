@@ -18,7 +18,6 @@
 #include "storage/flash_storage.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/colour/pad_colour.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"
@@ -399,13 +398,13 @@ void resetSettings() {
 
 	defaultVelocity = 64;
 
-	padColours[PAD_COLOUR_ACTIVE] = deluge::gui::GREEN; // Green
-	padColours[PAD_COLOUR_STOPPED] = deluge::gui::RED;  // Red
-	padColours[PAD_COLOUR_MUTED] = deluge::gui::YELLOW; // Yellow
-	padColours[PAD_COLOUR_SOLOED] = deluge::gui::BLUE;  // Blue
+	padColours[PAD_COLOUR_ACTIVE] = GREEN; // Green
+	padColours[PAD_COLOUR_STOPPED] = RED;  // Red
+	padColours[PAD_COLOUR_MUTED] = YELLOW; // Yellow
+	padColours[PAD_COLOUR_SOLOED] = BLUE;  // Blue
 
-	padColours[PAD_COLOUR_FILL] = deluge::gui::AMBER;
-	padColours[PAD_COLOUR_ONCE] = deluge::gui::MAGENTA;
+	padColours[PAD_COLOUR_FILL] = AMBER;
+	padColours[PAD_COLOUR_ONCE] = MAGENTA;
 
 	defaultMagnitude = 2;
 
@@ -670,16 +669,16 @@ void readSettings() {
 	}
 
 	// Range-guarded the same way bytes 165/166 (FILL and ONCE) are, falling back to each slot's
-	// `resetSettings` default: `padColourValueRGB` has no arm for a value past `kNumPadColours`, and
+	// `resetSettings` default: `kPadChoices` has no entry for a value past `kNumPadColours`, and
 	// `src/ui/scenes`' COLOURS page indexes a nine-entry name table with the stored byte
 	// (`menu/nodes/settings.cpp`).
-	const auto pad_colour = [](uint8_t stored, deluge::gui::PadColour fallback) {
-		return stored >= deluge::gui::kNumPadColours ? fallback : static_cast<deluge::gui::PadColour>(stored);
+	const auto pad_colour = [](uint8_t stored, PadColour fallback) {
+		return stored >= kNumPadColours ? fallback : static_cast<PadColour>(stored);
 	};
-	padColours[PAD_COLOUR_ACTIVE] = pad_colour(buffer[74], deluge::gui::GREEN);
-	padColours[PAD_COLOUR_STOPPED] = pad_colour(buffer[75], deluge::gui::RED);
-	padColours[PAD_COLOUR_MUTED] = pad_colour(buffer[76], deluge::gui::YELLOW);
-	padColours[PAD_COLOUR_SOLOED] = pad_colour(buffer[77], deluge::gui::BLUE);
+	padColours[PAD_COLOUR_ACTIVE] = pad_colour(buffer[74], GREEN);
+	padColours[PAD_COLOUR_STOPPED] = pad_colour(buffer[75], RED);
+	padColours[PAD_COLOUR_MUTED] = pad_colour(buffer[76], YELLOW);
+	padColours[PAD_COLOUR_SOLOED] = pad_colour(buffer[77], BLUE);
 
 	defaultMagnitude = buffer[78];
 
@@ -818,23 +817,23 @@ void readSettings() {
 
 	defaultPadBrightness = buffer[164] == 0 ? kMaxLedBrightness : buffer[164];
 
-	if (buffer[165] >= deluge::gui::kNumPadColours) {
-		padColours[PAD_COLOUR_FILL] = deluge::gui::AMBER;
+	if (buffer[165] >= kNumPadColours) {
+		padColours[PAD_COLOUR_FILL] = AMBER;
 	}
 	else {
-		padColours[PAD_COLOUR_FILL] = static_cast<deluge::gui::PadColour>(buffer[165]);
+		padColours[PAD_COLOUR_FILL] = static_cast<PadColour>(buffer[165]);
 	}
 	// Byte 166 is the ONCE colour (`writeSettings` below writes it from `padColours[PAD_COLOUR_ONCE]`).
-	if (buffer[166] >= deluge::gui::kNumPadColours) {
-		padColours[PAD_COLOUR_ONCE] = deluge::gui::MAGENTA;
+	if (buffer[166] >= kNumPadColours) {
+		padColours[PAD_COLOUR_ONCE] = MAGENTA;
 	}
 	else {
-		padColours[PAD_COLOUR_ONCE] = static_cast<deluge::gui::PadColour>(buffer[166]);
+		padColours[PAD_COLOUR_ONCE] = static_cast<PadColour>(buffer[166]);
 	}
-	if (padColours[PAD_COLOUR_FILL] == deluge::gui::RED && padColours[PAD_COLOUR_ONCE] == deluge::gui::RED) {
+	if (padColours[PAD_COLOUR_FILL] == RED && padColours[PAD_COLOUR_ONCE] == RED) {
 		// Reset to default if both red, as they will be first time.
-		padColours[PAD_COLOUR_FILL] = deluge::gui::AMBER;
-		padColours[PAD_COLOUR_ONCE] = deluge::gui::MAGENTA;
+		padColours[PAD_COLOUR_FILL] = AMBER;
+		padColours[PAD_COLOUR_ONCE] = MAGENTA;
 	}
 
 	keptSliceMode = {};

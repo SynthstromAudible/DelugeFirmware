@@ -8,7 +8,6 @@
 #include "gui/ui/root_knobs.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/colour/pad_colour.h"
 #include "model/clip/clip.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/instrument.h"
@@ -32,6 +31,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 import deluge.base.text.number_format;
 
 namespace deluge::gui::shell_host {
@@ -211,7 +211,8 @@ public:
 	[[nodiscard]] bool vu_meter() const override { return deluge::gui::ui::root_knobs::vu_meter_shows(); }
 
 	[[nodiscard]] bind::PadColour muted_tick_colour() const override {
-		const deluge::ui::gfx::Color c = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
+		const deluge::ui::gfx::Color c =
+		    deluge::ui::gfx::colors::kPadChoices[FlashStorage::padColours[FlashStorage::PAD_COLOUR_MUTED]];
 		return {.r = c.r, .g = c.g, .b = c.b};
 	}
 };

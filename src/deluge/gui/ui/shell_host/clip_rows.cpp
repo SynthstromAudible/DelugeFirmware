@@ -4,7 +4,6 @@
 #include "gui/ui/shell_host/clip_rows.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/colour/pad_colour.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
@@ -34,6 +33,7 @@ import std.compat;
 
 import deluge.music.western;
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 import deluge.base.containers.fixed_vector;
 
 using deluge::ui::gfx::Color;
@@ -357,10 +357,12 @@ public:
 		const auto sidebar = [&](int32_t y_display, std::array<bind::PadColour, 2>& into) {
 			::NoteRow* const edge = clip->getNoteRowOnScreen(y_display, currentSong);
 			if (edge != nullptr && edge->muted()) {
-				into[0] = pad_colour(gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED));
+				into[0] = pad_colour(
+				    deluge::ui::gfx::colors::kPadChoices[FlashStorage::padColours[FlashStorage::PAD_COLOUR_MUTED]]);
 			}
 			else if (edge != nullptr || !kit) {
-				into[0] = pad_colour(gui::padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE));
+				into[0] = pad_colour(
+				    deluge::ui::gfx::colors::kPadChoices[FlashStorage::padColours[FlashStorage::PAD_COLOUR_ACTIVE]]);
 			}
 			if (!kit) {
 				const int32_t note = clip->getYNoteFromYDisplay(y_display, currentSong);

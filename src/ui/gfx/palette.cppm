@@ -6,6 +6,8 @@
 
 export module deluge.ui.gfx.palette;
 
+import std;
+
 export import deluge.ui.gfx.color;
 
 export namespace deluge::ui::gfx::colors {
@@ -44,6 +46,11 @@ inline constexpr Color muted = colors::yellow_orange;
 inline constexpr Color midi_command = Color(255, 80, 120);
 inline constexpr Color midi_no_command = Color::monochrome(60);
 inline constexpr Color selected_drum = Color(30, 30, 10);
+
+/// @brief The nine colours a pad-colour setting chooses from, indexed by the value the setting stores
+///        (`FlashStorage::PadColour`: red, green, blue, yellow, cyan, magenta, amber, white, pink).
+inline constexpr std::array<Color, 9> kPadChoices = {red,     enabled, blue,  yellow_orange, cyan,
+                                                     magenta, amber,   white, pink};
 
 namespace pastel {
 inline constexpr Color orange = Color(221, 72, 13);
