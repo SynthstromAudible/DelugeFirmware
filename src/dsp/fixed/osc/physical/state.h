@@ -196,6 +196,11 @@ struct StringState {
 	uint32_t resum;
 	/// The last four q of its allpass (string.h's render_string_wide()), the oldest first
 	std::array<float, 4> allpass;
+	/// Samples left in which a strike or pluck is still stiffening it, before a bow can loosen it (part.cpp's
+	/// bowed_stiffness())
+	float stiffening;
+	/// A bow has fed it since it was last struck or plucked: it's to have no stiffness until it next is
+	bool loosened;
 	/// The string's strike-position comb's state
 	CombState comb;
 };

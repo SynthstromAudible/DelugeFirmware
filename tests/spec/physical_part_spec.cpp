@@ -261,14 +261,15 @@ describe physical_part(
 	    it(
 	        "invalidates exact string, modal recurrence and modal input keys independently", _ {
 		        engine::testing::reset_coefficient_cache_stats();
-		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
-		        string.render(96, 32);
+		        // Struck, as a bow would loosen it whatever its shape, and too quietly to bend
+		        Voice string{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.f};
+		        string.render(96, 32, kQuietGain);
 		        string.setup.resonator_params.colour = 0.4f;
-		        string.render(32, 32);
+		        string.render(32, 32, kQuietGain);
 		        string.setup.resonator_params.shape = 0.7f; // its stiffness
-		        string.render(32, 32);
+		        string.render(32, 32, kQuietGain);
 		        string.setup.increment = increment_of(110.);
-		        string.render(32, 32);
+		        string.render(32, 32, kQuietGain);
 		        auto stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.string_recomputes).to_equal(4u);
 		        expect(stats.string_hits).to_equal(2u);

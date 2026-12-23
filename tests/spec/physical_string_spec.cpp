@@ -1132,6 +1132,11 @@ describe physical_string(
 		        for (const Exciter exciter : {Exciter::PLUCK, Exciter::NOISE}) {
 			        Voice ringing{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f, 1.f};
 			        ringing.render(8192, 128, kQuietGain);
+			        if (exciter == Exciter::NOISE) {
+				        // Loose already, as the noise would loosen the string that's struck and not the one that rings
+				        ringing.state.resonator.string.loosened = true;
+				        ringing.render(9216, 128, 0.f);
+			        }
 			        Voice rung{ringing};
 			        Voice struck{ringing};
 			        // A pluck two periods long; noise at its densest

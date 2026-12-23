@@ -339,21 +339,20 @@ describe physical_routing(
 	    it(
 	        "keeps the comb's scale for its run while the other exciter feeds it", _ {
 		        // Noise into a string struck near its end runs the comb on, at the scale its colour set at the run's
-		        // start. A pluck from exciter 2 then comes in. Whether or not the noise has gone dull by then, the
-		        // pluck is scaled against the comb's held scale, so it comes out alike. Each pluck is the whole less
-		        // the noise on its own: the noise comes in every block either way, so the string takes out the pluck's
-		        // area alike (string.h's cancel_dc()). Resonator 2 is off, so the pluck also comes out as it is. Both
-		        // quiet: the pluck's twang starts from the whole energy as it comes in, the noise's included, so louder
-		        // the bright and dull noise would twang it apart. Quiet, it stays under a cent and the string linear
+		        // start. Exciter 2's tone then comes in. Whether or not the noise has gone dull by then, the tone
+		        // is scaled against the comb's held scale, so it comes out alike. Each tone is the whole less the noise
+		        // on its own: the noise comes in every block either way, so the string takes out the tone's area alike
+		        // (string.h's cancel_dc()). Resonator 2 is off, so the tone also comes out as it is. A tone, not a
+		        // pluck, which would stiffen the string the noise has loosened, and so change how the noise rings
 		        constexpr int kBlock = 128;
 		        constexpr int kSamples = 22050;
-		        const auto play = [&](bool pluck, bool dull) {
+		        const auto play = [&](bool tone, bool dull) {
 			        Voice a{Exciter::NOISE, Resonator::STRING, 220., 0.5f, 0.f, 0.f, 1.f};
 			        a.setup.exciter_params.shape = 0.1f;
 			        a.setup.gain = {kQuietGain, kQuietGain};
-			        Voice b{Exciter::PLUCK, Resonator::OFF, 220., 0.f, 0.f, 0.f, 0.f};
+			        Voice b{Exciter::PITCHED_NOISE, Resonator::OFF, 220., 0.f, 0.f, 0.f, 0.f};
 			        b.setup.exciter_on = false;
-			        b.setup.gain = {kQuietGain, kQuietGain};
+			        b.setup.gain = {2.f * kQuietGain, 2.f * kQuietGain};
 			        return render_two_with(
 			            Routing::PARALLEL, &a, &b, kSamples, kBlock,
 			            [&](int done) {
@@ -361,23 +360,23 @@ describe physical_routing(
 					            a.setup.exciter_params.colour = -1.f;
 				            }
 				            if (done == 12 * kBlock) {
-					            b.setup.exciter_on = pluck;
+					            b.setup.exciter_on = tone;
 				            }
 			            },
 			            [](const engine::Scratch&, int) {});
 		        };
-		        const auto plucked = [&](bool dull) {
+		        const auto tone_of = [&](bool dull) {
 			        const std::vector<double> both = play(true, dull);
 			        const std::vector<double> noise = play(false, dull);
 			        expect(peak(both)).to_be_less_than(0.99);
-			        std::vector<double> pluck(both.size());
+			        std::vector<double> tone(both.size());
 			        for (size_t i = 0; i < both.size(); i++) {
-				        pluck[i] = both[i] - noise[i];
+				        tone[i] = both[i] - noise[i];
 			        }
-			        return pluck;
+			        return tone;
 		        };
-		        const std::vector<double> bright = plucked(false);
-		        const std::vector<double> dull = plucked(true);
+		        const std::vector<double> bright = tone_of(false);
+		        const std::vector<double> dull = tone_of(true);
 		        const std::vector<double> none(bright.size(), 0.);
 		        expect(peak(bright)).to_be_greater_than(1e-3);
 		        expect(furthest_from_sum(dull, bright, none)).to_be_less_than(1e-4 * peak(bright));
@@ -642,6 +641,52 @@ context(
 				            .to_be_less_than(settles_at(plain.stretch) + block_at(0.25) + 1);
 			        }
 		        }
+	        });
+
+	    it(
+	        "stiffens a string as it's struck, and loosens it under a bow", _ {
+		        // A pluck and a pitched tone into a string: as stiff as its shape asks as the pluck comes in, none of
+		        // it left a quarter of a second on, whatever its shape, and none when the tone stops. Plucked again, it
+		        // gets all of it back before the tone loosens it again
+		        for (const float shape : {0.f, 1.f}) {
+			        for (const Routing routing : {Routing::PARALLEL, Routing::CHAIN}) {
+				        Voice a{Exciter::PLUCK, Resonator::STRING, 110., 0.1f, shape};
+				        Voice b{Exciter::PITCHED_NOISE, Resonator::STRING, 110., 0.1f, shape};
+				        for (Voice* v : {&a, &b}) {
+					        v->setup.gain = {kTypicalGain, kTypicalGain};
+				        }
+				        const float asked = engine::string_stiffness(shape);
+				        const auto expect_both = [&](float stiffness) {
+					        expect(a.state.coefficients.payload.string.stiffness).to_equal(stiffness);
+					        expect(b.state.coefficients.payload.string.stiffness).to_equal(stiffness);
+				        };
+				        render_two(routing, &a, &b, 128);
+				        expect_both(asked);
+				        render_two(routing, &a, &b, 11025);
+				        expect_both(0.f);
+				        a.state.retrigger();
+				        float most = 0.f;
+				        for (int block = 0; block < 200; block++) {
+					        render_two(routing, &a, &b, 128);
+					        most = std::max(most, a.state.coefficients.payload.string.stiffness);
+				        }
+				        expect(most).to_be_greater_than(0.98f * asked);
+				        expect_both(0.f);
+				        b.setup.gain = {0.f, 0.f};
+				        render_two(routing, &a, &b, 11025);
+				        expect_both(0.f);
+			        }
+		        }
+		        // On its own the tone never lets it stiffen, and a pluck with the tone turned down keeps all of it
+		        Voice tone{Exciter::PITCHED_NOISE, Resonator::STRING, 110., 0.1f, 1.f};
+		        tone.render(32, 32, kTypicalGain);
+		        expect(tone.state.coefficients.payload.string.stiffness).to_equal(0.f);
+		        Voice plucked{Exciter::PLUCK, Resonator::STRING, 110., 0.1f, 1.f};
+		        plucked.setup.gain = {kTypicalGain, kTypicalGain};
+		        Voice down{Exciter::PITCHED_NOISE, Resonator::OFF, 110., 0.f, 0.f};
+		        down.setup.gain = {0.f, 0.f};
+		        render_two(Routing::PARALLEL, &plucked, &down, 22050);
+		        expect(plucked.state.coefficients.payload.string.stiffness).to_equal(engine::string_stiffness(1.f));
 	        });
 
 	    it(

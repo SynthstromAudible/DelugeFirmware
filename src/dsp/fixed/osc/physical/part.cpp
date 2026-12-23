@@ -513,7 +513,7 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup) {
 ///
 /// The cache key is the period after legal_string_period(), the damping clamped to 1e-12 to 1, and the tone and
 /// stiffness as passed. Those two need no clamp: the one caller keeps the tone within 0 to kUndampedStringTone, and the
-/// stiffness within kLoosestString to kStiffestString.
+/// stiffness within 0 to kStiffestString.
 /// string_coeffs() runs again whenever any of these differs from the last call. If the source's cache last held modal
 /// coefficients, it's reset first, so the first call always recomputes. The entry kept is also where a glide starts
 /// from (plan_glide()).
@@ -528,7 +528,7 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup) {
 	}
 	CoefficientCache::String& saved = cache.payload.string;
 	// The keys compare by their bits, by same_bits(). The period is at least kMinStringPeriod and the damping 1e-12;
-	// the tone, a product of a constant and a difference, comes out +0, never −0, and the stiffness is over 0
+	// the tone, a product of a constant and a difference, comes out +0, never −0, and so does a stiffness of 0
 	if (!same_bits(saved.period_input, effective_period) || !same_bits(saved.damping, effective_damping)
 	    || !same_bits(saved.tone, tone) || !same_bits(saved.stiffness, stiffness)) {
 		saved.coeffs = string_coeffs(effective_period, effective_damping, tone, stiffness);
@@ -1166,6 +1166,9 @@ struct ResonatorDrive {
 	/// energy
 	bool bowed;
 	bool struck; ///< A strike or pluck feeding it wrote this block
+	/// A sustained exciter feeding it wrote this block. Chain's resonator 2 takes this and struck from resonator 1's,
+	/// which it hears them through
+	bool bowing;
 
 	/// Where the resonator's own samples, before its level, go on to another, times kChainFeed, or null. Zeroed past
 	/// the block to the next multiple of 8, as far as the loops read
@@ -1184,14 +1187,16 @@ struct Feeder {
 	bool wrote;
 };
 
-/// Set @p drive's depth, bowed and struck from the exciters feeding its resonator, @p family: @p home and @p other. An
-/// exciter feeds it while it's part of the note (SourceSetup::exciter_on), its strike or pluck over or not and its gain
-/// 0 or not, so a twang's depth holds for the note. The depth is the deepest either pulls it (drop_into()), by NEON's
-/// max, which keeps a lone exciter's bit for bit; bowed if either is sustained; struck if a strike or pluck wrote
+/// Set @p drive's depth, bowed, struck and bowing from the exciters feeding its resonator, @p family: @p home and @p
+/// other. An exciter feeds it while it's part of the note (SourceSetup::exciter_on), its strike or pluck over or not
+/// and its gain 0 or not, so a twang's depth holds for the note. The depth is the deepest either pulls it
+/// (drop_into()), by NEON's max, which keeps a lone exciter's bit for bit; bowed if either is sustained; struck if a
+/// strike or pluck wrote, and bowing if a sustained one did
 [[gnu::always_inline]] inline void set_feeders(ResonatorDrive& drive, Resonator family, Feeder home, Feeder other) {
 	Argon<float> depth{0.f};
 	bool bowed = false;
 	bool struck = false;
+	bool bowing = false;
 	for (const Feeder& feeder : {home, other}) {
 		if (feeder.setup == nullptr || !feeder.setup->exciter_on) {
 			continue;
@@ -1200,10 +1205,12 @@ struct Feeder {
 		depth = depth.Max(Argon<float>{drop_into(family, feeder.setup->exciter)});
 		bowed = bowed || sustain;
 		struck = struck || (!sustain && feeder.wrote);
+		bowing = bowing || (sustain && feeder.wrote);
 	}
 	drive.depth = depth.GetLane<0>();
 	drive.bowed = bowed;
 	drive.struck = struck;
+	drive.bowing = bowing;
 }
 
 /// A source's resonator driven by its own exciter alone, @p excitation (Routing::PAIRS)
@@ -1215,6 +1222,7 @@ struct Feeder {
 	                     .depth = 0.f,
 	                     .bowed = false,
 	                     .struck = false,
+	                     .bowing = false,
 	                     .feed = nullptr};
 	set_feeders(drive, setup.resonator, {.setup = &setup, .wrote = excitation.written},
 	            {.setup = nullptr, .wrote = false});
@@ -1278,6 +1286,34 @@ template <class CrossScale>
 	return drive.cross.strike * own * reciprocal_lane(home);
 }
 
+/// How stiff a string is for a block of @p n samples: its shape's @p asked (string_stiffness()), but none once a bow
+/// has loosened it.
+///
+/// A bow that repeats at the note's pitch has only exact harmonics, and a stiff string's overtones run sharp of them.
+/// They will get lower and lower power until one overtone lines up with the wrong harmonic and whistles
+/// Fix this by having a sustained exciter drive the shape down to 0
+///
+/// @param last How stiff it was last block, or null if this is its first, which starts where it's going. From there it
+/// moves no faster than kStiffnessStep, and loosens at kLooseningStep. A strike on a loosened string is given the time
+/// it takes to stiffen before a bow loosens it again.
+[[gnu::always_inline]] inline float bowed_stiffness(StringState& string, float asked, const float* last,
+                                                    const ResonatorDrive& drive, int32_t n) {
+	if (drive.struck) {
+		string.loosened = false;
+		string.stiffening = last != nullptr ? std::abs(asked - *last) * (1.f / kStiffnessStep) : 0.f;
+	}
+	else if (drive.bowing && !is_positive_bits(string.stiffening)) {
+		string.loosened = true;
+	}
+	string.stiffening = Argon<float>{string.stiffening - static_cast<float>(n)}.Max(Argon<float>{0.f}).GetLane<0>();
+	const float target = string.loosened ? 0.f : asked;
+	if (last == nullptr) {
+		return target;
+	}
+	const float most = (string.loosened ? asked * kLooseningStep : kStiffnessStep) * static_cast<float>(n);
+	return clamp_lane(target, *last - most, *last + most);
+}
+
 /// Render a string resonator's block, driven by @p drive, added into @p out.
 ///
 /// The string is pulled sharp by how loud it is, and its taps glide from the last block's to this block's. What goes in
@@ -1311,12 +1347,9 @@ template <class CrossScale>
 	// Darker as it's damped: its tone falls from kUndampedStringTone to 0 in a straight line across the damping's
 	// menu (a square law, undone by menu_of())
 	const float tone = kUndampedStringTone * (1.f - menu_of(params.colour));
-	// Its shape stiffens it, no faster than kStiffnessStep
-	float stiffness = string_stiffness(params.shape);
-	if (cached) {
-		const float most = kStiffnessStep * static_cast<float>(n);
-		stiffness = clamp_lane(stiffness, before.stiffness - most, before.stiffness + most);
-	}
+	// Its shape stiffens it, and a bow loosens it
+	const float stiffness =
+	    bowed_stiffness(string, string_stiffness(params.shape), cached ? &before.stiffness : nullptr, drive, n);
 	const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, tone, stiffness);
 	std::array<StringRun, kMaxGlideWholes + 1> runs;
 	const CoefficientCache::String& now = state.coefficients.payload.string;
@@ -1560,7 +1593,9 @@ void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing rou
 		                     : Excitation{.samples = block, .written = false, .bandwidth = 0.f};
 	}
 	float* feed = scratch.blocks[1].data();
-	bool fed = false; // resonator 1 ran this block, so resonator 2 has its feed
+	bool fed = false;    // resonator 1 ran this block, so resonator 2 has its feed
+	bool struck = false; // and what fed resonator 1 (ResonatorDrive::struck and bowing)
+	bool bowing = false;
 	for (size_t m = 0; m < 2; m++) {
 		if (!heard[m]) {
 			continue;
@@ -1575,7 +1610,8 @@ void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing rou
 			         .position = 0.f,
 			         .depth = 0.f,
 			         .bowed = false,
-			         .struck = false,
+			         .struck = struck,
+			         .bowing = bowing,
 			         .feed = nullptr};
 		}
 		else {
@@ -1597,6 +1633,8 @@ void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing rou
 			}
 			if (chained) {
 				drive.feed = feed;
+				struck = drive.struck;
+				bowing = drive.bowing;
 			}
 		}
 		if (render_resonator(out, n, setup, drive) && m == 0) {
