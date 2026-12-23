@@ -117,6 +117,10 @@ public:
 	uint8_t paramShortcutBlinkFrequency;
 	uint32_t shortcutBlinkCounter;
 
+	/// The shortcut pad being held while the 7SEG scrolls its name, or kNoSelection
+	uint8_t namedShortcutX = kNoSelection;
+	uint8_t namedShortcutY = kNoSelection;
+
 	uint32_t timeLastAttemptedAutomatedParamEdit;
 
 	int8_t numberScrollAmount;
@@ -150,6 +154,10 @@ public:
 	void enterOrUpdateSoundEditor(bool on);
 	void blinkShortcut();
 	ActionResult potentialShortcutPadAction(int32_t x, int32_t y, bool on);
+	/// With Shortcut Pad Names on, scrolls the full name of the menu item the held pad opened (7SEG only)
+	void showShortcutPadName(int32_t x, int32_t y);
+	/// Goes back to showing the value once that pad is released
+	void hideShortcutPadName(int32_t x, int32_t y);
 	bool editingReverbSidechain();
 	MenuItem* getCurrentMenuItem();
 	bool inSettingsMenu();
