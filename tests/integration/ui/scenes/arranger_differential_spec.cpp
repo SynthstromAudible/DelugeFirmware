@@ -3,9 +3,6 @@
 ///        auditions ended with the view, learn through the root view, and the render a closing UI brings.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
@@ -13,6 +10,9 @@
 #include "hid/matrix/matrix_driver.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/arrangement_rows.h"
+#include "ports/knob_focus.h"
+#include "ports/track_edits.h"
 #include "processing/audio_output.h"
 #include "project/topology/ids.h"
 #include "support/arranger_rig.h"
@@ -502,7 +502,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		expect(currentSong->getNumOutputs()).to_equal(tracks + 1);
 		const bool held_after_refresh = arranger.held_track().has_value();
 		// Another track, made by no pad, lands while that pad is still down.
-		(void)deluge::gui::shell_host::track_edits().create_track(currentSong->getNumOutputs());
+		(void)deluge::ports::track_edits().create_track(currentSong->getNumOutputs());
 		ar::settle_loads();
 		(void)side.frame(++at);
 		expect(currentSong->getNumOutputs()).to_equal(tracks + 2);
@@ -609,7 +609,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		side.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		(void)side.frame(at);
-		const auto learned = [] { return deluge::gui::shell_host::arrangement_rows().tracks()[0].input_learned; };
+		const auto learned = [] { return deluge::ports::arrangement_rows().tracks()[0].input_learned; };
 		expect(learned()).to_be_false("nothing learned yet");
 		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
 		side.feed(diff::Step::pad(kAudition, 0, true), ++at);
@@ -631,7 +631,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		(void)arranger.take_song_screen_rendered();
 		// A track changed while a UI is open over the view (the MIDI track converted to audio): the scene redraws for
 		// it, asking for a render of its own, which the UI over it takes.
-		expect(deluge::gui::shell_host::track_edits().convert_track_to_audio(ar::track(2)).has_value()).to_be_true();
+		expect(deluge::ports::track_edits().convert_track_to_audio(ar::track(2)).has_value()).to_be_true();
 		arranger.on_model_changed({});
 		// The UI closes: the view's input is back, and the render its closing brings is the root's own.
 		arranger.on_resume();

@@ -7,10 +7,10 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/midi_devices.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_settings_app.h"
+#include "ports/host_ports.h"
+#include "ports/midi_devices.h"
 #include "project/midi_settings_store.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
@@ -273,8 +273,7 @@ struct CommandSlots {
 			if (s.channelOrZone == MIDI_CHANNEL_NONE) {
 				continue;
 			}
-			out += std::to_string(i) + "="
-			       + (s.cable != nullptr ? deluge::gui::shell_host::displayName(*s.cable) : "none") + "/"
+			out += std::to_string(i) + "=" + (s.cable != nullptr ? deluge::ports::displayName(*s.cable) : "none") + "/"
 			       + std::to_string(s.channelOrZone) + "/" + std::to_string(s.noteOrCC) + " ";
 		}
 		return out.empty() ? std::string{"(all clear)"} : out;
@@ -308,7 +307,7 @@ struct FollowSaved {
 /// @brief Follow channel @p which as text: the cable's name and the channel or zone.
 inline std::string follow_state(size_t which) {
 	const ::LearnedMIDI& m = midiEngine.midiFollowChannelType[which];
-	return std::string{m.cable != nullptr ? deluge::gui::shell_host::displayName(*m.cable) : "-"} + "/"
+	return std::string{m.cable != nullptr ? deluge::ports::displayName(*m.cable) : "-"} + "/"
 	       + std::to_string(m.channelOrZone);
 }
 
@@ -355,13 +354,13 @@ struct CableFixture {
 
 /// @brief The host's connected MIDI devices (`bind::MidiDevices::connected`), copied out of the port's answer.
 inline std::vector<deluge::midi::DeviceId> listed_devices() {
-	const std::span<const deluge::midi::DeviceId> got = deluge::gui::shell_host::host_ports().midi->connected();
+	const std::span<const deluge::midi::DeviceId> got = deluge::ports::host_ports().midi->connected();
 	return {got.begin(), got.end()};
 }
 
 /// @brief @p device's name, as the host's MIDI devices port answers it.
 inline std::string device_name(deluge::midi::DeviceId device) {
-	return std::string{deluge::gui::shell_host::host_ports().midi->name(device)};
+	return std::string{deluge::ports::host_ports().midi->name(device)};
 }
 
 } // namespace deluge::ui::scenes::spec::tables3

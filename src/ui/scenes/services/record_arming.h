@@ -5,7 +5,7 @@
 ///        once), its blink steps while it is open, and RECORD's release ends it.
 ///
 /// One state per surface that shows it. The arranger and the automation view's arranger context share the shell's one
-/// (`gui::shell_host::shared_record_arming()`, handed over as `bind::Ports::record_arming`), so a RECORD hold begun
+/// (`deluge::ports::shared_record_arming()`, handed over as `bind::Ports::record_arming`), so a RECORD hold begun
 /// under one is the hold the other sees, and the view open under one is open under the other. The session and the
 /// performance view keep their own, inside their `ClipLaunch`. Pure: no model, and the clock is the caller's.
 

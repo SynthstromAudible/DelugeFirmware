@@ -3,13 +3,13 @@
 ///        to "new song playing", playback's stop swaps a load still waiting on its arm, and a gate another load
 ///        releases leaves the UI mode alone while a swap is under way.
 #include "base/notify/outcome.h"
-#include "gui/ui/shell_host/drum_creator.h"
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/render_requests.h"
+#include "ports/drum_creator.h"
+#include "ports/engine_host.h"
+#include "ports/knob_focus.h"
 #include "storage/load/song_loader.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
@@ -50,7 +50,7 @@ uint32_t mode_after_release(uint32_t before, bool arm) {
 	if (arm) {
 		songLoader.set_arm_state(Arm::Armed);
 	}
-	deluge::gui::shell_host::handleOutcome(
+	deluge::ports::handleOutcome(
 	    {notify::OutcomeKind::GateChanged, notify::GateOutcome{false, notify::GateOwner::InstrumentLoad}});
 	return currentUIMode;
 }
@@ -99,25 +99,25 @@ describe song_arm_state("the song load owns its arm", $ {
 
 	it("reports the essential-samples gate as the drum creator's loading", _ {
 		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
-		expect(static_cast<int>(deluge::gui::shell_host::drum_creator().loading())).to_equal(1);
+		expect(static_cast<int>(deluge::ports::drum_creator().loading())).to_equal(1);
 	});
 
 	it("lets the drum creator act in a song swap's arm phase, where main's mode was not the gate's", _ {
 		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		songLoader.set_arm_state(Arm::Armed);
-		expect(static_cast<int>(deluge::gui::shell_host::drum_creator().loading())).to_equal(0);
+		expect(static_cast<int>(deluge::ports::drum_creator().loading())).to_equal(0);
 	});
 
 	it("offers the mod buttons in the load's gate, up to the swap", _ {
 		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		songLoader.set_arm_state(Arm::Armed);
-		expect(static_cast<int>(deluge::gui::shell_host::mod_button_ui_mode_in_range())).to_equal(1);
+		expect(static_cast<int>(deluge::ports::mod_button_ui_mode_in_range())).to_equal(1);
 	});
 
 	it("withholds the mod buttons once the loaded song has swapped in, as main's mode did", _ {
 		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		songLoader.set_arm_state(Arm::NewSongPlaying);
-		expect(static_cast<int>(deluge::gui::shell_host::mod_button_ui_mode_in_range())).to_equal(0);
+		expect(static_cast<int>(deluge::ports::mod_button_ui_mode_in_range())).to_equal(0);
 	});
 });
 // clang-format on

@@ -3,9 +3,6 @@
 ///        its new instrument record to record, and every output, parked ones too, follows its record.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/lister.h"
-#include "gui/ui/shell_host/preset_load_port.h"
-#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
@@ -38,6 +35,9 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/lister.h"
+#include "ports/preset_load.h"
+#include "ports/track_edits.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
@@ -227,7 +227,7 @@ struct Visit {
 	spec::SongFixture song = spec::make_synth_song();
 	Song* const saved = currentSong;
 	inline static bind::FolderListing listing; ///< SYNTHS, as the browser holds it
-	bind::PresetLoad& port = deluge::gui::shell_host::preset_load();
+	bind::PresetLoad& port = deluge::ports::preset_load();
 	TrackId track{};
 
 	explicit Visit(bool from_clip) {
@@ -252,8 +252,7 @@ struct Visit {
 		(void)deluge::edits::apply(ctx, add,
 		                           deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
 		                                                      .addition = ActionAddition::NOT_ALLOWED});
-		deluge::gui::shell_host::bind_preset_load_instrument(OutputType::SYNTH, song.instrument,
-		                                                     from_clip ? song.clip : nullptr);
+		deluge::ports::bind_preset_load_instrument(OutputType::SYNTH, song.instrument, from_clip ? song.clip : nullptr);
 	}
 	~Visit() {
 		run_out();
@@ -277,7 +276,7 @@ struct Visit {
 	/// @brief The visit opens on SYNTHS.
 	void open() {
 		port.begin();
-		bind::Lister& lister = deluge::gui::shell_host::lister();
+		bind::Lister& lister = deluge::ports::lister();
 		lister.request(bind::ListingSpec{.path = "SYNTHS", .song_instruments = bind::SongInstruments::SYNTH});
 		listing = lister.poll() == bind::ListerPoll::Landed ? lister.take() : bind::FolderListing{};
 		port.show_listing(&listing);
@@ -676,7 +675,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
 		const std::string before = ar::model_digest();
 		const int32_t steps = undo_steps();
-		(void)deluge::gui::shell_host::track_edits().change_track_type(ar::track(0), TrackKind::KIT);
+		(void)deluge::ports::track_edits().change_track_type(ar::track(0), TrackKind::KIT);
 		ar::settle_loads();
 		expect(currentSong->getOutputFromIndex(0)->type).to_equal(OutputType::KIT);
 		expect(undo_steps()).to_equal(steps + 1);
@@ -688,7 +687,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
 		nullifyUIs(); // no root view: no step opens
-		(void)deluge::gui::shell_host::track_edits().change_track_type(ar::track(0), TrackKind::KIT);
+		(void)deluge::ports::track_edits().change_track_type(ar::track(0), TrackKind::KIT);
 		ar::settle_loads();
 		actionLogger.deleteAllLogs();
 		AudioEngine::awaitRetired();
@@ -702,7 +701,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		const std::string name = currentSong->getOutputFromIndex(0)->name;
 		const int32_t steps = undo_steps();
 		for (int32_t i = 0; i < 3; ++i) {
-			deluge::gui::shell_host::track_edits().step_track_preset(ar::track(0), 1);
+			deluge::ports::track_edits().step_track_preset(ar::track(0), 1);
 			ar::settle_loads();
 		}
 		const std::string last = currentSong->getOutputFromIndex(0)->name;
@@ -721,10 +720,10 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		Output* const first = currentSong->getOutputFromIndex(0);
 		static_cast<Instrument*>(first)->editedByUser = true; // main keeps only an edited one to scroll back to
 		const int32_t steps = undo_steps();
-		deluge::gui::shell_host::track_edits().step_track_preset(ar::track(0), 1);
+		deluge::ports::track_edits().step_track_preset(ar::track(0), 1);
 		ar::settle_loads();
 		expect(currentSong->getOutputFromIndex(0)).not_().to_equal(first);
-		deluge::gui::shell_host::track_edits().step_track_preset(ar::track(0), -1);
+		deluge::ports::track_edits().step_track_preset(ar::track(0), -1);
 		ar::settle_loads();
 		expect(currentSong->getOutputFromIndex(0)).to_equal(first); // woken, not read off the card again
 		expect(undo_steps()).to_equal(steps);
@@ -735,7 +734,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		ar::Rig rig{ar::SongKind::BOOT};
 		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
 		const int32_t steps = undo_steps();
-		deluge::gui::shell_host::track_edits().step_track_preset(ar::track(0), 1);
+		deluge::ports::track_edits().step_track_preset(ar::track(0), 1);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::AddInstance add{ar::track(0), {.clip = std::nullopt, .pos = 0, .length = 96}};
 		expect(deluge::edits::apply(ctx, add, deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED})).to_equal(Error::NONE);
@@ -812,7 +811,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		Instrument* const now = fresh_synth();
 		expect(deluge::edits::replace_track(ctx, *held, *now, deluge::edits::kTrackStep)).to_equal(Error::NONE);
 		expect(currentSong->live.parked.held(*held)).to_be_true();
-		deluge::gui::shell_host::bind_preset_load_instrument(OutputType::SYNTH, now, nullptr);
+		deluge::ports::bind_preset_load_instrument(OutputType::SYNTH, now, nullptr);
 		visit.open();
 		visit.land("SYNT000");
 		expect(visit.on_track()->name).to_equal(std::string{"SYNT000"});
@@ -962,7 +961,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		const int32_t start = channel();
 		const int32_t steps = undo_steps();
 		for (int32_t i = 0; i < 3; ++i) {
-			deluge::gui::shell_host::track_edits().step_track_preset(ar::track(2), 1);
+			deluge::ports::track_edits().step_track_preset(ar::track(2), 1);
 		}
 		expect(channel()).not_().to_equal(start);
 		expect(undo_steps()).to_equal(steps + 1);

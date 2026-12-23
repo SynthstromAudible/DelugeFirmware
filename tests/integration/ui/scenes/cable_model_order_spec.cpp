@@ -2,7 +2,6 @@
 // rewrites with the compile's order (P5-4a2c3b2, decisions 2 and 3).
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/sound_facts.h"
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/words.h"
@@ -20,6 +19,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "ports/sound_facts.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/backed_params.h"
 #include "project/instrument_slot.h"
@@ -363,7 +363,7 @@ describe cable_model_order("a patch cable set's model list", ${
 		PatchCableSet& set = *f.clip->paramManager.getPatchCableSet();
 		const auto menu = [&] {
 			std::vector<uint32_t> ids;
-			for (const auto& cable : deluge::gui::shell_host::sound_facts().cables(owner_of(f))) {
+			for (const auto& cable : deluge::ports::sound_facts().cables(owner_of(f))) {
 				ids.push_back(cable.depth.value);
 			}
 			return ids;

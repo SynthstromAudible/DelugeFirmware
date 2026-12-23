@@ -7,9 +7,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/song_actions_port.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
@@ -22,6 +19,9 @@
 #include "model/clip/row_colours.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/drum_selection.h"
+#include "ports/knob_focus.h"
+#include "ports/song_actions.h"
 #include "processing/engines/audio_engine.h"
 import std.compat;
 void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
@@ -29,7 +29,7 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	// A kit's MIDI input posts the row it selected; the selection, and the knobs and grid showing it, change before
 	// the redraws read them.
 	if (d.has(Dirty::SelectedDrum)) {
-		deluge::gui::shell_host::apply_midi_drum_selections();
+		deluge::ports::apply_midi_drum_selections();
 	}
 	// A clip's row colours changed (an undo, a scale change, new rows, a row's colour): where a root draws an
 	// instrument clip's rows, the device hook that follows them fires once.
@@ -62,7 +62,7 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	// the song's triplets view, which an undo puts back (`TimelineView::setTripletsLEDState`: a timeline root's,
 	// nothing over it).
 	if (d.has(Dirty::ViewLeds)) {
-		deluge::gui::shell_host::resend_view_leds();
+		deluge::ports::resend_view_leds();
 		refreshTripletsLed(*getCurrentUI());
 	}
 }
@@ -70,7 +70,7 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 void drain_notifications() {
 	using namespace deluge::base::notify;
 	// A clear the song menu asked for, outside any tick, before anything below reads the song it replaces.
-	deluge::gui::shell_host::runPendingSongActions();
+	deluge::ports::runPendingSongActions();
 	// Stem export's DONE window, which the global controls asked for on the tick that saw the export end; in place of
 	// the cancel window if that is up.
 	if (deluge::gui::ui::takeDoneStemExport()) {

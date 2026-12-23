@@ -1,0 +1,779 @@
+#include "ports/edit_sink.h"
+#include "base/error.h"
+#include "board_controls.hpp"
+#include "definitions_cxx.hpp"
+#include "effects/settings.h"
+#include "gui/ui/legacy_ui_modes.h"
+#include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/take_visit.h"
+#include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/performance_root.h"
+#include "instruments/classic/cables.h"
+#include "instruments/classic/settings.h"
+#include "instruments/classic/words.h"
+#include "io/midi/midi_follow.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
+#include "model/control_layer.h"
+#include "model/control_write.h"
+#include "model/drum/drum.h"
+#include "model/edits/delete_param_automation.h"
+#include "model/edits/edit.h"
+#include "model/edits/reset_param_values.h"
+#include "model/edits/set_baseline.h"
+#include "model/edits/set_cable_polarity.h"
+#include "model/edits/set_chain_view.h"
+#include "model/edits/set_controls.h"
+#include "model/edits/set_effect_setting.h"
+#include "model/edits/set_engine_setting.h"
+#include "model/edits/set_kit_lane_setting.h"
+#include "model/edits/set_kit_setting.h"
+#include "model/edits/set_mod_knob_mode.h"
+#include "model/edits/set_param_value.h"
+#include "model/edits/set_patch_cable.h"
+#include "model/edits/set_setting.h"
+#include "model/edits/set_song_settings.h"
+#include "model/edits/setting_step.h"
+#include "model/edits/version_visit.h"
+#include "model/instrument/kit.h"
+#include "model/instrument/midi_instrument.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/output.h"
+#include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/setting_projection.h"
+#include "model/project_bridge/slot_bridge.h"
+#include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/param_behaviour.h"
+#include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
+#include "plugin/types/param.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
+#include "ports/cc_names.h"
+#include "ports/control_facts.h"
+#include "ports/error_code.h"
+#include "ports/ports.h"
+#include "processing/engines/audio_engine.h"
+#include "project/baseline_address.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/doc_output.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
+
+#include "base/error.h"
+#include "effects/state.h"
+#include "gui/ui_log.h"
+#include "modulation/action/action_type.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/kit_row_address.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
+#include "ui/controls/board.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/target.h"
+#include <etl/string.h>
+import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::gui::ui_log;
+
+// The input a new audio track starts on: unsaved song state (`model/song/song.cpp`), set by the audio-source menu.
+extern AudioInputChannel defaultAudioOutputInputChannel;
+
+namespace deluge::ports {
+
+namespace {
+
+using deluge::ui::scenes::bind::Addresses;
+using deluge::ui::scenes::bind::WriteRequest;
+
+/// @brief The file form of a stored value: a CHOICE row's word, any other row's number.
+/// @param row    The row the value is of.
+/// @param stored The value, as the row stores it.
+/// @return The file value; none for a CHOICE value the row has no word for.
+std::optional<serialization::Value> value_of(const plugin::SettingInfo& row, int32_t stored) {
+	if (row.kind == plugin::SettingKind::Choice) {
+		std::array<char, 1> unused{};
+		const std::optional<std::string_view> word = plugin::stored_text(row, stored, unused);
+		return word ? std::optional{serialization::Value::make_text(std::string(*word))} : std::nullopt;
+	}
+	return serialization::Value::make_integer(stored);
+}
+
+/// @brief Whether writing a value ends a kit row's notes: a sample played once (`Repeat::writeCurrentValue` in
+///        `origin/main:src/deluge/gui/menu_item/sample/repeat.h`: its whole-kit arm and its one-sound arm), whose notes
+///        the kit's arpeggiator would otherwise hold.
+/// @param target The target written through.
+/// @param row    The row written.
+/// @param stored The value written, as the row stores it.
+/// @return True for a sound's loop mode set to play once.
+bool silences_kit_arp(const deluge::ui::scenes::bind::Target& target, const plugin::SettingInfo& row, int32_t stored) {
+	if (target.kind != deluge::ui::scenes::bind::Target::Kind::SOUND || !row.path.ends_with("/loopMode")) {
+		return false;
+	}
+	return stored
+	       == std::to_underlying(instruments::classic::SampleRepeatMode::Once); // a loop mode is saved as its index
+}
+
+/// @brief Whether @p kit has a sound drum: legacy's loop-mode note-off is sent from inside its loop over them.
+/// @param kit The kit.
+/// @return True when one of its drums is a sound.
+bool has_sound_drum(const Kit& kit) {
+	for (const Drum* drum : kit.drums()) {
+		if (drum->type == DrumType::SOUND) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// @brief Send @p kit's selected drum's note-off through the kit's arpeggiator, as
+///        `origin/main:src/deluge/gui/menu_item/sample/repeat.h`'s sendNoteOffForKitArpeggiator does.
+/// @param kit The kit, or null for none.
+void kit_arp_note_off(Kit* kit) {
+	if (kit == nullptr || kit->selected_drum() == nullptr) {
+		return;
+	}
+	// The clip the kit plays, else the one the menu was opened over, as legacy's current clip.
+	Clip* clip = kit->getActiveClip();
+	if (clip == nullptr && currentSong->getCurrentClip() != nullptr && currentSong->getCurrentClip()->output == kit) {
+		clip = currentSong->getCurrentClip();
+	}
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT) {
+		return;
+	}
+	if (const std::optional<deluge::project::KitRowId> lane = kit->selected_drum()->lane()) {
+		kit->note_off_pre_arp(*currentSong, *static_cast<InstrumentClip*>(clip), *lane);
+	}
+}
+
+/// @brief Whether another of @p owner's siblings already has @p name: another clip of the clip's track, another audio
+///        track, another drum of the lane's kit, as legacy's rename editors refuse a name (`RenameClipUI::trySetName`
+///        in `origin/main:src/deluge/gui/ui/rename/rename_clip_ui.cpp`, `RenameOutputUI::trySetName` in
+///        `origin/main:src/deluge/gui/ui/rename/rename_output_ui.cpp`, main's `RenameDrumUI`,
+///        `origin/main:src/deluge/gui/ui/rename/rename_drum_ui.cpp`). Letter case does not count.
+/// @param owner The owner the name is for.
+/// @param name  The name.
+/// @return True when a sibling has it.
+bool name_taken(const project::SettingAddress& owner, std::string_view name) {
+	if (const auto* clip_at = std::get_if<project::ClipAddress>(&owner.owner)) {
+		::Clip* clip = currentSong->clipForId(clip_at->clip_id);
+		::Clip* other = clip != nullptr && clip->output != nullptr ? clip->output->getClipFromName(name) : nullptr;
+		return other != nullptr && other != clip;
+	}
+	if (const auto* track = std::get_if<project::TrackAddress>(&owner.owner)) {
+		void* other = currentSong->getAudioOutputFromName(name);
+		return other != nullptr && other != currentSong->outputForId(track->output_id);
+	}
+	if (const auto* lane = std::get_if<project::LaneAddress>(&owner.owner)) {
+		auto* kit = static_cast<::Kit*>(currentSong->outputForId(lane->kit_id));
+		::Drum* drum = bridge::drumWithId(*currentSong, lane->drum_id);
+		::Drum* other = kit != nullptr && kit->type == OutputType::KIT ? kit->getDrumFromName(name) : nullptr;
+		return other != nullptr && other != drum;
+	}
+	return false;
+}
+
+/// @brief The instrument a focus's knobs edit: a synth, a kit row's kit, a kit's own chain; none for an audio track, a
+///        MIDI track (whose edited flag is no instrument's) or the song.
+/// @param song  The song.
+/// @param focus The knobs' focus.
+/// @return The instrument, or null.
+Instrument* knob_instrument_of(::Song& song, const deluge::ui::controls::KnobFocus& focus) {
+	namespace bind = deluge::ui::scenes::bind;
+	std::optional<uint32_t> id;
+	if (const auto* sound = std::get_if<bind::SoundFocus>(&focus.owner)) {
+		id = sound->kit ? sound->kit : std::optional{sound->slot.id};
+	}
+	else if (const auto* chain = std::get_if<bind::ChainFocus>(&focus.owner);
+	         chain && chain->owner == bind::ChainOwner::Kit) {
+		id = chain->chain.id;
+	}
+	Output* output = id ? bridge::outputWithId(song, *id) : nullptr;
+	return output != nullptr && output->type != OutputType::AUDIO ? static_cast<Instrument*>(output) : nullptr;
+}
+
+/// @brief The lane of @p clip that a MIDI track's knob sending @p cc moves. A CC 1 moves CC lane 1, as legacy's
+///        `MIDIInstrument::learnedLaneFor` does, though `knob_push` names it the mod wheel.
+/// @param clip The MIDI clip.
+/// @param cc   What the knob sends.
+/// @return The lane; none for a knob that sends nothing.
+std::optional<project::ParamAddress> midi_knob_lane(project::ClipAddress clip, const project::ModKnobCc& cc) {
+	using Kind = project::ModKnobCc::Kind;
+	using project::ParamSpace;
+	const auto lane = [clip](ParamSpace space, uint32_t id) {
+		return project::ParamAddress::of(project::OwnerId::clip(clip.clip_id), {space, plugin::ParamId{id}});
+	};
+	switch (cc.kind) {
+	case Kind::BEND:
+		return lane(ParamSpace::EXPRESSION, 0);
+	case Kind::AFTERTOUCH:
+		return lane(ParamSpace::EXPRESSION, 2);
+	case Kind::NUMBER:
+		return cc.number == project::ModKnobCc::kYAxisNumber ? lane(ParamSpace::EXPRESSION, 1)
+		                                                     : lane(ParamSpace::MIDI_CC, cc.number);
+	case Kind::NONE:
+		break;
+	}
+	return std::nullopt;
+}
+
+} // namespace
+
+HostEditSink& edit_sink() {
+	static HostEditSink sink;
+	return sink;
+}
+
+uint32_t edit_refusals() {
+	return edit_sink().refusals();
+}
+
+void HostEditSink::write_param_target(const WriteRequest& request) {
+	const std::optional<project::ParamAddress> address =
+	    deluge::ui::scenes::bind::param_address(request.target, request.where);
+	if (!address) {
+		refusals_++;
+		ui_log::info("menu write refused: param {} has no owner"_f, static_cast<unsigned>(request.target.param.value));
+		return;
+	}
+	const Addresses& where = request.where;
+	const deluge::model::ControlWrite write{
+	    .address = *address, .value = request.param_value, .source = deluge::model::ControlSource::Menu};
+	// Legacy's affect-entire loop: every sound drum of the kit with a row in the clip, as one Edit
+	const Error error =
+	    where.affect_entire && where.kit_output && request.target.whole_kit && where.clip && where.slot
+	            && where.slot->kind == project::SlotAddress::Kind::DRUM
+	        ? deluge::model::control_write_kit(*currentSong, *where.kit_output, where.clip->clip_id, write, {},
+	                                           deluge::gui::ui::userWriteWhileRecording())
+	        : deluge::model::control_write(*currentSong, write, {}, deluge::gui::ui::userWriteWhileRecording());
+	if (error != Error::NONE) {
+		refusals_++;
+		ui_log::info("menu write refused: param {}"_f, static_cast<unsigned>(address->id.value));
+		return;
+	}
+	// MIDI follow's feedback for the param written, as legacy's param items send it after every write.
+	if (const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*currentSong, *address)) {
+		deluge::midi::follow::send_feedback(
+		    *lane, deluge::modulation::params::knob_pos_for(lane->kind, lane->param_id, request.param_value));
+	}
+}
+
+void HostEditSink::write_cable_target(const WriteRequest& request) {
+	const std::optional<project::ParamAddress> address =
+	    deluge::ui::scenes::bind::param_address(request.target, request.where);
+	if (!address) {
+		refusals_++;
+		ui_log::info("menu write refused: cable {:x} has no owner"_f,
+		             static_cast<unsigned>(request.target.param.value));
+		return;
+	}
+	const instruments::classic::Polarity polarity = request.polarity;
+	// A polarity edit changes the clip's own cable, under Track Link too
+	if (request.polarity_only) {
+		edits::SetCablePolarity edit{*address, polarity};
+		counted_apply(edit);
+		return;
+	}
+	// No MIDI-follow feedback: legacy's strength page sends none, and no CC follows a cable.
+	if (deluge::model::control_write(*currentSong,
+	                                 {.address = *address,
+	                                  .value = request.param_value,
+	                                  .source = deluge::model::ControlSource::CableMenu,
+	                                  .polarity = polarity},
+	                                 {}, deluge::gui::ui::userWriteWhileRecording())
+	    != Error::NONE) {
+		refusals_++;
+	}
+}
+
+bool HostEditSink::counted_apply(edits::Edit& edit) {
+	if (!applied(edit)) {
+		refusals_++;
+		return false;
+	}
+	return true;
+}
+
+bool HostEditSink::counted_setting(edits::Edit& edit, uint64_t run) {
+	if (!setting_applied(edit, run)) {
+		refusals_++;
+		return false;
+	}
+	return true;
+}
+
+bool HostEditSink::write_param(const project::ParamAddress& address, int32_t value, int32_t pos, int32_t length,
+                               deluge::ui::controls::Resolution resolution) {
+	if (currentSong == nullptr) {
+		return false;
+	}
+	// What the knob turns is made and a take recording the clip is written; a gold knob's write also marks the
+	// instrument edited, a learned knob's does not.
+	using deluge::ui::controls::Resolution;
+	const deluge::model::ControlSource source =
+	    resolution == Resolution::Learned  ? deluge::model::ControlSource::Learned
+		: resolution == Resolution::Follow ? deluge::model::ControlSource::Follow
+		                                   : deluge::model::ControlSource::Knob;
+	if (deluge::model::control_write(
+	        *currentSong, {.address = address, .value = value, .source = source},
+	        {.region_length = length, .follows_playing = resolution == Resolution::Follow, .region_pos = pos},
+	        deluge::gui::ui::userWriteWhileRecording())
+	    != Error::NONE) {
+		refusals_++;
+		return false;
+	}
+	return true;
+}
+
+void HostEditSink::learned_written(const project::ParamAddress& address, int32_t knob_pos) {
+	const bool on_automation = gui::ui::automation_root_current();
+	if (currentSong == nullptr || (!on_automation && !gui::ui::performance_root_current())) {
+		return;
+	}
+	const bool of_song = address.owner.kind == project::OwnerId::Kind::SONG;
+	// A clip's knob refreshes only the automation editor, and only on the clip it shows.
+	if (!of_song && (!on_automation || automation_on_arranger_view())) {
+		return;
+	}
+	const std::optional<uint32_t> clip_id =
+	    address.owner.kind == project::OwnerId::Kind::CLIP ? std::optional{address.owner.id} : address.clip_id;
+	::Clip* clip = clip_id ? currentSong->clipForId(*clip_id) : nullptr;
+	if (!of_song && (clip == nullptr || clip != getCurrentClip())) {
+		return;
+	}
+	if (on_automation) {
+		(void)automation_possibly_refresh_editor_grid(of_song ? nullptr : clip, address);
+	}
+	else {
+		if (address.space == project::ParamSpace::ENGINE) {
+			(void)performanceViewShowsParam(address.id, knob_pos);
+		}
+	}
+}
+
+std::optional<uint32_t> HostEditSink::take_for(uint32_t output_id) {
+	return currentSong != nullptr ? bridge::takeFor(*currentSong, output_id) : std::nullopt;
+}
+
+bool HostEditSink::make_param(const project::ParamAddress& address) {
+	if (currentSong == nullptr) {
+		return false;
+	}
+	// Only a cable's depth is made, as a learned knob that reads it makes it (resolved as a learned write resolves it,
+	// which records the cable as an undo step); any other param is only looked for.
+	if (address.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(address.id)) {
+		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, address);
+		return found && found->auto_param != nullptr;
+	}
+	// Under Track Link a route is its track's baseline, which every clip plays: no clip's cable is made for it
+	if (deluge::model::control_layer(*currentSong, address, {}) == deluge::model::ControlLayer::Baseline) {
+		return true;
+	}
+	project::ParamAddress landed = address;
+	const std::optional<bridge::LaneTarget> made = bridge::lane_for_write(*currentSong, landed);
+	return made && made->auto_param != nullptr;
+}
+
+void HostEditSink::knob_absolute(const project::OwnerParamTarget& target, const project::MidiCommand& source) {
+	if (currentSong != nullptr) {
+		bridge::mappingNoLongerRelative(target, source, *currentSong);
+	}
+}
+
+bool HostEditSink::delete_automation(const project::ParamAddress& address) {
+	if (currentSong == nullptr) {
+		return false;
+	}
+	edits::DeleteParamAutomation edit{address};
+	return counted_apply(edit);
+}
+
+std::expected<void, deluge::ui::scenes::bind::ResetRefusal>
+HostEditSink::reset_param_values(const project::OwnerKey& set) {
+	if (currentSong == nullptr) {
+		return std::unexpected(deluge::ui::scenes::bind::ResetRefusal{});
+	}
+	edits::Context ctx{*currentSong, currentSong->project};
+	const Error error = edits::reset_param_values(ctx, set);
+	if (error == Error::NONE) {
+		return {};
+	}
+	refusals_++;
+	// #5425's refusal: a reset that could not be undone (the arrangement records) says why
+	return std::unexpected(
+	    deluge::ui::scenes::bind::ResetRefusal{.recording = playbackHandler.recording == RecordingMode::ARRANGEMENT,
+		                                       .error = deluge::ports::error_code(error)});
+}
+
+bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, const Addresses& where,
+                              std::string_view text, deluge::ui::scenes::bind::WriteCause cause) {
+	if (currentSong == nullptr) {
+		return false;
+	}
+	const std::optional<project::SettingAddress> address = deluge::ui::scenes::bind::setting_address(target, where);
+	if (target.kind != deluge::ui::scenes::bind::Target::Kind::MODEL || !address) {
+		refusals_++;
+		return false;
+	}
+	if (target.path == "name" && name_taken(*address, text)) {
+		refusals_++;
+		return false;
+	}
+	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::make_text(std::string{text})};
+	if (cause == deluge::ui::scenes::bind::WriteCause::Setup) {
+		if (edits::VersionVisit* take = gui::ui::take_visit(); take != nullptr) {
+			// The recorder's setup (the row's REC name) is the take's: in its visit
+			edits::Context ctx{*currentSong, currentSong->project};
+			if (take->write(ctx, edit) != Error::NONE) {
+				refusals_++;
+				return false;
+			}
+			return true;
+		}
+		return counted_apply(edit); // a scene's setup: no gesture's step, it folds into the newest
+	}
+	return counted_setting(edit, setting_run(std::pair{*address, std::string{target.path}}));
+}
+
+void HostEditSink::end_run() {
+	edits::end_setting_run();
+}
+
+void HostEditSink::set_default_audio_input_channel(int32_t channel) {
+	defaultAudioOutputInputChannel = static_cast<AudioInputChannel>(channel);
+}
+
+void HostEditSink::set_song_threshold_recording(int32_t mode) {
+	if (currentSong != nullptr) {
+		currentSong->thresholdRecordingMode = static_cast<ThresholdRecordingMode>(mode);
+	}
+}
+
+void HostEditSink::set_reverb_sidechain_sync_type(plugin::SyncType type) {
+	AudioEngine::reverbSidechainSettings.sync_type = type;
+}
+
+bool HostEditSink::write(const WriteRequest& request) {
+	if (currentSong == nullptr || request.target.kind == deluge::ui::scenes::bind::Target::Kind::NONE) {
+		return false;
+	}
+	const uint32_t refused = refusals_;
+	apply(request);
+	return refusals_ == refused;
+}
+
+void HostEditSink::apply(const WriteRequest& request) {
+	using Kind = deluge::ui::scenes::bind::Target::Kind;
+	const Kind kind = request.target.kind;
+	if (kind == Kind::CABLE) {
+		write_cable_target(request);
+		return;
+	}
+	if (kind == Kind::PARAM) {
+		write_param_target(request);
+		return;
+	}
+	// A model group's record (a MODEL target, or a sound setting on an audio clip), else a sound's or a chain's.
+	const std::optional<project::SettingAddress> model =
+	    deluge::ui::scenes::bind::setting_address(request.target, request.where);
+	if (kind == Kind::MODEL && !model) {
+		refusals_++;
+		ui_log::info("menu write refused: {} has no owner"_f, request.target.path);
+		return;
+	}
+	if (model && model->group == project::SettingGroupId::SONG && request.target.path == "syncScalingClip") {
+		// The SYNC_SCALING gesture: a step of its own, whose undo gives back the clip and the tick magnitudes
+		const std::optional<uint32_t> id =
+		    request.menu_value < 0 ? std::nullopt : std::optional{static_cast<uint32_t>(request.menu_value)};
+		if (edits::set_sync_scaling_clip(
+		        *currentSong, id,
+		        edits::StepOpening{.type = ActionType::SETTING_EDIT, .addition = ActionAddition::NOT_ALLOWED})
+		    != Error::NONE) {
+			refusals_++;
+			ui_log::info("menu write refused: syncScalingClip {}"_f, static_cast<int>(request.menu_value));
+		}
+		return;
+	}
+	const std::span<const plugin::SettingInfo> table = model                  ? project::table_of(model->group)
+	                                                   : kind == Kind::EFFECT ? effects::kEffectSettings
+	                                                                          : instruments::classic::kSettings;
+	const std::string_view path = model && kind == Kind::SOUND ? request.target.audio_clip_path : request.target.path;
+	const plugin::SettingInfo* row = plugin::find_setting(table, path);
+	const auto stored = row != nullptr ? plugin::from_menu(*row, request.menu_value) : std::nullopt;
+	if (!stored) {
+		refusals_++;
+		ui_log::info("menu write refused: {} menu {}"_f, request.target.path, static_cast<int>(request.menu_value));
+		return;
+	}
+	// A run of writes of this setting, here: one undo step
+	const uint64_t run = setting_run(std::tuple{request.target.kind, std::string{request.target.path}, request.where});
+	const std::string_view partner = plugin::mapping_of(*row).partner_path();
+	const plugin::SettingInfo* partner_row = partner.empty() ? nullptr : plugin::find_setting(table, partner);
+
+	// Commits @p row's value, then its partner's, each as the Edit @p edit_for makes for a path and a file value.
+	const auto commit_both = [&](edits::Context& ctx, const auto& edit_for) {
+		const auto commit = [&](const plugin::SettingInfo& on, int32_t value) {
+			const std::optional<serialization::Value> file = value_of(on, value);
+			if (!file) {
+				refusals_++;
+				ui_log::info("menu write refused: {} has no word for {}"_f, on.path, static_cast<int>(value));
+				return;
+			}
+			auto edit = edit_for(std::string(on.path), *file);
+			if (setting_apply(ctx, edit, run) != Error::NONE) {
+				refusals_++;
+				ui_log::info("menu write refused: {} = {}"_f, on.path, static_cast<int>(value));
+			}
+		};
+		commit(*row, stored->first);
+		if (partner_row != nullptr) {
+			commit(*partner_row, stored->second);
+		}
+	};
+
+	if (model && model->group == project::SettingGroupId::LANE_ARP && request.where.affect_entire
+	    && request.target.whole_kit && request.where.kit_output) {
+		// A kit row's arp with affect-entire held: every lane that takes it, as legacy's loops write them.
+		edits::Context ctx{*currentSong, currentSong->project};
+		const bool needs_note_tails =
+		    request.target.fan_out_fact == deluge::ui::scenes::bind::Target::FanOutFact::NOTE_TAILS;
+		commit_both(ctx, [&](std::string on, const serialization::Value& value) {
+			return edits::SetKitLaneSetting{*request.where.kit_output, std::move(on), value, needs_note_tails};
+		});
+		return;
+	}
+	if (model && model->group == project::SettingGroupId::LANE_ARP
+	    && request.target.fan_out_fact == deluge::ui::scenes::bind::Target::FanOutFact::NOTE_TAILS) {
+		// A kit row whose sound cannot hold note tails stays out of its kit's arp (`IncludeInKitArp::writeCurrentValue`
+		// in `origin/main:src/deluge/gui/menu_item/arpeggiator/include_in_kit_arp.h`).
+		const auto& lane = std::get<project::LaneAddress>(model->owner);
+		::Drum* drum = bridge::drumWithId(*currentSong, lane.drum_id);
+		if (drum != nullptr && drum->type == DrumType::SOUND
+		    && !control_facts().allows_note_tails({project::SlotAddress::Kind::DRUM, lane.drum_id}, std::nullopt)) {
+			refusals_++;
+			ui_log::info("menu write refused: kit row {} cannot hold note tails for its kit's arp"_f,
+			             static_cast<unsigned>(lane.drum_id));
+			return;
+		}
+	}
+	if (model && model->group == project::SettingGroupId::SOUND_ROUTING && request.where.affect_entire
+	    && request.target.whole_kit && request.where.kit_output) {
+		// A sound's routing with affect-entire held: every sound row of the kit that plays an instrument, as a sound
+		// setting's affect-entire writes them (SetKitSetting)
+		Kit* kit = bridge::kitAt(*currentSong, *request.where.kit_output);
+		if (kit == nullptr) {
+			refusals_++;
+			return;
+		}
+		edits::Context ctx{*currentSong, currentSong->project};
+		for (Drum* drum : kit->drums()) {
+			const auto lane = drum->type == DrumType::SOUND ? bridge::laneAddressOf(*drum, *currentSong) : std::nullopt;
+			if (!lane || project::sound_routing(std::as_const(currentSong->project), *lane) == nullptr) {
+				continue;
+			}
+			const project::SettingAddress address{project::SettingGroupId::SOUND_ROUTING, *lane};
+			commit_both(ctx, [&](std::string on, const serialization::Value& value) {
+				return edits::SetSetting{address, std::move(on), value};
+			});
+		}
+		return;
+	}
+	if (model) {
+		const bool track_link = model->group == project::SettingGroupId::TRACK && request.target.path == "trackLink";
+		if (track_link) {
+			// A turn after the toggle edits another layer: it starts a step of its own (#5425's TrackLink)
+			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+		}
+		bridge::seedArpRecordAt(*currentSong, *model); // an arp's writers seed its record from the arp first
+		edits::Context ctx{*currentSong, currentSong->project};
+		commit_both(ctx, [&](std::string on, const serialization::Value& value) {
+			return edits::SetSetting{*model, std::move(on), value};
+		});
+		if (track_link) {
+			// The knobs and the controllers show the layer a turn now edits
+			deluge::gui::ui::root_knobs::refresh_indicators();
+			deluge::midi::follow::send_feedback();
+		}
+		return;
+	}
+
+	const auto apply_to = [&](project::SlotAddress slot) {
+		if (bridge::soundAt(*currentSong, slot) == nullptr) {
+			refusals_++;
+			ui_log::info("menu write refused: no sound at the slot for {}"_f, request.target.path);
+			return;
+		}
+		edits::Context ctx{*currentSong, currentSong->project};
+		commit_both(ctx, [&](std::string path, const serialization::Value& value) {
+			return edits::SetEngineSetting{slot, std::move(path), value};
+		});
+	};
+
+	if (request.where.affect_entire && request.target.whole_kit && request.where.kit_output) {
+		Kit* kit = bridge::kitAt(*currentSong, *request.where.kit_output);
+		if (kit == nullptr) {
+			refusals_++;
+			ui_log::info("menu write refused: no kit with id {} for {}"_f,
+			             static_cast<unsigned>(*request.where.kit_output), request.target.path);
+			return;
+		}
+		if (silences_kit_arp(request.target, *row, stored->first) && has_sound_drum(*kit)) {
+			kit_arp_note_off(kit);
+		}
+		edits::Context ctx{*currentSong, currentSong->project};
+		commit_both(ctx, [&](std::string path, const serialization::Value& value) {
+			return edits::SetKitSetting{*request.where.kit_output, std::move(path), value, request.target.fan_out_when};
+		});
+		return;
+	}
+	if (request.where.slot) {
+		if (silences_kit_arp(request.target, *row, stored->first) && request.where.kit_output) {
+			kit_arp_note_off(bridge::kitAt(*currentSong, *request.where.kit_output));
+		}
+		apply_to(*request.where.slot);
+		return;
+	}
+	if (kind == Kind::EFFECT && request.where.chain) {
+		edits::Context ctx{*currentSong, currentSong->project};
+		commit_both(ctx, [&](std::string path, const serialization::Value& value) {
+			return edits::SetEffectSetting{*request.where.chain, std::move(path), value};
+		});
+		return;
+	}
+	refusals_++;
+	ui_log::info("menu write refused: {} has no slot or chain"_f, request.target.path);
+}
+
+bool HostEditSink::knob_mode(project::KnobModeOwner owner, uint8_t mode) {
+	return edits::modKnobModeFor(owner, mode);
+}
+
+bool HostEditSink::chain_view(project::ChainAddress chain, std::string_view key, std::string_view word) {
+	if (currentSong == nullptr) {
+		return false;
+	}
+	edits::SetChainView edit{chain, std::string{key}, serialization::Value::make_text(std::string{word})};
+	// Which page the knobs show is selection, as the knob mode is: it folds into the newest step, the push's own when
+	// its type write opened one, so one push is one undo
+	return counted_apply(edit);
+}
+
+bool HostEditSink::write_controls(project::ControlsAddress owner, std::vector<project::ControllerMapping> controls) {
+	if (currentSong == nullptr) {
+		return false;
+	}
+	edits::SetControls edit{owner, std::move(controls)};
+	return counted_apply(edit);
+}
+
+bool HostEditSink::stutter(const deluge::ui::controls::KnobFocus& focus, bool begin) {
+	const std::optional<project::ParamAddress> owner = deluge::ui::scenes::bind::knob_owner(focus);
+	return currentSong != nullptr && owner && bridge::stutterAt(*currentSong, *owner, begin);
+}
+
+bool HostEditSink::grab_region(const deluge::ui::controls::KnobFocus& focus, uint32_t pos) {
+	const std::optional<project::ParamAddress> owner = deluge::ui::scenes::bind::knob_owner(focus);
+	return currentSong != nullptr && owner && bridge::grabRegionAt(*currentSong, *owner, pos);
+}
+
+bool HostEditSink::write_effect(const deluge::ui::scenes::bind::EffectOwner& owner, std::string_view path,
+                                const serialization::Value& value) {
+	if (currentSong == nullptr) {
+		return false;
+	}
+	if (const auto* slot = std::get_if<project::SlotAddress>(&owner)) {
+		edits::SetEngineSetting edit{*slot, std::string{path}, value};
+		return counted_setting(edit, setting_run(std::pair{owner, std::string{path}}));
+	}
+	edits::SetEffectSetting edit{std::get<project::ChainAddress>(owner), std::string{path}, value};
+	return counted_setting(edit, setting_run(std::pair{owner, std::string{path}}));
+}
+
+std::optional<deluge::ui::controls::MidiCcChoice>
+HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32_t knob, bool on) {
+	if (!on) {
+		// Another mode may be held over the choice (a held horizontal encoder): end only this one
+		if (gui::ui::ui_mode_held(UI_MODE_SELECTING_MIDI_CC)) {
+			exitUIMode(UI_MODE_SELECTING_MIDI_CC);
+		}
+		return std::nullopt;
+	}
+	const auto* midi = std::get_if<deluge::ui::scenes::bind::MidiFocus>(&focus.owner);
+	if (currentSong == nullptr || midi == nullptr || !midi->clip || !gui::ui::ui_mode_is(UI_MODE_NONE)
+	    || gui::ui::engine_mode_active() || !gui::ui::clip_minder_current()) {
+		return std::nullopt;
+	}
+	const project::DocOutput* output = currentSong->project.output_structure.find(midi->track.output_id);
+	if (output == nullptr) {
+		return std::nullopt;
+	}
+	// A clip the song does not hold has no CC to choose: legacy's push needs the clip's lanes.
+	if (!bridge::knobLaneAt(*currentSong, focus)) {
+		return std::nullopt;
+	}
+	const size_t at =
+	    (static_cast<size_t>(deluge::ui::scenes::bind::knob_mode(currentSong->project, focus, kDelugeControls))
+	     * kDelugeControls.slots)
+	    + static_cast<size_t>(knob);
+	const project::ModKnobCc cc = at < output->mod_knob_ccs.size() ? output->mod_knob_ccs[at] : project::ModKnobCc{};
+	// Reads only: a lane that does not exist yet has no automation, which is what creating it would report too.
+	bool automated = false;
+	if (const auto lane = midi_knob_lane(*midi->clip, cc)) {
+		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, *lane);
+		automated = found && found->auto_param != nullptr && !bridge::doc_of(*found)->nodes().empty();
+	}
+	gui::ui::set_ui_mode(UI_MODE_SELECTING_MIDI_CC);
+	InstrumentClipMinder::editingMIDICCForWhichModKnob = static_cast<uint8_t>(knob);
+	// The CC as the current MIDI output's device names it, as a MIDI track's own CC names read
+	etl::string<30> name;
+	auto* const instrument = static_cast<MIDIInstrument*>(getCurrentOutput());
+	const int32_t engine_cc = MIDIInstrument::engineCcOf(cc);
+	(void)deluge::ports::append_cc_name(name, engine_cc, instrument->getNameFromCC(engine_cc));
+	return deluge::ui::controls::MidiCcChoice{.name = std::string{name.c_str()}, .automated = automated};
+}
+
+bool HostEditSink::delete_knob_automation(const project::ParamAddress& address) {
+	edits::DeleteParamAutomation edit{address, ActionAddition::NOT_ALLOWED, edits::SetParamValue::Resolve::WRITE};
+	return currentSong != nullptr && counted_apply(edit);
+}
+
+bool HostEditSink::instrument_edited(const deluge::ui::controls::KnobFocus& focus) {
+	Instrument* instrument = currentSong != nullptr ? knob_instrument_of(*currentSong, focus) : nullptr;
+	if (instrument == nullptr) {
+		return false;
+	}
+	instrument->beenEdited();
+	return true;
+}
+
+} // namespace deluge::ports

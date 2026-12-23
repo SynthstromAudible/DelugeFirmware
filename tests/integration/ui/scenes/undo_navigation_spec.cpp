@@ -10,7 +10,6 @@
 /// that would change the view while a UI mode is on).
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
@@ -32,6 +31,7 @@
 #include "model/edits/set_song_settings.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/engine_host.h"
 #include "project/topology/ids.h"
 #include "support/current_song.h"
 #include "support/scale_presets.h"
@@ -50,7 +50,7 @@
 namespace {
 
 namespace session_rig = deluge::ui::test::session;
-namespace shell_host = deluge::gui::shell_host;
+namespace ports = deluge::ports;
 
 [[nodiscard]] int yes(bool v) {
 	return v ? 1 : 0;
@@ -58,7 +58,7 @@ namespace shell_host = deluge::gui::shell_host;
 
 /// @brief Takes the UIs down after each example, and puts the UI's step views back.
 struct Guard {
-	Guard() { shell_host::installEngineHost(); }
+	Guard() { ports::installEngineHost(); }
 	Guard(const Guard&) = delete;
 	Guard& operator=(const Guard&) = delete;
 	~Guard() {
@@ -68,7 +68,7 @@ struct Guard {
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		actionLogger.deleteAllLogs();
-		shell_host::installEngineHost();
+		ports::installEngineHost();
 	}
 };
 
@@ -159,7 +159,7 @@ struct ViewsInstalled {
 		actionLogger.set_step_views(views);
 		actionLogger.set_step_gates(std::nullopt);
 	}
-	~ViewsInstalled() { shell_host::installEngineHost(); }
+	~ViewsInstalled() { ports::installEngineHost(); }
 	ViewsInstalled(const ViewsInstalled&) = delete;
 	ViewsInstalled& operator=(const ViewsInstalled&) = delete;
 };

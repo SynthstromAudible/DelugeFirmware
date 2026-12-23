@@ -4,9 +4,9 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/views/clip_view_transitions.h"
 #include "model/model_stack.h"
+#include "ports/host_ports.h"
 #include "project/clip_address.h"
 #include "project/param_address.h"
 #include "project/while_recording.h"
@@ -47,7 +47,7 @@ using deluge::ui::gfx::Color;
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
-namespace host = deluge::gui::shell_host;
+namespace host = deluge::ports;
 namespace gui = deluge::gui;
 using deluge::project::ClipAddress;
 using deluge::ui::scenes::bind::AutomationEntry;

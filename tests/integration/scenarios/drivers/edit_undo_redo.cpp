@@ -18,17 +18,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/arrangement_edits.h"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/clip_writes.h"
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/launch_actions.h"
-#include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/note_edits.h"
-#include "gui/ui/shell_host/note_row_edits.h"
-#include "gui/ui/shell_host/note_writes.h"
-#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
@@ -144,6 +133,17 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
 #include "plugin/types/param_mapping.h"
+#include "ports/arrangement_edits.h"
+#include "ports/clip_edits.h"
+#include "ports/clip_writes.h"
+#include "ports/engine_host.h"
+#include "ports/host_ports.h"
+#include "ports/launch_actions.h"
+#include "ports/note_clipboard.h"
+#include "ports/note_edits.h"
+#include "ports/note_row_edits.h"
+#include "ports/note_writes.h"
+#include "ports/song_clip_timeline.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/param_reads.h"
@@ -2580,7 +2580,7 @@ void noteValueTarget(Song* song) {
 		cancel_popups();
 		for (int32_t detent = 0; detent < detents; detent++) {
 			deluge::ui::scenes::services::turn_notes(
-			    deluge::gui::shell_host::note_edits(), deluge::gui::ui::shared_note_edit_session(), {&span, 1},
+			    deluge::ports::note_edits(), deluge::gui::ui::shared_note_edit_session(), {&span, 1},
 			    deluge::project::NoteParamChange{.param = param, .offset = offset});
 		}
 		cancel_popups();
@@ -2648,10 +2648,10 @@ void noteValueTarget(Song* song) {
 	const deluge::project::RowParamChange row_turn{.param = deluge::project::RowParam::PROBABILITY,
 	                                               .offset = (row_default & 127) > 10 ? -1 : 1};
 	cancel_popups();
-	deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
-	                                       deluge::gui::ui::shared_note_edit_session(), *address, row_turn);
-	deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
-	                                       deluge::gui::ui::shared_note_edit_session(), *address, row_turn);
+	deluge::ui::scenes::services::turn_row(deluge::ports::note_edits(), deluge::gui::ui::shared_note_edit_session(),
+	                                       *address, row_turn);
+	deluge::ui::scenes::services::turn_row(deluge::ports::note_edits(), deluge::gui::ui::shared_note_edit_session(),
+	                                       *address, row_turn);
 	cancel_popups();
 	const uint8_t row_turned = row()->probabilityValue;
 	check(row_turned != row_default, "row probability: the row's default changes");
@@ -2685,12 +2685,12 @@ void noteValueTarget(Song* song) {
 		const deluge::project::PitchRow at{.clip = address->clip, .pitch = pitch};
 		const deluge::project::RowParamChange up{.param = deluge::project::RowParam::PROBABILITY, .offset = -1};
 		cancel_popups();
-		deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
-		                                       deluge::gui::ui::shared_note_edit_session(), at, up);
-		deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
-		                                       deluge::gui::ui::shared_note_edit_session(), at, up);
-		deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
-		                                       deluge::gui::ui::shared_note_edit_session(), at,
+		deluge::ui::scenes::services::turn_row(deluge::ports::note_edits(), deluge::gui::ui::shared_note_edit_session(),
+		                                       at, up);
+		deluge::ui::scenes::services::turn_row(deluge::ports::note_edits(), deluge::gui::ui::shared_note_edit_session(),
+		                                       at, up);
+		deluge::ui::scenes::services::turn_row(deluge::ports::note_edits(), deluge::gui::ui::shared_note_edit_session(),
+		                                       at,
 		                                       up); // a further turn, on the row the last one made
 		cancel_popups();
 		check(clip->getNoteRowForYNote(pitch) != nullptr, "pitch row value: the row is made");
@@ -2735,7 +2735,7 @@ void rowMuteTarget(Song* song) {
 		const auto muted = [&] { return clip->find_row(address->row)->muted(); };
 		const bool was = muted();
 		actionLogger.deleteAllLogs();
-		deluge::gui::shell_host::press_row_mute_pad(*address);
+		deluge::ports::press_row_mute_pad(*address);
 		check(muted() != was, (std::string{what} + ": the row's mute flips").c_str());
 		check(newest_step_by_edits(),
 		      (std::string{what} + ": the step holds the Edit's inverse, no mute record of the engine's").c_str());
@@ -2777,12 +2777,12 @@ void quantizeRunTarget(Song* song) {
 	// A quantize-all run as the tempo encoder's gesture makes it: each turn quantizes every row at the run's amount
 	// so far, from no amount, one column of the clip's zoom being the grid
 	const auto turns = [&](std::initializer_list<int8_t> offsets) {
-		const deluge::ui::scenes::timeline::TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+		const deluge::ui::scenes::timeline::TimelineState timeline = deluge::ports::song_clip_timeline();
 		const auto square = static_cast<uint32_t>(timeline.pos_from_square(1) - timeline.pos_from_square(0));
 		int8_t amount = 0;
 		for (const int8_t offset : offsets) {
 			amount = static_cast<int8_t>(amount + offset);
-			(void)deluge::gui::shell_host::quantize({.clip_id = clip->id()}, std::nullopt, amount, square);
+			(void)deluge::ports::quantize({.clip_id = clip->id()}, std::nullopt, amount, square);
 		}
 	};
 
@@ -2853,7 +2853,7 @@ void transposeScreenTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 	const auto before = notes_by_y(clip);
 	const int32_t screen_start = song->persistentView.xScroll[NAVIGATION_CLIP];
-	(void)deluge::gui::shell_host::transpose_screen(
+	(void)deluge::ports::transpose_screen(
 	    {.clip_id = clip->id()}, screen_start,
 	    screen_start + static_cast<int32_t>(song->persistentView.xZoom[NAVIGATION_CLIP] * kDisplayWidth), 1, false);
 	const auto after = notes_by_y(clip);
@@ -2894,15 +2894,15 @@ void padEntryTarget(Song* song) {
 		ModelStackWithNoteRow* with_row = clip->getNoteRowOnScreen(row_y, stack);
 		NoteRow* row = with_row->getNoteRowAllowNull();
 		if (row == nullptr || row->notes.empty() || !clip->allowNoteTails(with_row)
-		    || deluge::gui::shell_host::host_ports()
+		    || deluge::ports::host_ports()
 		           .clip_rows->rows_on_screen(deluge::project::ClipAddress{.clip_id = clip->id()}, clip->yScroll)[row_y]
 		           ->hidden) {
 			continue; // a row showing accidentals routes a press to their rows
 		}
 		for (int32_t square = 0; square + 2 < kDisplayWidth; square++) {
 			const auto empty = [&](int32_t at) {
-				const int32_t start = deluge::gui::shell_host::song_clip_timeline().pos_from_square(at);
-				const int32_t width = deluge::gui::shell_host::square_width(at, with_row->getLoopLength());
+				const int32_t start = deluge::ports::song_clip_timeline().pos_from_square(at);
+				const int32_t width = deluge::ports::square_width(at, with_row->getLoopLength());
 				const auto kind =
 				    deluge::edits::classify_square(*row, with_row->getLoopLength(), start, width, true).kind;
 				return width > 0 && start + width <= with_row->getLoopLength()
@@ -3015,7 +3015,7 @@ void notePlaceTarget(Song* song) {
 	song->setCurrentClip(clip);
 	actionLogger.deleteAllLogs();
 	const deluge::project::PitchRow at{.clip = deluge::project::ClipId{clip->id()}, .pitch = pitch};
-	const auto placed = deluge::gui::shell_host::note_writes().place(at, 0, 24);
+	const auto placed = deluge::ports::note_writes().place(at, 0, 24);
 	check(placed.has_value(), "note place: placed");
 	check(clip->getNoteRowForYNote(pitch) != nullptr, "note place: the row made");
 	check(newest_step_by_edits(), "note place: the step holds Edits' inverses, no note record");
@@ -4442,7 +4442,7 @@ void clipShiftByIdTarget(Song* song) {
 	// The shell host's shift of a clip that is not current
 	actionLogger.deleteAllLogs();
 	song->setCurrentClip(other);
-	(void)deluge::gui::shell_host::clip_writes().shift_clip_horizontally(address, 3);
+	(void)deluge::ports::clip_writes().shift_clip_horizontally(address, 3);
 	check(positions(shifted) != shiftedBefore, "clip shift by id: the shell host shifts the clip it names");
 	check(positions(other) == otherBefore, "clip shift by id: not the current one");
 	revert_checked(BEFORE, false, false);
@@ -5544,7 +5544,7 @@ void pasteTarget(Song* song) {
 	const deluge::ui::scenes::bind::ClipWindow copied{.clip = {.clip_id = clip->id()}, .start = 0, .end = width};
 	const deluge::ui::scenes::bind::ClipWindow pasted{.clip = copied.clip, .start = 0, .end = width / 2};
 
-	deluge::ui::scenes::bind::NoteClipboard& clipboard = deluge::gui::shell_host::note_clipboard();
+	deluge::ui::scenes::bind::NoteClipboard& clipboard = deluge::ports::note_clipboard();
 	check(clipboard.copy_notes(copied, false) == deluge::ui::scenes::bind::CopyResult::Copied,
 	      "paste: the host copies the window");
 	check(clipboard.holds_notes(), "paste: the clipboard holds the window's rows");
@@ -5604,7 +5604,7 @@ void kitRowGesturesTarget(Song* song) {
 	};
 
 	const deluge::project::ClipId clip_id{clip->id()};
-	check(deluge::gui::shell_host::clip_edits().move_kit_row({.clip = clip_id, .row = first}, 1),
+	check(deluge::ports::clip_edits().move_kit_row({.clip = clip_id, .row = first}, 1),
 	      "row-drag: the port moves the row");
 	check(actionLogger.firstAction[BEFORE] != nullptr, "row-drag: an undo step");
 	check(in_order(second, first), "row-drag: the rows swap");
@@ -5625,7 +5625,7 @@ void kitRowGesturesTarget(Song* song) {
 	check(deluge::edits::apply(ctx, spare, nullptr) == Error::NONE && spare.id(), "row-flip: a spare drum");
 	const Drum* before = clip->noteRows[0].drum;
 	if (spare.id()) {
-		(void)deluge::gui::shell_host::clip_edits().flip_drum({.clip = clip_id, .row = first}, 1);
+		(void)deluge::ports::clip_edits().flip_drum({.clip = clip_id, .row = first}, 1);
 		const Drum* after = clip->noteRows[0].drum;
 		check(after != before, "row-flip: the row plays another drum");
 		check(actionLogger.firstAction[BEFORE] != nullptr, "row-flip: an undo step");
@@ -5646,7 +5646,7 @@ void kitRowGesturesTarget(Song* song) {
 	const auto rows = std::ssize(clip->noteRows);
 	const auto drums = std::ranges::distance(kit->drums());
 	const std::optional<deluge::project::NoteRowAddress> made =
-	    deluge::gui::shell_host::clip_edits()
+	    deluge::ports::clip_edits()
 	        .create_drum_row(deluge::project::ClipAddress{.clip_id = clip->id()},
 			                 deluge::ui::scenes::bind::KitRowEnd::Highest, DrumType::MIDI)
 	        .value_or(std::nullopt);
@@ -5704,11 +5704,10 @@ SyncScalingState sync_scaling_state(Song& song) {
 /// @brief The SYNC_SCALING gesture's write: the song's sync-scaling clip becomes the one numbered @p clip_id (none for
 ///        -1), through the app's write port, as the global controls write it; its step closed.
 void write_sync_scaling(int32_t clip_id) {
-	(void)deluge::gui::shell_host::host_ports().writes->write(
-	    {.target = {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-		            .path = "syncScalingClip",
-		            .group = deluge::project::SettingGroupId::SONG},
-		 .menu_value = clip_id});
+	(void)deluge::ports::host_ports().writes->write({.target = {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                                                            .path = "syncScalingClip",
+	                                                            .group = deluge::project::SettingGroupId::SONG},
+	                                                 .menu_value = clip_id});
 	if (actionLogger.firstAction[BEFORE] != nullptr) {
 		actionLogger.firstAction[BEFORE]->openForAdditions = false;
 	}
@@ -6323,7 +6322,7 @@ bool drag_along(Output& from, deluge::project::InstanceId instance, std::initial
 		const std::optional<deluge::model::InstanceView> view =
 		    deluge::model::instance_view(*currentSong, *at, instance);
 		if (view
-		    && deluge::gui::shell_host::arrangement_edits().move_instance(
+		    && deluge::ports::arrangement_edits().move_instance(
 		        deluge::project::TrackId{at->id().value_or(0)}, instance,
 		        {.track = deluge::project::TrackId{to->id().value_or(0)}, .pos = view->pos})) {
 			at = to;
@@ -6431,7 +6430,7 @@ void audioOutputNavTarget(Song* song) {
 		song->setCurrentClip(clip);
 		setRootUILowLevel(&audioClipView);
 		deluge::model::output_swaps::navigate_audio_outputs(1, *static_cast<AudioClip*>(clip),
-		                                                    deluge::gui::shell_host::swap_context());
+		                                                    deluge::ports::swap_context());
 		setRootUILowLevel(root); // the driver always has a root to put back
 		song->setCurrentClip(current);
 		Output* to = clip->output;
@@ -6715,7 +6714,7 @@ void arrangementEditsTarget(Song* song) {
 	}
 	std::fprintf(io.out, "# target arrangement-edits\n");
 	namespace bind = deluge::ui::scenes::bind;
-	bind::ArrangementEdits& edits = deluge::gui::shell_host::arrangement_edits();
+	bind::ArrangementEdits& edits = deluge::ports::arrangement_edits();
 	const deluge::project::TrackId track{output->id().value_or(0)};
 	const deluge::project::ClipId source_id{source->id()};
 	int32_t free_pos = 0;
@@ -7435,8 +7434,8 @@ void launchStyleTarget(Song* song) {
 	const LaunchStyle first = before == LaunchStyle::FILL ? LaunchStyle::ONCE : LaunchStyle::FILL;
 	const LaunchStyle last = first == LaunchStyle::FILL ? LaunchStyle::ONCE : LaunchStyle::DEFAULT;
 	const deluge::project::ClipAddress address = *deluge::edits::clipAddressFor(*clip);
-	deluge::gui::shell_host::launch_actions().set_launch_style(address, first);
-	deluge::gui::shell_host::launch_actions().set_launch_style(address, last);
+	deluge::ports::launch_actions().set_launch_style(address, first);
+	deluge::ports::launch_actions().set_launch_style(address, last);
 	check(clip->launchStyle() == last, "launch-style: set");
 	deluge::project::DocClip* doc = song->project.resolveClip(address);
 	check(doc != nullptr && doc->launch_style == last, "launch-style: DocClip matches accessor");
@@ -7511,14 +7510,14 @@ void sectionTarget(Song* song) {
 	// A run of turns on the first clip, until it is in another section than it began in (the cycle can come round)
 	int32_t turns = 0;
 	while (turns < 2 || (a->section() == a_before && turns < 8)) {
-		deluge::gui::shell_host::launch_actions().cycle_clip_section(a_address);
+		deluge::ports::launch_actions().cycle_clip_section(a_address);
 		turns++;
 	}
 	const uint8_t a_after = a->section();
 	check(a_after != a_before, "section: the run moves the clip's section");
 	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
 	      "section: the run is one step");
-	deluge::gui::shell_host::launch_actions().cycle_clip_section(b_address);
+	deluge::ports::launch_actions().cycle_clip_section(b_address);
 	const uint8_t b_after = b->section();
 	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction != nullptr,
 	      "section: another clip's turn is a step of its own");
@@ -8016,7 +8015,7 @@ void playerSwitchTarget(Song* song) {
 			                                               output->getActiveClip(), &manager)
 		        ->getPatchedAutoParamFromId(kKey);
 		if (const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane)) {
-			const std::optional<int32_t> shown = deluge::gui::shell_host::host_ports().controls->param_value(*address);
+			const std::optional<int32_t> shown = deluge::ports::host_ports().controls->param_value(*address);
 			check(shown == std::optional{base_of(*lane)},
 			      "player-switch: the value shown is the clip value after the switch");
 			check(deluge::players::playingValue(*song, *address) == std::optional{synth.player().patched(kKey)},
@@ -10600,7 +10599,7 @@ void undoAcrossClipDeleteTarget(Song* song) {
 			}
 			// The arranger's delete of a clip instance, through its host: the instance, then its clip, in a step of its
 			// own
-			check(deluge::gui::shell_host::arrangement_edits()
+			check(deluge::ports::arrangement_edits()
 			          .remove_instance(deluge::project::TrackId{output->id().value_or(0)}, inst->id)
 			          .has_value(),
 			      "undo-across-delete: the delete removes the instance");

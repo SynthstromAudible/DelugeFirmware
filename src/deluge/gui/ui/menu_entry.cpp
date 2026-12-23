@@ -19,13 +19,12 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_host/knob_focus.h"
+#include "ports/knob_focus.h"
 
 #include "gui/ui/browser_host.h" // publishMenuTarget
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_runtime.h"
@@ -42,6 +41,7 @@
 #include "model/output.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -87,7 +87,7 @@ using deluge::ui::gfx::Color;
 /// | 9 | `util/sound_menu_open.h` `menuShortcutPadAction`, from a clip view, the keyboard screen or the performance view | `setup(currentClip, item, x & 1)` on the item legacy's shortcut tables name for the pad, behind the Shift/audition gate, the coming-soon popup and the sequence-direction arm | `menuShortcutPadAction`, the whole press: with the guest closed the kit-global-FX latch first (`menuKitGlobalFx`), as legacy's first statement writes `setupKitGlobalFXMenu`; then the gate (`shortcutPadGate`), the coming-soon popup (`menu::shortcut_coming_soon`), the sequence-direction arm, then `openMenuAtShortcut` on the node `menu::shortcut_node` names, landed where `setup()` lands it (`MenuScene::arm_shortcut_landing`); off a clip minder, the song view's table and the song, as legacy's call reads them. A node that does not apply says "PARAMETER NOT APPLICABLE"; the DX7 fallback, `modulator0Volume` refused on a DX7 source, opens `nodes::dx_param` alone on the param it showed last (`nodes::dx_shortcut_fallback`; legacy tests the source the previous menu left). With the guest open, a pad the Settings root forwards re-roots it in place. |
 /// | 11 | `model/clip/instrument_clip_minder.cpp` `InstrumentClipMinder::createNewInstrument` | `soundEditor.setup(clip, &dxMenu, 0)` on a new FM synth -- a named submenu (`origin/main:src/deluge/gui/ui/menus.cpp`) | `MenuNode::Dx`, `SceneId::arg = node_id(nodes::dx_menu)`; a named node, so no undo-log wipe |
 /// | 15 | `origin/main:src/deluge/gui/ui/keyboard/column_controls/dx.cpp` `DXColumn::handlePad`, Shift + a DX column pad on the keyboard screen | `dxParam.openForOpOrGlobal(op)` (`origin/main:src/deluge/gui/menu_item/dx/param.cpp`): `setup(getCurrentClip(), &dxParam, 0)` when the editor is not already on the page, then the operator's param -- or, on the page, the toggle and carry | `openShellDxColumn`: with the guest closed `MenuNode::DxParam` on `dx::column_param`'s param, its pad blinking, no undo-log wipe; with it open `MenuScene::dx_column_press`, which toggles on the page or re-targets the menu to it with a `Replace` |
-/// | 14 | `gui/ui/shell_host/drum_creator.cpp` `enter_drum_creator` (`main`'s `InstrumentClipView::enterDrumCreator`) | `soundEditor.setup(clip, &file0SelectorMenu, 0)`, then `openUI(&audioRecorder)` for a take or `openUI(&sampleBrowser)`; if that refuses, `openUI(&soundEditor)`, whose `FileSelector::beginSession` opens the browser again | (a) RECORD (adding a drum row, or with an audition pad held): `openShellDrumRecorder` opens the guest on `nodes::sample0_recorder`, whose hook pushes the recorder scene; it leaves the menu at the take's end, as legacy's recorder leaves the clip view. A refused take lands on `nodes::file0_selector` instead (`landMenuOnFileSelectorIfRecorderRefuses`), whose hook pushes the browser scene, as legacy's fallback does. (b) Otherwise `openShellDrumCreator` opens the guest on `nodes::file0_selector`, whose hook pushes the browser scene on the new drum. A guest that refuses to open says setup()'s refusal (`Error::UNSPECIFIED`) and nothing legacy opens |
+/// | 14 | `deluge/ports/drum_creator.cpp` `enter_drum_creator` (`main`'s `InstrumentClipView::enterDrumCreator`) | `soundEditor.setup(clip, &file0SelectorMenu, 0)`, then `openUI(&audioRecorder)` for a take or `openUI(&sampleBrowser)`; if that refuses, `openUI(&soundEditor)`, whose `FileSelector::beginSession` opens the browser again | (a) RECORD (adding a drum row, or with an audition pad held): `openShellDrumRecorder` opens the guest on `nodes::sample0_recorder`, whose hook pushes the recorder scene; it leaves the menu at the take's end, as legacy's recorder leaves the clip view. A refused take lands on `nodes::file0_selector` instead (`landMenuOnFileSelectorIfRecorderRefuses`), whose hook pushes the browser scene, as legacy's fallback does. (b) Otherwise `openShellDrumCreator` opens the guest on `nodes::file0_selector`, whose hook pushes the browser scene on the new drum. A guest that refuses to open says setup()'s refusal (`Error::UNSPECIFIED`) and nothing legacy opens |
 ///
 // clang-format on
 ///
@@ -166,7 +166,7 @@ services::NoteOpen noteOpenOf(NoteMode mode) {
 menu::MenuContext resolveContext(Clip* clip, int32_t sourceIndex, bool performanceView, bool sessionOrArrangerRoot,
                                  bool sessionViewRoot, bool kitGlobalFx) {
 	// The menu opens in the song the app plays, which the app's ports act on.
-	menu::MenuContext ctx = menu::context_for(currentSong->project, &deluge::gui::shell_host::host_ports(),
+	menu::MenuContext ctx = menu::context_for(currentSong->project, &deluge::ports::host_ports(),
 	                                          deluge::gui::menuViewOf(clip), static_cast<int8_t>(sourceIndex),
 	                                          performanceView, sessionOrArrangerRoot, sessionViewRoot, kitGlobalFx);
 	ctx.root_greyout = deluge::gui::menuRootGreyout();
@@ -195,7 +195,7 @@ void clearKitAffectEntireForNoteMode(menu::MenuContext& ctx, Clip* clip) {
 	// (`ui/scenes/menu/bindings.cpp`) would still read `true` and the note-row editor would keep
 	// editing the kit's own `sequenceDirectionMode` instead of the selected drum's row.
 	ctx.affect_entire = false;
-	deluge::gui::shell_host::focus_knobs_on(clip);
+	deluge::ports::focus_knobs_on(clip);
 }
 
 /// @brief `editKitAffectEntire` for a given clip: a kit clip with affect-entire on.

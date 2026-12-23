@@ -20,18 +20,18 @@
 
 #include "gui/views/performance_root.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_root_view.h"
 #include "plugin/types/param.h"
+#include "ports/knob_focus.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "gui/ui/shell_host/performance_root.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
+#include "ports/performance_root.h"
 import std.compat;
 
 namespace {
@@ -44,12 +44,12 @@ void performanceFocusRegained() {
 	if (currentSong != nullptr) {
 		currentSong->persistentView.affectEntire = true;
 	}
-	deluge::gui::shell_host::focus_knobs_on(currentSong);
+	deluge::ports::focus_knobs_on(currentSong);
 	for (const IndicatorLED led : {IndicatorLED::SYNTH, IndicatorLED::KIT, IndicatorLED::MIDI, IndicatorLED::CV,
 	                               IndicatorLED::SCALE_MODE, IndicatorLED::CROSS_SCREEN_EDIT}) {
 		indicator_leds::setLedState(led, false);
 	}
-	deluge::gui::shell_host::rewrite_view_leds();
+	deluge::ports::rewrite_view_leds();
 }
 
 } // namespace
@@ -71,7 +71,7 @@ void PerformanceRootHooks::mod_encoder_turned() {
 
 bool PerformanceRootHooks::mod_encoder_pushed(uint8_t whichModEncoder, bool on) {
 	auto& scene = deluge::ui::scenes::performance::performance_scene();
-	const bool stutter_knob = deluge::gui::shell_host::knob_mode() == 6 && whichModEncoder == 1;
+	const bool stutter_knob = deluge::ports::knob_mode() == 6 && whichModEncoder == 1;
 	const bool taken = scene.mod_knob_pushed(on, stutter_knob);
 	if (on && stutter_knob) {
 		// The stutter let go: the view's pads and display again.
@@ -83,7 +83,7 @@ bool PerformanceRootHooks::mod_encoder_pushed(uint8_t whichModEncoder, bool on) 
 }
 
 void PerformanceRootHooks::graphics_routine() {
-	deluge::gui::shell_host::performanceRootGraphicsRoutine();
+	deluge::ports::performanceRootGraphicsRoutine();
 }
 
 void PerformanceRootHooks::focus_regained() {

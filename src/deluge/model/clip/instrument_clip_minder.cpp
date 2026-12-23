@@ -18,8 +18,6 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/clip_screen.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "hid/button.h"
@@ -47,6 +45,8 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_screen.h"
+#include "ports/knob_focus.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/keyboard_state.h"
@@ -79,11 +79,11 @@ void InstrumentClipMinder::selectEncoderAction(int32_t offset) {
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
 	if (currentUIMode == UI_MODE_SELECTING_MIDI_CC) {
-		deluge::ui::scenes::services::show_midi_cc(deluge::gui::shell_host::clip_screen().turn_midi_cc(
+		deluge::ui::scenes::services::show_midi_cc(deluge::ports::clip_screen().turn_midi_cc(
 		    static_cast<int8_t>(offset), Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)));
 	}
 	else {
-		deluge::gui::shell_host::clip_screen().navigate_presets(static_cast<int8_t>(offset));
+		deluge::ports::clip_screen().navigate_presets(static_cast<int8_t>(offset));
 	}
 }
 
@@ -278,7 +278,7 @@ void InstrumentClipMinder::setLedStates() {
 }
 
 void InstrumentClipMinder::focusRegained() {
-	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
+	deluge::ports::focus_knobs_on(getCurrentInstrumentClip());
 }
 
 ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) {
@@ -286,7 +286,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 
 	// If holding save button...
 	if (currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON && on) {
-		auto& screen = deluge::gui::shell_host::clip_screen();
+		auto& screen = deluge::ports::clip_screen();
 		screen.end_hold();
 
 		if (getCurrentOutputType() == OutputType::MIDI_OUT && (b == MOD_ENCODER_0 || b == MOD_ENCODER_1)) {
@@ -305,7 +305,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 
 	// If holding load button...
 	else if (currentUIMode == UI_MODE_HOLDING_LOAD_BUTTON && on) {
-		auto& screen = deluge::gui::shell_host::clip_screen();
+		auto& screen = deluge::ports::clip_screen();
 		if (getCurrentOutputType() == OutputType::MIDI_OUT && (b == MOD_ENCODER_0 || b == MOD_ENCODER_1)) {
 			screen.end_hold();
 			(void)screen.open_midi_device_browser(false);
@@ -331,7 +331,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 	// Select button, without shift
 	else if (b == SELECT_ENC && !Buttons::isShiftButtonPressed()) {
 		if (on && currentUIMode == UI_MODE_NONE) {
-			(void)deluge::gui::shell_host::clip_screen().open_menu();
+			(void)deluge::ports::clip_screen().open_menu();
 		}
 	}
 
@@ -341,7 +341,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 			if (getCurrentOutputType() == OutputType::KIT) {
 
 				getCurrentInstrumentClip()->affectEntire = !getCurrentInstrumentClip()->affectEntire;
-				deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
+				deluge::ports::focus_knobs_on(getCurrentInstrumentClip());
 			}
 		}
 	}
@@ -349,7 +349,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 	// Back button to clear Clip
 	else if (b == BACK && currentUIMode == UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON) {
 		if (on) {
-			deluge::ui::scenes::services::show_clip_cleared(deluge::gui::shell_host::clip_screen().clear_clip());
+			deluge::ui::scenes::services::show_clip_cleared(deluge::ports::clip_screen().clear_clip());
 		}
 	}
 

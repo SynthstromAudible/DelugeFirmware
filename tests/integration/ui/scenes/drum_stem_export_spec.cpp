@@ -4,7 +4,7 @@
 ///        its cancel. The export and the views it would open are recorded, not run.
 
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/host_ports.h"
+#include "ports/host_ports.h"
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
@@ -60,7 +60,7 @@ struct ExportRig {
 	bind::test::RecordingSongActions actions;
 	bind::test::RecordingRootViews views;
 	bind::test::FakeAudioFacts audio;
-	bind::Ports ports = deluge::gui::shell_host::host_ports();
+	bind::Ports ports = deluge::ports::host_ports();
 	uint32_t at = diff::kFirstFrameMs;
 
 	ExportRig(ne::SongKind kind, ic::SongKind song) : rig{kind}, live{configured(rig, song)} {
@@ -78,7 +78,7 @@ struct ExportRig {
 	ExportRig(const ExportRig&) = delete;
 	ExportRig& operator=(const ExportRig&) = delete;
 	~ExportRig() {
-		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::ports::host_ports());
 	}
 };
 

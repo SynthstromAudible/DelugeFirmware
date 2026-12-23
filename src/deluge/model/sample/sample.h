@@ -224,7 +224,7 @@ public:
 
 	/// This object's lifetime serial, taken from one counter when it is constructed: never 0 and never taken again, so
 	/// a sample constructed later in a freed sample's memory has another. A waveform's identity
-	/// (`gui::shell_host::waveform_identity`) is this serial.
+	/// (`deluge::ports::waveform_identity`) is this serial.
 	const uint64_t serial;
 
 	deluge::fast_vector<SampleCacheElement> caches{}; // Sorted ascending by SampleCacheElement::key()

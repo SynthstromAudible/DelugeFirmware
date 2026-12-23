@@ -12,7 +12,6 @@
 #include "support/session_song.h"
 #include "support/song_load.h"
 
-#include "gui/ui/shell_host/session_edits.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -21,6 +20,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/session_edits.h"
 #include "project/colour_key.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "util/colour_seed.h"
@@ -55,7 +55,7 @@ namespace {
 
 /// @brief A new MIDI clip at the top of the session, through the host's session edits; null when refused.
 Clip* new_clip() {
-	const auto made = deluge::gui::shell_host::session_edits().create_clip(TrackKind::MIDI_OUT, ClipPlace{.row = -1});
+	const auto made = deluge::ports::session_edits().create_clip(TrackKind::MIDI_OUT, ClipPlace{.row = -1});
 	if (!made) {
 		return nullptr;
 	}
@@ -252,7 +252,7 @@ describe colour_derivation("a new clip's and row's colour from the song's seed a
 		ne::Rig rig{ne::SongKind::SYNTH};
 		InstrumentClip* source = getCurrentInstrumentClip();
 		const std::vector<int32_t> before = row_colours(*source);
-		const auto made = deluge::gui::shell_host::session_edits().clone_clip(
+		const auto made = deluge::ports::session_edits().clone_clip(
 		    project::ClipAddress{.clip_id = source->id()}, ClipPlace{.row = 1});
 		expect(made.has_value()).to_be_true("the clone");
 		Clip* clone = nullptr;

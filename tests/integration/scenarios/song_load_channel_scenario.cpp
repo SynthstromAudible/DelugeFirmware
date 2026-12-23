@@ -56,8 +56,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_lister.h"
-#include "gui/ui/shell_host/song_browser_ports.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -70,6 +68,8 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/host_lister.h"
+#include "ports/song_browser_ports.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "scenarios/guest_drive.h"
@@ -281,7 +281,7 @@ Wait g_nextWait{g_report, "", kMaxLoadTicks};
 int32_t g_nextSteps = 0;
 uint64_t g_nextStartUs = 0;
 std::string g_nextExpected;
-deluge::gui::shell_host::HostLister g_nextFixtureLister{deluge::gui::shell_host::HostLister::Role::Walk};
+deluge::ports::HostLister g_nextFixtureLister{deluge::ports::HostLister::Role::Walk};
 deluge::storage::browse::NextSongListing g_nextFixtureListing;
 int32_t g_tierBefore = 0;
 /// How long the stall leg holds the listing's open: past the directory open's stall bound.
@@ -720,7 +720,7 @@ void runTick() {
 		currentSong->loadNextSong();
 		const bool listing = songLoader.listingNextSong();
 		// The browser's Select, through the port the song load scene calls.
-		const auto took = deluge::gui::shell_host::song_load().begin(kSavePath);
+		const auto took = deluge::ports::song_load().begin(kSavePath);
 		const bool onSelected = songLoader.loadInFlight() && !songLoader.listingNextSong()
 		                        && SongLoadChannelProbe::stagingPath() == kSavePathString;
 		printf("SL-NEXT-SELECT listing=%d took=%d onSelected=%d\n", listing ? 1 : 0, took.has_value() ? 1 : 0,
@@ -920,7 +920,7 @@ void runTick() {
 				    ++g_errorNotices;
 			    }
 		    });
-		g_yieldsBefore = deluge::gui::shell_host::HostLister::yields();
+		g_yieldsBefore = deluge::ports::HostLister::yields();
 		currentSong->loadNextSong();
 		g_nextWait = Wait{g_report, "the song browser's listing beside NEXT_SONG's", kMaxLoadTicks};
 		g_stage = Stage::NextYieldBrowserWait;
@@ -933,7 +933,7 @@ void runTick() {
 			break;
 		}
 		const bool browserUp = deluge::harness::guestTop(deluge::ui::scenes::song_load::kSongLoadSceneKind);
-		const int32_t yields = deluge::gui::shell_host::HostLister::yields() - g_yieldsBefore;
+		const int32_t yields = deluge::ports::HostLister::yields() - g_yieldsBefore;
 		printf("SL-NEXT-YIELD-BROWSER browserUp=%d errors=%d yields=%d\n", browserUp ? 1 : 0, g_errorNotices, yields);
 		if (listed == WaitState::Expired || !browserUp || g_errorNotices != 0 || yields < 1) {
 			g_report.fail("NEXT-YIELD the song browser's listing did not land unharmed while NEXT_SONG waited on it");

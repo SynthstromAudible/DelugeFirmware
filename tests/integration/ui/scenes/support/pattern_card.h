@@ -11,7 +11,6 @@
 #include "libdeluge/file_io.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
@@ -20,6 +19,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/note_clipboard.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/storage_manager.h"
 
@@ -89,7 +89,7 @@ inline std::string notes_of(InstrumentClip* clip) {
 /// @brief The clip view's shown window written to @p w as a pattern file: its selected drum's row alone with
 ///        @p selected_drum_only.
 inline void write_shown_pattern(Serializer& w, bool selected_drum_only) {
-	(void)deluge::gui::shell_host::write_pattern(w, deluge::gui::shell_host::shown_clip_window(), selected_drum_only);
+	(void)deluge::ports::write_pattern(w, deluge::ports::shown_clip_window(), selected_drum_only);
 }
 
 // --- the card -------------------------------------------------------------------------------------------

@@ -17,16 +17,15 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
+#include "ports/audition_voices.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -36,6 +35,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ports/engine_host.h"
 #include "processing/sound/sound_drum.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
@@ -61,7 +61,7 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
-#include "gui/ui/shell_host/note_row_edits.h"
+#include "ports/note_row_edits.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -344,7 +344,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		const auto address_at = [&f](int32_t index) {
 			return std::optional<deluge::project::RowAddress>{deluge::bridge::address_of(*f.clip, f.clip->noteRows[index])};
 		};
-		deluge::gui::shell_host::select_shown_row(1);
+		deluge::ports::select_shown_row(1);
 		expect(selected_target()).to_equal(address_at(1));
 
 		(void)root_input::vertical(1);
@@ -353,9 +353,9 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(selected_target()).to_equal(address_at(2));
 
 		auto synth = deluge::ui::scenes::spec::make_synth_song();
-		deluge::gui::shell_host::select_shown_row(2);
+		deluge::ports::select_shown_row(2);
 		expect(std::holds_alternative<deluge::project::PitchRow>(*selected_target())).to_be_true();
-		(void)deluge::gui::shell_host::create_note_row(
+		(void)deluge::ports::create_note_row(
 		    {.clip = deluge::project::ClipId{synth.clip->id()},
 		     .pitch = static_cast<int16_t>(synth.clip->getYNoteFromYDisplay(2, currentSong))});
 		expect(selected_target())
@@ -488,7 +488,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		note_edit::audition_press(2, clip, std::nullopt, std::nullopt);
 		enterUIMode(UI_MODE_AUDITIONING);
 
-		const deluge::storage::load::RandomizeRequest request = deluge::gui::shell_host::randomize_request();
+		const deluge::storage::load::RandomizeRequest request = deluge::ports::randomize_request();
 		expect(request.auditioning).to_be_true();
 		expect(request.auditioned).to_equal(std::bitset<kDisplayHeight>{0b101});
 		note_edit::end_auditions();

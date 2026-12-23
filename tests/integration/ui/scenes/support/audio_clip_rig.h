@@ -25,12 +25,12 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/playback_mode.h"
+#include "ports/host_ports.h"
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"
@@ -299,7 +299,7 @@ struct Rig {
 		playbackHandler.playbackState = 0;
 		currentPlaybackMode = &::session;
 		// The app's ports, which act on the current song: the fixture's.
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 	}
 
 	/// @brief Tear the stack down, so `AudioClipScene` -- a process singleton -- never carries state

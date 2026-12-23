@@ -1,4 +1,4 @@
-// The app's write sink for the scenes' target nodes (gui/ui/shell_host/edit_sink.cpp): a target node's write becomes
+// The app's write sink for the scenes' target nodes (ports/edit_sink.cpp): a target node's write becomes
 // its Edit on the sound's slot, fans out over a kit's sound drums where the row applies, and is refused for a slot that
 // does not resolve. Against legacy ::Song fixtures, as the sink applies Edits to a running song.
 
@@ -6,12 +6,12 @@
 #include "effects/words.h"
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/arpeggiator.h"
 #include "plugin/types/setting.h"
+#include "ports/host_ports.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
 #include "project/fx_chain.h"
@@ -33,7 +33,6 @@
 #include "ui/scenes/menu/nodes/sound_voice.h"
 
 #include "effects/settings.h"
-#include "gui/ui/shell_host/edit_sink.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
@@ -45,6 +44,7 @@
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "ports/edit_sink.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 
@@ -146,8 +146,7 @@ int32_t menu_of(std::string_view path, int32_t stored) {
 
 /// Writes @p node's target = descriptor menu value @p menu through the app's sink at @p ctx.
 void sink_write(const Node& node, const MenuContext& ctx, int32_t menu) {
-	deluge::gui::shell_host::host_ports().writes->write(
-	    {.target = node.bind.target, .where = ctx.addresses, .menu_value = menu});
+	deluge::ports::host_ports().writes->write({.target = node.bind.target, .where = ctx.addresses, .menu_value = menu});
 }
 
 } // namespace
@@ -219,11 +218,11 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		deluge::edits::settingFor(*saw, "osc1/type", Value::make_text("saw"));
 		static_cast<Kit*>(f.instrument)->select_drum(first);
 		const MenuContext ctx = whole_kit(f);
-		const uint32_t refused = deluge::gui::shell_host::edit_refusals();
+		const uint32_t refused = deluge::ports::edit_refusals();
 		sink_write(menu::nodes::sample0_reverse, ctx, 1);
 		expect(deluge::instruments::classic::sample_playback(first->state(), deluge::instruments::classic::SourceId::A).reversed).to_be_true();
 		expect(deluge::instruments::classic::sample_playback(unloaded->state(), deluge::instruments::classic::SourceId::A).reversed).to_be_true();
-		expect(deluge::gui::shell_host::edit_refusals()).to_equal(refused);
+		expect(deluge::ports::edit_refusals()).to_equal(refused);
 	});
 
 	it("leaves a drum with a sample oscillator in its synth mode under affect-entire, whatever the mode written", _ {
@@ -256,7 +255,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		const auto& row = *deluge::plugin::find_setting(deluge::effects::kEffectSettings, "filterRoute");
 		const bind::Target route{.kind = bind::Target::Kind::EFFECT, .path = "filterRoute",
 		                         .fan_out_when = menu::fan_out::kBothFilters};
-		deluge::gui::shell_host::host_ports().writes->write({.target = route, .where = ctx.addresses,
+		deluge::ports::host_ports().writes->write({.target = route, .where = ctx.addresses,
 		                               .menu_value = deluge::plugin::to_menu(row, 2)}); // parallel
 		expect(both->effects().filter.route).to_equal(deluge::effects::FilterRoute::Parallel);
 		expect(lpf_off->effects().filter.route).to_equal(before);
@@ -301,7 +300,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		kit->arpeggiator.noteOn(&f.clip->arpSettings, index, 64, &instruction, MIDI_CHANNEL_NONE, mpe);
 		// Main sends the note-off from inside its loop over the kit's sound drums (`Repeat::writeCurrentValue` in
 		// `origin/main:src/deluge/gui/menu_item/sample/repeat.h`).
-		deluge::gui::shell_host::host_ports().writes->write(
+		deluge::ports::host_ports().writes->write(
 		    {.target = menu::nodes::sample0_repeat.bind.target,
 		     .where = bind::Addresses{.kit_output = kit->id(), .affect_entire = true},
 		     .menu_value = menu_of("osc1/loopMode", std::to_underlying(deluge::instruments::classic::SampleRepeatMode::Once))});
@@ -319,7 +318,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		expect(ctx.addresses.affect_entire).to_be_false();
 		const auto row_before = drum->effects().filter.lpf_mode;
 		const auto& row = *deluge::plugin::find_setting(deluge::effects::kEffectSettings, "lpfMode");
-		deluge::gui::shell_host::host_ports().writes->write({.target = {.kind = bind::Target::Kind::EFFECT, .path = "lpfMode"},
+		deluge::ports::host_ports().writes->write({.target = {.kind = bind::Target::Kind::EFFECT, .path = "lpfMode"},
 		                               .where = ctx.addresses,
 		                               .menu_value = deluge::plugin::to_menu(row, 4)}); // SVF_Notch
 		const auto chain = deluge::project::ChainAddress{.id = kit->id().value_or(0)};
@@ -344,7 +343,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 
 	it("each knob request reaches its Edit or command, and the recording sink keeps it", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		deluge::ui::controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		deluge::ui::controls::Sink& sink = *deluge::ports::host_ports().controls_sink;
 		const uint32_t id = *f.instrument->id();
 		deluge::project::Song& model = f.song->project;
 
@@ -442,12 +441,12 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		f.song->setCurrentClip(f.clip);
 		MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		const int before = deluge::instruments::classic::voicing(spec::menu_engine(ctx, *f.song).sound->state()).max_voices;
-		const uint32_t refused = deluge::gui::shell_host::edit_refusals();
-		deluge::gui::shell_host::host_ports().writes->write(bind::WriteRequest{
+		const uint32_t refused = deluge::ports::edit_refusals();
+		deluge::ports::host_ports().writes->write(bind::WriteRequest{
 		    .target = kMaxVoices.bind.target,
 		    .where = bind::Addresses{.slot = deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, 9999}},
 		    .menu_value = 2});
-		expect(deluge::gui::shell_host::edit_refusals()).to_equal(refused + 1);
+		expect(deluge::ports::edit_refusals()).to_equal(refused + 1);
 		expect(static_cast<int>(deluge::instruments::classic::voicing(spec::menu_engine(ctx, *f.song).sound->state()).max_voices)).to_equal(before);
 	});
 

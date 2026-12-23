@@ -4,7 +4,6 @@
 // The spec may include `gui/`; the library may not (`scripts/check_layer_rules.py`).
 
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
 #include "io/file.hpp"
@@ -12,6 +11,7 @@
 #include "libdeluge/control_surface.h"
 #include "libdeluge/file_io.h"
 #include "model/lane_owner.h"
+#include "ports/host_ports.h"
 #include "project/instrument_slot.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
@@ -276,7 +276,7 @@ void render_turn(int8_t detents) {
 // clang-format off
 describe dx_cartridge("the DX7 cartridge", ${
 	it("is no bank before a read has loaded one", _ {
-		expect(deluge::gui::shell_host::host_ports().sound->dx_cartridge().has_value()).to_be_false();
+		expect(deluge::ports::host_ports().sound->dx_cartridge().has_value()).to_be_false();
 	});
 
 	it("leaves the name of a synth that might be on the card alone", _ {
@@ -284,7 +284,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		load_bank();
 		s.song.instrument->mightExistOnCard = true;
 		s.song.instrument->name = "KEEP";
-		expect(deluge::gui::shell_host::host_ports().sound_writes->load_dx_program(s.slot(), 3)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->load_dx_program(s.slot(), 3)).to_be_true();
 		expect(s.song.instrument->name).to_equal(std::string{"KEEP"});
 	});
 
@@ -292,18 +292,18 @@ describe dx_cartridge("the DX7 cartridge", ${
 		DxSong s;
 		load_bank();
 		const deluge::instruments::classic::DxPatchState before = s.patch();
-		expect(deluge::gui::shell_host::host_ports().sound_writes->load_dx_program(s.slot(), -1)).to_be_false();
-		expect(deluge::gui::shell_host::host_ports().sound_writes->load_dx_program(s.slot(), 32)).to_be_false();
+		expect(deluge::ports::host_ports().sound_writes->load_dx_program(s.slot(), -1)).to_be_false();
+		expect(deluge::ports::host_ports().sound_writes->load_dx_program(s.slot(), 32)).to_be_false();
 		deluge::project::SlotAddress nowhere = s.slot();
 		nowhere.id += 1000;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->load_dx_program(nowhere, 0)).to_be_false();
+		expect(deluge::ports::host_ports().sound_writes->load_dx_program(nowhere, 0)).to_be_false();
 		DX7Cartridge* const held = bank();
 		bank() = nullptr;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->load_dx_program(s.slot(), 0)).to_be_false();
+		expect(deluge::ports::host_ports().sound_writes->load_dx_program(s.slot(), 0)).to_be_false();
 		bank() = held;
 		expect(s.patch()).to_equal(before);
 		deluge::test::setSynthMode(*s.sound, deluge::instruments::classic::SynthMode::Subtractive);
-		expect(deluge::gui::shell_host::host_ports().sound_writes->load_dx_program(s.slot(), 0)).to_be_false();
+		expect(deluge::ports::host_ports().sound_writes->load_dx_program(s.slot(), 0)).to_be_false();
 	});
 
 	it("asks the channel for the file on the first collect and again on UNKNOWN, but not while it is PENDING", _ {

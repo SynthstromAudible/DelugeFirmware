@@ -12,8 +12,6 @@
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -21,6 +19,8 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
+#include "ports/song_clip_timeline.h"
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/pad_colour.h"
@@ -86,7 +86,7 @@ void add_varied_notes(InstrumentClip& clip) {
 constexpr int32_t kMainCols = 16;
 
 const bind::ClipRowFacts& facts() {
-	return *deluge::gui::shell_host::host_ports().clip_rows;
+	return *deluge::ports::host_ports().clip_rows;
 }
 
 InstrumentClip& current_clip() {
@@ -112,7 +112,7 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 		live.enter();
 		InstrumentClip& clip = current_clip();
 		add_varied_notes(clip);
-		const bind::SquareEdges edges = deluge::gui::shell_host::song_clip_timeline().square_edges();
+		const bind::SquareEdges edges = deluge::ports::song_clip_timeline().square_edges();
 		const auto rows = facts().rows_on_screen(address_of(clip), clip.yScroll);
 		expect(rows[0].has_value()).to_equal(true);
 		const auto& row = std::get<project::NoteRowAddress>(rows[0]->row);

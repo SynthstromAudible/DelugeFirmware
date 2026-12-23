@@ -6,7 +6,7 @@
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the headers this pulls in.
 #include "support/card_access.h"
 
-#include "gui/ui/shell_host/lister.h"
+#include "ports/lister.h"
 #include "ui/scenes/browser/core/file_browse.h"
 
 #include "fakes.h"
@@ -44,7 +44,7 @@ struct Browse {
 	FileBrowse core;
 	/// @param slot_prefix As `FileBrowse::Config::slot_prefix`.
 	explicit Browse(std::string_view slot_prefix = {}) {
-		core.set_lister(&deluge::gui::shell_host::lister());
+		core.set_lister(&deluge::ports::lister());
 		core.begin(FileBrowse::Config{.slot_prefix = slot_prefix});
 	}
 	~Browse() { core.end(); }

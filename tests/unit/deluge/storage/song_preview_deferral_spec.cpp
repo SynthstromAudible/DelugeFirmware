@@ -137,7 +137,7 @@ describe song_preview_deferral_group("song preview deferral", ${
 
 	/// Every new request drops what the one before it owed, because `request()` is the only door and it does both.
 	///
-	/// The invariant, stated: the song preview port (`HostSongPreview`, `gui/ui/shell_host/song_browser_ports.cpp`)
+	/// The invariant, stated: the song preview port (`HostSongPreview`, `ports/song_browser_ports.cpp`)
 	/// holds one read and one answer, and `take()` hands the answer to whichever song the browser shows now. A request
 	/// that left the previous answer, or the previous read's stall clock, behind would hand the browser the song the
 	/// cursor has LEFT -- artwork that flashes the wrong song on a fast scroll -- or give up on the new read on the old
@@ -156,7 +156,7 @@ describe song_preview_deferral_group("song preview deferral", ${
 	///      green.
 	it("every preview request drops what the one before it owed", _ {
 		const std::string source =
-		    readSource(self, (deluge::test::repo_root() / "src/deluge/gui/ui/shell_host/song_browser_ports.cpp").string());
+		    readSource(self, (deluge::test::repo_root() / "src/deluge/ports/song_browser_ports.cpp").string());
 
 		// 1. The request's body: from its signature to the first closing brace indented one tab (where an in-class
 		//    member's body closes). It fails loudly rather than silently if the shape changes.

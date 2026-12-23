@@ -27,13 +27,13 @@
 #include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "io/file.hpp"
 #include "libdeluge/board.h"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
+#include "ports/host_ports.h"
+#include "ports/waveforms.h"
 #include "project/lane_write_scope.h"
 #include "support/browser_host_fake.h"
 #include "support/peak_seed.h"
@@ -1172,7 +1172,7 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 		PreviewHeld held(sample);
 		Rig r;
 		r.open_and_land(sound_context(f), BrowserId::Sample);
-		using deluge::gui::shell_host::waveform_identity;
+		using deluge::ports::waveform_identity;
 		expect(browser_scene().shown_waveform(waveform_identity(*sample)).has_value()).to_be_false(); // nothing drawn
 		browser_scene().preview_settled(true);
 		run_until(r, r.clock + 50);
@@ -1183,7 +1183,7 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 			expect(shown->view).to_equal(browser_scene().waveform_view());
 		}
 		// The columns the preview read are the waveforms port's, kept by file.
-		const deluge::ui::views::waveform::PeakRead read = deluge::gui::shell_host::host_ports().waveforms->peaks(
+		const deluge::ui::views::waveform::PeakRead read = deluge::ports::host_ports().waveforms->peaks(
 		    {.kind = deluge::ui::scenes::bind::WaveformAddress::Kind::PREVIEW}, browser_scene().waveform_view().window());
 		expect(read.column(0).state()).to_equal(deluge::ui::views::waveform::ColumnState::PEAK);
 		Sample* other = make_overview_sample();

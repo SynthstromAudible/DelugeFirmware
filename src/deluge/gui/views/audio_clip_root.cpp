@@ -21,9 +21,9 @@
 #include "gui/views/audio_clip_root.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/views/instrument_clip_root.h"
+#include "ports/knob_focus.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
@@ -46,7 +46,7 @@ void audioClipFocusRegained() {
 		clip->onAutomationClipView = false;
 	}
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, false);
-	deluge::gui::shell_host::focus_knobs_on(clip);
+	deluge::ports::focus_knobs_on(clip);
 }
 
 } // namespace

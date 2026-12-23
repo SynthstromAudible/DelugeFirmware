@@ -30,7 +30,6 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "hid/display/display.h"
 #include "instruments/classic/words.h"
 #include "io/midi/midi_device_manager.h"
@@ -39,6 +38,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
+#include "ports/knob_focus.h"
 #include "processing/sound/sound_drum.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
@@ -89,13 +89,13 @@
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/shell_host/drum_creator.h"
-#include "gui/ui/shell_host/keyboard_columns.h"
-#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "model/project_bridge/row_stack.h"
+#include "ports/automation_facts.h"
+#include "ports/drum_creator.h"
+#include "ports/keyboard_columns.h"
+#include "ports/root_views.h"
 #include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
 #include "util/misc.h"
@@ -629,7 +629,7 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 			const menu::Node* const neither[] = {&nodes::root_song};
 			(void)menu::assign_node_ids(neither);
 			popups.clear();
-			const Error refused = deluge::gui::shell_host::enter_drum_creator(*row.address, take);
+			const Error refused = deluge::ports::enter_drum_creator(*row.address, take);
 			(void)menu::assign_node_ids(nodes::kAllRoots);
 			expect(isUIOpen(&shellHostUI)).to_be_false();
 			// The caller says the refusal
@@ -680,7 +680,7 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		closeGuest();
 
 		// What the column asks on SHIFT + the release of row 5: operator index 2 (`8 - y - 1`).
-		expect(deluge::gui::shell_host::keyboard_columns().open_dx_page(2)).to_be_true();
+		expect(deluge::ports::keyboard_columns().open_dx_page(2)).to_be_true();
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		expect(opened_on())
 		    .to_equal(shell::SceneId{.kind = shell::SceneKind::FirstApp, .arg = menu::node_id(nodes::dx_param)});
@@ -1194,7 +1194,7 @@ private:
 		for (int32_t i = 0; i < 4; ++i) {
 			UI* const ui = getCurrentUI();
 			(void)ui->timerCallback();
-			deluge::gui::shell_host::dispatchRootViewOpens();
+			deluge::ports::dispatchRootViewOpens();
 			if (getCurrentUI() == ui) {
 				break;
 			}
@@ -1314,7 +1314,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 			return;
 		}
 		AudioEngine::setForegroundRecording(nullptr, AudioInputChannel::OUTPUT);
-		(void)deluge::gui::shell_host::enter_drum_creator(*row.address, true);
+		(void)deluge::ports::enter_drum_creator(*row.address, true);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		(void)shellHostUI.timerCallback(); // the recorder refuses; the menu lands on the file selector
 		(void)shellHostUI.timerCallback(); // whose hook pushes the browser
@@ -1347,7 +1347,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		if (!row.address.has_value()) {
 			return;
 		}
-		(void)deluge::gui::shell_host::enter_drum_creator(*row.address, false);
+		(void)deluge::ports::enter_drum_creator(*row.address, false);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		(void)shellHostUI.timerCallback(); // the file selector's hook pushes the browser
 		expect(shellHostUI.shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
@@ -1372,7 +1372,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		if (!row.address.has_value()) {
 			return;
 		}
-		(void)deluge::gui::shell_host::enter_drum_creator(*row.address, false);
+		(void)deluge::ports::enter_drum_creator(*row.address, false);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		nullifyUIs(); // a song load takes every UI down with no close
 
@@ -1679,7 +1679,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		if (!row.address.has_value()) {
 			return;
 		}
-		(void)deluge::gui::shell_host::enter_drum_creator(*row.address, false);
+		(void)deluge::ports::enter_drum_creator(*row.address, false);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		expect(entry::menuKitGlobalFx()).to_be_false();
 		const menu::MenuContext& ctx = deluge::ui::scenes::menu_scene().menu_context();
@@ -2166,7 +2166,7 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Drum);
 		expect(automationView.getAffectEntire()).to_be_true();
 		// The lanes' owner: the kit itself, its own effects, not the selected row's drum.
-		const deluge::ui::scenes::bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(
+		const deluge::ui::scenes::bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(
 		    deluge::edits::clipAddressFor(*k.f.clip), false);
 		expect(owner.owner.kind).to_equal(deluge::project::OwnerId::Kind::INSTRUMENT, "the kit's own");
 		expect(owner.owner.id).to_equal(k.f.instrument->id().value_or(0));
@@ -2183,8 +2183,8 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		root_input::open();
 		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		// The knobs' own params are the other arm of the test; with them released only the menu's can match.
-		const deluge::ui::controls::KnobFocus savedFocus = deluge::gui::shell_host::knob_focus();
-		deluge::gui::shell_host::release_knobs();
+		const deluge::ui::controls::KnobFocus savedFocus = deluge::ports::knob_focus();
+		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::forget_played_automation();
 		deluge::gui::ui::notify_param_automation(
 		    deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()), .clip_id = kit.clip->id()});
@@ -2202,8 +2202,8 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		NoteRow* row = static_cast<InstrumentClip*>(kit.clip)->getNoteRowForDrum(drum);
 		root_input::open();
 		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
-		const deluge::ui::controls::KnobFocus savedFocus = deluge::gui::shell_host::knob_focus();
-		deluge::gui::shell_host::release_knobs();
+		const deluge::ui::controls::KnobFocus savedFocus = deluge::ports::knob_focus();
+		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::forget_played_automation();
 		deluge::gui::ui::notify_param_automation(
 		    deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()), .clip_id = kit.clip->id()});

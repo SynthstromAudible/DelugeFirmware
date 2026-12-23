@@ -3,8 +3,8 @@
 ///        the view was in, and the rows follow the arrangement's row scroll an undo puts back.
 
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
 #include "project/topology/ids.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
@@ -42,7 +42,7 @@ deluge::ui::scenes::arranger::ArrangerScene& scene() {
 /// @brief The host's ports with a recording track audition and a UI that says whether the arranger is the one on
 ///        screen, given to the arranger scene for the scope; the host's put back after.
 struct FakedPorts {
-	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	spec::RecordingTrackAudition audition;
 	deluge::ui::scenes::bind::test::FakeUiFacts ui;
 	explicit FakedPorts(bool arranger_on_screen) {
@@ -51,7 +51,7 @@ struct FakedPorts {
 		ports.ui = &ui;
 		scene().set_ports(&ports);
 	}
-	~FakedPorts() { scene().set_ports(&deluge::gui::shell_host::host_ports()); }
+	~FakedPorts() { scene().set_ports(&deluge::ports::host_ports()); }
 	FakedPorts(const FakedPorts&) = delete;
 	FakedPorts& operator=(const FakedPorts&) = delete;
 	/// @return How many times the knobs' stutter was asked to end.

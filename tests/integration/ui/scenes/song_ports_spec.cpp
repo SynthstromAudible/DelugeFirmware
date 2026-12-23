@@ -5,8 +5,8 @@
 ///        serialise); here the saver's test seam answers each save, so what is checked is the port: the request it
 ///        hands the saver and the outcome it reads back from the saver's events.
 
-#include "gui/ui/shell_host/song_browser_ports.h"
 #include "model/song/song.h"
+#include "ports/song_browser_ports.h"
 #include "storage/load/song_browser_seams.h"
 
 #include <optional>
@@ -65,16 +65,16 @@ constexpr int kExists = static_cast<int>(bind::SaveResult::Exists);
 // clang-format off
 describe song_ports("the song browser ports", $ {
 	it("reports no load in flight, and names the current song as the save browser opens on it", _ {
-		expect(static_cast<int>(deluge::gui::shell_host::song_load().state())).to_equal(static_cast<int>(bind::LoadState::Idle));
+		expect(static_cast<int>(deluge::ports::song_load().state())).to_equal(static_cast<int>(bind::LoadState::Idle));
 		currentSong->setSongFullPath("SONGS/SONG001.XML");
-		bind::SongSave& save = deluge::gui::shell_host::song_save();
+		bind::SongSave& save = deluge::ports::song_save();
 		expect(std::string{save.song_dir()}).to_equal(std::string{"SONGS"});
 		expect(std::string{save.song_name()}).to_equal(std::string{"SONG001"});
 		expect(std::string{save.save_extension()}).to_equal(std::string{".json"});
 	});
 
 	it("reads a song's preview, and answers an error for a song that is not there", _ {
-		bind::SongPreview& preview = deluge::gui::shell_host::song_preview();
+		bind::SongPreview& preview = deluge::ports::song_preview();
 		preview.request("SONGS/SONG001.XML");
 		const auto read = preview.take();
 		expect(read.has_value()).to_be_true();
@@ -92,7 +92,7 @@ describe song_ports("the song browser ports", $ {
 
 	it("hands the saver the file the request names, and reads each answer back as the save's outcome", _ {
 		SaverSeam seam;
-		bind::SongSave& save = deluge::gui::shell_host::song_save();
+		bind::SongSave& save = deluge::ports::song_save();
 		g_answer = seams::SongSaveAnswer::Saved;
 		expect(save.save({.dir = "SONGS", .name = "SPECSAVE"}).has_value()).to_be_true();
 		expect(g_saved_path).to_equal(std::string{"SONGS/SPECSAVE.json"});

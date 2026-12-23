@@ -6,8 +6,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
@@ -15,6 +13,8 @@
 #include "host/chains/params.h"
 #include "model/song/song.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
+#include "ports/knob_focus.h"
 #include "processing/engines/audio_engine.h"
 #include "support/arranger_rig.h"
 #include "support/performance_rig.h"
@@ -33,11 +33,11 @@
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/columns.h"
 
-#include "gui/ui/shell_host/performance_layouts.h"
-#include "gui/ui/shell_host/performance_root.h"
 #include "gui/views/automation_root.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
+#include "ports/performance_layouts.h"
+#include "ports/performance_root.h"
 
 #include <array>
 #include <cstdint>
@@ -402,7 +402,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::pad(0, 4, false), ms);
 		(void)side.frame(ms);
 		expect(perf_state().last_press.active).to_equal(true);
-		expect(deluge::gui::shell_host::performance_root().clip_may_leave()).to_equal(false);
+		expect(deluge::ports::performance_root().clip_may_leave()).to_equal(false);
 		side.feed(diff::Step::press(ButtonId::Clip, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Clip, false), ++ms);
 		(void)side.frame(ms);
@@ -411,7 +411,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		// Let go, CLIP may act again.
 		side.feed(diff::Step::pad(17, 1, false), ++ms);
 		(void)side.frame(ms);
-		expect(deluge::gui::shell_host::performance_root().clip_may_leave()).to_equal(true);
+		expect(deluge::ports::performance_root().clip_may_leave()).to_equal(true);
 		rig.arranged = false;
 		g_rig = nullptr;
 	});
@@ -487,13 +487,13 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
 		(void)side.frame(++ms);
-		expect(deluge::gui::shell_host::knob_mode()).to_equal(0);
+		expect(deluge::ports::knob_mode()).to_equal(0);
 		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(true);
 		// Another knob mode on the song's knobs: none.
 		side.feed(diff::Step::press(ButtonId::Mod1, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod1, false), ++ms);
 		(void)side.frame(++ms);
-		expect(deluge::gui::shell_host::knob_mode()).to_equal(1);
+		expect(deluge::ports::knob_mode()).to_equal(1);
 		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(false);
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
@@ -505,7 +505,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		performanceView.graphicsRoutine();
 		const auto left = [] {
 			const std::optional<deluge::ui::scenes::bind::VuLevels> v =
-			    deluge::gui::shell_host::performance_root().arranger_vu_meter();
+			    deluge::ports::performance_root().arranger_vu_meter();
 			return v ? std::format("{}", v->left) : std::string{"none"};
 		};
 		expect(left()).to_equal(std::format("{}", 14.5f));
@@ -570,7 +570,7 @@ describe performance_layout_file(
 	    it(
 	        "reads no layout from bytes that are not a layout file", _ {
 		        std::string bytes = "not a layout";
-		        expect(deluge::gui::shell_host::performance_layout_from_xml(
+		        expect(deluge::ports::performance_layout_from_xml(
 		                   std::span{reinterpret_cast<uint8_t*>(bytes.data()), bytes.size()})
 				           .has_value())
 		            .to_be_false();
@@ -593,8 +593,8 @@ struct Played {
 	}
 	/// @brief A write to the song's @p param that is not the view's own and not an undo (a gold knob's), its own step.
 	void outside_write(deluge::plugin::ParamId param, int32_t knob_pos) {
-		(void)deluge::gui::shell_host::host_ports().performance->set_knob_pos(param, knob_pos);
-		deluge::gui::shell_host::host_ports().performance->close_step(); // the knob's turn ends its own step
+		(void)deluge::ports::host_ports().performance->set_knob_pos(param, knob_pos);
+		deluge::ports::host_ports().performance->close_step(); // the knob's turn ends its own step
 		(void)scene.frame(++ms);
 	}
 };

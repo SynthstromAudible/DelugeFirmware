@@ -4,8 +4,8 @@
 ///        passes between.
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/ui.h"
+#include "ports/engine_host.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "util/outcome.h"
@@ -40,7 +40,7 @@ notify::InstrumentOutcome switched_to_cv(bool clip_screen) {
 /// @return The UI mode the engine host leaves for the instrument load's gate, @p closed, over @p before.
 uint32_t mode_after_gate(bool closed, uint32_t before) {
 	currentUIMode = before;
-	deluge::gui::shell_host::handleOutcome(
+	deluge::ports::handleOutcome(
 	    {OutcomeKind::GateChanged, notify::GateOutcome{closed, notify::GateOwner::InstrumentLoad}});
 	return currentUIMode;
 }

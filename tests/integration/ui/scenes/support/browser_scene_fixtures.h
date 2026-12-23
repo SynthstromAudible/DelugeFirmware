@@ -7,10 +7,10 @@
 
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/lister.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "ports/host_ports.h"
+#include "ports/lister.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -81,7 +81,7 @@ struct Deferred final : deluge::ui::scenes::bind::Lister {
 	static void reset() { lister().drop(); }
 
 	void request(const deluge::ui::scenes::bind::ListingSpec& spec) override {
-		deluge::gui::shell_host::lister().request(spec);
+		deluge::ports::lister().request(spec);
 		out_ = true;
 		held_ = true;
 	}
@@ -89,20 +89,18 @@ struct Deferred final : deluge::ui::scenes::bind::Lister {
 		if (out_ && held_) {
 			return deluge::ui::scenes::bind::ListerPoll::Waiting;
 		}
-		const deluge::ui::scenes::bind::ListerPoll p = deluge::gui::shell_host::lister().poll();
+		const deluge::ui::scenes::bind::ListerPoll p = deluge::ports::lister().poll();
 		if (p != deluge::ui::scenes::bind::ListerPoll::Waiting) {
 			out_ = false;
 		}
 		return p;
 	}
-	[[nodiscard]] deluge::ui::scenes::bind::FolderListing take() override {
-		return deluge::gui::shell_host::lister().take();
-	}
+	[[nodiscard]] deluge::ui::scenes::bind::FolderListing take() override { return deluge::ports::lister().take(); }
 	[[nodiscard]] deluge::ui::scenes::bind::ListingOutcome outcome() const override {
-		return deluge::gui::shell_host::lister().outcome();
+		return deluge::ports::lister().outcome();
 	}
 	void drop() override {
-		deluge::gui::shell_host::lister().drop();
+		deluge::ports::lister().drop();
 		out_ = false;
 		held_ = false;
 	}
@@ -157,7 +155,7 @@ struct CleanBrowser {
 		// Drop whatever ports the last example opened the scene with -- a fake on its stack among them -- for the
 		// host's, which live as long as the program.
 		MenuContext host{};
-		host.ports = deluge::gui::shell_host::host_ports();
+		host.ports = deluge::ports::host_ports();
 		browser_scene().open(host);
 	}
 	CleanBrowser(const CleanBrowser&) = delete;
@@ -251,7 +249,7 @@ struct Rig {
 	void open(const MenuContext& ctx, BrowserId id) {
 		MenuContext held = ctx;
 		// The host's lister is held so an example decides when it lands; a spec's own fake is its to drive.
-		if (held.ports.lister == nullptr || held.ports.lister == &deluge::gui::shell_host::lister()) {
+		if (held.ports.lister == nullptr || held.ports.lister == &deluge::ports::lister()) {
 			held.ports.lister = &Deferred::lister();
 		}
 		browser_scene().open(held);

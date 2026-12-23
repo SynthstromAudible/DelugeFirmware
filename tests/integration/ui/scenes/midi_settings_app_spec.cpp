@@ -24,7 +24,6 @@
 #include "project/device_settings.h"
 #include "project/midi_settings.h"
 
-#include "gui/ui/shell_host/learn_sink.h"
 #include "io/file.hpp"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
@@ -34,6 +33,7 @@
 #include "io/midi/midi_settings_app.h"
 #include "io/midi/midi_settings_files.h"
 #include "libdeluge/flash.h"
+#include "ports/learn_sink.h"
 #include "project/midi_settings_codec.h"
 #include "project/midi_settings_store.h"
 #include "serialization/parse_json.h"
@@ -172,7 +172,7 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 	before_each([] { fresh(); });
 
 	it("a learn lands in Learned, fires, and survives a save and a reload", _ {
-		deluge::gui::shell_host::learn_sink().learn_global(
+		deluge::ports::learn_sink().learn_global(
 		    GlobalCommand::PLAY, LearnedBinding{.device = std::nullopt, .channel_or_zone = 0, .note_or_cc = 60});
 		expect(settings::store().follow.mappings).to_equal(std::vector<std::string>{"Learned"});
 		expect(bindings_of("Learned")).to_equal(std::vector{note_command(GlobalCommand::PLAY, 0, 60)});
@@ -186,7 +186,7 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 
 	it("with inputs not told apart, a command learned from one device fires from another", _ {
 		MIDIDeviceManager::differentiatingInputsByDevice = true;
-		deluge::gui::shell_host::learn_sink().learn_global(
+		deluge::ports::learn_sink().learn_global(
 		    GlobalCommand::RECORD,
 		    LearnedBinding{.device = deluge::midi::id_of(MIDIDeviceManager::dinMIDIPorts), .channel_or_zone = 1, .note_or_cc = 62});
 		expect(bindings_of("Learned DIN")).to_equal(std::vector{note_command(GlobalCommand::RECORD, 1, 62)});
@@ -247,7 +247,7 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 		write_file(settings::kFollowPath, kBroken);
 		write_file("SETTINGS/MIDI/Mappings/Learned.json", map_text({note_command(GlobalCommand::PLAY, 0, 60)}));
 		reload();
-		deluge::gui::shell_host::learn_sink().learn_global(
+		deluge::ports::learn_sink().learn_global(
 		    GlobalCommand::RECORD, LearnedBinding{.device = std::nullopt, .channel_or_zone = 0, .note_or_cc = 62});
 		settings::save();
 		const std::vector both{note_command(GlobalCommand::PLAY, 0, 60), note_command(GlobalCommand::RECORD, 0, 62)};
@@ -291,7 +291,7 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 	});
 
 	it("a re-read replaces the store", _ {
-		deluge::gui::shell_host::learn_sink().learn_global(
+		deluge::ports::learn_sink().learn_global(
 		    GlobalCommand::PLAY, LearnedBinding{.device = std::nullopt, .channel_or_zone = 0, .note_or_cc = 60});
 		settings::save();
 		learn_command(settings::store(), GlobalCommand::UNDO,
@@ -303,7 +303,7 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 	});
 
 	it("a reset survives a reboot", _ {
-		deluge::gui::shell_host::learn_sink().learn_global(
+		deluge::ports::learn_sink().learn_global(
 		    GlobalCommand::PLAY, LearnedBinding{.device = std::nullopt, .channel_or_zone = 0, .note_or_cc = 60});
 		settings::save();
 		settings::unlearn_all_commands();
@@ -317,7 +317,7 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 	});
 
 	it("the factory reset empties SETTINGS/MIDI and leaves the import done", _ {
-		deluge::gui::shell_host::learn_sink().learn_global(
+		deluge::ports::learn_sink().learn_global(
 		    GlobalCommand::PLAY, LearnedBinding{.device = std::nullopt, .channel_or_zone = 0, .note_or_cc = 60});
 		settings::save();
 		settings::factory_reset();

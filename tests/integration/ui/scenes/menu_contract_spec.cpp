@@ -6,8 +6,8 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
@@ -483,7 +483,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 		r.shell.tick(0);
 		const std::optional<deluge::project::OwnerParamTarget> target = menu_scene().learn_target();
 		const MenuContext ctx = r.menu_context();
-		deluge::ui::scenes::bind::LearnSink* const learns = deluge::gui::shell_host::host_ports().learn;
+		deluge::ui::scenes::bind::LearnSink* const learns = deluge::ports::host_ports().learn;
 		expect(target.has_value()).to_be_true();
 		expect(learns).not_().to_be_null();
 		if (!target || learns == nullptr) {
@@ -526,7 +526,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 			r.shell.tick(0);
 			const std::optional<deluge::project::OwnerParamTarget> target = menu_scene().learn_target();
 			const MenuContext ctx = r.menu_context();
-			deluge::ui::scenes::bind::LearnSink* const learns = deluge::gui::shell_host::host_ports().learn;
+			deluge::ui::scenes::bind::LearnSink* const learns = deluge::ports::host_ports().learn;
 			expect(target.has_value()).to_be_true();
 			expect(learns).not_().to_be_null();
 			if (!target || learns == nullptr) {

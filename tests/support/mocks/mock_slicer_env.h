@@ -64,7 +64,7 @@ extern Sample* g_preview_sample;
 /// card: the core's `LatestSampleLoad` ticks a load of one holder, and this decides what that tick finds.
 extern LoadAnswer loadAnswer;
 
-/// How many notes the audition sounded or stopped (`shell_host::audition_voices()`'s `sound` and `silence`).
+/// How many notes the audition sounded or stopped (`deluge::ports::audition_voices()`'s `sound` and `silence`).
 extern int32_t auditionNoteCount;
 
 /// The most recent of them: 1 sounded, 0 stopped.

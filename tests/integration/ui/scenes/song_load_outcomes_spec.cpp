@@ -5,9 +5,9 @@
 ///        each outcome passes between.
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/ui.h"
 #include "playback/mode/session.h"
+#include "ports/engine_host.h"
 #include "storage/load/song_loader.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
@@ -36,7 +36,7 @@ std::string shown_for(notify::OutcomeKind kind, notify::Payload payload = {}) {
 
 /// @brief The engine host's handling of @p kind, and the UI mode it leaves.
 uint32_t mode_after(notify::OutcomeKind kind, notify::Payload payload) {
-	deluge::gui::shell_host::handleOutcome({kind, payload});
+	deluge::ports::handleOutcome({kind, payload});
 	return currentUIMode;
 }
 

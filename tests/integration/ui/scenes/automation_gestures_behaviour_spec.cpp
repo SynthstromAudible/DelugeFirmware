@@ -35,7 +35,7 @@
 #include <variant>
 #include <vector>
 
-#include "gui/ui/shell_host/automation_facts.h"
+#include "ports/automation_facts.h"
 #include "support/automation_steps.h"
 
 #include "cppspec.hpp"
@@ -176,7 +176,7 @@ describe automation_gestures_behaviour_spec_body("scenes/automation gestures beh
 		run.settle();
 		const std::optional<project::ParamAddress> start = selected();
 		const size_t size =
-		    deluge::gui::shell_host::automation_facts().walk(RootRun::scene().automation_context().owner).size();
+		    deluge::ports::automation_facts().walk(RootRun::scene().automation_context().owner).size();
 		expect(size).to_be_greater_than(size_t{5});
 		for (size_t i = 0; i < size; ++i) {
 			run.feed(Steps{}.turn(EncoderRole::Select, 1));

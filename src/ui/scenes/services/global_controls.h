@@ -128,7 +128,7 @@
 ///     service see the press -- `gui::ui::forwardNoteButton` hands it to the mode's own handler, whose
 ///     `return buttonAction(b, on, inCardRoutine)` reaches legacy's test itself, which asks
 ///     `gui::ui::noteEditorOpen()`/`noteRowEditorOpen()`. The two fill adjustments stay with legacy's `View`, which
-///     writes them through `shell_host::change_notes` and `change_row`. What this service ports is the arm's
+///     writes them through `deluge::ports::change_notes` and `change_row`. What this service ports is the arm's
 ///     "otherwise", fill mode, `bind::TransportActions::fill`.
 ///   * **`deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, ...)`** (`PlaybackHandler::setLedStates`).
 ///     The external-clock LED is a board *signal*, not an `IndicatorLED`, so it has no `ButtonId`

@@ -13,13 +13,13 @@
 #include "support/session_rig.h"
 
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
+#include "ports/launch_actions.h"
 #include "support/session_song.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -114,7 +114,7 @@ public:
 
 MenuContext clip_context(int32_t index) {
 	MenuContext ctx{};
-	ctx.ports = deluge::gui::shell_host::host_ports();
+	ctx.ports = deluge::ports::host_ports();
 	ctx.model = &currentSong->project;
 	ctx.addresses.clip = deluge::project::ClipAddress{.clip_id = currentSong->live.clips.session_clips[index]->id()};
 	return ctx;
@@ -191,7 +191,7 @@ describe context_menu_session("scenes/session the clip settings and launch style
 		expect(openUI(&menu)).to_equal(true);
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
 		const deluge::project::ClipAddress address{.clip_id = currentSong->live.clips.session_clips[2]->id()};
-		deluge::gui::shell_host::launch_actions().set_launch_style(address, LaunchStyle::FILL);
+		deluge::ports::launch_actions().set_launch_style(address, LaunchStyle::FILL);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		actionLogger.deleteAllLogs();
 		changeRootUI(&sessionView); // the menu goes with the stack

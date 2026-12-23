@@ -191,10 +191,10 @@ SECTIONS {
          * the host's device port read; their text is `menu_tables` data, above. Matched by the struct's
          * name in the mangled name, so a rename returns them to SRAM. */
         *(.rodata.*6deluge7project11device_path*)
-        /* The host's port objects and their vtables (`deluge::gui::shell_host`), the waveforms port's
+        /* The host's port objects and their vtables (`deluge::ports`), the waveforms port's
          * column caches among them (its object is `constinit`, so `.data`), which only the
          * scenes and the GUI's own code, already here, call through. */
-        *(.data.*6deluge3gui10shell_host* .rodata.*6deluge3gui10shell_host*)
+        *(.data.*6deluge5ports* .rodata.*6deluge5ports*)
         /* The C++ unwind tables' entries, which rza1-rt's link.x would place in SRAM; the index is
          * .sdram_exidx below. */
         . = ALIGN(4);

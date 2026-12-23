@@ -32,10 +32,10 @@
 #include "board_layout.hpp"
 #include "fake_slice_ops.h"
 #include "fakes.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "libdeluge/board.h"
+#include "ports/host_ports.h"
+#include "ports/waveforms.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/browser/browser_kind.h"
@@ -217,7 +217,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		expect(file.has_value()).to_be_true();
 		if (file) {
 			expect(file->path).to_equal(r.sample->filePath);
-			expect(file->identity).to_equal(deluge::gui::shell_host::waveform_identity(*r.sample));
+			expect(file->identity).to_equal(deluge::ports::waveform_identity(*r.sample));
 		}
 		// A guest close releases the host, and the scene holds no file the host has let go.
 		deluge::gui::ui::releaseShellSlicerBeforeClose();
@@ -230,11 +230,11 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		r.open();
 		r.tick(0);
 		const bind::WaveformAddress slice{.kind = bind::WaveformAddress::Kind::SLICE};
-		expect(deluge::gui::shell_host::host_ports().waveforms->info(slice).has_value()).to_be_true();
+		expect(deluge::ports::host_ports().waveforms->info(slice).has_value()).to_be_true();
 		r.back(true, 10);
 		r.settle(10);
 		expect(r.on_stack()).to_be_false();
-		expect(deluge::gui::shell_host::host_ports().waveforms->info(slice).has_value()).to_be_false();
+		expect(deluge::ports::host_ports().waveforms->info(slice).has_value()).to_be_false();
 		expect(slicer_scene().has_sample()).to_be_true();
 	});
 
@@ -384,7 +384,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		FakeOps ops;
 		slicer_scene().set_ops(&ops);
 		bind::test::RecordingDeviceActions device;
-		bind::Ports ports = deluge::gui::shell_host::host_ports();
+		bind::Ports ports = deluge::ports::host_ports();
 		ports.device_actions = &device;
 		slicer_scene().set_ports(&ports);
 		r.open();
@@ -393,7 +393,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		                   static_cast<uint16_t>(deluge::ui::scenes::context_menu::DescriptorId::ResetFlash)};
 		expect(r.shell.stack().push(menu)).to_be_true();
 		r.shell.stack().pop();
-		slicer_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		slicer_scene().set_ports(&deluge::ports::host_ports());
 		expect(device.calls).to_equal(std::vector<bind::test::RecordingDeviceActions::Kind>{});
 	});
 
@@ -473,7 +473,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		r.tick(0);
 		r.pad(kDisplayWidth, 3, 64, 10);
 		r.settle(10);
-		slicer_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		slicer_scene().set_ports(&deluge::ports::host_ports());
 		expect(r.on_stack()).to_be_true();
 		expect(ops.stop_previewing_calls).to_equal(0);
 	});

@@ -4,11 +4,11 @@
 // else the clip). Each is a request to the menu's sink; with the app's sink, the record holds the result.
 
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "model/drum/midi_drum.h"
 #include "plugin/types/interpolation_mode.h"
+#include "ports/host_ports.h"
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
 #include "ui/scenes/menu/bindings.h"
@@ -58,12 +58,12 @@ void give_sample_range(::Sound& sound) {
 
 /// @brief The sound's state, by its slot.
 const deluge::instruments::classic::SoundState* state_of(const MenuContext& ctx) {
-	return ctx.addresses.slot ? deluge::gui::shell_host::host_ports().sound->sound_state(*ctx.addresses.slot) : nullptr;
+	return ctx.addresses.slot ? deluge::ports::host_ports().sound->sound_state(*ctx.addresses.slot) : nullptr;
 }
 
 /// @brief The sound at @p slot.
 const deluge::instruments::classic::SoundState* state_at(deluge::project::SlotAddress slot) {
-	return deluge::gui::shell_host::host_ports().sound->sound_state(slot);
+	return deluge::ports::host_ports().sound->sound_state(slot);
 }
 
 } // namespace

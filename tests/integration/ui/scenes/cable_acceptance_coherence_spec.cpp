@@ -6,7 +6,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cable_acceptance.h"
 #include "instruments/classic/cable_records.h"
 #include "instruments/classic/sound_state.h"
@@ -14,6 +13,7 @@
 #include "model/fx/effects_owner.h"
 #include "modulation/sync.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
 
@@ -61,8 +61,7 @@ namespace {
 /// @p first.
 int32_t disagreements(Sound& sound, ParamManager& manager, deluge::project::SlotAddress slot, bool is_drum,
                       std::string& first) {
-	const deluge::instruments::classic::SoundState* state =
-	    deluge::gui::shell_host::host_ports().sound->sound_state(slot);
+	const deluge::instruments::classic::SoundState* state = deluge::ports::host_ports().sound->sound_state(slot);
 	if (state == nullptr) {
 		first = "no sound state";
 		return 1;

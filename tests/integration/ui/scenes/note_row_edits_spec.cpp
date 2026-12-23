@@ -7,11 +7,11 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/note_edits.h"
-#include "gui/ui/shell_host/note_row_edits.h"
-#include "gui/ui/shell_host/note_writes.h"
 #include "modulation/action/action_type.h"
+#include "ports/audition_voices.h"
+#include "ports/note_edits.h"
+#include "ports/note_row_edits.h"
+#include "ports/note_writes.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
@@ -89,27 +89,27 @@ using deluge::ui::scenes::bind::RowEditRead;
 
 RowEditRead<int32_t> change_length(project::RowAddress row, int32_t offset) {
 	RowEditRead<int32_t> read =
-	    deluge::gui::shell_host::note_row_edits().change_length(row, offset, deluge::gui::ui::note_edit::now_ms());
+	    deluge::ports::note_row_edits().change_length(row, offset, deluge::gui::ui::note_edit::now_ms());
 	services::show_row_steps(read);
 	return read;
 }
 RowEditRead<int32_t> rotate(project::RowAddress row, int32_t offset) {
-	RowEditRead<int32_t> read = deluge::gui::shell_host::note_row_edits().rotate(row, offset);
+	RowEditRead<int32_t> read = deluge::ports::note_row_edits().rotate(row, offset);
 	services::show_rotation(read);
 	return read;
 }
 RowEditRead<EventsTurn> change_euclidean_events(project::RowAddress row, int32_t offset) {
-	RowEditRead<EventsTurn> read = deluge::gui::shell_host::note_row_edits().change_euclidean_events(row, offset);
+	RowEditRead<EventsTurn> read = deluge::ports::note_row_edits().change_euclidean_events(row, offset);
 	services::show_events(read);
 	return read;
 }
 RowEditRead<int32_t> change_note_repeat(project::RowAddress row, int32_t offset) {
-	RowEditRead<int32_t> read = deluge::gui::shell_host::note_row_edits().change_note_repeat(row, offset);
+	RowEditRead<int32_t> read = deluge::ports::note_row_edits().change_note_repeat(row, offset);
 	services::show_note_repeats(read);
 	return read;
 }
 std::optional<project::NoteRowAddress> create_row(project::PitchRow at) {
-	return services::made_row(deluge::gui::shell_host::note_row_edits().create_row(at));
+	return services::made_row(deluge::ports::note_row_edits().create_row(at));
 }
 } // namespace said
 
@@ -461,9 +461,9 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
 		expect(row->muted()).to_be_false();
 
-		deluge::gui::shell_host::note_row_edits().mute_pad(address_at(kRow));
+		deluge::ports::note_row_edits().mute_pad(address_at(kRow));
 		expect(row->muted()).to_be_true();
-		deluge::gui::shell_host::note_row_edits().mute_pad(address_at(kRow));
+		deluge::ports::note_row_edits().mute_pad(address_at(kRow));
 		expect(row->muted()).to_be_false();
 	});
 
@@ -472,7 +472,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin({Step::pad(kAudition, 1, true), Step::pad(kAudition, 1, false)});
 		expect(ne::ui_digest()).not_().to_contain(std::string{"drum=-"});
 
-		deluge::gui::shell_host::note_row_edits().mute_pad(deluge::gui::shell_host::shown_row_address(5));
+		deluge::ports::note_row_edits().mute_pad(deluge::ports::shown_row_address(5));
 
 		expect(ne::ui_digest()).to_contain(std::string{"drum=-"});
 	});
@@ -489,7 +489,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		expect(row->muted()).to_be_true();
 		expect(ne::ui_digest()).not_().to_contain(std::string{"drum=-"});
 
-		deluge::gui::shell_host::note_row_edits().mute_pad(deluge::gui::shell_host::shown_row_address(1));
+		deluge::ports::note_row_edits().mute_pad(deluge::ports::shown_row_address(1));
 		expect(row->muted()).to_be_false();
 	});
 
@@ -500,7 +500,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const int32_t scroll = clip->yScroll;
 		const std::string before = ne::model_digest();
 
-		deluge::gui::shell_host::note_row_edits().scroll_rows(current_clip(), 1);
+		deluge::ports::note_row_edits().scroll_rows(current_clip(), 1);
 
 		expect(clip->yScroll).to_equal(scroll + 1);
 		expect(ne::model_digest()).not_().to_equal(before); // every row's y on screen moved
@@ -510,14 +510,14 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		const project::NoteRowAddress off = address_at(kRow);
-		deluge::gui::shell_host::note_row_edits().scroll_rows(current_clip(), 4); // the row is now below the screen
+		deluge::ports::note_row_edits().scroll_rows(current_clip(), 4); // the row is now below the screen
 		NoteRow* row = deluge::bridge::row_at(*currentSong, off);
 		const int32_t first = row->notes.tryGet(0)->pos;
 		const uint32_t square = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 		(void)run.popups();
 
 		(void)said::rotate(off, 1);
-		deluge::gui::shell_host::note_row_edits().mute_pad(off);
+		deluge::ports::note_row_edits().mute_pad(off);
 		(void)said::change_euclidean_events(off, 0);
 
 		expect(row->notes.tryGet(0)->pos).to_equal(first + static_cast<int32_t>(square));
@@ -543,7 +543,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		(void)run.popups();
 
 		(void)said::rotate(accidental, 1);
-		deluge::gui::shell_host::note_row_edits().mute_pad(accidental);
+		deluge::ports::note_row_edits().mute_pad(accidental);
 		(void)said::change_euclidean_events(accidental, 0);
 
 		expect(hidden->notes.tryGet(0)->pos).to_equal(9 * static_cast<int32_t>(square));
@@ -567,7 +567,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		(void)add_row(in_scale, {4});
 		const auto rows = std::ssize(clip->noteRows);
 
-		const auto placed = deluge::gui::shell_host::note_writes().place(
+		const auto placed = deluge::ports::note_writes().place(
 		    project::PitchRow{.clip = project::ClipId{clip->id()}, .pitch = static_cast<int16_t>(in_scale + 1)},
 		    6 * currentSong->persistentView.xZoom[NAVIGATION_CLIP], currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 
@@ -621,7 +621,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		(void)add_row(in_scale, {4});
 		const auto rows = std::ssize(clip->noteRows);
 
-		deluge::gui::shell_host::note_row_edits().mute_pad(
+		deluge::ports::note_row_edits().mute_pad(
 		    project::PitchRow{.clip = project::ClipId{clip->id()}, .pitch = static_cast<int16_t>(in_scale + 1)});
 
 		expect(std::ssize(clip->noteRows)).to_equal(rows + 1);
@@ -657,9 +657,9 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 			const std::optional<int32_t> expected = drawn_on(accidental);
 			expect(expected).to_equal(std::optional<int32_t>{flats ? y + 1 : y});
 
-			expect(deluge::gui::shell_host::row_display_y(pitch)).to_equal(expected);
+			expect(deluge::ports::row_display_y(pitch)).to_equal(expected);
 			const project::NoteRowAddress own = add_row(accidental, {8});
-			expect(deluge::gui::shell_host::row_display_y(own)).to_equal(expected);
+			expect(deluge::ports::row_display_y(own)).to_equal(expected);
 		}
 		key.root = root;
 	});
@@ -711,7 +711,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 	// The host builds each row edit, the mute pad's included, from the row's address and its Edit, so its object names
 	// no instrument clip view member: the clip screen's movements come through the clip root's `instrumentClip*` calls.
 	it("links against no instrument clip view member", _ {
-		const std::string object = deluge::test::app_object_dir().string() + "/gui/ui/shell_host/note_row_edits.cpp.o";
+		const std::string object = deluge::test::app_object_dir().string() + "/ports/note_row_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
 		std::vector<std::string> members;
 		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {

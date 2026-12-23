@@ -6,8 +6,6 @@
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/sound_state.h"
@@ -28,6 +26,8 @@
 #include "modulation/action/action_type.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
+#include "ports/host_ports.h"
+#include "ports/ports.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -124,7 +124,7 @@ bool undo() {
 
 /// @brief The effect menu at @p path set to @p menu, for the sound or chain @p where names, through the app's sink.
 bool effect_menu(const bind::Addresses& where, std::string_view path, int32_t menu) {
-	return deluge::gui::shell_host::host_ports().writes->write(
+	return deluge::ports::host_ports().writes->write(
 	    {.target = {.kind = bind::Target::Kind::EFFECT, .path = path}, .where = where, .menu_value = menu});
 }
 
@@ -254,7 +254,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		const deluge::instruments::classic::DxPatchState before = r.sound->dx7Patch.state().value();
 		deluge::instruments::classic::DxPatchState want = before;
 		want.params[0] = static_cast<uint8_t>(before.params[0] + 1);
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), want)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), want)).to_be_true();
 		expect(r.sound->dx7Patch.state()).to_equal(std::optional{want});
 		expect(undo()).to_be_true();
 		expect(r.sound->dx7Patch.state()).to_equal(std::optional{before});
@@ -268,7 +268,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		std::vector<deluge::synth::SourceRange> ranges = spec::first_ranges(s.slot);
 		const uint64_t end = ranges[0].zone.end;
 		ranges[0].zone.end = end + 1000;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_ranges(s.slot, 0, ranges, {})).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_ranges(s.slot, 0, ranges, {})).to_be_true();
 		expect(spec::first_ranges(s.slot)[0].zone.end).to_equal(end + 1000);
 		expect(undo()).to_be_true();
 		expect(spec::first_ranges(s.slot)[0].zone.end).to_equal(end);
@@ -341,7 +341,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 			expect(openUI(&menu)).to_be_true();
 			expect(delay_type(master, "analog")).to_be_true();
 			closeUI(&menu);
-			deluge::gui::shell_host::host_ports().writes->end_run(); // as the menu's exit ends its run
+			deluge::ports::host_ports().writes->end_run(); // as the menu's exit ends its run
 		}
 		expect(delay_type(master, "digital")).to_be_true(); // the knob's push, at the root
 		expect(undo()).to_be_true();
@@ -356,7 +356,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		const ChainAddress master{ChainAddress::Kind::SONG, 0};
 		const deluge::effects::ModFxType before = master_effects(*r.f.song).mod_fx.type;
 		actionLogger.deleteAllLogs();
-		deluge::ui::controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		deluge::ui::controls::Sink& sink = *deluge::ports::host_ports().controls_sink;
 		expect(sink.write_effect(master, "modFXType", deluge::serialization::Value::make_text("flanger"))).to_be_true();
 		expect(sink.chain_view(master, "modFXCurrentParam", "offset")).to_be_true(); // selection: no step of its own
 		expect(steps()).to_equal(std::size_t{1});
@@ -379,7 +379,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		const std::size_t steps_before = steps();
 		std::vector<deluge::synth::SourceRange> ranges = ranges_before;
 		ranges[0].zone.end += 1000;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_ranges(
+		expect(deluge::ports::host_ports().sound_writes->write_ranges(
 		           r.slot, 0, ranges, {.kind = bind::RangesCause::Kind::Setup}))
 		    .to_be_true();
 		expect(steps()).to_equal(steps_before);
@@ -401,7 +401,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
 		std::vector<deluge::synth::SourceRange> ranges = spec::first_ranges(r.slot);
 		ranges[0].zone.end += 1000;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_ranges(
+		expect(deluge::ports::host_ports().sound_writes->write_ranges(
 		           r.slot, 0, ranges, {.kind = bind::RangesCause::Kind::Setup}))
 		    .to_be_true();
 		// The redo would find the instrument's record changed behind it and be refused for good.
@@ -418,7 +418,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		actionLogger.deleteAllLogs();
 		expect(delay_type(r.where, "digital")).to_be_true();
 		const std::size_t ranges_before = spec::first_ranges(r.slot).size();
-		expect(deluge::gui::shell_host::host_ports().sound_writes->insert_range(r.slot, 0, 0, 60, std::nullopt))
+		expect(deluge::ports::host_ports().sound_writes->insert_range(r.slot, 0, 0, 60, std::nullopt))
 		    .to_be_true();
 		expect(spec::first_ranges(r.slot).size()).to_equal(ranges_before + 1);
 		expect(undo()).to_be_true();
@@ -437,7 +437,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		    deluge::project::read_setting(r.f.song->project, song, "swingInterval");
 		const int64_t interval = swing && swing->as_integer() == 4 ? 5 : 4;
 		deluge::edits::SetSetting edit{song, "swingInterval", deluge::serialization::Value::make_integer(interval)};
-		expect(deluge::gui::shell_host::setting_applied(edit, deluge::gui::shell_host::setting_run(std::string{"swing"})))
+		expect(deluge::ports::setting_applied(edit, deluge::ports::setting_run(std::string{"swing"})))
 		    .to_be_true();
 		expect(actionLogger.firstAction[AFTER]).to_be_null();
 		expect(steps()).to_equal(std::size_t{1});
@@ -454,7 +454,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		    .kind = bind::Target::Kind::MODEL, .path = "name", .group = deluge::project::SettingGroupId::LANE};
 		const bind::Addresses where{.lane = deluge::project::LaneAddress{.kit_id = *f.instrument->id(),
 		                                                                 .drum_id = *drum->id()}};
-		expect(deluge::gui::shell_host::host_ports().writes->write_text(name, where, "REC1", bind::WriteCause::Setup))
+		expect(deluge::ports::host_ports().writes->write_text(name, where, "REC1", bind::WriteCause::Setup))
 		    .to_be_true();
 		expect(steps()).to_equal(std::size_t{0});
 		actionLogger.deleteAllLogs();

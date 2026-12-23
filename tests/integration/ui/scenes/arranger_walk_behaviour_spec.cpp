@@ -4,9 +4,9 @@
 ///        behind), and undoing every step brings back the song the walk began with, redoing them the song it ended
 ///        with.
 
-#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/ui.h"
 #include "model/song/song.h"
+#include "ports/arrangement_rows.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -136,7 +136,7 @@ std::string broken_invariant() {
 	if (ab::x_scroll() < 0) {
 		return "the screen is before the start";
 	}
-	const auto max_zoom = static_cast<int32_t>(deluge::gui::shell_host::arrangement_rows().max_zoom());
+	const auto max_zoom = static_cast<int32_t>(deluge::ports::arrangement_rows().max_zoom());
 	if (ab::x_zoom() < 3 || ab::x_zoom() > max_zoom * 2) {
 		return std::format("zoom {} out of bounds", ab::x_zoom());
 	}

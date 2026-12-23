@@ -17,11 +17,11 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/note_edits.h"
-#include "gui/ui/shell_host/note_row_edits.h"
 #include "model/consequence/consequence.h"
 #include "modulation/action/action_type.h"
+#include "ports/audition_voices.h"
+#include "ports/note_edits.h"
+#include "ports/note_row_edits.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -127,9 +127,9 @@ uint32_t square() {
 /// @return The row's address.
 project::NoteRowAddress row_with_notes(uint8_t y, std::initializer_list<std::pair<uint32_t, int32_t>> squares) {
 	InstrumentClip* const clip = getCurrentInstrumentClip();
-	const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
-	    {.clip = project::ClipId{clip->id()},
-		 .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
+	const std::optional<project::NoteRowAddress> made =
+	    deluge::ports::create_note_row({.clip = project::ClipId{clip->id()},
+		                                .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* row = made ? deluge::bridge::row_stack_at(memory, *currentSong, *made) : nullptr;
 	if (row == nullptr) {
@@ -184,7 +184,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
 		const project::NoteRowAddress two = row_with_notes(1, {{0, 80}, {1, 100}});
-		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::ports::note_edits();
 
 		expect(edits.velocity({.row = one, .pos = 0, .length = 0})).to_equal(std::optional<uint8_t>{90});
 		expect(edits.velocity({.row = two, .pos = 0, .length = 2 * square()})).to_equal(std::optional<uint8_t>{90});
@@ -250,7 +250,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = project::NoteParam::VELOCITY, .offset = 1});
 
-		expect(deluge::gui::shell_host::note_edits().velocity(*target)).to_equal(std::optional<uint8_t>{80});
+		expect(deluge::ports::note_edits().velocity(*target)).to_equal(std::optional<uint8_t>{80});
 		deluge::gui::ui::note_edit::give_up(deluge::gui::ui::note_edit::Surface::CLIP_GRID);
 		expect(popups.last_popup()).to_equal(std::string{"Velocity: 80"});
 		expect(undo_steps()).to_equal(steps);
@@ -277,7 +277,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		actionLogger.closeAction(ActionType::NOTE_EDIT); // the press's own step is done: a turn opens one of its own
 		const int32_t steps = undo_steps();
 		deluge::ui::scenes::spec::PopupCapture popups;
-		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::ports::note_edits();
 
 		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
 		                   {.param = project::NoteParam::ITERANCE, .offset = 1, .through_custom = false});
@@ -316,7 +316,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::gui::ui::shared_note_edit_session().readout().show("Velocity: 90", deluge::ui::scenes::services::ReadoutKind::General);
 		const int32_t steps = undo_steps();
 		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
-		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::ports::note_edits();
 
 		deluge::ui::scenes::spec::turn_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
 		expect(note_at(one, 0)->getVelocity()).to_equal(91);
@@ -432,7 +432,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		deluge::gui::shell_host::select_shown_row(0);
+		deluge::ports::select_shown_row(0);
 		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteRowEditor)).to_be_true();
 		const int32_t steps = undo_steps();
 		const project::RowParamChange down{.param = project::RowParam::PROBABILITY, .offset = -1};
@@ -470,7 +470,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 	// The host holds the gestures whole: its object names no instrument clip view member, only the clip screen's
 	// shims for the facts that screen shows.
 	it("links against no instrument clip view member", _ {
-		const std::string object = deluge::test::app_object_dir().string() + "/gui/ui/shell_host/note_edits.cpp.o";
+		const std::string object = deluge::test::app_object_dir().string() + "/ports/note_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
 		std::vector<std::string> members;
 		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {
@@ -493,7 +493,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
 		deluge::bridge::row_at(*currentSong, one)->probabilityValue = 15;
 		const auto rows = std::ssize(f.clip->noteRows);
-		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::ports::note_edits();
 
 		expect(edits.row_probability(one)).to_equal(std::optional<uint8_t>{15});
 		expect(edits.row_probability(pitch_at(3)).has_value()).to_be_false();
@@ -510,12 +510,12 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RestoreNoteEditSession restore;
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
-		deluge::gui::shell_host::select_shown_row(3);
+		deluge::ports::select_shown_row(3);
 		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteRowEditor)).to_be_true();
 		const project::PitchRow pitch = pitch_at(3);
 		const auto rows = std::ssize(f.clip->noteRows);
 		const int32_t steps = undo_steps();
-		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::ports::note_edits();
 
 		deluge::ui::scenes::spec::turn_row(pitch, {.param = project::RowParam::PROBABILITY, .offset = 1});
 
@@ -544,7 +544,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::ports::note_edits();
 
 		edits.set_row_direction(one, project::SequenceDirection::REVERSE);
 
@@ -569,7 +569,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 			return;
 		}
 
-		expect(deluge::gui::shell_host::note_edits().row_direction(*address))
+		expect(deluge::ports::note_edits().row_direction(*address))
 		    .to_equal(std::optional{row->sequenceDirectionMode()});
 	});
 

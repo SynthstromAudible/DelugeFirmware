@@ -6,7 +6,6 @@
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -26,6 +25,7 @@
 #include "modulation/params/param.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/host_ports.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -209,7 +209,7 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		                                           .space = deluge::project::ParamSpace::ENGINE,
 		                                           .id = deluge::host::chains::param::kLpfFrequency};
 		auto& scene = deluge::ui::scenes::performance::performance_scene();
-		scene.set_ports(&deluge::gui::shell_host::host_ports());
+		scene.set_ports(&deluge::ports::host_ports());
 		scene.reset();
 		setRootUILowLevel(&performanceView);
 		(void)performanceView.opened();

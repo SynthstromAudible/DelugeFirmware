@@ -25,7 +25,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -35,6 +34,7 @@
 #include "libdeluge/control_surface.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "support/spec_device.h"
@@ -484,7 +484,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 	it("sends an output zone change to the device as its MCM, and an input zone change not at all", _ {
 		select_language();
 		Fixture& f = fixture();
-		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
+		bind::MidiDevices& midi = *deluge::ports::host_ports().midi;
 		const deluge::midi::DeviceId a = deluge::midi::id_of(*f.a);
 
 		baseline(*f.a, *f.b);
@@ -515,7 +515,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 
 	it("lists each port of a multi-port device as its own row, in order, each with its own settings", _ {
 		select_language();
-		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
+		bind::MidiDevices& midi = *deluge::ports::host_ports().midi;
 		std::string two_name = "MDS-TWO";
 		std::string one_name = "MDS-ONE";
 		deluge::midi::Endpoint* two = MIDIDeviceManager::getOrCreateHostedEndpoint(&two_name, 0x1209, 0x7701);
@@ -566,7 +566,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 
 	it("recounts the smallest zones on any zone change, and marks the devices on any change", _ {
 		select_language();
-		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
+		bind::MidiDevices& midi = *deluge::ports::host_ports().midi;
 		deluge::midi::Device& din = MIDIDeviceManager::dinMIDIPorts;
 		const uint8_t saved_flags = din.attachment().slots;
 		const deluge::midi::ExpressionInput saved_out = din.expression_config().expression(deluge::midi::Direction::Out);

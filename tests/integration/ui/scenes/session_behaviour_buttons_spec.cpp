@@ -7,7 +7,6 @@
 /// `horizontalEncoderAction`, `selectEncoderAction`) and `origin/main:src/deluge/gui/views/timeline_view.cpp`.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
 #include "gui/views/arranger_root.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -16,6 +15,7 @@
 #include "model/topology/render_instances.h"
 #include "model/topology/topology_snapshot.h"
 #include "playback/playback_handler.h"
+#include "ports/engine_host.h"
 #include "project/lane_write_scope.h"
 #include "support/popup_capture.h"
 #include "support/session_behaviour.h"
@@ -161,7 +161,7 @@ describe session_buttons("scenes/session the buttons that leave the session or c
 
 	it("is the song view for an output swap's gesture while the session is the root", _ {
 		Play p;
-		expect(static_cast<int>(deluge::gui::shell_host::swap_context().from_song_view)).to_equal(1);
+		expect(static_cast<int>(deluge::ports::swap_context().from_song_view)).to_equal(1);
 	});
 
 	it("moves the master transpose interval, not the key, with SHIFT and Y_ENC held while the vertical encoder turns", _ {

@@ -112,11 +112,11 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/take_actions.h"
 #include "io/midi/midi_settings_app.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
 #include "modulation/params/param.h"
+#include "ports/take_actions.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "project/midi_settings_store.h"
@@ -1373,7 +1373,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// is memory only.
 		uitest::RunOptions opts = opts_for(nodes::sound_root);
 		opts.before_tick = [](uint32_t) {
-			SampleRecorder* rec = deluge::gui::shell_host::input_take();
+			SampleRecorder* rec = deluge::ports::input_take();
 			if (rec != nullptr && rec->status == RecorderStatus::ABORTED) {
 				(void)rec->cardRoutine();
 			}

@@ -4,9 +4,9 @@
 
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/sound_state.h"
 #include "model/drum/midi_drum.h"
+#include "ports/host_ports.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
 #include "serialization/value.h"
@@ -343,7 +343,7 @@ describe menu_records("a menu's questions, answered from the record", ${
 		std::string dir;
 		std::string name;
 		browser::descriptor(browser::BrowserId::Sample).start_at(ctx, dir, name);
-		const deluge::instruments::classic::SoundState* state = deluge::gui::shell_host::host_ports().sound->sound_state(*ctx.addresses.slot);
+		const deluge::instruments::classic::SoundState* state = deluge::ports::host_ports().sound->sound_state(*ctx.addresses.slot);
 		const std::vector<deluge::synth::SourceRange> ranges =
 		    state != nullptr ? deluge::instruments::classic::source_ranges(*state, deluge::instruments::classic::SourceId::A)
 		                     : std::vector<deluge::synth::SourceRange>{};

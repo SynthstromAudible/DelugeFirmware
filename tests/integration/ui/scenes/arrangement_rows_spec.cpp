@@ -6,9 +6,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/arrangement_scroll.h"
-#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -24,6 +21,9 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/arrangement_rows.h"
+#include "ports/arrangement_scroll.h"
+#include "ports/launch_actions.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
@@ -54,7 +54,7 @@
 namespace ar = deluge::ui::test::arranger;
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;
-namespace shell_host = deluge::gui::shell_host;
+namespace ports = deluge::ports;
 using deluge::project::ClipId;
 using deluge::project::InstanceId;
 using deluge::project::TrackId;
@@ -181,7 +181,7 @@ constexpr const char* kMutedThenSoloed = "m- -s -- -- -- any";
 describe arrangement_launch_actions("scenes/arranger LaunchActions' track members over the running app", $ {
 	it("mutes as the arranger's status pad mutes", _ {
 		ArrangedSong song;
-		bind::LaunchActions& launch = shell_host::launch_actions();
+		bind::LaunchActions& launch = ports::launch_actions();
 		launch.mute_in_arrangement(song.track(1));
 		expect(song.mute_solo()).to_equal(std::string{kAfterMute});
 		launch.mute_in_arrangement(song.track(1));
@@ -190,7 +190,7 @@ describe arrangement_launch_actions("scenes/arranger LaunchActions' track member
 
 	it("solos and unsolos as the arranger's status pad does", _ {
 		ArrangedSong song;
-		bind::LaunchActions& launch = shell_host::launch_actions();
+		bind::LaunchActions& launch = ports::launch_actions();
 		launch.solo_in_arrangement(song.track(1));
 		expect(song.mute_solo()).to_equal(std::string{kAfterSolo1});
 		launch.solo_in_arrangement(song.track(3));
@@ -206,19 +206,19 @@ describe arrangement_launch_actions("scenes/arranger LaunchActions' track member
 
 	it("toggles a track's record arm", _ {
 		ArrangedSong song;
-		shell_host::launch_actions().arm_track(song.track(2));
+		ports::launch_actions().arm_track(song.track(2));
 		expect(song.outputs[2]->armedForRecording).to_be_true();
-		shell_host::launch_actions().arm_track(song.track(2));
+		ports::launch_actions().arm_track(song.track(2));
 		expect(song.outputs[2]->armedForRecording).to_be_false();
 	});
 
 	it("tells the arranger's status pad whether every row redraws: when the soloing begins or ends", _ {
 		ArrangedSong song;
-		expect(shell_host::solo_track_in_arrangement(song.track(1))).to_be_true();
-		expect(shell_host::solo_track_in_arrangement(song.track(3))).to_be_false();
-		expect(shell_host::mute_track_in_arrangement(song.track(1))).to_be_false();
-		expect(shell_host::mute_track_in_arrangement(song.track(3))).to_be_true();
-		expect(shell_host::mute_track_in_arrangement(song.track(2))).to_be_false();
+		expect(ports::solo_track_in_arrangement(song.track(1))).to_be_true();
+		expect(ports::solo_track_in_arrangement(song.track(3))).to_be_false();
+		expect(ports::mute_track_in_arrangement(song.track(1))).to_be_false();
+		expect(ports::mute_track_in_arrangement(song.track(3))).to_be_true();
+		expect(ports::mute_track_in_arrangement(song.track(2))).to_be_false();
 	});
 });
 
@@ -231,7 +231,7 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 			song.outputs[2]->setSoloingInArrangement(true);
 			song.outputs[3]->setArmedForRecording(true);
 		}
-		const std::vector<bind::ArrangementTrack> tracks = shell_host::arrangement_rows().tracks();
+		const std::vector<bind::ArrangementTrack> tracks = ports::arrangement_rows().tracks();
 		expect(tracks.size()).to_equal(std::size_t{5});
 		if (tracks.size() != 5) {
 			return;
@@ -259,7 +259,7 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 		song.outputs[3]->recordingInArrangement = true;
 		for (std::size_t i = 0; i < 5; ++i) {
 			const std::optional<bind::ArrangementTrackStatus> status =
-			    shell_host::arrangement_rows().track_status(song.track(i));
+			    ports::arrangement_rows().track_status(song.track(i));
 			const auto text = [](bool muted, bool soloing, bool recording) {
 				return std::format("muted {} soloing {} recording {}", muted, soloing, recording);
 			};
@@ -267,14 +267,14 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 			    .to_equal(text(i == 1, i == 2, i == 3));
 		}
 		song.outputs[3]->recordingInArrangement = false;
-		expect(shell_host::arrangement_rows().track_status(deluge::project::TrackId{0xFFFF}).has_value()).to_equal(false);
+		expect(ports::arrangement_rows().track_status(deluge::project::TrackId{0xFFFF}).has_value()).to_equal(false);
 	});
 
 	it("lists a track's instances as the model holds them, each with its clip's kind, section and loop", _ {
 		ArrangedSong song;
 		const TrackId track = ArrangedSong::track_of(*song.f.clip->output);
 		const std::vector<bind::ArrangementInstance> got =
-		    shell_host::arrangement_rows().instances(track, 0, 8 * song.loop);
+		    ports::arrangement_rows().instances(track, 0, 8 * song.loop);
 		const deluge::model::InstanceList model = deluge::model::instances_of(*song.f.song, *song.f.clip->output);
 		expect(got.size()).to_equal(std::size_t{3});
 		expect(static_cast<std::size_t>(model.size())).to_equal(got.size());
@@ -308,14 +308,14 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 	it("lists only the instances overlapping the range, and none for a track with none", _ {
 		ArrangedSong song;
 		const TrackId track = ArrangedSong::track_of(*song.f.clip->output);
-		const auto mid = shell_host::arrangement_rows().instances(track, 2 * song.loop, 3 * song.loop);
+		const auto mid = ports::arrangement_rows().instances(track, 2 * song.loop, 3 * song.loop);
 		expect(mid.size()).to_equal(std::size_t{1});
 		if (!mid.empty()) {
 			expect(mid[0].instance).to_equal(song.empty_instance);
 		}
-		expect(shell_host::arrangement_rows().instances(track, song.loop, 2 * song.loop).empty()).to_be_true();
+		expect(ports::arrangement_rows().instances(track, song.loop, 2 * song.loop).empty()).to_be_true();
 		const TrackId other = song.track(song.outputs[0] == song.f.clip->output ? 1 : 0);
-		expect(shell_host::arrangement_rows().instances(other, 0, 8 * song.loop).empty()).to_be_true();
+		expect(ports::arrangement_rows().instances(other, 0, 8 * song.loop).empty()).to_be_true();
 	});
 
 	it("marks recording only the instance whose clip records linearly into the arrangement", _ {
@@ -324,13 +324,13 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song.f.song, song.f.clip);
 		(void)song.f.clip->beginLinearRecording(stack, 0);
 		const TrackId track = ArrangedSong::track_of(*song.f.clip->output);
-		auto got = shell_host::arrangement_rows().instances(track, 0, 8 * song.loop);
+		auto got = ports::arrangement_rows().instances(track, 0, 8 * song.loop);
 		expect(got.size()).to_equal(std::size_t{3});
 		if (got.size() == 3) {
 			expect(got[0].recording).to_be_false(); // the track does not record into the arrangement
 		}
 		song.f.clip->output->recordingInArrangement = true;
-		got = shell_host::arrangement_rows().instances(track, 0, 8 * song.loop);
+		got = ports::arrangement_rows().instances(track, 0, 8 * song.loop);
 		expect(got.size()).to_equal(std::size_t{3});
 		if (got.size() == 3) {
 			expect(got[0].recording).to_be_true();
@@ -350,10 +350,10 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 		// The session instance is [0, loop); the range [1.25, 1.75) loops lies past its end and before the empty one.
 		const int32_t from = song.loop + song.loop / 4;
 		const int32_t to = song.loop + 3 * song.loop / 4;
-		expect(shell_host::arrangement_rows().instances(track, from, to).empty()).to_be_true(); // stopped
+		expect(ports::arrangement_rows().instances(track, from, to).empty()).to_be_true(); // stopped
 		{
 			const ArrangementPlaying playing{2 * song.loop}; // the live end past both from and to
-			const auto got = shell_host::arrangement_rows().instances(track, from, to);
+			const auto got = ports::arrangement_rows().instances(track, from, to);
 			expect(got.size()).to_equal(std::size_t{1});
 			if (!got.empty()) {
 				expect(got[0].instance).to_equal(song.session_instance);
@@ -363,17 +363,17 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 		}
 		{
 			const ArrangementPlaying playing{from}; // the live end at from: not past it
-			expect(shell_host::arrangement_rows().instances(track, from, to).empty()).to_be_true();
+			expect(ports::arrangement_rows().instances(track, from, to).empty()).to_be_true();
 		}
 		song.f.clip->output->recordingInArrangement = false;
 	});
 
 	it("round-trips the navigation, and the follow mode is the song's", _ {
 		ArrangedSong song;
-		bind::ArrangementScroll& scroll = shell_host::arrangement_scroll();
+		bind::ArrangementScroll& scroll = ports::arrangement_scroll();
 		const bind::ArrangementNavigation nav{.x_scroll = 4 * song.loop, .x_zoom = 96, .y_scroll = 1};
 		scroll.set_navigation(nav);
-		expect(shell_host::arrangement_rows().navigation()).to_equal(nav);
+		expect(ports::arrangement_rows().navigation()).to_equal(nav);
 		expect(song.f.song->persistentView.xScroll[NAVIGATION_ARRANGEMENT]).to_equal(4 * song.loop);
 		expect(song.f.song->persistentView.xZoom[NAVIGATION_ARRANGEMENT]).to_equal(96u);
 		expect(song.f.song->persistentView.arrangementYScroll).to_equal(1);
@@ -388,7 +388,7 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 	it("maps the sidebar's rows from the y scroll: at 2 the third track first, none past the last", _ {
 		ArrangedSong song;
 		song.f.song->persistentView.arrangementYScroll = 2;
-		const auto rows = shell_host::arrangement_rows().rows_on_screen();
+		const auto rows = ports::arrangement_rows().rows_on_screen();
 		expect(rows[0]).to_equal(std::optional{song.track(2)});
 		expect(rows[1]).to_equal(std::optional{song.track(3)});
 		expect(rows[2]).to_equal(std::optional{song.track(4)});
@@ -396,25 +396,25 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 			expect(rows[y].has_value()).to_be_false();
 		}
 		song.f.song->persistentView.arrangementYScroll = -1;
-		const auto below = shell_host::arrangement_rows().rows_on_screen();
+		const auto below = ports::arrangement_rows().rows_on_screen();
 		expect(below[0].has_value()).to_be_false();
 		expect(below[1]).to_equal(std::optional{song.track(0)});
 	});
 
 	it("answers the arrangement's end, the default zoom limit for a short one, and whether any track solos", _ {
 		ArrangedSong song;
-		const bind::ArrangementRows& rows = shell_host::arrangement_rows();
+		const bind::ArrangementRows& rows = ports::arrangement_rows();
 		expect(rows.length()).to_equal(5 * song.loop); // the white instance's end
 		// Shorter than a screen at the default arranger zoom (half a default clip a column): that zoom.
 		expect(rows.max_zoom()).to_equal(static_cast<uint32_t>(song.loop / 2));
 		expect(rows.any_soloing()).to_be_false();
-		shell_host::launch_actions().solo_in_arrangement(song.track(0));
+		ports::launch_actions().solo_in_arrangement(song.track(0));
 		expect(rows.any_soloing()).to_be_true();
 	});
 
 	it("reaches the live position where a track records into the arrangement past the last instance's end", _ {
 		ArrangedSong song;
-		const bind::ArrangementRows& rows = shell_host::arrangement_rows();
+		const bind::ArrangementRows& rows = ports::arrangement_rows();
 		song.outputs[1]->recordingInArrangement = true; // a track with no instances
 		{
 			const ArrangementPlaying playing{7 * song.loop}; // past the white instance's end at five loops
@@ -433,21 +433,21 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 
 	it("has no play position stopped, and the arrangement's while it plays", _ {
 		ArrangedSong song;
-		expect(shell_host::arrangement_rows().play_position().has_value()).to_be_false();
+		expect(ports::arrangement_rows().play_position().has_value()).to_be_false();
 		{
 			const ArrangementPlaying playing{96};
-			expect(shell_host::arrangement_rows().play_position()).to_equal(std::optional{96});
+			expect(ports::arrangement_rows().play_position()).to_equal(std::optional{96});
 			currentPlaybackMode = &session;
-			expect(shell_host::arrangement_rows().play_position().has_value()).to_be_false();
+			expect(ports::arrangement_rows().play_position().has_value()).to_be_false();
 		}
-		expect(shell_host::arrangement_rows().play_position().has_value()).to_be_false();
+		expect(ports::arrangement_rows().play_position().has_value()).to_be_false();
 	});
 });
 describe arrangement_rows_rehosted("scenes/arranger ArrangementRows over the song, by id", $ {
 	it("maps the rows from the song's y scroll", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
 		currentSong->persistentView.arrangementYScroll = 2;
-		const auto rows = shell_host::arrangement_rows().rows_on_screen();
+		const auto rows = ports::arrangement_rows().rows_on_screen();
 		expect(rows[0]).to_equal(std::optional{ar::track(2)});
 		expect(rows[3]).to_equal(std::optional{ar::track(5)});
 		expect(rows[4].has_value()).to_be_false();
@@ -455,7 +455,7 @@ describe arrangement_rows_rehosted("scenes/arranger ArrangementRows over the son
 
 	it("answers the length and zoom limit legacy's arranger answered", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		const bind::ArrangementRows& rows = shell_host::arrangement_rows();
+		const bind::ArrangementRows& rows = ports::arrangement_rows();
 		expect(rows.length()).to_equal(13 * ar::bar()); // the empty instance at bar 12, a bar long
 		// Longer than a screen at the default zoom (1536 ticks): a 48-tick screen (3 ticks a column) doubled until it
 		// holds the 4992 ticks (6144), doubled once more, over the 16 columns.
@@ -465,9 +465,9 @@ describe arrangement_rows_rehosted("scenes/arranger ArrangementRows over the son
 
 	it("writes the navigation and the follow mode to the song", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		bind::ArrangementScroll& scroll = shell_host::arrangement_scroll();
+		bind::ArrangementScroll& scroll = ports::arrangement_scroll();
 		scroll.set_navigation({.x_scroll = 4 * ar::bar(), .x_zoom = 96, .y_scroll = 1});
-		expect(shell_host::arrangement_rows().navigation())
+		expect(ports::arrangement_rows().navigation())
 		    .to_equal(bind::ArrangementNavigation{.x_scroll = 4 * ar::bar(), .x_zoom = 96, .y_scroll = 1});
 		scroll.set_follow_mode(true);
 		expect(currentSong->persistentView.arrangerAutoScrollModeActive).to_be_true();

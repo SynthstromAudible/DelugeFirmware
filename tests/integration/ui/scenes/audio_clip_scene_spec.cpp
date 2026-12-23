@@ -28,7 +28,6 @@
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action_logger.h"
@@ -43,6 +42,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/host_ports.h"
 #include "processing/audio_output.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
@@ -544,7 +544,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		Rig r;
 		r.reseed(Sentinel{});
 		const ModelSnapshot seeded = model_snapshot(r);
-		bind::ClipWrites& clip_writes = *deluge::gui::shell_host::host_ports().clip_writes;
+		bind::ClipWrites& clip_writes = *deluge::ports::host_ports().clip_writes;
 		expect(clip_writes.resize_audio_clip(r.address(), bind::ResizeKind::NO_STRETCH, 0, 768)).to_be_false();
 		expect(model_snapshot(r)).to_equal(seeded);
 		expect(clip_writes.resize_audio_clip(r.address(), bind::ResizeKind::NO_STRETCH,
@@ -562,7 +562,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		bind::test::RecordingWrites recording;
 		bind::test::RecordingClipWrites clip_writes;
 		// The app's ports with the two recorders in place of its sinks, kept alive for the case.
-		bind::Ports held = deluge::gui::shell_host::host_ports();
+		bind::Ports held = deluge::ports::host_ports();
 		held.writes = &recording;
 		held.clip_writes = &clip_writes;
 		audio_clip_scene().set_ports(&held);
@@ -637,7 +637,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		}
 		// Only requests: nothing else wrote.
 		expect(model_snapshot(r)).to_equal(seeded);
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports()); // before `held` goes
+		audio_clip_scene().set_ports(&deluge::ports::host_ports()); // before `held` goes
 	});
 
 	// --- the first parked MenuAction gets a real callee -------------------------------------------

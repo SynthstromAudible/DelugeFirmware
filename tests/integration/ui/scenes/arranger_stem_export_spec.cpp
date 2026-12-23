@@ -3,8 +3,8 @@
 ///        scene reads its rows again from the export's end, which it sees as the export's progress going away.
 
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
 #include "project/topology/ids.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
@@ -39,7 +39,7 @@ namespace {
 struct ExportPorts {
 	bind::test::FakeAudioFacts audio;
 	bind::test::RecordingSongActions actions;
-	bind::Ports ports = deluge::gui::shell_host::host_ports();
+	bind::Ports ports = deluge::ports::host_ports();
 	ExportPorts() {
 		ports.audio = &audio;
 		ports.song_actions = &actions;
@@ -47,7 +47,7 @@ struct ExportPorts {
 	}
 	ExportPorts(const ExportPorts&) = delete;
 	ExportPorts& operator=(const ExportPorts&) = delete;
-	~ExportPorts() { deluge::ui::scenes::arranger::arranger_scene().set_ports(&deluge::gui::shell_host::host_ports()); }
+	~ExportPorts() { deluge::ui::scenes::arranger::arranger_scene().set_ports(&deluge::ports::host_ports()); }
 };
 
 } // namespace

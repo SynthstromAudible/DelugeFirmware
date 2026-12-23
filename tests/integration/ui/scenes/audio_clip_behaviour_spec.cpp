@@ -11,7 +11,6 @@
 #include "fakes.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/views/audio_clip_root.h"
@@ -19,6 +18,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/host_ports.h"
 #include "storage/audio/audio_file_holder.h"
 #include "support/card_access.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -505,7 +505,7 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		Input in;
 		r.reseed(Sentinel{});
 		bind::test::RecordingClipWrites clip_writes;
-		bind::Ports held = deluge::gui::shell_host::host_ports();
+		bind::Ports held = deluge::ports::host_ports();
 		held.clip_writes = &clip_writes;
 		audio_clip_scene().set_ports(&held);
 		r.open_scene_only();
@@ -524,7 +524,7 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		// Y-held turns never scroll or zoom.
 		expect(scroll_of(r)).to_equal(0);
 		expect(zoom_of(r)).to_equal(48);
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 	});
 
 	it("scrolls the view back to the start when a change to the clip leaves it past the clip's end", _ {

@@ -306,18 +306,16 @@ class SongStateWrites(unittest.TestCase):
     ):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "deluge" / "gui" / "ui" / "shell_host").mkdir(parents=True)
-            (
-                root / "deluge" / "gui" / "ui" / "shell_host" / "edit_sink.cpp"
-            ).write_text(
+            (root / "deluge" / "ports").mkdir(parents=True)
+            (root / "deluge" / "ports" / "edit_sink.cpp").write_text(
                 "void hook() {\n"
                 "\tAudioEngine::reverbSidechainSettings.sync_type = type;\n"
                 "\tAudioEngine::reverbSidechainSettings.sync_type = SYNC_TYPE_EVEN;\n"
                 "}\n"
             )
             allowed = {
-                "deluge/gui/ui/shell_host/edit_sink.cpp": csm.SONG_STATE_ALLOWED[
-                    "deluge/gui/ui/shell_host/edit_sink.cpp"
+                "deluge/ports/edit_sink.cpp": csm.SONG_STATE_ALLOWED[
+                    "deluge/ports/edit_sink.cpp"
                 ]
             }
             found = csm.song_state_writes((root,), allowed=allowed)

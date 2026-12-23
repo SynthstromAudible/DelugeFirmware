@@ -8,7 +8,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/params.h"
@@ -17,6 +16,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ports/knob_focus.h"
 #include "processing/sound/sound_instrument.h"
 
 #include "project/param_address.h"
@@ -34,7 +34,7 @@
 
 #include <cstdint>
 
-#include "gui/ui/shell_host/played_automation.h"
+#include "ports/played_automation.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -69,7 +69,7 @@ bool knob_write(spec::SongFixture& fx, int32_t value) {
 
 /// @brief The show of what played automation moved, outside the automation editor, its levels unmoved.
 void display_automation_fires() {
-	deluge::gui::shell_host::played_automation().show(false);
+	deluge::ports::played_automation().show(false);
 }
 
 /// @brief The guest over the clip view on the sound menu, at @p node (a leaf's full screen, or a page).
@@ -141,7 +141,7 @@ describe menu_value_follow("played automation's show under the menu scene", $ {
 		spec::GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_sound_menu_at(fx, nodes::lpf_freq)).to_be_true();
-		deluge::gui::shell_host::focus_knobs_on(fx.clip, false);
+		deluge::ports::focus_knobs_on(fx.clip, false);
 		spec::forget_played_automation();
 		expect(knob_write(fx, 0)).to_be_true();
 		expect(spec::played_automation_arms_show()).to_be_true();

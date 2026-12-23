@@ -62,7 +62,7 @@ void readSoundMenuValueAgain();
 void mpeZonesPotentiallyUpdated();
 
 /// @brief Whether the guest is current with the sample browser, the sample marker editor or the drum rename as its
-///        input top (`drumSelectionFrozenBy`): the UIs under which a drum selection (`shell_host::select_drum`)
+///        input top (`drumSelectionFrozenBy`): the UIs under which a drum selection (`deluge::ports::select_drum`)
 ///        keeps the kit's selection.
 bool drumSelectionFrozen();
 

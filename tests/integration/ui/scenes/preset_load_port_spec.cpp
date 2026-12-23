@@ -8,14 +8,14 @@
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_host/lister.h"
-#include "gui/ui/shell_host/preset_load_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
+#include "ports/engine_host.h"
+#include "ports/lister.h"
+#include "ports/preset_load.h"
 #include "storage/load/instrument_load.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -51,7 +51,7 @@ struct Scope {
 	Song* const saved = currentSong;
 	/// SYNTHS, as the browser would hold it; the port reads it through `show_listing`.
 	inline static bind::FolderListing listing;
-	bind::PresetLoad& port = deluge::gui::shell_host::preset_load();
+	bind::PresetLoad& port = deluge::ports::preset_load();
 	Scope() {
 		fx::write_load_presets();
 		song.instrument->name = "SYNT000";
@@ -60,9 +60,9 @@ struct Scope {
 		fx::activate(song);
 		fx::make_current(song.song);
 		setRootUILowLevel(&instrumentClipRootView()); // the browser is opened over the clip's view
-		deluge::gui::shell_host::bind_preset_load_instrument(OutputType::SYNTH, song.instrument, song.clip);
+		deluge::ports::bind_preset_load_instrument(OutputType::SYNTH, song.instrument, song.clip);
 		port.begin();
-		bind::Lister& lister = deluge::gui::shell_host::lister();
+		bind::Lister& lister = deluge::ports::lister();
 		lister.request(bind::ListingSpec{.path = "SYNTHS", .song_instruments = bind::SongInstruments::SYNTH});
 		listing = lister.poll() == bind::ListerPoll::Landed ? lister.take() : bind::FolderListing{};
 		port.show_listing(&listing);
@@ -191,7 +191,7 @@ describe preset_load_port("the host's preset loader", $ {
 		expect(static_cast<int>(replaced.how))
 		    .to_equal(static_cast<int>(deluge::base::notify::Replacement::SwitchedToCv));
 		expect(replaced.clip).to_equal(scope.song.clip->id());
-		expect(replaced.clip_screen).to_equal(deluge::gui::shell_host::root_shows_audition_pads());
+		expect(replaced.clip_screen).to_equal(deluge::ports::root_shows_audition_pads());
 		uitest::present_outcomes();
 	});
 });

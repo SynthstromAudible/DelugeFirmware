@@ -8,10 +8,10 @@
 /// r2 at 120 and 288, r3 at 216, all on the grid. The examples move r2's first note to 125 and r3's to 211 first.
 
 #include "board_layout.hpp"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "modulation/action/action_type.h"
+#include "ports/clip_edits.h"
+#include "ports/host_ports.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -116,20 +116,20 @@ const std::optional<int32_t> kNudgeStep{static_cast<int32_t>(ActionType::NOTE_NU
 
 /// @brief One turn of the gesture over @p rows (none: every row) at @p amount tenths.
 std::vector<project::NoteRowAddress> turn(std::optional<std::span<const project::NoteRowAddress>> rows, int8_t amount) {
-	return deluge::gui::shell_host::clip_edits().quantize(current_clip(), rows, amount, kSquare);
+	return deluge::ports::clip_edits().quantize(current_clip(), rows, amount, kSquare);
 }
 
 /// @brief The instrument clip scene's quantize turns sent to @p fake while it lives.
 struct Routed {
-	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	explicit Routed(RecordingClipEdits& fake) {
 		ports.clip_edits = &fake;
-		deluge::gui::shell_host::route_clip_edits(&fake); // the host's drum creator edits through the routing
+		deluge::ports::route_clip_edits(&fake); // the host's drum creator edits through the routing
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
 	}
 	~Routed() {
-		deluge::gui::shell_host::route_clip_edits(nullptr);
-		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		deluge::ports::route_clip_edits(nullptr);
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::ports::host_ports());
 	}
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;

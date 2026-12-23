@@ -32,8 +32,8 @@
 /// whose port is the shell's `RepaintGate`). Counted as uncovered.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
+#include "ports/host_ports.h"
 #include "project/device_settings.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/registry.h"
@@ -174,7 +174,7 @@ void set_mode(::ScreensaverMode mode) {
 	LegacyScreensaver::noteActivity(); // `Screensaver::noteActivity` (`hid/display/screensaver.cpp`): deactivate if
 	                                   // showing.
 	FlashStorage::screensaverMode = mode;
-	screensaver_scene().set_device(deluge::gui::shell_host::host_ports().device);
+	screensaver_scene().set_device(deluge::ports::host_ports().device);
 }
 
 } // namespace

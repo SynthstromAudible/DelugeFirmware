@@ -10,7 +10,7 @@
 #include "base/notify/notice_queue.h"
 #include "fakes.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_host/lister.h"
+#include "ports/lister.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
@@ -65,7 +65,7 @@ struct Opened {
 		load.bound_row = row;
 		load.bound_mode = mode;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::gui::shell_host::lister();
+		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::ports::lister();
 		ctx.ports.pattern_load = &load;
 		ctx.ports.card_actions = &cards;
 		pt::pattern_load_scene().open(ctx);

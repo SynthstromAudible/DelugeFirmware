@@ -4,7 +4,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
@@ -17,6 +16,7 @@
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/drum_selection.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_output.h"
@@ -285,7 +285,7 @@ describe track_link("Track Link (the flag)", ${
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		spec::make_current(f.song);
-		deluge::gui::shell_host::select_drum(drum, true, static_cast<Kit*>(f.instrument));
+		deluge::ports::select_drum(drum, true, static_cast<Kit*>(f.instrument));
 		bindings::write(nodes::kTrackLink, menu_at(*f.song, f.clip), 1);
 		expect(record_of(*f.song, *f.instrument).track_link).to_equal(true);
 		expect(bindings::read(nodes::kTrackLink, menu_at(*f.song, f.clip, true))).to_equal(1);

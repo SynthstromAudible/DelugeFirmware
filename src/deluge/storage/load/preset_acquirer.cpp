@@ -145,7 +145,7 @@ bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge
 		         .dirPath = getInstrumentFolder(OutputType::SYNTH)};
 		return true;
 	case PresetConsumer::ArrangerNewInstrument:
-		// shell_host::create_track(): the first synth preset nobody in the song uses.
+		// deluge::ports::create_track(): the first synth preset nobody in the song uses.
 		*walk = {.walk = AcquireWalk::Unlaunched,
 		         .outputType = OutputType::SYNTH,
 		         .availability = Availability::INSTRUMENT_UNUSED,

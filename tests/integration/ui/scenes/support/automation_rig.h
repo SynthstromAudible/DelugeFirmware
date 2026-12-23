@@ -17,10 +17,10 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_runtime.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
+#include "ports/knob_focus.h"
 #include "processing/engines/audio_engine.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -41,8 +41,6 @@
 
 #include "board_config.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/clip_facts.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -58,6 +56,8 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
+#include "ports/clip_facts.h"
+#include "ports/host_ports.h"
 #include "processing/players/playing_value.h"
 #include "project/baselines.h"
 #include "project/param_automation.h"
@@ -137,7 +137,7 @@ inline void make_audio_clip_current() {
 		if (clip->type == ClipType::AUDIO) {
 			clip->onAutomationClipView = true;
 			currentSong->setCurrentClip(clip);
-			deluge::gui::shell_host::focus_knobs_on(clip, false);
+			deluge::ports::focus_knobs_on(clip, false);
 			return;
 		}
 	}
@@ -209,8 +209,7 @@ struct Rig {
 
 /// @brief The current clip's navigation as the scene reads it for its lanes and its velocity columns.
 [[nodiscard]] inline deluge::ui::scenes::bind::LaneWindow clip_window() {
-	const std::optional<deluge::ui::scenes::bind::ClipNavigation> nav =
-	    deluge::gui::shell_host::clip_facts().clip_navigation();
+	const std::optional<deluge::ui::scenes::bind::ClipNavigation> nav = deluge::ports::clip_facts().clip_navigation();
 	if (!nav) {
 		return {};
 	}
@@ -491,7 +490,7 @@ public:
 			[[nodiscard]] bool vu_meter_on() const override { return inner->vu_meter_on(); }
 			[[nodiscard]] bool row_audition_held() const override { return inner->row_audition_held(); }
 		};
-		deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+		deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 		Counting counting;
 		counting.inner = ports.automation_arrangement;
 		ports.automation_arrangement = &counting;
@@ -500,7 +499,7 @@ public:
 		for (uint32_t ms = first_ms; ms <= last_ms; ++ms) {
 			scene().tick_at(now + ms, 1);
 		}
-		scene().set_ports(&deluge::gui::shell_host::host_ports());
+		scene().set_ports(&deluge::ports::host_ports());
 		return counting.frames;
 	}
 
@@ -509,7 +508,7 @@ public:
 		reset_arranger_scene();
 		// The scene as a boot finds it: nothing selected, no entry waiting, its ports the host's.
 		scene().reset();
-		scene().set_ports(&deluge::gui::shell_host::host_ports());
+		scene().set_ports(&deluge::ports::host_ports());
 		live_.enter();
 		if (rig_.kind == SongKind::ARRANGEMENT) {
 			// The arranger's CLIP with no UI mode: the song's lanes in the automation view.

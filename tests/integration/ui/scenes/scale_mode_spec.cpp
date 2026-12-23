@@ -10,8 +10,6 @@
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/session_edits.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -22,6 +20,8 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/clip_edits.h"
+#include "ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 
 #include <cstdint>
@@ -167,7 +167,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 		cn::LiveSide live{rig};
 		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
-		bind::ClipEdits& edits = deluge::gui::shell_host::clip_edits();
+		bind::ClipEdits& edits = deluge::ports::clip_edits();
 		(void)edits.exit_scale_mode(current_address(), bind::ScalePresentation::ClipScreen);
 		actionLogger.deleteAllLogs();
 		older_step();
@@ -196,7 +196,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		const uint32_t id = clip.id();
 		expect(clip.in_scale_mode()).to_be_true();
-		const auto made = deluge::gui::shell_host::session_edits().clone_clip(
+		const auto made = deluge::ports::session_edits().clone_clip(
 		    deluge::project::ClipAddress{.clip_id = id}, bind::ClipPlace{.row = 1});
 		expect(made.has_value()).to_be_true();
 		if (!made) {
@@ -209,7 +209,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 		}
 		expect(copy->in_scale_mode()).to_be_true();
 		currentSong->setCurrentClip(copy); // the view leaves the original, which goes
-		expect(deluge::gui::shell_host::session_edits().delete_clip(deluge::project::ClipAddress{.clip_id = id}).has_value())
+		expect(deluge::ports::session_edits().delete_clip(deluge::project::ClipAddress{.clip_id = id}).has_value())
 		    .to_be_true();
 		(void)actionLogger.undo();
 		const auto* back = static_cast<const InstrumentClip*>(currentSong->clipForId(id));
@@ -226,7 +226,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		auto& midi = *static_cast<NonAudioInstrument*>(clip.output);
 		if (!clip.in_scale_mode()) {
-			(void)deluge::gui::shell_host::clip_edits().enter_scale_mode(current_address(),
+			(void)deluge::ports::clip_edits().enter_scale_mode(current_address(),
 			                                                              bind::ScaleEntry::clip_screen_on(std::nullopt));
 		}
 		const int32_t channel = midi.getChannel();
@@ -269,7 +269,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		auto& midi = *static_cast<NonAudioInstrument*>(clip.output);
 		if (!clip.in_scale_mode()) {
-			(void)deluge::gui::shell_host::clip_edits().enter_scale_mode(current_address(),
+			(void)deluge::ports::clip_edits().enter_scale_mode(current_address(),
 			                                                              bind::ScaleEntry::clip_screen_on(std::nullopt));
 		}
 		const int32_t channel = midi.getChannel();
@@ -299,14 +299,14 @@ describe scale_mode_group("model/clip scale mode", $ {
 	});
 });
 
-describe scale_mode_host("shell_host ClipEdits scale commands", $ {
+describe scale_mode_host("the host ClipEdits scale commands", $ {
 	it("answers an entry, a root from a row and a learn with what the scene shows", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
 		cn::LiveSide live{rig};
 		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
-		bind::ClipEdits& edits = deluge::gui::shell_host::clip_edits();
+		bind::ClipEdits& edits = deluge::ports::clip_edits();
 
 		const int32_t pitch = clip.getYNoteFromYDisplay(4, currentSong);
 		expect(edits.root_from_row(current_address(), 4)).to_equal(bind::ScaleOutcome{.ran = true, .key = true});
@@ -346,7 +346,7 @@ describe scale_mode_host("shell_host ClipEdits scale commands", $ {
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			clip.set_in_scale_mode(false);
 		}
-		const bind::ScaleOutcome entry = deluge::gui::shell_host::clip_edits().enter_scale_mode(
+		const bind::ScaleOutcome entry = deluge::ports::clip_edits().enter_scale_mode(
 		    current_address(), bind::ScaleEntry::clip_screen_on(std::nullopt));
 		const bool in_scale = clip.in_scale_mode();
 		MIDITranspose::controlMethod = method;

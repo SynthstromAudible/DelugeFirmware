@@ -46,7 +46,6 @@
 #include "scenarios/support/scenario_report.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/song_browser_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
@@ -57,6 +56,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/song_browser_ports.h"
 #include "storage/byte_channel.h"
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
@@ -397,7 +397,7 @@ void runTick() {
 		// (the browser's own refusal is its scene spec's). The machine side, here: mid-save the port must still
 		// report the save in flight (back), and must refuse a second save rather than start one over it (exit).
 		const bool inFlight = songSaver.collectInFlight() || songSaver.docInFlight() || documentSaver.inFlight();
-		auto& port = deluge::gui::shell_host::song_save();
+		auto& port = deluge::ports::song_save();
 		const bool backBlocked = port.in_flight();
 		printf("SS-BACKMIDSAVE inFlight=%d back=%d\n", (int)inFlight, (int)backBlocked);
 		if (!inFlight) {

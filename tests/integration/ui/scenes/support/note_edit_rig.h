@@ -14,12 +14,12 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/clip_view_transitions.h"
 #include "hid/button.h"
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
+#include "ports/knob_focus.h"
 #include "project/keyboard_state.h"
 #include "project/lane_write_scope.h"
 #include "project/note_address.h"
@@ -39,11 +39,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/note_row_edits.h"
-#include "gui/ui/shell_host/root_views.h"
-#include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -79,6 +74,11 @@
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/host_ports.h"
+#include "ports/note_clipboard.h"
+#include "ports/note_row_edits.h"
+#include "ports/root_views.h"
+#include "ports/scale_commands.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/iterance.h"
@@ -180,9 +180,9 @@ struct RealNoteSelectionGuard {
 	/// @param velocity The note's velocity.
 	void select_note(int32_t velocity) {
 		InstrumentClip* const clip = getCurrentInstrumentClip();
-		const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
-		    {.clip = deluge::project::ClipId{clip->id()},
-			 .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(0, currentSong))});
+		const std::optional<deluge::project::NoteRowAddress> made =
+		    deluge::ports::create_note_row({.clip = deluge::project::ClipId{clip->id()},
+			                                .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(0, currentSong))});
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* row = made ? deluge::bridge::row_stack_at(memory, *currentSong, *made) : nullptr;
 		if (row != nullptr) {
@@ -487,7 +487,7 @@ struct Rig {
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved_song);
@@ -547,7 +547,7 @@ struct Rig {
 		::session.cancelAllArming();
 		::session.cancelAllLaunchScheduling();
 		nullifyUIs();
-		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::ports::focus_knobs_on(f.clip, false);
 		retire(previous);
 	}
 
@@ -754,11 +754,11 @@ public:
 		deluge::gui::ui::shared_note_edit_session().reset();
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
 		deluge::ui::scenes::automation::automation_scene().reset();
-		deluge::ui::scenes::automation::automation_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		deluge::ui::scenes::automation::automation_scene().set_ports(&deluge::ports::host_ports());
 		// No mod region, as at boot: a press the case before ended holding leaves none behind.
-		deluge::gui::shell_host::set_mod_region();
+		deluge::ports::set_mod_region();
 		// The clipboards, empty as at boot: a case pastes only what it copied.
-		deluge::gui::shell_host::forget_note_clipboard();
+		deluge::ports::forget_note_clipboard();
 		rig_.reseed();
 		InstrumentClip* const clip = rig_.f.clip;
 		clip->onKeyboardScreen = rig_.opens_in == ClipOpensIn::KEYBOARD;
@@ -1018,7 +1018,7 @@ private:
 			if (shell_drawn(ui)) {
 				(void)ui->timerCallback();
 			}
-			deluge::gui::shell_host::dispatchRootViewOpens();
+			deluge::ports::dispatchRootViewOpens();
 			if (getCurrentUI() == ui) {
 				break;
 			}

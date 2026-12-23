@@ -34,7 +34,6 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/views/arranger_view.h"
 #include "hid/button.h"
@@ -43,6 +42,7 @@
 #include "model/project_bridge/param_selection.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "plugin/types/param.h"
+#include "ports/drum_selection.h"
 #include "processing/sound/sound_drum.h"
 
 #include "definitions_cxx.hpp"    // kDisplayWidth
@@ -1018,12 +1018,12 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		auto* kit = static_cast<Kit*>(fx.instrument);
 		kit->select_drum(a);
 		setRootUILowLevel(&instrumentClipRootView());
-		deluge::gui::shell_host::select_drum(b, false); // no menu: the selection moves
+		deluge::ports::select_drum(b, false); // no menu: the selection moves
 		expect(kit->selected_drum()).to_equal(b);
 		kit->select_drum(a);
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		expect(deluge::gui::ui::menuCurrent()).to_be_true();
-		deluge::gui::shell_host::select_drum(b, false);
+		deluge::ports::select_drum(b, false);
 		expect(kit->selected_drum()).to_equal(a);
 	});
 
@@ -1064,7 +1064,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		           SceneId{rename::kRenameSceneKind, static_cast<uint16_t>(rename::TargetId::Drum)}))
 		    .to_be_true();
 		expect(deluge::gui::ui::menuCurrent()).to_be_false();
-		deluge::gui::shell_host::select_drum(b, false);
+		deluge::ports::select_drum(b, false);
 		expect(kit->selected_drum()).to_equal(a);
 
 		shellHostUI.shell().stack().pop(deluge::ui::shell::SceneKind::Null);
@@ -1072,7 +1072,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		expect(shellHostUI.shell().stack().push(
 		           SceneId{rename::kRenameSceneKind, static_cast<uint16_t>(rename::TargetId::Clip)}))
 		    .to_be_true();
-		deluge::gui::shell_host::select_drum(b, false);
+		deluge::ports::select_drum(b, false);
 		expect(kit->selected_drum()).to_equal(b);
 	});
 

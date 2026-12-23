@@ -4,7 +4,6 @@
 ///        pads the shortcuts sit on, the editor and note editor openings, and the songs and velocity folds `main`'s
 ///        behaviour is checked on.
 
-#include "gui/ui/shell_host/automation_facts.h"
 #include "io/midi/mapping_index.h"
 #include "model/clip/clip_writes.h"
 #include "model/drum/gate_drum.h"
@@ -20,6 +19,7 @@
 #include "modulation/params/param_targets.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "ports/automation_facts.h"
 #include "processing/players/playing_value.h"
 #include "project/clip_address.h"
 #include "project/param_address.h"
@@ -370,7 +370,7 @@ inline std::optional<project::ParamAddress> lpf_address() {
 		return std::nullopt;
 	}
 	const bind::LaneOwner owner =
-	    deluge::gui::shell_host::automation_facts().owner_of(project::ClipAddress{.clip_id = clip->id()}, false);
+	    deluge::ports::automation_facts().owner_of(project::ClipAddress{.clip_id = clip->id()}, false);
 	return project::ParamAddress::of(owner.owner, *target, owner.clip_id);
 }
 

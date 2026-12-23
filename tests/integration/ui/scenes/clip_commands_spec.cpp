@@ -1,7 +1,7 @@
 /// @file
 /// @brief `bind::ClipCommands`: the host's port against the live instrument clip view, each command compared with the
 ///        same command run through the view's own buttons, pads and encoders on a copy of the song (`ne::TwinRun`);
-///        and the automation view's calls, which reach the port through `shell_host/clip_commands.h`, recorded on the
+///        and the automation view's calls, which reach the port through `deluge/ports/clip_commands.h`, recorded on the
 ///        fake.
 ///
 /// The synth song's rows with notes are on pad rows 1, 3 and 5 (`ne::kNoteRows`). The kit song's three drums are on
@@ -9,15 +9,15 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/clip_commands.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
 #include "gui/views/automation_root.h"
 #include "model/edits/scale_change_request.h"
 #include "modulation/action/action_type.h"
+#include "ports/audition_voices.h"
+#include "ports/clip_commands.h"
+#include "ports/host_ports.h"
 #include "project/clip_address.h"
 #include "project/mapping_table.h"
 #include "project/note_address.h"
@@ -161,15 +161,15 @@ struct QuantizeOn {
 ///        example, the host's ports put back when it ends: both scenes hold a copy of the host's ports with the fake in
 ///        it.
 struct Routed {
-	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	explicit Routed(RecordingClipCommands& fake) {
 		ports.clip_commands = &fake;
 		deluge::ui::scenes::automation::automation_scene().set_ports(&ports);
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
 	}
 	~Routed() {
-		deluge::ui::scenes::automation::automation_scene().set_ports(&deluge::gui::shell_host::host_ports());
-		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		deluge::ui::scenes::automation::automation_scene().set_ports(&deluge::ports::host_ports());
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::ports::host_ports());
 	}
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;
@@ -221,7 +221,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(ne::model_digest()).to_contain(std::string{"[r1 y=1 p62 "});
 		expect(getCurrentInstrumentClip()->yScroll).to_equal(35);
 
-		expect(deluge::gui::shell_host::clip_commands().transpose_key(current_clip(), 1)).to_be_true();
+		expect(deluge::ports::clip_commands().transpose_key(current_clip(), 1)).to_be_true();
 
 		const std::string digest = ne::model_digest();
 		expect(digest).to_contain(std::string{"[r1 y=1 p74 "});
@@ -343,7 +343,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		const std::string before = song_and_scroll();
-		expect(deluge::gui::shell_host::clip_commands().transpose_key({.clip_id = current_clip().clip_id + 1000}, 1))
+		expect(deluge::ports::clip_commands().transpose_key({.clip_id = current_clip().clip_id + 1000}, 1))
 		    .to_be_false();
 		expect(song_and_scroll()).to_equal(before);
 	});
@@ -353,7 +353,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		run.begin({Step::press(ButtonId::Save, true)});
 		expect(guest_top()).to_equal(std::string{"closed"});
 
-		expect(deluge::gui::shell_host::clip_commands().save_kit_row(address_at(1))).to_be_true();
+		expect(deluge::ports::clip_commands().save_kit_row(address_at(1))).to_be_true();
 
 		expect(guest_top()).to_equal(std::format("kind={} save=true",
 		                                         static_cast<int32_t>(deluge::ui::scenes::save::kSaveSceneKind)));
@@ -363,7 +363,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 	it("saves no row of a melodic clip", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::press(ButtonId::Save, true)});
-		expect(deluge::gui::shell_host::clip_commands().save_kit_row(address_at(kRow))).to_be_false();
+		expect(deluge::ports::clip_commands().save_kit_row(address_at(kRow))).to_be_false();
 		expect(guest_top()).to_equal(std::string{"closed"});
 	});
 
@@ -373,10 +373,10 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		const std::string before = learning_mute_of(2);
 		const project::NoteRowAddress row = address_at(2);
 
-		deluge::gui::shell_host::clip_commands().learn_mute_pad(row, true);
+		deluge::ports::clip_commands().learn_mute_pad(row, true);
 		expect(learning_mute_of(2))
 		    .to_equal(std::format("thing={} mute_of_row=true", static_cast<int32_t>(LearnKind::NOTEROW_MUTE)));
-		deluge::gui::shell_host::clip_commands().learn_mute_pad(row, false);
+		deluge::ports::clip_commands().learn_mute_pad(row, false);
 
 		expect(before).to_equal(std::format("thing={} mute_of_row=false", static_cast<int32_t>(LearnKind::NONE)));
 		expect(learning_mute_of(2)).to_equal(before);
@@ -385,14 +385,14 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 	it("arms no mute command for a melodic clip's row", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::press(ButtonId::Learn, true)});
-		deluge::gui::shell_host::clip_commands().learn_mute_pad(address_at(kRow), true);
+		deluge::ports::clip_commands().learn_mute_pad(address_at(kRow), true);
 		expect(learning_kind()).to_equal(static_cast<int32_t>(LearnKind::NONE));
 	});
 
 	it("arms a kit row's input in MIDI learn", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::press(ButtonId::Learn, true)});
-		deluge::gui::shell_host::clip_commands().learn_audition_pad(address_at(1), true);
+		deluge::ports::clip_commands().learn_audition_pad(address_at(1), true);
 		expect(learning_input_of(1))
 		    .to_equal(std::format("thing={} input_of_row=true", static_cast<int32_t>(LearnKind::DRUM_INPUT)));
 	});
@@ -400,7 +400,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 	it("arms a melodic clip's instrument input in MIDI learn whatever its row", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::press(ButtonId::Learn, true)});
-		deluge::gui::shell_host::clip_commands().learn_audition_pad(
+		deluge::ports::clip_commands().learn_audition_pad(
 		    project::PitchRow{.clip = project::ClipId{current_clip().clip_id}, .pitch = 60}, true);
 		expect(learning_kind()).to_equal(static_cast<int32_t>(LearnKind::INSTRUMENT_INPUT));
 	});
@@ -414,7 +414,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		                                                  "120/24/80/20/0/0 288/24/80/20/0/0]"});
 		const uint32_t zoom_before = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 
-		expect(deluge::gui::shell_host::clip_commands().double_length(current_clip())).to_have_value();
+		expect(deluge::ports::clip_commands().double_length(current_clip())).to_have_value();
 		// The step's view after is the zoom the doubled clip is shown at, which a redo returns to
 		const uint32_t zoom_after = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 		expect(zoom_after).not_().to_equal(zoom_before);
@@ -441,9 +441,9 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 
 		// the audition's own release is the caller's
 		exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);
-		(void)deluge::gui::shell_host::auditions().press(
-		    {.clip = deluge::gui::shell_host::current_audition_clip(), .y = kRow, .on = false, .silent = true});
-		expect(deluge::gui::shell_host::clip_commands().stop_quantize(current_clip())).to_be_true();
+		(void)deluge::ports::auditions().press(
+		    {.clip = deluge::ports::current_audition_clip(), .y = kRow, .on = false, .silent = true});
+		expect(deluge::ports::clip_commands().stop_quantize(current_clip())).to_be_true();
 
 		expect(currentUIMode & UI_MODE_QUANTIZE).to_equal(0u);
 	});
@@ -454,7 +454,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1)});
 		const std::string before = ne::ui_digest();
 
-		expect(deluge::gui::shell_host::clip_commands().stop_quantize(current_clip())).to_be_false();
+		expect(deluge::ports::clip_commands().stop_quantize(current_clip())).to_be_false();
 
 		expect(currentUIMode & UI_MODE_QUANTIZE).not_().to_equal(0u);
 		expect(deluge::gui::ui::note_edit::row_auditioned(kRow)).to_be_true();
@@ -642,7 +642,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 	// The host builds each command from its address, so its object names no instrument clip view member: the clip
 	// screen's colours and zoom it shows are the screen's shims.
 	it("links against no instrument clip view member", _ {
-		const std::string object = deluge::test::app_object_dir().string() + "/gui/ui/shell_host/clip_commands.cpp.o";
+		const std::string object = deluge::test::app_object_dir().string() + "/ports/clip_commands.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
 		std::vector<std::string> members;
 		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {

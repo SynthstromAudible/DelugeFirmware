@@ -6,8 +6,6 @@
 /// sits at bar 8.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/root_views.h"
-#include "gui/ui/shell_host/transport_actions.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
@@ -16,6 +14,8 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/root_views.h"
+#include "ports/transport_actions.h"
 #include "project/clip_address.h"
 #include "project/play_request.h"
 #include "support/arranger_behaviour.h"
@@ -87,8 +87,8 @@ describe play_target_spec_body("where a start plays from", $ {
 		ar::ShimSide side{rig};
 		side.enter();
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"arrangement, arrangement screen"});
-		deluge::gui::shell_host::root_views().to_session();
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::root_views().to_session();
+		deluge::ports::dispatchRootViewOpens();
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"session, clip screen"});
 	});
 
@@ -103,9 +103,9 @@ describe play_target_spec_body("where a start plays from", $ {
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"session, arrangement screen"});
 		ar::ShimSide::back_to_arranger(arrangerView);
 		const deluge::model::InstanceView white = ar::instances(0)[1];
-		deluge::gui::shell_host::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
+		deluge::ports::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
 		                                                white.pos);
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::dispatchRootViewOpens();
 		(void)side.frame(diff::kFirstFrameMs + 400);
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"current clip, clip screen"});
 	});
@@ -116,9 +116,9 @@ describe play_target_spec_body("where a start plays from", $ {
 		side.enter();
 		Hand hand{side};
 		const deluge::model::InstanceView white = ar::instances(0)[1];
-		deluge::gui::shell_host::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
+		deluge::ports::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
 		                                                white.pos);
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::dispatchRootViewOpens();
 		(void)side.frame(diff::kFirstFrameMs + 400);
 		hand.tap(ButtonId::Clip);
 		expect(automation_is(getRootUI())).to_equal(true, "the clip's automation view");
@@ -174,8 +174,8 @@ describe play_target_spec_body("where a start plays from", $ {
 		ar::ShimSide side{rig};
 		side.enter();
 		Hand hand{side};
-		deluge::gui::shell_host::root_views().to_session();
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::root_views().to_session();
+		deluge::ports::dispatchRootViewOpens();
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 		expect(currentPlaybackMode).to_equal(&::session, "the session plays");
 		ar::ShimSide::back_to_arranger(arrangerView);
@@ -218,9 +218,9 @@ describe play_target_spec_body("where a start plays from", $ {
 		ar::ShimSide side{rig};
 		side.enter();
 		const deluge::model::InstanceView white = ar::instances(0)[1];
-		deluge::gui::shell_host::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
+		deluge::ports::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
 		                                                white.pos);
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::dispatchRootViewOpens();
 		(void)side.frame(diff::kFirstFrameMs + 400);
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 		expect(currentPlaybackMode).to_equal(&arrangement, "the arrangement plays");
@@ -234,10 +234,10 @@ describe play_target_spec_body("where a start plays from", $ {
 		side.enter();
 		Hand hand{side};
 		hand.down(8, 0, ab::kLongMs);
-		deluge::gui::shell_host::transport_actions().play_by_midi();
+		deluge::ports::transport_actions().play_by_midi();
 		expect(arrangement.playbackStartedAtPos).to_equal(8 * ar::bar());
 		playbackHandler.endPlayback();
-		deluge::gui::shell_host::transport_actions().loop(false);
+		deluge::ports::transport_actions().loop(false);
 		expect(arrangement.playbackStartedAtPos).to_equal(8 * ar::bar());
 		playbackHandler.endPlayback();
 		playbackHandler.recording = RecordingMode::OFF;

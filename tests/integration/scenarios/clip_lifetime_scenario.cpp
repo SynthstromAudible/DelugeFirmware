@@ -37,13 +37,13 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "base/notify/outcome.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "memory/heaps.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
+#include "ports/host_ports.h"
+#include "ports/knob_focus.h"
 #include "project/lane_write_scope.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
@@ -372,7 +372,7 @@ InstrumentClip* makeSynthClip() {
 /// Make @p clip the one the UI is on: the song's current clip, and the owner of the view's knobs.
 void selectClip(Clip* clip) {
 	currentSong->setCurrentClip(clip);
-	deluge::gui::shell_host::focus_knobs_on(clip);
+	deluge::ports::focus_knobs_on(clip);
 }
 
 /// Hold a note on @p clip's synth, the audition path's shape: no note row. Voices are reported, not required.
@@ -835,7 +835,7 @@ void arrangerDeleteGesture(Clip* clip, bool logged) {
 	}
 
 	g_step = "setActiveModControllableTimelineCounter";
-	deluge::gui::shell_host::focus_knobs_on(currentSong);
+	deluge::ports::focus_knobs_on(currentSong);
 	arrangement.rowEdited(output, clipInstance->pos, clipInstance->pos + clipInstance->length, clipInstance->clip,
 	                      nullptr);
 	g_step = "getNewAction";
@@ -907,7 +907,7 @@ void deleteLeg() {
 	case Leg::SongClear:
 	case Leg::BurstSong:
 	case Leg::ClearPlaying:
-		// The clear-song menu's accept: `shell_host::clearSong`
+		// The clear-song menu's accept: `deluge::ports::clearSong`
 		// (`storage/load/song_actions.cpp`), which with the clock stopped goes through
 		// deleteOldSongBeforeLoadingNew() and then builds the new song; with an external clock running it arms the
 		// swap, builds the new song, swaps it in and hands the old one over, then frees the temp-recorded Samples.
@@ -957,7 +957,7 @@ void printDrumDangling() {
 
 /// Do the knobs still name @p clip, the victim: their focus by its id?
 bool viewNames(Clip const* clip) {
-	return clip == g_victim && deluge::gui::shell_host::knobs_clip_id() == g_victimId;
+	return clip == g_victim && deluge::ports::knobs_clip_id() == g_victimId;
 }
 
 /// Which of the render's references still hold the deleted clip's address, just after its deletion. Compared by
@@ -1012,8 +1012,8 @@ void cleanUpLeg() {
 	if (currentSong->getCurrentClip() == victim) {
 		currentSong->setCurrentClip(g_home);
 	}
-	if (deluge::gui::shell_host::knobs_clip_id() == victim->id()) {
-		deluge::gui::shell_host::focus_knobs_on(g_home);
+	if (deluge::ports::knobs_clip_id() == victim->id()) {
+		deluge::ports::focus_knobs_on(g_home);
 	}
 	if (currentSong->live.sync_scaling_clip == victim) {
 		// Not setInputTickScaleClip(): that reads the old clip's length.
@@ -1127,7 +1127,7 @@ bool songLegOver() {
 /// can observe that window.
 void runInteractionAfterLoad() {
 	g_step = "armWalk";
-	(void)deluge::gui::shell_host::host_ports().session->any_armed();
+	(void)deluge::ports::host_ports().session->any_armed();
 	g_step = "midiNoteIn";
 	midiEngine.midiMessageReceived(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 	                               deluge::midi::Message::note_on(0, kMidiNote, kMidiVelocity));

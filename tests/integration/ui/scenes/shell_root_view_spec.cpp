@@ -20,13 +20,6 @@
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/keyboard_facts.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/root_views.h"
-#include "gui/ui/shell_host/view_leds.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_root_view.h"
@@ -63,6 +56,13 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
+#include "ports/automation_facts.h"
+#include "ports/engine_host.h"
+#include "ports/host_ports.h"
+#include "ports/keyboard_facts.h"
+#include "ports/knob_focus.h"
+#include "ports/root_views.h"
+#include "ports/view_leds.h"
 #include "processing/engines/audio_engine.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
@@ -475,13 +475,13 @@ struct LateLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
 /// end.
 struct PerformancePorts {
 	explicit PerformancePorts(deluge::ui::scenes::bind::PerformanceLayouts& layouts)
-	    : ports(deluge::gui::shell_host::host_ports()) {
+	    : ports(deluge::ports::host_ports()) {
 		ports.performance_layouts = &layouts;
 		performance_scene().set_ports(&ports);
 		performance_scene().reset();
 	}
 	~PerformancePorts() {
-		performance_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		performance_scene().set_ports(&deluge::ports::host_ports());
 		performance_scene().reset();
 	}
 	PerformancePorts(const PerformancePorts&) = delete;
@@ -659,7 +659,7 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 			deluge::model::changeEffects(*r.f.song->live.master_channel.effectsOwner(),
 			                             [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
 		}
-		deluge::gui::shell_host::focus_knobs_on(r.f.clip); // the knobs on a clip until the view's focus
+		deluge::ports::focus_knobs_on(r.f.clip); // the knobs on a clip until the view's focus
 		setRootUILowLevel(&performanceView);
 		expect(performanceView.opened()).to_be_true();
 		(void)performanceView.timerCallback();
@@ -943,10 +943,10 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(open_keyboard_root(r)).to_be_true();
 		setRootUILowLevel(&instrumentClipRootView());
 		(void)deluge::base::notify::dirty().drain();
-		deluge::gui::shell_host::highlight_incoming_note(60, 100);
+		deluge::ports::highlight_incoming_note(60, 100);
 		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_false();
 		setRootUILowLevel(&keyboardScreen);
-		deluge::gui::shell_host::highlight_incoming_note(60, 0);
+		deluge::ports::highlight_incoming_note(60, 0);
 		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_true();
 	});
 
@@ -1474,13 +1474,13 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(open_session_root()).to_be_true();
 		// A clip's view asked for, not yet opened, and learn on: both name the outgoing song's clips by id, which the
 		// next song's ids reuse.
-		deluge::gui::shell_host::root_views().to_clip_view(
+		deluge::ports::root_views().to_clip_view(
 		    deluge::project::ClipAddress{.clip_id = currentSong->live.clips.session_clips[0]->id()});
 		expect(sessionEnterMidiLearnMode()).to_be_true();
 		shellHostUI.uisTakenDown();
 		r.reseed(deluge::ui::test::session::SongKind::EightClips);
 		expect(open_session_root()).to_be_true();
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::dispatchRootViewOpens();
 		// No way into a clip begun (a clip view's open starts the row's expansion), and no learn.
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
 		expect(address(getRootUI())).to_equal(address(&sessionView));
@@ -2023,7 +2023,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 				   }
 			   }
 		   };
-		   const auto rows = deluge::gui::shell_host::host_ports().arrangement->rows_on_screen();
+		   const auto rows = deluge::ports::host_ports().arrangement->rows_on_screen();
 		   const auto empty = std::ranges::find_if(rows, [](const auto& row) { return !row.has_value(); });
 		   const auto y = static_cast<int32_t>(empty - rows.begin());
 		   expect(y).to_be_less_than(static_cast<int32_t>(rows.size()), "the song leaves a row empty");
@@ -2244,7 +2244,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 			expect(root().getAffectEntire())
 			    .to_equal(e.kind == K::ARRANGEMENT || (instrument != nullptr && instrument->affectEntire), name);
 			if (e.kind == K::AUDIO) {
-				expect(deluge::gui::shell_host::view_leds().facts().clip_affect_entire)
+				expect(deluge::ports::view_leds().facts().clip_affect_entire)
 				    .to_be_true(name + ": the AFFECT ENTIRE LED");
 			}
 		}
@@ -2290,7 +2290,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		}
 		const deluge::project::ParamAddress address = editor->address;
 		// The value the editor shows: the param's at the knobs' region, which a turn with no pad held sets.
-		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(address).value_or(-1); };
+		const auto shown = [&] { return deluge::ports::automation_facts().shown_knob(address).value_or(-1); };
 		const int32_t before = shown();
 		root().modEncoderAction(0, 3);
 		(void)root().timerCallback();
@@ -2353,7 +2353,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 			return;
 		}
 		const deluge::project::ParamAddress address = editor->address;
-		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(address).value_or(-1); };
+		const auto shown = [&] { return deluge::ports::automation_facts().shown_knob(address).value_or(-1); };
 		actionLogger.deleteAllLogs();
 		const int32_t before = shown();
 		expect(before).to_equal(int32_t{64}, "the param at its knob's top");
@@ -3201,7 +3201,7 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 	/// With no host (a render or export with no UI) a take is handled as main handled it with nothing on the UI stack.
 	struct NoHost {
 		NoHost() { deluge::base::notify::set_outcome_host(nullptr); }
-		~NoHost() { deluge::base::notify::set_outcome_host(&deluge::gui::shell_host::handleOutcome); }
+		~NoHost() { deluge::base::notify::set_outcome_host(&deluge::ports::handleOutcome); }
 		NoHost(const NoHost&) = delete;
 		NoHost& operator=(const NoHost&) = delete;
 	};

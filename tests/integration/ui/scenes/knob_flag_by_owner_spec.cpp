@@ -1,9 +1,9 @@
 // Played automation's notice keyed by owner: a change arms the knobs' show only when the knobs move its owner (or the
 // sound menu edits it), its owner being an OwnerId and the clip whose override it is, not a param manager's address.
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host_ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "ports/knob_focus.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/owner_key.h"
@@ -42,12 +42,12 @@ describe knob_flag_by_owner("the automation notice, by owner", ${
 		spec::UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		SoundInstrument* other = spec::add_session_synth(fx, "1");
-		deluge::gui::shell_host::focus_knobs_on(fx.clip, false);
+		deluge::ports::focus_knobs_on(fx.clip, false);
 		// Synth B's lane in a clip of its own (any other clip id names another owner's override)
 		expect(other->id().has_value()).to_be_true();
 		expect(arms(OwnerKey{OwnerId::instrument(other->id().value_or(0)), fx.clip->id() + 1})).to_equal(false);
 		expect(arms(OwnerKey{OwnerId::instrument(*fx.instrument->id()), fx.clip->id()})).to_equal(true);
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 	});
 
 	it("arms for the sound menu's kit row in its clip, not for the same drum in another clip", _ {
@@ -55,7 +55,7 @@ describe knob_flag_by_owner("the automation notice, by owner", ${
 		spec::GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_kit_song();
 		SoundDrum* drum = spec::add_drum<SoundDrum>(fx);
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		expect(spec::open_note_mode_over_clip_view(fx, menu::MenuContext::Root::Sound)).to_be_true();
 		(void)shellHostUI.timerCallback();
 		expect(arms(OwnerKey{OwnerId::drum(*drum->id()), fx.clip->id() + 1})).to_equal(false);

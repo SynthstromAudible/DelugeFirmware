@@ -2,9 +2,9 @@
 // the type blinking, the other types out, and the clip's own view LEDs as the clip shows them.
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
+#include "ports/engine_host.h"
 #include "project/lane_write_scope.h"
 
 #include "support/song_fixture.h"
@@ -55,7 +55,7 @@ void put_out_all() {
 
 /// The engine host presents an OutputTypeBlink for @p type, the clip @p clip shown.
 void blink(OutputType type, uint32_t clip) {
-	deluge::gui::shell_host::handleOutcome(
+	deluge::ports::handleOutcome(
 	    {deluge::base::notify::OutcomeKind::OutputTypeBlink,
 		 deluge::base::notify::BlinkOutcome{.output_type = static_cast<uint8_t>(type), .clip = clip}});
 }

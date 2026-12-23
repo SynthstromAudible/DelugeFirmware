@@ -4,9 +4,9 @@
 
 #include "effects/words.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/fx/master_channel.h"
 #include "model/lane_owner.h"
+#include "ports/host_ports.h"
 #include "project/fx_chain.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -59,8 +59,7 @@ int32_t menu_of(std::string_view path, std::string_view word) {
 
 /// Writes @p path = @p menu through the app's sink at @p ctx's addresses.
 void write(const MenuContext& ctx, std::string_view path, int32_t menu) {
-	deluge::gui::shell_host::host_ports().writes->write(
-	    {.target = effect(path), .where = ctx.addresses, .menu_value = menu});
+	deluge::ports::host_ports().writes->write({.target = effect(path), .where = ctx.addresses, .menu_value = menu});
 }
 
 /// Writes the low-pass mode SVF_Notch at @p ctx.

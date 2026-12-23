@@ -30,7 +30,6 @@
 
 #include "effects/chain_core.h"
 #include "extern.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/fx/chain_conversions.h"
@@ -43,6 +42,7 @@
 #include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
+#include "ports/knob_focus.h"
 #include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_layers.h"
@@ -61,7 +61,6 @@
 #include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
@@ -107,6 +106,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_edits.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_commands.h"
@@ -2033,7 +2033,7 @@ void cleanUpLeg() {
 	}
 	changeRootUI(&sessionView);
 	currentSong->setCurrentClip(g_home);
-	deluge::gui::shell_host::focus_knobs_on(g_home);
+	deluge::ports::focus_knobs_on(g_home);
 	g_clip = nullptr;
 	g_row = nullptr;
 }

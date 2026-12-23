@@ -21,9 +21,6 @@
 #include "support/popup_capture.h"
 
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/automation_edits.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
@@ -34,6 +31,9 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "ports/automation_edits.h"
+#include "ports/host_ports.h"
+#include "ports/note_clipboard.h"
 #include "storage/storage_manager.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
@@ -80,7 +80,7 @@ namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace fx = deluge::ui::scenes::spec;
 namespace bind = deluge::ui::scenes::bind;
-namespace host = deluge::gui::shell_host;
+namespace host = deluge::ports;
 using cn::Steps;
 using deluge::ui::scenes::spec::RecordingNoteClipboard;
 using deluge::ui::shell::ButtonId;
@@ -181,7 +181,7 @@ struct KnobRun {
 
 /// @brief The instrument clip scene's clipboard gestures sent to @p fake while it lives.
 struct Routed {
-	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	explicit Routed(RecordingNoteClipboard& fake) {
 		ports.note_clipboard = &fake;
 		host::route_note_clipboard(&fake); // the gold knobs' pushes reach the clipboard through the host's routing
@@ -189,7 +189,7 @@ struct Routed {
 	}
 	~Routed() {
 		host::route_note_clipboard(nullptr);
-		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::ports::host_ports());
 	}
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;

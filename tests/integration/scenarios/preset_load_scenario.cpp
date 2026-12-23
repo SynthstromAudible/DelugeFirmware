@@ -49,13 +49,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/shell_host/clip_screen.h"
-#include "gui/ui/shell_host/host_lister.h"
-#include "gui/ui/shell_host/instance_lookup.h"
-#include "gui/ui/shell_host/preset_load_port.h"
-#include "gui/ui/shell_host/session_edits.h"
-#include "gui/ui/shell_host/track_audition.h"
-#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -80,6 +73,13 @@
 #include "model/output.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
+#include "ports/clip_screen.h"
+#include "ports/host_lister.h"
+#include "ports/instance_lookup.h"
+#include "ports/preset_load.h"
+#include "ports/session_edits.h"
+#include "ports/track_audition.h"
+#include "ports/track_edits.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
@@ -165,8 +165,8 @@ public:
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
 		currentSong->persistentView.songViewYScroll = 0;
 		currentUIMode = UI_MODE_NONE;
-		(void)deluge::gui::shell_host::session_edits().create_clip(
-		    kindOf(type), deluge::ui::scenes::bind::ClipPlace{.row = yDisplay});
+		(void)deluge::ports::session_edits().create_clip(kindOf(type),
+		                                                 deluge::ui::scenes::bind::ClipPlace{.row = yDisplay});
 	}
 
 	/// The pad at @p yDisplay let go, in Rows layout: the scene's press, nothing of the host's.
@@ -198,7 +198,7 @@ public:
 	static bool cloneIntoEmptyColumn(Clip* source) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
 		currentUIMode = UI_MODE_NONE;
-		(void)deluge::gui::shell_host::session_edits().clone_clip(
+		(void)deluge::ports::session_edits().clone_clip(
 		    deluge::project::ClipAddress{.clip_id = source->id()},
 		    deluge::ui::scenes::bind::ClipPlace{.section = static_cast<uint8_t>(source->section())});
 		return true;
@@ -208,22 +208,21 @@ public:
 	///        the host).
 	static bool turnInGrid(Clip* clip, int8_t offset) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
-		(void)deluge::gui::shell_host::track_edits().navigate_preset(
-		    deluge::project::ClipAddress{.clip_id = clip->id()}, offset);
+		(void)deluge::ports::track_edits().navigate_preset(deluge::project::ClipAddress{.clip_id = clip->id()}, offset);
 		return true;
 	}
 
 	/// The select encoder turned while @p output's arranger row is auditioned: its track's preset stepped (the
 	///        arranger scene's call into the host).
 	static void turnInArranger(Output* output, int8_t offset) {
-		auditioned_ = deluge::gui::shell_host::track_of(*output);
-		deluge::gui::shell_host::track_edits().step_track_preset(*auditioned_, offset);
+		auditioned_ = deluge::ports::track_of(*output);
+		deluge::ports::track_edits().step_track_preset(*auditioned_, offset);
 	}
 
 	/// Let go of the arranger row's audition.
 	static void endArrangerAudition() {
 		if (const std::optional<deluge::project::TrackId> track = std::exchange(auditioned_, std::nullopt)) {
-			deluge::gui::shell_host::end_track_audition(*track);
+			deluge::ports::end_track_audition(*track);
 		}
 	}
 
@@ -1143,7 +1142,7 @@ bool legEnded() {
 	}
 	if (g_leg == Leg::Supersede) {
 		// The light kit's load settled, with the browser left open on it.
-		return !listingBusy() && !deluge::gui::shell_host::preset_load().in_flight()
+		return !listingBusy() && !deluge::ports::preset_load().in_flight()
 		       && static_cast<Instrument*>(g_kitClip->output)->name == kLiteName;
 	}
 	if (g_leg == Leg::Gate) {
@@ -1538,7 +1537,7 @@ bool g_navThirdBehindWalk = false;
 /// landed on and the wraps it carried, and the other kit made kNavWrapInSong for it with what it was called, where,
 /// and the clips of it the act stopped, all put back afterwards.
 deluge::storage::browse::PresetNavigation g_navWrapWalk;
-deluge::gui::shell_host::HostLister g_navWrapLister;
+deluge::ports::HostLister g_navWrapLister;
 int32_t g_navWrapMove = 0;
 Wait g_navWrapWait{g_report, "the navigate walk finishing", kMaxLegTicks};
 std::array<std::string, 3> g_navWrapLanded{};
@@ -1879,7 +1878,7 @@ void checkNavWrapTurned(const std::string& name) {
 	const std::vector<uint8_t> shown = oledMainImage();
 	renderUIsForOled();
 	const std::string screen_name{
-	    deluge::gui::shell_host::clip_screen().name(deluge::project::ClipAddress{.clip_id = g_aqClip->id()}).name};
+	    deluge::ports::clip_screen().name(deluge::project::ClipAddress{.clip_id = g_aqClip->id()}).name};
 	const bool nameShown =
 	    shown == oledMainImage() && screen_name == kNavWrapFrom
 	    && deluge::storage::load::instrumentLoad.walk_candidate(static_cast<InstrumentClip*>(g_aqClip)) == nullptr;
@@ -2777,7 +2776,7 @@ bool isBlankLeg(Leg leg) {
 /// @{
 deluge::storage::browse::PresetWalk g_presetWalk;
 /// The search's own lister, as `InstrumentLoad` has one for its walks.
-deluge::gui::shell_host::HostLister g_presetWalkLister;
+deluge::ports::HostLister g_presetWalkLister;
 
 enum class WalkMachineStep : uint8_t { ArmFound, RunFound, ArmExhaust, RunExhaust, Report };
 WalkMachineStep g_walkStep = WalkMachineStep::ArmFound;
@@ -3143,7 +3142,7 @@ void runTick() {
 		// scroll-load still in flight would otherwise land after the leg's own load.
 		switch (g_wait.poll(!(g_leg == Leg::Supersede
 		                          ? markTier().sampleLoads == g_heavyLoadsBefore
-								  : g_leg != Leg::MidiDef && deluge::gui::shell_host::preset_load().in_flight()))) {
+								  : g_leg != Leg::MidiDef && deluge::ports::preset_load().in_flight()))) {
 		case WaitState::Pending:
 			return;
 		case WaitState::Met:

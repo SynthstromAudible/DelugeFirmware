@@ -9,7 +9,6 @@
 
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/cables.h"
 #include "io/midi/learned_midi.h"
@@ -39,6 +38,7 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/plugin_id.h"
+#include "ports/host_ports.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -635,7 +635,7 @@ describe midi_follow_descriptors("the controls' knob arithmetic for every param 
 			mismatches += " [no lane: " + name + "]";
 			return;
 		}
-		const plugin::ParamInfo* info = deluge::gui::shell_host::host_ports().controls->param_info(plugin, address.target());
+		const plugin::ParamInfo* info = deluge::ports::host_ports().controls->param_info(plugin, address.target());
 		std::vector<int32_t> words{INT32_MIN, INT32_MIN + 1, -0x40000000, -1, 0, 1, 0x40000000, INT32_MAX - 1, INT32_MAX,
 		                           0x12345678, -0x12345678};
 		for (int32_t pos = -64; pos <= 64; pos++) {

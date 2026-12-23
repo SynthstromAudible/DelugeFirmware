@@ -51,7 +51,7 @@
 #include "ui/widgets/core/style.h"
 #include "util/notify.h"
 
-#include "gui/ui/shell_host/song_actions_port.h"
+#include "ports/song_actions.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/menu/context.h"
 import std;
@@ -315,14 +315,14 @@ void performMenuAction(const MenuActionRequest& req) {
 	case MenuAction::OpenSongMidiLearn:
 		// `song::MidiLearn::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`): the mode,
 		// then its window -- only when the mode took (the header's "@par The song menu's two mode windows").
-		if (shell_host::song_actions().enter_midi_learn().has_value()) {
+		if (deluge::ports::song_actions().enter_midi_learn().has_value()) {
 			(void)openSongMenu(SongMenu::MidiLearnMode);
 		}
 		break;
 
 	case MenuAction::OpenSongMacros:
 		// `song::ConfigureMacros::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`).
-		shell_host::song_actions().enter_macros_config();
+		deluge::ports::song_actions().enter_macros_config();
 		(void)openSongMenu(SongMenu::SongMacros);
 		break;
 	}

@@ -12,7 +12,7 @@
 #include "support/popup_capture.h"
 
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_host/lister.h"
+#include "ports/lister.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -69,7 +69,7 @@ struct Opened {
 	explicit Opened(deluge::ui::scenes::bind::Favourites* favourites = nullptr) {
 		deluge::ui::scenes::menu::MenuContext ctx{};
 		ctx.ports.favourites = favourites;
-		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::gui::shell_host::lister();
+		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::ports::lister();
 		ctx.ports.song_load = &load;
 		ctx.ports.song_preview = &preview;
 		ctx.ports.song_save = &song;

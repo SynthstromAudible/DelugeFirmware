@@ -6,9 +6,9 @@
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
 #include "board_layout.hpp"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/drum_creator.h"
 #include "gui/ui/shell_host_ui.h"
+#include "ports/clip_edits.h"
+#include "ports/drum_creator.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
@@ -107,7 +107,7 @@ std::optional<uint32_t> selected_drum() {
 
 /// @brief The drum creator's port.
 deluge::ui::scenes::bind::DrumCreator& creator() {
-	return deluge::gui::shell_host::drum_creator();
+	return deluge::ports::drum_creator();
 }
 
 /// @return How many steps the redo log holds.
@@ -209,7 +209,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 	it("lets go of the creator with a drum chosen: the row with no drum there plays it, in no step", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		(void)deluge::gui::shell_host::clip_edits().flip_drum(address_at(2), 1);
+		(void)deluge::ports::clip_edits().flip_drum(address_at(2), 1);
 		const int32_t steps = ne::undo_steps();
 
 		creator().release(current_clip(), 2, project::KitRowId{3});

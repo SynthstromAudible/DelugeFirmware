@@ -25,10 +25,10 @@
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/sample_visit.h"
-#include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/fx/master_channel.h"
 #include "model/lane_owner.h"
+#include "ports/error_code.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/card_actions.h"
@@ -337,9 +337,8 @@ void importFolder(const BrowserChoice& choice, deluge::storage::browse::FolderIm
 /// @brief Answer the waiting browser with how a MIDI device definition's load ended
 ///        (`LoadMidiDeviceDefinitionUI::definitionLoaded`): it says so, and stays open on an error.
 void midiDefinitionLoaded(Error error) {
-	answerBrowser(
-	    {.kind = BrowserAnswer::Kind::MidiDefinitionDone,
-		 .error = error != Error::NONE ? std::optional{deluge::gui::shell_host::error_code(error)} : std::nullopt});
+	answerBrowser({.kind = BrowserAnswer::Kind::MidiDefinitionDone,
+	               .error = error != Error::NONE ? std::optional{deluge::ports::error_code(error)} : std::nullopt});
 }
 
 /// @brief Load the chosen MIDI device definition into the current MIDI output, as

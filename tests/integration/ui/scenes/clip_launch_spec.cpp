@@ -10,12 +10,12 @@
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 
-#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/launch_actions.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 
@@ -151,7 +151,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 				if (playing ? pair.acts_playing : pair.acts_stopped) {
 					expect(pair.name + " " + want).not_().to_equal(pair.name + " " + untouched);
 				}
-				pair.port(deluge::gui::shell_host::launch_actions());
+				pair.port(deluge::ports::launch_actions());
 				expect(pair.name + (playing ? " playing " : " stopped ") + ss::song_digest() + " | " + ss::launch_log())
 				    .to_equal(pair.name + (playing ? " playing " : " stopped ") + want);
 			}
@@ -227,7 +227,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 			}
 			return out;
 		};
-		auto& launch = deluge::gui::shell_host::launch_actions();
+		auto& launch = deluge::ports::launch_actions();
 		std::vector<std::string> got{clips()};
 		launch.mute_in_arrangement(ar::track(1));
 		got.push_back(clips());
@@ -247,7 +247,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 	it("leaves no track soloing after a solo twice, stopped and playing", _ {
 		ar::Rig rig;
 		ar::ShimSide live{rig};
-		auto& launch = deluge::gui::shell_host::launch_actions();
+		auto& launch = deluge::ports::launch_actions();
 		for (const bool playing : {false, true}) {
 			live.playing = playing;
 			live.enter();
@@ -260,7 +260,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 
 	it("arms a track and disarms it", _ {
 		ar::Rig rig;
-		auto& launch = deluge::gui::shell_host::launch_actions();
+		auto& launch = deluge::ports::launch_actions();
 		const auto armed = [] {
 			return std::format("{}", currentSong->getOutputFromIndex(2)->armedForRecording ? "armed" : "not armed");
 		};
@@ -272,7 +272,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 
 	it("clamps a section's repeats to legacy's range", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
-		auto& launch = deluge::gui::shell_host::launch_actions();
+		auto& launch = deluge::ports::launch_actions();
 		launch.set_section_repeats(1, 12000);
 		expect(static_cast<int32_t>(currentSong->project.arrangement.sections[1].num_repetitions)).to_equal(9999);
 		launch.set_section_repeats(1, -7);

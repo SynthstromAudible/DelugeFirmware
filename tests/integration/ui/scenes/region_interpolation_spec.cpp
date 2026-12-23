@@ -11,7 +11,6 @@
 #include "support/automation_rig.h"
 #include "support/scene_steps.h"
 
-#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "model/edits/edit.h"
@@ -20,6 +19,7 @@
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
+#include "ports/automation_facts.h"
 #include "project/interpolation.h"
 #include "project/param_node.h"
 #include "ui/scenes/automation/value_scale.h"
@@ -91,7 +91,7 @@ std::optional<project::ParamAddress> lpf_address() {
 	if (!target) {
 		return std::nullopt;
 	}
-	const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+	const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 	return project::ParamAddress::of(owner.owner, *target, owner.clip_id);
 }
 

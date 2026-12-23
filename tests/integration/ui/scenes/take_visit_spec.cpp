@@ -4,9 +4,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/sample_visit.h"
-#include "gui/ui/shell_host/drum_creator.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/session_edits.h"
 #include "gui/ui/take_visit.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -28,6 +25,9 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/drum_creator.h"
+#include "ports/host_ports.h"
+#include "ports/session_edits.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
@@ -139,7 +139,7 @@ struct TakeRig {
 		bind::Addresses where;
 		where.slot = slot(drum);
 		where.lane = deluge::project::KitRowAddress{.kit_id = *kit().id(), .drum_id = *drum.id()};
-		return deluge::gui::shell_host::host_ports().writes->write_text(
+		return deluge::ports::host_ports().writes->write_text(
 		    {.kind = bind::Target::Kind::MODEL, .path = "name", .group = deluge::project::SettingGroupId::LANE}, where,
 		    text, cause);
 	}
@@ -224,7 +224,7 @@ describe take_visit("a take visit", ${
 		expect(deluge::gui::ui::open_take_visit()).to_be_true();
 		expect(r.name(*r.first, "REC1")).to_be_true();
 		expect(r.gesture(*r.second, "sine")).to_equal(Error::NONE);
-		expect(deluge::gui::shell_host::host_ports().sound_writes->attach_recording(r.slot(*r.first), 0, 0, "SAMPLES/RECORD/REC001.WAV")).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->attach_recording(r.slot(*r.first), 0, 0, "SAMPLES/RECORD/REC001.WAV")).to_be_true();
 		deluge::gui::ui::close_take_visit(TakeVisitEnd::Kept);
 		expect(steps()).to_equal(std::size_t{2});
 		expect(std::pair{r.first->name(), r.file(*r.first)}).to_equal(std::pair{std::string{"REC1"}, std::string{"SAMPLES/RECORD/REC001.WAV"}});
@@ -300,7 +300,7 @@ describe take_visit("a take visit", ${
 		const ViewUp view;
 		TakeRig r;
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
-		const auto armed = deluge::gui::shell_host::session_edits().pending_overdub(deluge::project::ClipAddress{.clip_id = r.f.clip->id()}, 1, false);
+		const auto armed = deluge::ports::session_edits().pending_overdub(deluge::project::ClipAddress{.clip_id = r.f.clip->id()}, 1, false);
 		expect(armed.has_value()).to_be_true();
 		expect(deluge::gui::ui::open_take_visit()).to_be_true();
 		expect(r.creator_row()).to_equal(Error::NONE);
@@ -327,7 +327,7 @@ describe take_visit("a take visit", ${
 		}
 		deluge::edits::RemoveKitRow remove{deluge::project::TrackId{*r.kit().id()}, deluge::project::KitRowId{gone.id}};
 		expect(deluge::edits::apply(ctx, remove, step)).to_equal(Error::NONE);
-		expect(deluge::gui::shell_host::host_ports().sound_writes->attach_recording(gone, 0, 0, "SAMPLES/RECORD/REC002.WAV")).to_be_false();
+		expect(deluge::ports::host_ports().sound_writes->attach_recording(gone, 0, 0, "SAMPLES/RECORD/REC002.WAV")).to_be_false();
 		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
 		expect(deluge::gui::ui::take_running()).to_be_false();
 		expect(steps()).to_equal(std::size_t{1});
@@ -358,7 +358,7 @@ describe take_visit("a take visit", ${
 		expect(r.browser_row()).to_equal(Error::NONE);
 		(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::ToTake);
 		expect(deluge::gui::ui::open_take_visit()).to_be_true();
-		expect(deluge::gui::shell_host::host_ports().sound_writes->attach_recording(r.slot(*r.first), 0, 0, "SAMPLES/RECORD/REC003.WAV")).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->attach_recording(r.slot(*r.first), 0, 0, "SAMPLES/RECORD/REC003.WAV")).to_be_true();
 		deluge::gui::ui::close_take_visit(TakeVisitEnd::Kept);
 		expect(steps()).to_equal(std::size_t{1});
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
@@ -380,7 +380,7 @@ describe take_visit("a take visit", ${
 		TakeRig r;
 		expect(deluge::gui::ui::open_take_visit()).to_be_true();
 		const deluge::project::NoteRowAddress nowhere{.clip = deluge::project::ClipId{0xFFFF'FFF0u}};
-		expect(deluge::gui::shell_host::enter_drum_creator(nowhere, true)).to_equal(Error::NO_ERROR_BUT_GET_OUT);
+		expect(deluge::ports::enter_drum_creator(nowhere, true)).to_equal(Error::NO_ERROR_BUT_GET_OUT);
 		expect(deluge::gui::ui::take_running()).to_be_false();
 	});
 

@@ -10,13 +10,13 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/session_facts.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/session_facts.h"
 #include "storage/flash_storage.h"
 #include "support/popup_capture.h"
 #include "support/scene_steps.h"
@@ -160,7 +160,7 @@ public:
 	/// @brief The grid layout's column of clip @p index's track, and its row (the clip's section from the bottom, less
 	///        the grid's scroll): the pad that is the clip's.
 	[[nodiscard]] uint8_t grid_x(int32_t index) const {
-		const auto tracks = deluge::gui::shell_host::session_facts().grid_tracks();
+		const auto tracks = deluge::ports::session_facts().grid_tracks();
 		const uint32_t id = clip(index)->output->id().value_or(0);
 		for (size_t i = 0; i < tracks.size(); ++i) {
 			if (tracks[i] == id) {
@@ -174,7 +174,7 @@ public:
 	}
 	/// @brief The grid's tracks.
 	[[nodiscard]] int32_t grid_tracks() const {
-		return static_cast<int32_t>(deluge::gui::shell_host::session_facts().grid_tracks().size());
+		return static_cast<int32_t>(deluge::ports::session_facts().grid_tracks().size());
 	}
 	/// @brief The grid layout's Launch or Edit mode, chosen by its mode pad.
 	Play& launch_mode() { return pad(17, 7); }

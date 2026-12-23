@@ -23,10 +23,10 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
+#include "ports/root_views.h"
 
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
@@ -1124,7 +1124,7 @@ void ShellHostUI::uisTakenDown() {
 	// guest is up or not; and the services a root view's shell ticks read it too.
 	forgetMenuContext();
 	forgetShellServicesSong();
-	deluge::gui::shell_host::forgetRootViewOpens();
+	deluge::ports::forgetRootViewOpens();
 	if (!isUIOpen(this)) {
 		// A root view's scene names the outgoing song too, guest or not; the root view that follows opens its own.
 		if (runtime_.rootHost() != nullptr) {
@@ -1180,7 +1180,7 @@ ActionResult ShellHostUI::exitUI() {
 	// and they read it for different values:
 	//
 	//   * `gui/ui_timer_manager.cpp` stores it. There is no `closeUI` in that path.
-	//   * the keyboard columns' host (`KeyboardColumns::exit_overlay`, `shell_host/keyboard_columns.cpp`) tests for
+	//   * the keyboard columns' host (`KeyboardColumns::exit_overlay`, `deluge/ports/keyboard_columns.cpp`) tests for
 	//     `ACTIONED_AND_CAUSED_CHANGE`, and on it the scene's sidebar kills its top-left key -- the keyboard sidebar's
 	//     menu-exit pad, behind `RuntimeFeatureSettingType::EnableKeyboardViewSidebarMenuExit`.
 	//
@@ -1298,7 +1298,7 @@ void ShellHostUI::closeGuest() {
 	// (`GuestSurfaceSet::set_indicator`), so `clearKnobIndicatorLevels()` writes both indicators dark whatever the
 	// shadow held. It must run **before** `close()`: `closeUI` hands focus to the UI beneath on the same call
 	// (`closeUI` in `gui/ui/ui.cpp`), and that is what fills the indicators again -- every root view's `focusRegained`
-	// reaches `deluge::gui::shell_host::focus_knobs_on(...)`, whose tail is `setKnobIndicatorLevels()`. Clearing after
+	// reaches `deluge::ports::focus_knobs_on(...)`, whose tail is `setKnobIndicatorLevels()`. Clearing after
 	// the close would blank indicators nothing then refreshes.
 	//
 	// **One residual, main's own.** The session's root view skips that refresh while a clip's pad is held, and the

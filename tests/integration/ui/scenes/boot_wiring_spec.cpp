@@ -16,10 +16,10 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "modulation/params/param.h"
+#include "ports/host_ports.h"
+#include "ports/knob_focus.h"
 #include "project/device_settings.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -264,7 +264,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 		// (`InstrumentClipMinder::focusRegained`); the port has no way to read it, and an
 		// unseeded `ModKnobs` reports `mode() == -1`, which makes its `leds()` declare all eight mod
 		// LEDs off and its indicators declare level 0 on both rings -- every tick the guest runs.
-		deluge::gui::shell_host::focus_knobs_on(f.clip);
+		deluge::ports::focus_knobs_on(f.clip);
 		deluge::gui::ui::wireShellGuestServices();
 
 		auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
@@ -283,15 +283,15 @@ describe boot_services("the three services, installed into the guest's own Shell
 
 		// The global controls take the app's ports and the song's record.
 		const auto* const controls = static_cast<services::GlobalControls*>(shellHostUI.shell().services().global_controls);
-		expect(controls->ports()).to_equal(&deluge::gui::shell_host::host_ports());
+		expect(controls->ports()).to_equal(&deluge::ports::host_ports());
 		expect(controls->model()).to_equal(static_cast<const deluge::project::Song*>(&f.song->project));
 
 		// Vary it: with no timeline counter, legacy's view points at nothing, and so does the focus.
-		deluge::gui::shell_host::focus_knobs_on(nullptr);
+		deluge::ports::focus_knobs_on(nullptr);
 		deluge::gui::ui::wireShellGuestServices();
 		expect(std::holds_alternative<std::monostate>(knobs->focus().owner)).to_be_true();
 
-		deluge::gui::shell_host::focus_knobs_on(nullptr);
+		deluge::ports::focus_knobs_on(nullptr);
 		deluge::test::make_current(saved_song);
 		deluge::gui::ui::wireShellGuestServices();
 	});
@@ -354,7 +354,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 
 		currentUIMode = UI_MODE_HORIZONTAL_SCROLL; // a mode outside View's list
 		deluge::gui::ui::wireShellGuestServices();
-		expect(deluge::gui::shell_host::mod_button_ui_mode_in_range()).to_be_false();
+		expect(deluge::ports::mod_button_ui_mode_in_range()).to_be_false();
 		expect(knobs->view_state().mod_button_ui_mode_in_range).to_be_false();
 
 		currentUIMode = UI_MODE_NONE;
@@ -371,28 +371,28 @@ describe boot_services("the three services, installed into the guest's own Shell
 		Song* const saved_song = currentSong;
 		deluge::test::make_current(f.song);
 		f.song->persistentView.affectEntire = true;
-		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::ports::focus_knobs_on(f.song, false);
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		deluge::gui::ui::wireShellGuestServices();
 		auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
-		expect(&knobs->focus()).to_equal(&deluge::gui::shell_host::knob_focus());
+		expect(&knobs->focus()).to_equal(&deluge::ports::knob_focus());
 
 		knobs->mod_button_action(1, true);
 		knobs->mod_button_action(1, false);
-		expect(deluge::gui::shell_host::knob_mode()).to_equal(1);
+		expect(deluge::ports::knob_mode()).to_equal(1);
 		knobs->mod_button_action(0, true);
 		knobs->mod_button_action(0, false);
 		knobs->mod_button_action(0, true);
 		knobs->mod_button_action(0, false);
-		expect(deluge::gui::shell_host::knob_mode()).to_equal(0);
-		expect(deluge::gui::shell_host::knob_focus().vu_meter).to_be_true();
+		expect(deluge::ports::knob_mode()).to_equal(0);
+		expect(deluge::ports::knob_focus().vu_meter).to_be_true();
 
-		deluge::gui::shell_host::set_mod_region(96, 48);
+		deluge::ports::set_mod_region(96, 48);
 		expect(knobs->focus().region).to_equal(deluge::ui::controls::ModRegion{.pos = 96, .length = 48});
 
-		deluge::gui::shell_host::set_mod_region();
+		deluge::ports::set_mod_region();
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		deluge::test::make_current(saved_song);
 		deluge::gui::ui::wireShellGuestServices();
 	});

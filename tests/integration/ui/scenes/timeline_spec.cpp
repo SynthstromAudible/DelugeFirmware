@@ -37,7 +37,7 @@
 ///       Same rule `marker_scene_spec.cpp` runs under.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
+#include "ports/host_ports.h"
 #include "ui/scenes/timeline/timeline.h"
 
 #include "gui/ui/ui.h"
@@ -140,7 +140,7 @@ struct Rig {
 	/// @brief A port state adopted from the song, with an audio clip's `supportsTriplets() == false`.
 	[[nodiscard]] TimelineState port() const {
 		TimelineState s;
-		s.adopt(*deluge::gui::shell_host::host_ports().clips->clip_navigation()); // the fixture's song is current
+		s.adopt(*deluge::ports::host_ports().clips->clip_navigation()); // the fixture's song is current
 		s.supports_triplets = false;
 		return s;
 	}
@@ -211,7 +211,7 @@ describe timeline_spec_body(
 		        r.f.song->persistentView.tripletsLevel = 8;
 
 		        TimelineState port;
-		        port.adopt(*deluge::gui::shell_host::host_ports().clips->clip_navigation());
+		        port.adopt(*deluge::ports::host_ports().clips->clip_navigation());
 		        expect(port.x_scroll).to_equal(96);
 		        expect(static_cast<int32_t>(port.x_zoom)).to_equal(6);
 		        expect(port.triplets_on).to_be_true();

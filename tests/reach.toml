@@ -148,165 +148,165 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/gui/ui/shell_guest_services.h" = "all"
 "src/deluge/gui/ui/shell_guest_surfaces.cpp" = "all"
 "src/deluge/gui/ui/shell_guest_surfaces.h" = "all"
-"src/deluge/gui/ui/shell_host/arrangement_edits.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/arrangement_edits.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/arrangement_rows.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/arrangement_rows.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/arrangement_scroll.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/arrangement_scroll.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/audio_facts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/audio_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/audition_voices.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/audition_voices.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/automation_edits.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/automation_edits.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/automation_facts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/automation_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/automation_lanes.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/card_actions.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/card_actions.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/card_answers.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/card_facts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/card_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/cc_names.cpp" = ["ui-scenes-spec"]
-"src/deluge/gui/ui/shell_host/cc_names.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_commands.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_commands.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_edits.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_edits.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_facts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_lookup.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_notes.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_notes.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_rows.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_rows.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_screen.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_screen.h" = "all"
-"src/deluge/gui/ui/shell_host/clip_writes.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_writes.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/control_facts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/control_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/device_actions.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/device_actions.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/device_settings.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/device_settings.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/drum_creator.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/drum_creator.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/drum_selection.cpp" = ["edit-undo-redo", "sample-claim", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/gui/ui/shell_host/drum_selection.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/edit_sink.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/edit_sink.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/engine_host.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/engine_host.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/error_code.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/favourites.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/favourites.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/folder_maker.cpp" = ["path-operations", "ui-scenes-spec"]
-"src/deluge/gui/ui/shell_host/guest_scenes.cpp" = ["load-cancel", "path-operations", "pattern-load", "preset-load", "song-load-channel", "ui-scenes-spec"]
-"src/deluge/gui/ui/shell_host/guest_scenes.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/host_lister.h" = "all"
-"src/deluge/gui/ui/shell_host/host_ports.h" = "all"
-"src/deluge/gui/ui/shell_host/indicators.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/indicators.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/instance_lookup.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/keyboard_columns.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/keyboard_columns.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/keyboard_facts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/keyboard_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/knob_focus.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/knob_focus.h" = "all"
-"src/deluge/gui/ui/shell_host/knob_holds.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/knob_holds.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/launch_actions.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/launch_actions.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/learn_sink.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/learn_sink.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/learned_dispatch.cpp" = ["golden-synth", "mapping-dispatch", "midi-input", "ui-scenes-spec"]
-"src/deluge/gui/ui/shell_host/lister.cpp" = "all"
-"src/deluge/gui/ui/shell_host/lister.h" = "all"
-"src/deluge/gui/ui/shell_host/listing_kinds.h" = "all"
-"src/deluge/gui/ui/shell_host/load_browsers.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "engine-settings", "favourites-channel", "golden-synth", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-dump", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "peak-sidecars", "playhead-moves", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-roundtrip", "song-settings", "sound-lifetime", "staging-release", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
-"src/deluge/gui/ui/shell_host/load_browsers.h" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "engine-settings", "favourites-channel", "golden-synth", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-dump", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "peak-sidecars", "playhead-moves", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-roundtrip", "song-settings", "sound-lifetime", "staging-release", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
-"src/deluge/gui/ui/shell_host/midi_devices.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/midi_devices.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/midi_feedback.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/midi_feedback.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/mpe_capture.cpp" = ["edit-undo-redo", "golden-synth", "mapping-dispatch", "sample-claim", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/gui/ui/shell_host/mpe_capture.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/note_clipboard.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/note_clipboard.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/note_edits.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/note_edits.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/note_row_edits.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/note_row_edits.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/note_writes.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/note_writes.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/param_names.cpp" = ["ui-scenes-spec"]
-"src/deluge/gui/ui/shell_host/param_names.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/pattern_load_port.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/pattern_load_port.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/performance_layouts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/performance_layouts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/performance_params.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/performance_params.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/performance_root.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/performance_root.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/played_automation.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/played_automation.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/ports.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/ports.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/preset_load_port.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/preset_load_port.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/preset_save_port.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/preset_save_port.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/root_views.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/root_views.h" = "all"
-"src/deluge/gui/ui/shell_host/save_browsers.cpp" = ["ui-scenes-spec"]
-"src/deluge/gui/ui/shell_host/scale_commands.cpp" = ["ui-scenes-spec"]
-"src/deluge/gui/ui/shell_host/scale_commands.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/session_edits.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/session_edits.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/session_facts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/session_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/session_macros.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/session_macros.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/song_actions_port.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/song_actions_port.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/song_browser_ports.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/song_browser_ports.h" = "all"
-"src/deluge/gui/ui/shell_host/song_browsers.cpp" = ["audio-load-ab", "clear-song-undo", "clip-lifetime", "container-guard", "document-save-channel", "edit-undo-redo", "embassy-layout-invariance", "load-cancel", "mapping-dispatch", "path-operations", "pattern-load", "playhead-moves", "preset-load", "recorder-take", "recorder-write", "sample-claim", "sample-collect-channel", "sample-load-tree", "save-roundtrip", "song-load-channel", "song-preview-ab", "song-save-channel", "stale-ui", "stem-export", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/gui/ui/shell_host/song_clip_timeline.cpp" = ["edit-undo-redo", "pattern-load", "preset-load", "sample-claim", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/gui/ui/shell_host/song_clip_timeline.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/song_menus.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "engine-settings", "favourites-channel", "golden-synth", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-dump", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "peak-sidecars", "playhead-moves", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-roundtrip", "song-settings", "sound-lifetime", "staging-release", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
-"src/deluge/gui/ui/shell_host/sound_facts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/sound_facts.h" = "all"
-"src/deluge/gui/ui/shell_host/sound_writes.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/sound_writes.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/status_pad.cpp" = ["preset-load", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/gui/ui/shell_host/status_pad.h" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "embassy-layout-invariance", "engine-settings", "favourites-channel", "golden-synth", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-cancel", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-dump", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "recorder-write", "render-audio-stretch-arranged", "render-audio-stretch-late", "render-master-arranger", "render-song-corpus", "render-song-corpus-rebuilt", "sample-claim", "sample-collect-channel", "save-roundtrip", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-preview-ab", "song-roundtrip", "song-save-channel", "song-settings", "sound-lifetime", "staging-release", "startup-failsafe", "stem-export", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
-"src/deluge/gui/ui/shell_host/take_actions.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/take_actions.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/track_audition.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/track_audition.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/track_edits.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/track_edits.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/track_facts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/track_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/transport.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/transport.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/transport_actions.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/transport_actions.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/ui_facts.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/ui_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/velocity_edits.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/velocity_edits.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/view_actions.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/view_actions.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/view_leds.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/view_leds.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/waveforms.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/waveforms.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/arrangement_edits.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/arrangement_edits.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/arrangement_rows.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/arrangement_rows.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/arrangement_scroll.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/arrangement_scroll.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/audio_facts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/audio_facts.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/audition_voices.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/audition_voices.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/automation_edits.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/automation_edits.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/automation_facts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/automation_facts.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/automation_lanes.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/card_actions.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/card_actions.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/card_answers.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/card_facts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/card_facts.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/cc_names.cpp" = ["ui-scenes-spec"]
+"src/deluge/ports/cc_names.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_commands.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_commands.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_edits.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_edits.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_facts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_facts.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_lookup.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_notes.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_notes.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_rows.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_rows.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_screen.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_screen.h" = "all"
+"src/deluge/ports/clip_writes.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/clip_writes.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/control_facts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/control_facts.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/device_actions.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/device_actions.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/device_settings.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/device_settings.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/drum_creator.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/drum_creator.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/drum_selection.cpp" = ["edit-undo-redo", "sample-claim", "ui-scenes-spec", "ui-scripts"]
+"src/deluge/ports/drum_selection.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/edit_sink.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/edit_sink.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/engine_host.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/engine_host.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/error_code.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/favourites.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/favourites.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/folder_maker.cpp" = ["path-operations", "ui-scenes-spec"]
+"src/deluge/ports/guest_scenes.cpp" = ["load-cancel", "path-operations", "pattern-load", "preset-load", "song-load-channel", "ui-scenes-spec"]
+"src/deluge/ports/guest_scenes.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/host_lister.h" = "all"
+"src/deluge/ports/host_ports.h" = "all"
+"src/deluge/ports/indicators.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/indicators.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/instance_lookup.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/keyboard_columns.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/keyboard_columns.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/keyboard_facts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/keyboard_facts.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/knob_focus.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/knob_focus.h" = "all"
+"src/deluge/ports/knob_holds.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/knob_holds.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/launch_actions.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/launch_actions.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/learn_sink.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/learn_sink.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/learned_dispatch.cpp" = ["golden-synth", "mapping-dispatch", "midi-input", "ui-scenes-spec"]
+"src/deluge/ports/lister.cpp" = "all"
+"src/deluge/ports/lister.h" = "all"
+"src/deluge/ports/listing_kinds.h" = "all"
+"src/deluge/ports/load_browsers.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "engine-settings", "favourites-channel", "golden-synth", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-dump", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "peak-sidecars", "playhead-moves", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-roundtrip", "song-settings", "sound-lifetime", "staging-release", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
+"src/deluge/ports/load_browsers.h" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "engine-settings", "favourites-channel", "golden-synth", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-dump", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "peak-sidecars", "playhead-moves", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-roundtrip", "song-settings", "sound-lifetime", "staging-release", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
+"src/deluge/ports/midi_devices.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/midi_devices.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/midi_feedback.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/midi_feedback.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/mpe_capture.cpp" = ["edit-undo-redo", "golden-synth", "mapping-dispatch", "sample-claim", "ui-scenes-spec", "ui-scripts"]
+"src/deluge/ports/mpe_capture.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/note_clipboard.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/note_clipboard.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/note_edits.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/note_edits.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/note_row_edits.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/note_row_edits.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/note_writes.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/note_writes.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/param_names.cpp" = ["ui-scenes-spec"]
+"src/deluge/ports/param_names.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/pattern_load.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/pattern_load.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/performance_layouts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/performance_layouts.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/performance_params.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/performance_params.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/performance_root.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/performance_root.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/played_automation.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/played_automation.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/ports.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/ports.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/preset_load.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/preset_load.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/preset_save.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/preset_save.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/root_views.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/root_views.h" = "all"
+"src/deluge/ports/save_browsers.cpp" = ["ui-scenes-spec"]
+"src/deluge/ports/scale_commands.cpp" = ["ui-scenes-spec"]
+"src/deluge/ports/scale_commands.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/session_edits.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/session_edits.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/session_facts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/session_facts.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/session_macros.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/session_macros.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/song_actions.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/song_actions.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/song_browser_ports.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/song_browser_ports.h" = "all"
+"src/deluge/ports/song_browsers.cpp" = ["audio-load-ab", "clear-song-undo", "clip-lifetime", "container-guard", "document-save-channel", "edit-undo-redo", "embassy-layout-invariance", "load-cancel", "mapping-dispatch", "path-operations", "pattern-load", "playhead-moves", "preset-load", "recorder-take", "recorder-write", "sample-claim", "sample-collect-channel", "sample-load-tree", "save-roundtrip", "song-load-channel", "song-preview-ab", "song-save-channel", "stale-ui", "stem-export", "ui-scenes-spec", "ui-scripts"]
+"src/deluge/ports/song_clip_timeline.cpp" = ["edit-undo-redo", "pattern-load", "preset-load", "sample-claim", "ui-scenes-spec", "ui-scripts"]
+"src/deluge/ports/song_clip_timeline.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/song_menus.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "engine-settings", "favourites-channel", "golden-synth", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-dump", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "peak-sidecars", "playhead-moves", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-roundtrip", "song-settings", "sound-lifetime", "staging-release", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
+"src/deluge/ports/sound_facts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/sound_facts.h" = "all"
+"src/deluge/ports/sound_writes.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/sound_writes.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/status_pad.cpp" = ["preset-load", "ui-scenes-spec", "ui-scripts"]
+"src/deluge/ports/status_pad.h" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "embassy-layout-invariance", "engine-settings", "favourites-channel", "golden-synth", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-cancel", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-dump", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "recorder-write", "render-audio-stretch-arranged", "render-audio-stretch-late", "render-master-arranger", "render-song-corpus", "render-song-corpus-rebuilt", "sample-claim", "sample-collect-channel", "save-roundtrip", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-preview-ab", "song-roundtrip", "song-save-channel", "song-settings", "sound-lifetime", "staging-release", "startup-failsafe", "stem-export", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
+"src/deluge/ports/take_actions.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/take_actions.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/track_audition.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/track_audition.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/track_edits.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/track_edits.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/track_facts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/track_facts.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/transport.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/transport.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/transport_actions.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/transport_actions.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/ui_facts.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/ui_facts.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/velocity_edits.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/velocity_edits.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/view_actions.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/view_actions.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/view_leds.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/view_leds.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/waveforms.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/waveforms.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host_ui.cpp" = "all"
 "src/deluge/gui/ui/shell_host_ui.h" = "all"
 "src/deluge/gui/ui/shell_note_mode.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "effect-owners", "engine-settings", "favourites-channel", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "peak-sidecars", "playhead-moves", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-roundtrip", "song-settings", "staging-release", "ui-menu-dump", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }

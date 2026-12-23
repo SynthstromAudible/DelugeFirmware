@@ -120,7 +120,7 @@ public:
 	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model);
 
 	/// @brief Install the ports the scene reads and writes through: the app installs its own at boot
-	///        (`gui::shell_host::install_scene_ports`), a spec the app's or a copy with fakes in it.
+	///        (`deluge::ports::install_scene_ports`), a spec the app's or a copy with fakes in it.
 	///
 	/// With none, or a null port, the scene reads no clip fact, no waveform, the SLOW play cursor, not playing and
 	/// no clocks, writes nothing, and is not frame-driven.

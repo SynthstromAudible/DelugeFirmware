@@ -4,7 +4,6 @@
 // int32 baseline cannot hold.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
@@ -12,6 +11,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
@@ -71,7 +71,7 @@ project::ParamAddress lpf_of(const project::OwnerId& owner, const Clip* clip) {
 }
 
 bool turn(const project::ParamAddress& address, int32_t value) {
-	return deluge::gui::shell_host::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
+	return deluge::ports::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
 }
 
 /// The value @p address holds: its clip value over its owner's baseline, unclamped.

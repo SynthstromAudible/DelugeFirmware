@@ -19,7 +19,7 @@
 
 /// @file
 /// @brief Where MIDI follow reaches the controls library's facts and sink: the app's, which its scenes' host holds.
-///        Defined in gui/ui/shell_host/learned_dispatch.cpp, as io/ may not reach the scenes that declare them.
+///        Defined in ports/learned_dispatch.cpp, as io/ may not reach the scenes that declare them.
 
 #include "ui/controls/knob_focus.h"
 

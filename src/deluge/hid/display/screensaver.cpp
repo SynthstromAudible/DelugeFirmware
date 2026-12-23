@@ -220,7 +220,7 @@ void Screensaver::settingsChanged() {
 	// `noteActivity()`, `timerEvent()` and this function, which the shell spells as `idle_ms == 0`.
 	//
 	// **The menu's two items.** They write the `ui/screensaver/mode` and `ui/screensaver/timeout` DEVICE rows, whose
-	// store in the device port (`gui/ui/shell_host/device_settings.cpp`) sets the same two `FlashStorage` globals and
+	// store in the device port (`deluge/ports/device_settings.cpp`) sets the same two `FlashStorage` globals and
 	// calls this function, as main's two settings items call it.
 	deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(
 	    FlashStorage::screensaverMode == ScreensaverMode::OFF

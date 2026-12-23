@@ -17,7 +17,7 @@
 
 /// @file
 /// @brief Host-only C ABI for the song-preview gate: read every fixture song's artwork through the
-///        REAL song preview port (`deluge::gui::shell_host::song_preview()`) over the prefix channel,
+///        REAL song preview port (`deluge::ports::song_preview()`) over the prefix channel,
 ///        and hold each song's pads and error to the same file decoded synchronously, inline.
 ///
 /// The channel has no switch, so there is one build and one run: the reference that a second,
@@ -56,13 +56,13 @@
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
 #include "board_layout.hpp"
-#include "gui/ui/shell_host/engine_host.h"
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/file_io.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
+#include "ports/engine_host.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
 #include "scenarios/support/scenario_declare.h"
@@ -71,25 +71,25 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/instance_lookup.h" // track_of(), the arranger gestures' track
-#include "gui/ui/shell_host/session_edits.h"
-#include "gui/ui/shell_host/song_browser_ports.h" // song_preview(), the port every preview case reads through
-#include "gui/ui/shell_host/track_edits.h"
-#include "gui/ui/ui.h"                         // currentUIMode, UI_MODE_NONE -- the clip's gestures gate on it
-#include "gui/views/arranger_view.h"           // arrangerView, whose audition pad the acquire stage presses
-#include "gui/views/session_root.h"            // the `sessionView` global driving SessionView's three gestures
-#include "hid/button.h"                        // the SYNTH/CV buttons the Grid output-type gesture is pressed with
-#include "hid/led/pad_leds.h"                  // the image both backings render into
-#include "hid/matrix/matrix_driver.h"          // padStates, which the arranger's landing asks about
-#include "io/file.hpp"                         // the card swap's unlink + rename
-#include "libdeluge/file_prefix.h"             // deluge_file_prefix_set_latency_ms
-#include "model/clip/instrument_clip.h"        // the boot song's session clip, driven by the clip's gestures
-#include "model/model_stack.h"                 // setupModelStackWithTimelineCounter
-#include "model/output.h"                      // Output::name, read by the acquire stage
-#include "model/session/output_swaps.h"        // the clip's two acquisition gestures
-#include "model/song/song.h"                   // currentSong, getNonAudioInstrumentToSwitchTo
-#include "modulation/params/param_manager.h"   // ParamManagerForTimeline, for the preset fixture writer
+#include "gui/ui/ui.h"                       // currentUIMode, UI_MODE_NONE -- the clip's gestures gate on it
+#include "gui/views/arranger_view.h"         // arrangerView, whose audition pad the acquire stage presses
+#include "gui/views/session_root.h"          // the `sessionView` global driving SessionView's three gestures
+#include "hid/button.h"                      // the SYNTH/CV buttons the Grid output-type gesture is pressed with
+#include "hid/led/pad_leds.h"                // the image both backings render into
+#include "hid/matrix/matrix_driver.h"        // padStates, which the arranger's landing asks about
+#include "io/file.hpp"                       // the card swap's unlink + rename
+#include "libdeluge/file_prefix.h"           // deluge_file_prefix_set_latency_ms
+#include "model/clip/instrument_clip.h"      // the boot song's session clip, driven by the clip's gestures
+#include "model/model_stack.h"               // setupModelStackWithTimelineCounter
+#include "model/output.h"                    // Output::name, read by the acquire stage
+#include "model/session/output_swaps.h"      // the clip's two acquisition gestures
+#include "model/song/song.h"                 // currentSong, getNonAudioInstrumentToSwitchTo
+#include "modulation/params/param_manager.h" // ParamManagerForTimeline, for the preset fixture writer
+#include "ports/arrangement_rows.h"
+#include "ports/instance_lookup.h" // track_of(), the arranger gestures' track
+#include "ports/session_edits.h"
+#include "ports/song_browser_ports.h" // song_preview(), the port every preview case reads through
+#include "ports/track_edits.h"
 #include "processing/sound/sound_instrument.h" // setupAsBlankSynth(), for the preset fixture writer
 #include "processing/sound/source_resources.h" // the DX7 oscillator the stage gives the clip
 #include "runtime/app_loop.h"                  // nowUs, the stall bounds' clock
@@ -149,7 +149,7 @@ DELUGE_SCENARIO_DECLARE(song_preview_ab);
 
 using deluge::storage::SongPreviewOutcome;
 
-/// Drives the song browser's preview read: `deluge::gui::shell_host::song_preview()`, the port the load browser asks
+/// Drives the song browser's preview read: `deluge::ports::song_preview()`, the port the load browser asks
 /// for each song's pads through.
 ///
 /// Everything below goes through `request()` and `take()` -- the two calls the browser itself makes -- and nothing here
@@ -170,7 +170,7 @@ public:
 	static void draw() {
 		asked_ = true;
 		answered_ = false;
-		deluge::gui::shell_host::song_preview().request(path_);
+		deluge::ports::song_preview().request(path_);
 	}
 
 	/// The per-tick surface, and the only thing driven once a case has started: the browser's `take()`. Its answer is
@@ -180,7 +180,7 @@ public:
 		if (!asked_ || answered_) {
 			return;
 		}
-		const auto answer = deluge::gui::shell_host::song_preview().take();
+		const auto answer = deluge::ports::song_preview().take();
 		if (!answer.has_value()) {
 			return;
 		}
@@ -192,7 +192,7 @@ public:
 	static bool pending() { return asked_ && !answered_; }
 
 	/// Whether a later `take()` answers anything for a read already answered. Spends that take.
-	static bool answersAgain() { return deluge::gui::shell_host::song_preview().take().has_value(); }
+	static bool answersAgain() { return deluge::ports::song_preview().take().has_value(); }
 
 	/// What the last answer was. The half of the comparison no image can carry.
 	/// @{
@@ -278,7 +278,7 @@ public:
 	/// The first arranger row with no track on it, or -1. The press has to land on an empty row for the new-track
 	/// branch to be the one taken, and by this point in the stage most rows are occupied by earlier gestures.
 	static int32_t firstEmptyArrangerRow() {
-		const auto rows = deluge::gui::shell_host::arrangement_rows().rows_on_screen();
+		const auto rows = deluge::ports::arrangement_rows().rows_on_screen();
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			if (!rows[y]) {
 				return y;
@@ -315,8 +315,7 @@ public:
 	/// (AcquireStep::NonAudio).
 	static void changeOutputType(OutputType newOutputType) {
 		const Output& held = *acquiredOutput();
-		(void)deluge::gui::shell_host::change_track_type(deluge::gui::shell_host::track_of(held),
-		                                                 kindOf(newOutputType));
+		(void)deluge::ports::change_track_type(deluge::ports::track_of(held), kindOf(newOutputType));
 	}
 
 	/// Drives the host's REAL preset-navigation gesture on the boot song's session InstrumentClip,
@@ -331,8 +330,7 @@ public:
 		// Forcing it to NONE here reproduces the precondition a real gesture would already have,
 		// rather than either skipping the check or leaving this probe at the mercy of stage order.
 		currentUIMode = UI_MODE_NONE;
-		deluge::model::output_swaps::navigate_presets_for_clip(offset, *clip, deluge::gui::shell_host::swap_context(),
-		                                                       true);
+		deluge::model::output_swaps::navigate_presets_for_clip(offset, *clip, deluge::ports::swap_context(), true);
 	}
 	/// Drives the host's REAL output-type gesture on `clip`. See navigateThroughPresetsForInstrumentClip()
 	/// above for why this goes through the gesture rather than InstrumentClip::changeOutputType directly.
@@ -384,8 +382,8 @@ public:
 	/// (`TrackEdits::navigate_preset`), whose dispatch reads the card for a synth or kit.
 	static void commandChangeClipPreset(int8_t offset) {
 		currentUIMode = UI_MODE_NONE;
-		(void)deluge::gui::shell_host::track_edits().navigate_preset(
-		    deluge::project::ClipAddress{.clip_id = subject->id()}, offset);
+		(void)deluge::ports::track_edits().navigate_preset(deluge::project::ClipAddress{.clip_id = subject->id()},
+		                                                   offset);
 	}
 
 	/// The held clip's track changed by the type button @p b: the session scene's press into the host
@@ -396,8 +394,8 @@ public:
 		                        : b == MIDI ? OutputType::MIDI_OUT
 		                        : b == KIT  ? OutputType::KIT
 		                                    : OutputType::SYNTH;
-		(void)deluge::gui::shell_host::track_edits().change_type(deluge::project::ClipAddress{.clip_id = subject->id()},
-		                                                         kindOf(type));
+		(void)deluge::ports::track_edits().change_type(deluge::project::ClipAddress{.clip_id = subject->id()},
+		                                               kindOf(type));
 	}
 
 	/// A synth made on the empty row @p yDisplay: the session scene's new-track press into the host
@@ -406,8 +404,8 @@ public:
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
 		currentSong->persistentView.songViewYScroll = 0;
 		currentUIMode = UI_MODE_NONE;
-		(void)deluge::gui::shell_host::session_edits().create_clip(
-		    deluge::project::TrackKind::SYNTH, deluge::ui::scenes::bind::ClipPlace{.row = yDisplay});
+		(void)deluge::ports::session_edits().create_clip(deluge::project::TrackKind::SYNTH,
+		                                                 deluge::ui::scenes::bind::ClipPlace{.row = yDisplay});
 	}
 
 	/// A synth made on the grid's new-track column in the section row @p y names: New Clip Type's choice into the
@@ -416,8 +414,8 @@ public:
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
 		currentUIMode = UI_MODE_NONE;
 		const int32_t section = (kDisplayHeight - 1) - y + currentSong->persistentView.songGridScrollY;
-		(void)deluge::gui::shell_host::session_edits().create_grid_track(deluge::project::TrackKind::SYNTH,
-		                                                                 static_cast<uint8_t>(section));
+		(void)deluge::ports::session_edits().create_grid_track(deluge::project::TrackKind::SYNTH,
+		                                                       static_cast<uint8_t>(section));
 	}
 
 	/// The grid press let go: the scene's, nothing of the host's.
@@ -1612,7 +1610,7 @@ std::string currentAcquiredName() {
 /// on the same row.
 ///
 /// Without this, `Availability::INSTRUMENT_UNUSED` (the new track's own filter,
-/// `shell_host::create_track`) excludes whatever the last gesture settled on from the very next search: two
+/// `deluge::ports::create_track`) excludes whatever the last gesture settled on from the very next search: two
 /// gestures in a row always land on two DIFFERENT presets, never the same one twice. Left alone,
 /// AcquireStep::Converted would be comparing a DIFFERENT question ("what's the next unused preset
 /// after PRESET00?") against the reference's, not the same question asked twice through a different
@@ -2221,7 +2219,7 @@ constexpr uint64_t kStallMarginUs = 2'000'000;
 /// How long the DX stall case waits for the cartridge load to give up: its bound and a margin.
 constexpr uint64_t kDxStallWindowUs = deluge::storage::browse::DxCartridgeRead::kStallUs + kStallMarginUs;
 /// How long the preview stall case waits for the preview to give up: its bound and a margin.
-constexpr uint64_t kPreviewStallWindowUs = deluge::gui::shell_host::kSongPreviewStallUs + kStallMarginUs;
+constexpr uint64_t kPreviewStallWindowUs = deluge::ports::kSongPreviewStallUs + kStallMarginUs;
 static_assert(uint64_t{kStallHoldMs} * 1000 > kDxStallWindowUs && uint64_t{kStallHoldMs} * 1000 > kPreviewStallWindowUs,
               "every hold must outlast the wait for the give-up it holds for");
 

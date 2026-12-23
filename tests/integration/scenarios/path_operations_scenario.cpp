@@ -47,7 +47,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/ui/browser_host.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -55,6 +54,7 @@
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/tier.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
 #include "storage/byte_channel.h"
 #include "storage/smsysex.h"
 #include "storage/storage_manager.h"
@@ -156,7 +156,7 @@ public:
 	static bool openDeleteMenu() {
 		namespace cm = deluge::ui::scenes::context_menu;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports = deluge::gui::shell_host::host_ports();
+		ctx.ports = deluge::ports::host_ports();
 		cm::context_menu_scene().open(ctx);
 		(void)shellHostUI.shell().stack().push(
 		    deluge::ui::shell::SceneId{cm::kContextMenuSceneKind, std::to_underlying(cm::DescriptorId::DeleteFile)});

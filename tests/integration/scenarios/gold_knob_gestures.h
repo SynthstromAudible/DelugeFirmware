@@ -23,8 +23,8 @@
 
 #include "board_controls.hpp"
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
 #include "synth/modulation/patch_source.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -73,7 +73,7 @@ public:
 	GoldKnobGestures(Song& song, const deluge::ui::controls::KnobFocus& focus)
 	    : stack_(registry_),
 	      knobs_(deluge::ui::scenes::overlay::param_popup_scene(), stack_, lowering_, kDelugeControls) {
-		knobs_.set_ports(&deluge::gui::shell_host::host_ports());
+		knobs_.set_ports(&deluge::ports::host_ports());
 		knobs_.set_model(&song.project);
 		knobs_.set_focus(focus, false);
 	}

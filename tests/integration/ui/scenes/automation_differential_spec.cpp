@@ -9,13 +9,13 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
+#include "ports/audition_voices.h"
+#include "ports/knob_focus.h"
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 #include "project/note_params.h"
@@ -39,12 +39,6 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/arrangement_scroll.h"
-#include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/shell_host/note_edits.h"
-#include "gui/ui/shell_host/track_edits.h"
-#include "gui/ui/shell_host/velocity_edits.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/midi/mapping_index.h"
@@ -64,6 +58,12 @@
 #include "modulation/params/param_targets.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "ports/arrangement_rows.h"
+#include "ports/arrangement_scroll.h"
+#include "ports/automation_facts.h"
+#include "ports/note_edits.h"
+#include "ports/track_edits.h"
+#include "ports/velocity_edits.h"
 #include "processing/players/playing_value.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
@@ -95,8 +95,8 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/audition_voices.h"
 #include "plugin/types/param.h"
+#include "ports/audition_voices.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
 #include "project/param_address.h"
@@ -122,7 +122,7 @@ using am::RootRun;
 /// @brief The highest velocity of the square at column @p x on the kit's row @p row (from the bottom), or the melodic
 ///        clip's row @p row; 0 for none.
 int square_velocity(K k, size_t row, uint8_t x) {
-	const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+	const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 	const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
 	return facts.row_squares(facts.row_at(clip, note_row(k, row)), am::clip_window()).squares[x].highest;
 }
@@ -219,7 +219,7 @@ void send_learned_cc(uint8_t value) {
 
 /// @brief The shortcut cable's depth on the current clip's sound.
 project::ParamAddress shortcut_cable() {
-	const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+	const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 	return project::ParamAddress::of(owner.owner, *deluge::modulation::params::kSoundParamShortcuts[kCableX][kCableY],
 	                                 owner.clip_id);
 }
@@ -322,7 +322,7 @@ std::optional<project::ParamAddress> pan_address() {
 		return std::nullopt;
 	}
 	const bind::LaneOwner owner =
-	    deluge::gui::shell_host::automation_facts().owner_of(project::ClipAddress{.clip_id = clip->id()}, false);
+	    deluge::ports::automation_facts().owner_of(project::ClipAddress{.clip_id = clip->id()}, false);
 	return project::ParamAddress::of(owner.owner, *target, owner.clip_id);
 }
 
@@ -411,7 +411,7 @@ describe automation_differential("scenes/automation the automation view against 
 		scene.enter();
 		expect(pin_colour()).to_be_true("the row pinned again");
 		auto& session = deluge::gui::ui::shared_note_edit_session();
-		session.audition_press(y, deluge::gui::shell_host::shown_row_address(y));
+		session.audition_press(y, deluge::ports::shown_row_address(y));
 		uint32_t at = diff::kFirstFrameMs;
 		scene.feed(diff::Step::press(ButtonId::Shift, true), ++at);
 		scene.feed(diff::Step::turn(EncoderRole::Vertical, -10), ++at);
@@ -934,7 +934,7 @@ describe automation_differential("scenes/automation the automation view against 
 		am::ShimSide scene{rig};
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
-		const bind::ArrangementRows& rows = deluge::gui::shell_host::arrangement_rows();
+		const bind::ArrangementRows& rows = deluge::ports::arrangement_rows();
 		const auto lit = [&] {
 			// The rows' change asks for the pads again, as the command that makes it does.
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
@@ -980,7 +980,7 @@ describe automation_differential("scenes/automation the automation view against 
 		tap(*row);
 		expect(added->mutedInArrangementMode).to_be_true("its status pad mutes it");
 
-		expect(deluge::gui::shell_host::move_track(track, -1)).to_be_true("the track moves down");
+		expect(deluge::ports::move_track(track, -1)).to_be_true("the track moves down");
 		deluge::bridge::refresh_topology(*currentSong);
 		const std::optional<uint8_t> moved = row_of(track);
 		expect(moved.has_value()).to_be_true("the moved track has a row");
@@ -991,7 +991,7 @@ describe automation_differential("scenes/automation the automation view against 
 		}
 		expect(added->mutedInArrangementMode).to_be_false("its new row's status pad unmutes it");
 
-		expect(deluge::gui::shell_host::delete_track(track).has_value()).to_be_true("the track is removed");
+		expect(deluge::ports::delete_track(track).has_value()).to_be_true("the track is removed");
 		deluge::bridge::refresh_topology(*currentSong);
 		expect(lit()).to_equal(before);
 	});
@@ -1022,7 +1022,7 @@ describe automation_differential("scenes/automation the automation view against 
 		const std::vector<diff::Step> steps = Steps{}.pad(kMute, 0).down(kAudition, 0).up(kAudition, 0).s;
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
 		const std::vector<diff::Frame> frames = diff::record(steps, scene);
-		const bool muted_any = std::ranges::any_of(deluge::gui::shell_host::arrangement_rows().tracks(),
+		const bool muted_any = std::ranges::any_of(deluge::ports::arrangement_rows().tracks(),
 		                                           [](const bind::ArrangementTrack& t) { return t.muted; });
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		// Each press is refused: the view's state and the model stay as the first frame shows them.
@@ -1072,7 +1072,7 @@ describe automation_differential("scenes/automation the automation view against 
 		for (const diff::Step& step : note_editor(K::SYNTH).s) {
 			scene.feed(step, ++at);
 		}
-		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+		const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
 		const auto square = [&] { return facts.row_squares(facts.row_at(clip, note_row(K::SYNTH, 0)), am::clip_window()).squares[2]; };
 		expect(static_cast<int>(square().highest)).to_equal(60);
@@ -1098,7 +1098,7 @@ describe automation_differential("scenes/automation the automation view against 
 		for (const diff::Step& step : note_editor(K::SYNTH).s) {
 			scene.feed(step, ++at);
 		}
-		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+		const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
 		const auto square = [&] { return facts.row_squares(facts.row_at(clip, note_row(K::SYNTH, 0)), am::clip_window()).squares[2]; };
 		expect(static_cast<int>(square().highest)).to_equal(60);
@@ -1157,7 +1157,7 @@ describe automation_differential("scenes/automation the automation view against 
 			}
 		};
 		feed(shortened);
-		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+		const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
 		expect(static_cast<bool>(facts.row_squares(facts.row_at(clip, row), am::clip_window()).past_end[14]))
 		    .to_be_true("square 14 is past the row's end");
@@ -1475,8 +1475,8 @@ describe automation_differential("scenes/automation the automation view against 
 				scene.feed(step, ++at);
 			}
 		};
-		bind::ArrangementScroll& scroll = deluge::gui::shell_host::arrangement_scroll();
-		const bind::ArrangementRows& rows = deluge::gui::shell_host::arrangement_rows();
+		bind::ArrangementScroll& scroll = deluge::ports::arrangement_scroll();
+		const bind::ArrangementRows& rows = deluge::ports::arrangement_rows();
 		const bool was = scroll.follow_mode();
 		feed(Steps{}.hold(ButtonId::CrossScreen).tap(ButtonId::Shift).release(ButtonId::CrossScreen));
 		expect(scroll.follow_mode()).to_equal(was, "another press under CROSS_SCREEN");
@@ -1506,8 +1506,8 @@ describe automation_differential("scenes/automation the automation view against 
 			scene.enter();
 			currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
 			am::Rig::play();
-			deluge::gui::shell_host::arrangement_scroll().set_follow_mode(true);
-			const bind::ArrangementRows& rows = deluge::gui::shell_host::arrangement_rows();
+			deluge::ports::arrangement_scroll().set_follow_mode(true);
+			const bind::ArrangementRows& rows = deluge::ports::arrangement_rows();
 			const auto zoom = static_cast<int32_t>(rows.navigation().x_zoom);
 			arrangement.lastProcessedPos = zoom * columns;
 			uint32_t at = diff::kFirstFrameMs;

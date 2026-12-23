@@ -7,8 +7,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
@@ -19,6 +17,8 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
+#include "ports/song_clip_timeline.h"
 #include "project/clip_address.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -43,7 +43,7 @@ using deluge::ui::gfx::grid::MarginedImage;
 [[nodiscard]] MarginedImage instrument_clip_image(project::ClipAddress clip, services::SourceParts parts) {
 	return services::instrument_clip_source(
 	    deluge::ui::scenes::instrument_clip::instrument_clip_scene().transition_image_on(
-	        deluge::gui::shell_host::host_ports(), currentSong->project, clip, parts.sidebar, parts.off_screen),
+	        deluge::ports::host_ports(), currentSong->project, clip, parts.sidebar, parts.off_screen),
 	    parts);
 }
 
@@ -117,7 +117,7 @@ void transition_arrived() {
 		g_playing.held_mode = UI_MODE_ANIMATION_FADE;
 	}
 	changeRootUI(playing.arrival.root);
-	if (playing.arrival.zooms && deluge::gui::shell_host::clip_arrival_zoom(true)) {
+	if (playing.arrival.zooms && deluge::ports::clip_arrival_zoom(true)) {
 		uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
 	}
 	if (playing.fades && playing.arrival.no_fade_if_following && shared_arrangement_follow().following()) {
@@ -226,12 +226,12 @@ MarginedImage transition_source(ClipView view, project::ClipAddress clip, Source
 
 ClipTimeWindow clip_time_window() {
 	// The clip views' columns are the clip navigation's: its scroll and zoom, triplets included.
-	const deluge::ui::scenes::timeline::TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	const deluge::ui::scenes::timeline::TimelineState timeline = deluge::ports::song_clip_timeline();
 	return {.start = timeline.pos_from_square(0), .end = timeline.pos_from_square(kDisplayWidth)};
 }
 
 bool clip_arrival_would_zoom() {
-	deluge::ui::scenes::timeline::TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	deluge::ui::scenes::timeline::TimelineState timeline = deluge::ports::song_clip_timeline();
 	return timeline.zoom_to_max(getCurrentClip()->getMaxZoom(), true);
 }
 

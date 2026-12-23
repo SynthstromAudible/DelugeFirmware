@@ -23,7 +23,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
@@ -40,6 +39,7 @@
 #include "integration/scenarios/drivers/driver.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/engine_host.h"
 #include "storage/save/view_record.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
@@ -172,7 +172,7 @@ save::SavedView reported() {
 
 /// @brief Takes the UIs down after each example and puts the UI's source of the saved view back.
 struct Guard {
-	Guard() { deluge::gui::shell_host::installEngineHost(); }
+	Guard() { deluge::ports::installEngineHost(); }
 	Guard(const Guard&) = delete;
 	Guard& operator=(const Guard&) = delete;
 	~Guard() {
@@ -182,7 +182,7 @@ struct Guard {
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		g_reported = {};
-		deluge::gui::shell_host::installEngineHost();
+		deluge::ports::installEngineHost();
 	}
 };
 

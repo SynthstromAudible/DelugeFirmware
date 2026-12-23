@@ -16,11 +16,11 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "hid/display/screensaver.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "ports/host_ports.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/song.h"
@@ -215,7 +215,7 @@ bool has_action(const Result& r, ShellAction::Kind k) {
 /// @brief A menu context with the host's ports and nothing else: what a reset needs to reach the app.
 MenuContext host_context() {
 	MenuContext ctx{};
-	ctx.ports = deluge::gui::shell_host::host_ports();
+	ctx.ports = deluge::ports::host_ports();
 	return ctx;
 }
 

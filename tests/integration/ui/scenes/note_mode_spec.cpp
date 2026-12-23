@@ -396,7 +396,7 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 
 	it("the note-row editor's real handler toggles a kit clip's affectEntire on the press, not the release", _ {
 		// `handleNoteRowEditorButtonAction`: `if (on && b == AFFECT_ENTIRE)`, then `if (KIT) { affectEntire = !affectEntire;
-		// deluge::gui::shell_host::focus_knobs_on(clip); }`, and `DEALT_WITH`.
+		// deluge::ports::focus_knobs_on(clip); }`, and `DEALT_WITH`.
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(fx);

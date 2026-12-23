@@ -61,7 +61,7 @@
 /// @par Its ports are installed, not given by a context
 ///
 /// The menu does not open this scene, so it has no `MenuContext`: it reads the set the host installs with `set_ports`
-/// (`gui::shell_host::install_scene_ports`), each port through `bind::port_of`. With no set installed it reads not
+/// (`deluge::ports::install_scene_ports`), each port through `bind::port_of`. With no set installed it reads not
 /// auditioning, a Slow play cursor and no waveform, wipes no logs, and its `next_timer` never reads live.
 ///
 /// @par The commit does not need `RecorderScene`'s settled-recorder wait
@@ -294,7 +294,7 @@ public:
 	void set_ops(SliceOps* ops) { ops_ = ops; }
 
 	/// @brief Install the ports the scene reads: the app installs its own at boot
-	///        (`gui::shell_host::install_scene_ports`), a spec the app's or a copy with fakes in it.
+	///        (`deluge::ports::install_scene_ports`), a spec the app's or a copy with fakes in it.
 	///
 	/// With none, or a null port, the scene reads nothing auditioned, the SLOW play cursor and no waveform, and
 	/// wipes no undo log.

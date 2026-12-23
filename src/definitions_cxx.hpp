@@ -470,7 +470,7 @@ enum class PatchCableAcceptance {
 enum class OverDubType { Normal, ContinuousLayering };
 
 /// The global MIDI commands, indexing `MidiEngine::globalMIDICommands`. NONE and LAST are legacy's own; the rest equal
-/// `deluge::project::GlobalCommand`'s, asserted in `gui/ui/shell_host/midi_devices.cpp`.
+/// `deluge::project::GlobalCommand`'s, asserted in `ports/midi_devices.cpp`.
 enum class GlobalMIDICommand {
 	NONE = -1,
 	PLAYBACK_RESTART,
@@ -498,7 +498,7 @@ enum class MIDITakeoverMode : uint8_t {
 constexpr auto kNumMIDITakeoverModes = util::to_underlying(MIDITakeoverMode::RELATIVE) + 1;
 
 /// The MIDI follow inputs, indexing `MidiEngine::midiFollowChannelType`. NONE and INVALID are legacy's own; A to
-/// Track16 equal `deluge::project::FollowInput`'s, asserted in `gui/ui/shell_host/midi_devices.cpp`.
+/// Track16 equal `deluge::project::FollowInput`'s, asserted in `ports/midi_devices.cpp`.
 enum class MIDIFollowChannelType : uint8_t {
 	A,
 	B,

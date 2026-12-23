@@ -24,11 +24,11 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/arranger_root.h"
 #include "model/edits/clip_address_for.h"
 #include "modulation/params/param.h"
 #include "playback/mode/playback_mode.h"
+#include "ports/knob_focus.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -40,8 +40,6 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -64,6 +62,8 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "ports/arrangement_rows.h"
+#include "ports/note_clipboard.h"
 #include "storage/load/randomize_drums.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -141,10 +141,10 @@ bool automation_knob_claimed(int32_t which, int32_t offset) {
 bool automation_knob_pushed(uint8_t which, bool on) {
 	if (on && !automation_in_automation_editor() && Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
 		if (Buttons::isShiftButtonPressed()) {
-			(void)deluge::gui::shell_host::paste_knob_automation(which);
+			(void)deluge::ports::paste_knob_automation(which);
 		}
 		else {
-			(void)deluge::gui::shell_host::copy_knob_automation(which);
+			(void)deluge::ports::copy_knob_automation(which);
 		}
 		return true;
 	}
@@ -267,7 +267,7 @@ void automation_focus_regained() {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 		currentSong->persistentView.affectEntire = true;
-		deluge::gui::shell_host::focus_knobs_on(currentSong);
+		deluge::ports::focus_knobs_on(currentSong);
 		return;
 	}
 	Clip* const clip = getCurrentClip();
@@ -277,11 +277,11 @@ void automation_focus_regained() {
 	if (clip->type == ClipType::AUDIO) {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::AFFECT_ENTIRE, true);
-		deluge::gui::shell_host::focus_knobs_on(clip);
+		deluge::ports::focus_knobs_on(clip);
 		return;
 	}
 	clear_vanished_cable(*clip);
-	deluge::gui::shell_host::focus_knobs_on(clip);
+	deluge::ports::focus_knobs_on(clip);
 	deluge::gui::ui::exit_midi_transpose_scale_mode_if_idle();
 	// The instrument clip's LEDs as its clip view lights them: the keyboard's off
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
@@ -336,10 +336,10 @@ bool AutomationRootHooks::pad_taken(int32_t x, int32_t y, int32_t velocity) {
 		return true;
 	}
 	if (getRootUI() != &automationView || !automation_on_arranger_view() || scene().mode() != Mode::Overview
-	    || scene().arming() || deluge::gui::shell_host::knob_focus().vu_meter || y < 0 || y >= kDisplayHeight) {
+	    || scene().arming() || deluge::ports::knob_focus().vu_meter || y < 0 || y >= kDisplayHeight) {
 		return false;
 	}
-	const auto rows = deluge::gui::shell_host::arrangement_rows().rows_on_screen();
+	const auto rows = deluge::ports::arrangement_rows().rows_on_screen();
 	if (static_cast<size_t>(y) < rows.size() && rows[y].has_value()) {
 		return false;
 	}
@@ -433,7 +433,7 @@ void automation_set_entry(const bind::AutomationEntry& entry) {
 	scene().open_on(entry, [] { changeRootUI(&automationView); });
 	if (entry.mode == bind::AutomationEntry::Mode::NOTE_VELOCITY) {
 		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` sets the LEDs on the entry.
-		deluge::gui::shell_host::rewrite_view_leds();
+		deluge::ports::rewrite_view_leds();
 	}
 }
 

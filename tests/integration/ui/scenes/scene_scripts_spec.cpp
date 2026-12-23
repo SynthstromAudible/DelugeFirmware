@@ -95,9 +95,9 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
 #include "memory/heaps.h"
+#include "ports/host_ports.h"
 #include "project/clip_address.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
@@ -336,7 +336,7 @@ struct SavedScreensaverMode {
 	::ScreensaverMode saved = FlashStorage::screensaverMode;
 	explicit SavedScreensaverMode(::ScreensaverMode mode) {
 		FlashStorage::screensaverMode = mode;
-		overlay::screensaver_scene().set_device(deluge::gui::shell_host::host_ports().device);
+		overlay::screensaver_scene().set_device(deluge::ports::host_ports().device);
 	}
 	~SavedScreensaverMode() { FlashStorage::screensaverMode = saved; }
 	SavedScreensaverMode(const SavedScreensaverMode&) = delete;
@@ -359,7 +359,7 @@ constexpr int32_t kSlice3Start = static_cast<int32_t>(kSampleLength * 3 / 4);
 /// @param held The sample in the preview drum; it must outlive the run.
 /// @param ops  The slice boundary; borrowed, and unwired again by `SceneReset`.
 void open_slicer(const deluge::ui::scenes::spec::SliceHeld& held, deluge::ui::scenes::slicing::SliceOps& ops) {
-	slicer_scene().set_ports(&deluge::gui::shell_host::host_ports());
+	slicer_scene().set_ports(&deluge::ports::host_ports());
 	held.open();
 	slicer_scene().set_ops(&ops);
 }
@@ -465,7 +465,7 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;
@@ -492,7 +492,7 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;
@@ -570,7 +570,7 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;
@@ -614,7 +614,7 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;
@@ -742,7 +742,7 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		SavedScreensaverMode mode{::ScreensaverMode::DELUGE};
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;
@@ -769,7 +769,7 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		SavedScreensaverMode mode{::ScreensaverMode::DELUGE};
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;

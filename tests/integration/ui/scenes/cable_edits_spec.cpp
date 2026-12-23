@@ -4,7 +4,6 @@
 // reverb recomputes after a write to the cable it copies, the sidechain's to its send.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/sound_facts.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
@@ -32,6 +31,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
+#include "ports/sound_facts.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
@@ -493,7 +493,7 @@ describe cable_edits("a patch cable set by its address", ${
 		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
 		const uint32_t depth = deluge::bridge::cable_depth(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE)).value;
 		std::vector<std::pair<uint32_t, Polarity>> menu;
-		for (const auto& listed_cable : deluge::gui::shell_host::sound_facts().cables(owner_of(f))) {
+		for (const auto& listed_cable : deluge::ports::sound_facts().cables(owner_of(f))) {
 			menu.emplace_back(listed_cable.depth.value, listed_cable.polarity);
 		}
 		expect(menu).to_contain(std::pair{depth, Polarity::Unipolar});

@@ -158,8 +158,8 @@ std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on
 std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool on);
 
 /// @brief Whether a scene of kind @p kind frontmost on the guest stands for one of the three UIs under which
-///        a drum selection (`shell_host::select_drum`) keeps the kit's selection: the sample browser, the sample marker
-///        editor and the drum rename.
+///        a drum selection (`deluge::ports::select_drum`) keeps the kit's selection: the sample browser, the sample
+///        marker editor and the drum rename.
 /// @param kind  The scene's `SceneKind`, as its underlying integer (this header names no port type).
 /// @param which The browser's `BrowserId` or the rename's `TargetId`; ignored for every other kind.
 bool drumSelectionFrozenBy(uint8_t kind, uint16_t which);

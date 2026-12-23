@@ -1,6 +1,6 @@
 /// @file
 /// @brief A kit's MIDI row select: the kit posts the drum MIDI input played (`Kit::post_midi_selection`) and the UI
-///        selects it at its notify drain (`shell_host::apply_midi_drum_selections`), through the one drum-selection
+///        selects it at its notify drain (`deluge::ports::apply_midi_drum_selections`), through the one drum-selection
 ///        body the clip grid uses.
 
 #include "support/clip_note_rig.h"
@@ -9,7 +9,6 @@
 #include "support/note_edit_rig.h"
 
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/shell_host/drum_selection.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
@@ -17,6 +16,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/drum_selection.h"
 #include "processing/sound/sound_drum.h"
 
 #include "cppspec.hpp"
@@ -75,7 +75,7 @@ struct KitView {
 } // namespace
 
 // clang-format off
-describe drum_selection("gui/ui/shell_host the kit's MIDI row select, posted and applied at the drain", $ {
+describe drum_selection("ports: the kit's MIDI row select, posted and applied at the drain", $ {
 	it("selects the drum a MIDI note played at the next drain, not before", _ {
 		const SelectKitRowGuard guard;
 		midiEngine.midiSelectKitRow = true;
@@ -107,7 +107,7 @@ describe drum_selection("gui/ui/shell_host the kit's MIDI row select, posted and
 		Drum* const last = kit.selected_drum();
 		kit.post_midi_selection(first);
 		kit.post_midi_selection(last);
-		deluge::gui::shell_host::apply_midi_drum_selections();
+		deluge::ports::apply_midi_drum_selections();
 		expect(kit.selected_drum()).to_equal(last);
 		expect(kit.take_midi_selection()).to_equal(static_cast<Drum*>(nullptr), "the post is taken");
 	});
@@ -118,7 +118,7 @@ describe drum_selection("gui/ui/shell_host the kit's MIDI row select, posted and
 		Drum* const before = kit.selected_drum();
 		SoundDrum gone;
 		kit.post_midi_selection(&gone);
-		deluge::gui::shell_host::apply_midi_drum_selections();
+		deluge::ports::apply_midi_drum_selections();
 		expect(kit.selected_drum()).to_equal(before);
 	});
 });

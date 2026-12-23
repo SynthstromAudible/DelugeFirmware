@@ -4,8 +4,8 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "modulation/params/param.h"
+#include "ports/host_ports.h"
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
@@ -66,7 +66,7 @@ Target model(SettingGroupId group, std::string_view path) {
 
 /// Writes menu value @p menu of @p group's row @p path through the app's sink at @p ctx's addresses.
 void write(const MenuContext& ctx, SettingGroupId group, std::string_view path, int32_t menu) {
-	deluge::gui::shell_host::host_ports().writes->write(
+	deluge::ports::host_ports().writes->write(
 	    {.target = model(group, path), .where = ctx.addresses, .menu_value = menu});
 }
 
@@ -166,7 +166,7 @@ describe model_targets("a model target's write reaches the record its menu names
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		const MenuContext ctx = clip_root(*f.song, f.clip);
 		const Target priority{.kind = Target::Kind::SOUND, .path = "voicePriority", .audio_clip_path = "priority"};
-		deluge::gui::shell_host::host_ports().writes->write({.target = priority, .where = ctx.addresses, .menu_value = 2});
+		deluge::ports::host_ports().writes->write({.target = priority, .where = ctx.addresses, .menu_value = 2});
 		expect(recorded(*f.song, {SettingGroupId::AUDIO_CLIP, *ctx.addresses.clip}, "priority"))
 		    .to_equal(stored_text(SettingGroupId::AUDIO_CLIP, "priority", 2));
 	});
@@ -233,7 +233,7 @@ describe model_targets("a model target's write reaches the record its menu names
 	});
 
 	it("answers a clip's played bend ranges, a kit row's note tails and an arp's preset as the engine holds them", _ {
-		const bind::Ports& ports = deluge::gui::shell_host::host_ports();
+		const bind::Ports& ports = deluge::ports::host_ports();
 		spec::SongFixture midi = spec::make_midi_song();
 		const MenuContext on_midi = clip_root(*midi.song, midi.clip);
 		const SettingAddress values{SettingGroupId::CLIP_VALUES, *on_midi.addresses.clip};
@@ -268,7 +268,7 @@ describe model_targets("a model target's write reaches the record its menu names
 	});
 
 	it("answers a kit row's note tails from the clip its kit plays when no clip of the kit is current", _ {
-		const bind::Ports& ports = deluge::gui::shell_host::host_ports();
+		const bind::Ports& ports = deluge::ports::host_ports();
 		spec::SongFixture kit = spec::make_kit_song();
 		auto* drum = spec::add_drum<SoundDrum>(kit);
 		const MenuContext row = clip_root(*kit.song, kit.clip);
@@ -286,7 +286,7 @@ describe model_targets("a model target's write reaches the record its menu names
 	});
 
 	it("answers whether a kit would take a whole folder as main's sample browser asks it", _ {
-		const bind::SoundFacts& sound = *deluge::gui::shell_host::host_ports().sound;
+		const bind::SoundFacts& sound = *deluge::ports::host_ports().sound;
 		spec::SongFixture kit = spec::make_kit_song();
 		auto* first = spec::add_drum<SoundDrum>(kit);
 		const deluge::project::SlotAddress first_slot{deluge::project::SlotAddress::Kind::DRUM, *first->id()};
@@ -300,7 +300,7 @@ describe model_targets("a model target's write reaches the record its menu names
 		const deluge::project::SlotAddress synth_slot{deluge::project::SlotAddress::Kind::OUTPUT,
 		                                              *synth.instrument->id()};
 		expect(sound.kit_takes_whole_folder(synth_slot)).to_be_false();
-		expect(deluge::gui::shell_host::host_ports().card->sample_load_in_flight()).to_be_false();
+		expect(deluge::ports::host_ports().card->sample_load_in_flight()).to_be_false();
 	});
 });
 

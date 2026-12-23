@@ -6,9 +6,9 @@
 /// The synth song is in C major, a square 24 ticks, the screen 384: its rows are pitches 62 (notes at 48, 72 and 336,
 /// velocity 60), 65 (120 and 288, velocity 80) and 69 (216, velocity 100).
 
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "modulation/action/action_type.h"
+#include "ports/clip_edits.h"
+#include "ports/host_ports.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -109,20 +109,20 @@ const std::optional<int32_t> kNoteEditStep{static_cast<int32_t>(ActionType::NOTE
 
 /// @brief One transpose of the current clip's notes in [@p start, @p end) through the port.
 bool transpose(int32_t start, int32_t end, int8_t offset, bool in_octave = false) {
-	return deluge::gui::shell_host::clip_edits().transpose_screen(current_clip(), start, end, offset, in_octave);
+	return deluge::ports::clip_edits().transpose_screen(current_clip(), start, end, offset, in_octave);
 }
 
 /// @brief The instrument clip scene's clip edits sent to @p fake while it lives.
 struct Routed {
-	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	explicit Routed(RecordingClipEdits& fake) {
 		ports.clip_edits = &fake;
-		deluge::gui::shell_host::route_clip_edits(&fake); // the host's drum creator edits through the routing
+		deluge::ports::route_clip_edits(&fake); // the host's drum creator edits through the routing
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
 	}
 	~Routed() {
-		deluge::gui::shell_host::route_clip_edits(nullptr);
-		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		deluge::ports::route_clip_edits(nullptr);
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::ports::host_ports());
 	}
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;

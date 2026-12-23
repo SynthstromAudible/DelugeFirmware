@@ -2,7 +2,7 @@
 
 /// @file
 /// @brief Played automation's notice to the knobs, raised by whatever writes a param as the song plays. Header in
-///        `util/` on `sound_menu_open.h`'s terms; the body is the host's, `gui/ui/shell_host/played_automation.cpp`.
+///        `util/` on `sound_menu_open.h`'s terms; the body is the host's, `deluge/ports/played_automation.cpp`.
 
 #include "project/owner_key.h"
 

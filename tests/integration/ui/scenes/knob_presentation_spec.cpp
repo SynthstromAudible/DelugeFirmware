@@ -10,10 +10,10 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/timeline_counter.h"
 #include "modulation/automation/lane_ops.h"
+#include "ports/host_ports.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "support/lane_stacks.h"
@@ -24,7 +24,7 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 
-#include "gui/ui/shell_host/knob_focus.h"
+#include "ports/knob_focus.h"
 
 #include "ui/scenes/services/mod_target.h"
 #include "ui/shell/input_lowering.h"
@@ -122,7 +122,7 @@ struct Recording final : KnobPresentation {
 /// @brief The knobs' focus on @p clip's sound, as legacy's view resolves it.
 bind::KnobFocus focus_of(Song& song, InstrumentClip* clip) {
 	const ActiveModOwner active = clip->getActiveModOwner(deluge::gui::ui::root_is_song_or_arranger());
-	return deluge::gui::shell_host::knob_focus_from(song, active.timeline, active.owner);
+	return deluge::ports::knob_focus_from(song, active.timeline, active.owner);
 }
 
 /// @brief A synth song with the knobs on its clip, a recording presentation and a cleared notice queue.
@@ -137,7 +137,7 @@ struct Rig {
 	Rig() {
 		display = &deluge::ui::scenes::spec::quiet_display();
 		deluge::test::make_current(f.song);
-		knobs.set_ports(&deluge::gui::shell_host::host_ports());
+		knobs.set_ports(&deluge::ports::host_ports());
 		knobs.set_model(&f.song->project);
 		knobs.set_focus(focus_of(*f.song, f.clip), false);
 		knobs.set_mod_region();

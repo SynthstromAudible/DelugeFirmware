@@ -52,10 +52,10 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/control_surface.h"
+#include "ports/host_ports.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -269,7 +269,7 @@ struct GcRig {
 	uint32_t now_ms = 0;
 	/// The app's ports with a recorder for the browsers the SAVE and LOAD arms open.
 	deluge::ui::scenes::bind::test::RecordingRootViews views;
-	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 
 	/// A registry of exactly one rig-local scene, at `SceneKind::FirstApp` (== 16). Nothing here
 	/// touches `scene_registry()`'s singletons -- `handle_settings_menu`'s `Action::Kind::Push` is

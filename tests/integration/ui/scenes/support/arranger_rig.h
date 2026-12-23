@@ -13,7 +13,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/clip_view_transitions.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/performance_root.h"
@@ -23,6 +22,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
+#include "ports/knob_focus.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
@@ -44,8 +44,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -74,6 +72,8 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
+#include "ports/host_ports.h"
+#include "ports/root_views.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -450,7 +450,7 @@ struct Rig {
 		stop();
 		playbackHandler.recording = RecordingMode::OFF;
 		deluge::modulation::commitBeforeJob(*f.song); // a take still open ends before its song goes
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved_song);
@@ -486,7 +486,7 @@ struct Rig {
 		::session.lastSectionArmed = 255;
 		::session.numRepeatsTilLaunch = 0;
 		nullifyUIs();
-		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::ports::focus_knobs_on(f.song, false);
 		retire(previous);
 	}
 
@@ -644,7 +644,7 @@ public:
 		auto& scene = deluge::ui::scenes::arranger::arranger_scene();
 		std::destroy_at(&scene);
 		std::construct_at(&scene);
-		deluge::gui::shell_host::shared_record_arming().reset();
+		deluge::ports::shared_record_arming().reset();
 		rig_.reseed(song);
 		drain(); // the last case's playback seen to end, with no root to tell
 		// The transport's stop above lit its LEDs from the last case's record mode.
@@ -836,7 +836,7 @@ private:
 			if (shell_drawn(ui) || ui == &performanceView) {
 				(void)ui->timerCallback();
 			}
-			deluge::gui::shell_host::dispatchRootViewOpens();
+			deluge::ports::dispatchRootViewOpens();
 			if (getCurrentUI() == ui) {
 				break;
 			}

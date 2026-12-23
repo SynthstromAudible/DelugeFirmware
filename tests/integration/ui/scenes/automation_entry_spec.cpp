@@ -8,10 +8,10 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/ui.h"
 #include "modulation/patch/patch_cable.h"
+#include "ports/drum_selection.h"
+#include "ports/root_views.h"
 #include "support/scene_steps.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -83,7 +83,7 @@ constexpr uint32_t kFrameMs = 2000;
 
 /// @brief The root views' request performed as the shell performs it, after its tick.
 void dispatched() {
-	deluge::gui::shell_host::dispatchRootViewOpens();
+	deluge::ports::dispatchRootViewOpens();
 }
 
 /// @brief The note-editing state, the clip's last selected shortcut and the automation view's mode.
@@ -107,7 +107,7 @@ Drum* drum_on_row(uint8_t y) {
 /// @brief @p drum selected on the current kit as a MIDI note's selection makes it (`Kit::possiblySetSelectedDrum…`):
 ///        not through either view's handlers.
 void select_drum_from_outside(Drum* drum) {
-	deluge::gui::shell_host::select_drum(drum, true, static_cast<Kit*>(getCurrentClip()->output));
+	deluge::ports::select_drum(drum, true, static_cast<Kit*>(getCurrentClip()->output));
 }
 
 /// @brief The current clip's selected param: its table and its target, or "none".
@@ -147,7 +147,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		const std::string legacy = entry_state();
 
 		run.begin({Step::pad(kAudition, 1, true)});
-		deluge::gui::shell_host::root_views().to_automation(
+		deluge::ports::root_views().to_automation(
 		    {.mode = AutomationEntry::Mode::NOTE_VELOCITY,
 		     .velocity_shortcut = ShortcutPad{.x = kShortcutX, .y = kShortcutY}});
 		dispatched();
@@ -160,8 +160,8 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 	it("forgets an entry asked for and not yet performed when the UIs are taken down", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
-		deluge::gui::shell_host::root_views().to_automation(AutomationEntry{.mode = AutomationEntry::Mode::NOTE_VELOCITY});
-		deluge::gui::shell_host::forgetRootViewOpens();
+		deluge::ports::root_views().to_automation(AutomationEntry{.mode = AutomationEntry::Mode::NOTE_VELOCITY});
+		deluge::ports::forgetRootViewOpens();
 		dispatched();
 		expect(ne::ui_letter(getRootUI())).to_equal('i');
 	});
@@ -238,7 +238,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 
 		run.rig.start = ne::Start::CLIP;
 		run.begin();
-		deluge::gui::shell_host::root_views().to_automation(
+		deluge::ports::root_views().to_automation(
 		    {.mode = AutomationEntry::Mode::PARAM,
 		     .param = deluge::project::ParamAddress::of(
 		         deluge::project::OwnerId::instrument(getCurrentClip()->output->id().value_or(0)), target)});
@@ -269,7 +269,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		if (!depth) {
 			return;
 		}
-		deluge::gui::shell_host::root_views().to_automation(
+		deluge::ports::root_views().to_automation(
 		    {.mode = AutomationEntry::Mode::PARAM,
 		     .param = deluge::project::ParamAddress::of(
 		         deluge::project::OwnerId::instrument(getCurrentClip()->output->id().value_or(0)), depth->target)});
@@ -374,7 +374,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 			return;
 		}
 		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(clip->output->id().value_or(0));
-		deluge::gui::shell_host::root_views().to_automation(
+		deluge::ports::root_views().to_automation(
 		    {.mode = AutomationEntry::Mode::PARAM, .param = deluge::project::ParamAddress::of(owner, depth->target)});
 		dispatched();
 		expect(automation_is(getRootUI())).to_be_true();
@@ -411,7 +411,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		const deluge::project::ParamTarget kit_target = getCurrentClip()->selectedParam->target;
 		entire.rig.start = ne::Start::CLIP;
 		entire.begin();
-		deluge::gui::shell_host::root_views().to_automation(
+		deluge::ports::root_views().to_automation(
 		    {.mode = AutomationEntry::Mode::PARAM,
 		     .param = deluge::project::ParamAddress::of(
 		         deluge::project::OwnerId::instrument(getCurrentClip()->output->id().value_or(0)), kit_target)});
@@ -428,7 +428,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		const deluge::project::ParamTarget row_target = getCurrentClip()->selectedParam->target;
 		row.rig.start = ne::Start::CLIP;
 		row.begin({Step::pad(kAudition, 0, true), Step::pad(kAudition, 0, false)});
-		deluge::gui::shell_host::root_views().to_automation(
+		deluge::ports::root_views().to_automation(
 		    {.mode = AutomationEntry::Mode::PARAM,
 		     .param = deluge::project::ParamAddress::of(
 		         deluge::project::OwnerId::drum(drum_on_row(0)->id().value_or(0)), row_target)});
@@ -445,7 +445,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		           Step::press(ButtonId::Clip, false)});
 		expect(ne::ui_letter(getRootUI())).to_equal('i');
 		expect(selection()).not_().to_equal(std::string{"none"});
-		deluge::gui::shell_host::root_views().to_automation({.mode = AutomationEntry::Mode::OVERVIEW});
+		deluge::ports::root_views().to_automation({.mode = AutomationEntry::Mode::OVERVIEW});
 		dispatched();
 
 		expect(editor()).to_equal('o');
@@ -454,7 +454,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 	});
 
 	it("takes a saved shortcut out of any pad's range as no velocity shortcut, as the int32 compare did", _ {
-		using deluge::gui::shell_host::velocity_shortcut_at;
+		using deluge::ports::velocity_shortcut_at;
 		expect(velocity_shortcut_at(kShortcutX, kShortcutY)).to_be_true();
 		expect(velocity_shortcut_at(kShortcutX + 256, kShortcutY)).to_be_false();
 		expect(velocity_shortcut_at(kShortcutX - 256, kShortcutY)).to_be_false();

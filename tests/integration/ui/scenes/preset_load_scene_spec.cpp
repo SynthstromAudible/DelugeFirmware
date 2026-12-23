@@ -17,7 +17,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "fakes.h"
-#include "gui/ui/shell_host/lister.h"
+#include "ports/lister.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/profile.h"
@@ -70,7 +70,7 @@ struct Opened {
 		load.bound_row = row;
 		load.shows_audition = over_clip;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::gui::shell_host::lister();
+		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::ports::lister();
 		ctx.ports.preset_load = &load;
 		ctx.ports.card_actions = &cards;
 		pl::preset_load_scene().open(ctx);

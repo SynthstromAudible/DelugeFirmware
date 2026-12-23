@@ -6,7 +6,6 @@
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -20,6 +19,7 @@
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/setting.h"
+#include "ports/host_ports.h"
 #include "processing/sound/sound.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
@@ -105,7 +105,7 @@ std::size_t steps(TimeType time = BEFORE) {
 
 /// @brief The effect menu at @p path set to @p menu for the sound @p where names, through the app's sink.
 bool effect_menu(const bind::Addresses& where, std::string_view path, int32_t menu) {
-	return deluge::gui::shell_host::host_ports().writes->write(
+	return deluge::ports::host_ports().writes->write(
 	    {.target = {.kind = bind::Target::Kind::EFFECT, .path = path}, .where = where, .menu_value = menu});
 }
 

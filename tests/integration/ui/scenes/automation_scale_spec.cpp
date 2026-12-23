@@ -8,7 +8,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/clip_facts.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -19,6 +18,7 @@
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_facts.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
 #include "serialization/value.h"
@@ -66,7 +66,7 @@ using am::RootRun;
 /// @brief The current clip's sidebar, as the host's clip facts answer it.
 bind::ClipSidebarFact sidebar() {
 	const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
-	return deluge::gui::shell_host::clip_facts().clip_sidebar(clip).value_or(bind::ClipSidebarFact{});
+	return deluge::ports::clip_facts().clip_sidebar(clip).value_or(bind::ClipSidebarFact{});
 }
 
 /// @brief How many pad rows of @p fact have @p member set.

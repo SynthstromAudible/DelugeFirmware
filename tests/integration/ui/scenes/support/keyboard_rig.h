@@ -12,9 +12,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/keyboard_facts.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -34,6 +31,9 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
+#include "ports/keyboard_facts.h"
+#include "ports/knob_focus.h"
 #include "processing/engines/audio_engine.h"
 #include "project/keyboard_state.h"
 #include "support/mocks/fake_surfaces.h"
@@ -218,7 +218,7 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
@@ -272,7 +272,7 @@ struct Rig {
 		(void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
 		                                  PgmChangeSend::NEVER);
 		setRootUILowLevel(&keyboardScreen);
-		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::ports::focus_knobs_on(f.clip, false);
 	}
 };
 
@@ -292,7 +292,7 @@ public:
 	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
 		         deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
-		ports_ = deluge::gui::shell_host::host_ports();
+		ports_ = deluge::ports::host_ports();
 		deluge::ui::scenes::keyboard::keyboard_scene().set_ports(&ports_);
 	}
 	~SceneSide() override {
@@ -310,8 +310,8 @@ public:
 		// A case starts with no popup up: one the other side left would make this side's same popup a no-op.
 		display->cancelPopup();
 		// Nor any incoming note highlighted: the host's arrays outlive a case, and the side before left its own.
-		std::ranges::fill(deluge::gui::shell_host::incoming_note_highlights(), 0);
-		std::ranges::fill(deluge::gui::shell_host::norns_note_highlights(), 0);
+		std::ranges::fill(deluge::ports::incoming_note_highlights(), 0);
+		std::ranges::fill(deluge::ports::norns_note_highlights(), 0);
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
@@ -471,8 +471,8 @@ public:
 
 	void enter() override {
 		display->cancelPopup();
-		std::ranges::fill(deluge::gui::shell_host::incoming_note_highlights(), 0);
-		std::ranges::fill(deluge::gui::shell_host::norns_note_highlights(), 0);
+		std::ranges::fill(deluge::ports::incoming_note_highlights(), 0);
+		std::ranges::fill(deluge::ports::norns_note_highlights(), 0);
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}

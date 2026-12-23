@@ -8,9 +8,9 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
 #include "project/song.h"
 #include "storage/flash_storage.h"
 #include "support/mocks/fake_surfaces.h"
@@ -78,7 +78,7 @@ constexpr const Node* kRoots[] = {&nodes::root_settings};
 /// @brief A context over the host's ports alone: what the range nodes read their DEVICE rows through.
 MenuContext host_context() {
 	MenuContext ctx{};
-	ctx.ports = deluge::gui::shell_host::host_ports();
+	ctx.ports = deluge::ports::host_ports();
 	return ctx;
 }
 

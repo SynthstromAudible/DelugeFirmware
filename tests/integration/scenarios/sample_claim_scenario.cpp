@@ -50,8 +50,6 @@
 #include "deluge_storage_sample_source.h"
 #include "gui/ui/browser_host.h"
 #include "gui/ui/sample_visit.h"
-#include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -90,6 +88,8 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
+#include "ports/drum_selection.h"
+#include "ports/waveforms.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -119,9 +119,9 @@
 #include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "instruments/classic/state_access.h"
+#include "ports/host_ports.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -906,7 +906,7 @@ void frontClip(const char* leg, Clip* clip, UI* rootUI, SoundDrum* drum) {
 		// only the clip view open, as a user auditions a row before opening its file selector.
 		auto* kit = static_cast<Kit*>(clip->output);
 		static_cast<InstrumentClip*>(clip)->affectEntire = false;
-		deluge::gui::shell_host::select_drum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
+		deluge::ports::select_drum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
 		printf("SC-PROBE leg=%s rootOnTop=%d selected=%d\n", leg, getCurrentUI() == rootUI ? 1 : 0,
 		       kit->selected_drum() == drum ? 1 : 0);
 	}
@@ -1132,7 +1132,7 @@ void checkTakeUndo(Sound& sound, deluge::project::SlotAddress slot, SoundDrum* d
 	Error error = Error::NONE;
 	AudioFile* take = audioFileManager.getAudioFileFromFilename(take_path, true, &error, AudioFileType::SAMPLE);
 	const bool attached =
-	    take != nullptr && deluge::gui::shell_host::host_ports().sound_writes->attach_recording(slot, 0, 0, take_path);
+	    take != nullptr && deluge::ports::host_ports().sound_writes->attach_recording(slot, 0, 0, take_path);
 	const bool took = attached && takeBound(sound, take_path);
 	(void)actionLogger.revert(BEFORE, false, false);
 	holder = firstHolder(sound, 0);
@@ -1230,7 +1230,7 @@ bool openRandomizeLeg(const char* leg, SoundDrum* drum) {
 	auto* kit = static_cast<Kit*>(g_kitClip->output);
 	static_cast<InstrumentClip*>(g_kitClip)->affectEntire = false;
 	if (drum != nullptr) {
-		deluge::gui::shell_host::select_drum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
+		deluge::ports::select_drum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
 	}
 	const bool onTop = getCurrentUI() == &instrumentClipRootView();
 	printf("SC-SETUP leg=%s clipViewOnTop=%d selected=%d mode=%d\n", leg, onTop ? 1 : 0,
@@ -2092,8 +2092,8 @@ void actShellSlice() {
 	g_nextHeldThrough = true;
 	// What the menu edits: the kit's drum, as the clip view selected it, in the song the app's ports act on.
 	const deluge::ui::scenes::menu::MenuContext ctx = deluge::ui::scenes::menu::context_for(
-	    currentSong->project, &deluge::gui::shell_host::host_ports(), deluge::gui::menuViewOf(g_kitClip), 0, false,
-	    false, false, /*kit_global_fx=*/false);
+	    currentSong->project, &deluge::ports::host_ports(), deluge::gui::menuViewOf(g_kitClip), 0, false, false, false,
+	    /*kit_global_fx=*/false);
 	deluge::ui::scenes::menu_scene().open(deluge::ui::scenes::menu::nodes::sound_root, ctx);
 	auto& scene = deluge::ui::scenes::slicing::slicer_scene();
 	scene.open(std::nullopt);
@@ -2254,7 +2254,7 @@ void tickShellSlice() {
 			const ::Sample* bound = deluge::gui::ui::shellSlicedSample();
 			const std::optional<deluge::ui::scenes::slicing::SliceFile>& file = scene.file();
 			if (bound == nullptr || !file || file->path != bound->filePath
-			    || file->identity != deluge::gui::shell_host::waveform_identity(*bound)) {
+			    || file->identity != deluge::ports::waveform_identity(*bound)) {
 				g_report.fail("leg=%s the slicer's file is not the sample the host bound", legName(g_leg));
 			}
 			printf("SC-PROBE leg=%s sliceFileBound path=%s\n", legName(g_leg), file ? file->path.c_str() : "");

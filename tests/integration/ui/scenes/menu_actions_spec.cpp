@@ -37,12 +37,12 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
+#include "ports/host_ports.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -126,7 +126,7 @@
 #include <utility>
 #include <vector>
 
-#include "gui/ui/shell_host/song_actions_port.h"
+#include "ports/song_actions.h"
 #include "support/menu_context.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/style.h"
@@ -408,7 +408,7 @@ PerformanceEditingMode mode_from_view() {
 ///        which is what `PerformEditorItem` then reads.
 void set_view_mode(PerformanceEditingMode mode) {
 	auto& scene = deluge::ui::scenes::performance::performance_scene();
-	scene.set_ports(&deluge::gui::shell_host::host_ports());
+	scene.set_ports(&deluge::ports::host_ports());
 	scene.reset();
 	scene.open(std::nullopt, currentSong != nullptr ? &currentSong->project : nullptr);
 	if (mode != PerformanceEditingMode::DISABLED) {
@@ -803,7 +803,7 @@ void perform_button(deluge::hid::Button b, bool on) {
 /// what they agree on, and stays green with `VALUE` and `PARAM` swapped on both sides. A free function rather than two
 /// `expect` calls in a helper, because `expect` is `ItBase::expect` and only exists inside an example.
 std::array<int, 2> fact_and_view() {
-	return {static_cast<int>(deluge::gui::shell_host::host_ports().ui->performance_editing_mode()),
+	return {static_cast<int>(deluge::ports::host_ports().ui->performance_editing_mode()),
 	        static_cast<int>(mode_from_view())};
 }
 
@@ -1245,7 +1245,7 @@ describe menu_action_dispatch("gui::ui::dispatchShellActions over the real outbo
 		UiStackGuard ui_guard;
 		// The audition ends through the context's view actions port, the app's here.
 		menu::MenuContext ctx{};
-		ctx.ports = deluge::gui::shell_host::host_ports();
+		ctx.ports = deluge::ports::host_ports();
 
 		setRootUILowLevel(&keyboardScreen);
 		currentUIMode = UI_MODE_AUDITIONING;
@@ -1992,7 +1992,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		const bool learning_before = scene.learning();
 		// The song menu's item asks the song actions, which refuse while the session is not idle (a menu opened over
 		// the session ends its own holds, so the refusal is the song actions' to make).
-		const auto armed = deluge::gui::shell_host::song_actions().enter_midi_learn();
+		const auto armed = deluge::ports::song_actions().enter_midi_learn();
 		expect(armed.has_value()).to_be_false();
 		if (!armed) {
 			expect(static_cast<int>(armed.error()))
@@ -2103,7 +2103,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 
 describe menu_action_perform_fact("UiFacts::performance_editing_mode over the performance view", $ {
 	// What `PerformEditorItem` reads (`menu/nodes/actions.cpp`), answered by the host from the performance view's
-	// scene (`HostUiFacts::performance_editing_mode`, `gui/ui/shell_host/ui_facts.cpp`). The first example pins the
+	// scene (`HostUiFacts::performance_editing_mode`, `deluge/ports/ui_facts.cpp`). The first example pins the
 	// mapping on every mode. The rest drive the view's own gestures through its root view and the guest's tick, and
 	// check the fact follows each: BACK out of an editing mode, shift+KEYBOARD's walk, and the four exits that let the
 	// view's presses and modes go (CLIP, KEYBOARD pressed, KEYBOARD released after the hold time, a sidebar grid-mode
@@ -2267,7 +2267,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 	// device port does it at the write, as main's `writeCurrentValue` does.
 	it("each write applies its side effect at the write, and only on main's own condition", _ {
 		menu::MenuContext on_device{};
-		on_device.ports = deluge::gui::shell_host::host_ports();
+		on_device.ports = deluge::ports::host_ports();
 		const uint8_t saved_brightness = FlashStorage::defaultPadBrightness;
 		const MenuHighlighting saved_highlighting = FlashStorage::accessibilityMenuHighlighting;
 		const uint8_t saved_flash = FlashStorage::flashCursor;
@@ -2380,7 +2380,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		(void)r.open(nodes::root_settings);
 		r.shell.tick(5);
 		menu::MenuContext ctx{};
-		ctx.ports = deluge::gui::shell_host::host_ports(); // a DEVICE row is written through the device port
+		ctx.ports = deluge::ports::host_ports(); // a DEVICE row is written through the device port
 		menu::bindings::write(nodes::feature_rounded_corners, ctx, 0);
 		expect(deluge::hid::display::oled_canvas::Canvas::roundedCornersEnabled).to_be_false();
 		expect(shellHostUI.shell().surfaces().oled()[0].style->rounded).to_be_false();
@@ -2429,7 +2429,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		(void)r.open(nodes::root_settings);
 		r.shell.tick(5);
 		menu::MenuContext ctx{};
-		ctx.ports = deluge::gui::shell_host::host_ports(); // a DEVICE row is written through the device port
+		ctx.ports = deluge::ports::host_ports(); // a DEVICE row is written through the device port
 		shellHostUI.shell().lowering().set_shift_is_sticky(false);
 
 		menu::bindings::write(nodes::feature_sticky_shift, ctx, 1);

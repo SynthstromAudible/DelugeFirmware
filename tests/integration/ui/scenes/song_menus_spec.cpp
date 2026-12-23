@@ -34,7 +34,7 @@
 #include <optional>
 #include <string>
 
-#include "gui/ui/shell_host/song_actions_port.h"
+#include "ports/song_actions.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include <span>
 
@@ -116,10 +116,10 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 	it("queues CLEAR SONG?'s OK for the drain rather than clearing inside the guest's tick", _ {
 		Over over;
 		Song* const before = currentSong;
-		deluge::gui::shell_host::song_actions().clear_song();
-		expect(deluge::gui::shell_host::songActionsPending()).to_be_true();
+		deluge::ports::song_actions().clear_song();
+		expect(deluge::ports::songActionsPending()).to_be_true();
 		expect(currentSong == before).to_equal(true);
-		deluge::gui::shell_host::forgetPendingSongActions(); // the fixture owns this song
+		deluge::ports::forgetPendingSongActions(); // the fixture owns this song
 	});
 
 	it("ticks the guest at once while an offline export runs, so the cancel window takes its OK", _ {
@@ -165,7 +165,7 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		expect(openSongMenu(SongMenu::SelectScale)).to_be_true();
 		expect(showing(cm::DescriptorId::SelectScale)).to_be_true();
 		// The list's accept, with the menu still up over the view
-		deluge::gui::shell_host::song_actions().select_scale(deluge::test::preset("blues"));
+		deluge::ports::song_actions().select_scale(deluge::test::preset("blues"));
 		expect(currentSong->project.scale.key.mode).to_equal(deluge::test::preset_steps("blues"));
 		expect(actionLogger.firstAction[BEFORE] != nullptr).to_equal(true);
 		nullifyUIs();

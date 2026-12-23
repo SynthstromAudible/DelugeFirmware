@@ -5,11 +5,11 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
+#include "ports/engine_host.h"
 #include "support/current_song.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
@@ -23,7 +23,7 @@ namespace notify = deluge::base::notify;
 using notify::OutcomeKind;
 
 void handle(OutcomeKind kind, notify::Payload payload = {}) {
-	deluge::gui::shell_host::handleOutcome({kind, payload});
+	deluge::ports::handleOutcome({kind, payload});
 }
 
 [[nodiscard]] int on(bool v) {

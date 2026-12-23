@@ -15,10 +15,10 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_host/automation_facts.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/song/song.h"
+#include "ports/automation_facts.h"
 #include "project/param_address.h"
 #include "support/automation_rig.h"
 #include "support/knob_indicators.h"
@@ -77,7 +77,7 @@ struct ShownLane {
 	[[nodiscard]] bool cable() const { return facts.shape == bind::LaneShape::CableDepth; }
 	/// @brief The lane's value at @p pos.
 	[[nodiscard]] int32_t at(int32_t pos) const {
-		return gui::shell_host::automation_facts().knob_at(address, pos).value_or(-999) + kKnobPosOffset;
+		return deluge::ports::automation_facts().knob_at(address, pos).value_or(-999) + kKnobPosOffset;
 	}
 };
 
@@ -97,7 +97,7 @@ inline std::optional<ShownLane> shown_lane() {
 	              .x_zoom = static_cast<uint32_t>(currentSong->persistentView.xZoom[nav]),
 	              .triplets_on = !out.arrangement && currentSong->persistentView.tripletsOn,
 	              .triplets_level = currentSong->persistentView.tripletsLevel};
-	const std::optional<bind::LaneFacts> facts = gui::shell_host::automation_facts().lane(out.address, out.window);
+	const std::optional<bind::LaneFacts> facts = deluge::ports::automation_facts().lane(out.address, out.window);
 	if (!facts) {
 		return std::nullopt;
 	}
@@ -193,7 +193,7 @@ inline std::string grid_misrendered(const ShownLane& lane, const diff::Frame& fr
 inline std::array<int32_t, 2> shown_values(const ShownLane& lane, const std::vector<int32_t>& shown) {
 	if (shown.empty()) {
 		const int32_t now =
-		    gui::shell_host::automation_facts().followed_knob(lane.address).value_or(-999) + kKnobPosOffset;
+		    deluge::ports::automation_facts().followed_knob(lane.address).value_or(-999) + kKnobPosOffset;
 		return {now, now};
 	}
 	if (shown.size() == 1) {
@@ -260,7 +260,7 @@ inline std::string screen_misrendered(const ShownLane& lane, const std::array<in
 	y += 12;
 	// The numbers as the host formats a knob position for this lane (`main`'s `calculateKnobPosForDisplay`, a MIDI
 	// clip's position as it is); the legs pin the formatting on its own.
-	const bind::ValueText numbers = gui::shell_host::automation_facts().value_text(
+	const bind::ValueText numbers = deluge::ports::automation_facts().value_text(
 	    lane.address, values[0] - kKnobPosOffset, two ? std::optional{values[1] - kKnobPosOffset} : std::nullopt);
 	std::string text;
 	if (!two) {

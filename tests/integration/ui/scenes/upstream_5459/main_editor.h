@@ -6,7 +6,6 @@
 ///        values read back as `main`'s rows read them.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/views/automation_root.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
@@ -19,6 +18,7 @@
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "plugin/types/param.h"
+#include "ports/automation_facts.h"
 #include "project/edit_guard.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -108,7 +108,7 @@ inline void arrangement_of_192() {
 
 /// @brief The owner the editor's lanes belong to now.
 inline bind::LaneOwner owner(bool arrangement = false) {
-	return gui::shell_host::automation_facts().owner_of(std::nullopt, arrangement);
+	return deluge::ports::automation_facts().owner_of(std::nullopt, arrangement);
 }
 
 /// @brief @p target on the current owner, chosen from outside the view as the menu chooses it.
@@ -123,7 +123,7 @@ inline project::ParamTarget lfo_to_pan() {
 
 /// @brief The param the current owner's editor shows: its selection.
 inline std::optional<project::ParamTarget> selected() {
-	return gui::shell_host::automation_facts().selected(owner());
+	return deluge::ports::automation_facts().selected(owner());
 }
 
 /// @brief @p target as text, or "none", for a spec to compare.

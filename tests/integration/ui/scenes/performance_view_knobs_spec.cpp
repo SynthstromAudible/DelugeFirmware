@@ -5,8 +5,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -20,6 +18,8 @@
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/host_ports.h"
+#include "ports/knob_focus.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/performance/performance_scene.h"
@@ -70,7 +70,7 @@ struct PerformanceRig {
 	const uint32_t saved_samples = AudioEngine::audioSampleTimer;
 	PerformanceRig() {
 		deluge::test::make_current(f.song);
-		scene().set_ports(&deluge::gui::shell_host::host_ports());
+		scene().set_ports(&deluge::ports::host_ports());
 		scene().reset();
 		setRootUILowLevel(&performanceView);
 		(void)performanceView.opened();
@@ -80,7 +80,7 @@ struct PerformanceRig {
 	PerformanceRig& operator=(const PerformanceRig&) = delete;
 	~PerformanceRig() {
 		currentUIMode = UI_MODE_NONE;
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
@@ -104,7 +104,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 	it("folds the writes made between fold_writes on and off into the newest step, which one undo takes back", _ {
 		PerformanceRig rig;
 		namespace gp = deluge::host::chains::param;
-		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::gui::shell_host::host_ports().performance;
+		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::ports::host_ports().performance;
 		actionLogger.deleteAllLogs();
 		const std::optional<int32_t> lpf = params.knob_pos(gp::kLpfFrequency);
 		const std::optional<int32_t> reverb = params.knob_pos(gp::kReverbAmount);
@@ -126,7 +126,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 	it("leaves no step for folded writes when the history has none", _ {
 		PerformanceRig rig;
 		namespace gp = deluge::host::chains::param;
-		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::gui::shell_host::host_ports().performance;
+		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::ports::host_ports().performance;
 		actionLogger.deleteAllLogs();
 		params.fold_writes(true);
 		expect(params.set_knob_pos(gp::kReverbAmount, 20)).to_be_true();
@@ -137,7 +137,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 	it("folds into the step under an empty record step the writes' first step drops", _ {
 		PerformanceRig rig;
 		namespace gp = deluge::host::chains::param;
-		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::gui::shell_host::host_ports().performance;
+		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::ports::host_ports().performance;
 		actionLogger.deleteAllLogs();
 		const std::optional<int32_t> lpf = params.knob_pos(gp::kLpfFrequency);
 		const std::optional<int32_t> reverb = params.knob_pos(gp::kReverbAmount);
@@ -159,7 +159,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 	it("keeps the redo history across folded writes", _ {
 		PerformanceRig rig;
 		namespace gp = deluge::host::chains::param;
-		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::gui::shell_host::host_ports().performance;
+		deluge::ui::scenes::bind::PerformanceParams& params = *deluge::ports::host_ports().performance;
 		actionLogger.deleteAllLogs();
 		expect(params.set_knob_pos(gp::kLpfFrequency, -20)).to_be_true(); // an older step
 		params.close_step();
@@ -232,7 +232,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig::pad(0, 5, 127);
 		expect(scene().state().press[0].row.has_value()).to_be_true();
 		// A write that is not the column's own and not an undo: what a gold knob does to the song's param.
-		(void)deluge::gui::shell_host::host_ports().performance->set_knob_pos(deluge::host::chains::param::kLpfFrequency, 30);
+		(void)deluge::ports::host_ports().performance->set_knob_pos(deluge::host::chains::param::kLpfFrequency, 30);
 		expect(performanceViewShowsParam(deluge::host::chains::param::kLpfFrequency, 30)).to_be_true();
 		// The notice drain's whole-screen render the write's redraw causes (`notify_drain`'s `Dirty::Oled` arm).
 		performanceView.renderOLED(deluge::hid::display::OLED::main);
@@ -318,7 +318,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig::pad(0, 4, 127); // the song's low-pass frequency
 		// Through the root view: a turn that moves it shows it (the knob's popup is over it).
 		performanceView.renderOLED(deluge::hid::display::OLED::main); // the press's FX display taken down
-		(void)deluge::gui::shell_host::host_ports().performance->set_knob_pos(deluge::host::chains::param::kLpfFrequency, 30);
+		(void)deluge::ports::host_ports().performance->set_knob_pos(deluge::host::chains::param::kLpfFrequency, 30);
 		performanceView.modEncoderAction(1, 1);
 		PerformanceRig::tick();
 		expect(scene().state().fx_display.has_value()).to_be_true();
@@ -402,7 +402,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		if (stutter) {
 			expect(performanceViewShowsParam(*stutter, 20)).to_be_true();
 			expect(std::string{scene().present_display().value})
-			    .to_equal(std::to_string(deluge::gui::shell_host::host_ports().performance->display_value(*stutter, 20)));
+			    .to_equal(std::to_string(deluge::ports::host_ports().performance->display_value(*stutter, 20)));
 		}
 		PerformanceRig::pad(kStutterColumn, 7, 0);
 	});

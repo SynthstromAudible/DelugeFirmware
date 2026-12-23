@@ -8,9 +8,9 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/audition_voices.h"
 #include "model/model_stack.h"
 #include "playback/playback_handler.h"
+#include "ports/audition_voices.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -18,14 +18,14 @@
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
 
-#include "gui/ui/shell_host/note_edits.h"
-#include "gui/ui/shell_host/note_writes.h"
-#include "gui/ui/shell_host/velocity_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
+#include "ports/note_edits.h"
+#include "ports/note_writes.h"
+#include "ports/velocity_edits.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/note_edits.h"
@@ -48,7 +48,7 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/audition_voices.h"
+#include "ports/audition_voices.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -79,7 +79,7 @@ project::ClipAddress current_clip() {
 
 /// @brief Pad row @p y's squares on the current clip.
 bind::VelocityRow squares_on(uint8_t y) {
-	const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+	const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 	return facts.row_squares(facts.row_at(current_clip(), y), am::clip_window());
 }
 
@@ -111,7 +111,7 @@ std::vector<int> heads_on(uint8_t y) {
 
 /// @brief The note-row address pad row @p y shows on the current clip.
 project::NoteRowAddress named_row(uint8_t y) {
-	const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+	const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 	return std::get<project::NoteRowAddress>(facts.row_at(current_clip(), y));
 }
 
@@ -125,8 +125,7 @@ void add_kit_note(size_t row, int32_t x, int32_t velocity) {
 
 /// @brief The fold step over column @p x at the clip's navigation.
 bind::FoldStep fold_step(uint8_t x) {
-	const bind::FoldLayout layout =
-	    deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), am::clip_window());
+	const bind::FoldLayout layout = deluge::ports::velocity_facts().fold_layout(current_clip(), am::clip_window());
 	return {.clip = current_clip(), .pos = layout.starts[x], .end = layout.starts[x + 1]};
 }
 
@@ -156,8 +155,8 @@ describe velocity_edits("velocity editor ports", ${
 	it("reads a blurred square's highest velocity, not its mean", _ {
 		OnView rig{K::SYNTH};
 		const bind::VelocityRow before = squares_on(ne::kNoteRows[0]);
-		expect(deluge::gui::shell_host::velocity_edits().set(before.squares[3].notes, 30)).to_have_value();
-		deluge::gui::shell_host::velocity_edits().end_step();
+		expect(deluge::ports::velocity_edits().set(before.squares[3].notes, 30)).to_have_value();
+		deluge::ports::velocity_edits().end_step();
 		zoom_out(2);
 		const bind::VelocityRow row = squares_on(ne::kNoteRows[0]);
 		expect(std::to_underlying(row.squares[1].kind)).to_equal(std::to_underlying(bind::SquareKind::Blurred), "the two notes share square 1");
@@ -169,8 +168,8 @@ describe velocity_edits("velocity editor ports", ${
 		OnView rig{K::SYNTH};
 		const bind::VelocityRow row = squares_on(ne::kNoteRows[0]);
 		const int32_t steps = ne::undo_steps();
-		expect(deluge::gui::shell_host::velocity_edits().set(row.squares[2].notes, 110)).to_have_value();
-		deluge::gui::shell_host::velocity_edits().end_step();
+		expect(deluge::ports::velocity_edits().set(row.squares[2].notes, 110)).to_have_value();
+		deluge::ports::velocity_edits().end_step();
 		expect(highest_on(ne::kNoteRows[0])[2]).to_equal(110);
 		expect(highest_on(ne::kNoteRows[0])[3]).to_equal(60);
 		expect(ne::undo_steps()).to_equal(steps + 1);
@@ -178,7 +177,7 @@ describe velocity_edits("velocity editor ports", ${
 
 	it("scales a blurred square so its highest takes the velocity, its ratios kept", _ {
 		OnView rig{K::SYNTH};
-		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		bind::VelocityEdits& edits = deluge::ports::velocity_edits();
 		(void)edits.set(squares_on(ne::kNoteRows[0]).squares[3].notes, 30);
 		edits.end_step();
 		zoom_out(2);
@@ -204,8 +203,8 @@ describe velocity_edits("velocity editor ports", ${
 			steps[i].highest = ramp.at(i, steps.size());
 		}
 		const int32_t undo = ne::undo_steps();
-		deluge::gui::shell_host::velocity_edits().ramp(steps);
-		deluge::gui::shell_host::velocity_edits().end_step();
+		deluge::ports::velocity_edits().ramp(steps);
+		deluge::ports::velocity_edits().end_step();
 		const std::vector<int> after = highest_on(ne::kNoteRows[0]);
 		expect(after[2]).to_equal(20);
 		expect(after[3]).to_equal(65);
@@ -216,7 +215,7 @@ describe velocity_edits("velocity editor ports", ${
 	it("names a kit row by its drum and a melodic row by its note", _ {
 		{
 			OnView rig{K::KIT};
-			const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+			const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 			const project::RowAddress row = facts.row_at(current_clip(), ne::kKitRows[0]);
 			expect(std::holds_alternative<project::NoteRowAddress>(row)).to_be_true("a kit row is a row");
 			expect(facts.row_name(current_clip(), row)).not_().to_equal(std::string{"(Select Drum)"});
@@ -225,7 +224,7 @@ describe velocity_edits("velocity editor ports", ${
 		}
 		{
 			OnView rig{K::SYNTH};
-			const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+			const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 			expect(facts.row_name(current_clip(), std::nullopt)).to_equal(std::string{"(Select Note)"});
 			expect(static_cast<int>(facts.default_velocity(current_clip())))
 			    .to_equal(static_cast<int>(static_cast<Instrument*>(currentSong->getCurrentClip()->output)->defaultVelocity));
@@ -234,7 +233,7 @@ describe velocity_edits("velocity editor ports", ${
 
 	it("sets, scales and ramps a kit row's notes, each one undo step", _ {
 		OnView rig{K::KIT};
-		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		bind::VelocityEdits& edits = deluge::ports::velocity_edits();
 		const uint8_t y = ne::kKitRows[0];
 		const std::vector<int> heads = heads_on(y);
 		expect(heads.size()).to_be_greater_than(0u);
@@ -269,8 +268,8 @@ describe velocity_edits("velocity editor ports", ${
 			const uint8_t y = k == K::KIT ? ne::kKitRows[0] : ne::kNoteRows[0];
 			expect(heads_on(y).size()).to_be_greater_than(0u);
 			const int32_t undo = ne::undo_steps();
-			deluge::gui::shell_host::velocity_edits().clear_row(named_row(y));
-			deluge::gui::shell_host::velocity_edits().end_step();
+			deluge::ports::velocity_edits().clear_row(named_row(y));
+			deluge::ports::velocity_edits().end_step();
 			expect(heads_on(y).size()).to_equal(0u, "no notes left");
 			expect(ne::undo_steps()).to_equal(undo + 1);
 		}
@@ -279,7 +278,7 @@ describe velocity_edits("velocity editor ports", ${
 	// The square that ends the row: its span stops at the row's loop, and a scale over it reads no note past it.
 	it("scales the square that ends the row, reading nothing past the row's end", _ {
 		OnView rig{K::SYNTH};
-		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		bind::VelocityEdits& edits = deluge::ports::velocity_edits();
 		zoom_out(2);
 		const bind::VelocityRow row = squares_on(ne::kNoteRows[0]);
 		int last = -1;
@@ -303,7 +302,7 @@ describe velocity_edits("velocity editor ports", ${
 	it("lays the fold's columns out at the clip's navigation, each spanning to the next's start", _ {
 		OnView rig{K::KIT};
 		const bind::FoldLayout layout =
-		    deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), am::clip_window());
+		    deluge::ports::velocity_facts().fold_layout(current_clip(), am::clip_window());
 		expect(layout.starts[0]).to_equal(0u);
 		for (size_t x = 0; x < bind::kVelocityColumns; ++x) {
 			expect(layout.starts[x + 1]).to_be_greater_than(layout.starts[x]);
@@ -311,7 +310,7 @@ describe velocity_edits("velocity editor ports", ${
 		}
 		zoom_out(4);
 		const bind::FoldLayout wide =
-		    deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), am::clip_window());
+		    deluge::ports::velocity_facts().fold_layout(current_clip(), am::clip_window());
 		expect(wide.past_end[15]).to_be_true("zoomed out, the last column lies past the clip's end");
 	});
 
@@ -321,10 +320,10 @@ describe velocity_edits("velocity editor ports", ${
 		bind::LaneWindow window = am::clip_window();
 		window.x_zoom *= 2;
 		window.x_scroll = static_cast<int32_t>(window.x_zoom);
-		const bind::FoldLayout layout = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), window);
+		const bind::FoldLayout layout = deluge::ports::velocity_facts().fold_layout(current_clip(), window);
 		expect(layout.starts[0]).to_equal(window.x_zoom);
 		expect(layout.starts[3]).to_equal(window.x_zoom * 4);
-		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+		const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 		const bind::VelocityRow row = facts.row_squares(facts.row_at(current_clip(), 0), window);
 		expect(row.squares[3].start).to_equal(window.x_zoom * 4);
 		expect(row.squares[3].width).to_equal(window.x_zoom);
@@ -334,7 +333,7 @@ describe velocity_edits("velocity editor ports", ${
 	it("hands every row's bars with their kind, highest velocity and row colour", _ {
 		OnView rig{K::KIT};
 		Bars bars;
-		deluge::gui::shell_host::velocity_facts().fold_bars(current_clip(), bars);
+		deluge::ports::velocity_facts().fold_bars(current_clip(), bars);
 		const auto bar_at = [&](uint8_t x, uint8_t highest) {
 			return std::ranges::find_if(bars.all, [&](const bind::FoldBar& b) { return b.x == x && b.highest == highest; });
 		};
@@ -367,7 +366,7 @@ describe velocity_edits("velocity editor ports", ${
 	it("scales a fold step's notes in every row by one ratio, as one undo step", _ {
 		OnView rig{K::KIT};
 		add_kit_note(1, 2, 80);
-		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		bind::VelocityEdits& edits = deluge::ports::velocity_edits();
 		const int32_t undo = ne::undo_steps();
 		edits.scale_step(fold_step(2), 110);
 		edits.end_step();
@@ -379,7 +378,7 @@ describe velocity_edits("velocity editor ports", ${
 
 	it("ramps the fold's steps, each by its own ratio, as one undo step", _ {
 		OnView rig{K::KIT};
-		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		bind::VelocityEdits& edits = deluge::ports::velocity_edits();
 		const std::array steps{bind::ScaledStep{.step = fold_step(2), .highest = 30},
 		                       bind::ScaledStep{.step = fold_step(5), .highest = 70},
 		                       bind::ScaledStep{.step = fold_step(9), .highest = 110}};
@@ -395,7 +394,7 @@ describe velocity_edits("velocity editor ports", ${
 	it("nudges every note of a fold step, clamped, and gives the highest after", _ {
 		OnView rig{K::KIT};
 		add_kit_note(1, 2, 80);
-		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		bind::VelocityEdits& edits = deluge::ports::velocity_edits();
 		expect(edits.nudge_step(fold_step(2), 5)).to_equal(std::optional<uint8_t>{85});
 		expect(highest_on(ne::kKitRows[0])[2]).to_equal(65);
 		expect(edits.nudge_step(fold_step(2), 100)).to_equal(std::optional<uint8_t>{127});
@@ -421,7 +420,7 @@ describe velocity_edits("velocity editor ports", ${
 			return note != row->notes.end() ? static_cast<int32_t>(note->getVelocity()) : -1;
 		};
 		expect(velocity_at(copy_pos)).to_equal(40, "the copy edited apart");
-		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		bind::VelocityEdits& edits = deluge::ports::velocity_edits();
 		expect(edits.nudge_step(fold_step(2), 5)).to_equal(std::optional<uint8_t>{65});
 		edits.end_step();
 		clip->wrapEditing = false;
@@ -435,7 +434,7 @@ describe velocity_edits("velocity editor ports", ${
 		const bind::FoldStep step = fold_step(14);
 		getCurrentInstrumentClip()->getNoteRowOnScreen(ne::kKitRows[0], currentSong)->setLoopLengthIfIndependent(
 		    static_cast<int32_t>(step.pos));
-		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		bind::VelocityEdits& edits = deluge::ports::velocity_edits();
 		edits.scale_step(step, 120);
 		expect(edits.nudge_step(step, 5)).to_equal(std::optional<uint8_t>{});
 		edits.end_step();
@@ -450,11 +449,11 @@ describe velocity_edits("velocity editor ports", ${
 		auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		const std::optional<uint8_t> slot = note_edit::press({.x = 3, .y = y});
 		expect(slot.has_value()).to_equal(true);
-		deluge::gui::shell_host::read_press_squares(*clip->getNoteRowOnScreen(y, currentSong), clip->loopLength(), y);
-		expect(deluge::gui::shell_host::press_square(*slot).has_note).to_equal(true);
+		deluge::ports::read_press_squares(*clip->getNoteRowOnScreen(y, currentSong), clip->loopLength(), y);
+		expect(deluge::ports::press_square(*slot).has_note).to_equal(true);
 		(void)note_edit::release(*slot);
-		deluge::gui::shell_host::note_holds().release(y, true);
-		expect(deluge::gui::shell_host::press_square(*slot)).to_equal(deluge::gui::shell_host::PressSquare{});
+		deluge::ports::note_holds().release(y, true);
+		expect(deluge::ports::press_square(*slot)).to_equal(deluge::ports::PressSquare{});
 	});
 
 	// A pad strikes at 255, the instrument's default; the audition sounds that default, not a fixed velocity.
@@ -463,7 +462,7 @@ describe velocity_edits("velocity editor ports", ${
 		auto* instrument = static_cast<Instrument*>(currentSong->getCurrentClip()->output);
 		instrument->setDefaultVelocity(100);
 		const uint8_t y = ne::kNoteRows[0];
-		deluge::ui::scenes::services::Auditions auditions = deluge::gui::shell_host::auditions();
+		deluge::ui::scenes::services::Auditions auditions = deluge::ports::auditions();
 		(void)auditions.press({.clip = current_clip(), .y = y, .on = true});
 		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(y)).to_equal(std::optional<uint8_t>{100});
 		(void)auditions.press({.clip = current_clip(), .y = y});

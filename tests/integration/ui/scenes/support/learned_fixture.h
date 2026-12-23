@@ -5,7 +5,6 @@
 ///        the clock running, a step region held, a root UI for an undo step to open under.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/fx/chain_params.h"
@@ -16,6 +15,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
+#include "ports/knob_focus.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
@@ -52,12 +52,12 @@ struct Transport {
 /// @brief The step-edit region [@p pos, @p pos + @p length) held on @p clip, for as long as it lives.
 struct HeldRegion {
 	HeldRegion(Clip& clip, uint32_t pos, uint32_t length) {
-		deluge::gui::shell_host::focus_knobs_on(&clip, false);
-		deluge::gui::shell_host::set_mod_region(pos, length);
+		deluge::ports::focus_knobs_on(&clip, false);
+		deluge::ports::set_mod_region(pos, length);
 	}
 	~HeldRegion() {
-		deluge::gui::shell_host::set_mod_region();
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::set_mod_region();
+		deluge::ports::release_knobs();
 	}
 	HeldRegion(const HeldRegion&) = delete;
 	HeldRegion& operator=(const HeldRegion&) = delete;

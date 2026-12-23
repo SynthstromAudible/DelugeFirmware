@@ -11,14 +11,14 @@
 
 #include "board_controls.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/host_ports.h"
+#include "ports/host_ports.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 
-#include "gui/ui/shell_host/knob_focus.h"
 #include "model/song/song.h"
+#include "ports/knob_focus.h"
 #include "ui/shell/router.h"
 #include "ui/shell/shell.h"
 
@@ -64,18 +64,18 @@ struct RealServices {
 			learn.emplace(shell.stack());
 			knobs.emplace(overlay::param_popup_scene(), shell.stack(), shell.lowering(), kDelugeControls);
 			controls.emplace(shell.stack(), shell.lowering(), *learn);
-			learn->set_ports(&deluge::gui::shell_host::host_ports());
+			learn->set_ports(&deluge::ports::host_ports());
 			learn->set_model(song != nullptr ? &song->project : nullptr);
-			knobs->set_ports(&deluge::gui::shell_host::host_ports());
+			knobs->set_ports(&deluge::ports::host_ports());
 			knobs->set_model(song != nullptr ? &song->project : nullptr);
-			controls->set_ports(&deluge::gui::shell_host::host_ports());
+			controls->set_ports(&deluge::ports::host_ports());
 			controls->set_model(song != nullptr ? &song->project : nullptr);
-			deluge::gui::shell_host::install_knob_resolvers(*knobs);
+			deluge::ports::install_knob_resolvers(*knobs);
 			shell.set_services({&*knobs, &*controls, &*learn});
 			deluge::gui::ui::installSharedServices(&*knobs, &*controls, &*learn);
 			if (mod_target != nullptr && song != nullptr) {
 				// The knobs on the clip, as the firmware points them when its view opens.
-				deluge::gui::shell_host::focus_knobs_on(mod_target, false);
+				deluge::ports::focus_knobs_on(mod_target, false);
 			}
 		};
 	}

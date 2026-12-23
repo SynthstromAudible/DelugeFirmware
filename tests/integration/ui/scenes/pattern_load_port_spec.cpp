@@ -12,13 +12,13 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/pattern_load_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "ports/pattern_load.h"
 #include "storage/load/pattern_loader.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 
@@ -51,14 +51,14 @@ void run_out() {
 struct Scope {
 	fx::SongFixture song = fx::make_synth_song();
 	Song* const saved = currentSong;
-	bind::PatternLoad& port = deluge::gui::shell_host::pattern_load();
+	bind::PatternLoad& port = deluge::ports::pattern_load();
 	explicit Scope(bind::PasteMode mode = bind::PasteMode::Plain) {
 		fx::write_card();
 		fx::make_current(song.song);
 		setRootUILowLevel(&instrumentClipRootView());
 		fx::add_note(song.clip, 62, fx::kOwnNotePos, 12);
 		actionLogger.deleteAllLogs();
-		deluge::gui::shell_host::bind_pattern_load(bind::PatternRow::Melodic, mode);
+		deluge::ports::bind_pattern_load(bind::PatternRow::Melodic, mode);
 		port.begin();
 	}
 	~Scope() {
@@ -195,8 +195,8 @@ describe pattern_load_port("the host's pattern loader", $ {
 			row.notes[*i].setVelocity(64);
 		}
 		actionLogger.deleteAllLogs();
-		deluge::gui::shell_host::bind_pattern_load(bind::PatternRow::Drum, bind::PasteMode::NoScaling);
-		deluge::gui::shell_host::pattern_load().begin();
+		deluge::ports::bind_pattern_load(bind::PatternRow::Drum, bind::PasteMode::NoScaling);
+		deluge::ports::pattern_load().begin();
 		expect(static_cast<int>(kit.clip->noteRows[0].notes.size())).to_equal(1);
 		expect(static_cast<int>(kit.clip->noteRows[1].notes.size())).to_equal(0);
 		actionLogger.deleteAllLogs();

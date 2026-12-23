@@ -122,7 +122,7 @@ bool noteModeCurrentMenuItemIs(NoteModeMenuItem item);
 /// @brief `soundEditor.getCurrentMenuItem()->readValueAgain()`, ported.
 void noteModeReadValueAgain();
 
-/// @brief The velocity turn's (`shell_host/note_edits.cpp`) "is the velocity menu displayed" asked of the menu:
+/// @brief The velocity turn's (`deluge/ports/note_edits.cpp`) "is the velocity menu displayed" asked of the menu:
 ///        frontmost on the note's velocity item, or on the note editor's root drawn as a horizontal page, whose
 ///        velocity column reads live.
 bool noteModeVelocityShown();

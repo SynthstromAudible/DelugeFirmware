@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <string>
 
-#include "gui/ui/shell_host/automation_facts.h"
+#include "ports/automation_facts.h"
 #include "support/current_song.h"
 #include <array>
 #include <string>
@@ -44,7 +44,7 @@ std::array<int32_t, 16> lpf_steps() {
 	std::array<int32_t, 16> out{};
 	const project::ParamAddress lpf = lane_of(lpf_target());
 	for (int32_t x = 0; x < 16; ++x) {
-		out.at(x) = deluge::gui::shell_host::automation_facts().knob_at(lpf, x * 12).value_or(-999) + 64;
+		out.at(x) = deluge::ports::automation_facts().knob_at(lpf, x * 12).value_or(-999) + 64;
 	}
 	return out;
 }

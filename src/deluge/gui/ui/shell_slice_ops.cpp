@@ -18,15 +18,15 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/audition_voices.h"
+#include "ports/audition_voices.h"
 
 #include "gui/ui/browser_host.h"
-#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/instrument/slice_core.h"
 #include "model/instrument/sound_target.h"
 #include "model/sample/sample.h"
+#include "ports/waveforms.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/audio/async_sample_load.h"
@@ -103,7 +103,7 @@ public:
 				// An earlier open still loading would land over this one.
 				open_load_.cancel();
 				sample_ = sample;
-				const uint64_t identity = gui::shell_host::waveform_identity(*sample);
+				const uint64_t identity = deluge::ports::waveform_identity(*sample);
 				slicer_scene().open(deluge::ui::scenes::slicing::SliceFile{.identity = identity, .path = path_},
 				                    deluge::ui::scenes::browser::browser_scene().shown_waveform(identity));
 				shellSliceReady(true);
@@ -205,7 +205,7 @@ private:
 		Sample* sample = range != nullptr ? static_cast<Sample*>(range->sampleHolder.audioFile) : nullptr;
 		if (outcome->result == Result::Bound && sample != nullptr) {
 			sample_ = sample;
-			const uint64_t identity = gui::shell_host::waveform_identity(*sample);
+			const uint64_t identity = deluge::ports::waveform_identity(*sample);
 			slicer_scene().open(deluge::ui::scenes::slicing::SliceFile{.identity = identity, .path = path_},
 			                    deluge::ui::scenes::browser::browser_scene().shown_waveform(identity));
 			shellSliceReady(true);
@@ -222,7 +222,7 @@ private:
 		shellSliceReady(false);
 	}
 
-	SliceCore core_{shell_host::audition_voices(), &shell_host::current_audition_clip};
+	SliceCore core_{deluge::ports::audition_voices(), &deluge::ports::current_audition_clip};
 	deluge::storage::LatestSampleLoad<uint32_t> open_load_{};
 	std::string path_{};
 	Sample* sample_ = nullptr;

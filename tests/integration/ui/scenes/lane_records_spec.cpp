@@ -2,8 +2,6 @@
 // a run of the edit merged into one step comes back as one, and a lane changed behind the record refuses the undo,
 // left as it is.
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/arrangement_edits.h"
-#include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
@@ -42,6 +40,8 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
+#include "ports/arrangement_edits.h"
+#include "ports/automation_edits.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/player_block.h"
@@ -503,7 +503,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		actionLogger.deleteAllLogs();
 		const std::vector<project::ParamAddress> lanes = automated_synth(f);
 		const LaneSeen before = seen(*f.song, lanes[0]);
-		deluge::gui::shell_host::automation_edits().shift(lanes[0], 5);
+		deluge::ports::automation_edits().shift(lanes[0], 5);
 		const LaneSeen after = seen(*f.song, lanes[0]);
 		expect(after).not_().to_equal(before);
 		expect(undo()).to_equal(true);
@@ -842,7 +842,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const project::ParamAddress volume = song_volume();
 		expect(automate(*f.song, volume, 0x10000000, 0x30000000)).to_equal(true);
 		const LaneSeen before = seen(*f.song, volume);
-		deluge::gui::shell_host::automation_edits().clear_all(
+		deluge::ports::automation_edits().clear_all(
 		    deluge::ui::scenes::bind::LaneOwner{.owner = project::OwnerId::song()});
 		const LaneSeen after = seen(*f.song, volume);
 		expect(after.nodes.size()).to_equal(std::size_t{0});
@@ -864,7 +864,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(automate(*currentSong, volume, 0x10000000, 0x30000000)).to_equal(true);
 		const LaneSeen before = seen(*currentSong, volume);
 		const std::size_t instances = ar::instances(0).size();
-		deluge::gui::shell_host::arrangement_edits().clear_arrangement();
+		deluge::ports::arrangement_edits().clear_arrangement();
 		const LaneSeen after = seen(*currentSong, volume);
 		expect(after.nodes.size()).to_equal(std::size_t{0});
 		expect(ar::instances(0).size()).to_equal(std::size_t{0});

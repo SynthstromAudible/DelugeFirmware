@@ -24,8 +24,8 @@
 #include <variant>
 #include <vector>
 
-#include "gui/ui/shell_host/automation_edits.h"
-#include "gui/ui/shell_host/automation_facts.h"
+#include "ports/automation_edits.h"
+#include "ports/automation_facts.h"
 
 #include "support/automation_steps.h"
 #include "upstream_5459/main_editor.h"
@@ -84,7 +84,7 @@ describe upstream_5459_editor_basics("scenes/automation #5459's rows for the edi
 			expect(Shown::at((2 * y * 12) + 11)).to_equal(av::kRowValues.at(y));
 			expect(held.at(y)).to_equal(std::string{});
 		}
-		expect(deluge::gui::shell_host::automation_facts().value_text(Shown::lane().address, 64, std::nullopt).left).to_equal(std::string{"50"});
+		expect(deluge::ports::automation_facts().value_text(Shown::lane().address, 64, std::nullopt).left).to_equal(std::string{"50"});
 		expect(released).to_equal(std::string{});
 	});
 
@@ -116,7 +116,7 @@ describe upstream_5459_editor_basics("scenes/automation #5459's rows for the edi
 			expect(Shown::at(y * 12)).to_equal(av::kCableRowValues.at(y));
 			expect(held.at(y)).to_equal(std::string{});
 		}
-		const bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+		const bind::AutomationFacts& facts = deluge::ports::automation_facts();
 		expect(facts.value_text(Shown::lane().address, -128 - 64, std::nullopt).left).to_equal(std::string{"-50"});
 		expect(facts.value_text(Shown::lane().address, 128 - 64, std::nullopt).left).to_equal(std::string{"50"});
 		expect(Shown::at(120)).to_equal(0);
@@ -262,10 +262,10 @@ describe upstream_5459_editor_basics("scenes/automation #5459's rows for the edi
 		}
 		run.feed(pads);
 		const project::ParamAddress hpf = lane_of(*mp::kSoundParamShortcuts[kHpfX][kHpfY]);
-		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		bind::AutomationEdits& edits = deluge::ports::automation_edits();
 		edits.write_region(hpf, {.pos = 0, .length = 12}, -64, project::Interpolation::step());
 		edits.write_region(hpf, {.pos = 96, .length = 12}, 0, project::Interpolation::step());
-		const bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+		const bind::AutomationFacts& facts = deluge::ports::automation_facts();
 		const int32_t hpf_before = facts.knob_at(hpf, 100).value_or(-999);
 		const std::array<int32_t, 16> before = Shown::steps();
 		run.feed(shift_lane(1));
@@ -444,7 +444,7 @@ describe upstream_5459_editor_basics("scenes/automation #5459's rows for the edi
 		static_cast<InstrumentClip*>(getCurrentClip())->affectEntire = false;
 		run.settle();
 		const bool row_untouched =
-		    deluge::gui::shell_host::automation_facts().knob_at(row_lpf, 84).value_or(-999) + 64 == row_values[1];
+		    deluge::ports::automation_facts().knob_at(row_lpf, 84).value_or(-999) + 64 == row_values[1];
 		expect(on_kit).to_be_true();
 		expect(row_values[0]).to_equal(av::kRowValues[6]);
 		expect(row_held).to_equal(std::string{});

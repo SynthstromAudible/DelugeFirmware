@@ -18,8 +18,9 @@
 #include "gui/ui/root_knobs.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
+#include "gui/l10n/strings.h"
 #include "gui/views/session_root.h"
+#include "ports/knob_focus.h"
 
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -28,7 +29,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -37,6 +37,7 @@
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "ports/host_ports.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -82,7 +83,7 @@ public:
 			ShellRuntime::armTickSoon();
 		}
 	}
-	void value_written() override { deluge::gui::shell_host::refresh_knob_owner(); }
+	void value_written() override { deluge::ports::refresh_knob_owner(); }
 	void blink_indicator(int32_t knob, bool bipolar) override { indicator_leds::blinkKnobIndicator(knob, bipolar); }
 	void stop_blink_indicator(int32_t knob) override { indicator_leds::stopBlinkingKnobIndicator(knob); }
 	void indicators_changed() override { refresh_indicators(); }
@@ -138,7 +139,7 @@ RootKnobPresentation root_presentation;
 ///       state this re-tells is what the service already holds, so nothing in the gesture reads a changed value.
 ModKnobs* knobs_now() {
 	refreshKnobsForRoot();
-	return deluge::gui::shell_host::knobs_on_current_song() ? &sharedModKnobs() : nullptr;
+	return deluge::ports::knobs_on_current_song() ? &sharedModKnobs() : nullptr;
 }
 
 } // namespace
@@ -198,8 +199,8 @@ void refresh_indicators() {
 		return;
 	}
 	// Re-published only while kept: publishing a focus a song swap forgot would keep it alive again.
-	if (deluge::gui::shell_host::knobs_on_current_song()) {
-		deluge::gui::shell_host::refresh_knob_owner();
+	if (deluge::ports::knobs_on_current_song()) {
+		deluge::ports::refresh_knob_owner();
 	}
 	ModKnobs* knobs = knobs_now();
 	if (knobs == nullptr || std::holds_alternative<std::monostate>(knobs->focus().owner)) {
@@ -227,7 +228,7 @@ std::optional<deluge::project::ParamAddress> knob_address(int32_t knob) {
 	// An engine param its owner always holds, or a cable a paste makes; a MIDI lane only once it is made
 	// (the `autoParam` test of main's `View::modEncoderAction`, `origin/main:src/deluge/gui/views/view.cpp`).
 	if (address && address->space != deluge::project::ParamSpace::ENGINE
-	    && !deluge::gui::shell_host::host_ports().controls->param_value(*address)) {
+	    && !deluge::ports::host_ports().controls->param_value(*address)) {
 		return std::nullopt;
 	}
 	return address;
@@ -246,9 +247,8 @@ void reset_vu_cache() {
 }
 
 bool vu_meter_shows() {
-	return deluge::gui::shell_host::knob_focus().vu_meter
-	       && (deluge::gui::shell_host::knob_mode() == 0
-	           || (deluge::gui::shell_host::knobs_on_clip_context() && vu_cache().rendered));
+	return deluge::ports::knob_focus().vu_meter
+	       && (deluge::ports::knob_mode() == 0 || (deluge::ports::knobs_on_clip_context() && vu_cache().rendered));
 }
 
 bool vu_rendered() {

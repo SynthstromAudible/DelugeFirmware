@@ -38,7 +38,6 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/take_actions.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -57,6 +56,7 @@
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/take_actions.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_instrument.h"
@@ -228,7 +228,7 @@ bool takeOver() {
 
 /// The recording's file path, once the recorder has made the file.
 void notePath() {
-	SampleRecorder* recorder = deluge::gui::shell_host::input_take();
+	SampleRecorder* recorder = deluge::ports::input_take();
 	if (recorder != nullptr && recorder->sample != nullptr && !recorder->sample->filePath.empty()) {
 		g_recordingPath = recorder->sample->filePath;
 	}
@@ -397,8 +397,8 @@ void stepMidiTake() {
 	g_recordingShown = g_recordingShown || recorder_scene().capturing();
 	// The render raises the clipping flag and only the recorder's own step lowers it, so a flag seen raised and then
 	// lowered shows that step ran mid-take.
-	if (deluge::gui::shell_host::input_take() != nullptr) {
-		const bool clipped = deluge::gui::shell_host::input_take()->recordingClippedRecently;
+	if (deluge::ports::input_take() != nullptr) {
+		const bool clipped = deluge::ports::input_take()->recordingClippedRecently;
 		g_clipConsumed = g_clipConsumed || (g_clipSeen && !clipped);
 		g_clipSeen = g_clipSeen || clipped;
 	}

@@ -23,12 +23,12 @@
 #include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_note_mode.h"
 #include "model/lane_owner.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/playback_mode.h"
+#include "ports/audition_voices.h"
+#include "ports/knob_focus.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -42,8 +42,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/note_edits.h"
-#include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, openUI, enterUIMode, currentUIMode
@@ -64,6 +62,8 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
+#include "ports/note_edits.h"
+#include "ports/note_row_edits.h"
 #include "processing/sound/sound_drum.h"
 #include "project/sequence_direction.h"
 
@@ -141,7 +141,7 @@ using Root = MenuContext::Root;
 ///        on the current song.
 /// @param controllable The owner to look for.
 bool knobs_move(const deluge::model::LaneOwner& controllable) {
-	const std::optional<deluge::bridge::LaneTarget> owner = deluge::gui::shell_host::knob_owner_lane();
+	const std::optional<deluge::bridge::LaneTarget> owner = deluge::ports::knob_owner_lane();
 	return owner && owner->owner == controllable;
 }
 
@@ -259,9 +259,9 @@ struct LegacyViewGuard {
 		if (NoteRow* const row = clip->getNoteRowOnScreen(y, currentSong); row != nullptr) {
 			return row;
 		}
-		const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
-		    {.clip = deluge::project::ClipId{clip->id()},
-			 .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
+		const std::optional<deluge::project::NoteRowAddress> made =
+		    deluge::ports::create_note_row({.clip = deluge::project::ClipId{clip->id()},
+			                                .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
 		return made ? deluge::bridge::row_at(*currentSong, *made) : nullptr;
 	}
 
@@ -297,7 +297,7 @@ struct LegacyViewGuard {
 	///        directly (the row held in the note-edit session and the UI mode entered), because a real audition press
 	///        would sound the synth.
 	static void audition_row(int32_t y) {
-		deluge::gui::shell_host::select_shown_row(static_cast<uint8_t>(y));
+		deluge::ports::select_shown_row(static_cast<uint8_t>(y));
 		deluge::ui::scenes::services::NoteEditSession& session = deluge::gui::ui::shared_note_edit_session();
 		if (const std::optional<deluge::ui::scenes::services::SelectedRow> selected = session.selected_row()) {
 			session.audition_press(selected->y, selected->row);
@@ -777,7 +777,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		                              SequenceDirection::PINGPONG);
 		expect(static_cast<int32_t>(row->sequenceDirectionMode())).not_().to_equal(before);
 
-		deluge::gui::shell_host::refresh_row_direction_menu();
+		deluge::ports::refresh_row_direction_menu();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(row->sequenceDirectionMode()));
 	});
 
@@ -899,7 +899,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		ActiveClipSeed active_clip(*kit, fx.clip);
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
-		deluge::gui::shell_host::focus_knobs_on(fx.clip, false);
+		deluge::ports::focus_knobs_on(fx.clip, false);
 		expect(knobs_move(deluge::model::owner_of(*row0))).to_be_true();
 
 		expect(row_editor_pad(kDisplayWidth + 1, 1, 1)).to_be_true();
@@ -978,7 +978,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		legacy.press(0, 0);
 		expect(menu_on_guest_stack()).to_be_false();
 
-		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::ports::note_edits();
 		const std::optional<deluge::project::NoteSpan> target =
 		    deluge::gui::ui::shared_note_edit_session().leftmost_target();
 		expect(target.has_value()).to_be_true();
@@ -1090,7 +1090,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 0, SequenceDirection::PINGPONG);
-		deluge::gui::shell_host::select_shown_row(0);
+		deluge::ports::select_shown_row(0);
 		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::REVERSE));
@@ -1138,8 +1138,8 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 
 		(void)deluge::base::notify::dirty().drain();
-		deluge::gui::shell_host::select_shown_row(1);
-		deluge::gui::shell_host::refresh_row_direction_menu();
+		deluge::ports::select_shown_row(1);
+		deluge::ports::refresh_row_direction_menu();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::FORWARD));
 		// `Value::readValueAgain`'s `renderUIsForOled()` (`origin/main:src/deluge/gui/menu_item/value.h`): a re-read
 		// value is shown on the shell's next tick, which a pending fact asks for, whatever the legacy drain takes
@@ -1161,7 +1161,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 4, SequenceDirection::PINGPONG);
 		set_row_direction(legacy, 5, SequenceDirection::FORWARD);
-		deluge::gui::shell_host::select_shown_row(0);
+		deluge::ports::select_shown_row(0);
 		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		(void)forward_grid_pad(kDisplayWidth + 1, 4, 64);
 		menu_scene().enter_submenu(nodes::sequence_direction);
@@ -1180,11 +1180,11 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 1, SequenceDirection::FORWARD);
-		deluge::gui::shell_host::select_shown_row(0);
+		deluge::ports::select_shown_row(0);
 		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		LegacyViewGuard::audition_row(1);
-		deluge::gui::shell_host::refresh_row_direction_menu();
+		deluge::ports::refresh_row_direction_menu();
 		menu_scene().read_value_again();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::REVERSE));
 	});

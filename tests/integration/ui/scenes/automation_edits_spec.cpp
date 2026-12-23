@@ -17,9 +17,6 @@
 #include "support/scene_steps.h"
 #include "support/transport_ticks.h"
 
-#include "gui/ui/shell_host/automation_edits.h"
-#include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
 #include "model/action/action_logger.h"
@@ -41,6 +38,9 @@
 #include "modulation/params/param_targets.h"
 #include "modulation/params/structure_follow.h"
 #include "playback/playback_handler.h"
+#include "ports/automation_edits.h"
+#include "ports/automation_facts.h"
+#include "ports/automation_lanes.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
@@ -209,7 +209,7 @@ using am::RootRun;
 /// @brief The low-pass filter's lane on the current clip's instrument (the kit's own under affect-entire), on the
 ///        owner the editor's lanes belong to.
 project::ParamAddress lpf() {
-	const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+	const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 	const std::optional<project::ParamTarget> target =
 	    owner.plugin == project::OwnerPlugin::INSTRUMENT
 	        ? deluge::modulation::params::kSoundParamShortcuts[kLpfX][kLpfY]
@@ -219,7 +219,7 @@ project::ParamAddress lpf() {
 
 /// @brief The song's own low-pass filter lane, which the arrangement's editor shows.
 project::ParamAddress song_lpf() {
-	const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, true);
+	const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, true);
 	const std::optional<project::ParamTarget> target = deluge::modulation::params::kGlobalParamShortcuts[kLpfX][kLpfY];
 	return target ? project::ParamAddress::of(owner.owner, *target, owner.clip_id) : project::ParamAddress{};
 }
@@ -244,7 +244,7 @@ struct ClipColumns {
 /// @brief The lane the current clip's selection names, by the facts port's owner and selection: what the editor
 ///        shows.
 project::ParamAddress selected_lane() {
-	const bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+	const bind::AutomationFacts& facts = deluge::ports::automation_facts();
 	const bind::LaneOwner owner = facts.owner_of(std::nullopt, false);
 	const std::optional<project::ParamTarget> target = facts.selected(owner);
 	return target ? project::ParamAddress::of(owner.owner, *target, owner.clip_id) : project::ParamAddress{};
@@ -340,7 +340,7 @@ std::pair<int, int> rings_at(int32_t knob) {
 /// @brief @p lane drawn at row @p y on each of the window's columns, over a clip value of @p clip_value.
 void draw_flat(const project::ParamAddress& lane, int64_t clip_value, uint8_t y) {
 	put_clip_value(lane, clip_value);
-	bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+	bind::AutomationEdits& edits = deluge::ports::automation_edits();
 	const ClipColumns columns;
 	for (int32_t x = 0; x < static_cast<int32_t>(bind::kLaneColumns) && columns.pos(x) < columns.length; ++x) {
 		(void)edits.write_region(lane, columns.square(x), row_knob(y), project::Interpolation::step());
@@ -384,7 +384,7 @@ std::pair<std::optional<int32_t>, std::optional<int32_t>> copied_and_pasted(K so
 	const ClipColumns columns;
 	const int32_t source = columns.pos(4);
 	const int32_t pasted = columns.pos(static_cast<int32_t>(bind::kLaneColumns) + 4);
-	(void)copy_then_paste_right(deluge::gui::shell_host::automation_edits(), selected_lane());
+	(void)copy_then_paste_right(deluge::ports::automation_edits(), selected_lane());
 	run.settle();
 	const std::string digest = am::lane_digest(am::editor_type());
 	return {node_value(digest, source), node_value(digest, pasted)};
@@ -398,9 +398,9 @@ bool lane_held(const project::ParamAddress& address) {
 
 /// @brief Square 4 of @p cable written at row 5's depth through the port, as the cable case's pad writes it.
 void edits_write_cable(const project::ParamAddress& cable) {
-	deluge::gui::shell_host::automation_edits().write_region(
-	    cable, ClipColumns{}.square(4), scale::press_knob(bind::LaneShape::CableDepth, {.y = 5}, false),
-	    project::Interpolation::step());
+	deluge::ports::automation_edits().write_region(cable, ClipColumns{}.square(4),
+	                                               scale::press_knob(bind::LaneShape::CableDepth, {.y = 5}, false),
+	                                               project::Interpolation::step());
 }
 
 } // namespace
@@ -445,7 +445,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			run.settle();
 			const project::ParamAddress lane = kind == K::ARRANGEMENT ? song_lpf() : lpf();
 			draw_flat(lane, 0, 0);
-			const bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+			const bind::AutomationFacts& facts = deluge::ports::automation_facts();
 			const int32_t clip = facts.control_knob(lane).value_or(-999);
 			play_for(run, 200);
 			const std::pair<int, int> played = rings();
@@ -474,7 +474,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			run.feed(editor());
 			run.settle();
 			draw_flat(lpf(), 0, 0);
-			const int32_t clip = deluge::gui::shell_host::automation_facts().control_knob(lpf()).value_or(-999);
+			const int32_t clip = deluge::ports::automation_facts().control_knob(lpf()).value_or(-999);
 			play_for(run, 200);
 			const std::pair<int, int> played = rings();
 			getCurrentClip()->activeIfNoSolo = false;
@@ -494,11 +494,11 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			RootRun run{K::SYNTH};
 			run.feed(editor());
 			run.settle();
-			const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+			const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 			const std::optional<project::ParamTarget> target = deluge::modulation::params::kSoundParamShortcuts[kPanX][kPanY];
 			const project::ParamAddress pan = project::ParamAddress::of(owner.owner, target.value_or(project::ParamTarget{}), owner.clip_id);
 			draw_flat(pan, 0, 0);
-			const int32_t clip = deluge::gui::shell_host::automation_facts().control_knob(pan).value_or(-999);
+			const int32_t clip = deluge::ports::automation_facts().control_knob(pan).value_or(-999);
 			play_for(run, 200);
 			playbackHandler.endPlayback();
 			run.settle();
@@ -537,7 +537,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			run.feed(editor());
 			run.settle();
 			draw_flat(lpf(), 0, 0);
-			const int32_t clip = deluge::gui::shell_host::automation_facts().control_knob(lpf()).value_or(-999);
+			const int32_t clip = deluge::ports::automation_facts().control_knob(lpf()).value_or(-999);
 			play_for(run, 200);
 			playbackHandler.endPlayback();
 			run.feed(Steps{}.tap(ButtonId::Clip).tap(ButtonId::Clip));
@@ -596,7 +596,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			RootRun run{K::SYNTH};
 			run.feed(editor().pad(4, 3));
 			run.settle();
-			const bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+			const bind::AutomationFacts& facts = deluge::ports::automation_facts();
 			const int32_t pos = ClipColumns{}.pos(4);
 			const std::optional<int32_t> knob = facts.knob_at(lpf(), pos);
 			run.feed(Steps{}.down(4, 3));
@@ -611,7 +611,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		RootRun run{K::SYNTH};
 		run.feed(editor());
 		run.settle();
-		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		bind::AutomationEdits& edits = deluge::ports::automation_edits();
 		(void)pad_write(edits, 3, 7);
 		run.settle();
 		// The clip value raised so the curve after pad 3's right pin lies 2^28 past the range
@@ -627,7 +627,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		const auto [clip, after] = layers_of(lpf());
 		const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, lpf());
 		std::optional<int64_t> pinned;
-		const int32_t left = ClipColumns{}.pos(8) - deluge::gui::shell_host::automation::kParamNodeWidth;
+		const int32_t left = ClipColumns{}.pos(8) - deluge::ports::automation::kParamNodeWidth;
 		for (std::size_t i = 0; doc != nullptr && clip && i < doc->nodes().size(); ++i) {
 			if (doc->nodes()[i].pos == left) {
 				pinned = *clip + after[i];
@@ -643,7 +643,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			return Steps{}.hold(ButtonId::Shift).pad(am_ledger::kPadSelectionX, am_ledger::kPadSelectionY).release(ButtonId::Shift);
 		};
 		const auto shortcut_lane = [](uint8_t x, uint8_t y) {
-			const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+			const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 			const std::optional<project::ParamTarget> target = deluge::modulation::params::kSoundParamShortcuts[x][y];
 			return target ? project::ParamAddress::of(owner.owner, *target, owner.clip_id) : project::ParamAddress{};
 		};
@@ -657,7 +657,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		using deluge::ui::scenes::automation::Range;
 		const auto is_range = [&] { return std::holds_alternative<Range>(selection()); };
 		const auto knob_at_column = [](uint8_t x) {
-			return deluge::gui::shell_host::automation_facts().knob_at(lpf(), ClipColumns{}.pos(x));
+			return deluge::ports::automation_facts().knob_at(lpf(), ClipColumns{}.pos(x));
 		};
 
 		// #5425's 43d06b1e4: turning one end of two pads selected, however far, leaves the other end's value
@@ -729,7 +729,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			return column != nullptr && column->x == x;
 		};
 		const auto rings_of = [](int32_t left_pos, int32_t right_pos) {
-			const bind::AutomationFacts& f = deluge::gui::shell_host::automation_facts();
+			const bind::AutomationFacts& f = deluge::ports::automation_facts();
 			return std::pair<int, int>{f.knob_at(lpf(), left_pos).value_or(-999) + 64,
 			                           f.knob_at(lpf(), right_pos).value_or(-999) + 64};
 		};
@@ -833,7 +833,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			getCurrentClip()->setLoopLength(2 * page);
 			run.feed(editor());
 			run.settle();
-			(void)deluge::gui::shell_host::automation_edits().write_region(
+			(void)deluge::ports::automation_edits().write_region(
 			    lpf(), {.pos = page, .length = ClipColumns{}.zoom}, row_knob(7), project::Interpolation::step());
 			run.feed(select_mode().pad(0, 4));
 			run.settle();
@@ -1007,7 +1007,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			RootRun run{K::SYNTH};
 			const project::ParamAddress pan = shortcut_lane(kPanX, kPanY);
 			const project::ParamAddress cable = shortcut_lane(kCableX, kCableY);
-			bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+			bind::AutomationEdits& edits = deluge::ports::automation_edits();
 			const ClipColumns columns;
 			// Pan steps up at the second pad, written from the overview
 			edits.write_region(pan, columns.square(0), row_knob(1), project::Interpolation::step());
@@ -1041,7 +1041,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		run.feed(editor());
 		run.settle();
 		const int32_t before = undo_depth();
-		(void)pad_write(deluge::gui::shell_host::automation_edits(), 3, 5);
+		(void)pad_write(deluge::ports::automation_edits(), 3, 5);
 		run.settle();
 		expect(undo_depth()).to_equal(before + 1);
 		expect(am::lane_digest(am::editor_type())).to_contain(std::string{" n=3: 69/"});
@@ -1080,7 +1080,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		run.feed(editor());
 		run.settle();
 		// The cable's lane by its shortcut, never selected: selecting it in the editor makes the cable.
-		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 		const std::optional<project::ParamTarget> target =
 		    deluge::modulation::params::kSoundParamShortcuts[kCableX][kCableY];
 		expect(target.has_value()).to_be_true();
@@ -1104,7 +1104,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 
 	it("draws a MIDI clip's overview over CCs it does not hold, making none and taking no undo step", _ {
 		RootRun run{K::MIDI};
-		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 		const project::ParamAddress cc74 = project::ParamAddress::of(
 		    owner.owner, {.space = project::ParamSpace::MIDI_CC, .id = deluge::plugin::ParamId{kRenamedCc}},
 		    owner.clip_id);
@@ -1117,7 +1117,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 	it("makes a CC its MIDI clip does not hold yet with a pad's write in the param editor, one undo taking back both",
 	   _ {
 		   RootRun run{K::MIDI};
-		   const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		   const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 		   const project::ParamAddress cc74 = project::ParamAddress::of(
 		       owner.owner, {.space = project::ParamSpace::MIDI_CC, .id = deluge::plugin::ParamId{kRenamedCc}},
 		       owner.clip_id);
@@ -1144,7 +1144,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 	// (a lane none can make shows nothing: automation_differential_spec's full mod matrix case).
 	it("shows AUTOMATION DELETED for a CC its MIDI clip does not hold, making nothing and taking no undo step", _ {
 		RootRun run{K::MIDI};
-		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 		const project::ParamAddress cc74 = project::ParamAddress::of(
 		    owner.owner, {.space = project::ParamSpace::MIDI_CC, .id = deluge::plugin::ParamId{kRenamedCc}},
 		    owner.clip_id);
@@ -1197,7 +1197,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 	it("makes a CC its MIDI clip does not hold yet through the write_region port, one undo taking back both", _ {
 		RootRun run{K::MIDI};
 		run.settle();
-		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 		// The view's overview makes no CC's lane: the write meets a CC the clip does not hold
 		const auto cc_at = [&](uint32_t cc) {
 			return project::ParamAddress::of(
@@ -1210,7 +1210,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			return;
 		}
 		const int32_t before = undo_depth();
-		deluge::gui::shell_host::automation_edits().write_region(
+		deluge::ports::automation_edits().write_region(
 		    *missing, ClipColumns{}.square(4), scale::press_knob(bind::LaneShape::Unipolar, {.y = 5}, false),
 		    project::Interpolation::step());
 		expect(lane_held(*missing)).to_be_true();
@@ -1234,7 +1234,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		run.feed(cv_editor());
 		run.settle();
 		const project::ParamAddress lane = selected_lane();
-		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-1); };
+		const auto shown = [&] { return deluge::ports::automation_facts().shown_knob(lane).value_or(-1); };
 		expect(shown()).to_equal(0, "the unwritten lane at its centre");
 		run.feed(Steps{}.turn(EncoderRole::GoldLower, 5));
 		run.settle();
@@ -1276,7 +1276,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		RootRun run{K::SYNTH};
 		run.feed(editor());
 		run.settle();
-		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		bind::AutomationEdits& edits = deluge::ports::automation_edits();
 		const ClipColumns columns;
 		draw_flat(lpf(), 0, 2);
 		expect(said::copy(edits, lpf(), columns.window())).to_be_true();
@@ -1290,14 +1290,14 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		expect(edit_popups_only(run.popups)).to_equal(std::string{"popup Can't paste automation\n"});
 		run.feed(Steps{}.pad(1, 6));
 		run.settle();
-		expect(deluge::gui::shell_host::automation_facts().knob_at(lpf(), columns.pos(1))).to_equal(row_knob(6));
+		expect(deluge::ports::automation_facts().knob_at(lpf(), columns.pos(1))).to_equal(row_knob(6));
 	});
 
 	it("paste on the last partial page in the clip still pastes", _ {
 		RootRun run{K::SYNTH};
 		run.feed(editor());
 		run.settle();
-		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		bind::AutomationEdits& edits = deluge::ports::automation_edits();
 		const ClipColumns columns;
 		draw_flat(lpf(), 0, 2);
 		expect(said::copy(edits, lpf(), columns.window())).to_be_true();
@@ -1354,7 +1354,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		const ClipColumns columns;
 		clip->setLoopLength(columns.length);
 		row->setLoopLengthIfIndependent(columns.length * 3 / 2);
-		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		bind::AutomationEdits& edits = deluge::ports::automation_edits();
 		draw_flat(lane, 0, 2);
 		expect(said::copy(edits, lane, columns.window())).to_be_true();
 		expect(said::paste(edits, lane, columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_true();
@@ -1392,7 +1392,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		run.feed(editor());
 		run.settle();
 		run.forget_popups();
-		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		bind::AutomationEdits& edits = deluge::ports::automation_edits();
 		const ClipColumns columns;
 		expect(lpf()).not_().to_equal(project::ParamAddress{});
 		expect(said::copy(edits, lpf(), columns.window())).to_be_false();
@@ -1422,9 +1422,9 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			// ends, row 1's 18 and row 6's 110.
 			const std::string held_rings = two ? "18 110" : "37 37";
 			expect(rings()).to_equal(held_rings, what + ": the rings the press set");
-			const std::optional<int32_t> knob = deluge::gui::shell_host::automation_facts().shown_knob(lpf());
+			const std::optional<int32_t> knob = deluge::ports::automation_facts().shown_knob(lpf());
 			expect(knob.has_value()).to_be_true(what);
-			deluge::gui::shell_host::automation_edits().write_at_knobs(lpf(), knob.value_or(0) > 0 ? -60 : 60);
+			deluge::ports::automation_edits().write_at_knobs(lpf(), knob.value_or(0) > 0 ? -60 : 60);
 			// The CC that wrote it reaches the shell's scenes too, for MIDI learn: not the view's own input.
 			(void)RootRun::scene().handle(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::MidiCc, .channel = 0, .data1 = 21, .data2 = 100},
@@ -1449,7 +1449,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 	// menu's move) draws that lane's own value, as `main`'s selection draws its screen afresh.
 	it("draws another lane's own value when it is selected from outside while a pad is held", _ {
 		const auto pan = [] {
-			const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+			const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 			const std::optional<project::ParamTarget> target =
 			    deluge::modulation::params::kSoundParamShortcuts[kPanX][kPanY];
 			return project::PluginParam{.plugin = owner.plugin, .target = target.value_or(project::ParamTarget{})};
@@ -1478,7 +1478,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		RootRun run{K::MIDI};
 		run.feed(Steps{}.pad(kBendX, kBendY));
 		const project::ParamAddress lane = selected_lane();
-		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-999); };
+		const auto shown = [&] { return deluge::ports::automation_facts().shown_knob(lane).value_or(-999); };
 		run.feed(Steps{}.down(4, 5));
 		// A render block between the write and the release, as the device plays one every few milliseconds.
 		deluge::players::playBlock(*currentSong);
@@ -1508,7 +1508,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		run.feed(cv_editor());
 		run.settle();
 		const project::ParamAddress lane = selected_lane();
-		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-999); };
+		const auto shown = [&] { return deluge::ports::automation_facts().shown_knob(lane).value_or(-999); };
 		run.feed(Steps{}.down(4, 3));
 		deluge::players::playBlock(*currentSong);
 		run.feed(Steps{}.up(4, 3));
@@ -1526,7 +1526,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		run.feed(cv_editor());
 		run.settle();
 		const project::ParamAddress lane = selected_lane();
-		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-999); };
+		const auto shown = [&] { return deluge::ports::automation_facts().shown_knob(lane).value_or(-999); };
 		run.feed(Steps{}.pad(4, 3));
 		deluge::players::playBlock(*currentSong);
 		run.settle();
@@ -1549,7 +1549,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		run.feed(cv_editor());
 		run.settle();
 		const project::ParamAddress lane = selected_lane();
-		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-999); };
+		const auto shown = [&] { return deluge::ports::automation_facts().shown_knob(lane).value_or(-999); };
 		run.feed(Steps{}.down(2, 1).down(10, 6).up(10, 6).up(2, 1));
 		deluge::players::playBlock(*currentSong);
 		run.settle();
@@ -1680,8 +1680,8 @@ describe automation_edits("scenes/automation the lane edits", $ {
 	it("refuses a rename that names no MIDI owner or no real CC", _ {
 		RootRun run{K::MIDI};
 		run.feed(Steps{}.pad(kCc74X, kCc74Y));
-		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
-		const bind::LaneOwner midi = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		bind::AutomationEdits& edits = deluge::ports::automation_edits();
+		const bind::LaneOwner midi = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 		expect(edits.rename_cc(midi, CC_EXTERNAL_MOD_WHEEL, kCcLabel)).to_be_false();
 		expect(edits.rename_cc(midi, kNumRealCCNumbers, kCcLabel)).to_be_false();
 		expect(edits.rename_cc(bind::LaneOwner{.owner = project::OwnerId::song(), .source = bind::ParamSource::Song},

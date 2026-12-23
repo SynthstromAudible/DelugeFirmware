@@ -264,7 +264,7 @@ LEGACY_PORT_SEAMS = (
     # the wall, and the legacy runtime objects the ports answer from (the audio engine, the card's loads, the UI
     # modes) because this is the only side that may. The whole directory is the seam, so a port's host file needs no
     # entry of its own.
-    "src/deluge/gui/ui/shell_host/*",
+    "src/deluge/ports/*",
 )
 
 # A param named by the runtime's numbering: a collection kind, a runtime enum value, a runtime index, or the
@@ -332,20 +332,20 @@ NOTICE_RAISE_RE = r"\bnotify::notice(?:_\w+)?\("
 # step A deletes (its root views, guest opens, composition root, the engine host), named file by file so that a new
 # file is counted; a file leaves the list when step A deletes it.
 SHELL_HOST_GLUE = (
-    "src/deluge/gui/ui/shell_host/engine_host.cpp",
-    "src/deluge/gui/ui/shell_host/engine_host.h",
-    "src/deluge/gui/ui/shell_host/guest_scenes.cpp",
-    "src/deluge/gui/ui/shell_host/host_ports.h",
+    "src/deluge/ports/engine_host.cpp",
+    "src/deluge/ports/engine_host.h",
+    "src/deluge/ports/guest_scenes.cpp",
+    "src/deluge/ports/host_ports.h",
     # The Indicators port's presenter: the one place the shell host writes the LEDs and the pads' indicators.
-    "src/deluge/gui/ui/shell_host/indicators.cpp",
-    "src/deluge/gui/ui/shell_host/load_browsers.cpp",
-    "src/deluge/gui/ui/shell_host/performance_root.cpp",
-    "src/deluge/gui/ui/shell_host/ports.cpp",
-    "src/deluge/gui/ui/shell_host/root_views.cpp",
-    "src/deluge/gui/ui/shell_host/save_browsers.cpp",
-    "src/deluge/gui/ui/shell_host/song_browsers.cpp",
-    "src/deluge/gui/ui/shell_host/song_menus.cpp",
-    "src/deluge/gui/ui/shell_host/view_actions.cpp",
+    "src/deluge/ports/indicators.cpp",
+    "src/deluge/ports/load_browsers.cpp",
+    "src/deluge/ports/performance_root.cpp",
+    "src/deluge/ports/ports.cpp",
+    "src/deluge/ports/root_views.cpp",
+    "src/deluge/ports/save_browsers.cpp",
+    "src/deluge/ports/song_browsers.cpp",
+    "src/deluge/ports/song_menus.cpp",
+    "src/deluge/ports/view_actions.cpp",
 )
 # A notice raised, the display or the OLED driven, an LED, the pads, a UI timer, a redraw asked for.
 ADAPTER_PRESENTATION_RX = (
@@ -376,7 +376,7 @@ RULES = [
     (
         # Notices raised in src/deluge outside the UI and the engines: new code raises outcomes.
         "notices-outside-ui",
-        ("src/deluge/**", "src/deluge/gui/**", ENGINES),
+        ("src/deluge/**", "src/deluge/{gui,ports}/**", ENGINES),
         "symbol",
         NOTICE_RAISE_RE,
         "2026-12-16-gui-lane-c-engines-design.md",
@@ -558,7 +558,7 @@ RULES = [
         # (row_stack, lane_target) and the type itself (model_stack) are left out; the render trees (processing/**) are outside it. What is left at
         # P5-4a2c3b1's exit is clip-wide edits, patching and the render's binding (a2c3c), and Consequence::revert.
         "interaction-model-stacks",
-        ("src/deluge/gui/**",),
+        ("src/deluge/{gui,ports}/**",),
         "symbol",
         INTERACTION_STACKS_RX,
         "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
@@ -617,7 +617,7 @@ RULES = [
         # cables": default patching and the load (sound.cpp, cable_bridge.cpp), the build and bind code, the publish's
         # follow and the reads that run only after a publish.
         "interaction-cable-set-writes",
-        ("src/deluge/gui/**",),
+        ("src/deluge/{gui,ports}/**",),
         "symbol",
         CABLE_SET_WRITES_RX,
         "2026-12-09-p5-4a2c3b2-cable-work-design.md",
@@ -669,7 +669,7 @@ RULES = [
         # address and the collection follows at the publish; a bend range is a model setting. Counted per file, the
         # count may only fall. The load's reads (the clip and instrument readers) are baseline entries, not exemptions.
         "interaction-cc-set-writes",
-        ("src/deluge/gui/**",),
+        ("src/deluge/{gui,ports}/**",),
         "symbol",
         CC_SET_WRITES_RX,
         "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
@@ -1124,7 +1124,7 @@ RULES = [
         # call into the clip root (its scroll, zoom, note editors' entries, the drum creator's preview) is counted per
         # file and may only fall, to none once the scene drives the screen.
         "host-drives-clip-root",
-        ("src/deluge/gui/ui/shell_host/**",),
+        ("src/deluge/ports/**",),
         "symbol",
         r"\binstrumentClip[A-Z]\w*\(",
         "2026-12-13-instrument-clip-port.md",
@@ -1164,7 +1164,7 @@ RULES = [
     ),
     (
         "adapters-no-presentation",
-        ("src/deluge/gui/ui/shell_host/**", *SHELL_HOST_GLUE),
+        ("src/deluge/ports/**", *SHELL_HOST_GLUE),
         "symbol",
         ADAPTER_PRESENTATION_RX,
         "2026-12-16-gui-lane-b-adapters-design.md",
@@ -1178,7 +1178,7 @@ RULES = [
     ),
     (
         "adapters-no-ui-stack",
-        ("src/deluge/gui/ui/shell_host/**", *SHELL_HOST_GLUE),
+        ("src/deluge/ports/**", *SHELL_HOST_GLUE),
         "symbol",
         ADAPTER_UI_STACK_RX,
         "2026-12-16-gui-lane-b-adapters-design.md",
@@ -1283,7 +1283,7 @@ RULES = [
         # The arranger's and the automation view's playheads are their scenes' frames: no root sends tick squares to
         # the pad driver.
         "gui-gaps-tick-squares",
-        ("src/deluge/gui/**",),
+        ("src/deluge/{gui,ports}/**",),
         "symbol",
         r"\b(send_tick_squares|setTickSquares|audio_clip_cursor|instrument_clip_cursor)\b",
         "2026-12-16-gui-lane-a-gaps-design.md",

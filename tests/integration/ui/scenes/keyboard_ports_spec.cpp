@@ -4,9 +4,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/clip_notes.h"
-#include "gui/ui/shell_host/keyboard_facts.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -18,6 +15,9 @@
 #include "model/model_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ports/clip_edits.h"
+#include "ports/clip_notes.h"
+#include "ports/keyboard_facts.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
@@ -51,7 +51,7 @@ import deluge.music.core;
 #include "cppspec.hpp"
 
 namespace spec = deluge::ui::scenes::spec;
-namespace host = deluge::gui::shell_host;
+namespace host = deluge::ports;
 using deluge::ui::scenes::bind::NoteOnCause;
 using deluge::ui::scenes::bind::PadNote;
 

@@ -142,7 +142,7 @@ the views claim the cursor and the press. The patch-cable items (`nodes/patch_ca
   scene knows, and `next_timer()` is how it asks to be woken.
 * **No input lock** (`scenes-no-input-lock`): no scene files `Action::Kind::LockInput`.
 * **A folder is listed only through the lister port**: a scene lists through `bind::Lister`, whose host
-  (`gui/ui/shell_host/lister.cpp`) opens through the directory channel. It is the tree's only listing.
+  (`deluge/ports/lister.cpp`) opens through the directory channel. It is the tree's only listing.
 * **A service never claims the OLED from its timer** (`services-no-oled-timer-claim`).
 * **No heap in library code.** Static footprint is the thing to watch instead: the node-id registry
   is two arrays sized by `kMaxNodes` (1024), 8 KB on the device.
@@ -413,7 +413,7 @@ ahead of the shell from the same file, as are the sound editor's KEYBOARD, SESSI
 
 `nodes::PerformEditorItem` shows the performance view's editing mode, which it reads as
 `UiFacts::performance_editing_mode()`; the host answers it from the performance scene's mode
-(`gui/ui/shell_host/ui_facts.cpp`), and the item's press files `MenuAction::OpenPerformanceView`, whose dispatcher closes
+(`deluge/ports/ui_facts.cpp`), and the item's press files `MenuAction::OpenPerformanceView`, whose dispatcher closes
 the menu and sets the mode on the scene (`PerformanceScene::set_editing_mode`).
 
 ### The note-range picker (`menu/nodes/multi_range.h`)
@@ -590,14 +590,14 @@ then `take()`. What lands is a `bind::FolderListing`, a value holding the whole 
 (`browser::FileBrowse`) owns it for the visit, and walking, typing, searching and deleting work on it in memory, so
 only a folder change waits.
 
-* **The host lister** (`gui/ui/shell_host/host_lister.h`) opens through the directory channel
+* **The host lister** (`ports/host_lister.h`) opens through the directory channel
   (`storage::DirectoryOpen`), walks the channel's in-memory snapshot whole, merges the song's instruments, sorts in
   legacy's order and drops the shadowed entries. A missing folder falls back to the default folder, then to the
   default folder made by the channel as it opens. Before boot the open is direct and a listing lands on its first poll.
   Each folder it opens collects the card's mount edge (`StorageManager::noticeCardMount`).
 * **One listing at a time.** A newer request replaces one still out, as the channel's single slot does; `drop()`
   forgets one a closing browser leaves behind.
-* **Three listers.** The browsers list through `shell_host::lister()`; the preset walks a view starts (the select
+* **Three listers.** The browsers list through `deluge::ports::lister()`; the preset walks a view starts (the select
   encoder's preset turn, SYNTH/KIT change-type, a new track's preset, a new instrument's slot name; in
   `storage/browse/walks/`) list through the one `InstrumentLoad` owns; the MIDI next song lists its folder through
   `SongLoader`'s. A walk runs only when no browser is up; one that asks while the browsers' lister has a job out is
@@ -934,7 +934,7 @@ note editor is the instrument clip's alone.
 * **Shared shapes** the rest of the tree calls:
   - SCALE's arms on `bind::ClipEdits` (`enter_scale_mode`, `exit_scale_mode`, `hold_scale_button`,
     `release_scale_button`, `root_from_row`, `learn_user_scale`), which the scene chooses and the host runs over the
-    current clip: the model's Edits and the device hook (`shell_host/scale_commands.h`), nothing shown. The entry, the
+    current clip: the model's Edits and the device hook (`ports/scale_commands.h`), nothing shown. The entry, the
     root from a row and the learn answer a `bind::ScaleOutcome`, which the instrument clip and automation scenes show
     with `services::show_scale_outcome` (the refusal, the key, then "USER"). `ScalePresentation` says whose entry it
     is: the keyboard scene's (`Scene`) keeps its own pad row and shows the key itself; the clip screens'
@@ -965,7 +965,7 @@ pads. They share one read and one paint, and none of them holds the sample.
   (`Window`), the view's navigation (`WaveformView`: open, scroll, zoom and the marker pins), the column answers
   (`ColumnState`, `ColumnRead`, `PeakRead`) and the paint arithmetic (`Bar`, `bar_of`, `single_row_brightness`, in
   Q8.24 pad units), with `deluge.base.numeric.divide` for every division by a runtime divisor.
-* **The host answers the port.** `gui/ui/shell_host/waveforms.cpp` resolves the address to its sample and reads its
+* **The host answers the port.** `deluge/ports/waveforms.cpp` resolves the address to its sample and reads its
   columns from the sample's peak index (`sample::waveform_columns`, `model/sample/waveform_scan.h`; the index is the
   `storage/sample/peaks` crate, filled by the cluster fill, the recorder and the background scan, and started from the
   sample's sidecar on the card when it has one), so each column is the
@@ -1015,7 +1015,7 @@ session — whether a press sounds (SHIFT, the Y encoder, a quantize and a seque
 velocity a row sounds at while edit pads are held on it, the row a release reselects, when a release leaves the note
 to the sequence. It keeps nothing: a scene makes one over `Ports::note_session` and `Ports::audition_voices`, the
 host's primitives (sound, silence, record a pad row, the screen around it), and the legacy views' audition members
-use the firmware's (`shell_host::auditions()`).
+use the firmware's (`deluge::ports::auditions()`).
 
 **They live here, not in `src/ui/shell/`**, because they touch the model, and `shell-includes-outside`
 keeps the shell driveable by a fake surface set with no model linked. The `Service` interface is the
@@ -1081,7 +1081,7 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   preview or the slicer's file), with three reads: `info` (the length, rate and channels, the centre and span the
   bars are drawn against, whether it is a take still being written, and its identity), `peaks` (the 16 columns at a
   window, each a peak, pending or past the end) and `play_position` (the frame a voice plays there now). The
-  identity is the sample's lifetime serial (`Sample::serial`, through `gui::shell_host::waveform_identity`), so
+  identity is the sample's lifetime serial (`Sample::serial`, through `deluge::ports::waveform_identity`), so
   another file, a take, or a sample made later in a freed one's memory has another. See "The waveform views" above.
 * **`TakeActions`** is an input take's lifecycle (`begin`, `end_soon`, `take_levels`, `take_clipped`, `finish`,
   `orphan`), each the legacy step it names; the host holds the take between `begin` and `finish` or `orphan`.
@@ -1096,8 +1096,8 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   `set_ports` (the whole set, read through `bind::port_of`, which answers null when no set is installed or the set
   has no such port); each service takes `set_ports` and `set_model` (the song's record); and each overlay the one
   port it reads (`set_transport` for the count-in, `set_device` for the screensaver). `wireShellGuestServices`
-  installs the services at boot and on every guest open; `gui::shell_host::install_scene_ports()` installs the
-  overlays', the slicer's and the audio clip scene's. A specification installs `&deluge::gui::shell_host::host_ports()` or a set over
+  installs the services at boot and on every guest open; `deluge::ports::install_scene_ports()` installs the
+  overlays', the slicer's and the audio clip scene's. A specification installs `&deluge::ports::host_ports()` or a set over
   fakes and keeps it alive while the scene or service runs. No scene or service calls `host_ports()`.
 * **A port that is not installed reads its default and does nothing when called.** `Transport` reads not playing, no
   recording, no clocks, metronome off, count 0, undo not allowed, no overdubs and not the arrangement; `AudioFacts`
@@ -1129,7 +1129,7 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   quantize's end, the clip doubled (`MultiplyClip`). `NoteClipboard` copies and pastes a window of the clip's notes
   (`ClearArea` / `ClearRowArea` then `PasteNoteRow`, one `NOTES_PASTE` step) or of a gold knob's automation
   (`PasteParamAutomation`); the clipboard is the host's, and the pattern files are written from it and read into it
-  (`gui/ui/shell_host/note_clipboard.h`). MPE played while notes are held goes into them through
+  (`deluge/ports/note_clipboard.h`). MPE played while notes are held goes into them through
   `model/note/mpe_capture.h`, which the instruments call and the host defines. The arrangement's hosts run over the
   song by id. `ArrangementRows` reads the arrangement's tracks, instances, play position and extent,
   `ArrangementScroll` writes its navigation and follow mode, `ArrangementEdits` changes its instances (add, remove,
@@ -1141,7 +1141,7 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   a clip, and to a track's rename), so no root view names another. A clip view's open and its way back play on the
   shell, from the frame the host draws for the destination (`gui/views/clip_view_transitions.h`).
   `tests/integration/ui/scenes/support/note_edit_fakes.h` holds a fake of each for the lanes' specs.
-* **The host side** is `src/deluge/gui/ui/shell_host/`, one file per port, built into `deluge::gui::shell_host::host_ports()` by
+* **The host side** is `src/deluge/ports/`, one file per port, built into `deluge::ports::host_ports()` by
   `ports.cpp`. It is the only code that names legacy objects for the scenes.
 * **Every scene reads and writes only through the ports.** No scene file outside `bind/` includes a legacy runtime
   header: the `scenes-reads-outside-bind` rule has no rows, and its baseline may not grow. No scene declares anything
@@ -1165,7 +1165,7 @@ The device's own settings are a setting group, `project::SettingGroupId::DEVICE`
 * **A scene writes** a row through `DeviceSettings::write`, the one place a value is refused, checked against the
   row. A DEVICE write does not go through `WriteSink` or the edit log: it is not an undoable song edit, and it works
   with no song.
-* **The host stores them** where the device keeps them, in `gui/ui/shell_host/device_settings.cpp`: the flash
+* **The host stores them** where the device keeps them, in `deluge/ports/device_settings.cpp`: the flash
   settings, the pad controller's play cursor, the community features, the audio engine, USB audio, the playback
   handler's clocks, the MIDI engine and MIDI follow, MIDI transpose, the CV engine and the stem export. Its `store`
   does what the legacy item's write did, side effects included, and answers `STORED_FOR_RESTART` for a value that
@@ -1256,7 +1256,7 @@ stack cites by line hundreds of times.
 | **`Slicer` declares 432 bytes of stack it never touches, twice.** `renderMainPads`' REGION arm declares `RGB myImage[kDisplayHeight][kDisplayWidth + kSideBarWidth]` and renders into the caller's `image`; `buttonAction`'s BACK arm declares the same array and renders into `PadLEDs::image`. Both are uninitialised, unread and unwritten — 8 × 18 × 3 bytes each on a small UI stack — the residue of the MANUAL arm, the one place the array is used. Harmless as written; nothing to port. | cosmetic / stack pressure | this row; `slicing/slicer_scene.cpp`'s `button_action` BACK comment |
 | **`Slicer::selectEncoderAction`'s slice-count wrap fires only on an exact hit.** The REGION arm is `numClips += offset; if (numClips == 257) numClips = 2; else if (numClips == 1) numClips = 256;` — equality, and `offset` is whole detents, so a fast turn steps over both ends: 256 + 2 is 258, and from the opening 16 a single −20 turn lands on **−4**, which the page shows and nothing re-checks before `doSlice`. The port reproduces it, including the `int16_t` width. | user-visible, not a crash | `slicing/slicer_scene.cpp`'s `select_encoder`; the "steps past the wrap" and "drive the REGION count negative" examples in `tests/integration/ui/scenes/slicer_scene_spec.cpp` |
 | **Use-after-free in `main`'s `AudioRecorder::finishRecording`.** It frees through the member (`discardRecorder` → `~SampleRecorder` + `delugeDealloc`) and only then clears `recorder` and `recordingSource`. In that window the pointer dangles while the channel still says LEFT/STEREO, and `AudioEngine::setMonitoringMode`, reached from `renderAudio` on the priority-0 audio task — which runs on the **preemptive** executor — tests that pair and dereferences the recorder. The `recorder != nullptr` check does not help: the pointer is non-null and freed. The port clears the channel first, then the pointer, then frees, with a compiler barrier between the stores. Every take ends that way: the pair has one writer, `AudioEngine::setForegroundRecording`, and `deluge::recording`'s `finishRecording` clears through it before it frees; `main` still frees first. | **crash / memory corruption** | `AudioEngine::setForegroundRecording`'s contract; `processing/recording/foreground_recording.cpp`'s `finishRecording` |
-| **`View::modButtonAction` dereferences a pointer its sibling null-checks.** `ModControllable::getModKnobMode()` returns null for a controllable without mod-knob banks; `View::getModKnobMode` tests it, while `modButtonAction` reads `*activeModControllableModelStack.modControllable->getModKnobMode()` unguarded on a press outside the clip-minder views. `CVInstrument` is the one active mod controllable that keeps the null default, so the case is a mod button pressed while a CV track's knobs are the target. Established by reading, not reproduced. Here `knob_focus_from` maps a CV track to no focus, and `ModKnobs::section_button` returns on that empty focus, so the press changes nothing; `main` faulted until #5384, which returns on the null mode, so now both change nothing. | fixed on `main` (#5384) | `gui/ui/shell_host/knob_focus.cpp`'s `knob_focus_from`; `services/mod_knobs.cpp`'s `section_button` |
+| **`View::modButtonAction` dereferences a pointer its sibling null-checks.** `ModControllable::getModKnobMode()` returns null for a controllable without mod-knob banks; `View::getModKnobMode` tests it, while `modButtonAction` reads `*activeModControllableModelStack.modControllable->getModKnobMode()` unguarded on a press outside the clip-minder views. `CVInstrument` is the one active mod controllable that keeps the null default, so the case is a mod button pressed while a CV track's knobs are the target. Established by reading, not reproduced. Here `knob_focus_from` maps a CV track to no focus, and `ModKnobs::section_button` returns on that empty focus, so the press changes nothing; `main` faulted until #5384, which returns on the null mode, so now both change nothing. | fixed on `main` (#5384) | `ports/knob_focus.cpp`'s `knob_focus_from`; `services/mod_knobs.cpp`'s `section_button` |
 | **`View::setKnobIndicatorLevel` reads an uninitialised `int32_t`.** `knobPos` is assigned when the param has an `autoParam`, when `paramId == 255`, and when the descriptor is not just a param, and left unassigned on the fourth path — no `autoParam`, `paramId != 255`, `(paramId & 0x0000FF00) == 0x0000FF00` — then passed to `indicator_leds::setKnobIndicatorLevel`, which lights the gold knob's column from whatever was on the stack. The port declares nothing for that knob, which leaves the column as it was (the shell's rule for an undeclared indicator). | undefined behaviour; a wrong indicator | `services/mod_knobs.cpp`'s `indicator_level`; `services/mod_target.h`'s `ModIndicatorInfo` |
 | **`ClipView::getTickSquare` compares a scroll against the zoom.** The arm that stops following an auto-extending linear recording restores the remembered scroll only `if (newXScroll != …xZoom[NAVIGATION_CLIP])`; the guard's purpose — skip a restore that moves nothing — needs `xScroll`. So the restore is skipped whenever the remembered scroll equals the current zoom (the view stays where the follow pushed it), and performed when it equals the current scroll (a redraw, and a scroll popup, for a move of zero). Reached whenever a linear recording auto-extends past the right edge and stops. Established by driving legacy's `getTickSquare` from both sides; the port reproduces it. | user-visible, not a crash | `timeline/timeline.h`'s `tick_square` warning; `timeline/timeline.cpp`'s file comment; `tests/integration/ui/scenes/timeline_spec.cpp` |
 | **`AudioClipView::setClipLengthEqualToSampleLength`'s "NO SAMPLE" arm is dead, and the live arm misleads.** The guard tests `audioClip.guide.audioFileHolder`, which `AudioClip`'s constructor points permanently at its own member, so the `else` is unreachable. With no sample loaded the taken arm adjusts by `getLoopLengthAtSystemSampleRate`, which falls back to the clip's own loop length, and tells the user "CLIP LENGTH ADJUSTED" over a change of zero. `MenuAction::SetClipLengthToSampleLength` calls the same method, so the menu reaches it too. | user-visible, not a crash | this row |

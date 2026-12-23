@@ -11,13 +11,13 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 
-#include "gui/ui/shell_host/cc_names.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/midi_devices.h"
 #include "gui/ui/threshold_readout.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
+#include "ports/cc_names.h"
+#include "ports/host_ports.h"
+#include "ports/midi_devices.h"
 #include "support/host_flash.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -49,14 +49,14 @@ std::string state_of(bool up) {
 /// @return The name the screen shows for @p cc on @p instrument.
 std::string cc_name(MIDIInstrument& instrument, int32_t cc) {
 	etl::string<30> name;
-	(void)deluge::gui::shell_host::append_cc_name(name, cc, instrument.getNameFromCC(cc));
+	(void)deluge::ports::append_cc_name(name, cc, instrument.getNameFromCC(cc));
 	return std::string{name.c_str()};
 }
 
 /// @return What the user sees when @p reset's menu item is accepted.
 std::vector<std::string> accepted(deluge::ui::scenes::context_menu::DescriptorId reset) {
 	deluge::ui::scenes::menu::MenuContext ctx{};
-	ctx.ports = deluge::gui::shell_host::host_ports();
+	ctx.ports = deluge::ports::host_ports();
 	PopupCapture popups;
 	(void)deluge::ui::scenes::context_menu::descriptor(reset).accept(ctx, 0);
 	return popups.seen();
@@ -169,22 +169,22 @@ describe engine_words("the words the UI says over engine calls", $ {
 	});
 
 	it("names the DIN ports", _ {
-		expect(std::string{deluge::gui::shell_host::displayName(MIDIDeviceManager::dinMIDIPorts)})
+		expect(std::string{deluge::ports::displayName(MIDIDeviceManager::dinMIDIPorts)})
 		    .to_equal(std::string{"DIN ports"});
 	});
 
 	it("names the first upstream port", _ {
-		expect(std::string{deluge::gui::shell_host::displayName(MIDIDeviceManager::upstreamUSBMIDICable1)})
+		expect(std::string{deluge::ports::displayName(MIDIDeviceManager::upstreamUSBMIDICable1)})
 		    .to_equal(std::string{"upstream USB port 1"});
 	});
 
 	it("names the second upstream port", _ {
-		expect(std::string{deluge::gui::shell_host::displayName(MIDIDeviceManager::upstreamUSBMIDICable2)})
+		expect(std::string{deluge::ports::displayName(MIDIDeviceManager::upstreamUSBMIDICable2)})
 		    .to_equal(std::string{"upstream USB port 2"});
 	});
 
 	it("names the third upstream port", _ {
-		expect(std::string{deluge::gui::shell_host::displayName(MIDIDeviceManager::upstreamUSBMIDICable3)})
+		expect(std::string{deluge::ports::displayName(MIDIDeviceManager::upstreamUSBMIDICable3)})
 		    .to_equal(std::string{"upstream USB port 3 (sysex)"});
 	});
 });

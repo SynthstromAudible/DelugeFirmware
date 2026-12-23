@@ -22,12 +22,12 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/param_names.h"
 #include "gui/ui/song_menus.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "ports/knob_focus.h"
+#include "ports/param_names.h"
 #include "processing/stem_export/stem_export.h"
 #include "util/notify.h"
 
@@ -41,10 +41,6 @@
 
 #include "gui/ui/browser_host.h"
 #include "gui/ui/save_browsers.h"
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/keyboard_facts.h"
-#include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_runtime.h"
@@ -67,6 +63,10 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/engine_host.h"
+#include "ports/host_ports.h"
+#include "ports/keyboard_facts.h"
+#include "ports/ports.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "project/device_settings.h"
@@ -144,7 +144,7 @@ struct GuestServices {
 	      controls(shell.stack(), shell.lowering(), learn) {
 		// The knobs' focus requests and owners resolve against the app's song; until a set of knobs is installed over
 		// them, these are the ones the firmware shows.
-		deluge::gui::shell_host::install_knob_resolvers(knobs);
+		deluge::ports::install_knob_resolvers(knobs);
 		knobs.set_publishing(true);
 	}
 };
@@ -175,7 +175,7 @@ void setKnobViewState(GuestServices& services) {
 	knobView.automation_on_arranger = automation_on_arranger_view();
 	knobView.root_is_performance = rootIsPerformance();
 	knobView.root_is_clip_minder = rootUIIsClipMinderScreen();
-	knobView.mod_button_ui_mode_in_range = deluge::gui::shell_host::mod_button_ui_mode_in_range();
+	knobView.mod_button_ui_mode_in_range = deluge::ports::mod_button_ui_mode_in_range();
 	knobView.root_is_timeline_view = rootIsTimelineView();
 	services.knobs.set_view_state(knobView);
 }
@@ -291,7 +291,7 @@ bool rootIsTimelineView() {
 
 void refreshKnobsForRoot() {
 	GuestServices& services = guestServices();
-	services.knobs.set_ports(&deluge::gui::shell_host::host_ports());
+	services.knobs.set_ports(&deluge::ports::host_ports());
 	services.knobs.set_model(currentSong != nullptr ? &currentSong->project : nullptr);
 	setKnobViewState(services);
 }
@@ -627,7 +627,7 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 			}
 		}
 		else if (currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR) {
-			deluge::gui::shell_host::rewrite_view_leds();
+			deluge::ports::rewrite_view_leds();
 			currentUIMode = UI_MODE_NONE;
 			menu.set_affect_entire_hold(false);
 		}
@@ -673,13 +673,13 @@ void wireShellGuestServices() {
 
 	// The app's ports and the record of the song it plays, which the learn, the global controls and the knobs act
 	// through and read.
-	services.learn.set_ports(&deluge::gui::shell_host::host_ports());
+	services.learn.set_ports(&deluge::ports::host_ports());
 	services.learn.set_model(currentSong != nullptr ? &currentSong->project : nullptr);
-	services.controls.set_ports(&deluge::gui::shell_host::host_ports());
+	services.controls.set_ports(&deluge::ports::host_ports());
 	services.controls.set_model(currentSong != nullptr ? &currentSong->project : nullptr);
 	// `Buttons::buttonAction` runs its tail after the guest and the root views decline a button.
 	services.controls.set_host_runs_tail(true);
-	services.knobs.set_ports(&deluge::gui::shell_host::host_ports());
+	services.knobs.set_ports(&deluge::ports::host_ports());
 	services.knobs.set_model(currentSong != nullptr ? &currentSong->project : nullptr);
 	// The clip the views have open, which the global buttons and MIDI learn ask about.
 	deluge::ui::scenes::services::view_state().set_current_view(
@@ -692,7 +692,7 @@ void wireShellGuestServices() {
 	wireShellBrowserHost();
 
 	// The ports the overlays read: the count-in's transport and the screensaver's device settings.
-	deluge::gui::shell_host::install_scene_ports();
+	deluge::ports::install_scene_ports();
 	// The clip-arm flash the audio clip view's macros column reads and re-arms.
 	deluge::ui::scenes::audio_clip::audio_clip_scene().set_global_controls(&services.controls);
 	// The SAVE and LOAD holds the performance view's layout chords end.
@@ -722,7 +722,7 @@ void wireShellGuestServices() {
 	                                                      .load_save = &services.loadSave,
 	                                                      .edits = &services.edits});
 	// The engines' outcomes: the synchronous half here, the presenters above at tick.
-	deluge::gui::shell_host::installEngineHost();
+	deluge::ports::installEngineHost();
 }
 
 void wireShellClipCloneViews() {
@@ -790,7 +790,7 @@ public:
 	bool holding_row() override { return arrangerHoldingRow(); }
 	void cant_control(const deluge::bridge::RuntimeParam& param) override {
 		etl::string<40> popupMsg;
-		const char* name = deluge::gui::shell_host::getParamDisplayName(param);
+		const char* name = deluge::ports::getParamDisplayName(param);
 		if (name != deluge::l10n::get(deluge::l10n::String::STRING_FOR_NONE)) {
 			popupMsg.append("Can't control: \n");
 			popupMsg.append(name);
@@ -858,11 +858,9 @@ public:
 
 	deluge::project::WhileRecording while_recording() override { return userWriteWhileRecording(); }
 
-	void incoming_note(int32_t note, uint8_t value) override {
-		deluge::gui::shell_host::highlight_incoming_note(note, value);
-	}
+	void incoming_note(int32_t note, uint8_t value) override { deluge::ports::highlight_incoming_note(note, value); }
 
-	void norns_note(int32_t note, uint8_t value) override { deluge::gui::shell_host::light_norns_note(note, value); }
+	void norns_note(int32_t note, uint8_t value) override { deluge::ports::light_norns_note(note, value); }
 
 	void command(GlobalCommand command, Edge edge, const Control& control) override {
 		const bool on = edge == Edge::Press;
@@ -882,7 +880,7 @@ private:
 
 void installUiReceivers() {
 	static HostUiReceivers receivers;
-	sharedGlobalControls().set_ports(&deluge::gui::shell_host::host_ports());
+	sharedGlobalControls().set_ports(&deluge::ports::host_ports());
 	deluge::control::set_ui_receivers(&receivers);
 }
 

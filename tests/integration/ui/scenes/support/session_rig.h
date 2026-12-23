@@ -12,10 +12,10 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/arranger_root.h"
 #include "hid/display/display.h"
 #include "libdeluge/control_surface.h"
+#include "ports/knob_focus.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
@@ -26,9 +26,9 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host_ui.h"
+#include "ports/host_ports.h"
+#include "ports/root_views.h"
 #include "storage/load/instrument_load.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
@@ -278,7 +278,7 @@ struct Rig {
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
@@ -302,7 +302,7 @@ struct Rig {
 		// Any UI the last case opened, the guest's (a song browser, a menu) too: a browser left up reads as a load.
 		nullifyUIs();
 		setRootUILowLevel(&sessionView);
-		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::ports::focus_knobs_on(f.song, false);
 		retire(previous);
 	}
 	/// @brief @p old, a song this rig made and has replaced, freed as the app frees a replaced song: hundreds of cases
@@ -381,7 +381,7 @@ public:
 	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
 		         deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
-		ports_ = deluge::gui::shell_host::host_ports();
+		ports_ = deluge::ports::host_ports();
 		deluge::ui::scenes::session::session_scene().set_ports(&ports_);
 	}
 	~SceneSide() override {
@@ -497,7 +497,7 @@ public:
 		// What the edits reported reaches the presenters at the tick, as the shell drains it.
 		uitest::present_outcomes();
 		// The root view or UI a press asked for opens after the tick, as the guest's host opens it.
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::dispatchRootViewOpens();
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
@@ -510,7 +510,7 @@ public:
 		services_->controls->flash_play_disable();
 		shell_.boot();
 		shell_.tick(at_ms);
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::dispatchRootViewOpens();
 		diff::Frame out;
 		out.oled = fake_.pbm(0);
 		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
@@ -710,7 +710,7 @@ public:
 			break;
 		}
 		(void)root.timerCallback();
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::dispatchRootViewOpens();
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {

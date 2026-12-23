@@ -29,12 +29,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/launch_actions.h"
-#include "gui/ui/shell_host/root_views.h"
-#include "gui/ui/shell_host/song_clip_timeline.h"
-#include "gui/ui/shell_host/status_pad.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -51,6 +45,12 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/host_ports.h"
+#include "ports/knob_focus.h"
+#include "ports/launch_actions.h"
+#include "ports/root_views.h"
+#include "ports/song_clip_timeline.h"
+#include "ports/status_pad.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
@@ -80,7 +80,7 @@ void sessionFocusRegained() {
 		indicator_leds::setLedState(led, false);
 	}
 	if (!deluge::ui::scenes::session::session_scene().held_clip()) {
-		deluge::gui::shell_host::focus_knobs_on(currentSong);
+		deluge::ports::focus_knobs_on(currentSong);
 	}
 	if (currentSong != nullptr) {
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = -1;
@@ -93,7 +93,7 @@ float shownTempo = 0;
 } // namespace
 
 void SessionRootHooks::graphics_routine() {
-	deluge::gui::shell_host::updateCompressorLeds();
+	deluge::ports::updateCompressorLeds();
 	deluge::gui::ui::root_knobs::send_vu_meter_if_changed();
 	// `displayPotentialTempoChange`: the screen redrawn when the tempo it shows has moved.
 	if (const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
@@ -222,7 +222,7 @@ void sessionSetLedStates() {
 void sessionEditNumRepeatsTilLaunch(int32_t offset) {
 	// Legacy redraws the screen only when the count stays inside its range; the clamp is the host's.
 	const int32_t wanted = session.numRepeatsTilLaunch + offset;
-	deluge::gui::shell_host::launch_actions().next_section_command(static_cast<int8_t>(offset));
+	deluge::ports::launch_actions().next_section_command(static_cast<int8_t>(offset));
 	if (wanted >= 1 && wanted <= 9999) {
 		renderUIsForOled();
 	}
@@ -307,13 +307,13 @@ using services::ClipTransitionSpec;
 		c.row_from[y] = static_cast<int16_t>(keyboard ? static_cast<int32_t>(y) : static_cast<int32_t>(y) - 1);
 	}
 	c.expanding = expanding;
-	c.mute_colour = deluge::ui::widgets::grid::status_colour(deluge::gui::shell_host::status_pad_of(clip, true),
-	                                                         deluge::gui::shell_host::status_colours());
+	c.mute_colour = deluge::ui::widgets::grid::status_colour(deluge::ports::status_pad_of(clip, true),
+	                                                         deluge::ports::status_colours());
 	// The keyboard's sidebar morphs to the section colour of the clip's row, unless the row is off the screen.
 	if (keyboard && row >= 0 && row < kDisplayHeight) {
 		c.keyboard_section_colour = session_scene().transition_pads().at(kDisplayWidth + 1, static_cast<uint8_t>(row));
 	}
-	const deluge::ui::scenes::timeline::TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	const deluge::ui::scenes::timeline::TimelineState timeline = deluge::ports::song_clip_timeline();
 	c.grey_start = timeline.square_from_pos(clip.loopLength() - 1) + 1;
 	for (int32_t x = 0; x < kDisplayWidth; ++x) {
 		if (!timeline.square_defined(x)) {
@@ -325,7 +325,7 @@ using services::ClipTransitionSpec;
 
 /// @brief The audio clip @p clip's waveform for a transition collapsing onto @p row; none without a sample.
 [[nodiscard]] std::optional<WaveformTransition> audioWaveform(ClipAddress clip, int32_t row) {
-	return services::waveform_source(deluge::gui::shell_host::host_ports(), currentSong->project, clip, row);
+	return services::waveform_source(deluge::ports::host_ports(), currentSong->project, clip, row);
 }
 
 /// @brief Back to the session, its root: no clip view zooms on the way.

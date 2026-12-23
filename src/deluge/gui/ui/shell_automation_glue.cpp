@@ -22,8 +22,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
@@ -54,6 +52,8 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_targets.h"
 #include "plugin/types/param.h"
+#include "ports/automation_facts.h"
+#include "ports/knob_focus.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "project/clip_address.h"
@@ -119,7 +119,7 @@ void selectInView(const AutomationParam& param, bool clipMinder) {
 		automation_select_param({.plugin = param.plugin, .target = param.target}, clipMinder);
 		uiNeedsRendering(&automation_root_view());
 	}
-	deluge::gui::shell_host::rewrite_view_leds();
+	deluge::ports::rewrite_view_leds();
 	PadLEDs::reassessGreyout();
 }
 
@@ -175,7 +175,7 @@ void clipOnParam(const AutomationParam& param, bool clipMinder) {
 	else if (automation_on_menu_view()) {
 		automation_leave_menu_view();
 	}
-	deluge::gui::shell_host::rewrite_view_leds();
+	deluge::ports::rewrite_view_leds();
 	PadLEDs::reassessGreyout();
 }
 
@@ -487,7 +487,7 @@ std::optional<SelectedIndicators> select_automation_param(const project::PluginP
 	if (clip_minder && clip == nullptr) {
 		return std::nullopt;
 	}
-	const deluge::ui::scenes::bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+	const deluge::ui::scenes::bind::AutomationFacts& facts = deluge::ports::automation_facts();
 	const deluge::ui::scenes::bind::LaneOwner owner = facts.owner_of(
 	    clip != nullptr ? std::optional{project::ClipAddress{.clip_id = clip->id()}} : std::nullopt, !clip_minder);
 	// A cable has no shortcut of its own here, even the cables the grid holds.

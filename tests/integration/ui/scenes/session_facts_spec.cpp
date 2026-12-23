@@ -8,13 +8,13 @@
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 
-#include "gui/ui/shell_host/session_facts.h"
 #include "gui/views/session_root.h"
 #include "model/clip/clip.h"
 #include "model/edits/audio_input_for.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
+#include "ports/session_facts.h"
 #include "processing/audio_output.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/pad_colour.h"
@@ -117,7 +117,7 @@ std::string rgb_text(const deluge::ui::scenes::bind::PadColour& c) {
 describe session_facts("scenes/session the host's SessionFacts", $ {
 	it("lists the session clips in order with their kinds and sections", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
-		const SessionFacts& facts = deluge::gui::shell_host::session_facts();
+		const SessionFacts& facts = deluge::ports::session_facts();
 		const auto clips = facts.clips();
 		expect(clips.size()).to_equal(size_t{8});
 		expect(kinds_and_sections(clips)).to_equal(std::string{"s0s1s2k0k1m1c2a0"});
@@ -129,7 +129,7 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 
 	it("answers an audio clip's row as its peaks' brightness, the scene's to colour", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
-		const SessionFacts& facts = deluge::gui::shell_host::session_facts();
+		const SessionFacts& facts = deluge::ports::session_facts();
 		const auto clips = facts.clips();
 		const auto image = facts.row_image(clips[7].clip);
 		expect(image.waveform).to_have_value();
@@ -144,7 +144,7 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		ss::ShimSide legacy{enter_eight_clips, popups};
 		legacy.enter();
-		const SessionFacts& facts = deluge::gui::shell_host::session_facts();
+		const SessionFacts& facts = deluge::ports::session_facts();
 		expect(facts.clips()[7].active).to_equal(true);
 		legacy.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
 		legacy.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
@@ -164,7 +164,7 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 
 	it("lays the grid's tracks out as legacy's grid does and finds a track's clip in a section", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
-		const SessionFacts& facts = deluge::gui::shell_host::session_facts();
+		const SessionFacts& facts = deluge::ports::session_facts();
 		const auto tracks = facts.grid_tracks();
 		expect(tracks.size()).to_equal(size_t{6});
 		const auto clips = facts.clips();
@@ -185,7 +185,7 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 
 	it("reads the sections' colours and repeats and the resting screen", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
-		const SessionFacts& facts = deluge::gui::shell_host::session_facts();
+		const SessionFacts& facts = deluge::ports::session_facts();
 		currentSong->project.arrangement.sections[2].num_repetitions = 3;
 		expect(facts.section(2).repeats).to_equal(3);
 		expect(rgb_text(facts.section(0).colour)).not_().to_equal(rgb_text(facts.section(1).colour));

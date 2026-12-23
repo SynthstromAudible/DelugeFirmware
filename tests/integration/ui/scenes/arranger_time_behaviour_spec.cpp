@@ -6,9 +6,9 @@
 /// The arranged song (`support/arranger_rig.h`) shows a bar a column and a track a row; its longest track ends at
 /// bar 13.
 
-#include "gui/ui/shell_host/arrangement_rows.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/arrangement_rows.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -48,7 +48,7 @@ int32_t arrangement_end() {
 
 /// @return The play cursor's position, none while the arrangement does not play.
 std::optional<int32_t> play_position() {
-	return deluge::gui::shell_host::arrangement_rows().play_position();
+	return deluge::ports::arrangement_rows().play_position();
 }
 
 /// @return Every instance of every track, keyed by its id.
@@ -152,7 +152,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 			hand.zoom(-1);
 		}
 		const int32_t out = ab::x_zoom();
-		to_be_at_least(expect(out), static_cast<int32_t>(deluge::gui::shell_host::arrangement_rows().max_zoom()),
+		to_be_at_least(expect(out), static_cast<int32_t>(deluge::ports::arrangement_rows().max_zoom()),
 		               "out to the limit");
 		hand.zoom(-1);
 		expect(ab::x_zoom()).to_equal(out);

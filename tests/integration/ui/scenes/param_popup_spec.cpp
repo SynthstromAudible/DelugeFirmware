@@ -30,10 +30,10 @@
 #include "effects/state.h"
 #include "effects/words.h"
 #include "gui/l10n/param_names.h"
-#include "gui/ui/shell_host/param_names.h"
 #include "hid/display/display.h"
 #include "libdeluge/board.h"
 #include "libdeluge/tier.h"
+#include "ports/param_names.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -312,9 +312,9 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		of_sound.filter = sound->effects().filter;
 		for (const int32_t morph : {static_cast<int32_t>(params::LOCAL_LPF_MORPH), static_cast<int32_t>(params::LOCAL_HPF_MORPH)}) {
 			expect(shown(Kind::Patched, morph, of_sound).first)
-			    .to_equal(std::string{deluge::gui::shell_host::getParamDisplayName({Kind::Patched, morph}, &sound_fx)});
+			    .to_equal(std::string{deluge::ports::getParamDisplayName({Kind::Patched, morph}, &sound_fx)});
 		}
-		expect(std::string{deluge::gui::shell_host::getPatchedParamShortName(params::LOCAL_LPF_MORPH, &sound_fx)})
+		expect(std::string{deluge::ports::getPatchedParamShortName(params::LOCAL_LPF_MORPH, &sound_fx)})
 		    .to_equal(std::string{deluge::l10n::patched_param_short_name_at(params::LOCAL_LPF_MORPH, of_sound.filter->lpf_mode,
 		                                                                    of_sound.filter->hpf_mode)});
 
@@ -323,7 +323,7 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		overlay::PopupContext of_chain;
 		of_chain.filter = master_fx.effects().filter;
 		expect(shown(Kind::UnpatchedGlobal, params::UNPATCHED_HPF_MORPH, of_chain).first)
-		    .to_equal(std::string{deluge::gui::shell_host::getParamDisplayName({Kind::UnpatchedGlobal, params::UNPATCHED_HPF_MORPH},
+		    .to_equal(std::string{deluge::ports::getParamDisplayName({Kind::UnpatchedGlobal, params::UNPATCHED_HPF_MORPH},
 		                                                      &master_fx)});
 
 		// The song's stutter: a sound playing the song's stutter is quantized as the song's is, as the engine says.

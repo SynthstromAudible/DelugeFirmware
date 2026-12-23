@@ -20,9 +20,9 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/views/arranger_view.h"
+#include "ports/knob_focus.h"
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
@@ -31,12 +31,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/arrangement_scroll.h"
-#include "gui/ui/shell_host/guest_scenes.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/instance_lookup.h"
-#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
@@ -55,6 +49,12 @@
 #include "model/topology/render_instances.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "ports/arrangement_rows.h"
+#include "ports/arrangement_scroll.h"
+#include "ports/guest_scenes.h"
+#include "ports/host_ports.h"
+#include "ports/instance_lookup.h"
+#include "ports/root_views.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
@@ -103,7 +103,7 @@ using deluge::ui::scenes::arranger::arranger_scene;
 [[nodiscard]] Output* scene_row_output(uint8_t y) {
 	const std::optional<deluge::project::TrackId> track =
 	    y < deluge::ui::scenes::arranger::kRows ? arranger_scene().rows()[y] : std::nullopt;
-	return track ? deluge::gui::shell_host::output_for(*track) : nullptr;
+	return track ? deluge::ports::output_for(*track) : nullptr;
 }
 
 /// @brief The tempo the song's screen last showed (`SessionView::lastDisplayedTempo`, which the arranger's screen
@@ -117,7 +117,7 @@ float shown_tempo = 0;
 void arranger_focus_regained() {
 	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	if (!arranger_scene().held_instance()) {
-		deluge::gui::shell_host::focus_knobs_on(currentSong);
+		deluge::ports::focus_knobs_on(currentSong);
 	}
 	indicator_leds::setLedState(IndicatorLED::BACK, false);
 	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
@@ -144,7 +144,7 @@ void graphics_routine_following(bool follow) {
 		}
 		shown_tempo = tempo;
 	}
-	deluge::gui::shell_host::updateCompressorLeds();
+	deluge::ports::updateCompressorLeds();
 	deluge::gui::ui::root_knobs::send_vu_meter_if_changed();
 	scene.follow_vu_meter();
 	if (scene.flash_cursor() != deluge::project::FlashCursor::OFF) {
@@ -183,13 +183,13 @@ bool open_audio_input_menu(::Output& output) {
 	}
 	namespace cm = deluge::ui::scenes::context_menu;
 	deluge::ui::scenes::menu::MenuContext ctx{};
-	ctx.ports = deluge::gui::shell_host::host_ports();
+	ctx.ports = deluge::ports::host_ports();
 	ctx.model = &currentSong->project;
 	ctx.is_audio_clip = true;
 	ctx.addresses.track = deluge::project::TrackAddress{.output_id = *id};
 	cm::context_menu_scene().open(ctx);
 	cm::context_menu_scene().grey_rows(getRootUI()->getGreyedOutRowsNotRepresentingOutput(&output));
-	return deluge::gui::shell_host::open_guest_scene(
+	return deluge::ports::open_guest_scene(
 	    {.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(cm::DescriptorId::AudioSource)});
 }
 
@@ -227,7 +227,7 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 	const std::optional<deluge::project::TrackId> held = held_track_now();
 	if (held && held != before) {
 		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
-		if (Output* const output = deluge::gui::shell_host::output_for(*held)) {
+		if (Output* const output = deluge::ports::output_for(*held)) {
 			deluge::outcome::raise(
 			    deluge::outcome::OutcomeKind::OutputTypeBlink,
 			    deluge::base::notify::BlinkOutcome{static_cast<uint8_t>(output->type), deluge::base::notify::kNoId});
@@ -324,7 +324,7 @@ uint32_t ArrangerLegacyMembers::getMaxLength() {
 }
 
 uint32_t ArrangerLegacyMembers::getMaxZoom() {
-	return deluge::gui::shell_host::arrangement_rows().max_zoom();
+	return deluge::ports::arrangement_rows().max_zoom();
 }
 
 void ArrangerLegacyMembers::graphics_routine_unhosted() {
@@ -401,7 +401,7 @@ Output* arrangerHeldRowOutput() {
 	if (scene_holds_instance()) {
 		return scene_row_output(scene.held_instance()->y_pressed);
 	}
-	return scene.held_track() ? deluge::gui::shell_host::output_for(scene.held_track()->track) : nullptr;
+	return scene.held_track() ? deluge::ports::output_for(scene.held_track()->track) : nullptr;
 }
 
 std::optional<int32_t> arrangerPressedPos() {
@@ -423,7 +423,7 @@ int32_t arrangerColumnPos(int32_t column) {
 }
 
 uint32_t arrangerMaxLength() {
-	return static_cast<uint32_t>(deluge::gui::shell_host::arrangement_rows().length());
+	return static_cast<uint32_t>(deluge::ports::arrangement_rows().length());
 }
 
 void arrangerReassessFollow(std::optional<int32_t> pos) {
@@ -432,7 +432,7 @@ void arrangerReassessFollow(std::optional<int32_t> pos) {
 	if (on && arrangement.hasPlaybackActive()) {
 		at = pos.value_or(arrangement.getLivePos());
 	}
-	deluge::gui::shared_arrangement_follow().reassess(on, at, deluge::gui::shell_host::arrangement_rows().navigation());
+	deluge::gui::shared_arrangement_follow().reassess(on, at, deluge::ports::arrangement_rows().navigation());
 }
 
 void arrangerKeepPressFromActing() {
@@ -477,7 +477,7 @@ void arrangerInitiateXZoom(int32_t zoom_magnitude, int32_t scroll, uint32_t zoom
 
 void arrangerHoldFromSession(Output& output, deluge::project::InstanceId instance, int32_t length, int32_t later_by,
                              uint8_t x, uint8_t y) {
-	arranger_scene().take_held_instance(deluge::gui::shell_host::track_of(output), instance, x, y,
+	arranger_scene().take_held_instance(deluge::ports::track_of(output), instance, x, y,
 	                                    deluge::ui::scenes::bind::ArrangementPlacement{
 	                                        .length = length,
 	                                        .later_by = later_by,
@@ -522,8 +522,8 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 	const deluge::gui::ClipView view = deluge::gui::clip_view(address);
 	std::optional<deluge::ui::widgets::grid::WaveformTransition> waveform;
 	if (view == deluge::gui::ClipView::AUDIO_CLIP) {
-		waveform = deluge::ui::scenes::services::waveform_source(deluge::gui::shell_host::host_ports(),
-		                                                         currentSong->project, address, y);
+		waveform = deluge::ui::scenes::services::waveform_source(deluge::ports::host_ports(), currentSong->project,
+		                                                         address, y);
 		if (!waveform) {
 			currentUIMode = UI_MODE_NONE; // no sample: straight there
 			changeRootUI(&audioClipView);
@@ -579,7 +579,7 @@ bool arrangerTransitionToArrangementEditor() {
 
 	Output& output = *clip->output;
 	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, output);
-	const std::optional<deluge::model::InstanceView> instance = deluge::gui::shell_host::instance_at(
+	const std::optional<deluge::model::InstanceView> instance = deluge::ports::instance_at(
 	    output, instances.first_at_or_after(currentSong->persistentView.lastClipInstanceEnteredStartPos));
 	if (!instance || instance->clip != clip) {
 		return false;
@@ -625,8 +625,8 @@ bool arrangerTransitionToArrangementEditor() {
 	                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs};
 	if (audio) {
 		const std::optional<deluge::ui::widgets::grid::WaveformTransition> waveform =
-		    deluge::ui::scenes::services::waveform_source(deluge::gui::shell_host::host_ports(), currentSong->project,
-			                                              address, row);
+		    deluge::ui::scenes::services::waveform_source(deluge::ports::host_ports(), currentSong->project, address,
+			                                              row);
 		if (!waveform) {
 			return false;
 		}
@@ -638,9 +638,9 @@ bool arrangerTransitionToArrangementEditor() {
 		spec.source = deluge::gui::transition_source(view, address, deluge::gui::SourceUse::IMPLODE);
 	}
 	if (scroll_by != 0) {
-		deluge::gui::shell_host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
-		                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT],
-		                                                    persistent.arrangementYScroll + scroll_by);
+		deluge::ports::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
+		                                          persistent.xZoom[NAVIGATION_ARRANGEMENT],
+		                                          persistent.arrangementYScroll + scroll_by);
 	}
 	deluge::gui::play_clip_transition(spec, UI_MODE_IMPLODE_ANIMATION,
 	                                  {.root = &arrangerView, .no_fade_if_following = true});

@@ -9,11 +9,11 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "libdeluge/control_surface.h"
 #include "model/session/session_model.h"
 #include "modulation/params/param_behaviour.h"
 #include "plugin/types/param.h"
+#include "ports/knob_focus.h"
 #include "processing/players/playing_value.h"
 #include "project/param_address.h"
 #include "storage/flash_storage.h"
@@ -26,8 +26,8 @@
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/root_views.h"
+#include "ports/host_ports.h"
+#include "ports/root_views.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/performance/performance_scene.h"
@@ -132,7 +132,7 @@ inline std::optional<int32_t> song_knob_pos(deluge::plugin::ParamId id) {
 		return std::nullopt;
 	}
 	const int32_t value =
-	    deluge::players::valuePossiblyAtPos(*param, deluge::gui::shell_host::mod_pos()); // what plays, or the lane
+	    deluge::players::valuePossiblyAtPos(*param, deluge::ports::mod_pos()); // what plays, or the lane
 	return deluge::modulation::params::knob_pos_for(param->kind, param->param_id, value);
 }
 
@@ -221,7 +221,7 @@ struct Rig {
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
@@ -277,8 +277,8 @@ struct Rig {
 			auto& arranger_scene = deluge::ui::scenes::arranger::arranger_scene();
 			std::destroy_at(&arranger_scene);
 			std::construct_at(&arranger_scene);
-			deluge::gui::shell_host::shared_record_arming().reset();
-			arranger_scene.set_ports(&deluge::gui::shell_host::host_ports());
+			deluge::ports::shared_record_arming().reset();
+			arranger_scene.set_ports(&deluge::ports::host_ports());
 		}
 		else {
 			f = deluge::ui::scenes::spec::make_synth_song();
@@ -292,7 +292,7 @@ struct Rig {
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
 		setRootUILowLevel(&performanceView);
-		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::ports::focus_knobs_on(f.song, false);
 		if (session_song && session_song->playing) {
 			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		}
@@ -363,7 +363,7 @@ public:
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		reseed_();
 		deluge::gui::ui::wireShellGuestServices();
-		ports_ = deluge::gui::shell_host::host_ports();
+		ports_ = deluge::ports::host_ports();
 		ports_.performance_layouts = &layouts_;
 		auto& scene = deluge::ui::scenes::performance::performance_scene();
 		scene.set_ports(&ports_);
@@ -468,7 +468,7 @@ public:
 	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
 		         deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
-		ports_ = deluge::gui::shell_host::host_ports();
+		ports_ = deluge::ports::host_ports();
 		ports_.performance_layouts = &layouts_;
 		deluge::ui::scenes::performance::performance_scene().set_ports(&ports_);
 		// The side takes the notices itself, recorded as they are pushed: its shell shows none.
@@ -558,7 +558,7 @@ public:
 		}
 		lowering_->end_tick(at_ms);
 		// The root view or UI a press asked for opens after the tick, as the guest's host opens it.
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::dispatchRootViewOpens();
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {

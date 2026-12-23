@@ -2,11 +2,11 @@
 // DX patch write through the app's sound port.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/control_surface.h"
 #include "modulation/action/action_type.h"
+#include "ports/host_ports.h"
 #include "project/instrument_slot.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/l10n_bridge.h"
@@ -120,7 +120,7 @@ describe dx_pages("the DX7 menu pages", ${
 		want.params[0] = 3;
 		want.engine_mode = 2;
 		want.random_detune = 42;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), want)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), want)).to_be_true();
 		expect(r.sound->dx7Patch.state()).to_equal(std::optional{want});
 		expect(static_cast<int32_t>(r.patch().engineMode)).to_equal(2);
 		expect(r.patch().random_detune).to_equal(42);
@@ -137,7 +137,7 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(r.patch().engine).to_equal(deluge::dsp::fixed::dx7::Engine::MODERN);
 		want.params[134] = 3; // algorithm 4
 		want.params[135] = 5; // with feedback
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), want)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), want)).to_be_true();
 		expect(r.patch().engine).to_equal(deluge::dsp::fixed::dx7::Engine::MKI);
 	});
 
@@ -146,9 +146,9 @@ describe dx_pages("the DX7 menu pages", ${
 		const deluge::instruments::classic::DxPatchState want = r.sound->dx7Patch.state().value();
 		deluge::project::SlotAddress nowhere = r.slot();
 		nowhere.id += 1000;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(nowhere, want)).to_be_false();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(nowhere, want)).to_be_false();
 		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::Subtractive);
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), want)).to_be_false();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), want)).to_be_false();
 	});
 
 	it("enters DX7 source on SELECT from the synth mode set to DX7, on its row and on the master page", _ {
@@ -209,7 +209,7 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(static_cast<int32_t>(r.cursor())).to_equal(0);
 		deluge::instruments::classic::DxPatchState vintage = r.sound->dx7Patch.state().value();
 		vintage.engine_mode = 2;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), vintage)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), vintage)).to_be_true();
 		menu_scene().read_value_again();
 		expect(static_cast<int32_t>(r.cursor())).to_equal(2);
 	});
@@ -228,7 +228,7 @@ describe dx_pages("the DX7 menu pages", ${
 		MenuRig r;
 		deluge::instruments::classic::DxPatchState modern = r.sound->dx7Patch.state().value();
 		modern.engine_mode = 1;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), modern)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), modern)).to_be_true();
 		bind::test::RecordingSoundWrites writes;
 		r.open(nodes::dx_engine_select, &writes);
 		expect(static_cast<int32_t>(r.cursor())).to_equal(1);
@@ -275,7 +275,7 @@ describe dx_pages("the DX7 menu pages", ${
 		MenuRig r;
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
 		patch.params[134] = 3;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
 		bind::test::RecordingSoundWrites writes;
 		menu_scene().land_dx(menu::DxState{.param = 134});
 		r.open(nodes::dx_param, &writes);
@@ -408,7 +408,7 @@ describe dx_pages("the DX7 menu pages", ${
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
 		patch.params[134] = 29;
 		patch.random_detune = 3;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
 		bind::test::RecordingSoundWrites writes;
 		menu_scene().land_dx(menu::DxState{.param = 134});
 		r.open(nodes::dx_param, &writes);
@@ -433,7 +433,7 @@ describe dx_pages("the DX7 menu pages", ${
 		r.song.clip->keyboardState.isomorphic.row_interval = 5;
 		r.patch().params[1 * 21 + 8] = 45;
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
 		menu_scene().land_dx(menu::DxState{.param = 1 * 21 + 8});
 		r.open(nodes::dx_param);
 		r.turn(5);
@@ -451,7 +451,7 @@ describe dx_pages("the DX7 menu pages", ${
 		MenuRig r;
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
 		patch.params[134] = 5;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
 		menu_scene().land_dx(menu::DxState{.param = 134});
 		r.open(nodes::dx_param);
 		render_turn(2);
@@ -469,7 +469,7 @@ describe dx_pages("the DX7 menu pages", ${
 		MenuRig r;
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
 		patch.engine_mode = 0;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
 		r.open(nodes::dx_engine_select);
 		render_turn(1);
 		expect(static_cast<int32_t>(r.sound->dx7Patch.state().value().engine_mode)).to_equal(0);
@@ -482,7 +482,7 @@ describe dx_pages("the DX7 menu pages", ${
 		MenuRig r;
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
 		patch.params[134] = 5;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
 		menu_scene().land_dx(menu::DxState{.param = 134});
 		r.open(nodes::dx_param);
 		r.turn(1);
@@ -502,7 +502,7 @@ describe dx_pages("the DX7 menu pages", ${
 
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
 		patch.params[dx::kOperatorSwitch] = 0b100101; // operators 0, 2 and 5 on
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
 		menu_scene().land_dx(menu::DxState{.param = 0 * 21 + 18});
 		r.open(nodes::dx_param);
 		r.button(kShiftX, kShiftY, true);
@@ -514,7 +514,7 @@ describe dx_pages("the DX7 menu pages", ${
 		r.button(kShiftX, kShiftY, false);
 
 		patch.params[dx::kOperatorSwitch] = 0;
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
 		menu_scene().land_dx(menu::DxState{.param = dx::kFirstGlobal});
 		r.open(nodes::dx_param);
 		r.button(kShiftX, kShiftY, true);
@@ -679,7 +679,7 @@ describe dx_pages("the DX7 menu pages", ${
 		r.song.clip->keyboardState.isomorphic.row_interval = 5;
 		r.patch().params[1 * 21 + 8] = 45;
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
-		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
 		menu_scene().land_dx(menu::DxState{.param = 1 * 21 + 10});
 		r.open(nodes::dx_param);
 		const std::optional<menu::ItemBlink> blink = nodes::kDxParam.own_blink(r.menu_context(), r.state());

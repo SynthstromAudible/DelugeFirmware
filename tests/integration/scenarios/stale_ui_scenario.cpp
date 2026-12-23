@@ -72,9 +72,9 @@
 #include "base/notify/outcome.h"
 #include "board_config.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "libdeluge/file_io.h"
 #include "model/lane_owner.h"
+#include "ports/knob_focus.h"
 #include "project/device_settings.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -162,7 +162,7 @@ using deluge::scenarios::WaitState;
 
 /// @brief The knobs' owner lane, resolved now from View's focus: none unless the focus is on the current song.
 struct KnobOwner {
-	std::optional<deluge::bridge::LaneTarget> lane = deluge::gui::shell_host::knob_owner_lane();
+	std::optional<deluge::bridge::LaneTarget> lane = deluge::ports::knob_owner_lane();
 	/// @brief The owner the knobs move, or null.
 	[[nodiscard]] deluge::model::LaneOwner owner() const { return lane ? lane->owner : deluge::model::LaneOwner{}; }
 	/// @brief The owner's param manager, or null.
@@ -951,7 +951,7 @@ void stepArrangeSetup() {
 		g_stage = Stage::Report;
 		return;
 	}
-	deluge::gui::shell_host::focus_knobs_on(clip);
+	deluge::ports::focus_knobs_on(clip);
 	encoders::modEncoderAt(0).applyEdges(1);
 	(void)encoders::interpretEncoders();
 	Clip* into = static_cast<Clip*>(KnobOwner{}.counter());

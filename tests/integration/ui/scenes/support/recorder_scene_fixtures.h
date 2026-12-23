@@ -8,12 +8,12 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/take_actions.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/edits/setting_edit.h"
 #include "model/lane_owner.h"
 #include "model/song/song.h"
+#include "ports/take_actions.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
@@ -244,7 +244,7 @@ struct NoForegroundRecording {
 	NoForegroundRecording& operator=(const NoForegroundRecording&) = delete;
 	static void check(const char* what) {
 		if (AudioEngine::foregroundRecordingSource() != AudioInputChannel::NONE
-		    || AudioEngine::foregroundRecorder() != nullptr || deluge::gui::shell_host::input_take() != nullptr) {
+		    || AudioEngine::foregroundRecorder() != nullptr || deluge::ports::input_take() != nullptr) {
 			spec_bail(what);
 		}
 	}

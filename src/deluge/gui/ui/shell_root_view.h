@@ -27,7 +27,6 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -42,6 +41,7 @@
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "ports/root_views.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/services/clip_transition.h"
@@ -656,7 +656,7 @@ public:
 			                 holds(redrawn, PadRegions::Sidebar) ? 0xFFFFFFFF : 0);
 		}
 		// After the tick, which drew and sent the scene's frame: the view or UI a press asked for opens over it.
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::dispatchRootViewOpens();
 		if (legacyAnimating()) {
 			return ActionResult::DEALT_WITH; // SESSION's transition has begun
 		}

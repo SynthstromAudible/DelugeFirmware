@@ -3,21 +3,21 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""No gesture sets a bound sound's instrument state except through its Edit: no file under src/deluge/gui may call
-one of the setters a setting Edit runs or a reseed of the record, or write a source's repeat mode or oscillator type.
-A gesture calls settingFor(), rangesFor()/recordRanges(), dxPatchFor() or recordControlsOf(), which apply the Edit
+"""No gesture sets a bound sound's instrument state except through its Edit: no file under src/deluge/gui or ports may
+call one of the setters a setting Edit runs or a reseed of the record, or write a source's repeat mode or oscillator
+type. A gesture calls settingFor(), rangesFor()/recordRanges(), dxPatchFor() or recordControlsOf(), which apply the Edit
 to the sound's slot or its controller mappings, so the model keeps holding the sound's state. A call on an audio clip
 (which is no instrument slot; a receiver named `clip` only in the audio clip's own menus) or on a sample range's
 holder is allowed by its receiver's name. The sample browser's preview sound, outside the song, is set up by the
 runtime and calls no setter.
 
-Nor may a file under src/deluge/gui or src/ui/scenes write a song setting outside SetSetting: the song's reverb, swing
-interval and disabled scales, a track's name and MIDI or CV device fields, a kit lane's name, a note row's direction,
-an audio clip's descriptor. A gesture calls songSettingFor(), trackSettingFor(), laneSettingFor(),
-noteRowSettingFor() or audioClipSettingFor() (model/edits/setting_edit.h), which write the record and project it.
-Nor may it write a MIDI binding (a mute command, an input, a section's launch command) past the song's mapping table,
-or learn a mod knob past its Edit: a gesture calls the mapping Edits (model/edits/learn_mapping.h), which write the
-table and project it.
+Nor may a file under src/deluge/{gui,ports} or src/ui/scenes write a song setting outside SetSetting: the song's reverb,
+swing interval and disabled scales, a track's name and MIDI or CV device fields, a kit lane's name, a note row's
+direction, an audio clip's descriptor. A gesture calls songSettingFor(), trackSettingFor(), laneSettingFor(),
+noteRowSettingFor() or audioClipSettingFor() (model/edits/setting_edit.h), which write the record and project it. Nor
+may it write a MIDI binding (a mute command, an input, a section's launch command) past the song's mapping table, or
+learn a mod knob past its Edit: a gesture calls the mapping Edits (model/edits/learn_mapping.h), which write the table
+and project it.
 
 The check reads a write by its text, so it does not follow an alias: `*target.thing = ...` through a pointer taken
 earlier, or `learnedThing->clear()` on a `LearnedMIDI*` a menu holds, is not found. They are legitimate today: the
@@ -34,17 +34,18 @@ knob (a `modKnobs[...]` descriptor, or learnModKnob()) also calls recordControls
 holder's file or zone also calls recordRanges() or rangesFor().
 
 Usage:
-    scripts/check_setting_menus.py                    # check src/deluge/gui and src/ui/scenes, exit 1 on a call
+    scripts/check_setting_menus.py                    # check src/deluge/{gui,ports} and src/ui/scenes, exit 1 on a call
     scripts/check_setting_menus.py --root DIR [DIR]   # check those
 
 Gate setting-menus:
-    no gesture under src/deluge/gui or src/ui/scenes sets a bound sound's instrument state outside its Edit: no setter a
-    setting Edit runs (setTranspose, setOscType, setLfoSync…), no reseed of the record (seedDocRanges, seedDocDxPatch…),
-    no direct repeatMode or oscType write; each goes through settingFor()/rangesFor()/dxPatchFor()/recordControlsOf(); a
-    sample range's holder is allowed by name. Nor a song setting outside SetSetting: the reverb, swing interval and
-    disabled scales, a track's name and MIDI or CV device fields, a lane's name, a note row's direction, an audio clip's
-    descriptor (songSettingFor()/trackSettingFor()/laneSettingFor()/noteRowSettingFor()/audioClipSettingFor()); load
-    paths are allowed by file, with their reasons
+    no gesture under src/deluge/{gui,ports} or src/ui/scenes sets a bound sound's instrument state outside its Edit: no
+    setter a setting Edit runs (setTranspose, setOscType, setLfoSync…), no reseed of the record (seedDocRanges,
+    seedDocDxPatch…), no direct repeatMode or oscType write; each goes through
+    settingFor()/rangesFor()/dxPatchFor()/recordControlsOf(); a sample range's holder is allowed by name. Nor a song
+    setting outside SetSetting: the reverb, swing interval and disabled scales, a track's name and MIDI or CV device
+    fields, a lane's name, a note row's direction, an audio clip's descriptor
+    (songSettingFor()/trackSettingFor()/laneSettingFor()/noteRowSettingFor()/audioClipSettingFor()); load paths are
+    allowed by file, with their reasons
 """
 
 from __future__ import annotations
@@ -212,7 +213,7 @@ SONG_STATE_WRITES = (
 #: Song-state writes under the roots that are allowed, by file (relative to src/) and the text the write's line holds,
 #: each with its reason. An empty text allows the whole file.
 SONG_STATE_ALLOWED: dict[str, dict[str, str]] = {
-    "deluge/gui/ui/shell_host/edit_sink.cpp": {
+    "deluge/ports/edit_sink.cpp": {
         "reverbSidechainSettings.sync_type = type;": "the reverb sidechain's sync type is the "
         "engine's alone, with no row to write; its level is the song's record, written through SetSetting",
     },
@@ -220,7 +221,11 @@ SONG_STATE_ALLOWED: dict[str, dict[str, str]] = {
         "": "a claim records the sample it loaded onto an audio clip as a load does (syncSampleRecordFromEngine)",
     },
 }
-DEFAULT_ROOTS = (REPO / "src" / "deluge" / "gui", REPO / "src" / "ui" / "scenes")
+DEFAULT_ROOTS = (
+    REPO / "src" / "deluge" / "gui",
+    REPO / "src" / "deluge" / "ports",
+    REPO / "src" / "ui" / "scenes",
+)
 
 
 def code_lines(text: str):

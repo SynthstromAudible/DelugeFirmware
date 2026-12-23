@@ -5,10 +5,10 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cables.h"
 #include "model/lane_owner.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"
 #include "serialization/value.h"
@@ -72,7 +72,7 @@ struct Cost {
 
 /// Times @p kWrites writes of @p path through the app's sink, alternating two menu values.
 Cost time_writes(const MenuContext& ctx, std::string_view path, int32_t a, int32_t b) {
-	bind::WriteSink& sink = *deluge::gui::shell_host::host_ports().writes;
+	bind::WriteSink& sink = *deluge::ports::host_ports().writes;
 	// The runner checks every write against the old decode; a probe times the write alone.
 	deluge::bridge::TypedWriteAudit& audit = deluge::bridge::typedWriteAudit();
 	const bool audited = audit.enabled;
@@ -94,7 +94,7 @@ Cost time_writes(const MenuContext& ctx, std::string_view path, int32_t a, int32
 
 /// Times @p kWrites writes of @p param through the app's sink, alternating two stored words.
 Cost time_param_writes(const MenuContext& ctx, deluge::plugin::ParamId param, int32_t a, int32_t b) {
-	bind::WriteSink& sink = *deluge::gui::shell_host::host_ports().writes;
+	bind::WriteSink& sink = *deluge::ports::host_ports().writes;
 	deluge::bridge::TypedWriteAudit& audit = deluge::bridge::typedWriteAudit();
 	const bool audited = audit.enabled;
 	audit.enabled = false;
@@ -212,7 +212,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 			                                            .space = deluge::project::ParamSpace::ENGINE,
 			                                            .id = lpf,
 			                                            .clip_id = f.clip->id()};
-			expect(deluge::gui::shell_host::host_ports().controls->param_value(on_last)).to_equal(std::optional<int32_t>{0x40000000});
+			expect(deluge::ports::host_ports().controls->param_value(on_last)).to_equal(std::optional<int32_t>{0x40000000});
 		}
 		nullifyUIs();
 	});
@@ -226,7 +226,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		const Target cable{.kind = Target::Kind::CABLE,
 		                   .param = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, pitch)};
 		report("synth", 0, "cable", time_requests([&](int32_t i) {
-			       (void)deluge::gui::shell_host::host_ports().writes->write({.target = cable,
+			       (void)deluge::ports::host_ports().writes->write({.target = cable,
 			                                            .where = ctx.addresses,
 			                                            .param_value = (i % 2) != 0 ? 0x08000000 : 0x10000000,
 			                                            .polarity = deluge::instruments::classic::Polarity::Bipolar});
@@ -237,7 +237,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		    .id = deluge::instruments::classic::param::kLpfFrequency,
 		    .clip_id = f.clip->id()};
 		report("synth-region", 0, "lpfFrequency", time_requests([&](int32_t i) {
-			       (void)deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::Knob);
+			       (void)deluge::ports::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::Knob);
 		       }));
 		nullifyUIs();
 	});
@@ -258,7 +258,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		                               .marker = deluge::project::SampleMarker::START};
 		report("synth", 0, "marker", time_requests([&](int32_t i) {
 			       ranges[0].zone.start = (i % 2) != 0 ? 1000 : 2000;
-			       (void)deluge::gui::shell_host::host_ports().sound_writes->write_ranges(slot, 0, ranges, marker);
+			       (void)deluge::ports::host_ports().sound_writes->write_ranges(slot, 0, ranges, marker);
 		       }));
 		expect(deluge::ui::scenes::spec::first_ranges(slot)[0].zone.end).to_equal(uint64_t{100000});
 		deluge::ui::scenes::spec::make_current(saved);

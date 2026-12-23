@@ -203,7 +203,7 @@ namespace deluge::gui::ui {
 ///  - **`hold_time_ms`.** `feed()` seats `FlashStorage::holdTime` (audio samples) through
 ///    `InputLowering::set_hold_time_ms` on every pad and button, which is where legacy's own live read
 ///    happens (`Buttons::commandToggleShift`): the menu's hold-time item has a DEVICE row whose store
-///    (`gui/ui/shell_host/device_settings.cpp`) writes `FlashStorage::holdTime` from inside the guest, so a
+///    (`deluge/ports/device_settings.cpp`) writes `FlashStorage::holdTime` from inside the guest, so a
 ///    per-open seed would lag it by a whole session.
 ///  - **Mod buttons.** Legacy clears `considerShiftReleaseForSticky` on every button press including
 ///    the eight mod buttons (`buttonAction` in `hid/buttons.cpp`); `modButtonAction` feeds them as matrix buttons,

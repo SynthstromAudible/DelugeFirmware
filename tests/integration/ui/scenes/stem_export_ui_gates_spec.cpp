@@ -6,9 +6,9 @@
 ///        states close the same places: MIDI transpose's exit from scale mode, an output swap, the pattern and preset
 ///        browsers' "a mode is set", and the mod buttons.
 
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/knob_focus.h"
+#include "ports/engine_host.h"
+#include "ports/host_ports.h"
+#include "ports/knob_focus.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/clip_note_rig.h"
 #include "support/note_edit_rig.h"
@@ -159,11 +159,11 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 
 		it("runs an output swap when no export runs, and refuses one while it does", _ {
 			ne::Rig rig{ne::SongKind::SYNTH};
-			expect(deluge::gui::shell_host::swap_context().ui_idle).to_equal(true, "idle");
-			expect(deluge::gui::shell_host::swap_context().from_song_view).to_equal(false, "a clip screen is not the song view");
+			expect(deluge::ports::swap_context().ui_idle).to_equal(true, "idle");
+			expect(deluge::ports::swap_context().from_song_view).to_equal(false, "a clip screen is not the song view");
 			const deluge::ui::test::StemExportGuard guard;
 			guard.start_mixdown();
-			expect(deluge::gui::shell_host::swap_context().ui_idle).to_equal(false, "busy while exporting");
+			expect(deluge::ports::swap_context().ui_idle).to_equal(false, "busy while exporting");
 		});
 
 		it("counts in a PLAY from the clip's idle root when the song asks for a count-in", _ {
@@ -202,20 +202,20 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 				live.feed(diff::Step::press(b, false), ++at);
 			};
 			press(ButtonId::Mod2);
-			expect(deluge::gui::shell_host::knob_mode()).to_equal(2, "the control: a mod button picks its section");
+			expect(deluge::ports::knob_mode()).to_equal(2, "the control: a mod button picks its section");
 			const CountIn count_in{1};
 			playbackHandler.recording = RecordingMode::NORMAL;
 			playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 			expect(playbackHandler.count_in_active()).to_equal(true, "the control: the count-in runs");
 			press(ButtonId::Mod3);
-			const int32_t during = deluge::gui::shell_host::knob_mode();
+			const int32_t during = deluge::ports::knob_mode();
 			playbackHandler.endPlayback();
 			expect(during).to_equal(2, "the count-in's mode was outside the mod buttons' in main");
 		});
 
 		it("reads a UI mode as set in the pattern and preset browsers while an export runs", _ {
 			ne::Rig rig{ne::SongKind::SYNTH};
-			const deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+			const deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 			expect(ports.pattern_load->ui_mode_set()).to_equal(false, "pattern, idle");
 			expect(ports.preset_load->ui_mode_set()).to_equal(false, "preset, idle");
 			const deluge::ui::test::StemExportGuard guard;

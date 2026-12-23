@@ -47,7 +47,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser_host.h" // shellPreviewer
-#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h" // instrumentClipSetFileBrowserShouldNotPreview
 #include "io/file.hpp"                      // the card swap's unlink + rename
@@ -61,6 +60,7 @@
 #include "model/sample/sample_reader_bridge.h"
 #include "model/sample/waveform_scan.h"
 #include "model/song/song.h"
+#include "ports/waveforms.h"
 #include "runtime/app_loop.h"                // nowUs, the stall bounds' clock
 #include "scenarios/guest_drive.h"           // the shell guest: its tick, its browser
 #include "scenarios/load_invariants.h"       // checkLoadInvariants -- shared with load_policy
@@ -765,7 +765,7 @@ Sample* drawnSample(const char* path) {
 	Sample* sample = residentSample(path);
 	return sample != nullptr
 	               && deluge::ui::scenes::browser::browser_scene()
-	                      .shown_waveform(deluge::gui::shell_host::waveform_identity(*sample))
+	                      .shown_waveform(deluge::ports::waveform_identity(*sample))
 	                      .has_value()
 	           ? sample
 			   : nullptr;

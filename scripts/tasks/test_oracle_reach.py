@@ -31,13 +31,9 @@ class Measured(unittest.TestCase):
             oracle_reach.measured("src/ui/scenes/session/session_scene.cpp")
         )
         self.assertTrue(
-            oracle_reach.measured(
-                "/abs/checkout/src/deluge/gui/ui/shell_host/clip_rows.cpp"
-            )
+            oracle_reach.measured("/abs/checkout/src/deluge/ports/clip_rows.cpp")
         )
-        self.assertFalse(
-            oracle_reach.measured("src/deluge/gui/ui/shell_host/root_views.cpp")
-        )
+        self.assertFalse(oracle_reach.measured("src/deluge/ports/root_views.cpp"))
         self.assertFalse(oracle_reach.measured("src/deluge/gui/views/session_root.cpp"))
         self.assertFalse(
             oracle_reach.measured("tests/integration/ui/scenes/session_scene_spec.cpp")

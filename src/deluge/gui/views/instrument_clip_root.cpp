@@ -21,9 +21,9 @@
 #include "gui/views/instrument_clip_root.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_root_view.h"
 #include "hid/button.h"
+#include "ports/knob_focus.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -33,12 +33,6 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/drum_creator.h"
-#include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -56,6 +50,12 @@
 #include "model/session/output_swaps.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/audition_voices.h"
+#include "ports/drum_creator.h"
+#include "ports/drum_selection.h"
+#include "ports/host_ports.h"
+#include "ports/note_clipboard.h"
+#include "ports/song_clip_timeline.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/load/randomize_drums.h"
 #include "storage/preset_acquisition.h"
@@ -123,7 +123,7 @@ static void pads_into_fade_store(const InstrumentClip& clip) {
 	if (currentUIMode != UI_MODE_ANIMATION_FADE || deluge::gui::clip_transition_running()) {
 		return;
 	}
-	static const deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	static const deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	const InstrumentClipScene::TransitionImage drawn = instrument_clip_scene().transition_image_on(
 	    ports, currentSong->project, {.clip_id = clip.id()}, true, false, true);
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
@@ -157,7 +157,7 @@ void InstrumentClipRootHooks::focus_regained() {
 	deluge::gui::ui::note_edit::set_silent(false);
 	// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
 	PadLEDs::clearTickSquares(false);
-	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
+	deluge::ports::focus_knobs_on(getCurrentInstrumentClip());
 	deluge::gui::ui::exit_midi_transpose_scale_mode_if_idle();
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, currentSong->persistentView.tripletsOn);
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
@@ -173,7 +173,7 @@ bool InstrumentClipRootHooks::pad_taken(int32_t /*x*/, int32_t /*y*/, int32_t /*
 }
 
 void InstrumentClipRootHooks::playback_changed() {
-	deluge::gui::shell_host::auditions().reassess_all(deluge::gui::shell_host::current_audition_clip());
+	deluge::ports::auditions().reassess_all(deluge::ports::current_audition_clip());
 }
 
 bool InstrumentClipRootHooks::affect_entire() {
@@ -222,7 +222,7 @@ bool InstrumentClipRootHooks::mod_encoder_claimed(int32_t which, int32_t offset)
 		return false;
 	}
 	if (deluge::bridge::turn_drum_knob(*currentSong, kit, *static_cast<NonAudioDrum*>(selected), which, offset)) {
-		deluge::gui::shell_host::show_drum_name(selected);
+		deluge::ports::show_drum_name(selected);
 	}
 	return false;
 }
@@ -236,10 +236,10 @@ bool InstrumentClipRootHooks::mod_encoder_pushed(uint8_t which, bool on) {
 		return false;
 	}
 	if (Buttons::isShiftButtonPressed()) {
-		(void)deluge::gui::shell_host::paste_knob_automation(which);
+		(void)deluge::ports::paste_knob_automation(which);
 	}
 	else {
-		(void)deluge::gui::shell_host::copy_knob_automation(which);
+		(void)deluge::ports::copy_knob_automation(which);
 	}
 	return true;
 }
@@ -291,7 +291,7 @@ InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* asked, Outpu
 	if (newOutputType == OutputType::KIT && clip->getNumNoteRows() > 0) {
 		if (const std::optional<deluge::project::NoteRowAddress> row =
 		        deluge::bridge::address_of(*clip, clip->noteRows[0])) {
-			if (const Error error = deluge::gui::shell_host::enter_drum_creator(*row, false);
+			if (const Error error = deluge::ports::enter_drum_creator(*row, false);
 			    error != Error::NONE && error != Error::NO_ERROR_BUT_GET_OUT) {
 				deluge::base::notify::notice(error);
 			}
@@ -306,7 +306,7 @@ void instrumentClipCancelAllAuditioning() {
 	}
 	deluge::gui::ui::note_edit::end_auditions();
 	// Every row now let go, each still sounding is silenced
-	deluge::gui::shell_host::auditions().reassess_all(deluge::gui::shell_host::current_audition_clip());
+	deluge::ports::auditions().reassess_all(deluge::ports::current_audition_clip());
 	exitUIMode(UI_MODE_AUDITIONING);
 	redraw_scene();
 }
@@ -334,17 +334,17 @@ void instrumentClipPatternPreview() {
 }
 
 bool instrumentClipScrollRightToEnd(int32_t length) {
-	TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	TimelineState timeline = deluge::ports::song_clip_timeline();
 	return timeline.scroll_right_to_end_of_length_if_necessary(length) && follow_navigation(timeline);
 }
 
 bool instrumentClipScrollLeftIfPastEnd(int32_t length) {
-	TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	TimelineState timeline = deluge::ports::song_clip_timeline();
 	return timeline.scroll_left_if_too_far_right(length) && follow_navigation(timeline);
 }
 
 bool instrumentClipZoomToMax(bool in_only) {
-	TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	TimelineState timeline = deluge::ports::song_clip_timeline();
 	return timeline.zoom_to_max(getCurrentClip()->getMaxZoom(), in_only) && follow_navigation(timeline);
 }
 
@@ -423,7 +423,7 @@ bool instrumentClipRenderSidebar(uint32_t whichRows, Color image[][kDisplayWidth
 	if (clip == nullptr || image == nullptr) {
 		return false;
 	}
-	static const deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	static const deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	const InstrumentClipScene::TransitionImage drawn =
 	    instrument_clip_scene().transition_image_on(ports, currentSong->project, {.clip_id = clip->id()}, true, false);
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
@@ -441,7 +441,7 @@ bool instrumentClipRenderSidebar(uint32_t whichRows, Color image[][kDisplayWidth
 }
 
 void instrumentClipTransitionImage(const InstrumentClip& clip, TransitionParts parts) {
-	static const deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	static const deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	const InstrumentClipScene::TransitionImage drawn = instrument_clip_scene().transition_image_on(
 	    ports, currentSong->project, {.clip_id = clip.id()}, parts.sidebar, parts.off_screen);
 	// A lit pad is occupied, as the clip view's drawing marks it for the animations

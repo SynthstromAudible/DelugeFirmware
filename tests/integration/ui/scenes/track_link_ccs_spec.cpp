@@ -3,7 +3,6 @@
 // the baseline and keeps the entries.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
@@ -13,6 +12,7 @@
 #include "modulation/action/action_type.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
@@ -90,7 +90,7 @@ bool turn(const MidiSong& loaded, const Clip* clip, int32_t value) {
 	const project::ParamAddress address{.owner = project::OwnerId::clip(clip->id()),
 	                                    .space = project::ParamSpace::MIDI_CC,
 	                                    .id = deluge::plugin::ParamId{kCutoffCc}};
-	return deluge::gui::shell_host::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
+	return deluge::ports::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
 }
 
 /// What @p clip sends for CC 74 at its start; none where it holds no lane of it.

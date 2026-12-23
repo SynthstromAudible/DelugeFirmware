@@ -23,8 +23,8 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_root_view.h"
+#include "ports/knob_focus.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -51,7 +51,7 @@ using deluge::ui::scenes::keyboard::keyboard_scene;
 ///        focus with the knobs on the clip, and a MIDI-transpose clip leaves scale mode. The KEYBOARD and minder LEDs,
 ///        and the layout made valid for the clip, are the scene's.
 void keyboardFocusRegained() {
-	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
+	deluge::ports::focus_knobs_on(getCurrentInstrumentClip());
 	deluge::gui::ui::exit_midi_transpose_scale_mode_if_idle();
 }
 

@@ -6,11 +6,11 @@
 #include "project/lane_write_scope.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/preset_save_port.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
+#include "ports/preset_save.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/save/document_jobs.h"
 #include "storage/save/document_save_seam.h"
@@ -54,10 +54,10 @@ struct Scope {
 		song.instrument->name = "BASS";
 		song.instrument->dirPath = "SYNTHS";
 		fx::make_current(song.song);
-		deluge::gui::shell_host::bind_preset_save({.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
-		                                           .output_type = OutputType::SYNTH,
-		                                           .instrument = song.instrument,
-		                                           .clip = song.clip});
+		deluge::ports::bind_preset_save({.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
+		                                 .output_type = OutputType::SYNTH,
+		                                 .instrument = song.instrument,
+		                                 .clip = song.clip});
 		seams::set_document_save_calls(kAnswering);
 	}
 	~Scope() {
@@ -71,7 +71,7 @@ struct Scope {
 /// @return The outcome of saving the bound synth as `SYNTHS/<name>` with the seam answering @p answer.
 std::optional<bind::SaveOutcome> save_answered(seams::DocumentSaveAnswer answer, const std::string& name) {
 	g_answer = answer;
-	bind::PresetSave& port = deluge::gui::shell_host::preset_save();
+	bind::PresetSave& port = deluge::ports::preset_save();
 	(void)port.take_outcome();
 	const auto started = port.save({.dir = "SYNTHS", .name = name, .may_overwrite = false});
 	if (!started.has_value()) {
@@ -90,7 +90,7 @@ int result_of(const std::optional<bind::SaveOutcome>& outcome) {
 describe preset_save_port("the host's preset saver", $ {
 	it("tells the browser the bound instrument's name, folder and the preset extension", _ {
 		Scope scope;
-		bind::PresetSave& port = deluge::gui::shell_host::preset_save();
+		bind::PresetSave& port = deluge::ports::preset_save();
 		expect(std::string{port.target_name()}).to_equal(std::string{"BASS"});
 		expect(std::string{port.target_dir()}).to_equal(std::string{"SYNTHS"});
 		expect(std::string{port.extension()}).to_equal(std::string{".XML"});
@@ -116,7 +116,7 @@ describe preset_save_port("the host's preset saver", $ {
 	it("refuses a second save while one runs", _ {
 		Scope scope;
 		seams::set_document_save_calls({}); // a real save, which runs over later steps
-		bind::PresetSave& port = deluge::gui::shell_host::preset_save();
+		bind::PresetSave& port = deluge::ports::preset_save();
 		expect(port.save({.dir = "SYNTHS", .name = "RUNNING", .may_overwrite = false}).has_value()).to_be_true();
 		expect(port.in_flight()).to_be_true();
 		const auto second = port.save({.dir = "SYNTHS", .name = "SECOND", .may_overwrite = false});
@@ -142,11 +142,11 @@ describe preset_save_port("the host's preset saver", $ {
 			drum->set_path("SYNTHS/DRUMS");
 		}
 		NoteRow* const row = kit.clip->getNoteRowForDrum(drum);
-		deluge::gui::shell_host::bind_preset_save({.kind = deluge::storage::save::DocumentKind::KitRow,
+		deluge::ports::bind_preset_save({.kind = deluge::storage::save::DocumentKind::KitRow,
 		                                           .output_type = OutputType::SYNTH,
 		                                           .drum = drum,
 		                                           .params = row != nullptr ? &row->paramManager : nullptr});
-		bind::PresetSave& port = deluge::gui::shell_host::preset_save();
+		bind::PresetSave& port = deluge::ports::preset_save();
 		expect(std::string{port.target_name()}).to_equal(std::string{"KICK"});
 		expect(std::string{port.target_dir()}).to_equal(std::string{"SYNTHS/DRUMS"});
 		fx::make_current(saved);
@@ -154,7 +154,7 @@ describe preset_save_port("the host's preset saver", $ {
 
 	it("makes a folder, answering once and then no more", _ {
 		Scope scope;
-		bind::PresetSave& port = deluge::gui::shell_host::preset_save();
+		bind::PresetSave& port = deluge::ports::preset_save();
 		expect(port.take_make_folder().has_value()).to_be_false();
 		port.request_make_folder("SYNTHS/MADE");
 		const auto made = port.take_make_folder(); // before boot the folder is made as it is asked for

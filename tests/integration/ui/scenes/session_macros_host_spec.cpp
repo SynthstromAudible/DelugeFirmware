@@ -1,7 +1,7 @@
 // The host's session macros: the clip an output-cycle macro launches next.
-#include "gui/ui/shell_host/session_macros.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/session_macros.h"
 
 #include "support/session_song.h"
 #include "support/song_fixture.h"
@@ -34,7 +34,7 @@ struct CycledSynth {
 	}
 	/// @brief The index in `clips` of the clip the macro launches next, -1 for none.
 	[[nodiscard]] int next() const {
-		const Clip* next = deluge::gui::shell_host::next_session_clip_for(f.clip->output);
+		const Clip* next = deluge::ports::next_session_clip_for(f.clip->output);
 		const auto found = std::ranges::find(clips, next);
 		return found == clips.end() ? -1 : static_cast<int>(found - clips.begin());
 	}
@@ -43,7 +43,7 @@ struct CycledSynth {
 } // namespace
 
 // clang-format off
-describe session_macros_host("shell_host session macros' output cycle", $ {
+describe session_macros_host("the host session macros' output cycle", $ {
 	it("launches the first clip when none plays", _ {
 		CycledSynth song{2};
 		expect(song.next()).to_equal(0);

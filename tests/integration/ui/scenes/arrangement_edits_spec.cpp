@@ -19,8 +19,6 @@
 #include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/services/track_notices.h"
 
-#include "gui/ui/shell_host/arrangement_edits.h"
-#include "gui/ui/shell_host/transport_actions.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "model/action/action_logger.h"
@@ -34,6 +32,8 @@
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "playback/recording_pass.h"
+#include "ports/arrangement_edits.h"
+#include "ports/transport_actions.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_edit.h"
@@ -186,7 +186,7 @@ bool redo() {
 describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 	it("adds an instance on empty time, cut short of the next, in one undo step", _ {
 		ArrangerRig rig;
-		auto& edits = deluge::gui::shell_host::arrangement_edits();
+		auto& edits = deluge::ports::arrangement_edits();
 		const int32_t depth = ar::undo_depth();
 		const auto made = edits.add_instance(InstancePlace{.track = ar::track(0), .pos = 6 * ar::bar()},
 		                                     ar::session_clip(0), 4 * ar::bar());
@@ -204,7 +204,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		const auto only = ar::instances(0)[1];
 		const uint32_t clip_id = only.clip->id();
 		const int32_t depth = ar::undo_depth();
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), only.id)))
+		expect(refusal_of(deluge::ports::arrangement_edits().remove_instance(ar::track(0), only.id)))
 		    .to_equal(-1);
 		expect(ar::undo_depth()).to_equal(depth + 1);
 		expect(currentSong->clipForId(clip_id)).to_be_null();
@@ -213,7 +213,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 
 	it("shortens an instance, and lengthens it only as far as the next", _ {
 		ArrangerRig rig;
-		auto& edits = deluge::gui::shell_host::arrangement_edits();
+		auto& edits = deluge::ports::arrangement_edits();
 		const auto first = ar::instances(0)[0];
 		expect(refusal_of(edits.resize_instance(ar::track(0), first.id, ar::bar()))).to_equal(-1);
 		expect(ar::instances(0)[0].length).to_equal(ar::bar());
@@ -223,7 +223,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 
 	it("moves an instance between the audio tracks and refuses an overlap or a synth track", _ {
 		ArrangerRig rig;
-		auto& edits = deluge::gui::shell_host::arrangement_edits();
+		auto& edits = deluge::ports::arrangement_edits();
 		const auto audio = ar::instances(4)[0];
 		// An audio track whose session clip is active takes no instance: the second track's is stopped first
 		for (Clip* clip : currentSong->live.clips.session_clips) {
@@ -247,7 +247,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 
 	it("points an instance at a session clip with that clip's length, and at none keeping its length", _ {
 		ArrangerRig rig;
-		auto& edits = deluge::gui::shell_host::arrangement_edits();
+		auto& edits = deluge::ports::arrangement_edits();
 		const auto empty = ar::instances(0)[2];
 		const int32_t depth = ar::undo_depth();
 		expect(refusal_of(edits.set_instance_clip(ar::track(0), empty.id, ar::session_clip(0)))).to_equal(-1);
@@ -263,7 +263,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 
 	it("empties an instance and sets the length the hold asks for in one step, which one undo takes back", _ {
 		ArrangerRig rig;
-		auto& edits = deluge::gui::shell_host::arrangement_edits();
+		auto& edits = deluge::ports::arrangement_edits();
 		const auto first = ar::instances(0)[0];
 		const int32_t depth = ar::undo_depth();
 		expect(refusal_of(edits.set_instance_clip(ar::track(0), first.id, std::nullopt))).to_equal(-1);
@@ -271,14 +271,14 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		expect(ar::undo_depth()).to_equal(depth + 1);
 		expect(ar::instances(0)[0].clip).to_be_null();
 		expect(ar::instances(0)[0].length).to_equal(3 * ar::bar());
-		deluge::gui::shell_host::transport_actions().undo(false);
+		deluge::ports::transport_actions().undo(false);
 		expect(ar::instances(0)[0].clip).to_equal(first.clip);
 		expect(ar::instances(0)[0].length).to_equal(first.length);
 	});
 
 	it("gives an empty instance its own clip, and makes another instance's clip unique", _ {
 		ArrangerRig rig;
-		auto& edits = deluge::gui::shell_host::arrangement_edits();
+		auto& edits = deluge::ports::arrangement_edits();
 		const auto empty = ar::instances(0)[2];
 		const auto given = edits.give_clip(ar::track(0), empty.id);
 		expect(refusal_of(given)).to_equal(-1);
@@ -294,7 +294,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 
 	it("moves an arrangement-only clip into the session, and refuses an empty instance", _ {
 		ArrangerRig rig;
-		auto& edits = deluge::gui::shell_host::arrangement_edits();
+		auto& edits = deluge::ports::arrangement_edits();
 		const auto only = ar::instances(0)[1];
 		const auto moved = edits.move_to_session(ar::track(0), only.id, 0);
 		expect(refusal_of(moved)).to_equal(-1);
@@ -334,7 +334,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 	it("inserts time after a position on every track, as one undo step", _ {
 		ArrangerRig rig;
 		const int32_t depth = ar::undo_depth();
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
+		expect(refusal_of(deluge::ports::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
 		    .to_equal(-1);
 		expect(ar::instances(0)[1].pos).to_equal(9 * ar::bar());
 		expect(ar::instances(0)[0].pos).to_equal(0);
@@ -344,13 +344,13 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 	it("joins a second insert into the step at the scroll it began at, and opens a step of its own once scrolled", _ {
 		ArrangerRig rig;
 		const int32_t depth = ar::undo_depth();
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
+		expect(refusal_of(deluge::ports::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
 		    .to_equal(-1);
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
+		expect(refusal_of(deluge::ports::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
 		    .to_equal(-1);
 		expect(ar::undo_depth()).to_equal(depth + 1);
 		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] += ar::bar();
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
+		expect(refusal_of(deluge::ports::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
 		    .to_equal(-1);
 		expect(ar::undo_depth()).to_equal(depth + 2);
 		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] -= ar::bar();
@@ -372,8 +372,8 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		}
 		lane->collection->notifyParamModifiedInSomeWay(
 		    *lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(24, 24))).to_equal(-1);
-		deluge::gui::shell_host::transport_actions().undo(false);
+		expect(refusal_of(deluge::ports::arrangement_edits().shift_time(24, 24))).to_equal(-1);
+		deluge::ports::transport_actions().undo(false);
 		std::vector<int32_t> wrong;
 		for (int32_t tick = 0; tick <= 72; ++tick) {
 			if (deluge::project::getValueAtPos(frame, doc, tick, 2147483647) != tick * 100) {
@@ -385,7 +385,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 
 	it("deletes time, the instances it would move before the position removed", _ {
 		ArrangerRig rig;
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(8 * ar::bar(), -4 * ar::bar())))
+		expect(refusal_of(deluge::ports::arrangement_edits().shift_time(8 * ar::bar(), -4 * ar::bar())))
 		    .to_equal(-1);
 		const auto after = ar::instances(0);
 		expect(after.size()).to_equal(size_t{2});
@@ -431,7 +431,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		ArrangerRig rig;
 		const auto only = ar::instances(0)[1];
 		const uint32_t clip_id = only.clip->id();
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), only.id)))
+		expect(refusal_of(deluge::ports::arrangement_edits().remove_instance(ar::track(0), only.id)))
 		    .to_equal(-1);
 		expect(undo()).to_equal(true);
 		const auto back = ar::instances(0);
@@ -470,11 +470,11 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		const deluge::project::Instance kept = *record->instances.find(only.id);
 		record->instances.erase(only.id);
 		const int32_t depth = ar::undo_depth();
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), only.id)))
+		expect(refusal_of(deluge::ports::arrangement_edits().remove_instance(ar::track(0), only.id)))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
 		expect(ar::undo_depth()).to_equal(depth);
 		record->instances.insert(kept);
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), deluge::project::InstanceId{0xFFFFFF})))
+		expect(refusal_of(deluge::ports::arrangement_edits().remove_instance(ar::track(0), deluge::project::InstanceId{0xFFFFFF})))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
 		expect(ar::undo_depth()).to_equal(depth);
 	});
@@ -483,21 +483,21 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		ArrangerRig rig;
 		const int32_t depth = ar::undo_depth();
 		// The arrangement ends at bar 13: room for an insert up to the limit less that
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(0, kMaxSequenceLength)))
+		expect(refusal_of(deluge::ports::arrangement_edits().shift_time(0, kMaxSequenceLength)))
 		    .to_equal(static_cast<int>(EditRefusal::BreachesMaxLength));
 		expect(ar::instances(0)[1].pos).to_equal(8 * ar::bar());
 		expect(ar::undo_depth()).to_equal(depth);
 		expect(refusal_of(
-		           deluge::gui::shell_host::arrangement_edits().shift_time(0, kMaxSequenceLength - 13 * ar::bar())))
+		           deluge::ports::arrangement_edits().shift_time(0, kMaxSequenceLength - 13 * ar::bar())))
 		    .to_equal(-1);
 	});
 
 	it("clears the arrangement, and one undo brings every instance back under its id", _ {
 		ArrangerRig rig;
 		const auto before = ar::instances(0);
-		deluge::gui::shell_host::arrangement_edits().clear_arrangement();
+		deluge::ports::arrangement_edits().clear_arrangement();
 		expect(ar::instances(0).empty()).to_be_true();
-		deluge::gui::shell_host::transport_actions().undo(false);
+		deluge::ports::transport_actions().undo(false);
 		const auto back = ar::instances(0);
 		expect(back.size()).to_equal(before.size());
 		expect(std::to_underlying(back[1].id)).to_equal(std::to_underlying(before[1].id));
@@ -512,7 +512,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		set_nodes(*lane, {{0, 0, false}, {4 * ar::bar(), 1 << 28, true}, {6 * ar::bar(), 1 << 26, false},
 		                  {10 * ar::bar(), 3 << 27, true}});
 		const std::vector<int64_t> before = nodes_of(*lane);
-		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(3 * ar::bar(), ar::bar())))
+		expect(refusal_of(deluge::ports::arrangement_edits().shift_time(3 * ar::bar(), ar::bar())))
 		    .to_equal(-1);
 		const std::vector<int64_t> after = nodes_of(*lane);
 		expect(after).not_().to_equal(before);
@@ -535,7 +535,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		// Through the ramp to the node at its far edge, then through the ramp short of it
 		for (const int32_t bars : {2, 1}) {
 			expect(refusal_of(
-			           deluge::gui::shell_host::arrangement_edits().shift_time(2 * ar::bar(), -bars * ar::bar())))
+			           deluge::ports::arrangement_edits().shift_time(2 * ar::bar(), -bars * ar::bar())))
 			    .to_equal(-1);
 			const std::vector<int64_t> after = nodes_of(*lane);
 			expect(after).not_().to_equal(before);
@@ -556,7 +556,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		}
 		set_nodes(*lane, {{0, 0, false}, {4 * ar::bar(), 1 << 28, true}});
 		for (const int32_t amount : {ar::bar(), -ar::bar()}) {
-			expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(2 * ar::bar(), amount)))
+			expect(refusal_of(deluge::ports::arrangement_edits().shift_time(2 * ar::bar(), amount)))
 			    .to_equal(-1);
 			{
 				// A write the history holds no record of, as a slip would make it
