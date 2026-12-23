@@ -2313,4 +2313,14 @@ MenuItem* legacyShortcutFallback(const MenuItem* item) {
     return (item == &saturationMenu) ? &clippingMenu : nullptr;
 }
 
+const MenuItem* getShortcutForPatchCable(ParamDescriptor cable) {
+    if (cable.isSetToParamAndSource(params::LOCAL_PITCH_ADJUST, PatchSource::LFO_GLOBAL_1)) {
+        return &vibratoMenu;
+    }
+    if (cable.isSetToParamAndSource(params::GLOBAL_VOLUME_POST_REVERB_SEND, PatchSource::SIDECHAIN)) {
+        return &sidechainVolumeShortcutMenu;
+    }
+    return nullptr;
+}
+
 } // namespace deluge::gui

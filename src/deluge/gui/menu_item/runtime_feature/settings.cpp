@@ -79,6 +79,7 @@ SettingToggle menu_arp_freeze(RuntimeFeatureSettingType::ArpFreeze);
 SettingToggle menu_enable_physical_engine(RuntimeFeatureSettingType::EnablePhysicalEngine);
 SettingToggle menuMasterGlue(RuntimeFeatureSettingType::MasterGlue);
 SettingToggle menuMasterLimiter(RuntimeFeatureSettingType::MasterLimiter);
+SettingToggle menuGoldKnobHighlight(RuntimeFeatureSettingType::GoldKnobHighlight);
 
 std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettings> subMenuEntries{
     &menuDrumRandomizer,
@@ -110,7 +111,8 @@ std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettin
     &menu_arp_freeze,
     &menu_enable_physical_engine,
     &menuMasterGlue,
-    &menuMasterLimiter};
+    &menuMasterLimiter,
+    &menuGoldKnobHighlight};
 
 Settings::Settings(l10n::String name, l10n::String title) : menu_item::Submenu(name, title, subMenuEntries) {
 }

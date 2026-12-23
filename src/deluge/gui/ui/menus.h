@@ -145,6 +145,9 @@ extern gui::menu_item::HorizontalMenuGroup sourceMenuGroup;
 /// The item a shortcut opens instead for a sound or clip running the legacy distortions (the legacy saturation for
 /// the smooth one), or nullptr
 MenuItem* legacyShortcutFallback(const MenuItem* item);
+
+/// The item with a shortcut pad of its own for this patch cable (vibrato or sidechain volume ducking), or nullptr
+const MenuItem* getShortcutForPatchCable(ParamDescriptor cable);
 extern gui::menu_item::HorizontalMenu audioClipSampleMenu;
 
 /// The slot picker an oscillator FILE, START, END or TRANSPOSE shortcut pad leads to on this sound, when that
@@ -163,6 +166,7 @@ using deluge::gui::dxMenu;
 using deluge::gui::editNameMenu;
 using deluge::gui::firmwareVersionMenu;
 using deluge::gui::gateDrumParamShortcuts;
+using deluge::gui::getShortcutForPatchCable;
 using deluge::gui::getSlotPickerForShortcut;
 using deluge::gui::globalModFXMenu;
 using deluge::gui::horizontalMenuContainers;

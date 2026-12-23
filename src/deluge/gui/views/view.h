@@ -23,6 +23,7 @@
 #include "model/model_stack.h"
 #include "modulation/params/param.h"
 #include "processing/audio_output.h"
+#include <array>
 #include <cstdint>
 
 class InstrumentClip;
@@ -80,6 +81,7 @@ public:
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset);
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on);
 	void modButtonAction(uint8_t whichButton, bool on);
+	void blinkModButtonPads();
 	void setKnobIndicatorLevels();
 	void setKnobIndicatorLevel(uint8_t whichModEncoder);
 	static int32_t convertPatchCableKnobPosToIndicatorLevel(int32_t knob_pos);
@@ -212,6 +214,17 @@ public:
 	                                          int32_t offset);
 
 private:
+	// While a mod button is held, the shortcut pads of its two gold knobs flash (Gold Knob Highlight setting)
+	struct ShortcutPad {
+		int32_t x = kNoSelection;
+		int32_t y = kNoSelection;
+	};
+	std::array<ShortcutPad, kNumPhysicalModKnobs> modButtonPads;
+	uint8_t modButtonBlinking = 0;
+	bool modButtonTopPadNext = true;
+	ShortcutPad findShortcutPadForModEncoder(int32_t whichModEncoder);
+	void startModButtonPadBlink(uint8_t whichButton);
+
 	void clearModEncoderCenterHolds();
 	void instrumentBeenEdited();
 

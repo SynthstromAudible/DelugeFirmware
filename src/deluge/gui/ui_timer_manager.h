@@ -54,6 +54,7 @@ enum class TimerName {
 	NOTE_CLIPBOARD_BLINK,
 	/// Idle countdown before the screensaver appears, then its frame clock while it shows
 	SCREENSAVER,
+	MOD_BUTTON_PAD_BLINK,
 	/// Total number of timers
 	NUM_TIMERS
 };
