@@ -7785,7 +7785,9 @@ void workingCopiesTarget(Song* song) {
 	check(modulation::workingCopiesHeld() == 0 && !collection.hasWorkingCopies(), "working-copies: all released");
 	actionLogger.closeAction(ActionType::RECORD);
 	revert_checked(BEFORE, false, false);
-	check(base_of(*lane) == baseBefore, "working-copies: the take's undo gives the lane back");
+	// The take's step holds the lane from its first commit: the write no step held (the +1111) is what it gives back
+	check(base_of(*lane) == baseBefore + 1111,
+	      "working-copies: the take's undo gives the lane back as its commit found it");
 }
 
 // A snapshot built apart from publishing, from a synth clip's patched lanes and their published snapshot: it holds the

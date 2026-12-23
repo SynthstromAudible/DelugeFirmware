@@ -144,10 +144,9 @@ Error SetParamValue::apply(Context& ctx) {
 }
 
 Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
-	// The Edit owns its undo record: snapshot the before-state into the open Action up front, replicating the guard
-	// at the interior log site (auto_param.cpp setCurrentValueInResponseToUserInput, "record value change")
-	// evaluated pre-mutation. The interior log then dedupes via Action::containsConsequenceParamChange, so this
-	// pre-log is idempotent (other callers still rely on the interior log).
+	// The Edit opens its step up front, with the guard the interior site (set_current_value_from_user's unautomated
+	// change) evaluates, evaluated pre-mutation; edits::apply's frame holds the lane's pair, so the interior site's
+	// own frame notes nothing more.
 	//
 	// The interior log fires iff execution reaches its site AND (nodes.empty() || !isPlaying) AND
 	// value != currentValue. It is reached on the SCALAR path only (a nonzero-length region edit goes to
@@ -172,7 +171,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 
 		if (newValue_ != playingNow(lane) && !recordingActive
 		    && (bridge::doc_of(lane)->nodes().empty() || !isPlaying)) {
-			actionLogger.recordUnautomatedParamChange(lane);
+			(void)actionLogger.recordUnautomatedParamChange(lane); // the step; edits::apply's frame holds the lane
 		}
 	}
 
@@ -204,10 +203,8 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 		}
 		const int32_t oldValue = playingNow(lane);
 		const bool automatedBefore = !bridge::doc_of(lane)->nodes().empty();
-		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-		if (action != nullptr) {
-			action->recordParamChangeIfNotAlreadySnapshotted(lane);
-		}
+		// The step the drag joins; edits::apply's frame holds the lane
+		(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 		const deluge::snapshot::RegionContext region = gatherRegionContext(lane, interpolation_, write_ == Write::HOLD);
 		std::optional<deluge::project::RegionWriteResult> result =
 		    deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, address_, newValue_, pos_, length_, region);

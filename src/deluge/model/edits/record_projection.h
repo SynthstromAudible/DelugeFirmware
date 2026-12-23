@@ -140,6 +140,15 @@ struct Follow<project::BackedParamRecords> : FollowDefault<project::BackedParamR
 	static void restored(Context& ctx, const project::PairsOf<project::BackedParamRecords>& restored);
 };
 
+/// Each lane goes back with its working copy's take ended first (no command the render makes reaches a copy of what
+/// it replaced), and its collection is told: an unautomated lane plays its value now, an automated one from the
+/// playhead.
+template <>
+struct Follow<project::ParamLaneRecords> : FollowDefault<project::ParamLaneRecords> {
+	static void restore(Context& ctx, const project::PairsOf<project::ParamLaneRecords>& pairs);
+	static void restored(Context& ctx, const project::PairsOf<project::ParamLaneRecords>& restored);
+};
+
 /// The master channel plays the chain as it stands now (model::followRecord).
 template <>
 struct Follow<project::MasterChainRecord> : FollowDefault<project::MasterChainRecord> {

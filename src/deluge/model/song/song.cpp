@@ -44,6 +44,7 @@
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/lane_capture.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/owner_lanes.h"
@@ -68,6 +69,7 @@
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/lane_access.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_held.h"
@@ -280,6 +282,7 @@ Song::Song() {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Fresh}; // a new song: its records are built here, nothing holds them
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
+	deluge::bridge::install_lane_access(*this);
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
 	arrangementClipsMayLackInstances = false;
@@ -4895,11 +4898,13 @@ void Song::resumeClipsClonedForArrangementRecording() {
 
 void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 	deluge::edits::Context ctx{*this, project};
-	// Arrangement record's step keeps a snapshot of each song lane the trim cuts (its Action until P5-5): the take
-	// records over the song's lanes with no step of its own, so the undo puts back the lane whatever it lands on.
+	// Arrangement record's step holds each song lane the trim cuts as a pair: the take records over the song's lanes
+	// with no step of its own.
 	{
 		const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
+		std::optional<deluge::edits::LaneCapture> capture; // the step's frame for each lane the trim cuts
 		if (action != nullptr) {
+			capture.emplace(*action, *this);
 			deluge::edits::for_each_lane(
 			    *this, {.owner = deluge::project::OwnerId::song(), .clip_id = std::nullopt},
 			    [&](const deluge::project::ParamAddress& address, deluge::project::DocAutoParam& lane) {
@@ -4909,11 +4914,11 @@ void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 				    }
 				    if (const std::optional<deluge::bridge::LaneTarget> target =
 					        deluge::edits::lane_target(*this, address)) {
-					    action->recordParamChangeIfNotAlreadySnapshotted(*target, false);
+					    capture->note(*target);
 				    }
 			    });
 		}
-		// The snapshots hold the undo: the kernels' own records are not kept
+		// The pairs hold the undo: the kernels' own records are not kept
 		const std::array owners{
 		    deluge::edits::LaneOwnerSpan{.key = {.owner = deluge::project::OwnerId::song(), .clip_id = std::nullopt},
 			                             .length = static_cast<int32_t>(getLoopLength())}};

@@ -1,4 +1,7 @@
 #include "model/edits/reversible_edit.h"
+#include "model/project_bridge/param_stack.h"
+#include "modulation/params/param_behaviour.h"
+#include "project/capture_stores.h"
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -90,11 +93,63 @@ void add_inverse(Action& step, Inverse inverse) {
 } // namespace
 
 void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured, std::optional<RunKey> run) {
+	// A lane whose param records no unautomated change (the tempo, which its setting's record holds) is no step's
+	// while it stays unautomated
+	std::erase_if(captured.template of<project::ParamLaneRecords>(), [&](const auto& pair) {
+		const bool unautomated =
+		    (!pair.before || pair.before->nodes().empty()) && (!pair.after || pair.after->nodes().empty());
+		if (!unautomated) {
+			return false;
+		}
+		const std::optional<bridge::LaneTarget> lane = bridge::lane_exact_found(song, pair.key);
+		return lane && !modulation::params::records_unautomated_change(lane->kind, lane->param_id);
+	});
 	if (captured.empty()) {
 		return;
 	}
-	// The step's newest record, when it is record pairs, takes these in: the step keeps each record's oldest version
-	Consequence* const newest = step.firstConsequence;
+	// The step's lane pairs are a record of their own (RecordPairs::set_lanes), added before this frame's other pairs
+	// so it stands older than them: the step's lane record takes them in wherever it stands
+	project::CapturedVersions lanes;
+	std::swap(lanes.template of<project::ParamLaneRecords>(), captured.template of<project::ParamLaneRecords>());
+	if (!lanes.empty()) {
+		RecordPairs* held = nullptr;
+		for (Consequence* c = step.firstConsequence; c != nullptr && held == nullptr; c = c->next) {
+			if (c->type == Consequence::CONSEQUENCE_EDIT) {
+				ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(c)->inverse();
+				if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS
+				    && static_cast<RecordPairs*>(inverse)->holds_lanes()) {
+					held = static_cast<RecordPairs*>(inverse);
+				}
+			}
+		}
+		if (held != nullptr) {
+			try {
+				held->fold(std::move(lanes), song);
+			} catch (deluge::exception&) {
+				actionLogger.note_record_failed();
+			}
+		}
+		else {
+			Inverse pairs = make_inverse<RecordPairs>(std::move(lanes), &song);
+			if (pairs) {
+				static_cast<RecordPairs&>(*pairs).set_lanes();
+			}
+			add_inverse(step, std::move(pairs));
+		}
+	}
+	if (captured.empty()) {
+		return;
+	}
+	// The step's newest record (its lane record aside), when it is record pairs, takes these in: the step keeps each
+	// record's oldest version
+	Consequence* newest = step.firstConsequence;
+	if (newest != nullptr && newest->type == Consequence::CONSEQUENCE_EDIT) {
+		const ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(newest)->inverse();
+		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS
+		    && static_cast<const RecordPairs*>(inverse)->holds_lanes()) {
+			newest = newest->next;
+		}
+	}
 	if (newest != nullptr && newest->type == Consequence::CONSEQUENCE_EDIT) {
 		ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(newest)->inverse();
 		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS) {
@@ -117,7 +172,15 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
 }
 
 void lead_newest_pairs(Action& step) {
-	Consequence* const newest = step.firstConsequence;
+	Consequence* newest = step.firstConsequence;
+	// The pairs that lead are the step's others: its lane record keeps its place (RecordPairs::set_lanes)
+	if (newest != nullptr && newest->type == Consequence::CONSEQUENCE_EDIT) {
+		const ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(newest)->inverse();
+		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS
+		    && static_cast<const RecordPairs*>(inverse)->holds_lanes()) {
+			newest = newest->next;
+		}
+	}
 	if (newest != nullptr && newest->type == Consequence::CONSEQUENCE_EDIT) {
 		ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(newest)->inverse();
 		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS) {

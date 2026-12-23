@@ -31,5 +31,6 @@ ConsequenceCcDelta::ConsequenceCcDelta(deluge::project::ParamAddress owner, CcEd
 
 Error ConsequenceCcDelta::revert(TimeType time, ModelStack* modelStack) {
 	deluge::edits::midi_ccs::apply(*modelStack->song, owner_, edit_, time);
+	listed_ = !listed_;
 	return Error::NONE;
 }

@@ -23,6 +23,7 @@
 #include "project/doc_audio_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/edit_guard.h"
 #include "project/fx_chain.h"
 #include "project/mapping_table.h"
 #include "project/param_automation.h"
@@ -123,6 +124,32 @@ void BackedParamRecords::restore(Song& song, const Key& key, Shared<Record> vers
 }
 BackedParamRecords::Noted BackedParamRecords::on_noted(Song& song, Noted noted) {
 	return song.backed_params.by_owner.on_noted(noted);
+}
+
+Shared<DocAutoParam> ParamLaneRecords::live(const Song& song, const Key& key) {
+	// A lane its owner does not hold (a CC or an expression lane made on demand, dropped while empty) plays as an
+	// unautomated one at offset 0
+	const DocAutoParam* lane = song.read_lane(key);
+	return lane != nullptr ? Shared<DocAutoParam>::make(*lane) : Shared<DocAutoParam>::make();
+}
+void ParamLaneRecords::restore(Song& song, const Key& key, const Shared<Record>& version) {
+	DocAutoParam* lane = song.write_lane(key);
+	if (lane == nullptr) {
+		return;
+	}
+	// One compound edit: the lane's nodes and its clip offset change together
+	const EditGuard guard{ModelEdit::NodeKernel};
+	if (!version) {
+		lane->clear_nodes();
+		lane->clip_offset = 0;
+		return;
+	}
+	lane->clip_offset = version->clip_offset;
+	lane->absolute_nodes = version->absolute_nodes;
+	lane->restore(version->version());
+}
+ParamLaneRecords::Noted ParamLaneRecords::on_noted(Song& song, Noted noted) {
+	return song.on_lane_noted(noted);
 }
 
 Shared<FxChain> MasterChainRecord::live(const Song& song, const Key& /*key*/) {

@@ -1,5 +1,7 @@
 #include "model/edits/record_pairs.h"
 #include "model/edits/edit.h"
+#include "model/edits/lane_states.h"
+#include "model/edits/record_states.h"
 #include "project/clip_mode.h"
 
 #include "base/error.h"
@@ -19,6 +21,7 @@
 #include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
 #include "project/parts.h"
 #include "project/preset_baselines.h"
 #include "project/shared.h"
@@ -113,6 +116,11 @@ template <class S>
 			return false;
 		}
 		project::Shared<typename S::Record> settled = Follow<S>::settled(ctx, pair.key, std::move(*back), now);
+		// A record the revert leaves as it found it (a step's other record already put it there) holds nothing for
+		// the way back
+		if (now == settled || (now && settled && project::VersionCapture::same_record<S>(*now, *settled))) {
+			continue;
+		}
 		out.push_back({.key = pair.key, .before = std::move(now), .after = std::move(settled)});
 	}
 	return true;
@@ -148,10 +156,29 @@ template <class S>
 	return version ? sizeof(project::DocClipMode) : 0;
 }
 
+/// @return The bytes a lane's nodes version holds.
+[[nodiscard]] std::size_t nodes_bytes(const project::LaneVersion& version) {
+	return sizeof(project::LaneNodes) + (version->nodes.capacity() * sizeof(project::RelativeParamNode));
+}
+
 /// @return The bytes @p pair holds that its two versions do not share.
 template <class Key, class T>
 [[nodiscard]] std::size_t pair_bytes(const project::VersionPair<Key, T>& pair) {
-	if constexpr (has_parts<T>) {
+	if constexpr (std::is_same_v<T, project::DocAutoParam>) {
+		// A lane: each side and its nodes, a nodes version both sides share counted once
+		std::size_t bytes = 0;
+		if (pair.before) {
+			bytes += sizeof(T) + nodes_bytes(pair.before->version());
+		}
+		if (pair.after) {
+			bytes += sizeof(T);
+			if (!pair.before || pair.before->version() != pair.after->version()) {
+				bytes += nodes_bytes(pair.after->version());
+			}
+		}
+		return bytes;
+	}
+	else if constexpr (has_parts<T>) {
 		if (pair.before && pair.after) {
 			return project::changed_bytes(*pair.before, *pair.after);
 		}
@@ -355,6 +382,9 @@ std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 	if (back && leads_) {
 		static_cast<RecordPairs&>(*back).set_leads(); // first again the other way
 	}
+	if (back && lanes_) {
+		static_cast<RecordPairs&>(*back).set_lanes(); // the step's lane record still
+	}
 	return back;
 }
 
@@ -425,9 +455,34 @@ Error RecordPairs::refusal(Context& ctx) const {
 	}
 	RecordStates own;
 	RecordStates& states = ctx.record_states != nullptr ? *ctx.record_states : own;
+	// A lane a newer lane record of the step (an Edit's exact record, a cable delta) changes is judged as that record's
+	// revert leaves it: at this pair's after or before where it names one of their nodes' ids
+	const auto& lanes = pairs_.of<project::ParamLaneRecords>();
+	if (ctx.lane_states != nullptr) {
+		for (const auto& pair : lanes) {
+			const LaneStates::Held* held = ctx.lane_states->find(pair.key);
+			if (held == nullptr || !held->id || states.find<project::ParamLaneRecords>(pair.key) != nullptr) {
+				continue;
+			}
+			if (pair.after && pair.after->node_state() == *held->id) {
+				states.set<project::ParamLaneRecords>(pair.key, pair.after);
+			}
+			else if (pair.before && pair.before->node_state() == *held->id) {
+				states.set<project::ParamLaneRecords>(pair.key, pair.before);
+			}
+		}
+	}
 	bool ok = true;
 	project::for_each_store(project::CapturedStores{},
 	                        [&]<class S>(S /*store*/) { ok = ok && judge<S>(ctx, pairs_.of<S>(), states); });
+	// An older lane record of the step is judged by the lane as these pairs leave it
+	if (ok && ctx.lane_states != nullptr) {
+		for (const auto& pair : lanes) {
+			if (const project::Shared<project::DocAutoParam>* left = states.find<project::ParamLaneRecords>(pair.key)) {
+				ctx.lane_states->set(pair.key, *left ? std::optional{(*left)->node_state()} : std::nullopt);
+			}
+		}
+	}
 	return ok ? Error::NONE : Error::UNSPECIFIED;
 }
 

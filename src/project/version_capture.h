@@ -138,9 +138,21 @@ public:
 	BasicVersionCapture(BasicVersionCapture&&) = delete;
 	BasicVersionCapture& operator=(BasicVersionCapture&&) = delete;
 
+	/// @return Whether @p a and @p b are one record's same version: by S::same() where the store says what more than
+	///         the value its other records judge by (a lane's node-state id), else by value.
+	template <class S>
+	[[nodiscard]] static bool same_record(const S::Record& a, const S::Record& b) {
+		if constexpr (requires { S::same(a, b); }) {
+			return S::same(a, b);
+		}
+		else {
+			return a == b;
+		}
+	}
+
 	/// @return Each record noted since the frame opened (or since the last take), with its version as it stands now;
-	///         a record that holds the version it held before, or a copy of its value, is left out: a step it opened
-	///         would undo nothing, and a held step's undo judges by value. The frame then notes afresh.
+	///         a record that holds the version it held before, or a copy of it (same_record()), is left out: a step it
+	///         opened would undo nothing. The frame then notes afresh.
 	[[nodiscard]] Taken take() {
 		for_each_store(List{}, [&]<class S>(S /*store*/) {
 			PairsOf<S>& pairs = noted_.template of<S>();
@@ -148,7 +160,8 @@ public:
 				pair.after = S::live(model_, pair.key);
 			}
 			std::erase_if(pairs, [](const auto& pair) {
-				return pair.before == pair.after || (pair.before && pair.after && *pair.before == *pair.after);
+				return pair.before == pair.after
+				       || (pair.before && pair.after && same_record<S>(*pair.before, *pair.after));
 			});
 		});
 		return std::exchange(noted_, Taken{});

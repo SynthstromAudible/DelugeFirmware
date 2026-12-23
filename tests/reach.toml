@@ -562,6 +562,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/instance_edits.h" = "all"
 "src/deluge/model/edits/kit_row_edits.cpp" = ["container-guard", "edit-undo-redo", "preset-load", "sample-claim", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/kit_row_edits.h" = { except = ["corpus-guard"] }
+"src/deluge/model/edits/lane_capture.cpp" = { except = ["corpus-guard"] }
+"src/deluge/model/edits/lane_capture.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/lane_records.cpp" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "edit-undo-redo", "golden-synth", "mapping-dispatch", "param-record-diff", "playhead-moves", "render-audio-stretch-marker", "sample-claim", "stale-ui", "ui-scenes-spec"]
 "src/deluge/model/edits/lane_records.h" = "all"
 "src/deluge/model/edits/lane_states.h" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-substrate", "edit-undo-redo", "effect-owners", "golden-synth", "load-cancel", "mapping-dispatch", "param-record-diff", "pattern-load", "player-override", "playhead-moves", "preset-load", "recorder-take", "render-audio-stretch-length", "render-audio-stretch-marker", "render-stutter-rate", "sample-claim", "sample-load-tree", "scale-change", "session-overdub", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
@@ -801,6 +803,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/project_bridge/clips.h" = "all"
 "src/deluge/model/project_bridge/controls_bridge.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/project_bridge/controls_bridge.h" = "all"
+"src/deluge/model/project_bridge/lane_access.cpp" = { except = ["corpus-guard"] }
+"src/deluge/model/project_bridge/lane_access.h" = { except = ["corpus-guard"] }
 "src/deluge/model/project_bridge/lane_target.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/project_bridge/lane_target.h" = "all"
 "src/deluge/model/project_bridge/lane_write_hooks.cpp" = { except = ["corpus-guard"] }
@@ -1751,6 +1755,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/lane_records.cpp" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "container-guard", "edit-substrate", "edit-undo-redo", "param-projection", "param-record-diff", "playhead-moves", "ui-scenes-spec"]
 "src/project/lane_records.h" = "all"
 "src/project/lane_view.h" = "all"
+"src/project/lane_access.h" = "all"
 "src/project/lane_write_scope.cpp" = { except = ["corpus-guard"] }
 "src/project/lane_write_scope.h" = "all"
 "src/project/launch_style.h" = "all"
@@ -2894,6 +2899,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/knob_writes_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/l10n_bridge_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_owner_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/lane_pairs_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_records_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_target_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_write_path_spec.cpp" = ["ui-scenes-spec"]

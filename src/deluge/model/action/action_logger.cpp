@@ -321,6 +321,18 @@ bool may_record_behind(const Action& newer, const StepOwner& owner) {
 
 } // namespace
 
+Action* ActionLogger::open_step_of(const StepOwner& owner) const {
+	for (Action* step = firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		if (step->owner == owner && step->openForAdditions) {
+			return step;
+		}
+		if (!may_record_behind(*step, owner)) {
+			break;
+		}
+	}
+	return nullptr;
+}
+
 Action* ActionLogger::step_for(ActionType type, const StepOwner& owner) {
 #if ALPHA_OR_BETA_VERSION
 	if (deluge::memory::onRenderTier()) {
@@ -388,15 +400,11 @@ ActionType ActionLogger::getParameterChangeActionType() const {
 	return ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE;
 }
 
-void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack, ActionType actionType) {
-	recordUnautomatedParamChange(deluge::bridge::target_of(*modelStack, std::nullopt), actionType);
-}
-
-void ActionLogger::recordUnautomatedParamChange(const deluge::bridge::LaneTarget& lane, ActionType actionType) {
+Action* ActionLogger::recordUnautomatedParamChange(const deluge::bridge::LaneTarget& lane, ActionType actionType) {
 
 	// If this is a param where you should not record automated param changes (e.g. tempo) then exit
 	if (!deluge::modulation::params::records_unautomated_change(lane.kind, lane.param_id)) {
-		return;
+		return nullptr;
 	}
 
 	if (actionType == ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE) {
@@ -404,13 +412,8 @@ void ActionLogger::recordUnautomatedParamChange(const deluge::bridge::LaneTarget
 	}
 
 	// While recording, the change goes in the pass's step
-	Action* action = actionType == ActionType::RECORD ? step_for(actionType, deluge::playback::current_pass())
-	                                                  : getNewAction(actionType, ActionAddition::ALLOWED);
-	if (!action) {
-		return;
-	}
-
-	action->recordParamChangeIfNotAlreadySnapshotted(lane, false);
+	return actionType == ActionType::RECORD ? step_for(actionType, deluge::playback::current_pass())
+	                                        : getNewAction(actionType, ActionAddition::ALLOWED);
 }
 
 // Returns whether anything was reverted.

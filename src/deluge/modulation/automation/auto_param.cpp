@@ -184,7 +184,14 @@ deluge::project::DocAutoParam* deluge::bridge::doc_of(const LaneTarget& lane) {
 		                 static_cast<int32_t>(collection.getParamKind()));
 	}
 #endif
-	return collection.docParamForId(lane.param_id);
+	deluge::project::DocAutoParam* held = collection.docParamForId(lane.param_id);
+	// A lane the tree does not hold (a melodic note row's) is noted here, as resolveParam notes the tree's
+	if (held != nullptr && lane.song != nullptr) {
+		if (const std::optional<deluge::project::ParamAddress> address = address_of(lane)) {
+			lane.song->project.note_lane(*address, *held);
+		}
+	}
+	return held;
 }
 
 deluge::project::LaneView ModelStackWithAutoParam::laneView() const {

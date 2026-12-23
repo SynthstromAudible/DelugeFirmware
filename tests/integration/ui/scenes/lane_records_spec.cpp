@@ -17,6 +17,7 @@
 #include "model/edits/clip_length.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
+#include "model/edits/lane_capture.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/move_notes.h"
 #include "model/edits/multiply_clip.h"
@@ -1038,13 +1039,16 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(step).not_().to_be_null();
 		if (step != nullptr) {
 			currentSong->clearArrangementBeyondPos(4, step);
-			// The take's recording lands on the song lane with no step of its own
-			project::DocAutoParam* lane = currentSong->project.resolveParam(volume);
-			expect(lane).not_().to_be_null();
-			if (lane != nullptr) {
+			// The take's recording lands on the song lane with no step of its own: its commit folds into the newest
+			{
+				deluge::edits::LaneCapture commit{*currentSong};
 				const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
-				if (const auto at = lane->write_nodes().insertSorted(2)) {
-					lane->write_nodes()[*at].pos = 2;
+				project::DocAutoParam* lane = currentSong->project.resolveParam(volume);
+				expect(lane).not_().to_be_null();
+				if (lane != nullptr) {
+					if (const auto at = lane->write_nodes().insertSorted(2)) {
+						lane->write_nodes()[*at].pos = 2;
+					}
 				}
 			}
 			actionLogger.closeAction(ActionType::ARRANGEMENT_RECORD);

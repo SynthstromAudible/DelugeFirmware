@@ -98,14 +98,16 @@ public:
 	///        No screen gate and no view join apply.
 	/// @return The step, or null as getNewAction() gives it (no song, the arrangement records, no room).
 	Action* step_for(ActionType type, const StepOwner& owner);
+	/// @return The step @p owner records into, as step_for() finds it, or null where it has none open: it opens none,
+	///         ends no redo history and takes no view.
+	[[nodiscard]] Action* open_step_of(const StepOwner& owner) const;
 	/// @brief [interaction] Closes every step of a pass before @p pass: nothing noted in those passes is left to drain,
 	///        so none records into them again. Called by the drain with the pass current when it took the channel.
 	void close_passes_before(deluge::playback::RecordingPass pass);
-	void recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack,
-	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
-	/// @brief Record @p lane's value change with no automation, unless its param records none (the tempo).
-	void recordUnautomatedParamChange(const deluge::bridge::LaneTarget& lane,
-	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+	/// @brief The step @p lane's value change with no automation goes in (opened where none is), or null where its
+	///        param records none (the tempo). The step holds the lane by the frame its write is made in.
+	Action* recordUnautomatedParamChange(const deluge::bridge::LaneTarget& lane,
+	                                     ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 	void closeAction(ActionType actionType);
 	void closeActionUnlessCreatedJustNow(ActionType actionType);
 	/// @brief Drops both lists, and lets go of an open preview with the redo history it set aside.

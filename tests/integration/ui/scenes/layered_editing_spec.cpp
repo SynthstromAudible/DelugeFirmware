@@ -72,6 +72,7 @@
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
+#include "support/value_records.h"
 
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
@@ -230,7 +231,12 @@ std::pair<std::size_t, std::size_t> records_of_newest_step() {
 	if (const Action* step = actionLogger.firstAction[BEFORE]) {
 		for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
 			all++;
-			snapshots += c->type == Consequence::PARAM_CHANGE ? 1 : 0;
+			snapshots +=
+			    c->type == Consequence::CONSEQUENCE_EDIT
+			            && static_cast<const ConsequenceEdit*>(c)->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS
+			        ? spec::value_record_count(*c)
+				: c->type == Consequence::PARAM_CHANGE ? 1
+					                                   : 0;
 		}
 	}
 	return {all, snapshots};

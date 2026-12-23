@@ -156,7 +156,7 @@ size_t writeCount() {
 	size_t count = 0;
 	for (const Action* action = actionLogger.firstAction[BEFORE]; action != nullptr; action = action->nextAction) {
 		for (const Consequence* step = action->firstConsequence; step != nullptr; step = step->next) {
-			count += spec::value_record_address(*step).has_value() ? 1 : 0;
+			count += spec::value_record_count(*step);
 		}
 	}
 	return count;

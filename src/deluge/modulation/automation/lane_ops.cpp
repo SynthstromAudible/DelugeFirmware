@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "modulation/automation/lane_ops.h"
+#include "model/edits/lane_capture.h"
 
 #include "base/error.h"
 #include "base/notify/message.h"
@@ -188,6 +189,7 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 	if (lane.song != nullptr) {
 		deluge::modulation::commitRecording(*lane.song); // what this reads includes what was recorded
 	}
+	std::optional<edits::LaneCapture> capture; // the step's frame for the lane, from its first write
 	deluge::project::DocAutoParam& doc = *bridge::doc_of(lane);
 	auto& nodesRef = doc.nodes();
 	const int32_t oldValue = shown(lane); // what plays: the player's, where one plays it
@@ -238,9 +240,10 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 				goto getOut;
 			}
 
-			// Ok, now we know we're gonna change stuff, so back up our state
-			if (action) {
-				action->recordParamChangeIfNotAlreadySnapshotted(lane, false);
+			// Ok, now we know we're gonna change stuff: the take's step holds the lane from here
+			if (action != nullptr && lane.song != nullptr) {
+				capture.emplace(*action, *lane.song);
+				capture->note(lane);
 			}
 
 			// What the kernel reads beyond the lane's nodes, read here; what it decides from the nodes, the render
@@ -313,7 +316,11 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 	// If still unautomated (or not currently playing), record value change. A recorded value automates the lane.
 	if ((!recorded && nodesRef.empty()) || !isPlaying) {
 		if (value != oldValue) { // against what plays, as the Edit's pre-log compares
-			actionLogger.recordUnautomatedParamChange(lane);
+			Action* step = actionLogger.recordUnautomatedParamChange(lane);
+			if (step != nullptr && lane.song != nullptr && !capture) {
+				capture.emplace(*step, *lane.song);
+				capture->note(lane);
+			}
 		}
 	}
 
@@ -423,6 +430,7 @@ void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<pr
 	if (lane.song != nullptr) {
 		deluge::modulation::commitRecording(*lane.song); // nothing recorded lands after the delete
 	}
+	std::optional<edits::LaneCapture> capture; // the step's frame for the lane, where a step holds it
 	project::DocAutoParam& doc = *bridge::doc_of(lane);
 	const bool wasAutomated = is_automated(doc);
 	const int32_t shownBefore = shown(lane); // what showed, before the automation goes
@@ -440,9 +448,10 @@ void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<pr
 		*record = project::clear_recorded(doc, clip_after);
 	}
 	else {
-		// The snapshot first: it holds the id the nodes had, which its undo restores, before the clear stamps a new one
-		if (action) {
-			action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // takes the nodes, where it records
+		// The step's frame first: it notes the nodes and id the lane had, which its undo restores
+		if (action != nullptr && lane.song != nullptr) {
+			capture.emplace(*action, *lane.song);
+			capture->note(lane);
 		}
 		doc.clear_nodes();
 		if (keeps_shown) {
@@ -521,12 +530,14 @@ void delete_nodes_within_region(const bridge::LaneTarget& lane, int32_t pos, int
 	int32_t after = oldValue;             // the value the delete leaves
 	int32_t effectiveLength = loop_length;
 	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+	std::optional<edits::LaneCapture> capture; // the step's frame for the lane
 	if (length >= effectiveLength) {
 		delete_automation(lane, action); // whole loop — keep the engine's own snapshot/notify path
 	}
 	else {
-		if (action) {
-			action->recordParamChangeIfNotAlreadySnapshotted(lane, false);
+		if (action != nullptr && lane.song != nullptr) {
+			capture.emplace(*action, *lane.song);
+			capture->note(lane);
 		}
 		deluge::project::DocAutoParam* doc = bridge::doc_of(lane);
 		deluge::project::set_base(*doc, deluge::bridge::frame_of(lane).baseline,
@@ -569,19 +580,16 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 
 	Action* action = actionLogger.getNewAction(actionType, ActionAddition::ALLOWED);
 
-	if (action) {
-		action->recordParamChangeIfNotAlreadySnapshotted(lane);
+	std::optional<edits::LaneCapture> capture; // the step's frame for the lane
+	if (action != nullptr && lane.song != nullptr) {
+		capture.emplace(*action, *lane.song);
+		capture->note(lane);
 	}
 
 	// First, special case if our region covers the whole NoteRow / Clip / TimelineCounter
 	if (length == effectiveLength) {
 		if (is_automated(doc)) {
 			delete_automation(lane, action);
-		}
-		else {
-			if (action) {
-				action->recordParamChangeIfNotAlreadySnapshotted(lane, false);
-			}
 		}
 		project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
 		after = value;
