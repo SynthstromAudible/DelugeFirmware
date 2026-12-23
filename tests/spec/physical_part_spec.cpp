@@ -45,7 +45,7 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	       && ar.string.comb.since == br.string.comb.since && ar.string.clean == br.string.clean
 	       && ar.stretch == br.stretch && ar.string.window == br.string.window
 	       && ar.string.window_squares == br.string.window_squares && ar.string.resum == br.string.resum
-	       && ar.string.allpass == br.string.allpass && ar.string.allpass2 == br.string.allpass2 && a.line == b.line;
+	       && ar.string.allpass == br.string.allpass && a.line == b.line;
 }
 
 } // namespace
@@ -265,7 +265,7 @@ describe physical_part(
 		        string.render(96, 32);
 		        string.setup.resonator_params.colour = 0.4f;
 		        string.render(32, 32);
-		        string.setup.resonator_params.shape = 0.7f;
+		        string.setup.resonator_params.shape = 0.7f; // its stiffness
 		        string.render(32, 32);
 		        string.setup.increment = increment_of(110.);
 		        string.render(32, 32);

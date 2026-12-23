@@ -74,8 +74,8 @@ struct SourceSetup {
 	/// The resonator's pitch as a ratio of the note's (1 the same, 2 an octave up), as analog::WarperSetup::ratio
 	float ratio;
 	/// The resonator's timbre, colour and shape. Timbre is its modulator's pulse width: no resonator reads it yet.
-	/// Colour is its damping, 0 to 1: a string's darker as it's damped. Shape is a string's stiffness, string.h's
-	/// kMaxStringStiffness at 1, or a modal one's structure, 0 to 1
+	/// Colour is its damping, 0 to 1: a string's darker as it's damped. Shape is a string's stiffness
+	/// (string.h's string_stiffness()) or a modal one's structure, 0 to 1
 	SourceParams resonator_params;
 	/// The resonator's output level, 0 to 1, at the block's end. It steps there from the last block's, four samples at
 	/// a time (common.h's OutputLevel). Its peak and its quiet are measured before it's scaled, so at 0 it rings on

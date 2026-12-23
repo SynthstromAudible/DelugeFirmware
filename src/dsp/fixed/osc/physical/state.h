@@ -62,15 +62,15 @@ static_assert(kStringLineSlack + 4 >= kStringLineAlign);
 ///
 /// Why it stops here: past it, the taps would read samples already written over.
 ///
-/// Why right at it is safe: lane 0's farthest tap is period + 2 back. At this period that is the slot 6 past where the
-/// string writes next. The eight-wide loop runs up to 7 samples past a block's end, so it can already have written over
-/// that slot. But that tap's weight, taps[3], is exactly 0 at a whole period. The period is clamped to this value, so
-/// here it is always whole, with no fraction past it.
+/// Why it's safe up to it: the allpass (string.h's stiff_loop()) takes at least 4 of the loop's samples, so the taps'
+/// whole period is at most 4 less than this, and lane 0's farthest tap, period + 2 back, at most 2 less. The eight-wide
+/// loop runs up to 7 samples past a block's end, so it can have written over the slots down to kStringLength − 7 back,
+/// all of them farther than that.
 inline constexpr size_t kMaxStringPeriod = kStringLength - 8;
 /// The shortest: 8.8 kHz. Four samples are worked out at once, each with its nearest tap period − 1 back. From this
 /// period up, even the last of the four reads only samples written before the four began
 inline constexpr size_t kMinStringPeriod = 5;
-/// From this period up, eight at once (string.h): 4.9 kHz and below
+/// From this period up, eight at once (string.h): 3.4 kHz and below, the allpass taking 4 samples more
 inline constexpr size_t kMinWideStringPeriod = 9;
 /// Where the comb keeps its history in the string's line, and the bounds that keep it apart from the string.
 ///
@@ -96,7 +96,7 @@ inline constexpr uint32_t kCombClearPeriod = kStringLength - kCombOffset - 4;
 static_assert(kCombOffset + kCombMaxPeriod + 134 < kStringLength);
 static_assert(kCombOffset + kCombMaxPeriod + 8 + 134 >= kStringLength); // as long as that allows, to 8
 static_assert(kCombMaxPeriod < kCombClearPeriod);                       // so the comb's own periods are never held
-static_assert(kCombMaxPeriod / 2 <= kCombMaxDelay);                     // a strike in the middle fits
+static_assert(kCombMaxPeriod / 2 <= kCombMaxDelay);                     // a strike in the middle fits, or nearly
 static_assert(kCombMaxDelay % 4 == 0);                                  // cleared four at a time
 
 /// Modes in a modal resonator: two vectors of four
@@ -194,11 +194,8 @@ struct StringState {
 	/// kResumBlocks when summed, so a fresh sum comes at least every kResumBlocks + 1 blocks (part.cpp's
 	/// resum_energy()).
 	uint32_t resum;
-	/// A stiff string's allpass's state (string.h's render_string_wide()): its last input less a times its last output;
-	/// 0 while it has none
-	float allpass;
-	/// The same for its second allpass (stiff_loop(): a low string's), 0 while it has none
-	float allpass2;
+	/// The last four q of its allpass (string.h's render_string_wide()), the oldest first
+	std::array<float, 4> allpass;
 	/// The string's strike-position comb's state
 	CombState comb;
 };
@@ -241,12 +238,10 @@ struct StringCoeffs {
 	std::array<float, 4> taps; ///< The FIR at delays period − 1 .. period + 2, loop gain included
 	uint32_t period;           ///< The taps' whole samples
 	float period_samples;      ///< The taps' samples, fraction and all
-	/// The loop's samples at the fundamental: period_samples, plus the allpasses' delay there if it has them
+	/// The loop's samples at the fundamental: period_samples, plus the allpass's delay there
 	float loop_samples;
-	/// The allpass's coefficient (string.h's stiff_loop()): 0 for none, the loop the taps alone
+	/// The allpass's coefficient (string.h's stiff_loop()): 1 for none, the loop the taps alone
 	float allpass;
-	/// A second allpass's (string.h's stiff_loop(): a low string's), after the first: 0 for none
-	float allpass2;
 };
 static_assert(alignof(StringCoeffs) <= 8);
 
@@ -269,6 +264,13 @@ struct ModeBends {
 	bool operator==(const ModeBends&) const = default;
 };
 
+/// How a string's taps' period moved over its last block (string.h's string_move()). All 0 for a still one
+struct StringMove {
+	float rate;    ///< Samples a sample, held to a quarter either way
+	float owed;    ///< Samples it grew by past that and has still to count
+	int32_t leapt; ///< Samples left in which another leap counts in full, after one that passed the quarter
+};
+
 /// One source's last resonator coefficients. Plain structs keep the voice state independent of the DSP vector headers.
 struct CoefficientCache {
 	enum class Kind : uint8_t { NONE, STRING, MODAL };
@@ -282,6 +284,7 @@ struct CoefficientCache {
 		float damping;
 		float tone;
 		float stiffness;
+		StringMove move; ///< Not a key: how its taps' period last moved
 		StringCoeffs coeffs;
 	};
 
