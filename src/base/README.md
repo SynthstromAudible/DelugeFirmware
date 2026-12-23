@@ -6,7 +6,8 @@ The vocabulary every library may use: leaf utilities over the standard library. 
 (bits, FPU division, limits, the shared tables, the A9's high-word multiplies, fixed point), `containers/`
 (`FixedVector`, `SegmentedVector`), `concurrency/` (the task↔audio publishing primitives), `text/` (numbers as
 text), `alloc/` (the allocator, a crate), `notify/` (the model→UI dirty set and notice queue), `log/` and `site/`
-(`deluge.base.log`, `deluge.base.site`: call-site logging) and `events/` (the event stream's decoder, a crate).
+(`deluge.base.log`, `deluge.base.site`: call-site logging). The event stream's decoder is deluge-sdk's
+`deluge-events` crate, at the SDK pin.
 
 Rules:
 - Base is the bottom layer: every library may include it, and it includes no other library of this tree. Its

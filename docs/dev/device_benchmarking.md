@@ -19,8 +19,8 @@ silent for 30 seconds, lets go. Tools from a checkout without the lock neither t
 
 **What comes over RTT.** The device writes one binary event stream on RTT up channel 0: framed records the image's
 `.deluge.sites` section describes, Rust `log` records, text, heartbeats, panics and contract violations with their
-backtraces ([contracts.md](contracts.md)). `tools/deluge-events` decodes it
-against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats); the capture links
+backtraces ([contracts.md](contracts.md)). `tools/deluge-events` (deluge-sdk's `deluge-events-tool`, at the SDK pin)
+decodes it against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats); the capture links
 (`deluge_jlink.py`, `rig_session.py`, and the tools that run them) read through it. `deluge_jlink.py --save-stream
 FILE` keeps the stream for decoding later. An image without the build-id note, built before the stream, is read as
 plain text. `deluge_run.py` (probe-rs) only loads and launches: it reads no RTT.

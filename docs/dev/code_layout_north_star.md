@@ -37,7 +37,7 @@ src/                      directories and CMakeLists.txt only
     text/                 number_format: numbers as text (a module)
     notify/               the model→UI dirty-set and notice queue
     alloc/                allocator (crate)
-    log/, site/, events/  call-site logging and the event stream
+    log/, site/           call-site logging (the event stream's decoder: deluge-sdk's deluge-events)
   serialization/          deluge::serialization  value tree, XML/JSON read and write, semver
   midi/                   deluge::midi       message vocabulary, device ids
   music/                  deluge::music      scales, keys, note lengths
@@ -138,7 +138,7 @@ Rules inside the layers:
 | `base/containers/` | `deluge::base::containers` | modules: `fixed_vector`, `segmented_vector`; `util/container`'s lists as they leave |
 | `base/concurrency/` | `deluge::base::concurrency` | modules: `publication` and `spsc_ring` (`target_architecture.md` §4.2, mechanisms 1 and 2), `snapshot_domain` and `retire_list`; the model retire queue (`src/deluge/util/model_retire_queue.h`) as it leaves |
 | `base/text/` | `deluge::base::text` | `number_format` (a module); the pure-text part of `util/`'s string helpers as it leaves |
-| `base/alloc/`, `notify/`, `log/`, `site/`, `events/` | as named | the allocator (and `memory/`'s pools as they leave), notifications, call-site logging |
+| `base/alloc/`, `notify/`, `log/`, `site/` | as named | the allocator (and `memory/`'s pools as they leave), notifications, call-site logging |
 
 Inside the layer, a concern may use the root; `containers` and `concurrency` may use `numeric`; any other edge is a
 row in `scripts/layers.toml`. Base stays standard library only: a piece that needs `music/` or the card (note names,
