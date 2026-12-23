@@ -1359,8 +1359,7 @@ describe layered_editing("Layered editing", ${
 			expect(published()).to_equal(first);
 			{
 				// The same nodes, written anew: a new version
-				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
-				const deluge::project::ParamStoresShield own_records{loaded.song->project}; // a lane write: no step's
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Runtime}; // no step holds it
 				(void)deluge::bridge::doc_of(*lane)->write_nodes();
 			}
 			expect(published()).not_().to_equal(first);

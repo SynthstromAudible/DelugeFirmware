@@ -26,6 +26,7 @@
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/lane_access.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
@@ -121,6 +122,9 @@ void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane) cons
 			access.noting(*this, address, lane, access.context);
 		}
 		noted.note(address, Shared<DocAutoParam>::make(lane), noted.context);
+	}
+	else {
+		note_unheld_record_edit(); // a lane an edit writes with no step's frame open strands the steps that hold it
 	}
 }
 

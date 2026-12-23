@@ -430,7 +430,13 @@ void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<pr
 	if (lane.song != nullptr) {
 		deluge::modulation::commitRecording(*lane.song); // nothing recorded lands after the delete
 	}
-	std::optional<edits::LaneCapture> capture; // the step's frame for the lane, where a step holds it
+	// The step's frame first, where a step holds the lane: it notes the nodes and id the lane had, which its undo
+	// restores, before the lane is resolved for writing
+	std::optional<edits::LaneCapture> capture;
+	if (record == nullptr && action != nullptr && lane.song != nullptr) {
+		capture.emplace(*action, *lane.song);
+		capture->note(lane);
+	}
 	project::DocAutoParam& doc = *bridge::doc_of(lane);
 	const bool wasAutomated = is_automated(doc);
 	const int32_t shownBefore = shown(lane); // what showed, before the automation goes
@@ -448,11 +454,6 @@ void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<pr
 		*record = project::clear_recorded(doc, clip_after);
 	}
 	else {
-		// The step's frame first: it notes the nodes and id the lane had, which its undo restores
-		if (action != nullptr && lane.song != nullptr) {
-			capture.emplace(*action, *lane.song);
-			capture->note(lane);
-		}
 		doc.clear_nodes();
 		if (keeps_shown) {
 			project::set_base(doc, frame.baseline, shownBefore);

@@ -6,6 +6,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "host/chains/params.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
@@ -13,8 +14,12 @@
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
+#include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "modulation/automation/lane_ops.h"
+#include "modulation/automation/working_copies.h"
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/node_state.h"
@@ -29,6 +34,7 @@
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <optional>
 #include <utility>
 
 #include "support/song_fixture.h"
@@ -93,34 +99,46 @@ int64_t volume_offset(Song& song) {
 	return song.project.read_param(kVolume)->clip_offset;
 }
 
-/// @return The lane pairs @p step's versioned record holds, or null.
-const project::PairsOf<project::ParamLaneRecords>* lane_pairs_of(Action* step) {
-	for (Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
+/// @return @p step's lane record (RecordPairs::holds_lanes), or null.
+const deluge::edits::RecordPairs* lane_record_of(const Action* step) {
+	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
 		if (c->type != Consequence::CONSEQUENCE_EDIT) {
 			continue;
 		}
 		const auto* pairs =
-		    dynamic_cast<const deluge::edits::RecordPairs*>(static_cast<ConsequenceEdit*>(c)->inverse());
-		if (pairs != nullptr) {
-			return &pairs->pairs().of<project::ParamLaneRecords>();
+		    dynamic_cast<const deluge::edits::RecordPairs*>(static_cast<const ConsequenceEdit*>(c)->inverse());
+		if (pairs != nullptr && pairs->holds_lanes()) {
+			return pairs;
 		}
 	}
 	return nullptr;
 }
 
-/// @return The bytes @p step's versioned record counts, or 0.
-std::size_t pair_bytes_of(Action* step) {
-	for (Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
-		if (c->type != Consequence::CONSEQUENCE_EDIT) {
-			continue;
+/// @return How many lane pairs @p step holds.
+std::size_t lane_pairs_in(const Action* step) {
+	const deluge::edits::RecordPairs* record = lane_record_of(step);
+	return record != nullptr ? record->pairs().of<project::ParamLaneRecords>().size() : 0;
+}
+
+/// @return The bytes @p step's lane record counts, or 0.
+std::size_t pair_bytes_of(const Action* step) {
+	const deluge::edits::RecordPairs* record = lane_record_of(step);
+	return record != nullptr ? record->memory_bytes() : 0;
+}
+
+/// @brief Gives the song volume lane two nodes, in a step of its own that the leg then drops.
+void automate_volume(Song& song) {
+	Run nodes{[&](deluge::edits::Context& ctx) {
+		project::ParamNodeVector& written = ctx.model.resolveParam(kVolume)->write_nodes();
+		for (const int32_t pos : {0, 48}) {
+			if (const auto at = written.insertSorted(pos)) {
+				written[*at].pos = pos;
+				written[*at].set_offset(pos == 0 ? 0x10000000 : 0x30000000);
+			}
 		}
-		const auto* pairs =
-		    dynamic_cast<const deluge::edits::RecordPairs*>(static_cast<ConsequenceEdit*>(c)->inverse());
-		if (pairs != nullptr) {
-			return pairs->memory_bytes();
-		}
-	}
-	return 0;
+	}};
+	(void)in_new_step(song, nodes);
+	actionLogger.deleteAllLogs();
 }
 
 } // namespace
@@ -154,6 +172,17 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 			(void)f.song->project.resolveParam(kVolume);
 		}
 		expect(frame.take().of<project::ParamLaneRecords>().size()).to_equal(0UZ);
+	});
+
+	it("counts a lane an edit writes with no step's frame open as an edit no step holds", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		project::reset_unheld_record_edits();
+		{
+			const LaneWriteScope scope{LaneWrite::Edit};
+			f.song->project.resolveParam(kVolume)->clip_offset += 1;
+		}
+		expect(project::unheld_record_edits()).to_equal(1U);
+		project::reset_unheld_record_edits();
 	});
 
 	it("undoes a knob step to the lane before it, and redoes it", _ {
@@ -199,8 +228,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		Action* step = nullptr;
 		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(kVolume)->clip_offset = before - 500; }};
 		expect(in_new_step(*f.song, turn, &step)).to_equal(Error::NONE);
-		const project::PairsOf<project::ParamLaneRecords>* pairs = lane_pairs_of(step);
-		expect(pairs != nullptr ? pairs->size() : 0UZ).to_equal(1UZ);
+		expect(lane_pairs_in(step)).to_equal(1UZ);
 		expect(undo()).to_equal(true);
 		expect(volume_offset(*f.song)).to_equal(before);
 		actionLogger.deleteAllLogs();
@@ -225,6 +253,58 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		}};
 		expect(in_new_step(*f.song, nodes, &step)).to_equal(Error::NONE);
 		expect(pair_bytes_of(step)).to_be_greater_than(bare_bytes + (kNodes * sizeof(project::RelativeParamNode)) - 1);
+		actionLogger.deleteAllLogs();
+	});
+
+	it("records a lane a gesture clears as one pair in its step, and undoes it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		automate_volume(*f.song);
+		const project::NodeStateId automated = f.song->project.read_param(kVolume)->node_state();
+		Action* step = actionLogger.getNewAction(ActionType::AUTOMATION_DELETE, ActionAddition::NOT_ALLOWED);
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*f.song, kVolume);
+		expect(std::pair{step != nullptr, lane.has_value()}).to_equal(std::pair{true, true});
+		if (step == nullptr || !lane) {
+			return;
+		}
+		deluge::automation::delete_automation(*lane, step, true);
+		actionLogger.closeAction(ActionType::AUTOMATION_DELETE);
+		expect(f.song->project.read_param(kVolume)->nodes().size()).to_equal(0UZ);
+		expect(lane_pairs_in(step)).to_equal(1UZ);
+		expect(undo()).to_equal(true);
+		expect(f.song->project.read_param(kVolume)->node_state()).to_equal(automated);
+		actionLogger.deleteAllLogs();
+	});
+
+	it("undoes a take's committed lane to the lane as its first commit found it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const int64_t before = volume_offset(*f.song);
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*f.song, kVolume);
+		expect(lane.has_value()).to_equal(true);
+		if (!lane) {
+			return;
+		}
+		project::DocAutoParam* copy = deluge::modulation::makeWorkingCopy(*lane, 8).copy;
+		expect(copy).not_().to_be_null();
+		if (copy == nullptr) {
+			return;
+		}
+		{
+			deluge::memory::RenderBlock block; // the render writes the take into its copy
+			copy->clip_offset = before + 4321;
+			deluge::modulation::noteWorkingCopyWritten(*copy);
+		}
+		deluge::modulation::commitWorkingCopies();
+		expect(volume_offset(*f.song)).to_equal(before + 4321);
+		Action* const take = actionLogger.firstAction[BEFORE];
+		expect(lane_pairs_in(take)).to_equal(1UZ);
+		deluge::modulation::releaseWorkingCopies();
+		actionLogger.closeAction(ActionType::RECORD);
+		expect(undo()).to_equal(true);
+		expect(volume_offset(*f.song)).to_equal(before);
 		actionLogger.deleteAllLogs();
 	});
 });
