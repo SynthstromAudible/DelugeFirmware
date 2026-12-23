@@ -43,6 +43,11 @@ uint32_t increment_of(double hz) {
 	return static_cast<uint32_t>(std::lround(hz / 44100. * 4294967296.));
 }
 
+/// Entry @p entry of waveform @p w, as render_periodic() puts it out
+float value_of(size_t w, size_t entry) {
+	return static_cast<float>(kWaveforms[w][waveform_index(static_cast<uint32_t>(entry))]) / 128.f;
+}
+
 /// @p n samples of waveform 0 at @p increment, cut into @p steps, from a note's start: read from @p offset in the
 /// order @p multiplier gives, the table as it stands by default
 std::vector<float> periodic(int32_t n, uint32_t increment, const Steps& steps, uint8_t offset = 0,
@@ -64,51 +69,79 @@ describe pitched(
 		        for (size_t w = 0; w < 2; w++) {
 			        for (size_t stride = 1; stride <= 64; stride *= 2) {
 				        for (size_t offset = 0; offset < stride; offset++) {
-					        double sum = 0.;
+					        int sum = 0;
 					        const size_t count = 256 / stride;
 					        for (size_t j = 0; j < count; j++) {
-						        sum += static_cast<double>(kWaveforms[w][offset + (j * stride)]);
+						        sum += kWaveforms[w][waveform_index(static_cast<uint32_t>(offset + (j * stride)))];
 					        }
-					        expect(std::abs(sum / static_cast<double>(count))).to_be_less_than(1e-6);
+					        expect(sum).to_equal(0);
 				        }
 			        }
 		        }
 	        });
 
 	    it(
-	        "scales each waveform to a peak of 1", _ {
-		        for (size_t w = 0; w < 2; w++) {
-			        float peak = 0.f;
-			        for (const float v : kWaveforms[w]) {
-				        peak = std::max(peak, std::abs(v));
-			        }
-			        expect(peak).to_equal(1.f);
+	        "reads each of a waveform's values 8 times over", _ {
+		        std::vector<int> reads(32);
+		        for (uint32_t entry = 0; entry < 256; entry++) {
+			        reads[waveform_index(entry)]++;
 		        }
+		        for (const int count : reads) {
+			        expect(count).to_equal(8);
+		        }
+	        });
+
+	    it(
+	        "leaves no strong echo within a period", _ {
+		        // How like itself each set of 64, 128 or 256 steps is, any distance along it: 1 is a copy. A strong one
+		        // would be heard as a comb filter. (A quarter period apart is left out: adding up to 0 makes those
+		        // alike)
+		        for (size_t w = 0; w < 2; w++) {
+			        for (size_t stride = 1; stride <= 4; stride *= 2) {
+				        const size_t count = 256 / stride;
+				        for (size_t offset = 0; offset < stride; offset++) {
+					        const auto likeness = [&](size_t distance) {
+						        double sum = 0.;
+						        for (size_t j = 0; j < count; j++) {
+							        sum += static_cast<double>(value_of(w, offset + (j * stride)))
+							               * static_cast<double>(
+							                   value_of(w, offset + (((j + distance) % count) * stride)));
+						        }
+						        return sum;
+					        };
+					        const double itself = likeness(0);
+					        for (size_t distance = 1; distance < count / 2; distance++) {
+						        if (distance % (count / 4) != 0) {
+							        expect(std::abs(likeness(distance) / itself)).to_be_less_than(0.3);
+						        }
+					        }
+				        }
+			        }
+		        }
+	        });
+
+	    it(
+	        "makes the two waveforms as loud as each other", _ {
+		        double squares[2] = {};
+		        for (size_t w = 0; w < 2; w++) {
+			        for (size_t i = 0; i < 256; i++) {
+				        squares[w] += static_cast<double>(value_of(w, i)) * static_cast<double>(value_of(w, i));
+			        }
+		        }
+		        expect(std::abs(10. * std::log10(squares[0] / squares[1]))).to_be_less_than(0.1);
 	        });
 
 	    it(
 	        "gives the two sources different waveforms", _ {
 		        double ab = 0., aa = 0., bb = 0.;
 		        for (size_t i = 0; i < 256; i++) {
-			        const double a = static_cast<double>(kWaveforms[0][i]);
-			        const double b = static_cast<double>(kWaveforms[1][i]);
+			        const double a = static_cast<double>(value_of(0, i));
+			        const double b = static_cast<double>(value_of(1, i));
 			        ab += a * b;
 			        aa += a * a;
 			        bb += b * b;
 		        }
 		        expect(std::abs(ab / std::sqrt(aa * bb))).to_be_less_than(0.2);
-	        });
-
-	    it(
-	        "pins the waveforms", _ {
-		        constexpr float expected[2][4] = {{0.597807109f, -0.145572945f, 0.693693161f, -0.0228085238f},
-		                                          {-0.709188759f, -0.77133584f, 0.0393860899f, -0.607771397f}};
-		        for (size_t w = 0; w < 2; w++) {
-			        for (size_t i = 0; i < 4; i++) {
-				        expect(static_cast<double>(kWaveforms[w][i]))
-				            .to_be_between(expected[w][i] - 1e-7, expected[w][i] + 1e-7);
-			        }
-		        }
 	        });
 
 	    it(
@@ -178,8 +211,22 @@ describe pitched(
 			        apart = std::max(apart, std::abs(static_cast<double>(fine[i] - coarse[i])));
 		        }
 		        expect(off_none).to_equal(0.);
-		        expect(off_half).to_be_less_than(1e-6);
+		        // To the rounding of its 16-bit sums
+		        expect(off_half).to_be_less_than(3. / 16384.);
 		        expect(apart).to_be_greater_than(0.1);
+	        });
+
+	    it(
+	        "crossfades a sample exactly in the middle of a step", _ {
+		        // 2^26: 64 samples a period, so with 4 steps sample 8 is the middle of the first. Half way to 8 steps
+		        // it's half way from the line between the two steps to the value of the fine one there
+		        const std::vector<float> out =
+		            periodic(64, 1u << 26, {.log2 = 2.5f, .coarse = 2, .fine = 3, .blend = 0.5f});
+		        for (size_t step = 0; step < 4; step++) {
+			        const float line = 0.5f * (value_of(0, 64 * step) + value_of(0, (64 * (step + 1)) & 255));
+			        const float expected = 0.5f * (line + value_of(0, (64 * step) + 32));
+			        expect(static_cast<double>(std::abs(out[(16 * step) + 8] - expected))).to_be_less_than(3. / 16384.);
+		        }
 	        });
 
 	    it(
@@ -190,7 +237,7 @@ describe pitched(
 		        const std::vector<float> coarse = periodic(64, 1u << 26, {.log2 = 2.f, .coarse = 2, .fine = 2});
 		        for (size_t step = 0; step < 4; step++) {
 			        expect(coarse[16 * step]).to_equal(fine[16 * step]);
-			        expect(coarse[16 * step]).to_equal(kWaveforms[0][64 * step]);
+			        expect(coarse[16 * step]).to_equal(value_of(0, 64 * step));
 		        }
 	        });
 
@@ -205,10 +252,10 @@ describe pitched(
 		            periodic(64, 1u << 26, {.log2 = 2.f, .coarse = 2, .fine = 2}, kOffset, kMultiplier);
 		        for (size_t step = 0; step < 4; step++) {
 			        expect(coarse[16 * step]).to_equal(fine[16 * step]);
-			        expect(coarse[16 * step]).to_equal(kWaveforms[0][((kMultiplier * step * 64) + kOffset) & 255]);
+			        expect(coarse[16 * step]).to_equal(value_of(0, ((kMultiplier * step * 64) + kOffset) & 255));
 		        }
 		        for (size_t step = 0; step < 8; step++) {
-			        expect(fine[8 * step]).to_equal(kWaveforms[0][((kMultiplier * step * 32) + kOffset) & 255]);
+			        expect(fine[8 * step]).to_equal(value_of(0, ((kMultiplier * step * 32) + kOffset) & 255));
 		        }
 	        });
 
