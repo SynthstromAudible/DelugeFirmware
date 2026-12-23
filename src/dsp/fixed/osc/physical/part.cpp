@@ -126,6 +126,9 @@ constexpr float kPitchedNoiseLevel = 0.3f;
 /// ceiling
 constexpr float kPulseLevel = 0.45f;
 
+/// The least any make-up's power is taken as, so it's never 1 / √0
+constexpr float kLeastPower = 1e-9f;
+
 /// What a periodic exciter's sustain make-up (sustain_makeup()) is scaled by, so it's about as loud as noise into the
 /// same resonator: one for each, as their dry levels differ. A periodic exciter's is centred on noise. A pulse train's
 /// is 3.1 dB under that, about the most that keeps an undamped string at 220 Hz under clipping at half-scale gain
@@ -143,72 +146,78 @@ constexpr float kPulseNoisyMakeup = 1.f;
 	return exciter == Exciter::PITCHED_NOISE || exciter == Exciter::PULSED;
 }
 
-/// What a periodic exciter (@p coeffs) is scaled by into @p resonator, at pitch @p ratio of the note's, so a held note
-/// builds up in it about as loud as noise does.
+/// How a periodic exciter's sustain make-up (sustain_makeup()) takes the signs of its pulses
+struct SustainSigns {
+	Argon<float> lined_up; ///< 2μ² − 1, μ being a pulse's sign on average: 1 for a periodic waveform, which has none
+	Argon<float> scale;    ///< k: kPitchedNoiseSustainMakeup or kPulseSustainMakeup
+};
+/// @p exciter's, its pulses' signs flipped with a chance of @p flip
+[[gnu::always_inline]] inline SustainSigns sustain_signs(Exciter exciter, Argon<float> flip) {
+	const Argon<float> one{1.f};
+	if (exciter == Exciter::PITCHED_NOISE) {
+		return {.lined_up = one, .scale = Argon<float>{kPitchedNoiseSustainMakeup}};
+	}
+	const Argon<float> mean_sign = one - (flip + flip);
+	const Argon<float> squared = mean_sign * mean_sign;
+	return {.lined_up = (squared + squared) - one,
+	        .scale = Argon<float>{kPulseNoisyMakeup} + (squared * (kPulseSustainMakeup - kPulseNoisyMakeup))};
+}
+
+/// How many octaves @p setup's resonator falls by over one of its periods with no damping, in every lane: 16 to the
+/// damping's menu value times that damped (decay_rate()). A string's fundamental decays at decay_rate(). A modal
+/// family's mode at ratio 1 does at that times its bends' decay (modal_decays(): its slope factor is 1 there, and it
+/// doesn't radiate), which is a drum's kDrumDecay. @p increment is the note's, as a float
+[[gnu::always_inline]] inline Argon<float> undamped_fall(const SourceSetup& setup, Argon<float> increment) {
+	const Argon<float> decay = modal_internal::relative_decay(setup.resonator, setup.resonator_params.shape);
+	const Argon<float> per_sample = decay * (kLongestDecayRate * 0x1p32f);
+	return per_sample * neon::reciprocal<1>(increment * Argon<float>{setup.ratio});
+}
+
+/// The most octaves a resonator is taken to fall by over a period: 0, near enough
+constexpr float kMostFall = 64.f;
+
+/// What a periodic exciter (@p coeffs) is scaled by into @p setup's resonator, so a held note builds up in it about as
+/// loud as noise does.
 ///
 /// Its harmonics fall on the resonator's, so each period adds to what's still ringing. With g what the fundamental
-/// decays to over the resonator's period at @p damping (decay_rate()), it builds up in power by (1 + g)/(1 − g) times
-/// what noise does, which adds up in power only. A pulse train's signs, flipped with a chance f, line up by
-/// μ² = (1 − 2f)² besides, which makes it 1 + μ²·2g/(1 − g). So it's scaled by k·√((1 − g)/(1 + (2μ² − 1)·g)), k
-/// being kPitchedNoiseSustainMakeup or kPulseSustainMakeup.
+/// decays to over the resonator's period, it builds up in power by (1 + g)/(1 − g) times what noise does, which adds
+/// up in power only. A pulse train's signs, flipped with a chance f, line up by μ² = (1 − 2f)² besides, which makes it
+/// 1 + μ²·2g/(1 − g). So it's scaled by k·√((1 − g)/(1 + (2μ² − 1)·g)), k being kPitchedNoiseSustainMakeup or
+/// kPulseSustainMakeup, worked out as k·(1 − g)/√((1 − g)·(1 + (2μ² − 1)·g)).
 ///
 /// With no flips, as a periodic waveform has none, μ² is exactly 1, so it's k·√((1 − g)/(1 + g)). It's worked out from
-/// the settings, not from the output. 1 for any other exciter, and with no resonator
-[[gnu::always_inline]] inline float sustain_makeup(const ExciterCoeffs& coeffs, Resonator resonator,
-                                                   const SourceParams& resonator_params, uint32_t increment,
-                                                   float ratio) {
-	if (!periodic(coeffs.type) || resonator == Resonator::OFF) {
+/// the settings, not from the output. 1 for any other exciter, and with no resonator.
+///
+/// An exciter's for its own resonator is in its coefficients (ExciterCoeffs::sustain): periodic_coeffs() works out the
+/// same thing alongside the rest
+[[gnu::always_inline]] inline float sustain_makeup(const ExciterCoeffs& coeffs, const SourceSetup& setup) {
+	if (!periodic(coeffs.type) || setup.resonator == Resonator::OFF) {
 		return 1.f;
 	}
-	const float period = period_of(increment);
-	const Argon<float> over_ratio = neon::reciprocal<2>(Argon<float>{ratio});
-	// log2 of what the mode at the note's pitch decays by over the resonator's period. A string's fundamental decays
-	// at decay_rate(); a modal family's mode at ratio 1 at that times its bends' decay (modal_decays(): its slope
-	// factor is 1 there, and it doesn't radiate), which is a drum's kDrumDecay
-	float factor = 1.f;
-	if (resonator != Resonator::STRING) {
-		using namespace modal_internal;
-		factor = clamp_bends(family_bends(resonator, resonator_params.shape)).decay;
-	}
-	const Argon<float> decay = Argon<float>{decay_rate(resonator_params.colour) * factor * period} * over_ratio;
-	// g, held to 64 octaves down (0, near enough)
-	const Argon<float> g = fast_exp2(decay.Min(Argon<float>{64.f}) * -1.f);
-	// 2μ² − 1, μ being a pulse's sign on average
-	const float mean_sign = 1.f - (2.f * coeffs.flip);
-	const float signs = (2.f * mean_sign * mean_sign) - 1.f;
+	const SustainSigns signs = sustain_signs(coeffs.type, Argon<float>{coeffs.flip});
+	const Argon<float> increment = Argon<uint32_t>{setup.increment}.ConvertTo<float>();
+	const Argon<float> damped = fast_exp2(menu_of(Argon<float>{setup.resonator_params.colour}) * 4.f);
+	const Argon<float> g = fast_exp2((damped * undamped_fall(setup, increment)).Min(Argon<float>{kMostFall}) * -1.f);
 	const Argon<float> one{1.f};
-	const Argon<float> power = ((one - g) * neon::reciprocal<2>(one + (g * signs))).Max(Argon<float>{1e-12f});
-	const float pulse_scale = kPulseNoisyMakeup + ((kPulseSustainMakeup - kPulseNoisyMakeup) * mean_sign * mean_sign);
-	const float scale = coeffs.type == Exciter::PITCHED_NOISE ? kPitchedNoiseSustainMakeup : pulse_scale;
-	return (power * neon::reciprocal_sqrt<2>(power) * scale).GetLane<0>();
+	const Argon<float> lost = one - g;
+	const Argon<float> root =
+	    neon::reciprocal_sqrt<1>((lost * one.MultiplyAdd(g, signs.lined_up)).Max(Argon<float>{kLeastPower}));
+	Argon<float> makeup = lost * root * signs.scale;
+	return makeup.GetLane<0>();
 }
 
-/// What a pulse train (PULSED) at phase @p increment is scaled by, into a resonator or none: √(P / P₂₂₀), P being its
-/// period in samples and P₂₂₀ 220 Hz's. A train's power goes as its pulse rate, so this keeps it about as loud at every
-/// pitch as it is at 220 Hz. P / P₂₂₀ is held to at most 4, so it's at most 2 and a note below 55 Hz is as loud as
-/// 55 Hz's, its pulses no taller. 1 for any other exciter
-[[gnu::always_inline]] inline float pulse_rate_level(Exciter exciter, uint32_t increment) {
-	if (exciter != Exciter::PULSED) {
-		return 1.f;
-	}
-	// 1/√(increment over 220 Hz's), that held to at least 1/4 (55 Hz's)
-	constexpr float kOver220 = 44100.f / (220.f * 4294967296.f);
-	const Argon<float> rate = (Argon<uint32_t>{increment}.ConvertTo<float>() * kOver220).Max(Argon<float>{0.25f});
-	return neon::reciprocal_sqrt<2>(rate).GetLane<0>();
-}
-
-/// The colour lowpass's pole for a cutoff of @p cutoff (over the sample rate, held to at most 1): e^(−2π·cutoff)
-[[gnu::always_inline]] inline float colour_pole(float cutoff) {
-	return exp2_lane(min_lane(cutoff, 1.f) * (-6.28318531f * 1.44269504f));
-}
+/// log2 of the colour lowpass's pole for a cutoff at the sample rate, which it's held to: e^(−2π)
+constexpr float kPoleOctaves = -6.28318531f * 1.44269504f;
+/// The most a colour make-up may be
+constexpr float kMostMakeup = 16.f;
 
 /// White noise comes out of a lowpass with pole @p pole at √((1 − pole) / (1 + pole)) of its RMS: what makes that up,
-/// to at most 16 times, so colour changes how bright noise is and not how loud
-[[gnu::always_inline]] inline float colour_makeup(float pole) {
-	const Argon<float> p{pole};
-	const Argon<float> power = (Argon<float>{1.f} - p) * neon::reciprocal<1>(Argon<float>{1.f} + p);
-	Argon<float> makeup = neon::reciprocal_sqrt<1>(power.Max(Argon<float>{1.f / 256.f}));
-	return makeup.GetLane<0>();
+/// to at most 16 times, so colour changes how bright noise is and not how loud. It's worked out as
+/// (1 + pole)/√(1 − pole²)
+[[gnu::always_inline]] inline Argon<float> colour_makeup(Argon<float> pole) {
+	const Argon<float> one{1.f};
+	const Argon<float> root = neon::reciprocal_sqrt<1>((one - (pole * pole)).Max(Argon<float>{kLeastPower}));
+	return ((one + pole) * root).Min(Argon<float>{kMostMakeup});
 }
 
 /// Noise's level before its colour make-up. It doesn't stop, and a resonator builds it up
@@ -230,11 +239,10 @@ constexpr float kBurstCrest = 2.5f;
 /// What thinned noise is made up by, to be as loud as all of it is. @p share of its samples are let through, those
 /// within @p share of ±1: against all of them, that's share·(1 + t + t²) of the power, t = 1 − share, and this is
 /// 1/√ of that. Never much over kBurstBoost: sparser than that, it's let through in bursts
-[[gnu::always_inline]] inline float dust_makeup(float share) {
-	const float rest = 1.f - share;
-	const Argon<float> power{share * (1.f + rest + (rest * rest))};
-	Argon<float> gain = neon::reciprocal_sqrt<2>(power);
-	return gain.GetLane<0>();
+[[gnu::always_inline]] inline Argon<float> dust_makeup(Argon<float> share) {
+	const Argon<float> one{1.f};
+	const Argon<float> rest = one - share;
+	return neon::reciprocal_sqrt<1>(share * (one + (rest * (one + rest))));
 }
 
 /// How far held noise's holds vary in rate, either way, as a share of the rate. At 0 every hold is as long, which at
@@ -247,150 +255,258 @@ static_assert(kHoldJitter >= 0.f && kHoldJitter < 0.5f);
 /// through the lowpass. With w the share of white noise's power that gets through and H the hold, held noise's share
 /// is taken as H·w / (1 + (H − 1)·w): about H·w when the lowpass is well below the hold rate, and close to 1 when
 /// it's well above
-[[gnu::always_inline]] inline float held_makeup(float pole, float hold) {
-	const Argon<float> p{pole};
-	const Argon<float> power = (Argon<float>{1.f} - p) * neon::reciprocal<1>(Argon<float>{1.f} + p);
-	const Argon<float> scaled = power * hold;
-	const Argon<float> held =
-	    scaled * neon::reciprocal<2>(Argon<float>{1.f}.MultiplyAdd(power, Argon<float>{hold - 1.f}));
-	Argon<float> makeup = neon::reciprocal_sqrt<1>(held.Max(Argon<float>{1.f / 256.f}));
-	return makeup.GetLane<0>();
+///
+/// With p the pole, 1/√ of that share is √(t/b), t = (1 + p) + (H − 1)·(1 − p) and b = H·(1 − p), worked out as
+/// t/√(t·b)
+[[gnu::always_inline]] inline Argon<float> held_makeup(Argon<float> pole, Argon<float> hold) {
+	const Argon<float> one{1.f};
+	const Argon<float> lost = one - pole;
+	const Argon<float> bottom = hold * lost;
+	const Argon<float> top = (one + pole) + (bottom - lost);
+	const Argon<float> root = neon::reciprocal_sqrt<1>((top * bottom).Max(Argon<float>{kLeastPower}));
+	return (top * root).Min(Argon<float>{kMostMakeup});
 }
 
-/// Timbre's size below 0 and above it, each 0 for a NaN, from its bits: a NaN's size bits are above 1's
-struct TimbreSides {
-	float down; ///< −timbre below 0, else 0
-	float up;   ///< timbre above 0, else 0
-};
-[[gnu::always_inline]] inline TimbreSides timbre_sides(float timbre) {
-	const uint32_t size_bits = std::bit_cast<uint32_t>(timbre) & 0x7FFFFFFFu;
-	const float size = size_bits <= std::bit_cast<uint32_t>(1.f) ? std::bit_cast<float>(size_bits) : 0.f;
-	return {.down = is_negative_bits(timbre) ? size : 0.f, .up = is_positive_bits(timbre) ? size : 0.f};
+/// @p x held to at most 1, in every lane, and 0 where it isn't over 0, as a NaN isn't
+[[gnu::always_inline]] inline Argon<float> up_to_one(Argon<float> x) {
+	const Argon<float> zero{0.f};
+	return (x > zero).Select(x.Min(Argon<float>{1.f}), zero);
 }
 
-/// Timbre as one sweep from its bottom to its top, for the exciters it takes one way (PITCHED_NOISE, PULSED):
-/// u = (timbre + 1)/2, from 0 at −25 on the menu to 1 at +25. A NaN's 0
-[[gnu::always_inline]] inline float unipolar_timbre(float timbre) {
-	const float u = (timbre + 1.f) * 0.5f;
-	return u > 0.f ? std::min(u, 1.f) : 0.f;
+/// Timbre as one sweep from its bottom to its top, for the exciters it takes one way (PITCHED_NOISE, PULSED), in every
+/// lane: u = (timbre + 1)/2, from 0 at −25 on the menu to 1 at +25. A NaN's 0
+[[gnu::always_inline]] inline Argon<float> unipolar_timbre(float timbre) {
+	return up_to_one((Argon<float>{timbre} + Argon<float>{1.f}) * 0.5f);
 }
 
-/// An exciter's settings from its params. Timbre is how hard (strike, pluck), how dense below 0 and how long held
-/// above it (noise), how many steps (periodic), or how many signs are flipped (pulses); colour how bright, as a
-/// lowpass at 1 to 64 times the note's frequency
-ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t increment) {
-	const float timbre = clamp_lane(params.timbre, -1.f, 1.f);
-	const float hard = (timbre + 1.f) * 0.5f; // 0 to 1
-	ExciterCoeffs coeffs{.type = type, .length = 0, .step = 0.f, .threshold = 0, .pole = 0.f, .level = 1.f};
-	if (type == Exciter::STRIKE) {
-		const float period = period_of(increment);
-		// 400 samples (9 ms, a felt mallet) down to 2 (a click), never longer than the note's period
-		const float octaves = 7.64385619f * (1.f - hard);
-		const float length =
-		    Argon<float>{exp2_lane(octaves + 1.f)}.Min(Argon<float>{period}).Max(Argon<float>{2.f}).GetLane<0>();
-		coeffs.length = static_cast<uint32_t>(length);
-		coeffs.step = reciprocal_lane(length);
-		coeffs.bandwidth = 2.f * period * coeffs.step;
-		// Taller the shorter it is, as √(28 / length) (at most 2), so it's about as loud at either end.
-		coeffs.level =
-		    (neon::reciprocal_sqrt<1>(Argon<float>{length}) * 5.29150262f).Min(Argon<float>{2.f}).GetLane<0>();
-		return coeffs;
-	}
+/// A strike's settings
+[[gnu::always_inline]] inline ExciterCoeffs strike_coeffs(const SourceSetup& setup) {
+	const float hard = (clamp_lane(setup.exciter_params.timbre, -1.f, 1.f) + 1.f) * 0.5f; // 0 to 1
+	const float period = period_of(setup.increment);
+	// 400 samples (9 ms, a felt mallet) down to 2 (a click), never longer than the note's period
+	const float octaves = 7.64385619f * (1.f - hard);
+	const float length =
+	    Argon<float>{exp2_lane(octaves + 1.f)}.Min(Argon<float>{period}).Max(Argon<float>{2.f}).GetLane<0>();
+	const float step = reciprocal_lane(length);
+	// Taller the shorter it is, as √(28 / length) (at most 2), so it's about as loud at either end.
+	Argon<float> level = (neon::reciprocal_sqrt<1>(Argon<float>{length}) * 5.29150262f).Min(Argon<float>{2.f});
+	return {.type = Exciter::STRIKE,
+	        .length = static_cast<uint32_t>(length),
+	        .step = step,
+	        .threshold = 0,
+	        .pole = 0.f,
+	        .level = level.GetLane<0>(),
+	        .bandwidth = 2.f * period * step};
+}
 
-	// The lowpass's pole for a cutoff of 2^(3 + 3·colour) harmonics of the note: e^(−2π·fc/fs)
-	const float colour = clamp_lane(params.colour, -1.f, 1.f);
-	const float harmonics = exp2_lane(3.f + (3.f * colour));
-	const float cutoff = harmonics * static_cast<float>(increment) * (1.f / 4294967296.f); // over the sample rate
-	coeffs.pole = colour_pole(cutoff);
-	const float makeup = colour_makeup(coeffs.pole);
-	coeffs.bandwidth = harmonics; // the colour lowpass's corner
-	switch (type) {
-	case Exciter::STRIKE:
-		break;
-	case Exciter::PLUCK: {
-		// Two of the note's periods down to a quarter of one
-		const float length = clamp_lane(exp2_lane(1.f - (3.f * hard)) * period_of(increment), 4.f, 16384.f);
-		coeffs.length = static_cast<uint32_t>(length);
-		coeffs.step = reciprocal_lane(length);
-		coeffs.level = makeup;
-		break;
+/// log2 of the colour lowpass's corner in harmonics of the note is this plus this times colour: 1 to 64
+constexpr float kColourOctaves = 3.f;
+
+/// Colour from a source's params, held to −1 to 1, in every lane
+[[gnu::always_inline]] inline Argon<float> colour_of(const SourceParams& params) {
+	return Argon<float>{params.colour}.Max(Argon<float>{-1.f}).Min(Argon<float>{1.f});
+}
+
+/// A pluck's settings: noise through the colour lowpass, two of the note's periods long down to a quarter of one
+[[gnu::always_inline]] inline ExciterCoeffs pluck_coeffs(const SourceSetup& setup) {
+	const Argon<float> hard =
+	    (Argon<float>{clamp_lane(setup.exciter_params.timbre, -1.f, 1.f)} + Argon<float>{1.f}) * 0.5f;
+	const Argon<float> colour = colour_of(setup.exciter_params);
+	const Argon<float> increment = Argon<uint32_t>{setup.increment}.ConvertTo<float>();
+	// Lane 0 the corner's harmonics, lane 1 the length in periods
+	Argon<float> powers =
+	    fast_exp2(Argon<float>{kColourOctaves, 1.f, 0.f, 0.f} + (colour * Argon<float>{kColourOctaves, 0.f, 0.f, 0.f})
+	              + (hard * Argon<float>{0.f, -3.f, 0.f, 0.f}));
+	const Argon<float> harmonics{powers.GetLane<0>()};
+	const Argon<float> periods{powers.GetLane<1>()};
+	Argon<float> pole =
+	    fast_exp2(((harmonics * increment) * (kPoleOctaves * 0x1p-32f)).Max(Argon<float>{kPoleOctaves}));
+	Argon<float> length =
+	    (periods * neon::reciprocal<2>(increment) * 0x1p32f).Max(Argon<float>{4.f}).Min(Argon<float>{16384.f});
+	Argon<float> step = neon::reciprocal<2>(length);
+	return {.type = Exciter::PLUCK,
+	        .length = length.ConvertTo<uint32_t>().GetLane<0>(),
+	        .step = step.GetLane<0>(),
+	        .threshold = 0,
+	        .pole = pole.GetLane<0>(),
+	        .level = colour_makeup(pole).GetLane<0>(),
+	        .bandwidth = powers.GetLane<0>()}; // the colour lowpass's corner
+}
+
+/// A periodic exciter's settings (PITCHED_NOISE, PULSED), with its sustain make-up for its own resonator.
+///
+/// They come to seven powers and roots, some waiting on others. They're worked out as three vectors, a lane each, as
+/// one power takes the A9 as long as four:
+///
+///             lane 0        lane 1                 lane 2                     lane 3
+///     first   harmonics     harmonics / steps      16^damping (decay_rate())  steps
+///     second  colour pole   pole over the steps    g (sustain_makeup())       1
+///     third   its make-up   its make-up            sustain make-up            pulse rate level
+///
+/// The first two are powers of 2 and the third t/√(t·b), which is √(t/b).
+///
+/// PITCHED_NOISE has from 4 steps a period at u = 0 up to the most the note can use at 1, never more than it has
+/// samples: 2^b steps, crossfaded between the step counts either side of b (pitched.h's steps_for()). Its steps are its
+/// samples: it's flat up to half of them, where noise is flat up to half the sample rate. So its make-up is noise's at
+/// the cutoff over the steps, and colour leaves it as loud at every pitch and step count. The steps are 2^b, b's
+/// fraction and all, so the make-up follows the crossfade without a jump. It has no harmonics above half its steps.
+///
+/// PULSED flips each pulse's sign with a chance of u/2: a plain pulse train at u = 0, and at 1 signs as random as
+/// velvet noise's. Noise's make-up leaves it as loud at every colour: a pulse train with a period of P samples has, in
+/// any band that holds a few of its harmonics, 1/P of white noise's power, so the lowpass takes as much of it as of
+/// noise. Its level for its rate, into a resonator or none, is √(P / P₂₂₀), P₂₂₀ being 220 Hz's period: a train's power
+/// goes as its pulse rate, so this keeps it about as loud at every pitch as it is at 220 Hz. P / P₂₂₀ is held to at
+/// most 4, so it's at most 2 and a note below 55 Hz is as loud as 55 Hz's, its pulses no taller
+template <Exciter kType>
+[[gnu::always_inline]] inline ExciterCoeffs periodic_coeffs(const SourceSetup& setup) {
+	constexpr bool kPulsed = kType == Exciter::PULSED;
+	const Argon<float> u = unipolar_timbre(setup.exciter_params.timbre);
+	const Argon<float> colour = colour_of(setup.exciter_params);
+	const Argon<float> increment = Argon<uint32_t>{setup.increment}.ConvertTo<float>();
+	Argon<float> flip = u * 0.5f;
+	const SustainSigns signs = sustain_signs(kType, flip);
+	const Argon<float> steps = kPulsed ? Argon<float>{0.f} : pitched::steps_log2(u, increment);
+
+	// (Whatever's ready last goes in last)
+	const Argon<float> damping = menu_of(Argon<float>{setup.resonator_params.colour});
+	Argon<float> first = fast_exp2(Argon<float>{kColourOctaves, kColourOctaves, 0.f, 0.f}
+	                                   .MultiplyAdd(colour, Argon<float>{kColourOctaves, kColourOctaves, 0.f, 0.f})
+	                                   .MultiplyAdd(damping, Argon<float>{0.f, 0.f, 4.f, 0.f})
+	                                   .MultiplyAdd(steps, Argon<float>{0.f, -1.f, 0.f, 1.f}));
+
+	const Argon<float> octaves = Argon<float>{0.f, kPoleOctaves, 0.f, 0.f}
+	                                 .MultiplyAdd(increment, Argon<float>{kPoleOctaves * 0x1p-32f, 0.f, 0.f, 0.f})
+	                                 .MultiplyAdd(undamped_fall(setup, increment), Argon<float>{0.f, 0.f, -1.f, 0.f});
+	Argon<float> second = fast_exp2((first * octaves).Max(Argon<float>{kPoleOctaves, kPoleOctaves, -kMostFall, 0.f}));
+
+	constexpr float kOver220 = 44100.f / (220.f * 4294967296.f);
+	const Argon<float> rate = (increment * kOver220).Max(Argon<float>{0.25f}); // of 220 Hz's, no less than 55 Hz's
+	const Argon<float> top = Argon<float>{1.f}.MultiplyAdd(second, Argon<float>{1.f, 1.f, -1.f, 0.f});
+	Argon<float> signed_part{-1.f, -1.f, 1.f, 0.f};
+	Argon<float> rest{1.f};
+	if constexpr (kPulsed) {
+		signed_part = Argon<float>{-1.f, -1.f, 0.f, 0.f}.MultiplyAdd(signs.lined_up, Argon<float>{0.f, 0.f, 1.f, 0.f});
+		rest = Argon<float>{1.f, 1.f, 1.f, 0.f}.MultiplyAdd(rate, Argon<float>{0.f, 0.f, 0.f, 1.f});
 	}
-	case Exciter::PITCHED_NOISE: {
-		// From u = 0 up to 1, 4 steps a period up to the most the note can use, never more than it has samples:
-		// 2^b steps, crossfaded between the step counts either side of b (pitched.h's steps_for())
-		coeffs.increment = increment;
-		coeffs.steps = pitched::steps_for(unipolar_timbre(timbre), increment);
-		// Its steps are its samples: it's flat up to half of them, where noise is flat up to half the sample rate. So
-		// its make-up is noise's at the cutoff over the steps, and colour leaves it as loud at every pitch and step
-		// count. The steps are 2^b, b's fraction and all, so the make-up follows the crossfade without a jump
-		const float steps = exp2_lane(coeffs.steps.log2);
-		coeffs.level = kPitchedNoiseLevel * colour_makeup(colour_pole(harmonics * reciprocal_lane(steps)));
-		// It has no harmonics above half its steps
-		coeffs.bandwidth = min_lane(harmonics, 0.5f * steps);
-		break;
-	}
-	case Exciter::PULSED: {
-		// From u = 0 up to 1, each pulse's sign flips with a chance of u/2: a plain pulse train at 0, and at 1 signs
-		// as random as velvet noise's
-		coeffs.increment = increment;
-		coeffs.flip = 0.5f * unipolar_timbre(timbre);
-		// Noise's make-up leaves it as loud at every colour: a pulse train with a period of P samples has, in any band
-		// that holds a few of its harmonics, 1/P of white noise's power, so the lowpass takes as much of it as of noise
-		coeffs.level = kPulseLevel * makeup;
-		break;
-	}
-	case Exciter::NOISE: {
-		// At timbre 0, all of it (threshold 0). Below that it's thinned, to 1 sample in 2^12 at the bottom, and made
-		// up to be as loud: as clicks, the samples within 2^(12·timbre) of ±1, or once those are too few, as bursts.
-		// A NaN timbre comes out of the NEON clamp as the A9's default NaN, which is positive: not below 0, as < has it
-		coeffs.level = kNoiseLevel * makeup;
-		if (is_negative_bits(timbre)) {
-			const float share = exp2_lane(12.f * timbre);
-			// A lone click's height through the lowpass, or a burst's
-			float height = 0.f;
-			if (is_negative_bits(share - kBurstShare)) {
-				// So sparse its clicks would be taller than kBurstBoost: bursts of that height, kBurstShare of them let
-				// through, each kBurstShare / share samples long, so there are as many as there'd be clicks. The
-				// clock's step is 2^32 over that length
-				coeffs.bursts = true;
-				coeffs.threshold = static_cast<uint32_t>(2147483647.f * (1.f - kBurstShare));
-				coeffs.hold = static_cast<uint32_t>(share * (4294967296.f / kBurstShare));
-				coeffs.level *= kBurstBoost;
-				// A short burst is a click as tall as its samples add up to, about √ of how many there are: a long
-				// one's peaks are kBurstCrest times its RMS
-				const Argon<float> root_length = neon::reciprocal_sqrt<1>(Argon<float>{share * (1.f / kBurstShare)});
-				const Argon<float> summed = root_length * (coeffs.level * (1.f - coeffs.pole));
-				height = summed.Min(Argon<float>{kBurstCrest * kNoiseLevel * kBurstBoost}).GetLane<0>();
-			}
-			else {
-				coeffs.threshold = static_cast<uint32_t>(2147483647.f * (1.f - share));
-				coeffs.level *= dust_makeup(share); // as loud thinned
-				height = coeffs.level * (1.f - coeffs.pole);
-			}
-			// The ceiling lifted to clear it
-			coeffs.ceiling =
-			    Argon<float>{height * (kDustHeadroom / kExciterCeiling)}.Max(Argon<float>{1.f}).GetLane<0>();
-		}
-		// From timbre 0 up, held for P^timbre samples, P the note's period: a new value every sample at 0, about once
-		// a period at +1, each hold's length varying (kHoldJitter). timbre_sides() makes a NaN's 0: nothing held
-		const float up = timbre_sides(timbre).up;
-		if (is_positive_bits(up)) {
-			const float period = period_of(increment);
-			const float log2_hold = up * fast_log2(Argon<float>{period}).GetLane<0>();
-			const float hold = exp2_lane(log2_hold);
-			// The clock's step, 2^32 / hold: just under 2^32 at the least hold, a new value nearly every sample
-			coeffs.hold = static_cast<uint32_t>(min_lane(exp2_lane(32.f - log2_hold), 4294967040.f));
-			// Each hold's step is that give or take up to kHoldJitter of it, short of taking it past the most it can be
-			const float even_step = static_cast<float>(coeffs.hold);
-			coeffs.hold_jitter = static_cast<uint32_t>(min_lane(kHoldJitter * even_step, 4294967040.f - even_step));
-			coeffs.level = kNoiseLevel * held_makeup(coeffs.pole, hold);
-			// Held, it reaches no further than its hold rate: period / hold harmonics
-			coeffs.bandwidth = min_lane(harmonics, period * reciprocal_lane(hold));
-		}
-		break;
-	}
-	}
+	const Argon<float> bottom = rest.MultiplyAdd(second, signed_part);
+	const Argon<float> root = neon::reciprocal_sqrt<1>((top * bottom).Max(Argon<float>{kLeastPower}));
+	const Argon<float> third = (top * root).Min(Argon<float>{kMostMakeup});
+
+	const Argon<uint32_t> resonates{0u - static_cast<uint32_t>(setup.resonator != Resonator::OFF)};
+	Argon<float> sustain =
+	    resonates.BitwiseSelect(Argon<float>{third.GetHigh(), third.GetHigh()} * signs.scale, Argon<float>{1.f});
+	Argon<float> level = third * (kPulsed ? kPulseLevel : kPitchedNoiseLevel);
+	Argon<float> after = kPulsed ? sustain * Argon<float>{third.GetHigh().GetLane<1>()} : sustain;
+	// The colour lowpass's corner, and half the steps
+	Argon<float> bandwidth = kPulsed ? first : first.Min(Argon<float>{first.GetLane<3>()} * 0.5f);
+
+	return {.type = kType,
+	        .length = 0,
+	        .step = 0.f,
+	        .threshold = 0,
+	        .pole = second.GetLane<0>(),
+	        .level = analog::scalar_lane<kPulsed ? 0 : 1>(level),
+	        .bandwidth = bandwidth.GetLane<0>(),
+	        .increment = setup.increment,
+	        .steps = pitched::steps_for(steps),
+	        .flip = kPulsed ? flip.GetLane<0>() : 0.f,
+	        .sustain = sustain.GetLane<0>(),
+	        .after = after.GetLane<0>()};
+}
+
+/// Sustained noise's settings. It costs the same wherever timbre is: what thins it below 0 and what holds it above are
+/// both worked out every time, and do nothing on the other side.
+///
+/// At timbre 0 it's all of the noise. Below that it's thinned, to 1 sample in 2^12 at the bottom, and made up to be as
+/// loud: as clicks, the samples within 2^(12·timbre) of ±1, or once those are too few, as bursts. So sparse that its
+/// clicks would be taller than kBurstBoost, it's bursts of that height, kBurstShare of them let through, each
+/// kBurstShare / share samples long, so there are as many as there'd be clicks.
+///
+/// From timbre 0 up it's held for P^timbre samples, P the note's period: a new value every sample at 0, about once a
+/// period at +1, each hold's length varying (kHoldJitter)
+[[gnu::always_inline]] inline ExciterCoeffs noise_coeffs(const SourceSetup& setup) {
+	const Argon<float> timbre{setup.exciter_params.timbre};
+	const Argon<float> below = up_to_one(-timbre);
+	const Argon<float> above = up_to_one(timbre);
+	const Argon<float> colour = colour_of(setup.exciter_params);
+	const Argon<float> increment = Argon<uint32_t>{setup.increment}.ConvertTo<float>();
+	const Argon<float> log2_period = Argon<float>{32.f} - fast_log2(increment);
+	const Argon<float> log2_hold = above * log2_period;
+
+	// Lane 0 the colour lowpass's corner in harmonics, lane 1 the share let through, lane 2 the hold in samples, lane 3
+	// its clock's step, 2^32 / hold: just under 2^32 at the least hold, a new value nearly every sample
+	constexpr float kMostStep = 4294967040.f;
+	Argon<float> first = fast_exp2(Argon<float>{kColourOctaves, 0.f, 0.f, 32.f}
+	                                   .MultiplyAdd(colour, Argon<float>{kColourOctaves, 0.f, 0.f, 0.f})
+	                                   .MultiplyAdd(below, Argon<float>{0.f, -12.f, 0.f, 0.f})
+	                                   .MultiplyAdd(log2_hold, Argon<float>{0.f, 0.f, 1.f, -1.f}))
+	                         .Min(Argon<float>{kMostStep});
+	const Argon<float> share{first.GetLane<1>()};
+	const Argon<float> hold{first.GetLane<2>()};
+	const Argon<float> even_step{first.GetLane<3>()};
+
+	// Lane 0 the lowpass's pole, lane 1 how many harmonics the hold rate reaches, period / hold
+	const Argon<float> cutoff = (first * (increment * (kPoleOctaves * 0x1p-32f))).Max(Argon<float>{kPoleOctaves});
+	Argon<float> second = fast_exp2((cutoff * Argon<float>{1.f, 0.f, 0.f, 0.f})
+	                                    .MultiplyAdd(log2_period - log2_hold, Argon<float>{0.f, 1.f, 0.f, 0.f}));
+	const Argon<float> pole{second.GetLane<0>()};
+	const Argon<float> one{1.f};
+
+	// As loud thinned: made up as clicks, or in bursts by kBurstBoost
+	const Argon<float> burst_share{kBurstShare};
+	const auto bursts = share < burst_share;
+	Argon<float> level =
+	    held_makeup(pole, hold) * bursts.Select(Argon<float>{kBurstBoost}, dust_makeup(share)) * kNoiseLevel;
+	// The ceiling lifted to clear a lone click's height through the lowpass, or a burst's. A short burst is a click as
+	// tall as its samples add up to, about √ of how many there are: a long one's peaks are kBurstCrest times its RMS
+	const Argon<float> click = level * (one - pole);
+	const Argon<float> burst = (click * neon::reciprocal_sqrt<1>(share * (1.f / kBurstShare)))
+	                               .Min(Argon<float>{kBurstCrest * kNoiseLevel * kBurstBoost});
+	Argon<float> ceiling = (bursts.Select(burst, click) * (kDustHeadroom / kExciterCeiling)).Max(one);
+
+	// The hold clock's step: held, each is the even one give or take up to kHoldJitter of it, short of taking it past
+	// the most it can be. In bursts it's 2^32 over their length
+	const Argon<uint32_t> held{(above > Argon<float>{0.f}).native()};
+	const Argon<uint32_t> step = even_step.ConvertTo<uint32_t>() & held;
+	Argon<uint32_t> hold_step = bursts.Select((share * (4294967296.f / kBurstShare)).ConvertTo<uint32_t>(), step);
+	Argon<uint32_t> jitter =
+	    (even_step * kHoldJitter).Min(Argon<float>{kMostStep} - even_step).ConvertTo<uint32_t>() & held;
+	Argon<uint32_t> threshold = ((one - bursts.Select(burst_share, share)) * 2147483647.f).ConvertTo<uint32_t>();
+	Argon<uint32_t> bursting{bursts.native()};
+	Argon<float> bandwidth = first.Min(Argon<float>{second.GetLane<1>()});
+
+	// (Set one at a time: GCC clears a braced ExciterCoeffs by calling memset(), saving all of these around it)
+	ExciterCoeffs coeffs;
+	coeffs.type = Exciter::NOISE;
+	coeffs.length = 0;
+	coeffs.step = 0.f;
+	coeffs.threshold = threshold.GetLane<0>();
+	coeffs.pole = second.GetLane<0>();
+	coeffs.level = level.GetLane<0>();
+	coeffs.bandwidth = bandwidth.GetLane<0>();
+	coeffs.hold = hold_step.GetLane<0>();
+	coeffs.hold_jitter = jitter.GetLane<0>();
+	coeffs.ceiling = ceiling.GetLane<0>();
+	coeffs.bursts = static_cast<bool>(bursting.GetLane<0>() & 1u);
 	return coeffs;
+}
+
+/// An exciter's settings from its source's params, note and resonator. Timbre is how hard (strike, pluck), how dense
+/// below 0 and how long held above it (noise), how many steps (periodic), or how many signs are flipped (pulses);
+/// colour how bright, as a lowpass at 1 to 64 times the note's frequency
+ExciterCoeffs exciter_coeffs(const SourceSetup& setup) {
+	switch (setup.exciter) {
+	case Exciter::STRIKE:
+		return strike_coeffs(setup);
+	case Exciter::PLUCK:
+		return pluck_coeffs(setup);
+	case Exciter::PITCHED_NOISE:
+		return periodic_coeffs<Exciter::PITCHED_NOISE>(setup);
+	case Exciter::PULSED:
+		return periodic_coeffs<Exciter::PULSED>(setup);
+	default:
+		return noise_coeffs(setup);
+	}
 }
 
 /// A source's string coefficients (string_coeffs()), recomputed only when their inputs change.
@@ -975,9 +1091,8 @@ struct Excitation {
 /// with its @p coeffs, and return the block.
 ///
 /// Its gain is the source's, averaged over the block, and scaled by 28·step if its own resonator takes it in by its
-/// area (by_area()). A written excitation is saturated if kSaturateExciters, then scaled by a pulse train's level for
-/// its rate (pulse_rate_level()) and its sustain make-up for its own resonator (sustain_makeup()), and zeroed past @p n
-/// to the next multiple of 8, as far as the loops read.
+/// area (by_area()). It's soft-clipped and scaled by its make-up for its own resonator as it's rendered, and
+/// a written excitation is zeroed past @p n to the next multiple of 8, as far as the loops read.
 Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& coeffs, int32_t n, float* excitation) {
 	Excitation block{.samples = excitation, .written = false, .bandwidth = coeffs.bandwidth};
 	constexpr float kQ31 = 1.f / 2147483648.f;
@@ -987,18 +1102,6 @@ Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& c
 	}
 	block.written = render_exciter(coeffs, gain, n, setup.state->exciter, excitation);
 	if (block.written) {
-		const float after =
-		    pulse_rate_level(setup.exciter, setup.increment)
-		    * sustain_makeup(coeffs, setup.resonator, setup.resonator_params, setup.increment, setup.ratio);
-		if constexpr (kSaturateExciters) {
-			saturate(excitation, n, kExciterCeiling * coeffs.ceiling * gain, after);
-		}
-		else {
-			const Argon<float> scale{after};
-			for (int32_t i = 0; i < n; i += 4) {
-				(Argon<float>::Load(excitation + i) * scale).StoreTo(excitation + i);
-			}
-		}
 		pad_block(excitation, n);
 	}
 	return block;
@@ -1015,18 +1118,13 @@ Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& c
 	return into_area ? area : reciprocal_lane(area);
 }
 
-/// What @p home's exciter, rendered at its sustain make-up for its own resonator (sustain_makeup()), is scaled by into
-/// @p target's resonator: its make-up there over its own. 1 for an exciter that isn't periodic. @p coeffs are home's
-/// exciter's (exciter_coeffs())
-[[gnu::always_inline]] inline float cross_sustain(const ExciterCoeffs& coeffs, const SourceSetup& home,
-                                                  const SourceSetup& target) {
+/// What an exciter (@p coeffs), rendered at its sustain make-up for its own resonator (ExciterCoeffs::sustain), is
+/// scaled by into @p target's resonator: its make-up there over its own. 1 for an exciter that isn't periodic
+[[gnu::always_inline]] inline float cross_sustain(const ExciterCoeffs& coeffs, const SourceSetup& target) {
 	if (!periodic(coeffs.type)) {
 		return 1.f;
 	}
-	const float own = sustain_makeup(coeffs, home.resonator, home.resonator_params, home.increment, home.ratio);
-	const float there =
-	    sustain_makeup(coeffs, target.resonator, target.resonator_params, target.increment, target.ratio);
-	return there * reciprocal_lane(own);
+	return sustain_makeup(coeffs, target) * reciprocal_lane(coeffs.sustain);
 }
 
 /// An exciter feeding a resonator other than its own (Routing::PARALLEL)
@@ -1363,8 +1461,7 @@ void render_source(int32_t* out, int32_t n, const SourceSetup& setup, Scratch& s
 	float* block = scratch.blocks[0].data();
 	Excitation excitation{.samples = block, .written = false, .bandwidth = 0.f};
 	if (exciter_runs(setup)) {
-		excitation =
-		    render_exciter_block(setup, exciter_coeffs(setup.exciter, setup.exciter_params, setup.increment), n, block);
+		excitation = render_exciter_block(setup, exciter_coeffs(setup), n, block);
 	}
 	render_resonator(out, n, setup, home_drive(setup, excitation));
 }
@@ -1425,7 +1522,7 @@ void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing rou
 		}
 		const SourceSetup& setup = *setups[s];
 		const size_t other = 1 - s;
-		coeffs[s] = exciter_coeffs(setup.exciter, setup.exciter_params, setup.increment);
+		coeffs[s] = exciter_coeffs(setup);
 		float* block = scratch.blocks[s].data();
 		const bool heard_somewhere = (takes[s] && sounds(setups[s])) || (crosses[other] && sounds(setups[other]));
 		excitations[s] = heard_somewhere && exciter_runs(setup)
@@ -1459,7 +1556,7 @@ void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing rou
 			if (crossing) {
 				drive.cross = {.samples = excitations[other].samples,
 				               .strike = cross_strike(coeffs[other], setups[other]->resonator, setup.resonator)
-				                         * cross_sustain(coeffs[other], *setups[other], setup),
+				                         * cross_sustain(coeffs[other], setup),
 				               .bandwidth = coeffs[other].bandwidth};
 			}
 			drive.input.written = excitations[m].written || crossing;
