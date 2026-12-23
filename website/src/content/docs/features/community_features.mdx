@@ -825,6 +825,16 @@ Here is a list of features that have been added to the firmware as a list, group
 
 - (#3213) <Badge text="c1.3" variant="tip" /> A new option, 'Launch Exclusively', isolates a clip section from all other launch activity. This option is found to the left of option 'Launch non-exclusively' when selecting the section's number of repetitions. As a complement to non-exclusive sections that arm and turn off when another section is launched, exclusive sections remain independant and continue playing.
 
+### 4.2.11 - Stereo Width
+
+- (#5522) <Badge text="c1.4" variant="tip" /> `WIDTH` is a new setting beside `PAN` in the `MASTER` menu of synths, kit
+  rows, kits, audio clips and the song. Turning it down narrows the stereo image, reaching mono at the bottom; turning
+  it up widens it. At 0 the sound is unchanged. It's saved with the preset or song.
+  - The width never changes how the sound adds up in mono.
+  - Widening a sound that's panned to one side puts some of it, inverted, in the other channel. Leave the width at 0
+    or below for anything that has to stay on one output only.
+  - Holding :key[AffectEntire] while turning it in a kit row sets every row of the kit.
+
 ## 4.3 - Instrument Clip View - General Features
 
 These features were added to the Instrument Clip View and affect Synth, Kit and MIDI instrument clip types.
@@ -1711,6 +1721,15 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
 - `Physical Engine (PHYS)` <Badge text="c1.4" variant="tip" />
   - When On, the `PHYSICAL` synth mode can be chosen (see [Physical Synth Mode](/features/physical_synth)). It's a
     preview, out for feedback and likely to change. Sounds already in the mode play and can be edited with it Off.
+- `Master glue (GLUE)` <Badge text="c1.4" variant="tip" />
+  - When On, a fixed-setting glue compressor runs on the whole song, after the song's own compressor. It gently pulls
+    down sustained loud material so the tracks settle into each other, and adds a little level to make up for it, so
+    quiet passages come out slightly louder. Off by default; turning it On changes how every song sounds on this
+    Deluge.
+- `Master limiter (LIMI)` <Badge text="c1.4" variant="tip" />
+  - When On, a limiter holds the Deluge's own mix (the song and the metronome) just below clipping, without adding
+    latency. Monitored inputs are mixed in after it, so they can still clip the output. The VU meter shows the level
+    going into the limiter, so its clipping indicator lights when the limiter is working. Off by default.
 
 ## 6. Sysex Handling
 

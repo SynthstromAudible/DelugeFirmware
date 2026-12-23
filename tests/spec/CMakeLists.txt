@@ -14,6 +14,9 @@ add_library(deluge_spec STATIC
 ../../src/deluge/util/lookuptables/lookuptables.cpp
 ../../src/deluge/hid/display/starfield.cpp
 ../../src/deluge/hid/display/rainfall.cpp
+../../src/deluge/dsp/compressor/glue_compressor.cpp
+../../src/deluge/dsp/limiter/brickwall_limiter.cpp
+../../src/deluge/dsp/master_bus.cpp
 ../../src/deluge/dsp/reverb/freeverb/freeverb.cpp
 ../../src/dsp/fixed/osc/analog/part.cpp
 ../../src/deluge/dsp/trio/trio_fx.cpp
@@ -69,11 +72,14 @@ set(va_float_options -ffp-contract=off)
 if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|i[3-6]86")
   list(APPEND va_float_options -msse2 -mfpmath=sse)
 endif ()
-set_source_files_properties(va_part_spec.cpp va_glue_spec.cpp smooth_distortion_spec.cpp
+set_source_files_properties(va_part_spec.cpp va_glue_spec.cpp smooth_distortion_spec.cpp master_bus_spec.cpp
   ../../src/dsp/fixed/osc/analog/part.cpp
   physical_exciter_spec.cpp physical_string_spec.cpp physical_modal_spec.cpp physical_part_spec.cpp
   physical_bench_spec.cpp physical_transforms_spec.cpp physical_routing_spec.cpp physical_glue_spec.cpp
   ../../src/dsp/fixed/osc/physical/part.cpp
+  ../../src/deluge/dsp/compressor/glue_compressor.cpp
+  ../../src/deluge/dsp/limiter/brickwall_limiter.cpp
+  ../../src/deluge/dsp/master_bus.cpp
   PROPERTIES COMPILE_OPTIONS "${va_float_options}"
 )
 
