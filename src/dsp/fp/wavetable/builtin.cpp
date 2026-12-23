@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/fp/wavetable/builtin.h"
 
-#include "dsp/fp/wavetable/table.h"
-#include "dsp/fp/wavetable/table_builder.h"
+module deluge.dsp.fp.wavetable;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fp.osc;
 import deluge.dsp.fp.fft;
+import deluge.dsp.fp.osc;
+import :builtin;
+import :table;
+import :table_builder;
 
 namespace deluge::dsp::fp::wavetable {
 

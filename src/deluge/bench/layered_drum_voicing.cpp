@@ -17,12 +17,11 @@
 
 #include "bench/layered_drum_voicing.h"
 
-#include "dsp/fp/envelope/envelope.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.filter;
+import deluge.dsp.fp.envelope;
 
 namespace deluge::bench::layered_drum {
 

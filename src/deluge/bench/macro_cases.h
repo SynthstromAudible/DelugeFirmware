@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/envelope/vactrol.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
@@ -26,6 +24,7 @@ import deluge.dsp.drivers;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.filter;
 import deluge.dsp.fp.shaping;
+import deluge.dsp.fp.envelope;
 
 /// @file
 /// @brief The macro list's cases: the Macro engine's primitive kernels (MI's macro-oscillator families A, B, C and I)

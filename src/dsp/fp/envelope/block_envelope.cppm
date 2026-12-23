@@ -15,22 +15,21 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fp/envelope/curve.h"
-#include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/envelope/stages.h"
-
-import std.compat;
-import deluge.dsp.core;
-
 /// @file
 /// @brief EnvBank: envelopes stepped a block at a time, each lane of V its own Program. A stage's level comes from its
 /// phase in closed form (fp::Envelope's curve), so a block costs one curve per lane, every lane in one vector pass; a
 /// lane whose stage ends inside the block, or that is released there, walks its stages as a scalar. Its stages enter
 /// as fp::Envelope's do (stages.h): the same program gives the same levels at a block's edges, to the per-sample
 /// stepper's rounding.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.envelope:block_envelope;
+
+import std.compat;
+import deluge.dsp.core;
+import :curve;
+import :envelope;
+import :stages;
+
+export namespace deluge::dsp::fp {
 
 /// @brief Lane @p l 's segment, or −1 at rest.
 template <class V>
@@ -65,7 +64,9 @@ template <class V>
 	return lane_of(b.released, l) > 0.5f;
 }
 
-namespace block_detail {
+} // namespace deluge::dsp::fp
+
+namespace deluge::dsp::fp::block_detail {
 
 /// A segment's length, at least a sample (as Envelope::coefficients makes it).
 [[nodiscard]] inline f32 length_of(const Segment<f32>& g) {
@@ -175,7 +176,9 @@ void walk(const Program& program, EnvBank<V>& b, std::size_t l, f32 m) {
 	}
 }
 
-} // namespace block_detail
+} // namespace deluge::dsp::fp::block_detail
+
+export namespace deluge::dsp::fp {
 
 /// @brief Gate-on of lane @p l on @p program: from its restart level, or the level there is.
 template <class V>

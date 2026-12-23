@@ -22,11 +22,10 @@
 /// of FloatWaveTable, which the audio file manager owns.
 
 #include "base/error.h"
-#include "dsp/fp/wavetable/table.h"
-#include "dsp/fp/wavetable/table_builder.h"
 #include "storage/wave_table/float_table_cache.h"
 
 import std.compat;
+import deluge.dsp.fp.wavetable;
 
 namespace deluge::storage {
 

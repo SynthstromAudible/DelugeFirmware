@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/envelope/block_envelope.h"
-#include "dsp/fp/envelope/envelope.h"
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
 #include "instruments/float/engine_row.h"
@@ -39,6 +37,7 @@
 import std.compat;
 #include <clap/host.h>
 import deluge.dsp.vector;
+import deluge.dsp.fp.envelope;
 
 /// @file
 /// @brief A generation of the float instrument: a state with what it holds (its layers' pools and leases), built on

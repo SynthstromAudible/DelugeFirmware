@@ -65,7 +65,7 @@ src/dsp/fixed/timestretch/perc_analysis.cppm	house-enumerator-case	2
 src/dsp/fixed/vca/send_and_volume.cppm	house-enumerator-case	2
 src/dsp/fixed/vca/send_and_volume.cppm	readability-identifier-naming	2
 src/dsp/fp/delay/delay_line.cppm	house-enumerator-case	2
-src/dsp/fp/envelope/vactrol.h	house-enumerator-case	2
+src/dsp/fp/envelope/vactrol.cppm	house-enumerator-case	2
 src/dsp/fp/fft/radix.cppm	house-enumerator-case	2
 src/dsp/fp/filter/chamberlin_svf.cppm	house-enumerator-case	3
 src/dsp/fp/filter/decimator.cppm	house-enumerator-case	2
@@ -86,9 +86,9 @@ src/dsp/fp/shaping/folder.cppm	house-enumerator-case	2
 src/dsp/fp/shaping/folder.cppm	readability-identifier-naming	1
 src/dsp/fp/warp/warp_osc.h	house-enumerator-case	12
 src/dsp/fp/warp/warp_osc.h	readability-identifier-naming	8
-src/dsp/fp/wavetable/table.h	house-enumerator-case	2
-src/dsp/fp/wavetable/table_builder.h	house-enumerator-case	1
-src/dsp/fp/wavetable/table_builder.h	readability-identifier-naming	2
+src/dsp/fp/wavetable/table.cppm	house-enumerator-case	2
+src/dsp/fp/wavetable/table_builder.cppm	house-enumerator-case	1
+src/dsp/fp/wavetable/table_builder.cppm	readability-identifier-naming	2
 src/project/arp_codec.cpp	readability-identifier-naming	2
 src/project/arp_codec.h	readability-identifier-naming	2
 src/project/arrangement.h	house-enumerator-case	1

@@ -20,7 +20,6 @@
 #include "instruments/float/rows/tone_codec.h"
 #include "instruments/float/rows/tone_controls.h"
 
-#include "dsp/fp/envelope/envelope.h"
 #include "plugin/instrument.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
@@ -39,6 +38,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.shaping;
+import deluge.dsp.fp.envelope;
 
 namespace deluge::instruments::fp {
 

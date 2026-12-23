@@ -34,9 +34,7 @@
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
 #include "bench/serialization_cases.h"
-#include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/warp/warp_osc.h"
-#include "dsp/fp/wavetable/table.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/resonator_voice.h"
@@ -64,6 +62,8 @@ import deluge.dsp.fp.osc;
 import deluge.dsp.fp.filter;
 import deluge.dsp.fp.vca;
 import deluge.dsp.fp.mod;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.wavetable;
 
 namespace deluge::bench {
 

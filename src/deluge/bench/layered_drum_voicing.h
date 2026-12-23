@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/physical/bore.h"
 #include "dsp/fp/physical/feedback_comb.h"
 #include "dsp/fp/physical/saturating_loop.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.filter;
+import deluge.dsp.fp.envelope;
 
 /// @file
 /// @brief The layered-drum voicing: the layered drum's knobs turned into its kernels' physical settings, once per

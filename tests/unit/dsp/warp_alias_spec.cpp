@@ -22,7 +22,6 @@
 
 #include "dsp/fp/warp/warp_osc.h"
 
-#include "dsp/fp/wavetable/table.h"
 #include "fp_wavetable_tables.h"
 #include "warp_alias_records.h"
 
@@ -45,6 +44,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.wavetable;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

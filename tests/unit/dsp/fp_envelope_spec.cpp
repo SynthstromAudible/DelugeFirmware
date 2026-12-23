@@ -20,8 +20,6 @@
 // any sample of a block; stages ending at their exact sample; retriggers from where the level is; lanes in different
 // stages each as a scalar copy stepped at their split.
 
-#include "dsp/fp/envelope/envelope.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -45,6 +43,7 @@ import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.vca;
+import deluge.dsp.fp.envelope;
 
 using namespace deluge::dsp;
 

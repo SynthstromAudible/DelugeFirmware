@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fp/wavetable/build_transforms.h"
-
-#include "dsp/fp/wavetable/table.h"
-#include "dsp/fp/wavetable/table_builder.h"
+module deluge.dsp.fp.wavetable;
 
 import std.compat;
 import deluge.base.contract;
-import deluge.dsp.fp.osc;
 import deluge.dsp.fp.fft;
+import deluge.dsp.fp.osc;
+import :build_transforms;
+import :table;
+import :table_builder;
 
 namespace deluge::dsp::fp::wavetable {
 

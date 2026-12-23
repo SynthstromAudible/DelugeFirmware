@@ -15,14 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fp/wavetable/frame_map.h"
+module;
 
 #include "dsp/core/vectorize.h"
 
+module deluge.dsp.fp.wavetable;
+
 import std.compat;
-import deluge.dsp.core;
 import argon;
 import deluge.base.contract;
+import deluge.dsp.core;
+import :frame_map;
 
 namespace deluge::dsp::fp::wavetable {
 

@@ -2,7 +2,6 @@
 // shaper's and filter/amp's blocks for the params and the note, a bank's lanes as one part each; none is in Shared, and
 // the amp program it is given (the layer's ENV 1) becomes its settings.
 
-#include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/warp/warp_osc.h"
 #include "filter_amp_matchers.h"
 #include "instruments/float/engine_row.h"
@@ -37,6 +36,7 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.envelope;
 
 namespace {
 

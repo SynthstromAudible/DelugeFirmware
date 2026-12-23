@@ -2,7 +2,6 @@
 // generation that leased them, and released when it is freed.
 
 #include "dsp/fp/warp/warp_osc.h"
-#include "dsp/fp/wavetable/table.h"
 #include "instruments/float/codec.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/float_instrument.h"
@@ -33,6 +32,7 @@
 #include "fp_wavetable_tables.h"
 
 #include <cppspec.hpp>
+import deluge.dsp.fp.wavetable;
 
 namespace {
 

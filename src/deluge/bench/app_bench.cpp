@@ -17,7 +17,6 @@
 #if defined(DELUGE_DSP_BENCH_FLOAT_WARP) || defined(DELUGE_DSP_BENCH_FLOAT_POOL_WARP)
 #endif
 #if defined(DELUGE_DSP_BENCH_FLOAT_WAVETABLE)
-#include "dsp/fp/wavetable/table.h"
 #endif
 #if defined(DELUGE_DSP_BENCH_PROFILE)
 #include "libdeluge/trace.h"
@@ -29,6 +28,7 @@ import deluge.base.site;
 #if defined(DELUGE_DSP_BENCH_PROFILE)
 import deluge.base.profile;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.wavetable;
 #endif
 
 namespace {

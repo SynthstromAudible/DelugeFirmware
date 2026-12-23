@@ -15,12 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fp/wavetable/quantise.h"
+module deluge.dsp.fp.wavetable;
 
 import std.compat;
-import deluge.dsp.core;
 import argon;
 import deluge.base.contract;
+import deluge.dsp.core;
+import :quantise;
 
 namespace deluge::dsp::fp::wavetable {
 

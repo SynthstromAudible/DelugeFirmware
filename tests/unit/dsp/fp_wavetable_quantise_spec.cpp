@@ -17,8 +17,6 @@
 
 // The wavetable build's NEON peak and quantise: the largest magnitude, and rounding to int16 with the clamp at ±32767.
 
-#include "dsp/fp/wavetable/quantise.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -29,6 +27,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fp.wavetable;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

@@ -19,7 +19,6 @@
 // its solo bit for bit in any packing; a part alone in a Mono bank is, with it; in any packing with it, a part is
 // within kBound of its solo, since a bank splits its envelopes at the least run of its lanes.
 
-#include "dsp/fp/envelope/envelope.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
@@ -44,6 +43,7 @@ import deluge.dsp.core;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.filter;
+import deluge.dsp.fp.envelope;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

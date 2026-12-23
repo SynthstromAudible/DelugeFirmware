@@ -14,18 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+/// @file
+/// @brief main's envelope curve in float: a falling curve of k octaves, normalised to run from 1 to 0 whatever its
+/// shape, its inverse, and the exponential under it, over V.
+export module deluge.dsp.fp.envelope:curve;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 
-/// @file
-/// @brief main's envelope curve in float: a falling curve of k octaves, normalised to run from 1 to 0 whatever its
-/// shape, its inverse, and the exponential under it, over V.
-namespace deluge::dsp::fp {
-
-namespace detail {
+namespace deluge::dsp::fp::detail {
 /// @brief 2^w for the whole @p rounded - @p bias, both as the float sum that rounds to a whole number leaves them.
 [[nodiscard]] [[gnu::always_inline]] inline f32 exp2_whole(f32 rounded, f32 bias) {
 	const int32_t w = std::bit_cast<int32_t>(rounded) - std::bit_cast<int32_t>(bias);
@@ -38,7 +37,9 @@ template <std::size_t N>
 	const U32Pack<N> w = bits(rounded) - U32Pack<N>{std::bit_cast<uint32_t>(bias)};
 	return from_bits((w + U32Pack<N>{127U}) << 23);
 }
-} // namespace detail
+} // namespace deluge::dsp::fp::detail
+
+export namespace deluge::dsp::fp {
 
 /// @brief A curve bending less than this many octaves either way is a line: its arithmetic would divide by a difference
 /// that is 0, or flushed to it.

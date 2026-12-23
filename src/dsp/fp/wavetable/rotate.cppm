@@ -14,19 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
 
 /// @file
 /// @brief The rotated wavetable's arithmetic (the wavetable design §1.2, §2.2, §2.4): one cycle is the segment through
 /// (½, position) at angle θ, u = phase − ½, x = ½ + u·cos θ (an integer offset added to the phase, so x is the phase
 /// exactly at θ = 0), y = position + u·sin θ mirrored into [0, 1]; and the wrap events a BLEP fix-up corrects.
-namespace deluge::dsp::fp::wavetable {
+export module deluge.dsp.fp.wavetable:rotate;
 
-namespace detail {
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+
+namespace deluge::dsp::fp::wavetable::detail {
 [[nodiscard]] [[gnu::always_inline]] inline f32 lower_of(f32 a, f32 b) {
 	return std::min(a, b);
 }
@@ -34,7 +33,9 @@ template <std::size_t N>
 [[nodiscard]] [[gnu::always_inline]] inline Pack<f32, N> lower_of(Pack<f32, N> a, Pack<f32, N> b) {
 	return min(a, b);
 }
-} // namespace detail
+} // namespace deluge::dsp::fp::wavetable::detail
+
+export namespace deluge::dsp::fp::wavetable {
 
 /// @brief @p y reflected into [0, 1], for y in [−1, 2]: min(|y|, 2 − |y|). Exact everywhere (2 − |y| by Sterbenz on
 /// [1, 2]), so y in [0, 1] comes back bit for bit and a rotated read at θ = 0 is the flat read.

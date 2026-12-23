@@ -15,17 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.fp.math;
-
 /// @file
 /// @brief fp::Vactrol: MI's low-pass gate envelope (LPGEnvelope) run per sample, in float, written once over its
 /// value type.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.envelope:vactrol;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+
+export namespace deluge::dsp::fp {
 
 /// @brief @p x^(1/@p n) in double by Newton's method, for constants: no library call.
 [[nodiscard]] consteval double nth_root(double x, int n) {
@@ -101,7 +101,7 @@ struct Vactrol {
 	using State = StateT<f32>;
 
 	/// @brief The clamped rates.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 		const f32 short_decay = unit(settings.short_decay);
 		// The falling coefficient short_decay + (1 − s⁴)·decay_tail is linear in (1 − s⁴) ∈ [0, 1], so holding both its
 		// ends, short_decay and short_decay + decay_tail, to [0, 1] holds it there for every s: step needs no clamp.
@@ -115,7 +115,7 @@ struct Vactrol {
 
 	/// @brief A ping, @p offset samples into the next block (later ones carry over); of this and a pending one, the
 	/// earlier is kept (Countdown::arm).
-	static void trigger(State& s, uint32_t offset) { Countdown<f32>::arm(s.countdown, offset); }
+	static constexpr void trigger(State& s, uint32_t offset) { Countdown<f32>::arm(s.countdown, offset); }
 
 	/// @brief One sample over V: s after the step.
 	template <Mode M, class V>
@@ -202,7 +202,7 @@ private:
 	}
 
 	/// @brief @p x within [0, 1], NaN taking 0.
-	[[nodiscard]] static f32 unit(f32 x) { return x >= 0.F ? std::min(x, 1.F) : 0.F; }
+	[[nodiscard]] static constexpr f32 unit(f32 x) { return x >= 0.F ? std::min(x, 1.F) : 0.F; }
 };
 
 static_assert(processor_kernel<Vactrol>);

@@ -14,20 +14,20 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fp/wavetable/table.h"
-#include "dsp/fp/wavetable/table_builder.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.fp.osc;
 
 /// @file
 /// @brief The built-in wavetables: tables generated from spectra rather than read from a file, named by
 /// `builtin:<name>` paths. Each recipe gives a frame's harmonic amplitudes; build_builtin synthesises the source cycles
 /// from them and runs the table builder over them, as for a file.
-namespace deluge::dsp::fp::wavetable {
+export module deluge.dsp.fp.wavetable:builtin;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.osc;
+import :table;
+import :table_builder;
+
+export namespace deluge::dsp::fp::wavetable {
 
 /// @brief The built-in tables.
 enum class Builtin : uint8_t {

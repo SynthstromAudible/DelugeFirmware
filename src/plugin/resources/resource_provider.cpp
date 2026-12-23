@@ -16,10 +16,6 @@
  */
 #include "plugin/resources/resource_provider.h"
 
-#include "dsp/fp/wavetable/build_transforms.h"
-#include "dsp/fp/wavetable/builtin.h"
-#include "dsp/fp/wavetable/table.h"
-#include "dsp/fp/wavetable/table_builder.h"
 #include "plugin/instrument.h"
 #include "plugin/resources/seams.h"
 
@@ -27,6 +23,7 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.fft;
+import deluge.dsp.fp.wavetable;
 
 namespace deluge::plugin::resources {
 

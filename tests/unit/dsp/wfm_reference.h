@@ -22,8 +22,6 @@
 // self send the average of its last two), not from the stage's schedule. The stage must match it bit for bit.
 
 #include "dsp/fp/warp/warp_osc.h"
-#include "dsp/fp/wavetable/read.h"
-#include "dsp/fp/wavetable/table.h"
 #include "synth/pool/wfm_kernels.h"
 #include "synth/pool/wfm_topology.h"
 
@@ -34,6 +32,7 @@
 #include <vector>
 import deluge.dsp.core;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.wavetable;
 
 namespace wfm_test {
 

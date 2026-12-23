@@ -18,8 +18,6 @@
 // under Poly each lane, with its own pitch, cutoff, program and gate times, equals its own Mono chain; set_lane and
 // get_lane move a lane of the chain's coefficients and state; its output is pinned by digest (fp_kernel_records.h).
 
-#include "dsp/fp/envelope/envelope.h"
-
 #include "fp_kernel_records.h"
 
 #include <array>
@@ -42,6 +40,7 @@ import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.filter;
 import deluge.dsp.fp.vca;
+import deluge.dsp.fp.envelope;
 
 using namespace deluge::dsp;
 

@@ -14,22 +14,21 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fp/wavetable/table.h"
-
-import std.compat;
-
-import deluge.dsp.core;
-import argon;
-import deluge.dsp.vector;
-import deluge.dsp.fp.osc;
 
 /// @file
 /// @brief The flat wavetable read (the wavetable design §2.2, T0's choice in §2.3): a frame-major int16 table read
 /// bilinearly at a phase and a frame position, one voice with scalar loads or four with `vld2.16` lane loads, each
 /// int16 widened to Q15 f32 by a zip and the fixed-point convert.
-namespace deluge::dsp::fp::wavetable {
+export module deluge.dsp.fp.wavetable:read;
+
+import std.compat;
+import argon;
+import deluge.dsp.core;
+import deluge.dsp.fp.osc;
+import deluge.dsp.vector;
+import :table;
+
+export namespace deluge::dsp::fp::wavetable {
 
 /// @brief @p x (non-negative, below 2^31) as u32, truncated.
 [[nodiscard]] [[gnu::always_inline]] inline uint32_t to_u32(f32 x) {
@@ -41,7 +40,9 @@ template <std::size_t N>
 	return to_int_bits(x);
 }
 
-namespace detail {
+} // namespace deluge::dsp::fp::wavetable
+
+namespace deluge::dsp::fp::wavetable::detail {
 
 [[nodiscard]] [[gnu::always_inline]] inline f32 lower(f32 a, f32 b) {
 	return std::min(a, b);
@@ -133,7 +134,9 @@ requires(N != 4)
 	}
 	return c;
 }
-} // namespace detail
+} // namespace deluge::dsp::fp::wavetable::detail
+
+export namespace deluge::dsp::fp::wavetable {
 
 /// @brief A frame position resolved to its rows: the lower frame's byte offset within the band and the fraction toward
 /// the next.

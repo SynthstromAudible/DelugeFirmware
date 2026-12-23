@@ -18,8 +18,6 @@
 // The rotated wavetable's arithmetic: the mirror, the rotated coordinates (exactly flat at θ = 0), wraps by the
 // shortest step and their fraction, and the capped event list.
 
-#include "dsp/fp/wavetable/rotate.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -29,6 +27,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.wavetable;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

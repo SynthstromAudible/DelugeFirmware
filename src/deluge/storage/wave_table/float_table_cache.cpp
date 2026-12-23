@@ -17,13 +17,12 @@
 
 #include "storage/wave_table/float_table_cache.h"
 
-#include "dsp/fp/wavetable/table.h"
-#include "dsp/fp/wavetable/table_builder.h"
 #include "storage/audio/audio_file_format.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.wavetable;
 
 namespace deluge::storage {
 

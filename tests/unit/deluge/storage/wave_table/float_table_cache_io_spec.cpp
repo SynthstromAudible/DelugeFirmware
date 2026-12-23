@@ -7,7 +7,6 @@
 #include "storage/wave_table/float_table_cache.h"
 #include "storage/wave_table/float_table_cache_io.h"
 
-#include "dsp/fp/wavetable/table.h"
 #include "io/file.hpp"
 #include "mock_file_io.h"
 
@@ -24,6 +23,7 @@
 
 #include "cppspec.hpp"
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.wavetable;
 
 namespace wt = deluge::dsp::fp::wavetable;
 using deluge::storage::CacheKey;

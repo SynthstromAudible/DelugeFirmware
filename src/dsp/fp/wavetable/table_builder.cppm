@@ -14,20 +14,20 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fp/wavetable/table.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.fp.osc;
-import deluge.dsp.fp.fft;
 
 /// @file
 /// @brief The float wavetable build (the wavetable design, §3.2–3.4): each source cycle to a spectrum of harmonics
 /// 1…1023, the frame axis resampled or smoothed (frame_map), then each band synthesised by inverse FFT and quantised
 /// to int16 with a gain. It allocates nothing: the caller lends every buffer (scratch_sizes) and the transforms.
-namespace deluge::dsp::fp::wavetable {
+export module deluge.dsp.fp.wavetable:table_builder;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.fft;
+import deluge.dsp.fp.osc;
+import :table;
+
+export namespace deluge::dsp::fp::wavetable {
 
 /// @brief The real transform of 2^@p magnitude points, or nullptr when there is none.
 using TransformFor = const fft::RealFft* (*)(int32_t magnitude);
@@ -106,7 +106,7 @@ public:
 
 private:
 	/// @brief Frame @p frame's spectrum among @p spectra.
-	[[nodiscard]] static f32* spectrum(std::span<f32> spectra, uint32_t frame) {
+	[[nodiscard]] static constexpr f32* spectrum(std::span<f32> spectra, uint32_t frame) {
 		return spectra.data() + (static_cast<std::size_t>(frame) * kSpectrumFloats);
 	}
 

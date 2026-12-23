@@ -18,9 +18,7 @@
 // The warp voice through fp::VoicePool against each part alone: the warp source and SVF (no runs) bit for bit in any
 // packing; with the envelope amplifier within a share of the part's peak, its packing gain error.
 
-#include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/warp/warp_osc.h"
-#include "dsp/fp/wavetable/table.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/stage.h"
@@ -40,6 +38,8 @@
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.wavetable;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

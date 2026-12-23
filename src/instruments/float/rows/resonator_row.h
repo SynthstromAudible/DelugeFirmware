@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fp/envelope/envelope.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
@@ -31,6 +30,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.envelope;
 
 /// @file
 /// @brief The float instrument's resonator engine row: an exciter into a resonator per voice (the FIR string first),

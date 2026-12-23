@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief fp::GrainEnvelope: the grain envelope of MI's swarm engine as a block-rate control kernel.
+export module deluge.dsp.fp.envelope:grain_envelope;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
 
-/// @file
-/// @brief fp::GrainEnvelope: the grain envelope of MI's swarm engine as a block-rate control kernel.
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief A grain envelope's two outputs, from one state: the grain's amplitude and its frequency control.
 struct GrainControl {
@@ -76,7 +76,7 @@ struct GrainEnvelope {
 	};
 
 	/// @brief The clamped settings.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 		return {.rate = settings.rate >= 0.F ? std::min(settings.rate, 1.F) : 0.F,
 		        .burst_mode = settings.burst_mode,
 		        .size_ratio = settings.size_ratio >= 0.F ? std::min(settings.size_ratio, 1e4F) : 0.F,
@@ -85,12 +85,12 @@ struct GrainEnvelope {
 
 	/// @brief Starts a burst on the block holding sample @p offset of the next block (later ones carry over); of this
 	/// and a pending burst, the earlier is kept.
-	static void start_burst(State& s, uint32_t offset) {
+	static constexpr void start_burst(State& s, uint32_t offset) {
 		s.pending = s.pending >= 0 ? std::min<int64_t>(s.pending, offset) : offset;
 	}
 
 	/// @brief Moves on by a block of @p n samples; returns the grain's amplitude and frequency control.
-	[[nodiscard]] static GrainControl advance(const Coefficients& c, State& s, std::size_t n) {
+	[[nodiscard]] static constexpr GrainControl advance(const Coefficients& c, State& s, std::size_t n) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		if (s.rng == 0) {
 			s.rng = c.seed;
@@ -140,7 +140,7 @@ struct GrainEnvelope {
 
 private:
 	/// @brief One xorshift step; its top 24 bits as a uniform draw in [0, 1).
-	[[nodiscard]] static f32 draw(State& s) {
+	[[nodiscard]] static constexpr f32 draw(State& s) {
 		s.rng ^= s.rng << 13U;
 		s.rng ^= s.rng >> 17U;
 		s.rng ^= s.rng << 5U;

@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
 
 /// @file
 /// @brief The wavetable's frame-axis map: resampling and smoothing a table's frames as one linear map, a mirrored DCT-I
 /// over frames at y = j/(F − 1) (both ends included, as the read mirrors them).
-namespace deluge::dsp::fp::wavetable {
+export module deluge.dsp.fp.wavetable:frame_map;
+
+import std.compat;
+import deluge.dsp.core;
+
+export namespace deluge::dsp::fp::wavetable {
 
 /// @brief The number of DCT-I indices k < @p in_frames whose gain g(k) is not 0: @p in_frames when @p cutoff_cycles ≥
 /// (in − 1)/2, otherwise min(in, ⌈2·cutoff⌉) (index k is k/2 cycles, kept below the cutoff). The map's rank.

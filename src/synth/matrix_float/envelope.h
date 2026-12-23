@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "dsp/fp/envelope/envelope.h"
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/math.h"
 
 import std.compat;
+import deluge.dsp.fp.envelope;
 
 /// @file
 /// @brief A layer's envelopes as the matrix sees them: each one's kind and settings, its params, and the Program they

@@ -18,10 +18,6 @@
 // The float wavetable builder: sources from known Fourier series, so every band's samples are a double sum to compare
 // with. Each band is that series truncated at the band's top harmonic, normalised so the loudest band peaks at 1.
 
-#include "dsp/fp/wavetable/build_transforms.h"
-#include "dsp/fp/wavetable/table.h"
-#include "dsp/fp/wavetable/table_builder.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -39,6 +35,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.fft;
+import deluge.dsp.fp.wavetable;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

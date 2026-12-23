@@ -14,14 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+/// @file
+/// @brief The wavetable build's per-sample loops in NEON: a band's peak magnitude, and its quantisation to int16.
+export module deluge.dsp.fp.wavetable:quantise;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief The wavetable build's per-sample loops in NEON: a band's peak magnitude, and its quantisation to int16.
-namespace deluge::dsp::fp::wavetable {
+export namespace deluge::dsp::fp::wavetable {
 
 /// @brief The largest |x| in @p samples; 0 when empty or all zero.
 [[nodiscard]] f32 peak_abs(std::span<const f32> samples);

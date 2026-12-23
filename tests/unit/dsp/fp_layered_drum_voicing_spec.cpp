@@ -21,7 +21,6 @@
 // circle; every setting is finite across the knobs' range.
 
 #include "bench/layered_drum_voicing.h"
-#include "dsp/fp/envelope/envelope.h"
 
 #include <algorithm>
 #include <cmath>
@@ -36,6 +35,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.filter;
+import deluge.dsp.fp.envelope;
 
 using namespace deluge::dsp;
 namespace vv = deluge::bench::layered_drum;

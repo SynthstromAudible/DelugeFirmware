@@ -14,21 +14,21 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fp/envelope/curve.h"
-#include "dsp/fp/envelope/stages.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.drivers;
-import deluge.base.contract;
 
 /// @file
 /// @brief fp::Envelope: an envelope of timed segments along main's curves, written once over its value type so
 /// Poly runs a copy per lane, each lane in its own stage.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.envelope:envelope;
+
+import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
+import deluge.dsp.vector;
+import :curve;
+import :stages;
+
+export namespace deluge::dsp::fp {
 
 /// @brief The most segments a program holds.
 inline constexpr std::size_t kMaxSegments = 8;
@@ -163,7 +163,9 @@ struct Curves {
 	return p;
 }
 
-namespace detail {
+} // namespace deluge::dsp::fp
+
+namespace deluge::dsp::fp::detail {
 /// @brief How many lanes a V has.
 template <class V>
 inline constexpr std::size_t kLanes = sizeof(V) / sizeof(f32);
@@ -190,7 +192,9 @@ template <std::size_t N>
 		return min(v, swapped(v)).get(0);
 	}
 }
-} // namespace detail
+} // namespace deluge::dsp::fp::detail
+
+export namespace deluge::dsp::fp {
 
 /// @brief An envelope of timed segments: each runs from the level there is to its target along main's curve.
 /// @details The step is the run's map alone: `b += c; v = b + v·a`. `prepare_run` anchors each lane's level on its
@@ -273,7 +277,7 @@ struct Envelope {
 
 	/// @brief The program of @p settings, made safe to run whatever its numbers: every length at least a sample, every
 	/// curve within kMostOctaves, every index a segment's or kOff.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		Coefficients c;
 		c.segments = settings.program.segments;
@@ -294,29 +298,31 @@ struct Envelope {
 
 	/// @brief Starts segment 0: from the program's restart level, or (kOff) from the level there is, so a retrigger
 	/// never jumps.
-	static void gate_on(const Coefficients& c, State& s) {
+	static constexpr void gate_on(const Coefficients& c, State& s) {
 		s.v = stages::start_level(c.restart, s.v);
 		start(c, s, 0, s.v);
 	}
 	/// @brief Enters the release segment from the level there is. A program without one ignores it, as does an envelope
 	/// at rest, in a fade, or already in its release.
-	static void gate_off(const Coefficients& c, State& s) { release(c, s, 0, s.v); }
+	static constexpr void gate_off(const Coefficients& c, State& s) { release(c, s, 0, s.v); }
 
 	/// @brief A gate-on @p offset samples into the next block (later ones carry over, up to 2^24): as @ref gate_on,
 	/// between samples @p offset - 1 and @p offset. Of this and a pending one, the earlier is kept, so it fires once.
 	/// @details A pending gate ends a run, so it costs the step nothing: the stage it enters starts where a run does.
-	static void gate_on_at(const Coefficients& /*c*/, State& s, uint32_t offset) { arm(s.gate, offset); }
+	static constexpr void gate_on_at(const Coefficients& /*c*/, State& s, uint32_t offset) { arm(s.gate, offset); }
 	/// @brief A gate-off @p offset samples into the next block: as @ref gate_off, where @ref gate_on_at fires (its own
 	/// countdown). A gate-on and a gate-off due together fire on, then off: a note of no length enters its release.
-	static void gate_off_at(const Coefficients& /*c*/, State& s, uint32_t offset) { arm(s.release_gate, offset); }
+	static constexpr void gate_off_at(const Coefficients& /*c*/, State& s, uint32_t offset) {
+		arm(s.release_gate, offset);
+	}
 
 	/// @brief Fades to 0 along a raised cosine in @p length samples, from any stage; a fade already running keeps the
 	/// shorter of what is left of it and @p length, and an envelope at rest ignores it.
-	static void fade(State& s, f32 length) { enter_fade(s, 0, s.v, length); }
+	static constexpr void fade(State& s, f32 length) { enter_fade(s, 0, s.v, length); }
 	/// @brief A fade @p offset samples into the next block: as @ref fade, where @ref gate_on_at fires (its own
 	/// countdown). Of this and a pending one, the earlier is kept, with its length. Gates due together fire on, off,
 	/// then the fade.
-	static void fade_at(State& s, f32 length, uint32_t offset) {
+	static constexpr void fade_at(State& s, f32 length, uint32_t offset) {
 		const f32 before = s.fade_gate;
 		arm(s.fade_gate, offset);
 		if (s.fade_gate != before) {
@@ -420,7 +426,7 @@ struct Envelope {
 
 	/// @brief The look-ahead form of the run @p s is in (its map, after prepare_run), computed in double and rounded
 	/// once per value.
-	[[nodiscard]] static LookAhead look_ahead(const State& s) {
+	[[nodiscard]] static constexpr LookAhead look_ahead(const State& s) {
 		const auto a = static_cast<double>(s.a);
 		const auto c = static_cast<double>(s.c);
 		std::array<double, 4> power{};
@@ -445,7 +451,7 @@ struct Envelope {
 
 	/// @brief Four samples of the run @p l describes, from @p s: their levels, @p s's level the last of them and its
 	/// offset moved by four exact steps' adds, so only the level carries the closed form's rounding.
-	[[nodiscard]] [[gnu::always_inline]] static Pack<f32, 4> step4(const LookAhead& l, State& s) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr Pack<f32, 4> step4(const LookAhead& l, State& s) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		using P = Pack<f32, 4>;
 		const P v = ((l.powers * P{s.v}) + (l.sums * P{s.b})) + l.rc;
@@ -462,7 +468,7 @@ private:
 	static constexpr f32 kIdle = -1.f;
 
 	/// Arms @p countdown for @p offset samples on, keeping a pending one that is due sooner.
-	static void arm(f32& countdown, uint32_t offset) {
+	static constexpr void arm(f32& countdown, uint32_t offset) {
 		const auto samples = static_cast<f32>(std::min<uint32_t>(offset, 1U << 24));
 		if (countdown < 0.f || samples < countdown) {
 			countdown = samples;
@@ -549,16 +555,16 @@ private:
 	static constexpr f32 kAllOctaves = 64.f;
 
 	/// @p length, or a sample where it is less or no number.
-	[[nodiscard]] static f32 at_least_a_sample(f32 length) { return length >= 1.f ? length : 1.f; }
+	[[nodiscard]] static constexpr f32 at_least_a_sample(f32 length) { return length >= 1.f ? length : 1.f; }
 	/// @p curve within kMostOctaves; a line where it is no number, or so near 0 that its arithmetic would be.
-	[[nodiscard]] static f32 a_curve(f32 curve) {
+	[[nodiscard]] static constexpr f32 a_curve(f32 curve) {
 		if (curve > kLineOctaves || curve < -kLineOctaves) {
 			return std::clamp(curve, -kMostOctaves, kMostOctaves);
 		}
 		return 0.f;
 	}
 	/// @p index, or kOff where it is no segment's.
-	[[nodiscard]] static f32 an_index(f32 index) {
+	[[nodiscard]] static constexpr f32 an_index(f32 index) {
 		return index >= 0.f && index < static_cast<f32>(kMaxSegments) ? index : kOff;
 	}
 
@@ -674,9 +680,9 @@ private:
 	}
 
 	/// Whether lane @p l 's comparison held.
-	[[nodiscard]] [[gnu::always_inline]] static bool held(bool m, std::size_t /*l*/) { return m; }
+	[[nodiscard]] [[gnu::always_inline]] static constexpr bool held(bool m, std::size_t /*l*/) { return m; }
 	template <std::size_t N>
-	[[nodiscard]] [[gnu::always_inline]] static bool held(Mask<N> m, std::size_t l) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr bool held(Mask<N> m, std::size_t l) {
 		return m.get(l);
 	}
 
@@ -729,7 +735,7 @@ private:
 	/// The most samples a run of a stage takes: to be asked again each sample for a line's slew, whose arrival the next
 	/// run counts to; what its quadratic covers for a curve near a line; kGrowingRun for a short stage whose curve
 	/// grows.
-	[[nodiscard]] static f32 most_of(bool follows, f32 curve, f32 length) {
+	[[nodiscard]] static constexpr f32 most_of(bool follows, f32 curve, f32 length) {
 		if (follows) {
 			return curve > 0.f ? kForever : 1.f;
 		}

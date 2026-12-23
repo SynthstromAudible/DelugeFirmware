@@ -15,16 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief fp::Decay: MI's decay envelope as a block-rate control kernel.
+export module deluge.dsp.fp.envelope:decay;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief fp::Decay: MI's decay envelope as a block-rate control kernel.
-namespace deluge::dsp::fp {
-
-namespace detail {
+namespace deluge::dsp::fp::detail {
 /// @brief @p base to the whole power @p exponent by repeated squaring: no library call.
 [[nodiscard]] inline f32 power(f32 base, std::size_t exponent) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -38,7 +36,9 @@ namespace detail {
 	}
 	return result;
 }
-} // namespace detail
+} // namespace deluge::dsp::fp::detail
+
+export namespace deluge::dsp::fp {
 
 /// @brief A value set to 1 by a trigger and multiplied by (1 − rate) each sample: MI's DecayEnvelope, which MI
 /// uses to modulate block-rate settings (TIMBRE, FM, MORPH), never in the audio path. A control kernel: `advance(n)`
@@ -67,19 +67,19 @@ struct Decay {
 	};
 
 	/// @brief The kept fraction for @p settings.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 		const f32 rate = settings.rate >= 0.F ? std::min(settings.rate, 1.F) : 0.F;
 		return {.keep = 1.F - rate};
 	}
 
 	/// @brief A trigger @p offset samples into the next block (later ones carry over); of this and a pending one, the
 	/// earlier is kept, so the first of two triggers in a block lands on its sample.
-	static void trigger(State& s, uint32_t offset) {
+	static constexpr void trigger(State& s, uint32_t offset) {
 		s.pending = s.pending >= 0 ? std::min<int64_t>(s.pending, offset) : offset;
 	}
 
 	/// @brief Moves on by a block of @p n samples; returns the value after it.
-	[[nodiscard]] [[gnu::always_inline]] static f32 advance(const Coefficients& c, State& s, std::size_t n) {
+	[[nodiscard]] [[gnu::always_inline]] static constexpr f32 advance(const Coefficients& c, State& s, std::size_t n) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const auto block = static_cast<int64_t>(n);
 		if (s.pending >= 0 && s.pending < block) {

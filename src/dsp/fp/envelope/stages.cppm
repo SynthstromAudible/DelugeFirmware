@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fp/envelope/curve.h"
-import deluge.dsp.core;
-
 /// @file
 /// @brief The rules of an envelope's stages that every stepper of a Program shares: where a stage entered from a level
 /// begins, the level a gate-on starts from, and whether a gate-off enters the release. fp::Envelope steps a program a
 /// sample at a time and EnvBank a block at a time; both enter their stages here, so the two agree.
-namespace deluge::dsp::fp::stages {
+export module deluge.dsp.fp.envelope:stages;
+
+import deluge.dsp.core;
+import :curve;
+
+export namespace deluge::dsp::fp::stages {
 
 /// @brief Where a timed stage begins.
 struct Entry {

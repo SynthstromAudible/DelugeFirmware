@@ -4,8 +4,6 @@
 // the summed Monos, and so do OnePole and Svf banks decaying from an impulse through the flush-to-zero range; reset
 // and state act on one lane; configure between blocks takes effect at the next block.
 
-#include "dsp/fp/envelope/envelope.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -26,6 +24,7 @@ import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.filter;
 import deluge.dsp.fp.vca;
+import deluge.dsp.fp.envelope;
 
 using namespace deluge::dsp;
 

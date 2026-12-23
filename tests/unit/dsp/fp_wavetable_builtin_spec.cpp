@@ -1,9 +1,6 @@
 // The built-in wavetables: their paths, each frame's spectrum, Vowels' formants placed per band, and every built-in
 // built into a table the reader reads.
 
-#include "dsp/fp/wavetable/builtin.h"
-#include "dsp/fp/wavetable/table.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -13,13 +10,13 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/fp/wavetable/table_builder.h"
 #include "fp_wavetable_tables.h"
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.fft;
+import deluge.dsp.fp.wavetable;
 
 namespace {
 

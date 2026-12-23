@@ -14,17 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.fp.osc;
 
 /// @file
 /// @brief The float warp wavetable's geometry (T0's frame-major layout, docs/dev/a9_dsp_performance.md, "Float
 /// wavetable"), its two kinds' frame counts and frame-axis cutoffs (the wavetable design, §3.2–3.4), and the view a
 /// read takes.
-namespace deluge::dsp::fp::wavetable {
+export module deluge.dsp.fp.wavetable:table;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.osc;
+
+export namespace deluge::dsp::fp::wavetable {
 
 inline constexpr uint32_t kMaxFrames = 256;        ///< The most frames a table holds; more are resampled.
 inline constexpr std::size_t kTopHarmonic = 1023;  ///< The highest harmonic a 2048-sample cycle keeps.

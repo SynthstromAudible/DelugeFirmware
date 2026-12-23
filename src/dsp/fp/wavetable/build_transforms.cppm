@@ -15,18 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
 /// @file
 /// @brief The transforms one table build asks for, laid out on first request in storage the caller owns.
-
-#include "dsp/fp/wavetable/table.h"
-#include "dsp/fp/wavetable/table_builder.h"
+export module deluge.dsp.fp.wavetable:build_transforms;
 
 import std.compat;
 import deluge.dsp.fp.fft;
+import :table;
+import :table_builder;
 
-namespace deluge::dsp::fp::wavetable {
+export namespace deluge::dsp::fp::wavetable {
 
 /// @brief A bump arena of transforms for one build: each magnitude's tables and scratch laid out in the caller's
 /// storage on its first request. Not movable (the builder holds pointers into it).

@@ -22,7 +22,6 @@
 #include "bench/cases.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "dsp/fp/wavetable/table.h"
 
 #include "memory/heaps.h"
 
@@ -30,6 +29,7 @@ import std.compat;
 import deluge.base.contract;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.shaping;
+import deluge.dsp.fp.wavetable;
 using namespace deluge::site::literals;
 
 namespace deluge::bench {

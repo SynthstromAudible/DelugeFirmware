@@ -18,9 +18,6 @@
 
 #include "dsp/fp/warp/output_warps.h"
 #include "dsp/fp/warp/phase_warps.h"
-#include "dsp/fp/wavetable/read.h"
-#include "dsp/fp/wavetable/rotate.h"
-#include "dsp/fp/wavetable/table.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -30,6 +27,7 @@ import deluge.base.contract;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.filter;
+import deluge.dsp.fp.wavetable;
 
 /// @file
 /// @brief fp::warp::Osc: one oscillator with two warp slots, rendered stage-major at 1× or 2×.
