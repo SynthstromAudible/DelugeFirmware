@@ -86,9 +86,7 @@ private:
 };
 
 /// @brief A clip's length set: a shortening trims its rows (their notes, and the lanes, which the step's lane record
-///        holds) and resets
-/// a row's own length
-///        it shrinks to. One clip's shortening turns are one run.
+///        holds) and resets a row's own length it shrinks to. One clip's shortening turns are one run.
 class SetClipLength final : public ReversibleEdit {
 public:
 	/// @param clip       The clip.

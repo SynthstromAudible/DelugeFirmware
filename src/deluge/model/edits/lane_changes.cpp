@@ -13,14 +13,24 @@ import std.compat;
 
 namespace deluge::edits {
 
+namespace {
+
+/// @brief splitmix64's finalizer: every input bit moves about half the output bits.
+constexpr uint64_t mix(uint64_t x) noexcept {
+	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+	x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+	return x ^ (x >> 31);
+}
+
+} // namespace
+
 uint64_t lane_scope(const project::ParamAddress& address) noexcept {
-	uint64_t scope = (uint64_t{std::to_underlying(address.owner.kind)} << 56)
-	                 ^ (uint64_t{std::to_underlying(address.space)} << 48) ^ (uint64_t{address.owner.id} << 24)
-	                 ^ (uint64_t{static_cast<uint32_t>(address.owner.row)} << 8) ^ address.id.value;
-	if (address.clip_id) {
-		scope ^= (uint64_t{*address.clip_id} << 32) | 1;
-	}
-	return scope;
+	// Three words that between them hold every field of the address, none overlapping another, chained through mix()
+	const uint64_t owner = (uint64_t{std::to_underlying(address.owner.kind)} << 56)
+	                       | (uint64_t{std::to_underlying(address.space)} << 48) | uint64_t{address.owner.id};
+	const uint64_t param = (uint64_t{static_cast<uint32_t>(address.owner.row)} << 32) | address.id.value;
+	const uint64_t clip = address.clip_id ? (uint64_t{1} << 32) | *address.clip_id : 0;
+	return mix(mix(mix(owner) ^ param) ^ clip);
 }
 
 bool trim_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, uint32_t length) {

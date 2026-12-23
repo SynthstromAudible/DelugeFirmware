@@ -28,6 +28,7 @@
 #include "model/edits/nudge_note.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/set_clip_value.h"
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
 #include "model/edits/set_param_value.h"
@@ -607,6 +608,16 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		spec::make_current(nullptr);
 	});
 
+	it("gives two lanes whose fields would overlap when packed their own merge scopes", _ {
+		const project::ParamAddress row_one{.owner = project::OwnerId::note_row(7, 1),
+		                                    .space = project::ParamSpace::EXPRESSION,
+		                                    .id = deluge::plugin::ParamId{0}};
+		const project::ParamAddress id_256{.owner = project::OwnerId::note_row(7, 0),
+		                                   .space = project::ParamSpace::EXPRESSION,
+		                                   .id = deluge::plugin::ParamId{256}};
+		expect(deluge::edits::lane_scope(row_one)).not_().to_equal(deluge::edits::lane_scope(id_256));
+	});
+
 	it("joins a run of lane shifts into one step whose undo restores the lane", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
@@ -626,10 +637,13 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 			deluge::edits::ShiftLane edit{lanes[0], 3, length};
 			expect(deluge::edits::apply(ctx, edit, opening)).to_equal(Error::NONE);
 		}
-		expect(seen(*f.song, lanes[0])).not_().to_equal(before);
+		const LaneSeen after = seen(*f.song, lanes[0]);
+		expect(after).not_().to_equal(before);
 		expect(undo()).to_equal(true);
 		expect(seen(*f.song, lanes[0])).to_equal(before);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(redo()).to_equal(true);
+		expect(seen(*f.song, lanes[0])).to_equal(after);
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});
@@ -705,6 +719,81 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(seen_all(*f.song, lanes)).to_equal(before);
 		expect(f.clip->loopLength()).to_equal(length);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(redo()).to_equal(true);
+		expect(seen_all(*f.song, lanes)).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("redoes a step whose length turns hold two lane records, a clip value write between them, while playing", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		const LaneSeen automated = seen(*f.song, lanes[0]);
+		expect(automated.nodes.size()).to_be_greater_than(std::size_t{2});
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		Action* step = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED);
+		expect(step).not_().to_be_null();
+		if (step == nullptr || automated.nodes.size() <= 2) {
+			return;
+		}
+		playbackHandler.playbackState = 0;
+		playbackHandler.recording = RecordingMode::OFF;
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
+		play_for(5);
+		const std::vector<LaneSeen> before = seen_all(*f.song, lanes);
+		deluge::edits::SetClipLength first{{f.clip->id()}, static_cast<uint32_t>(automated.nodes[2].pos)};
+		expect(deluge::edits::apply(ctx, first, step)).to_equal(Error::NONE);
+		deluge::edits::SetClipValue volume{song_volume(), 0x10000000};
+		expect(deluge::edits::apply(ctx, volume, step)).to_equal(Error::NONE);
+		// Short enough that one node would remain: the trim clears the lane, keeping what plays as its base
+		deluge::edits::SetClipLength second{{f.clip->id()}, static_cast<uint32_t>(automated.nodes[1].pos)};
+		expect(deluge::edits::apply(ctx, second, step)).to_equal(Error::NONE);
+		actionLogger.closeAction(ActionType::NOTE_EDIT);
+		const std::vector<LaneSeen> after = seen_all(*f.song, lanes);
+		expect(after[0].nodes.size()).to_equal(std::size_t{0});
+		const int32_t at_trim = deluge::players::shownValue(*f.song, lanes[0]);
+		expect(undo()).to_equal(true);
+		expect(seen_all(*f.song, lanes)).to_equal(before);
+		for (int ms = 0; ms < 8000 && deluge::players::shownValue(*f.song, lanes[0]) == at_trim; ++ms) {
+			play_for(1);
+		}
+		expect(redo()).to_equal(true);
+		expect(seen_all(*f.song, lanes)).to_equal(after);
+		playbackHandler.endPlayback();
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("undoes a step whose later clip value write merges behind two lane records into the older one's lane", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		const std::vector<LaneSeen> before = seen_all(*f.song, lanes);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		Action* step = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED);
+		expect(step).not_().to_be_null();
+		if (step == nullptr) {
+			return;
+		}
+		deluge::edits::SetClipValue first{lanes[0], 0x10000000};
+		expect(deluge::edits::apply(ctx, first, step)).to_equal(Error::NONE);
+		deluge::edits::SetClipLength shorten{{f.clip->id()}, 36};
+		expect(deluge::edits::apply(ctx, shorten, step)).to_equal(Error::NONE);
+		deluge::edits::SetClipValue volume{song_volume(), 0x10000000};
+		expect(deluge::edits::apply(ctx, volume, step)).to_equal(Error::NONE);
+		deluge::edits::ShiftLane shift{lanes[1], 12, 36};
+		expect(deluge::edits::apply(ctx, shift, step)).to_equal(Error::NONE);
+		deluge::edits::SetClipValue second{lanes[0], 0x20000000};
+		expect(deluge::edits::apply(ctx, second, step)).to_equal(Error::NONE);
+		actionLogger.closeAction(ActionType::NOTE_EDIT);
+		const std::vector<LaneSeen> after = seen_all(*f.song, lanes);
+		expect(undo()).to_equal(true);
+		expect(seen_all(*f.song, lanes)).to_equal(before);
 		expect(redo()).to_equal(true);
 		expect(seen_all(*f.song, lanes)).to_equal(after);
 		actionLogger.deleteAllLogs();

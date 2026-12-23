@@ -59,8 +59,9 @@ template <class Kernel>
 	return changed;
 }
 
-/// @brief A merge scope for the lane @p address names: mixed, not packed (an address is wider than 64 bits), so an
-///        edit scoped by it tells apart two lanes that share one by same_target().
+/// @brief A merge scope for the lane @p address names: every field of the address hashed into 64 bits (an address is
+///        wider), so two lanes share one only by chance; an edit scoped by it that must never join two lanes checks
+///        same_target() as well.
 [[nodiscard]] uint64_t lane_scope(const project::ParamAddress& address) noexcept;
 
 template <class Covers>

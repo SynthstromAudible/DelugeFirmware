@@ -24,8 +24,7 @@ public:
 	    : clip_(clip), shiftAmount_(shiftAmount), shiftAutomation_(shiftAutomation),
 	      shiftSequenceAndMPE_(shiftSequenceAndMPE) {}
 	/// @param shifts_lanes Whether it shifts the lanes: the gesture's does; its way back and that one's redo do not,
-	/// the
-	///                     step's lane record holding the lanes.
+	///                     the step's lane record holding the lanes.
 	ShiftClip(project::ClipAddress clip, int32_t shiftAmount, bool shiftAutomation, bool shiftSequenceAndMPE,
 	          bool shifts_lanes)
 	    : clip_(clip), shiftAmount_(shiftAmount), shiftAutomation_(shiftAutomation),
