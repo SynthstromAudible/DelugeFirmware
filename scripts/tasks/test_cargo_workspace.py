@@ -20,6 +20,8 @@ UNTESTED_BY_CARGO = {
     "golden_vt_render",
     "deluge_platform_host_link",
     "dlog-probe",
+    # The decoder's command line over deluge-sdk's deluge-events-tool, whose tests are the SDK's; log-round-trip runs it.
+    "deluge-events-cli",
 }
 
 
