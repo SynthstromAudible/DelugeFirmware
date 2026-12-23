@@ -11,9 +11,11 @@
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
+#include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/set_clip_value.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
@@ -124,6 +126,20 @@ std::size_t lane_pairs_in(const Action* step) {
 std::size_t pair_bytes_of(const Action* step) {
 	const deluge::edits::RecordPairs* record = lane_record_of(step);
 	return record != nullptr ? record->memory_bytes() : 0;
+}
+
+/// @brief Gives the song volume lane two nodes, in a step of its own the history keeps.
+void automate_volume_kept(Song& song) {
+	Run nodes{[&](deluge::edits::Context& ctx) {
+		project::ParamNodeVector& written = ctx.model.resolveParam(kVolume)->write_nodes();
+		for (const int32_t pos : {0, 48}) {
+			if (const auto at = written.insertSorted(pos)) {
+				written[*at].pos = pos;
+				written[*at].set_offset(pos == 0 ? 0x10000000 : 0x30000000);
+			}
+		}
+	}};
+	(void)in_new_step(song, nodes);
 }
 
 /// @brief Gives the song volume lane two nodes, in a step of its own that the leg then drops.
@@ -274,6 +290,71 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		expect(lane_pairs_in(step)).to_equal(1UZ);
 		expect(undo()).to_equal(true);
 		expect(f.song->project.read_param(kVolume)->node_state()).to_equal(automated);
+		actionLogger.deleteAllLogs();
+	});
+
+	it("undoes a step whose clip value write came after its lane pair, the pair judged as the write's undo leaves it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		automate_volume_kept(*f.song);
+		actionLogger.deleteAllLogs();
+		const int64_t before = volume_offset(*f.song);
+		Action* step = nullptr;
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(kVolume)->clip_offset = before + 1000; }};
+		expect(in_new_step(*f.song, turn, &step)).to_equal(Error::NONE);
+		expect(step).not_().to_be_null();
+		if (step == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::SetClipValue value{kVolume, 0x20000000};
+		expect(deluge::edits::apply(ctx, value, step)).to_equal(Error::NONE);
+		expect(undo()).to_equal(true);
+		expect(volume_offset(*f.song)).to_equal(before);
+		actionLogger.deleteAllLogs();
+	});
+
+	it("undoes a step whose clip value writes merged around its lane pair, the pair following the later write", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		automate_volume_kept(*f.song);
+		actionLogger.deleteAllLogs();
+		const int64_t before = volume_offset(*f.song);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		Action* step = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED);
+		expect(step).not_().to_be_null();
+		if (step == nullptr) {
+			return;
+		}
+		deluge::edits::SetClipValue first{kVolume, 0x10000000};
+		expect(deluge::edits::apply(ctx, first, step)).to_equal(Error::NONE);
+		Run turn{[&](deluge::edits::Context& c) { c.model.resolveParam(kVolume)->clip_offset += 1000; }};
+		expect(deluge::edits::apply(ctx, turn, step)).to_equal(Error::NONE);
+		deluge::edits::SetClipValue second{kVolume, 0x20000000};
+		expect(deluge::edits::apply(ctx, second, step)).to_equal(Error::NONE);
+		actionLogger.closeAction(ActionType::NOTE_EDIT);
+		expect(undo()).to_equal(true);
+		expect(volume_offset(*f.song)).to_equal(before);
+		actionLogger.deleteAllLogs();
+	});
+
+	it("undoes a lane write behind a clear of the lane once the clear is undone", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::NodeStateId unautomated = f.song->project.read_param(kVolume)->node_state();
+		automate_volume_kept(*f.song);
+		const project::NodeStateId automated = f.song->project.read_param(kVolume)->node_state();
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::DeleteParamAutomation clear{kVolume};
+		expect(clear.apply(ctx)).to_equal(Error::NONE);
+		actionLogger.closeAction(ActionType::AUTOMATION_DELETE);
+		expect(undo()).to_equal(true);
+		expect(f.song->project.read_param(kVolume)->node_state()).to_equal(automated);
+		expect(undo()).to_equal(true);
+		expect(f.song->project.read_param(kVolume)->node_state()).to_equal(unautomated);
 		actionLogger.deleteAllLogs();
 	});
 

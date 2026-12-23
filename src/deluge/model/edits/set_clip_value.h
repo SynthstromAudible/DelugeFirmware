@@ -57,6 +57,9 @@ public:
 
 	/// A route the set lacks needs its slot: refused with Error::TooManyPatchCables, changing nothing, without one.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @brief Never refuses; says in the step's record states what its revert leaves its lane holding (the lane as the
+	///        step's newer records leave it, at this clip value), so an older lane pair of the step is judged by that.
+	[[nodiscard]] Error refusal(Context& ctx) const override;
 	/// The lane it edits.
 	[[nodiscard]] const project::ParamAddress& address() const noexcept { return address_; }
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }

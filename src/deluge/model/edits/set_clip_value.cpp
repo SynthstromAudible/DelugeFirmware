@@ -24,6 +24,7 @@
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
+#include "model/edits/record_states.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/project_bridge/param_ids.h"
@@ -39,12 +40,14 @@
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/lane_view.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "project/shared.h"
 #include "project/song.h"
 #include "synth/modulation/cable.h"
 
@@ -72,6 +75,28 @@ void follow_cables(::Song& song, const project::ParamAddress& set) {
 }
 
 } // namespace
+
+Error SetClipValue::refusal(Context& ctx) const {
+	if (ctx.record_states == nullptr) {
+		return Error::NONE;
+	}
+	const project::Shared<project::DocAutoParam>* held = ctx.record_states->find<project::ParamLaneRecords>(address_);
+	const project::Shared<project::DocAutoParam> now =
+	    held != nullptr ? *held : project::ParamLaneRecords::live(ctx.model, address_);
+	if (!now) {
+		return Error::NONE;
+	}
+	project::DocAutoParam left = *now;
+	if (is_offset_) {
+		left.clip_offset = amount_;
+	}
+	else {
+		project::set_clip_value(left, project::baseline_for(ctx.model, address_), amount_);
+	}
+	ctx.record_states->set<project::ParamLaneRecords>(address_,
+	                                                  project::Shared<project::DocAutoParam>::make(std::move(left)));
+	return Error::NONE;
+}
 
 std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 	::Song& song = ctx.song;
