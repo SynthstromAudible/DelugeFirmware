@@ -246,7 +246,6 @@ struct NotDerived {
 
 static_assert(RootTakes<NoRootHooks>);
 static_assert(RootTakes<Listed>);
-static_assert(RootTakes<AutomationRootHooks>);
 static_assert(!RootTakes<Misspelt>);
 static_assert(!RootTakes<WrongSignature>);
 static_assert(!RootTakes<Unlisted>);

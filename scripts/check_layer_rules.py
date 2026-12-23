@@ -332,6 +332,8 @@ NOTICE_RAISE_RE = r"\bnotify::notice(?:_\w+)?\("
 # step A deletes (its root views, guest opens, composition root, the engine host), named file by file so that a new
 # file is counted; a file leaves the list when step A deletes it.
 SHELL_HOST_GLUE = (
+    # The automation view's steps on the host's state: its focus's LEDs, as the view's own.
+    "src/deluge/ports/automation_root.cpp",
     "src/deluge/ports/engine_host.cpp",
     "src/deluge/ports/engine_host.h",
     "src/deluge/ports/guest_scenes.cpp",

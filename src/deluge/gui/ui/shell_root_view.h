@@ -481,7 +481,8 @@ public:
 				return ActionResult::DEALT_WITH;
 			}
 		}
-		else if (rootScene().root_tempo_turn_claimed(offset, encoderButtonPressed, shiftButtonPressed)) {
+		else if (rootScene().root_takes_tempo_turn()) {
+			runtime_().feedDetents(deluge::ui::widgets::core::EncoderRole::Tempo, offset);
 			ShellRuntime::armTickSoon();
 			return ActionResult::DEALT_WITH;
 		}

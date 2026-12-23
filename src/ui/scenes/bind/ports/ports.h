@@ -13,6 +13,7 @@
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_root.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/card_facts.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
@@ -122,6 +123,7 @@ struct Ports {
 	PerformanceLayouts* performance_layouts{nullptr}; ///< the performance view's layout file
 	PerformanceRoot* performance_root{nullptr};       ///< the session or arranger under the performance view
 	RootSteps* root_steps{nullptr};                   ///< the host's half of the root views' steps
+	AutomationRoot* automation_root{nullptr};         ///< the host's half of the automation view's steps
 	Lister* lister{nullptr};                          ///< lists the folder a browser shows
 	CardActions* card_actions{nullptr};               ///< what a scene asks of the card's files
 	Favourites* favourites{nullptr};                  ///< the browsers' favourites bank

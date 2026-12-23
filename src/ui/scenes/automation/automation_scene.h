@@ -21,6 +21,7 @@
 #include "ui/scenes/automation/fold.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_root.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
@@ -152,6 +153,8 @@ public:
 		return pending_entry_ ? pending_entry_->from : resume_from_;
 	}
 	void set_ports(const bind::Ports* ports);
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	/// @brief MIDI learn, whose flash the clip sidebar's learnable pads show and which the view's mode keeps from
 	///        starting; none draws them unflashed.
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
@@ -238,6 +241,13 @@ public:
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kAutomationSceneKind; }
 	[[nodiscard]] RootFacts root_facts() const override;
+	void root_opening() override;
+	void root_focus_regained() override;
+	void root_frame() override;
+	bool root_knob_turn_claimed(int32_t which, int32_t offset) override;
+	bool root_knob_push_claimed(uint8_t which, bool on) override;
+	bool root_pad_claimed(int32_t x, int32_t y, int32_t velocity) override;
+	[[nodiscard]] bool root_takes_tempo_turn() const override { return takes_tempo_turn(); }
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	void render_grid(widgets::grid::GridFrame& frame) override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
@@ -610,6 +620,8 @@ private:
 		return ports_ != nullptr ? ports_->automation : nullptr;
 	}
 
+	/// @return The host's half of the view's steps, none before the ports are set.
+	[[nodiscard]] bind::AutomationRoot* host() const;
 	const bind::Ports* ports_ = nullptr;
 	services::MidiLearn* learn_ = nullptr;
 	services::GlobalControls* controls_ = nullptr;

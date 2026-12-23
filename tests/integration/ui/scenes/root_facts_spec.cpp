@@ -5,6 +5,8 @@
 #include "support/spec_root.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/automation_root.h"
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_steps.h"
@@ -171,6 +173,51 @@ struct ClipViewsOverSteps {
 	}
 };
 
+/// @brief The host's half of the automation view's steps, recording which ran and answering as it is told.
+class RecordingAutomationRoot final : public bind::AutomationRoot {
+public:
+	std::vector<std::string> ran;
+	bool learn_takes = false;
+
+	void opening(bool from_arrangement) override {
+		ran.emplace_back(from_arrangement ? "opening, arrangement" : "opening, clip");
+	}
+	void focus() override { ran.emplace_back("focus"); }
+	bool frame() override {
+		ran.emplace_back("frame");
+		return true;
+	}
+	bool param_knob_turned(int32_t which, int32_t offset) override {
+		ran.push_back("knob " + std::to_string(which) + " turned " + std::to_string(offset));
+		return true;
+	}
+	bool knob_pushed(uint8_t which, bool on) override {
+		ran.push_back("knob " + std::to_string(which) + (on ? " pushed" : " let go"));
+		return learn_takes;
+	}
+	bool audition_pad(int32_t y, int32_t velocity, bool overview_idle) override {
+		ran.push_back("audition row " + std::to_string(y) + " at " + std::to_string(velocity)
+		              + (overview_idle ? ", idle" : ""));
+		return true;
+	}
+};
+
+/// @brief The automation scene over a recording host half, its own ports back after.
+struct AutomationOverHost {
+	RecordingAutomationRoot host;
+	bind::Ports ports{};
+	const bind::Ports* kept = automation::automation_scene().ports();
+
+	AutomationOverHost() {
+		ports.automation_root = &host;
+		automation::automation_scene().reset();
+		automation::automation_scene().set_ports(&ports);
+	}
+	AutomationOverHost(const AutomationOverHost&) = delete;
+	AutomationOverHost& operator=(const AutomationOverHost&) = delete;
+	~AutomationOverHost() { automation::automation_scene().set_ports(kept); }
+};
+
 } // namespace
 
 // clang-format off
@@ -251,6 +298,23 @@ describe root_facts_spec_body("scenes::RootFacts", $ {
 		audio_clip::audio_clip_scene().root_focus_regained();
 		expect(v.steps.ran).to_equal(std::vector<std::string>{"session focus", "session frame", "keyboard focus",
 		                                                       "audio clip focus"});
+	});
+
+	it("takes the automation view's steps to the host's half, the knobs and pads only where the view takes them", _ {
+		AutomationOverHost v;
+		auto& scene = automation::automation_scene();
+		scene.root_focus_regained();
+		scene.root_frame();
+		// Off the param editor the turn is the knobs', and the push too unless LEARN takes it.
+		expect(scene.root_knob_turn_claimed(0, 1)).to_equal(false);
+		expect(scene.root_knob_push_claimed(1, true)).to_equal(false);
+		v.host.learn_takes = true;
+		expect(scene.root_knob_push_claimed(1, true)).to_equal(true);
+		// Only the audition column's pads are the arranger's to take.
+		expect(scene.root_pad_claimed(3, 2, 64)).to_equal(false);
+		expect(scene.root_pad_claimed(17, 2, 64)).to_equal(true);
+		expect(v.host.ran).to_equal(std::vector<std::string>{
+		    "focus", "frame", "knob 1 pushed", "knob 1 pushed", "audition row 2 at 64, idle"});
 	});
 
 	it("takes the arranger's focus and frame to the host's half, the frame's ends around the scene's own", _ {

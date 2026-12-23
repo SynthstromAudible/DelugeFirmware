@@ -22,7 +22,6 @@
 ///        the view asks of it. Each question is a free function (the root view is a `ShellRootView`, a template that
 ///        takes no members of its own).
 
-#include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -39,35 +38,8 @@ class Clip;
 class RootUI;
 class UI;
 
-/// @brief The automation root view's hooks (`deluge::gui::ui::RootHooks`' set): its answers that depend on what it
-///        shows, its gold-knob claim and push, its model writes as it opens and its own graphics routine.
-struct AutomationRootHooks : deluge::gui::ui::RootHooks {
-	using hooks = deluge::gui::ui::RootHookList<
-	    deluge::gui::ui::root_hook::Opening, deluge::gui::ui::root_hook::ModEncoderClaimed,
-	    deluge::gui::ui::root_hook::ModEncoderPushed, deluge::gui::ui::root_hook::GraphicsRoutine,
-	    deluge::gui::ui::root_hook::PadTaken, deluge::gui::ui::root_hook::FocusRegained,
-	    deluge::gui::ui::root_hook::TempoEncoder>;
-	/// @brief Gold knob @p which's turn by @p offset is the param editor's own, which writes its lane.
-	static bool mod_encoder_claimed(int32_t which, int32_t offset);
-	/// @brief `main`'s `initializeView` model writes: a selection a type change left invalid is cleared, and a
-	///        kit's affect-entire follows the param selected.
-	static void opening();
-	/// @brief A gold knob's push: the param editor's press is the scene's.
-	static bool mod_encoder_pushed(uint8_t which, bool on);
-	/// @brief The view's own graphics routine outside the scene.
-	static void graphics_routine();
-	/// @brief The arrangement overview's audition pad on a row with no track is the arranger's, as `main`'s view hands
-	///        it on: a track is made there and held while the pad is down. Its release follows it.
-	static bool pad_taken(int32_t x, int32_t y, int32_t velocity);
-	/// @brief `main`'s `focusRegained` statements on the shared legacy state.
-	static void focus_regained();
-	/// @brief The tempo encoder in the note editor: its quantize over held auditions (the feature on), else the tempo.
-	static ActionResult tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed);
-};
-
 /// @brief The automation scene as a legacy root view.
-using AutomationRootView = deluge::gui::ui::ShellRootView<deluge::ui::scenes::automation::AutomationScene,
-                                                          deluge::gui::ui::NoLegacyMembers, AutomationRootHooks>;
+using AutomationRootView = deluge::gui::ui::ShellRootView<deluge::ui::scenes::automation::AutomationScene>;
 
 /// @brief The automation view, which legacy code roots (`changeRootUI(&automationView)`) and compares against.
 extern AutomationRootView automationView;

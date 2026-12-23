@@ -11,6 +11,7 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_root.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -715,6 +716,47 @@ RootFacts AutomationScene::root_facts() const {
 	    .greyout = mode() == Mode::Param ? menu::MenuContext::RootGreyout::Nothing
 		                                 : menu::MenuContext::RootGreyout::SpareSidebar,
 	};
+}
+
+bind::AutomationRoot* AutomationScene::host() const {
+	return ports_ != nullptr ? ports_->automation_root : nullptr;
+}
+
+void AutomationScene::root_opening() {
+	if (bind::AutomationRoot* const h = host()) {
+		h->opening(next_from() == bind::AutomationEntry::From::ARRANGEMENT);
+	}
+}
+
+void AutomationScene::root_focus_regained() {
+	if (bind::AutomationRoot* const h = host()) {
+		h->focus();
+	}
+}
+
+void AutomationScene::root_frame() {
+	if (bind::AutomationRoot* const h = host(); h == nullptr || h->frame()) {
+		frame_ticks();
+	}
+}
+
+bool AutomationScene::root_knob_turn_claimed(int32_t which, int32_t offset) {
+	bind::AutomationRoot* const h = host();
+	return mode() == Mode::Param && h != nullptr && h->param_knob_turned(which, offset);
+}
+
+bool AutomationScene::root_knob_push_claimed(uint8_t which, bool on) {
+	// The param editor's press (copy, paste, delete) is the scene's, its release and every push elsewhere the knobs'.
+	if (bind::AutomationRoot* const h = host(); h != nullptr && h->knob_pushed(which, on)) {
+		return true;
+	}
+	return on && mode() == Mode::Param;
+}
+
+bool AutomationScene::root_pad_claimed(int32_t x, int32_t y, int32_t velocity) {
+	// The arrangement overview's audition column: a row with no track is the arranger's.
+	bind::AutomationRoot* const h = host();
+	return x == kMainColumns + 1 && h != nullptr && h->audition_pad(y, velocity, mode() == Mode::Overview && !arming());
 }
 
 Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {

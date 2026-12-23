@@ -119,12 +119,9 @@ public:
 	                              [[maybe_unused]] int32_t velocity) {
 		return false;
 	}
-	/// @brief A tempo encoder turn by @p offset while the view takes input, before the global controls' tempo.
-	/// @return Whether the view took it.
-	virtual bool root_tempo_turn_claimed([[maybe_unused]] int8_t offset, [[maybe_unused]] bool pressed,
-	                                     [[maybe_unused]] bool shift) {
-		return false;
-	}
+	/// @return Whether a tempo encoder turn is the scene's own now, before the global controls' tempo: the host hands
+	///        it to the scene's shell as the tempo encoder's detents.
+	[[nodiscard]] virtual bool root_takes_tempo_turn() const { return false; }
 	/// @brief Button @p b pressed (@p on) or let go while the view takes input, after the scene saw it.
 	/// @return Whether the view took it whole, so the global controls' arms do not run.
 	virtual bool root_button_claimed([[maybe_unused]] shell::ButtonId b, [[maybe_unused]] bool on) { return false; }
