@@ -1,6 +1,7 @@
 /// @file
-/// @brief Numbers as text: integers, fixed decimals and slot names, written NUL-terminated into a caller's buffer on
-/// `std::to_chars`. The one formatter for saves, names and the screens.
+/// @brief Numbers as text: integers, scaled and fixed decimals and slot names, written NUL-terminated into a caller's
+///        buffer: integers without a divide, floats on `std::to_chars`. The one formatter for saves, names and the
+///        screens.
 
 export module deluge.base.text.number_format;
 
