@@ -100,7 +100,7 @@ void VoiceSample::considerStartingLoopCrossfade(SamplePlaybackGuide* guide, Samp
 	int32_t loopLength = (loopEndByte - loopStartByte) * guide->playDirection / bytesPerSample;
 	int32_t length = std::min(wantedLength, loopLength >> 1);
 	int32_t samplesLeft = bytesLeft / bytesPerSample;
-	if (length <= 0 || samplesLeft <= 0 || samplesLeft > length) {
+	if (length <= 0 || samplesLeft <= 0 || samplesLeft > length || length < wantedLength) {
 		return;
 	}
 
