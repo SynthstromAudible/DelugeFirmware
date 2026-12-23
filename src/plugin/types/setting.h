@@ -22,6 +22,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::plugin {
 
 /// @brief What a setting holds: one of an enum's names, an integer in a range, a bool, free text (a name), or a
@@ -706,9 +708,13 @@ inline constexpr DisplayMapping kLinearMapping{};
 		       : stored == 1 ? std::optional<std::string_view>{"1"}
 		                     : std::nullopt;
 	case SettingKind::Integer: {
-		const auto [end, error] = std::to_chars(scratch.data(), scratch.data() + scratch.size(), stored);
-		return error == std::errc{} ? std::optional<std::string_view>{std::string_view(scratch.data(), end)}
-		                            : std::nullopt;
+		std::array<char, 12> digits{};
+		const std::string_view text = base::text::format_int(digits, stored);
+		if (text.size() > scratch.size()) {
+			return std::nullopt;
+		}
+		std::ranges::copy(text, scratch.begin());
+		return std::string_view{scratch.data(), text.size()};
 	}
 	case SettingKind::Text:
 	case SettingKind::Structured:

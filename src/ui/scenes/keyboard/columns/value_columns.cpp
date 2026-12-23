@@ -10,6 +10,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -20,10 +21,8 @@ constexpr uint32_t kTop = 127u << kShift;
 constexpr uint32_t kHalfStep = (1u << (kShift - 1)) - 1;
 
 void popup_number(uint32_t value) {
-	std::array<char, 12> text{};
-	const auto [end, ec] = std::to_chars(text.data(), text.data() + text.size(), value);
-	(void)ec;
-	Layout::popup(std::string_view{text.data(), end});
+	std::array<char, 11> text{};
+	Layout::popup(base::text::format_int(text, value));
 }
 
 [[nodiscard]] uint32_t step_of(uint32_t min, uint32_t max) {

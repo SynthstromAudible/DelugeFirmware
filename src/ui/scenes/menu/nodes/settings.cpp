@@ -151,8 +151,7 @@ deluge::ui::widgets::oled::IntLines follow_channel_lines(project::FollowInput in
 	else {
 		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_CHANNEL));
 		const int32_t shown = value + 1 - (value >= project::kFirstCcChannel ? project::kFirstCcChannel : 0);
-		const std::to_chars_result r = std::to_chars(scratch.data(), scratch.data() + scratch.size(), shown);
-		lines.number = std::string_view{scratch.data(), static_cast<size_t>(r.ptr - scratch.data())};
+		lines.number = base::text::format_int(scratch, shown);
 	}
 	return lines;
 }
@@ -257,8 +256,8 @@ deluge::ui::views::oled::MenuReadout BatteryLevelItem::present(const MenuContext
 		out += n;
 	};
 	const auto append_int = [&](int32_t v) {
-		const std::to_chars_result r = std::to_chars(out, end, v);
-		out = r.ptr;
+		std::array<char, 12> digits{};
+		append(base::text::format_int(digits, v));
 	};
 
 	append_int(percentage);

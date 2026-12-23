@@ -6,18 +6,17 @@ module deluge.serialization.display_version;
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::serialization {
 
 namespace {
 
 constexpr std::size_t kMaxCommit = 40;
 
-void append_number(DisplayVersion& out, unsigned value) noexcept {
+void append_number(DisplayVersion& out, uint8_t value) noexcept {
 	std::array<char, 4> digits{};
-	const auto [end, ec] = std::to_chars(digits.data(), digits.data() + digits.size(), value);
-	if (ec == std::errc{}) {
-		out.append({digits.data(), static_cast<std::size_t>(end - digits.data())});
-	}
+	out.append(base::text::format_int(digits, value));
 }
 
 } // namespace
