@@ -43,41 +43,40 @@ constexpr std::array<float, kMaxBlock + 1> kPerN = [] {
 	return setup != nullptr && setup->state != nullptr && !setup->gain.is_zero();
 }
 
-/// Oscillator @p setup into @p out (render_unit_into()), read where @p source says. Out of line, a function for each
-/// core, phase source and whether it adds, each one loop: the source, passed by value, lives in registers through it
-template <OscillatorCore C, bool kAdd, class Source>
-[[gnu::noinline]] void write_unit(int32_t* out, int32_t n, const OscillatorSetup& setup, float per_n, Source source) {
-	render_unit_into<C, kAdd>(out, n, setup.increment, setup.params, OutputGain::from(setup.gain, per_n),
-	                          setup.band_limit, source, *setup.state);
+/// Oscillator @p setup into @p out (render_unit_into()), read where @p source says, added onto @p onto: @p out, or
+/// silence() to overwrite it. Out of line, a function for each core and phase source, each one loop: the source, passed
+/// by value, lives in registers through it. It only adds, onto silence to overwrite, so there's one loop for each, not
+/// one that adds and one that overwrites (a kilobyte or more of code each)
+template <OscillatorCore C, class Source>
+[[gnu::noinline]] void write_unit(int32_t* out, int32_t n, const OscillatorSetup& setup, float per_n,
+                                  const int32_t* onto, Source source) {
+	render_unit_into<C, true>(out, n, setup.increment, setup.params, OutputGain::from(setup.gain, per_n),
+	                          setup.band_limit, source, *setup.state, onto);
 }
 
-/// Oscillator @p setup into @p out, hard synced by @p warper (SyncWarp): its phase restarted wherever the warper, the
-/// master, wraps (SyncedPhase, made here so that it too lives in registers through the loop), and the master moved on
-template <OscillatorCore C, bool kAdd>
+/// Oscillator @p setup into @p out, added onto @p onto as write_unit()'s is, hard synced by @p warper (SyncWarp): its
+/// phase restarted wherever the warper, the master, wraps (SyncedPhase, made here so that it too lives in registers
+/// through the loop), and the master moved on
+template <OscillatorCore C>
 [[gnu::noinline]] void write_synced(int32_t* out, int32_t n, const OscillatorSetup& setup, const WarperSetup& warper,
-                                    float per_n) {
+                                    float per_n, const int32_t* onto) {
 	const uint32_t master = SyncWarp::increment(setup.increment, warper.ratio);
 	const uint32_t slave = SyncWarp::oscillator_increment(setup.increment, warper.ratio);
 	SyncedPhase source{n, *warper.state, master, setup.state->phase, slave};
-	render_unit_into<C, kAdd>(out, n, slave, setup.params, OutputGain::from(setup.gain, per_n), setup.band_limit,
-	                          source, *setup.state);
+	render_unit_into<C, true>(out, n, slave, setup.params, OutputGain::from(setup.gain, per_n), setup.band_limit,
+	                          source, *setup.state, onto);
 	source.finish(n, *warper.state);
 }
 
-/// A pair: oscillator @p setup (sounding) into @p out, adding to it if @p add, with @p warper on it (which may be
-/// off). The warper's part comes first, the same whatever the oscillator's core: an FM or ring warper's sine rendered
-/// into the scratch block its oscillator's pass then reads. A sync warper renders nothing
+/// A pair: oscillator @p setup (sounding) into @p out, added onto @p onto (@p out, or silence() to overwrite it), with
+/// @p warper on it (which may be off). The warper's part comes first, the same whatever the oscillator's core: an FM or
+/// ring warper's sine rendered into the scratch block its oscillator's pass then reads. A sync warper renders nothing
 [[gnu::always_inline]] inline void render_pair(int32_t* out, int32_t n, const OscillatorSetup& setup,
-                                               const WarperSetup& warper, float per_n, bool add, Scratch& scratch) {
+                                               const WarperSetup& warper, float per_n, const int32_t* onto,
+                                               Scratch& scratch) {
 	// The oscillator, of core C, read where `source` says
-	const auto write = [&]<class C>(auto source) __attribute__((always_inline)) {
-		if (add) {
-			write_unit<C, true>(out, n, setup, per_n, source);
-		}
-		else {
-			write_unit<C, false>(out, n, setup, per_n, source);
-		}
-	};
+	const auto write = [&]<class C>(auto source)
+	                       __attribute__((always_inline)) { write_unit<C>(out, n, setup, per_n, onto, source); };
 	switch (warper.state != nullptr ? warper.type : WarpType::OFF) {
 	case WarpType::OFF:
 		with_core(setup.model, [&]<class C>() {
@@ -117,14 +116,7 @@ template <OscillatorCore C, bool kAdd>
 		          [&]<class C>() { write.template operator()<C>(Multiplied{scratch.multipliers.data()}); });
 		return;
 	case WarpType::SYNC:
-		with_core(setup.model, [&]<class C>() {
-			if (add) {
-				write_synced<C, true>(out, n, setup, warper, per_n);
-			}
-			else {
-				write_synced<C, false>(out, n, setup, warper, per_n);
-			}
-		});
+		with_core(setup.model, [&]<class C>() { write_synced<C>(out, n, setup, warper, per_n, onto); });
 		return;
 	}
 }
@@ -155,7 +147,8 @@ void render_part(const std::array<const OscillatorSetup*, 2>& oscillators, const
 	const auto n = static_cast<int32_t>(out.size());
 	const float per_n = kPerN[n];
 	int32_t* raw = raw_view(out).data();
-	bool add = output == Output::ADD; // the first pair to write overwrites, unless the output's to be added to
+	// Every pair adds: the first to write onto silence if the block's to be overwritten, the rest onto it
+	const int32_t* onto = output == Output::ADD ? raw : silence();
 	for (const size_t pair : {size_t{0}, size_t{1}}) {
 		const OscillatorSetup* setup = oscillators[pair];
 		const WarperSetup& warper = warpers[pair];
@@ -165,10 +158,10 @@ void render_part(const std::array<const OscillatorSetup*, 2>& oscillators, const
 			}
 			continue;
 		}
-		render_pair(raw, n, *setup, warper, per_n, add, scratch);
-		add = true;
+		render_pair(raw, n, *setup, warper, per_n, onto, scratch);
+		onto = raw;
 	}
-	if (!add) {
+	if (onto != raw) {
 		std::fill_n(raw, n, 0); // nothing sounding, and the output's to be overwritten
 	}
 }

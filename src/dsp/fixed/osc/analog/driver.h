@@ -448,6 +448,14 @@ struct PlainRamp {
 /// through StoredOffsets FM'd or not, so it has one loop)
 alignas(16) inline constexpr std::array<uint32_t, kMaxBlock> kNoOffsets{};
 
+/// A block of silence, Q31, for render_unit_into() to add onto: the zeros of kNoOffsets, as samples. The first unit
+/// into a block that's to be overwritten adds onto this rather than the block, so the block needn't be cleared first,
+/// nor the unit's loop read back what was just stored (on the A9 a NEON load waits for a store to the same place to
+/// drain)
+inline const int32_t* silence() {
+	return reinterpret_cast<const int32_t*>(kNoOffsets.data());
+}
+
 /// Its own ramp plus a block of phase offsets: an FM warper's (FmWarp::render()), on a smooth core, which has nothing
 /// to band limit (RecordedOffsets for one with edges)
 struct StoredOffsets {
@@ -527,19 +535,21 @@ template <OscillatorCore C, class Source, class Consume>
 /// @p band_limit, the corrections (a couple a crossing: the source finds them) are then added to the output where they
 /// land, each at its sample's gain; one on the block's last sample goes into the sample held for the next. One sample
 /// late: the block's output is the sample held from the last block and the first n − 1 of this one.
-/// @tparam kAdd Whether to add to @p out or overwrite it
+/// @tparam kAdd Whether to add to @p onto or overwrite @p out
 /// @param out Room for n rounded up to 4: the block's last vector is written whole, past n with whatever's there
 /// @param increment The per-sample phase increment, UQ32, below 2^31 (Nyquist)
 /// @param params The core's, for the block
+/// @param onto What it adds its samples to (if @p kAdd), a sample apart: @p out (null), or silence() to overwrite it
 /// Inlined into its caller, always: the phase source is passed by reference, and out of line its state would live in
 /// memory, loaded and stored every pass
 template <OscillatorCore C, bool kAdd, class Source>
 [[gnu::always_inline]] inline void render_unit_into(int32_t* out, int32_t n, uint32_t increment,
                                                     const BlockParams& params, OutputGain gain, bool band_limit,
-                                                    Source& source, UnitState& state) {
+                                                    Source& source, UnitState& state, const int32_t* onto = nullptr) {
 	if (n == 0) {
 		return;
 	}
+	const int32_t* const added = onto != nullptr ? onto : out;
 	const typename C::Coeffs coeffs = C::coeffs(params);
 	const uint32_t previous = state.read_phase; // for the band limiting, which needs where the block started
 	const uint32_t phase = state.phase;
@@ -558,7 +568,7 @@ template <OscillatorCore C, bool kAdd, class Source>
 		}
 		Q q = (samples * samples_level).template ConvertTo<int32_t>();
 		if constexpr (kAdd) {
-			q = q + Q::Load(out + i);
+			q = q + Q::Load(added + i);
 		}
 		q.StoreTo(out + i);
 		if constexpr (std::is_same_v<V, Argon<float>>) {
