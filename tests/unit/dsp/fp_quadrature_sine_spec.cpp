@@ -19,8 +19,6 @@
 // x² + y² + ε·x·y held over 10^7 samples; a drifted state renormalised by the next block; MI's pitch; every Poly
 // lane equal to its Mono; NaN settings clamped; digests pinning both outputs.
 
-#include "dsp/fp/osc/quadrature_sine.h"
-
 #include "fp_kernel_records.h"
 #include "reference_mi_macro.h"
 
@@ -37,6 +35,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

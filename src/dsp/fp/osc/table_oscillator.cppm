@@ -14,19 +14,19 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fp/osc/phase.h"
-#include "dsp/fp/osc/saw_bands.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::TableOscillator: a saw read from the band-limited table set by linear interpolation, one band and
 /// position per lane.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.osc:table_oscillator;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import :phase;
+import :saw_bands;
+
+export namespace deluge::dsp::fp {
 
 /// @brief A band-limited saw read from @ref saw_bands: the band for the pitch, the position linearly interpolated.
 /// @details Call build_saw_bands() once before rendering. Written once over its value type; under Poly each lane's band

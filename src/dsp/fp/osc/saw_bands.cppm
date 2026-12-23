@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.base.contract;
 
 /// @file
 /// @brief The band-limited saw wavetable set the float table oscillator reads.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.osc:saw_bands;
+
+import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
+
+export namespace deluge::dsp::fp {
 
 /// @brief Samples in one cycle of the richest bands, before the repeated first sample; the sine table's resolution.
 inline constexpr std::size_t kSawBandSize = 2048;
@@ -53,7 +54,9 @@ inline constexpr std::size_t kMinBandSize = 512;
 /// @brief Samples in a whole set.
 inline constexpr std::size_t kBandSetSize = band_offset(kSawBands);
 
-namespace detail {
+} // namespace deluge::dsp::fp
+
+namespace deluge::dsp::fp::detail {
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables,bugprone-dynamic-static-initializers): written once,
 // by build_saw_bands().
 /// The set's storage: @ref kSawBands bands of `band_size(b) + 1` samples, in SDRAM on the device (all-zero until
@@ -62,7 +65,9 @@ extern std::array<f32, kBandSetSize> saw_band_storage;
 /// Whether build_saw_bands() has filled the storage.
 extern bool saw_bands_built;
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables,bugprone-dynamic-static-initializers)
-} // namespace detail
+} // namespace deluge::dsp::fp::detail
+
+export namespace deluge::dsp::fp {
 
 /// @brief Fills the saw bands. Call once before the first @ref saw_bands, off the audio tier, with about 4 KB of stack
 /// to spare for the sine table; a second call does nothing.

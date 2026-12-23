@@ -74,10 +74,10 @@ src/dsp/fp/filter/one_pole.h	readability-identifier-naming	2
 src/dsp/fp/filter/smoother.h	house-enumerator-case	2
 src/dsp/fp/filter/svf.h	house-enumerator-case	1
 src/dsp/fp/filter/svf.h	readability-identifier-naming	3
-src/dsp/fp/osc/blep_oscillator.h	house-enumerator-case	2
-src/dsp/fp/osc/event_oscillator.h	house-enumerator-case	4
-src/dsp/fp/osc/event_oscillator.h	readability-identifier-naming	3
-src/dsp/fp/osc/tzfm_oscillator.h	house-enumerator-case	2
+src/dsp/fp/osc/blep_oscillator.cppm	house-enumerator-case	2
+src/dsp/fp/osc/event_oscillator.cppm	house-enumerator-case	4
+src/dsp/fp/osc/event_oscillator.cppm	readability-identifier-naming	3
+src/dsp/fp/osc/tzfm_oscillator.cppm	house-enumerator-case	2
 src/dsp/fp/physical/modal_resonator.h	house-enumerator-case	2
 src/dsp/fp/physical/string.h	house-enumerator-case	2
 src/dsp/fp/reverb/plate.h	house-enumerator-case	2

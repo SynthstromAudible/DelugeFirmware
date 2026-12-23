@@ -21,7 +21,6 @@
 #include "dsp/fp/fft/complex.h"
 #include "dsp/fp/fft/real_fft.h"
 #include "dsp/fp/fft/twiddles.h"
-#include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/wavetable/build_transforms.h"
 #include "dsp/fp/wavetable/table.h"
 #include "dsp/fp/wavetable/table_builder.h"
@@ -41,6 +40,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

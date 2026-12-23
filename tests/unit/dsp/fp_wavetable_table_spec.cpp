@@ -18,7 +18,6 @@
 // The float wavetable's geometry: T0's frame-major layout (the probe's, byte for byte), the frame counts and frame-axis
 // cutoffs per kind, and each band's harmonics.
 
-#include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/wavetable/table.h"
 
 #include <array>
@@ -27,6 +26,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fp.osc;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

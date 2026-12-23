@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/wavetable/table.h"
 
 import std.compat;
@@ -24,6 +23,7 @@ import std.compat;
 import deluge.dsp.core;
 import argon;
 import deluge.dsp.vector;
+import deluge.dsp.fp.osc;
 
 /// @file
 /// @brief The flat wavetable read (the wavetable design §2.2, T0's choice in §2.3): a frame-major int16 table read

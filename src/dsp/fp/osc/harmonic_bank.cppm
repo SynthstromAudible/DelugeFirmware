@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief fp::HarmonicBank<K>: MI's additive bank of K consecutive harmonics by a Chebyshev-style recurrence, in
+/// float, written once over its value type.
+export module deluge.dsp.fp.osc:harmonic_bank;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
 
-/// @file
-/// @brief fp::HarmonicBank<K>: MI's additive bank of K consecutive harmonics by a Chebyshev-style recurrence, in
-/// float, written once over its value type.
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief K consecutive harmonics of one phase, from `first_harmonic` up, each at its own ramped amplitude, summed in
 /// order. Generator; one output.

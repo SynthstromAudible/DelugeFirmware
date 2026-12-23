@@ -2,7 +2,6 @@
 // built into a table the reader reads.
 
 #include "dsp/fp/fft/complex.h"
-#include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/wavetable/builtin.h"
 #include "dsp/fp/wavetable/table.h"
 
@@ -20,6 +19,7 @@
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fp.osc;
 
 namespace {
 

@@ -19,8 +19,6 @@
 // packing; with the envelope amplifier within a share of the part's peak, its packing gain error.
 
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/tri_bands.h"
 #include "dsp/fp/warp/warp_osc.h"
 #include "dsp/fp/wavetable/table.h"
 #include "synth/pool/blep_voice.h"
@@ -41,6 +39,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

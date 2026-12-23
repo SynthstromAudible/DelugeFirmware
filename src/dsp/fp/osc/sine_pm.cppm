@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief fp::SinePm: a sine with a phase-modulation input, in float, written once over its value type.
+export module deluge.dsp.fp.osc:sine_pm;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
 
-/// @file
-/// @brief fp::SinePm: a sine with a phase-modulation input, in float, written once over its value type.
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief sin(2π·(phase + x)) for an input x in cycles, then the phase advances by the frequency. A processor: its
 /// input is the phase modulation, clamped to ±512 cycles (NaN taking −512). Heavily based on Mutable Instruments'

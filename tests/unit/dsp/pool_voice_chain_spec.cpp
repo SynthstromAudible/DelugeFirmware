@@ -21,7 +21,6 @@
 
 #include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/osc/blep_oscillator.h"
 #include "dsp/fp/vca/vca.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
@@ -45,6 +44,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

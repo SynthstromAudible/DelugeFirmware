@@ -21,7 +21,6 @@
 #include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/filter/chamberlin_svf.h"
 #include "dsp/fp/mod/random_slope.h"
-#include "dsp/fp/osc/tzfm_oscillator.h"
 #include "dsp/fp/physical/bore.h"
 #include "dsp/fp/physical/feedback_comb.h"
 #include "dsp/fp/physical/saturating_loop.h"
@@ -32,6 +31,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.osc;
 
 /// @file
 /// @brief The layered-drum list's cases: the layered drum's kernels (the resonators, the FM layer's carrier,

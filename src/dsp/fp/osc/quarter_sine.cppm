@@ -14,14 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fp/osc/saw_bands.h"
-
-import std.compat;
 
 /// @file
 /// @brief The sine table the band-limited set builders sum from, made without a library function.
+export module deluge.dsp.fp.osc:quarter_sine;
+
+import std.compat;
+import :saw_bands;
+
 namespace deluge::dsp::fp::detail {
 
 /// @brief A quarter of the band size: the sine table's last index.

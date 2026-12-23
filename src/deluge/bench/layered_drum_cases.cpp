@@ -20,11 +20,11 @@
 #include "bench/cases.h"
 #include "bench/layered_drum_voicing.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "dsp/fp/osc/saw_bands.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fp.osc;
 
 namespace deluge::bench {
 

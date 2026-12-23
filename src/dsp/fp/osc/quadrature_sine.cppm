@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief fp::QuadratureSine: MI's magic-circle sine and cosine, in float, written once over its value type.
+export module deluge.dsp.fp.osc:quadrature_sine;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.vector;
 import deluge.dsp.fp.math;
+import deluge.dsp.vector;
 
-/// @file
-/// @brief fp::QuadratureSine: MI's magic-circle sine and cosine, in float, written once over its value type.
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief A sine and its quadrature by the magic-circle recurrence x ← x + ε·y, y ← y − ε·x. Generator; its stereo
 /// output is {x, y}.

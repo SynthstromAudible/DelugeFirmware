@@ -14,22 +14,24 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fp/osc/saw_bands.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.base.contract;
 
 /// @file
 /// @brief The band-limited triangle set: the saw set's layout, so saw_band_for picks a band for either.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.osc:tri_bands;
+
+import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
+import :saw_bands;
+
+export namespace deluge::dsp::fp {
 
 /// @brief Bands in the triangle set: band b holds the odd harmonics up to 2^(10 − b).
 inline constexpr std::size_t kTriBands = kSawBands;
 
-namespace detail {
+} // namespace deluge::dsp::fp
+
+namespace deluge::dsp::fp::detail {
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables,bugprone-dynamic-static-initializers): written once,
 // by build_tri_bands().
 /// The set's storage: @ref kTriBands bands of `band_size(b) + 1` samples, in SDRAM on the device (all-zero until
@@ -38,7 +40,9 @@ extern std::array<f32, kBandSetSize> tri_band_storage;
 /// Whether build_tri_bands() has filled the storage.
 extern bool tri_bands_built;
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables,bugprone-dynamic-static-initializers)
-} // namespace detail
+} // namespace deluge::dsp::fp::detail
+
+export namespace deluge::dsp::fp {
 
 /// @brief Fills the triangle bands, as build_saw_bands() fills the saws: once, off the audio tier, with about 4 KB of
 /// stack to spare for the sine table; a second call does nothing.

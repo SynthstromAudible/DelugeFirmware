@@ -19,9 +19,6 @@
 // MI sample by sample (and, on the host, its spectral envelope and alias floor); the reset BLEP removes the reset's
 // step; every Poly lane equals its Mono; NaN settings clamp; digests pin the outputs.
 
-#include "dsp/fp/osc/grainlet.h"
-#include "dsp/fp/osc/z_oscillator.h"
-
 #include "fp_kernel_records.h"
 #include "reference_mi_macro.h"
 #include "spectrum.h"
@@ -40,6 +37,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

@@ -15,18 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fp/osc/saw_bands.h"
+/// @file
+/// @brief fp::TzfmOscillator: a sine or band-limited saw with a through-zero linear-FM input.
+export module deluge.dsp.fp.osc:tzfm_oscillator;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.vector;
 import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+import :saw_bands;
 
-/// @file
-/// @brief fp::TzfmOscillator: a sine or band-limited saw with a through-zero linear-FM input.
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief A sine or saw whose phase accumulates its input: the layered drum's carrier. A processor; its input m is the
 /// modulator, held to ±1.

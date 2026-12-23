@@ -20,8 +20,6 @@
 // depth; a block rendered in chunks equals it whole; under CPU pressure it renders at 1x with its warps; a parked
 // lane is silent; noise is the part's own.
 
-#include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/tri_bands.h"
 #include "dsp/fp/warp/warp_osc.h"
 #include "dsp/fp/wavetable/table.h"
 #include "synth/pool/blep_voice.h"
@@ -44,6 +42,7 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

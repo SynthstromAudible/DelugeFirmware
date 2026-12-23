@@ -22,10 +22,8 @@
 
 #include "bench/cases.h"
 
-#include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/tri_bands.h"
-
 import std.compat;
+import deluge.dsp.fp.osc;
 
 namespace deluge::bench {
 

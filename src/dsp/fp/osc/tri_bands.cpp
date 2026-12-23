@@ -14,14 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/fp/osc/tri_bands.h"
+
+module;
 
 #include "board_config.h"
-#include "dsp/fp/osc/quarter_sine.h"
-#include "dsp/fp/osc/saw_bands.h"
+
+module deluge.dsp.fp.osc;
 
 import std.compat;
 import deluge.dsp.core;
+import :quarter_sine;
+import :saw_bands;
+import :tri_bands;
 
 namespace deluge::dsp::fp {
 

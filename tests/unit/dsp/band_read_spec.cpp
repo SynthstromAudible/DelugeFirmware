@@ -17,10 +17,6 @@
 
 // The triangle bands' spectrum, and read_band from u32 phase: exact at whole indices, linear between, lane for lane.
 
-#include "dsp/fp/osc/band_read.h"
-#include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/tri_bands.h"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +29,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::dsp;
 

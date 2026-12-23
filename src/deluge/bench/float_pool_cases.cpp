@@ -24,13 +24,12 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "dsp/fp/wavetable/table.h"
 
-#include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/tri_bands.h"
 #include "dsp/fp/shaping/macro_curves.h"
 #include "memory/heaps.h"
 
 import std.compat;
 import deluge.base.contract;
+import deluge.dsp.fp.osc;
 using namespace deluge::site::literals;
 
 namespace deluge::bench {

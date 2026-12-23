@@ -14,17 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fp/osc/phase.h"
-
-import std.compat;
-import deluge.dsp.core;
 
 /// @file
 /// @brief fp::BlepOscillator: a PolyBLEP saw and pulse, in float, written once over its value type so Poly runs a copy
 /// per lane.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.osc:blep_oscillator;
+
+import std.compat;
+import deluge.dsp.core;
+import :phase;
+
+export namespace deluge::dsp::fp {
 
 /// @brief The two-sample PolyBLEP residual at a wrap.
 /// @param t The phase, in [0, 1).

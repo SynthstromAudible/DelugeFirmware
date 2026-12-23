@@ -1,6 +1,5 @@
 // tests/unit/deluge/storage/wave_table/float_table_cache_io_spec.cpp
 #include "definitions_cxx.hpp"
-#include "dsp/fp/osc/saw_bands.h"
 #include "libdeluge/file_io.h"
 #include "libdeluge/types.h"
 #include "storage/audio/audio_file_format.h"
@@ -24,6 +23,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
+import deluge.dsp.fp.osc;
 
 namespace wt = deluge::dsp::fp::wavetable;
 using deluge::storage::CacheKey;

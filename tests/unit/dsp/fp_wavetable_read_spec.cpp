@@ -18,7 +18,6 @@
 // The flat wavetable read: a scalar bilinear reference, bit for bit; every lane as one voice; a single cycle at every
 // position; the last frame at position 1.
 
-#include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/wavetable/read.h"
 
 #include <algorithm>
@@ -36,6 +35,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

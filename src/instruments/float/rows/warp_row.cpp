@@ -22,8 +22,6 @@
 #include "instruments/float/rows/tone_controls.h"
 
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/tri_bands.h"
 #include "dsp/fp/shaping/macro_curves.h"
 #include "plugin/instrument.h"
 #include "plugin/types/mod_space.h"
@@ -41,6 +39,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.osc;
 
 namespace deluge::instruments::fp {
 

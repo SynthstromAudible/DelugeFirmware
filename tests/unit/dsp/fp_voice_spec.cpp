@@ -22,9 +22,6 @@
 #include "dsp/fp/filter/ladder.h"
 #include "dsp/fp/filter/smoother.h"
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/osc/blep_oscillator.h"
-#include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/table_oscillator.h"
 #include "dsp/fp/vca/vca.h"
 
 #include "fp_kernel_records.h"
@@ -46,6 +43,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::dsp;
 

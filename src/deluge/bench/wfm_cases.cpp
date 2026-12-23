@@ -22,7 +22,6 @@
 
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/wavetable/table.h"
 #include "memory/heaps.h"
 #include "synth/pool/tone.h"
@@ -30,6 +29,7 @@
 
 import std.compat;
 import deluge.base.contract;
+import deluge.dsp.fp.osc;
 using namespace deluge::site::literals;
 
 namespace deluge::bench {

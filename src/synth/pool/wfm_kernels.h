@@ -17,12 +17,10 @@
 
 #pragma once
 
-#include "dsp/fp/osc/band_read.h"
-#include "dsp/fp/osc/saw_bands.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.osc;
 
 /// @file
 /// @brief The Wavetable FM operator arithmetic, one definition the stage and the specs' scalar reference both call, so

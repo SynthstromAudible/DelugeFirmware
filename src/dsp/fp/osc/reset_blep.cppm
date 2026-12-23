@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief reset_blep: the BLEP for a hard reset's step, shared by the oscillators whose waveform restarts on a master
+/// phase (fp::Grainlet, fp::ZOscillator).
+export module deluge.dsp.fp.osc:reset_blep;
 
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
 
-/// @file
-/// @brief reset_blep: the BLEP for a hard reset's step, shared by the oscillators whose waveform restarts on a master
-/// phase (fp::Grainlet, fp::ZOscillator).
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief Where @p reset_mask holds, adds the step from @p before (the waveform just before the reset) to @p after
 /// (just after it), at @p reset_time within the sample, to this sample and the next as a polyBLEP.

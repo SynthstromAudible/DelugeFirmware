@@ -22,7 +22,6 @@
 #include "dsp/fp/fft/complex.h"
 #include "dsp/fp/fft/real_fft.h"
 #include "dsp/fp/fft/twiddles.h"
-#include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/wavetable/table.h"
 #include "dsp/fp/wavetable/table_builder.h"
 
@@ -35,6 +34,7 @@
 #include <tuple>
 #include <vector>
 import deluge.dsp.core;
+import deluge.dsp.fp.osc;
 
 namespace wavetable_tables {
 

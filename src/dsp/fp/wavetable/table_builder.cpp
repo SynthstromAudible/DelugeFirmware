@@ -20,7 +20,6 @@
 #include "dsp/fp/fft/complex.h"
 #include "dsp/fp/fft/real_dft.h"
 #include "dsp/fp/fft/real_fft.h"
-#include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/wavetable/frame_map.h"
 #include "dsp/fp/wavetable/quantise.h"
 #include "dsp/fp/wavetable/table.h"
@@ -28,6 +27,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.fp.osc;
 
 namespace deluge::dsp::fp::wavetable {
 

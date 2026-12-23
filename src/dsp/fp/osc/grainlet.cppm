@@ -15,19 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fp/osc/reset_blep.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.fp.math;
-
 /// @file
 /// @brief fp::Grainlet: MI's grainlet oscillator, a formant sine windowed by a shaped carrier and reset on the
 /// carrier's phase, in float, written once over its value type.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.osc:grainlet;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+import :reset_blep;
+
+export namespace deluge::dsp::fp {
 
 /// @brief A formant sine at `formant_frequency`, windowed by a carrier of `carrier_shape` at `carrier_frequency` and
 /// restarted at each carrier cycle, the restart's step BLEP-corrected (@ref reset_blep). Generator; one output.

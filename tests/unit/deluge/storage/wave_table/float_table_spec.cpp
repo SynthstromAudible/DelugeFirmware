@@ -1,7 +1,6 @@
 // tests/unit/deluge/storage/wave_table/float_table_spec.cpp
 #include "definitions_cxx.hpp"
 #include "dsp/fp/fft/complex.h"
-#include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/wavetable/table.h"
 #include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/float_table.h"
@@ -23,6 +22,7 @@
 #include "cppspec.hpp"
 import deluge.dsp.core;
 import deluge.dsp.fixed.wavetable;
+import deluge.dsp.fp.osc;
 
 namespace wt = deluge::dsp::fp::wavetable;
 namespace ff = deluge::dsp::fp::fft;

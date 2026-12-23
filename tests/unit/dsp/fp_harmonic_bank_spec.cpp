@@ -19,8 +19,6 @@
 // harmonic, sparse amplitudes leaving the rest silent, MI's levels, click-free amplitude ramps, every Poly lane
 // equal to its Mono, NaN settings clamped, digests pinning the output.
 
-#include "dsp/fp/osc/harmonic_bank.h"
-
 #include "fp_kernel_records.h"
 #include "reference_mi_macro.h"
 #include "spectrum.h"
@@ -44,6 +42,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

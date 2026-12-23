@@ -15,19 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fp/osc/reset_blep.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.fp.math;
-
 /// @file
 /// @brief fp::ZOscillator: MI's Z oscillator, a formant sine on a contoured carrier with a discontinuity at twice
 /// the carrier frequency, in float, written once over its value type.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.osc:z_oscillator;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+import :reset_blep;
+
+export namespace deluge::dsp::fp {
 
 /// @brief MI's Z(): a formant sine at `formant_frequency` restarted on a discontinuity phase running at twice the
 /// carrier frequency, ramped down across it and shaped by a carrier contour (`carrier_shape`); `mode` sets the

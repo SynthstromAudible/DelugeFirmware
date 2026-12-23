@@ -14,13 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import deluge.dsp.core;
 
 /// @file
 /// @brief The phase step the float oscillators share.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.osc:phase;
+
+import deluge.dsp.core;
+
+export namespace deluge::dsp::fp {
 
 /// @brief One phase step: advance by @p inc and wrap into [0, 1).
 /// @tparam V f32 for one copy, Pack<f32, N> for one per lane.

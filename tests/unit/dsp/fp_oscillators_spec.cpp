@@ -17,10 +17,6 @@
 // fp::BlepOscillator on Mono: its spectrum (DC, harmonics, aliasing), its pulse duty, and its output pinned by digest
 // (fp_kernel_records.h).
 
-#include "dsp/fp/osc/blep_oscillator.h"
-#include "dsp/fp/osc/saw_bands.h"
-#include "dsp/fp/osc/table_oscillator.h"
-
 #include "fp_kernel_records.h"
 
 #include <algorithm>
@@ -38,6 +34,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::dsp;
 

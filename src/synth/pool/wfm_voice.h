@@ -19,7 +19,6 @@
 
 #include "dsp/fp/envelope/block_envelope.h"
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/warp/warp_osc.h"
 #include "dsp/fp/wavetable/read.h"
 #include "dsp/fp/wavetable/table.h"
@@ -35,6 +34,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.osc;
 
 /// @file
 /// @brief The Wavetable FM engine's voice source as a pool stage: six wavetable (or sine) operators, each heard at its

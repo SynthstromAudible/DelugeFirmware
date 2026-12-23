@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+/// @file
+/// @brief read_band: one band of a band-limited set read at a u32 phase by linear interpolation.
+export module deluge.dsp.fp.osc:band_read;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 
-/// @file
-/// @brief read_band: one band of a band-limited set read at a u32 phase by linear interpolation.
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief The band starting at @p band_start in @p table, @p bits = log2 of its size, read at @p phase: the index from
 /// the phase's top @p bits bits, the next sample's share from the rest. A band's repeated last sample keeps the top of

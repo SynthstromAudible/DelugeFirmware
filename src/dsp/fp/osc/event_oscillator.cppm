@@ -15,17 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.fp.math;
-
 /// @file
 /// @brief fp::EventOscillator: MI's event-BLEP oscillators (Oscillator, VariableShapeOscillator,
 /// VariableSawOscillator) as one kernel, in float, written once over its value type.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.osc:event_oscillator;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+
+export namespace deluge::dsp::fp {
 
 /// @brief A band-limited oscillator whose discontinuities (the wrap, the pulse-width edge, a sync reset) are each
 /// corrected by a polyBLEP placed at the event's time within its sample. Generator; one output.

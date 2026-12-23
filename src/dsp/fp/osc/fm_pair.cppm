@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief fp::FmPair: MI's 2-op FM core, a modulator and a carrier sine joined by feedback within one sample, in
+/// float, written once over its value type.
+export module deluge.dsp.fp.osc:fm_pair;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
 
-/// @file
-/// @brief fp::FmPair: MI's 2-op FM core, a modulator and a carrier sine joined by feedback within one sample, in
-/// float, written once over its value type.
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief A modulator sine phase-modulating a carrier sine, with MI's two feedbacks: negative `feedback` bends the
 /// modulator's increment by the last output (phase feedback, 0.5·fb²), positive `feedback` phase-modulates the

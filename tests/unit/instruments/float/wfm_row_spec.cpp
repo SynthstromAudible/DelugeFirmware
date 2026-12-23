@@ -30,8 +30,6 @@
 #include "synth/pool/shaper_stage.h"
 #include "synth/pool/tone.h"
 
-#include "dsp/fp/osc/saw_bands.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -51,6 +49,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fp.osc;
 
 namespace {
 
