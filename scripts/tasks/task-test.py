@@ -1304,7 +1304,7 @@ def cmd_record_reach(
 
     reached = {
         h.name: reach.measure(
-            binary, out / h.name, objects, root, profdata, llvm_cov, stdout
+            binary, out / h.name, objects, root, tree, profdata, llvm_cov, stdout
         )
         for h in covered
         if passed[h.name]
