@@ -25,16 +25,14 @@ namespace deluge::ui::scenes::services {
 class GuestKnobPresentation final : public KnobPresentation {
 public:
 	/// @param popup  The value popup.
-	/// @param stack  The scene stack the popup is pushed onto, and whose top the same-param test reads.
+	/// @param stack  The scene stack the popup is pushed onto, whose top the same-param test reads and whose root view
+	///               a turn that changes note tails asks whether it is a timeline.
 	/// @param now_ms The clock a blink starts at: the knobs' last tick or event, read when the blink starts.
-	/// @param root_is_timeline_view Whether the root view under the menu is a timeline view, read when a turn changes
-	///                              note tails.
-	/// @note @p now_ms and @p root_is_timeline_view are held by reference, so they must outlive this presentation.
-	///       `ModKnobs` owns them and the presentation and cannot be copied, so the references always read its
-	///       current state, with no setter for each entry into the presentation to remember.
-	GuestKnobPresentation(overlay::ParamPopupScene& popup, deluge::ui::shell::SceneStack& stack, const uint32_t& now_ms,
-	                      const bool& root_is_timeline_view)
-	    : popup_(popup), stack_(stack), now_ms_(now_ms), root_is_timeline_view_(root_is_timeline_view) {}
+	/// @note @p now_ms is held by reference, so it must outlive this presentation. `ModKnobs` owns it and the
+	///       presentation and cannot be copied, so the reference always reads its current clock, with no setter for
+	///       each entry into the presentation to remember.
+	GuestKnobPresentation(overlay::ParamPopupScene& popup, deluge::ui::shell::SceneStack& stack, const uint32_t& now_ms)
+	    : popup_(popup), stack_(stack), now_ms_(now_ms) {}
 
 	/// @name `KnobPresentation`
 	/// @{
@@ -85,7 +83,6 @@ private:
 	overlay::ParamPopupScene& popup_;
 	deluge::ui::shell::SceneStack& stack_;
 	const uint32_t& now_ms_;
-	const bool& root_is_timeline_view_;
 	deluge::ui::shell::Result result_;
 	std::array<bool, kKnobCount> blink_{};
 	std::array<bool, kKnobCount> blink_bipolar_{};

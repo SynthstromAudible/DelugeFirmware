@@ -27,6 +27,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/quantize_gesture.h"
@@ -126,7 +127,7 @@ using Editor = std::variant<Overview, ParamEditor, NoteEditor>;
 ///        last. None for an empty walk or no turn.
 [[nodiscard]] std::optional<size_t> walk_index(size_t size, std::optional<size_t> from, int32_t offset);
 
-class AutomationScene final : public shell::Scene {
+class AutomationScene final : public RootScene {
 public:
 	/// @brief Open on @p entry, over @p clip (none in the arrangement), the context rebuilt from the model.
 	void open(const bind::AutomationEntry& entry, std::optional<project::ClipAddress> clip, const project::Song* model);
@@ -236,7 +237,7 @@ public:
 	[[nodiscard]] bool folded() const;
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kAutomationSceneKind; }
-	[[nodiscard]] bool is_root() const override { return true; }
+	[[nodiscard]] RootFacts root_facts() const override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	void render_grid(widgets::grid::GridFrame& frame) override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
@@ -557,7 +558,7 @@ private:
 	/// @brief The view's mode published again when the record-arming view opened or ended since @p was (the UI mode
 	///        follows it through the shared view's own hook).
 	void arming_follows(bool was);
-	/// @brief The view's mode, as `main`'s `currentUIMode` holds it, to the global controls and MIDI learn.
+	/// @brief The view's mode, as `main`'s `currentUIMode` holds it, to MIDI learn.
 	void publish_mode() const;
 	/// @brief One frame of the arrangement under the context (`AutomationArrangement::arrangement_frame`); nothing in
 	///        a clip's context. `tick_at` paces it.

@@ -22,6 +22,7 @@
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_state.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/playback_edges.h"
@@ -77,7 +78,7 @@ struct GridCells {
 };
 
 /// @brief The instrument clip view.
-class InstrumentClipScene final : public shell::Scene {
+class InstrumentClipScene final : public RootScene {
 public:
 	/// @brief Show @p clip of @p model, at the song's stored scroll and zoom.
 	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
@@ -121,7 +122,7 @@ public:
 	void finish_slides() { slides_.finish(); }
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kInstrumentClipSceneKind; }
-	[[nodiscard]] bool is_root() const override { return true; }
+	[[nodiscard]] RootFacts root_facts() const override;
 	/// @brief The main pads (a note placed while recording lands at the press) and the audition column (a note
 	///        sounds and records at the press).
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
@@ -387,9 +388,9 @@ private:
 	shell::Result pad_input(const shell::UiEvent& event, const shell::UiContext& ctx);
 	/// @brief An encoder turn, by the scene's arms.
 	shell::Result encoder_input(const shell::UiEvent& event, const shell::UiContext& ctx);
-	/// @brief The scene's mode as the services after it read it: learn refused and the view's mode held while a pad
-	///        or one of the scene's holds is down.
-	void publish_mode(const shell::UiContext& ctx) const;
+	/// @brief The scene's mode as the services after it read it, at the event's clock: learn refused and the view's
+	///        mode held while a pad or one of the scene's holds is down.
+	void publish_mode(const shell::UiContext& ctx);
 	/// @brief SESSION, CLIP, KEYBOARD and SELECT's menu editors, then the clip screens' own arms.
 	/// @return Whether one took the button.
 	bool mode_button(shell::ButtonId b, bool on, const shell::UiContext& ctx);
@@ -447,6 +448,8 @@ private:
 	services::ClipControls clip_controls_;
 	services::MidiLearn* learn_ = nullptr;
 	services::GlobalControls* controls_ = nullptr;
+	/// The view's mode as its last event left it (`publish_mode`), which `root_facts` answers.
+	RootMode mode_{RootMode::None};
 	/// The clip's tick square as of the last draw, `widgets::grid::kNoTickSquare` for none.
 	uint8_t tick_square_ = widgets::grid::kNoTickSquare;
 	/// ms: the last tick's or event's clock, which `next_timer` measures from and a blink starts from.

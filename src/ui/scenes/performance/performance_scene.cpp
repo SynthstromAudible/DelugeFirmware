@@ -6,6 +6,7 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/performance/performance_state.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -371,6 +372,10 @@ bool PerformanceScene::frame_driven() const {
 deluge::ui::widgets::grid::GreyoutMask PerformanceScene::greyout_mask() const {
 	return state_.mode != EditingMode::Off ? deluge::ui::widgets::grid::GreyoutMask{.cols = 0x03u, .rows = 0}
 	                                       : deluge::ui::widgets::grid::GreyoutMask{};
+}
+
+RootFacts PerformanceScene::root_facts() const {
+	return {.performance = true};
 }
 
 } // namespace deluge::ui::scenes::performance

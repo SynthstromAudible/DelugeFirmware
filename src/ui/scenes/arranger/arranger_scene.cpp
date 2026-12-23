@@ -16,6 +16,7 @@
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/track_edits.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -186,16 +187,13 @@ Mode ArrangerScene::mode() const {
 	return Mode::None;
 }
 
-void ArrangerScene::publish_mode() const {
-	if (controls_ == nullptr) {
-		return;
-	}
-	services::GlobalControls::ViewState state = controls_->view_state();
+RootFacts ArrangerScene::root_facts() const {
 	// The scene's own modes only: LOAD or SAVE held and MIDI learn are the services' own, which they track.
 	const Mode m = mode();
-	state.ui_mode = m == Mode::None || m == Mode::Other ? services::GlobalControls::UiMode::None
-	                                                    : services::GlobalControls::UiMode::Other;
-	controls_->set_view_state(state);
+	return {.mode = m == Mode::None || m == Mode::Other ? RootMode::None : RootMode::Other,
+	        .timeline = true,
+	        .song_or_arranger = true,
+	        .song_screen = !holding_instance_alone() || entering_clip()};
 }
 
 Result ArrangerScene::handle(const UiEvent& event, const UiContext& ctx) {
@@ -203,8 +201,6 @@ Result ArrangerScene::handle(const UiEvent& event, const UiContext& ctx) {
 	// A track the event changed, made or deleted takes its rows and hold before the frame draws.
 	tracks_now_.reset();
 	reconcile_tracks();
-	// What the services after the scene read of its mode, the event having been taken.
-	publish_mode();
 	return r;
 }
 

@@ -136,6 +136,10 @@ public:
 	[[nodiscard]] virtual std::optional<ShortcutPad> selected_shortcut(const LaneOwner& owner) const = 0;
 	/// @brief The clip's (or the song's) last selected param, which the scene opens on.
 	[[nodiscard]] virtual std::optional<project::ParamTarget> selected(const LaneOwner& owner) const = 0;
+	/// @brief Whether the view's param editor is what it shows: the current clip's selected param, or on the
+	///        arrangement the song's, names a param. The model's answer, which a select or a clear writes before the
+	///        scene follows it, so the knobs and mod LEDs those writes set read the editor they lead to.
+	[[nodiscard]] virtual bool param_editor_selected() const = 0;
 	[[nodiscard]] virtual ParamLabel label(const project::ParamAddress& address) const = 0;
 	/// @brief The value text for one knob position, or for a range's two, through the param's descriptor mapping. A
 	///        MIDI owner's number is its display position.

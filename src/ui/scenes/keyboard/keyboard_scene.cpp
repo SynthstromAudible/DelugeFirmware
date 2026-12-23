@@ -15,6 +15,8 @@
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/layouts/chords.h"
 #include "ui/scenes/keyboard/notes.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
@@ -753,6 +755,10 @@ void KeyboardScene::leds(widgets::core::LedFrame& frame) {
 	if (refresh(nullptr)) {
 		controls_.leds(frame, ctx_.clip);
 	}
+}
+
+RootFacts KeyboardScene::root_facts() const {
+	return {.clip_minder = true, .greyout = menu::MenuContext::RootGreyout::Nothing};
 }
 
 } // namespace deluge::ui::scenes::keyboard

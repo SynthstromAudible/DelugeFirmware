@@ -70,6 +70,7 @@
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/view_state.h"
@@ -327,14 +328,12 @@ std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
 /// @brief A scene that declares itself a root and claims nothing -- the scene-side counterpart of
 ///        `StubRootUI`, and the thing `MidiLearn`'s reachability gate reads.
 ///
-/// Spec-local rather than a registry scene for the reason `Scene::is_root()` is a virtual at all:
-/// the registry's scenes are process singletons, so pushing one to satisfy a stack-position rule
-/// would leak it into the next example. `root` is a plain member so one example
-/// can flip it.
-class RootScene final : public Scene {
+/// Spec-local rather than a registry scene: the registry's scenes are process singletons, so pushing one would leak it
+/// into the next example.
+class SpecRoot final : public deluge::ui::scenes::RootScene {
 public:
 	SceneKind kind() const override { return SceneKind::FirstApp; }
-	bool is_root() const override { return root; }
+	[[nodiscard]] deluge::ui::scenes::RootFacts root_facts() const override { return {}; }
 	Result handle(const UiEvent& e, const UiContext&) override {
 		// `claim_midi` is the port-side stand-in for a UI that overrides
 		// `noteOnReceivedForMidiLearn` and answers true -- `SoundEditor` is the one that does
@@ -348,9 +347,15 @@ public:
 		return Result::unhandled();
 	}
 
-	bool root = true;
 	bool claim_midi = false;
 	int midi_seen = 0;
+};
+
+/// @brief A scene that is no root and claims nothing: a menu over the root, as the root gate sees one.
+class SpecCover final : public Scene {
+public:
+	SceneKind kind() const override { return static_cast<SceneKind>(std::to_underlying(SceneKind::FirstApp) + 1); }
+	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
 };
 
 /// @brief The `channelOrZone` the dispatchers compute before they call either learn function
@@ -425,8 +430,9 @@ struct CountingLearnSink final : deluge::ui::scenes::bind::LearnSink {
 /// really proving that `GlobalControls` abstained and `MidiLearn` picked the event up -- not that
 /// a lone service was handed it.
 struct LearnRig {
-	RootScene root;
-	std::array<Scene*, 17> table{};
+	SpecRoot root;
+	SpecCover cover;
+	std::array<Scene*, 18> table{};
 	SceneRegistry reg{};
 	SceneStack stack{reg};
 	InputLowering lowering{deluge_profile(), {}};
@@ -442,6 +448,7 @@ struct LearnRig {
 		ml.set_ports(&ports);
 		gc.set_ports(&deluge::ports::host_ports());
 		table[16] = &root;
+		table[17] = &cover;
 		reg.by_kind = std::span<Scene* const>{table};
 		(void)stack.push({SceneKind::FirstApp});
 	}
@@ -1029,7 +1036,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), which is `MenuScene`'s to port -- so an ungated
 		// `MidiLearn` would put a second, wrong owner on the button.
 		LearnRig rig;
-		rig.root.root = false;
+		(void)rig.stack.push({rig.cover.kind()});
 
 		rig.press(ButtonId::Learn, true, 6'000);
 		expect(rig.ml.active()).to_be_false();
@@ -1038,7 +1045,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(rig.router.dropped_events()).to_be_greater_than(0);
 
 		// And the gate is the only thing refusing: flip it back and the same press works.
-		rig.root.root = true;
+		rig.stack.pop(rig.cover.kind());
 		rig.press(ButtonId::Learn, true, 6'010);
 		expect(rig.ml.active()).to_be_true();
 	});
@@ -1273,8 +1280,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 
 	it("begin() refuses while another UI mode is active", _ {
 		// Main's guard is `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`.
-		// The mode lives on the root scene, so the service takes it through `set_other_mode_active`
-		// -- the `ViewState` injection pattern, reduced to its one field.
+		// The mode lives on the root scene, which tells the service through `set_other_mode_active`.
 		LearnRig rig;
 		rig.ml.set_other_mode_active(true);
 		rig.ml.begin();

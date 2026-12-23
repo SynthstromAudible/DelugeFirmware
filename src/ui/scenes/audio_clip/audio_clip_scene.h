@@ -40,6 +40,7 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -109,7 +110,7 @@ inline constexpr deluge::ui::shell::SceneKind kAudioClipSceneKind =
     static_cast<deluge::ui::shell::SceneKind>(static_cast<uint8_t>(deluge::ui::shell::SceneKind::FirstApp) + 9);
 
 /// @brief The audio clip view. One instance for the whole application (`ui/scenes/registry.h`).
-class AudioClipScene final : public deluge::ui::shell::Scene {
+class AudioClipScene final : public RootScene {
 public:
 	/// @brief Point the scene at a clip and the song's record it lives in, and take up the song's clip navigation
 	///        (`ClipFacts::clip_navigation`) as its scroll and zoom; with none, the view stays as it was.
@@ -210,8 +211,7 @@ public:
 	/// @param dirty What changed.
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 
-	/// @brief True: the audio clip view is a root view.
-	bool is_root() const override { return true; }
+	[[nodiscard]] RootFacts root_facts() const override;
 	/// @brief False: this scene is the grid base, and paints every pad including the sidebar.
 	bool is_grid_overlay() const override { return false; }
 	/// @brief True: it covers the whole grid, so nothing beneath it draws.

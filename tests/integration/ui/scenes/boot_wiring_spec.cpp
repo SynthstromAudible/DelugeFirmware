@@ -23,6 +23,7 @@
 #include "project/device_settings.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node_id.h"
@@ -345,21 +346,21 @@ describe boot_services("the three services, installed into the guest's own Shell
 		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{0});
 	});
 
-	it("tells the guest's knobs whether the UI mode lets a mod button act, as View answers it", _ {
+	it("gives the guest's knobs the ports that answer whether the UI mode lets a mod button act, as View answers it", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
 		deluge::test::make_current(f.song);
-		auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
+		deluge::gui::ui::wireShellGuestServices();
+		const auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
+		const deluge::ui::scenes::bind::UiFacts* const ui = knobs->ports()->ui;
+		expect(ui).not_().to_be_null();
 		const uint32_t saved_mode = currentUIMode;
 
 		currentUIMode = UI_MODE_HORIZONTAL_SCROLL; // a mode outside View's list
-		deluge::gui::ui::wireShellGuestServices();
-		expect(deluge::ports::mod_button_ui_mode_in_range()).to_be_false();
-		expect(knobs->view_state().mod_button_ui_mode_in_range).to_be_false();
+		expect(ui->mod_buttons_in_range()).to_equal(false);
 
 		currentUIMode = UI_MODE_NONE;
-		deluge::gui::ui::wireShellGuestServices();
-		expect(knobs->view_state().mod_button_ui_mode_in_range).to_be_true();
+		expect(ui->mod_buttons_in_range()).to_equal(true);
 
 		currentUIMode = saved_mode;
 		deluge::test::make_current(saved_song);

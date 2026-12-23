@@ -12,6 +12,8 @@
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
@@ -53,6 +55,7 @@ void InstrumentClipScene::set_ports(const bind::Ports* ports) {
 
 void InstrumentClipScene::reset() {
 	state_ = {};
+	mode_ = RootMode::None;
 	quantize_.reset();
 	slides_.finish();
 	pulse_ = {};
@@ -162,7 +165,7 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 	return r;
 }
 
-void InstrumentClipScene::publish_mode(const shell::UiContext& ctx) const {
+void InstrumentClipScene::publish_mode(const shell::UiContext& ctx) {
 	// `main`'s view holds a mode while a note or audition pad is held or one of its own holds runs: LEARN starts no
 	// learn then (`View::startMIDILearn`), and SAVE and LOAD open nothing
 	const services::NoteEditSession* s = session();
@@ -174,19 +177,20 @@ void InstrumentClipScene::publish_mode(const shell::UiContext& ctx) const {
 	if (learn_ != nullptr) {
 		learn_->set_other_mode_active((other || auditioning) && !learn_->active());
 	}
-	if (controls_ == nullptr) {
-		return;
-	}
-	services::GlobalControls::ViewState state = controls_->view_state();
-	using UiMode = services::GlobalControls::UiMode;
-	state.ui_mode = UiMode::None;
+	mode_ = RootMode::None;
 	if (other) {
-		state.ui_mode = UiMode::Other;
+		mode_ = RootMode::Other;
 	}
 	else if (auditioning) {
-		state.ui_mode = UiMode::Auditioning;
+		mode_ = RootMode::Auditioning;
 	}
-	controls_->set_view_state(state);
+}
+
+RootFacts InstrumentClipScene::root_facts() const {
+	return {.mode = mode_,
+	        .clip_minder = true,
+	        .timeline = true,
+	        .greyout = menu::MenuContext::RootGreyout::InstrumentClip};
 }
 
 shell::Result InstrumentClipScene::handle_input(const shell::UiEvent& event, const shell::UiContext& ctx) {

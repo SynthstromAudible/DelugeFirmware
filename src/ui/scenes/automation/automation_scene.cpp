@@ -26,6 +26,7 @@
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
@@ -674,7 +675,7 @@ Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 	// The note editor's screen names its selected row, and main makes a pitch's row to name it each time the view
 	// draws the screen: after the input, here, never in the frame.
 	make_selected_row();
-	// What the services after the scene read of its mode, the event having been taken.
+	// What MIDI learn reads of the view's mode, the event having been taken.
 	publish_mode();
 	return r;
 }
@@ -686,16 +687,24 @@ void AutomationScene::publish_mode() const {
 	if (learn_ != nullptr) {
 		learn_->set_other_mode_active(mode_held && !learn_->active());
 	}
-	if (controls_ == nullptr) {
-		return;
-	}
-	services::GlobalControls::ViewState state = controls_->view_state();
-	state.ui_mode = mode_held ? services::GlobalControls::UiMode::Other : services::GlobalControls::UiMode::None;
-	// The settings menu SHIFT + SELECT opens greys the view as `main`'s sound editor does over it
-	// (`SoundEditor::getGreyoutColsAndRows`): nothing while the editor shows a param, all but the sidebar otherwise.
-	state.root_greyout =
-	    mode() == Mode::Param ? menu::MenuContext::RootGreyout::Nothing : menu::MenuContext::RootGreyout::SpareSidebar;
-	controls_->set_view_state(state);
+}
+
+RootFacts AutomationScene::root_facts() const {
+	const bool arrangement = context_.kind == ContextKind::Arrangement;
+	const bind::AutomationFacts* const f = facts();
+	return {
+	    // `main`'s view holds a mode while a pad or audition is held or the record-arming view is open.
+	    .mode = !idle() || arming() ? RootMode::Other : RootMode::None,
+	    .clip_minder = !arrangement,
+	    .timeline = true,
+	    .automation_editor = f != nullptr && f->param_editor_selected(),
+	    .automation_on_arranger = arrangement,
+	    // The settings menu SHIFT + SELECT opens greys the view as `main`'s sound editor does over it
+	    // (`SoundEditor::getGreyoutColsAndRows`): nothing while the editor shows a param, all but the sidebar
+	    // otherwise.
+	    .greyout = mode() == Mode::Param ? menu::MenuContext::RootGreyout::Nothing
+		                                 : menu::MenuContext::RootGreyout::SpareSidebar,
+	};
 }
 
 Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {

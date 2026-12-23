@@ -8,6 +8,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
@@ -259,23 +260,16 @@ void SessionScene::enter_held_clip() {
 	}
 }
 
-void SessionScene::publish_mode() const {
-	if (controls_ == nullptr) {
-		return;
-	}
-	services::GlobalControls::ViewState state = controls_->view_state();
+RootFacts SessionScene::root_facts() const {
 	const bind::SessionFacts* const f = facts();
 	const bool transitioning = f != nullptr && f->transitioning();
-	state.ui_mode =
-	    idle() && !transitioning ? services::GlobalControls::UiMode::None : services::GlobalControls::UiMode::Other;
-	controls_->set_view_state(state);
+	return {.mode = idle() && !transitioning ? RootMode::None : RootMode::Other,
+	        .song_or_arranger = true,
+	        .song_screen = true};
 }
 
 Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {
-	const Result r = dispatch(event, ctx);
-	// What the services after the scene read of its mode, the event having been taken.
-	publish_mode();
-	return r;
+	return dispatch(event, ctx);
 }
 
 Result SessionScene::dispatch(const UiEvent& event, const UiContext& ctx) {
@@ -843,11 +837,9 @@ Result SessionScene::performance_sidebar_pad(uint8_t x, uint8_t y, bool on, cons
 	if (f != nullptr && f->grid_layout() && x == kSectionColumn) {
 		return handled();
 	}
-	const Result r = dispatch(
+	return dispatch(
 	    UiEvent{.kind = UiEvent::Kind::Pad, .x = x, .y = y, .velocity = static_cast<uint8_t>(on ? 64 : 0), .on = on},
 	    ctx);
-	publish_mode();
-	return r;
 }
 
 Result SessionScene::performance_turn(const UiEvent& event, const UiContext& ctx) {
@@ -861,7 +853,6 @@ Result SessionScene::performance_turn(const UiEvent& event, const UiContext& ctx
 	const bool session_held = std::exchange(session_held_, false);
 	const Result r = dispatch(event, ctx);
 	session_held_ = session_held;
-	publish_mode();
 	return r;
 }
 

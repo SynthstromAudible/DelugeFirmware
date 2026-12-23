@@ -18,6 +18,7 @@
 #include "ui/scenes/keyboard/layouts/chords.h"
 #include "ui/scenes/keyboard/layouts/velocity_drums.h"
 #include "ui/scenes/keyboard/notes.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -41,7 +42,7 @@ namespace deluge::ui::scenes::keyboard {
 inline constexpr shell::SceneKind kKeyboardSceneKind =
     static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 15);
 
-class KeyboardScene final : public shell::Scene {
+class KeyboardScene final : public RootScene {
 public:
 	/// @brief Open on the current clip: its layout made valid for its kind, the scroll put in range.
 	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
@@ -76,7 +77,7 @@ public:
 	void reset();
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kKeyboardSceneKind; }
-	[[nodiscard]] bool is_root() const override { return true; }
+	[[nodiscard]] RootFacts root_facts() const override;
 	/// @brief Every pad plays or sets something the moment it is pressed: the main pads notes, the sidebar a column.
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override {
 		(void)y;

@@ -60,12 +60,14 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/ports/view_leds.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/knob_push.h"
@@ -543,12 +545,18 @@ void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, co
 
 // -- The buttons -------------------------------------------------------------------------------
 
+bool ModKnobs::mod_buttons_in_range() const {
+	const bind::UiFacts* const ui = port_of(ports_, &Ports::ui);
+	return ui == nullptr || ui->mod_buttons_in_range();
+}
+
 void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& out) {
 	// `View::modButtonAction` (`origin/main:src/deluge/gui/views/view.cpp`).
 
 	// The automation editor ignores a mod button, except mod button 0 on the arranger's, which keeps
 	// the VU meter toggleable there.
-	if (view_.in_automation_editor && !(view_.automation_on_arranger && which_button == 0)) {
+	const RootFacts root = root_facts_of(stack_);
+	if (root.automation_editor && (!root.automation_on_arranger || which_button != 0)) {
 		return;
 	}
 	release_centres();
@@ -577,9 +585,9 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	// end, which the popup reads, and a press the rules ignore does nothing.
 	const ui::controls::SectionResult section = ui::controls::resolve_section(
 	    focus_, static_cast<uint8_t>(mode()), which_button, on,
-	    {.root_is_performance = view_.root_is_performance,
-		 .mod_button_ui_mode_in_range = view_.mod_button_ui_mode_in_range,
-		 .root_is_clip_minder = view_.root_is_clip_minder,
+	    {.root_is_performance = root.performance,
+		 .mod_button_ui_mode_in_range = mod_buttons_in_range(),
+		 .root_is_clip_minder = root.clip_minder,
 		 .keeps_stutter = ui::controls::section_keeps_stutter(*model_, focus_, static_cast<uint32_t>(which_button),
 		                                                      facts != nullptr ? bind::app_page_sources(*facts, board_)
 		                                                                       : bind::app_turn_sources(board_))});
@@ -589,7 +597,7 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	if (section.toggle_vu_meter) {
 		focus_.vu_meter = !focus_.vu_meter;
 	}
-	if (on && section.taken && !view_.root_is_clip_minder) {
+	if (on && section.taken && !root.clip_minder) {
 		out.vu_sidebar_changed(); // the VU meter is offered only outside a clip minder
 	}
 	if (section.change_mode && sink != nullptr) {
@@ -826,7 +834,7 @@ void ModKnobs::declare_indicators(deluge::ui::widgets::core::LedFrame& frame) {
 	if (stack_.depth() == 0) {
 		return;
 	}
-	if (view_.in_automation_editor) {
+	if (root_facts_of(stack_).automation_editor) {
 		return; // the automation editor's own display owns the columns
 	}
 	if (std::holds_alternative<std::monostate>(focus_.owner) || !bound()) {
@@ -876,7 +884,7 @@ void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
 			state = kBlink; // the volume mod LED blinks while the VU meter is up
 			normal_blinks = true;
 		}
-		else if (view_.in_automation_editor) {
+		else if (root_facts_of(stack_).automation_editor) {
 			state = kOff; // every mod LED off in the automation editor
 		}
 		else {

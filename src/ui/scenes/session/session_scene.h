@@ -17,6 +17,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/scenes/timeline/timeline.h"
@@ -74,7 +75,7 @@ struct HeldClip {
 	bool release_acts = true; ///< the release may still enter the clip (legacy's `performActionOnPadRelease`)
 };
 
-class SessionScene final : public shell::Scene {
+class SessionScene final : public RootScene {
 public:
 	void open(const project::Song* model);
 	/// @brief As a root view opens it: on the song's record. The session shows every clip, so the current clip it is
@@ -134,7 +135,7 @@ public:
 	/// @}
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kSessionSceneKind; }
-	[[nodiscard]] bool is_root() const override { return true; }
+	[[nodiscard]] RootFacts root_facts() const override;
 	/// @brief The resting screen draws the tempo and the root note and scale as they stand.
 	[[nodiscard]] bool draws_song_readout(shell::SongReadout /*what*/) const override { return true; }
 	/// @brief The rows layout's status and section columns: a launch, an arm or a section's arming lands at the press.
@@ -379,8 +380,6 @@ private:
 	/// @{
 	services::MidiLearn* learn_ = nullptr;
 	services::GlobalControls* controls_ = nullptr;
-	/// @brief Tell the global controls the session's mode now.
-	void publish_mode() const;
 	bool learning_from_menu_ = false;                                           ///< the song menu's MIDI learn is up
 	widgets::grid::GridMode mode_before_learn_ = widgets::grid::GridMode::Edit; ///< restored on its exit
 	bool grid_before_macros_ = false;           ///< the layout restored on the macros' exit

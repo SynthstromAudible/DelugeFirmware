@@ -69,6 +69,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/learn_mode.h"
 #include "ui/scenes/services/view_state.h"
@@ -172,8 +173,7 @@ spec::QuietAudio& quiet_audio() {
 /// @brief A `UI` that stands in for the current root UI: it claims no button, so `Buttons::buttonAction` runs its
 ///        transport tail on every press.
 ///
-/// The service gates its non-tail arms on `Scene::is_root()`; `RootScene` below is the spec-local scene that
-/// declares it.
+/// The service gates its non-tail arms on `Scene::is_root()`; `SpecRoot` below is the spec-local root scene.
 class StubUI final : public UI {
 public:
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
@@ -232,21 +232,26 @@ deluge::hid::Button legacy_button(ButtonId b) {
 	return deluge::hid::button::fromXY(x, y);
 }
 
-/// @brief The port-side counterpart of `StubUI`: a scene that declares itself a **root** and claims
-///        nothing, so `GlobalControls`'s root gate lets the arms above the tail through.
+/// @brief The port-side counterpart of `StubUI`: a root scene that claims nothing, so `GlobalControls`'s root gate
+///        lets the arms above the tail through, and that answers the facts an example gives it.
 ///
-/// Spec-local rather than a registry scene, and that is the whole reason `Scene::is_root()` is a
-/// virtual rather than a stack-position rule: `scene_registry()`'s scenes are process singletons
-/// (`menu_scene()` and friends), so a rig that had to push one to satisfy a position rule would
-/// leak it into the next example -- the cross-contamination trap. `root` is a plain
-/// member so one example can flip it and drive the non-root case.
-class RootScene final : public Scene {
+/// Spec-local rather than a registry scene: `scene_registry()`'s scenes are process singletons (`menu_scene()` and
+/// friends), so a rig that pushed one would leak it into the next example -- the cross-contamination trap.
+class SpecRoot final : public RootScene {
 public:
 	SceneKind kind() const override { return SceneKind::FirstApp; }
-	bool is_root() const override { return root; }
 	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	[[nodiscard]] RootFacts root_facts() const override { return facts; }
 
-	bool root = true;
+	RootFacts facts;
+};
+
+/// @brief A scene that is no root and claims nothing: a menu, a browser or the marker editor over the root, as the
+///        root gate sees one.
+class SpecCover final : public Scene {
+public:
+	SceneKind kind() const override { return static_cast<SceneKind>(std::to_underlying(SceneKind::FirstApp) + 1); }
+	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
 };
 
 /// @brief A `LearnMode` a spec can switch on and off.
@@ -259,8 +264,9 @@ public:
 /// @brief A live `GlobalControls` over a real (empty) scene stack and a real `InputLowering`,
 ///        driven the way the shell drives it.
 struct GcRig {
-	RootScene root;
-	std::array<Scene*, 17> table{};
+	SpecRoot root;
+	SpecCover cover;
+	std::array<Scene*, 18> table{};
 	SceneRegistry reg{};
 	SceneStack stack{reg};
 	InputLowering lowering{deluge_profile(), {}};
@@ -271,7 +277,7 @@ struct GcRig {
 	deluge::ui::scenes::bind::test::RecordingRootViews views;
 	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 
-	/// A registry of exactly one rig-local scene, at `SceneKind::FirstApp` (== 16). Nothing here
+	/// A registry of the rig's two scenes: the root at `SceneKind::FirstApp` (== 16), the cover above it. Nothing here
 	/// touches `scene_registry()`'s singletons -- `handle_settings_menu`'s `Action::Kind::Push` is
 	/// returned and inspected, never applied, because this rig drives `handle()` directly rather
 	/// than through a `Router`.
@@ -279,6 +285,7 @@ struct GcRig {
 		ports.root_views = &views;
 		gc.set_ports(&ports);
 		table[16] = &root;
+		table[17] = &cover;
 		reg.by_kind = std::span<Scene* const>{table};
 		(void)stack.push({SceneKind::FirstApp});
 	}
@@ -764,7 +771,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 		// Non-root -- a menu, a browser, the marker editor. Every arm above the tail goes quiet, and the
 		// arm is no longer claimed either: a non-root UI declines and the tail, which names no SAVE, declines too.
-		rig.root.root = false;
+		(void)rig.stack.push({rig.cover.kind()});
 		expect(rig.stack.input_top().is_root()).to_be_false();
 		const Result save_off_root = rig.press(ButtonId::Save, true, 41'000);
 		expect(save_off_root.handled).to_be_false();
@@ -835,8 +842,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
 
-		GlobalControls::ViewState vs;
-		rig.gc.set_view_state(vs);
+		rig.root.facts = {};
 		struct CountIn {
 			int32_t kept = playbackHandler.ticksLeftInCountIn;
 			~CountIn() { playbackHandler.ticksLeftInCountIn = kept; }
@@ -865,8 +871,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(taps()).to_equal(1);
 
 		// And a mode outside both is refused entirely.
-		vs.ui_mode = GlobalControls::UiMode::Other;
-		rig.gc.set_view_state(vs);
+		rig.root.facts.mode = RootMode::Other;
 		playbackHandler.metronomeOn = false;
 		rig.press(ButtonId::Shift, true, 8'020);
 		(void)rig.press(ButtonId::TapTempo, true, 8'025);
@@ -875,9 +880,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("tap tempo / tempo encoder: suppresses the tempo popup in song/arranger view and while a song is loading", _ {
-		// `hid/buttons.cpp`. Both reads are root-UI facts injected through
-		// `ViewState`; what is asserted is the decision, since `commandDisplayTempo` itself
-		// only draws.
+		// `hid/buttons.cpp`. The reads are the root's facts and the card's; what is asserted is the decision, since
+		// `commandDisplayTempo` itself only draws.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		release_all_legacy_buttons();
 		GcRig rig;
@@ -896,13 +900,12 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.press(ButtonId::TapTempo, false, 9'030);
 
 		// And the plain arm is claimed whatever the two view flags say.
-		GlobalControls::ViewState vs;
-		vs.current_ui_is_song_or_arranger = true;
-		rig.gc.set_view_state(vs);
+		rig.root.facts.song_or_arranger = true;
 		expect(rig.press(ButtonId::TempoEnc, true, 9'040).handled).to_be_true();
-		vs.current_ui_is_song_or_arranger = false;
-		vs.loading_song = true;
-		rig.gc.set_view_state(vs);
+		rig.root.facts.song_or_arranger = false;
+		deluge::ui::scenes::bind::test::FakeCardFacts loading;
+		loading.song_load = true;
+		rig.ports.card = &loading;
 		expect(rig.press(ButtonId::TempoEnc, true, 9'050).handled).to_be_true();
 	});
 
@@ -939,6 +942,25 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.gc.song_opens(GlobalControls::SongOpen::SaveSong)).to_equal(uint32_t(1)); // the song save browser
 		expect(rig.gc.song_opens_total()).to_equal(uint32_t(1));
 		expect(rig.views.calls).to_equal(std::vector<std::string>{"song saver"});
+	});
+
+	it("SAVE/LOAD decision: KEYBOARD held refuses the hold over the performance view alone, as the root says it is", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		release_all_legacy_buttons();
+		GcRig rig;
+		rig.gc.set_model(&fixture.song->project);
+		expect(reset_transport(100'000)).to_be_true();
+
+		rig.press(ButtonId::Keyboard, true, 10'500);
+		rig.press(ButtonId::Save, true, 10'510);
+		expect(rig.gc.holding_save()).to_equal(true); // any other root: KEYBOARD is no type button
+		rig.press(ButtonId::Save, false, 10'510 + GlobalControls::kShortPressMs * 4);
+
+		rig.root.facts.performance = true;
+		rig.press(ButtonId::Save, true, 11'000);
+		expect(rig.gc.holding_save()).to_equal(false);
+		rig.press(ButtonId::Save, false, 11'010);
+		rig.press(ButtonId::Keyboard, false, 11'020);
 	});
 
 	it("SAVE/LOAD decision: does not open on a long press, and does not hold with shift or a type button", _ {
@@ -1035,9 +1057,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 		// Now with a clip minder on screen, the arm sets the clip and a second press
 		// clears it.
-		GlobalControls::ViewState vs;
-		vs.current_ui_is_clip_minder = true;
-		rig.gc.set_view_state(vs);
+		rig.root.facts.clip_minder = true;
 		// The clip that minder has open, as the app tells the view state.
 		deluge::ui::scenes::services::view_state().set_current_view(
 		    deluge::gui::menuViewOf(fixture.song->getCurrentClip()));
@@ -1188,9 +1208,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
-		GlobalControls::ViewState vs;
-		vs.root_greyout = menu::MenuContext::RootGreyout::InstrumentClip;
-		rig.gc.set_view_state(vs);
+		rig.root.facts.greyout = menu::MenuContext::RootGreyout::InstrumentClip;
 		rig.press(ButtonId::Shift, true, 26'000);
 		const Result r = rig.press(ButtonId::SelectEnc, true, 26'005);
 		expect(r.handled).to_be_true();
@@ -1291,9 +1309,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(led_is(f3, ButtonId::SyncScaling, deluge::ui::widgets::core::LedState::Kind::On)).to_be_true();
 
 		// The same function: blinking once the clip minder showing it IS that clip.
-		GlobalControls::ViewState vs;
-		vs.current_ui_is_clip_minder = true;
-		rig.gc.set_view_state(vs);
+		rig.root.facts.clip_minder = true;
 		deluge::ui::widgets::core::LedFrame f4;
 		rig.gc.leds(f4);
 		expect(led_is(f4, ButtonId::SyncScaling, deluge::ui::widgets::core::LedState::Kind::Shared)).to_be_true();
@@ -1529,9 +1545,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the spec's seed
 			fixture.song->setInputTickScaleClip(fixture.song->getCurrentClip());
 		}
-		GlobalControls::ViewState vs;
-		vs.current_ui_is_clip_minder = true;
-		rig.gc.set_view_state(vs);
+		rig.root.facts.clip_minder = true;
 		LedFrame over_sync_clip;
 		rig.gc.leds(over_sync_clip);
 		expect(led_state(over_sync_clip, ButtonId::SyncScaling).value_or(LedState{}).kind)
@@ -1546,7 +1560,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the spec's seed
 			fixture.song->setInputTickScaleClip(nullptr);
 		}
-		rig.gc.set_view_state(GlobalControls::ViewState{});
+		rig.root.facts = {};
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
 		LedFrame after;
@@ -1803,9 +1817,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		deluge::test::make_current(fixture.song);
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
-		GlobalControls::ViewState vs;
-		vs.current_ui_is_clip_minder = true;
-		rig.gc.set_view_state(vs);
+		rig.root.facts.clip_minder = true;
 		{
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
 			fixture.song->setInputTickScaleClip(fixture.song->getCurrentClip());
@@ -2012,9 +2024,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.gc.set_ports(&p);
 		deluge::project::Song model;
 		rig.gc.set_model(&model);
-		GlobalControls::ViewState vs;
-		vs.current_ui_is_clip_minder = true;
-		rig.gc.set_view_state(vs);
+		rig.root.facts.clip_minder = true;
 		constexpr uint32_t kClip = 7;
 		services::view_state().set_current_view(services::MenuView{.clip = deluge::project::ClipAddress{.clip_id = kClip}});
 		using DeviceKind = bind::test::RecordingDeviceActions::Kind;

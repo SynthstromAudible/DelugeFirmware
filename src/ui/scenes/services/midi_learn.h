@@ -261,8 +261,8 @@ public:
 	///
 	/// Legacy's guard is `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`
 	/// (`View::startMIDILearn`) -- i.e. it refuses to start while any *other* mode is active. That mode lives on
-	/// the root scene, which this service reaches through `set_other_mode_active()`; the default
-	/// is "no other mode", which is the state of every scene ported so far.
+	/// the root scene, which tells this service through `set_other_mode_active()`; the default
+	/// is "no other mode".
 	void begin();
 	/// @brief `View::endMIDILearn`.
 	///
@@ -273,10 +273,9 @@ public:
 	/// @brief Legacy's "some *other* `currentUIMode` is active", the only input to
 	///        `startMIDILearn`'s guard this service cannot answer for itself.
 	///
-	/// The `ViewState` injection pattern `ModKnobs` and `GlobalControls` use, reduced to its one
-	/// field: there is exactly one root-UI fact on this path. **Nothing sets it yet** -- the root
-	/// scenes that would do not exist yet -- so the default (`false`, meaning `UI_MODE_NONE`) holds and
-	/// the spec is the only caller.
+	/// The root scenes that hold modes of their own (the session, the arranger, the clip and automation views) set it
+	/// after each event they take, each by its own rule of which of its holds refuse a learn; the default (`false`,
+	/// meaning `UI_MODE_NONE`) is a view with none.
 	/// @param active Whether a mode other than `UI_MODE_NONE`/`UI_MODE_MIDI_LEARN` is active.
 	void set_other_mode_active(bool active) { other_mode_active_ = active; }
 	/// @}

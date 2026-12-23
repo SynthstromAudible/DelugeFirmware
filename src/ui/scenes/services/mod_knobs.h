@@ -116,8 +116,7 @@ public:
 	ModKnobs& operator=(const ModKnobs&) = delete;
 	ModKnobs(overlay::ParamPopupScene& popup, deluge::ui::shell::SceneStack& stack,
 	         deluge::ui::shell::InputLowering& lowering, const deluge::ui::controls::Board& board)
-	    : stack_(stack), lowering_(lowering), board_(board),
-	      guest_(popup, stack, now_ms_, view_.root_is_timeline_view) {
+	    : stack_(stack), lowering_(lowering), board_(board), guest_(popup, stack, now_ms_) {
 		deluge::contract::check(board.slots <= KnobPresentation::kKnobCount, "E-board"_f);
 	}
 
@@ -134,6 +133,8 @@ public:
 	///        owned and must outlive the service's use of it.
 	/// @param ports The set, or null for none: the knobs are unbound.
 	void set_ports(const deluge::ui::scenes::bind::Ports* ports) { ports_ = ports; }
+	/// @return What was last passed to `set_ports`.
+	[[nodiscard]] const deluge::ui::scenes::bind::Ports* ports() const { return ports_; }
 	/// @brief The record of the song the knobs resolve against: what each knob moves, its mode and the push's table.
 	///        Not owned.
 	/// @warning A stale record makes every knob resolve against the wrong song; update it whenever the song changes.
@@ -248,39 +249,6 @@ public:
 	/// @brief Make these the knobs the firmware shows, which speak for the UI in `project::edit_keep_alive()`, or not.
 	///        Turned on, they publish their focus at once.
 	void set_publishing(bool on);
-
-	/// @}
-
-	/// @name The view context this service cannot read for itself
-	/// @{
-
-	/// @brief The root-UI questions `View::modButtonAction` (`origin/main:src/deluge/gui/views/view.cpp`),
-	///        `setKnobIndicatorLevels` and `setModLedStates` ask, told by whoever knows: `src/ui/scenes` may not
-	///        include `gui/`. The defaults are a plain root view's.
-	struct ViewState {
-		/// The automation editor is up (`View::modButtonAction`, `setKnobIndicatorLevels`, `setModLedStates`): mod
-		/// buttons are ignored, the indicators are left as they are, and every mod LED is off.
-		bool in_automation_editor = false;
-		/// The automation editor is on the arranger (`View::modButtonAction`): mod button 0 still toggles the VU meter.
-		bool automation_on_arranger = false;
-		/// The root is performance view (`View::modButtonAction` in `origin/main:src/deluge/gui/views/view.cpp`): a mod
-		/// button is taken whatever UI mode is active, and it leaves a stutter playing.
-		bool root_is_performance = false;
-		/// The root is a clip minder (`rootUIIsClipMinderScreen`): the VU meter is not offered. Not the same question
-		/// as `is_clip_context`: in session view with a clip pressed the knobs are on the clip and the root is not one.
-		bool root_is_clip_minder = false;
-		/// `View::modButtonUIModeInRange`: true with no UI mode active.
-		bool mod_button_ui_mode_in_range = true;
-		/// The root is one of `main`'s timeline views (`View::modEncoderAction_existentParam`
-		/// (`origin/main:src/deluge/gui/views/view.cpp`)): a turn that changes a sound's note tails repaints the root's
-		/// pads only then.
-		bool root_is_timeline_view = false;
-	};
-
-	/// @brief Tell this service what the root view is.
-	void set_view_state(const ViewState& state) { view_ = state; }
-	/// @brief What was last passed to `set_view_state`.
-	const ViewState& view_state() const { return view_; }
 
 	/// @}
 
@@ -432,6 +400,10 @@ private:
 	/// @param mode_held The knobs' mode's mod button is held.
 	PushInputs push_inputs(bool mode_held) const;
 
+	/// @brief Whether the UI's mode is one the mod buttons are offered in (`UiFacts::mod_buttons_in_range`); true with
+	///        no UI facts.
+	[[nodiscard]] bool mod_buttons_in_range() const;
+
 	deluge::ui::shell::SceneStack& stack_;
 	deluge::ui::shell::InputLowering& lowering_;
 	const deluge::ui::controls::Board board_;                ///< what the knobs and buttons are on
@@ -465,7 +437,6 @@ private:
 	uint32_t now_ms_ = 0;
 	/// The shell's presentation, which `handle()` shows through and whose blink state `leds()` declares.
 	GuestKnobPresentation guest_;
-	ViewState view_{};
 	/// Played automation posted a notice (`Dirty::PlayedAutomation`), which the next tick takes.
 	bool automation_noticed_ = false;
 	std::optional<uint32_t> automation_display_ms_;

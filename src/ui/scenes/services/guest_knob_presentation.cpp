@@ -29,6 +29,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -119,7 +120,7 @@ void GuestKnobPresentation::stop_blink_indicator(int32_t knob) {
 }
 
 void GuestKnobPresentation::note_tails_changed() {
-	if (root_is_timeline_view_) {
+	if (root_facts_of(stack_).timeline) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	}
 	(void)result_.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});

@@ -118,9 +118,11 @@ struct FakeCardFacts final : CardFacts {
 	bool sample_loading{false}; ///< what `sample_load_in_flight` answers
 	bool replacing{false};      ///< what `output_may_be_replaced` answers
 	std::string last_path;      ///< what `last_sample_path` answers
+	bool song_load{false};      ///< what `song_loading` answers
 	[[nodiscard]] bool sample_load_in_flight() const override { return sample_loading; }
 	[[nodiscard]] bool output_may_be_replaced() const override { return replacing; }
 	[[nodiscard]] std::string last_sample_path() const override { return last_path; }
+	[[nodiscard]] bool song_loading() const override { return song_load; }
 };
 
 /// @brief UiFacts a spec sets directly.
@@ -129,6 +131,7 @@ struct FakeUiFacts final : UiFacts {
 	bool popup{false};                                            ///< what `popup_showing` answers
 	deluge::ui::widgets::core::PadMask root_pads{};               ///< what `root_pad_held` answers
 	bool root_is_current{true};                                   ///< what `root_current` answers
+	bool mod_buttons{true};                                       ///< what `mod_buttons_in_range` answers
 	PerformanceEditing performance{PerformanceEditing::Disabled}; ///< what `performance_editing_mode` answers
 	int32_t battery_mv{0};                                        ///< what `battery_millivolts` answers
 	std::string_view firmware{"2.0.0-test"};                      ///< what `firmware_version` answers
@@ -136,6 +139,7 @@ struct FakeUiFacts final : UiFacts {
 	[[nodiscard]] bool popup_showing() const override { return popup; }
 	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override { return root_pads.test(x, y); }
 	[[nodiscard]] bool root_current() const override { return root_is_current; }
+	[[nodiscard]] bool mod_buttons_in_range() const override { return mod_buttons; }
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override { return performance; }
 	[[nodiscard]] int32_t battery_millivolts() const override { return battery_mv; }
 	[[nodiscard]] std::string_view firmware_version() const override { return firmware; }

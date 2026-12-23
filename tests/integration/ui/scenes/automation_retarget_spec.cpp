@@ -11,7 +11,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_automation_glue.h"
-#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h" // currentUIMode, setRootUILowLevel
 #include "gui/views/automation_root.h"
@@ -38,6 +37,7 @@
 #include "ui/scenes/menu/nodes/sound_filters.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -215,7 +215,7 @@ describe automation_root_facts("the menu's root facts under the automation view"
 		on_lpf_freq(fx.clip);
 		shellHostUI.refreshRootFacts();
 		expect(menu_scene().menu_context().root_greyout).to_equal(MenuContext::RootGreyout::Nothing);
-		expect(deluge::gui::ui::guestKnobsSeeAutomationEditor()).to_be_true();
+		expect(deluge::ui::scenes::root_facts_of(shellHostUI.shell().stack()).automation_editor).to_equal(true);
 		uint32_t cols = 0;
 		uint32_t rows = 0;
 		expect(shellHostUI.getGreyoutColsAndRows(&cols, &rows)).to_be_false(); // greys nothing
@@ -233,7 +233,6 @@ describe automation_root_facts("the menu's root facts under the automation view"
 		const MenuContext& ctx = menu_scene().menu_context();
 		expect(ctx.root_is_automation).to_be_false();
 		expect(ctx.root_greyout).to_equal(MenuContext::RootGreyout::InstrumentClip);
-		expect(deluge::gui::ui::guestKnobsSeeAutomationEditor()).to_be_false();
 	});
 });
 

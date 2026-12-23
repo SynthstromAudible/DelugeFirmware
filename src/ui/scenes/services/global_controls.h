@@ -218,8 +218,8 @@ public:
 	/// @brief The one `currentUIMode` value this service reads.
 	///
 	/// Legacy has a single `uint32_t currentUIMode` (`gui/ui/ui.h`), and this service asks it
-	/// in seven places. `src/ui/scenes` may not include `gui/ui/ui.h`, so the value is reconstructed:
-	/// `ViewState::ui_mode` carries what the root scene knows, and `effective_ui_mode()` folds in
+	/// in seven places. The value is assembled: the root scene's `RootFacts::mode` carries its own holds, and
+	/// `effective_ui_mode()` folds in
 	/// the two modes this service sets for itself (`HoldingSave`, `HoldingLoad`) and the one
 	/// `MidiLearn` owns.
 	///
@@ -229,7 +229,7 @@ public:
 	/// fails all of them.
 	enum class UiMode : uint8_t {
 		None,          ///< `UI_MODE_NONE` (`gui/ui/ui.h`, which is 0).
-		MidiLearn,     ///< `UI_MODE_MIDI_LEARN`. Never set through `ViewState`; see `LearnMode`.
+		MidiLearn,     ///< `UI_MODE_MIDI_LEARN`, which `LearnMode` owns.
 		Auditioning,   ///< `UI_MODE_AUDITIONING` -- read by the `LOAD` release arm of `View::buttonAction`.
 		HoldingSave,   ///< `UI_MODE_HOLDING_SAVE_BUTTON` (`View::buttonAction` in
 		               ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
@@ -239,43 +239,6 @@ public:
 		               ///< The TAP_TEMPO arm's SHIFT toggles the metronome in it; every other arm refuses.
 		StemExport,    ///< `UI_MODE_STEM_EXPORT`: a stem export runs (`AudioFacts::stem_export`, not cancelled).
 		Other,         ///< Any other mode: active, and none of the above.
-	};
-
-	/// @brief The root-UI facts this service cannot read for itself, injected exactly as
-	///        `ModKnobs::ViewState` injects its four.
-	///
-	/// Every field is a legacy read `src/ui/scenes` has no way to make. **Nothing sets this yet** --
-	/// the root scenes that would (`SessionScene`, `ArrangerScene`, `PerformanceScene`) are
-	/// unported -- so today the defaults hold and the spec is the only caller. The defaults are the
-	/// state of a plain root view with no mode active, which is what every scene ported so far is.
-	struct ViewState {
-		/// `currentUIMode`, as the root scene knows it. `MidiLearn` is deliberately not settable
-		/// here: `effective_ui_mode()` takes that from `LearnMode::active()` instead, so there is
-		/// one owner of the mode and not two.
-		UiMode ui_mode = UiMode::None;
-		/// `getCurrentUI()->toClipMinder() != nullptr` (`View::buttonAction` and `View::setTimeBaseScaleLedState` in
-		/// `origin/main:src/deluge/gui/views/view.cpp`). Decides whether the SYNC_SCALING LED blinks and whether sync
-		/// scaling may be started at all.
-		bool current_ui_is_clip_minder = false;
-		/// `getRootUI() == &performanceView` (`View::buttonAction`'s SAVE and LOAD arms) -- the fifth term of the
-		/// SAVE/LOAD guard, which lets KEYBOARD+SAVE through only in performance view.
-		bool root_is_performance = false;
-		/// `songLoader.isLoadingSong()` (`Buttons::buttonAction`). Suppresses the tempo popup while
-		/// a song is loading.
-		bool loading_song = false;
-		/// `currentUI == &sessionView || currentUI == &arrangerView` (`Buttons::buttonAction`).
-		/// Legacy's comment there: only show the tempo pop-up if we are not in Song / Arranger
-		/// view.
-		bool current_ui_is_song_or_arranger = false;
-		/// The tempo encoder's turn edits the tempo at once, with no popup up first: the current UI is the session
-		/// view, or the arranger showing its song screen (not holding an instance alone), as `arrangerShowsSongScreen`
-		/// (`origin/main:src/deluge/playback/playback_handler.cpp`, `tempoEncoderAction`'s `isOLEDSessionView`). It
-		/// differs from @ref current_ui_is_song_or_arranger by the held arranger row. The host sets it as the turn
-		/// arrives, since a held row changes it between ticks.
-		bool shows_song_screen = false;
-		/// The root view's greyout arm (`MenuContext::RootGreyout`), which the settings menu this service opens
-		/// greys by.
-		menu::MenuContext::RootGreyout root_greyout = menu::MenuContext::RootGreyout::Menu;
 	};
 
 	/// @param stack    The scene stack this service pushes the settings menu onto
@@ -313,12 +276,6 @@ public:
 	[[nodiscard]] const deluge::ui::scenes::bind::Ports* ports() const { return ports_; }
 	/// @return What was last passed to `set_model`.
 	[[nodiscard]] const deluge::project::Song* model() const { return model_; }
-
-	/// @brief Tell this service what the root view is -- see `ViewState`.
-	/// @param state The view's answers.
-	void set_view_state(const ViewState& state) { view_ = state; }
-	/// @return What was last passed to `set_view_state`.
-	const ViewState& view_state() const { return view_; }
 
 	/// @brief Leave `Buttons::buttonAction`'s tail (PLAY, RECORD, the tempo encoder) to the host, which runs it after
 	///        every current UI that declines a button, as the firmware's legacy dispatch does for its guest and its
@@ -572,6 +529,10 @@ private:
 	/// there.
 	/// @return True when the LED is declared `Blink` rather than solid.
 	bool blinking_sync_scaling() const;
+	/// @brief Whether a clip screen is the root and takes input: the SYNC_SCALING arm and LED follow its clip.
+	[[nodiscard]] bool clip_minder_current() const;
+	/// @brief Whether a song is loading (`CardFacts::song_loading`); false with no card facts.
+	[[nodiscard]] bool song_loading() const;
 
 	/// @brief Whether the SYNC_SCALING button's action is fill and fill is held: the LED shows it lit, whatever the
 	///        view would show.
@@ -592,7 +553,6 @@ private:
 
 	const deluge::ui::scenes::bind::Ports* ports_ = nullptr; ///< the installed ports, or null for none
 	const deluge::project::Song* model_ = nullptr;           ///< the song's record, or null for none
-	ViewState view_{};
 	/// The host runs `Buttons::buttonAction`'s tail (`set_host_runs_tail`).
 	bool host_runs_tail_ = false;
 

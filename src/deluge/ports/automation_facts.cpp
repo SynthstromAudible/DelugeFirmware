@@ -572,6 +572,8 @@ public:
 		}
 	}
 
+	[[nodiscard]] bool param_editor_selected() const override { return automation_in_automation_editor(); }
+
 	[[nodiscard]] std::optional<ParamTarget> selected(const LaneOwner& owner) const override {
 		if (currentSong == nullptr) {
 			return std::nullopt;

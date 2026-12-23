@@ -30,6 +30,7 @@
 #include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/card_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -40,6 +41,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/view_state.h"
 #include "ui/shell/input_lowering.h"
@@ -165,7 +167,24 @@ GlobalControls::UiMode GlobalControls::effective_ui_mode() const {
 	    audio != nullptr && audio->stem_export().value_or(bind::StemExportProgress{.running = false}).running) {
 		return UiMode::StemExport;
 	}
-	return view_.ui_mode;
+	switch (root_facts_of(stack_).mode) {
+	case RootMode::None:
+		return UiMode::None;
+	case RootMode::Auditioning:
+		return UiMode::Auditioning;
+	case RootMode::Other:
+		return UiMode::Other;
+	}
+	return UiMode::Other;
+}
+
+bool GlobalControls::clip_minder_current() const {
+	return root_takes_input(stack_) && root_facts_of(stack_).clip_minder;
+}
+
+bool GlobalControls::song_loading() const {
+	const bind::CardFacts* const card = bind::port_of(ports_, &bind::Ports::card);
+	return card != nullptr && card->song_loading();
 }
 
 // -- `View::buttonAction` ----------------------------------------------------------------------------
@@ -179,7 +198,7 @@ bool GlobalControls::load_save_allowed(const UiContext& ctx) const {
 		return false;
 	}
 	// KEYBOARD blocks it only in performance view.
-	return !(view_.root_is_performance && ctx.held.has(ButtonId::Keyboard));
+	return !(root_facts_of(stack_).performance && ctx.held.has(ButtonId::Keyboard));
 }
 
 void GlobalControls::handle_save(bool on, const UiContext& ctx, Result& result) {
@@ -283,7 +302,7 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 
 	bind::WriteSink* const writes = bind::port_of(ports_, &bind::Ports::writes);
 	if (!model_->settings.get()->sync_scaling.clip_id) {
-		if (!view_.current_ui_is_clip_minder) {
+		if (!clip_minder_current()) {
 			// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)`, which is
 			// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`). Here that is a deadline
 			// `leds()` declares a fast blink until; see `kAlertMs`.
@@ -343,7 +362,7 @@ void GlobalControls::handle_settings_menu(Result& result) {
 	                                               /*session_or_arranger_root=*/false,
 	                                               /*session_view_root=*/false, /*kit_global_fx=*/false);
 	// The greyout still follows the root view under the menu (`getGreyoutColsAndRows`).
-	menu_ctx.root_greyout = view_.root_greyout;
+	menu_ctx.root_greyout = root_facts_of(stack_).greyout;
 	const std::span<const menu::Node* const> roots = menu::MenuScene::roots();
 	const size_t i = static_cast<size_t>(menu::MenuContext::Root::Settings);
 	if (i >= roots.size() || roots[i] == nullptr) {
@@ -561,13 +580,11 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 					a->show_swing_interval();
 				}
 			}
-			else if (!view_.loading_song && !view_.current_ui_is_song_or_arranger) {
-				// Legacy's `isOLEDSessionView` is `currentUI == &sessionView ||
-				// currentUI == &arrangerView`, injected here because `src/ui/scenes` may not
-				// read the root UI.
-				if (a != nullptr) {
-					a->show_tempo();
-				}
+			else if (a != nullptr && !song_loading()
+			         && !(root_takes_input(stack_) && root_facts_of(stack_).song_or_arranger)) {
+				// No tempo popup over the session or the arranger, which show the tempo themselves, nor while a song
+				// loads.
+				a->show_tempo();
 			}
 		}
 		r.handled = true;
@@ -627,7 +644,7 @@ Result GlobalControls::tempo_turn(const UiEvent& event, const UiContext& ctx) {
 		                                            project::device_path::feature(project::Feature::FINE_TEMPO_KNOB));
 		const bool pushed = ctx.held.has(ButtonId::TempoEnc);
 		a->turn_tempo(one, feature == pushed ? bind::TempoStep::Coarse : bind::TempoStep::Fine,
-		              view_.shows_song_screen);
+		              root_takes_input(stack_) && root_facts_of(stack_).song_screen);
 	}
 	return r;
 }
@@ -994,7 +1011,7 @@ bool GlobalControls::fill_held_on_button() const {
 
 bool GlobalControls::blinking_sync_scaling() const {
 	// The sync-scaling clip is the one the view has open (`View::setTimeBaseScaleLedState`).
-	if (!view_.current_ui_is_clip_minder || model_ == nullptr) {
+	if (!clip_minder_current() || model_ == nullptr) {
 		return false;
 	}
 	const std::optional<uint32_t> sync_clip = model_->settings.get()->sync_scaling.clip_id;

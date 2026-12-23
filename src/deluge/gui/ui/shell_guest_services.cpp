@@ -161,53 +161,6 @@ GuestServices& guestServices() {
 	return services;
 }
 
-/// @brief Is the performance view the root.
-bool rootIsPerformance() {
-	return getRootUI() == &performanceView;
-}
-
-/// @brief Give the knobs their `ViewState` block, read from the legacy views now.
-void setKnobViewState(GuestServices& services) {
-	// The questions about *which legacy view is on screen* that a service in `src/ui/scenes` has no way to ask. Each
-	// field is its own doc comment's legacy expression, evaluated here.
-	deluge::ui::scenes::services::ModKnobs::ViewState knobView;
-	knobView.in_automation_editor = automation_is(getRootUI()) && automation_in_automation_editor();
-	knobView.automation_on_arranger = automation_on_arranger_view();
-	knobView.root_is_performance = rootIsPerformance();
-	knobView.root_is_clip_minder = rootUIIsClipMinderScreen();
-	knobView.mod_button_ui_mode_in_range = deluge::ports::mod_button_ui_mode_in_range();
-	knobView.root_is_timeline_view = rootIsTimelineView();
-	services.knobs.set_view_state(knobView);
-}
-
-/// @brief Give the knobs and the global controls the two `ViewState` blocks, read from the legacy views now.
-void setViewStates(GuestServices& services) {
-	setKnobViewState(services);
-
-	deluge::ui::scenes::services::GlobalControls::ViewState controlView;
-	// `currentUIIsClipMinderScreen()` (`gui/ui/ui.cpp`) rather than the bare
-	// `getCurrentUI()->toClipMinder()` the field's doc quotes from `origin/main:src/deluge/gui/views/view.cpp`: it is
-	// the same question with a null guard on it. While nothing is open (a song swap, or a spec that opens no UI)
-	// `getCurrentUI()` (`gui/ui/ui.cpp`) answers `emptyStackUI`, whose `toClipMinder()` is null; main's answers
-	// `lastUIBeforeNullifying`, which can itself be null (`origin/main:src/deluge/gui/ui/ui.cpp`).
-	controlView.current_ui_is_clip_minder = currentUIIsClipMinderScreen();
-	controlView.root_is_performance = rootIsPerformance();
-	controlView.root_greyout = deluge::gui::menuRootGreyout();
-	controlView.loading_song = songLoader.isLoadingSong();
-	controlView.current_ui_is_song_or_arranger =
-	    getCurrentUI() == static_cast<UI*>(&sessionView) || arrangerIs(getCurrentUI());
-	// `ui_mode` is left at `UiMode::None` for the same reason and with a stronger one behind it:
-	// there is no total mapping from legacy's 47-value `currentUIMode` bitfield onto the port's
-	// enum, and `GlobalControls`'s own doc says `MidiLearn` is deliberately not settable through
-	// this struct because `effective_ui_mode()` takes that from `LearnMode::active()` instead
-	// (`GlobalControls::ViewState`'s doc). Every arm that reads it is inside the
-	// `View::buttonAction` group, which `GlobalControls::handle` gates on
-	// `stack_.input_top().is_root()` (`GlobalControls::handle`) -- and the guest's only
-	// tenant, `MenuScene`, is not a root scene. So no arm that reads `ui_mode` is reachable under
-	// the guest. Uncovered, and named as uncovered.
-	services.controls.set_view_state(controlView);
-}
-
 } // namespace
 
 void handOffGuestOverlays(uint32_t now_ms, bool popups_stay) {
@@ -293,7 +246,6 @@ void refreshKnobsForRoot() {
 	GuestServices& services = guestServices();
 	services.knobs.set_ports(&deluge::ports::host_ports());
 	services.knobs.set_model(currentSong != nullptr ? &currentSong->project : nullptr);
-	setKnobViewState(services);
 }
 
 namespace {
@@ -342,7 +294,6 @@ void forgetShellServicesSong() {
 
 void refreshShellRootFacts() {
 	setServicesSong(currentSong != nullptr ? &currentSong->project : nullptr);
-	setViewStates(guestServices());
 	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), getRootUI() == &keyboardScreen,
 	                                                automation_is(getRootUI()));
 	// After the root's scene opened: the automation view's context, which decides its target, is set there.
@@ -350,12 +301,6 @@ void refreshShellRootFacts() {
 }
 
 bool routeTempoTurn(int8_t offset) {
-	// `isOLEDSessionView` of `origin/main:src/deluge/playback/playback_handler.cpp`'s `tempoEncoderAction`.
-	GuestServices& services = guestServices();
-	deluge::ui::scenes::services::GlobalControls::ViewState state = services.controls.view_state();
-	state.shows_song_screen =
-	    getCurrentUI() == static_cast<UI*>(&sessionView) || arrangerShowsSongScreen(getCurrentUI());
-	services.controls.set_view_state(state);
 	ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
 	return runtime.shell().route_tempo_turn(offset, runtime.nowMs());
 }
@@ -656,10 +601,6 @@ void mpeZonesPotentiallyUpdated() {
 	}
 }
 
-bool guestKnobsSeeAutomationEditor() {
-	return guestServices().knobs.view_state().in_automation_editor;
-}
-
 void wireShellGuestServices() {
 	GuestServices& services = guestServices();
 	installUiReceivers();
@@ -685,8 +626,6 @@ void wireShellGuestServices() {
 	deluge::ui::scenes::services::view_state().set_current_view(
 	    currentSong != nullptr ? deluge::gui::menuViewOf(currentSong->getCurrentClip())
 		                       : deluge::ui::scenes::services::MenuView{});
-
-	setViewStates(services);
 
 	// The browser's host: what the browser scene asks to load, claim, import, slice, delete or preview.
 	wireShellBrowserHost();

@@ -96,6 +96,7 @@ struct FakeAutomationFacts final : bind::AutomationFacts {
 	[[nodiscard]] std::optional<project::ParamTarget> selected(const bind::LaneOwner& /*owner*/) const override {
 		return selection;
 	}
+	[[nodiscard]] bool param_editor_selected() const override { return selection.has_value(); }
 	[[nodiscard]] bind::ParamLabel label(const project::ParamAddress& address) const override {
 		return {.name = find(labels, address).value_or(std::string{})};
 	}

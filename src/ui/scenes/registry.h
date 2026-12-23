@@ -94,9 +94,9 @@ uint16_t assigned_node_ids();
 ///     and `InputLowering` in an application are the ones the **`Shell` owns**, so a real service
 ///     cannot be built before the shell it serves; `Shell::set_services` installs them after it is
 ///     constructed. `gui/ui/shell_guest_services.cpp` is the application half:
-///     it owns the three, seats them over `shellHostUI`'s own shell, and re-seeds what they borrow
-///     from legacy (`currentSong`, `View`'s active mod controllable and mod region, and the two
-///     `ViewState` blocks) at boot and on every guest open.
+///     it owns the three, seats them over `shellHostUI`'s own shell, and re-seeds the song they read
+///     at boot and on every guest open. What they ask of the root view they read from the stack's root
+///     scene (`root_scene.h`).
 ///     `tests/integration/ui/scenes/scene_scripts_spec.cpp` is the level-2 demonstration of the setter and
 ///     `tests/integration/ui/scenes/boot_wiring_spec.cpp` asserts the real installation.
 ///

@@ -17,6 +17,7 @@
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "support/lane_stacks.h"
+#include "support/spec_root.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -128,7 +129,8 @@ bind::KnobFocus focus_of(Song& song, InstrumentClip* clip) {
 /// @brief A synth song with the knobs on its clip, a recording presentation and a cleared notice queue.
 struct Rig {
 	spec::SongFixture f = spec::make_synth_song();
-	SceneRegistry reg = scene_registry();
+	spec::WithSpecRoot with_root;
+	SceneRegistry reg = with_root.registry();
 	SceneStack stack{reg};
 	InputLowering lowering{deluge_profile(), {}};
 	ModKnobs knobs{overlay::param_popup_scene(), stack, lowering, kDelugeControls};
@@ -265,20 +267,20 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 
 	it("shows a mod button's popup, then its mode change; outside a clip minder the VU sidebar first", _ {
 		Rig rig;
-		rig.knobs.set_view_state({.root_is_clip_minder = true});
+		rig.with_root.set(rig.stack, {.clip_minder = true});
 		rig.knobs.section_button(1, true, rig.out);
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"popup_text", "mode"}));
 		rig.knobs.section_button(1, false, rig.out);
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"cancel"}));
 
-		rig.knobs.set_view_state({.root_is_clip_minder = false});
+		rig.with_root.set(rig.stack, {.clip_minder = false});
 		rig.knobs.section_button(1, true, rig.out);
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"vu", "popup_text", "mode"}));
 	});
 
 	it("ignores a mod button in the automation editor", _ {
 		Rig rig;
-		rig.knobs.set_view_state({.in_automation_editor = true});
+		rig.with_root.set(rig.stack, {.automation_editor = true});
 		rig.knobs.section_button(1, true, rig.out);
 		expect(joined(rig.out.take())).to_equal(std::string{});
 	});

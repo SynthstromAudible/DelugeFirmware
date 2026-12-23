@@ -54,10 +54,9 @@ namespace deluge::gui::ui {
 ///        borrow from legacy, and install them.
 ///
 /// Idempotent and cheap: the services themselves are built on the first call and kept; every call
-/// re-reads `currentSong`, `view`'s active mod controllable and mod region, and the two `ViewState`
-/// blocks, then re-installs the slots. `Shell::set_services` is defined to be safe over a live set
-/// (it rebuilds the deduplicated tick list from scratch), so re-calling costs three pointer stores
-/// and a list rebuild.
+/// re-reads `currentSong` and the clip the views have open, then re-installs the slots. `Shell::set_services` is
+/// defined to be safe over a live set (it rebuilds the deduplicated tick list from scratch), so re-calling costs three
+/// pointer stores and a list rebuild.
 ///
 /// Call it at boot -- so the slots are never empty -- and again from `ShellHostUI::opened()`, which
 /// is the moment the borrowed model state can have moved since. Both callers exist; see the
@@ -79,10 +78,10 @@ void wireShellClipCloneViews();
 [[nodiscard]] bool settingsMenuOverRoot();
 
 /// @brief Re-read the facts about the root UI that the open menu and the knobs hold: the menu's greyout arm and
-///        whether the root is the keyboard screen or the automation view (`MenuScene::set_root_facts`), the two
-///        `ViewState` blocks, and the song the learn, the global controls and the knobs read (a root view ticks the
-///        shell with no guest open); with no song, the note-edit session lets go of what it holds. Called whenever the
-///        root, or the automation view's editor, changes under the menu, and when a root view opens.
+///        whether the root is the keyboard screen or the automation view (`MenuScene::set_root_facts`), and the song
+///        the learn, the global controls and the knobs read (a root view ticks the shell with no guest open); with no
+///        song, the note-edit session lets go of what it holds. Called whenever the root, or the automation view's
+///        editor, changes under the menu, and when a root view opens.
 void refreshShellRootFacts();
 
 /// @brief The learn, the global controls and the knobs let go of the song, and the note-edit session of what it holds:
@@ -101,8 +100,8 @@ void mirrorShellLearnUiMode();
 ///        `View::startMIDILearn` does, which their learn pads and sidebar read; a learn ended leaves the mode.
 void mirrorLearnUiMode(bool active, bool& was_active);
 
-/// @brief Tell the shared gold knobs (`sharedModKnobs()`) the song and the root view now, before a root view's gesture
-///        reads them: `currentSong` and `currentUIMode` move between events, with no menu open to re-read them.
+/// @brief Tell the shared gold knobs (`sharedModKnobs()`) the song now, before a root view's gesture reads it:
+///        `currentSong` moves between events, with no menu open to re-read it.
 void refreshKnobsForRoot();
 
 /// @brief A tempo encoder turn, at once: the shell's current scene first (the clip view's quantize), then the global
@@ -171,9 +170,6 @@ bool drumSelectionFrozenBy(uint8_t kind, uint16_t which);
 ///        themselves as they open.
 /// @param kind The scene's `SceneKind`, as its underlying integer (this header names no port type).
 [[nodiscard]] bool clearsTickSquaresOver(uint8_t kind);
-
-/// @brief Whether the guest's knobs were last told the automation view's editor is on screen, for a spec.
-bool guestKnobsSeeAutomationEditor();
 
 /// @brief Tell the menu how `SoundEditor::buttonAction`'s UI-mode gates answer `currentUIMode` now: LEARN's
 ///        press acts only with no mode on, SELECT and BACK only in exactly one of five. Called before each button

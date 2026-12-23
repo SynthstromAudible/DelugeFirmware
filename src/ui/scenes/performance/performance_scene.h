@@ -5,6 +5,7 @@
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/performance/performance_state.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/performance.h"
@@ -38,7 +39,7 @@ namespace deluge::ui::scenes::performance {
 inline constexpr deluge::ui::shell::SceneKind kPerformanceSceneKind =
     static_cast<deluge::ui::shell::SceneKind>(static_cast<uint8_t>(deluge::ui::shell::SceneKind::FirstApp) + 14);
 
-class PerformanceScene final : public deluge::ui::shell::Scene {
+class PerformanceScene final : public RootScene {
 public:
 	/// @brief Bind the scene for a visit: the song's model (the root host's contract; the clip is kept only for it).
 	///        The first visit of a boot starts on the default layout and asks for the card's layout file; later visits
@@ -95,7 +96,7 @@ public:
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 	/// @brief The re-derivation `on_model_changed` runs.
 	void rederive_presses();
-	bool is_root() const override { return true; }
+	[[nodiscard]] RootFacts root_facts() const override;
 	/// @brief The session's or arranger's timers beneath (a section pad's hold opening the repeats editor, the arming
 	///        view's blink).
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;

@@ -29,6 +29,7 @@
 #include "support/current_song.h"
 #include "support/printers/transport_action_printer.h"
 #include "support/song_fixture.h"
+#include "support/spec_root.h"
 
 #include <cstdint>
 #include <string>
@@ -55,7 +56,8 @@ namespace {
 /// @brief A global-controls service with the transport fakes installed, and a tempo turn it can be handed under any
 ///        set of held buttons.
 struct TurnRig {
-	deluge::ui::shell::SceneRegistry reg{};
+	deluge::ui::scenes::spec::WithSpecRoot with_root;
+	deluge::ui::shell::SceneRegistry reg = with_root.registry();
 	deluge::ui::shell::SceneStack stack{reg};
 	InputLowering lowering{deluge::ui::shell::deluge_profile(), {}};
 	GlobalControls gc{stack, lowering};
@@ -74,11 +76,7 @@ struct TurnRig {
 	}
 
 	/// @brief Whether the screen is one where the tempo edits at once.
-	void song_screen(bool on) {
-		GlobalControls::ViewState vs;
-		vs.shows_song_screen = on;
-		gc.set_view_state(vs);
-	}
+	void song_screen(bool on) { with_root.set(stack, {.song_screen = on}); }
 
 	/// @brief Hold @p b.
 	void hold(ButtonId b) { held.set(b, true); }

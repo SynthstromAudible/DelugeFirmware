@@ -4,6 +4,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/matrix/matrix_driver.h"
+#include "ports/knob_focus.h"
 #include "ports/ui_facts.h"
 #include "ui/scenes/performance/performance_scene.h"
 
@@ -49,6 +50,7 @@ public:
 		return matrixDriver.isPadPressed(x, y) && getCurrentUI() == getRootUI();
 	}
 	[[nodiscard]] bool root_current() const override { return getCurrentUI() == getRootUI(); }
+	[[nodiscard]] bool mod_buttons_in_range() const override { return deluge::ports::mod_button_ui_mode_in_range(); }
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override {
 		// `EditingMode::readCurrentValue`: the performance view's editing mode.
 		using deluge::ui::scenes::performance::EditingMode;

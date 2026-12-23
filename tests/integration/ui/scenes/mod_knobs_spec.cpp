@@ -31,6 +31,7 @@
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/words.h"
+#include "fakes.h"
 #include "gui/l10n/language.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
@@ -61,6 +62,7 @@
 #include "project/setting_group.h"
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
+#include "support/spec_root.h"
 #include "synth/modulation/cable.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -71,6 +73,7 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -510,16 +513,21 @@ deluge::ui::scenes::bind::KnobFocus focus_without(Song& song, deluge::model::Lan
 }
 
 struct KnobRig {
-	SceneRegistry reg = scene_registry();
+	spec::WithSpecRoot with_root;
+	SceneRegistry reg = with_root.registry();
 	SceneStack stack{reg};
 	InputLowering lowering{deluge_profile(), {}};
 	ModKnobs knobs{overlay::param_popup_scene(), stack, lowering, kDelugeControls};
 	Song* song = nullptr;
+	/// The app's ports, which an example may point at a fake.
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
+	/// UI facts an example can put in place of the app's.
+	deluge::ui::scenes::bind::test::FakeUiFacts ui;
 
 	/// Point the knobs at @p s's record, over the app's ports.
 	void set_song(Song* s) {
 		song = s;
-		knobs.set_ports(&deluge::ports::host_ports());
+		knobs.set_ports(&ports);
 		knobs.set_model(s != nullptr ? &s->project : nullptr);
 	}
 	/// Point the knobs where legacy's view would point them at @p counter.
@@ -1050,6 +1058,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
 		expect(std::holds_alternative<bind::ChainFocus>(rig.knobs.focus().owner)).to_be_true();
+		// The chain's own rule, asked of its buttons: the stutter's mode, which `View` refuses the mod buttons in, is
+		// left out of the gate here.
+		rig.ports.ui = &rig.ui;
 		currentUIMode = UI_MODE_NONE;
 		(void)deluge::ports::host_ports().controls_sink->stutter(rig.knobs.focus(), true);
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
@@ -1288,7 +1299,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		};
 
 		// Over a timeline view, the root view's pads under a menu are legacy's to draw: they are told too.
-		rig.knobs.set_view_state({.root_is_timeline_view = true});
+		rig.with_root.set(rig.stack, {.timeline = true});
 		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
 		expect(turn_until_no_tails()).to_equal(1);
 		expect(tails()).to_be_false();
@@ -1298,7 +1309,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// Over any other root, only the shell's pads repaint.
 		set_value(deluge::modulation::params::LOCAL_ENV_0_RELEASE, std::numeric_limits<int32_t>::min());
 		expect(tails()).to_be_true();
-		rig.knobs.set_view_state({.root_is_timeline_view = false});
+		rig.with_root.set(rig.stack, {.timeline = false});
 		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
 		expect(turn_until_no_tails()).to_equal(1);
 		expect(tails()).to_be_false();
@@ -2910,13 +2921,35 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::test::make_current(nullptr);
 	});
 
+	it("takes a mod button only in a mode the UI offers them in, or over the performance view in any", _ {
+		// `View::modButtonAction`'s `isUIModeWithinRange(modButtonUIModes) || (rootUI == &performanceView)`.
+		spec::SongFixture f = spec::make_synth_song();
+		deluge::test::make_current(f.song);
+		KnobRig rig;
+		rig.set_song(f.song);
+		rig.set_target_with_timeline(f.clip, false);
+		rig.ports.ui = &rig.ui;
+		rig.knobs.mod_button_action(2, true);
+		rig.knobs.mod_button_action(2, false);
+		expect(rig.knobs.mode()).to_equal(2);
+
+		rig.ui.mod_buttons = false;
+		rig.knobs.mod_button_action(5, true);
+		rig.knobs.mod_button_action(5, false);
+		expect(rig.knobs.mode()).to_equal(2);
+
+		rig.with_root.set(rig.stack, {.performance = true});
+		rig.knobs.mod_button_action(5, true);
+		rig.knobs.mod_button_action(5, false);
+		expect(rig.knobs.mode()).to_equal(5);
+		deluge::test::make_current(nullptr);
+	});
+
 	it("turns every mod LED off in the automation editor, and declares no indicator there", _ {
 		// `View::setModLedStates` (`origin/main:src/deluge/gui/views/view.cpp`) and `View::modButtonAction`
 		// (`origin/main:src/deluge/gui/views/view.cpp`). Legacy's condition is
-		// `(getRootUI() == &automationView) && automation_in_automation_editor()`, which no spec process can produce
-		// -- there is no root UI here at all -- so this arm is driven through the injected `ViewState` the port carries
-		// in its place, and it is the ONE row of the table whose legacy side is asserted from the source rather than
-		// from a live comparison. Named here rather than left implicit.
+		// `(getRootUI() == &automationView) && automation_in_automation_editor()`; here a spec root says it is that
+		// view with its editor up, as the automation scene says it of itself.
 		deluge::ui::scenes::spec::PopupCapture popups;
 
 		spec::SongFixture f = spec::make_synth_song();
@@ -2936,9 +2969,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Lower)).not_().to_be_null();
 		}
 
-		ModKnobs::ViewState state;
-		state.in_automation_editor = true;
-		rig.knobs.set_view_state(state);
+		RootFacts state{.automation_editor = true};
+		rig.with_root.set(rig.stack, state);
 		{
 			deluge::ui::widgets::core::LedFrame frame;
 			rig.knobs.leds(frame);
@@ -2957,7 +2989,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(rig.knobs.mode()).to_equal(3);
 		// ...except mod button 0 on arranger automation view (`View::modButtonAction`).
 		state.automation_on_arranger = true;
-		rig.knobs.set_view_state(state);
+		rig.with_root.set(rig.stack, state);
 		rig.knobs.mod_button_action(0, true);
 		expect(rig.knobs.mode()).to_equal(0);
 		deluge::test::make_current(nullptr);

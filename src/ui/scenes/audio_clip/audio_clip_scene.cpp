@@ -35,6 +35,7 @@
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
 
@@ -1443,6 +1444,10 @@ void AudioClipScene::render_oled(SurfaceRole role, OledFrame& f) {
 	if (const std::optional<deluge::ui::views::oled::ClipNameScreen> name = present_name(name_text_)) {
 		deluge::ui::views::oled::clip_name_screen(f, *name, name_scroll_, info_scroll_);
 	}
+}
+
+RootFacts AudioClipScene::root_facts() const {
+	return {.clip_minder = true, .timeline = true};
 }
 
 } // namespace deluge::ui::scenes::audio_clip

@@ -28,6 +28,10 @@ public:
 	[[nodiscard]] virtual bool root_pad_held(uint8_t x, uint8_t y) const = 0;
 	/// @brief Whether no UI is open over the root view: the root is the current UI.
 	[[nodiscard]] virtual bool root_current() const = 0;
+	/// @brief Whether the UI's mode is one the mod buttons are offered in: none, or one a hold of the root view's own
+	///        that leaves them live (`View::modButtonUIModeInRange`). A song swapped in by a load, a record count-in
+	///        and a stem export are none of them.
+	[[nodiscard]] virtual bool mod_buttons_in_range() const = 0;
 	/// @brief The performance view's editing mode, which the performance-editing page's cursor starts on.
 	[[nodiscard]] virtual PerformanceEditing performance_editing_mode() const = 0;
 	/// @brief The battery's voltage as the ADC last reported it, which the settings page's battery item shows.

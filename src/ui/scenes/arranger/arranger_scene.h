@@ -21,6 +21,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/services/track_ops.h"
@@ -63,7 +64,7 @@ inline constexpr uint8_t kAuditionColumn = 17;
 /// @brief The short press: a held instance let go sooner is deleted (its head) or entered (its body).
 inline constexpr uint32_t kShortPressMs = 500;
 
-class ArrangerScene final : public shell::Scene {
+class ArrangerScene final : public RootScene {
 public:
 	/// @brief As a root view opens it: on the song's record. The arranger shows every track, so the current clip it is
 	///        given is kept only for the root view's question (`clip()`).
@@ -92,7 +93,7 @@ public:
 	void refresh_rows();
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kArrangerSceneKind; }
-	[[nodiscard]] bool is_root() const override { return true; }
+	[[nodiscard]] RootFacts root_facts() const override;
 	/// @brief The song's screen draws the root note and scale always, and the tempo except under an instance held
 	///        alone, where the tempo is the held position's and shows as a popup. `origin/main:src/deluge/playback/
 	///        playback_handler.cpp` `displayTempoBPM` compares the whole UI mode with the hold's, so a stutter the
@@ -417,8 +418,6 @@ private:
 	[[nodiscard]] std::optional<int32_t> clip_length(project::ClipId clip) const;
 	/// @brief What is held around a status pad on row @p y, which decides its mute, solo or arm.
 	[[nodiscard]] services::ClipLaunch::Around around(uint8_t y, const shell::UiContext& ctx) const;
-	/// @brief Tell the global controls the arranger's mode now.
-	void publish_mode() const;
 
 	[[nodiscard]] bind::ArrangementEdits* edits() const {
 		return ports_ != nullptr ? ports_->arrangement_edits : nullptr;
