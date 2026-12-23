@@ -152,7 +152,7 @@ Deluge today owns the **reverse** half of the command pattern and not the forwar
 | events → snapshot | `ProjectCommandEvent` → engine `Event`(snapshot) | **missing** |
 | id addressing | `ClipId` / `AutomationOwner` | `OwnerId` / `ParamAddress` / `serialId` ✅ (half-built) |
 
-A `Consequence` is a **snapshot-for-undo**: `ConsequenceParamChange`,
+A `Consequence` is a **snapshot-for-undo**:
 `ConsequenceNoteExistence`, `ConsequenceClipLength`, … record the *old* state so
 `revert()` can restore it. The **forward** mutation lives elsewhere and *separately*
 remembers to log a Consequence into the open `Action`. The do-site and the undo-record-site

@@ -29,7 +29,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/version_visit.h"

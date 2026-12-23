@@ -21,6 +21,7 @@
 #include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/parts.h"
 #include "project/preset_baselines.h"
@@ -445,6 +446,22 @@ void RecordPairs::keep_values(const project::OwnerKey& set, const project::DocBa
 	else {
 		keep_managers(pairs_.of<project::BackedParamRecords>(),
 		              project::BackedParamKey{.owner = set.owner, .clip_id = set.clip_id}, before, after);
+	}
+	// A lane of the set holds its offset over the baseline it moves from: it takes the lane's own shift, so its value
+	// stays (the nodes, offsets from its clip value, are shared)
+	for (auto& pair : pairs_.of<project::ParamLaneRecords>()) {
+		if (!(project::OwnerKey::of(pair.key) == set)) {
+			continue;
+		}
+		const int64_t shift = int64_t{project::baseline_in(before, pair.key.space, pair.key.id)}
+		                      - int64_t{project::baseline_in(after, pair.key.space, pair.key.id)};
+		for (project::Shared<project::DocAutoParam>* version : {&pair.before, &pair.after}) {
+			if (*version && shift != 0) {
+				project::DocAutoParam moved = **version;
+				moved.clip_offset = project::add_saturating(moved.clip_offset, shift);
+				*version = project::Shared<project::DocAutoParam>::make(std::move(moved));
+			}
+		}
 	}
 	count();
 }

@@ -503,8 +503,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/consequence/consequence_instrument_delta.cpp" = ["container-guard", "edit-undo-redo", "ui-scenes-spec"]
 "src/deluge/model/consequence/consequence_instrument_delta.h" = { except = ["corpus-guard"] }
 "src/deluge/model/consequence/consequence_output_existence.h" = { except = ["corpus-guard"] }
-"src/deluge/model/consequence/consequence_param_change.cpp" = ["arrangement-take-launches", "arrangement-take-undo-mid", "container-guard", "edit-substrate", "edit-undo-redo", "golden-synth", "param-record-diff", "player-override", "render-stutter-rate", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/model/consequence/consequence_param_change.h" = "all"
 "src/deluge/model/control_layer.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/control_layer.h" = { except = ["corpus-guard"] }
 "src/deluge/model/control_write.cpp" = { except = ["corpus-guard"] }

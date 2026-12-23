@@ -36,7 +36,6 @@ class RecordStates;
 class Consequence {
 public:
 	enum {
-		PARAM_CHANGE = 3,
 		CONSEQUENCE_EDIT = 5, ///< A ConsequenceEdit: a ReversibleEdit's inverse
 	};
 

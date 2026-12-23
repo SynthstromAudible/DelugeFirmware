@@ -539,12 +539,6 @@ int32_t AutoParam::homogenizeRegion(const deluge::bridge::LaneTarget& lane, int3
 	                                             posAtWhichClipWillCut);
 }
 
-void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarget& lane) {
-	const deluge::project::LaneWriteScope lane_scope{
-	    deluge::project::LaneWrite::Undo}; // an undo record swapping its state in
-	deluge::automation::swap_state(lane, state);
-}
-
 void AutoParam::overrideFromNow(const deluge::bridge::LaneTarget& lane) {
 	deluge::automation::override_from_now(lane);
 }

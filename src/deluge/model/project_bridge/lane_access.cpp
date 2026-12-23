@@ -21,6 +21,7 @@
 #include "model/song/song.h"
 #include "processing/players/playing_value.h"
 #include "project/lane_access.h"
+#include "project/lane_write_scope.h"
 #include "project/node_state.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -110,6 +111,11 @@ PlayedValues& played_values() {
 /// A lane a frame notes: what its player plays, which an undo or redo putting this version back plays again.
 void noting_lane(const project::Song& /*song*/, const project::ParamAddress& address, const project::DocAutoParam& lane,
                  void* context) {
+	// A take's commit notes a lane whose player plays the take, not the lane: the value it shows is no value the lane
+	// held
+	if (project::current_lane_write() == project::LaneWrite::RecordingCommit) {
+		return;
+	}
 	const std::optional<LaneTarget> target = lane_exact_found(*static_cast<::Song*>(context), address);
 	if (target && target->collection != nullptr) {
 		note_played(address, lane, players::shownValue(*target->collection, target->param_id));

@@ -142,10 +142,6 @@ public:
 	static bool containedSomethingBefore(bool wasAutomatedBefore, uint32_t valueBefore, uint32_t neutralValue = 0);
 	void shiftValues(deluge::project::DocAutoParam& doc, int32_t baseline, int32_t offset, int32_t played);
 	void shiftHorizontally(deluge::project::DocAutoParam& doc, int32_t amount, int32_t effectiveLength);
-	/// @brief Swap @p state (an undo record's value, base and nodes) with the lane's own, and notify.
-	/// @param state The state to swap in; on return, the lane's previous state.
-	/// @param lane  The param's lane, resolved for this call.
-	void swapState(AutoParamState* state, const deluge::bridge::LaneTarget& lane);
 	Error makeInterpolationGoodAgain(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc,
 	                                 int32_t clipLength, int32_t quantizationRShift);
 	void transposeCCValuesToChannelPressureValues(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc);

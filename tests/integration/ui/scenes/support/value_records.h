@@ -2,12 +2,11 @@
 
 /// @file
 /// @brief The lanes an undo record of a param's value writes: a lane's pair in a step's record pairs
-/// (project::ParamLaneRecords), a whole lane's snapshot (ConsequenceParamChange) or a clip value's (#5425's layered
-/// editing records the clip value alone, as a SetClipValue).
+/// (project::ParamLaneRecords) or a clip value's (#5425's layered editing records the clip value alone, as a
+/// SetClipValue).
 
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_value.h"
@@ -20,9 +19,6 @@ namespace deluge::ui::scenes::spec {
 
 /// @return The lanes @p record writes the value of, in the order it holds them; none for a record of anything else.
 inline std::vector<deluge::project::ParamAddress> value_record_addresses(const Consequence& record) {
-	if (record.type == Consequence::PARAM_CHANGE) {
-		return {static_cast<const ConsequenceParamChange&>(record).address};
-	}
 	if (record.type != Consequence::CONSEQUENCE_EDIT) {
 		return {};
 	}

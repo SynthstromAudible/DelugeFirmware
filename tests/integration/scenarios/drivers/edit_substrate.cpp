@@ -38,7 +38,6 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/consequence/consequence_instrument_delta.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_param_automation.h"
@@ -384,9 +383,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	actionLogger.firstAction[BEFORE] = nullptr;
 }
 
-// The undo record of a param holds its address, not a copy of the engine stack.
-static_assert(sizeof(ConsequenceParamChange) < sizeof(Consequence) + sizeof(AutoParamState) + MODEL_STACK_MAX_SIZE);
-// Nor does a cable topology edit's.
+// A cable topology edit's undo record holds its address, not a copy of the engine stack.
 static_assert(sizeof(ConsequenceInstrumentDelta) < sizeof(Consequence) + sizeof(CableEdit) + MODEL_STACK_MAX_SIZE);
 
 // The param Edits are built from an address alone.
@@ -394,37 +391,6 @@ static_assert(!std::is_constructible_v<deluge::edits::SetParamValue, std::option
                                        int32_t, int32_t, int32_t, ModelStackWithAutoParam*>);
 static_assert(!std::is_constructible_v<deluge::edits::DeleteParamAutomation,
                                        std::optional<deluge::project::ParamAddress>, ModelStackWithAutoParam*>);
-
-// Two stacks naming one lane are one lane to undo: the Action keeps one record for it.
-void testParamUndoDedupByAddress(deluge::edits::Context& ctx) {
-	namespace params = deluge::modulation::params;
-	actionLogger.firstAction[BEFORE] = nullptr;
-	actionLogger.firstAction[AFTER] = nullptr;
-	Action* action = actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::NOT_ALLOWED);
-	check(action != nullptr, "dedup: an Action opens");
-	if (action == nullptr) {
-		return;
-	}
-	auto record = [&](int32_t id) {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* lane =
-		    ctx.song.setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(id);
-		action->recordParamChangeIfNotAlreadySnapshotted(lane);
-	};
-	auto records = [&] {
-		int32_t n = 0;
-		for (Consequence* c = action->firstConsequence; c != nullptr; c = c->next) {
-			n += c->type == Consequence::PARAM_CHANGE ? 1 : 0;
-		}
-		return n;
-	};
-	record(params::UNPATCHED_VOLUME);
-	record(params::UNPATCHED_VOLUME);
-	check(records() == 1, "dedup: one lane recorded twice is one record");
-	record(params::UNPATCHED_PAN);
-	check(records() == 2, "dedup: another lane is another record");
-	actionLogger.firstAction[BEFORE] = nullptr;
-}
 
 // A setup write sets the value alone: no undo step, no automation.
 void testSetupWrite(deluge::edits::Context& ctx) {
@@ -2018,7 +1984,6 @@ int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	testSetParamValueRegionAndFlag(ctx);
 	testDeleteParamAutomation(ctx);
 	testParamEditsByAddressUndo(ctx);
-	testParamUndoDedupByAddress(ctx);
 	testSetupWrite(ctx);
 	testPasteParamAutomation(ctx);
 	testInlinePokeCharacterization(ctx);

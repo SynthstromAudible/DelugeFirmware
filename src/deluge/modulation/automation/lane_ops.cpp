@@ -307,11 +307,9 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 		}
 	}
 
-	// Needed for recorded input. Every UI-gesture producer of this log is a deluge::edits::SetParamValue Edit whose
-	// idempotent pre-log records the consequence; this call then dedupes to a no-op for them
-	// (Action::containsConsequenceParamChange). The one remaining live producer is drum-MPE recorded input
-	// (drum.cpp's recording guard is commented out, so note_row.cpp's recordPolyphonicExpressionEvent live-play
-	// branch reaches here when stopped).
+	// Needed for recorded input. Every UI-gesture producer of this step is a deluge::edits::SetParamValue Edit, whose
+	// frame already holds the lane; the one live producer outside one is drum-MPE recorded input (note_row.cpp's
+	// recordPolyphonicExpressionEvent live-play branch reaches here when stopped), whose step's frame opens below.
 	//
 	// If still unautomated (or not currently playing), record value change. A recorded value automates the lane.
 	if ((!recorded && nodesRef.empty()) || !isPlaying) {

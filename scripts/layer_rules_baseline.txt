@@ -99,8 +99,6 @@ src/deluge/model/consequence/consequence_instrument_delta.cpp	interaction-model-
 src/deluge/model/consequence/consequence_instrument_delta.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_output_existence.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_output_existence.h	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_param_change.cpp	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_param_change.h	interaction-model-stacks	2
 src/deluge/model/consequence/consequence_tempo_change.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_tempo_change.h	interaction-model-stacks	1
 src/deluge/model/control_write.cpp	notices-outside-ui	1

@@ -20,7 +20,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/control_write.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"

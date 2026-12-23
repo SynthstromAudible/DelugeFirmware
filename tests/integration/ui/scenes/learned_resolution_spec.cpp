@@ -20,7 +20,6 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/drum/midi_drum.h" // IWYU pragma: keep — it makes MIDIDrums through the fixtures' templates, which need the class complete here
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
@@ -172,8 +171,7 @@ std::string undoShape() {
 			    c->type == Consequence::CONSEQUENCE_EDIT
 			            && static_cast<const ConsequenceEdit*>(c)->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS
 			        ? spec::value_record_count(*c)
-				: c->type == Consequence::PARAM_CHANGE ? 1
-					                                   : 0;
+					: 0;
 		}
 	}
 	return std::to_string(steps) + "/" + std::to_string(changes);

@@ -138,6 +138,20 @@ events become writes to the note records, and an undo applies a transaction's in
       onto one (one step for clip and track), and a gesture's delete of a track's last session clip (its
       `RemoveClip` and `DeleteTrack` in one `CLIP_DELETE` step) are steps. A reorder, a type change, a convert to
       audio and a preset replace write the list through the records but still clear the history (2b-ii).
+  - a lane is a record of the lane store (P5-5 step 3c-i):
+    - **Keyed by its address.** `project::ParamLaneRecords` is a capture store over the lanes inside the param
+      managers: its key a `ParamAddress`, its record the lane's `DocAutoParam` (nodes as a shared version, clip offset).
+      The project song notes a lane where it is resolved for writing (`Song::resolveParam`); the engine's own store
+      reaches it through the bridge's lane access (`bridge::install_lane_access`: read, write, and the value playing
+      when a frame notes it). A lane noted under `Edit` or `RecordingCommit` with no frame open is an edit no step
+      holds, and the scene audits fail on it.
+    - **One pair per lane per step.** A step's lane pairs are a record of their own in the step (`RecordPairs::
+      set_lanes`), standing where its frame first recorded: older than the frame's other pairs, newer than records the
+      frame made first (a kit row's expression set). A gesture opens its step's frame through `edits::LaneCapture`, a
+      take's commit into its pass's step (else the newest). A record that adds or removes a lane's owner and carries
+      the lane (a cable, a CC) reverts first when it brings the lane back and last when it takes it away.
+    - **Refused on a clash.** Undo puts a lane back only where it still holds what the step left (its node-state id
+      and value); a preset save shifts a kept set's pairs as it shifts the lanes (`RecordPairs::keep_values`).
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the
@@ -162,7 +176,6 @@ events become writes to the note records, and an undo applies a transaction's in
 - **Gesture runs are still "the newest step holding my run"** (`join_same_scope_only`). They move onto `step_for` with
   an owner of their own next.
 - **Legacy records left:**
-  - `ConsequenceParamChange` (MPE and knob automation until P5-4);
   - the tempo record;
   - the audio sample record (by id);
   - the clip begin/overdub records (by id).

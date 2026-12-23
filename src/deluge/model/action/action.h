@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "project/param_address.h"
 #include "project/topology/ids.h"
 
 #include "definitions_cxx.hpp"
@@ -31,7 +30,6 @@ import std.compat;
 class ParamCollection;
 class Sound;
 class AutoParam;
-class ConsequenceParamChange;
 class ActionClipState;
 class Instrument;
 class Song;
@@ -66,18 +64,6 @@ public:
 	/// @brief What reverting this step would refuse with in @p song: the first record's refusal, each judged by the
 	/// baselines the whole step leaves, or Error::NONE.
 	[[nodiscard]] Error revert_refusal(Song& song) const;
-	/// @brief Whether this Action already holds an undo record of the lane at @p address.
-	bool containsConsequenceParamChange(const deluge::project::ParamAddress& address);
-	/// @brief Record the lane @p modelStack names (by its address) unless this Action already holds a record of it;
-	/// a lane with no address (a stack with no song) is not recorded.
-	void recordParamChangeIfNotAlreadySnapshotted(ModelStackWithAutoParam const* modelStack, bool stealData = false);
-	/// @brief Record @p lane (by its address) unless this Action already holds a record of it; a lane with no address
-	/// is not recorded.
-	void recordParamChangeIfNotAlreadySnapshotted(const deluge::bridge::LaneTarget& lane, bool stealData = false);
-	/// @brief Record the lane @p modelStack names, by its address, whether or not this Action holds a record of it.
-	void recordParamChangeDefinitely(ModelStackWithAutoParam const* modelStack, bool stealData);
-	/// @brief Record @p lane, by its address, whether or not this Action holds a record of it.
-	void recordParamChangeDefinitely(const deluge::bridge::LaneTarget& lane, bool stealData);
 	void prepareForDestruction(int32_t whichQueueActionIn, Song* song);
 	void deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool destructing = false);
 	/// @return The bytes this step holds: itself, its records and its facts, for the undo budget.
@@ -129,7 +115,4 @@ private:
 
 	/// What began with the take, oldest first.
 	std::vector<deluge::edits::TakeFact> facts_;
-
-	void recordParamChange(const deluge::project::ParamAddress& address, const deluge::bridge::LaneTarget& lane,
-	                       bool stealData);
 };
