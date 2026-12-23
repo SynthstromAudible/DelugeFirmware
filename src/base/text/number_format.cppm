@@ -25,6 +25,45 @@ concept integer =
 /// `deluge::base::text` re-exports it, and callers name it there.
 export namespace deluge::base::digits {
 
+/// @brief The decimal digits of @p magnitude, most significant first, into @p out, with no divide: the A9 has no
+///        divider, and code built for size keeps a divide by a constant as a call to the library's.
+/// @return How many digits were written.
+template <std::unsigned_integral M>
+constexpr std::size_t decimal_digits(std::span<char, std::numeric_limits<M>::digits10 + 1> out, M magnitude) {
+	std::size_t count = 0;
+	if constexpr (std::numeric_limits<M>::digits <= 32) {
+		auto rest = static_cast<uint32_t>(magnitude);
+		do {
+			// rest / 10, exactly for every uint32_t: 0xCCCCCCCD is 2^35 / 10 rounded up.
+			const auto tenth = static_cast<uint32_t>((uint64_t{rest} * 0xCCCC'CCCDU) >> 35U);
+			out[count++] = static_cast<char>('0' + (rest - (tenth * 10U)));
+			rest = tenth;
+		} while (rest != 0);
+		std::ranges::reverse(out.first(count));
+	}
+	else {
+		// Each digit by subtracting its power of ten: no divide and no 64-bit multiply.
+		constexpr std::size_t kPowers = std::numeric_limits<M>::digits10 + 1;
+		M power = 1;
+		std::array<M, kPowers> powers{};
+		for (M& p : powers) {
+			p = power;
+			power = static_cast<M>(power * 10U);
+		}
+		for (std::size_t i = kPowers; i-- > 0;) {
+			char digit = '0';
+			while (magnitude >= powers[i]) {
+				magnitude = static_cast<M>(magnitude - powers[i]);
+				++digit;
+			}
+			if (count > 0 || digit != '0' || i == 0) {
+				out[count++] = digit;
+			}
+		}
+	}
+	return count;
+}
+
 /// @brief @p value in decimal, its digits zero-padded to at least @p min_digits (a leading `-` is not counted),
 ///        written into @p out with a terminator.
 /// @pre @p out holds the text and its terminator: 12 bytes hold any `int32_t` unpadded, 21 any `uint64_t`.
@@ -36,9 +75,7 @@ template <text::integer I>
 	const auto magnitude =
 	    negative ? static_cast<Magnitude>(Magnitude{0} - static_cast<Magnitude>(value)) : static_cast<Magnitude>(value);
 	std::array<char, std::numeric_limits<Magnitude>::digits10 + 1> magnitude_text{};
-	const auto [text_end, error] =
-	    std::to_chars(magnitude_text.data(), magnitude_text.data() + magnitude_text.size(), magnitude);
-	const auto count = static_cast<std::size_t>(text_end - magnitude_text.data());
+	const std::size_t count = decimal_digits(magnitude_text, magnitude);
 	const std::size_t padding = std::cmp_greater(min_digits, count) ? static_cast<std::size_t>(min_digits) - count : 0;
 	const std::size_t length = (negative ? 1U : 0U) + padding + count;
 	contract::expects(length < out.size());

@@ -56,6 +56,25 @@ describe number_format("deluge.base.text.number_format", $ {
 		expect(int_of(std::uint8_t{255})).to_equal(std::string{"255"});
 	});
 
+	it("writes what std::to_chars writes, at every power of ten and across the 32-bit range", _ {
+		const auto oracle = []<typename I>(I value) {
+			std::array<char, 24> out{};
+			return std::string{out.data(), std::to_chars(out.data(), out.data() + out.size(), value).ptr};
+		};
+		uint64_t power = 1;
+		for (int32_t exponent = 0; exponent < 20; ++exponent, power *= 10) {
+			for (const uint64_t value : {power - 1, power, power + 1}) {
+				expect(int_of(value)).to_equal(oracle(value));
+				expect(int_of(static_cast<uint32_t>(value))).to_equal(oracle(static_cast<uint32_t>(value)));
+			}
+		}
+		for (uint64_t value = 0; value <= std::numeric_limits<uint32_t>::max(); value += 999'983) {
+			expect(int_of(static_cast<uint32_t>(value))).to_equal(oracle(static_cast<uint32_t>(value)));
+			expect(int_of(-static_cast<int64_t>(value))).to_equal(oracle(-static_cast<int64_t>(value)));
+		}
+		expect(int_of(std::numeric_limits<int64_t>::min())).to_equal(std::string{"-9223372036854775808"});
+	});
+
 	it("terminates the text and fits it exactly into a buffer one longer", _ {
 		std::array<char, 12> out{};
 		out.fill('x');
