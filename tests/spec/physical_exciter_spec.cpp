@@ -638,11 +638,11 @@ describe physical_exciter(
 		        };
 		        constexpr std::array<Pinned, 6> kPinned{{
 		            {Exciter::NOISE, -1.f, 0x55A0FCA3F8FC0765u},
-		            {Exciter::NOISE, -0.5f, 0x0ED293247480C2D8u},
-		            {Exciter::NOISE, 0.f, 0x87392FA7235A1AE6u},
-		            {Exciter::PLUCK, -1.f, 0x0D8951186324177Eu},
-		            {Exciter::PLUCK, 0.f, 0x3568F1217279DA98u},
-		            {Exciter::PLUCK, 1.f, 0x8DB77A578258E1C3u},
+		            {Exciter::NOISE, -0.5f, 0xE55B54DDBDFF0B40u},
+		            {Exciter::NOISE, 0.f, 0x6C4BACBEA3DE5ADFu},
+		            {Exciter::PLUCK, -1.f, 0xA0CEAA097B015089u},
+		            {Exciter::PLUCK, 0.f, 0x5A8F93D83E9E053Au},
+		            {Exciter::PLUCK, 1.f, 0x91702506C530E1FEu},
 		        }};
 		        for (const Pinned& pinned : kPinned) {
 			        Voice voice{pinned.type, Resonator::OFF, 220., 0.f, 0.f, pinned.timbre, 0.f};

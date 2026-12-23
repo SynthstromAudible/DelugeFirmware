@@ -38,9 +38,8 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	const auto& br = b.state.resonator;
 	return ae.noise == be.noise && ae.position == be.position && ae.lowpass == be.lowpass
 	       && ar.modal.modes == br.modal.modes && ar.modal.previous == br.modal.previous
-	       && ar.string.write == br.string.write && ar.string.cancel == br.string.cancel
-	       && ar.string.cancel_left == br.string.cancel_left && ar.level == br.level && ar.struck == br.struck
-	       && ar.quiet == br.quiet && ar.string.comb.primed == br.string.comb.primed
+	       && ar.string.write == br.string.write && ar.string.average == br.string.average && ar.level == br.level
+	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.string.comb.primed == br.string.comb.primed
 	       && ar.string.comb.left == br.string.comb.left && ar.string.comb.scale == br.string.comb.scale
 	       && ar.string.comb.since == br.string.comb.since && ar.string.clean == br.string.clean
 	       && ar.stretch == br.stretch && ar.string.window == br.string.window
@@ -233,7 +232,7 @@ describe physical_part(
 	        "reuses static coefficients and skips modal input setup on tails", _ {
 		        engine::testing::reset_coefficient_cache_stats();
 		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
-		        string.render(256, 32);
+		        string.bowed_at(0x1p30f).render(256, 32);
 		        auto stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.string_recomputes).to_equal(1u);
 		        expect(stats.string_hits).to_equal(7u);
@@ -261,14 +260,15 @@ describe physical_part(
 	    it(
 	        "invalidates exact string, modal recurrence and modal input keys independently", _ {
 		        engine::testing::reset_coefficient_cache_stats();
-		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
-		        string.render(96, 32);
+		        // Struck, as noise would loosen it whatever its shape, and too quietly to bend
+		        Voice string{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.f};
+		        string.render(96, 32, kQuietGain);
 		        string.setup.resonator_params.colour = 0.4f;
-		        string.render(32, 32);
+		        string.render(32, 32, kQuietGain);
 		        string.setup.resonator_params.shape = 0.7f; // its stiffness
-		        string.render(32, 32);
+		        string.render(32, 32, kQuietGain);
 		        string.setup.increment = increment_of(110.);
-		        string.render(32, 32);
+		        string.render(32, 32, kQuietGain);
 		        auto stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.string_recomputes).to_equal(4u);
 		        expect(stats.string_hits).to_equal(2u);
@@ -315,7 +315,7 @@ describe physical_part(
 		        engine::testing::reset_coefficient_cache_stats();
 		        // Structure -0.5 and -0.3 both hold to 0, so neither the ratios nor the recurrence are worked out again
 		        Voice drum{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, -0.5f};
-		        drum.render(32, 32);
+		        drum.bowed_at(0x1p30f).render(32, 32);
 		        drum.setup.resonator_params.shape = -0.3f;
 		        drum.render(32, 32);
 		        auto stats = engine::testing::coefficient_cache_stats();

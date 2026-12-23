@@ -113,6 +113,14 @@ struct Voice {
 		return out;
 	}
 
+	/// As if what's coming in at @p gain had gone on a while (InputTrack), so it neither bends the resonator nor
+	/// stiffens a string
+	Voice& bowed_at(float gain) {
+		const float level = gain * 0x1p-31f;
+		state.resonator.input = {.level = level, .most = level, .fresh = 0.f};
+		return *this;
+	}
+
 	std::vector<double> render(int samples, int block = 128, float gain = 0x1p30f, bool forceRecompute = false) {
 		return render(samples, block, gain, forceRecompute, [](Voice&, int) {});
 	}

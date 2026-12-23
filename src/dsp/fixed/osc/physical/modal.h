@@ -458,7 +458,7 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 
 /// @p family's mode ratios under @p bends: its base ratios through each transform in turn, power, stiffness, stretch,
 /// loading and warp, each skipped at its identity amount, so no bends leaves the base ratios exactly as they are.
-/// part.cpp's cached_modal_coeffs() works them out only on its first block, after its cache held a string's
+/// part.cpp's update_modal_coeffs() works them out only on its first block, after its cache held a string's
 /// coefficients, and when the family or the structure changes, as the pitch moves on every block
 [[gnu::noinline]] inline std::array<Argon<float>, 2> modal_ratios(Resonator family, const ModeBends& bends) {
 	const Family& modes = family_of(family);
@@ -491,7 +491,7 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 /// (part.cpp's stretched_increment()). Starting values, to be tuned by ear
 inline constexpr std::array<float, 3> kPitchDrop{0.f, 0.f, 0.2f};
 
-/// The head's energy at which it's stretched kPitchDrop. part.cpp's modal_stretch() takes the energy as the modes'
+/// The head's energy at which it's stretched kPitchDrop. part.cpp's stretch_at() takes the energy as the modes'
 /// amplitude² times their ratio² to the note, full scale 1, and stretches the head 2E / (E + this) of kPitchDrop. The
 /// default drum strike, at timbre 0, the default osc volume and undamped, was measured leaving a little under this as
 /// the strike ends: 4.2e-5 at structure 0 to 4.8e-5 at 1, which no spec checks. So it starts 0.87 to 0.93 of
@@ -817,115 +817,81 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 	                    structure, position, bandwidth, excited);
 }
 
-/// The modes, @p n samples added into @p out (Q31), scaled by @p level (common.h's OutputLevel), with @p input (floats,
-/// gain applied) striking them. Returns the loudest sample of the modes' own, before they're scaled, full scale 1.
-/// Unless @p feed is null, the modes' own samples, times @p feed_scale, also go to @p feed (floats), for another
-/// resonator to take in.
+/// The modes, @p n samples, struck by @p block (floats, gain applied) and written back over it: the modes' own samples,
+/// before their level.
 ///
-/// Every block plays through the one loop, so the modes cost the same struck or ringing. It always adds to @p out,
-/// which a caller with nothing there yet clears first. It always takes @p input in: with no excitation the caller
-/// passes zeros, and then @p coeffs' b can be anything finite.
+/// Every block plays through the one loop, so the modes cost the same struck or ringing. It always takes its input in:
+/// with no excitation the caller passes zeros, and then @p coeffs' b can be anything finite. The coefficients are read
+/// straight from the cache they're kept in, as copying them out costs the A9 as much as four samples do.
 ///
-/// A sample at a time: each half's chain waits on its multiply-accumulate every sample, so the two halves interleave.
-/// (Two samples at a time from the two before, which halves the waits, measured slower: its extra coefficients don't
-/// fit in NEON's registers alongside the state, and come back from memory every loop)
+/// Two samples a group, their instructions in the order written (common.h's PHYSICAL_NO_REORDER). Anything but a
+/// multiply-accumulate waits behind one, so everything else in a group comes first, then its eight, each sample's
+/// second pair filling the wait of the pair the next sample needs.
 ///
-/// GCC allocates its registers over the whole function at once (MODAL_REGISTERS). Allocated loop by loop, as it is by
-/// default, the level and the feed leave it short of registers in the loop, and it copies each sample's new modes
-/// into another register while the next sample waits on them: 115 cycles every four samples in llvm-mca's
-/// Cortex-A9 model, against 85 allocated at once.
-#if defined(__GNUC__) && !defined(__clang__)
-#define MODAL_REGISTERS gnu::optimize("ira-region=one")
-#else
-#define MODAL_REGISTERS
-#endif
-[[gnu::noinline, MODAL_REGISTERS]] inline float render_modal(int32_t* out, int32_t n, const OutputLevel& level,
-                                                             const float* input, const ModalCoeffs& coeffs,
-                                                             ModalState& state, float* feed = nullptr,
-                                                             float feed_scale = 0.f) {
+/// The output's left to a loop of its own (common.h's add_output()), as this one has no registers to spare
+[[gnu::noinline, PHYSICAL_NO_REORDER]] inline void
+render_modal(int32_t n, float* block, const CoefficientCache::Modal& coeffs, ModalState& state) {
 	Argon<float> y1a = Argon<float>::Load(&state.modes[0]);
 	Argon<float> y1b = Argon<float>::Load(&state.modes[4]);
 	Argon<float> y2a = Argon<float>::Load(&state.previous[0]);
 	Argon<float> y2b = Argon<float>::Load(&state.previous[4]);
-	const Argon<float> a1a = coeffs.a1[0];
-	const Argon<float> a1b = coeffs.a1[1];
-	const Argon<float> ma2a = coeffs.minus_a2[0];
-	const Argon<float> ma2b = coeffs.minus_a2[1];
-	const Argon<float> ba = coeffs.b[0];
-	const Argon<float> bb = coeffs.b[1];
+	const Argon<float> a1a = Argon<float>::Load(&coeffs.a1[0]);
+	const Argon<float> a1b = Argon<float>::Load(&coeffs.a1[4]);
+	const Argon<float> ma2a = Argon<float>::Load(&coeffs.minus_a2[0]);
+	const Argon<float> ma2b = Argon<float>::Load(&coeffs.minus_a2[4]);
+	const Argon<float> ba = Argon<float>::Load(&coeffs.b[0]);
+	const Argon<float> bb = Argon<float>::Load(&coeffs.b[4]);
 
-	// One sample, @p x its input: the modes moved on, and the sample before's sum in a vector still to be added
-	// across. (The sample before's: added as the modes start their next sample, it's long since ready, where the one
-	// just worked out would hold the A9 up. So the output is a sample late, as the virtual analog engine's is)
-	const auto step = [&](auto x) __attribute__((always_inline)) {
-		Argon<float> ya = ma2a * y2a;
-		Argon<float> yb = ma2b * y2b;
-		const Argon<float> before = y1a + y1b;
-		// (Into a sum of their own, kept off the chain from the last sample; Multiply() by lane, where operator*
-		// would duplicate the lane into a vector first)
-		ya = ya + ba.Multiply(x);
-		yb = yb + bb.Multiply(x);
-		ya = ya.MultiplyAdd(a1a, y1a);
-		yb = yb.MultiplyAdd(a1b, y1b);
+	// Two samples, @p x their inputs. Returns the sums of the modes' last two before them: they're long since ready,
+	// where the ones just worked out would hold the A9 up. So the output is two samples late
+	const auto two = [&](ArgonHalf<float> x) __attribute__((always_inline)) {
+		const Argon<float> sum2 = y2a + y2b;
+		const Argon<float> sum1 = y1a + y1b;
+		Argon<float> first_a = multiply_lane<0>(ba, x);
+		Argon<float> first_b = multiply_lane<0>(bb, x);
+		const ArgonHalf<float> half2 = sum2.GetLow().PairwiseAdd(sum2.GetHigh());
+		const ArgonHalf<float> half1 = sum1.GetLow().PairwiseAdd(sum1.GetHigh());
+		Argon<float> second_a = multiply_lane<1>(ba, x);
+		Argon<float> second_b = multiply_lane<1>(bb, x);
+		const ArgonHalf<float> sums = half2.PairwiseAdd(half1);
+		first_a = first_a.MultiplyAdd(ma2a, y2a);
+		first_b = first_b.MultiplyAdd(ma2b, y2b);
+		second_a = second_a.MultiplyAdd(ma2a, y1a);
+		second_b = second_b.MultiplyAdd(ma2b, y1b);
+		first_a = first_a.MultiplyAdd(a1a, y1a);
+		first_b = first_b.MultiplyAdd(a1b, y1b);
+		second_a = second_a.MultiplyAdd(a1a, first_a);
+		second_b = second_b.MultiplyAdd(a1b, first_b);
+		y2a = first_a;
+		y2b = first_b;
+		y1a = second_a;
+		y1b = second_b;
+		return sums;
+	};
+
+	// (Two groups a loop: after two, every mode's back in the register it started in, with nothing copied)
+	const float* const end = block + n;
+	for (; block + 4 <= end; block += 4) {
+		two(ArgonHalf<float>::Load(block)).StoreTo(block);
+		two(ArgonHalf<float>::Load(block + 2)).StoreTo(block + 2);
+	}
+	// The last few, one at a time: the modes must move on by exactly the block
+	for (; block < end; block++) {
+		const Argon<float> x{*block};
+		const Argon<float> sum = y2a + y2b;
+		ArgonHalf<float> half = sum.GetLow().PairwiseAdd(sum.GetHigh());
+		*block = half.PairwiseAdd(half).GetLane<0>();
+		const Argon<float> next_a = (ba * x).MultiplyAdd(ma2a, y2a).MultiplyAdd(a1a, y1a);
+		const Argon<float> next_b = (bb * x).MultiplyAdd(ma2b, y2b).MultiplyAdd(a1b, y1b);
 		y2a = y1a;
 		y2b = y1b;
-		y1a = ya;
-		y1b = yb;
-		return before;
-	};
-	// Each of four vectors' sums across its lanes, four at once
-	const auto across = [](Argon<float> s0, Argon<float> s1, Argon<float> s2, Argon<float> s3)
-	                        __attribute__((always_inline)) {
-		                        const ArgonHalf<float> p0 = s0.GetLow().PairwiseAdd(s0.GetHigh());
-		                        const ArgonHalf<float> p1 = s1.GetLow().PairwiseAdd(s1.GetHigh());
-		                        const ArgonHalf<float> p2 = s2.GetLow().PairwiseAdd(s2.GetHigh());
-		                        const ArgonHalf<float> p3 = s3.GetLow().PairwiseAdd(s3.GetHigh());
-		                        return Argon<float>{p0.PairwiseAdd(p1), p2.PairwiseAdd(p3)};
-	                        };
-
-	// The output's level, stepped before each four it scales
-	Argon<float> scale{level.start};
-	const Argon<float> scale_step{level.step};
-	const Argon<float> feed_vector{feed_scale};
-	Argon<float> loudest{0.f};
-	const int32_t vectors = n >> 2;
-	for (int32_t v = 0; v < vectors; v++) {
-		Argon<float> x = Argon<float>::Load(input + (4 * v)); // (not const: GetLane() needs it so)
-		const Argon<float> s0 = step(x.GetLane<0>());
-		const Argon<float> s1 = step(x.GetLane<1>());
-		const Argon<float> s2 = step(x.GetLane<2>());
-		const Argon<float> s3 = step(x.GetLane<3>());
-		const Argon<float> sums = across(s0, s1, s2, s3);
-		scale = scale + scale_step;
-		const Argon<int32_t> sample = (sums * scale).ConvertTo<int32_t, 31>(); // saturates
-		Argon<int32_t>::Load(out + (4 * v)).AddSaturate(sample).StoreTo(out + (4 * v));
-		if (feed != nullptr) {
-			(sums * feed_vector).StoreTo(feed + (4 * v));
-		}
-		loudest = loudest.Max(sums.Absolute());
-	}
-	// The last few, one at a time: the modes must move on by exactly the block. They're the block's last four, at the
-	// level's last step
-	scale = scale + scale_step;
-	for (int32_t i = 4 * vectors; i < n; i++) {
-		Argon<float> x{input[i]};
-		const Argon<float> s = step(x.GetLane<0>());
-		const Argon<float> total = across(s, s, s, s); // the sum in every lane
-		const Argon<int32_t> sample = (total * scale).ConvertTo<int32_t, 31>();
-		out[i] = Argon<int32_t>{out[i]}.AddSaturate(sample).GetLane<0>();
-		if (feed != nullptr) {
-			feed[i] = (total * feed_vector).GetLane<0>();
-		}
-		loudest = loudest.Max(total.Absolute());
+		y1a = next_a;
+		y1b = next_b;
 	}
 	y1a.StoreTo(&state.modes[0]);
 	y1b.StoreTo(&state.modes[4]);
 	y2a.StoreTo(&state.previous[0]);
 	y2b.StoreTo(&state.previous[4]);
-	ArgonHalf<float> l2 = loudest.GetLow().PairwiseMax(loudest.GetHigh());
-	l2 = l2.PairwiseMax(l2);
-	return l2.GetLane<0>();
 }
-#undef MODAL_REGISTERS
 
 } // namespace deluge::dsp::fixed::physical
