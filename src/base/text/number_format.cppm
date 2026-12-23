@@ -20,10 +20,14 @@ concept integer =
 
 /// @brief @p value in decimal, its digits zero-padded to at least @p min_digits (a leading `-` is not counted),
 ///        written into @p out with a terminator.
+///
+/// Inlined at every call, so no copy of it is shared between objects placed in SRAM and SDRAM: the audio tier's
+/// recorder names its files with it.
 /// @pre @p out holds the text and its terminator: 12 bytes hold any `int32_t` unpadded, 21 any `uint64_t`.
 /// @return The text, without the terminator.
 template <integer I>
-[[nodiscard]] constexpr std::string_view format_int(std::span<char> out, I value, int32_t min_digits = 1) {
+[[nodiscard, gnu::always_inline]] constexpr std::string_view format_int(std::span<char> out, I value,
+                                                                        int32_t min_digits = 1) {
 	using Magnitude = std::make_unsigned_t<I>;
 	const bool negative = std::cmp_less(value, 0);
 	const auto magnitude =
@@ -61,6 +65,9 @@ template <integer I>
 /// @brief @p value in decimal as a `std::string`, its digits zero-padded to at least @p min_digits: for text built by
 ///        concatenation, where `std::format` would do and the device image cannot afford it (its argument scanner
 ///        links float formatting and the locale).
+///
+/// It allocates, and the copy the linker keeps may be one placed in SDRAM: code on the audio tier writes the digits
+/// into a buffer with @ref format_int instead.
 /// @pre @p min_digits <= 20.
 template <integer I>
 [[nodiscard]] std::string int_text(I value, int32_t min_digits = 1) {

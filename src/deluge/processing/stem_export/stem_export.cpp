@@ -929,7 +929,9 @@ Error StemExport::getUnusedStemRecordingFilePath(std::string* filePath, AudioRec
 	else {
 		(*filePath).append("/REC");
 		audioFileManager.highestUsedAudioRecordingNumber[folderID]++;
-		(*filePath).append(deluge::base::text::int_text(audioFileManager.highestUsedAudioRecordingNumber[folderID], 5));
+		std::array<char, 12> number{};
+		(*filePath).append(
+		    deluge::base::text::format_int(number, audioFileManager.highestUsedAudioRecordingNumber[folderID], 5));
 		(*filePath).append(".WAV");
 	}
 
@@ -1139,7 +1141,8 @@ Error StemExport::getUnusedStemRecordingFolderPath(std::string* filePath, AudioR
 				highestUsedStemFolderNumber++;
 				stemSearchCandidatePath_ = tempPath.c_str();
 				stemSearchCandidatePath_.append("-");
-				stemSearchCandidatePath_.append(deluge::base::text::int_text(highestUsedStemFolderNumber, 2));
+				std::array<char, 12> number{};
+				stemSearchCandidatePath_.append(deluge::base::text::format_int(number, highestUsedStemFolderNumber, 2));
 			}
 			stemSearchStall_.reset();
 			stemSearchPumps_ = 0;
@@ -1176,7 +1179,8 @@ Error StemExport::getUnusedStemRecordingFolderPath(std::string* filePath, AudioR
 			// tempPath =  SAMPLES/EXPORTS/*INSERT SONG NAME*/TRACKS-##
 			// or tempPath =  SAMPLES/EXPORTS/*INSERT SONG NAME*/CLIPS-##
 			// or tempPath =  SAMPLES/EXPORTS/*INSERT SONG NAME*/DRUMS-##
-			tempPath.append(deluge::base::text::int_text(highestUsedStemFolderNumber, 2));
+			std::array<char, 12> number{};
+			tempPath.append(deluge::base::text::format_int(number, highestUsedStemFolderNumber, 2));
 		}
 
 		// copy folder path created above into the filePath so it can be used by the caller

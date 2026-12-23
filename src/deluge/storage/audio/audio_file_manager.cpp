@@ -387,7 +387,8 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(std::string& filePath, s
 	// default to putting it in the main folder if the song isn't named
 	if (songName->empty()) {
 		filePath.append("/REC");
-		filePath.append(deluge::base::text::int_text(highestUsedAudioRecordingNumber[folderID], 5));
+		std::array<char, 12> number{};
+		filePath.append(deluge::base::text::format_int(number, highestUsedAudioRecordingNumber[folderID], 5));
 		filePath.append(".WAV");
 
 		if (doingTempFolder) {
