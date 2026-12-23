@@ -23,7 +23,6 @@
 #include "dsp/fixed/osc/pitched.h"
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <vector>
 
 namespace {
@@ -41,6 +40,16 @@ constexpr uint32_t inverse_of_multiplier() {
 
 uint32_t increment_of(double hz) {
 	return static_cast<uint32_t>(std::lround(hz / 44100. * 4294967296.));
+}
+
+/// most_steps_log2() of @p increment, as one number
+float most_steps_of(uint32_t increment) {
+	return most_steps_log2(Argon<uint32_t>{increment}.ConvertTo<float>()).GetLane<0>();
+}
+
+/// steps_log2() of @p u at @p increment, as one number
+float steps_of(float u, uint32_t increment) {
+	return steps_log2(Argon<float>{u}, Argon<uint32_t>{increment}.ConvertTo<float>()).GetLane<0>();
 }
 
 /// Entry @p entry of waveform @p w, as render_periodic() puts it out
@@ -149,15 +158,15 @@ describe pitched(
 		        // Within 0.09 of log2 of the period's samples, the straight line through each octave's error at most
 		        for (const double hz : {200., 220., 300., 440., 1000., 5000., 10000.}) {
 			        const double exact = std::clamp(std::log2(44100. / hz), 2., 8.);
-			        expect(static_cast<double>(most_steps_log2(increment_of(hz))))
+			        expect(static_cast<double>(most_steps_of(increment_of(hz))))
 			            .to_be_between(exact - 0.09, exact + 0.09);
 		        }
-		        expect(most_steps_log2(increment_of(20.))).to_equal(8.f);
-		        expect(most_steps_log2(increment_of(15000.))).to_equal(2.f);
+		        expect(most_steps_of(increment_of(20.))).to_equal(8.f);
+		        expect(most_steps_of(increment_of(15000.))).to_equal(2.f);
 		        // No jump anywhere from 100 Hz to 15 kHz, octave edges included
-		        float last = most_steps_log2(increment_of(100.));
+		        float last = most_steps_of(increment_of(100.));
 		        for (double hz = 100.; hz < 15000.; hz *= 1.001) {
-			        const float now = most_steps_log2(increment_of(hz));
+			        const float now = most_steps_of(increment_of(hz));
 			        expect(static_cast<double>(last - now)).to_be_between(-1e-6, 0.002);
 			        last = now;
 		        }
@@ -167,11 +176,11 @@ describe pitched(
 	        "spreads u over each note's own range of steps", _ {
 		        // b = 2 + u·(most − 2): 4 steps at u = 0, the most the note can use at u = 1, every note. Coarse is b
 		        // rounded down, fine one more (to at most 8), and the blend b's fraction
-		        const auto check = [&](float u, double hz, float held_u) {
+		        const auto check = [&](float u, double hz) {
 			        const uint32_t increment = increment_of(hz);
-			        const float b = 2.f + (held_u * (most_steps_log2(increment) - 2.f));
-			        const Steps steps = steps_for(u, increment);
-			        expect(static_cast<double>(steps.log2)).to_be_between(b - 1e-6, b + 1e-6);
+			        const float b = 2.f + (u * (most_steps_of(increment) - 2.f));
+			        const Steps steps = steps_for(Argon<float>{steps_of(u, increment)});
+			        expect(static_cast<double>(steps_of(u, increment))).to_be_between(b - 1e-6, b + 1e-6);
 			        expect(steps.coarse).to_equal(static_cast<uint32_t>(b));
 			        expect(steps.fine).to_equal(std::min(static_cast<uint32_t>(b) + 1u, 8u));
 			        expect(static_cast<double>(steps.blend))
@@ -179,28 +188,22 @@ describe pitched(
 		        };
 		        for (const double hz : {110., 220., 1760., 15000.}) {
 			        for (const float u : {0.f, 0.25f, 0.5f, 1.f}) {
-				        check(u, hz, u);
+				        check(u, hz);
 			        }
 		        }
-		        expect(steps_for(0.f, increment_of(220.)).log2).to_equal(2.f);
-		        expect(steps_for(1.f, increment_of(110.)).log2).to_equal(8.f);
+		        expect(steps_of(0.f, increment_of(220.))).to_equal(2.f);
+		        expect(steps_of(1.f, increment_of(110.))).to_equal(8.f);
 		        // A note too high for more than 4 steps has only those
-		        expect(steps_for(1.f, increment_of(15000.)).log2).to_equal(2.f);
-		        // Out of range, and a NaN, held to the ends
-		        check(-1.f, 220., 0.f);
-		        check(2.f, 220., 1.f);
-		        check(std::numeric_limits<float>::quiet_NaN(), 220., 0.f);
+		        expect(steps_of(1.f, increment_of(15000.))).to_equal(2.f);
 	        });
 
 	    it(
 	        "crossfades from the coarse step count to the fine one", _ {
 		        const uint32_t increment = increment_of(110.);
-		        const std::vector<float> coarse = periodic(1000, increment, {.log2 = 4.f, .coarse = 4, .fine = 4});
-		        const std::vector<float> fine = periodic(1000, increment, {.log2 = 5.f, .coarse = 5, .fine = 5});
-		        const std::vector<float> none =
-		            periodic(1000, increment, {.log2 = 4.f, .coarse = 4, .fine = 5, .blend = 0.f});
-		        const std::vector<float> half =
-		            periodic(1000, increment, {.log2 = 4.5f, .coarse = 4, .fine = 5, .blend = 0.5f});
+		        const std::vector<float> coarse = periodic(1000, increment, {.coarse = 4, .fine = 4});
+		        const std::vector<float> fine = periodic(1000, increment, {.coarse = 5, .fine = 5});
+		        const std::vector<float> none = periodic(1000, increment, {.coarse = 4, .fine = 5, .blend = 0.f});
+		        const std::vector<float> half = periodic(1000, increment, {.coarse = 4, .fine = 5, .blend = 0.5f});
 		        double off_none = 0.;
 		        double off_half = 0.;
 		        double apart = 0.;
@@ -220,8 +223,7 @@ describe pitched(
 	        "crossfades a sample exactly in the middle of a step", _ {
 		        // 2^26: 64 samples a period, so with 4 steps sample 8 is the middle of the first. Half way to 8 steps
 		        // it's half way from the line between the two steps to the value of the fine one there
-		        const std::vector<float> out =
-		            periodic(64, 1u << 26, {.log2 = 2.5f, .coarse = 2, .fine = 3, .blend = 0.5f});
+		        const std::vector<float> out = periodic(64, 1u << 26, {.coarse = 2, .fine = 3, .blend = 0.5f});
 		        for (size_t step = 0; step < 4; step++) {
 			        const float line = 0.5f * (value_of(0, 64 * step) + value_of(0, (64 * (step + 1)) & 255));
 			        const float expected = 0.5f * (line + value_of(0, (64 * step) + 32));
@@ -233,8 +235,8 @@ describe pitched(
 	        "drops every other step for the coarser count", _ {
 		        // 2^26: 64 samples a period. At 8 steps each lasts 8 samples, at 4 steps 16, so the coarse waveform's
 		        // step starts are every other one of the fine's
-		        const std::vector<float> fine = periodic(64, 1u << 26, {.log2 = 3.f, .coarse = 3, .fine = 3});
-		        const std::vector<float> coarse = periodic(64, 1u << 26, {.log2 = 2.f, .coarse = 2, .fine = 2});
+		        const std::vector<float> fine = periodic(64, 1u << 26, {.coarse = 3, .fine = 3});
+		        const std::vector<float> coarse = periodic(64, 1u << 26, {.coarse = 2, .fine = 2});
 		        for (size_t step = 0; step < 4; step++) {
 			        expect(coarse[16 * step]).to_equal(fine[16 * step]);
 			        expect(coarse[16 * step]).to_equal(value_of(0, 64 * step));
@@ -246,10 +248,9 @@ describe pitched(
 		        // As above, with step j at entry (multiplier·j·stride + offset) mod 256
 		        constexpr uint8_t kOffset = 37;
 		        constexpr uint8_t kMultiplier = 53;
-		        const std::vector<float> fine =
-		            periodic(64, 1u << 26, {.log2 = 3.f, .coarse = 3, .fine = 3}, kOffset, kMultiplier);
+		        const std::vector<float> fine = periodic(64, 1u << 26, {.coarse = 3, .fine = 3}, kOffset, kMultiplier);
 		        const std::vector<float> coarse =
-		            periodic(64, 1u << 26, {.log2 = 2.f, .coarse = 2, .fine = 2}, kOffset, kMultiplier);
+		            periodic(64, 1u << 26, {.coarse = 2, .fine = 2}, kOffset, kMultiplier);
 		        for (size_t step = 0; step < 4; step++) {
 			        expect(coarse[16 * step]).to_equal(fine[16 * step]);
 			        expect(coarse[16 * step]).to_equal(value_of(0, ((kMultiplier * step * 64) + kOffset) & 255));

@@ -183,7 +183,9 @@ describe physical_routing(
 		        const std::vector<double> string = render_two(Routing::PAIRS, &a_alone, nullptr, 8820);
 		        const std::vector<double> bar = render_two(Routing::PAIRS, &reference, nullptr, 8820);
 		        expect(peak(bar)).to_be_greater_than(1e-3);
-		        expect(furthest_from_sum(parallel, string, bar)).to_be_less_than(1e-5 * peak(bar));
+		        // The two strikes differ by rounding, which the bar's ring adds to: up to 3.6e-4 of its peak, by the
+		        // note
+		        expect(furthest_from_sum(parallel, string, bar)).to_be_less_than(1e-3 * peak(bar));
 	        });
 
 	    it(

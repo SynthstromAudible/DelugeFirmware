@@ -383,7 +383,7 @@ static_assert(modes_stay_in_order(), "a family's base modes out of order");
 /// and continuous across them.
 [[gnu::always_inline]] inline Argon<float> bend_warp(Argon<float> r, float a) {
 	const Argon<float> x = fast_log2(r);
-	// floor(x) as fast_exp2() does it: the truncation steps down when it came out above x
+	// floor(x): the truncation steps down when it came out above x
 	const Argon<float> truncated = x.ConvertTo<int32_t>().ConvertTo<float>();
 	const Argon<float> floored = (truncated > x).Select(truncated - Argon<float>{1.f}, truncated);
 	const Argon<float> t = x - floored;
@@ -440,6 +440,20 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 	    .radiation = second.GetLane<2>(),
 	    .decay = second.GetLane<3>(),
 	};
+}
+
+/// How much faster than decay_rate() @p resonator's mode at the note's pitch dies away at @p structure, in every lane:
+/// a family's decay, as family_bends() and clamp_bends() have it, and 1 for a string, or with no resonator
+[[gnu::always_inline]] inline Argon<float> relative_decay(Resonator resonator, float structure) {
+	const Family& family = family_of(resonator);
+	const Argon<float> from{family.at_zero.decay};
+	const Argon<float> blend = Argon<float>{structure}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f});
+	const Argon<float> decay = (from + ((Argon<float>{family.at_one.decay} - from) * blend))
+	                               .Max(Argon<float>{kDecayRange.low})
+	                               .Min(Argon<float>{kDecayRange.high});
+	// (By masks, not branches: GCC can't overlap what's either side of a branch)
+	const Argon<uint32_t> modal{0u - static_cast<uint32_t>(resonator > Resonator::STRING)};
+	return modal.BitwiseSelect(decay, Argon<float>{1.f});
 }
 
 /// @p family's mode ratios under @p bends: its base ratios through each transform in turn, power, stiffness, stretch,

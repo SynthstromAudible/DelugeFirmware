@@ -105,9 +105,12 @@ inline constexpr float kLongestDecayRate = 9.96578428f / (8.f * 44100.f);
 
 /// The menu's 0 to 1 that a square-law @p level came from: its square root. @p level is held to 1e-12 .. 1 first. It's
 /// NEON's estimate and a Newton step, so it doesn't hold the A9 up as std::sqrt would
+[[gnu::always_inline]] inline Argon<float> menu_of(Argon<float> level) {
+	const Argon<float> held = level.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f});
+	return held * neon::reciprocal_sqrt<1>(held);
+}
 [[gnu::always_inline]] inline float menu_of(float level) {
-	const Argon<float> held = Argon<float>{level}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f});
-	return (held * neon::reciprocal_sqrt<1>(held)).GetLane<0>();
+	return menu_of(Argon<float>{level}).GetLane<0>();
 }
 
 /// A resonator's damping (its colour: 0 to 1 across its menu, a square law, as a level's) as log2(1000) / (T60 in

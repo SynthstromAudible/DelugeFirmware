@@ -10,7 +10,12 @@
 
 namespace {
 
+using deluge::dsp::fast_exp2;
 using deluge::dsp::fast_log2;
+
+float exp2Of(float x) {
+	return fast_exp2(Argon<float>{x}).GetLane<0>();
+}
 
 float log2Of(float x) {
 	return fast_log2(Argon<float>{x}).GetLane<0>();
@@ -39,6 +44,24 @@ describe fast_math(
 		        expect(log2Of(0.5f)).to_equal(-1.f);
 		        expect(log2Of(8.f)).to_equal(3.f);
 		        expect(log2Of(1.f / 64.f)).to_equal(-6.f);
+	        });
+
+	    it(
+	        "takes 2^x to within 3e-7 of itself from -125 to 125", _ {
+		        constexpr int kPoints = 100000;
+		        double worst = 0.;
+		        for (int i = 0; i < kPoints; i++) {
+			        const auto x = static_cast<float>(-125. + (250. * i / (kPoints - 1.)));
+			        worst = std::max(worst, std::abs((exp2Of(x) / std::exp2(static_cast<double>(x))) - 1.));
+		        }
+		        expect(worst).to_be_less_than(3e-7);
+	        });
+
+	    it(
+	        "takes 2^x of whole numbers exactly", _ {
+		        for (int x = -126; x < 128; x++) {
+			        expect(exp2Of(static_cast<float>(x))).to_equal(std::exp2(static_cast<float>(x)));
+		        }
 	        });
 
 	    it(

@@ -106,37 +106,39 @@ struct PitchedState {
 	}
 };
 
-/// How many steps a period is cut into: 2^log2, a crossfade from 2^coarse steps to 2^fine
+/// How many steps a period is cut into: a crossfade from 2^coarse steps to 2^fine
 struct Steps {
-	float log2;      ///< b, from kMinStepsLog2 up to the note's most_steps_log2()
-	uint32_t coarse; ///< b rounded down
+	uint32_t coarse; ///< b (steps_log2()) rounded down
 	uint32_t fine;   ///< coarse + 1, held to kStepsLog2
 	float blend;     ///< How much of the fine: b's fraction, from 0 up to (not including) 1
 };
 
-/// The most steps a period at @p increment may be cut into, as log2: of the period's samples, 32 − log2(increment),
-/// so a step is about a sample at the shortest, held to kMinStepsLog2 up to kStepsLog2. Not rounded to a whole power
-/// of 2: log2(increment) is read off its float's exponent and mantissa, a straight line within each octave, so it
-/// falls smoothly as the pitch rises and a glide moves the steps smoothly too
-inline float most_steps_log2(uint32_t increment) {
-	const auto bits = std::bit_cast<uint32_t>(static_cast<float>(increment));
-	const float log2_increment = (static_cast<float>(bits) * 0x1p-23f) - 127.f;
-	return std::clamp(32.f - log2_increment, static_cast<float>(kMinStepsLog2), static_cast<float>(kStepsLog2));
+/// The most steps a period at @p increment (UQ32, as a float) may be cut into, as log2: of the period's samples,
+/// 32 − log2(increment), so a step is about a sample at the shortest, held to kMinStepsLog2 up to kStepsLog2. Not
+/// rounded to a whole power of 2: log2(increment) is read off its float's exponent and mantissa, a straight line within
+/// each octave, so it falls smoothly as the pitch rises and a glide moves the steps smoothly too
+[[gnu::always_inline]] inline Argon<float> most_steps_log2(Argon<float> increment) {
+	const Argon<float> log2_increment = (increment.As<uint32_t>().ConvertTo<float>() * 0x1p-23f) - Argon<float>{127.f};
+	return (Argon<float>{32.f} - log2_increment)
+	    .Max(Argon<float>{static_cast<float>(kMinStepsLog2)})
+	    .Min(Argon<float>{static_cast<float>(kStepsLog2)});
 }
 
-/// The steps for @p u, from 0 to 1, at @p increment. 0 is 4 steps (b = 2) and 1 the most the note can use (b = its
-/// most_steps_log2()), with b = 2 + u·(most − 2) in between, so every note has the whole range. A NaN counts as 0.
-/// Below the most, the finer of the two step counts crossfaded may step a little faster than a sample, by less than
-/// twice, and only as much as b's fraction blends it in
-inline Steps steps_for(float u, uint32_t increment) {
-	const float most = most_steps_log2(increment);
-	const float held = u > 0.f ? std::min(u, 1.f) : 0.f;
-	const float b = static_cast<float>(kMinStepsLog2) + (held * (most - static_cast<float>(kMinStepsLog2)));
-	const auto coarse = static_cast<uint32_t>(b);
-	return {.log2 = b,
-	        .coarse = coarse,
-	        .fine = std::min(coarse + 1u, kStepsLog2),
-	        .blend = b - static_cast<float>(coarse)};
+/// The steps for @p u, from 0 to 1, at @p increment, as log2: b. 0 is 4 steps (b = 2) and 1 the most the note can use
+/// (b = its most_steps_log2()), with b = 2 + u·(most − 2) in between, so every note has the whole range. Below the
+/// most, the finer of the two step counts crossfaded may step a little faster than a sample, by less than twice, and
+/// only as much as b's fraction blends it in
+[[gnu::always_inline]] inline Argon<float> steps_log2(Argon<float> u, Argon<float> increment) {
+	const Argon<float> least{static_cast<float>(kMinStepsLog2)};
+	return least.MultiplyAdd(u, most_steps_log2(increment) - least);
+}
+
+/// The step counts either side of 2^@p b (steps_log2()), and how far between them it is
+[[gnu::always_inline]] inline Steps steps_for(Argon<float> b) {
+	Argon<uint32_t> coarse = b.ConvertTo<uint32_t>();
+	Argon<uint32_t> fine = (coarse + Argon<uint32_t>{1u}).Min(Argon<uint32_t>{kStepsLog2});
+	Argon<float> blend = b - coarse.ConvertTo<float>();
+	return {.coarse = coarse.GetLane<0>(), .fine = fine.GetLane<0>(), .blend = blend.GetLane<0>()};
 }
 
 /// The next random number from -2^23 up to (not including) 2^23: the generator's top 24 bits

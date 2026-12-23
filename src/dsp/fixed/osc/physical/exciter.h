@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "dsp/fixed/osc/physical/common.h"
 #include "dsp/fixed/osc/physical/state.h"
 #include <argon.hpp> // NEON, or SIMDe's stand-in for it on a host
 #include <array>
@@ -62,6 +63,10 @@ struct ExciterCoeffs {
 	/// Noise: whether threshold thins it a hold at a time, not a sample at a time. A hold that's let through is a
 	/// burst of noise, every sample ±1, and one that isn't is silent
 	bool bursts = false;
+	/// A periodic exciter: its make-up for its own resonator (part.cpp's sustain_makeup())
+	float sustain = 1.f;
+	/// What it's scaled by once it's been soft-clipped: its sustain make-up, and a pulse train's level for its rate
+	float after = 1.f;
 };
 
 namespace exciter_internal {
@@ -75,15 +80,17 @@ struct Lowpass {
 };
 
 [[gnu::always_inline]] inline Lowpass lowpass(float pole, float gain) {
-	const float g = (1.f - pole) * gain;
-	const float p2 = pole * pole;
-	const float p3 = p2 * pole;
-	const float p4 = p2 * p2;
+	const Argon<float> zero{0.f};
+	const Argon<float> p{pole};
+	const ArgonHalf<float> squared = (p * p).GetLow();
+	const Argon<float> from_zeroth = Argon<float>{1.f, 0.f, 1.f, 0.f} + (p * Argon<float>{0.f, 1.f, 0.f, 1.f});
+	const Argon<float> powers = from_zeroth * Argon<float>{ArgonHalf<float>{1.f}, squared}; // pole^0 .. pole^3
+	Argon<float> decay = powers * p;
+	const Argon<float> first = powers * ((Argon<float>{1.f} - p) * gain);
 	return {
-	    .decay = Argon<float>{pole, p2, p3, p4},
-	    .decay_far = Argon<float>{pole, p2, p3, p4} * p4,
-	    .column = {Argon<float>{g, g * pole, g * p2, g * p3}, Argon<float>{0.f, g, g * pole, g * p2},
-	               Argon<float>{0.f, 0.f, g, g * pole}, Argon<float>{0.f, 0.f, 0.f, g}},
+	    .decay = decay,
+	    .decay_far = decay.Multiply(decay.GetLane<3>()),
+	    .column = {first, zero.Extract<3>(first), zero.Extract<2>(first), zero.Extract<1>(first)},
 	};
 }
 
@@ -96,16 +103,21 @@ struct Lowpass {
 	return first + second;
 }
 
-/// Eight samples of the lowpass into @p at, from their two fed sums (feed()) and the last output before them, @p y.
-/// Each vector takes y in one multiply-accumulate, the second through pole^5..8 (its own fed sum having the first's
-/// lane 3 added through pole^1..4). Returns the eighth output, in every lane: the next eight's y
-[[gnu::always_inline]] inline Argon<float> settle(const Lowpass& l, Argon<float> first, Argon<float> second,
-                                                  Argon<float> y, float* at) {
+/// Eight samples of the lowpass, and the eighth in every lane: the next eight's last output
+struct Settled {
+	Argon<float> first;
+	Argon<float> second;
+	Argon<float> y;
+};
+
+/// Eight samples of the lowpass, from their two fed sums (feed()) and the last output before them, @p y. Each vector
+/// takes y in one multiply-accumulate, the second through pole^5..8 (its own fed sum having the first's lane 3 added
+/// through pole^1..4)
+[[gnu::always_inline]] inline Settled settle(const Lowpass& l, Argon<float> first, Argon<float> second,
+                                             Argon<float> y) {
 	second = second.MultiplyAdd(l.decay, first.GetLane<3>());
-	first.MultiplyAdd(l.decay, y).StoreTo(at);
 	Argon<float> last = second.MultiplyAdd(l.decay_far, y);
-	last.StoreTo(at + 4);
-	return Argon<float>{last.GetLane<3>()};
+	return {.first = first.MultiplyAdd(l.decay, y), .second = last, .y = Argon<float>{last.GetLane<3>()}};
 }
 
 /// The next four random numbers, one per lane: multiplicative generators (state · 69069 mod 2^32, period 2^30 from
@@ -254,54 +266,96 @@ struct Lowpass {
 	second_stream.StoreTo(&state.noise[4]);
 }
 
-/// The colour lowpass: @p out through it in place, eight samples a loop, for @p n samples rounded up to 8, carrying on
-/// from the block's own last sample. Everything of both vectors' lowpass that doesn't wait on its last output comes
-/// first. Then the last output comes in (settle())
-[[gnu::always_inline]] inline void lowpass_in_place(int32_t n, const Lowpass& colour, ExciterState& state, float* out) {
-	Argon<float> y{state.lowpass};
-	for (int32_t i = 0; i < n; i += 8) {
-		const Argon<float> first = feed(colour, Argon<float>::Load(out + i));
-		const Argon<float> second = feed(colour, Argon<float>::Load(out + i + 4));
-		y = settle(colour, first, second, y, out + i);
+/// The soft clip of an exciter's output, so none goes past its ceiling c: y = 1.5c·(u − u³/3), u = x / 1.5c held to
+/// ±1. Under 0.3 dB down at half the ceiling, 1.4 dB at it, and smooth into it, so a hard strike stops getting louder
+/// and gets brighter instead. What comes out is then scaled by @p after, in the same multiplies
+///
+/// That's c·u·(3 − u²)/2, and (3 − a·b)/2 is a single NEON instruction, there for square roots (VRSQRTS)
+struct SoftClip {
+	float scale;      ///< 1.5c
+	float over;       ///< What turns x into u: 1 / 1.5c
+	Argon<float> out; ///< c·after
+
+	[[gnu::always_inline]] SoftClip(float ceiling, float after)
+	    : scale{1.5f * ceiling}, over{reciprocal_lane(scale)}, out{ceiling * after} {}
+	/// Four samples of u to four of y
+	[[gnu::always_inline]] Argon<float> operator()(Argon<float> u) const {
+		// (Held to ±1 by going to Q31 and back, which saturates and needs no register for either)
+		const Argon<float> held = u.ConvertTo<int32_t, 31>().ConvertTo<float, 31>();
+		return (held * out) * neon::reciprocal_sqrt_step(held, held);
 	}
-	if (n > 0) {
-		state.lowpass = out[n - 1];
+};
+
+/// The colour lowpass: @p out through it in place, at @p gain, then soft-clipped by @p clip if @p kClip, eight samples
+/// a loop, for @p n samples rounded up to 8. It carries on from the block's own last sample. Everything of both
+/// vectors' lowpass that doesn't wait on its last output comes first. Then the last output comes in (settle())
+///
+/// To clip it runs at the clip's own scale, its output u, so there's nothing to multiply by between the two. What it
+/// carries between blocks isn't at that scale, which moves with the gain.
+///
+/// Each pass clips and stores the eight before while it filters the next: a vector's own steps each wait on the last,
+/// so on its own it would leave the A9 idle
+template <bool kClip>
+[[gnu::always_inline]] inline void lowpass_in_place(int32_t n, float pole, float gain, const SoftClip& clip,
+                                                    ExciterState& state, float* out) {
+	if (n <= 0) {
+		return;
 	}
+	const Lowpass colour = lowpass(pole, kClip ? gain * clip.over : gain);
+	const auto filter = [&](const float* from, Argon<float> y) __attribute__((always_inline)) {
+		return settle(colour, feed(colour, Argon<float>::Load(from)), feed(colour, Argon<float>::Load(from + 4)), y);
+	};
+	const auto store = [&](const Settled& eight, float* to) __attribute__((always_inline)) {
+		(kClip ? clip(eight.first) : eight.first).StoreTo(to);
+		(kClip ? clip(eight.second) : eight.second).StoreTo(to + 4);
+	};
+	Settled eight = filter(out, Argon<float>{kClip ? state.lowpass * clip.over : state.lowpass});
+	for (int32_t left = n - 8; left > 0; left -= 8) {
+		const Settled next = filter(out + 8, eight.y);
+		store(eight, out);
+		eight = next;
+		out += 8;
+	}
+	store(eight, out);
+	alignas(16) std::array<float, 8> last;
+	eight.first.StoreTo(last.data());
+	eight.second.StoreTo(last.data() + 4);
+	const float carried = last[static_cast<uint32_t>(n - 1) % 8u];
+	state.lowpass = kClip ? carried * clip.scale : carried;
 }
 
 } // namespace exciter_internal
 
-/// Whether an exciter's output is soft-clipped (saturate()) before its resonator takes it in
+/// Whether an exciter's output is soft-clipped (SoftClip) before its resonator takes it in
 inline constexpr bool kSaturateExciters = true;
 /// The most an exciter's output may reach, as a multiple of its gain: a hard strike's pulse is twice it, a held
 /// waveform at that gain peaks at it
 inline constexpr float kExciterCeiling = 1.f;
 
-/// Soft-clip @p n samples of @p out (rounded up to 4, which it must have room for) in place, so none goes past
-/// @p ceiling: y = 1.5c·(u − u³/3), u = x / 1.5c held to ±1. Under 0.3 dB down at half the ceiling, 1.4 dB at it, and
-/// smooth into it, so a hard strike stops getting louder and gets brighter instead. What comes out is then scaled by
-/// @p after, in the same multiply: at 1, bit for bit as if it weren't
+/// Soft-clip @p n samples of @p out (rounded up to 8, which it must have room for) in place, to @p ceiling and scaled
+/// by @p after (SoftClip)
 [[gnu::always_inline]] inline void saturate(float* out, int32_t n, float ceiling, float after = 1.f) {
-	const Argon<float> scale{1.5f * ceiling};
-	const Argon<float> over_scale = neon::reciprocal<2>(scale);
-	const Argon<float> out_scale = scale * after;
-	const Argon<float> one{1.f};
-	const Argon<float> minus_one{-1.f};
-	for (int32_t i = 0; i < n; i += 4) {
-		const Argon<float> u = (Argon<float>::Load(out + i) * over_scale).Max(minus_one).Min(one);
-		const Argon<float> cubic = (u * u).Multiply(1.f / 3.f);
-		((u - (u * cubic)) * out_scale).StoreTo(out + i);
+	const exciter_internal::SoftClip clip{ceiling, after};
+	const Argon<float> over{clip.over};
+	for (int32_t i = 0; i < n; i += 8) {
+		const Argon<float> first = clip(Argon<float>::Load(out + i) * over);
+		const Argon<float> second = clip(Argon<float>::Load(out + i + 4) * over);
+		first.StoreTo(out + i);
+		second.StoreTo(out + i + 4);
 	}
 }
 
-/// Render @p n samples of the exciter into @p out (which must have room for that rounded up to 8), at @p gain.
-/// Returns false, writing nothing, if there's nothing: a strike or pluck that's over.
+/// Render @p n samples of the exciter into @p out (which must have room for that rounded up to 8), at @p gain, and if
+/// @p kClip soft-clip it to its ceiling and scale it by its make-up (ExciterCoeffs::after). Returns false, writing
+/// nothing, if there's nothing: a strike or pluck that's over.
 ///
 /// The gain is the block's, not ramped across it: an exciter is sustained (sustained()) or over in milliseconds, where
 /// a step a block can't be heard
+template <bool kClip = kSaturateExciters>
 [[gnu::always_inline]] inline bool render_exciter(const ExciterCoeffs& coeffs, float gain, int32_t n,
                                                   ExciterState& state, float* out) {
 	using namespace exciter_internal;
+	const float ceiling = kExciterCeiling * coeffs.ceiling * gain;
 	gain *= coeffs.level;
 	const bool goes_on = sustained(coeffs.type);
 	if (!goes_on && state.position >= coeffs.length) {
@@ -311,15 +365,19 @@ inline constexpr float kExciterCeiling = 1.f;
 		// 16·(u(1 − u))², u = position / length: one smooth hump, 0 once u reaches 1
 		Argon<float> u = (Argon<float>{0.f, 1.f, 2.f, 3.f} + static_cast<float>(state.position)) * coeffs.step;
 		const Argon<float> u_step{4.f * coeffs.step}; // (a vector: as a scalar it's loaded and duplicated every loop)
-		for (int32_t i = 0; i < n; i += 4) {
+		const int32_t whole_eights = (n + 7) & ~7;    // as saturate() reads
+		for (int32_t i = 0; i < whole_eights; i += 4) {
 			const Argon<float> clamped = u.Min(Argon<float>{1.f});
 			const Argon<float> hump = clamped.MultiplySubtract(clamped, clamped); // u − u²
 			((hump * hump) * (16.f * gain)).StoreTo(out + i);
 			u = u + u_step;
 		}
+		if constexpr (kClip) {
+			saturate(out, n, ceiling, coeffs.after);
+		}
 	}
 	else {
-		// The rest are made without the gain, then go through the colour lowpass, which has it
+		// The rest are made without the gain, then go through the colour lowpass, which has it, and the soft clip
 		if (coeffs.type == Exciter::PITCHED_NOISE) {
 			pitched::render_periodic(n, coeffs.increment, coeffs.steps, pitched::kWaveforms[state.waveform],
 			                         state.pitched, out);
@@ -335,7 +393,7 @@ inline constexpr float kExciterCeiling = 1.f;
 			// Noise that goes on: its threshold may thin it, to dust or to bursts, or it may be held
 			held_noise(n, state, out, coeffs.threshold, coeffs.hold, coeffs.hold_jitter, coeffs.bursts);
 		}
-		lowpass_in_place(n, lowpass(coeffs.pole, gain), state, out);
+		lowpass_in_place<kClip>(n, coeffs.pole, gain, SoftClip{ceiling, coeffs.after}, state, out);
 	}
 	if (goes_on) {
 		return true;
