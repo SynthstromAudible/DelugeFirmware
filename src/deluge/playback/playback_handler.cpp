@@ -47,12 +47,12 @@
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_begin_playback.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/take_facts.h"
 #include "model/instrument/kit.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
@@ -72,6 +72,7 @@
 #include "playback/playhead_checks.h"
 #include "playback/recording_pass.h"
 #include "playback/render_requests.h"
+#include "playback/take_handler.h"
 #include "playback/trigger_clock_input.h"
 #include "plugin/types/sync.h"
 #include "processing/audio_output.h"
@@ -142,6 +143,7 @@ int32_t tempoKnobMode = 1;
 bool currentlyActioningSwungTickOrResettingPlayPos = false;
 
 PlaybackHandler::PlaybackHandler() {
+	deluge::playback::install_take_handler(); // what a take's undo does to the session and playback
 	tapTempoNumPresses = 0;
 	playbackState = 0;
 	analogInTicksPPQN = 24;
@@ -2770,16 +2772,8 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 
 		// And remember that this tempoless-record Action included beginning playback, so undoing / redoing it later
 		// will stop and start playback respectively
-		if (action) {
-			void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceBeginPlayback));
-
-			if (consMemory) {
-				ConsequenceBeginPlayback* newConsequence = new (consMemory) ConsequenceBeginPlayback();
-				action->addConsequence(newConsequence);
-			}
-			else {
-				actionLogger.note_record_failed();
-			}
+		if (action != nullptr && !action->add_fact(deluge::edits::PlaybackBegan{})) {
+			actionLogger.note_record_failed();
 		}
 
 		// 0 for the latency: another tempoless record is not about to begin, as one just finished
