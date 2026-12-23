@@ -120,7 +120,6 @@
 
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.gfx.oled.metrics;
-import deluge.music.western;
 import deluge.dsp.core;
 import deluge.base.text.number_format;
 import deluge.dsp.fixed.dynamics;
@@ -1066,19 +1065,13 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 			return std::string(
 			    menu::column_notification(menu::nodes::source0_transpose, ctx, value, std::span<char>{buf, sizeof(buf)}));
 		};
-		const auto note = [](int32_t code) {
-			std::array<char, deluge::music::western::kNoteTextSize> name{};
-			return std::string{deluge::music::western::note_text(name, code, deluge::music::western::Spelling::Sharps,
-			                                                     {.flat_sign = deluge::ui::gfx::oled::kFlatGlyph})};
-		};
 		ctx.source_index = 0;
 		ctx.range_index = 0;
-		expect(banner(150)).to_equal("1.50 (" + std::string(deluge::l10n::get(String::STRING_FOR_BOTTOM)) + "-" + note(40)
-		                             + ")");
+		expect(banner(150)).to_equal("1.50 (" + std::string(deluge::l10n::get(String::STRING_FOR_BOTTOM)) + "-E1)");
 		ctx.range_index = 1;
-		expect(banner(-150)).to_equal("-1.50 (" + note(41) + "-" + note(60) + ")");
+		expect(banner(-150)).to_equal("-1.50 (F1-C3)");
 		ctx.range_index = 2;
-		expect(banner(0)).to_equal("0.00 (" + note(61) + "-top)");
+		expect(banner(0)).to_equal("0.00 (C#3-top)");
 		ctx.range_index = -1;
 		expect(banner(0)).to_equal("0.00");
 	});
