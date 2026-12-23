@@ -33,6 +33,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/edits/shift_clip.h"
+#include "model/edits/shift_lane.h"
 #include "model/edits/shift_note_row.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -594,6 +595,59 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});
+	it("holds a clip shift's lanes as pairs of its step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		expect(shift_clip(f, 5)).to_equal(Error::NONE);
+		expect(lane_pairs_in(actionLogger.firstAction[BEFORE])).to_equal(lanes.size());
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("joins a run of lane shifts into one step whose undo restores the lane", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		const LaneSeen before = seen(*f.song, lanes[0]);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const auto length = static_cast<int32_t>(f.clip->loopLength());
+		const deluge::edits::StepOpening opening{
+		    .type = ActionType::CLIP_HORIZONTAL_SHIFT,
+		    .addition = ActionAddition::ALLOWED,
+		    .join_same_scope_only = true,
+		    .run = deluge::edits::RunKey{.key = deluge::edits::MergeKey::LANE_SHIFT,
+		                                 .scope = deluge::edits::lane_scope(lanes[0])}};
+		for (int turn = 0; turn < 2; ++turn) {
+			deluge::edits::ShiftLane edit{lanes[0], 3, length};
+			expect(deluge::edits::apply(ctx, edit, opening)).to_equal(Error::NONE);
+		}
+		expect(seen(*f.song, lanes[0])).not_().to_equal(before);
+		expect(undo()).to_equal(true);
+		expect(seen(*f.song, lanes[0])).to_equal(before);
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("refuses the undo of a shift whose lane's clip offset changed behind it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		expect(shift_clip(f, 5)).to_equal(Error::NONE);
+		const LaneSeen changed = offset_behind(*f.song, lanes[0]);
+		expect(undo()).to_equal(false);
+		expect(seen(*f.song, lanes[0])).to_equal(changed);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
 	it("restores every lane of a clip shortening undone and redone", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);

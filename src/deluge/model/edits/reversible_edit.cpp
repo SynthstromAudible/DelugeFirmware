@@ -161,8 +161,27 @@ void follow_held_lanes(Action& step, ::Song& song, project::CapturedVersions cap
 	}
 }
 
-/// @brief Takes the lane pairs out of @p captured into @p step's lane record (RecordPairs::set_lanes), made where the
-///        step holds none.
+/// @return Whether a record other than record pairs stands newer in @p step than its lane record @p lanes: an inverse
+///         whose undo reads the lanes as they were when it was made, before what a later edit wrote of them.
+bool undone_before(const Action& step, const RecordPairs& lanes) {
+	for (const Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			return true;
+		}
+		const ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(c)->inverse();
+		if (inverse == &lanes) {
+			return false;
+		}
+		if (inverse == nullptr || inverse->merge_key() != MergeKey::RECORD_PAIRS) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// @brief Takes the lane pairs out of @p captured into @p step's lane record (RecordPairs::set_lanes): its newest,
+///        made where the step holds none, or where an inverse stands newer than it (undone_before), so this edit's
+///        lanes go back before that inverse does.
 void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured) {
 	// A lane whose param records no unautomated change (the tempo, which its setting's record holds) is no step's
 	// while it stays unautomated
@@ -180,7 +199,7 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured)
 	if (lanes.empty()) {
 		return;
 	}
-	if (RecordPairs* held = lane_record_of(step)) {
+	if (RecordPairs* held = lane_record_of(step); held != nullptr && !undone_before(step, *held)) {
 		try {
 			held->fold(std::move(lanes), song);
 		} catch (deluge::exception&) {
@@ -409,10 +428,7 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 		return Error::NONE;
 	}
 	ReversibleEdit* const target = merge_target(*step, edit);
-	if (edit.keeps_lanes()) {
-		hold_lanes(*step, ctx.song, captured); // its lanes the lane record's; the rest its inverse restores
-	}
-	else {
+	if (!edit.keeps_lanes()) {
 		follow_held_lanes(*step, ctx.song, std::move(captured));
 	}
 	if (target != nullptr) {
@@ -420,9 +436,14 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 		if (!*inverse || !target->absorb(**inverse)) {
 			actionLogger.note_record_failed();
 		}
-		return Error::NONE;
 	}
-	add_inverse(*step, std::move(*inverse));
+	else {
+		add_inverse(*step, std::move(*inverse));
+	}
+	if (edit.keeps_lanes()) {
+		hold_lanes(*step, ctx.song,
+		           captured); // its lanes the lane record's, newer than its inverse as a versioned one's
+	}
 	return Error::NONE;
 }
 
