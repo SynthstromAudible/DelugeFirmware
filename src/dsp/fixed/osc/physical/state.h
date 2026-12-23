@@ -203,7 +203,7 @@ struct StringState {
 /// What's been coming into a resonator, followed by its exciters' level (part.cpp's follow_input()), so what's struck
 /// or plucked can be told from what's bowed, whichever exciter it's from
 struct InputTrack {
-	/// Freshness as a note starts: over 1 by the 50 ms at 200 ms each that it's in no hurry to fall
+	/// Freshness as a note starts, being over 1 gives a short grace before fading out bend/stiffness
 	static constexpr float kFreshest = 1.25f;
 
 	float level; ///< The exciters' level (Excitation::level), smoothed over 25 ms or so

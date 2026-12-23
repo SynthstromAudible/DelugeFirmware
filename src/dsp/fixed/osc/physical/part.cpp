@@ -1194,16 +1194,18 @@ template <class CrossScale>
 /// How stiff a string is for a block of @p n samples: its shape's @p asked (string_stiffness()), as fresh as what comes
 /// in is (follow_input()), so none once that's gone on for a while.
 ///
-/// A bow that repeats at the note's pitch has only exact harmonics, and a stiff string's overtones run sharp of them.
-/// They will get lower and lower power until one overtone lines up with the wrong harmonic and whistles
-/// Fix this by having a sustained input, from any exciter, drive the shape down to 0
+/// Also updates the input track in place
+///
+/// A bow that repeats at the note's pitch has only exact harmonics, and a stiff string's overtones run sharp.
+/// They will get lower and lower power until one overtone lines up with the wrong harmonic and whistles.
+/// Fix this by having a sustained input drive the stiffness down to 0.
 ///
 /// @param last How stiff it was last block, or null if this is its first, which starts where it's going. From there it
 /// moves no faster than kStiffnessStep, and while it's still getting stiffer, what comes in gets no less fresh: so a
 /// loosened string that's struck again gets all of it back.
 [[gnu::always_inline]] inline float fresh_stiffness(InputTrack& input, float asked, const float* last, float level,
                                                     int32_t n) {
-	// Only a string that's just been struck is waited for, so this is seldom worked out
+	// Hold freshness while a struck string is stiffening so it maxes out before starting to decay
 	const bool rising =
 	    last != nullptr && is_bits(input.fresh, InputTrack::kFreshest) && is_negative_bits(*last - asked);
 	follow_input(input, level, rising, n);
@@ -1241,7 +1243,7 @@ template <class CrossScale>
 	const float period = min_lane(period_of(increment), clear);
 	CoefficientCache& cache = state.coefficients;
 	const bool cached = cache.kind == CoefficientCache::Kind::STRING;
-	// Its shape stiffens it, and what goes on coming in loosens it
+	// Its shape stiffens it, sustained input loosens it
 	const float stiffness = fresh_stiffness(resonator.input, string_stiffness(params.shape),
 	                                        cached ? &cache.payload.string.stiffness : nullptr, excitation.level, n);
 	// Gliding from the last block's taps to this one's, if they've changed (plan_glide())
@@ -1292,7 +1294,7 @@ template <class CrossScale>
 	// sample at the window's edge. That is left at pitch: once the stretch is under kStretchFloor, it stays 0 until
 	// the string is struck again. Not following sets the stretch and the window to 0, so the string needs no more
 	// state to stay settled.
-	// Nor does what's stale stretch it.
+	// Not followed once input is stale (nothing coming in)
 	const bool following =
 	    depth > 0.f && is_positive_bits(resonator.input.fresh) && (input || resonator.stretch >= kStretchFloor);
 	if (following) {

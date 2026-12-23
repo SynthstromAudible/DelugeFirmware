@@ -62,7 +62,7 @@ struct ExciterCoeffs {
 	bool bursts = false;
 	/// A periodic exciter: its make-up for its own resonator (part.cpp's sustain_makeup())
 	float sustain = 1.f;
-	/// What it's scaled by once it's been soft-clipped: its sustain make-up, and a pulse train's level for its rate
+	/// What it's scaled by - its sustain make-up, and a pulse train's level for its rate
 	float after = 1.f;
 };
 
@@ -138,13 +138,13 @@ namespace exciter_internal {
 		// then it takes that one's, reaching back one lane, then two, then four, to the last that did
 		Argon<uint16_t> taken{(phases < step).native()};
 		number = taken.BitwiseSelect(random, held);
-		number = taken.BitwiseSelect(number, held.template Extract<7>(number));
+		number = taken.BitwiseSelect(number, held.Extract<7>(number));
 		// (The first lanes are marked by the last ones' wraps here. It makes no difference: unwrapped, they already
 		// have the held number, which is all they would be given)
 		taken = taken | taken.template Extract<7>(taken);
-		number = taken.BitwiseSelect(number, held.template Extract<6>(number));
+		number = taken.BitwiseSelect(number, held.Extract<6>(number));
 		taken = taken | taken.template Extract<6>(taken);
-		number = taken.BitwiseSelect(number, held.template Extract<4>(number));
+		number = taken.BitwiseSelect(number, held.Extract<4>(number));
 		held = Argon<int16_t>{vdupq_lane_s16(vget_high_s16(number), 3)};
 		const Argon<uint16_t> through{vcgeq_s16(vqabsq_s16(number), gate)};
 		const Argon<int16_t> source = bursting.BitwiseSelect(random, number).ShiftLeftSaturate(to_full);
@@ -217,8 +217,8 @@ struct SoftClip {
 		return;
 	}
 	const float squared = pole * pole;
-	const ArgonHalf<float> first_powers{pole, squared};
-	const ArgonHalf<float> rest{squared * squared, (1.f - pole) * gain};
+	const ArgonHalf<float> p_p2{pole, squared};
+	const ArgonHalf<float> p4_input_gain{squared * squared, (1.f - pole) * gain};
 	// What's come of eight samples after the first step, and the last four of what went into it
 	struct Started {
 		Argon<float> first;
@@ -226,12 +226,13 @@ struct SoftClip {
 		Argon<float> input;
 	};
 	const auto start = [&](Argon<float> x1, Argon<float> x2, Argon<float> before) __attribute__((always_inline)) {
-		return Started{.first = multiply_add_lane<0>(x1, before.Extract<3>(x1), first_powers),
-		               .second = multiply_add_lane<0>(x2, x1.Extract<3>(x2), first_powers),
+		return Started{.first = multiply_add_lane<0>(x1, before.Extract<3>(x1), p_p2),
+		               .second = multiply_add_lane<0>(x2, x1.Extract<3>(x2), p_p2),
 		               .input = x2};
 	};
-	const auto scaled = [&](const float* from)
-	                        __attribute__((always_inline)) { return multiply_lane<1>(Argon<float>::Load(from), rest); };
+	const auto scaled = [&](const float* from) __attribute__((always_inline)) {
+		return multiply_lane<1>(Argon<float>::Load(from), p4_input_gain);
+	};
 	const Argon<float> zero{0.f};
 	Argon<float> before = zero; // the last four after the first step
 	Argon<float> y = zero;      // the last four out
@@ -240,10 +241,10 @@ struct SoftClip {
 	Started eight =
 	    start(scaled(out) + (Argon<float>{1.f, 0.f, 0.f, 0.f} * (pole * state.lowpass)), scaled(out + 4), zero);
 	const auto finish = [&](float* to) __attribute__((always_inline)) {
-		const Argon<float> b1 = multiply_add_lane<1>(eight.first, before.Extract<2>(eight.first), first_powers);
-		const Argon<float> b2 = multiply_add_lane<1>(eight.second, eight.first.Extract<2>(eight.second), first_powers);
-		const Argon<float> y1 = multiply_add_lane<0>(b1, y, rest);
-		y = multiply_add_lane<0>(b2, y1, rest);
+		const Argon<float> b1 = multiply_add_lane<1>(eight.first, before.Extract<2>(eight.first), p_p2);
+		const Argon<float> b2 = multiply_add_lane<1>(eight.second, eight.first.Extract<2>(eight.second), p_p2);
+		const Argon<float> y1 = multiply_add_lane<0>(b1, y, p4_input_gain);
+		y = multiply_add_lane<0>(b2, y1, p4_input_gain);
 		before = eight.second;
 		y1.StoreTo(to);
 		y.StoreTo(to + 4);
@@ -284,7 +285,7 @@ inline constexpr float kExciterCeiling = 1.f;
 /// false, writing nothing, if there's nothing: a strike or pluck that's over.
 ///
 /// A sustained exciter isn't clipped. Its level leaves its peaks well under the ceiling, where the clip would change
-/// it by a small fraction of a dB.
+/// it by a small fraction of a dB and dull clicks.
 ///
 /// The gain is the block's, not ramped across it: an exciter is sustained (sustained()) or over in milliseconds, where
 /// a step a block can't be heard

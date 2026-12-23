@@ -25,6 +25,7 @@
 
 /// For a loop whose instructions are to stay in the order written. GCC's scheduler doesn't know the A9's
 /// multiply-accumulates well enough: anything but another one waits about four cycles behind one
+/// no associative math stops it putting more macs in by itself
 #if defined(__GNUC__) && !defined(__clang__)
 #define PHYSICAL_NO_REORDER                                                                                            \
 	gnu::optimize("no-schedule-insns", "no-schedule-insns2", "no-associative-math", "no-tree-ter")
@@ -87,8 +88,8 @@ inline constexpr float kStretchFloor = 0.000578f;
 	return (std::bit_cast<uint32_t>(x) << 1) == 0;
 }
 
-/// @p a times lane @p kLane of @p lanes, plus @p acc: by lane where it is. Taken out as a
-/// float, GCC moves an odd lane through a core register, which stalls the A9 (analog/core.h's scalar_lane())
+/// @p a times lane @p kLane of @p lanes, plus @p acc using the by lane instruction.
+/// otherwise GCC moves an odd lane through a core register which stalls the A9
 template <int kLane>
 [[gnu::always_inline]] inline Argon<float> multiply_add_lane(Argon<float> acc, Argon<float> a, ArgonHalf<float> lanes) {
 #if defined(__arm__)
@@ -144,8 +145,8 @@ struct OutputLevel {
 	return {.start = start, .step = (to - start) * over_fours(n)};
 }
 
-/// Add @p n samples of a resonator's own, @p from (full scale 1), into @p out (Q31), scaled by @p level, and return the
-/// loudest's size before that. It works on through @p n rounded up to 8, which both need room for: @p from's samples
+/// Add @p n samples of a resonator's own, @p from (full scale 1), into @p out (Q31), scaled by @p level. Return the
+/// loudest sample's size before scaling. It works on through @p n rounded up to 8 so both need room. @p from's samples
 /// past n must be zeros
 [[gnu::noinline]] inline float add_output(int32_t* out, int32_t n, const OutputLevel& level, const float* from) {
 	Argon<float> scale{level.start};

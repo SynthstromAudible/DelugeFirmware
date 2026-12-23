@@ -510,7 +510,7 @@ template <size_t kHeld>
 	uint32_t write = state.write;
 	const uint32_t newest = to.period - 1; // how far back lane 0's newest tap is (held: the stores could alias it)
 	// Each loop puts out the eight samples the last worked out, so the first puts silence out, to nowhere
-	alignas(16) std::array<int32_t, 8> nowhere;
+	alignas(16) std::array<int32_t, 8> nowhere; // intentionally not initialized, never read before first write
 	int32_t* o = nowhere.data();
 	int32_t* next = out;
 	Argon<float> first{0.f};
