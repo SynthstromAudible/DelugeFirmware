@@ -65,7 +65,7 @@ target_sources(deluge_base_site PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CU
     site/record.cppm
     site/text.cppm
 )
-# The record is the renderer's C struct (deluge_base_events.h), whose header includes libdeluge/abi.h.
+# The record is the renderer's C struct (libdeluge/events.h), whose header includes libdeluge/abi.h.
 target_include_directories(deluge_base_site PUBLIC ${CMAKE_CURRENT_LIST_DIR}/events/include
     ${CMAKE_CURRENT_LIST_DIR}/../../include)
 target_compile_features(deluge_base_site PUBLIC cxx_std_23)
@@ -128,7 +128,7 @@ endif()
 deluge_library_warnings(deluge_base_log)
 
 # deluge_base_profile — deluge.base.profile: synchronous spans and counter samples on a log channel at trace, and stats
-# the platform reports (deluge_base_events.h's DelugeStat; in .deluge.stats on the device). The host sink keeps them
+# the platform reports (libdeluge/events.h's DelugeStat; in .deluge.stats on the device). The host sink keeps them
 # in captures and the stats in its list; the device's platform stamps a span's context and reports the stats.
 add_library(deluge_base_profile STATIC)
 target_sources(deluge_base_profile PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES

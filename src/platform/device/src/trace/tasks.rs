@@ -10,7 +10,7 @@
 /// `TASK`, the reserved site of these frames.
 const TASK: u8 = 8;
 
-/// What happened, as the frame's first byte (`deluge_base_events::stream::TaskEvent`).
+/// What happened, as the frame's first byte (`deluge_events::stream::TaskEvent`).
 #[derive(Clone, Copy)]
 #[repr(u8)]
 enum What {
@@ -79,7 +79,7 @@ fn _embassy_trace_executor_idle(executor_id: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deluge_base_events::stream::{Decoder, Event, TaskEvent};
+    use deluge_events::stream::{Decoder, Event, TaskEvent};
 
     #[test]
     fn the_hooks_write_only_while_the_tasks_channel_is_at_trace() {

@@ -65,9 +65,9 @@ const DEVICE_OPAQUE: &[(&str, &str)] = &[
 /// Structs from the crate only the host app depends on (the event renderer its log sink calls).
 #[rustfmt::skip]
 const HOST_STRUCTS: &[(&str, &str)] = &[
-    ("DelugeEventsSite", "deluge_base_events::abi::DelugeEventsSite"),
-    ("DelugeEventsValue", "deluge_base_events::abi::DelugeEventsValue"),
-    ("DelugeEventsDeviceSite", "deluge_base_events::device_site::Header"),
+    ("DelugeEventsSite", "deluge_events::abi::DelugeEventsSite"),
+    ("DelugeEventsValue", "deluge_events::abi::DelugeEventsValue"),
+    ("DelugeEventsDeviceSite", "deluge_events::device_site::Header"),
 ];
 
 /// Binds each crate-defined header type to its crate's type in `sys`. An enum's constants go too:

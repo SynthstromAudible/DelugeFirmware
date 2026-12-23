@@ -1377,10 +1377,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "deluge_base_events"
-version = "0.1.0"
-
-[[package]]
 name = "deluge_platform_build_identity"
 version = "0.1.0"
 
@@ -1397,11 +1393,11 @@ dependencies = [
  "deluge-block-device-adapters",
  "deluge-bsp",
  "deluge-embedded-fatfs",
+ "deluge-events",
  "deluge-midi",
  "deluge-simulator",
  "deluge-usb-classes",
  "deluge_base_alloc",
- "deluge_base_events",
  "deluge_platform_build_identity",
  "deluge_platform_host_link",
  "deluge_storage_resource",
@@ -1501,8 +1497,8 @@ version = "0.1.0"
 dependencies = [
  "critical-section",
  "deluge-audio-format",
+ "deluge-events",
  "deluge_base_alloc",
- "deluge_base_events",
  "deluge_storage_resource",
  "deluge_storage_sample_fill",
  "deluge_storage_sample_peaks",
@@ -1540,7 +1536,7 @@ dependencies = [
 name = "dlog"
 version = "0.1.0"
 dependencies = [
- "deluge_base_events",
+ "deluge-events",
  "dlog-macros",
 ]
 
@@ -1548,7 +1544,7 @@ dependencies = [
 name = "dlog-macros"
 version = "0.1.0"
 dependencies = [
- "deluge_base_events",
+ "deluge-events",
  "proc-macro2",
  "quote",
  "syn 2.0.119",

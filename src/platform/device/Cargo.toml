@@ -77,8 +77,8 @@ embedded-fatfs = { package = "deluge-embedded-fatfs", version = "0.2.1", default
 embedded-io-async = "0.7.0"
 
 [dev-dependencies]
-# The decoder, to read back what the event stream's writer writes.
-deluge_base_events = { path = "../../base/events" }
+# The decoder (deluge-sdk's `deluge-events`, at the pin), to read back what the event stream's writer writes.
+deluge_events = { package = "deluge-events", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540" }
 
 # Device (armv7a-none-eabihf). `platform-cortex-ar` here and `platform-std` on host are mutually
 # exclusive in embassy-executor, so the two executors live in disjoint `[target]` sections.
@@ -124,8 +124,8 @@ critical-section = { version = "1", features = ["std"] }
 env_logger = { version = "0.11", optional = true }
 # The host C++ app (`host_app`) calls the same C-ABI crates.
 deluge_storage_resource = { path = "../../storage/resource", optional = true }
-# The event renderer the host log sink (deluge.base.log) calls.
-deluge_base_events = { path = "../../base/events", optional = true }
+# The event renderer the host log sink (deluge.base.log) calls: deluge-sdk's `deluge-events`, at the pin.
+deluge_events = { package = "deluge-events", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540", optional = true }
 deluge_storage_sample_source = { path = "../../storage/sample/source", optional = true }
 deluge_storage_sample_reader = { path = "../../storage/sample/reader", optional = true }
 deluge_storage_sample_peaks = { path = "../../storage/sample/peaks", optional = true }
@@ -180,8 +180,8 @@ usb-rings-sdram = []
 ## Link the host-built C++ app into the host binary: bindgen the libdeluge headers for the host
 ## ABI and export the C-ABI crates' symbols it calls.
 host_app = [
-    "dep:deluge_base_events",
-    "deluge_base_events/c_abi",
+    "dep:deluge_events",
+    "deluge_events/c-abi",
     "dep:deluge_storage_resource",
     "dep:deluge_storage_sample_source",
     "deluge_storage_sample_source/c_abi",

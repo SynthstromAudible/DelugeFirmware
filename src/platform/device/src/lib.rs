@@ -57,7 +57,7 @@ compile_error!(
 extern crate deluge_audio_format;
 // The host app's log sink calls the event renderer's C ABI.
 #[cfg(feature = "host_app")]
-extern crate deluge_base_events;
+extern crate deluge_events;
 #[cfg(has_app)]
 extern crate deluge_storage_resource;
 #[cfg(has_app)]

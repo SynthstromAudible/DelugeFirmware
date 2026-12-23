@@ -3,7 +3,7 @@
 ///        always-inlined `site_id()` of a device build emits it at the call site.
 
 module;
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 
 export module deluge.base.site:assembly;
 import std;

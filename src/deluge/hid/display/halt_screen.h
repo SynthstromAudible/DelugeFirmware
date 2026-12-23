@@ -5,7 +5,7 @@
 ///        stopped, so that a user can report the site and the build it halted in.
 
 #include "base/panic.h"
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 #include "libdeluge/tier.h"
 import std;
 

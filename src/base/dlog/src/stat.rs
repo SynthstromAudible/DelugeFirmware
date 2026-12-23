@@ -6,7 +6,7 @@ use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, AtomicUsize
 
 use crate::{Channel, Level};
 
-/// A stat's accumulator, field for field `DelugeStat` (`deluge_base_events.h`).
+/// A stat's accumulator, field for field `DelugeStat` (`libdeluge/events.h`).
 #[repr(C)]
 pub struct StatRecord {
     site: AtomicUsize,

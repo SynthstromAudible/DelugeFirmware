@@ -5,10 +5,10 @@
 
 #include "deluge_base_alloc.h"
 #include "deluge_base_contract.h"
-#include "deluge_base_events.h"
 #include "deluge_storage_resource.h"
 #include "deluge_storage_sample_fill.h"
 #include "deluge_storage_sample_peaks.h"
 #include "deluge_storage_sample_reader.h"
 #include "deluge_storage_sample_source.h"
 #include "deluge_storage_stream.h"
+#include "libdeluge/events.h"

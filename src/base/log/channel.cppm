@@ -2,7 +2,7 @@
 /// @brief Channels: a named source of log lines with a compile-time floor and a runtime level.
 
 module;
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 #include "libdeluge/trace.h"
 
 export module deluge.base.log:channel;
