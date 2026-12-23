@@ -720,6 +720,8 @@ min_text = 153600
 min_data = 65536
 min_bss = 8192
 
+# base/text's integer formatter is deluge::base::digits', which this entry's namespace leaves out: the audio tier's
+# recorders name their files with it.
 [[placement]]
 path = "src/base/text"
 memory = "sdram"

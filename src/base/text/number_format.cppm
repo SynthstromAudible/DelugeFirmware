@@ -18,23 +18,27 @@ concept integer =
     && !std::same_as<std::remove_cv_t<I>, wchar_t> && !std::same_as<std::remove_cv_t<I>, char8_t>
     && !std::same_as<std::remove_cv_t<I>, char16_t> && !std::same_as<std::remove_cv_t<I>, char32_t>;
 
+} // namespace deluge::base::text
+
+/// The integer formatter, in a namespace of its own because the device image places `deluge::base::text` in SDRAM by
+/// name (scripts/layers.toml) and the audio tier's recorders name their files with this one: it stays in SRAM.
+/// `deluge::base::text` re-exports it, and callers name it there.
+export namespace deluge::base::digits {
+
 /// @brief @p value in decimal, its digits zero-padded to at least @p min_digits (a leading `-` is not counted),
 ///        written into @p out with a terminator.
-///
-/// Inlined at every call, so no copy of it is shared between objects placed in SRAM and SDRAM: the audio tier's
-/// recorder names its files with it.
 /// @pre @p out holds the text and its terminator: 12 bytes hold any `int32_t` unpadded, 21 any `uint64_t`.
 /// @return The text, without the terminator.
-template <integer I>
-[[nodiscard, gnu::always_inline]] constexpr std::string_view format_int(std::span<char> out, I value,
-                                                                        int32_t min_digits = 1) {
+template <text::integer I>
+[[nodiscard]] constexpr std::string_view format_int(std::span<char> out, I value, int32_t min_digits = 1) {
 	using Magnitude = std::make_unsigned_t<I>;
 	const bool negative = std::cmp_less(value, 0);
 	const auto magnitude =
 	    negative ? static_cast<Magnitude>(Magnitude{0} - static_cast<Magnitude>(value)) : static_cast<Magnitude>(value);
-	std::array<char, std::numeric_limits<Magnitude>::digits10 + 1> digits{};
-	const auto [digits_end, error] = std::to_chars(digits.data(), digits.data() + digits.size(), magnitude);
-	const auto count = static_cast<std::size_t>(digits_end - digits.data());
+	std::array<char, std::numeric_limits<Magnitude>::digits10 + 1> magnitude_text{};
+	const auto [text_end, error] =
+	    std::to_chars(magnitude_text.data(), magnitude_text.data() + magnitude_text.size(), magnitude);
+	const auto count = static_cast<std::size_t>(text_end - magnitude_text.data());
 	const std::size_t padding = std::cmp_greater(min_digits, count) ? static_cast<std::size_t>(min_digits) - count : 0;
 	const std::size_t length = (negative ? 1U : 0U) + padding + count;
 	contract::expects(length < out.size());
@@ -43,10 +47,18 @@ template <integer I>
 		*cursor++ = '-';
 	}
 	cursor = std::ranges::fill_n(cursor, static_cast<std::ptrdiff_t>(padding), '0');
-	cursor = std::ranges::copy(digits.begin(), digits.begin() + static_cast<std::ptrdiff_t>(count), cursor).out;
+	cursor =
+	    std::ranges::copy(magnitude_text.begin(), magnitude_text.begin() + static_cast<std::ptrdiff_t>(count), cursor)
+	        .out;
 	*cursor = '\0';
 	return {out.data(), length};
 }
+
+} // namespace deluge::base::digits
+
+export namespace deluge::base::text {
+
+using digits::format_int;
 
 /// @brief @p value rounded to @p max_decimals decimals (exactly, halves to even), with trailing zeros trimmed down to
 ///        @p min_decimals and the point dropped when none remain; written into @p out with a terminator. A value that
@@ -66,8 +78,8 @@ template <integer I>
 ///        concatenation, where `std::format` would do and the device image cannot afford it (its argument scanner
 ///        links float formatting and the locale).
 ///
-/// It allocates, and the copy the linker keeps may be one placed in SDRAM: code on the audio tier writes the digits
-/// into a buffer with @ref format_int instead.
+/// It allocates, and it runs from SDRAM: code on the audio tier writes the digits into a buffer with @ref format_int
+/// instead.
 /// @pre @p min_digits <= 20.
 template <integer I>
 [[nodiscard]] std::string int_text(I value, int32_t min_digits = 1) {
