@@ -66,6 +66,7 @@
 #include "model/edits/edit_cable.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/lane_capture.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/move_mod_knob_cc.h"
 #include "model/edits/multiply_clip.h"
@@ -458,7 +459,7 @@ bool newest_step_by_edits() {
 		return false;
 	}
 	for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
-		if (c->type != Consequence::CONSEQUENCE_EDIT && c->type != Consequence::PARAM_CHANGE) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
 			return false;
 		}
 	}
@@ -472,7 +473,7 @@ bool newest_step_by_edits_or_audio() {
 		return false;
 	}
 	for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
-		if (c->type != Consequence::CONSEQUENCE_EDIT && c->type != Consequence::PARAM_CHANGE && c->type != 0) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT && c->type != 0) {
 			return false;
 		}
 	}
@@ -1438,7 +1439,7 @@ void scriptEditUndoRedo(const char* label, Song* song, ModelStackWithAutoParam* 
 	Snapshot pre = snapshotOf(msap);
 	int32_t newValue = deluge::players::shownValue(*msap) + 12345678; // guaranteed != current
 
-	// (2) Forward: the Edit funnels the mutation and pre-logs its ConsequenceParamChange.
+	// (2) Forward: the Edit funnels the mutation; its frame holds the lane as a pair.
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::SetParamValue edit{*addr, newValue, deluge::project::WhileRecording::Record,
 	                                  0,     0,        deluge::edits::SetParamValue::Resolve::EXACT};
@@ -6680,19 +6681,16 @@ ArrangementByIds arrangement_by_ids(Song* song) {
 	return all;
 }
 
-/// How many of the newest step's records are Edit inverses, param records and anything else.
+/// How many of the newest step's records are Edit inverses and anything else.
 struct StepKinds {
 	int32_t edits = 0;
-	int32_t params = 0;
 	int32_t others = 0;
 };
 StepKinds newest_step_kinds() {
 	StepKinds kinds;
 	const Action* step = actionLogger.firstAction[BEFORE];
 	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
-		(c->type == Consequence::CONSEQUENCE_EDIT ? kinds.edits
-		 : c->type == Consequence::PARAM_CHANGE   ? kinds.params
-		                                          : kinds.others)++;
+		(c->type == Consequence::CONSEQUENCE_EDIT ? kinds.edits : kinds.others)++;
 	}
 	return kinds;
 }
@@ -6744,7 +6742,7 @@ void arrangementEditsTarget(Song* song) {
 		const StepKinds kinds = newest_step_kinds();
 		check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
 		      what);
-		check(kinds.edits > 0 && kinds.params == 0 && kinds.others == 0, what);
+		check(kinds.edits > 0 && kinds.others == 0, what);
 		check_topology(what);
 	};
 	// An unrecorded instance at the free position, the history empty after it
@@ -7785,7 +7783,9 @@ void workingCopiesTarget(Song* song) {
 	check(modulation::workingCopiesHeld() == 0 && !collection.hasWorkingCopies(), "working-copies: all released");
 	actionLogger.closeAction(ActionType::RECORD);
 	revert_checked(BEFORE, false, false);
-	check(base_of(*lane) == baseBefore, "working-copies: the take's undo gives the lane back");
+	// The take's step holds the lane from its first commit: the write no step held (the +1111) is what it gives back
+	check(base_of(*lane) == baseBefore + 1111,
+	      "working-copies: the take's undo gives the lane back as its commit found it");
 }
 
 // A snapshot built apart from publishing, from a synth clip's patched lanes and their published snapshot: it holds the
@@ -11670,7 +11670,7 @@ void cableDepthCreateAndUndoTarget(Song* song) {
 }
 
 // paramUndoRecordsByLane: a value edit and a region edit undo and redo to the values recorded, and a value set through
-// a lane recorded by Action::recordParamChangeIfNotAlreadySnapshotted(lane) undoes to the value before (P5-4a2c3b1).
+// a lane its step's frame holds (edits::LaneCapture) undoes to the value before.
 void paramUndoRecordsByLaneTarget(Song* song) {
 	namespace bridge = deluge::bridge;
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
@@ -11726,8 +11726,11 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		    actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::NOT_ALLOWED);
 		if (action != nullptr) {
 			const bridge::LaneTarget now = *bridge::lane_at(*song, volume);
-			action->recordParamChangeIfNotAlreadySnapshotted(now);
-			deluge::automation::set_current_value_no_reversion(now, base ^ 0x30000000);
+			{
+				deluge::edits::LaneCapture capture{*action, *song};
+				capture.note(now);
+				deluge::automation::set_current_value_no_reversion(now, base ^ 0x30000000);
+			}
 			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 			revert_checked(BEFORE, false, false);
 			check(base_value(0, *doc()) == base, "param-undo-by-lane: a value recorded by its lane undoes");

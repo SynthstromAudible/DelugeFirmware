@@ -58,6 +58,37 @@ struct FollowDefault {
 	                                                   const project::Shared<typename S::Record>& /*current*/) {
 		return back;
 	}
+	/// @return @p current as a pair whose step left @p key at @p left judges it: what changed since that the pair
+	///         holds no claim on is taken as the step left it.
+	static project::Shared<typename S::Record> judged(const Context& /*ctx*/, const S::Key& /*key*/,
+	                                                  project::Shared<typename S::Record> current,
+	                                                  const project::Shared<typename S::Record>& /*left*/) {
+		return current;
+	}
+};
+
+/// @brief A param manager's pair judges and puts back its structure alone (which lanes exist, its cables, its CCs):
+///        each lane's content is the lane store's (project::ParamLaneRecords), which judges and puts it back.
+template <class S>
+struct FollowManager : FollowDefault<S> {
+	/// @return @p back's structure with @p current's lanes.
+	static project::Shared<project::DocParamManager> settled(const Context& /*ctx*/, const S::Key& /*key*/,
+	                                                         project::Shared<project::DocParamManager> back,
+	                                                         const project::Shared<project::DocParamManager>& current) {
+		if (!back || !current) {
+			return back;
+		}
+		return project::Shared<project::DocParamManager>::make(project::with_lanes_of(*back, *current));
+	}
+	/// @return @p current's structure with @p left's lanes.
+	static project::Shared<project::DocParamManager> judged(const Context& /*ctx*/, const S::Key& /*key*/,
+	                                                        project::Shared<project::DocParamManager> current,
+	                                                        const project::Shared<project::DocParamManager>& left) {
+		if (!current || !left) {
+			return current;
+		}
+		return project::Shared<project::DocParamManager>::make(project::with_lanes_of(*current, *left));
+	}
 };
 
 /// @brief How store @p S's restores are put back and followed.
@@ -125,7 +156,7 @@ struct Follow<project::AudioClipRecords> : FollowDefault<project::AudioClipRecor
 /// to bring one back for a clip that is gone. The clip's sets follow the manager (follow_param_set): each lane
 /// republished, each cable and CC that came or went patched again. A manager erased leaves them reading no lanes.
 template <>
-struct Follow<project::ClipParamRecords> : FollowDefault<project::ClipParamRecords> {
+struct Follow<project::ClipParamRecords> : FollowManager<project::ClipParamRecords> {
 	static bool admits(const Context& ctx, const uint32_t& key, const project::Shared<project::DocParamManager>& back);
 	static void restored(Context& ctx, const project::PairsOf<project::ClipParamRecords>& restored);
 };
@@ -134,10 +165,19 @@ struct Follow<project::ClipParamRecords> : FollowDefault<project::ClipParamRecor
 /// hibernated); an undo refuses to bring one back for an owner that is gone. Each set bound to a manager follows it, as
 /// a clip's does.
 template <>
-struct Follow<project::BackedParamRecords> : FollowDefault<project::BackedParamRecords> {
+struct Follow<project::BackedParamRecords> : FollowManager<project::BackedParamRecords> {
 	static bool admits(const Context& ctx, const project::BackedParamKey& key,
 	                   const project::Shared<project::DocParamManager>& back);
 	static void restored(Context& ctx, const project::PairsOf<project::BackedParamRecords>& restored);
+};
+
+/// Each lane goes back with its working copy's take ended first (no command the render makes reaches a copy of what
+/// it replaced), and its collection is told: an unautomated lane plays its value now, an automated one from the
+/// playhead.
+template <>
+struct Follow<project::ParamLaneRecords> : FollowDefault<project::ParamLaneRecords> {
+	static void restore(Context& ctx, const project::PairsOf<project::ParamLaneRecords>& pairs);
+	static void restored(Context& ctx, const project::PairsOf<project::ParamLaneRecords>& restored);
 };
 
 /// The master channel plays the chain as it stands now (model::followRecord).

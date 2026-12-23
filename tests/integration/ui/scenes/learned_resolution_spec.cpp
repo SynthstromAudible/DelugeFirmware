@@ -20,11 +20,11 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/drum/midi_drum.h" // IWYU pragma: keep — it makes MIDIDrums through the fixtures' templates, which need the class complete here
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
@@ -73,6 +73,7 @@
 #include "support/printers/param_id_printer.h"
 #include "support/song_fixture.h"
 #include "support/take_instance.h"
+#include "support/value_records.h"
 
 #include "processing/players/playing_value.h"
 
@@ -166,7 +167,11 @@ std::string undoShape() {
 	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
 		steps++;
 		for (const Consequence* c = a->firstConsequence; c != nullptr; c = c->next) {
-			changes += c->type == Consequence::PARAM_CHANGE ? 1 : 0;
+			changes +=
+			    c->type == Consequence::CONSEQUENCE_EDIT
+			            && static_cast<const ConsequenceEdit*>(c)->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS
+			        ? spec::value_record_count(*c)
+					: 0;
 		}
 	}
 	return std::to_string(steps) + "/" + std::to_string(changes);

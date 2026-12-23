@@ -18,14 +18,11 @@
 #include "model/action/action.h"
 #include "model/edits/record_pairs.h"
 
-#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
-#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/edits/lane_states.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_states.h"
@@ -33,7 +30,6 @@
 #include "modulation/action/action_type.h"
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
-#include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "util/container/enum_to_string_map.hpp"
 #include "util/exceptions.h"
@@ -297,66 +293,4 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 		hand_facts(time, *modelStack->song, false);
 	}
 	return error;
-}
-
-bool Action::containsConsequenceParamChange(const deluge::project::ParamAddress& address) {
-	for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-		if (c->type == Consequence::PARAM_CHANGE && static_cast<ConsequenceParamChange*>(c)->address == address) {
-			return true;
-		}
-	}
-	return false;
-}
-
-void Action::recordParamChangeIfNotAlreadySnapshotted(ModelStackWithAutoParam const* modelStack, bool stealData) {
-	recordParamChangeIfNotAlreadySnapshotted(deluge::bridge::target_of(*modelStack, std::nullopt), stealData);
-}
-
-void Action::recordParamChangeIfNotAlreadySnapshotted(const deluge::bridge::LaneTarget& lane, bool stealData) {
-	const std::optional<deluge::project::ParamAddress> address = deluge::bridge::address_of(lane);
-	if (!address) {
-		return;
-	}
-
-	// If we already have a snapshot of this, we can get out.
-	if (containsConsequenceParamChange(*address)) {
-
-		// Except, if we were planning to steal the data, well we'd better pretend we've just done that by deleting it
-		// instead.
-		if (stealData) {
-			deluge::bridge::doc_of(lane)->clear_nodes();
-		}
-		return;
-	}
-
-	recordParamChange(*address, lane, stealData);
-}
-
-void Action::recordParamChangeDefinitely(ModelStackWithAutoParam const* modelStack, bool stealData) {
-	recordParamChangeDefinitely(deluge::bridge::target_of(*modelStack, std::nullopt), stealData);
-}
-
-void Action::recordParamChangeDefinitely(const deluge::bridge::LaneTarget& lane, bool stealData) {
-	if (const std::optional<deluge::project::ParamAddress> address = deluge::bridge::address_of(lane)) {
-		recordParamChange(*address, lane, stealData);
-	}
-}
-
-void Action::recordParamChange(const deluge::project::ParamAddress& address, const deluge::bridge::LaneTarget& lane,
-                               bool stealData) {
-#if ALPHA_OR_BETA_VERSION
-	if (deluge::memory::onRenderTier()) {
-		++deluge::modulation::renderUndoCalls;
-	}
-#endif
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceParamChange));
-
-	if (consMemory) {
-		ConsequenceParamChange* newCons =
-		    new (consMemory) ConsequenceParamChange(address, *lane.song, *deluge::bridge::doc_of(lane), stealData);
-		addConsequence(newCons);
-	}
-	else {
-		actionLogger.note_record_failed();
-	}
 }

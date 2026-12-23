@@ -26,6 +26,7 @@
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
+#include "project/lane_access.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -146,6 +147,29 @@ struct BackedParamRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
+/// @brief Each param lane, by its address exactly (never following a take): its clip offset, absolute flag and nodes
+///        version. It has no parts: a lane changed behind the step is a clash. A lane's content is this store's; the
+///        param managers' records hold which lanes exist. Read and restored through the song's lane access, so a
+///        lane the app holds outside the tree (a melodic note row's) is one too.
+struct ParamLaneRecords {
+	using Key = ParamAddress;
+	using Record = DocAutoParam;
+	using Noted = LaneNoted;
+	/// @return The lane's value, its nodes version shared; an unautomated lane at offset 0 where its owner holds no
+	///         such lane (one made on demand and dropped while empty).
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	/// @brief The lane takes @p version's value (made where the access makes lanes on demand); an empty version leaves
+	///        it unautomated at offset 0. A lane the access cannot reach is left alone.
+	static void restore(Song& song, const Key& key, const Shared<Record>& version);
+	static Noted on_noted(Song& song, Noted noted);
+	/// @return Whether @p a and @p b are the same version of a lane: its value and its node-state id, which an older
+	///         lane record of the step judges the lane by (edits::RecordedLanes); a rewrite to the same nodes is a
+	///         change.
+	[[nodiscard]] static bool same(const Record& a, const Record& b) {
+		return a == b && a.node_state() == b.node_state();
+	}
+};
+
 /// @brief The song master's effects. It has no parts: a change behind the step to any of it is a clash.
 struct MasterChainRecord {
 	using Key = std::monostate;
@@ -177,10 +201,11 @@ struct MappingRecords {
 };
 
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
-/// param managers after the drums, so a kit row's drum is there when its managers follow, a clip's mode before its
+/// param managers after the drums, so a kit row's drum is there when its managers follow, the lanes after the managers
+/// that hold them, a clip's mode before its
 /// records, and the song's settings after the clips their sync scaling names.
 using CapturedStores = StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords,
                                  ClipModeRecords, AudioClipRecords, ClipParamRecords, BackedParamRecords,
-                                 MasterChainRecord, SongSettingsRecord, MappingRecords>;
+                                 ParamLaneRecords, MasterChainRecord, SongSettingsRecord, MappingRecords>;
 
 } // namespace deluge::project

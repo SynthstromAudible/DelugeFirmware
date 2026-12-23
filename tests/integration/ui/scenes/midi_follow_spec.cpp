@@ -20,7 +20,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/control_write.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -156,7 +155,7 @@ size_t writeCount() {
 	size_t count = 0;
 	for (const Action* action = actionLogger.firstAction[BEFORE]; action != nullptr; action = action->nextAction) {
 		for (const Consequence* step = action->firstConsequence; step != nullptr; step = step->next) {
-			count += spec::value_record_address(*step).has_value() ? 1 : 0;
+			count += spec::value_record_count(*step);
 		}
 	}
 	return count;

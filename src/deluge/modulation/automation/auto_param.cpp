@@ -184,7 +184,14 @@ deluge::project::DocAutoParam* deluge::bridge::doc_of(const LaneTarget& lane) {
 		                 static_cast<int32_t>(collection.getParamKind()));
 	}
 #endif
-	return collection.docParamForId(lane.param_id);
+	deluge::project::DocAutoParam* held = collection.docParamForId(lane.param_id);
+	// A lane the tree does not hold (a melodic note row's) is noted here, as resolveParam notes the tree's
+	if (held != nullptr && lane.song != nullptr) {
+		if (const std::optional<deluge::project::ParamAddress> address = address_of(lane)) {
+			lane.song->project.note_lane(*address, *held);
+		}
+	}
+	return held;
 }
 
 deluge::project::LaneView ModelStackWithAutoParam::laneView() const {
@@ -530,12 +537,6 @@ int32_t AutoParam::homogenizeRegion(const deluge::bridge::LaneTarget& lane, int3
 	return deluge::automation::homogenize_region(lane, startPos, length, startValue, interpolateLeftNode,
 	                                             interpolateRightNode, effectiveLength, reversed,
 	                                             posAtWhichClipWillCut);
-}
-
-void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarget& lane) {
-	const deluge::project::LaneWriteScope lane_scope{
-	    deluge::project::LaneWrite::Undo}; // an undo record swapping its state in
-	deluge::automation::swap_state(lane, state);
 }
 
 void AutoParam::overrideFromNow(const deluge::bridge::LaneTarget& lane) {

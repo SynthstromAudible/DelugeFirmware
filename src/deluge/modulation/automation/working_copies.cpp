@@ -19,6 +19,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
+#include "model/edits/lane_capture.h"
 #include "model/lane_owner.h"
 #include "modulation/action/action_type.h"
 #include "project/lane_write_scope.h"
@@ -50,6 +51,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "project/edit_guard.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 
@@ -75,6 +77,8 @@ struct LaneCopy {
 	ParamCollection* collection = nullptr; ///< compared by address; reached only while it is alive
 	uint32_t serial = 0;
 	int32_t paramId = 0;
+	/// The lane's address, which the commit notes it by for the take's step; none for a lane with no owner in a song.
+	std::optional<project::ParamAddress> address;
 	project::DocAutoParam* copy = nullptr;
 	/// [render] or [interaction]: the repeats of its arrangement take (deluge::modulation::TakeRepeats) the copy holds
 	/// the automation of. The render appends the next into a live copy at the take's loop end; the interaction tier
@@ -239,10 +243,8 @@ WorkingCopy makeWorkingCopy(const bridge::LaneTarget& lane, size_t room, Hold ho
 		countOverflow();
 		return {};
 	}
-	// The take's undo restores the lane as it was before the render wrote anything into its copy
-	if (Action* action = actionLogger.step_for(ActionType::RECORD, playback::current_pass())) {
-		action->recordParamChangeIfNotAlreadySnapshotted(lane);
-	}
+	// The take's step, opened here where none is: the commit lands the copy's lane in it as a pair
+	(void)actionLogger.step_for(ActionType::RECORD, playback::current_pass());
 	// A lane of an arrangement take: the model holds every repeat counted, so the copy does
 	const TakeRepeats* repeats = takeRepeatsOf(lane);
 	if (repeats != nullptr && repeats->inModel != repeats->appended.load(std::memory_order_acquire)) {
@@ -258,6 +260,7 @@ WorkingCopy makeWorkingCopy(const bridge::LaneTarget& lane, size_t room, Hold ho
 	                      LaneCopy{.collection = &collection,
 	                               .serial = collection.serial(),
 	                               .paramId = lane.param_id,
+	                               .address = bridge::address_of(lane),
 	                               .copy = copy,
 	                               .held = repeats != nullptr ? repeats->inModel : 0},
 	                      hold);
@@ -320,6 +323,19 @@ void commitWorkingCopies() {
 		if (currentSong != nullptr) {
 			catchUpArrangementTakes(*currentSong);
 		}
+		// The take's step holds each lane committed as a pair: its before is the lane before the render wrote anything,
+		// the render writing only its copies until a commit. A take with no step of its own (an arrangement record's)
+		// lands in the newest step. A commit an undo makes (releasing the copies) lands in none: the step reverting
+		// is the take's
+		std::optional<edits::LaneCapture> capture;
+		if (currentSong != nullptr && !actionLogger.reverting()) {
+			if (Action* step = actionLogger.open_step_of(playback::current_pass())) {
+				capture.emplace(*step, *currentSong);
+			}
+			else {
+				capture.emplace(*currentSong);
+			}
+		}
 		const project::EditGuard guard{project::ModelEdit::NodeKernel};
 		for (size_t i = 0; i < g_table.slots().size(); i++) {
 			Entry& entry = g_table.slots()[i];
@@ -332,6 +348,10 @@ void commitWorkingCopies() {
 				continue;
 			}
 			if (project::DocAutoParam* model = entry.payload.collection->findDocParamForKey(entry.payload.paramId)) {
+				if (capture && entry.payload.address) {
+					const project::LaneWriteScope commit_scope{project::LaneWrite::RecordingCommit};
+					currentSong->project.note_lane(*entry.payload.address, *model);
+				}
 				*model = *entry.payload.copy;
 				// The model and the copy share the committed version: the copy takes one of its own, with room, so
 				// the render writes it without allocating

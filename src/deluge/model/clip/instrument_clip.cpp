@@ -36,6 +36,7 @@
 #include "model/drum/drum_name.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
+#include "model/edits/lane_capture.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
@@ -4909,13 +4910,17 @@ doNormal: // Wrap it back to the start.
 	// The note's values are written into the model's lanes, not the render's working copies: their take ends first
 	deluge::modulation::endTake(*mpeParams);
 
+	// The take's step holds the lanes the note's values land in
+	std::optional<deluge::edits::LaneCapture> capture;
+	if (Action* action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass())) {
+		capture.emplace(*action, *modelStack->song);
+	}
 	for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
 		AutoParam* param = &mpeParams->params[m];
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStackWithParamCollection->addAutoParam(m, param);
 
-		Action* action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
-		if (action) {
-			action->recordParamChangeIfNotAlreadySnapshotted(modelStackWithAutoParam);
+		if (capture) {
+			capture->note(deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt));
 		}
 
 		int32_t value = (int32_t)mpeValuesOrNull[m] << 16;

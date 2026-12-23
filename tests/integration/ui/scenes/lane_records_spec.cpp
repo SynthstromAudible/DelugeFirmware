@@ -9,6 +9,7 @@
 #include "gui/views/session_root.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -17,6 +18,7 @@
 #include "model/edits/clip_length.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
+#include "model/edits/lane_capture.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/move_notes.h"
 #include "model/edits/multiply_clip.h"
@@ -31,6 +33,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/row_stack.h"
@@ -38,6 +41,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/automation/working_copies.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
@@ -664,6 +668,47 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		spec::make_current(nullptr);
 	});
 
+	it("undoes a take's recorded automation while playing to the lane before the take, played from the playhead", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		const LaneSeen automated = seen(*f.song, lanes[0]);
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*f.song, lanes[0]);
+		expect(lane.has_value()).to_equal(true);
+		if (automated.nodes.size() >= 2 && lane) {
+			playbackHandler.playbackState = 0;
+			playbackHandler.recording = RecordingMode::OFF;
+			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
+			play_for(5);
+			project::DocAutoParam* copy = deluge::modulation::makeWorkingCopy(*lane, 8).copy;
+			expect(copy).not_().to_be_null();
+			if (copy != nullptr) {
+				{
+					deluge::memory::RenderBlock block; // the render writes the take into its copy
+					copy->write_nodes().clear();
+					copy->clip_offset = 0;
+					deluge::modulation::noteWorkingCopyWritten(*copy);
+				}
+				deluge::modulation::commitWorkingCopies();
+				deluge::modulation::releaseWorkingCopies();
+				actionLogger.closeAction(ActionType::RECORD);
+				expect(seen(*f.song, lanes[0]).nodes.size()).to_equal(std::size_t{0});
+				const int32_t held = deluge::players::shownValue(*f.song, lanes[0]);
+				expect(undo()).to_equal(true);
+				expect(seen(*f.song, lanes[0])).to_equal(automated);
+				for (int ms = 0; ms < 8000 && deluge::players::shownValue(*f.song, lanes[0]) == held; ++ms) {
+					play_for(1);
+				}
+				expect(deluge::players::shownValue(*f.song, lanes[0])).not_().to_equal(held);
+			}
+			playbackHandler.endPlayback();
+		}
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
 	it("records only the lanes a kit's shortening changes", _ {
 		const std::size_t late = kit_shortening_bytes(4, 0);
 		const std::size_t late_and_early = kit_shortening_bytes(4, 8);
@@ -1038,13 +1083,16 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(step).not_().to_be_null();
 		if (step != nullptr) {
 			currentSong->clearArrangementBeyondPos(4, step);
-			// The take's recording lands on the song lane with no step of its own
-			project::DocAutoParam* lane = currentSong->project.resolveParam(volume);
-			expect(lane).not_().to_be_null();
-			if (lane != nullptr) {
+			// The take's recording lands on the song lane with no step of its own: its commit folds into the newest
+			{
+				deluge::edits::LaneCapture commit{*currentSong};
 				const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
-				if (const auto at = lane->write_nodes().insertSorted(2)) {
-					lane->write_nodes()[*at].pos = 2;
+				project::DocAutoParam* lane = currentSong->project.resolveParam(volume);
+				expect(lane).not_().to_be_null();
+				if (lane != nullptr) {
+					if (const auto at = lane->write_nodes().insertSorted(2)) {
+						lane->write_nodes()[*at].pos = 2;
+					}
 				}
 			}
 			actionLogger.closeAction(ActionType::ARRANGEMENT_RECORD);
