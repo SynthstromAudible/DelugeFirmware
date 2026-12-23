@@ -132,6 +132,15 @@ public:
 		ran.emplace_back(clip_held ? "session focus, held" : "session focus");
 	}
 	void session_frame() override { ran.emplace_back("session frame"); }
+	void arranger_focus(bool instance_held) override {
+		ran.emplace_back(instance_held ? "arranger focus, held" : "arranger focus");
+	}
+	void arranger_frame_begin(bool rendered) override {
+		ran.emplace_back(rendered ? "arranger frame, rendered" : "arranger frame");
+	}
+	void arranger_tempo_readout(bool alone) override {
+		ran.emplace_back(alone ? "arranger tempo, alone" : "arranger tempo");
+	}
 	void keyboard_focus() override { ran.emplace_back("keyboard focus"); }
 	void audio_clip_focus() override { ran.emplace_back("audio clip focus"); }
 };
@@ -143,12 +152,14 @@ struct ClipViewsOverSteps {
 	const bind::Ports* session_kept = session::session_scene().ports();
 	const bind::Ports* keyboard_kept = keyboard::keyboard_scene().ports();
 	const bind::Ports* audio_kept = audio_clip::audio_clip_scene().ports();
+	const bind::Ports* arranger_kept = arranger::arranger_scene().ports();
 
 	ClipViewsOverSteps() {
 		ports.root_steps = &steps;
 		session::session_scene().set_ports(&ports);
 		keyboard::keyboard_scene().set_ports(&ports);
 		audio_clip::audio_clip_scene().set_ports(&ports);
+		arranger::arranger_scene().set_ports(&ports);
 	}
 	ClipViewsOverSteps(const ClipViewsOverSteps&) = delete;
 	ClipViewsOverSteps& operator=(const ClipViewsOverSteps&) = delete;
@@ -156,6 +167,7 @@ struct ClipViewsOverSteps {
 		session::session_scene().set_ports(session_kept);
 		keyboard::keyboard_scene().set_ports(keyboard_kept);
 		audio_clip::audio_clip_scene().set_ports(audio_kept);
+		arranger::arranger_scene().set_ports(arranger_kept);
 	}
 };
 
@@ -239,6 +251,14 @@ describe root_facts_spec_body("scenes::RootFacts", $ {
 		audio_clip::audio_clip_scene().root_focus_regained();
 		expect(v.steps.ran).to_equal(std::vector<std::string>{"session focus", "session frame", "keyboard focus",
 		                                                       "audio clip focus"});
+	});
+
+	it("takes the arranger's focus and frame to the host's half, the frame's ends around the scene's own", _ {
+		ClipViewsOverSteps v;
+		arranger::arranger_scene().root_focus_regained();
+		arranger::arranger_scene().root_frame();
+		expect(v.steps.ran).to_equal(
+		    std::vector<std::string>{"arranger focus", "arranger frame", "arranger tempo"});
 	});
 
 	it("says what each root view is", _ {

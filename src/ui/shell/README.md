@@ -292,11 +292,12 @@ clock. `ShellHostUI` is its guest; `gui::ui::ShellRootView<Scene>` (`gui/ui/shel
 whose body is a root scene at the bottom of the same stack (the audio clip view, `gui/views/audio_clip_root.h`). A menu
 the guest opens over a root scene goes on top of it and closes back to it; while it is open the guest serves only the
 menu's pad regions and the root view the rest, and a pad the menu leaves reaches the root scene alone
-(`Shell::route_to_root`). The root view answers what legacy code asks of the view it stands for (`RootViewTraits`'
-constants, and the optional static hooks of its third parameter, a `RootHooks` type that lists the hooks it provides),
+(`Shell::route_to_root`). The root view answers what legacy code asks of the view it stands for from `RootViewTraits`'
+constants and its scene's facts (`RootScene::root_facts`), runs the scene's part in the host's steps (`RootScene`'s
+`root_*`, each going to the host through `bind::RootSteps` or the view's own port where it needs the host's state),
 leaves the gold knobs, the mod buttons and the notices to `root_knobs` and the legacy display as every legacy root view
 does, and resends its pads and LEDs when its focus comes back. Its second parameter mixes in the members legacy code
-still calls on the view by name (`ShellRootView<ArrangerScene, ArrangerLegacyMembers, ArrangerRootHooks>`, for the
+still calls on the view by name (`ShellRootView<ArrangerScene, ArrangerLegacyMembers>`, for the
 automation view's arranger context); while another root draws its sidebar or runs its graphics routine by name, the view
 hands both to the mixin. A frame-driven scene (`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`,
 the graphics routine's 15 ms), not every tick.

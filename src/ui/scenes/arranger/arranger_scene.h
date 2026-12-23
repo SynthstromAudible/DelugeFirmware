@@ -79,6 +79,8 @@ public:
 		launch_.share_arming(ports != nullptr ? ports->record_arming : nullptr);
 		track_ops_.set_ports(ports);
 	}
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	/// @brief The shell's MIDI learn. Not owned; null for none.
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
 	/// @brief The shell's global controls, told the arranger's mode after each event. Not owned; null for none.
@@ -94,6 +96,12 @@ public:
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kArrangerSceneKind; }
 	[[nodiscard]] RootFacts root_facts() const override;
+	void root_focus_regained() override;
+	void root_frame() override { frame_following(true); }
+	/// @brief A frame of the arranger's: the compressor's LEDs and the VU meter, the follow's step (@p follow) and the
+	///        frame's tick squares while the cursor flashes, and the screen again for the tempo it shows. Under another
+	///        root that draws the arrangement, the follow steps only in the modes it follows in there.
+	void frame_following(bool follow);
 	/// @brief The song's screen draws the root note and scale always, and the tempo except under an instance held
 	///        alone, where the tempo is the held position's and shows as a popup. `origin/main:src/deluge/playback/
 	///        playback_handler.cpp` `displayTempoBPM` compares the whole UI mode with the hold's, so a stutter the

@@ -5,6 +5,11 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
+#include "gui/views/arranger_root.h"
+#include "gui/views/automation_root.h"
+#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
@@ -16,6 +21,7 @@
 #include "ports/knob_focus.h"
 #include "ports/root_views.h"
 #include "ui/scenes/bind/ports/root_steps.h"
+#include "ui/scenes/bind/ports/root_views.h"
 
 namespace deluge::ports {
 namespace {
@@ -46,6 +52,44 @@ public:
 		    tempo != shown_tempo_) {
 			shown_tempo_ = tempo;
 			base::notify::raise(base::notify::Dirty::Oled);
+			gui::ui::ShellRuntime::armTickSoon();
+		}
+	}
+
+	void arranger_focus(bool instance_held) override {
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
+		if (!instance_held) {
+			focus_knobs_on(currentSong);
+		}
+		indicator_leds::setLedState(IndicatorLED::BACK, false);
+		indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
+		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
+		currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
+	}
+
+	void arranger_frame_begin(bool song_screen_rendered) override {
+		if (song_screen_rendered) {
+			// The scene's screen, which that render does not draw, shows the tempo so too.
+			const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
+			if (tempo != arranger_tempo_) {
+				base::notify::raise(base::notify::Dirty::Oled);
+				gui::ui::ShellRuntime::armTickSoon();
+			}
+			arranger_tempo_ = tempo;
+		}
+		updateCompressorLeds();
+		gui::ui::root_knobs::send_vu_meter_if_changed();
+	}
+
+	void arranger_tempo_readout(bool holding_instance_alone) override {
+		if (!arrangerIs(getCurrentUI()) || holding_instance_alone
+		    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
+			return;
+		}
+		if (const float tempo = playbackHandler.calculateBPMForDisplay(); std::abs(tempo - arranger_tempo_) > 0.5f) {
+			arranger_tempo_ = tempo;
+			base::notify::raise(base::notify::Dirty::Oled);
+			gui::ui::ShellRuntime::armTickSoon();
 		}
 	}
 
@@ -70,6 +114,8 @@ public:
 private:
 	/// The tempo the session's resting screen last showed (`SessionView::lastDisplayedTempo`).
 	float shown_tempo_ = 0;
+	/// The tempo the arranger's song screen last showed.
+	float arranger_tempo_ = 0;
 };
 
 } // namespace

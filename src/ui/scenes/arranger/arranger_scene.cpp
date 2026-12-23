@@ -5,6 +5,7 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/arranger/results.h"
@@ -13,6 +14,7 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/track_edits.h"
@@ -195,6 +197,27 @@ RootFacts ArrangerScene::root_facts() const {
 	        .timeline = true,
 	        .song_or_arranger = true,
 	        .song_screen = !holding_instance_alone() || entering_clip()};
+}
+
+void ArrangerScene::root_focus_regained() {
+	if (ports_ != nullptr && ports_->root_steps != nullptr) {
+		ports_->root_steps->arranger_focus(held_instance_.has_value());
+	}
+}
+
+void ArrangerScene::frame_following(bool follow) {
+	bind::RootSteps* const steps = ports_ != nullptr ? ports_->root_steps : nullptr;
+	const bool rendered = take_song_screen_rendered();
+	if (steps != nullptr) {
+		steps->arranger_frame_begin(rendered);
+	}
+	follow_vu_meter();
+	if (flash_cursor() != project::FlashCursor::OFF) {
+		frame_ticks(follow);
+	}
+	if (steps != nullptr) {
+		steps->arranger_tempo_readout(holding_instance_alone());
+	}
 }
 
 Result ArrangerScene::handle(const UiEvent& event, const UiContext& ctx) {

@@ -96,8 +96,14 @@ public:
 	/// @brief Has @p who anything to drain?
 	/// @param who The consumer.
 	/// @return True if a fact was raised since @p who last drained.
-	bool pending(DirtyConsumer who) const {
-		return slots_[std::to_underlying(who)].bits.load(std::memory_order_relaxed) != 0;
+	bool pending(DirtyConsumer who) const { return pending_bits(who) != 0; }
+
+	/// @brief The facts pending for @p who, one bit per `Dirty` value: compared before and after a step, what the step
+	///        raised.
+	/// @param who The consumer.
+	/// @return The pending facts' bits.
+	[[nodiscard]] uint32_t pending_bits(DirtyConsumer who) const {
+		return slots_[std::to_underlying(who)].bits.load(std::memory_order_relaxed);
 	}
 
 	/// @brief Test whether @p d is set in this snapshot, or pending for any consumer of this accumulator.

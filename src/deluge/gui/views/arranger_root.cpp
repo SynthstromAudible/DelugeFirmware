@@ -19,7 +19,6 @@
 #include "base/notify/outcome.h"
 #include "board_config.h"
 #include "board_layout.hpp"
-#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/views/arranger_view.h"
 #include "ports/knob_focus.h"
@@ -37,7 +36,6 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/clip_view_transitions.h"
 #include "gui/views/performance_root.h"
-#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/audio_clip.h"
@@ -56,7 +54,6 @@
 #include "ports/instance_lookup.h"
 #include "ports/root_views.h"
 #include "project/clip_address.h"
-#include "project/device_settings.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -104,61 +101,6 @@ using deluge::ui::scenes::arranger::arranger_scene;
 	const std::optional<deluge::project::TrackId> track =
 	    y < deluge::ui::scenes::arranger::kRows ? arranger_scene().rows()[y] : std::nullopt;
 	return track ? deluge::ports::output_for(*track) : nullptr;
-}
-
-/// @brief The tempo the song's screen last showed (`SessionView::lastDisplayedTempo`, which the arranger's screen
-///        shares in `main`): a change past half a beat a minute redraws it.
-float shown_tempo = 0;
-
-/// @brief The root view's half of its focus coming back, on the shared `View` and the LEDs: the
-///        automation view's arranger context over, the knobs on the song unless an instance is held (a track's
-///        audition leaves them on the song too), the LEDs a clip's view lit put out, and the song played from the
-///        arrangement.
-void arranger_focus_regained() {
-	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-	if (!arranger_scene().held_instance()) {
-		deluge::ports::focus_knobs_on(currentSong);
-	}
-	indicator_leds::setLedState(IndicatorLED::BACK, false);
-	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
-	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
-	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
-}
-
-/// @brief The root view's graphics routine: the compressor's LEDs, the VU meter, the follow's step and the frame's
-///        tick squares, and the screen drawn again for the tempo it shows. The tempo rule is `main`'s session screen's
-///        (`SessionView::displayPotentialTempoChange`): only while the view is the current UI, not under an instance
-///        held alone (X held over it does not count) nor a permanent popup, and once the tempo has moved by more than
-///        half a beat a minute from the one shown. A whole-screen render of the song's screen shows the tempo as it
-///        stands, which the comparison starts from again.
-/// @param follow Step the follow before the tick squares are chosen: both only while the pad driver flashes the
-///               cursor.
-void graphics_routine_following(bool follow) {
-	auto& scene = arranger_scene();
-	if (scene.take_song_screen_rendered()) {
-		// The scene's screen, which that render does not draw, shows the tempo so too.
-		const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
-		if (tempo != shown_tempo) {
-			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-			deluge::gui::ui::ShellRuntime::armTickSoon();
-		}
-		shown_tempo = tempo;
-	}
-	deluge::ports::updateCompressorLeds();
-	deluge::gui::ui::root_knobs::send_vu_meter_if_changed();
-	scene.follow_vu_meter();
-	if (scene.flash_cursor() != deluge::project::FlashCursor::OFF) {
-		scene.frame_ticks(follow);
-	}
-	if (!arrangerIs(getCurrentUI()) || scene.holding_instance_alone()
-	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
-		return;
-	}
-	if (const float tempo = playbackHandler.calculateBPMForDisplay(); std::abs(tempo - shown_tempo) > 0.5f) {
-		shown_tempo = tempo;
-		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		deluge::gui::ui::ShellRuntime::armTickSoon();
-	}
 }
 
 /// @brief The UI modes under which the arranger follows the play cursor under another root, none held included; 0
@@ -330,7 +272,7 @@ uint32_t ArrangerLegacyMembers::getMaxZoom() {
 void ArrangerLegacyMembers::graphics_routine_unhosted() {
 	const int32_t scroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 	// The follow steps only in the modes the arranger follows in there: an automation pad held stops it.
-	graphics_routine_following(isUIModeWithinRange(kFollowUIModes.data()));
+	arranger_scene().frame_following(isUIModeWithinRange(kFollowUIModes.data()));
 	// The follow moved the arrangement under the root drawing it, which draws its pads again.
 	if (currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] != scroll
 	    && !isUIModeActive(UI_MODE_HORIZONTAL_ZOOM)) {
@@ -338,19 +280,10 @@ void ArrangerLegacyMembers::graphics_routine_unhosted() {
 	}
 }
 
-void ArrangerRootHooks::graphics_routine() {
-	graphics_routine_following(true);
-}
-
-void ArrangerRootHooks::focus_regained() {
-	arranger_focus_regained();
-}
-
 // The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
 static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::arranger::ArrangerScene>);
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers,
-                                               ArrangerRootHooks>
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers>
     arrangerView{&arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
 	             deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER, .triplets = false}};
 

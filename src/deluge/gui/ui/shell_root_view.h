@@ -593,7 +593,6 @@ public:
 			}
 			else {
 				rootScene().root_frame();
-				armTickIfDirty();
 			}
 			return;
 		}
@@ -698,8 +697,7 @@ public:
 			}
 		}
 		else if (current()) {
-			rootScene().root_knob_turned();
-			armTickIfDirty();
+			wakingForDirt([this] { rootScene().root_knob_turned(); });
 		}
 	}
 
@@ -711,9 +709,7 @@ public:
 			}
 		}
 		else {
-			const bool taken = rootScene().root_knob_push_claimed(whichModEncoder, on);
-			armTickIfDirty();
-			if (taken) {
+			if (wakingForDirt([&] { return rootScene().root_knob_push_claimed(whichModEncoder, on); })) {
 				return;
 			}
 		}
@@ -903,10 +899,30 @@ private:
 	/// @return Whether this view is the current UI (nothing open over it).
 	[[nodiscard]] bool current() const { return getCurrentUI() == this; }
 
-	/// @brief Wake the shell when a step of the scene's raised dirt for it: the next tick draws it.
-	static void armTickIfDirty() {
-		if (deluge::base::notify::dirty().pending(deluge::base::notify::DirtyConsumer::Shell)) {
-			ShellRuntime::armTickSoon();
+	/// @return The facts pending for the shell now.
+	[[nodiscard]] static uint32_t shellDirt() {
+		return deluge::base::notify::dirty().pending_bits(deluge::base::notify::DirtyConsumer::Shell);
+	}
+
+	/// @brief Run a step of the scene's, and wake the shell if the step raised dirt for it: the next tick draws it.
+	///        Dirt raised before the step is its raiser's to wake for, as it was.
+	/// @return What the step returns.
+	template <typename Step>
+	static auto wakingForDirt(Step&& step) {
+		const uint32_t before = shellDirt();
+		const auto wake = [before] {
+			if ((shellDirt() & ~before) != 0) {
+				ShellRuntime::armTickSoon();
+			}
+		};
+		if constexpr (std::is_void_v<std::invoke_result_t<Step>>) {
+			std::forward<Step>(step)();
+			wake();
+		}
+		else {
+			auto result = std::forward<Step>(step)();
+			wake();
+			return result;
 		}
 	}
 
