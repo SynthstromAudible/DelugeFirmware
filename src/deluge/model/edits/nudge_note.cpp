@@ -13,9 +13,9 @@
 #include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
-#include "project/lane_records.h"
 #include "project/param_address.h"
 #include "project/param_edit.h"
+#include "project/version_capture.h"
 
 import std.compat;
 
@@ -26,6 +26,7 @@ uint64_t NudgeNote::merge_scope() const noexcept {
 }
 
 std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
+	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address_);
 	if (!target) {
 		return std::unexpected(Error::BUG);
@@ -48,35 +49,35 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 		return std::unexpected(error);
 	}
 
-	// The row's lanes and the clip's, recorded. The row's MPE moves with the note's region (up to the next note), where
-	// there is a next note; every other lane moves its node at the note, where it does not interpolate into it
-	std::vector<LaneEntry> entries;
+	// The row's lanes and the clip's, held by the step's lane record. The row's MPE moves with the note's region (up to
+	// the next note), where there is a next note; every other lane moves its node at the note, where it does not
+	// interpolate into it
 	const auto nudge_lanes = [&](const LaneOwnerSpan& owner, bool row_level) {
-		std::vector<LaneEntry> recorded = record_lanes(
+		(void)change_lanes(
 		    ctx, std::span{&owner, 1},
-		    [&](const LaneOwnerSpan& span, const project::ParamAddress& address,
-			    project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+		    [&](const LaneOwnerSpan& span, const project::ParamAddress& address, project::DocAutoParam& lane) {
 			    if (lane.nodes().empty()) {
-				    return std::nullopt;
+				    return false;
 			    }
 			    if (row_level && distanceTilNext != 0 && address.space == project::ParamSpace::EXPRESSION) {
-				    return nudgeMPE_ ? project::region_move_recorded(lane, intendedPos_, distanceTilNext, offset_,
-					                                                 span.length)
-					                 : std::nullopt;
+				    if (!nudgeMPE_) {
+					    return false;
+				    }
+				    note_lane(ctx, address, lane);
+				    return project::region_move_changed(lane, intendedPos_, distanceTilNext, offset_, span.length);
 			    }
-			    return nudgeAutomation_ ? project::nudge_recorded(lane, intendedPos_, offset_, span.length)
-				                        : std::nullopt;
+			    if (!nudgeAutomation_) {
+				    return false;
+			    }
+			    note_lane(ctx, address, lane);
+			    return project::nudge_changed(lane, intendedPos_, offset_, span.length);
 		    });
-		std::ranges::move(recorded, std::back_inserter(entries));
 	};
 	if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *clip, *row)) {
 		nudge_lanes(*owner, true);
 	}
 	if (const std::optional<LaneOwnerSpan> owner = clip_owner(ctx.song, *clip)) {
 		nudge_lanes(*owner, false);
-	}
-	if (inverse && !entries.empty()) {
-		static_cast<SetRowNotes&>(*inverse).hold_lanes(RecordedLanes{std::move(entries), LaneDirection::Undo});
 	}
 	return inverse;
 }

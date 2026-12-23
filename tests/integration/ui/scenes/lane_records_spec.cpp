@@ -1417,6 +1417,40 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});
+	it("holds a nudge's lanes as pairs of its step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
+		note_at(f, 60, 30, 6);
+		note_at(f, 62, 0, 12);
+		mpe_nodes(f, 60, {30, 33});
+		actionLogger.deleteAllLogs();
+		expect(nudge(f, 60, 30, 1)).to_equal(Error::NONE);
+		expect(lane_pairs_in(actionLogger.firstAction[BEFORE])).not_().to_equal(0UZ);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("refuses the undo of a nudge whose lane's clip offset changed behind it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
+		note_at(f, 60, 30, 6);
+		actionLogger.deleteAllLogs();
+		expect(nudge(f, 60, 30, 1)).to_equal(Error::NONE);
+		const LaneSeen changed = offset_behind(*f.song, lpf);
+		expect(undo()).to_equal(false);
+		expect(seen(*f.song, lpf)).to_equal(changed);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
 	it("refuses the undo of a nudge or an MPE move whose lane changed behind its record, and leaves the lane", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
