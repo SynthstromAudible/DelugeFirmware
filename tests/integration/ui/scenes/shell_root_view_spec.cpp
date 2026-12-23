@@ -125,6 +125,7 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/view_leds.h"
 
@@ -153,31 +154,25 @@ void setUIForNewSong(Song* song);
 
 namespace {
 
-/// @brief How often the focus hook ran: the `View` half of the root view's focus.
-int g_focus_hooks = 0;
+/// @brief The host's half of the root views' steps, counting the audio clip view's focus.
+class CountingRootSteps final : public deluge::ui::scenes::bind::RootSteps {
+public:
+	int audio_clip_focuses = 0;
 
-/// @brief The spec root's hooks: the focus hook counts its runs.
-struct CountingFocusHooks : deluge::gui::ui::RootHooks {
-	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::FocusRegained>;
-	static void focus_regained() { g_focus_hooks++; }
+	void session_focus(bool /*clip_held*/) override {}
+	void session_frame() override {}
+	void arranger_focus(bool /*instance_held*/) override {}
+	void arranger_frame_begin(bool /*song_screen_rendered*/) override {}
+	void arranger_tempo_readout(bool /*holding_instance_alone*/) override {}
+	void keyboard_focus() override {}
+	void audio_clip_focus() override { ++audio_clip_focuses; }
 };
 
-ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, deluge::gui::ui::NoLegacyMembers, CountingFocusHooks>
-    testAudioClipRoot{&audio_clip_scene, deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
-	                  deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP, .triplets = false}};
+ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene> testAudioClipRoot{
+    &audio_clip_scene, deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
+    deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP, .triplets = false}};
 
-namespace hooks_guard {
-
-using deluge::gui::ui::NoLegacyMembers;
-using deluge::gui::ui::NoRootHooks;
-using deluge::gui::ui::RootHookList;
-using deluge::gui::ui::RootHooks;
-namespace root_hook = deluge::gui::ui::root_hook;
-
-/// @brief Whether a root view takes @p H as its hooks type.
-template <typename H>
-concept RootTakes =
-    requires { typename ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, NoLegacyMembers, H>; };
+namespace scene_guard {
 
 /// @brief Whether a root view takes @p S as its scene.
 template <typename S>
@@ -204,65 +199,13 @@ struct WrongRecordToggle {
 	[[nodiscard]] int refuses_record_toggle() const;
 };
 
-struct Listed : RootHooks {
-	using hooks = RootHookList<root_hook::GraphicsRoutine, root_hook::ModEncoderPushed>;
-	static void graphics_routine();
-	static bool mod_encoder_pushed(uint8_t which, bool on);
-};
-/// The list names `graphics_routine`, which is misspelt.
-struct Misspelt : RootHooks {
-	using hooks = RootHookList<root_hook::GraphicsRoutine>;
-};
-/// The list names `mod_encoder_pushed`, whose signature is wrong.
-struct WrongSignature : RootHooks {
-	using hooks = RootHookList<root_hook::ModEncoderPushed>;
-	static bool mod_encoder_pushed(uint8_t which);
-};
-/// A hook the list leaves out.
-struct Unlisted : RootHooks {
-	using hooks = RootHookList<>;
-	static void graphics_routine();
-};
-/// A member by a hook's name, with a wrong signature, that the list leaves out.
-struct UnlistedWrongSignature : RootHooks {
-	using hooks = RootHookList<>;
-	static int graphics_routine();
-};
-/// The list names `focus_regained`, which is misspelt.
-struct MisspeltFocus : RootHooks {
-	using hooks = RootHookList<root_hook::FocusRegained>;
-};
-/// The focus hook with a wrong signature.
-struct WrongFocus : RootHooks {
-	using hooks = RootHookList<root_hook::FocusRegained>;
-	static bool focus_regained();
-};
-/// No list.
-struct NoList : RootHooks {};
-/// Not a `RootHooks`.
-struct NotDerived {
-	using hooks = RootHookList<>;
-};
-
-static_assert(RootTakes<NoRootHooks>);
-static_assert(RootTakes<Listed>);
-static_assert(!RootTakes<Misspelt>);
-static_assert(!RootTakes<WrongSignature>);
-static_assert(!RootTakes<Unlisted>);
-static_assert(!RootTakes<UnlistedWrongSignature>);
-static_assert(RootTakes<CountingFocusHooks>);
-static_assert(!RootTakes<MisspeltFocus>);
-static_assert(!RootTakes<WrongFocus>);
-static_assert(!RootTakes<NoList>);
-static_assert(!RootTakes<NotDerived>);
-
 static_assert(RootTakesScene<WellFormedScene>);
 static_assert(!RootTakesScene<WrongReversion>);
 static_assert(!RootTakesScene<WrongRows>);
 static_assert(!RootTakesScene<WrongPlaybackEnded>);
 static_assert(!RootTakesScene<WrongRecordToggle>);
 
-} // namespace hooks_guard
+} // namespace scene_guard
 
 /// @brief The runtime's stack, emptied and its root host forgotten, whichever way an example ends; the legacy UI
 ///        stack put back to nothing open; the guest's timer unset.
@@ -323,12 +266,17 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 	it("opens its scene as the root of the shared shell, on the current clip, and runs the View half of its focus", _ {
 		Guard guard;
 		Rig r;
-		const int hooks = g_focus_hooks;
+		CountingRootSteps steps;
+		const deluge::ui::scenes::bind::Ports* const kept = audio_clip_scene().ports();
+		deluge::ui::scenes::bind::Ports ports = kept != nullptr ? *kept : deluge::ui::scenes::bind::Ports{};
+		ports.root_steps = &steps;
+		audio_clip_scene().set_ports(&ports);
 		expect(open_root(r)).to_be_true();
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(deluge::ui::scenes::audio_clip::kAudioClipSceneKind);
 		expect(shellRuntime().rootHost() == &testAudioClipRoot).to_equal(true);
-		expect(g_focus_hooks).to_equal(hooks + 1);
+		expect(steps.audio_clip_focuses).to_equal(1);
+		audio_clip_scene().set_ports(kept);
 	});
 
 	it("keeps its scene under a menu the guest opens over it, and the guest closes back to it", _ {

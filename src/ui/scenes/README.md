@@ -947,8 +947,9 @@ note editor is the instrument clip's alone.
     `AutomationArrangement::row_audition_changed`.
   - `edits::HoldExpressionSet` (`model/edits/expression_set.h`), with `bridge::hold_expression_set` and
     `ParamManager::dropExpressionParamSet`: a held expression's param set is one Edit.
-  - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the `PadTaken` root hook,
-    `root_hook::AffectEntire`, and `Shell::grid_renders` (test observability).
+  - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the root scene's pad claim
+    (`RootScene::root_pad_claimed`), its affect-entire fact (`RootFacts::affect_entire`), and `Shell::grid_renders`
+    (test observability).
 * **Its specs**: `tests/integration/ui/scenes/automation_differential_spec.cpp` asserts the scene, and
   `velocity_edits_spec.cpp` covers the velocity editor's writes. Its differences from `main` are pinned by those specs.
 

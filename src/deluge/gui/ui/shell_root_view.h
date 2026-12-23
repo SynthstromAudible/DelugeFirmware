@@ -62,8 +62,8 @@ import deluge.ui.gfx.grid.pad_grid;
 namespace deluge::gui::ui {
 
 /// @brief What a root view answers about itself when legacy code asks it, which its scene cannot: the legacy view's
-///        own constant answers. An answer that depends on what the view shows, and a step of the view's own beside
-///        the shared ones, is a hook on its hooks type instead (`RootHooks`).
+///        own constant answers. An answer that depends on what the view shows is its scene's (`RootScene::root_facts`),
+///        and so is its part in the host's steps (`RootScene`'s `root_*`).
 struct RootViewTraits {
 	/// What `getUIType()` answers, which legacy code compares.
 	UIType type;
@@ -76,190 +76,6 @@ struct RootViewTraits {
 
 /// @brief The legacy members a root view keeps for the code that still names them: none.
 struct NoLegacyMembers {};
-
-/// @brief The names of the hooks a root view's hooks type provides, for its `hooks` list (`RootHooks`).
-namespace root_hook {
-struct Opening;
-struct ModEncoderClaimed;
-struct ModEncoderTurned;
-struct ModEncoderPushed;
-struct GraphicsRoutine;
-struct PadTaken;
-struct FocusRegained;
-struct TempoEncoder;
-struct ButtonTaken;
-struct PlaybackChanged;
-} // namespace root_hook
-
-/// @brief A hooks type's list of the hooks it provides (`root_hook` names).
-template <typename... Hook>
-struct RootHookList {};
-
-/// @brief The base of every root view's hooks type: the view's answers that depend on what it shows, and its own steps
-///        beside the shared ones.
-///
-/// The hook set every root shares. A hooks type derives from `RootHooks`, declares any of these as static member
-/// functions, and the root view calls each one it declares; a hook it does not declare falls back as said:
-/// * `static void opening()` (`root_hook::Opening`) -- what the view writes to the model as it opens, before its scene
-///   opens (`opened`, `openedInBackground`). Else nothing.
-/// * `static bool mod_encoder_claimed(int32_t which, int32_t offset)` (`root_hook::ModEncoderClaimed`) -- the view's
-///   own claim on a gold knob's turn, ahead of `root_knobs`' (`UI::modEncoderAction`), whether or not it is the
-///   current UI (a menu over it hands it the turn); true takes the turn. Else none.
-/// * `static void mod_encoder_turned()` (`root_hook::ModEncoderTurned`) -- the view's own half of a gold knob's turn,
-///   after `root_knobs`', while it is the current UI. Else nothing.
-/// * `static bool mod_encoder_pushed(uint8_t which, bool on)` (`root_hook::ModEncoderPushed`) -- the view's own half
-///   of a gold knob's push, before `root_knobs`'; true takes the push from them. Else none.
-/// * `static void graphics_routine()` (`root_hook::GraphicsRoutine`) -- the view's own graphics routine (the legacy
-///   view's `graphicsRoutine` halves outside the scene), while it is the current UI. Else nothing.
-/// * `static bool pad_taken(int32_t x, int32_t y, int32_t velocity)` (`root_hook::PadTaken`) -- a pad the view hands
-///   to a legacy path of its own ahead of the scene, whether or not it is the current UI; true takes the pad. Else
-///   none.
-/// * `static void focus_regained()` (`root_hook::FocusRegained`) -- the view's half of its focus coming back on the
-///   shared legacy `View` (the knobs onto its clip), which the scene, below `View`, cannot take; after the shell's
-///   held buttons are brought to the hardware's. Else nothing.
-/// * `static ActionResult tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed)`
-///   (`root_hook::TempoEncoder`) -- the view's use of a tempo encoder turn while it is the current UI
-///   (`UI::tempoEncoderAction`); NOT_DEALT_WITH leaves it to the tempo. Else NOT_DEALT_WITH.
-/// * `static bool button_taken(deluge::hid::Button b, bool on)` (`root_hook::ButtonTaken`) -- a button the scene takes
-///   whole while the view is the current UI, so legacy's tail after the view (`Buttons::buttonAction`'s own arms) does
-///   not run; asked after the press is fed to the shell. Else none.
-/// * `static void playback_changed()` (`root_hook::PlaybackChanged`) -- the view's half of playback beginning or
-///   ending (`notifyPlaybackBegun`, `playbackEnded`), whether or not it is the current UI. Else nothing.
-///
-/// The root view finds each hook by its concept below, by name and signature. C++ cannot list a type's static members,
-/// so a hook whose name is misspelt would simply go uncalled; instead each hooks type names the hooks it means to
-/// provide in `using hooks = RootHookList<...>`, and the root view refuses (`RootHooksType`) a hooks type whose list
-/// names a hook it does not provide (a misspelt name, a wrong signature), that declares a member by a hook's name its
-/// list leaves out (whatever its signature), or that has no list. A misspelt name left off the list is not caught: the
-/// list is the statement of intent. Nor is an overloaded hook name left off the list (its address is ill-formed, so it
-/// reads as unnamed): a hook is one static function, never an overload set.
-struct RootHooks {};
-
-/// @brief A root view's hooks: none.
-struct NoRootHooks : RootHooks {
-	using hooks = RootHookList<>;
-};
-
-template <typename H>
-concept HasOpening = requires {
-	{ H::opening() } -> std::same_as<void>;
-};
-template <typename H>
-concept HasModEncoderClaimed = requires(int32_t which, int32_t offset) {
-	{ H::mod_encoder_claimed(which, offset) } -> std::same_as<bool>;
-};
-template <typename H>
-concept HasModEncoderTurned = requires {
-	{ H::mod_encoder_turned() } -> std::same_as<void>;
-};
-template <typename H>
-concept HasModEncoderPushed = requires(uint8_t which, bool on) {
-	{ H::mod_encoder_pushed(which, on) } -> std::same_as<bool>;
-};
-template <typename H>
-concept HasGraphicsRoutine = requires {
-	{ H::graphics_routine() } -> std::same_as<void>;
-};
-template <typename H>
-concept HasFocusRegained = requires {
-	{ H::focus_regained() } -> std::same_as<void>;
-};
-template <typename H>
-concept HasPadTaken = requires(int32_t x, int32_t y, int32_t velocity) {
-	{ H::pad_taken(x, y, velocity) } -> std::same_as<bool>;
-};
-template <typename H>
-concept HasTempoEncoder = requires(int8_t offset, bool encoder_pressed, bool shift_pressed) {
-	{ H::tempo_encoder(offset, encoder_pressed, shift_pressed) } -> std::same_as<ActionResult>;
-};
-template <typename H>
-concept HasButtonTaken = requires(deluge::hid::Button b, bool on) {
-	{ H::button_taken(b, on) } -> std::same_as<bool>;
-};
-template <typename H>
-concept HasPlaybackChanged = requires {
-	{ H::playback_changed() } -> std::same_as<void>;
-};
-
-/// @brief Whether hooks type @p H provides hook @p Hook (a `root_hook` name), by the hook's concept.
-template <typename Hook, typename H>
-inline constexpr bool kRootHookProvided = false;
-template <typename H>
-inline constexpr bool kRootHookProvided<root_hook::Opening, H> = HasOpening<H>;
-template <typename H>
-inline constexpr bool kRootHookProvided<root_hook::ModEncoderClaimed, H> = HasModEncoderClaimed<H>;
-template <typename H>
-inline constexpr bool kRootHookProvided<root_hook::ModEncoderTurned, H> = HasModEncoderTurned<H>;
-template <typename H>
-inline constexpr bool kRootHookProvided<root_hook::ModEncoderPushed, H> = HasModEncoderPushed<H>;
-template <typename H>
-inline constexpr bool kRootHookProvided<root_hook::GraphicsRoutine, H> = HasGraphicsRoutine<H>;
-template <typename H>
-inline constexpr bool kRootHookProvided<root_hook::PadTaken, H> = HasPadTaken<H>;
-template <typename H>
-inline constexpr bool kRootHookProvided<root_hook::FocusRegained, H> = HasFocusRegained<H>;
-template <typename H>
-inline constexpr bool kRootHookProvided<root_hook::TempoEncoder, H> = HasTempoEncoder<H>;
-template <typename H>
-inline constexpr bool kRootHookProvided<root_hook::ButtonTaken, H> = HasButtonTaken<H>;
-template <typename H>
-inline constexpr bool kRootHookProvided<root_hook::PlaybackChanged, H> = HasPlaybackChanged<H>;
-
-/// @brief Whether hooks type @p H declares a member by hook @p Hook's name, whatever its signature.
-template <typename Hook, typename H>
-inline constexpr bool kRootHookNamed = false;
-template <typename H>
-inline constexpr bool kRootHookNamed<root_hook::Opening, H> = requires { &H::opening; };
-template <typename H>
-inline constexpr bool kRootHookNamed<root_hook::ModEncoderClaimed, H> = requires { &H::mod_encoder_claimed; };
-template <typename H>
-inline constexpr bool kRootHookNamed<root_hook::ModEncoderTurned, H> = requires { &H::mod_encoder_turned; };
-template <typename H>
-inline constexpr bool kRootHookNamed<root_hook::ModEncoderPushed, H> = requires { &H::mod_encoder_pushed; };
-template <typename H>
-inline constexpr bool kRootHookNamed<root_hook::GraphicsRoutine, H> = requires { &H::graphics_routine; };
-template <typename H>
-inline constexpr bool kRootHookNamed<root_hook::PadTaken, H> = requires { &H::pad_taken; };
-template <typename H>
-inline constexpr bool kRootHookNamed<root_hook::FocusRegained, H> = requires { &H::focus_regained; };
-template <typename H>
-inline constexpr bool kRootHookNamed<root_hook::TempoEncoder, H> = requires { &H::tempo_encoder; };
-template <typename H>
-inline constexpr bool kRootHookNamed<root_hook::ButtonTaken, H> = requires { &H::button_taken; };
-template <typename H>
-inline constexpr bool kRootHookNamed<root_hook::PlaybackChanged, H> = requires { &H::playback_changed; };
-
-/// @brief Whether hook list @p List names @p Hook.
-template <typename Hook, typename List>
-inline constexpr bool kRootHookListed = false;
-template <typename Hook, typename... Listed>
-inline constexpr bool kRootHookListed<Hook, RootHookList<Listed...>> = (std::same_as<Hook, Listed> || ...);
-
-/// @brief Whether @p H provides every hook in @p List.
-template <typename List, typename H>
-inline constexpr bool kRootHooksProvided = false;
-template <typename... Listed, typename H>
-inline constexpr bool kRootHooksProvided<RootHookList<Listed...>, H> = (kRootHookProvided<Listed, H> && ...);
-
-/// @brief Whether @p H's `hooks` list names every hook in @p All that @p H declares a member by the name of, so a
-///        named member with a wrong signature is listed and then refused as not provided.
-template <typename All, typename H>
-inline constexpr bool kRootHooksListed = false;
-template <typename... Hook, typename H>
-inline constexpr bool kRootHooksListed<RootHookList<Hook...>, H> =
-    ((!kRootHookNamed<Hook, H> || kRootHookListed<Hook, typename H::hooks>) && ...);
-
-/// @brief Every hook in the shared set.
-using AllRootHooks =
-    RootHookList<root_hook::Opening, root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned,
-	             root_hook::ModEncoderPushed, root_hook::GraphicsRoutine, root_hook::PadTaken, root_hook::FocusRegained,
-	             root_hook::TempoEncoder, root_hook::ButtonTaken, root_hook::PlaybackChanged>;
-
-/// @brief A root view's hooks type: derived from `RootHooks`, with a `hooks` list that names exactly the hooks it
-///        declares by name, each provided with its signature.
-template <typename H>
-concept RootHooksType = std::derived_from<H, RootHooks> && requires { typename H::hooks; }
-                        && kRootHooksProvided<typename H::hooks, H> && kRootHooksListed<AllRootHooks, H>;
 
 /// @brief Whether scene @p S, if it names the member a root view reads of it by name, gives it the signature the root
 ///        view reads: a member named with another signature would otherwise go unread. A scene need not have any of
@@ -288,8 +104,7 @@ concept RootSceneMembers =
 /// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root runs the
 ///         view's graphics routine by name (the automation view's arranger context), the view hands it to the mixin's
 ///         `graphics_routine_unhosted`, when it declares one.
-/// @tparam Hooks The view's hooks (`RootHooks`' set): a hooks type whose list names exactly the hooks it provides.
-template <typename SceneT, typename LegacyMembers = NoLegacyMembers, RootHooksType Hooks = NoRootHooks>
+template <typename SceneT, typename LegacyMembers = NoLegacyMembers>
 requires RootSceneMembers<SceneT>
 class ShellRootView final : public RootUI, public LegacyMembers {
 public:
@@ -309,12 +124,7 @@ public:
 
 	bool opened() override {
 		ShellRuntime& rt = runtime_();
-		if constexpr (HasOpening<Hooks>) {
-			Hooks::opening();
-		}
-		else {
-			rootScene().root_opening();
-		}
+		rootScene().root_opening();
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
 		             currentSong != nullptr ? &currentSong->project : nullptr);
@@ -334,12 +144,7 @@ public:
 	///        opens on the current clip at the shell's root, under what the shell already shows, with no focus.
 	void openedInBackground() {
 		ShellRuntime& rt = runtime_();
-		if constexpr (HasOpening<Hooks>) {
-			Hooks::opening();
-		}
-		else {
-			rootScene().root_opening();
-		}
+		rootScene().root_opening();
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
 		             currentSong != nullptr ? &currentSong->project : nullptr);
@@ -382,12 +187,7 @@ public:
 			indicator_leds::setLedState(led, false);
 		}
 		root_knobs::reset_vu_cache();
-		if constexpr (HasFocusRegained<Hooks>) {
-			Hooks::focus_regained();
-		}
-		else {
-			rootScene().root_focus_regained();
-		}
+		rootScene().root_focus_regained();
 		ShellRuntime& rt = runtime_();
 		// The view showed whichever clip is current; undo comes back to it on another clip without opening it again.
 		(void)followCurrentClip();
@@ -461,12 +261,7 @@ public:
 		}
 		runtime_().feed(ev);
 		ShellRuntime::armTickSoon();
-		if constexpr (HasButtonTaken<Hooks>) {
-			if (Hooks::button_taken(b, on)) {
-				return ActionResult::DEALT_WITH;
-			}
-		}
-		else if (rootScene().root_button_claimed(buttonAt(xy.x, xy.y), on)) {
+		if (rootScene().root_button_claimed(buttonAt(xy.x, xy.y), on)) {
 			return ActionResult::DEALT_WITH;
 		}
 		// As the guest: the transport and SHIFT arms after the current UI's are legacy's tail, which the shell does
@@ -476,12 +271,7 @@ public:
 
 	ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) override {
 		noteTouched();
-		if constexpr (HasTempoEncoder<Hooks>) {
-			if (Hooks::tempo_encoder(offset, encoderButtonPressed, shiftButtonPressed) == ActionResult::DEALT_WITH) {
-				return ActionResult::DEALT_WITH;
-			}
-		}
-		else if (rootScene().root_takes_tempo_turn()) {
+		if (rootScene().root_takes_tempo_turn()) {
 			runtime_().feedDetents(deluge::ui::widgets::core::EncoderRole::Tempo, offset);
 			ShellRuntime::armTickSoon();
 			return ActionResult::DEALT_WITH;
@@ -502,12 +292,7 @@ public:
 	}
 
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
-		if constexpr (HasPadTaken<Hooks>) {
-			if (Hooks::pad_taken(x, y, velocity)) {
-				return ActionResult::DEALT_WITH;
-			}
-		}
-		else if (rootScene().root_pad_claimed(x, y, velocity)) {
+		if (rootScene().root_pad_claimed(x, y, velocity)) {
 			return ActionResult::DEALT_WITH;
 		}
 		if (!current()) {
@@ -588,12 +373,7 @@ public:
 		}
 		if (current()) {
 			keys_over_ = false;
-			if constexpr (HasGraphicsRoutine<Hooks>) {
-				Hooks::graphics_routine();
-			}
-			else {
-				rootScene().root_frame();
-			}
+			rootScene().root_frame();
 			return;
 		}
 		// A UI over the view that draws a keyboard or a waveform on the main pads takes the tick squares off them as it
@@ -680,38 +460,20 @@ public:
 
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override {
 		noteTouched();
-		if constexpr (HasModEncoderClaimed<Hooks>) {
-			if (Hooks::mod_encoder_claimed(whichModEncoder, offset)) {
-				ShellRuntime::armTickSoon();
-				return;
-			}
-		}
-		else if (rootScene().root_knob_turn_claimed(whichModEncoder, offset)) {
+		if (rootScene().root_knob_turn_claimed(whichModEncoder, offset)) {
 			ShellRuntime::armTickSoon();
 			return;
 		}
 		RootUI::modEncoderAction(whichModEncoder, offset);
-		if constexpr (HasModEncoderTurned<Hooks>) {
-			if (current()) {
-				Hooks::mod_encoder_turned();
-			}
-		}
-		else if (current()) {
+		if (current()) {
 			wakingForDirt([this] { rootScene().root_knob_turned(); });
 		}
 	}
 
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override {
 		noteTouched();
-		if constexpr (HasModEncoderPushed<Hooks>) {
-			if (Hooks::mod_encoder_pushed(whichModEncoder, on)) {
-				return;
-			}
-		}
-		else {
-			if (wakingForDirt([&] { return rootScene().root_knob_push_claimed(whichModEncoder, on); })) {
-				return;
-			}
+		if (wakingForDirt([&] { return rootScene().root_knob_push_claimed(whichModEncoder, on); })) {
+			return;
 		}
 		RootUI::modEncoderButtonAction(whichModEncoder, on);
 	}
@@ -754,24 +516,12 @@ public:
 	/// @brief Redraw requests: the scene takes the model's changes itself (`Shell::apply_dirty`), so each only
 	///        wakes the shell.
 	/// @{
-	void notifyPlaybackBegun() override {
-		if constexpr (HasPlaybackChanged<Hooks>) {
-			Hooks::playback_changed();
-		}
-		else {
-			rootScene().root_playback_changed();
-		}
-	}
+	void notifyPlaybackBegun() override { rootScene().root_playback_changed(); }
 	void playbackEnded() override {
 		if constexpr (requires(SceneT& s) { s.playback_ended(true); }) {
 			scene().playback_ended(current());
 		}
-		if constexpr (HasPlaybackChanged<Hooks>) {
-			Hooks::playback_changed();
-		}
-		else {
-			rootScene().root_playback_changed();
-		}
+		rootScene().root_playback_changed();
 		ShellRuntime::armTickSoon();
 	}
 	void clipNeedsReRendering(Clip* clip) override {
