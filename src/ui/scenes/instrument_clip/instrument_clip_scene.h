@@ -18,6 +18,7 @@
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
+#include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -100,6 +101,8 @@ public:
 	void note_row_editor_closed();
 	/// @}
 	void set_ports(const bind::Ports* ports);
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
 	void set_controls(services::GlobalControls* controls) {
 		controls_ = controls;
@@ -123,6 +126,16 @@ public:
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kInstrumentClipSceneKind; }
 	[[nodiscard]] RootFacts root_facts() const override;
+	void root_opening() override;
+	void root_focus_regained() override;
+	void root_frame() override;
+	bool root_pad_claimed(int32_t x, int32_t y, int32_t velocity) override;
+	void root_playback_changed() override;
+	bool root_button_claimed(shell::ButtonId b, bool on) override;
+	bool root_knob_turn_claimed(int32_t which, int32_t offset) override;
+	void root_knob_turned() override { gold_knob_turned(); }
+	bool root_knob_push_claimed(uint8_t which, bool on) override;
+	[[nodiscard]] bool root_takes_tempo_turn() const override { return takes_tempo_turn(); }
 	/// @brief The main pads (a note placed while recording lands at the press) and the audition column (a note
 	///        sounds and records at the press).
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
@@ -435,6 +448,8 @@ private:
 		return ports_ != nullptr ? ports_->note_session : nullptr;
 	}
 
+	/// @return The host's half of the view's steps, none before the ports are set.
+	[[nodiscard]] bind::InstrumentClipRoot* host() const;
 	const bind::Ports* ports_ = nullptr;
 	const project::Song* model_ = nullptr;
 	std::optional<project::ClipAddress> clip_;

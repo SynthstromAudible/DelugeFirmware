@@ -10,6 +10,7 @@
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
@@ -49,7 +50,7 @@ InstrumentClipScene& instrument_clip_scene() {
 void InstrumentClipScene::set_ports(const bind::Ports* ports) {
 	ports_ = ports;
 	clip_controls_.set_ports(ports);
-	// Opened before the ports were wired (the boot's blank song): the clip's navigation is read now.
+	// The clip's navigation, which the scene reads through them, is read as they are wired.
 	adopt_navigation();
 }
 
@@ -184,6 +185,66 @@ void InstrumentClipScene::publish_mode(const shell::UiContext& ctx) {
 	else if (auditioning) {
 		mode_ = RootMode::Auditioning;
 	}
+}
+
+bind::InstrumentClipRoot* InstrumentClipScene::host() const {
+	return ports_ != nullptr ? ports_->instrument_clip_root : nullptr;
+}
+
+void InstrumentClipScene::root_opening() {
+	if (bind::InstrumentClipRoot* const h = host()) {
+		h->opening();
+	}
+}
+
+void InstrumentClipScene::root_focus_regained() {
+	if (bind::InstrumentClipRoot* const h = host()) {
+		h->focus();
+	}
+}
+
+void InstrumentClipScene::root_frame() {
+	if (bind::InstrumentClipRoot* const h = host()) {
+		h->frame();
+	}
+}
+
+bool InstrumentClipScene::root_pad_claimed(int32_t /*x*/, int32_t /*y*/, int32_t /*velocity*/) {
+	const bind::InstrumentClipRoot* const h = host();
+	return h != nullptr && h->pads_refused();
+}
+
+void InstrumentClipScene::root_playback_changed() {
+	if (bind::InstrumentClipRoot* const h = host()) {
+		h->playback_changed();
+	}
+}
+
+bool InstrumentClipScene::root_button_claimed(shell::ButtonId b, bool on) {
+	if (!on) {
+		return false;
+	}
+	if (b == shell::ButtonId::Record) {
+		// RECORD over an auditioned kit row or a new one opens the drum recorder, and the transport never sees the
+		// press; with the recorder or a take already going, or a count-in, the press is the transport's.
+		const bind::InstrumentClipRoot* const h = host();
+		return h != nullptr && h->record_opens_drum_recorder();
+	}
+	// The tempo press over an audition is the quantize-all hint: the tempo's own popup does not show.
+	return b == shell::ButtonId::TempoEnc && takes_tempo_press();
+}
+
+bool InstrumentClipScene::root_knob_turn_claimed(int32_t which, int32_t offset) {
+	// A kit's MIDI or gate drum turns its own channel or note; the knobs' half follows, as `main`'s view calls both.
+	if (bind::InstrumentClipRoot* const h = host()) {
+		h->drum_knob_turned(which, offset);
+	}
+	return false;
+}
+
+bool InstrumentClipScene::root_knob_push_claimed(uint8_t which, bool on) {
+	bind::InstrumentClipRoot* const h = host();
+	return h != nullptr && h->learn_knob_pushed(which, on);
 }
 
 RootFacts InstrumentClipScene::root_facts() const {

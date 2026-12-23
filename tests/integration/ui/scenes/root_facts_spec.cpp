@@ -7,6 +7,7 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/automation_root.h"
+#include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_steps.h"
@@ -17,6 +18,7 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
@@ -218,6 +220,50 @@ struct AutomationOverHost {
 	~AutomationOverHost() { automation::automation_scene().set_ports(kept); }
 };
 
+/// @brief The host's half of the instrument clip view's steps, recording which ran and answering as it is told.
+class RecordingInstrumentClipRoot final : public bind::InstrumentClipRoot {
+public:
+	mutable std::vector<std::string> ran;
+	bool refusing = false;
+	bool recorder = false;
+	bool learn_takes = false;
+
+	void opening() override { ran.emplace_back("opening"); }
+	void focus() override { ran.emplace_back("focus"); }
+	void frame() override { ran.emplace_back("frame"); }
+	[[nodiscard]] bool pads_refused() const override {
+		ran.emplace_back("pads refused?");
+		return refusing;
+	}
+	void playback_changed() override { ran.emplace_back("playback changed"); }
+	[[nodiscard]] bool record_opens_drum_recorder() const override {
+		ran.emplace_back("drum recorder?");
+		return recorder;
+	}
+	void drum_knob_turned(int32_t which, int32_t offset) override {
+		ran.push_back("drum knob " + std::to_string(which) + " turned " + std::to_string(offset));
+	}
+	bool learn_knob_pushed(uint8_t which, bool on) override {
+		ran.push_back("knob " + std::to_string(which) + (on ? " pushed" : " let go"));
+		return learn_takes;
+	}
+};
+
+/// @brief The instrument clip scene over a recording host half, its own ports back after.
+struct InstrumentClipOverHost {
+	RecordingInstrumentClipRoot host;
+	bind::Ports ports{};
+	const bind::Ports* kept = instrument_clip::instrument_clip_scene().ports();
+
+	InstrumentClipOverHost() {
+		ports.instrument_clip_root = &host;
+		instrument_clip::instrument_clip_scene().set_ports(&ports);
+	}
+	InstrumentClipOverHost(const InstrumentClipOverHost&) = delete;
+	InstrumentClipOverHost& operator=(const InstrumentClipOverHost&) = delete;
+	~InstrumentClipOverHost() { instrument_clip::instrument_clip_scene().set_ports(kept); }
+};
+
 } // namespace
 
 // clang-format off
@@ -298,6 +344,29 @@ describe root_facts_spec_body("scenes::RootFacts", $ {
 		audio_clip::audio_clip_scene().root_focus_regained();
 		expect(v.steps.ran).to_equal(std::vector<std::string>{"session focus", "session frame", "keyboard focus",
 		                                                       "audio clip focus"});
+	});
+
+	it("takes the instrument clip view's steps to the host's half, its knob turns always the knobs' too", _ {
+		InstrumentClipOverHost v;
+		auto& scene = instrument_clip::instrument_clip_scene();
+		scene.root_opening();
+		scene.root_focus_regained();
+		scene.root_frame();
+		scene.root_playback_changed();
+		expect(scene.root_knob_turn_claimed(2, -1)).to_equal(false);
+		expect(scene.root_pad_claimed(0, 0, 64)).to_equal(false);
+		v.host.refusing = true;
+		expect(scene.root_pad_claimed(0, 0, 64)).to_equal(true);
+		// RECORD's press is the drum recorder's only when it opens; its release and other buttons are never asked.
+		expect(scene.root_button_claimed(deluge::ui::shell::ButtonId::Record, true)).to_equal(false);
+		v.host.recorder = true;
+		expect(scene.root_button_claimed(deluge::ui::shell::ButtonId::Record, true)).to_equal(true);
+		expect(scene.root_button_claimed(deluge::ui::shell::ButtonId::Record, false)).to_equal(false);
+		v.host.learn_takes = true;
+		expect(scene.root_knob_push_claimed(0, true)).to_equal(true);
+		expect(v.host.ran).to_equal(std::vector<std::string>{
+		    "opening", "focus", "frame", "playback changed", "drum knob 2 turned -1", "pads refused?", "pads refused?",
+		    "drum recorder?", "drum recorder?", "knob 0 pushed"});
 	});
 
 	it("takes the automation view's steps to the host's half, the knobs and pads only where the view takes them", _ {

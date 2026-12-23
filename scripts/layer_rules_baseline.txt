@@ -213,6 +213,7 @@ src/deluge/ports/control_facts.cpp	interaction-model-stacks	3
 src/deluge/ports/device_settings.cpp	adapters-no-presentation	2
 src/deluge/ports/drum_creator.cpp	host-drives-clip-root	1
 src/deluge/ports/engine_host.cpp	host-drives-clip-root	5
+src/deluge/ports/instrument_clip_root.cpp	host-drives-clip-root	2
 src/deluge/ports/keyboard_columns.cpp	adapters-no-ui-stack	1
 src/deluge/ports/keyboard_columns.cpp	interaction-model-stacks	3
 src/deluge/ports/keyboard_facts.cpp	adapters-no-ui-stack	4

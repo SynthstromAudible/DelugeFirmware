@@ -340,6 +340,8 @@ SHELL_HOST_GLUE = (
     "src/deluge/ports/host_ports.h",
     # The Indicators port's presenter: the one place the shell host writes the LEDs and the pads' indicators.
     "src/deluge/ports/indicators.cpp",
+    # The instrument clip view's steps on the host's state: its focus's LEDs and the explode fade's store.
+    "src/deluge/ports/instrument_clip_root.cpp",
     "src/deluge/ports/load_browsers.cpp",
     "src/deluge/ports/performance_root.cpp",
     "src/deluge/ports/ports.cpp",
@@ -1149,7 +1151,7 @@ RULES = [
     ),
     (
         # The automation root draws its instrument clip's tick squares, quantizes in its note editor and blinks without
-        # the instrument clip view: it names the clip's root (`instrument_clip_root.h`), never the legacy view.
+        # the instrument clip view: it names the clip's root (`gui/views/instrument_clip_root.h`), never the legacy view.
         "automation-root-no-clip-view",
         ("src/deluge/gui/views/automation_root.cpp",),
         "symbol-or-include",

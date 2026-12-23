@@ -508,7 +508,6 @@ public:
 			}
 		}
 		else if (rootScene().root_pad_claimed(x, y, velocity)) {
-			ShellRuntime::armTickSoon();
 			return ActionResult::DEALT_WITH;
 		}
 		if (!current()) {

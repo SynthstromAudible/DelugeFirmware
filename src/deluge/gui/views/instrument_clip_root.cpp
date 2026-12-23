@@ -31,30 +31,22 @@
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/clip_transition_running.h"
 #include "gui/views/clip_view_transitions.h"
-#include "hid/buttons.h"
-#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
-#include "model/drum/non_audio_drum.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/row_stack.h"
-#include "model/session/output_swaps.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
 #include "ports/drum_creator.h"
-#include "ports/drum_selection.h"
 #include "ports/host_ports.h"
-#include "ports/note_clipboard.h"
 #include "ports/song_clip_timeline.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/load/randomize_drums.h"
@@ -115,129 +107,6 @@ void redraw_scene() {
 }
 
 } // namespace
-
-/// @brief While the fade at an explode's end runs, the clip's pads and sidebar into the transition store's fade-to
-///        rows, as the clip view draws them as it opens: what the fade ends on. The shell's fade needs none: it
-///        fades toward the live pads.
-static void pads_into_fade_store(const InstrumentClip& clip) {
-	if (currentUIMode != UI_MODE_ANIMATION_FADE || deluge::gui::clip_transition_running()) {
-		return;
-	}
-	static const deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
-	const InstrumentClipScene::TransitionImage drawn = instrument_clip_scene().transition_image_on(
-	    ports, currentSong->project, {.clip_id = clip.id()}, true, false, true);
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		Color* const row = PadLEDs::imageStore[kDisplayHeight + y];
-		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[kDisplayHeight + y];
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			row[x] = drawn[y + 1][x];
-		}
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			occupancy[x] = row[x] != Color{} ? 64 : 0;
-		}
-		PadLEDs::refreshSidebarOccupancy(row, occupancy);
-	}
-}
-
-void InstrumentClipRootHooks::opening() {
-	// Renders only while the host drives the render itself (boot, and a host with no audio tier): the view's open is
-	// where the engine takes its turn, as `main`'s `openedInBackground` takes it.
-	AudioEngine::runRoutine();
-	InstrumentClip* const clip = getCurrentInstrumentClip();
-	if (clip == nullptr) {
-		return;
-	}
-	clip->onKeyboardScreen = false;
-	clip->onAutomationClipView = false;
-	pads_into_fade_store(*clip);
-}
-
-void InstrumentClipRootHooks::focus_regained() {
-	deluge::storage::load::randomizeDrums.cancelWalk();
-	deluge::gui::ui::note_edit::set_silent(false);
-	// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
-	PadLEDs::clearTickSquares(false);
-	deluge::ports::focus_knobs_on(getCurrentInstrumentClip());
-	deluge::gui::ui::exit_midi_transpose_scale_mode_if_idle();
-	indicator_leds::setLedState(IndicatorLED::TRIPLETS, currentSong->persistentView.tripletsOn);
-	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
-	// The clip's own LEDs, as `main`'s `focusRegained` ends: there are none to show while no clip is current.
-	if (getCurrentInstrumentClip() != nullptr) {
-		g_minder.InstrumentClipMinder::setLedStates();
-	}
-}
-
-bool InstrumentClipRootHooks::pad_taken(int32_t /*x*/, int32_t /*y*/, int32_t /*velocity*/) {
-	return deluge::gui::ui::loading_gate_held()
-	       && (getCurrentUI() == &instrumentClipRootView() || deluge::storage::load::randomizeDrums.inFlight());
-}
-
-void InstrumentClipRootHooks::playback_changed() {
-	deluge::ports::auditions().reassess_all(deluge::ports::current_audition_clip());
-}
-
-void InstrumentClipRootHooks::graphics_routine() {
-	deluge::storage::load::randomizeDrums.routine();
-}
-
-ActionResult InstrumentClipRootHooks::tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed) {
-	(void)encoder_pressed;
-	(void)shift_pressed;
-	if (!instrument_clip_scene().takes_tempo_turn()) {
-		return ActionResult::NOT_DEALT_WITH;
-	}
-	deluge::gui::ui::shellRuntime().feedDetents(deluge::ui::widgets::core::EncoderRole::Tempo, offset);
-	deluge::gui::ui::ShellRuntime::armTickSoon();
-	return ActionResult::DEALT_WITH;
-}
-
-bool InstrumentClipRootHooks::button_taken(deluge::hid::Button b, bool on) {
-	if (on && b == deluge::hid::button::RECORD) {
-		// RECORD over an auditioned kit row or a new one opens the drum recorder, and `Buttons::buttonAction`'s tail
-		// never sees the press; with the recorder or a take already going, or a count-in, the press is the tail's.
-		const bool over_row = isUIModeActive(UI_MODE_AUDITIONING) || isUIModeActive(UI_MODE_ADDING_DRUM_NOTEROW);
-		const InstrumentClip* const clip = getCurrentInstrumentClip();
-		return over_row && clip != nullptr && clip->output->type == OutputType::KIT
-		       && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE
-		       && playbackHandler.recording == RecordingMode::OFF
-		       && (!playbackHandler.isEitherClockActive() || !playbackHandler.ticksLeftInCountIn);
-	}
-	return on && b == deluge::hid::button::TEMPO_ENC && instrument_clip_scene().takes_tempo_press();
-}
-
-bool InstrumentClipRootHooks::mod_encoder_claimed(int32_t which, int32_t offset) {
-	InstrumentClip* const clip = getCurrentInstrumentClip();
-	if (clip == nullptr || clip->output->type != OutputType::KIT || !isUIModeActive(UI_MODE_AUDITIONING)) {
-		return false;
-	}
-	auto& kit = static_cast<Kit&>(*clip->output);
-	Drum* const selected = kit.selected_drum();
-	Clip* const active = kit.getActiveClip();
-	if (selected == nullptr || selected->type == DrumType::SOUND || active == nullptr) {
-		return false;
-	}
-	if (deluge::bridge::turn_drum_knob(*currentSong, kit, *static_cast<NonAudioDrum*>(selected), which, offset)) {
-		deluge::ports::show_drum_name(selected);
-	}
-	return false;
-}
-
-void InstrumentClipRootHooks::mod_encoder_turned() {
-	instrument_clip_scene().gold_knob_turned();
-}
-
-bool InstrumentClipRootHooks::mod_encoder_pushed(uint8_t which, bool on) {
-	if (!on || !Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
-		return false;
-	}
-	if (Buttons::isShiftButtonPressed()) {
-		(void)deluge::ports::paste_knob_automation(which);
-	}
-	else {
-		(void)deluge::ports::copy_knob_automation(which);
-	}
-	return true;
-}
 
 // The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
 static_assert(deluge::gui::ui::RootSceneMembers<InstrumentClipScene>);

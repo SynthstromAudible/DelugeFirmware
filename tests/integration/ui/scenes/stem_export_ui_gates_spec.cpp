@@ -24,9 +24,11 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/automation_root.h"
+#include "ports/instrument_clip_root.h"
 #include "ports/root_steps.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/bind/ports/automation_root.h"
+#include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -106,7 +108,7 @@ struct CountIn {
 describe stem_export_ui_gates("what a running stem export closes", $ {
 		it("leaves scale mode on a MIDI transpose clip when no export runs", _ {
 			TransposeClip t;
-			InstrumentClipRootHooks::focus_regained();
+			deluge::ports::instrument_clip_root().focus();
 			expect(t.clip->in_scale_mode()).to_equal(false, "the control: chromatic transpose leaves scale mode");
 		});
 
@@ -114,7 +116,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 			TransposeClip t;
 			const deluge::ui::test::StemExportGuard guard;
 			guard.start_mixdown();
-			InstrumentClipRootHooks::focus_regained();
+			deluge::ports::instrument_clip_root().focus();
 			expect(t.clip->in_scale_mode()).to_equal(true, "the export's mode closed it in main");
 		});
 
@@ -128,7 +130,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 		it("keeps a MIDI transpose clip in scale mode while a UI mode is set, from each root that regains focus", _ {
 			TransposeClip t;
 			const ModeHeld held{UI_MODE_AUDITIONING};
-			InstrumentClipRootHooks::focus_regained();
+			deluge::ports::instrument_clip_root().focus();
 			expect(t.clip->in_scale_mode()).to_equal(true, "the instrument clip's root");
 			deluge::ports::root_steps().keyboard_focus();
 			expect(t.clip->in_scale_mode()).to_equal(true, "the keyboard's root");

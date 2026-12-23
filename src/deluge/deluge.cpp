@@ -99,6 +99,7 @@ using namespace deluge::site::literals;
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/render_requests.h"
+#include "ports/ports.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/players/player_block.h"
@@ -690,6 +691,9 @@ static void deluge_boot(const DelugeBoard* board) {
 	// for it -- which is what lets the reads' blocking arms be deleted, and with them the boot
 	// window that `deluge::boot::finished()` names.
 	PadLEDs::setBrightnessLevel(FlashStorage::defaultPadBrightness);
+	// The scenes' ports before any root view opens: a root view's opening, focus and frames are its scene's, which
+	// reach the host through them.
+	deluge::ports::install_scene_ports();
 	setupBlankSong(); // we always need to do this
 
 #ifdef TEST_VECTOR

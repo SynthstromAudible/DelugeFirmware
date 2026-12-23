@@ -41,49 +41,8 @@ class ClipMinder;
 class RootUI;
 class UI;
 
-/// @brief The instrument clip view's hooks (`deluge::gui::ui::RootHooks`' set).
-struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
-	using hooks = deluge::gui::ui::RootHookList<
-	    deluge::gui::ui::root_hook::Opening, deluge::gui::ui::root_hook::FocusRegained,
-	    deluge::gui::ui::root_hook::GraphicsRoutine, deluge::gui::ui::root_hook::TempoEncoder,
-	    deluge::gui::ui::root_hook::ButtonTaken, deluge::gui::ui::root_hook::ModEncoderClaimed,
-	    deluge::gui::ui::root_hook::ModEncoderTurned, deluge::gui::ui::root_hook::ModEncoderPushed,
-	    deluge::gui::ui::root_hook::PadTaken, deluge::gui::ui::root_hook::PlaybackChanged>;
-	/// @brief `main`'s `openedInBackground` model writes: the clip comes back to this view, off the keyboard and the
-	///        automation view.
-	static void opening();
-	/// @brief `main`'s `focusRegained` statements on the shared legacy state: a randomize left from another visit
-	///        ends, auditions sound again, the shared `View` takes its focus with the knobs on the clip, and a MIDI
-	///        transpose clip leaves scale mode.
-	static void focus_regained();
-	/// @brief The view's own graphics routine outside the scene: a drum randomize walks on it.
-	static void graphics_routine();
-	/// @brief A tempo turn over an audition quantizes (the scene's), as `main`'s view takes it from the tempo.
-	static ActionResult tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed);
-	/// @brief In `UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES` every pad the view would take is refused, as `main`'s view
-	///        acts in none of its pad arms in that mode: no edit, mute, audition or second randomize. That is a pad
-	///        while the view is current, or one handed down during a drum randomize's walk; an import's browser over
-	///        the view keeps its own.
-	static bool pad_taken(int32_t x, int32_t y, int32_t velocity);
-	/// @brief Playback began or ended: every audition reassessed, as `main`'s view does in both, so a note held
-	///        through the change is edit-auditioned again.
-	static void playback_changed();
-	/// @brief The tempo press over an audition is the scene's quantize-all hint: the tempo's own popup does not show.
-	static bool button_taken(deluge::hid::Button b, bool on);
-	/// @brief A gold knob's turn while a kit's MIDI or gate drum auditions: the drum's own channel or note turns, and
-	///        its name shows. Never takes the turn: the knobs' own half follows, as `main`'s view calls both.
-	static bool mod_encoder_claimed(int32_t which, int32_t offset);
-	/// @brief A gold knob's turn, after the knobs': the held notes stay held past their release.
-	static void mod_encoder_turned();
-	/// @brief LEARN with a gold knob's push copies the knob's automation over the screen (with SHIFT, pastes it);
-	///        every other push, and every release, is the knobs'.
-	static bool mod_encoder_pushed(uint8_t which, bool on);
-};
-
 /// @brief The instrument clip scene as a legacy root view.
-using InstrumentClipRootView =
-    deluge::gui::ui::ShellRootView<deluge::ui::scenes::instrument_clip::InstrumentClipScene,
-	                               deluge::gui::ui::NoLegacyMembers, InstrumentClipRootHooks>;
+using InstrumentClipRootView = deluge::gui::ui::ShellRootView<deluge::ui::scenes::instrument_clip::InstrumentClipScene>;
 
 /// @name The view itself
 /// @{

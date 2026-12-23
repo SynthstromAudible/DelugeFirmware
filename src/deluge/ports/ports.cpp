@@ -24,6 +24,7 @@
 #include "ports/edit_sink.h"
 #include "ports/favourites.h"
 #include "ports/indicators.h"
+#include "ports/instrument_clip_root.h"
 #include "ports/keyboard_columns.h"
 #include "ports/keyboard_facts.h"
 #include "ports/knob_holds.h"
@@ -132,6 +133,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .performance_root = &deluge::ports::performance_root(),
 	    .root_steps = &deluge::ports::root_steps(),
 	    .automation_root = &deluge::ports::automation_root(),
+	    .instrument_clip_root = &deluge::ports::instrument_clip_root(),
 	    .lister = &deluge::ports::lister(),
 	    .card_actions = &deluge::ports::card_actions(),
 	    .favourites = &deluge::ports::favourites(),

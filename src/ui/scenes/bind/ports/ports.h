@@ -28,6 +28,7 @@
 #include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/indicators.h"
+#include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/knob_holds.h"
@@ -120,33 +121,34 @@ struct Ports {
 	RootViews* root_views{nullptr};               ///< what a root scene asks of the other root views and the menu
 	SessionMacros* macros{nullptr};               ///< the song's session macros
 	PerformanceParams* performance{nullptr};      ///< the song's FX params, as the performance view acts on them
-	PerformanceLayouts* performance_layouts{nullptr}; ///< the performance view's layout file
-	PerformanceRoot* performance_root{nullptr};       ///< the session or arranger under the performance view
-	RootSteps* root_steps{nullptr};                   ///< the host's half of the root views' steps
-	AutomationRoot* automation_root{nullptr};         ///< the host's half of the automation view's steps
-	Lister* lister{nullptr};                          ///< lists the folder a browser shows
-	CardActions* card_actions{nullptr};               ///< what a scene asks of the card's files
-	Favourites* favourites{nullptr};                  ///< the browsers' favourites bank
-	ClipNotes* clip_notes{nullptr};                   ///< plays a scene's pad notes on a clip's instrument
-	ClipEdits* clip_edits{nullptr};                   ///< the clip-screen edits: scale mode, key, instrument, kit rows
-	const KeyboardFacts* keyboard{nullptr};           ///< what the keyboard reads of its clip and incoming notes
-	ClipScreen* clip_screen{nullptr};                 ///< a clip screen's arm bodies: browsers, menu, clear, presets
-	KeyboardColumns* keyboard_columns{nullptr};       ///< what the keyboard's sidebar columns act on
-	const SessionFacts* session{nullptr};             ///< what the session view reads of its clips and sections
-	LaunchActions* launch{nullptr};                   ///< the session's launches, solos, record-arms and sections
-	SessionEdits* session_edits{nullptr};             ///< the session's clip creation, cloning, removal and conversion
-	TrackEdits* track_edits{nullptr};                 ///< a track's type, preset and colour
-	SessionMenus* session_menus{nullptr};             ///< the session's clip menus' actions
-	NoteEdits* note_edits{nullptr};                   ///< a note's and a row's own params
-	NoteRowEdits* note_row_edits{nullptr};            ///< the held-audition row edits
-	NoteWrites* note_writes{nullptr};                 ///< note placement: place, remove, tail and length, nudge, moves
-	ClipCommands* clip_commands{nullptr};             ///< the clip screen's commands beyond ClipEdits
-	DrumCreator* drum_creator{nullptr};               ///< a kit clip's drum creator
-	NoteClipboard* note_clipboard{nullptr};           ///< copy and paste of a clip's notes and knob automation
-	const ArrangementRows* arrangement{nullptr};      ///< the arrangement's tracks and instances
-	ArrangementScroll* arrangement_scroll{nullptr};   ///< the arrangement's navigation and follow mode, written
-	ArrangementEdits* arrangement_edits{nullptr};     ///< the arrangement's instance edits and time shifts, by id
-	TrackAudition* track_audition{nullptr};           ///< a track's audition from its arrangement row
+	PerformanceLayouts* performance_layouts{nullptr};  ///< the performance view's layout file
+	PerformanceRoot* performance_root{nullptr};        ///< the session or arranger under the performance view
+	RootSteps* root_steps{nullptr};                    ///< the host's half of the root views' steps
+	AutomationRoot* automation_root{nullptr};          ///< the host's half of the automation view's steps
+	InstrumentClipRoot* instrument_clip_root{nullptr}; ///< the host's half of the instrument clip view's steps
+	Lister* lister{nullptr};                           ///< lists the folder a browser shows
+	CardActions* card_actions{nullptr};                ///< what a scene asks of the card's files
+	Favourites* favourites{nullptr};                   ///< the browsers' favourites bank
+	ClipNotes* clip_notes{nullptr};                    ///< plays a scene's pad notes on a clip's instrument
+	ClipEdits* clip_edits{nullptr};                    ///< the clip-screen edits: scale mode, key, instrument, kit rows
+	const KeyboardFacts* keyboard{nullptr};            ///< what the keyboard reads of its clip and incoming notes
+	ClipScreen* clip_screen{nullptr};                  ///< a clip screen's arm bodies: browsers, menu, clear, presets
+	KeyboardColumns* keyboard_columns{nullptr};        ///< what the keyboard's sidebar columns act on
+	const SessionFacts* session{nullptr};              ///< what the session view reads of its clips and sections
+	LaunchActions* launch{nullptr};                    ///< the session's launches, solos, record-arms and sections
+	SessionEdits* session_edits{nullptr};              ///< the session's clip creation, cloning, removal and conversion
+	TrackEdits* track_edits{nullptr};                  ///< a track's type, preset and colour
+	SessionMenus* session_menus{nullptr};              ///< the session's clip menus' actions
+	NoteEdits* note_edits{nullptr};                    ///< a note's and a row's own params
+	NoteRowEdits* note_row_edits{nullptr};             ///< the held-audition row edits
+	NoteWrites* note_writes{nullptr};                  ///< note placement: place, remove, tail and length, nudge, moves
+	ClipCommands* clip_commands{nullptr};              ///< the clip screen's commands beyond ClipEdits
+	DrumCreator* drum_creator{nullptr};                ///< a kit clip's drum creator
+	NoteClipboard* note_clipboard{nullptr};            ///< copy and paste of a clip's notes and knob automation
+	const ArrangementRows* arrangement{nullptr};       ///< the arrangement's tracks and instances
+	ArrangementScroll* arrangement_scroll{nullptr};    ///< the arrangement's navigation and follow mode, written
+	ArrangementEdits* arrangement_edits{nullptr};      ///< the arrangement's instance edits and time shifts, by id
+	TrackAudition* track_audition{nullptr};            ///< a track's audition from its arrangement row
 	/// @brief The shell's one note-edit session. Not a port: the shared state every note surface reads and writes,
 	///        which the host owns and hands every scene with the ports.
 	services::NoteEditSession* note_session{nullptr};
