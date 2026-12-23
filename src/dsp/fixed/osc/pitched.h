@@ -156,31 +156,42 @@ inline int32_t next_signed24(PitchedState& s) {
 
 namespace detail {
 
-/// One step count's read of a waveform, for a note's offset and multiplier: step j is entry
-/// (multiplier·j·stride + offset) mod 256, and the entry after it multiplier·stride on
+/// How a note reads a waveform cut into coarse steps: step j is entry (multiplier·j·stride + offset) mod 256, the next
+/// one multiplier·stride on, and the fine step between them half that.
+///
+/// Entry numbers are worked out in the top byte of 32 bits, as the phase has them, so mod 256 costs nothing: what goes
+/// past 255 falls off the top
 struct StepRead {
-	uint32_t mask;       ///< The top bits of an 8-bit index a step keeps: j·stride
+	uint32_t mask;       ///< The phase's bits that number its coarse step, its top ones
 	uint32_t multiplier; ///< The note's, odd
-	uint32_t offset;     ///< The note's, 0 to 63
-	uint32_t next;       ///< The entries from one step to the next: multiplier·stride, mod 256
-	int32_t shift;       ///< Brings the phase's bits below the step to the top
+	uint32_t offset;     ///< The note's, 0 to 63, in the top byte
+	uint32_t between;    ///< The entries from a coarse step to the fine one after it, mod 256, in the top byte
+	uint32_t next;       ///< The entries from a coarse step to the next, mod 256, in the top byte
 
-	StepRead(uint32_t steps_log2, const PitchedState& state)
-	    : mask{(0xFFu << (kStepsLog2 - steps_log2)) & 0xFFu}, multiplier{state.multiplier}, offset{state.offset},
-	      next{(static_cast<uint32_t>(state.multiplier) << (kStepsLog2 - steps_log2)) & 0xFFu},
-	      shift{static_cast<int32_t>(steps_log2)} {}
+	StepRead(const Steps& steps, const PitchedState& state)
+	    : mask{0xFFFFFFFFu << (32 - steps.coarse)}, multiplier{state.multiplier},
+	      offset{static_cast<uint32_t>(state.offset) << 24},
+	      between{static_cast<uint32_t>(state.multiplier) << (32 - steps.fine)},
+	      next{static_cast<uint32_t>(state.multiplier) << (32 - steps.coarse)} {}
 };
 
-/// Lane @p L of @p from and @p to: the table's entries at the start and end of the step @p phase is in, cut as
-/// @p read. The index is worked out on the ARM side and the values loaded straight into the lanes. Multiplying j·stride
-/// by an odd number mod 256 only reorders a step count's entries, so a coarser count still reads every other one of a
-/// finer count's, and the crossfade between them still morphs
+/// Where entry @p top >> 24 of @p table is. The bits below the top byte must be 0: then one shift gives its offset in
+/// bytes
+[[gnu::always_inline]] inline const float* entry(const float* table, uint32_t top) {
+	return reinterpret_cast<const float*>(reinterpret_cast<const char*>(table) + (top >> 22));
+}
+
+/// Lane @p L of @p from, @p between and @p to: the table's entries at the start of the coarse step @p phase is in, at
+/// the fine step in its middle and at its end. The index is worked out on the ARM side and the values loaded straight
+/// into the lanes. Multiplying j·stride by an odd number mod 256 only reorders a step count's entries, so the coarse
+/// steps are still every other one of the fine ones
 template <size_t L>
-[[gnu::always_inline]] inline void load_step(Argon<float>& from, Argon<float>& to, const float* table, uint32_t phase,
-                                             const StepRead& read) {
-	const uint32_t index = ((read.multiplier * ((phase >> 24) & read.mask)) + read.offset) & (kTableSize - 1);
-	from = from.LoadToLane<L>(table + index);
-	to = to.LoadToLane<L>(table + ((index + read.next) & (kTableSize - 1)));
+[[gnu::always_inline]] inline void load_step(Argon<float>& from, Argon<float>& between, Argon<float>& to,
+                                             const float* table, uint32_t phase, const StepRead& read) {
+	const uint32_t top = (read.multiplier * (phase & read.mask)) + read.offset;
+	from = from.LoadToLane<L>(entry(table, top));
+	between = between.LoadToLane<L>(entry(table, top + read.between));
+	to = to.LoadToLane<L>(entry(table, top + read.next));
 }
 
 } // namespace detail
@@ -188,48 +199,49 @@ template <size_t L>
 /// Render @p n samples of @p waveform, repeated at @p increment and cut into @p steps, into @p out, four at a time. It
 /// writes on through n rounded up to 8, so a filter after it may read whole eights.
 ///
-/// For each step count, a step's number is the phase's top bits, and its entry that number's place in the order the
-/// note's multiplier reads them, from the note's offset (StepRead). Between one step's entry and the next it's
-/// interpolated by the phase's bits below the step. Fewer steps read every other step, then every fourth and so on, so
-/// a coarser waveform is the finer one with every other step dropped, and a high note's is the same one with steps
-/// dropped.
+/// A step's number is the phase's top bits, and its entry that number's place in the order the note's multiplier reads
+/// them, from the note's offset (StepRead). Between one step's entry and the next it's interpolated by the phase's bits
+/// below the step. Fewer steps read every other step, then every fourth and so on, so a coarser waveform is the finer
+/// one with every other step dropped, and a high note's is the same one with steps dropped.
 ///
-/// Both the coarse and the fine step counts are read every sample, and crossfaded by @p steps' blend, so it morphs
-/// between neighbouring step counts and costs the same at every setting.
+/// That makes the crossfade from coarse to fine, by @p steps' blend, one read and not two: the coarse waveform, with
+/// the middle of each step pulled towards the fine entry there by the blend, and less on either side, down to nothing
+/// at the step's ends. So it morphs between neighbouring step counts and costs the same at every setting.
 ///
 /// The samples past n carry the waveform on, for the filter only: the next block starts at sample n's phase.
 inline void render_periodic(int32_t n, uint32_t increment, const Steps& steps,
                             const std::array<float, detail::kTableSize>& waveform, PitchedState& state, float* out) {
-	const detail::StepRead coarse{steps.coarse, state};
-	const detail::StepRead fine{steps.fine, state};
+	const detail::StepRead read{steps, state};
+	const auto shift = static_cast<int32_t>(steps.coarse); // brings the phase's bits below the step to the top
 	const Argon<float> blend{steps.blend};
+	const Argon<float> half{0.5f};
 	const float* table = waveform.data();
 	uint32_t phase = state.phase;
-	const int32_t end = (n + 7) & ~7;
-	for (int32_t i = 0; i < end; i += 4) {
-		const uint32_t p0 = phase;
-		const uint32_t p1 = p0 + increment;
-		const uint32_t p2 = p1 + increment;
-		const uint32_t p3 = p2 + increment;
-		phase = p3 + increment;
-		Argon<float> coarse_from{0.f};
-		Argon<float> coarse_to{0.f};
-		Argon<float> fine_from{0.f};
-		Argon<float> fine_to{0.f};
-		detail::load_step<0>(coarse_from, coarse_to, table, p0, coarse);
-		detail::load_step<0>(fine_from, fine_to, table, p0, fine);
-		detail::load_step<1>(coarse_from, coarse_to, table, p1, coarse);
-		detail::load_step<1>(fine_from, fine_to, table, p1, fine);
-		detail::load_step<2>(coarse_from, coarse_to, table, p2, coarse);
-		detail::load_step<2>(fine_from, fine_to, table, p2, fine);
-		detail::load_step<3>(coarse_from, coarse_to, table, p3, coarse);
-		detail::load_step<3>(fine_from, fine_to, table, p3, fine);
-		const Argon<uint32_t> phases{p0, p1, p2, p3};
-		const Argon<float> coarse_fraction = phases.ShiftLeft(coarse.shift).ConvertTo<float, 32>();
-		const Argon<float> fine_fraction = phases.ShiftLeft(fine.shift).ConvertTo<float, 32>();
-		const Argon<float> coarse_value = coarse_from.MultiplyAdd(coarse_to - coarse_from, coarse_fraction);
-		const Argon<float> fine_value = fine_from.MultiplyAdd(fine_to - fine_from, fine_fraction);
-		coarse_value.MultiplyAdd(fine_value - coarse_value, blend).StoreTo(out + i);
+	Argon<uint32_t> phases = (Argon<uint32_t>{0u, 1u, 2u, 3u} * increment) + phase;
+	const Argon<uint32_t> four_on{4u * increment};
+	// Counted by `out` itself: the loop has no register to spare for an index
+	for (const float* const stop = out + ((n + 7) & ~7); out < stop; out += 4) {
+		Argon<float> from{0.f};
+		Argon<float> between{0.f};
+		Argon<float> to{0.f};
+		detail::load_step<0>(from, between, to, table, phase, read);
+		phase += increment;
+		detail::load_step<1>(from, between, to, table, phase, read);
+		phase += increment;
+		detail::load_step<2>(from, between, to, table, phase, read);
+		phase += increment;
+		detail::load_step<3>(from, between, to, table, phase, read);
+		phase += increment;
+		const Argon<uint32_t> through = phases.ShiftLeft(shift);
+		phases = phases + four_on;
+		// 0 at the step's ends and 1 in its middle: as a signed number the way through climbs from 0 to 1, then goes on
+		// from -1 back to 0
+		const Argon<float> triangle = through.As<int32_t>().ConvertTo<float, 31>().Absolute();
+		// How much of each entry past `from`. The coarse waveform is already halfway from `from` to `to` in the middle,
+		// so what `between` adds comes off `to` by half
+		const Argon<float> of_between = triangle * blend;
+		const Argon<float> of_to = through.ConvertTo<float, 32>().MultiplySubtract(of_between, half);
+		from.MultiplyAdd(between - from, of_between).MultiplyAdd(to - from, of_to).StoreTo(out);
 	}
 	state.phase += static_cast<uint32_t>(n) * increment;
 }
