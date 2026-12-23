@@ -108,24 +108,6 @@ void redraw_scene() {
 	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 
-/// @brief The context the view shows: the arrangement, or the current clip's kind.
-UIType automation_context_type() {
-	if (automation_on_arranger_view()) {
-		return UIType::ARRANGER;
-	}
-	const Clip* clip = getCurrentClip();
-	return clip != nullptr && clip->type == ClipType::AUDIO ? UIType::AUDIO_CLIP : UIType::INSTRUMENT_CLIP;
-}
-
-UIModControllableContext automation_knobs() {
-	return automation_context_type() == UIType::ARRANGER ? UIModControllableContext::SONG
-	                                                     : UIModControllableContext::CLIP;
-}
-
-bool automation_clip_minder() {
-	return automation_context_type() != UIType::ARRANGER;
-}
-
 /// @brief A gold knob's turn: the param editor's own, which writes its lane; elsewhere the knobs'.
 bool automation_knob_claimed(int32_t which, int32_t offset) {
 	if (scene().mode() != Mode::Param) {
@@ -290,37 +272,17 @@ void automation_focus_regained() {
 
 } // namespace
 
-UIModControllableContext AutomationRootHooks::knobs_now() {
-	return automation_knobs();
-}
-bool AutomationRootHooks::clip_minder_now() {
-	return automation_clip_minder();
-}
 bool AutomationRootHooks::mod_encoder_claimed(int32_t which, int32_t offset) {
 	return automation_knob_claimed(which, offset);
 }
 void AutomationRootHooks::opening() {
 	automation_opening();
 }
-UIType AutomationRootHooks::context_type() {
-	return automation_context_type();
-}
 bool AutomationRootHooks::mod_encoder_pushed(uint8_t which, bool on) {
 	return automation_knob_pushed(which, on);
 }
 void AutomationRootHooks::graphics_routine() {
 	automation_graphics_routine();
-}
-
-bool AutomationRootHooks::affect_entire() {
-	if (automation_on_arranger_view()) {
-		return true;
-	}
-	if (getCurrentOutputType() == OutputType::KIT && deluge::gui::ui::soundMenuOpen()) {
-		return deluge::gui::ui::menuKitGlobalFx();
-	}
-	const InstrumentClip* const clip = getCurrentInstrumentClip();
-	return clip != nullptr && clip->affectEntire;
 }
 
 bool AutomationRootHooks::pad_taken(int32_t x, int32_t y, int32_t velocity) {
@@ -370,11 +332,7 @@ static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::automation::
 
 PLACE_SDRAM_BSS AutomationRootView automationView{
     &automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
-    deluge::gui::ui::RootViewTraits{.type = UIType::AUTOMATION,
-	                                .knobs = UIModControllableContext::CLIP,
-	                                .clip_minder = true,
-	                                .triplets = true,
-	                                .blank_while_leaving = true}};
+    deluge::gui::ui::RootViewTraits{.type = UIType::AUTOMATION, .triplets = true, .blank_while_leaving = true}};
 
 AutomationRootView& automation_scene_root() {
 	return automationView;

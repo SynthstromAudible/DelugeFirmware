@@ -62,10 +62,7 @@ PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::A
                                                deluge::gui::ui::NoLegacyMembers, AudioClipRootHooks>
     audioClipView{&deluge::ui::scenes::audio_clip::audio_clip_scene,
 	              deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
-	              deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP,
-	                                              .knobs = UIModControllableContext::CLIP,
-	                                              .clip_minder = true,
-	                                              .triplets = false}};
+	              deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP, .triplets = false}};
 
 void undoClipScroll(int32_t scroll) {
 	if (getCurrentUI() == &audioClipView) {

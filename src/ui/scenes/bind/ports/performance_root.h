@@ -53,6 +53,13 @@ public:
 	[[nodiscard]] virtual bool holding_load() const = 0;
 	/// @brief SELECT: the song's menu with the performance FX, or a refusal while recording to the arrangement.
 	virtual void open_menu() = 0;
+	/// @brief The view's focus came back: the song's params affect the whole song, the knobs focus on the song, and
+	///        the LEDs the view does not own go off.
+	virtual void focus_regained() = 0;
+	/// @brief A frame while the view takes input: the compressor's LEDs and the VU meter beneath it.
+	virtual void frame() = 0;
+	/// @brief Whether gold knob @p which is the stutter's knob now (mod 6's upper knob).
+	[[nodiscard]] virtual bool stutter_knob(uint8_t which) const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

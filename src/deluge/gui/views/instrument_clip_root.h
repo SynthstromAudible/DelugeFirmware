@@ -48,8 +48,7 @@ struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
 	    deluge::gui::ui::root_hook::GraphicsRoutine, deluge::gui::ui::root_hook::TempoEncoder,
 	    deluge::gui::ui::root_hook::ButtonTaken, deluge::gui::ui::root_hook::ModEncoderClaimed,
 	    deluge::gui::ui::root_hook::ModEncoderTurned, deluge::gui::ui::root_hook::ModEncoderPushed,
-	    deluge::gui::ui::root_hook::AffectEntire, deluge::gui::ui::root_hook::PadTaken,
-	    deluge::gui::ui::root_hook::PlaybackChanged>;
+	    deluge::gui::ui::root_hook::PadTaken, deluge::gui::ui::root_hook::PlaybackChanged>;
 	/// @brief `main`'s `openedInBackground` model writes: the clip comes back to this view, off the keyboard and the
 	///        automation view.
 	static void opening();
@@ -79,9 +78,6 @@ struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
 	/// @brief LEARN with a gold knob's push copies the knob's automation over the screen (with SHIFT, pastes it);
 	///        every other push, and every release, is the knobs'.
 	static bool mod_encoder_pushed(uint8_t which, bool on);
-	/// @brief The clip's own affect-entire: what the shared `View` lights the AFFECT_ENTIRE LED from while the knobs
-	///        are on the song's context.
-	static bool affect_entire();
 };
 
 /// @brief The instrument clip scene as a legacy root view.

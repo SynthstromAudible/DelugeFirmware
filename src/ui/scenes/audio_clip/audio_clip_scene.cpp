@@ -1447,7 +1447,7 @@ void AudioClipScene::render_oled(SurfaceRole role, OledFrame& f) {
 }
 
 RootFacts AudioClipScene::root_facts() const {
-	return {.clip_minder = true, .timeline = true};
+	return {.view = RootContext::AudioClip, .knobs = KnobsOn::Clip, .clip_minder = true, .timeline = true};
 }
 
 } // namespace deluge::ui::scenes::audio_clip

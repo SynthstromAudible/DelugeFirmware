@@ -91,10 +91,7 @@ bool keyboard_follow_current_clip() {
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene,
                                                deluge::gui::ui::NoLegacyMembers, KeyboardRootHooks>
     keyboardScreen{&keyboard_scene, deluge::ui::scenes::keyboard::kKeyboardSceneKind,
-	               deluge::gui::ui::RootViewTraits{.type = UIType::KEYBOARD_SCREEN,
-	                                               .knobs = UIModControllableContext::CLIP,
-	                                               .clip_minder = true,
-	                                               .triplets = true}};
+	               deluge::gui::ui::RootViewTraits{.type = UIType::KEYBOARD_SCREEN, .triplets = true}};
 
 void keyboardExitAuditionMode() {
 	on_root([](auto& scene) { scene.exit_audition(); });

@@ -17,6 +17,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
 #include "hid/buttons.h"
+#include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/session/session_model.h"
 #include "model/song/song.h"
@@ -81,7 +82,7 @@ public:
 	///        (`arranger_vu_meter`), as legacy's sidebar render drew it into the image it sent: the sidebar is drawn
 	///        again when the meter shows, goes or moves a pad. Over the session it is redrawn through the scene's
 	///        frame, and the scene shows the launch countdown and playhead itself.
-	void graphics_routine() {
+	void frame() override {
 		updateCompressorLeds();
 		if (in_arranger()) {
 			vu_levels_.reset();
@@ -167,6 +168,23 @@ public:
 		pending_ = Open::MENU;
 	}
 
+	void focus_regained() override {
+		// `PerformanceView::focusRegained`'s statements on the shared state: the layout's first read and its undo-log
+		// clear are the scene's. The knobs' LEDs follow the focus (`ModKnobs::leds`); the rest are the LEDs the view
+		// does not own (`setCentralLEDStates`' first six, `View::setLedStates`).
+		if (currentSong != nullptr) {
+			currentSong->persistentView.affectEntire = true;
+		}
+		focus_knobs_on(currentSong);
+		for (const IndicatorLED led : {IndicatorLED::SYNTH, IndicatorLED::KIT, IndicatorLED::MIDI, IndicatorLED::CV,
+		                               IndicatorLED::SCALE_MODE, IndicatorLED::CROSS_SCREEN_EDIT}) {
+			indicator_leds::setLedState(led, false);
+		}
+		rewrite_view_leds();
+	}
+
+	[[nodiscard]] bool stutter_knob(uint8_t which) const override { return knob_mode() == 6 && which == 1; }
+
 	void dispatch() {
 		const Open open = std::exchange(pending_, Open::NONE);
 		switch (open) {
@@ -251,10 +269,6 @@ deluge::ui::scenes::bind::PerformanceRoot& performance_root() {
 
 void dispatchPerformanceRootOpens() {
 	host_performance_root().dispatch();
-}
-
-void performanceRootGraphicsRoutine() {
-	host_performance_root().graphics_routine();
 }
 
 } // namespace deluge::ports

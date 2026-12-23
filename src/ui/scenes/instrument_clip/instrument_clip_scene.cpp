@@ -188,6 +188,9 @@ void InstrumentClipScene::publish_mode(const shell::UiContext& ctx) {
 
 RootFacts InstrumentClipScene::root_facts() const {
 	return {.mode = mode_,
+	        .view = RootContext::InstrumentClip,
+	        .knobs = KnobsOn::Clip,
+	        .affect_entire = AffectEntireFrom::Clip,
 	        .clip_minder = true,
 	        .timeline = true,
 	        .greyout = menu::MenuContext::RootGreyout::InstrumentClip};

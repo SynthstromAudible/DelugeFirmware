@@ -191,6 +191,7 @@ RootFacts ArrangerScene::root_facts() const {
 	// The scene's own modes only: LOAD or SAVE held and MIDI learn are the services' own, which they track.
 	const Mode m = mode();
 	return {.mode = m == Mode::None || m == Mode::Other ? RootMode::None : RootMode::Other,
+	        .view = RootContext::Arranger,
 	        .timeline = true,
 	        .song_or_arranger = true,
 	        .song_screen = !holding_instance_alone() || entering_clip()};

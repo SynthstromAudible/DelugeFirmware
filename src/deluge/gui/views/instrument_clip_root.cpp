@@ -176,11 +176,6 @@ void InstrumentClipRootHooks::playback_changed() {
 	deluge::ports::auditions().reassess_all(deluge::ports::current_audition_clip());
 }
 
-bool InstrumentClipRootHooks::affect_entire() {
-	const InstrumentClip* const clip = getCurrentInstrumentClip();
-	return clip != nullptr && clip->affectEntire;
-}
-
 void InstrumentClipRootHooks::graphics_routine() {
 	deluge::storage::load::randomizeDrums.routine();
 }
@@ -249,11 +244,7 @@ static_assert(deluge::gui::ui::RootSceneMembers<InstrumentClipScene>);
 
 PLACE_SDRAM_BSS InstrumentClipRootView instrumentClipView{
     &instrument_clip_scene, deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind,
-    deluge::gui::ui::RootViewTraits{.type = UIType::INSTRUMENT_CLIP,
-	                                .knobs = UIModControllableContext::CLIP,
-	                                .clip_minder = true,
-	                                .triplets = true,
-	                                .blank_while_leaving = true}};
+    deluge::gui::ui::RootViewTraits{.type = UIType::INSTRUMENT_CLIP, .triplets = true, .blank_while_leaving = true}};
 
 RootUI& instrumentClipRootView() {
 	return instrumentClipView;

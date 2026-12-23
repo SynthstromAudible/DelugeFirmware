@@ -22,85 +22,22 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "plugin/types/param.h"
-#include "ports/knob_focus.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/led/indicator_leds.h"
-#include "model/song/song.h"
-#include "ports/performance_root.h"
 import std.compat;
-
-namespace {
-
-/// @brief `PerformanceView::focusRegained`'s statements on the shared legacy state: the song's params affect the
-///        whole song, the knobs focus on the song (their LEDs follow: `ModKnobs::leds`), and the LEDs the view does
-///        not own (`setCentralLEDStates`' first six, `View::setLedStates`). The layout's first read and its undo-log
-///        clear are the scene's.
-void performanceFocusRegained() {
-	if (currentSong != nullptr) {
-		currentSong->persistentView.affectEntire = true;
-	}
-	deluge::ports::focus_knobs_on(currentSong);
-	for (const IndicatorLED led : {IndicatorLED::SYNTH, IndicatorLED::KIT, IndicatorLED::MIDI, IndicatorLED::CV,
-	                               IndicatorLED::SCALE_MODE, IndicatorLED::CROSS_SCREEN_EDIT}) {
-		indicator_leds::setLedState(led, false);
-	}
-	deluge::ports::rewrite_view_leds();
-}
-
-} // namespace
-
-UIType PerformanceRootHooks::context_type() {
-	return currentSong != nullptr && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1
-	           ? UIType::ARRANGER
-			   : UIType::SESSION;
-}
-
-void PerformanceRootHooks::mod_encoder_turned() {
-	auto& scene = deluge::ui::scenes::performance::performance_scene();
-	if (scene.mod_knob_turned()) {
-		scene.expect_own_render(); // the redraw is the FX display's own, as `renderFXDisplay` drew it
-		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		deluge::gui::ui::ShellRuntime::armTickSoon();
-	}
-}
-
-bool PerformanceRootHooks::mod_encoder_pushed(uint8_t whichModEncoder, bool on) {
-	auto& scene = deluge::ui::scenes::performance::performance_scene();
-	const bool stutter_knob = deluge::ports::knob_mode() == 6 && whichModEncoder == 1;
-	const bool taken = scene.mod_knob_pushed(on, stutter_knob);
-	if (on && stutter_knob) {
-		// The stutter let go: the view's pads and display again.
-		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		deluge::gui::ui::ShellRuntime::armTickSoon();
-	}
-	return taken;
-}
-
-void PerformanceRootHooks::graphics_routine() {
-	deluge::ports::performanceRootGraphicsRoutine();
-}
-
-void PerformanceRootHooks::focus_regained() {
-	performanceFocusRegained();
-}
 
 // The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
 static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::performance::PerformanceScene>);
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene,
-                                               deluge::gui::ui::NoLegacyMembers, PerformanceRootHooks>
+PLACE_SDRAM_BSS
+deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene, deluge::gui::ui::NoLegacyMembers>
     performanceView{&deluge::ui::scenes::performance::performance_scene,
 	                deluge::ui::scenes::performance::kPerformanceSceneKind,
-	                deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE,
-	                                                .knobs = UIModControllableContext::SONG,
-	                                                .clip_minder = false,
-	                                                .triplets = true}};
+	                deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE, .triplets = true}};
 
 bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
 	if (getRootUI() != &performanceView) {

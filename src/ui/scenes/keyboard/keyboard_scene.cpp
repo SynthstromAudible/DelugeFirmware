@@ -758,7 +758,11 @@ void KeyboardScene::leds(widgets::core::LedFrame& frame) {
 }
 
 RootFacts KeyboardScene::root_facts() const {
-	return {.clip_minder = true, .greyout = menu::MenuContext::RootGreyout::Nothing};
+	// The keyboard answers for the instrument clip it plays; its AFFECT ENTIRE is the song's.
+	return {.view = RootContext::InstrumentClip,
+	        .knobs = KnobsOn::Clip,
+	        .clip_minder = true,
+	        .greyout = menu::MenuContext::RootGreyout::Nothing};
 }
 
 } // namespace deluge::ui::scenes::keyboard

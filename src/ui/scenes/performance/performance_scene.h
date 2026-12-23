@@ -57,6 +57,8 @@ public:
 	void reset() { initialised_ = false; }
 	/// @brief The app's ports, through which the scene reads and writes the song.
 	void set_ports(const deluge::ui::scenes::bind::Ports* ports) { ports_ = ports; }
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const deluge::ui::scenes::bind::Ports* ports() const { return ports_; }
 	/// @brief The global controls whose SAVE and LOAD holds the layout chords end.
 	void set_global_controls(deluge::ui::scenes::services::GlobalControls* controls) { global_controls_ = controls; }
 
@@ -97,6 +99,10 @@ public:
 	/// @brief The re-derivation `on_model_changed` runs.
 	void rederive_presses();
 	[[nodiscard]] RootFacts root_facts() const override;
+	void root_focus_regained() override;
+	void root_frame() override;
+	void root_knob_turned() override;
+	bool root_knob_push_claimed(uint8_t which, bool on) override;
 	/// @brief The session's or arranger's timers beneath (a section pad's hold opening the repeats editor, the arming
 	///        view's blink).
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;

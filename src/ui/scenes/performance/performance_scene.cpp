@@ -1,4 +1,5 @@
 #include "ui/scenes/performance/performance_scene.h"
+#include "base/notify/dirty_set.h"
 #include "host/chains/params.h"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
@@ -375,7 +376,43 @@ deluge::ui::widgets::grid::GreyoutMask PerformanceScene::greyout_mask() const {
 }
 
 RootFacts PerformanceScene::root_facts() const {
-	return {.performance = true};
+	// The view answers for the session or the arranger it was entered from; its knobs are the song's.
+	const bool over_arranger =
+	    ports_ != nullptr && ports_->performance_root != nullptr && ports_->performance_root->over_arranger();
+	return {.view = over_arranger ? RootContext::Arranger : RootContext::Session, .performance = true};
+}
+
+void PerformanceScene::root_focus_regained() {
+	if (ports_ != nullptr && ports_->performance_root != nullptr) {
+		ports_->performance_root->focus_regained();
+	}
+}
+
+void PerformanceScene::root_frame() {
+	if (ports_ != nullptr && ports_->performance_root != nullptr) {
+		ports_->performance_root->frame();
+	}
+}
+
+void PerformanceScene::root_knob_turned() {
+	// `PerformanceView::modEncoderAction`'s tail: the knobs' write shows on the FX display, the display's own redraw
+	if (mod_knob_turned()) {
+		expect_own_render();
+		base::notify::raise(base::notify::Dirty::Oled);
+	}
+}
+
+bool PerformanceScene::root_knob_push_claimed(uint8_t which, bool on) {
+	// `PerformanceView::modEncoderButtonAction`: the stutter knob is mod 6's upper knob
+	const bool stutter_knob =
+	    ports_ != nullptr && ports_->performance_root != nullptr && ports_->performance_root->stutter_knob(which);
+	const bool taken = mod_knob_pushed(on, stutter_knob);
+	if (on && stutter_knob) {
+		// The stutter let go: the view's pads and display again.
+		base::notify::raise(base::notify::Dirty::GridMain);
+		base::notify::raise(base::notify::Dirty::Oled);
+	}
+	return taken;
 }
 
 } // namespace deluge::ui::scenes::performance

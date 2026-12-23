@@ -9,6 +9,7 @@
 /// and they ask the root its facts at the moment they act, so a fact is never older than the root's own state.
 
 #include "ui/scenes/menu/context.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
@@ -23,9 +24,41 @@ enum class RootMode : uint8_t {
 	Other,       ///< some other hold of the view's own: a note pad, a row drag, a transition
 };
 
+/// @brief The view a root answers for where its kind is asked (the menus' context, the view LEDs): its own, or, for the
+///        performance and automation views, the one it shows the song or clip of.
+enum class RootContext : uint8_t {
+	Session,
+	Arranger,
+	InstrumentClip,
+	AudioClip,
+	Keyboard,
+	Automation,
+	Performance,
+};
+
+/// @brief What the gold knobs edit while the root is up.
+enum class KnobsOn : uint8_t {
+	Song, ///< the song's own params
+	Clip, ///< the current clip's
+};
+
+/// @brief Whose AFFECT ENTIRE the root's answers follow. The model holds each; the reader asks it.
+enum class AffectEntireFrom : uint8_t {
+	Song,          ///< the song's persistent view
+	Clip,          ///< the current instrument clip's (none for an audio clip or no clip)
+	KitMenuOrClip, ///< a kit's effects menu when one is open over the view, else the current instrument clip's
+	Always,        ///< on: the view edits the whole song (the automation view on the arrangement)
+};
+
 /// @brief What a root scene says of itself. The defaults are a plain view's, with no hold under way.
 struct RootFacts {
 	RootMode mode{RootMode::None};
+	/// The view the root answers for.
+	RootContext view{RootContext::Session};
+	/// What the gold knobs edit.
+	KnobsOn knobs{KnobsOn::Song};
+	/// Whose AFFECT ENTIRE the view's answers follow.
+	AffectEntireFrom affect_entire{AffectEntireFrom::Song};
 	/// The performance view: KEYBOARD held refuses SAVE and LOAD, and a mod button is taken whatever the mode.
 	bool performance{false};
 	/// A clip screen (the clip views, the keyboard, the automation view on a clip): the VU meter is not offered, and
@@ -57,6 +90,47 @@ public:
 	[[nodiscard]] bool is_root() const final { return true; }
 	/// @brief The view's facts now.
 	[[nodiscard]] virtual RootFacts root_facts() const = 0;
+
+	/// @name The view's part in the host's steps
+	/// Each runs where the host takes the step, beside the shell's own lifecycle; the defaults take nothing and do
+	/// nothing. A step that changes what shows raises the surfaces' dirt (`base::notify`), and the host wakes the
+	/// shell.
+	/// @{
+	/// @brief The view opens on the current clip: its model writes before the scene opens on it.
+	virtual void root_opening() {}
+	/// @brief The view's focus came back: it opened, or what was over it closed. After the held buttons are brought to
+	///        the hardware's, before the input top resumes.
+	virtual void root_focus_regained() {}
+	/// @brief A frame while the view takes input: its own steps beside drawing (meters, the tempo readout, a walk).
+	virtual void root_frame() {}
+	/// @brief Gold knob @p which turned by @p offset, before the knobs take it, whether or not the view takes input.
+	/// @return Whether the view took the turn from the knobs.
+	virtual bool root_knob_turn_claimed([[maybe_unused]] int32_t which, [[maybe_unused]] int32_t offset) {
+		return false;
+	}
+	/// @brief The knobs took a gold knob's turn while the view takes input.
+	virtual void root_knob_turned() {}
+	/// @brief Gold knob @p which pushed (@p on) or let go, before the knobs.
+	/// @return Whether the view took it from the knobs.
+	virtual bool root_knob_push_claimed([[maybe_unused]] uint8_t which, [[maybe_unused]] bool on) { return false; }
+	/// @brief A pad at (@p x, @p y), before the scene's own input, whether or not the view takes input.
+	/// @return Whether the view took it.
+	virtual bool root_pad_claimed([[maybe_unused]] int32_t x, [[maybe_unused]] int32_t y,
+	                              [[maybe_unused]] int32_t velocity) {
+		return false;
+	}
+	/// @brief A tempo encoder turn by @p offset while the view takes input, before the global controls' tempo.
+	/// @return Whether the view took it.
+	virtual bool root_tempo_turn_claimed([[maybe_unused]] int8_t offset, [[maybe_unused]] bool pressed,
+	                                     [[maybe_unused]] bool shift) {
+		return false;
+	}
+	/// @brief Button @p b pressed (@p on) or let go while the view takes input, after the scene saw it.
+	/// @return Whether the view took it whole, so the global controls' arms do not run.
+	virtual bool root_button_claimed([[maybe_unused]] shell::ButtonId b, [[maybe_unused]] bool on) { return false; }
+	/// @brief Playback began or ended, whether or not the view takes input.
+	virtual void root_playback_changed() {}
+	/// @}
 };
 
 /// @brief The facts of @p stack's root view; a plain view's with no root scene at the bottom.

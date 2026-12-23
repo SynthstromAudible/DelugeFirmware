@@ -164,10 +164,7 @@ struct CountingFocusHooks : deluge::gui::ui::RootHooks {
 
 ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, deluge::gui::ui::NoLegacyMembers, CountingFocusHooks>
     testAudioClipRoot{&audio_clip_scene, deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
-	                  deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP,
-	                                                  .knobs = UIModControllableContext::CLIP,
-	                                                  .clip_minder = true,
-	                                                  .triplets = false}};
+	                  deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP, .triplets = false}};
 
 namespace hooks_guard {
 
@@ -250,7 +247,7 @@ struct NotDerived {
 static_assert(RootTakes<NoRootHooks>);
 static_assert(RootTakes<Listed>);
 static_assert(RootTakes<AutomationRootHooks> && RootTakes<ArrangerRootHooks> && RootTakes<SessionRootHooks>
-              && RootTakes<KeyboardRootHooks> && RootTakes<PerformanceRootHooks>);
+              && RootTakes<KeyboardRootHooks>);
 static_assert(!RootTakes<Misspelt>);
 static_assert(!RootTakes<WrongSignature>);
 static_assert(!RootTakes<Unlisted>);

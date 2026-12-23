@@ -5,6 +5,8 @@
 #include "support/spec_root.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/bind/ports/performance_root.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -78,6 +80,48 @@ struct Stack {
 	}
 };
 
+/// @brief The performance view's port, recording the steps the scene asks of it.
+class RecordingPerformanceRoot final : public bind::PerformanceRoot {
+public:
+	bool arranger = false;
+	int focus = 0;
+	int frames = 0;
+	uint8_t stutter_which = 0xFF;
+
+	[[nodiscard]] bool over_arranger() const override { return arranger; }
+	[[nodiscard]] bool sidebar_taken() const override { return false; }
+	[[nodiscard]] std::optional<bind::VuLevels> arranger_vu_meter() const override { return std::nullopt; }
+	[[nodiscard]] bool sidebar_pad_leaves(uint8_t, uint8_t) const override { return false; }
+	void to_session_with_pad(uint8_t, uint8_t, bool) override {}
+	void session_button(bool, bool, bool) override {}
+	void show_root_note_and_scale() override {}
+	[[nodiscard]] bool clip_may_leave() const override { return false; }
+	void to_view_for_clip() override {}
+	void leave() override {}
+	void end_save_load_hold() override {}
+	[[nodiscard]] bool holding_save() const override { return false; }
+	[[nodiscard]] bool holding_load() const override { return false; }
+	void open_menu() override {}
+	void focus_regained() override { ++focus; }
+	void frame() override { ++frames; }
+	[[nodiscard]] bool stutter_knob(uint8_t which) const override { return which == stutter_which; }
+};
+
+/// @brief The performance scene over a recording port, for one example; its own ports put back after.
+struct PerformanceOverPort {
+	RecordingPerformanceRoot port;
+	bind::Ports ports{};
+	const bind::Ports* kept = performance::performance_scene().ports();
+
+	PerformanceOverPort() {
+		ports.performance_root = &port;
+		performance::performance_scene().set_ports(&ports);
+	}
+	PerformanceOverPort(const PerformanceOverPort&) = delete;
+	PerformanceOverPort& operator=(const PerformanceOverPort&) = delete;
+	~PerformanceOverPort() { performance::performance_scene().set_ports(kept); }
+};
+
 } // namespace
 
 // clang-format off
@@ -136,36 +180,66 @@ describe root_facts_spec_body("scenes::RootFacts", $ {
 		expect(roots).to_equal(7);
 	});
 
+	it("takes the performance view's steps to its port, and answers for the arranger it was entered from", _ {
+		PerformanceOverPort p;
+		auto& scene = performance::performance_scene();
+		scene.root_focus_regained();
+		scene.root_frame();
+		scene.root_frame();
+		expect(p.port.focus).to_equal(1);
+		expect(p.port.frames).to_equal(2);
+		expect(scene.root_facts().view).to_equal(RootContext::Session);
+		p.port.arranger = true;
+		expect(scene.root_facts().view).to_equal(RootContext::Arranger);
+		expect(scene.root_facts().knobs).to_equal(KnobsOn::Song);
+	});
+
 	it("says what each root view is", _ {
 		const RootFacts performance = performance::performance_scene().root_facts();
 		expect(performance.performance).to_equal(true);
 		expect(performance.clip_minder).to_equal(false);
+		expect(performance.view).to_equal(RootContext::Session); // entered from no arranger
+		expect(performance.knobs).to_equal(KnobsOn::Song);
+		expect(performance.affect_entire).to_equal(AffectEntireFrom::Song);
 
 		const RootFacts keyboard = keyboard::keyboard_scene().root_facts();
 		expect(keyboard.clip_minder).to_equal(true);
 		expect(keyboard.timeline).to_equal(false);
 		expect(keyboard.greyout).to_equal(RootGreyout::Nothing);
+		expect(keyboard.view).to_equal(RootContext::InstrumentClip);
+		expect(keyboard.knobs).to_equal(KnobsOn::Clip);
+		expect(keyboard.affect_entire).to_equal(AffectEntireFrom::Song);
 
 		const RootFacts audio = audio_clip::audio_clip_scene().root_facts();
 		expect(audio.clip_minder).to_equal(true);
 		expect(audio.timeline).to_equal(true);
 		expect(audio.greyout).to_equal(RootGreyout::Menu);
+		expect(audio.view).to_equal(RootContext::AudioClip);
+		expect(audio.knobs).to_equal(KnobsOn::Clip);
+		expect(audio.affect_entire).to_equal(AffectEntireFrom::Song);
 
 		const RootFacts clip = instrument_clip::instrument_clip_scene().root_facts();
 		expect(clip.clip_minder).to_equal(true);
 		expect(clip.timeline).to_equal(true);
 		expect(clip.greyout).to_equal(RootGreyout::InstrumentClip);
+		expect(clip.view).to_equal(RootContext::InstrumentClip);
+		expect(clip.knobs).to_equal(KnobsOn::Clip);
+		expect(clip.affect_entire).to_equal(AffectEntireFrom::Clip);
 
 		const RootFacts session = session::session_scene().root_facts();
 		expect(session.song_or_arranger).to_equal(true);
 		expect(session.song_screen).to_equal(true);
 		expect(session.timeline).to_equal(false);
+		expect(session.view).to_equal(RootContext::Session);
+		expect(session.knobs).to_equal(KnobsOn::Song);
 
 		const RootFacts arranger = arranger::arranger_scene().root_facts();
 		expect(arranger.song_or_arranger).to_equal(true);
 		expect(arranger.song_screen).to_equal(true); // holding no instance
 		expect(arranger.timeline).to_equal(true);
 		expect(arranger.clip_minder).to_equal(false);
+		expect(arranger.view).to_equal(RootContext::Arranger);
+		expect(arranger.knobs).to_equal(KnobsOn::Song);
 	});
 });
 // clang-format on

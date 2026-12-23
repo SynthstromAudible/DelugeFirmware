@@ -43,18 +43,10 @@ class UI;
 ///        shows, its gold-knob claim and push, its model writes as it opens and its own graphics routine.
 struct AutomationRootHooks : deluge::gui::ui::RootHooks {
 	using hooks = deluge::gui::ui::RootHookList<
-	    deluge::gui::ui::root_hook::KnobsNow, deluge::gui::ui::root_hook::ClipMinderNow,
-	    deluge::gui::ui::root_hook::ContextType, deluge::gui::ui::root_hook::Opening,
-	    deluge::gui::ui::root_hook::ModEncoderClaimed, deluge::gui::ui::root_hook::ModEncoderPushed,
-	    deluge::gui::ui::root_hook::GraphicsRoutine, deluge::gui::ui::root_hook::AffectEntire,
+	    deluge::gui::ui::root_hook::Opening, deluge::gui::ui::root_hook::ModEncoderClaimed,
+	    deluge::gui::ui::root_hook::ModEncoderPushed, deluge::gui::ui::root_hook::GraphicsRoutine,
 	    deluge::gui::ui::root_hook::PadTaken, deluge::gui::ui::root_hook::FocusRegained,
 	    deluge::gui::ui::root_hook::TempoEncoder>;
-	/// @brief The song's knobs in the arrangement, the clip's otherwise.
-	static UIModControllableContext knobs_now();
-	/// @brief A clip screen except in the arrangement.
-	static bool clip_minder_now();
-	/// @brief The context the view shows: the arrangement, or the current clip's kind.
-	static UIType context_type();
 	/// @brief Gold knob @p which's turn by @p offset is the param editor's own, which writes its lane.
 	static bool mod_encoder_claimed(int32_t which, int32_t offset);
 	/// @brief `main`'s `initializeView` model writes: a selection a type change left invalid is cleared, and a
@@ -64,9 +56,6 @@ struct AutomationRootHooks : deluge::gui::ui::RootHooks {
 	static bool mod_encoder_pushed(uint8_t which, bool on);
 	/// @brief The view's own graphics routine outside the scene.
 	static void graphics_routine();
-	/// @brief The arrangement affects its entire song; in a kit's sound menu, the kit's effects menu reads as
-	///        affect-entire and a row's as not; otherwise an instrument clip's own, never an audio clip's.
-	static bool affect_entire();
 	/// @brief The arrangement overview's audition pad on a row with no track is the arranger's, as `main`'s view hands
 	///        it on: a track is made there and held while the pad is down. Its release follows it.
 	static bool pad_taken(int32_t x, int32_t y, int32_t velocity);

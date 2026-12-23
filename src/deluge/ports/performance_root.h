@@ -17,7 +17,4 @@ namespace deluge::ports {
 /// @brief Apply the transition the performance view asked for this turn, after the scene's turn.
 void dispatchPerformanceRootOpens();
 
-/// @brief The performance view's graphics routine: the session's or arranger's per-frame cues beneath it.
-void performanceRootGraphicsRoutine();
-
 } // namespace deluge::ports

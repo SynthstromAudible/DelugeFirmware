@@ -692,9 +692,19 @@ void AutomationScene::publish_mode() const {
 RootFacts AutomationScene::root_facts() const {
 	const bool arrangement = context_.kind == ContextKind::Arrangement;
 	const bind::AutomationFacts* const f = facts();
+	RootContext context = RootContext::InstrumentClip;
+	if (arrangement) {
+		context = RootContext::Arranger;
+	}
+	else if (context_.kind == ContextKind::AudioClip) {
+		context = RootContext::AudioClip;
+	}
 	return {
 	    // `main`'s view holds a mode while a pad or audition is held or the record-arming view is open.
 	    .mode = !idle() || arming() ? RootMode::Other : RootMode::None,
+	    .view = context,
+	    .knobs = arrangement ? KnobsOn::Song : KnobsOn::Clip,
+	    .affect_entire = arrangement ? AffectEntireFrom::Always : AffectEntireFrom::KitMenuOrClip,
 	    .clip_minder = !arrangement,
 	    .timeline = true,
 	    .automation_editor = f != nullptr && f->param_editor_selected(),
