@@ -123,8 +123,11 @@ public:
 	explicit BasicVersionCapture(Song& model, Keeps keeps = Keeps::Versions) : model_{model} {
 		++capture_detail::open_frames();
 		for_each_store(List{}, [&]<class S>(S /*store*/) {
-			std::get<capture_detail::IndexOf<S, List>::value>(outer_) =
-			    S::on_noted(model_, {.note = keeps == Keeps::Versions ? &note<S> : &ignore<S>, .context = this});
+			typename S::Noted hook{.note = keeps == Keeps::Versions ? &note<S> : &ignore<S>, .context = this};
+			if constexpr (requires { hook.wants; }) {
+				hook.wants = keeps == Keeps::Versions ? &wants<S> : &wants_none<S>;
+			}
+			std::get<capture_detail::IndexOf<S, List>::value>(outer_) = S::on_noted(model_, hook);
 		});
 	}
 	~BasicVersionCapture() {
@@ -190,6 +193,20 @@ private:
 	/// @brief Notes nothing: a shielding frame's hook.
 	template <class S>
 	static void ignore(const S::Key& /*key*/, const Shared<typename S::Record>& /*before*/, void* /*frame*/) {}
+	/// @return Whether note() keeps @p key: the write is recorded and @p key is not noted yet.
+	template <class S>
+	static bool wants(const S::Key& key, void* frame) {
+		if (!capture_detail::recorded_write()) {
+			return false;
+		}
+		const PairsOf<S>& pairs = static_cast<BasicVersionCapture*>(frame)->noted_.template of<S>();
+		return std::ranges::none_of(pairs, [&](const auto& pair) { return pair.key == key; });
+	}
+	/// @return False: a shielding frame keeps nothing.
+	template <class S>
+	static bool wants_none(const S::Key& /*key*/, void* /*frame*/) {
+		return false;
+	}
 
 	Song& model_;
 	Taken noted_;
@@ -204,7 +221,7 @@ using VersionCapture = BasicVersionCapture<CapturedStores, CapturedVersions>;
 template <capture_store... S>
 class ShieldedStores {
 public:
-	explicit ShieldedStores(Song& model) : model_{model}, outer_{S::on_noted(model, {.note = &ignore<S>})...} {}
+	explicit ShieldedStores(Song& model) : model_{model}, outer_{S::on_noted(model, shield<S>())...} {}
 	~ShieldedStores() {
 		std::apply([&](const S::Noted&... outer) { ((void)S::on_noted(model_, outer), ...); }, outer_);
 	}
@@ -216,6 +233,19 @@ public:
 private:
 	template <class T>
 	static void ignore(const T::Key& /*key*/, const Shared<typename T::Record>& /*before*/, void* /*context*/) {}
+	template <class T>
+	static bool wants_none(const T::Key& /*key*/, void* /*context*/) {
+		return false;
+	}
+	/// @return The hook that notes nothing of @p T's writes, and says so where the store asks first.
+	template <class T>
+	[[nodiscard]] static T::Noted shield() {
+		typename T::Noted hook{.note = &ignore<T>};
+		if constexpr (requires { hook.wants; }) {
+			hook.wants = &wants_none<T>;
+		}
+		return hook;
+	}
 
 	Song& model_;
 	std::tuple<typename S::Noted...> outer_;

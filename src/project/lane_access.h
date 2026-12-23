@@ -45,6 +45,9 @@ struct LaneAccess {
 struct LaneNoted {
 	void (*note)(const ParamAddress& key, const Shared<DocAutoParam>& before, void* context){nullptr};
 	void* context{nullptr};
+	/// @return Whether note() keeps @p key's value as it stands: a frame that keeps what it notes, under a recorded
+	///         write, with @p key not noted yet. Null keeps every lane.
+	bool (*wants)(const ParamAddress& key, void* context){nullptr};
 };
 
 } // namespace deluge::project

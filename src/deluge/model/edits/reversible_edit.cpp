@@ -124,14 +124,23 @@ bool older_than(const Action& step, const ReversibleEdit& record, const RecordPa
 	return false;
 }
 
-/// @brief A lane an edit undoing itself wrote whose undo merges into @p target, a record standing older in @p step
-///        than the step's lane record, which holds the lane already: the lane record's pair takes the lane as the edit
-///        left it, so an undo that reverts the lane record first finds the lane at its after. An edit whose undo stands
-///        newer goes back first itself and leaves the pair as it is. What else the edit's frame noted is the edit's
-///        inverse's alone.
-void follow_held_lanes(Action& step, ::Song& song, project::CapturedVersions captured, const ReversibleEdit* target) {
+/// @return Whether @p edit, undoing itself, merges its undo into a record standing older in @p step than the step's
+///         lane record: the lanes it writes that the lane record holds follow it there (follow_held_lanes), so its
+///         frame keeps what it notes.
+bool follows_held_lanes(Action& step, const ReversibleEdit& edit) {
+	const RecordPairs* held = lane_record_of(step);
+	const ReversibleEdit* target = held != nullptr ? merge_target(step, edit) : nullptr;
+	return target != nullptr && older_than(step, *target, *held);
+}
+
+/// @brief The lanes in @p captured, noted by an edit whose undo merges into a record standing older in @p step than
+///        the step's lane record (follows_held_lanes), that the lane record holds already: its pairs take the lanes as
+///        the edit left them, so an undo that reverts the lane record first finds each lane at its after. An edit whose
+///        undo stands newer goes back first itself and leaves the pairs as they are. What else the edit's frame noted
+///        is the edit's inverse's alone.
+void follow_held_lanes(Action& step, ::Song& song, project::CapturedVersions captured) {
 	RecordPairs* held = lane_record_of(step);
-	if (held == nullptr || target == nullptr || !older_than(step, *target, *held)) {
+	if (held == nullptr || captured.empty()) {
 		return;
 	}
 	const auto& holds = held->pairs().of<project::ParamLaneRecords>();
@@ -351,7 +360,9 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 	// step's lane record holds follows it there: follow_held_lanes)
 	std::optional<project::VersionCapture> frame;
 	if (step != nullptr) {
-		frame.emplace(ctx.model, project::VersionCapture::Keeps::Versions);
+		frame.emplace(ctx.model, edit.versioned() || follows_held_lanes(*step, edit)
+		                             ? project::VersionCapture::Keeps::Versions
+									 : project::VersionCapture::Keeps::Nothing);
 	}
 	std::expected<Inverse, Error> inverse = [&] {
 		const project::LaneWriteScope scope{step != nullptr ? project::LaneWrite::Edit
@@ -388,7 +399,7 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 		return Error::NONE;
 	}
 	ReversibleEdit* const target = merge_target(*step, edit);
-	follow_held_lanes(*step, ctx.song, std::move(captured), target);
+	follow_held_lanes(*step, ctx.song, std::move(captured));
 	if (target != nullptr) {
 		// The step's oldest state is the one undo restores; the older inverse takes in what it needs of this one
 		if (!*inverse || !target->absorb(**inverse)) {

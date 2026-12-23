@@ -118,10 +118,16 @@ DocAutoParam* Song::write_lane(const ParamAddress& address) {
 void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane) const {
 	const LaneNoted& noted = lane_noted_.hook;
 	if (noted.note != nullptr) {
+		if (noted.wants != nullptr && !noted.wants(address, noted.context)) {
+			return; // the frame keeps nothing of it: no copy is made, and what plays it is not told
+		}
 		if (const LaneAccess& access = lane_access_.hook; access.noting != nullptr) {
 			access.noting(*this, address, lane, access.context);
 		}
 		noted.note(address, Shared<DocAutoParam>::make(lane), noted.context);
+	}
+	else if (current_lane_write() == LaneWrite::Unrecorded) {
+		note_lane_write(); // a user edit no step holds, its clip offset as much as its nodes: the history is cleared
 	}
 	else {
 		note_unheld_record_edit(); // a lane an edit writes with no step's frame open strands the steps that hold it

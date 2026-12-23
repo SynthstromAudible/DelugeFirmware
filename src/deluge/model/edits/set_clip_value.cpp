@@ -24,6 +24,7 @@
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
+#include "model/edits/lane_states.h"
 #include "model/edits/record_states.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
@@ -85,6 +86,13 @@ Error SetClipValue::refusal(Context& ctx) const {
 	    held != nullptr ? *held : project::ParamLaneRecords::live(ctx.model, address_);
 	if (!now) {
 		return Error::NONE;
+	}
+	// The step's newer records leave the lane at nodes other than these: an older lane pair is judged by their id
+	if (ctx.lane_states != nullptr && held == nullptr) {
+		if (const LaneStates::Held* nodes = ctx.lane_states->find(address_);
+		    nodes != nullptr && nodes->id != std::optional{now->node_state()}) {
+			return Error::NONE;
+		}
 	}
 	project::DocAutoParam left = *now;
 	if (is_offset_) {
