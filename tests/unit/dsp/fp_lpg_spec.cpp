@@ -21,7 +21,6 @@
 // fixed vactrol state; tails stay finite; every Poly lane equals its Mono; NaN settings clamp; digests pin both.
 
 #include "dsp/fp/envelope/vactrol.h"
-#include "dsp/fp/filter/low_pass_gate.h"
 
 #include "fp_kernel_records.h"
 #include "reference_mi_macro.h"
@@ -44,6 +43,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

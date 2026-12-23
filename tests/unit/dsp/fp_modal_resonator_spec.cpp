@@ -2,7 +2,6 @@
 // At fixed settings and on a JUMP change it renders what Bank<ModalBank<16>, 4, mix::Sum> renders, bit for bit; on a
 // GLIDE change each mode's SVF terms move linearly across the next block, landing at its last sample.
 
-#include "dsp/fp/filter/svf.h"
 #include "dsp/fp/physical/modal_bank.h"
 #include "dsp/fp/physical/modal_resonator.h"
 #include "dsp/fp/physical/voicing.h"
@@ -20,6 +19,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.filter;
 
 namespace {
 

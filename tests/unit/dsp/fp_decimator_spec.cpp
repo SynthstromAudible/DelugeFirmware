@@ -23,8 +23,6 @@
 #include <array>
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
-#include "dsp/fp/filter/decimator.h"
-
 #include "reference_mi_macro.h"
 
 #include <bit>
@@ -40,6 +38,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

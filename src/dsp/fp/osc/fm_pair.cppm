@@ -95,7 +95,7 @@ struct FmPair {
 	using Block = BlockT<f32>;
 
 	/// @brief The clamped settings.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 		const f32 feedback = std::isnan(settings.feedback) ? 0.F : std::clamp(settings.feedback, -1.F, 1.F);
 		return {.carrier_frequency = clamp(settings.carrier_frequency, kLowest, kHighest),
 		        .modulator_frequency = clamp(settings.modulator_frequency, kLowest, kHighest),
@@ -142,7 +142,7 @@ struct FmPair {
 
 private:
 	/// @brief @p x within [@p lo, @p hi], NaN taking @p lo.
-	[[nodiscard]] static f32 clamp(f32 x, f32 lo, f32 hi) { return x >= lo ? std::min(x, hi) : lo; }
+	[[nodiscard]] static constexpr f32 clamp(f32 x, f32 lo, f32 hi) { return x >= lo ? std::min(x, hi) : lo; }
 };
 
 static_assert(generator_kernel<FmPair>);

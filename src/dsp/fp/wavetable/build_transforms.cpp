@@ -17,14 +17,13 @@
 
 #include "dsp/fp/wavetable/build_transforms.h"
 
-#include "dsp/fp/fft/real_fft.h"
-#include "dsp/fp/fft/twiddles.h"
 #include "dsp/fp/wavetable/table.h"
 #include "dsp/fp/wavetable/table_builder.h"
 
 import std.compat;
 import deluge.base.contract;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.fft;
 
 namespace deluge::dsp::fp::wavetable {
 

@@ -18,7 +18,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/fp/dynamics/level_detector.h"
 #include "effects/state.h"
 #include "memory/fast_allocator.h"
 #include "memory/object_pool.h"
@@ -35,6 +34,7 @@ import std.compat;
 #include <clap/plugin.h>
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fp.dynamics;
 
 class Song;
 using StereoSample = deluge::dsp::StereoSample;

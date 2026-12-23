@@ -18,8 +18,6 @@
 
 #include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/envelope/vactrol.h"
-#include "dsp/fp/filter/low_pass_gate.h"
-#include "dsp/fp/filter/svf.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
 
@@ -27,6 +25,7 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.filter;
 
 /// @file
 /// @brief FilterAmpStage: a voice's filter and amplifier as one pool stage, the SVF into the envelope amplifier or a

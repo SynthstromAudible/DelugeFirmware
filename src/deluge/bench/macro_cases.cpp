@@ -18,12 +18,12 @@
 #include "bench/macro_cases.h"
 
 #include "bench/cases.h"
-#include "dsp/fp/shaping/macro_curves.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fp.shaping;
 
 namespace deluge::bench {
 

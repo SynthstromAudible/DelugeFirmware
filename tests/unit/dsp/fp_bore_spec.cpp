@@ -20,7 +20,6 @@
 // fewer partials; full-scale input and full-range period jumps stay bounded and inside the lines; a reused lane starts
 // silent; NaN settings clamp; every Poly lane equals its Mono bit for bit; its output is pinned by digest.
 
-#include "dsp/fp/delay/delay_line.h"
 #include "dsp/fp/physical/bore.h"
 
 #include "fp_kernel_records.h"
@@ -40,6 +39,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.delay;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

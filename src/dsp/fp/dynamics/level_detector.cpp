@@ -14,10 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/fp/dynamics/level_detector.h"
+
+module deluge.dsp.fp.dynamics;
 
 import std.compat;
 import deluge.dsp.core;
+import :level_detector;
 
 namespace deluge::dsp::fp {
 

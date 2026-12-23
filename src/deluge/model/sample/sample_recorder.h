@@ -25,7 +25,6 @@
 #include "model/sample/recorder_write_policy.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/fp/dynamics/level_detector.h"
 #include "io/stream.hpp"
 #include "memory/fast_allocator.h"
 #include "util/functions.h"
@@ -34,6 +33,7 @@
 import std.compat;
 import deluge.base.concurrency.spsc_ring;
 import deluge.base.containers.segmented_vector;
+import deluge.dsp.fp.dynamics;
 
 enum class MonitoringAction {
 	NONE = 0,

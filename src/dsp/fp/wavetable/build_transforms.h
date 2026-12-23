@@ -20,12 +20,11 @@
 /// @file
 /// @brief The transforms one table build asks for, laid out on first request in storage the caller owns.
 
-#include "dsp/fp/fft/real_fft.h"
-#include "dsp/fp/fft/twiddles.h"
 #include "dsp/fp/wavetable/table.h"
 #include "dsp/fp/wavetable/table_builder.h"
 
 import std.compat;
+import deluge.dsp.fp.fft;
 
 namespace deluge::dsp::fp::wavetable {
 

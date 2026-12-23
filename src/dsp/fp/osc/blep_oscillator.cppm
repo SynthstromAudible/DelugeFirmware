@@ -84,7 +84,7 @@ struct BlepOscillator {
 	using State = StateT<f32>;
 
 	/// @brief The increment, its reciprocal and the duty for @p settings.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const f32 inc = std::clamp(settings.frequency, 1e-6f, 0.45f);
 		return {

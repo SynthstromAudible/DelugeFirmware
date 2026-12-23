@@ -61,7 +61,7 @@ struct TableOscillator {
 	using State = StateT<f32>;
 
 	/// @brief The increment and the band's offset and size for @p settings.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const f32 inc = std::clamp(settings.frequency, 1e-6f, 0.45f);
 		const std::size_t band = saw_band_for(inc);

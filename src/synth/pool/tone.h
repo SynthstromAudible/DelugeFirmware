@@ -16,13 +16,13 @@
  */
 #pragma once
 
-#include "dsp/fp/filter/svf.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/shaper_stage.h"
 
 import std.compat;
 import deluge.dsp.vector;
+import deluge.dsp.fp.filter;
 
 /// @file
 /// @brief A float row's tone: its shaper slot and its filter/amp, the sound's choices of each and the blocks a row

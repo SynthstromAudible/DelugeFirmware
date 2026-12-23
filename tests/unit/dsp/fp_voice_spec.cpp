@@ -19,10 +19,6 @@
 // get_lane move a lane of the chain's coefficients and state; its output is pinned by digest (fp_kernel_records.h).
 
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/filter/ladder.h"
-#include "dsp/fp/filter/smoother.h"
-#include "dsp/fp/filter/svf.h"
-#include "dsp/fp/vca/vca.h"
 
 #include "fp_kernel_records.h"
 
@@ -44,6 +40,8 @@ import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.vca;
 
 using namespace deluge::dsp;
 

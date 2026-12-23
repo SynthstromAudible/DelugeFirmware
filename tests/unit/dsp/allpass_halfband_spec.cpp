@@ -1,8 +1,6 @@
 // fp::AllpassHalfbandDecimator at 4, 5 and 6 coefficients: unity at DC, flat to 0.2 of its input rate, its design's
 // stopband from 0.3, the same output whatever the block sizes, and each lane equal to the scalar run.
 
-#include "dsp/fp/filter/allpass_halfband.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -17,6 +15,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 

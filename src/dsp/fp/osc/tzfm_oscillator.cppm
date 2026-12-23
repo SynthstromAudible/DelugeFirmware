@@ -100,7 +100,7 @@ struct TzfmOscillator {
 
 	/// @brief The clamped frequency and the depth limited: shifted so f0 + depth is in
 	/// [0, kHighest].
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const f32 f = settings.frequency >= 0.F ? std::min(settings.frequency, kHighest) : 0.F;
 		const f32 depth = settings.depth == settings.depth ? settings.depth : 0.F;
@@ -126,7 +126,9 @@ struct TzfmOscillator {
 
 	/// @brief Zeroes the phase @p offset samples into the next block (later ones carry over, up to 2^24). Of this and a
 	/// pending one, the earlier is kept (fp::Countdown).
-	static void restart(const Coefficients& /*c*/, State& s, uint32_t offset) { Countdown<f32>::arm(s.reset, offset); }
+	static constexpr void restart(const Coefficients& /*c*/, State& s, uint32_t offset) {
+		Countdown<f32>::arm(s.reset, offset);
+	}
 
 	/// @brief One sample over V: the modulator @p m.
 	template <Mode M, class V>

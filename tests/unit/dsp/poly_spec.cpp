@@ -4,11 +4,6 @@
 // effect at the next block; reset and parking run a kernel's reset quirk as Mono's reset does; a kernel declaring a
 // loop state is no poly kernel.
 
-#include "dsp/fp/filter/ladder.h"
-#include "dsp/fp/filter/one_pole.h"
-#include "dsp/fp/filter/smoother.h"
-#include "dsp/fp/filter/svf.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -29,6 +24,7 @@ import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 

@@ -39,7 +39,7 @@ inline constexpr double kStepSin = 0.003067956762965976;
 struct QuarterSine {
 	std::array<double, kQuarter + 1> value{}; ///< The quarter cycle.
 
-	QuarterSine() {
+	constexpr QuarterSine() {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		double c = 1.0;
 		double s = 0.0;
@@ -54,7 +54,7 @@ struct QuarterSine {
 	}
 
 	/// @brief sin(2π k / kSawBandSize) for any k below kSawBandSize, by the sine's symmetries.
-	[[nodiscard]] double at(std::size_t k) const {
+	[[nodiscard]] constexpr double at(std::size_t k) const {
 		if (k >= kSawBandSize / 2) {
 			return -at(k - (kSawBandSize / 2));
 		}

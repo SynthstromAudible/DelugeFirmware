@@ -20,8 +20,6 @@
 // it is stable over the whole cutoff range; NaN settings clamp; every Poly lane equals its Mono bit for bit; its output
 // is pinned by digest.
 
-#include "dsp/fp/filter/chamberlin_svf.h"
-
 #include "fp_kernel_records.h"
 #include "spectrum.h"
 
@@ -39,6 +37,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

@@ -17,21 +17,19 @@
 
 #pragma once
 
-#include "dsp/fp/delay/delay_line.h"
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/filter/chamberlin_svf.h"
-#include "dsp/fp/mod/random_slope.h"
 #include "dsp/fp/physical/bore.h"
 #include "dsp/fp/physical/feedback_comb.h"
 #include "dsp/fp/physical/saturating_loop.h"
-#include "dsp/fp/shaping/bit_crush.h"
-#include "dsp/fp/shaping/clip_drive.h"
-#include "dsp/fp/shaping/folder.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.delay;
+import deluge.dsp.fp.mod;
+import deluge.dsp.fp.shaping;
 
 /// @file
 /// @brief The layered-drum list's cases: the layered drum's kernels (the resonators, the FM layer's carrier,

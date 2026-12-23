@@ -20,7 +20,6 @@
 // within kBound of its solo, since a bank splits its envelopes at the least run of its lanes.
 
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/filter/svf.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
@@ -44,6 +43,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

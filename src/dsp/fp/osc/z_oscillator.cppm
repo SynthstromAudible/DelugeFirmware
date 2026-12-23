@@ -89,7 +89,7 @@ struct ZOscillator {
 	using Block = BlockT<f32>;
 
 	/// @brief The clamped settings.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 		return {.carrier_frequency = clamp(settings.carrier_frequency, 1e-6F, 0.125F),
 		        .formant_frequency = clamp(settings.formant_frequency, 1e-6F, 0.25F),
 		        .carrier_shape = clamp(settings.carrier_shape, 0.F, 1.F),
@@ -148,7 +148,7 @@ struct ZOscillator {
 
 private:
 	/// @brief @p x within [@p lo, @p hi], NaN taking @p lo.
-	[[nodiscard]] static f32 clamp(f32 x, f32 lo, f32 hi) { return x >= lo ? std::min(x, hi) : lo; }
+	[[nodiscard]] static constexpr f32 clamp(f32 x, f32 lo, f32 hi) { return x >= lo ? std::min(x, hi) : lo; }
 
 	/// @brief MI's Z(c, d, f, shape, mode), its branches evaluated together and selected per lane.
 	template <class V>

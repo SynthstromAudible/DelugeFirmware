@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/filter/ladder.h"
-#include "dsp/fp/mod/drift.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 #include "plugin/instrument.h"
@@ -33,6 +31,8 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.mod;
 
 /// @file
 /// @brief deluge.fx.ladder: fp::Ladder as a slot kind, stereo, its cutoff wandering by fp::Drift, its coefficients

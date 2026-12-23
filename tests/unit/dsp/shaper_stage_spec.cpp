@@ -18,11 +18,6 @@
 // The shaper slot as a pool stage: the input exactly at amount 0 and in NONE, each kernel at full depth and fully wet
 // at amount 1, every bank width as its lanes alone, and bounded on loud inputs and wild amounts.
 
-#include "dsp/fp/shaping/bit_crush.h"
-#include "dsp/fp/shaping/clip_drive.h"
-#include "dsp/fp/shaping/folder.h"
-#include "dsp/fp/shaping/macro_curves.h"
-#include "dsp/fp/shaping/table_shaper.h"
 #include "synth/pool/shaper_stage.h"
 
 #include <algorithm>
@@ -46,6 +41,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.shaping;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

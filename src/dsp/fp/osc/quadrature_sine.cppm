@@ -72,7 +72,7 @@ struct QuadratureSine {
 	using Block = BlockT<f32>;
 
 	/// @brief MI's Fast2Sin of the clamped frequency.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const f32 f = settings.frequency >= 1e-6F ? std::min(settings.frequency, 0.25F) : 1e-6F;
 		const f32 f_pi = f * std::numbers::pi_v<f32>;

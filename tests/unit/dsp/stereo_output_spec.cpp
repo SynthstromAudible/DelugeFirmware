@@ -19,8 +19,6 @@
 // every Poly lane equals its Mono bit for bit in each channel, a Bank sums each channel in lane order, and one-output
 // kernels are untouched.
 
-#include "dsp/fp/filter/svf.h"
-
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -35,6 +33,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 

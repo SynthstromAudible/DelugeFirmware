@@ -21,8 +21,6 @@
 
 #include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/envelope/vactrol.h"
-#include "dsp/fp/filter/low_pass_gate.h"
-#include "dsp/fp/filter/svf.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
 
@@ -46,6 +44,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

@@ -18,8 +18,6 @@
 // The float delay-line helpers (fp/delay/delay_line.h): reads, writes, Hermite and the allpass over V in both line
 // layouts, against stmlib's DelayLine reimplemented here, and every pack lane equal to the scalar line bit for bit.
 
-#include "dsp/fp/delay/delay_line.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -35,6 +33,7 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.delay;
 
 using namespace deluge::dsp;
 using fp::delay::Layout;

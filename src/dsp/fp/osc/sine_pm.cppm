@@ -65,7 +65,7 @@ struct SinePm {
 	using Block = BlockT<f32>;
 
 	/// @brief The clamped frequency.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 		return {.frequency = settings.frequency >= 1e-6F ? std::min(settings.frequency, 0.5F) : 1e-6F};
 	}
 

@@ -45,14 +45,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fp/fft/real_fft.h"
+module deluge.dsp.fp.fft;
 
-#include "dsp/fp/fft/complex.h"
-#include "dsp/fp/fft/radix.h"
-#include "dsp/fp/fft/twiddles.h"
 import std.compat;
-import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.core;
+import :complex;
+import :radix;
+import :real_fft;
+import :twiddles;
 
 namespace deluge::dsp::fp::fft {
 

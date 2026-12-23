@@ -22,7 +22,6 @@
 
 #include "bench/layered_drum_voicing.h"
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/filter/chamberlin_svf.h"
 
 #include <algorithm>
 #include <cmath>
@@ -36,6 +35,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 namespace vv = deluge::bench::layered_drum;

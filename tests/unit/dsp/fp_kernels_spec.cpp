@@ -18,11 +18,6 @@
 // host and the A9 under qemu are held to one record (fp_kernel_records.h), and the fused build to its own.
 // Linked runs each lane exactly as Mono does.
 
-#include "dsp/fp/filter/dc_blocker.h"
-#include "dsp/fp/filter/one_pole.h"
-#include "dsp/fp/filter/smoother.h"
-#include "dsp/fp/filter/svf.h"
-
 #include "fp_kernel_records.h"
 
 #include <algorithm>
@@ -45,6 +40,7 @@ import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.filter;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 

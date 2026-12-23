@@ -15,13 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fp/shaping/macro_curves.h"
+module;
 
 #include "board_config.h"
+
+module deluge.dsp.fp.shaping;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
+import :macro_curves;
 
 namespace deluge::dsp::fp {
 

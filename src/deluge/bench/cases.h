@@ -35,14 +35,6 @@
 #include "bench/runner.h"
 #include "bench/serialization_cases.h"
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/filter/allpass_halfband.h"
-#include "dsp/fp/filter/halfband.h"
-#include "dsp/fp/filter/ladder.h"
-#include "dsp/fp/filter/one_pole.h"
-#include "dsp/fp/filter/smoother.h"
-#include "dsp/fp/filter/svf.h"
-#include "dsp/fp/mod/drift.h"
-#include "dsp/fp/vca/vca.h"
 #include "dsp/fp/warp/warp_osc.h"
 #include "dsp/fp/wavetable/table.h"
 #include "synth/pool/blep_voice.h"
@@ -69,6 +61,9 @@ import deluge.dsp.fixed.delay;
 import deluge.dsp.fixed.dynamics;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.vca;
+import deluge.dsp.fp.mod;
 
 namespace deluge::bench {
 

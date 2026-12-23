@@ -17,8 +17,6 @@
 // fp::Drift: its uniform draw (mean 0, variance 1/3), its one-pole smoothing (lag-1 autocorrelation 1 − a), its
 // reproducibility from a seed, the independence of differently seeded voices, and its stream pinned by digest.
 
-#include "dsp/fp/mod/drift.h"
-
 #include "fp_kernel_records.h"
 
 #include <bit>
@@ -31,6 +29,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.mod;
 
 using namespace deluge::dsp;
 

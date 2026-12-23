@@ -15,12 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fp/fft/real_dft.h"
-
-#include "dsp/fp/fft/complex.h"
+module deluge.dsp.fp.fft;
 
 import std.compat;
 import deluge.dsp.core;
+import :complex;
+import :real_dft;
 
 namespace deluge::dsp::fp::fft {
 

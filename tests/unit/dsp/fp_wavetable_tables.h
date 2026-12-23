@@ -19,9 +19,6 @@
 // Built float wavetables for specs: T1's TableBuilder over seeded series, with the transforms it needs, cached. Its
 // arithmetic rounds as written in every build, so a table is the same table.
 
-#include "dsp/fp/fft/complex.h"
-#include "dsp/fp/fft/real_fft.h"
-#include "dsp/fp/fft/twiddles.h"
 #include "dsp/fp/wavetable/table.h"
 #include "dsp/fp/wavetable/table_builder.h"
 
@@ -35,6 +32,7 @@
 #include <vector>
 import deluge.dsp.core;
 import deluge.dsp.fp.osc;
+import deluge.dsp.fp.fft;
 
 namespace wavetable_tables {
 

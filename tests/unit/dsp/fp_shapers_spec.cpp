@@ -19,12 +19,6 @@
 // curves match MI's tables; the shaper and the folders match MI's waveshaping loop; the build runs once; every
 // Poly lane equals its Mono; NaN settings and inputs clamp; digests pin the outputs.
 
-#include "dsp/fp/shaping/bit_crush.h"
-#include "dsp/fp/shaping/clip_drive.h"
-#include "dsp/fp/shaping/folder.h"
-#include "dsp/fp/shaping/macro_curves.h"
-#include "dsp/fp/shaping/table_shaper.h"
-
 #include "fp_kernel_records.h"
 #include "reference_mi_macro.h"
 
@@ -48,6 +42,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.shaping;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

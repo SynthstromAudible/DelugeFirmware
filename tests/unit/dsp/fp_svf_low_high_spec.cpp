@@ -19,9 +19,6 @@
 // band-pass sum to the input; with no ramp active it is fp::Svf bit for bit; it stays stable while its settings jump
 // between the clamp corners; Q reaches 48.5; every Poly lane equals its Mono; NaN settings clamp; digests pin it.
 
-#include "dsp/fp/filter/svf.h"
-#include "dsp/fp/filter/svf_low_high.h"
-
 #include "fp_kernel_records.h"
 
 #include <algorithm>
@@ -41,6 +38,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 namespace macro = deluge::dsp::test::macro;

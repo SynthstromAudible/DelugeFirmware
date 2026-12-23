@@ -19,8 +19,6 @@
 // lane for lane equal to its scalar form), its responses (slopes, DC gain, the resonance peak, self-oscillation), its
 // morph between presets, and its stability at every setting.
 
-#include "dsp/fp/filter/ladder.h"
-
 #include "fp_kernel_records.h"
 
 #include <algorithm>
@@ -45,6 +43,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 

@@ -1475,7 +1475,7 @@ designs over 0.3 to 0.5 of the input rate, the passband to 0.2 in every case:
 | allpass, 5 coefficients | −86.9 dB | 5 mul, 10 add | 14.71 ± 0.00 | 63.42 ± 0.01 |
 | allpass, 6 coefficients | −103.8 dB | 6 mul, 12 add | 21.01 ± 0.00 | 58.46 ± 0.00 |
 
-- **The allpass half-band** (`fp::AllpassHalfbandDecimator`, `src/dsp/fp/filter/allpass_halfband.h`: two paths of
+- **The allpass half-band** (`fp::AllpassHalfbandDecimator`, `src/dsp/fp/filter/allpass_halfband.cppm`: two paths of
   first-order sections at the output rate, de Soras' elliptic design) is 3.5× to 4.3× cheaper than the 47-tap FIR on
   Poly4 at a comparable or better stopband. Its sections are recursive, but four voices in the lanes keep the NEON
   pipe busy: 6 issue-empty cycles per voice-sample against the FIR's 25.

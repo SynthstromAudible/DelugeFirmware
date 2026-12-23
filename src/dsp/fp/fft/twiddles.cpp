@@ -69,12 +69,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fp/fft/twiddles.h"
+module deluge.dsp.fp.fft;
 
-#include "dsp/fp/fft/complex.h"
 import std.compat;
-import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.core;
+import :complex;
+import :twiddles;
 
 namespace deluge::dsp::fp::fft {
 

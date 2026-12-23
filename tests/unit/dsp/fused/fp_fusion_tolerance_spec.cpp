@@ -20,9 +20,6 @@
 // shares the state update, which holds all of the step's mul_adds, and the HIGH_PASS and NOTCH output expressions use
 // none, so one mode bounds them all.
 
-#include "dsp/fp/filter/smoother.h"
-#include "dsp/fp/filter/svf.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -35,6 +32,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 

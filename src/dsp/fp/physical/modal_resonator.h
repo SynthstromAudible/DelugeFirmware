@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/filter/svf.h"
 #include "dsp/fp/physical/modal_bank.h"
 
 import std.compat;
@@ -25,6 +24,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.base.contract;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.filter;
 
 /// @file
 /// @brief fp::ModalResonator: one 64-mode resonator as four lanes of ModalBank<16>, its block rendered modes outer and

@@ -1,4 +1,3 @@
-#include "dsp/fp/dynamics/level_detector.h"
 #include "raw_frame.h"
 #include "reference_level_follower.h"
 
@@ -12,6 +11,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fp.dynamics;
 
 using namespace deluge::dsp;
 

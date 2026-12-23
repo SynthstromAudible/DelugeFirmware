@@ -32,7 +32,6 @@
 #include <numbers>
 #include <vector>
 
-#include "dsp/fp/vca/vca.h"
 #include "fp_kernel_records.h"
 #include "scalar_lanes.h"
 
@@ -45,6 +44,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.vca;
 
 using namespace deluge::dsp;
 

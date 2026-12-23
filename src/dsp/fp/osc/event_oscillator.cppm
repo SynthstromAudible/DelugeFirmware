@@ -137,7 +137,7 @@ struct EventOscillator {
 	using Block = BlockT<f32>;
 
 	/// @brief The clamped settings.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const f32 f = clamp(settings.frequency, kLowest, kHighest);
 		const f32 pw = f >= kHighest ? 0.5F : clamp(settings.pw, 2.F * f, 1.F - (2.F * f));
@@ -321,7 +321,7 @@ struct EventOscillator {
 
 private:
 	/// @brief @p x within [@p lo, @p hi], NaN taking @p lo.
-	[[nodiscard]] static f32 clamp(f32 x, f32 lo, f32 hi) { return x >= lo ? std::min(x, hi) : lo; }
+	[[nodiscard]] static constexpr f32 clamp(f32 x, f32 lo, f32 hi) { return x >= lo ? std::min(x, hi) : lo; }
 
 	/// @brief MI's naive variable-shape sample at @p phase: the saw pulled towards the square, then the triangle.
 	template <class V>
