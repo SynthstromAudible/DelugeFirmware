@@ -1159,8 +1159,7 @@ void AudioClipScene::show_bars_and_beats(uint32_t number, bool count_from_one) {
 
 	// `TimelineView::displayNumberOfBarsAndBeats`'s `sprintf(buffer, "%d : %d : %d",
 	// ...)` then `popupTextTemporary`, raised through the notify seam because it is computed text rather than an l10n
-	// id
-	// (`ui/scenes/slicing/slicer_scene.cpp` makes the same split).
+	// id (`ui/scenes/slicing/slicer_scene.cpp` makes the same split).
 	std::array<char, 15> buffer{}; // legacy's own `char buffer[15]`
 	size_t len = 0;
 	const auto append = [&](std::string_view s) {
