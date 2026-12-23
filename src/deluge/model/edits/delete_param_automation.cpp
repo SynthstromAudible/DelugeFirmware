@@ -4,7 +4,7 @@
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
-#include "model/edits/lane_records.h"
+#include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"

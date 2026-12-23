@@ -22,7 +22,7 @@
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/lane_capture.h"
-#include "model/edits/lane_records.h"
+#include "model/edits/lane_changes.h"
 #include "model/edits/move_notes.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/nudge_note.h"
@@ -1310,15 +1310,6 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(undo()).to_equal(true);
 		expect(seen(*currentSong, volume)).to_equal(before);
 		actionLogger.deleteAllLogs();
-	});
-	it("holds no spare room once a run absorbs a newer edit's lanes", _ {
-		const project::ParamAddress address = song_volume();
-		const auto entries = [&](std::size_t n) {
-			return std::vector<deluge::edits::LaneEntry>(n, deluge::edits::LaneEntry{.address = address, .record = {}});
-		};
-		deluge::edits::RecordedLanes older{entries(1), deluge::edits::LaneDirection::Undo};
-		older.absorb_newer(deluge::edits::RecordedLanes{entries(2), deluge::edits::LaneDirection::Undo});
-		expect(older.held_bytes()).to_equal(3 * sizeof(deluge::edits::LaneEntry));
 	});
 	it("a nudge onto a neighbour restores the neighbour on undo", _ {
 		spec::SongFixture f = spec::make_synth_song();

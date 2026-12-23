@@ -127,8 +127,8 @@ void LaneEditCase::block(std::size_t /*n*/) {
 		lane.write_nodes()[0].set_offset(++value_);
 		break;
 	}
-	case LaneEdit::ShiftRecorded:
-		(void)deluge::project::shift_recorded(lane, 1, kEditLoop);
+	case LaneEdit::Shift:
+		(void)deluge::project::shift_changed(lane, 1, kEditLoop);
 		break;
 	}
 }

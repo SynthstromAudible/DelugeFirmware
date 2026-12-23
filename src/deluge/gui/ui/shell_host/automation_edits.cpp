@@ -35,7 +35,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/expression_set.h"
-#include "model/edits/lane_records.h"
+#include "model/edits/lane_changes.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/paste_param_automation.h"
 #include "model/edits/reversible_edit.h"

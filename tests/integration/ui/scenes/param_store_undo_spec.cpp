@@ -72,7 +72,8 @@ private:
 	std::function<void(deluge::edits::Context&)> write_;
 };
 
-/// @brief Sets a lane's clip offset; its undo is its own inverse, as a recorded lane edit's is (a LaneRecords step).
+/// @brief Sets a lane's clip offset; its undo is its own inverse, an edit that writes a lane and holds its own way
+/// back.
 class SetOffset final : public deluge::edits::ReversibleEdit {
 public:
 	SetOffset(project::BackedParamKey key, deluge::plugin::ParamId id, int64_t offset)

@@ -3,7 +3,7 @@
 #include "base/error.h"
 #include "model/clip/clip.h"
 #include "model/edits/edit.h"
-#include "model/edits/lane_records.h"
+#include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"

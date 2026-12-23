@@ -96,7 +96,8 @@ the project song notes a lane where it is resolved for writing (`Song::resolvePa
 the bridge's lane access, `bridge::install_lane_access`), and the frame a step opens (`edits::apply`'s,
 `edits::LaneCapture`'s) takes one before/after pair per lane into the step's lane record. Undo puts a lane back only
 where it still holds what the step left; a preset save shifts each pair of a kept set's lanes as it shifts the lane
-(`RecordPairs::keep_values`). A cable topology
+(`RecordPairs::keep_values`). No Edit holds its own way back of a lane: the node kernels' changed forms
+(`project::shift_changed` and the rest) say whether a lane changed, and the step's pairs hold it. A cable topology
 edit's record (`ConsequenceInstrumentDelta`) holds its sound's address and reverts by putting the model's cable list
 back (`edits::cables::apply`; see "Model-first cables" below). No Edit and no undo record holds an engine stack; what
 still builds a stack beside an edit is listed under "Lane work off stacks" below.

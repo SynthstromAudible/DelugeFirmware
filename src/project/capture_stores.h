@@ -162,9 +162,8 @@ struct ParamLaneRecords {
 	///        it unautomated at offset 0. A lane the access cannot reach is left alone.
 	static void restore(Song& song, const Key& key, const Shared<Record>& version);
 	static Noted on_noted(Song& song, Noted noted);
-	/// @return Whether @p a and @p b are the same version of a lane: its value and its node-state id, which an older
-	///         lane record of the step judges the lane by (edits::RecordedLanes); a rewrite to the same nodes is a
-	///         change.
+	/// @return Whether @p a and @p b are the same version of a lane: its value and its node-state id, which a pair
+	///         judges the lane by; a rewrite to the same nodes is a change.
 	[[nodiscard]] static bool same(const Record& a, const Record& b) {
 		return a == b && a.node_state() == b.node_state();
 	}
