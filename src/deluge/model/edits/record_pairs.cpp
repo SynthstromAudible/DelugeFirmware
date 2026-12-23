@@ -106,9 +106,10 @@ template <class S>
 	out.reserve(pairs.size());
 	for (const auto& pair : pairs) {
 		project::Shared<typename S::Record> now = S::live(ctx.model, pair.key);
+		const project::Shared<typename S::Record> judged = Follow<S>::judged(ctx, pair.key, now, pair.after);
 		std::optional<project::Shared<typename S::Record>> back =
-		    lenient_depth > 0 ? std::optional{lenient_outcome(pair.before, pair.after, now)}
-			                  : outcome(pair.before, pair.after, now);
+		    lenient_depth > 0 ? std::optional{lenient_outcome(pair.before, pair.after, judged)}
+			                  : outcome(pair.before, pair.after, judged);
 		if (back && lenient_depth > 0 && !Follow<S>::admits(ctx, pair.key, *back)) {
 			++lenient_kept;
 			back = now; // a put-back the record cannot take: it stands
@@ -134,7 +135,8 @@ template <class S>
 	for (const auto& pair : pairs) {
 		const project::Shared<typename S::Record>* held = states.find<S>(pair.key);
 		const project::Shared<typename S::Record> current = held != nullptr ? *held : S::live(ctx.model, pair.key);
-		std::optional<project::Shared<typename S::Record>> back = outcome(pair.before, pair.after, current);
+		std::optional<project::Shared<typename S::Record>> back =
+		    outcome(pair.before, pair.after, Follow<S>::judged(ctx, pair.key, current, pair.after));
 		if (!back || !Follow<S>::admits(ctx, pair.key, *back)) {
 			return false;
 		}

@@ -1794,6 +1794,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/owner_key_cell.h" = "all"
 "src/project/owner_plugin.h" = "all"
 "src/project/param_address.h" = "all"
+"src/project/param_automation.cpp" = ["edit-undo-redo", "ui-scenes-spec", "unit"]
 "src/project/param_automation.h" = "all"
 "src/project/param_codec.cpp" = ["audio-clip-edit-diff", "drum-rebuild", "host-effect-settings", "json-roundtrip", "main-keys", "model-decode-diff", "param-record-diff", "song-edit-roundtrip", "song-roundtrip", "song-settings", "ui-scenes-spec", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered"]
 "src/project/param_codec.h" = { except = ["corpus-guard"] }
