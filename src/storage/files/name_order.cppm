@@ -20,7 +20,8 @@ struct NameOrder {
 ///   leading zeros sorts first, but only once the rest of the names tie.
 /// - '.' and then '_' sort before every other character.
 /// - When @p order asks, a note name at any position (a letter A to G, an optional '#' or 'b', an optional '-', then
-///   digits) compares as a pitch, and sorts before text that is not a note.
+///   digits) compares as a pitch, and sorts before text that is not a note. Of two spellings of one pitch ("C03" and
+///   "C3"), the longer sorts first, also only once the rest of the names tie.
 /// - A name sorts before the longer names it begins.
 /// @return less, equivalent or greater as @p a sorts before, with or after @p b.
 [[nodiscard]] std::weak_ordering compare_names(std::string_view a, std::string_view b, NameOrder order = {});

@@ -108,6 +108,14 @@ describe name_order("deluge.storage.files.name_order", ${
 			expect("CB3").to(sort_before("C3", notes));
 		});
 
+		it("breaks a tie between equal pitches by their spelling, the longer first, so no two names are equivalent", _ {
+			expect("C03.WAV").to(sort_before("C3.WAV", notes));
+			expect("C3.WAV").to(sort_after("C03.WAV", notes));
+			expect("C-0.WAV").to(sort_before("C0.WAV", notes));
+			expect("C-0.WAV").to(sort_before("C00.WAV", notes));
+			expect("PIANO C3 A.WAV").to(sort_before("PIANO C03 B.WAV", notes));
+		});
+
 		it("compares digit runs of any length", _ {
 			expect("SONG99999999999999999999").to(sort_after("SONG99999999999999999998", plain));
 			expect("SONG99999999999999999999").to(sort_before("SONG100000000000000000000", plain));

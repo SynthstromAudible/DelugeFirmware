@@ -88,10 +88,21 @@ Piece compare_digit_runs(std::string_view& a, std::string_view& b, std::weak_ord
 	return std::nullopt;
 }
 
+/// Two spellings of one pitch ("C03" and "C3", "C-0" and "C00"): the longer first, as a digit run with more zeros
+/// is, then character by character ignoring case.
+std::weak_ordering compare_spellings(std::string_view a, std::string_view b) {
+	if (const auto by_length = b.size() <=> a.size(); by_length != 0) {
+		return by_length;
+	}
+	return std::lexicographical_compare_three_way(a.begin(), a.end(), b.begin(), b.end(), [](char x, char y) {
+		return static_cast<unsigned char>(to_lower(x)) <=> static_cast<unsigned char>(to_lower(y));
+	});
+}
+
 /// The note names at the fronts of @p a and @p b, at least one of which is a note: a note sorts before text that is
-/// not one, and two notes by pitch. Equal pitches are consumed.
+/// not one, and two notes by pitch. Equal pitches are consumed, and the first spelled differently sets @p tie.
 Piece compare_notes(std::optional<NoteAt> note_a, std::optional<NoteAt> note_b, std::string_view& a,
-                    std::string_view& b) {
+                    std::string_view& b, std::weak_ordering& tie) {
 	if (!note_a) {
 		return std::weak_ordering::greater;
 	}
@@ -100,6 +111,9 @@ Piece compare_notes(std::optional<NoteAt> note_a, std::optional<NoteAt> note_b, 
 	}
 	if (note_a->key != note_b->key) {
 		return note_a->key <=> note_b->key;
+	}
+	if (tie == 0) {
+		tie = compare_spellings(a.substr(0, note_a->length), b.substr(0, note_b->length));
 	}
 	a.remove_prefix(note_a->length);
 	b.remove_prefix(note_b->length);
@@ -137,7 +151,7 @@ Piece compare_piece(std::string_view& a, std::string_view& b, NameOrder order, s
 		const std::optional<NoteAt> note_a = note_at(a);
 		const std::optional<NoteAt> note_b = note_at(b);
 		if (note_a || note_b) {
-			return compare_notes(note_a, note_b, a, b);
+			return compare_notes(note_a, note_b, a, b, tie);
 		}
 	}
 	return compare_characters(a, b);
@@ -146,7 +160,8 @@ Piece compare_piece(std::string_view& a, std::string_view& b, NameOrder order, s
 } // namespace
 
 std::weak_ordering compare_names(std::string_view a, std::string_view b, NameOrder order) {
-	std::weak_ordering tie = std::weak_ordering::equivalent; // set by the first equal numbers padded differently
+	std::weak_ordering tie =
+	    std::weak_ordering::equivalent; // set by the first equal numbers or pitches spelled differently
 	while (!a.empty() && !b.empty()) {
 		if (const Piece decided = compare_piece(a, b, order, tie)) {
 			return *decided;
