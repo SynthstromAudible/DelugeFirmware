@@ -196,13 +196,21 @@ struct StringState {
 	uint32_t resum;
 	/// The last four q of its allpass (string.h's render_string_wide()), the oldest first
 	std::array<float, 4> allpass;
-	/// Samples left in which a strike or pluck is still stiffening it, before a bow can loosen it (part.cpp's
-	/// bowed_stiffness())
-	float stiffening;
-	/// A bow has fed it since it was last struck or plucked: it's to have no stiffness until it next is
-	bool loosened;
 	/// The string's strike-position comb's state
 	CombState comb;
+};
+
+/// What's been coming into a resonator, followed by its exciters' level (part.cpp's follow_input()), so what's struck
+/// or plucked can be told from what's bowed, whichever exciter it's from
+struct InputTrack {
+	/// Freshness as a note starts: over 1 by the 50 ms at 200 ms each that it's in no hurry to fall
+	static constexpr float kFreshest = 1.25f;
+
+	float level; ///< The exciters' level (Excitation::level), smoothed over 25 ms or so
+	float most;  ///< The loudest that's been since it last started afresh, fading over a second or so
+	/// How fresh what's coming in is, from kFreshest as a note starts or its level leaps, to 0 once it's gone on evenly
+	/// for a quarter of a second. Up to 1, it's how much of its stiffness a string has, and of its stretch a resonator
+	float fresh;
 };
 
 /// What a resonator keeps between blocks: a modal resonator's modes, a string's state, and what both have
@@ -217,17 +225,12 @@ struct ResonatorState {
 	/// The resonator's loudest level while it was being excited, since it was last struck: it's quiet relative to this
 	float struck;
 	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop), from its energy as its last block
-	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
+	/// ended (part.cpp's stretch_at()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
 	/// (part.cpp's string_stretch()). A string's is 0 once it has settled under kStretchFloor with nothing coming in,
 	/// and stays 0 until it's struck again (part.cpp's render_string_source()).
+	/// It's 0 too once what comes in is stale (InputTrack::fresh).
 	float stretch;
-	/// A bowed resonator's twang energy, in its stretch's energy units (part.cpp's bowed_twang()): which stretches it
-	/// while a bow feeds it, in place of its energy. Its energy as of the last block a strike or pluck came in, falling
-	/// from there as its energy falls, and at least as fast as the resonator's slowest natural rate. Kept as its energy
-	/// while no bow feeds it. 0 as it starts; a note on leaves it
-	float twang_energy;
-	/// The energy in the same units as the last block worked its stretch out, which the twang's fall is measured from
-	float measured_energy;
+	InputTrack input; ///< What's been coming in
 	/// The output level its last block ended at (part.h's SourceSetup::level), which the next block steps on from.
 	/// Below 0 before its first block, which starts at its own
 	float output_level;
@@ -342,6 +345,7 @@ struct SourceState {
 		state.exciter.pitched.reset();
 		state.exciter.waveform = waveform;
 		state.resonator.quiet = true;
+		state.resonator.input.fresh = InputTrack::kFreshest;
 		state.resonator.output_level = -1.f;               // its first block starts at its own level
 		state.resonator.string.comb.since = kStringLength; // a new line's silent: nothing kept to keep off
 		state.resonator.string.clean = 0;
@@ -355,6 +359,7 @@ struct SourceState {
 		exciter.pitched.reset();
 		resonator.quiet = false;
 		resonator.struck = 0.f;
+		resonator.input.fresh = InputTrack::kFreshest;
 		resonator.string.comb.primed = false;
 		resonator.string.comb.left = 0;
 	}

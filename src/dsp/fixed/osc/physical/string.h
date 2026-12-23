@@ -57,7 +57,7 @@ namespace deluge::dsp::fixed::physical {
 
 /// How far sharp a string plucked or struck at kStringStretchLevel starts: a harder one pulls it tighter, so higher,
 /// and it settles back as it rings out (part.cpp's string_stretch()). Never past twice this. A sustained exciter
-/// (noise, pitched, pulsed), which drives it evenly, leaves it at pitch. To be tuned by ear
+/// that goes on evenly soon leaves it at pitch (state.h's InputTrack::fresh). To be tuned by ear
 inline constexpr float kStringPitchDrop = 0.005f;
 /// The level (the RMS of the energy its loop holds, full scale 1) at which a string's stretched kStringPitchDrop. A
 /// pluck at the default osc volume's gain (2^26 in Q31) is a little louder, about 0.008, and starts about 11 cents
@@ -248,7 +248,7 @@ inline void clear_unwritten(float* line, StringState& state, uint32_t reach) {
 
 /// How stiff a string is with its shape at 0 (stiff_loop()): how far sharp its overtones run, more the higher they are.
 /// At 0.1 the 2nd, 3rd, 4th and 8th harmonics are about 0.6, 1.5, 3 and 9 cents sharp, up to 440 Hz or so. On higher
-/// notes the upper ones go less far. At 0 they're harmonic, as a bow leaves them (part.cpp's bowed_stiffness())
+/// notes the upper ones go less far. At 0 they're harmonic, as a bow leaves them (part.cpp's fresh_stiffness())
 inline constexpr float kLoosestString = 0.1f;
 /// And with its shape at 1: about 25, 52, 75 and 133 cents
 inline constexpr float kStiffestString = 0.4f;
@@ -257,11 +257,6 @@ inline constexpr float kStiffestString = 0.4f;
 /// lowest notes by nearly 4 samples a block of kMaxBlock. Any faster and it could jump, not glide (part.cpp's
 /// kMaxGlideWholes)
 inline constexpr float kStiffnessStep = (kStiffestString - kLoosestString) / (0.15f * 44100.f);
-
-/// How fast a bow loosens a string (part.cpp's bowed_stiffness()): this much of its shape's stiffness goes in a sample,
-/// so it's all gone in 200 ms, whatever its shape. No faster than kStiffnessStep
-inline constexpr float kLooseningStep = 1.f / (0.2f * 44100.f);
-static_assert(kStiffestString * kLooseningStep <= kStiffnessStep * 1.0001f);
 
 /// The stiffness a string's resonator's @p shape, 0 to 1 and held to it, asks for: in a straight line from
 /// kLoosestString to kStiffestString

@@ -54,14 +54,15 @@ describe physical_modal(
 
 	    it(
 	        "tunes a drum from a membrane's modes to a timpani's", _ {
-		        // Driven by noise, which leaves it at its pitch: a strike or pluck stretches it sharp (kPitchDrop)
+		        // Driven by noise that's gone on a while, which leaves it at its pitch: a new note stretches it sharp
+		        // (kPitchDrop)
 		        Voice membrane{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, 0.f, 0.f};
 		        // The membrane's (2,1) mode at 1.3403 the note, where the timpani's is at 1.51, the 3 : 2 above it. The
 		        // membrane's is struck lightly (weight 0.1), so it stands only about 4.7 times over where the other is
-		        const std::vector<double> d = membrane.render(16384);
+		        const std::vector<double> d = membrane.bowed_at(0x1p30f).render(16384);
 		        expect(level_at(d, 220. * 1.3403) / level_at(d, 220. * 1.510)).to_be_greater_than(3.);
 		        Voice timpani{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, 1.f, 0.f};
-		        const std::vector<double> t = timpani.render(16384);
+		        const std::vector<double> t = timpani.bowed_at(0x1p30f).render(16384);
 		        expect(level_at(t, 220. * 1.510) / level_at(t, 220. * 1.3403)).to_be_greater_than(5.);
 	        });
 

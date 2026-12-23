@@ -232,7 +232,7 @@ describe physical_part(
 	        "reuses static coefficients and skips modal input setup on tails", _ {
 		        engine::testing::reset_coefficient_cache_stats();
 		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
-		        string.render(256, 32);
+		        string.bowed_at(0x1p30f).render(256, 32);
 		        auto stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.string_recomputes).to_equal(1u);
 		        expect(stats.string_hits).to_equal(7u);
@@ -260,7 +260,7 @@ describe physical_part(
 	    it(
 	        "invalidates exact string, modal recurrence and modal input keys independently", _ {
 		        engine::testing::reset_coefficient_cache_stats();
-		        // Struck, as a bow would loosen it whatever its shape, and too quietly to bend
+		        // Struck, as noise would loosen it whatever its shape, and too quietly to bend
 		        Voice string{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.f};
 		        string.render(96, 32, kQuietGain);
 		        string.setup.resonator_params.colour = 0.4f;
@@ -315,7 +315,7 @@ describe physical_part(
 		        engine::testing::reset_coefficient_cache_stats();
 		        // Structure -0.5 and -0.3 both hold to 0, so neither the ratios nor the recurrence are worked out again
 		        Voice drum{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, -0.5f};
-		        drum.render(32, 32);
+		        drum.bowed_at(0x1p30f).render(32, 32);
 		        drum.setup.resonator_params.shape = -0.3f;
 		        drum.render(32, 32);
 		        auto stats = engine::testing::coefficient_cache_stats();

@@ -491,7 +491,7 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 /// (part.cpp's stretched_increment()). Starting values, to be tuned by ear
 inline constexpr std::array<float, 3> kPitchDrop{0.f, 0.f, 0.2f};
 
-/// The head's energy at which it's stretched kPitchDrop. part.cpp's modal_stretch() takes the energy as the modes'
+/// The head's energy at which it's stretched kPitchDrop. part.cpp's stretch_at() takes the energy as the modes'
 /// amplitude² times their ratio² to the note, full scale 1, and stretches the head 2E / (E + this) of kPitchDrop. The
 /// default drum strike, at timbre 0, the default osc volume and undamped, was measured leaving a little under this as
 /// the strike ends: 4.2e-5 at structure 0 to 4.8e-5 at 1, which no spec checks. So it starts 0.87 to 0.93 of

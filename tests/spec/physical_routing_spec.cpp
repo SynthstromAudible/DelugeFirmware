@@ -616,50 +616,40 @@ describe physical_routing(
 context(
     "physical_twang: twang and pitch drop with a bow", _ {
 	    it(
-	        "twangs over a bow, then only falls, settling soon after it would without the bow", _ {
-		        // A pluck into a string and a strike into a drum, each at the default osc volume, with the bow and
-		        // without it (the same part, the bow's exciter off). From the strike's end on, its stretch never rises,
-		        // however the bow's energy wanders, and it settles no more than a quarter of a second after it does
-		        // without the bow
+	        "twangs over a bow, then settles once the bow's gone on a while", _ {
+		        // A pluck into a string and a strike into a drum, each at the default osc volume, with a bow as loud.
+		        // Under a bow far quieter, it twangs as long as it would without
 		        for (const Resonator family : {Resonator::STRING, Resonator::DRUM}) {
-			        for (const float damping : {0.f, 0.3f}) {
-				        const auto play = [&](bool bowed) {
-					        Voice a{family == Resonator::STRING ? Exciter::PLUCK : Exciter::STRIKE,
-					                family,
-					                220.,
-					                damping,
-					                0.5f,
-					                1.f};
-					        a.setup.gain = {kTypicalGain, kTypicalGain};
-					        Voice b = bow();
-					        b.setup.exciter_on = bowed;
-					        return twang_of(Routing::PARALLEL, &a, &b, 3.);
-				        };
-				        const Twang bowed = play(true);
-				        const Twang plain = play(false);
-				        expect(bowed.stretch[bowed.over]).to_be_greater_than(engine::kStretchFloor);
-				        expect(worst_rise(bowed.stretch, bowed.over)).to_equal(0.f);
-				        // The drum's no sharper than without the bow. The string is: the bow builds up in it from the
-				        // second block, far louder than the pluck, so its energy doesn't fall with the pluck's and its
-				        // twang falls at the fundamental's rate, up to 0.0011 above this bound
-				        if (family == Resonator::DRUM) {
-					        bool within = true;
-					        for (size_t k = bowed.over; k < bowed.stretch.size(); k++) {
-						        within = within && bowed.stretch[k] < (1.25f * plain.stretch[k]) + 2e-4f;
-					        }
-					        expect(within).to_be_true();
-				        }
-				        expect(settles_at(bowed.stretch))
-				            .to_be_less_than(settles_at(plain.stretch) + block_at(0.25) + 1);
-			        }
+			        const auto play = [&](float bow_gain) {
+				        Voice a{family == Resonator::STRING ? Exciter::PLUCK : Exciter::STRIKE,
+				                family,
+				                220.,
+				                0.1f,
+				                0.5f,
+				                1.f};
+				        a.setup.gain = {kTypicalGain, kTypicalGain};
+				        Voice b = bow();
+				        b.setup.gain = {bow_gain, bow_gain};
+				        return twang_of(Routing::PARALLEL, &a, &b, 1.);
+			        };
+			        const Twang bowed = play(kTypicalGain);
+			        const Twang quiet = play(kTypicalGain / 256.f);
+			        const Twang plain = play(0.f);
+			        expect(bowed.stretch[bowed.over]).to_be_greater_than(engine::kStretchFloor);
+			        expect(settles_at(bowed.stretch)).to_be_less_than(block_at(0.3));
+			        expect(bowed.stretch.back()).to_equal(0.f);
+			        expect(settles_at(plain.stretch)).to_be_greater_than(block_at(0.05));
+			        expect(settles_at(quiet.stretch))
+			            .to_be_between(settles_at(plain.stretch) - block_at(0.03),
+			                           settles_at(plain.stretch) + block_at(0.03));
 		        }
 	        });
 
 	    it(
-	        "stiffens a string as it's struck, and loosens it under a bow", _ {
+	        "stiffens a string as it's struck, and loosens it as a bow goes on", _ {
 		        // A pluck and a pitched tone into a string: as stiff as its shape asks as the pluck comes in, none of
-		        // it left a quarter of a second on, whatever its shape, and none when the tone stops. Plucked again, it
-		        // gets all of it back before the tone loosens it again
+		        // it left 0.3 s on, whatever its shape, and none when the tone stops. Plucked again, it gets all of it
+		        // back before the tone loosens it again
 		        for (const float shape : {0.f, 1.f}) {
 			        for (const Routing routing : {Routing::PARALLEL, Routing::CHAIN}) {
 				        Voice a{Exciter::PLUCK, Resonator::STRING, 110., 0.1f, shape};
@@ -674,44 +664,62 @@ context(
 				        };
 				        render_two(routing, &a, &b, 128);
 				        expect_both(asked);
-				        render_two(routing, &a, &b, 11025);
+				        render_two(routing, &a, &b, 13230);
 				        expect_both(0.f);
 				        a.state.retrigger();
+				        b.state.retrigger();
 				        float most = 0.f;
 				        for (int block = 0; block < 200; block++) {
 					        render_two(routing, &a, &b, 128);
 					        most = std::max(most, a.state.coefficients.payload.string.stiffness);
 				        }
-				        expect(most).to_be_greater_than(0.98f * asked);
+				        expect(most).to_equal(asked);
 				        expect_both(0.f);
 				        b.setup.gain = {0.f, 0.f};
 				        render_two(routing, &a, &b, 11025);
 				        expect_both(0.f);
 			        }
 		        }
-		        // On its own the tone never lets it stiffen, and a pluck with the tone turned down keeps all of it
-		        Voice tone{Exciter::PITCHED_NOISE, Resonator::STRING, 110., 0.1f, 1.f};
-		        tone.render(32, 32, kTypicalGain);
-		        expect(tone.state.coefficients.payload.string.stiffness).to_equal(0.f);
-		        Voice plucked{Exciter::PLUCK, Resonator::STRING, 110., 0.1f, 1.f};
-		        plucked.setup.gain = {kTypicalGain, kTypicalGain};
-		        Voice down{Exciter::PITCHED_NOISE, Resonator::OFF, 110., 0.f, 0.f};
-		        down.setup.gain = {0.f, 0.f};
-		        render_two(Routing::PARALLEL, &plucked, &down, 22050);
-		        expect(plucked.state.coefficients.payload.string.stiffness).to_equal(engine::string_stiffness(1.f));
 	        });
 
 	    it(
-	        "leaves a bowed string unbent", _ {
-		        Voice a{Exciter::PLUCK, Resonator::STRING, 220., 0.f, 0.f, 1.f};
-		        a.setup.exciter_on = false;
-		        Voice b = bow();
-		        float worst = 0.f;
-		        for (const float s : twang_of(Routing::PARALLEL, &a, &b, 2.).stretch) {
-			        worst = std::max(worst, s);
+	        "takes noise with an envelope for a pluck, whichever exciter it's from", _ {
+		        // Each sustained exciter let in through an envelope, at its gain by the time in seconds: how stiff the
+		        // string is in the end, as a share of what its shape asks, and how far it was bent
+		        struct Played {
+			        float stiffness;
+			        float bend;
+		        };
+		        const auto play = [](Exciter exciter, double seconds, auto&& envelope) {
+			        Voice voice{exciter, Resonator::STRING, 110., 0.1f, 1.f};
+			        float bend = 0.f;
+			        voice.render(static_cast<int>(seconds * kSampleRate), 64, 0.f, false, [&](Voice& v, int done) {
+				        const float gain = kTypicalGain * static_cast<float>(envelope(done / kSampleRate));
+				        v.setup.gain = {gain, gain};
+				        bend = std::max(bend, v.state.resonator.stretch);
+			        });
+			        return Played{voice.state.coefficients.payload.string.stiffness / engine::string_stiffness(1.f),
+			                      bend};
+		        };
+		        for (const Exciter exciter : {Exciter::NOISE, Exciter::PITCHED_NOISE, Exciter::PULSED}) {
+			        // Decays by 1/e in 20 ms, and in 50
+			        const Played quick = play(exciter, 1., [](double t) { return std::exp(-t / 0.02); });
+			        expect(quick.stiffness).to_be_greater_than(0.99f);
+			        const Played slower = play(exciter, 1., [](double t) { return std::exp(-t / 0.05); });
+			        expect(slower.stiffness).to_be_greater_than(0.8f);
+			        // Held: struck to begin with, bowed from there, even if it falls to half first
+			        const Played held = play(exciter, 1., [](double) { return 1.; });
+			        expect(held.stiffness).to_equal(0.f);
+			        const Played sustained =
+			            play(exciter, 1., [](double t) { return 0.5 + 0.5 * std::exp(-t / 0.05); });
+			        expect(sustained.stiffness).to_equal(0.f);
+			        // Let in again and again, 50 ms in every 250, each time afresh
+			        const Played again =
+			            play(exciter, 2.1, [](double t) { return std::fmod(t, 0.25) < 0.05 ? 1. : 0.; });
+			        expect(again.stiffness).to_be_greater_than(0.8f);
 		        }
-		        expect(peak(render_two(Routing::PARALLEL, &a, &b, 4410))).to_be_greater_than(1e-3);
-		        expect(worst).to_equal(0.f);
+		        expect(play(Exciter::NOISE, 1., [](double t) { return std::exp(-t / 0.05); }).bend)
+		            .to_be_greater_than(engine::kStretchFloor);
 	        });
 
 	    it(
@@ -728,14 +736,15 @@ context(
 	        });
 
 	    it(
-	        "never rises once a loud strike's over a bow", _ {
+	        "hardly rises once a loud strike's over a bow", _ {
 		        // An undamped drum struck at half scale (Voice's gain), its stretch near twice its depth, where a
 		        // block's energy measured at one stretch and the next's at another could feed back
 		        Voice a{Exciter::STRIKE, Resonator::DRUM, 220., 0.f, 0.5f, 1.f};
 		        Voice b = bow();
 		        const Twang twang = twang_of(Routing::PARALLEL, &a, &b, 3.);
 		        expect(twang.stretch[twang.over]).to_be_greater_than(0.3f);
-		        expect(worst_rise(twang.stretch, twang.over)).to_equal(0.f);
+		        // The bow itself bends it a little as it comes in
+		        expect(worst_rise(twang.stretch, twang.over)).to_be_less_than(1e-4f);
 	        });
     });
 

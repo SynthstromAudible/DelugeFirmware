@@ -1086,7 +1086,7 @@ describe physical_string(
 			        Voice b{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.f};
 			        for (Voice* voice : {&a, &b}) {
 				        voice->setup.exciter_params.shape = 1.f;
-				        voice->render(block * 40, block);
+				        voice->bowed_at(0x1p30f).render(block * 40, block);
 			        }
 			        // Every sample the comb wrote that the string hasn't yet, ring copies and all: up to its last
 			        // block's end, rounded up to 4, kCombOffset ahead
@@ -1168,8 +1168,7 @@ describe physical_string(
 			        ringing.render(8192, 128, kQuietGain);
 			        if (exciter == Exciter::NOISE) {
 				        // Loose already, as the noise would loosen the string that's struck and not the one that rings
-				        ringing.state.resonator.string.loosened = true;
-				        ringing.render(9216, 128, 0.f);
+				        ringing.bowed_at(kQuietGain / 4).render(9216, 128, 0.f);
 			        }
 			        Voice rung{ringing};
 			        Voice struck{ringing};
@@ -1182,6 +1181,10 @@ describe physical_string(
 			        }
 			        struck.state.retrigger();
 			        struck.state.exciter = fresh.state.exciter;
+			        if (exciter == Exciter::NOISE) {
+				        struck.bowed_at(kQuietGain / 4);
+				        fresh.bowed_at(kQuietGain / 4);
+			        }
 			        std::vector<double> l = rung.render(32, 32, 0.f);
 			        std::vector<double> s = struck.render(32, 32, kQuietGain / 4);
 			        std::vector<double> f = fresh.render(32, 32, kQuietGain / 4);
