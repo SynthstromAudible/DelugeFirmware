@@ -18,6 +18,7 @@
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.base.text.ascii;
 
 namespace deluge::project {
 namespace {
@@ -132,13 +133,6 @@ DocAutoParam* layered_lane(DocParamManager& store, const ParamRead& read, std::s
 	const auto row =
 	    std::ranges::find(arp::kParams, name, [](const arp::Param& param) { return param.info.file_name; });
 	return row != arp::kParams.end() ? store.arp->find(row->info.id) : nullptr;
-}
-
-/// Whether @p a and @p b are the same word, ignoring case (the firmware's `strcasecmp`).
-bool same_word(std::string_view a, std::string_view b) {
-	return std::ranges::equal(a, b, [](char x, char y) {
-		return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
-	});
 }
 
 } // namespace
@@ -277,13 +271,13 @@ std::expected<void, AutomationError> decode_midi_params(const Value& midiParams,
 		for (const auto& [key, value] : param->entries()) {
 			if (key == "cc") {
 				const std::string* word = serialization::text_of(&value);
-				if (word == nullptr || same_word(*word, "none")) {
+				if (word == nullptr || base::text::caseless_equal(*word, "none")) {
 					continue;
 				}
-				if (same_word(*word, "bend")) {
+				if (base::text::caseless_equal(*word, "bend")) {
 					target = kPitchBend;
 				}
-				else if (same_word(*word, "aftertouch")) {
+				else if (base::text::caseless_equal(*word, "aftertouch")) {
 					target = kPressure;
 				}
 				else if (const auto number = serialization::int_of(&value);

@@ -32,5 +32,5 @@ FetchContent_Declare(simde
         GIT_TAG f8768bd93b7c2790937c83c05762ace78cbe4c7d
 )
 FetchContent_Declare(CppSpec
-        URL https://github.com/toroidal-code/cppspec/archive/refs/tags/v2.0.0.tar.gz
+        URL https://github.com/toroidal-code/cppspec/archive/refs/tags/v2.1.0.tar.gz
 )

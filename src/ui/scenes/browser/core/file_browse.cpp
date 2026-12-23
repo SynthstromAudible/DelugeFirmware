@@ -6,6 +6,7 @@
 #include "ui/widgets/core/style.h"
 
 import std.compat;
+import deluge.base.text.ascii;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
@@ -18,24 +19,8 @@ static_assert(widgets::core::kDelugeStyle48.menu_rows <= static_cast<int32_t>(kM
 
 namespace {
 
-// `src/ui/scenes` may not include `util/` (`scripts/layers.toml`'s `scenes-includes-outside`), so the few string
-// helpers legacy's browser borrows from it are spelled out here.
-
-/// @brief `charCaseEqual` (`util/functions.cpp`): equal ignoring ASCII letter case.
-[[nodiscard]] constexpr bool char_case_equal(char a, char b) noexcept {
-	const char la = (a >= 'A' && a <= 'Z') ? static_cast<char>(a + 32) : a;
-	const char lb = (b >= 'A' && b <= 'Z') ? static_cast<char>(b + 32) : b;
-	return la == lb;
-}
-
 [[nodiscard]] constexpr bool is_ascii_letter(char c) noexcept {
 	return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-}
-
-/// @return Whether @p a and @p b are both at least @p n long and match over their first @p n, ignoring case
-///         (`memcasecmp` == 0).
-[[nodiscard]] constexpr bool case_prefix_equal(std::string_view a, std::string_view b, size_t n) noexcept {
-	return a.size() >= n && b.size() >= n && std::ranges::equal(a.substr(0, n), b.substr(0, n), char_case_equal);
 }
 
 /// @return The way a listing came into its folder: 1 into a folder, -1 up one, 0 otherwise.
@@ -53,7 +38,7 @@ namespace {
 /// @brief `Browser::nameAfterPrefix` then `Browser::getSlot`: the slot number @p name carries after @p prefix (its
 ///        zero padding skipped, at most three digits, then at most one letter), or nothing when it carries none.
 [[nodiscard]] std::optional<int32_t> slot_number(std::string_view name, std::string_view prefix) noexcept {
-	if (prefix.empty() || !case_prefix_equal(name, prefix, prefix.size())) {
+	if (prefix.empty() || !base::text::caseless_starts_with(name, prefix)) {
 		return std::nullopt;
 	}
 	std::string_view rest = name.substr(prefix.size());
@@ -352,7 +337,7 @@ std::pair<bool, bool> FileBrowse::search_for_entered_text() {
 		return {false, false};
 	}
 	const bind::ListingEntry item = *entry_at(i);
-	if (!case_prefix_equal(item.name, search, search.size())) {
+	if (!base::text::caseless_starts_with(item.name, search)) {
 		return {false, false};
 	}
 
@@ -401,7 +386,8 @@ Browsed FileBrowse::type_char(char c) {
 	}
 
 	// "If this char was already predicted, that's easy and we can just move forward".
-	if (pos < static_cast<int32_t>(entered_.size()) && char_case_equal(entered_[static_cast<size_t>(pos)], c)) {
+	if (pos < static_cast<int32_t>(entered_.size())
+	    && base::text::to_lower(entered_[static_cast<size_t>(pos)]) == base::text::to_lower(c)) {
 		edit_.cursor = static_cast<int16_t>(pos + 1);
 		return kRepaint;
 	}

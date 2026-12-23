@@ -24,6 +24,7 @@ add_subdirectory(control) # deluge_control: what a received control does (the MI
 add_subdirectory(synth)      # deluge_synth: the synth library (sources, modulation core)
 add_subdirectory(instruments/float) # deluge_instruments_float: the float instrument over the float voice pool
 add_subdirectory(ui)         # deluge_ui_*: gfx, widgets, controls, shell, the waveform view and the scenes (src/ui/CMakeLists.txt)
+add_subdirectory(storage/files) # deluge_storage_files: the browser's name order
 add_subdirectory(deluge)     # deluge_app: the portable application (platform-agnostic)
 add_subdirectory(storage/sample/convert) # deluge_storage_sample_convert_cc: the sample-convert crate's C++ shim
 add_subdirectory(${CMAKE_SOURCE_DIR}/third_party/printf ${CMAKE_BINARY_DIR}/printf)

@@ -90,7 +90,7 @@ reason = "the UI shows the compressor through the effect: its DSP display functi
 
 [[facade]]
 header = "src/deluge/util/functions.h"
-reason = "the legacy tree's helpers, split into cfunctions.h and name_compare.h without changing their includers"
+reason = "the legacy tree's helpers; it re-exports cfunctions.h, the ones with C linkage, so their includers did not change"
 
 [[facade]]
 header = "src/deluge/gui/colour/colour.h"

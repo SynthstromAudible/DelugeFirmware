@@ -79,6 +79,8 @@ add_subdirectory(${DELUGE_REPO_ROOT}/src/synth ${CMAKE_BINARY_DIR}/libs/synth EX
 # The float instrument, over the synth library's float voice pool.
 add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/float ${CMAKE_BINARY_DIR}/libs/instruments-float EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/plugin/resources ${CMAKE_BINARY_DIR}/libs/plugin-resources EXCLUDE_FROM_ALL)
+# What the browser, the loaders and the savers share about the card's files (the browser's name order).
+add_subdirectory(${DELUGE_REPO_ROOT}/src/storage/files ${CMAKE_BINARY_DIR}/libs/storage-files EXCLUDE_FROM_ALL)
 
 # The app's sample conversion and stitching kernels, for the specs that call them outside the app library and for the
 # sample-convert shim (src/storage/sample/convert), which the Cargo tests of the crates that reach it link from here.

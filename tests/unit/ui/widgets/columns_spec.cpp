@@ -185,7 +185,7 @@ void renderInHorizontalMenu(Canvas& image, const Item& item, int32_t start_x, in
 	}
 }
 
-/// `HorizontalMenu::renderColumnLabel`, with `deluge::string::removeSpaces` inlined.
+/// `HorizontalMenu::renderColumnLabel`, with its space stripping inlined.
 void renderColumnLabel(Canvas& image, const Item& item, int32_t labelY, int32_t slotStartX, int32_t slotWidth,
                        bool isSelected) {
 	std::string label;

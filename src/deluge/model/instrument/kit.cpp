@@ -88,9 +88,9 @@
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h" // stringToInt (id-first drum peek)
 #include "util/sound_menu_open.h"
-#include "util/string.h"
 #include "util/structural_edit_probe.h"
 import std.compat;
+import deluge.base.text.ascii;
 import deluge.midi.protocol;
 import deluge.base.contract;
 
@@ -719,7 +719,7 @@ Drum* Kit::getDrumFromName(std::string_view name, bool onlyIfNoNoteRow) {
 			continue;
 		}
 
-		if (deluge::string::caselessEquals(name, thisDrum->name())) {
+		if (deluge::base::text::caseless_equal(name, thisDrum->name())) {
 			return thisDrum;
 		}
 	}

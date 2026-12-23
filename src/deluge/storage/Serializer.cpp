@@ -25,8 +25,8 @@
 #include "serialization/release_version.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
-#include "util/c_string.h"
 import std.compat;
+import deluge.base.text.hex;
 import deluge.base.contract;
 import deluge.base.text.number_format;
 
@@ -142,15 +142,11 @@ void XMLSerializer::writeAttribute(char const* name, int32_t number, bool onNewL
 // numChars may be up to 8
 void XMLSerializer::writeAttributeHex(char const* name, int32_t number, int32_t numChars, bool onNewLine) {
 
-	char buffer[11];
-	buffer[0] = '0';
-	buffer[1] = 'x';
-	intToHex(number, &buffer[2], numChars);
-
-	writeAttribute(name, buffer, onNewLine);
+	std::array<char, 11> buffer{'0', 'x'};
+	(void)deluge::base::text::format_hex(std::span{buffer}.subspan(2), static_cast<uint32_t>(number), numChars);
+	writeAttribute(name, buffer.data(), onNewLine);
 }
 
-// numChars may be up to 8
 void XMLSerializer::writeAttributeHexBytes(char const* name, uint8_t* data, int32_t numBytes, bool onNewLine) {
 
 	if (onNewLine) {
@@ -163,10 +159,9 @@ void XMLSerializer::writeAttributeHexBytes(char const* name, uint8_t* data, int3
 	write(name);
 	write("=\"");
 
-	char buffer[3];
+	std::array<char, 3> buffer{};
 	for (int i = 0; i < numBytes; i++) {
-		intToHex(data[i], &buffer[0], 2);
-		write(buffer);
+		write(deluge::base::text::format_hex(buffer, data[i]).data());
 	}
 	write("\"");
 }

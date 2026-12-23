@@ -38,6 +38,7 @@
 #include "ui/widgets/oled/columns.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 import deluge.music.note_length;
 import deluge.ui.gfx.oled.canvas;
@@ -50,85 +51,6 @@ using deluge::ui::shell::TextScratch;
 using namespace detail;
 
 namespace {
-
-/// @brief Render @p value into @p buf as decimal digits.
-/// @return A view over @p buf; never longer than @p n.
-std::string_view format_uint(uint32_t value, char* buf, size_t n) {
-	char digits[12];
-	size_t d = 0;
-	do {
-		digits[d++] = static_cast<char>('0' + value % 10);
-		value /= 10;
-	} while (value != 0 && d < sizeof(digits));
-	size_t out = 0;
-	while (d > 0 && out < n) {
-		buf[out++] = digits[--d];
-	}
-	return {buf, out};
-}
-
-/// @brief `-value` as a magnitude, through `int64_t` so `INT32_MIN` does not overflow.
-uint32_t magnitude_of(int32_t value) {
-	return value < 0 ? static_cast<uint32_t>(-static_cast<int64_t>(value)) : static_cast<uint32_t>(value);
-}
-
-/// @brief Render @p value into @p buf as signed decimal digits.
-/// @return A view over @p buf; never longer than @p n.
-std::string_view format_int(int32_t value, char* buf, size_t n) {
-	size_t out = 0;
-	if (value < 0 && out < n) {
-		buf[out++] = '-';
-	}
-	char digits[12];
-	const std::string_view d = format_uint(magnitude_of(value), digits, sizeof(digits));
-	for (const char c : d) {
-		if (out >= n) {
-			break;
-		}
-		buf[out++] = c;
-	}
-	return {buf, out};
-}
-
-/// @brief Render @p value into @p buf with a period @p places from the right.
-///
-/// Legacy's rule, from `Decimal::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/decimal.cpp`):
-/// `intToString(value, buffer, numDecimalPlaces + 1)` zero-pads the digits to **at least
-/// `places + 1`**, and the period is then drawn at `length - numDecimalPlaces`. So there is always
-/// a whole part before the point, however small the value: 5 at 2 places is `0.05`, 0 is `0.00`,
-/// 50 at 3 places is `0.050`, and a negative keeps its sign outside the padding (`-0.05`).
-///
-/// @param value  The value in the item's smallest unit.
-/// @param places How many of its digits are after the point.
-/// @param buf    Destination.
-/// @param n      Size of @p buf.
-/// @return A view over @p buf; never longer than @p n.
-std::string_view format_decimal(int32_t value, uint8_t places, char* buf, size_t n) {
-	if (places == 0) {
-		return format_int(value, buf, n);
-	}
-	char digits[12];
-	const std::string_view d = format_uint(magnitude_of(value), digits, sizeof(digits));
-	// `intToString`'s minimum-width padding: at least `places + 1` digits, so the point always has
-	// something to its left.
-	const size_t total = std::max(d.size(), static_cast<size_t>(places) + 1);
-	const size_t pad = total - d.size();
-
-	size_t out = 0;
-	if (value < 0 && out < n) {
-		buf[out++] = '-';
-	}
-	for (size_t i = 0; i < total && out < n; i++) {
-		if (i == total - places) {
-			buf[out++] = '.';
-			if (out >= n) {
-				break;
-			}
-		}
-		buf[out++] = i < pad ? '0' : d[i - pad];
-	}
-	return {buf, out};
-}
 
 /// @brief `norm` for a `MeterColumn`: where @p value sits in `[min, max]`.
 float normalised(int32_t value, IntRange range) {
@@ -213,15 +135,12 @@ std::string_view node_text(uint16_t string_id, const Node& node, const MenuConte
 	std::copy_n(text.data(), len, scratch.chars);
 	if (star + 1 < text.size() && text[star + 1] == '*') {
 		// `intToString(i, str, 2)`: at least two digits, then the terminator.
-		char digits[10];
-		size_t n = 0;
-		for (auto v = static_cast<uint32_t>(arg); (v != 0 || n < 2) && n < sizeof(digits); v /= 10) {
-			digits[n++] = static_cast<char>('0' + (v % 10));
-		}
+		std::array<char, 12> digits{};
+		const std::string_view arg_text = base::text::format_int(digits, static_cast<uint32_t>(arg), 2);
 		len = star;
-		while (n > 0 && len < sizeof(scratch.chars)) {
-			scratch.chars[len++] = digits[--n];
-		}
+		const size_t copied = std::min(arg_text.size(), sizeof(scratch.chars) - len);
+		std::copy_n(arg_text.data(), copied, scratch.chars + len);
+		len += copied;
 	}
 	else if (star < len) {
 		scratch.chars[star] = static_cast<char>('0' + arg);
@@ -378,8 +297,8 @@ void present_column(const Node& node, const MenuContext& ctx, int32_t value, Col
 			draw_meter();
 			break;
 		}
-		char buf[16];
-		std::string_view text = format_decimal(value, node.bind.decimal_places, buf, sizeof(buf));
+		std::array<char, 24> buf{};
+		std::string_view text = base::text::format_decimal(buf, value, node.bind.decimal_places);
 		if (value <= -1000) {
 			text = text.substr(0, 3);
 		}
@@ -409,12 +328,13 @@ std::string_view column_notification(const Node& column, const MenuContext& ctx,
 	case Kind::Decimal: {
 		// `Decimal::getNotificationValue` (`origin/main:src/deluge/gui/menu_item/decimal.h`), and what an override
 		// appends to it.
-		const std::string_view base = format_decimal(value, column.bind.decimal_places, out.data(), out.size());
+		std::array<char, 24> digits{};
+		const std::string_view number = copy(base::text::format_decimal(digits, value, column.bind.decimal_places));
 		if (column.bind.notification_suffix == nullptr) {
-			return base;
+			return number;
 		}
-		const size_t added = column.bind.notification_suffix(ctx, out.subspan(base.size()));
-		return std::string_view{out.data(), base.size() + added};
+		const size_t added = column.bind.notification_suffix(ctx, out.subspan(number.size()));
+		return std::string_view{out.data(), number.size() + added};
 	}
 	case Kind::Enum: {
 		// `Selection::getNotificationValue` (`origin/main:src/deluge/gui/menu_item/selection.cpp`): the option's full
@@ -440,7 +360,8 @@ std::string_view column_notification(const Node& column, const MenuContext& ctx,
 	default:
 		// `Number::getNotificationValue` (`origin/main:src/deluge/gui/menu_item/number.cpp`): the value, doubled for
 		// the PERCENT style.
-		return format_int(column.hint == Hint::Percent ? value * 2 : value, out.data(), out.size());
+		std::array<char, 12> digits{};
+		return copy(base::text::format_int(digits, column.hint == Hint::Percent ? value * 2 : value));
 	}
 }
 

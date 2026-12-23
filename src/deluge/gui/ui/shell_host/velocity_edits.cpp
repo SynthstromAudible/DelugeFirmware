@@ -52,7 +52,6 @@
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "util/string.h"
 
 #include "base/error.h"
 #include "gui/ui/shell_host/audition_voices.h"
@@ -62,6 +61,7 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 import std.compat;
+import deluge.music.western;
 
 namespace deluge::gui::shell_host {
 
@@ -71,6 +71,12 @@ namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
 
 using deluge::ui::scenes::automation::RelativeScale;
+
+/// @brief A pitch row's name as the row readout shows it: the note, spelt as the song spells, with its octave.
+std::string note_row_name(int32_t note) {
+	std::array<char, music::western::kNoteTextSize> name{};
+	return std::string{music::western::note_text(name, note, songSpelling(), {.flat_sign = FLAT_CHAR})};
+}
 
 /// @brief The instrument clip @p clip names in the current song, or null.
 ::InstrumentClip* instrument_clip(project::ClipId clip) {
@@ -231,14 +237,14 @@ public:
 		}
 		if (found == nullptr) {
 			if (const auto* pitch = row ? std::get_if<project::PitchRow>(&*row) : nullptr; pitch && !kit) {
-				return deluge::string::fromNoteCode(pitch->pitch, nullptr, true, songSpelling());
+				return note_row_name(pitch->pitch);
 			}
 			return kit ? "(Select Drum)" : "(Select Note)";
 		}
 		if (kit) {
 			return found->drum != nullptr ? std::string{found->drum->getDrumName()} : std::string{"NONE"};
 		}
-		return deluge::string::fromNoteCode(found->getNoteCode(), nullptr, true, songSpelling());
+		return note_row_name(found->getNoteCode());
 	}
 
 	[[nodiscard]] std::optional<int32_t> scroll_to_selected_drum(project::ClipAddress address,

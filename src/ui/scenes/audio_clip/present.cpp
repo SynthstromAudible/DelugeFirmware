@@ -24,6 +24,7 @@
 #include "ui/widgets/grid/waveform.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
@@ -66,9 +67,7 @@ std::optional<deluge::ui::views::oled::ClipNameScreen> AudioClipScene::present_n
 	const project::AudioMode mode = audio_mode();
 	text.name = track_row(deluge::project::SettingGroupId::TRACK, "name");
 
-	// "Section N" when the clip has no name, "N: name" when it has one, with the section counted from one. Formatted by
-	// hand -- `deluge::string::fromInt` lives in `util/`, which this layer may not include, and there is no allocation
-	// in library code.
+	// "Section N" when the clip has no name, "N: name" when it has one, with the section counted from one.
 	size_t len = 0;
 	const auto append = [&](std::string_view s) {
 		for (const char c : s) {
@@ -79,14 +78,7 @@ std::optional<deluge::ui::views::oled::ClipNameScreen> AudioClipScene::present_n
 	};
 	const auto append_int = [&](uint32_t v) {
 		std::array<char, 12> digits{};
-		size_t n = 0;
-		do {
-			digits[n++] = static_cast<char>('0' + (v % 10));
-			v /= 10;
-		} while (v != 0 && n < digits.size());
-		while (n > 0) {
-			append(std::string_view{&digits[--n], 1});
-		}
+		append(base::text::format_int(digits, v));
 	};
 	const uint32_t section = static_cast<uint32_t>(record->section) + 1;
 	if (record->name.empty()) {

@@ -26,6 +26,11 @@ std::string slot_of(int32_t slot, int32_t sub_slot, int32_t min_digits = 1) {
 	return std::string{text::format_slot(out, slot, sub_slot, min_digits)};
 }
 
+std::string decimal_of(int32_t value, int32_t places) {
+	std::array<char, 24> out{};
+	return std::string{text::format_decimal(out, value, places)};
+}
+
 constexpr bool formats_at_compile_time() {
 	std::array<char, 12> out{};
 	return text::format_int(out, -42, 3) == "-042" && out[4] == '\0';
@@ -49,6 +54,25 @@ describe number_format("deluge.base.text.number_format", $ {
 		expect(int_of(std::numeric_limits<uint32_t>::max())).to_equal(std::string{"4294967295"});
 		expect(int_of(std::numeric_limits<uint64_t>::max())).to_equal(std::string{"18446744073709551615"});
 		expect(int_of(std::uint8_t{255})).to_equal(std::string{"255"});
+	});
+
+	it("writes what std::to_chars writes, at every power of ten and across the 32-bit range", _ {
+		const auto oracle = []<typename I>(I value) {
+			std::array<char, 24> out{};
+			return std::string{out.data(), std::to_chars(out.data(), out.data() + out.size(), value).ptr};
+		};
+		uint64_t power = 1;
+		for (int32_t exponent = 0; exponent < 20; ++exponent, power *= 10) {
+			for (const uint64_t value : {power - 1, power, power + 1}) {
+				expect(int_of(value)).to_equal(oracle(value));
+				expect(int_of(static_cast<uint32_t>(value))).to_equal(oracle(static_cast<uint32_t>(value)));
+			}
+		}
+		for (uint64_t value = 0; value <= std::numeric_limits<uint32_t>::max(); value += 999'983) {
+			expect(int_of(static_cast<uint32_t>(value))).to_equal(oracle(static_cast<uint32_t>(value)));
+			expect(int_of(-static_cast<int64_t>(value))).to_equal(oracle(-static_cast<int64_t>(value)));
+		}
+		expect(int_of(std::numeric_limits<int64_t>::min())).to_equal(std::string{"-9223372036854775808"});
 	});
 
 	it("terminates the text and fits it exactly into a buffer one longer", _ {
@@ -104,6 +128,34 @@ describe number_format("deluge.base.text.number_format", $ {
 	it("gives a std::string for text that builds on it", _ {
 		expect(text::int_text(-12)).to_equal(std::string{"-12"});
 		expect(text::int_text(std::uint64_t{10'000'000'000})).to_equal(std::string{"10000000000"});
+	});
+
+	context("int_text", _ {
+		it("pads to min_digits, the sign outside the padding", _ {
+			expect(text::int_text(42)).to_equal(std::string{"42"});
+			expect(text::int_text(42, 3)).to_equal(std::string{"042"});
+			expect(text::int_text(0, 3)).to_equal(std::string{"000"});
+			expect(text::int_text(-7, 3)).to_equal(std::string{"-007"});
+			expect(text::int_text(12345, 3)).to_equal(std::string{"12345"});
+			expect(text::int_text(INT32_MIN)).to_equal(std::string{"-2147483648"});
+			expect(text::int_text(7, 20)).to_equal(std::string{"00000000000000000007"});
+		});
+	});
+
+	context("format_decimal", _ {
+		it("puts the point places digits from the right, with a whole digit always before it", _ {
+			expect(decimal_of(1234, 2)).to_equal(std::string{"12.34"});
+			expect(decimal_of(5, 2)).to_equal(std::string{"0.05"});
+			expect(decimal_of(0, 2)).to_equal(std::string{"0.00"});
+			expect(decimal_of(50, 3)).to_equal(std::string{"0.050"});
+			expect(decimal_of(-5, 2)).to_equal(std::string{"-0.05"});
+			expect(decimal_of(-5000, 2)).to_equal(std::string{"-50.00"});
+			expect(decimal_of(INT32_MIN, 3)).to_equal(std::string{"-2147483.648"});
+		});
+
+		it("is format_int at no places", _ {
+			expect(decimal_of(-12, 0)).to_equal(std::string{"-12"});
+		});
 	});
 });
 // clang-format on

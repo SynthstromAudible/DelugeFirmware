@@ -155,20 +155,20 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/audio_format_helpers.h"
-#include "util/c_string.h"
 #include "util/colour_seed.h"
-#include "util/etl_string.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/outcome.h"
-#include "util/string.h"
 
 #include <cstring>
 #include <etl/string.h>
 #include <stdint.h>
 
 import std;
+import deluge.base.text.number_format;
+import deluge.base.text.hex;
+import deluge.base.text.ascii;
 import deluge.dsp.core;
 
 extern "C" {}
@@ -451,6 +451,7 @@ Song::~Song() {
 #include "util/structural_edit_probe.h"
 
 import deluge.music.key_change;
+import deluge.music.western;
 import deluge.base.contract;
 import deluge.base.numeric.int_limits;
 import deluge.base.profile;
@@ -1269,9 +1270,8 @@ void Song::writeToFile(Serializer& writer) {
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 			for (int32_t colour = 0; colour < 3; colour++) {
-				char buffer[3];
-				byteToHex(view.preview[y][x][colour], buffer);
-				writer.write(buffer);
+				std::array<char, 3> buffer{};
+				writer.write(deluge::base::text::format_hex(buffer, view.preview[y][x][colour]).data());
 			}
 		}
 	}
@@ -4205,7 +4205,7 @@ void Song::markAllInstrumentsAsEdited() {
 AudioOutput* Song::getAudioOutputFromName(std::string_view name) {
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		if (thisOutput->type == OutputType::AUDIO) {
-			if (deluge::string::caselessEquals(thisOutput->name.c_str(), name)) {
+			if (deluge::base::text::caseless_equal(thisOutput->name.c_str(), name)) {
 				return (AudioOutput*)thisOutput;
 			}
 		}
@@ -5385,21 +5385,14 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput, bool list) {
 	// Find highest number existent so far
 	for (Output* output = live.media.first_output; output; output = output->next) {
 		if (output->type == OutputType::AUDIO) {
-			char const* nameChars = output->name.c_str();
-			if (memcasecmp(nameChars, "AUDIO", 5)) {
+			// An output named AUDIO and a number, the case of AUDIO aside.
+			const std::string_view name{output->name.c_str()};
+			if (name.size() < 5 || !deluge::base::text::caseless_equal(name.substr(0, 5), "AUDIO")
+			    || !deluge::base::text::all_digits(name.substr(5))) {
 				continue;
 			}
 
-			int32_t nameLength = strlen(nameChars);
-			if (nameLength < 1) {
-				continue;
-			}
-
-			if (!memIsNumericChars(&nameChars[5], nameLength - 5)) {
-				continue;
-			}
-
-			int32_t number = stringToInt(&nameChars[5]);
+			int32_t number = stringToInt(name.data() + 5);
 			if (number > highestNumber) {
 				highestNumber = number;
 			}
@@ -5409,7 +5402,7 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput, bool list) {
 	std::string newName;
 	newName = "AUDIO";
 
-	newName.append(deluge::string::fromInt(highestNumber + 1));
+	newName.append(deluge::base::text::int_text(highestNumber + 1));
 
 	ParamManagerForTimeline newParamManager;
 	Error error = newParamManager.setupUnpatched();
@@ -6373,11 +6366,10 @@ void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::m
 }
 
 void Song::getCurrentRootNoteAndScaleName(etl::istring& buffer) {
-	char noteName[kNoteCodeStringBufferSize];
-	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(currentSong->project.scale.key.root, noteName, &isNatural, true, songSpelling());
-
-	buffer.append(noteName);
+	std::array<char, deluge::music::western::kNoteTextSize> noteName{};
+	buffer.append(deluge::music::western::note_text(noteName, currentSong->project.scale.key.root, songSpelling(),
+	                                                {.flat_sign = FLAT_CHAR})
+	                  .data());
 	buffer.append(" ");
 	buffer.append(
 	    deluge::music::choice_name(deluge::music::built_in_scales(), project.scale.key.scale_choice()).data());
@@ -6417,7 +6409,8 @@ void Song::displayMasterTransposeInterval() {
 		popupMsg.append("Encoder");
 	}
 	else {
-		deluge::string::appendInt(popupMsg, masterTransposeInterval);
+		std::array<char, 12> digits{};
+		popupMsg.append(deluge::base::text::format_int(digits, masterTransposeInterval).data());
 		popupMsg.append(" Semitones");
 	}
 	deluge::base::notify::notice(std::string_view(popupMsg));

@@ -55,10 +55,10 @@
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/services/clipboard_notices.h"
 #include "util/audio_format_helpers.h"
-#include "util/c_string.h"
 #include "util/exceptions.h"
 
 import std.compat;
+import deluge.base.text.hex;
 import deluge.music.core;
 
 namespace deluge::gui::shell_host {
@@ -178,22 +178,15 @@ void write_pattern_file(Serializer& writer, const CopiedNotes& notes) {
 		writer.printIndents();
 		writer.writeTagNameAndSeperator("noteDataWithSplitProb");
 		writer.write("\"0x");
+		std::array<char, 9> buffer{};
 		for (Note note : row.notes.notes()) {
-			char buffer[9];
-			intToHex(note.pos, buffer);
-			writer.write(buffer);
-			intToHex(note.getLength(), buffer);
-			writer.write(buffer);
-			intToHex(note.getVelocity(), buffer, 2);
-			writer.write(buffer);
-			intToHex(note.getLift(), buffer, 2);
-			writer.write(buffer);
-			intToHex(note.getProbability(), buffer, 2);
-			writer.write(buffer);
-			intToHex(note.getIterance().packed(), buffer, 4);
-			writer.write(buffer);
-			intToHex(note.getFill(), buffer, 2);
-			writer.write(buffer);
+			writer.write(base::text::format_hex(buffer, static_cast<uint32_t>(note.pos)).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint32_t>(note.getLength())).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getVelocity())).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getLift())).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getProbability())).data());
+			writer.write(base::text::format_hex(buffer, note.getIterance().packed()).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getFill())).data());
 		}
 		writer.write("\"");
 		writer.closeTag();
@@ -203,7 +196,7 @@ void write_pattern_file(Serializer& writer, const CopiedNotes& notes) {
 }
 
 /// @brief A pattern file's notes: one row's hex note data, read into @p notes from @p filled on, which it advances;
-///        notes past the span's end are read and dropped.
+///        notes past the span's end, and a note with a field that is not hexadecimal, are read and dropped.
 void read_note_data(Deserializer& reader, std::span<Note> notes, size_t& filled) {
 	if (!reader.prepareToReadTagOrAttributeValueOneCharAtATime()) {
 		return;
@@ -217,18 +210,29 @@ void read_note_data(Deserializer& reader, std::span<Note> notes, size_t& filled)
 		if (filled >= notes.size()) {
 			continue;
 		}
+		const std::string_view record{hex, kNoteHexLength};
+		const auto pos = base::text::parse_hex<uint32_t>(record.substr(0, 8));
+		const auto length = base::text::parse_hex<uint32_t>(record.substr(8, 8));
+		const auto velocity = base::text::parse_hex<uint8_t>(record.substr(16, 2));
+		const auto read_lift = base::text::parse_hex<uint8_t>(record.substr(18, 2));
+		const auto probability = base::text::parse_hex<uint8_t>(record.substr(20, 2));
+		const auto iterance = base::text::parse_hex<uint16_t>(record.substr(22, 4));
+		const auto fill = base::text::parse_hex<uint8_t>(record.substr(26, 2));
+		if (!pos || !length || !velocity || !read_lift || !probability || !iterance || !fill) {
+			continue;
+		}
 		Note& note = notes[filled++];
-		note.pos = static_cast<int32_t>(hexToIntFixedLength(hex, 8));
-		note.length = static_cast<int32_t>(hexToIntFixedLength(&hex[8], 8));
-		note.velocity = hexToIntFixedLength(&hex[16], 2);
-		uint8_t lift = hexToIntFixedLength(&hex[18], 2);
+		note.pos = static_cast<int32_t>(*pos);
+		note.length = static_cast<int32_t>(*length);
+		note.velocity = *velocity;
+		uint8_t lift = *read_lift;
 		if (lift == 0 || lift > 127) {
 			lift = kDefaultLiftValue;
 		}
 		note.lift = lift;
-		note.probability = hexToIntFixedLength(&hex[20], 2);
-		note.iterance = project::Iterance::from_packed(hexToIntFixedLength(&hex[22], 4));
-		note.fill = hexToIntFixedLength(&hex[26], 2);
+		note.probability = *probability;
+		note.iterance = project::Iterance::from_packed(*iterance);
+		note.fill = *fill;
 	}
 }
 

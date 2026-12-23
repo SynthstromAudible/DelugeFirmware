@@ -106,7 +106,6 @@
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "util/c_string.h"
 #include "util/container/ordered_pos_vector.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
@@ -114,8 +113,9 @@
 #include "util/notify.h"
 #include "util/outcome.h"
 #include "util/render_model_writes.h"
-#include "util/string.h"
 import std.compat;
+import deluge.base.text.number_format;
+import deluge.base.text.ascii;
 #include <strings.h>
 
 #include "model/drum/gate_drum.h" // IWYU pragma: keep — it makes GateDrums and passes them as Drum*; kit.h declares the class opaquely
@@ -1310,7 +1310,7 @@ ModelStackWithNoteRow* InstrumentClip::getNoteRowForDrumName(ModelStackWithTimel
 		    && thisNoteRow->drum->type == DrumType::SOUND) {
 			SoundDrum* thisDrum = (SoundDrum*)thisNoteRow->drum;
 
-			if (deluge::string::caselessEquals(thisDrum->name(), name)) {
+			if (deluge::base::text::caseless_equal(thisDrum->name(), name)) {
 				goto foundIt;
 			}
 		}
@@ -2278,7 +2278,7 @@ bool InstrumentClip::possiblyDeleteEmptyNoteRow(NoteRow* noteRow, bool onlyIfNoD
 			return false;
 		}
 
-		if (onlyIfNonNumeric && drum->type == DrumType::SOUND && stringIsNumericChars(drum->name().c_str())) {
+		if (onlyIfNonNumeric && drum->type == DrumType::SOUND && deluge::base::text::all_digits(drum->name())) {
 			return false;
 		}
 
@@ -2891,7 +2891,7 @@ someError:
 		if (!strcmp(tagName, "instrumentPresetSlot")) {
 			int32_t slotHere = reader.readTagOrAttributeValueInt();
 			std::string slotChars;
-			slotChars = deluge::string::fromInt(slotHere, 3);
+			slotChars = deluge::base::text::int_text(slotHere, 3);
 			slotChars.append(instrumentPresetName);
 			instrumentPresetName = slotChars;
 		}

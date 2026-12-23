@@ -9,7 +9,6 @@
 #include "hid/display/display.h"
 #include "ui/scenes/instrument_clip/words.h"
 #include "ui/scenes/services/quantize_gesture.h"
-#include "util/etl_string.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -20,6 +19,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.base.text.number_format;
 
 namespace ic = deluge::ui::scenes::instrument_clip;
 namespace services = deluge::ui::scenes::services;
@@ -43,7 +44,8 @@ std::string legacy_amount(int8_t amount, LegacyMode mode) {
 	etl::string<24> text;
 	text.append(legacy_start(amount, mode).c_str());
 	text.append(" ");
-	deluge::string::appendInt(text, std::abs(amount * 10));
+	std::array<char, 12> digits{};
+	text.append(deluge::base::text::format_int(digits, std::abs(amount * 10)).data());
 	text.append("%");
 	return std::string{text.c_str()};
 }

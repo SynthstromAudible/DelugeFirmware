@@ -1,22 +1,16 @@
 #include "ui/scenes/bind/ports/lister.h"
 
 import std.compat;
+import deluge.base.text.ascii;
 
 namespace deluge::ui::scenes::bind {
 
 namespace {
 
-/// @return Whether @p a and @p b are the same name, ignoring ASCII case.
-[[nodiscard]] bool same_name(std::string_view a, std::string_view b) {
-	return std::ranges::equal(a, b, [](char x, char y) {
-		return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
-	});
-}
-
 /// @return Whether @p file is @p folder's name followed by one extension: `KIT` beside `KIT.XML`, not `KIT.A.XML`.
 [[nodiscard]] bool names_folder(std::string_view folder, std::string_view file) {
 	if (file.size() <= folder.size() || file[folder.size()] != '.'
-	    || !same_name(file.substr(0, folder.size()), folder)) {
+	    || !base::text::caseless_equal(file.substr(0, folder.size()), folder)) {
 		return false;
 	}
 	return file.substr(folder.size() + 1).find('.') == std::string_view::npos;
@@ -78,7 +72,8 @@ void FolderListing::drop_shadowed() {
 			if (row.folder && !next.folder && names_folder(name, next_name)) {
 				continue; // the folder goes; the file stays
 			}
-			if (row.instrument != 0 && next.instrument == 0 && !next.folder && same_name(name, next_name)) {
+			if (row.instrument != 0 && next.instrument == 0 && !next.folder
+			    && base::text::caseless_equal(name, next_name)) {
 				rows_[write++] = row;
 				++i; // the card file behind the song's instrument goes
 				continue;
