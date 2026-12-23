@@ -359,9 +359,9 @@ void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, int32_t ba
 		for (int32_t i = 0; i < std::ssize(doc.nodes()); i++) {
 			const deluge::project::RelativeParamNode* thisNode = &doc.nodes()[i];
 			// Written outright: the node's value over its owner's baseline
-			const int32_t value = deluge::project::clamp_to(deluge::project::kFullRange,
-			                                                deluge::project::node_value(baseline, doc, *thisNode));
-			writer.write(deluge::base::text::format_hex(buffer, static_cast<uint32_t>(value)).data());
+			const int32_t node_value = deluge::project::clamp_to(deluge::project::kFullRange,
+			                                                     deluge::project::node_value(baseline, doc, *thisNode));
+			writer.write(deluge::base::text::format_hex(buffer, static_cast<uint32_t>(node_value)).data());
 
 			uint32_t pos = thisNode->pos;
 			if (thisNode->interpolated()) {
