@@ -2,9 +2,9 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""The device's event stream for the tools: the `deluge-events` decoder (tools/deluge-events), built on first use, and
-a socket-like link that turns an RTT event stream into lines: the decoder's text, or with `json` its JSON events, one
-object per line. A tool finds an event by its name (`event_name`): a site's or a Rust log message's first word, the
+"""The device's event stream for the tools: the `deluge-events` decoder (deluge-sdk's `deluge-events-tool`, built
+through tools/deluge-events on first use), and a socket-like link that turns an RTT event stream into lines: the
+decoder's text, or with `json` its JSON events, one object per line. A tool finds an event by its name (`event_name`): a site's or a Rust log message's first word, the
 decoder's `event` key. Captures of events are JSONL (`read_events`, `write_events`).
 
 The decoder is $DELUGE_EVENTS when set; otherwise cargo builds it into build/cargo-harness (a no-op when fresh).
@@ -38,7 +38,7 @@ def binary() -> Path:
             "--quiet",
             "--release",
             "-p",
-            "deluge-events",
+            "deluge-events-cli",
             "--target-dir",
             str(TARGET_DIR),
         ],
