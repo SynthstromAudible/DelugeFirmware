@@ -511,8 +511,9 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup) {
 
 /// A source's string coefficients (string_coeffs()), recomputed only when their inputs change.
 ///
-/// The cache key is the period after legal_string_period(), the damping clamped to 1e-12 to 1, the tone as passed,
-/// and the stiffness. The tone needs no clamp: the one caller keeps it within 0 to kUndampedStringTone.
+/// The cache key is the period after legal_string_period(), the damping clamped to 1e-12 to 1, and the tone and
+/// stiffness as passed. Those two need no clamp: the one caller keeps the tone within 0 to kUndampedStringTone, and the
+/// stiffness within kLoosestString to kStiffestString.
 /// string_coeffs() runs again whenever any of these differs from the last call. If the source's cache last held modal
 /// coefficients, it's reset first, so the first call always recomputes. The entry kept is also where a glide starts
 /// from (plan_glide()).
@@ -527,7 +528,7 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup) {
 	}
 	CoefficientCache::String& saved = cache.payload.string;
 	// The keys compare by their bits, by same_bits(). The period is at least kMinStringPeriod and the damping 1e-12;
-	// the tone and stiffness, products of a constant and a difference or a NEON clamp, come out +0, never −0
+	// the tone, a product of a constant and a difference, comes out +0, never −0, and the stiffness is over 0
 	if (!same_bits(saved.period_input, effective_period) || !same_bits(saved.damping, effective_damping)
 	    || !same_bits(saved.tone, tone) || !same_bits(saved.stiffness, stiffness)) {
 		saved.coeffs = string_coeffs(effective_period, effective_damping, tone, stiffness);
@@ -865,15 +866,15 @@ constexpr uint32_t kResumBlocks = 32;
 /// @param start Where the block's first sample went in @p line.
 /// @param window The window's new length: the taps' whole period.
 /// @param fraction How far the period runs past @p window, 0 to 1.
-/// @param coeffs The block's coefficients, for the allpasses' a.
+/// @param coeffs The block's coefficients, for the allpass's a.
 ///
 /// The energy returned is the sum of three parts:
 /// - The window's squares (StringState::window_squares).
 /// - The square of the sample just past the window, times @p fraction. Why: as the fraction carries a bright string's
 ///   pulse round, the pulse crosses the window's end. Without this part, the energy would jump by a sample's worth.
-/// - Each allpass's held energy, q² / (1 − a²), with q its state and a its coefficient. Why: the line and the allpasses
-///   together hold what the loop keeps, losses aside. That stays true however a stiff string's dispersion reshapes its
-///   period.
+/// - What the allpass holds, its last four q's squares times (1 − a²), with a its coefficient. Why: the line and the
+///   allpass together hold what the loop keeps, losses aside. That stays true however a stiff string's dispersion
+///   reshapes its period.
 [[gnu::always_inline]] inline float string_energy_after(StringState& string, const float* line, uint32_t start,
                                                         int32_t n, uint32_t window, float fraction,
                                                         const StringCoeffs& coeffs) {
@@ -888,12 +889,12 @@ constexpr uint32_t kResumBlocks = 32;
 	}
 	string.window = window;
 	const float edge = line[ring_back(end, window + 1)];
-	const float q = string.allpass;
-	const float q2 = string.allpass2;
+	const Argon<float> q = Argon<float>::Load(string.allpass.data());
+	const Argon<float> squares = q * q;
+	ArgonHalf<float> sums = squares.GetLow().PairwiseAdd(squares.GetHigh());
+	sums = sums.PairwiseAdd(sums);
 	const float a = coeffs.allpass;
-	const float b = coeffs.allpass2;
-	return string.window_squares + (fraction * edge * edge) + (q * q * reciprocal_lane(1.f - (a * a)))
-	       + (q2 * q2 * reciprocal_lane(1.f - (b * b)));
+	return string.window_squares + (fraction * edge * edge) + (sums.GetLane<0>() * (1.f - (a * a)));
 }
 
 /// Set a string's stretch for its next block, from the energy its loop holds.
@@ -947,11 +948,16 @@ struct StringRun {
 };
 
 /// string_coeffs_on(), once: a glide's runs need it only now and then, at most a few times a block. The loop's
-/// allpasses (@p to's) delay the fundamental by @p extra (it hardly changes over a glide), on top of the taps'
+/// allpass (@p to's) delays the fundamental by @p extra (it hardly changes over a glide), on top of the taps'
 /// @p period
 [[gnu::noinline]] StringCoeffs glide_coeffs(float period, uint32_t whole, float damping, float tone, float extra,
                                             const StringCoeffs& to) {
-	return string_coeffs_on(period, whole, damping, tone, period + extra, to.allpass, to.allpass2);
+	return string_coeffs_on(period, whole, damping, tone, period + extra, to.allpass);
+}
+
+/// Scale @p coeffs's taps by @p gain (string.h's string_moving_gain())
+[[gnu::always_inline]] inline void scale_taps(StringCoeffs& coeffs, float gain) {
+	Argon<float>::Load(coeffs.taps.data()).Multiply(gain).StoreTo(coeffs.taps.data());
 }
 
 /// Plan how a string's taps glide across a block of @p n samples, and return how many runs it takes.
@@ -973,6 +979,7 @@ struct StringRun {
 /// Returns 0, to play the whole block on @p to, when:
 /// - nothing has changed;
 /// - the old period was past @p clear, so its taps would reach what the comb has kept;
+/// - the allpass came or went (string.h's kMinStiffLoop), so the taps' periods aren't of the same loop;
 /// - the period passes more than kMaxGlideWholes wholes, or more than the block has room for runs of eight.
 uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& to, float damping, float tone,
                     int32_t n, float clear, std::array<StringRun, kMaxGlideWholes + 1>& runs) {
@@ -982,6 +989,9 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 		return 0;
 	}
 	if (p0 == p1 && before.coeffs.taps == to.taps) {
+		return 0;
+	}
+	if (is_negative_bits(before.coeffs.allpass - 1.f) != is_negative_bits(to.allpass - 1.f)) {
 		return 0;
 	}
 	const bool up = p1 > p0;
@@ -1016,10 +1026,9 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 		}
 	}
 
-	// The last block's taps, through this block's allpasses
+	// The last block's taps, through this block's allpass
 	StringCoeffs was = before.coeffs;
 	was.allpass = to.allpass;
-	was.allpass2 = to.allpass2;
 	const float extra = to.loop_samples - to.period_samples;
 	for (uint32_t j = 0; j <= wholes; j++) {
 		const float a = points[j];
@@ -1300,13 +1309,34 @@ template <class CrossScale>
 		before = state.coefficients.payload.string;
 	}
 	// Darker as it's damped: its tone falls from kUndampedStringTone to 0 in a straight line across the damping's
-	// menu (a square law, undone by menu_of()), and its shape's its stiffness
+	// menu (a square law, undone by menu_of())
 	const float tone = kUndampedStringTone * (1.f - menu_of(params.colour));
-	const float stiffness = kMaxStringStiffness * clamp_lane(params.shape, 0.f, 1.f);
+	// Its shape stiffens it, no faster than kStiffnessStep
+	float stiffness = string_stiffness(params.shape);
+	if (cached) {
+		const float most = kStiffnessStep * static_cast<float>(n);
+		stiffness = clamp_lane(stiffness, before.stiffness - most, before.stiffness + most);
+	}
 	const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, tone, stiffness);
 	std::array<StringRun, kMaxGlideWholes + 1> runs;
 	const CoefficientCache::String& now = state.coefficients.payload.string;
 	const uint32_t glides = cached ? plan_glide(before, coeffs, now.damping, now.tone, n, clear, runs) : 0;
+	// What it plays through if it doesn't glide
+	StringCoeffs held = coeffs;
+	if (cached
+	    && (!same_bits(before.coeffs.period_samples, coeffs.period_samples) || !is_zero_bits(before.move.rate)
+	        || before.move.leapt > 0)) {
+		// Its period's moving, or has only just stopped, and neither its line nor its allpass is to gain energy by it
+		carry_allpass(string, before.coeffs.allpass, coeffs.allpass);
+		const StringMove move = string_move(coeffs.period_samples - before.coeffs.period_samples, before.move, n);
+		state.coefficients.payload.string.move = move;
+		const float gain = string_moving_gain(move.rate, before.move.rate);
+		scale_taps(held, gain);
+		for (uint32_t r = 0; r < glides; r++) {
+			scale_taps(runs[r].from, gain);
+			scale_taps(runs[r].to, gain);
+		}
+	}
 	// Struck or plucked along its length: what goes in combed, the excitation and the DC its area's taken back out
 	// with (string.h's cancel_dc()) both, so the comb takes the same harmonics out of each. That goes on while
 	// either's still coming in, and for the comb's delay after, so its copy goes in whole: a strike can be over
@@ -1350,7 +1380,7 @@ template <class CrossScale>
 	};
 	if (glides == 0) {
 		// No glide: its taps at both ends, so they step by exactly 0
-		loudest = play(0, n, coeffs, coeffs);
+		loudest = play(0, n, held, held);
 	}
 	for (uint32_t r = 0; r < glides; r++) {
 		const StringRun& run = runs[r];

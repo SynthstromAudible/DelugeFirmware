@@ -28,8 +28,8 @@
 /// |               | (noise), how many steps         |                                |                             |
 /// |               | (pitched), how crackly (pulsed) |                                |                             |
 /// | Resonator m   | ratio: Mod m ratio, its pitch   | Mod m PW: its damping: it      | Mod m feedback: a string's  |
-/// |               | as a ratio of the note's        | rings 8 s at the menu's        | stiffness (0 harmonic), the |
-/// |               |                                 | bottom, 0.5 s at its top       | modes' structure            |
+/// |               | as a ratio of the note's        | rings 8 s at the menu's        | stiffness, the modes'       |
+/// |               |                                 | bottom, 0.5 s at its top       | structure                   |
 /// |               |                                 | (decay_rate()); a string's     |                             |
 /// |               |                                 | darker as it's damped          |                             |
 ///
