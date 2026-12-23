@@ -84,29 +84,50 @@ private:
 };
 
 /// @brief Trims each lane of @p owners to @p length (a lane that would keep fewer than two nodes cleared, keeping what
-///        plays as its clip value), recording each lane it changed.
-/// @return The record, the way back; none where no lane changed.
-[[nodiscard]] std::optional<RecordedLanes> trim_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners,
-                                                      uint32_t length);
+///        plays as its clip value), each noted first for the step's frame.
+/// @return Whether any lane changed.
+[[nodiscard]] bool trim_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, uint32_t length);
 
 /// @brief Repeats each lane of @p owners from its owner's length to @p length_of(owner), pingponged where
-///        @p pingpong_of(owner) says, recording each lane it changed.
-/// @return The record, the way back; none where no lane changed.
+///        @p pingpong_of(owner) says, each noted first for the step's frame.
+/// @return Whether any lane changed.
 template <class LengthOf, class PingpongOf>
-[[nodiscard]] std::optional<RecordedLanes> repeat_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners,
-                                                        LengthOf&& length_of, PingpongOf&& pingpong_of);
+[[nodiscard]] bool repeat_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, LengthOf&& length_of,
+                                PingpongOf&& pingpong_of);
 
 /// @brief Clears each lane of @p owners that holds nodes and @p covers(address) takes, as the engine's set-wide clear
-///        does (its players told; an expression lane left at 0, an arp lane keeping the value it showed), recording
-///        each lane it changed.
-/// @return The record, the way back; none where no lane changed.
+///        does (its players told; an expression lane left at 0, an arp lane keeping the value it showed), each noted
+///        first for the step's frame.
+/// @return Whether any lane changed.
 template <class Covers>
-[[nodiscard]] std::optional<RecordedLanes> clear_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners,
-                                                       Covers&& covers);
+[[nodiscard]] bool clear_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, Covers&& covers);
 
-/// @brief The clear of one lane, as clear_lanes() clears each.
-[[nodiscard]] std::optional<project::LaneRecord> clear_lane(Context& ctx, const project::ParamAddress& address,
-                                                            project::DocAutoParam& lane);
+/// @brief The clear of one lane, as clear_lanes() clears each, noted first for the step's frame.
+/// @return Whether the lane changed.
+[[nodiscard]] bool clear_lane(Context& ctx, const project::ParamAddress& address, project::DocAutoParam& lane);
+
+/// @brief Tells the open step's frame that @p lane, at @p address, is about to be written: a kernel that reaches a
+///        lane by walking its owner (for_each_lane) rather than resolving it calls this before its first write. With
+///        no frame open, an unrecorded write clears the history.
+void note_lane(Context& ctx, const project::ParamAddress& address, const project::DocAutoParam& lane);
+
+/// @brief Runs @p kernel over every lane of @p owners, the engine's takes ended before and its sets marked changed
+///        after.
+/// @param kernel Called as kernel(owner, address, lane); notes the lane (note_lane) before writing it and returns
+///        whether it changed.
+/// @return Whether any lane changed.
+template <class Kernel>
+[[nodiscard]] bool change_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, Kernel&& kernel) {
+	bool changed = false;
+	for (const LaneOwnerSpan& owner : owners) {
+		end_takes(ctx.song, owner.key);
+		for_each_lane(ctx.song, owner.key, [&](const project::ParamAddress& address, project::DocAutoParam& lane) {
+			changed = kernel(owner, address, lane) || changed;
+		});
+		mark_lanes_changed(ctx.song, owner.key);
+	}
+	return changed;
+}
 
 /// @brief A merge scope for the lane @p address names: mixed, not packed (an address is wider than 64 bits), so an
 ///        edit scoped by it tells apart two lanes that share one by same_target().
@@ -132,39 +153,26 @@ template <class Kernel>
 }
 
 template <class Covers>
-std::optional<RecordedLanes> clear_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, Covers&& covers) {
-	std::vector<LaneEntry> entries =
-	    record_lanes(ctx, owners,
-		             [&](const LaneOwnerSpan& /*owner*/, const project::ParamAddress& address,
-		                 project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
-		                 if (lane.nodes().empty() || !covers(address)) {
-			                 return std::nullopt;
-		                 }
-		                 return clear_lane(ctx, address, lane);
-	                 });
-	if (entries.empty()) {
-		return std::nullopt;
-	}
-	return RecordedLanes{std::move(entries), LaneDirection::Undo};
+bool clear_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, Covers&& covers) {
+	return change_lanes(
+	    ctx, owners,
+	    [&](const LaneOwnerSpan& /*owner*/, const project::ParamAddress& address, project::DocAutoParam& lane) {
+		    return !lane.nodes().empty() && covers(address) && clear_lane(ctx, address, lane);
+	    });
 }
 
 template <class LengthOf, class PingpongOf>
-std::optional<RecordedLanes> repeat_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, LengthOf&& length_of,
-                                          PingpongOf&& pingpong_of) {
-	std::vector<LaneEntry> entries = record_lanes(
+bool repeat_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, LengthOf&& length_of, PingpongOf&& pingpong_of) {
+	return change_lanes(
 	    ctx, owners,
-	    [&](const LaneOwnerSpan& owner, const project::ParamAddress& /*address*/,
-		    project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+	    [&](const LaneOwnerSpan& owner, const project::ParamAddress& address, project::DocAutoParam& lane) {
 		    const auto length = static_cast<uint32_t>(length_of(owner));
 		    if (length <= static_cast<uint32_t>(owner.length)) {
-			    return std::nullopt;
+			    return false;
 		    }
-		    return project::repeats_recorded(lane, static_cast<uint32_t>(owner.length), length, pingpong_of(owner));
+		    note_lane(ctx, address, lane);
+		    return project::repeats_changed(lane, static_cast<uint32_t>(owner.length), length, pingpong_of(owner));
 	    });
-	if (entries.empty()) {
-		return std::nullopt;
-	}
-	return RecordedLanes{std::move(entries), LaneDirection::Undo};
 }
 
 } // namespace deluge::edits

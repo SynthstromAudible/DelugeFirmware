@@ -133,34 +133,34 @@ std::size_t RecordedLanes::held_bytes() const noexcept {
 	return bytes;
 }
 
-std::optional<RecordedLanes> trim_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, uint32_t length) {
+bool trim_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, uint32_t length) {
 	const auto end = static_cast<int32_t>(length);
-	std::vector<LaneEntry> entries =
-	    record_lanes(ctx, owners,
-		             [&](const LaneOwnerSpan& owner, const project::ParamAddress& address,
-		                 project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
-		                 const auto& nodes = lane.nodes();
-		                 if (nodes.empty() || nodes[nodes.size() - 1].pos < end) {
-			                 return std::nullopt; // nothing past the end: what plays is not read
-		                 }
-		                 const LanePlay play = lane_play(ctx.song, address);
-		                 return project::trim_recorded(play.frame, lane, end, owner.length, play.playing);
-	                 });
-	if (entries.empty()) {
-		return std::nullopt;
-	}
-	return RecordedLanes{std::move(entries), LaneDirection::Undo};
+	return change_lanes(
+	    ctx, owners,
+	    [&](const LaneOwnerSpan& owner, const project::ParamAddress& address, project::DocAutoParam& lane) {
+		    const auto& nodes = lane.nodes();
+		    if (nodes.empty() || nodes[nodes.size() - 1].pos < end) {
+			    return false; // nothing past the end: what plays is not read
+		    }
+		    const LanePlay play = lane_play(ctx.song, address);
+		    note_lane(ctx, address, lane);
+		    return project::trim_changed(play.frame, lane, end, owner.length, play.playing);
+	    });
 }
 
-std::optional<project::LaneRecord> clear_lane(Context& ctx, const project::ParamAddress& address,
-                                              project::DocAutoParam& lane) {
+void note_lane(Context& ctx, const project::ParamAddress& address, const project::DocAutoParam& lane) {
+	ctx.model.note_lane(address, lane);
+}
+
+bool clear_lane(Context& ctx, const project::ParamAddress& address, project::DocAutoParam& lane) {
+	note_lane(ctx, address, lane);
 	// An expression set's clear leaves each dimension at 0 (ExpressionParamSet::deleteAllAutomation)
 	const std::optional<int32_t> value_after =
 	    address.space == project::ParamSpace::EXPRESSION ? std::optional{0} : std::nullopt;
 	if (const std::optional<bridge::LaneTarget> target = lane_target(ctx.song, address)) {
-		return automation::delete_automation_recorded(*target, /*shouldNotify=*/false, value_after);
+		return automation::delete_automation_changed(*target, /*shouldNotify=*/false, value_after);
 	}
-	return project::clear_recorded(lane, lane.clip_offset); // no set plays it: nothing to tell
+	return project::clear_changed(lane, lane.clip_offset); // no set plays it: nothing to tell
 }
 
 } // namespace deluge::edits

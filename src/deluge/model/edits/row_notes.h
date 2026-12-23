@@ -63,6 +63,10 @@ public:
 	/// @return The row's notes (and length) before, as SetRowNotes; Error::BUG for a gone clip, a gone kit row, or a
 	///         gone melodic row whose y another row holds.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Whether it sets the row's length: a length change it makes back meets the lanes as the step's lane
+	/// record
+	///         leaves them.
+	[[nodiscard]] bool follows_lane_record() const noexcept override { return length_.has_value(); }
 	/// @return Its own bytes, its notes' and its lanes' records.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	/// @return Error::UNSPECIFIED where a lane it holds has changed since; else Error::NONE.

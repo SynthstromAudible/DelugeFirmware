@@ -19,6 +19,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "project/param_address.h"
+#include "project/version_capture.h"
 #include "util/container/ordered_pos_vector.h"
 import std.compat;
 
@@ -29,6 +30,7 @@ uint64_t SetEuclideanEvents::merge_scope() const noexcept {
 }
 
 std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
+	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address_);
 	if (!target) {
 		return std::unexpected(Error::BUG);
@@ -68,15 +70,11 @@ std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
 	}
 
 	Inverse inverse = SetRowNotes::for_run(ctx, *target);
-	// The MPE goes with the old notes, recorded
+	// The MPE goes with the old notes, held by the step's lane record
 	if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *clip, *row)) {
-		std::optional<RecordedLanes> lanes =
-		    clear_lanes(ctx, std::span{&*owner, 1}, [](const project::ParamAddress& address) {
-			    return address.space == project::ParamSpace::EXPRESSION;
-		    });
-		if (inverse && lanes) {
-			static_cast<SetRowNotes&>(*inverse).hold_lanes(std::move(*lanes));
-		}
+		(void)clear_lanes(ctx, std::span{&*owner, 1}, [](const project::ParamAddress& address) {
+			return address.space == project::ParamSpace::EXPRESSION;
+		});
 	}
 	// The dimensions the set does not automate go to 0 as well, as the set's own clear leaves them
 	ParamCollectionSummary* mpeParamsSummary = row->paramManager.getExpressionParamSetSummary();

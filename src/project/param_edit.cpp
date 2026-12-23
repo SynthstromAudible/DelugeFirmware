@@ -1462,6 +1462,27 @@ std::optional<LaneRecord> recorded(DocAutoParam& lane, Kernel&& kernel) {
 	return record;
 }
 
+/// @brief Run @p kernel on @p lane; where its nodes come out as they were, the lane keeps its version (and id).
+/// @return Whether the lane's nodes or clip offset changed.
+template <class Kernel>
+bool changes(DocAutoParam& lane, Kernel&& kernel) {
+	const LaneVersion before = lane.version();
+	const int64_t clip_before = lane.clip_offset;
+	try {
+		std::forward<Kernel>(kernel)();
+	} catch (...) {
+		// No room partway through: the lane goes back to the version and clip offset it had
+		const EditGuard guard{ModelEdit::NodeKernel};
+		lane.restore(before);
+		lane.clip_offset = clip_before;
+		throw;
+	}
+	if (lane.version() != before && std::ranges::equal(lane.nodes(), before->nodes)) {
+		lane.restore(before); // the nodes are as they were
+	}
+	return lane.version() != before || lane.clip_offset != clip_before;
+}
+
 } // namespace
 
 void stealNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
@@ -1472,6 +1493,53 @@ void stealNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLen
 void insertStolenNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
                        const StolenNodes& stolenNodes) {
 	insert_stolen_nodes(frame, p, pos, regionLength, loopLength, stolenNodes);
+}
+
+bool shift_changed(DocAutoParam& lane, int32_t amount, int32_t length) {
+	return changes(lane, [&] { shift_horizontally(lane, amount, length); });
+}
+
+bool insert_time_changed(DocAutoParam& lane, int32_t pos, int32_t length) {
+	return changes(lane, [&] { insert_time(lane, pos, length); });
+}
+
+bool delete_time_changed(DocAutoParam& lane, int32_t pos, int32_t length_to_delete, int32_t loop_length) {
+	return changes(lane, [&] { delete_time(lane, pos, length_to_delete, loop_length); });
+}
+
+bool trim_changed(LaneFrame frame, DocAutoParam& lane, int32_t new_length, int32_t loop, int32_t playing) {
+	return changes(lane, [&] { trim_to_length(frame, lane, new_length, loop, playing); });
+}
+
+bool repeats_changed(DocAutoParam& lane, uint32_t old_length, uint32_t new_length, bool pingpong) {
+	return changes(lane, [&] { generate_repeats(lane, old_length, new_length, pingpong); });
+}
+
+bool nudge_changed(DocAutoParam& lane, int32_t pos, int32_t offset, int32_t length) {
+	return changes(lane, [&] { nudge_non_interpolating_nodes_at_pos(lane, pos, offset, length); });
+}
+
+bool region_move_changed(DocAutoParam& lane, int32_t pos, int32_t length, int32_t offset, int32_t length_before_loop) {
+	return changes(lane, [&] { move_region_horizontally(lane, pos, length, offset, length_before_loop); });
+}
+
+bool steal_changed(LaneFrame frame, DocAutoParam& lane, int32_t pos, int32_t region_length, int32_t loop,
+                   StolenNodes* out_stolen) {
+	return changes(lane, [&] { steal_nodes(frame, lane, pos, region_length, loop, out_stolen); });
+}
+
+bool insert_stolen_changed(LaneFrame frame, DocAutoParam& lane, int32_t pos, int32_t region_length, int32_t loop,
+                           const StolenNodes& stolen) {
+	return changes(lane, [&] { insert_stolen_nodes(frame, lane, pos, region_length, loop, stolen); });
+}
+
+bool clear_changed(DocAutoParam& lane, int64_t clip_after) {
+	return changes(lane, [&] {
+		const EditGuard guard{ModelEdit::NodeKernel};
+		NodeWriter nodes{lane.write_nodes()};
+		nodes.erase(0, nodes.size());
+		lane.clip_offset = clip_after;
+	});
 }
 
 std::optional<LaneRecord> shift_recorded(DocAutoParam& lane, int32_t amount, int32_t length) {
