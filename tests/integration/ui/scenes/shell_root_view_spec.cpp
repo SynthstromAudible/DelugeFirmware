@@ -51,8 +51,8 @@
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/drum/drum.h"
+#include "model/edits/take_facts.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
@@ -3159,16 +3159,13 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 			currentPlaybackMode = &::session;
 			clip->activeIfNoSolo = true;
-			alignas(ModelStackWithAutoParam) static char memory[MODEL_STACK_MAX_SIZE];
-			modelStack = setupModelStackWithSong(memory, currentSong);
-			take = std::make_unique<ConsequenceClipBeginLinearRecord>(deluge::project::ClipId{clip->id()});
+			take = deluge::edits::TakeBegan{deluge::project::ClipId{clip->id()}};
 		}
 		~Undo() { playbackHandler.playbackState = 0; }
 		Undo(const Undo&) = delete;
 		Undo& operator=(const Undo&) = delete;
-		void revert() { (void)take->revert(BEFORE, modelStack); }
-		ModelStack* modelStack = nullptr;
-		std::unique_ptr<ConsequenceClipBeginLinearRecord> take;
+		void revert() { deluge::edits::take_handler()->undo(*currentSong, take); }
+		deluge::edits::TakeFact take;
 	};
 
 	it("keeps the viewed clip active when its take's start is undone in a clip view", _ {
