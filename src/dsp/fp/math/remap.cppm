@@ -14,20 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
 /// @file
-/// @brief A clamp that a NaN cannot get through.
+/// @brief A linear remap from one range onto another.
+export module deluge.dsp.fp.math:remap;
 
-import std;
+export namespace deluge::dsp::fp {
 
-namespace deluge::dsp::fp {
-
-/// @return @p x held to [@p lo, @p hi]; NaN takes @p lo. For @p lo <= @p hi (`std::clamp`'s own precondition) this is
-/// the same value as `isnan(x) ? lo : std::clamp(x, lo, hi)` for every @p x, signed zero and the infinities included.
-template <std::floating_point T>
-[[nodiscard]] constexpr T clamp_nan_low(T x, T lo, T hi) {
-	return std::min(x >= lo ? x : lo, hi);
+/// @brief @p x moved from [@p in_min, @p in_max] onto [@p out_min, @p out_max], linearly and unclamped.
+/// @details The operations are in this order so a float result matches the app's `util::map` word for word.
+template <typename T>
+[[nodiscard]] constexpr T remap(T x, T in_min, T in_max, T out_min, T out_max) {
+	return out_min + ((x - in_min) * (out_max - out_min)) / (in_max - in_min);
 }
 
 } // namespace deluge::dsp::fp

@@ -20,8 +20,6 @@
 // morph between presets, and its stability at every setting.
 
 #include "dsp/fp/filter/ladder.h"
-#include "dsp/fp/math/flush_to_zero.h"
-#include "dsp/fp/math/saturators.h"
 
 #include "fp_kernel_records.h"
 
@@ -46,6 +44,7 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 

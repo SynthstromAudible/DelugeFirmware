@@ -21,7 +21,6 @@
 
 #include "dsp/fp/filter/svf.h"
 #include "dsp/fp/filter/svf_low_high.h"
-#include "dsp/fp/math/flush_to_zero.h"
 
 #include "fp_kernel_records.h"
 
@@ -41,6 +40,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 namespace macro = deluge::dsp::test::macro;

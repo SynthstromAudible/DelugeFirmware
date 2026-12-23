@@ -21,7 +21,6 @@
 // finite; reset(offset) zeroes the phase on its sample; NaN settings clamp; every Poly lane equals its Mono bit for
 // bit; its output is pinned by digest.
 
-#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/osc/table_oscillator.h"
 #include "dsp/fp/osc/tzfm_oscillator.h"
@@ -45,6 +44,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

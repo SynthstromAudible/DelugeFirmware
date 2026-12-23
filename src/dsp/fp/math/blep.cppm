@@ -15,8 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
 /// @file
 /// @brief The polyBLEP residuals over V (f32 or Pack<f32, N>): the corrections an event-BLEP oscillator adds to the
 /// sample an edge falls in and to the next. Heavily based on Mutable Instruments' code, copyright 2017 Emilie Gillet
@@ -24,7 +22,9 @@
 /// @details t in [0, 1) is how far into the sample the event fell, as a fraction of the sample. A step of height h
 /// adds h·this_blep(t) to this sample and h·next_blep(t) to the next; a slope change of height h (per sample) adds h
 /// times the integrated forms.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.math:blep;
+
+export namespace deluge::dsp::fp {
 
 /// @brief The step residual in the sample the step falls in: t²/2.
 template <class V>

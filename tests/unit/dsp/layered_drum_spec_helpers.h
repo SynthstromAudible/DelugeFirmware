@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/math/flush_to_zero.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -38,6 +36,7 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief What the layered-drum slice's kernel specs share beyond the Macro helpers: noise and impulses, and the lanes

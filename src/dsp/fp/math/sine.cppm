@@ -15,17 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief sine_unit and sine_unit_nowrap: sin(2π·phase) over V (f32 or Pack<f32, N>), an odd polynomial on a quarter
+/// period, no table and no library call, so every lane equals the scalar bit for bit.
+export module deluge.dsp.fp.math:sine;
 
 import deluge.dsp.core;
 import deluge.dsp.vector;
 
-/// @file
-/// @brief sine_unit and sine_unit_nowrap: sin(2π·phase) over V (f32 or Pack<f32, N>), an odd polynomial on a quarter
-/// period, no table and no library call, so every lane equals the scalar bit for bit.
-namespace deluge::dsp::fp {
-
-namespace detail {
+namespace deluge::dsp::fp::detail {
 
 /// @brief sin(2πu)/u as a polynomial in u², for |u| ≤ 0.25 (a little past it either side is fine).
 /// @details c0 + c1·u² + … + c4·u⁸, a minimax fit of sin(2πu) on [0, 0.25] in absolute error (Lawson's iteratively
@@ -42,7 +40,9 @@ template <class V>
 	return mul_add(V{kC0}, u2, mul_add(V{kC1}, u2, mul_add(V{kC2}, u2, mul_add(V{kC3}, u2, V{kC4}))));
 }
 
-} // namespace detail
+} // namespace deluge::dsp::fp::detail
+
+export namespace deluge::dsp::fp {
 
 /// The offset @ref sine_unit adds before truncating: phases down to −kSineUnitOffset wrap.
 inline constexpr f32 kSineUnitOffset = 1024.F;

@@ -14,19 +14,19 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
 /// @file
 /// @brief Library-free coefficient math for the float kernels: plain double arithmetic in a fixed order, so every
 /// target computes the same bits (a library exp or tan may differ between libms), and the per-block tangent many
 /// filters take at once.
+export module deluge.dsp.fp.math:coefficients;
 
 import std.compat;
+import deluge.base.contract;
 import deluge.dsp.core;
 import deluge.dsp.vector;
-import deluge.base.contract;
 
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief e^(-x) for x >= 0, in double, within 1e-14 relative of the true value (measured 3.0e-16 on (0, 1] and
 /// 2.2e-16 on (1, 700)); 0 from x = 700, where the true value is below 1e-304.

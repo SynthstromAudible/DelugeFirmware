@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief fp::exp2_fast: 2^x four lanes at a time with no libm, for per-block coefficients (the mode tables' voicing,
+/// the FDN's line gains).
+export module deluge.dsp.fp.math:exp2_fast;
 
 import std;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 
-/// @file
-/// @brief fp::exp2_fast: 2^x four lanes at a time with no libm, for per-block coefficients (the mode tables' voicing,
-/// the FDN's line gains).
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief 2^@p x for x in [−60, 60], within 4e-6 relative: the nearest whole exponent into the float's exponent bits,
 /// a quintic on the rest, in [−½, ½]. No libm.

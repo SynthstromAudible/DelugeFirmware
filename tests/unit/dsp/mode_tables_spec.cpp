@@ -18,7 +18,6 @@
 // The mode tables and their voicing: each shape's ratios, the morph, the decay, the material, the tilt and the strike
 // point, the gains' total and the level across structure, the ceiling, and knobs out of range.
 
-#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/physical/exciters.h"
 #include "dsp/fp/physical/modal_resonator.h"
 #include "dsp/fp/physical/modal_voice.h"
@@ -38,6 +37,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 namespace modes = deluge::dsp::fp::modes;

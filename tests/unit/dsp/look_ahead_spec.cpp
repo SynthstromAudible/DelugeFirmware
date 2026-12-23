@@ -28,7 +28,6 @@
 
 #include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/math/flush_to_zero.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/stage.h"
@@ -50,6 +49,7 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 namespace dsp = deluge::dsp;
 namespace fp = deluge::dsp::fp;

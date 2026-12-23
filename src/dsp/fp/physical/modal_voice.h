@@ -17,14 +17,13 @@
 
 #pragma once
 
-#include "dsp/fp/math/coefficients.h"
-#include "dsp/fp/math/sine.h"
 #include "dsp/fp/physical/modal_resonator.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.base.contract;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::ModalVoice: one voice's 16 modes, each a rotating complex one-pole (the coupled form) four to a vector,

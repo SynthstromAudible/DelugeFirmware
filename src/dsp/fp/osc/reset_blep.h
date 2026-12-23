@@ -17,7 +17,8 @@
 
 #pragma once
 
-#include "dsp/fp/math/blep.h"
+import deluge.dsp.core;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief reset_blep: the BLEP for a hard reset's step, shared by the oscillators whose waveform restarts on a master

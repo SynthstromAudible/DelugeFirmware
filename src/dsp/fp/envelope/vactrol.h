@@ -17,12 +17,10 @@
 
 #pragma once
 
-#include "dsp/fp/math/countdown.h"
-#include "dsp/fp/math/events.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::Vactrol: MI's low-pass gate envelope (LPGEnvelope) run per sample, in float, written once over its

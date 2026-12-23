@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "dsp/fp/math/param_ramp.h"
 #include "dsp/fp/shaping/macro_curves.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::Folder: MI's wavefolders, in float, written once over its value type.

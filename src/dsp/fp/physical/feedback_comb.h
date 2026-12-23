@@ -18,11 +18,10 @@
 #pragma once
 
 #include "dsp/fp/delay/delay_line.h"
-#include "dsp/fp/math/param_ramp.h"
-#include "dsp/fp/math/saturators.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::FeedbackComb: a recursive comb with a gliding fractional delay, over a line its owner holds.

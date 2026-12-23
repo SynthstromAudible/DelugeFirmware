@@ -19,13 +19,12 @@
 
 #include "dsp/fp/delay/delay_line.h"
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/math/coefficients.h"
-#include "dsp/fp/math/param_ramp.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.base.contract;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::String: a Karplus-Strong string with dispersion, over delay lines its owner holds, in float, written once

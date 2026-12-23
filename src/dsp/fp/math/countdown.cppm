@@ -15,11 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-
 /// @file
 /// @brief Countdown: a trigger that fires at an exact sample of a later block, branch-free over V.
 /// @details A kernel keeps one countdown per trigger as a V field of its State. An event (run between blocks, on one
@@ -27,7 +22,12 @@ import deluge.dsp.core;
 /// block carries over, since the count runs on across blocks. Each sample the step asks @ref Countdown::fires, which
 /// holds on the sample the count reaches 0 and counts down after; an idle countdown holds −1 and stays there. The
 /// values are integers held in floats, exact up to 2^24 samples, the longest offset @ref Countdown::arm takes.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.math:countdown;
+
+import std.compat;
+import deluge.dsp.core;
+
+export namespace deluge::dsp::fp {
 
 /// An idle countdown: it never fires.
 inline constexpr f32 kCountdownIdle = -1.F;

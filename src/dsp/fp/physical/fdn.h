@@ -17,12 +17,10 @@
 
 #pragma once
 
-#include "dsp/fp/math/clamp.h"
-#include "dsp/fp/math/exp2_fast.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::Fdn: a pitched four-line feedback delay network (a body: a box, a tank or a plate ringing), its lines'

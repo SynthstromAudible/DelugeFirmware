@@ -17,7 +17,6 @@
 // Slot-owned lines: a pool stage's per-part line follows the part's slot, not its lane, so it survives every re-lay,
 // is the part's alone, starts silent in a reused slot, and a parked lane touches none.
 
-#include "dsp/fp/math/flush_to_zero.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
@@ -39,6 +38,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 using namespace deluge::synth::fp;
 using deluge::dsp::f32;

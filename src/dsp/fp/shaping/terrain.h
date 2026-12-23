@@ -17,12 +17,10 @@
 
 #pragma once
 
-#include "dsp/fp/math/param_ramp.h"
-#include "dsp/fp/math/sine.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::Terrain: MI's formula wave terrains, a height z = f(x, y) read along a path, in float, written once

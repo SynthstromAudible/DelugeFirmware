@@ -21,7 +21,6 @@
 // is pinned by digest.
 
 #include "dsp/fp/filter/chamberlin_svf.h"
-#include "dsp/fp/math/flush_to_zero.h"
 
 #include "fp_kernel_records.h"
 #include "spectrum.h"
@@ -39,6 +38,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

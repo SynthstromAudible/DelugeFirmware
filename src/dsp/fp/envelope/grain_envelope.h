@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "dsp/fp/math/sine.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::GrainEnvelope: the grain envelope of MI's swarm engine as a block-rate control kernel.

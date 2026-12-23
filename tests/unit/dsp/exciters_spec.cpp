@@ -18,7 +18,6 @@
 // The exciters spike: the LCG's four-a-step stream is its one-a-step stream; each exciter's four-a-step form is its
 // per-sample form (to rounding, or exactly where only integers move); each does what it says.
 
-#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/physical/exciters.h"
 
 #include <algorithm>
@@ -34,6 +33,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 namespace ex = deluge::dsp::fp::exciter;

@@ -16,10 +16,9 @@
  */
 #pragma once
 
-#include "dsp/fp/math/coefficients.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::OnePole: the topology-preserving one-pole low- and high-pass, in float, written once over its value

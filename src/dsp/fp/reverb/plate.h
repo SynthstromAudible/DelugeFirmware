@@ -21,11 +21,11 @@
 #pragma once
 
 #include "base/sample_rate.h" // base::kSampleRate
-#include "dsp/fp/math/remap.h"
 #include "dsp/fp/reverb/plate_lfo.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief The plate reverb: the Mutable and Digital loops as one moded processor kernel of stereo frames.

@@ -16,13 +16,6 @@
  */
 // The libm-free coefficient math (fp/math/coefficients.h) against the library, over dense sweeps of its domains.
 
-#include "dsp/fp/math/blep.h"
-#include "dsp/fp/math/coefficients.h"
-#include "dsp/fp/math/countdown.h"
-#include "dsp/fp/math/flush_to_zero.h"
-#include "dsp/fp/math/param_ramp.h"
-#include "dsp/fp/math/saturators.h"
-#include "dsp/fp/math/sine.h"
 #include <cstddef>
 
 // The reference polyBLEP (and the spec's own arithmetic) round in their written order whatever the float flags.
@@ -45,6 +38,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 

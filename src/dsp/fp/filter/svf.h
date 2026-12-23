@@ -16,12 +16,11 @@
  */
 #pragma once
 
-#include "dsp/fp/math/coefficients.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::Svf: the topology-preserving state-variable filter (Simper/Cytomic), in float, written once over its

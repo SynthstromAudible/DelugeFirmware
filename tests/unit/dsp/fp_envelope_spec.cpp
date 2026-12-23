@@ -21,7 +21,6 @@
 // stages each as a scalar copy stepped at their split.
 
 #include "dsp/fp/envelope/envelope.h"
-#include "dsp/fp/math/flush_to_zero.h"
 
 #include <algorithm>
 #include <array>
@@ -45,6 +44,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 

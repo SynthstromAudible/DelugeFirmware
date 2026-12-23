@@ -18,10 +18,10 @@
 #pragma once
 
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/math/param_ramp.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::SvfLowHigh: an SVF whose coefficients ramp across the block, giving low- and high-pass from one state, in

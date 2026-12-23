@@ -18,8 +18,6 @@
 // Pack<f32, N>: every operation equals its scalar counterpart lane by lane, bit for bit, at N = 2 and 4, under
 // flush-to-zero; mul_add fuses exactly when kFusedMulAdd says so; the transpose is its own inverse.
 
-#include "dsp/fp/math/flush_to_zero.h"
-
 #include <array>
 #include <bit>
 #include <cmath>
@@ -33,6 +31,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 

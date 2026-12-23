@@ -19,12 +19,10 @@
 
 #include "dsp/fp/envelope/envelope.h"
 #include "dsp/fp/filter/chamberlin_svf.h"
-#include "dsp/fp/math/clamp.h"
-#include "dsp/fp/math/coefficients.h"
-#include "dsp/fp/math/sine.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.math;
 
 namespace deluge::bench::layered_drum {
 

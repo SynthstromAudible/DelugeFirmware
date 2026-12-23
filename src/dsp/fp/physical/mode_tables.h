@@ -17,14 +17,12 @@
 
 #pragma once
 
-#include "dsp/fp/math/clamp.h"
-#include "dsp/fp/math/exp2_fast.h"
-#include "dsp/fp/math/sine.h"
 #include "dsp/fp/physical/modal_voice.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief The modal resonator's shapes (string, bar, marimba bar, membrane, plate, bell) as mode tables, and the
@@ -94,7 +92,7 @@ inline constexpr std::array<f32, kShapes> kShapeLevel{0.9898f, 0.7962f, 0.7299f,
 	return kShapeLevel[i0] + (t * (kShapeLevel[i0 + 1] - kShapeLevel[i0]));
 }
 
-using fp::exp2_fast; // dsp/fp/math/exp2_fast.h
+using fp::exp2_fast; // deluge.dsp.fp.math
 
 /// @brief What the voicing takes.
 struct Knobs {

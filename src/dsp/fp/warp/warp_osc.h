@@ -17,9 +17,6 @@
 #pragma once
 
 #include "dsp/fp/filter/allpass_halfband.h"
-#include "dsp/fp/math/blep.h"
-#include "dsp/fp/math/param_ramp.h"
-#include "dsp/fp/math/sine.h"
 #include "dsp/fp/osc/band_read.h"
 #include "dsp/fp/osc/saw_bands.h"
 #include "dsp/fp/osc/tri_bands.h"
@@ -34,6 +31,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.base.contract;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::warp::Osc: one oscillator with two warp slots, rendered stage-major at 1× or 2×.

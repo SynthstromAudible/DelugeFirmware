@@ -41,7 +41,6 @@
 #include "dsp/fp/filter/one_pole.h"
 #include "dsp/fp/filter/smoother.h"
 #include "dsp/fp/filter/svf.h"
-#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/mod/drift.h"
 #include "dsp/fp/osc/blep_oscillator.h"
 #include "dsp/fp/osc/saw_bands.h"
@@ -71,6 +70,7 @@ import deluge.dsp.fixed.filter;
 import deluge.dsp.fixed.wavetable;
 import deluge.dsp.fixed.delay;
 import deluge.dsp.fixed.dynamics;
+import deluge.dsp.fp.math;
 
 namespace deluge::bench {
 

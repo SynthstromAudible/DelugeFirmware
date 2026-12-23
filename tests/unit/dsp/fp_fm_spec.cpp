@@ -19,7 +19,6 @@
 // MI's levels for its ratios, amounts and feedbacks; feedback stays bounded and tails stay finite; a SinePm fed
 // nothing is a sine; every Poly lane equals its Mono; NaN settings clamp; digests pin the outputs.
 
-#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/osc/fm_pair.h"
 #include "dsp/fp/osc/sine_pm.h"
 
@@ -41,6 +40,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

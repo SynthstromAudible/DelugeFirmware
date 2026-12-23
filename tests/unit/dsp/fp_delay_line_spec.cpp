@@ -19,7 +19,6 @@
 // layouts, against stmlib's DelayLine reimplemented here, and every pack lane equal to the scalar line bit for bit.
 
 #include "dsp/fp/delay/delay_line.h"
-#include "dsp/fp/math/flush_to_zero.h"
 
 #include <algorithm>
 #include <array>
@@ -35,6 +34,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 using fp::delay::Layout;

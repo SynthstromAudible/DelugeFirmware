@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "dsp/fp/math/clamp.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::BowedString: a bowed waveguide string (Smith's, as STK's Bowed) whose loop filters are FIR, so its bow

@@ -15,17 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief FlushToZero: flush-to-zero for a scope, so scalar float matches NEON on every target.
+export module deluge.dsp.fp.math:flush_to_zero;
 
 import std.compat;
 
-#if defined(__x86_64__) || defined(__i386__)
-#include <xmmintrin.h>
-#endif
-
-/// @file
-/// @brief FlushToZero: flush-to-zero for a scope, so scalar float matches NEON on every target.
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief Sets flush-to-zero (and denormals-are-zero where the target separates them) for its lifetime and restores
 /// the previous control word after.
@@ -33,8 +29,8 @@ namespace deluge::dsp::fp {
 /// kernel's scalar reference and its lanes agree bit for bit only when both flush.
 class FlushToZero {
 public:
-	FlushToZero() : saved_{read()} { write(saved_ | kBits); }
-	~FlushToZero() { write(saved_); }
+	constexpr FlushToZero() : saved_{read()} { write(saved_ | kBits); }
+	constexpr ~FlushToZero() { write(saved_); }
 	FlushToZero(const FlushToZero&) = delete;
 	FlushToZero& operator=(const FlushToZero&) = delete;
 	FlushToZero(FlushToZero&&) = delete;
@@ -44,18 +40,20 @@ private:
 #ifdef __aarch64__
 	static constexpr uint64_t kBits = uint64_t{1} << 24; ///< FPCR.FZ
 	using Word = uint64_t;
-	static Word read() { return __builtin_arm_rsr64("fpcr"); }
-	static void write(Word w) { __builtin_arm_wsr64("fpcr", w); }
+	static constexpr Word read() { return __builtin_arm_rsr64("fpcr"); }
+	static constexpr void write(Word w) { __builtin_arm_wsr64("fpcr", w); }
 #elifdef __arm__
 	static constexpr uint32_t kBits = uint32_t{1} << 24; ///< FPSCR.FZ
 	using Word = uint32_t;
-	static Word read() { return __builtin_arm_get_fpscr(); }
-	static void write(Word w) { __builtin_arm_set_fpscr(w); }
+	static constexpr Word read() { return __builtin_arm_get_fpscr(); }
+	static constexpr void write(Word w) { __builtin_arm_set_fpscr(w); }
 #else
 	static constexpr uint32_t kBits = 0x8040; ///< MXCSR.FTZ | MXCSR.DAZ
 	using Word = uint32_t;
-	static Word read() { return _mm_getcsr(); }
-	static void write(Word w) { _mm_setcsr(w); }
+	// The builtins <xmmintrin.h>'s _mm_getcsr and _mm_setcsr wrap: those are internal-linkage functions a module's
+	// exported code cannot name.
+	static constexpr Word read() { return __builtin_ia32_stmxcsr(); }
+	static constexpr void write(Word w) { __builtin_ia32_ldmxcsr(w); }
 #endif
 	Word saved_;
 };

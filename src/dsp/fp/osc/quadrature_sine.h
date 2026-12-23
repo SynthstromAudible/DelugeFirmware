@@ -17,12 +17,10 @@
 
 #pragma once
 
-#include "dsp/fp/math/events.h"
-#include "dsp/fp/math/param_ramp.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::QuadratureSine: MI's magic-circle sine and cosine, in float, written once over its value type.

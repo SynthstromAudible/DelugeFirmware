@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fp/math/param_ramp.h"
 #include "dsp/fp/shaping/bit_crush.h"
 #include "dsp/fp/shaping/clip_drive.h"
 #include "dsp/fp/shaping/folder.h"
@@ -29,6 +28,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.base.contract;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief ShaperStage: a voice's shaper slot as a pool stage, one of the Macro shaping kernels or none.

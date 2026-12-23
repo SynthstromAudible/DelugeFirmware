@@ -14,17 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
 /// @file
 /// @brief The float kernels' saturators: the soft clip and its slope, the cubic clip, and the finite-or-zero guard a
 /// feedback loop takes.
+export module deluge.dsp.fp.math:saturators;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// The soft clip's knee: inputs at or beyond ±kSoftClipLimit give ±1.
 inline constexpr f32 kSoftClipLimit = 1.875F;

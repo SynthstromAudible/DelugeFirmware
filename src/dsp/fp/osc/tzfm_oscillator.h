@@ -17,14 +17,12 @@
 
 #pragma once
 
-#include "dsp/fp/math/countdown.h"
-#include "dsp/fp/math/param_ramp.h"
-#include "dsp/fp/math/sine.h"
 #include "dsp/fp/osc/saw_bands.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::TzfmOscillator: a sine or band-limited saw with a through-zero linear-FM input.

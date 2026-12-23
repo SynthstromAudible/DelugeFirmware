@@ -16,12 +16,13 @@ function(deluge_argon_headers_are_system)
   set_target_properties(argon PROPERTIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${includes}")
 endfunction()
 
-# stellar-aria's argon, its cxx-module branch: deluge/opaque with the named module `argon` (argon_module, which every
-# user imports) and SIMDe's statement-expression intrinsics called as functions.
+# stellar-aria's argon, its simde-dup-lane-functions branch (on cxx-module): deluge/opaque with the named module
+# `argon` (argon_module, which every user imports) and SIMDe's statement-expression intrinsics called as functions,
+# the vdup_lane ones included.
 set(ARGON_BUILD_MODULE ON CACHE BOOL "Build the argon C++ module (argon_module)")
 FetchContent_Declare(argon
         GIT_REPOSITORY https://github.com/stellar-aria/argon
-        GIT_TAG bab6ca9b4166d0b99b98bd22a59990e5400aaefd
+        GIT_TAG b6ecf3095b1e7e92a54c0069fa89b91dad6510bb
 )
 # NEON intrinsics on non-ARM hosts: argon's <arm/neon.h> and src/platform/host/compat's <arm_neon.h> resolve into it.
 # stellar-aria's fork, its deluge branch: upstream master (bf2fb00) with vabs_f32/vabs_f64/vabsh_f16 clearing the sign

@@ -17,11 +17,9 @@
 
 #pragma once
 
-#include "dsp/fp/math/param_ramp.h"
-#include "dsp/fp/math/sine.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::HarmonicBank<K>: MI's additive bank of K consecutive harmonics by a Chebyshev-style recurrence, in

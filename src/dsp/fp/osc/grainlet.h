@@ -17,14 +17,12 @@
 
 #pragma once
 
-#include "dsp/fp/math/events.h"
-#include "dsp/fp/math/param_ramp.h"
-#include "dsp/fp/math/sine.h"
 #include "dsp/fp/osc/reset_blep.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::Grainlet: MI's grainlet oscillator, a formant sine windowed by a shaped carrier and reset on the

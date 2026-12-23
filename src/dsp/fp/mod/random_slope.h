@@ -17,12 +17,9 @@
 
 #pragma once
 
-#include "dsp/fp/math/countdown.h"
-#include "dsp/fp/math/param_ramp.h"
-#include "dsp/fp/math/saturators.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief fp::RandomSlope: the layered drum's random modulator, a ramp between random targets that jumps mid-ramp.

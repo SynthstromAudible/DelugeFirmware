@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/math/exp2_fast.h"
-#include "dsp/fp/math/saturators.h"
 #include "dsp/fp/physical/fir_string.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
@@ -33,6 +31,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
 
 /// @file
 /// @brief deluge.fx.sympathetic: eight strings a layer's voices all excite, tuned by a root and an interval set, as a

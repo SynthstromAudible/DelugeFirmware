@@ -15,11 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-
 /// @file
 /// @brief Per-sample parameter ramps over V (f32 or Pack<f32, N>): the replacement for stmlib's ParameterInterpolator.
 /// @details A ramped parameter's current value is a field of the kernel's State; its per-sample step is a field of
@@ -27,7 +22,12 @@ import deluge.dsp.core;
 /// step then reads `ramp_next(value, step)` once per sample: sample i of the block sees value + i·step, and the value
 /// after the block's n samples is the target, to rounding. An event within a sample (a BLEP's edge) reads the value t
 /// of the way through it with `ramp_subsample`.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.math:param_ramp;
+
+import std.compat;
+import deluge.dsp.core;
+
+export namespace deluge::dsp::fp {
 
 /// @brief 1/@p n as a ramp's per-sample fraction, 0 for an empty block (so the ramp steps nothing).
 [[nodiscard]] inline f32 ramp_inverse(std::size_t n) {

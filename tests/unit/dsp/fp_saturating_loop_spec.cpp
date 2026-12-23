@@ -22,7 +22,6 @@
 // digest.
 
 #include "dsp/fp/delay/delay_line.h"
-#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/physical/saturating_loop.h"
 
 #include "fp_kernel_records.h"
@@ -41,6 +40,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

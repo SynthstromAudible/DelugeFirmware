@@ -20,7 +20,6 @@
 // blowing up; the pitch holds; every Poly lane equals its Mono bit for bit; NaN settings clamp; and each mode's output
 // is pinned by a digest record.
 
-#include "dsp/fp/math/flush_to_zero.h"
 #include "dsp/fp/osc/event_oscillator.h"
 
 #include "fp_kernel_records.h"
@@ -41,6 +40,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;
