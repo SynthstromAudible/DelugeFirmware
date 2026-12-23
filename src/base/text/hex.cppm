@@ -34,11 +34,26 @@ template <std::unsigned_integral U>
 ///         or is too large for `U`.
 template <std::unsigned_integral U>
 [[nodiscard]] constexpr std::optional<U> parse_hex(std::string_view text) {
-	U value{};
-	const char* const last = text.data() + text.size();
-	const auto [end, error] = std::from_chars(text.data(), last, value, 16);
-	if (error == std::errc::invalid_argument || error == std::errc::result_out_of_range || end != last) {
+	if (text.empty()) {
 		return std::nullopt;
+	}
+	constexpr auto kTopNibbleShift = std::numeric_limits<U>::digits - 4;
+	U value{};
+	for (const char c : text) {
+		uint32_t nibble = 0;
+		if (c >= '0' && c <= '9') {
+			nibble = static_cast<uint32_t>(c - '0');
+		}
+		else if ((c | 0x20) >= 'a' && (c | 0x20) <= 'f') {
+			nibble = static_cast<uint32_t>((c | 0x20) - 'a' + 10);
+		}
+		else {
+			return std::nullopt;
+		}
+		if ((value >> kTopNibbleShift) != 0) {
+			return std::nullopt;
+		}
+		value = static_cast<U>((value << 4U) | nibble);
 	}
 	return value;
 }

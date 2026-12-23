@@ -66,6 +66,13 @@ describe hex("deluge.base.text.hex", ${
 			expect(text::parse_hex<uint8_t>("100")).not_().to_have_value();
 		});
 
+		it("reads leading zeros past the type's width", _ {
+			expect(text::parse_hex<uint32_t>("000000001")).to(hold_value(1U));
+			expect(text::parse_hex<uint8_t>("000a")).to(hold_value(uint8_t{0x0A}));
+			expect(text::parse_hex<uint16_t>("0FFFF")).to(hold_value(uint16_t{0xFFFF}));
+			expect(text::parse_hex<uint16_t>("10000")).not_().to_have_value();
+		});
+
 		it("reads back what format_hex writes", _ {
 			for (const uint32_t value : {0U, 1U, 0x80000000U, 0xFFFFFFFFU, 0x0BADF00DU}) {
 				std::array<char, 9> out{};
