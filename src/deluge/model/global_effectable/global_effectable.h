@@ -100,7 +100,7 @@ protected:
 		CachedConversion hpfFrequency;
 		CachedConversion hpfResonance;
 		CachedConversion hpfMorph;
-		CachedConversion delayFeedback;
+		CachedConversion delayAmount;
 		CachedConversion delayRate;
 		CachedConversion modFXRate;
 		CachedConversion modFXDepth;

@@ -1239,6 +1239,11 @@ Language english{
         {STRING_FOR_CANT_FREEZE_ARP_AUTOMATION, "Can't freeze: automation in the way"},
         {STRING_FOR_CANT_FREEZE_ARP_FILL_NOTES, "Can't freeze: fill notes in the way"},
         {STRING_FOR_CANT_FREEZE_ARP_NO_NOTES, "Nothing to freeze"},
+        {STRING_FOR_DELAY_FEEDBACK, "Delay feedback"},
+        {STRING_FOR_DELAY_MODE, "Delay mode"},
+        {STRING_FOR_DELAY_MODE_MACRO, "Macro"},
+        {STRING_FOR_DELAY_MODE_FEEDBACK, "Feedback"},
+        {STRING_FOR_COMMUNITY_FEATURE_NEW_DELAY_MODE, "New Delay Mode"},
     },
 };
 } // namespace deluge::l10n::built_in

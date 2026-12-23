@@ -423,10 +423,12 @@ paramManagersMissing:
 	// A preset from before the distortion modes runs the legacy distortions if it uses them
 	if (outputType == OutputType::SYNTH || outputType == OutputType::KIT) {
 		song->resolveLoadedDistortionModes(static_cast<ModControllableAudio*>(newInstrument->toModControllable()));
+		song->setLoadedPresetDelayMode(static_cast<ModControllableAudio*>(newInstrument->toModControllable()));
 		if (outputType == OutputType::KIT) {
 			for (Drum* thisDrum = ((Kit*)newInstrument)->firstDrum; thisDrum; thisDrum = thisDrum->next) {
 				if (thisDrum->type == DrumType::SOUND) {
 					song->resolveLoadedDistortionModes((SoundDrum*)thisDrum);
+					song->setLoadedPresetDelayMode(static_cast<SoundDrum*>(thisDrum));
 				}
 			}
 		}
@@ -616,6 +618,7 @@ deleteDrumAndGetOut:
 		return error;
 	}
 	song->resolveLoadedDistortionModes(newDrum); // A preset from before the distortion modes
+	song->setLoadedPresetDelayMode(newDrum);
 
 	// The caller owns whatever drum this replaces - it may still be referenced by NoteRows in several Clips, so it's up
 	// to the caller to move those over before deleting it
@@ -661,7 +664,11 @@ paramManagerSetupError:
 			}
 			Sound::initParams(paramManager);
 		}
-		newInstrument = new (instrumentMemory) SoundInstrument();
+		auto* synth = new (instrumentMemory) SoundInstrument();
+		if (paramManager != nullptr) {
+			synth->setupNewDelayMode(paramManager);
+		}
+		newInstrument = synth;
 	}
 
 	else if (newOutputType == OutputType::MIDI_OUT) {
@@ -678,7 +685,11 @@ paramManagerSetupError:
 
 			GlobalEffectableForClip::initParams(paramManager);
 		}
-		newInstrument = new (instrumentMemory) Kit();
+		auto* kit = new (instrumentMemory) Kit();
+		if (paramManager != nullptr) {
+			kit->setupNewDelayMode(paramManager);
+		}
+		newInstrument = kit;
 	}
 
 	return newInstrument;

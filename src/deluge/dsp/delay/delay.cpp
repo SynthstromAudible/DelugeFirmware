@@ -46,6 +46,8 @@ setupSecondaryBuffer:
 		prepareToBeginWriting();
 		postLPFL = 0;
 		postLPFR = 0;
+		wetPostLPFL = 0;
+		wetPostLPFR = 0;
 		return;
 	}
 
@@ -89,13 +91,13 @@ void Delay::prepareToBeginWriting() {
 	sizeLeftUntilBufferSwap = getAmountToWriteBeforeReadingBegins(); // If you change this, make sure you
 }
 
-// Set the rate and feedback in the workingState before calling this
+// Set the rate, amount and feedback in the workingState before calling this
 void Delay::setupWorkingState(Delay::State& workingState, uint32_t timePerInternalTickInverse, bool anySoundComingIn) {
 
 	// Set some stuff up that we need before we make some decisions
 	// BUG: we want to be able to reduce the 256 to 1, but for some reason, the
 	// patching engine spits out 112 even when this should be 0...
-	bool mightDoDelay = (workingState.delayFeedbackAmount >= 256 && (anySoundComingIn || repeatsUntilAbandon));
+	bool mightDoDelay = (workingState.delayAmount >= 256 && (anySoundComingIn || repeatsUntilAbandon));
 
 	if (mightDoDelay) {
 
@@ -178,6 +180,12 @@ void Delay::setTimeToAbandon(const Delay::State& workingState) {
 	}
 	else {
 		repeatsUntilAbandon = 255;
+	}
+
+	// The first echo is at the delay amount. If that's louder than the feedback, it's one more until they've died away
+	if (repeatsUntilAbandon && repeatsUntilAbandon < 254
+	    && workingState.delayAmount > workingState.delayFeedbackAmount) {
+		repeatsUntilAbandon++;
 	}
 
 	// if (!getRandom255()) D_PRINTLN(workingState.delayFeedbackAmount);
@@ -341,9 +349,21 @@ void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingSta
 
 	// Go through what we grabbed, saturating and filtering it, sending it to the audio output buffer, and also
 	// preparing it to be fed back into the delay. All in one pass, with the filter state kept in registers
-	auto feedBack = [&](auto saturate, auto pingPongStereo) {
+	int32_t feedbackAmount = delayWorkingState.delayFeedbackAmount;
+	int32_t wetAmount = delayWorkingState.delayAmount;
+
+	// HPF on delay output, to stop it "farting out". Corner frequency is somewhere around 40Hz after many repetitions
+	auto highPass = [](int32_t input, int32_t& lpf) {
+		int32_t distanceToGo = input - lpf;
+		lpf += distanceToGo >> 11;
+		return input - lpf;
+	};
+
+	auto feedBack = [&](auto saturate, auto pingPongStereo, auto separateWet) {
 		int32_t lpfL = postLPFL;
 		int32_t lpfR = postLPFR;
+		int32_t wetLpfL = wetPostLPFL;
+		int32_t wetLpfR = wetPostLPFR;
 		StereoSample* input = working_buffer.data();
 		StereoSample* output = buffer.data();
 		StereoSample* const inputEnd = input + working_buffer.size();
@@ -351,22 +371,20 @@ void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingSta
 		while (input != inputEnd) {
 			StereoSample* const runEnd = input + std::min(inputEnd - input, feedbackEnd - feedbackPos);
 			for (; input != runEnd; input++, output++) {
-				StereoSample current{saturate(input->l), saturate(input->r)};
+				StereoSample current{highPass(saturate(input->l, feedbackAmount), lpfL),
+				                     highPass(saturate(input->r, feedbackAmount), lpfR)};
 
-				// HPF on delay output, to stop it "farting out". Corner frequency is somewhere around 40Hz after many
-				// repetitions
-				int32_t distanceToGoL = current.l - lpfL;
-				lpfL += distanceToGoL >> 11;
-				current.l -= lpfL;
-
-				int32_t distanceToGoR = current.r - lpfR;
-				lpfR += distanceToGoR >> 11;
-				current.r -= lpfR;
+				// What's heard is what's fed back, unless each has its own level
+				StereoSample wet = current;
+				if constexpr (separateWet) {
+					wet.l = highPass(saturate(input->l, wetAmount), wetLpfL);
+					wet.r = highPass(saturate(input->r, wetAmount), wetLpfR);
+				}
 
 				// Feedback calculation, and combination with input
 				StereoSample in = *output;
 				StereoSample feedback;
-				if constexpr (pingPongStereo) {
+				if (pingPongStereo) {
 					feedback.l = current.r;
 					feedback.r = ((in.l + in.r) >> 1) + current.l;
 				}
@@ -375,7 +393,7 @@ void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingSta
 				}
 
 				// Output
-				*output = in + current;
+				*output = in + wet;
 				*feedbackPos++ = feedback;
 			}
 			if (feedbackPos == feedbackEnd) {
@@ -384,37 +402,49 @@ void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingSta
 		}
 		postLPFL = lpfL;
 		postLPFR = lpfR;
+		// Ready to carry on from here if the levels part
+		wetPostLPFL = separateWet ? wetLpfL : lpfL;
+		wetPostLPFR = separateWet ? wetLpfR : lpfR;
 	};
-	auto feedBackWith = [&](auto saturate) {
-		if (pingPong && AudioEngine::renderInStereo) {
-			feedBack(saturate, std::true_type{});
+	bool pingPongStereo = pingPong && AudioEngine::renderInStereo;
+	bool separateWet = wetAmount != feedbackAmount;
+	auto feedBackAsOne = [&](auto saturate) {
+		if (pingPongStereo) {
+			feedBack(saturate, std::true_type{}, std::false_type{});
 		}
 		else {
-			feedBack(saturate, std::false_type{});
+			feedBack(saturate, std::false_type{}, std::false_type{});
+		}
+	};
+	auto feedBackWith = [&](auto saturate) {
+		// With a level each there's twice the saturating to do, so checking for ping-pong as it goes costs little and
+		// saves internal RAM
+		if (separateWet) {
+			feedBack(saturate, pingPongStereo, std::true_type{});
+		}
+		else {
+			feedBackAsOne(saturate);
 		}
 	};
 
-	int32_t feedbackAmount = delayWorkingState.delayFeedbackAmount;
 	if (analog) {
 
 		ir_processor.process(working_buffer);
 
 		// Reduce headroom, since this sounds ok with analog sim. The saturation amount is fixed for the whole
 		// buffer, so pick the tanh once rather than switching on it for every sample
-		switch (delayWorkingState.analog_saturation) {
+		switch (separateWet ? 0 : delayWorkingState.analog_saturation) {
 		case 8:
-			feedBackWith([feedbackAmount](int32_t input) {
-				return getTanH<8>(multiply_32x32_rshift32(input, feedbackAmount)) << 2;
-			});
+			feedBackAsOne(
+			    [](int32_t input, int32_t amount) { return getTanH<8>(multiply_32x32_rshift32(input, amount)) << 2; });
 			break;
 		case 5:
-			feedBackWith([feedbackAmount](int32_t input) {
-				return getTanH<5>(multiply_32x32_rshift32(input, feedbackAmount)) << 2;
-			});
+			feedBackAsOne(
+			    [](int32_t input, int32_t amount) { return getTanH<5>(multiply_32x32_rshift32(input, amount)) << 2; });
 			break;
 		default:
-			feedBackWith([feedbackAmount, saturation = delayWorkingState.analog_saturation](int32_t input) {
-				return getTanHUnknown(multiply_32x32_rshift32(input, feedbackAmount), saturation) << 2;
+			feedBackWith([saturation = delayWorkingState.analog_saturation](int32_t input, int32_t amount) {
+				return getTanHUnknown(multiply_32x32_rshift32(input, amount), saturation) << 2;
 			});
 			break;
 		}
@@ -422,8 +452,8 @@ void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingSta
 
 	else {
 		// Leave more headroom, because making it clip sounds bad with pure digital
-		feedBackWith([feedbackAmount](int32_t input) {
-			return signed_saturate<32 - 3>(multiply_32x32_rshift32(input, feedbackAmount)) << 2;
+		feedBackWith([](int32_t input, int32_t amount) {
+			return signed_saturate<32 - 3>(multiply_32x32_rshift32(input, amount)) << 2;
 		});
 	}
 

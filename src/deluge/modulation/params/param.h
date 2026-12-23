@@ -191,6 +191,9 @@ enum UnpatchedShared : ParamType {
 	/// The smooth saturation's drive (DistortionMode::SMOOTH). The legacy saturation is ModControllableAudio's
 	/// clippingAmount, not a param
 	UNPATCHED_SATURATION,
+	/// The delay's feedback in DelayMode::FEEDBACK. Otherwise that's the delay amount (GLOBAL_DELAY_FEEDBACK or
+	/// UNPATCHED_DELAY_AMOUNT)
+	UNPATCHED_DELAY_FEEDBACK,
 	// Arp
 	UNPATCHED_FIRST_ARP_PARAM,
 	UNPATCHED_ARP_GATE = UNPATCHED_FIRST_ARP_PARAM,

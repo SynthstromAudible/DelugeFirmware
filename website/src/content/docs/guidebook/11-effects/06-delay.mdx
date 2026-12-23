@@ -39,6 +39,27 @@ Delay adopts the standard principle of taking an audio input signal and delaying
 
 Sets the amount of feedback from the output back into the delay. Amount range 0 - 50.
 
+### Mode
+
+<Badge text="c1.4" variant="tip" /> Sets what the amount controls.
+
+- `Macro` (the default): the amount is also the feedback, so turning it up makes the delay both louder and longer.
+- `Feedback`: the amount is only how loud the delay is, and `FEEDBACK` sets how long it repeats for.
+
+The first time you change to `Feedback`, the feedback starts as a copy of the amount and its automation, so nothing
+changes until you turn one of them. If the amount is 0, it starts at 13.
+
+### Feedback
+
+<Badge text="c1.4" variant="tip" /> In the `Feedback` mode, sets how much of the delay is fed back into itself. Range
+0 - 50. As with the amount in `Macro`, the delay builds up from around 25.
+
+There are three ways to reach it:
+
+- `FEEDBACK` in the `DELAY` menu.
+- For a synth or kit row, press :key[Shift] + the delay :key[Amount Pad] twice.
+- Hold :key[Shift] and turn the gold knob that controls the delay's amount.
+
 ### Rate
 
 Sets the rate at which to sync the delay. Range is 0-50.

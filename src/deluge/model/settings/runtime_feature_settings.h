@@ -44,6 +44,9 @@ enum RuntimeFeatureStateEmulatedDisplay : uint32_t { Hardware = 0, Toggle = 1, O
 // Keep the former On value as MenuOnly to preserve existing settings.
 enum class RuntimeFeatureStateShortcutOverlay : uint32_t { Off = 0, MenuOnly = 1, MenuAndClip = 2 };
 
+/// The DelayMode a new sound, or a preset saved without one, gets
+enum class RuntimeFeatureStateNewDelayMode : uint32_t { Macro = 0, Feedback = 1 };
+
 /// Every setting needs to be declared in here
 enum RuntimeFeatureSettingType : uint32_t {
 	DrumRandomizer,
@@ -76,6 +79,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	EnablePhysicalEngine,
 	MasterGlue,
 	MasterLimiter,
+	NewDelayMode,
 	MaxElement // Keep as boundary
 };
 

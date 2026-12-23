@@ -44,6 +44,7 @@ class Knob;
 class MIDICable;
 class ModelStack;
 class ModelStackWithTimelineCounter;
+class Output;
 class ParamManager;
 class Serializer;
 class Serializer;
@@ -99,6 +100,7 @@ private:
 	static void readPresetPatchCables(Deserializer& reader, PresetValues* presets);
 	void freePresets();
 	static void writeLayeredParamTags(Serializer& writer, ParamManager* paramManager);
+	void copyDelayAmountToFeedback(ParamManager* paramManager) const;
 	static bool readLayeredParamTag(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                                int32_t readAutomationUpToPos);
 
@@ -163,6 +165,13 @@ public:
 
 	// Delay
 	Delay delay;
+	/// Changes the delay's mode without changing what's heard. The first time the feedback gets its own control, it
+	/// takes the amount's value and automation in every clip.
+	/// @param output The one this belongs to (a drum's is its kit), or nullptr for the song and for something just made
+	/// or read from a file, which no clip has yet
+	void setDelayMode(Song* song, Output* output, DelayMode mode);
+	/// For something new, with this ParamManager: the mode Community Features has for it
+	void setupNewDelayMode(ParamManager* paramManager);
 	StutterConfig stutterConfig;
 
 	bool sampleRateReductionOnLastTime;
@@ -212,6 +221,8 @@ public:
 	int32_t postReverbVolumeLastTime{};
 
 protected:
+	/// The delay's feedback, given its amount: the same, unless it has its own control
+	[[nodiscard]] int32_t getDelayFeedback(ParamManager& paramManager, int32_t delayAmount) const;
 	void processFX(std::span<StereoSample> buffer, ModFXType modFXType, int32_t modFXRate, int32_t modFXDepth,
 	               const Delay::State& delayWorkingState, int32_t* postFXVolume, ParamManager* paramManager,
 	               bool anySoundComingIn, q31_t reverbSendAmount);

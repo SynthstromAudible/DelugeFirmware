@@ -62,6 +62,8 @@
 #include "gui/menu_item/delay/amount.h"
 #include "gui/menu_item/delay/amount_unpatched.h"
 #include "gui/menu_item/delay/analog.h"
+#include "gui/menu_item/delay/feedback.h"
+#include "gui/menu_item/delay/mode.h"
 #include "gui/menu_item/delay/ping_pong.h"
 #include "gui/menu_item/delay/sync.h"
 #include "gui/menu_item/dx/browse.h"
@@ -611,6 +613,9 @@ eq::EqMenu eqMenu{
 
 // Delay ---------------------------------------------------------------------------------
 delay::Amount delayFeedbackMenu{STRING_FOR_AMOUNT, STRING_FOR_DELAY_AMOUNT, params::GLOBAL_DELAY_FEEDBACK};
+// Shared with the global effectables. delayFeedbackMenu is the amount
+delay::Mode delayModeMenu{STRING_FOR_MODE, STRING_FOR_DELAY_MODE};
+delay::Feedback delayOwnFeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_DELAY_FEEDBACK, params::UNPATCHED_DELAY_FEEDBACK};
 patched_param::Integer delayRateMenu{STRING_FOR_RATE, STRING_FOR_DELAY_RATE, params::GLOBAL_DELAY_RATE};
 delay::PingPong delayPingPongMenu{STRING_FOR_PINGPONG, STRING_FOR_DELAY_PINGPONG};
 delay::Analog delayAnalogMenu{STRING_FOR_TYPE, STRING_FOR_DELAY_TYPE};
@@ -620,6 +625,8 @@ HorizontalMenu delayMenu{
     STRING_FOR_DELAY,
     {
         &delayFeedbackMenu,
+        &delayModeMenu,
+        &delayOwnFeedbackMenu,
         &delayPingPongMenu,
         &delaySyncMenu,
         &delayRateMenu,
@@ -922,6 +929,8 @@ HorizontalMenu globalDelayMenu{
     STRING_FOR_DELAY,
     {
         &globalDelayFeedbackMenu,
+        &delayModeMenu,
+        &delayOwnFeedbackMenu,
         &delayPingPongMenu,
         &delaySyncMenu,
         &globalDelayRateMenu,
@@ -2197,7 +2206,7 @@ MenuItem* paramShortcutsForSoundsSecondLayer[][kDisplayHeight] = {
     {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,					nullptr,	nullptr,	nullptr              },
     {&lfo3RateMenu,	    &lfo3SyncMenu,	        &lfo3TypeMenu,	    nullptr,	        nullptr,	                nullptr,	nullptr,	nullptr              },
     {&lfo4RateMenu,	    &lfo4SyncMenu,	        &lfo4TypeMenu,	    nullptr,	        nullptr,	                nullptr,	nullptr,	nullptr              },
-    {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,                    nullptr,	nullptr,	nullptr              },
+    {nullptr,	        nullptr,	            nullptr,	        &delayOwnFeedbackMenu, nullptr,                 nullptr,	nullptr,	nullptr              },
     {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,                    nullptr,	nullptr,	nullptr              },
 };
 

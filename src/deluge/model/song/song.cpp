@@ -324,6 +324,7 @@ PLACE_SDRAM_TEXT void Song::setupDefault() {
 	key.modeNotes = presetScaleNotes[whichScale];
 
 	thresholdRecordingMode = FlashStorage::defaultThresholdRecordingMode;
+	globalEffectable.setupNewDelayMode(&paramManager);
 	globalEffectable.bindPresetValues(&paramManager);
 }
 
@@ -4049,6 +4050,26 @@ void Song::resolveLoadedDistortionModes(ModControllableAudio* only) {
 	}
 }
 
+PLACE_SDRAM_TEXT void Song::setLoadedPresetDelayMode(ModControllableAudio* preset) {
+	if (preset->delay.mode != DelayMode::UNSET
+	    || runtimeFeatureSettings.get(RuntimeFeatureSettingType::NewDelayMode)
+	           != static_cast<uint32_t>(RuntimeFeatureStateNewDelayMode::Feedback)) {
+		return;
+	}
+	// Anything patched to the amount moves the feedback with it, which a feedback of its own wouldn't do
+	ParamDescriptor amount{};
+	amount.setToHaveParamOnly(params::GLOBAL_DELAY_FEEDBACK);
+	for (int32_t i = 0; i < backedUpParamManagers.getNumElements(); i++) {
+		auto* backedUp = static_cast<BackedUpParamManager*>(backedUpParamManagers.getElementAddress(i));
+		if (backedUp->modControllable == preset && backedUp->paramManager.containsAnyMainParamCollections()
+		    && backedUp->paramManager.getUnpatchedParamSet()->getParamKind() == params::Kind::UNPATCHED_SOUND
+		    && backedUp->paramManager.getPatchCableSet()->doesDestinationDescriptorHaveAnyCables(amount)) {
+			return;
+		}
+	}
+	preset->setDelayMode(this, nullptr, DelayMode::FEEDBACK);
+}
+
 // Returns NULL if couldn't find one.
 // Supply stealInto to have it delete the "backed up" element, putting the contents into stealInto.
 ParamManager* Song::getBackedUpParamManagerForExactClip(ModControllableAudio* modControllable, Clip* clip,
@@ -5531,6 +5552,7 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
 	newOutput->inputChannel = defaultAudioOutputInputChannel;
 
 	GlobalEffectableForClip::initParamsForAudioClip(&newParamManager);
+	newOutput->setupNewDelayMode(&newParamManager);
 
 	backUpParamManager((ModControllableAudio*)newOutput->toModControllable(), nullptr, &newParamManager, true);
 

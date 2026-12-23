@@ -570,6 +570,7 @@ bool UnpatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId con
 		       || isUIModeActive(UI_MODE_STUTTERING);
 	case params::UNPATCHED_BASS:
 	case params::UNPATCHED_TREBLE:
+	case params::UNPATCHED_DELAY_FEEDBACK:
 		return true;
 	}
 	// Global

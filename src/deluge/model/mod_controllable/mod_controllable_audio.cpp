@@ -37,6 +37,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
+#include "model/output_parameter_visitors.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param_snapshot.h"
@@ -159,8 +160,89 @@ PLACE_SDRAM_TEXT void ModControllableAudio::initParams(ParamManager* paramManage
 
 	unpatchedParams->params[params::UNPATCHED_SATURATION].setCurrentValueBasicForSetup(-2147483648);
 
+	unpatchedParams->params[params::UNPATCHED_DELAY_FEEDBACK].setCurrentValueBasicForSetup(-2147483648);
+
 	unpatchedParams->params[params::UNPATCHED_SIDECHAIN_SHAPE].setCurrentValueBasicForSetup(-601295438);
 	unpatchedParams->params[params::UNPATCHED_COMPRESSOR_THRESHOLD].setCurrentValueBasicForSetup(0);
+}
+
+namespace {
+/// A few repeats, for a delay that's off when its feedback gets its own control
+constexpr int32_t kDefaultDelayFeedback = -1073741824;
+constexpr int32_t kDelayOff = -2147483648;
+} // namespace
+
+PLACE_SDRAM_TEXT void ModControllableAudio::copyDelayAmountToFeedback(ParamManager* paramManager) const {
+	ParamCollectionSummary* summary = paramManager->getUnpatchedParamSetSummary();
+	auto* unpatchedParams = static_cast<UnpatchedParamSet*>(summary->paramCollection);
+	AutoParam& amount = unpatchedParamKind_ == params::Kind::UNPATCHED_SOUND
+	                        ? paramManager->getPatchedParamSet()->params[params::GLOBAL_DELAY_FEEDBACK]
+	                        : unpatchedParams->params[params::UNPATCHED_DELAY_AMOUNT];
+	AutoParam& feedback = unpatchedParams->params[params::UNPATCHED_DELAY_FEEDBACK];
+	// It may have been automated while it wasn't in use
+	feedback.deleteAutomationBasicForSetup();
+	constexpr uint32_t kFlag = 1U << (params::UNPATCHED_DELAY_FEEDBACK & 31);
+	summary->whichParamsAreAutomated[params::UNPATCHED_DELAY_FEEDBACK >> 5] &= ~kFlag;
+	summary->whichParamsAreInterpolating[params::UNPATCHED_DELAY_FEEDBACK >> 5] &= ~kFlag;
+
+	if (!amount.containsSomething(kDelayOff)) {
+		feedback.setCurrentValueBasicForSetup(kDefaultDelayFeedback);
+	}
+	else {
+		feedback.cloneFrom(&amount, true);
+		if (feedback.isAutomated()) {
+			unpatchedParams->paramHasAutomationNow(summary, params::UNPATCHED_DELAY_FEEDBACK);
+		}
+	}
+	parameterValuesChanged();
+}
+
+PLACE_SDRAM_TEXT void ModControllableAudio::setDelayMode(Song* song, Output* output, DelayMode mode) {
+	if (delay.mode == DelayMode::UNSET && mode == DelayMode::FEEDBACK) {
+		auto copy = [&](ModelStackWithParamId* modelStack, Clip*) {
+			copyDelayAmountToFeedback(modelStack->paramManager);
+			return Error::NONE;
+		};
+		// The baseline too, so each clip's feedback is as far from it as its amount is from the amount's. If it isn't
+		// known yet, it's taken from the first clip bound
+		if (presets_ != nullptr && presets_->unpatchedKnown.test(params::UNPATCHED_DELAY_FEEDBACK)) {
+			int32_t amount = unpatchedParamKind_ == params::Kind::UNPATCHED_SOUND
+			                     ? presets_->patched[params::GLOBAL_DELAY_FEEDBACK]
+			                     : presets_->unpatched[params::UNPATCHED_DELAY_AMOUNT];
+			presets_->unpatched[params::UNPATCHED_DELAY_FEEDBACK] =
+			    amount == kDelayOff ? kDefaultDelayFeedback : amount;
+			parameterBaselinesChanged();
+		}
+		if (this == &song->globalEffectable) {
+			copyDelayAmountToFeedback(&song->paramManager);
+		}
+		else if (output != nullptr) {
+			static_cast<void>(visitOutputParameters(output, song, this, unpatchedParamKind_,
+			                                        params::UNPATCHED_DELAY_FEEDBACK, copy, true));
+		}
+		else {
+			static_cast<void>(
+			    visitBackedUpParameters(song, this, unpatchedParamKind_, params::UNPATCHED_DELAY_FEEDBACK, copy));
+		}
+	}
+	delay.mode = mode;
+}
+
+PLACE_SDRAM_TEXT void ModControllableAudio::setupNewDelayMode(ParamManager* paramManager) {
+	if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::NewDelayMode)
+	    == static_cast<uint32_t>(RuntimeFeatureStateNewDelayMode::Feedback)) {
+		copyDelayAmountToFeedback(paramManager);
+		delay.mode = DelayMode::FEEDBACK;
+	}
+}
+
+int32_t ModControllableAudio::getDelayFeedback(ParamManager& paramManager, int32_t delayAmount) const {
+	if (delay.mode != DelayMode::FEEDBACK) {
+		return delayAmount;
+	}
+	return getFinalParameterValueLinear(
+	    paramNeutralValues[params::GLOBAL_DELAY_FEEDBACK],
+	    cableToLinearParamShortcut(paramManager.getUnpatchedValueForRender(params::UNPATCHED_DELAY_FEEDBACK)));
 }
 
 void ModControllableAudio::processFX(std::span<StereoSample> buffer, ModFXType modFXType, int32_t modFXRate,
@@ -592,6 +674,9 @@ void ModControllableAudio::writeTagsToFile(Serializer& writer, bool savingSong) 
 	writer.writeAbsoluteSyncLevelToFile(currentSong, "syncLevel", delay.syncLevel, true);
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent tag)
 	writer.writeSyncTypeToFile(currentSong, "syncType", delay.syncType, true);
+	if (delay.mode != DelayMode::UNSET) {
+		writer.writeAttribute("mode", delay.mode == DelayMode::FEEDBACK ? "feedback" : "macro");
+	}
 	writer.closeTag();
 
 	// MIDI knobs
@@ -679,6 +764,8 @@ void ModControllableAudio::writeParamAttributesToFile(Serializer& writer, ParamM
 	                                       writeAutomation, false, valuesForOverride);
 	unpatchedParams->writeParamAsAttribute(writer, "saturation", params::UNPATCHED_SATURATION, writeAutomation, false,
 	                                       valuesForOverride);
+	unpatchedParams->writeParamAsAttribute(writer, "delayRegen", params::UNPATCHED_DELAY_FEEDBACK, writeAutomation,
+	                                       false, valuesForOverride);
 
 	unpatchedParams->writeParamAsAttribute(writer, "arpeggiatorGate", params::UNPATCHED_ARP_GATE, writeAutomation);
 	unpatchedParams->writeParamAsAttribute(writer, "noteProbability", params::UNPATCHED_NOTE_PROBABILITY,
@@ -880,6 +967,11 @@ bool ModControllableAudio::readParamTagFromFile(Deserializer& reader, char const
 	else if (!strcmp(tagName, "saturation")) {
 		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_SATURATION, readAutomationUpToPos);
 		reader.exitTag("saturation");
+	}
+	else if (!strcmp(tagName, "delayRegen")) {
+		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_DELAY_FEEDBACK,
+		                           readAutomationUpToPos);
+		reader.exitTag("delayRegen");
 	}
 
 	// Arpeggiator stuff
@@ -1115,6 +1207,11 @@ doReadPatchedParam:
 				int32_t contents = reader.readTagOrAttributeValueInt();
 				delay.analog = static_cast<bool>(std::clamp(contents, 0_i32, 1_i32));
 				reader.exitTag("analog");
+			}
+			else if (!strcmp(tagName, "mode")) {
+				delay.mode =
+				    strcmp(reader.readTagOrAttributeValue(), "feedback") ? DelayMode::MACRO : DelayMode::FEEDBACK;
+				reader.exitTag("mode");
 			}
 			else if (!strcmp(tagName, "syncType")) {
 				delay.syncType = (SyncType)reader.readTagOrAttributeValueInt();

@@ -711,6 +711,12 @@ ModelStackWithAutoParam* GlobalEffectable::getParamFromModEncoder(int32_t whichM
 
 	paramId = getParameterFromKnob(whichModEncoder);
 
+	// With shift, the delay amount's knob is the feedback, if that has its own control
+	if (paramId == params::UNPATCHED_DELAY_AMOUNT && delay.mode == DelayMode::FEEDBACK
+	    && Buttons::isShiftButtonPressed()) {
+		paramId = params::UNPATCHED_DELAY_FEEDBACK;
+	}
+
 	ModelStackWithParamId* newModelStack1 = modelStack->addParamCollectionAndId(paramCollection, summary, paramId);
 
 	if (paramId == 255) {
@@ -1167,12 +1173,14 @@ Delay::State GlobalEffectable::createDelayWorkingState(ParamManager& paramManage
 
 	Delay::State delayWorkingState;
 
-	delayWorkingState.delayFeedbackAmount = conversions.delayFeedback(
-	    paramManager.getUnpatchedValueForRender(params::UNPATCHED_DELAY_AMOUNT), [](int32_t v) {
+	delayWorkingState.delayAmount =
+	    conversions.delayAmount(paramManager.getUnpatchedValueForRender(params::UNPATCHED_DELAY_AMOUNT), [](int32_t v) {
 		    return getFinalParameterValueLinear(paramNeutralValues[params::GLOBAL_DELAY_FEEDBACK],
 		                                        cableToLinearParamShortcut(v));
 	    });
+	delayWorkingState.delayFeedbackAmount = getDelayFeedback(paramManager, delayWorkingState.delayAmount);
 	if (shouldLimitDelayFeedback) {
+		delayWorkingState.delayAmount = std::min(delayWorkingState.delayAmount, (int32_t)(1 << 30) - (1 << 26));
 		delayWorkingState.delayFeedbackAmount =
 		    std::min(delayWorkingState.delayFeedbackAmount, (int32_t)(1 << 30) - (1 << 26));
 	}

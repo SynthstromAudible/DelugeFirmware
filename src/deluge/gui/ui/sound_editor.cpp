@@ -1780,6 +1780,14 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 				setupSuccess = setup(currentClip, item, thingIndex);
 			}
 
+			// The second layer doesn't apply to this sound (like the delay's feedback when that's the amount), so open
+			// the first one again
+			if (!setupSuccess && secondLayerShortcutsToggled && item == paramShortcutsForSoundsSecondLayer[x][y]) {
+				secondLayerShortcutsToggled = false;
+				item = paramShortcutsForSounds[x][y];
+				setupSuccess = item != nullptr && setup(currentClip, item, thingIndex);
+			}
+
 			// The first layer doesn't apply to this sound (like Synth Mode for samples), so open the second layer
 			if (!setupSuccess && secondLayerFallback != nullptr) {
 				item = secondLayerFallback;
