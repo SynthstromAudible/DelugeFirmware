@@ -493,35 +493,55 @@ def built_modules(
     theirs first; then, where @p instructions names the entry's instruction set, the maps its database compiles in that
     set, those it names no set for (a synthesized BMI's own), and last those in the other set (a target built in ARM
     mode on the Thumb device gets its own synthesized BMI of each module it imports, which a Thumb compile refuses to
-    load); each in path order. A build tree nested in @p directory (a directory holding its
-    own CMakeCache.txt) lends none: its maps name paths from its own top."""
+    load); each in path order. A target's own interfaces (its CXXModules.json) count as a map of its own instruction
+    set: no map names a module none of the target's units imports, so only the target's list finds its own BMI of it.
+    A build tree nested in @p directory (a directory holding its own CMakeCache.txt) lends none: its maps name paths
+    from its own top."""
     found: dict[str, str] = {}
     top = Path(directory)
-    maps = sorted(top.rglob("*.modmap"))
+    sources = sorted([*top.rglob("*.modmap"), *top.rglob("CXXModules.json")])
     sets = map_instruction_sets(directory) if instructions is not None else {}
 
-    def rank(modmap: Path) -> int:
-        if modmap not in sets:
-            return 1
-        return 0 if sets[modmap] == instructions else 2
+    def instruction_set_of(source: Path) -> str | None | bool:
+        """The set @p source is written for; False where no entry names it (a synthesized BMI's own map)."""
+        if source.suffix == ".modmap":
+            return sets.get(source, False)
+        return next((s for m, s in sets.items() if m.parent == source.parent), False)
 
-    maps.sort(key=lambda m: (first is None or Path(first) not in m.parents, rank(m)))
-    for modmap in maps:
-        if configuration not in modmap.parts:
+    def rank(source: Path) -> int:
+        found_set = instruction_set_of(source)
+        if found_set is False:
+            return 1
+        return 0 if found_set == instructions else 2
+
+    sources.sort(key=lambda m: (first is None or Path(first) not in m.parents, rank(m)))
+    for source in sources:
+        if configuration not in source.parts:
             continue
         if any(
             (parent / "CMakeCache.txt").exists()
-            for parent in modmap.parents
+            for parent in source.parents
             if parent != top and top in parent.parents
         ):
             continue
-        for line in modmap.read_text().splitlines():
-            for arg in shlex.split(line):
-                if (
-                    arg.startswith("-fmodule-file=")
-                    and (top / arg.split("=", 2)[2]).exists()
-                ):
-                    found.setdefault(module_name(arg), arg)
+        if source.suffix == ".modmap":
+            args = [
+                arg
+                for line in source.read_text().splitlines()
+                for arg in shlex.split(line)
+            ]
+        else:
+            modules = json.loads(source.read_text()).get("modules", {})
+            args = [
+                f"-fmodule-file={name}={os.path.relpath(module['bmi'], top)}"
+                for name, module in modules.items()
+            ]
+        for arg in args:
+            if (
+                arg.startswith("-fmodule-file=")
+                and (top / arg.split("=", 2)[2]).exists()
+            ):
+                found.setdefault(module_name(arg), arg)
     return list(found.values())
 
 

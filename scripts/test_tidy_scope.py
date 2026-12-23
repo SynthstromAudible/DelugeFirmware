@@ -634,6 +634,60 @@ class Flags(unittest.TestCase):
             _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(flags, ["-mthumb", "-fmodule-file=m=thumb_lib/m.bmi"])
 
+    def test_a_targets_own_interface_no_map_imports_is_still_its_own(self):
+        # An ARM-mode library builds a module no unit of its own imports yet: no map names that BMI, only the Thumb
+        # synthesized copy an importer's map names. A file borrowing the library's ARM entry takes the library's own
+        # BMI (its CXXModules.json names it), in the entry's instruction set.
+        with tempfile.TemporaryDirectory() as build:
+            own = Path(build) / "dsp" / "CMakeFiles" / "fp_lib.dir" / "Debug"
+            synth = Path(build) / "dsp" / "CMakeFiles" / "fp_lib@synth_0.dir" / "Debug"
+            own.mkdir(parents=True)
+            synth.mkdir(parents=True)
+            (own / "a.cppm.obj.modmap").write_text(
+                '-x c++-module\n-fmodule-output="dsp/CMakeFiles/fp_lib.dir/Debug/n.pcm"\n'
+            )
+            (own / "m.pcm").write_text("")
+            (own / "CXXModules.json").write_text(
+                json.dumps(
+                    {"modules": {"m": {"bmi": str(own / "m.pcm"), "is-private": False}}}
+                )
+            )
+            (synth / "m.bmi.modmap").write_text(
+                '-fmodule-file="m=dsp/CMakeFiles/fp_lib@synth_0.dir/Debug/m.bmi"\n'
+            )
+            (synth / "m.bmi").write_text("")
+            db = [
+                {
+                    "directory": build,
+                    "file": f"/r/src/dsp/{name}.cppm",
+                    "arguments": [
+                        "cc",
+                        "-mthumb",
+                        *extra,
+                        f"@{modmap}",
+                        "-o",
+                        "x.o",
+                        "-c",
+                        f"/r/src/dsp/{name}.cppm",
+                    ],
+                }
+                for name, extra, modmap in (
+                    (
+                        "a",
+                        ["-marm"],
+                        "dsp/CMakeFiles/fp_lib.dir/Debug/a.cppm.obj.modmap",
+                    ),
+                    ("m", [], "dsp/CMakeFiles/fp_lib@synth_0.dir/Debug/m.bmi.modmap"),
+                )
+            ]
+            (Path(build) / "compile_commands.json").write_text(json.dumps(db))
+            ts.built_modules.cache_clear()
+            ts.map_instruction_sets.cache_clear()
+            self.assertEqual(
+                ts.built_modules(build, "Debug", None, "arm"),
+                ["-fmodule-file=m=dsp/CMakeFiles/fp_lib.dir/Debug/m.pcm"],
+            )
+
     def test_a_nested_build_tree_lends_no_modules(self):
         with tempfile.TemporaryDirectory() as build:
             own = Path(build) / "lib" / "Debug"
