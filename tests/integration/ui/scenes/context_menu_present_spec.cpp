@@ -26,7 +26,7 @@ namespace {
 namespace cm = deluge::ui::scenes::context_menu;
 using deluge::l10n::String;
 
-std::string text(String s) {
+std::string text_string(String s) {
 	return std::string{deluge::l10n::get(s)};
 }
 
@@ -45,8 +45,8 @@ describe context_menu_present_body("scenes::context_menu::present_window", $ {
 		cm::WindowText storage{};
 		constexpr std::array<uint8_t, 1> available{0};
 		const auto w = cm::present_window(d, deluge::ui::scenes::menu::MenuContext{}, available, {}, storage);
-		expect(std::string{w.heading}).to_equal(text(String::STRING_FOR_ARE_YOU_SURE_QMARK));
-		expect(words(w.options)).to_equal(std::vector<std::string>{text(String::STRING_FOR_OK)});
+		expect(std::string{w.heading}).to_equal(text_string(String::STRING_FOR_ARE_YOU_SURE_QMARK));
+		expect(words(w.options)).to_equal(std::vector<std::string>{text_string(String::STRING_FOR_OK)});
 		expect(w.footer.has_value()).to_be_false();
 	});
 
@@ -57,7 +57,7 @@ describe context_menu_present_body("scenes::context_menu::present_window", $ {
 		const auto w = cm::present_window(d, deluge::ui::scenes::menu::MenuContext{}, available,
 		                                  cm::Selection{.option = 1, .scroll = 1}, storage);
 		expect(words(w.options))
-		    .to_equal(std::vector<std::string>{text(String::STRING_FOR_MULTISAMPLES), text(String::STRING_FOR_WAVETABLE)});
+		    .to_equal(std::vector<std::string>{text_string(String::STRING_FOR_MULTISAMPLES), text_string(String::STRING_FOR_WAVETABLE)});
 		expect(static_cast<int>(w.selected)).to_equal(1);
 		expect(static_cast<int>(w.first)).to_equal(1);
 	});
@@ -68,7 +68,7 @@ describe context_menu_present_body("scenes::context_menu::present_window", $ {
 		constexpr std::array<uint8_t, 1> available{0};
 		const auto w = cm::present_window(d, deluge::ui::scenes::menu::MenuContext{}, available, {}, storage);
 		expect(w.footer.has_value()).to_be_false();
-		expect(std::string{w.heading}).to_equal(text(String::STRING_FOR_AUDIO_SOURCE));
+		expect(std::string{w.heading}).to_equal(text_string(String::STRING_FOR_AUDIO_SOURCE));
 	});
 
 	it("draws the macros' footer plain, as ConfigureSongMacros does, and the input selector's pointed", _ {

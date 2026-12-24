@@ -750,7 +750,7 @@ inline std::vector<NamesOwner> owners_of(Family family) {
 	return {};
 }
 
-inline std::string text(deluge::l10n::String id) {
+inline std::string text_string(deluge::l10n::String id) {
 	return std::string{deluge::l10n::getView(id)};
 }
 

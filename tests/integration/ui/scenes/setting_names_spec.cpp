@@ -168,7 +168,7 @@ describe setting_names_spec_body("The host's name table", $ {
 	it("names the same path differently under owners whose menus differ", _ {
 		const auto text_of = [](NamesOwner owner, std::string_view path) {
 			const SettingNames* names = setting_names(owner, path);
-			return names != nullptr ? text(names->name) : std::string{"<none>"};
+			return names != nullptr ? text_string(names->name) : std::string{"<none>"};
 		};
 		expect(text_of(plugin::kDelugeInstrument, "transpose")).to_equal(std::string{"Master transpose"});
 		expect(text_of(SettingGroupId::AUDIO_CLIP, "transpose")).to_equal(std::string{"Transpose"});

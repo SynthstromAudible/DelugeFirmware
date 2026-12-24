@@ -300,7 +300,7 @@ struct RootUIGuard {
 };
 
 /// @brief `l10n::get` as a `std::string`, for `to_equal`.
-std::string text(deluge::l10n::String s) {
+std::string text_string(deluge::l10n::String s) {
 	return std::string{deluge::l10n::get(s)};
 }
 
@@ -769,7 +769,7 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 
 		expect(entry::openMenuAtShortcut(f.clip, px, py, false, false, false, false)).to_be_false();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(popups.last_popup()).to_equal(text(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+		expect(popups.last_popup()).to_equal(text_string(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
 	});
 
 	it("does not wipe the undo log", _ {
@@ -1917,7 +1917,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 			expect(entry::menuShortcutPadAction(5, 0, true)).to_equal(ActionResult::DEALT_WITH);
 		}
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(popups.last_popup()).to_equal(text(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+		expect(popups.last_popup()).to_equal(text_string(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
 		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Subtractive);
 		nullifyUIs();
 	});
@@ -1934,7 +1934,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 			expect(entry::menuShortcutPadAction(4, 2, true)).to_equal(ActionResult::DEALT_WITH);
 		}
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(popups.last_popup()).to_equal(text(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED));
+		expect(popups.last_popup()).to_equal(text_string(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED));
 	});
 
 	it("says nothing at all on a kit with neither affect-entire nor a selected row, even on a coming-soon cell", _ {

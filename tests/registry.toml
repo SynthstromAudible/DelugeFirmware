@@ -2772,6 +2772,14 @@ areas = ["ui", "tooling"]
 run = ["python3", "-m", "unittest", "test_l10n_catalog"]
 
 [[harness]]
+name = "l10n-respell-selftest"
+template = "unittest"
+path = "scripts/codemods"
+gates = "the l10n respell rewrites the legacy string names, lookups and includes as ui/l10n's, leaves respelled code alone and refuses what it cannot"
+areas = ["ui", "tooling"]
+run = ["python3", "-m", "unittest", "test_l10n_respell"]
+
+[[harness]]
 name = "l10n-generate-selftest"
 template = "unittest"
 path = "src/ui/l10n"
