@@ -2,7 +2,8 @@
 //! crate's own under `host_app`, and `tests/harness/golden_vt_render`, whose build script calls
 //! [`link`] (link arguments do not reach dependents).
 //!
-//! The objects come from the CMake host tree `./dbt test` builds; this script never invokes CMake.
+//! The objects come from the CMake host tree `./dbt test` builds, or from Robin's build when `DELUGE_HOSTAPP_LINK_LIST`
+//! names its link list. This script never invokes either.
 
 use std::collections::HashSet;
 use std::env;
@@ -14,17 +15,15 @@ use crate::link::{
     EFATFS_ROOTS, SAMPLE_STREAM_ROOTS, collect_objs, force_link_roots, hash_objs_content,
     live_outputs, read_closure,
 };
+use crate::link_list::LinkList;
 
 /// A closure with fewer objects than this is incomplete: an interrupted `ninja`, or a build tree
 /// whose objects its build graph does not list. Linking it would fail with a wall of undefined
 /// symbols that says nothing about why.
 const MIN_SURVIVING_OBJECTS: usize = 300;
 
-/// Archives the host app's objects and emits every link argument the binary needs.
+/// Emits every link argument the binary needs, archiving the host app's objects first when they are CMake's.
 pub fn link(repo_root: &Path, out_dir: &Path) {
-    let build_dir = resolve_build_dir(repo_root);
-    assert_build_dir_matches_repo_root(&build_dir, repo_root);
-
     // lld stops after 20 errors by default; show the whole list. The arm-linux (qemu) link uses GNU
     // ld, which has no cap and rejects the flag.
     if env::var("TARGET").as_deref() != Ok("armv7-unknown-linux-gnueabihf") {
@@ -35,6 +34,36 @@ pub fn link(repo_root: &Path, out_dir: &Path) {
     force_link_roots(&["deluge_app_init"]);
     force_link_roots(&SAMPLE_STREAM_ROOTS);
     force_link_roots(&EFATFS_ROOTS);
+
+    println!("cargo:rerun-if-env-changed=DELUGE_HOSTAPP_LINK_LIST");
+    match env::var_os("DELUGE_HOSTAPP_LINK_LIST") {
+        Some(file) => link_robin_build(repo_root, Path::new(&file)),
+        None => link_cmake_tree(repo_root, out_dir),
+    }
+    link_runtime();
+}
+
+/// Links what Robin's link list `file` names, as one group, because the C++ and Rust sides call each other.
+fn link_robin_build(repo_root: &Path, file: &Path) {
+    let list = LinkList::read(repo_root, file);
+    assert!(
+        list.whole.is_empty(),
+        "this link takes no archive whole: {:?}",
+        list.whole
+    );
+    println!("cargo:rustc-link-arg=-Wl,--start-group");
+    for path in &list.files {
+        println!("cargo:rustc-link-arg={}", path.display());
+    }
+    println!("cargo:rustc-link-arg=-Wl,--end-group");
+    // The list has a hash of each file, so it changes when one of them does.
+    println!("cargo:rustc-env=DELUGE_APP_OBJS_HASH={}", list.hash);
+}
+
+/// Archives the objects of the CMake host tree and links them with its libraries.
+fn link_cmake_tree(repo_root: &Path, out_dir: &Path) {
+    let build_dir = resolve_build_dir(repo_root);
+    assert_build_dir_matches_repo_root(&build_dir, repo_root);
 
     let app_objs_dir = build_dir.join("app/CMakeFiles/deluge_app.dir");
     let scenario_objs_dir = build_dir.join("scenarios/CMakeFiles/deluge_scenarios.dir");
@@ -63,7 +92,6 @@ pub fn link(repo_root: &Path, out_dir: &Path) {
 
     emit_staleness_hash(&app_objs_dir, &hash, prev.as_deref(), &stamp);
     link_closure(&build_dir, &archive);
-    link_runtime();
 
     println!("cargo:rerun-if-changed={}", app_objs_dir.display());
     println!("cargo:rerun-if-changed={}", scenario_objs_dir.display());
