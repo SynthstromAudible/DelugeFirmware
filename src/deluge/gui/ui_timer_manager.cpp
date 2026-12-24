@@ -262,6 +262,10 @@ void UITimerManager::routine() {
 					}
 					break;
 
+				case TimerName::MOD_BUTTON_PAD_BLINK:
+					view.blinkModButtonPads();
+					break;
+
 				case TimerName::SYSEX_DISPLAY:
 					HIDSysex::sendDisplayIfChanged();
 					break;

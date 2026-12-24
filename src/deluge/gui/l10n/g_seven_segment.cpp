@@ -728,6 +728,7 @@ Language seven_segment{
         {STRING_FOR_CANT_FREEZE_ARP_AUTOMATION, "AUTO"},
         {STRING_FOR_CANT_FREEZE_ARP_FILL_NOTES, "FILL"},
         {STRING_FOR_CANT_FREEZE_ARP_NO_NOTES, "NONE"},
+        {STRING_FOR_COMMUNITY_FEATURE_GOLD_KNOB_HIGHLIGHT, "KNOB"},
     },
     &built_in::english,
 };
