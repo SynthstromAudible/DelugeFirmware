@@ -17,13 +17,6 @@
 
 #pragma once
 
-#include "dsp/float/envelope/block_envelope.h"
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/warp/warp_osc.h"
-#include "dsp/float/wavetable/read.h"
-#include "dsp/float/wavetable/table.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
@@ -36,6 +29,10 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 /// @file
 /// @brief The Wavetable FM engine's voice source as a pool stage: six wavetable (or sine) operators, each heard at its
@@ -120,16 +117,16 @@ struct WfmStage {
 	/// @brief One operator's block values over V.
 	template <class V>
 	struct OpBlockT {
-		dsp::fp::U32Of<V> inc{uint32_t{0}};        ///< Phase step a render sample.
-		dsp::fp::U32Of<V> band_index{uint32_t{0}}; ///< Wavetable: the band read.
-		dsp::fp::U32Of<V> band{uint32_t{0}};       ///< Wavetable: the band's byte offset in the table.
-		dsp::fp::U32Of<V> bits{uint32_t{11}};      ///< Wavetable: log2 of the band's size.
-		V row_bytes{};                             ///< Wavetable: the band's row in bytes, as f32.
-		V gain{};                                  ///< Wavetable: the band's gain.
-		V position{};                              ///< Frame position, clamped.
-		V out{};                                   ///< Output level.
-		V mod{};                                   ///< Mod amount.
-		V attack{};                                ///< Envelope times in samples; sustain a level.
+		dsp::U32Of<V> inc{uint32_t{0}};        ///< Phase step a render sample.
+		dsp::U32Of<V> band_index{uint32_t{0}}; ///< Wavetable: the band read.
+		dsp::U32Of<V> band{uint32_t{0}};       ///< Wavetable: the band's byte offset in the table.
+		dsp::U32Of<V> bits{uint32_t{11}};      ///< Wavetable: log2 of the band's size.
+		V row_bytes{};                         ///< Wavetable: the band's row in bytes, as f32.
+		V gain{};                              ///< Wavetable: the band's gain.
+		V position{};                          ///< Frame position, clamped.
+		V out{};                               ///< Output level.
+		V mod{};                               ///< Mod amount.
+		V attack{};                            ///< Envelope times in samples; sustain a level.
 		V decay{};
 		V sustain{};
 		V release{};
@@ -153,7 +150,7 @@ struct WfmStage {
 	/// @brief A part's carried state over V. StateT{} is at rest, its envelopes not yet started.
 	template <class V>
 	struct StateT {
-		std::array<dsp::fp::U32Of<V>, kWfmOps> phase{}; ///< Each operator's phase.
+		std::array<dsp::U32Of<V>, kWfmOps> phase{};     ///< Each operator's phase.
 		std::array<V, kWfmOps> level{};                 ///< Each operator's last level signal (read · envelope).
 		std::array<V, kWfmOps> before{};                ///< The one before it.
 		std::array<dsp::fp::EnvBank<V>, kWfmOps> env{}; ///< Each operator's envelope.
@@ -205,17 +202,17 @@ struct WfmStage {
 			const WfmOpControlsT<V>& c = controls.op[k];
 			OpBlockT<V>& o = b.op[k];
 			const V render_frequency = clamp_lanes(or_if_nan(c.frequency, 0.f), 0.f, 0.45f) * per_render;
-			o.inc = dsp::fp::increment_of(render_frequency);
+			o.inc = dsp::increment_of(render_frequency);
 			const dsp::fp::wavetable::View* t = shared.table[k];
 			if (shared.shape[k] == WfmShape::Wavetable && t != nullptr) {
-				for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
-					const std::size_t band = band_for(dsp::fp::lane_of(render_frequency, l));
-					dsp::fp::put_lane(o.band_index, l, static_cast<uint32_t>(band));
-					dsp::fp::put_lane(o.band, l,
-					                  static_cast<uint32_t>(2 * dsp::fp::wavetable::band_offset(t->frames, band)));
-					dsp::fp::put_lane(o.bits, l, dsp::fp::band_bits(band));
-					dsp::fp::put_lane(o.row_bytes, l, static_cast<dsp::f32>(2 * dsp::fp::wavetable::row_samples(band)));
-					dsp::fp::put_lane(o.gain, l, t->gain[band]);
+				for (std::size_t l = 0; l < dsp::kLanesOf<V>; ++l) {
+					const std::size_t band = band_for(dsp::lane_of(render_frequency, l));
+					dsp::put_lane(o.band_index, l, static_cast<uint32_t>(band));
+					dsp::put_lane(o.band, l,
+					              static_cast<uint32_t>(2 * dsp::fp::wavetable::band_offset(t->frames, band)));
+					dsp::put_lane(o.bits, l, dsp::fp::band_bits(band));
+					dsp::put_lane(o.row_bytes, l, static_cast<dsp::f32>(2 * dsp::fp::wavetable::row_samples(band)));
+					dsp::put_lane(o.gain, l, t->gain[band]);
 				}
 			}
 			o.position = wfm::clamp_position(c.position);
@@ -239,14 +236,14 @@ struct WfmStage {
 	template <class V>
 	static Glide<V> envelopes(const Shared& shared, const BlockT<V>& block, StateT<V>& state, uint32_t n) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+		constexpr std::size_t kN = dsp::kLanesOf<V>;
 		const auto total = static_cast<dsp::f32>(n * std::to_underlying(shared.rate));
 		std::array<int32_t, kN> release_at{};
 		std::array<bool, kN> released{};
 		for (std::size_t l = 0; l < kN; ++l) {
-			const dsp::f32 r = dsp::fp::lane_of(state.release, l);
+			const dsp::f32 r = dsp::lane_of(state.release, l);
 			release_at[l] = r > 0.f ? static_cast<int32_t>(r - 1.f) : -1;
-			released[l] = dsp::fp::lane_of(state.released, l) > 0.f;
+			released[l] = dsp::lane_of(state.released, l) > 0.f;
 		}
 		Glide<V> g;
 		for (std::size_t k = 0; k < kWfmOps; ++k) {
@@ -256,10 +253,9 @@ struct WfmStage {
 			const OpBlockT<V>& o = block.op[k];
 			std::array<dsp::fp::Program, kN> programs{};
 			for (std::size_t l = 0; l < kN; ++l) {
-				programs[l] =
-				    dsp::fp::adsr(dsp::fp::lane_of(o.attack, l), dsp::fp::lane_of(o.decay, l),
-					              dsp::fp::lane_of(o.sustain, l), dsp::fp::lane_of(o.release, l), dsp::fp::Curves{});
-				if (dsp::fp::lane_of(state.started[k], l) == 0.f && !released[l]) {
+				programs[l] = dsp::fp::adsr(dsp::lane_of(o.attack, l), dsp::lane_of(o.decay, l),
+				                            dsp::lane_of(o.sustain, l), dsp::lane_of(o.release, l), dsp::fp::Curves{});
+				if (dsp::lane_of(state.started[k], l) == 0.f && !released[l]) {
 					dsp::fp::env_start(programs[l], state.env[k], l);
 				}
 			}
@@ -270,7 +266,7 @@ struct WfmStage {
 		}
 		for (std::size_t l = 0; l < kN; ++l) {
 			if (release_at[l] >= 0) {
-				dsp::fp::put_lane(state.released, l, 1.f);
+				dsp::put_lane(state.released, l, 1.f);
 			}
 		}
 		state.release = V{0.f};
@@ -298,7 +294,7 @@ private:
 	template <class V>
 	struct Held {
 		std::array<dsp::fp::wavetable::Frame<V>, kWfmOps> frame{};
-		std::array<std::array<uint32_t, dsp::fp::kLanesOf<V>>, kWfmOps> rows{};
+		std::array<std::array<uint32_t, dsp::kLanesOf<V>>, kWfmOps> rows{};
 	};
 
 	/// One lane type's scratch: a chunk's level signals and mix at the render rate.
@@ -327,8 +323,8 @@ private:
 			const OpBlockT<V>& o = block.op[k];
 			h.frame[k] =
 			    dsp::fp::wavetable::frame_at<V>(o.row_bytes, dsp::fp::wavetable::stored_frames(t->frames), o.position);
-			for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
-				h.rows[k][l] = static_cast<uint32_t>(dsp::fp::lane_of(o.row_bytes, l));
+			for (std::size_t l = 0; l < dsp::kLanesOf<V>; ++l) {
+				h.rows[k][l] = static_cast<uint32_t>(dsp::lane_of(o.row_bytes, l));
 			}
 		}
 		return h;
@@ -448,8 +444,8 @@ private:
 	/// An op-major operator's read constants in locals.
 	template <class V>
 	struct OpRead {
-		using P = dsp::fp::U32Of<V>;
-		static constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+		using P = dsp::U32Of<V>;
+		static constexpr std::size_t kN = dsp::kLanesOf<V>;
 		const std::byte* base = nullptr;
 		uint32_t stored = 0;
 		P band{uint32_t{0}};
@@ -493,14 +489,13 @@ private:
 				if constexpr (kN == 4) {
 					const P n = phase >> (P{uint32_t{32}} - bits);
 					const P at = band + at_frame.row_offset + (n << 1);
-					return dsp::fp::wavetable::read_cell_at(base, at, rows, dsp::fp::to_unit(phase << bits),
-					                                        at_frame.ty)
+					return dsp::fp::wavetable::read_cell_at(base, at, rows, dsp::to_unit(phase << bits), at_frame.ty)
 					       * gain;
 				}
 				else {
 					P row{};
 					for (std::size_t l = 0; l < kN; ++l) {
-						dsp::fp::put_lane(row, l, rows[l]);
+						dsp::put_lane(row, l, rows[l]);
 					}
 					return dsp::fp::wavetable::read_cell<V>(base, band, bits, row, at_frame, phase) * gain;
 				}
@@ -518,7 +513,7 @@ private:
 	                                           dsp::f32* __restrict out, std::size_t i, std::size_t m, dsp::f32& fi) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		using V4 = dsp::Pack<dsp::f32, 4>;
-		using P4 = dsp::fp::U32Pack<4>;
+		using P4 = dsp::U32Pack<4>;
 		const P4 steps = P4::of(0U, inc, 2U * inc, 3U * inc);
 		const V4 offsets = V4::of(0.f, 1.f, 2.f, 3.f);
 		OpRead<V4> rd4;
@@ -556,7 +551,7 @@ private:
 	template <class V, Path kPath, std::size_t kInputs>
 	static void run_op(Chunk<V>& c, std::size_t k, std::size_t m) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		using P = dsp::fp::U32Of<V>;
+		using P = dsp::U32Of<V>;
 		OpInputs<V, kInputs == kAnyInputs ? kWfmOps : kInputs> in;
 		in.fill(c, k, kInputs == kAnyInputs ? c.shared->topology.input_count[k] : kInputs);
 		OpRead<V> rd;
@@ -613,7 +608,7 @@ private:
 	template <class V, std::size_t kMembers, bool kSteady>
 	[[gnu::always_inline]] static void
 	loop_sample(std::array<OpInputs<V, kWfmOps>, kMembers>& in, const std::array<OpRead<V>, kMembers>& rd,
-	            std::array<dsp::fp::U32Of<V>, kMembers>& phase, const std::array<dsp::fp::U32Of<V>, kMembers>& inc,
+	            std::array<dsp::U32Of<V>, kMembers>& phase, const std::array<dsp::U32Of<V>, kMembers>& inc,
 	            const std::array<V, kMembers>& from, const std::array<V, kMembers>& glide,
 	            const std::array<V*, kMembers>& out, const std::array<Path, kMembers>& path, std::size_t q,
 	            std::size_t i, dsp::f32 fi) {
@@ -621,7 +616,7 @@ private:
 		V pm{0.f};
 		V pp{0.f};
 		in[q].template sum<kSteady>(i, pm, pp);
-		const dsp::fp::U32Of<V> at = phase[q] + wfm::phase_offset(pm);
+		const dsp::U32Of<V> at = phase[q] + wfm::phase_offset(pm);
 		V raw{0.f};
 		switch (path[q]) {
 		case Path::Sine:
@@ -644,7 +639,7 @@ private:
 	/// inputs, read constants, phase and glide in locals.
 	template <class V, std::size_t kMembers>
 	static void run_loop(Chunk<V>& c, const WfmComponent& run, std::size_t m) {
-		using P = dsp::fp::U32Of<V>;
+		using P = dsp::U32Of<V>;
 		const WfmTopology& t = c.shared->topology;
 		std::array<OpInputs<V, kWfmOps>, kMembers> in;
 		std::array<OpRead<V>, kMembers> rd;

@@ -18,14 +18,14 @@ with the operations, in `tests/unit/base/fixed_point/` (`fixed_point_isa_specs`,
 | `arm/` | `dsp_arm_specs` | arm | the A9's own assembly |
 
 The drivers link the libraries as each tree builds them (`tests/support/cmake/libs.cmake`): `deluge_dsp_fixed`,
-`deluge_dsp_float`, `deluge_synth`, `deluge_effects`, and the archive of app code they reach
+`deluge_dsp_fp`, `deluge_synth`, `deluge_effects`, and the archive of app code they reach
 (`deluge_test_dsp_closure`). `fused/` links a variant of the DSP library built
-under its own flags (`deluge_dsp_float_fma`), so
+under its own flags (`deluge_dsp_fp_fma`), so
 the library code a spec reaches is held to the same flags as the spec. On the A9, the DSP library is built as the device
 builds it: the DX7's modern operators run `fixed/dx7/neon_fm_kernel.s`.
 
 A spec in `fused/` that `#include`s a spec from this directory runs that spec again under its
-driver's flags (`float_voice_fused_spec.cpp` is `float_voice_spec.cpp` at `-mfma`). It defines `DELUGE_SPEC_TWIN` as 1
+driver's flags (`fp_voice_fused_spec.cpp` is `fp_voice_spec.cpp` at `-mfma`). It defines `DELUGE_SPEC_TWIN` as 1
 around the `#include`, so the included spec's `DELUGE_SPEC` defines no entry point and the twin's file defines only its
 own.
 

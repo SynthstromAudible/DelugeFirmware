@@ -14,4 +14,4 @@ add_library(deluge_resources STATIC
 )
 deluge_library_target(deluge_resources)
 target_include_directories(deluge_resources PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../..)
-target_link_libraries(deluge_resources PUBLIC deluge_plugin deluge_dsp_float PRIVATE Threads::Threads)
+target_link_libraries(deluge_resources PUBLIC deluge_plugin deluge_dsp_fp PRIVATE Threads::Threads)

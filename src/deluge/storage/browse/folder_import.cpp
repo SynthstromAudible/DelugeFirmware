@@ -73,15 +73,13 @@ import std.compat;
 
 import deluge.music.core;
 import deluge.base.contract;
+import deluge.storage.files.name_order;
 
 using namespace deluge::site::literals;
 
 using deluge::storage::storage_log;
 
 using deluge::model::SoundTarget;
-
-extern bool shouldInterpretNoteNames;
-extern bool octaveStartsFromA;
 
 namespace params = deluge::modulation::params;
 
@@ -134,9 +132,8 @@ bool pitchGreaterOrEqual(Sample* a, Sample* b) {
 }
 
 bool filenameGreaterOrEqual(Sample* a, Sample* b) {
-	shouldInterpretNoteNames = true;
-	octaveStartsFromA = false;
-	return (strcmpspecial(a->filePath.c_str(), b->filePath.c_str()) >= 0);
+	return std::is_gteq(
+	    deluge::storage::files::compare_names(a->filePath.c_str(), b->filePath.c_str(), {.note_names = true}));
 }
 
 void sortSamples(bool (*sortFunction)(Sample*, Sample*), int32_t numSamples, Sample*** sortAreas, int32_t* readArea,

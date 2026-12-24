@@ -29,7 +29,7 @@ if(DEFINED DELUGE_CXX_STANDARD)
 endif()
 
 target_link_libraries(deluge_project PUBLIC deluge_plugin_types deluge_plugin deluge_serialization deluge_music deluge_arp
-                                            deluge_base_numeric)
+                                            deluge_base_numeric deluge_base_text)
 
 target_compile_options(deluge_project PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
 

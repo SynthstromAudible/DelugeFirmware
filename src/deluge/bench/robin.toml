@@ -1,0 +1,29 @@
+# The app takes the other sources of this folder one by one: see ../robin.toml.
+
+# The benchmarks of what is in dsp_fixed, compiled as that is.
+[library.bench_dsp_fixed_cases]
+only = ["firmware", "firmware-dev", "firmware-debug"]
+use = ["common_warnings", "dsp_code"]
+flags = ["-fno-lto", "-finline-functions"]
+sources = [
+    "compressor_cases.cpp",
+    "delay_cases.cpp",
+    "delay_feedback_cases.cpp",
+    "filter_cases.cpp",
+]
+defines = ["DELUGE_DSP_BENCH=1"]
+include_dirs = ["..", "../.."]
+when.dev.defines = ["IN_HARDWARE_DEBUG=1"]
+when.debug.defines = ["IN_HARDWARE_DEBUG=1"]
+deps = [
+    "dsp_core",
+    "dsp_vector",
+    "dsp_drivers",
+    "dsp_fixed",
+    "dsp_fp",
+    "synth",
+    "base",
+    "contract",
+    "numeric",
+    "argon",
+]

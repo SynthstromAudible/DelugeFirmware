@@ -24,8 +24,8 @@
 #include "serialization/release_version.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
-#include "util/c_string.h"
 import std.compat;
+import deluge.base.text.hex;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
@@ -616,13 +616,14 @@ int32_t XMLDeserializer::readTagOrAttributeValueInt() {
 	}
 }
 
-// This isn't super optimal, like the int32_t version is, but only rarely used
 int32_t XMLDeserializer::readTagOrAttributeValueHex(int32_t errorValue) {
 	char const* string = readTagOrAttributeValue();
 	if (string[0] != '0' || string[1] != 'x') {
 		return errorValue;
 	}
-	return hexToInt(&string[2]);
+	return deluge::base::text::parse_hex<uint32_t>(std::string_view{string}.substr(2))
+	    .transform([](uint32_t value) { return static_cast<int32_t>(value); })
+	    .value_or(errorValue);
 }
 
 int XMLDeserializer::readTagOrAttributeValueHexBytes(uint8_t* bytes, int32_t maxLen) {

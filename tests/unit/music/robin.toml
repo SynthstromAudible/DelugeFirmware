@@ -1,0 +1,4 @@
+[specs.music_specs]
+sources = ["**/*_spec.cpp"]
+include_dirs = ["../../../tests/support/mocks", "../../../src"]
+deps = ["music"]

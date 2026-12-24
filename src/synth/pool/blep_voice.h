@@ -16,9 +16,6 @@
  */
 #pragma once
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/osc/blep_oscillator.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/stage.h"
 
@@ -26,6 +23,9 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.envelope;
 
 /// @file
 /// @brief The float voice slice's voice as pool stages: a BLEP oscillator, an SVF and an envelope amplifier, each an

@@ -46,18 +46,18 @@
 #include "storage/existence_policy.h"
 #include "storage/storage_manager.h"
 #include "util/boot.h"
-#include "util/etl_string.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
-#include "util/string.h"
 
 #include <etl/string.h>
 #include <string.h>
 
 import std.compat;
+import deluge.base.text.number_format;
 import deluge.base.contract;
 import deluge.music.core;
+import deluge.music.western;
 
 using namespace deluge;
 
@@ -402,16 +402,6 @@ bool StemExport::checkForLoopEnd() {
 	if (processStarted && currentStemExportType != StemExportType::TRACK) {
 		int32_t currentPos =
 		    playbackHandler.lastSwungTickActioned + playbackHandler.getNumSwungTicksInSinceLastActionedSwungTick();
-
-		/* For debugging in case this stops working
-		    etl::string<40> popupMsg;
-		    popupMsg.append("Current Pos: ");
-		    deluge::string::appendInt(popupMsg, currentPos);
-		    popupMsg.append("/n");
-		    popupMsg.append("Length: ");
-		    deluge::string::appendInt(popupMsg, loopLength);
-		    (void)deluge::base::notify::notice_popup(popupMsg.c_str(), 0, false);
-		*/
 
 		if (currentPos == loopLengthToStopStemExport) {
 			// this will stop playback and set playbackHandler.recording to RecordingMode::OFF
@@ -896,9 +886,10 @@ void StemExport::displayStemExportProgress(StemExportType stemExportType) {
 	hid::display::OLED::clearMainImage();
 	etl::string<50> exportStatus;
 	exportStatus.append("Exported ");
-	deluge::string::appendInt(exportStatus, numStemsExported);
+	std::array<char, 12> digits{};
+	exportStatus.append(deluge::base::text::format_int(digits, numStemsExported).data());
 	exportStatus.append(" of ");
-	deluge::string::appendInt(exportStatus, totalNumStemsToExport);
+	exportStatus.append(deluge::base::text::format_int(digits, totalNumStemsToExport).data());
 	if (stemExportType == StemExportType::CLIP) {
 		exportStatus.append(" clips");
 	}
@@ -938,7 +929,9 @@ Error StemExport::getUnusedStemRecordingFilePath(std::string* filePath, AudioRec
 	else {
 		(*filePath).append("/REC");
 		audioFileManager.highestUsedAudioRecordingNumber[folderID]++;
-		(*filePath).append(deluge::string::fromInt(audioFileManager.highestUsedAudioRecordingNumber[folderID], 5));
+		std::array<char, 12> number{};
+		(*filePath).append(
+		    deluge::base::text::format_int(number, audioFileManager.highestUsedAudioRecordingNumber[folderID], 5));
 		(*filePath).append(".WAV");
 	}
 
@@ -1148,7 +1141,8 @@ Error StemExport::getUnusedStemRecordingFolderPath(std::string* filePath, AudioR
 				highestUsedStemFolderNumber++;
 				stemSearchCandidatePath_ = tempPath.c_str();
 				stemSearchCandidatePath_.append("-");
-				stemSearchCandidatePath_.append(deluge::string::fromInt(highestUsedStemFolderNumber, 2));
+				std::array<char, 12> number{};
+				stemSearchCandidatePath_.append(deluge::base::text::format_int(number, highestUsedStemFolderNumber, 2));
 			}
 			stemSearchStall_.reset();
 			stemSearchPumps_ = 0;
@@ -1185,7 +1179,8 @@ Error StemExport::getUnusedStemRecordingFolderPath(std::string* filePath, AudioR
 			// tempPath =  SAMPLES/EXPORTS/*INSERT SONG NAME*/TRACKS-##
 			// or tempPath =  SAMPLES/EXPORTS/*INSERT SONG NAME*/CLIPS-##
 			// or tempPath =  SAMPLES/EXPORTS/*INSERT SONG NAME*/DRUMS-##
-			tempPath.append(deluge::string::fromInt(highestUsedStemFolderNumber, 2));
+			std::array<char, 12> number{};
+			tempPath.append(deluge::base::text::format_int(number, highestUsedStemFolderNumber, 2));
 		}
 
 		// copy folder path created above into the filePath so it can be used by the caller
@@ -1262,9 +1257,10 @@ bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Outp
 	int32_t tempo = std::round(playbackHandler.calculateBPMForDisplay());
 
 	// The song's root note, as a file name can hold it (a flat as 'b', not the display's glyph)
-	const std::string rootNote =
-	    deluge::string::noteNameForFileName(currentSong->project.scale.key.root, songSpelling(), true);
-	const char* noteName = rootNote.c_str();
+	std::array<char, deluge::music::western::kNoteTextSize> rootNote{};
+	const char* noteName = deluge::music::western::note_text(rootNote, currentSong->project.scale.key.root,
+	                                                         songSpelling(), {.flat_sign = 'b'})
+	                           .data();
 
 	// get song scale
 	const char* scaleName =

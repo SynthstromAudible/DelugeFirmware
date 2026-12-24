@@ -1,0 +1,55 @@
+# Like CMake, only for Linux.
+[specs.dsp_specs]
+only = ["native", "arm"]
+sources = ["**/*_spec.cpp"]
+support = [
+    "alloc_seams.cpp",
+    "reference_patcher.cpp",
+    "matrix_rules_model.cpp",
+    "../../../src/deluge/bench/analog_drum_voicing.cpp",
+    "../../../src/deluge/bench/layered_drum_voicing.cpp",
+    "../../../src/deluge/processing/metronome/metronome.cpp",
+]
+include_dirs = ["../../../src/deluge", "../../../src", "../../../include"]
+deps = ["synth", "dsp_fp", "dsp_closure", "gfx_oled", "argon", "neon"]
+host_sources = [
+    "triangle_distribution_spec.cpp",
+    "reference_mi_drums_spec.cpp",
+    "reference_mi_macro_spec.cpp",
+    "mi_physical_reference_spec.cpp",
+    "analog_drums_reference_spec.cpp",
+]
+arm_support = ["reference_neon_fm_kernel.s"]
+arm_defines = ["DSP_SPEC_ON_QEMU", "DELUGE_DX7_ASM_PIN=1"]
+
+# The one of them that CMake also builds elsewhere.
+[specs.dsp_portable_specs]
+only = ["mac"]
+sources = ["triangle_distribution_spec.cpp"]
+include_dirs = ["../../../src/deluge", "../../../src"]
+shared_names = ["triangle_distribution_spec"]
+
+# The synth library's core needs nothing of the app.
+deps = ["dsp_core"]
+
+[executable.synth_link_test]
+only = ["native"]
+sources = [
+    "synth_link_main.cpp",
+    "../../../src/synth/matrix/compiler.cpp",
+    "../../../src/synth/matrix/evaluator.cpp",
+    "../../../src/synth/modulation/envelope.cpp",
+    "../../../src/synth/modulation/lfo.cpp",
+    "../../../src/synth/matrix/param_functions.cpp",
+    "../../../src/dsp/fixed/interpolation/table_interpolation.cpp",
+    "../../../src/deluge/util/synth_noise.cpp",
+    "../../../src/deluge/util/lookuptables/lookuptables.cpp",
+    "../../../src/synth/modulation/patch_routing.cpp",
+]
+include_dirs = ["../../../src/deluge", "../../../src", "../../../include"]
+deps = ["etl", "dsp_vector", "dsp_drivers", "dsp_fixed", "argon", "neon", "dsp_core"]
+link_deps = ["abort_report"]
+link_flags = ["-Wl,--no-undefined"]
+
+[test.synth_link_test]
+run = "synth_link_test"

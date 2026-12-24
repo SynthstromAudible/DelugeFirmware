@@ -17,17 +17,15 @@
 
 #include "storage/wave_table/float_table.h"
 #include "base/error.h"
-#include "dsp/float/fft/complex.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/wavetable/build_transforms.h"
-#include "dsp/float/wavetable/table.h"
-#include "dsp/float/wavetable/table_builder.h"
 #include "storage/wave_table/float_table_cache.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.wavetable;
 import deluge.base.numeric.int_limits;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.fft;
+import deluge.dsp.fp.wavetable;
 
 namespace deluge::storage {
 

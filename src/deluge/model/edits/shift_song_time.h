@@ -20,8 +20,10 @@ public:
 	/// @param amount The ticks inserted (> 0) or deleted (< 0).
 	ShiftSongTime(int32_t from, int32_t amount) : from_(from), amount_(amount) {}
 
-	/// @return LaneRecords of the lanes it changed.
+	/// @return No inverse: the step's lane record holds the lanes it changed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// Its lanes are held by the step's lane record, as pairs of what they were and are.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 

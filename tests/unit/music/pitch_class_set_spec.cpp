@@ -1,6 +1,7 @@
 
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -90,6 +91,8 @@ describe pitch_class_set("PitchClassSet and the octave helpers", ${
 	it("floors pitch classes and octaves of negative notes", _ {
 		expect(static_cast<int>(pitch_class(-1))).to_equal(11);
 		expect(octave_of(-1)).to_equal(-1);
+		expect(octave_of(std::numeric_limits<int32_t>::min())).to_equal(-178956971);
+		expect(octave_of(std::numeric_limits<int32_t>::max())).to_equal(178956970);
 		expect(note_from(-1, 11)).to_equal(-1);
 		expect(shift_octaves(5, -2)).to_equal(-19);
 		expect(same_pitch_class(2, 14)).to_equal(true);

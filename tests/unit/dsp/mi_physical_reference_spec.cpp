@@ -20,12 +20,6 @@
 // impulse, each channel's first partials sit at the same frequencies (3 cents), decay at the same rates (10%), and the
 // first half second has the same level (1 dB). It guards the voicing, not the kernels' arithmetic. Host only.
 
-#include "dsp/float/delay/delay_line.h"
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/physical/modal_bank.h"
-#include "dsp/float/physical/string.h"
-#include "dsp/float/physical/voicing.h"
-
 #include "reference_mi_physical.h"
 
 #include <array>
@@ -40,6 +34,9 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.delay;
+import deluge.dsp.fp.physical;
 
 using namespace deluge::dsp;
 namespace voicing = deluge::dsp::fp::voicing;

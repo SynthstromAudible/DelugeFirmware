@@ -77,6 +77,14 @@ public:
 	/// @brief Its pairs revert before the step's other records (lead_newest_pairs).
 	void set_leads() noexcept { leads_ = true; }
 	[[nodiscard]] bool leads_step() const noexcept override { return leads_; }
+	/// @brief It holds a step's lane pairs alone (project::ParamLaneRecords): a record of their own, which stands older
+	///        than the pairs of the frame that noted them (a cable's or a track's record, folded after it), so an undo
+	///        puts a lane back once its owner is back, and newer than a record its frame made first (a kit row's
+	///        expression set), which an undo takes back once its lanes are as it made them.
+	void set_lanes() noexcept { lanes_ = true; }
+	/// @return Whether it holds a step's lane pairs alone (set_lanes()).
+	[[nodiscard]] bool holds_lanes() const noexcept { return lanes_; }
+	[[nodiscard]] bool is_lane_record() const noexcept override { return lanes_; }
 
 private:
 	/// @brief Drops the pairs of drums the step itself made (no version before it) that it has detached since, and
@@ -99,6 +107,7 @@ private:
 	project::model_vector<project::TrackId> held_outputs_; ///< The tracks whose outputs it holds.
 	std::optional<RunKey> run_;                            ///< The run its pairs are of, or none.
 	bool leads_{false};         ///< Whether its pairs revert before the step's other records.
+	bool lanes_{false};         ///< Whether it holds a step's lane pairs alone (set_lanes()).
 	std::size_t pair_bytes_{0}; ///< What its pairs hold (count()).
 };
 

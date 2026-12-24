@@ -39,9 +39,11 @@ def _environment(root, h, products):
     pass
 
 
-# The rewrite's files the coverage list measures: the stretcher, the time-stretch and sample-read components, the port
-# and the read lease whole; the app's functions that drive them by prefix.
+# The rewrite's files the coverage list measures: the stretcher, the time-stretch and sample-read components, the head
+# search the stretcher shares with the pitch shifter, the port and the read lease whole; the app's functions that drive
+# them by prefix.
 WHOLE = {
+    "src/dsp/fixed/head_search/waveform_search.cppm",
     "src/synth/sources/sample/sample_stretcher.h",
     "src/synth/sources/sample/sample_stretcher.cpp",
     "src/synth/sources/sample/hop_clock.h",
@@ -70,7 +72,7 @@ class ScopeTest(unittest.TestCase):
         components = {
             str(path.relative_to(root))
             for directory in ("src/dsp/fixed/timestretch", "src/dsp/fixed/sample_read")
-            for path in (root / directory).glob("*.h")
+            for path in (root / directory).glob("*.cppm")
         }
         whole = {key for key, prefixes in sc.SCOPE.items() if prefixes is None}
         self.assertEqual(whole, WHOLE | components)

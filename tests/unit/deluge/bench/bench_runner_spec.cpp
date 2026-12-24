@@ -501,7 +501,7 @@ const std::vector<std::string_view> kModMatrixCaseNames{
     "publish_patched_set",
     "lane_write_own",
     "lane_write_held",
-    "lane_shift_recorded",
+    "lane_shift",
     "slot_read",
     "slot_write_own",
     "slot_write_held",

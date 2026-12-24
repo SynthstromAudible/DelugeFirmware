@@ -31,8 +31,8 @@
 #include "storage/deserializer.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "util/string.h"
 import std.compat;
+import deluge.base.text.number_format;
 
 /*
 Instrument::~Instrument() {
@@ -167,7 +167,7 @@ bool Instrument::readTagFromFile(Deserializer& reader, char const* tagName) {
 	if (!strcmp(tagName, slotXMLTag)) {
 		int32_t slotHere = reader.readTagOrAttributeValueInt();
 		std::string slotChars;
-		slotChars = deluge::string::fromInt(slotHere, 3);
+		slotChars = deluge::base::text::int_text(slotHere, 3);
 		slotChars.append(name);
 		name = slotChars;
 	}

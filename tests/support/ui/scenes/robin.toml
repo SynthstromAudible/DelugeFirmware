@@ -1,0 +1,5 @@
+[library.scenes_fakes]
+use = ["app_warnings"]
+sources = ["fakes.cpp"]
+public.include_dirs = ["."]
+deps = ["scenes_bind", "containers", "contract", "numeric", "dsp_core", "dsp_fixed", "midi", "music"]

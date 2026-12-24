@@ -46,10 +46,10 @@
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/storage_manager.h"
 #include "util/audio_format_helpers.h"
-#include "util/c_string.h"
-#include "util/string.h"
 
 import std.compat;
+import deluge.base.text.hex;
+import deluge.base.text.ascii;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
@@ -159,7 +159,7 @@ void Output::setArmedForRecording(bool v) {
 
 Clip* Output::getClipFromName(std::string_view name) {
 	const auto named = [&](Clip* clip) {
-		return clip->output == this && deluge::string::caselessEquals(clip->name.c_str(), name);
+		return clip->output == this && deluge::base::text::caseless_equal(clip->name.c_str(), name);
 	};
 	for (Clip* clip : AllClips::everywhere(currentSong)) {
 		if (named(clip)) {
@@ -391,13 +391,9 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 			writer.write("\"0x");
 			for (const deluge::model::InstanceView thisInstance : instances) {
 
-				char buffer[9];
-
-				intToHex(thisInstance.pos, buffer);
-				writer.write(buffer);
-
-				intToHex(thisInstance.length, buffer);
-				writer.write(buffer);
+				std::array<char, 9> buffer{};
+				writer.write(deluge::base::text::format_hex(buffer, static_cast<uint32_t>(thisInstance.pos)).data());
+				writer.write(deluge::base::text::format_hex(buffer, static_cast<uint32_t>(thisInstance.length)).data());
 
 				uint32_t clipCode;
 
@@ -411,8 +407,7 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 					}
 				}
 
-				intToHex(clipCode, buffer);
-				writer.write(buffer);
+				writer.write(deluge::base::text::format_hex(buffer, clipCode).data());
 			}
 			writer.write("\"");
 		}
@@ -513,9 +508,17 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 				goto getOut;
 			}
 
-			int32_t pos = hexToIntFixedLength(hexChars, 8);
-			int32_t length = hexToIntFixedLength(&hexChars[8], 8);
-			uint32_t clipCode = hexToIntFixedLength(&hexChars[16], 8);
+			// A record that is not hexadecimal ends the read: what follows it cannot be trusted either.
+			const std::string_view record{hexChars, 24};
+			const auto readPos = deluge::base::text::parse_hex<uint32_t>(record.substr(0, 8));
+			const auto readLength = deluge::base::text::parse_hex<uint32_t>(record.substr(8, 8));
+			const auto readClipCode = deluge::base::text::parse_hex<uint32_t>(record.substr(16, 8));
+			if (!readPos || !readLength || !readClipCode) {
+				goto getOut;
+			}
+			const auto pos = static_cast<int32_t>(*readPos);
+			const auto length = static_cast<int32_t>(*readLength);
+			const uint32_t clipCode = *readClipCode;
 
 			// See if that's all allowed
 			if (pos < minPos || length <= 0 || pos > kMaxSequenceLength - length) {

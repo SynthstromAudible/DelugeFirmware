@@ -1,7 +1,5 @@
-// The plate kernel (dsp/float/reverb/plate.h) against the reverb reference over every Mutable and Digital
+// The plate kernel (dsp/fp/reverb/plate.cppm) against the reverb reference over every Mutable and Digital
 // workload, and each loop's behaviour.
-#include "dsp/float/reverb/plate.h"
-#include "dsp/float/reverb/plate_lfo.h"
 #include "raw_frame.h"
 #include "reference_reverb.h"
 #include "reverb_kernel_views.h"
@@ -23,6 +21,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.reverb;
 
 namespace {
 namespace rw = reverb_workloads;

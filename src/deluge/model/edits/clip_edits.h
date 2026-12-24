@@ -120,6 +120,24 @@ private:
 	int32_t index_;
 };
 
+/// @brief Names a clip: the name a save writes and the UI shows. The name is the clip's structure, which no captured
+///        record holds, so its undo is its inverse.
+class SetClipName final : public ReversibleEdit {
+public:
+	/// @param clip The clip.
+	/// @param name Its new name; uniqueness within its track is the caller's to check.
+	SetClipName(project::ClipId clip, std::string name) : clip_(clip), name_(std::move(name)) {}
+
+	/// @return A SetClipName back to its name; Error::BUG for a clip the song does not hold.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes and its name's.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this) + name_.capacity(); }
+
+private:
+	project::ClipId clip_;
+	std::string name_;
+};
+
 /// @brief Moves a clip to another track of its kind: an audio clip to an audio track, an instrument clip to a synth,
 ///        MIDI or CV track (to or from a kit it moves only as a copy: edits::move_clip_to_output). The records name the
 ///        track; the clips stage moves the runtime clip, its params with it.

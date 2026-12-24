@@ -1,6 +1,6 @@
 # dsp/core
 
-The DSP library's shared layer: what both backends (`fixed/`, the q31 kernels, and `float/`, the f32 kernels) are
+The DSP library's shared layer: what both backends (`fixed/`, the q31 kernels, and `fp/`, the f32 kernels) are
 written in and run by.
 
 The vocabulary and the kernel framework are the module `deluge.dsp.core` (`../core.cppm`, its partitions here).
@@ -8,7 +8,8 @@ The vocabulary and the kernel framework are the module `deluge.dsp.core` (`../co
 - **Vocabulary.** The fixed-point formats (`deluge.base.numeric.fixed_point`, declared in `deluge::dsp` by
   `:fixed_point`: `Q<F>`, `UQ<F>` and their typed operations, each naming its overflow and rounding), the block spans
   (`:blocks`: `f32`, `Buffer`, `Signal`, `StereoBuffer`, `StereoSignal`), stereo pairs and frames (`:stereo_pair`,
-  `:frame`), lane packs (`:pack`, `:lanes`) and the seam to the app's raw `int32_t` buffers (`:buffer_view`).
+  `:frame`), lane packs (`:pack`, `:lanes`), the seam to the app's raw `int32_t` buffers (`:buffer_view`), and the
+  supersaw's tuning both backends' supersaws play (`:supersaw_tuning`).
 - **The kernel framework** (`:kernel`, `:mode`, `:concepts`). A kernel is a plain struct of Settings, Coefficients,
   State and a `step`; the concepts in `:concepts` are the contract a component offers its caller, and each component
   asserts its own where it is defined. Only what files outside the module name is exported: the framework's probes

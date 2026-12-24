@@ -17,9 +17,6 @@
 
 #pragma once
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/warp/warp_osc.h"
-#include "dsp/float/wavetable/table.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
@@ -33,6 +30,9 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 /// @file
 /// @brief The warp engine as a float engine row: the warp source, the shaper slot and the filter/amp (an SVF and an
@@ -66,9 +66,8 @@ namespace detail {
 /// @brief The warp controls of each lane of V from the row's @p values (by id, a lane per part) and each lane's note
 /// in @p parts: the pitch per lane by std::exp2, exactly, the rest as V.
 template <class V>
-[[nodiscard]] synth::fp::WarpPartControlsT<V> warp_controls(std::span<const V> values,
-                                                            std::span<const PartInput, dsp::fp::kLanesOf<V>> parts,
-                                                            const RowContext& context);
+[[nodiscard]] synth::fp::WarpPartControlsT<V>
+warp_controls(std::span<const V> values, std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context);
 } // namespace detail
 
 /// @brief The warp engine row.
@@ -102,7 +101,7 @@ struct WarpRow {
 	/// per bank, the coefficients over its lanes. V is f32 (one part), Pack<f32, 2> or Pack<f32, 4>.
 	template <class V>
 	static void controls(const Shared& shared, std::span<const V> values,
-	                     std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+	                     std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
 	                     BlocksT<V>& blocks);
 	/// @return @p sound as the state's value: each oscillator's shape, slots and SUPER count, the noise and the tone.
 	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);

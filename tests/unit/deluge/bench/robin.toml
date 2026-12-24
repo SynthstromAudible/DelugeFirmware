@@ -1,0 +1,28 @@
+[specs.bench_specs]
+sources = ["**/*_spec.cpp"]
+support = [
+    "../../../../src/deluge/bench/runner.cpp",
+    "../../../../src/deluge/bench/cases.cpp",
+    "../../../../src/deluge/bench/delay_feedback_cases.cpp",
+    "../../../../src/deluge/bench/delay_cases.cpp",
+    "../../../../src/deluge/bench/filter_cases.cpp",
+    "../../../../src/deluge/bench/compressor_cases.cpp",
+    "../../../../src/deluge/bench/float_filter_cases.cpp",
+    "../../../../src/deluge/bench/float_voice_cases.cpp",
+    "../../../../src/deluge/bench/float_warp_cases.cpp",
+    "../../../../src/deluge/bench/float_wavetable_cases.cpp",
+    "../../../../src/deluge/bench/float_pool_cases.cpp",
+    "../../../../src/deluge/bench/physical_cases.cpp",
+    "../../../../src/deluge/bench/macro_cases.cpp",
+    "../../../../src/deluge/bench/memory_cases.cpp",
+    "../../../../src/deluge/bench/memory_check.cpp",
+    "../../../../src/deluge/bench/runtime_check.cpp",
+    "../../../../src/deluge/bench/layered_drum_cases.cpp",
+    "../../../../src/deluge/bench/analog_drum_cases.cpp",
+    "../../../../src/deluge/bench/analog_drum_voicing.cpp",
+    "../../../../src/deluge/bench/layered_drum_voicing.cpp",
+    "../../../../src/deluge/bench/wfm_cases.cpp",
+    "*_host.cpp",
+]
+include_dirs = ["../../../../src/deluge", "../../../../src"]
+deps = ["dsp_fp", "dsp_closure", "argon", "neon"]

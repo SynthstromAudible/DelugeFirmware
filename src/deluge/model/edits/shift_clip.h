@@ -2,11 +2,9 @@
 
 #include "base/error.h"
 #include "model/edits/edit.h"
-#include "model/edits/lane_records.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
-#include "project/lane_records.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
@@ -25,29 +23,26 @@ public:
 	ShiftClip(project::ClipAddress clip, int32_t shiftAmount, bool shiftAutomation, bool shiftSequenceAndMPE)
 	    : clip_(clip), shiftAmount_(shiftAmount), shiftAutomation_(shiftAutomation),
 	      shiftSequenceAndMPE_(shiftSequenceAndMPE) {}
-	/// @brief The way back of a shift: its notes shifted by @p shiftAmount, its lanes taken as @p lanes recorded them.
+	/// @param shifts_lanes Whether it shifts the lanes: the gesture's does; its way back and that one's redo do not,
+	///                     the step's lane record holding the lanes.
 	ShiftClip(project::ClipAddress clip, int32_t shiftAmount, bool shiftAutomation, bool shiftSequenceAndMPE,
-	          RecordedLanes lanes)
+	          bool shifts_lanes)
 	    : clip_(clip), shiftAmount_(shiftAmount), shiftAutomation_(shiftAutomation),
-	      shiftSequenceAndMPE_(shiftSequenceAndMPE), lanes_(std::move(lanes)) {}
+	      shiftSequenceAndMPE_(shiftSequenceAndMPE), shifts_lanes_(shifts_lanes) {}
 
-	/// @return The way back: ShiftClip of the same clip by the opposite amount, holding the record of each lane it
-	///         changed; Error::BUG for a clip that is gone, Error::UNSPECIFIED when nothing moved (shifted() false).
+	/// @return The way back: ShiftClip of the same clip's notes by the opposite amount; Error::BUG for a clip that is
+	///         gone, Error::UNSPECIFIED when nothing moved (shifted() false).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return The way back's refusal: a lane changed since its record (RecordedLanes::refusal()).
-	[[nodiscard]] Error refusal(Context& ctx) const override;
-	[[nodiscard]] bool may_refuse() const noexcept override { return lanes_.has_value() && !lanes_->empty(); }
-	void keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
-	                 const project::DocBaselines& after) override;
-	/// @return Its own bytes and its lanes' records.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	/// Its lanes are held by the step's lane record; its inverse shifts the rest back (an audio clip's sample too).
+	[[nodiscard]] bool keeps_lanes() const noexcept override { return true; }
+	/// @return Its own bytes.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 	/// @return CLIP_SHIFT: a run of one clip's shifts is one inverse.
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::CLIP_SHIFT; }
 	/// @return The clip.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override { return clip_.clip_id; }
-	/// @brief Adds the newer shift's amount and takes in its lanes' records: one inverse undoes the run. A run back
-	/// where
-	///        it began keeps its step.
+	/// @brief Adds the newer shift's amount: one inverse undoes the run's notes. A run back where it began keeps its
+	///        step.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 	/// @return Whether anything moved.
 	/// @pre Valid only after apply().
@@ -58,15 +53,15 @@ private:
 	int32_t shiftAmount_;
 	bool shiftAutomation_;
 	bool shiftSequenceAndMPE_;
+	bool shifts_lanes_ = true;
 	bool shifted_ = false;
-	std::optional<RecordedLanes> lanes_; ///< On the way back: the lanes as recorded, not shifted again.
 };
 
-/// @brief The record of shifting @p lane of @p owner by @p amount, where a shift moves it: an MPE lane with the notes
-///        (@p shift_sequence_and_mpe), any other as @p shift_automation asks; none where it does not move or nothing
-///        changed.
-[[nodiscard]] std::optional<project::LaneRecord>
-shift_lane_recorded(const LaneOwnerSpan& owner, const project::ParamAddress& address, project::DocAutoParam& lane,
-                    int32_t amount, bool shift_automation, bool shift_sequence_and_mpe);
+/// @brief Shifts @p lane of @p owner by @p amount where a shift moves it (an MPE lane with the notes,
+///        @p shift_sequence_and_mpe; any other as @p shift_automation asks), noted first for the step's frame.
+/// @return Whether it changed.
+[[nodiscard]] bool shift_lane_changed(Context& ctx, const LaneOwnerSpan& owner, const project::ParamAddress& address,
+                                      project::DocAutoParam& lane, int32_t amount, bool shift_automation,
+                                      bool shift_sequence_and_mpe);
 
 } // namespace deluge::edits

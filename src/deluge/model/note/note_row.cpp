@@ -73,14 +73,14 @@
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "util/c_string.h"
 #include "util/container/ordered_pos_vector.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/notify.h"
-#include "util/string.h"
 #include "util/structural_edit_probe.h"
 import std.compat;
+import deluge.base.text.hex;
+import deluge.base.text.ascii;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
@@ -2874,28 +2874,15 @@ namespace {
 /// pos/length default 8, velocity/lift/probability/fill 2, iterance 4.
 void writeSplitProbRecord(Serializer& writer, int32_t pos, int32_t length, uint8_t velocity, uint8_t lift,
                           uint8_t probability, uint16_t iteranceInt, uint8_t fill) {
-	char buffer[9];
-
-	intToHex(pos, buffer);
-	writer.write(buffer);
-
-	intToHex(length, buffer);
-	writer.write(buffer);
-
-	intToHex(velocity, buffer, 2);
-	writer.write(buffer);
-
-	intToHex(lift, buffer, 2);
-	writer.write(buffer);
-
-	intToHex(probability, buffer, 2);
-	writer.write(buffer);
-
-	intToHex(iteranceInt, buffer, 4);
-	writer.write(buffer);
-
-	intToHex(fill, buffer, 2);
-	writer.write(buffer);
+	namespace text = deluge::base::text;
+	std::array<char, 9> buffer{};
+	writer.write(text::format_hex(buffer, static_cast<uint32_t>(pos)).data());
+	writer.write(text::format_hex(buffer, static_cast<uint32_t>(length)).data());
+	writer.write(text::format_hex(buffer, velocity).data());
+	writer.write(text::format_hex(buffer, lift).data());
+	writer.write(text::format_hex(buffer, probability).data());
+	writer.write(text::format_hex(buffer, iteranceInt).data());
+	writer.write(text::format_hex(buffer, fill).data());
 }
 } // namespace
 
@@ -2910,9 +2897,8 @@ void NoteRow::writeNoteAnchors(Serializer& writer) {
 	writer.writeTagNameAndSeperator("noteAnchors");
 	writer.write("\"0x");
 	for (const Note& note : notes) {
-		char buffer[9];
-		intToHex(static_cast<uint8_t>(note.anchor.byte()), buffer, 2);
-		writer.write(buffer);
+		std::array<char, 3> buffer{};
+		writer.write(deluge::base::text::format_hex(buffer, static_cast<uint8_t>(note.anchor.byte())).data());
 	}
 	writer.write("\"");
 }
@@ -3265,7 +3251,7 @@ void NoteRow::rememberDrumName() {
 		SoundDrum* soundDrum = (SoundDrum*)drum;
 
 		// If it's all numeric (most likely meaning it's a slice), don't store it
-		if (stringIsNumericChars(soundDrum->name())) {
+		if (deluge::base::text::all_digits(soundDrum->name())) {
 			return;
 		}
 
@@ -3274,7 +3260,7 @@ void NoteRow::rememberDrumName() {
 		while (*prevPointer) {
 
 			// If we'd already stored the name we were gonna store now, no need to do anything
-			if (deluge::string::caselessEquals((*prevPointer)->name.c_str(), soundDrum->name())) {
+			if (deluge::base::text::caseless_equal((*prevPointer)->name.c_str(), soundDrum->name())) {
 				return;
 			}
 

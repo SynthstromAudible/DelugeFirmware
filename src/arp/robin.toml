@@ -1,0 +1,3 @@
+[library.arp]
+public.include_dirs = [".."]
+deps = ["plugin_types"]

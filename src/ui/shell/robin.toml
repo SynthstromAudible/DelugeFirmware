@@ -1,0 +1,16 @@
+[library.shell]
+use = ["app_warnings", "library_warnings"]
+optimize = "size"
+sources = ["*.cpp", "profiles/*.cpp"]
+public.include_dirs = ["../..", "../../../include"]
+deps = [
+    "containers",
+    "widgets_core",
+    "widgets_oled",
+    "widgets_grid",
+    "notify",
+    "midi",
+    "gfx_grid",
+    "gfx_oled",
+    "numeric",
+]

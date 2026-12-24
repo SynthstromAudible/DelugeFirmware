@@ -1,0 +1,22 @@
+[library.scenes_bind]
+use = ["app_warnings", "library_warnings"]
+optimize = "size"
+sources = ["**/*.cpp"]
+public.include_dirs = ["../../..", "../../../deluge"]
+deps = [
+    "containers",
+    "project",
+    "controls",
+    "instruments_classic",
+    "host_chains",
+    "arp",
+    "views_waveform",
+    "midi",
+    "contract",
+    "numeric",
+    "dsp_core",
+    "music",
+    "dsp_fixed",
+    "deluge_ui_l10n",
+    "text",
+]

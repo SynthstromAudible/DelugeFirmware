@@ -32,6 +32,13 @@ public:
 	/// @param edit  The edit.
 	ConsequenceCcDelta(deluge::project::ParamAddress owner, CcEdit edit);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	/// @return Whether its revert makes the lane the step's other records write: a move's, either way (it carries both
+	///         lanes it moves, a lane pair of the step finding each where the move left it), or an add's undone lane
+	///         coming back.
+	[[nodiscard]] bool reverts_first() const noexcept override { return edit_.op == CcEdit::Op::Rekey || !listed_; }
+	/// @return Whether its revert takes away the lane the step's other records write (an add's undo): it goes after
+	///         them, which find the lane still there.
+	[[nodiscard]] bool reverts_last() const noexcept override { return edit_.op == CcEdit::Op::Add && listed_; }
 	/// @return Its own bytes and its lane's node storage.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
 		return sizeof(*this) + edit_.lane.nodes().capacity() * sizeof(deluge::project::ParamNode);
@@ -40,4 +47,5 @@ public:
 private:
 	deluge::project::ParamAddress owner_;
 	CcEdit edit_;
+	bool listed_{true}; ///< Add: whether the CC is listed now (its next revert takes it out)
 };

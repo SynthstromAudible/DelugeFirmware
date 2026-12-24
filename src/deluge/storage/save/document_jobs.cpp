@@ -16,9 +16,9 @@
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "util/outcome.h"
-#include "util/string.h"
 
 import std;
+import deluge.base.text.ascii;
 namespace deluge::storage::save {
 
 namespace {
@@ -108,7 +108,7 @@ bool before_write(const DocumentJob& job, const deluge::storage::SaveRequest& re
 			return false;
 		}
 		// The instrument's own slot is its to save over; any other must be free.
-		if (deluge::string::caselessEquals(request.enteredText, job.instrument->name)) {
+		if (base::text::caseless_equal(request.enteredText, job.instrument->name)) {
 			return true;
 		}
 		return slot_free(job.output_type, request);

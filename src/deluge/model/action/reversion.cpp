@@ -87,9 +87,6 @@ bool Reversion::stepCollect() {
 	for (const Action* action = actionLogger.firstAction[time]; action != nullptr; action = nullptr) {
 		for (Consequence* consequence = action->firstConsequence; consequence != nullptr;
 		     consequence = consequence->next) {
-			if (const std::string* path = consequence->filePathNeededForRevert(); path != nullptr && !path->empty()) {
-				wanted_.push_back(*path);
-			}
 			if (consequence->type == Consequence::CONSEQUENCE_EDIT) {
 				const deluge::edits::ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(consequence)->inverse();
 				if (inverse != nullptr && inverse->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS) {

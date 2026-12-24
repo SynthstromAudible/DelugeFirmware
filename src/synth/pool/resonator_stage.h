@@ -16,20 +16,13 @@
  */
 #pragma once
 
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/physical/bowed_string.h"
-#include "dsp/float/physical/exciters.h"
-#include "dsp/float/physical/fdn.h"
-#include "dsp/float/physical/fir_string.h"
-#include "dsp/float/physical/modal_resonator.h"
-#include "dsp/float/physical/modal_voice.h"
-#include "dsp/float/physical/mode_tables.h"
 #include "synth/pool/stage.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.base.contract;
+import deluge.dsp.fp.physical;
 
 /// @file
 /// @brief fp::ResonatorStage: a resonator engine's voice source, an exciter into a resonator, each part lanes-as-time
@@ -90,7 +83,7 @@ struct ResonatorStage {
 		bool operator==(const SettingsT&) const = default;
 	};
 	template <class V>
-	using U = dsp::fp::U32Of<V>;
+	using U = dsp::U32Of<V>;
 
 	template <class V>
 	struct CoefficientsT {
@@ -230,7 +223,7 @@ struct ResonatorStage {
 	template <class V>
 	static void render_block(const Shared& /*shared*/, const CoefficientsT<V>& c, const BlockT<V>& b, StateT<V>& st,
 	                         std::span<V> io, const Lines& lines) {
-		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+		constexpr std::size_t kN = dsp::kLanesOf<V>;
 		const std::size_t n = io.size();
 		if constexpr (kN == 1) {
 			render_part(c, b, st, 0, io.data(), n, lines);
@@ -279,8 +272,8 @@ private:
 	static void render_part(const CoefficientsT<V>& c, const BlockT<V>& b, StateT<V>& st, std::size_t l, f32* out,
 	                        std::size_t n, const Lines& lines) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		using dsp::fp::lane_of;
-		using dsp::fp::put_lane;
+		using dsp::lane_of;
+		using dsp::put_lane;
 		std::byte* at = lines.at(lane_of(st.line, l));
 		if (at == nullptr) {
 			std::fill_n(out, n, 0.f);
@@ -365,8 +358,8 @@ private:
 	static void render_string(const BlockT<V>& b, StateT<V>& st, std::size_t l, bool first, bool released,
 	                          std::byte* at, f32* out, std::size_t n) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		using dsp::fp::lane_of;
-		using dsp::fp::put_lane;
+		using dsp::lane_of;
+		using dsp::put_lane;
 		using String = dsp::fp::FirString<true>;
 		const f32 frequency = lane_of(b.frequency, l);
 		dsp::fp::FirStringState s = first ? String::start(frequency)
@@ -400,7 +393,7 @@ private:
 	static void render_modal(const BlockT<V>& b, std::size_t l, bool first, bool released, std::byte* at, f32* out,
 	                         std::size_t n, const Lines& lines) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		using dsp::fp::lane_of;
+		using dsp::lane_of;
 		auto* state = reinterpret_cast<dsp::fp::ModalVoiceState*>(at); // NOLINT(*-reinterpret-cast): the line
 		if (first) {
 			*state = {};
@@ -434,8 +427,8 @@ private:
 	static void render_bowed(const BlockT<V>& b, StateT<V>& st, std::size_t l, PartAt part, f32 level, f32 attack,
 	                         std::byte* at, f32* out, std::size_t n) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		using dsp::fp::lane_of;
-		using dsp::fp::put_lane;
+		using dsp::lane_of;
+		using dsp::put_lane;
 		using Bowed = dsp::fp::BowedString<true>;
 		constexpr f32 kBowLift = 882.f; // 20 ms at 44.1 kHz
 		// The bow's top speed (STK's): faster, a light bow can't hold the string in stick-slip and it slips to near
@@ -479,8 +472,8 @@ private:
 	static void render_body(const BlockT<V>& b, StateT<V>& st, std::size_t l, bool first, bool released, std::byte* at,
 	                        f32* out, std::size_t n) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		using dsp::fp::lane_of;
-		using dsp::fp::put_lane;
+		using dsp::lane_of;
+		using dsp::put_lane;
 		using Body = dsp::fp::Fdn<true>;
 		const f32 frequency = lane_of(b.frequency, l);
 		const f32 structure = lane_of(b.structure, l);

@@ -44,7 +44,6 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/root_views.h"
-#include "util/c_string.h"
 
 #include <array>
 #include <cstddef>
@@ -56,6 +55,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.base.text.hex;
 
 namespace {
 
@@ -137,9 +138,8 @@ std::string hex_of(const Picture& pic) {
 	for (const auto& row : pic) {
 		for (Color pad : row) {
 			for (int32_t colour = 0; colour < 3; colour++) {
-				char buffer[3];
-				byteToHex(pad[colour], buffer);
-				out += buffer;
+				std::array<char, 3> buffer{};
+				out += deluge::base::text::format_hex(buffer, static_cast<uint8_t>(pad[colour]));
 			}
 		}
 	}

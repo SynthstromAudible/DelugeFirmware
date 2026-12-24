@@ -32,6 +32,7 @@
 #include "project/drum_structure.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
+#include "project/lane_access.h"
 #include "project/mapping_table.h"
 #include "project/metadata.h"
 #include "project/output_structure.h"
@@ -70,6 +71,20 @@ public:
 	/// @brief The lane @p address names, to read: as resolveParam(), but it copies no manager a step holds (a write's
 	///        copy), so a reader leaves every version where it is.
 	[[nodiscard]] const DocAutoParam* read_param(const ParamAddress& address) const;
+
+	/// @brief The lane @p address names, to read, through the installed access (the tree's, or the app's).
+	[[nodiscard]] const DocAutoParam* read_lane(const ParamAddress& address) const;
+	/// @brief The lane @p address names, to write, through the installed access; its value as it stands is noted
+	///        first (note_lane).
+	[[nodiscard]] DocAutoParam* write_lane(const ParamAddress& address);
+	/// @brief @p access reaches the lanes from now on; a default-made one reaches the tree's alone.
+	void set_lane_access(LaneAccess access) noexcept { lane_access_.hook = access; }
+	/// @brief Runs the lane hook with @p lane's value as it stands, before @p address's lane is written. With no hook,
+	///        notes nothing.
+	void note_lane(const ParamAddress& address, const DocAutoParam& lane) const;
+	/// @brief @p noted runs before each lane write a resolve-for-write seam reaches. A copy of the song carries none.
+	/// @return The hook it replaces.
+	LaneNoted on_lane_noted(LaneNoted noted) noexcept { return std::exchange(lane_noted_.hook, noted); }
 
 	/// @brief The slot @p address names (a synth track's or a sound kit row's instrument), to read, or nullptr when
 	/// its owner has no record or no slot. Valid until the owner's record is next written.
@@ -186,6 +201,8 @@ private:
 	static uint64_t nextIdentity();
 
 	uint64_t identity_{nextIdentity()};
+	OwnHook<LaneAccess> lane_access_;
+	OwnHook<LaneNoted> lane_noted_;
 };
 
 } // namespace deluge::project

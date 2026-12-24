@@ -25,10 +25,10 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/sample_writes.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
@@ -36,6 +36,7 @@
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "project/lane_write_scope.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "util/exceptions.h"
@@ -48,15 +49,11 @@ namespace {
 /// The noted changes: written by the render or the interaction tier, emptied by the drain, with the render held off.
 std::array<RecordingChange, kRecordingChanges> g_changes{};
 std::atomic<uint8_t> g_changes_count{0};
-/// The audio takes' records before, which AUDIO_TAKE_FINISHED changes name by entry.
-std::array<AudioTakeBefore, kAudioTakes> g_audio_takes{};
-std::atomic<uint8_t> g_audio_takes_count{0};
-/// A change was lost to a full table (or an audio take's state did not fit): the history breaks at the drain.
+/// A change was lost to a full table: the history breaks at the drain.
 std::atomic<bool> g_changes_overflowed{false};
 
 /// The changes taken off the table for recording: interaction tier only, filled and read in one drain.
 std::array<RecordingChange, kRecordingChanges> g_taken_changes{};
-std::array<AudioTakeBefore, kAudioTakes> g_taken_audio_takes{};
 uint8_t g_taken_count = 0;
 bool g_taken_overflowed = false;
 /// A drain is recording: one inside it (nothing under it commits, but a row made may) leaves what is noted waiting.
@@ -75,19 +72,11 @@ private:
 	std::optional<AudioExcludedSection> section_;
 };
 
-/// @return Whether @p text fits @p buffer with its terminator, copied there if so.
-bool copy_bounded(std::array<char, kFilenameBufferSize>& buffer, std::string_view text) {
-	if (text.size() >= buffer.size()) {
-		return false;
-	}
-	std::ranges::copy(text, buffer.begin());
-	buffer[text.size()] = '\0';
-	return true;
-}
-
-/// @return The room for @p kind: a note waiting for its row may use the room kept for it.
+/// @return The room for @p kind: a note waiting for its row and a finished audio take may use the room kept for them.
 std::size_t room_for(RecordingChange::Kind kind) {
-	return kind == RecordingChange::Kind::NOTE_DEFERRED ? kRecordingChanges : kRecordingChanges - kDeferredNoteRoom;
+	const bool kept =
+	    kind == RecordingChange::Kind::NOTE_DEFERRED || kind == RecordingChange::Kind::AUDIO_TAKE_FINISHED;
+	return kept ? kRecordingChanges : kRecordingChanges - kKeptRoom;
 }
 
 /// The undo step the drain records into: its pass's, asked for once per run of one pass's changes.
@@ -171,8 +160,7 @@ void make_deferred_note(::Song& song, ::Clip& clip, const RecordingChange& chang
 }
 
 /// Records @p change's inverse into @p steps, or makes what it waited for.
-void record_change(::Song& song, const RecordingChange& change, DrainStep& steps,
-                   const std::array<AudioTakeBefore, kAudioTakes>& audio_takes) {
+void record_change(::Song& song, const RecordingChange& change, DrainStep& steps) {
 	using Kind = RecordingChange::Kind;
 	if (change.kind == Kind::NONE) {
 		return;
@@ -188,6 +176,13 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 	if (change.kind == Kind::TAKE_ABORTED) {
 		actionLogger.drop_step_of_start_only(change.clip);
 		steps.forget(); // the step it held may be the one dropped
+		return;
+	}
+	if (change.kind == Kind::AUDIO_TAKE_FINISHED) {
+		if (clip->type == ClipType::AUDIO) {
+			Action* const step = change.record && !change.arrangement ? steps.get(change.pass) : nullptr;
+			land_audio_take(song, *static_cast<AudioClip*>(clip), change.pre_margin, step);
+		}
 		return;
 	}
 	if (change.arrangement) {
@@ -215,18 +210,8 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 	case Kind::NOTE_ADDED:
 		record_entry(*step, row, {.kind = Entry::Kind::ADDED, .after = change.after});
 		break;
-	case Kind::AUDIO_TAKE_FINISHED: {
-		const AudioTakeBefore& before = audio_takes[change.audio_take];
-		ConsequenceRecord record = make_consequence<ConsequenceAudioClipSetSample>(change.clip, before.path.data(),
-		                                                                           before.name.data(), before.end_pos);
-		if (record) {
-			step->add_consequence(std::move(record));
-		}
-		else {
-			actionLogger.note_record_failed();
-		}
-		break;
-	}
+	case Kind::AUDIO_TAKE_FINISHED:
+		break; // landed above
 	default:
 		break;
 	}
@@ -234,12 +219,26 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 
 } // namespace
 
-std::optional<AudioTakeBefore> AudioTakeBefore::of(const AudioClip& clip) {
-	AudioTakeBefore before{.end_pos = clip.sampleHolder.endPos};
-	if (!copy_bounded(before.path, clip.sampleHolder.filePath.c_str()) || !copy_bounded(before.name, clip.name)) {
-		return std::nullopt;
+void land_audio_take(::Song& song, AudioClip& clip, bool pre_margin, Action* step) {
+	// What the holder has, copied out: the record's setters write the holder too
+	const std::string path = clip.sampleHolder.filePath;
+	const uint64_t start_pos = clip.sampleHolder.startPos;
+	const uint64_t end_pos = clip.sampleHolder.endPos;
+	const auto write = [&] {
+		clip.setSampleFilePath(path.c_str());
+		clip.setSampleStartPos(start_pos);
+		clip.setSampleEndPos(end_pos);
+		if (pre_margin) {
+			clip.setAttack(kAudioClipDefaultAttackIfPreMargin);
+		}
+	};
+	if (step == nullptr) {
+		const project::LaneWriteScope scope{project::LaneWrite::Runtime}; // no step holds an unfinished overdub's
+		write();
+		clip.setName(path);
+		return;
 	}
-	return before;
+	edits::record_sample_writes(*step, song, clip, path, write);
 }
 
 void note_recording_change(RecordingChange change) {
@@ -256,30 +255,17 @@ void note_recording_change(RecordingChange change) {
 	g_changes_count.store(count + 1, std::memory_order_release);
 }
 
-void note_audio_take_finished(const AudioClip& clip) {
-	const std::optional<AudioTakeBefore> before = AudioTakeBefore::of(clip);
-	uint8_t entry = 0;
-	{
-		TableWrite write;
-		entry = g_audio_takes_count.load(std::memory_order_relaxed);
-		if (!before || entry == kAudioTakes) {
-			g_changes_overflowed.store(true, std::memory_order_relaxed);
-			return;
-		}
-		g_audio_takes[entry] = *before;
-		g_audio_takes_count.store(entry + 1, std::memory_order_release);
-	}
-	note_recording_change(
-	    {.kind = RecordingChange::Kind::AUDIO_TAKE_FINISHED, .clip = project::ClipId{clip.id()}, .audio_take = entry});
+void note_audio_take_finished(const AudioClip& clip, bool pre_margin, bool record) {
+	note_recording_change({.kind = RecordingChange::Kind::AUDIO_TAKE_FINISHED,
+	                       .clip = project::ClipId{clip.id()},
+	                       .record = record,
+	                       .pre_margin = pre_margin});
 }
 
 void take_recording_changes() {
 	g_taken_count = g_changes_count.load(std::memory_order_relaxed);
 	std::copy_n(g_changes.begin(), g_taken_count, g_taken_changes.begin());
-	std::copy_n(g_audio_takes.begin(), g_audio_takes_count.load(std::memory_order_relaxed),
-	            g_taken_audio_takes.begin());
 	g_changes_count.store(0, std::memory_order_release);
-	g_audio_takes_count.store(0, std::memory_order_release);
 	g_taken_overflowed = g_changes_overflowed.exchange(false, std::memory_order_relaxed);
 }
 
@@ -291,7 +277,7 @@ void record_taken_recording_changes(::Song& song) {
 	DrainStep steps;
 	for (const RecordingChange& change : std::span{g_taken_changes.data(), count}) {
 		if (change.song == &song) { // another song's take went with that song
-			record_change(song, change, steps, g_taken_audio_takes);
+			record_change(song, change, steps);
 		}
 	}
 }
@@ -340,7 +326,7 @@ void record_take(::Song& song) {
 		DrainStep steps;
 		for (const RecordingChange& change : changes) {
 			if (change.pass == *pass && change.song == &song) { // another song's take went with that song
-				record_change(song, change, steps, g_taken_audio_takes);
+				record_change(song, change, steps);
 			}
 		}
 		record_taken_recording_starts_of(song, *pass);

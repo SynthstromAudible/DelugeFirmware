@@ -23,6 +23,7 @@ deluge_specs_driver(bench_specs TREES host arm NEON
     ${_app}/bench/layered_drum_cases.cpp
     ${_app}/bench/analog_drum_cases.cpp
     ${_app}/bench/analog_drum_voicing.cpp
+    ${_app}/bench/layered_drum_voicing.cpp
     ${_app}/bench/wfm_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/mod_fx_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/granular_cases_host.cpp
@@ -39,5 +40,5 @@ deluge_specs_driver(bench_specs TREES host arm NEON
     ${CMAKE_CURRENT_LIST_DIR}/heaps_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/aeabi_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/chain_cases_host.cpp
-  LIBRARIES deluge_dsp_fixed deluge_dsp_float deluge_test_dsp_closure
+  LIBRARIES deluge_dsp_fixed deluge_dsp_fp deluge_test_dsp_closure
   INCLUDES ${_app} ${DELUGE_REPO_ROOT}/src)

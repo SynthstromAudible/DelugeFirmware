@@ -1,0 +1,5 @@
+# What build/device.rs links into the firmware.
+[link_list.app]
+only = ["firmware", "firmware-dev", "firmware-debug"]
+deps = ["deluge_app", "sample_convert"]
+link_whole = ["platform_mem"] # its functions must come before those of Rust and the C library

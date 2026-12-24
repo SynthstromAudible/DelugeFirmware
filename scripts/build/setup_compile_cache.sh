@@ -10,8 +10,8 @@
 #      default) already holds it;
 #   3. adds DELUGE_COMPILE_CACHE=sccache to the shell profile (zsh: ~/.zshenv, which every zsh reads, scripts and
 #      tools' shells included; bash: ~/.bashrc), unless it is there;
-#   4. with --configure, reconfigures this checkout's device build (`./dbt configure`) in the new mode; the test trees
-#      take it at their next configure.
+#   4. with --configure, reconfigures this checkout's device build (`./dbt configure`) and each of its host and test
+#      trees in build/ in the new mode.
 #
 # Usage: scripts/build/setup_compile_cache.sh [--configure] [profile]
 # A shell already running before this reads its profile again with `export DELUGE_COMPILE_CACHE=sccache` (or a new
@@ -64,5 +64,16 @@ if [[ -n $configure ]]; then
 	# A linked worktree's .git is a file, which dbt's submodule sync refuses.
 	if [[ -f $root/.git ]]; then export DBT_NO_SYNC=1; fi
 	(cd "$root" && DELUGE_COMPILE_CACHE=sccache ./dbt configure)
+	# A tree keeps the CMake that configured it, even when a build re-runs its configure, so each host and test tree is
+	# configured again here with the patched one. The include check's trees are left out: it configures them on every
+	# run and never builds them.
+	for cache in "$root"/build/*/CMakeCache.txt; do
+		[[ -f $cache ]] || continue
+		tree=$(dirname "$cache")
+		case ${tree##*/} in includes-*) continue ;; esac
+		source_dir=$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$cache")
+		log=$(DELUGE_COMPILE_CACHE=sccache "$prefix/bin/cmake" -S "$source_dir" -B "$tree")
+		echo "${tree#"$root"/}: $(sed -n 's/^-- Compile cache: //p' <<<"$log")"
+	done
 fi
 echo "A shell started before this needs: export DELUGE_COMPILE_CACHE=sccache"

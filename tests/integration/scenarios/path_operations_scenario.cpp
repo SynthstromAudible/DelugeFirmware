@@ -63,7 +63,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/shell/scene.h"
-#include "util/string.h"
 
 #include "definitions_cxx.hpp"
 #include "ui/scenes/bind/ports/lister.h"
@@ -80,6 +79,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+import deluge.base.text.ascii;
 
 // The headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded `printf_`.
 // That implementation emits through `putchar_`, which the Rust BSP builds do not define -- this harness
@@ -120,7 +121,7 @@ public:
 		auto& browser = deluge::ui::scenes::save::save_scene();
 		for (int32_t i = 0; i < browser.entry_count(); ++i) {
 			const auto entry = browser.entry_at(i);
-			if (entry.has_value() && deluge::string::caselessEquals(entry->name, name)) {
+			if (entry.has_value() && deluge::base::text::caseless_equal(entry->name, name)) {
 				return true;
 			}
 		}
@@ -134,7 +135,7 @@ public:
 			int32_t target = -1;
 			for (int32_t i = 0; i < browser.entry_count(); ++i) {
 				const auto entry = browser.entry_at(i);
-				if (entry.has_value() && deluge::string::caselessEquals(entry->name, name)) {
+				if (entry.has_value() && deluge::base::text::caseless_equal(entry->name, name)) {
 					target = i;
 				}
 			}

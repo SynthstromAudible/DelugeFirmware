@@ -16,7 +16,7 @@ deluge_specs_driver(float_wave_table_specs TREES host
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_hal.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_critical_section.cpp
   # definitions_cxx.hpp imports deluge.ui.gfx.oled.font (ui/widgets/core/metrics.h)
-  LIBRARIES deluge_dsp_float deluge_ui_gfx_oled
+  LIBRARIES deluge_dsp_fp deluge_ui_gfx_oled
   INCLUDES
     ${DELUGE_REPO_ROOT}/include
     ${_app}

@@ -22,9 +22,9 @@
 #include "processing/sound/sound_drum.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/track_audition.h"
-#include "util/string.h"
 
 import std.compat;
+import deluge.base.text.ascii;
 import deluge.music.core;
 import deluge.base.numeric.divide;
 
@@ -55,7 +55,7 @@ int32_t audition_note() {
 	for (::NoteRow& row : clip->noteRows) {
 		if (row.drum != nullptr && row.drum->type == DrumType::SOUND
 		    && row.paramManager.containsAnyMainParamCollections()
-		    && string::caselessEquals(static_cast<::SoundDrum*>(row.drum)->name(), "SNAR")) {
+		    && base::text::caseless_equal(static_cast<::SoundDrum*>(row.drum)->name(), "SNAR")) {
 			return row.drum;
 		}
 	}

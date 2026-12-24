@@ -17,8 +17,9 @@
 
 /// @file
 /// @brief deluge.dsp.vector: the DSP library's vector machinery over Argon (NEON on the device, SIMDe on a host): the
-/// fixed-point vector types and their operations (QVec), stereo vectors, the vector steps, the float lane packs and the
-/// scalar forms of the NEON reciprocal estimates. Built on deluge.dsp.core, which it re-exports.
+/// fixed-point vector types and their operations (QVec), stereo vectors, the vector steps, the float lane packs, the
+/// u32 phase packs (U32Pack) and the scalar forms of the NEON reciprocal estimates. Built on deluge.dsp.core, which it
+/// re-exports.
 export module deluge.dsp.vector;
 
 export import deluge.dsp.core;
@@ -27,3 +28,4 @@ export import :stereo;
 export import :step;
 export import :recip_estimate;
 export import :pack_f32;
+export import :u32_pack;

@@ -22,32 +22,13 @@
 #include "serialization/release_version.h"
 
 import std.compat;
+import deluge.base.text.hex;
 
 // Defined in storage_manager.cpp; forward-declared here to keep this lean adapter free of the
 // FatFS-heavy storage_manager.h. tryReadingFirmwareTagFromFile sets it, exactly as XMLDeserializer does.
 extern FirmwareVersion song_firmware_version;
 
 namespace deluge::storage {
-
-namespace {
-
-bool nibbleFromHexChar(char c, int& outNibble) {
-	if (c >= '0' && c <= '9') {
-		outNibble = c - '0';
-		return true;
-	}
-	if (c >= 'a' && c <= 'f') {
-		outNibble = c - 'a' + 10;
-		return true;
-	}
-	if (c >= 'A' && c <= 'F') {
-		outNibble = c - 'A' + 10;
-		return true;
-	}
-	return false;
-}
-
-} // namespace
 
 const std::string* ValueTreeDeserializer::pendingScalar() const {
 	return (pending_ != nullptr && pending_->is_scalar()) ? &pending_->str() : nullptr;
@@ -277,12 +258,9 @@ int32_t ValueTreeDeserializer::readTagOrAttributeValueHex(int32_t errorValue) {
 	if (s == nullptr || s->size() < 2 || (*s)[0] != '0' || (*s)[1] != 'x') {
 		return errorValue;
 	}
-	uint32_t result = 0;
-	auto [ptr, ec] = std::from_chars(s->data() + 2, s->data() + s->size(), result, 16);
-	if (ec != std::errc{}) {
-		return errorValue;
-	}
-	return static_cast<int32_t>(result);
+	return deluge::base::text::parse_hex<uint32_t>(std::string_view{*s}.substr(2))
+	    .transform([](uint32_t value) { return static_cast<int32_t>(value); })
+	    .value_or(errorValue);
 }
 
 int ValueTreeDeserializer::readTagOrAttributeValueHexBytes(uint8_t* bytes, int32_t maxLen) {
@@ -290,16 +268,14 @@ int ValueTreeDeserializer::readTagOrAttributeValueHexBytes(uint8_t* bytes, int32
 	if (s == nullptr) {
 		return 0;
 	}
+	const std::string_view text{*s};
 	int count = 0;
-	std::size_t pos = 0;
-	while (count < maxLen && pos + 2 <= s->size()) {
-		int hi = 0;
-		int lo = 0;
-		if (!nibbleFromHexChar((*s)[pos], hi) || !nibbleFromHexChar((*s)[pos + 1], lo)) {
+	for (std::size_t pos = 0; count < maxLen && pos + 2 <= text.size(); pos += 2) {
+		const std::optional<uint8_t> byte = deluge::base::text::parse_hex<uint8_t>(text.substr(pos, 2));
+		if (!byte) {
 			break;
 		}
-		bytes[count++] = static_cast<uint8_t>((hi << 4) | lo);
-		pos += 2;
+		bytes[count++] = *byte;
 	}
 	return count;
 }

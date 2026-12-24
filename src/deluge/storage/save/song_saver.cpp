@@ -49,9 +49,10 @@
 #include "util/boot.h"
 #include "util/functions.h"
 #include "util/outcome.h"
-#include "util/string.h"
 #include <strings.h>
 import std.compat;
+import deluge.base.text.number_format;
+import deluge.base.text.ascii;
 
 using namespace deluge;
 using deluge::base::notify::Document;
@@ -142,8 +143,8 @@ bool SongSaver::planTransfers(std::vector<PlannedTransfer>& into, bool collectin
 			// Saving under the same name and folder, collecting, and it already came from the alternate
 			// location: there is nothing to do.
 			if (collectingSamples && !audioFile->loadedFromAlternatePath.empty()
-			    && deluge::string::caselessEquals(existsRequest_.dirPath, currentSong->project.metadata.dir_path)
-			    && deluge::string::caselessEquals(existsRequest_.enteredText, currentSong->project.metadata.name)) {
+			    && base::text::caseless_equal(existsRequest_.dirPath, currentSong->project.metadata.dir_path)
+			    && base::text::caseless_equal(existsRequest_.enteredText, currentSong->project.metadata.name)) {
 				if (entry.renameTemp) {
 					into.push_back(std::move(entry)); // the move above still has to happen
 				}
@@ -698,7 +699,7 @@ void SongSaver::runTempNamePhase() {
 	}
 
 	docWritePath_ = "SONGS/TEMP";
-	docWritePath_.append(deluge::string::fromInt(docTempNumber_, 4));
+	docWritePath_.append(deluge::base::text::int_text(docTempNumber_, 4));
 	docWritePath_.append(deluge::storage::extensionOf(deluge::storage::kSongSaveFormat));
 
 	if (docInline()) {
@@ -932,8 +933,8 @@ void SongSaver::runDocFinishPhase() {
 	// A song opened from NAME.XML and saved under its own name now lives in NAME.json; the XML beside it is the
 	// older state, so "last opened" moves to the copy.
 	const bool upgradedInPlace =
-	    deluge::string::caselessEquals(metadata.name, existsRequest_.enteredText)
-	    && deluge::string::caselessEquals(metadata.dir_path, existsRequest_.dirPath)
+	    base::text::caseless_equal(metadata.name, existsRequest_.enteredText)
+	    && base::text::caseless_equal(metadata.dir_path, existsRequest_.dirPath)
 	    && metadata.file_extension != deluge::storage::extensionOf(deluge::storage::kSongSaveFormat);
 	metadata.name = existsRequest_.enteredText;
 	metadata.dir_path = existsRequest_.dirPath;

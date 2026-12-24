@@ -16,11 +16,6 @@
  */
 #pragma once
 
-#include "dsp/float/osc/band_read.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/warp/warp_osc.h"
-#include "dsp/float/wavetable/table.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
@@ -32,6 +27,9 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.base.contract;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 /// @file
 /// @brief The warp engine's voice source as a pool stage: two warped oscillators, noise and ratio sines, mixed at the
@@ -134,12 +132,12 @@ struct WarpStage {
 	/// @brief A part's block values over V.
 	template <class V>
 	struct BlockT {
-		std::array<warp::OscBlockT<V>, 2> osc{};                    ///< Each oscillator, with its slots.
-		std::array<warp::OscBlockT<V>, 2> dry{};                    ///< Each oscillator with none.
-		std::array<std::array<dsp::fp::U32Of<V>, 2>, 2> sine_inc{}; ///< Each slot's ratio sine, at the render rate.
-		V level1{};                                                 ///< Osc 1 in the mix.
-		V level2{};                                                 ///< Osc 2 in the mix.
-		V noise_level{};                                            ///< Noise in the mix.
+		std::array<warp::OscBlockT<V>, 2> osc{};                ///< Each oscillator, with its slots.
+		std::array<warp::OscBlockT<V>, 2> dry{};                ///< Each oscillator with none.
+		std::array<std::array<dsp::U32Of<V>, 2>, 2> sine_inc{}; ///< Each slot's ratio sine, at the render rate.
+		V level1{};                                             ///< Osc 1 in the mix.
+		V level2{};                                             ///< Osc 2 in the mix.
+		V noise_level{};                                        ///< Noise in the mix.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields = std::tuple{&BlockT::osc,    &BlockT::dry,    &BlockT::sine_inc,
 		                                          &BlockT::level1, &BlockT::level2, &BlockT::noise_level};
@@ -148,11 +146,11 @@ struct WarpStage {
 	/// @brief A part's carried state over V. StateT{} is at rest.
 	template <class V>
 	struct StateT {
-		std::array<warp::OscStateT<V>, 2> osc{};                      ///< Each oscillator.
-		std::array<warp::OscStateT<V>, 2> dry{};                      ///< Each oscillator's dry render.
-		std::array<std::array<dsp::fp::U32Of<V>, 2>, 2> sine_phase{}; ///< Each slot's ratio sine.
-		dsp::fp::U32Of<V> noise{uint32_t{0}};                         ///< The noise generator.
-		warp::DecimatorStateT<V> decimator{};                         ///< The 2× → 1× filter.
+		std::array<warp::OscStateT<V>, 2> osc{};                  ///< Each oscillator.
+		std::array<warp::OscStateT<V>, 2> dry{};                  ///< Each oscillator's dry render.
+		std::array<std::array<dsp::U32Of<V>, 2>, 2> sine_phase{}; ///< Each slot's ratio sine.
+		dsp::U32Of<V> noise{uint32_t{0}};                         ///< The noise generator.
+		warp::DecimatorStateT<V> decimator{};                     ///< The 2× → 1× filter.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields =
 		    std::tuple{&StateT::osc, &StateT::dry, &StateT::sine_phase, &StateT::noise, &StateT::decimator};
@@ -185,7 +183,7 @@ struct WarpStage {
 			for (std::size_t s = 0; s < 2; ++s) {
 				const V ratio = dsp::clamp_lanes(dsp::or_if_nan(controls.sine_ratio[k][s], 1.f), 1.f / 16.f, 16.f);
 				using dsp::min; // a pack's is its own, found by its argument
-				b.sine_inc[k][s] = dsp::fp::increment_of(min(render_frequency * ratio, V{warp::kMaxIncrement}));
+				b.sine_inc[k][s] = dsp::increment_of(min(render_frequency * ratio, V{warp::kMaxIncrement}));
 			}
 		}
 		b.level1 = controls.level1;
@@ -213,7 +211,7 @@ private:
 	/// One lane type's scratch: a chunk's buffers at the render rate.
 	template <class V>
 	struct Scratch {
-		using P = dsp::fp::U32Of<V>;
+		using P = dsp::U32Of<V>;
 		alignas(16) std::array<std::array<V, kRender>, 2> dry{};       ///< Each oscillator's dry render.
 		alignas(16) std::array<std::array<P, kRender>, 2> dry_phase{}; ///< Each oscillator's dry phasor.
 		alignas(16) std::array<std::array<V, kRender>, 2> own{};       ///< Each oscillator's own render.
@@ -238,11 +236,11 @@ private:
 
 	/// A sine read at @p phase: the saw set's last band is −(2/π)·sin.
 	template <class V>
-	[[nodiscard]] static V sine_at(dsp::fp::U32Of<V> phase) {
+	[[nodiscard]] static V sine_at(dsp::U32Of<V> phase) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		constexpr std::size_t kSine = dsp::fp::kSawBands - 1;
-		const dsp::fp::U32Of<V> band{static_cast<uint32_t>(dsp::fp::band_offset(kSine))};
-		const dsp::fp::U32Of<V> bits{dsp::fp::band_bits(kSine)};
+		const dsp::U32Of<V> band{static_cast<uint32_t>(dsp::fp::band_offset(kSine))};
+		const dsp::U32Of<V> bits{dsp::fp::band_bits(kSine)};
 		return dsp::fp::read_band<V>(dsp::fp::saw_bands(), band, bits, phase) * V{-std::numbers::pi_v<dsp::f32> / 2.f};
 	}
 
@@ -251,7 +249,7 @@ private:
 	template <class V>
 	static std::array<bool, 2> render_dry(const Shared& shared, const BlockT<V>& block, StateT<V>& state, Scratch<V>& s,
 	                                      std::size_t m, warp::RampWindow window) {
-		using P = dsp::fp::U32Of<V>;
+		using P = dsp::U32Of<V>;
 		std::array<bool, 2> rendered{};
 		for (std::size_t k = 0; k < 2; ++k) {
 			if (shared.own_is_dry[k]) {
@@ -271,10 +269,10 @@ private:
 	template <class V>
 	static void render_noise(StateT<V>& state, Scratch<V>& s, std::size_t m) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		using P = dsp::fp::U32Of<V>;
+		using P = dsp::U32Of<V>;
 		for (std::size_t i = 0; i < m; ++i) {
 			state.noise = (state.noise * P{1664525U}) + P{1013904223U};
-			s.noise[i] = dsp::fp::to_signed_unit(state.noise) * V{2.f};
+			s.noise[i] = dsp::to_signed_unit(state.noise) * V{2.f};
 		}
 	}
 
@@ -282,7 +280,7 @@ private:
 	template <class V>
 	static warp::Inputs<V> inputs_for(std::size_t k, const Shared& shared, const BlockT<V>& block, StateT<V>& state,
 	                                  Scratch<V>& s, std::size_t m) {
-		using P = dsp::fp::U32Of<V>;
+		using P = dsp::U32Of<V>;
 		warp::Inputs<V> in;
 		for (std::size_t sl = 0; sl < 2; ++sl) {
 			switch (shared.modulator[k][sl]) {
@@ -326,7 +324,7 @@ private:
 	template <class V>
 	static void render_chunk(const Shared& shared, const BlockT<V>& block, StateT<V>& state, std::span<V> out,
 	                         warp::RampWindow window) {
-		using P = dsp::fp::U32Of<V>;
+		using P = dsp::U32Of<V>;
 		Scratch<V>& s = scratch<V>();
 		const std::size_t m = out.size() * std::to_underlying(shared.rate);
 		const std::array<bool, 2> rendered = render_dry(shared, block, state, s, m, window);

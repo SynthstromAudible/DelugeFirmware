@@ -20,7 +20,7 @@ public:
 	[[nodiscard]] bool empty() const noexcept;
 	/// @return The bytes its nodes take.
 	[[nodiscard]] std::size_t node_bytes() const noexcept;
-	/// @return Each expression dimension's nodes, for project::steal_recorded() and insert_stolen_recorded().
+	/// @return Each expression dimension's nodes, for project::steal_changed() and insert_stolen_changed().
 	[[nodiscard]] std::array<project::StolenNodes, kNumExpressionDimensions>& dimensions() noexcept {
 		return dimensions_;
 	}
@@ -70,6 +70,8 @@ public:
 
 	/// @return Every source and destination row's notes before, as SetRowsNotes; Error::BUG for a gone clip.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// Its lanes are held by the step's lane record; its inverse restores the rest (the rows it made).
+	[[nodiscard]] bool keeps_lanes() const noexcept override { return true; }
 	/// @return The bytes it holds, itself and its kept MPE's nodes included.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	/// @return Whether it has no move.
@@ -88,7 +90,7 @@ private:
 	std::vector<StolenExpression> kept_;
 };
 
-/// @brief @p expression put down on the note at @p pos of @p row, its lanes' records into @p step (none: unrecorded):
+/// @brief @p expression put down on the note at @p pos of @p row, its lanes held by @p step (none: unrecorded):
 ///        what an earlier `MoveNotes` handed back, once the note is placed again. It is emptied, unless the note's gap
 ///        cut it short, when it stays whole for the note's next move.
 void put_down_expression(Song& song, const project::NoteRowAddress& row, int32_t pos, Action* step,

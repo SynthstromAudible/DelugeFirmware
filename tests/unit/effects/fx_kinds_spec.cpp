@@ -1,7 +1,6 @@
 // The slot kinds: each renders what its kernel renders run directly with the same settings, glides a changed param
 // across the next block, mixes dry and wet at equal power (0 the input exactly), and the kind list makes each by id.
 
-#include "dsp/float/delay/delay_line.h"
 #include "effects/kinds/kind_support.h"
 #include "effects/kinds/kinds.h"
 #include "effects/kinds/ladder.h"
@@ -9,12 +8,6 @@
 #include "effects/kinds/string.h"
 #include "effects/kinds/svf.h"
 
-#include "dsp/float/filter/ladder.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/physical/modal_bank.h"
-#include "dsp/float/physical/modal_resonator.h"
-#include "dsp/float/physical/string.h"
-#include "dsp/float/physical/voicing.h"
 #include "plugin/clap/effect_host.h"
 #include "plugin/clap/hosted.h"
 
@@ -42,6 +35,9 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.delay;
+import deluge.dsp.fp.physical;
 
 namespace {
 

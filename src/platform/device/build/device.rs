@@ -1,4 +1,5 @@
-//! Links the device image: the linker scripts, and the C++ app from the clang CMake tree.
+//! Links the device image: the linker scripts, and the C++ app from the clang CMake tree, or from Robin's build when
+//! `DELUGE_DEVICE_LINK_LIST` names its link list.
 
 use std::env;
 use std::fs;
@@ -8,18 +9,69 @@ use std::process::Command;
 use deluge_platform_host_link::link::{
     EFATFS_ROOTS, SAMPLE_STREAM_ROOTS, collect_objs, force_link_roots, live_outputs, read_closure,
 };
+use deluge_platform_host_link::link_list::LinkList;
 
 /// Emits everything the device link needs.
 pub fn link(repo_root: &Path, manifest_dir: &Path, out_dir: &Path) {
     setup_linker_script(manifest_dir, out_dir);
     emit_forced_link_roots();
+    println!("cargo:rerun-if-env-changed=DELUGE_DEVICE_LINK_LIST");
+    match env::var_os("DELUGE_DEVICE_LINK_LIST") {
+        Some(file) => link_robin_build(repo_root, Path::new(&file)),
+        None => link_cmake_tree(repo_root, out_dir),
+    }
+    emit_size_link_args();
+}
+
+/// Links the app from the CMake tree.
+fn link_cmake_tree(repo_root: &Path, out_dir: &Path) {
     let (build_dir, cfg, ar) = resolve_build_dir(repo_root);
-    emit_bench_cfg(&build_dir);
-    emit_measurement_floor(&build_dir);
+    let dsp_bench = cmake_option(&build_dir, "DELUGE_DSP_BENCH");
+    emit_bench_cfg(dsp_bench);
+    emit_measurement_floor(dsp_bench || cmake_option(&build_dir, "DELUGE_STREAM_BENCH"));
     let app_archives = archive_app_objects(repo_root, &build_dir, &cfg, &ar, out_dir);
     link_app_closure(&build_dir, &cfg, &app_archives);
-    emit_runtime_link_args(&build_dir);
-    emit_size_link_args();
+    emit_runtime_link_args(&link_runtimes(&build_dir));
+}
+
+/// Links the app from Robin's link list `file`. Its runtimes are always the llvm ones.
+fn link_robin_build(repo_root: &Path, file: &Path) {
+    let list = LinkList::read(repo_root, file);
+    let on = |option: &str| list.option(option) == Some("on");
+    assert_same_log_floor(list.option("log_floor"));
+    emit_bench_cfg(on("dsp_bench"));
+    emit_measurement_floor(on("dsp_bench") || on("stream_bench"));
+    // `link_app_closure` says why.
+    assert!(
+        !list.whole.is_empty(),
+        "{} does not link the memory routines whole",
+        file.display()
+    );
+    link_archives(&list.whole, &list.files);
+    println!("cargo:rerun-if-env-changed=DELUGE_RUNTIMES");
+    if let Ok(wanted) = env::var("DELUGE_RUNTIMES") {
+        assert!(
+            wanted == "llvm",
+            "DELUGE_RUNTIMES={wanted}, but Robin's builds use llvm"
+        );
+    }
+    emit_runtime_link_args("llvm");
+}
+
+/// Asserts that Cargo compiles the Rust side with the log floor `floor` of the C++, by the features `floor-*`.
+fn assert_same_log_floor(floor: Option<&str>) {
+    let rust: Vec<&str> = ["trace", "debug", "info", "warn", "error", "off"]
+        .into_iter()
+        .filter(|level| {
+            env::var_os(format!("CARGO_FEATURE_FLOOR_{}", level.to_uppercase())).is_some()
+        })
+        .collect();
+    let floor = floor.expect("the link list has no option log_floor");
+    assert!(
+        rust == [floor],
+        "the C++ was built with log_floor={floor}, but the Rust side has the features for {rust:?}: \
+         pass --no-default-features --features rtt,floor-{floor}"
+    );
 }
 
 /// Copies the memory layout for the active `rtt` feature and the SDRAM fragment into `out_dir`,
@@ -110,10 +162,10 @@ fn resolve_build_dir(repo_root: &Path) -> (PathBuf, String, PathBuf) {
     (build_dir, cfg, ar)
 }
 
-/// Sets `cfg(dsp_bench)` when the C++ tree at `build_dir` was configured with `DELUGE_DSP_BENCH`,
-/// so a normal image carries none of the bench's boot path.
-fn emit_bench_cfg(build_dir: &Path) {
-    if cmake_option(build_dir, "DELUGE_DSP_BENCH") {
+/// Sets `cfg(dsp_bench)` when the C++ was built with the DSP bench, so a normal image carries none
+/// of the bench's boot path.
+fn emit_bench_cfg(dsp_bench: bool) {
+    if dsp_bench {
         println!("cargo::rustc-cfg=dsp_bench");
     }
 }
@@ -124,14 +176,11 @@ const MEASUREMENT_HEAP_FLOOR: usize = 80 * 1024;
 /// Lowers the SRAM heap's floor (`__sram_heap_floor`, 100 KiB in `linker/sdram_sections.x`) for an image that is never
 /// shipped: the rig harness, the trace log floor (its sites, spans and stats), USB rings in SDRAM, the DSP bench and the
 /// streaming bench. Their code and buffers take SRAM a shipping image does not carry, so they may leave a smaller heap
-/// than one may.
-fn emit_measurement_floor(build_dir: &Path) {
+/// than one may. `bench`: whether the C++ was built with one of those benches.
+fn emit_measurement_floor(bench: bool) {
     let feature = ["RIG_HARNESS", "FLOOR_TRACE", "USB_RINGS_SDRAM"]
         .iter()
         .any(|f| env::var_os(format!("CARGO_FEATURE_{f}")).is_some());
-    let bench = ["DELUGE_DSP_BENCH", "DELUGE_STREAM_BENCH"]
-        .iter()
-        .any(|option| cmake_option(build_dir, option));
     if feature || bench {
         println!(
             "cargo:rustc-link-arg=-Wl,--defsym=__sram_heap_floor_test={MEASUREMENT_HEAP_FLOOR}"
@@ -281,29 +330,33 @@ fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
         .join("libdeluge_platform_mem.a");
     assert!(memory.is_file(), "missing dep archive {}", memory.display());
     println!("cargo:rerun-if-changed={}", memory.display());
+    // The libraries the tree's link closure lists (`app`, written by the top-level CMakeLists.txt). It names the memory
+    // archive again; a second mention extracts nothing more.
+    let mut group = app_archives.to_vec();
+    group.extend(read_closure(build_dir, "app", Some(cfg)));
+    link_archives(&[memory], &group);
+}
+
+/// Links the archives `whole` with all their members, then the files of `group` as one group.
+fn link_archives(whole: &[PathBuf], group: &[PathBuf]) {
     println!("cargo:rustc-link-arg=-Wl,--whole-archive");
-    println!("cargo:rustc-link-arg={}", memory.display());
+    for archive in whole {
+        println!("cargo:rustc-link-arg={}", archive.display());
+    }
     println!("cargo:rustc-link-arg=-Wl,--no-whole-archive");
 
     println!("cargo:rustc-link-arg=-Wl,--start-group");
-    for archive in app_archives {
-        println!("cargo:rustc-link-arg={}", archive.display());
-    }
-    // The libraries the tree's link closure lists (`app`, written by the top-level CMakeLists.txt). It names the memory
-    // archive again; a second mention extracts nothing more.
-    for archive in read_closure(build_dir, "app", Some(cfg)) {
-        println!("cargo:rustc-link-arg={}", archive.display());
+    for file in group {
+        println!("cargo:rustc-link-arg={}", file.display());
     }
     println!("cargo:rustc-link-arg=-Wl,--end-group");
 }
 
 /// Re-adds the C and C++ runtime the app needs, which rustc's `-nodefaultlibs` drops, grouped
-/// for their circular references: the runtimes the C++ tree was configured with
-/// (`link_runtimes`). The unwind tables C++ unwinding needs are kept,
-/// in SDRAM (`linker/sdram_sections.x`).
-fn emit_runtime_link_args(build_dir: &Path) {
-    let runtimes = link_runtimes(build_dir);
-    let libs: &[&str] = match runtimes.as_str() {
+/// for their circular references: `runtimes`, those the C++ was compiled against. The unwind
+/// tables C++ unwinding needs are kept, in SDRAM (`linker/sdram_sections.x`).
+fn emit_runtime_link_args(runtimes: &str) {
+    let libs: &[&str] = match runtimes {
         "gnu" => &["-lstdc++", "-lsupc++", "-lc", "-lm", "-lgcc", "-lnosys"],
         "llvm" => &[
             "-lc++",

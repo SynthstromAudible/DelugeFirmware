@@ -19,11 +19,6 @@
 // slice's Mono<Chain<BlepOscillator, Svf, Vca<Envelope>>> bit for bit; a value-initialised lane renders silence; the
 // amplifier finishes after its release and after a fade, and not before.
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/osc/blep_oscillator.h"
-#include "dsp/float/vca/vca.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
 
@@ -45,6 +40,11 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.vca;
+import deluge.dsp.fp.envelope;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;
@@ -144,7 +144,7 @@ describe pool_voice_chain_spec_body("BLEP voice pool stages", ${
 		// A hold that ignores its gate-off, then (released, at block 20) an ADSR, with and without the release
 		dsp::fp::Program hold;
 		for (auto& g : hold.segments) {
-			g = dsp::fp::detail::hold_segment(1.f);
+			g = dsp::fp::hold_segment(1.f);
 		}
 		const auto held_then = [&](bool release) {
 			return [&hold, release](std::size_t b, auto& settings) {

@@ -23,6 +23,8 @@ public:
 	    : address_(address), newLength_(newLength), played_(played) {}
 	/// @return SetRowNotes of the row's notes and length before; Error::BUG for a row that is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// Its lanes are held by the step's lane record, as pairs of what they were and are.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds no notes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 	/// @return ROW_NOTES: a run of turns on one row keeps its oldest snapshot.

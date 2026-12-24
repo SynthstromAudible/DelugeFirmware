@@ -1,0 +1,5 @@
+# Whether every include stays within its layer.
+[test.layers]
+only = ["native", "mac"]
+run = "python"
+args = ["scripts/check_layers.py"]

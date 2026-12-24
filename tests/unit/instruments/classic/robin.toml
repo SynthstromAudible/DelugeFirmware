@@ -1,0 +1,6 @@
+[specs.instruments_classic_specs]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+shared_names = ["naming_spec", "params_spec", "voice_pool_spec"]
+include_dirs = ["../../../../tests/support/mocks"]
+deps = ["instruments_classic"]

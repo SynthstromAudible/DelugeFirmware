@@ -24,6 +24,7 @@
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable.h"
@@ -35,6 +36,7 @@
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 
 #include <cstdint>
 #include <optional>
@@ -272,9 +274,15 @@ describe lane_target("a lane target", ${
 				AutoParamState state;
 				state.value = before + 1000;
 				state.clip_offset = before + 1000;
-				lane->auto_param->swapState(&state, *lane);
+				{
+					const deluge::project::LaneWriteScope undo{deluge::project::LaneWrite::Undo};
+					deluge::automation::swap_state(*lane, &state);
+				}
 				expect(deluge::players::shownValue(*lane->collection, lane->param_id)).to_equal(before + 1000);
-				lane->auto_param->swapState(&state, *lane);
+				{
+					const deluge::project::LaneWriteScope undo{deluge::project::LaneWrite::Undo};
+					deluge::automation::swap_state(*lane, &state);
+				}
 				expect(deluge::players::shownValue(*lane->collection, lane->param_id)).to_equal(before);
 			}
 			spec::make_current(nullptr);

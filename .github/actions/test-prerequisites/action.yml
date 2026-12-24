@@ -60,7 +60,9 @@ runs:
 
     - uses: Swatinem/rust-cache@v2
       with:
-        workspaces: ". -> build/cargo-harness"
+        workspaces: |
+          . -> build/cargo-harness
+          . -> build/cargo-harness-cpp
 
     # Each rust-toolchain.toml's toolchain, installed one at a time: tests run in parallel, and parallel cargo calls
     # that each find a toolchain missing race on rustup's download directory.

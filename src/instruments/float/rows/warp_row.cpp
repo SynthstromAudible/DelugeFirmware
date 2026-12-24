@@ -16,15 +16,10 @@
  */
 
 #include "instruments/float/rows/warp_row.h"
-#include "dsp/float/warp/warp_osc.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/tone_codec.h"
 #include "instruments/float/rows/tone_controls.h"
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/tri_bands.h"
-#include "dsp/float/shaping/macro_curves.h"
 #include "plugin/instrument.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
@@ -41,6 +36,10 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.shaping;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.warp;
 
 namespace deluge::instruments::fp {
 
@@ -143,16 +142,16 @@ template <class E, std::size_t N>
 
 template <class V>
 synth::fp::WarpPartControlsT<V> detail::warp_controls(std::span<const V> values,
-                                                      std::span<const PartInput, dsp::fp::kLanesOf<V>> parts,
+                                                      std::span<const PartInput, dsp::kLanesOf<V>> parts,
                                                       const RowContext& context) {
 	synth::fp::WarpPartControlsT<V> c;
 	// The warp oscillator's frequency is f0/fs at the output rate: a lane's pitch, exactly, as one part's
 	for (std::size_t l = 0; l < parts.size(); ++l) {
 		const float note = parts[l].on.note + parts[l].tuning;
 		const float f1 = 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate;
-		const float transpose = dsp::fp::lane_of(at(values, WarpParam::Osc2Transpose), l);
-		dsp::fp::put_lane(c.osc[0].frequency, l, f1);
-		dsp::fp::put_lane(c.osc[1].frequency, l, f1 * std::exp2(transpose / 12.f));
+		const float transpose = dsp::lane_of(at(values, WarpParam::Osc2Transpose), l);
+		dsp::put_lane(c.osc[0].frequency, l, f1);
+		dsp::put_lane(c.osc[1].frequency, l, f1 * std::exp2(transpose / 12.f));
 	}
 	for (std::size_t k = 0; k < 2; ++k) {
 		for (std::size_t s = 0; s < 2; ++s) {
@@ -258,7 +257,7 @@ synth::fp::CostTable WarpRow::costs_for(const Sound& sound) {
 
 template <class V>
 void WarpRow::controls(const Shared& shared, std::span<const V> values,
-                       std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+                       std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
                        BlocksT<V>& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks) =

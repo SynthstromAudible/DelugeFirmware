@@ -1245,6 +1245,26 @@ class BuildsTest(unittest.TestCase):
                 any("DELUGE_VERSION_FROM_GIT" in arg for arg in configure.argv), name
             )
 
+    def test_a_product_naming_the_cpp_tree_keeps_cargo_out_of_the_shared_target_dir(
+        self,
+    ):
+        # A build script reads DELUGE_CPP_TREE, which is not in a unit's output name: built with it in the shared dir,
+        # a unit is rebuilt in place under the doctests of the tests that run without it.
+        root = Path(tempfile.mkdtemp())
+        naming = {
+            name: p
+            for name, p in tb.products(root).items()
+            if "DELUGE_CPP_TREE" in p.test_env
+        }
+        self.assertTrue(naming)
+        for name, p in naming.items():
+            self.assertNotEqual(
+                p.test_env.get("CARGO_TARGET_DIR"),
+                str(root / tb.SHARED_TARGET_SUBDIR),
+                name,
+            )
+            self.assertIn("CARGO_TARGET_DIR", p.test_env, name)
+
     def test_the_coverage_products_build_their_own_trees_with_continuous_profiles(self):
         root = Path(tempfile.mkdtemp())
         known = tb.products(root)

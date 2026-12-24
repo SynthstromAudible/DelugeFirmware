@@ -22,7 +22,6 @@
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
-#include "model/edits/lane_records.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -108,49 +107,20 @@ std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
 	before.swap(target->row->notes);
 	target->row->notes.swap(notes_);
 	std::optional<int32_t> length_before;
-	std::optional<RecordedLanes> lanes = std::exchange(lanes_, std::nullopt);
-	bool lanes_run = false;
 	if (length_) {
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
 		if (stack != nullptr) {
 			length_before = stack->getLoopLength();
-			// A shortening's lanes first, so the length's own trim finds nothing past the end
-			if (lanes && *length_ < *length_before) {
-				if (!lanes->run(ctx)) {
-					return std::unexpected(Error::BUG);
-				}
-				lanes_run = true;
-			}
 			target->row->setLength(stack, *length_, stack->getLastProcessedPos(), target->row->hasIndependentPlayPos());
 		}
 	}
-	if (lanes && !lanes_run && !lanes->run(ctx)) {
-		return std::unexpected(Error::BUG);
-	}
 	target->clip->expectEvent();
-	Inverse inverse = make_inverse<SetRowNotes>(address_, target->y, kit_, std::move(before), length_before, run_tag_);
-	if (inverse && lanes) {
-		static_cast<SetRowNotes&>(*inverse).hold_lanes(std::move(*lanes));
-	}
-	return inverse;
+	return make_inverse<SetRowNotes>(address_, target->y, kit_, std::move(before), length_before, run_tag_);
 }
 
 std::size_t SetRowNotes::memory_bytes() const noexcept {
-	return sizeof(*this) + notes_.capacity() * sizeof(Note) + (lanes_ ? lanes_->held_bytes() : 0);
-}
-
-bool SetRowNotes::absorb(ReversibleEdit& newer) {
-	auto& later = static_cast<SetRowNotes&>(newer);
-	if (later.lanes_) {
-		if (lanes_) {
-			lanes_->absorb_newer(std::move(*later.lanes_));
-		}
-		else {
-			lanes_ = std::move(later.lanes_);
-		}
-	}
-	return true;
+	return sizeof(*this) + notes_.capacity() * sizeof(Note);
 }
 
 Inverse SetRowsNotes::of(::InstrumentClip& clip, std::span<const project::NoteRowId> ids) {
@@ -183,31 +153,7 @@ Inverse SetRowsNotes::of_all(::InstrumentClip& clip) {
 }
 
 std::expected<Inverse, Error> SetRowsNotes::apply(Context& ctx) {
-	std::expected<Inverse, Error> inverse = set_rows(ctx);
-	if (!inverse || !lanes_) {
-		return inverse;
-	}
-	RecordedLanes lanes = std::move(*std::exchange(lanes_, std::nullopt));
-	if (!lanes.run(ctx)) {
-		return std::unexpected(Error::BUG);
-	}
-	if (*inverse) {
-		static_cast<SetRowsNotes&>(**inverse).hold_lanes(std::move(lanes));
-	}
-	return inverse;
-}
-
-bool SetRowsNotes::absorb(ReversibleEdit& newer) {
-	auto& later = static_cast<SetRowsNotes&>(newer);
-	if (later.lanes_) {
-		if (lanes_) {
-			lanes_->absorb_newer(std::move(*later.lanes_));
-		}
-		else {
-			lanes_ = std::move(later.lanes_);
-		}
-	}
-	return true;
+	return set_rows(ctx);
 }
 
 std::expected<Inverse, Error> SetRowsNotes::set_rows(Context& ctx) {
@@ -263,7 +209,7 @@ std::size_t SetRowsNotes::memory_bytes() const noexcept {
 	for (const Row& row : rows_) {
 		bytes += row.notes.capacity() * sizeof(Note);
 	}
-	return bytes + (lanes_ ? lanes_->held_bytes() : 0);
+	return bytes;
 }
 
 uint64_t SetRowNotes::merge_scope() const noexcept {

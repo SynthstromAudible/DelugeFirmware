@@ -1,0 +1,21 @@
+[executable.model_equality]
+only = ["native", "mac", "arm"]
+use = ["app_warnings"]
+sources = ["model_equality.cpp", "equality.cpp", "../../../support/mocks/model_hooks_for_tests.cpp"]
+include_dirs = ["..", "../../..", "../../../support/mocks"]
+deps = [
+    "project",
+    "instruments_classic",
+    "host_chains",
+    "effects",
+    "contract",
+    "numeric",
+    "music",
+    "dsp_core",
+    "dsp_fixed",
+]
+link_deps = ["abort_report"]
+
+[test.model_equality_synthetic]
+run = "model_equality"
+args = ["tests/golden/songs/synthetic", "tests/unit/project/equality/model_records.XML"]

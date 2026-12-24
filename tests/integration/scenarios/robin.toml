@@ -1,0 +1,34 @@
+# The scenarios that run inside the app.
+[library.deluge_scenarios]
+only = ["app", "app-asan", "app-cov", "app-tsan"]
+use = ["app_warnings"]
+sources = ["*.cpp", "drivers/*.cpp", "support/*.cpp"]
+include_dirs = ["../..", ".."]
+deps = [
+    "deluge_app",
+    "level3",
+    "scenes_in_app",
+    "contract",
+    "containers",
+    "concurrency",
+    "numeric",
+    "text",
+    "log",
+    "profile",
+    "midi",
+    "music",
+    "gfx_oled",
+    "gfx_grid",
+    "dsp_core",
+    "dsp_vector",
+    "dsp_drivers",
+    "dsp_fixed",
+    "dsp_fp",
+    "argon",
+    "deluge_ui_l10n",
+]
+
+# What Cargo links the simulator with.
+[link_list.host_app]
+only = ["app", "app-asan", "app-cov", "app-tsan"]
+deps = ["deluge_app", "deluge_scenarios", "sample_convert"]

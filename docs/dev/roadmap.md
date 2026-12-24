@@ -365,7 +365,7 @@ allocation-free render does not need it.
 | --- | --- | --- | --- |
 | UI shell | Off `next`; R2, then the root-view program | `src/ui/scenes`, `src/ui/shell`, `gui/ui` | Scene binding tables |
 | Model | One worktree off `next`: the params C line (MCA/GE deletion done) | `src/project`, model bridges, `processing/sound` | Shares Song code with every lane; merge first |
-| Synth | The float instrument (Track B), beside Track A | `src/synth`, `dsp/float` | Golden baselines and the test registry |
+| Synth | The float instrument (Track B), beside Track A | `src/synth`, `dsp/fp` | Golden baselines and the test registry |
 | Platform, storage | Two: tier B sync callers; FS-lock and streaming | Storage, Rust BSP crates | Low; the device flash-test queue is the bottleneck |
 | Release | The main checkout, merges only | n/a | Local merges go into `next`, never `main` |
 

@@ -25,9 +25,10 @@ inline constexpr uint8_t kStepsPerOctave = 12;
 
 /// @brief The octave a note lies in, counted from the octave holding note 0: the floor of the note over the octave.
 /// @param note A note.
-/// @return The octave; -1 for notes -1 down to -kStepsPerOctave.
+/// @return The octave; -1 for notes -1 down to -kStepsPerOctave. Every int32_t note has one: the quotient truncates
+///         toward zero and steps down one for a note below a multiple of the octave, with no subtraction to overflow.
 [[nodiscard]] constexpr int32_t octave_of(int32_t note) {
-	return (note - pitch_class(note)) / kStepsPerOctave;
+	return (note / kStepsPerOctave) - ((note % kStepsPerOctave) < 0 ? 1 : 0);
 }
 
 /// @brief The note in octave @p octave with pitch class @p pitch_class: the inverse of octave_of() and pitch_class().

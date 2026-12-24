@@ -29,8 +29,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_clip_begin_linear_record.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/version_visit.h"
@@ -74,7 +72,7 @@ void ActionLogger::deleteLastActionIfEmpty() {
 		// There are probably more cases where we might want to do this, but I've only done it for recording so far
 		// Paul: reinstating the original for now because it seems there are broken pointers in this list which lead to
 		// crashes, we need to fix after release while (!firstAction[BEFORE]->firstConsequence) {
-		if (firstAction[BEFORE]->type == ActionType::RECORD && !firstAction[BEFORE]->firstConsequence) {
+		if (firstAction[BEFORE]->type == ActionType::RECORD && firstAction[BEFORE]->empty()) {
 
 			deleteLastAction();
 		}
@@ -267,7 +265,7 @@ void ActionLogger::free_held_step(Action* step) noexcept {
 }
 
 bool ActionLogger::put_back_held(Action& step) {
-	if (step.firstConsequence == nullptr) {
+	if (step.empty()) {
 		return false; // it holds nothing: nothing to put back
 	}
 	const bool was_reverting = std::exchange(reverting_, true);
@@ -321,6 +319,18 @@ bool may_record_behind(const Action& newer, const StepOwner& owner) {
 }
 
 } // namespace
+
+Action* ActionLogger::open_step_of(const StepOwner& owner) const {
+	for (Action* step = firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		if (step->owner == owner && step->openForAdditions) {
+			return step;
+		}
+		if (!may_record_behind(*step, owner)) {
+			break;
+		}
+	}
+	return nullptr;
+}
 
 Action* ActionLogger::step_for(ActionType type, const StepOwner& owner) {
 #if ALPHA_OR_BETA_VERSION
@@ -389,15 +399,11 @@ ActionType ActionLogger::getParameterChangeActionType() const {
 	return ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE;
 }
 
-void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack, ActionType actionType) {
-	recordUnautomatedParamChange(deluge::bridge::target_of(*modelStack, std::nullopt), actionType);
-}
-
-void ActionLogger::recordUnautomatedParamChange(const deluge::bridge::LaneTarget& lane, ActionType actionType) {
+Action* ActionLogger::recordUnautomatedParamChange(const deluge::bridge::LaneTarget& lane, ActionType actionType) {
 
 	// If this is a param where you should not record automated param changes (e.g. tempo) then exit
 	if (!deluge::modulation::params::records_unautomated_change(lane.kind, lane.param_id)) {
-		return;
+		return nullptr;
 	}
 
 	if (actionType == ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE) {
@@ -405,13 +411,8 @@ void ActionLogger::recordUnautomatedParamChange(const deluge::bridge::LaneTarget
 	}
 
 	// While recording, the change goes in the pass's step
-	Action* action = actionType == ActionType::RECORD ? step_for(actionType, deluge::playback::current_pass())
-	                                                  : getNewAction(actionType, ActionAddition::ALLOWED);
-	if (!action) {
-		return;
-	}
-
-	action->recordParamChangeIfNotAlreadySnapshotted(lane, false);
+	return actionType == ActionType::RECORD ? step_for(actionType, deluge::playback::current_pass())
+	                                        : getNewAction(actionType, ActionAddition::ALLOWED);
 }
 
 // Returns whether anything was reverted.
@@ -583,7 +584,7 @@ void ActionLogger::deleteAllLogs() {
 }
 
 void ActionLogger::drop_newest_step_if_empty() {
-	if (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->firstConsequence == nullptr) {
+	if (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->empty()) {
 		deleteLastAction();
 	}
 }
@@ -621,6 +622,9 @@ void ActionLogger::close_fold() {
 			}
 			last->next = into->firstConsequence;
 			into->firstConsequence = std::exchange(newest->firstConsequence, nullptr);
+		}
+		if (held) {
+			into->take_facts_of(*newest);
 		}
 		deleteLastAction();
 	}
@@ -775,10 +779,7 @@ void ActionLogger::drop_step_of_start_only(deluge::project::ClipId clip) {
 	for (Action** link = &firstAction[BEFORE]; *link != nullptr; link = &(*link)->nextAction) {
 		Action* const step = *link;
 		if (step->type == ActionType::RECORD) {
-			const Consequence* const first = step->firstConsequence;
-			// A RECORD Action can have no Consequences (e.g. one just made for an unfinished auto-overdub)
-			if (first != nullptr && first->next == nullptr && first->type == Consequence::CLIP_BEGIN_LINEAR_RECORD
-			    && static_cast<const ConsequenceClipBeginLinearRecord*>(first)->clip() == clip) {
+			if (step->sole_take_began() == clip) {
 				delete_step(link);
 				return;
 			}

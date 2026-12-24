@@ -1,0 +1,6 @@
+[specs.deluge_modulation_sync_specs]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+support = ["../../../../../src/deluge/modulation/sync.cpp"]
+include_dirs = ["../../../../../src", "../../../../../src/deluge", "../../../../../include"]
+deps = ["plugin", "music", "base"]

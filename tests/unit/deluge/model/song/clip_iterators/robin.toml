@@ -1,0 +1,15 @@
+[specs.deluge_model_song_clip_iterators_specs]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+support = [
+    "../../../../../../src/deluge/model/song/clip_iterators.cpp",
+    "../../../../../../tests/support/mocks/mock_song.cpp",
+]
+include_dirs = [
+    "../../../../../../src",
+    "../../../../../../src/deluge",
+    "../../../../../../include",
+    "../../../../../../tests/support/mocks",
+]
+defines = ["IN_UNIT_TESTS=1"]
+deps = ["gfx_oled"]

@@ -25,14 +25,14 @@ Why a parallel library instead of in-place refactor:
   a mix of old and new primitives, all golden-green.
 - It gives the numeric split (below) a real home instead of retrofitting it.
 
-## Library shape: `fixed/` and `float/` behind a numeric-agnostic core
+## Library shape: `fixed/` and `fp/` behind a numeric-agnostic core
 
 ```
 src/dsp/
   core/    headers only — numeric-agnostic interfaces, concepts, block/span
            types, strong numeric aliases, q31<->f32 conversion. No globals.
   fixed/   q31 implementations            -> lib  libdeluge-dsp-fixed
-  float/   f32 implementations            -> lib  libdeluge-dsp-float
+  float/   f32 implementations            -> lib  libdeluge-dsp-fp
 ```
 
 - **`core/`** defines the contracts both numeric backends satisfy: typed
@@ -44,9 +44,9 @@ src/dsp/
 - **`fixed/`** is the bit-exact q31 core — that *is* the Deluge sound, and it
   keeps golden masters bit-exact against current firmware. Most current `dsp_legacy/`
   kernels migrate here.
-- **`float/`** is the float32 track. It is **not** bit-exact with `fixed/`
+- **`fp/`** is the float32 track. It is **not** bit-exact with `fixed/`
   (different numerics, validated by tolerance/perceptual, not SHA) and is used
-  at the edges (MI-style float engines, CLAP). Phase 1 stands `float/` up
+  at the edges (MI-style float engines, CLAP). Phase 1 stands `fp/` up
   structurally and lands the conversion helpers + one reference primitive as
   proof; **populating it is later work** (decision 3 keeps the core q31 for
   now) — the point here is that the home exists and the interface is shared.
@@ -54,7 +54,7 @@ src/dsp/
 Both are STATIC libs mirroring the existing `deluge_dsp_legacy` target (unity build,
 `-fno-lto -finline-functions`, `-marm` on hardware, link `argon`); the app and
 host-sim link whichever primitives have migrated. Targets: `deluge_dsp_fixed`,
-`deluge_dsp_float` (output names `libdeluge-dsp-fixed`, `libdeluge-dsp-float`).
+`deluge_dsp_fp` (output names `libdeluge-dsp-fixed`, `libdeluge-dsp-fp`).
 Follows the repo's existing multi-lib pattern (`deluge_midi`,
 `deluge_base`).
 
@@ -140,7 +140,7 @@ change.
 - **S0 — Scaffold. ✅ done (2026-06-13).** Created `src/dsp/{core,fixed,float}` beside the old `dsp_legacy/`:
   `core` is a header-only INTERFACE target (`deluge_dsp_core`); `fixed`/`float`
   are STATIC libs (`deluge_dsp_fixed`→`libdeluge-dsp-fixed`,
-  `deluge_dsp_float`→`libdeluge-dsp-float`) mirroring `deluge_dsp_legacy` (unity,
+  `deluge_dsp_fp`→`libdeluge-dsp-fp`) mirroring `deluge_dsp_legacy` (unity,
   `-fno-lto -finline-functions`, `-marm` on HW); an umbrella `deluge_dsp`
   INTERFACE links all three and is linked into `deluge_app` (so firmware + sim
   pick it up). Namespaces: `deluge::dsp` (core), `deluge::dsp::fixed`,
@@ -189,7 +189,7 @@ change.
 - **`fixed/` primitives** are golden-bit-exact gated on caller-switch, and
   each gets a dual-arch CppSpec unit spec (`tests/unit/dsp/`, run as CTest on x86
   SIMDe + ARM/qemu) proving behaviour and x86 ≡ ARM in isolation.
-- **`float/` primitives** are validated by tolerance/perceptual comparison,
+- **`fp/` primitives** are validated by tolerance/perceptual comparison,
   never SHA — they are a different numeric track by design.
 - **Mechanical commits** (scaffold, LUT move, port-without-switch) expect
   byte-identical fixtures; **caller-switch commits** are the ones that can
@@ -210,7 +210,7 @@ change.
   forces re-touching every migrated primitive. Land `core/` (S1) deliberately;
   port two dissimilar primitives (an oscillator and a filter) early to
   pressure-test the contract before the bulk migration.
-- **Over-investing in `float/`** now — keep it to structure + conversions +
+- **Over-investing in `fp/`** now — keep it to structure + conversions +
   one reference primitive; the real float work is later (decision 3).
 - **CPU headroom** — block-granularity only; `std::span` and value types are
   zero-overhead. Goldens double as perf canaries; spot-check on hardware.

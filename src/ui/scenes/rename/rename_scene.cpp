@@ -49,6 +49,7 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.base.text.ascii;
 
 namespace deluge::ui::scenes::rename {
 
@@ -199,17 +200,6 @@ constexpr std::array<Target, static_cast<size_t>(TargetId::Count)> kTargets{{
 }};
 
 // ---------------------------------------------------------------------------------------------
-// Small local helpers. `util/` is outside this layer's include allowance
-// (`scripts/layers.toml`'s `scenes-includes-outside`), so the two things `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`
-// borrows from it are spelled out here rather than included.
-
-/// @brief `charCaseEqual` (`util/functions.cpp`): equal ignoring ASCII letter case.
-bool char_case_equal(char a, char b) {
-	const char la = (a >= 'A' && a <= 'Z') ? static_cast<char>(a + 32) : a;
-	const char lb = (b >= 'A' && b <= 'Z') ? static_cast<char>(b + 32) : b;
-	return la == lb;
-}
-
 bool is_ascii_letter(char c) {
 	return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
@@ -528,7 +518,7 @@ void RenameScene::type_char(char c) {
 	// (`QwertyUI::padAction` in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`). On a rename there is no prediction, but
 	// the editor opens with the existing name to the right of the cursor, so this is what lets a user retype the prefix
 	// of a name they are only partly changing and keep the tail.
-	if (pos < static_cast<int32_t>(text_.size()) && char_case_equal(text_[pos], c)) {
+	if (pos < static_cast<int32_t>(text_.size()) && base::text::to_lower(text_[pos]) == base::text::to_lower(c)) {
 		edit_.cursor = static_cast<int16_t>(pos + 1);
 		return;
 	}

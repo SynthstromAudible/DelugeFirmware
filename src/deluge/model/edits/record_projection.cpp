@@ -19,6 +19,13 @@
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "model/drum/drum.h"
+#include "model/project_bridge/lane_access.h"
+#include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_stack.h"
+#include "modulation/automation/working_copies.h"
+#include "modulation/params/lane_publication.h"
+#include "modulation/params/param_collection.h"
+#include "processing/players/playing_value.h"
 
 #include "model/baselines.h"
 #include "model/clip/audio_clip.h"
@@ -193,6 +200,55 @@ void Follow<project::BackedParamRecords>::restored(Context& ctx,
                                                    const project::PairsOf<project::BackedParamRecords>& restored) {
 	for (const auto& pair : restored) {
 		follow_manager(ctx, {.owner = pair.key.owner, .clip_id = pair.key.clip_id}, pair.before);
+	}
+}
+
+void Follow<project::ParamLaneRecords>::restore(Context& ctx,
+                                                const project::PairsOf<project::ParamLaneRecords>& pairs) {
+	for (const auto& pair : pairs) {
+		const std::optional<bridge::LaneTarget> lane = bridge::lane_exact_found(ctx.song, pair.key);
+		if (lane) {
+			modulation::endTake(*lane->collection); // no command the render makes reaches a copy of what goes back
+			if (const project::DocAutoParam* leaving = ctx.model.read_lane(pair.key)) {
+				bridge::note_played(pair.key, *leaving, players::shownValue(*lane->collection, lane->param_id));
+			}
+		}
+		project::ParamLaneRecords::restore(ctx.model, pair.key, pair.after);
+		if (lane) {
+			modulation::markLanesChanged(*lane->collection); // republished for the render at the next publish
+		}
+	}
+}
+
+void Follow<project::ParamLaneRecords>::restored(Context& ctx,
+                                                 const project::PairsOf<project::ParamLaneRecords>& restored) {
+	for (const auto& pair : restored) {
+		const std::optional<bridge::LaneTarget> lane = bridge::lane_exact_found(ctx.song, pair.key);
+		if (!lane) {
+			continue;
+		}
+		const project::DocAutoParam* now = ctx.model.read_lane(pair.key);
+		if (now == nullptr) {
+			continue;
+		}
+		const bool automated_now = !now->nodes().empty();
+		// What played before the lane went back (noted as restore() took it away), else what its player plays still
+		const std::optional<int32_t> was = pair.before ? bridge::played_at(pair.key, *pair.before) : std::nullopt;
+		const int32_t before = was.value_or(players::shownValue(*lane->collection, lane->param_id));
+		// What played while it last held this version, where a frame or a revert noted it (an expression lane plays a
+		// note's value); else an unautomated lane plays its value, an automated one from the playhead once its player
+		// looks again
+		const std::optional<int32_t> played = bridge::played_at(pair.key, *now);
+		const int32_t after = played           ? *played
+		                      : !automated_now ? project::base_value(bridge::frame_of(*lane).baseline, *now,
+		                                                             lane->collection->paramRange())
+		                                       : before;
+		lane->collection->notifyParamModifiedInSomeWay(
+		    *lane, {.before = before,
+			        .after = after,
+			        .automation_changed = true,
+			        .automated_before = pair.before && !pair.before->nodes().empty(),
+			        .automated_now = automated_now});
 	}
 }
 

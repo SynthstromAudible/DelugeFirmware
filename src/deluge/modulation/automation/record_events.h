@@ -118,7 +118,7 @@ extern uint32_t unheldLaneWrites;
 /// Lanes the interaction tier resolved by address to another lane than the one the render's lookup finds: it must
 /// stay 0.
 extern uint32_t laneSplits;
-/// `ActionLogger::getNewAction` and `Action::recordParamChange` calls made on the render tier.
+/// `ActionLogger::getNewAction` calls made on the render tier.
 extern uint32_t renderUndoCalls;
 /// Undo steps closed, trimmed to the budget or deleted on the render tier (`closeAction`, `enforce_budget`,
 /// `deleteLastAction`).

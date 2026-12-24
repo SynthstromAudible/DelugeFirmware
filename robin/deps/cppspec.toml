@@ -1,0 +1,7 @@
+[library.cppspec]
+only = ["native", "mac", "arm"]
+sources = ["src/**/*.cpp"]
+flags = ["-Wno-missing-template-arg-list-after-template-kw", "-Wno-dollar-in-identifier-extension"]
+public.include_dirs = ["include"]
+deps = ["prettyprint"]
+private_deps = ["argparse"]

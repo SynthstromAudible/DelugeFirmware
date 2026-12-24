@@ -1,0 +1,5 @@
+[specs.host_chains_specs]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+include_dirs = ["../../../../tests/support/mocks"]
+deps = ["host_chains", "instruments_classic"]

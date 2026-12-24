@@ -125,6 +125,7 @@ bool VersionVisit::adopt_newest() {
 		tail->next = taken->firstConsequence;
 		taken->firstConsequence = own;
 	}
+	taken->take_facts_of(*held_);
 	taken->type = type_;
 	actionLogger.free_held_step(held_);
 	held_ = taken;
@@ -137,7 +138,7 @@ void VersionVisit::commit() {
 	}
 	actionLogger.forget_visit(*this);
 	Action* const step = std::exchange(held_, nullptr);
-	if (step->firstConsequence == nullptr) {
+	if (step->empty()) {
 		actionLogger.free_held_step(step);
 	}
 	else {

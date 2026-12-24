@@ -1,0 +1,7 @@
+[library.project]
+use = ["app_warnings", "library_warnings"]
+optimize = "size"
+sources = ["**/*.cpp"]
+files."lane_play.cpp".optimize = "speed" # it runs while a song plays
+public.include_dirs = [".."]
+deps = ["plugin_types", "plugin", "serialization", "music", "arp", "numeric", "text", "contract"]

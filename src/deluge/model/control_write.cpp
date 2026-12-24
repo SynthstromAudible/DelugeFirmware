@@ -71,10 +71,11 @@ int32_t narrowed(int64_t value) {
 }
 
 /// @brief The step a param change takes, as `recordUnautomatedParamChange` opens it: the newest open one of its type
-/// joined; while the song records, the pass's own.
+/// joined; while the song records, the pass's own. A control write is an Edit, so its step opens with a menu up (a
+/// menu's value turned over the automation view) rather than leaving the write to no step.
 edits::StepOpening param_change_step() {
 	const ActionType type = actionLogger.getParameterChangeActionType();
-	edits::StepOpening opening{.type = type, .addition = ActionAddition::ALLOWED};
+	edits::StepOpening opening{.type = type, .addition = ActionAddition::ALLOWED, .from_menu = true};
 	if (type == ActionType::RECORD) {
 		opening.owner = playback::current_pass();
 	}

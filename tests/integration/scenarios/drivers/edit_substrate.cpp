@@ -36,11 +36,12 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/consequence/consequence_instrument_delta.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_param_automation.h"
+#include "model/edits/record_pairs.h"
 #include "model/edits/set_param_value.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -55,6 +56,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "plugin/types/setting.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/fx_chain.h"
 #include "project/interpolation.h"
@@ -204,6 +206,25 @@ ModelStackWithAutoParam* clipStack(char* buf, ::Song& song, int32_t paramId) {
 	    ->getUnpatchedAutoParamFromId(paramId);
 }
 
+/// @return How many pairs of @p address's lane @p step's records hold.
+int32_t lane_pairs_in(const Action* step, const deluge::project::ParamAddress& address) {
+	int32_t count = 0;
+	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		const auto* pairs =
+		    dynamic_cast<const deluge::edits::RecordPairs*>(static_cast<const ConsequenceEdit*>(c)->inverse());
+		if (pairs == nullptr) {
+			continue;
+		}
+		for (const auto& pair : pairs->pairs().of<deluge::project::ParamLaneRecords>()) {
+			count += pair.key == address ? 1 : 0;
+		}
+	}
+	return count;
+}
+
 void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	constexpr int32_t kParam = 2;
 
@@ -228,18 +249,17 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	check(deluge::players::shownValue(*ms) == newValue, "pilot: the param shows the value");
 	check(base_value(0, *ms->doc()) == newValue, "pilot: DOM store scalar updated");
 
-	// 2. Undo record: one open Action of the right type, holding a param Consequence.
+	// 2. Undo record: one open Action of the right type, holding the lane's pair.
 	Action* action = actionLogger.firstAction[BEFORE];
 	check(action != nullptr, "pilot: an Action was opened");
 	check(action->type == ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, "pilot: Action type is param change");
-	check(action->containsConsequenceParamChange(*deluge::edits::addressFor(*ms)),
-	      "pilot: ConsequenceParamChange recorded");
+	check(lane_pairs_in(action, *deluge::edits::addressFor(*ms)) == 1, "pilot: the lane's pair recorded");
 	check(action->nextAction == nullptr, "pilot: exactly one Action");
 	Consequence* firstCons = action->firstConsequence;
 	check(firstCons != nullptr, "pilot: consequence present on the Action");
 
-	// 3. Coalescence + dedupe: a second turn of the same knob merges into the SAME Action and
-	//    does NOT re-snapshot (containsConsequenceParamChange dedupe) — pointer-equality pins both.
+	// 3. Coalescence: a second turn of the same knob merges into the SAME Action, its pair folded into the first
+	//    (the oldest before kept) — pointer-equality pins the record.
 	{
 		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms),
 		                                  newValue + 100,
@@ -251,23 +271,14 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	}
 	check(actionLogger.firstAction[BEFORE] == action, "pilot: second turn coalesced into same Action");
 	check(action->nextAction == nullptr, "pilot: still exactly one Action");
-	check(action->firstConsequence == firstCons, "pilot: before-state not re-snapshotted");
+	check(action->firstConsequence == firstCons, "pilot: the second turn's pair folded into the first record");
 	check(deluge::players::shownValue(*ms) == newValue + 100, "pilot: second value applied");
-	// Invariant: the Edit's pre-log recorded exactly one ConsequenceParamChange, and the
-	// interior log at auto_param.cpp did NOT add a second (containsConsequenceParamChange dedupe).
-	// This is why the interior log is redundant for every Edit path — only the recorded-input MPE
-	// producer still relies on it (see the interior log site).
-	int32_t paramConsequences = 0;
-	for (Consequence* c = action->firstConsequence; c != nullptr; c = c->next) {
-		if (c->type == Consequence::PARAM_CHANGE) {
-			paramConsequences++;
-		}
-	}
-	check(paramConsequences == 1, "pilot/S6: interior log did not double-record (dedupe holds)");
+	// Invariant: the Edit's frame and the interior site's frame record one pair of the lane between them
+	check(lane_pairs_in(action, *deluge::edits::addressFor(*ms)) == 1,
+	      "pilot/S6: one pair for the lane (no double record)");
 
-	// 4. Undo restores the ORIGINAL value (the single snapshot is the pre-first-turn state). Undo runs
-	// ConsequenceParamChange::revert, which swaps the store's value and automation nodes back and posts the restored
-	// value to the player.
+	// 4. Undo restores the ORIGINAL value (the pair's before is the pre-first-turn state): the lane goes back and the
+	// restored value is posted to the player.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
 	check(deluge::players::shownValue(*ms) == oldValue, "pilot: undo restores the shown value");
 	check(actionLogger.firstAction[BEFORE] == nullptr, "pilot: undo emptied the do-queue");
@@ -372,9 +383,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	actionLogger.firstAction[BEFORE] = nullptr;
 }
 
-// The undo record of a param holds its address, not a copy of the engine stack.
-static_assert(sizeof(ConsequenceParamChange) < sizeof(Consequence) + sizeof(AutoParamState) + MODEL_STACK_MAX_SIZE);
-// Nor does a cable topology edit's.
+// A cable topology edit's undo record holds its address, not a copy of the engine stack.
 static_assert(sizeof(ConsequenceInstrumentDelta) < sizeof(Consequence) + sizeof(CableEdit) + MODEL_STACK_MAX_SIZE);
 
 // The param Edits are built from an address alone.
@@ -382,37 +391,6 @@ static_assert(!std::is_constructible_v<deluge::edits::SetParamValue, std::option
                                        int32_t, int32_t, int32_t, ModelStackWithAutoParam*>);
 static_assert(!std::is_constructible_v<deluge::edits::DeleteParamAutomation,
                                        std::optional<deluge::project::ParamAddress>, ModelStackWithAutoParam*>);
-
-// Two stacks naming one lane are one lane to undo: the Action keeps one record for it.
-void testParamUndoDedupByAddress(deluge::edits::Context& ctx) {
-	namespace params = deluge::modulation::params;
-	actionLogger.firstAction[BEFORE] = nullptr;
-	actionLogger.firstAction[AFTER] = nullptr;
-	Action* action = actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::NOT_ALLOWED);
-	check(action != nullptr, "dedup: an Action opens");
-	if (action == nullptr) {
-		return;
-	}
-	auto record = [&](int32_t id) {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* lane =
-		    ctx.song.setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(id);
-		action->recordParamChangeIfNotAlreadySnapshotted(lane);
-	};
-	auto records = [&] {
-		int32_t n = 0;
-		for (Consequence* c = action->firstConsequence; c != nullptr; c = c->next) {
-			n += c->type == Consequence::PARAM_CHANGE ? 1 : 0;
-		}
-		return n;
-	};
-	record(params::UNPATCHED_VOLUME);
-	record(params::UNPATCHED_VOLUME);
-	check(records() == 1, "dedup: one lane recorded twice is one record");
-	record(params::UNPATCHED_PAN);
-	check(records() == 2, "dedup: another lane is another record");
-	actionLogger.firstAction[BEFORE] = nullptr;
-}
 
 // A setup write sets the value alone: no undo step, no automation.
 void testSetupWrite(deluge::edits::Context& ctx) {
@@ -2006,7 +1984,6 @@ int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	testSetParamValueRegionAndFlag(ctx);
 	testDeleteParamAutomation(ctx);
 	testParamEditsByAddressUndo(ctx);
-	testParamUndoDedupByAddress(ctx);
 	testSetupWrite(ctx);
 	testPasteParamAutomation(ctx);
 	testInlinePokeCharacterization(ctx);

@@ -1,0 +1,5 @@
+# NEON for processors without it.
+[library.simde]
+public.include_dirs = [".", "simde"]
+# The specs compare with results of its portable code. The app takes the processor's own vector instructions.
+when.with_app.no.public.defines = ["SIMDE_NO_NATIVE"]

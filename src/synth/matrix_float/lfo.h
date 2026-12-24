@@ -19,8 +19,6 @@
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/math.h"
 
-#include "dsp/float/osc/u32_pack.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
@@ -73,13 +71,13 @@ struct Clock {
 /// shapes are computed for every lane at once; each starts and moves on by itself.
 template <class V>
 struct LfoBank {
-	static constexpr std::size_t kLanes = dsp::fp::kLanesOf<V>; ///< LFOs in the bank.
-	V phase{};                                                  ///< 0 to 1 within the cycle.
-	V held{};                                                   ///< Sample-and-hold's and the random walk's value.
-	V from{};                                                   ///< The warbler's last target.
-	V to{};                                                     ///< The warbler's next target.
-	dsp::fp::U32Of<V> halves{uint32_t{0}}; ///< Half cycles completed: the random shapes' draws count them.
-	dsp::fp::U32Of<V> seed{uint32_t{0}};
+	static constexpr std::size_t kLanes = dsp::kLanesOf<V>; ///< LFOs in the bank.
+	V phase{};                                              ///< 0 to 1 within the cycle.
+	V held{};                                               ///< Sample-and-hold's and the random walk's value.
+	V from{};                                               ///< The warbler's last target.
+	V to{};                                                 ///< The warbler's next target.
+	dsp::U32Of<V> halves{uint32_t{0}}; ///< Half cycles completed: the random shapes' draws count them.
+	dsp::U32Of<V> seed{uint32_t{0}};
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields = std::make_tuple(&LfoBank::phase, &LfoBank::held, &LfoBank::from, &LfoBank::to,
 	                                               &LfoBank::halves, &LfoBank::seed);
@@ -147,31 +145,31 @@ namespace detail {
 template <class V>
 void move(const LfoSettings& s, LfoBank<V>& b, std::size_t l, f32 cycles) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	const f32 was = dsp::fp::lane_of(b.phase, l);
+	const f32 was = dsp::lane_of(b.phase, l);
 	const f32 phase = was + cycles;
 	const auto halves_before = static_cast<uint32_t>(was * 2.f);
 	const auto halves_after = static_cast<uint32_t>(phase * 2.f);
 	// A block crosses at most a few half cycles at any rate the params allow: each draw in turn. Crossing h + 1 half
 	// cycles from the phase's 0, an even count is a whole cycle's boundary
 	for (uint32_t h = halves_before; h < halves_after; ++h) {
-		const uint32_t n = dsp::fp::lane_of(b.halves, l) + 1U;
-		dsp::fp::put_lane(b.halves, l, n);
+		const uint32_t n = dsp::lane_of(b.halves, l) + 1U;
+		dsp::put_lane(b.halves, l, n);
 		if (s.shape == LfoShape::Warbler) {
-			dsp::fp::put_lane(b.from, l, dsp::fp::lane_of(b.to, l));
-			dsp::fp::put_lane(b.to, l, draw(dsp::fp::lane_of(b.seed, l), n));
+			dsp::put_lane(b.from, l, dsp::lane_of(b.to, l));
+			dsp::put_lane(b.to, l, draw(dsp::lane_of(b.seed, l), n));
 		}
 		else if (((h + 1U) & 1U) == 0U) { // a whole cycle
 			if (s.shape == LfoShape::SampleAndHold) {
-				dsp::fp::put_lane(b.held, l, draw(dsp::fp::lane_of(b.seed, l), n));
+				dsp::put_lane(b.held, l, draw(dsp::lane_of(b.seed, l), n));
 			}
 			else if (s.shape == LfoShape::RandomWalk) {
-				dsp::fp::put_lane(
+				dsp::put_lane(
 				    b.held, l,
-				    std::clamp(dsp::fp::lane_of(b.held, l) + (0.5f * draw(dsp::fp::lane_of(b.seed, l), n)), -1.f, 1.f));
+				    std::clamp(dsp::lane_of(b.held, l) + (0.5f * draw(dsp::lane_of(b.seed, l), n)), -1.f, 1.f));
 			}
 		}
 	}
-	dsp::fp::put_lane(b.phase, l, phase - static_cast<f32>(static_cast<int32_t>(phase)));
+	dsp::put_lane(b.phase, l, phase - static_cast<f32>(static_cast<int32_t>(phase)));
 }
 
 /// The shapes every lane's phase gives: each lane takes its own.
@@ -201,18 +199,18 @@ template <class V>
 [[nodiscard]] f32 pick(LfoShape shape, const Shapes<V>& all, const LfoBank<V>& b, std::size_t l) {
 	switch (shape) {
 	case LfoShape::Sine:
-		return dsp::fp::lane_of(all.sine, l);
+		return dsp::lane_of(all.sine, l);
 	case LfoShape::Triangle:
-		return dsp::fp::lane_of(all.triangle, l);
+		return dsp::lane_of(all.triangle, l);
 	case LfoShape::Square:
-		return dsp::fp::lane_of(all.square, l);
+		return dsp::lane_of(all.square, l);
 	case LfoShape::Saw:
-		return dsp::fp::lane_of(all.saw, l);
+		return dsp::lane_of(all.saw, l);
 	case LfoShape::SampleAndHold:
 	case LfoShape::RandomWalk:
-		return dsp::fp::lane_of(b.held, l);
+		return dsp::lane_of(b.held, l);
 	case LfoShape::Warbler:
-		return dsp::fp::lane_of(all.warble, l);
+		return dsp::lane_of(all.warble, l);
 	}
 	return 0.f;
 }
@@ -232,12 +230,12 @@ void lfo_start(const LfoSettings& s, LfoBank<V>& b, uint32_t seed, const Clock& 
 		phase = phase + ((draw(seed, 0x5CA7U) + 1.f) * 0.5f);
 		phase = phase - static_cast<f32>(static_cast<int32_t>(phase));
 	}
-	dsp::fp::put_lane(b.phase, l, phase);
-	dsp::fp::put_lane(b.held, l, s.shape == LfoShape::SampleAndHold ? draw(seed, 0) : 0.f);
-	dsp::fp::put_lane(b.from, l, draw(seed, 0));
-	dsp::fp::put_lane(b.to, l, draw(seed, 1));
-	dsp::fp::put_lane(b.seed, l, seed);
-	dsp::fp::put_lane(b.halves, l, 1U);
+	dsp::put_lane(b.phase, l, phase);
+	dsp::put_lane(b.held, l, s.shape == LfoShape::SampleAndHold ? draw(seed, 0) : 0.f);
+	dsp::put_lane(b.from, l, draw(seed, 0));
+	dsp::put_lane(b.to, l, draw(seed, 1));
+	dsp::put_lane(b.seed, l, seed);
+	dsp::put_lane(b.halves, l, 1U);
 }
 
 /// @brief The LFO's value at its phase, −1 to 1.
@@ -289,10 +287,10 @@ void lfo_advance(const LfoSettings& s, LfoBank<V>& b, f32 hz, uint32_t samples, 
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	if (locks_to_beat(s, next)) {
 		const f32 target = detail::locked_phase(s, next);
-		const f32 was = dsp::fp::lane_of(b.phase, l);
+		const f32 was = dsp::lane_of(b.phase, l);
 		const f32 ahead = target >= was ? target - was : (target + 1.f) - was;
 		detail::move(s, b, l, ahead);
-		dsp::fp::put_lane(b.phase, l, target);
+		dsp::put_lane(b.phase, l, target);
 		return;
 	}
 	detail::move(s, b, l, (hz * static_cast<f32>(samples)) / sample_rate);

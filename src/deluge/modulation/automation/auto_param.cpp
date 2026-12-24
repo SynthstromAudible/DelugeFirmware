@@ -58,9 +58,9 @@
 #include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "util/c_string.h"
 #include "util/exceptions.h"
 import std.compat;
+import deluge.base.text.hex;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
@@ -184,7 +184,14 @@ deluge::project::DocAutoParam* deluge::bridge::doc_of(const LaneTarget& lane) {
 		                 static_cast<int32_t>(collection.getParamKind()));
 	}
 #endif
-	return collection.docParamForId(lane.param_id);
+	deluge::project::DocAutoParam* held = collection.docParamForId(lane.param_id);
+	// A lane the tree does not hold (a melodic note row's) is noted here, as resolveParam notes the tree's
+	if (held != nullptr && lane.song != nullptr) {
+		if (const std::optional<deluge::project::ParamAddress> address = address_of(lane)) {
+			lane.song->project.note_lane(*address, *held);
+		}
+	}
+	return held;
 }
 
 deluge::project::LaneView ModelStackWithAutoParam::laneView() const {
@@ -346,31 +353,28 @@ void AutoParam::trimToLength(uint32_t newLength, ModelStackWithAutoParam const* 
 
 void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, int32_t baseline, Serializer& writer,
                             bool writeAutomation, int32_t value, int32_t* valueForOverride) {
-	char buffer[9];
+	std::array<char, 9> buffer{};
 
 	writer.write("0x");
 
 	int32_t valueNow = (valueForOverride && isAutomated(doc)) ? *valueForOverride : value;
 
-	intToHex(valueNow, buffer);
-	writer.write(buffer);
+	writer.write(deluge::base::text::format_hex(buffer, static_cast<uint32_t>(valueNow)).data());
 
 	if (writeAutomation) {
 
 		for (int32_t i = 0; i < std::ssize(doc.nodes()); i++) {
 			const deluge::project::RelativeParamNode* thisNode = &doc.nodes()[i];
 			// Written outright: the node's value over its owner's baseline
-			intToHex(deluge::project::clamp_to(deluge::project::kFullRange,
-			                                   deluge::project::node_value(baseline, doc, *thisNode)),
-			         buffer);
-			writer.write(buffer);
+			const int32_t node_value = deluge::project::clamp_to(deluge::project::kFullRange,
+			                                                     deluge::project::node_value(baseline, doc, *thisNode));
+			writer.write(deluge::base::text::format_hex(buffer, static_cast<uint32_t>(node_value)).data());
 
 			uint32_t pos = thisNode->pos;
 			if (thisNode->interpolated()) {
 				pos |= ((uint32_t)1 << 31);
 			}
-			intToHex(pos, buffer);
-			writer.write(buffer);
+			writer.write(deluge::base::text::format_hex(buffer, pos).data());
 		}
 	}
 }
@@ -530,12 +534,6 @@ int32_t AutoParam::homogenizeRegion(const deluge::bridge::LaneTarget& lane, int3
 	return deluge::automation::homogenize_region(lane, startPos, length, startValue, interpolateLeftNode,
 	                                             interpolateRightNode, effectiveLength, reversed,
 	                                             posAtWhichClipWillCut);
-}
-
-void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarget& lane) {
-	const deluge::project::LaneWriteScope lane_scope{
-	    deluge::project::LaneWrite::Undo}; // an undo record swapping its state in
-	deluge::automation::swap_state(lane, state);
 }
 
 void AutoParam::overrideFromNow(const deluge::bridge::LaneTarget& lane) {

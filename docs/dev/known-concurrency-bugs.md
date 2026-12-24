@@ -75,8 +75,8 @@ touches that asset's chunks during teardown.
   (`src/platform/device/src/storage/sd_block_device.rs`) go through `crate::sd::locked_read_sectors`/`locked_write_sectors`.
   Fixed: `3c3fd1562`.
 - **B8 — clip delete could free the `AudioClip` an undo/redo revert was mid-load on.** The window was the SD yield
-  inside `ConsequenceAudioClipSetSample::revert`. `deluge::gui::Reversion` (`src/deluge/model/action/reversion.h`) loads
-  the files first and then runs the reversion card-free in one pass, so `revert()` no longer yields. Fixed:
+  while an audio clip's sample went back. `deluge::gui::Reversion` (`src/deluge/model/action/reversion.h`) loads the
+  files first and then runs the reversion card-free in one pass, so binding the sample no longer yields. Fixed:
   `7e13a061a`.
 - **A sound's voice list walked by the render while the interaction tier changed it** (`terminateOneVoice`, the
   `getNumVoices` lambda; it had crashed 2 of 10 triage runs). A sound's voices are an `instruments::classic::VoicePool`

@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/wavetable/table.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
@@ -33,6 +31,8 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.wavetable;
 
 /// @file
 /// @brief The Wavetable FM engine as a float engine row: six wavetable operators and their grid (the Wavetable FM
@@ -76,7 +76,7 @@ namespace detail {
 template <class V>
 [[nodiscard]] synth::fp::WfmPartControlsT<V>
 wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const V> values,
-             std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context);
+             std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context);
 } // namespace detail
 
 /// @brief The Wavetable FM engine row.
@@ -109,7 +109,7 @@ struct WfmRow {
 	/// @brief A bank's block controls, lane l from the row's @p values (by id, as V) and the note of `parts[l]`.
 	template <class V>
 	static void controls(const Shared& shared, std::span<const V> values,
-	                     std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+	                     std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
 	                     BlocksT<V>& blocks);
 	/// @return @p sound as the state's value: each operator's on, shape and pitch mode, and the grid's cells.
 	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);

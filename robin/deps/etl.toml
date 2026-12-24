@@ -1,0 +1,2 @@
+[library.etl]
+public.system_include_dirs = ["include"]

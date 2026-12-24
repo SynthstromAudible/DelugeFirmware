@@ -31,23 +31,8 @@ namespace run_test {
 
 using deluge::dsp::EmptyBlock;
 using deluge::dsp::f32;
-using deluge::dsp::Pack;
-
-/// Lane @p l of a value over V.
-[[nodiscard]] inline f32 lane_of(const f32& v, std::size_t /*l*/) {
-	return v;
-}
-template <std::size_t N>
-[[nodiscard]] f32 lane_of(const Pack<f32, N>& v, std::size_t l) {
-	return v.get(l);
-}
-inline void set_lane_of(f32& v, std::size_t /*l*/, f32 x) {
-	v = x;
-}
-template <std::size_t N>
-void set_lane_of(Pack<f32, N>& v, std::size_t l, f32 x) {
-	v.set(l, x);
-}
+using deluge::dsp::lane_of;
+using deluge::dsp::put_lane;
 
 /// A generator that, once started, asks for attention every `period` samples. Its sample is 1000 times how many runs of
 /// it have been prepared plus how many samples it has stepped, so an output tells exactly where the runs fell.
@@ -91,10 +76,10 @@ struct Periodic {
 	static void prepare_run(const CoefficientsT<V>& c, StateT<V>& s, std::size_t m) {
 		for (std::size_t l = 0; l < sizeof(V) / sizeof(f32); ++l) {
 			if (const f32 left = lane_of(s.left, l) - static_cast<f32>(m); lane_of(s.left, l) > 0.f) {
-				set_lane_of(s.left, l, left > 0.f ? left : lane_of(c.period, l));
+				put_lane(s.left, l, left > 0.f ? left : lane_of(c.period, l));
 			}
-			set_lane_of(s.prepared, l, lane_of(s.prepared, l) + 1.f);
-			set_lane_of(s.asked, l, lane_of(s.asked, l) + static_cast<f32>(m));
+			put_lane(s.prepared, l, lane_of(s.prepared, l) + 1.f);
+			put_lane(s.asked, l, lane_of(s.asked, l) + static_cast<f32>(m));
 		}
 	}
 	template <class V>

@@ -29,7 +29,6 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/float/filter/smoother.h"
 #include "run_kernels.h"
 
 #include "support/spec_main.h"
@@ -42,6 +41,7 @@ import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.shaping;
 import deluge.dsp.fixed.filter;
 import deluge.dsp.fixed.dynamics;
+import deluge.dsp.fp.filter;
 
 using namespace deluge::dsp;
 

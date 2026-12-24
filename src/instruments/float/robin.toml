@@ -1,0 +1,20 @@
+[library.instruments_float]
+use = ["app_warnings", "library_warnings"]
+sources = ["rows/*.cpp"]
+public.include_dirs = ["../.."]
+deps = [
+    "plugin",
+    "serialization",
+    "synth",
+    "effects",
+    "argon",
+    "contract",
+    "numeric",
+    "dsp_core",
+    "dsp_drivers",
+    "dsp_vector",
+    "dsp_fixed",
+    "dsp_fp",
+]
+private_deps = ["neon"]
+link_deps = ["dsp_closure"]

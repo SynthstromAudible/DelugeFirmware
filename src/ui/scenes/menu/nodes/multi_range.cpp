@@ -70,21 +70,16 @@ bool sharps_preferred(const MenuContext& ctx) {
 	       || deluge::music::western::spelling_of(ctx.model->scale.key) == deluge::music::western::Spelling::Sharps;
 }
 
-/// @brief A note's name with its octave, as `noteCodeToString(noteCode, buffer, nullptr, true)` spells it
-///        (`origin/main:src/deluge/util/functions.cpp`), appended into a caller-owned buffer.
+/// @brief A note's name with its octave, as the screens write it (`note_text`), appended into a caller-owned buffer.
 ///
 /// @p sharps is the song key's spelling (`sharps_preferred`), not menu state.
 void append_note_name(char* out, size_t& len, size_t cap, int32_t note_code, bool sharps) {
-	const deluge::music::western::NoteName name = deluge::music::western::note_name(note_code, sharps);
-	append(out, len, cap, std::string_view{&name.letter, 1});
-	if (name.accidental != deluge::music::western::Accidental::None) {
-		const char sign =
-		    name.accidental == deluge::music::western::Accidental::Sharp ? '#' : deluge::ui::gfx::oled::kFlatGlyph;
-		append(out, len, cap, std::string_view{&sign, 1});
-	}
-	// The octave as `intToString(octave, buffer, 1)` writes it: at least one digit, '-' first when negative.
-	std::array<char, 12> octave{};
-	append(out, len, cap, base::text::format_int(octave, name.octave));
+	std::array<char, deluge::music::western::kNoteTextSize> name{};
+	append(out, len, cap,
+	       deluge::music::western::note_text(name, note_code,
+	                                         sharps ? deluge::music::western::Spelling::Sharps
+	                                                : deluge::music::western::Spelling::Flats,
+	                                         {.flat_sign = deluge::ui::gfx::oled::kFlatGlyph}));
 }
 
 size_t depth_of(const MenuState& state) {

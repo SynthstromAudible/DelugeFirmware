@@ -18,9 +18,14 @@ from pathlib import Path
 import link_closure
 import llvm_root
 
-# The cargo target dir every cargo-built test and product shares. Cargo namespaces artifacts by fingerprint, so
-# packages built with different features coexist safely; the cost is that concurrent builds serialize on its lock.
+# The cargo target dir every cargo-built test and product shares. Cargo names a unit's outputs by its features and
+# flags, so packages built with different features coexist; concurrent builds serialize on its lock. An environment
+# variable a build script reads is not in that name: a unit built with it and without it is rebuilt in place each time
+# the two alternate, and `cargo test` holds no lock while its doctests read the rlibs.
 SHARED_TARGET_SUBDIR = Path("build") / "cargo-harness"
+# The target dir of the tests that link the host test tree (DELUGE_CPP_TREE, which the sample-convert crate's build.rs
+# reads), so they never rebuild a unit the other tests' doctests are reading.
+CPP_TARGET_SUBDIR = Path("build") / "cargo-harness-cpp"
 # The root workspace's profile golden_vt_render builds with (Cargo.toml's [profile.harness]); cargo puts its outputs
 # in a directory of that name under the target dir (and under the target triple, for a cross build).
 HARNESS_PROFILE = "harness"
@@ -558,6 +563,7 @@ def products(root: Path) -> dict[str, Product]:
             {
                 "DELUGE_CPP_TREE": str(root / TEST_HOST_TREE),
                 "DELUGE_CPP_CONFIG": "Debug",
+                "CARGO_TARGET_DIR": str(root / CPP_TARGET_SUBDIR),
             },
         ),
         "test-arm": TestArm(
@@ -640,6 +646,7 @@ def order(wanted: list[str], known: dict[str, Product]) -> list[str]:
 
 
 __all__ = [
+    "CPP_TARGET_SUBDIR",
     "GOLDEN_CARGO_BUILD",
     "HARNESS_PROFILE",
     "HOST_APP_TREE",

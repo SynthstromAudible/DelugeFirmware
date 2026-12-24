@@ -80,6 +80,35 @@ describe value_tree_deserializer("ValueTreeDeserializer", ${
 		expect(visited[0]).to_equal(10);
 		expect(visited[1]).to_equal(20);
 	});
+	it("reads a hex field in either case, and refuses one with a stray character, no prefix or too many digits", _{
+		constexpr int32_t kRefused = 0x5EED;
+		const auto hex_of = [](const char* text) {
+			Value tree = Value::make_map();
+			tree.set("vendorId", Value::make_text(text));
+			ValueTreeDeserializer d{tree};
+			d.match('{');
+			(void)d.readNextTagOrAttributeName();
+			return d.readTagOrAttributeValueHex(kRefused);
+		};
+		expect(hex_of("0x1A2b")).to_equal(0x1A2B);
+		expect(hex_of("0xFFFFFFFF")).to_equal(-1);
+		expect(hex_of("0x7FFFFFFF")).to_equal(0x7FFFFFFF);
+		expect(hex_of("0x12zz")).to_equal(kRefused);
+		expect(hex_of("1234")).to_equal(kRefused);
+		expect(hex_of("0x")).to_equal(kRefused);
+		expect(hex_of("0x100000000")).to_equal(kRefused);
+	});
+	it("reads hex bytes up to the first pair that is not hexadecimal", _{
+		Value tree = Value::make_map();
+		tree.set("bytes", Value::make_text("0aFFzz12"));
+		ValueTreeDeserializer d{tree};
+		d.match('{');
+		(void)d.readNextTagOrAttributeName();
+		std::vector<uint8_t> bytes(4);
+		expect(d.readTagOrAttributeValueHexBytes(bytes.data(), 4)).to_equal(2);
+		expect(bytes[0]).to_equal(uint8_t{0x0A});
+		expect(bytes[1]).to_equal(uint8_t{0xFF});
+	});
 });
 
 CPPSPEC_SPEC(value_tree_deserializer);

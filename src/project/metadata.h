@@ -30,7 +30,7 @@ constexpr int8_t kNoSubSlot = -1;
 /// A component of deluge::project::Song.
 ///
 /// TODO: name/dir_path are std::string (heap); convert to a fixed-capacity (FAT-bounded) etl::string. It ripples
-/// into function signatures (the std::string* passed to the sample recorder, the caselessEquals/append call sites).
+/// into function signatures (the std::string* passed to the sample recorder, the caseless comparisons and appends).
 struct Metadata {
 	std::string name;
 	std::string dir_path;

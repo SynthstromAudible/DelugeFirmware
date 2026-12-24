@@ -63,6 +63,7 @@
 
 import std.compat;
 import deluge.music.core;
+import deluge.music.western;
 
 using namespace deluge;
 
@@ -405,11 +406,9 @@ deluge::base::notify::PopupToken InstrumentClipMinder::drawActualNoteCode(int16_
 		return 0;
 	}
 
-	char noteName[kNoteCodeStringBufferSize];
-	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(noteCode, noteName, &isNatural, true, songSpelling());
-
-	return deluge::base::notify::notice_popup(noteName, 0, false);
+	std::array<char, deluge::music::western::kNoteTextSize> noteName{};
+	return deluge::base::notify::notice_popup(
+	    deluge::music::western::note_text(noteName, noteCode, songSpelling(), {.flat_sign = FLAT_CHAR}), 0, false);
 }
 
 void InstrumentClipMinder::cycleThroughScales() {

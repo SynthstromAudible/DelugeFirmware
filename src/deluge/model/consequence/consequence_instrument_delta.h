@@ -17,6 +17,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/mod_matrix.h"
 #include "model/consequence/consequence.h"
 #include "model/edits/cable_model.h"
 #include "project/param_address.h"
@@ -36,12 +37,25 @@ public:
 	[[nodiscard]] Error revert_refusal(Song& song, const deluge::project::Baselines* step_end = nullptr,
 	                                   deluge::edits::LaneStates* lane_states = nullptr,
 	                                   deluge::edits::RecordStates* record_states = nullptr) const override;
+	/// @return Whether its revert brings a cable back (an add's redo, a removal's undo), and with it the depth lane a
+	///        lane pair of the step then finds: it goes first.
+	[[nodiscard]] bool reverts_first() const noexcept override { return moves_cable() && !present_; }
+	/// @return Whether its revert takes a cable away (an add's undo, a removal's redo): it goes last, a lane pair of
+	///         the step finding the depth lane still there.
+	[[nodiscard]] bool reverts_last() const noexcept override { return moves_cable() && present_; }
 	/// @return Its own bytes and its lane's node storage.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
 		return sizeof(*this) + edit_.lane.nodes().capacity() * sizeof(deluge::project::ParamNode);
 	}
 
 private:
+	/// @return Whether it adds or removes a cable (not a change to one).
+	[[nodiscard]] bool moves_cable() const noexcept {
+		using Op = deluge::instruments::classic::CableDelta::Op;
+		return edit_.delta.op == Op::Add || edit_.delta.op == Op::Remove;
+	}
+
 	deluge::project::ParamAddress owner_;
 	CableEdit edit_;
+	bool present_; ///< Whether the cable it adds or removes is in the list now (its next revert takes it out)
 };

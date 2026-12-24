@@ -6,7 +6,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
-#include "model/edits/lane_records.h"
+#include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
@@ -14,6 +14,7 @@
 #include "model/song/song.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
+#include "project/version_capture.h"
 #include "util/exceptions.h"
 
 import std.compat;
@@ -31,6 +32,7 @@ InstrumentClip* instrument_clip(::Song& song, project::ClipAddress address) {
 } // namespace
 
 std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
+	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	InstrumentClip* clip = instrument_clip(ctx.song, clip_);
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
@@ -75,32 +77,20 @@ std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
 	const bool snapshot = !rows.empty() || clip->noteRows.empty();
 	ctx.song.doubleClipLength(clip);
 	// The lanes after the length, so none holds nodes past it on the way
-	std::optional<RecordedLanes> lanes;
-	if (lanes_) {
-		lanes = std::exchange(lanes_, std::nullopt);
-		if (!lanes->run(ctx)) {
-			return std::unexpected(Error::BUG);
-		}
-	}
-	else {
-		lanes = repeat_lanes(
+	if (repeats_lanes_) {
+		(void)repeat_lanes(
 		    ctx, owners, [](const LaneOwnerSpan& owner) { return owner.length * 2; },
 		    [&](const LaneOwnerSpan& owner) { return static_cast<bool>(pingpongs[&owner - owners.data()]); });
 	}
 	if (!snapshot) {
 		return Inverse{};
 	}
-	return make_inverse<UnmultiplyClip>(clip_, std::move(rows), direction, std::move(lanes));
+	return make_inverse<UnmultiplyClip>(clip_, std::move(rows), direction);
 }
 
 std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
 	InstrumentClip* clip = instrument_clip(ctx.song, clip_);
 	if (clip == nullptr) {
-		return std::unexpected(Error::BUG);
-	}
-	// The lanes' repeats first: the halving then finds nothing past the end to trim
-	std::optional<RecordedLanes> lanes = std::exchange(lanes_, std::nullopt);
-	if (lanes && !lanes->run(ctx)) {
 		return std::unexpected(Error::BUG);
 	}
 	// The notes, as the multiply's own undo always restored them before halving
@@ -116,10 +106,7 @@ std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
 	clip->halveNoteRowsWithIndependentLength(stack);
 	clip->setSequenceDirectionModeRaw(direction_);
 	clip->expectEvent();
-	if (lanes) {
-		return make_inverse<MultiplyClip>(clip_, std::move(*lanes));
-	}
-	return make_inverse<MultiplyClip>(clip_);
+	return make_inverse<MultiplyClip>(clip_, /*repeats_lanes=*/false);
 }
 
 std::size_t UnmultiplyClip::memory_bytes() const noexcept {
@@ -127,7 +114,7 @@ std::size_t UnmultiplyClip::memory_bytes() const noexcept {
 	for (const RowNotes& row : rows_) {
 		bytes += row.notes.capacity() * sizeof(Note);
 	}
-	return bytes + (lanes_ ? lanes_->held_bytes() : 0);
+	return bytes;
 }
 
 } // namespace deluge::edits

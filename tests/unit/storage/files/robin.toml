@@ -1,0 +1,4 @@
+[specs.storage_files_specs]
+sources = ["*_spec.cpp"]
+include_dirs = ["../../../../src"]
+deps = ["storage_files"]

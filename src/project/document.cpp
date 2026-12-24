@@ -65,6 +65,7 @@
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.base.text.ascii;
 import deluge.music.core;
 import deluge.base.contract;
 
@@ -472,12 +473,6 @@ void decode_outputs(const std::vector<NamedChild>& outputs, SongIds& ids, int32_
 	}
 }
 
-/// Whether @p a and @p b are equal, ignoring the case of ASCII letters.
-bool caseless_equal(std::string_view a, std::string_view b) {
-	const auto lower = [](char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; };
-	return std::ranges::equal(a, b, [&](char x, char y) { return lower(x) == lower(y); });
-}
-
 /// @p slot as a preset slot's digits: at least three, zero-padded.
 std::string slot_digits(int64_t slot) {
 	std::string digits = std::to_string(slot);
@@ -585,9 +580,9 @@ bool links_to(const OutputLink& link, const SongDocument::OutputEntry& entry, co
 		}
 		const std::string_view fallback = default_folder(link.kind);
 		const std::string& folder = output.identity->dir_path;
-		return caseless_equal(link.name, output.identity->name)
-		       && caseless_equal(link.folder ? std::string_view{*link.folder} : fallback,
-		                         folder.empty() ? fallback : std::string_view{folder});
+		return base::text::caseless_equal(link.name, output.identity->name)
+		       && base::text::caseless_equal(link.folder ? std::string_view{*link.folder} : fallback,
+		                                     folder.empty() ? fallback : std::string_view{folder});
 	}
 	case OutputLink::Kind::MidiOut:
 		return is_midi_output(entry.element) && output.device->channel == link.channel
@@ -598,7 +593,7 @@ bool links_to(const OutputLink& link, const SongDocument::OutputEntry& entry, co
 		return entry.element == "cvChannel" && (channel == link.channel || channel == kBoth || link.channel == kBoth);
 	}
 	case OutputLink::Kind::Audio:
-		return entry.element == "audioTrack" && caseless_equal(link.name, output.identity->name);
+		return entry.element == "audioTrack" && base::text::caseless_equal(link.name, output.identity->name);
 	}
 	return false;
 }

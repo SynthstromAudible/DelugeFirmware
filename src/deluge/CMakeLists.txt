@@ -52,6 +52,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/layered_drum_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/analog_drum_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/analog_drum_voicing.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/layered_drum_voicing.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/reverb_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/dx7_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/fm_cases.cpp
@@ -169,6 +170,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_base_containers # FixedVector, SegmentedVector
     deluge_base_concurrency # the render's publication, retirement and event lane
     deluge_base_text # numbers as text
+    deluge_storage_files # the browser's name order
 )
 # The UI layers above the app that its entry points and legacy views call into: linked, not compiled against (their
 # headers come through SHARED_INCLUDE), so the app's own compiles take nothing from them. The link closure

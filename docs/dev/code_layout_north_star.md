@@ -34,7 +34,7 @@ src/                      directories and CMakeLists.txt only
     containers/           fixed_vector and segmented_vector, both modules
     concurrency/          the task↔audio publishing primitives, all modules: the publication slot, the SPSC ring,
                           the render's epoch and its retire list
-    text/                 number_format: numbers as text on std::to_chars (a module)
+    text/                 number_format: numbers as text (a module)
     notify/               the model→UI dirty-set and notice queue
     alloc/                allocator (crate)
     log/, site/, events/  call-site logging and the event stream
@@ -43,11 +43,12 @@ src/                      directories and CMakeLists.txt only
   music/                  deluge::music      scales, keys, note lengths
   plugin/                 deluge::plugin     the host↔plugin contract, CLAP-shaped
     types/                the shared param, setting, sync and display vocabulary
-  dsp/                    deluge::dsp        L0 kernels: core/, vector/, drivers/, fixed/, float/
+  dsp/                    deluge::dsp        L0 kernels: core/, vector/, drivers/, fixed/, fp/
     core/                 deluge.dsp.core: the vocabulary and the kernel framework
     vector/               deluge.dsp.vector: the vector machinery, over Argon (imported as the module argon)
     drivers/              deluge.dsp.drivers: the loops that run kernels over blocks
     fixed/                deluge.dsp.fixed.<dir>: the fixed-point components, a module per directory and sample_format
+    fp/                   deluge.dsp.fp.<dir>: the f32 kernels, a module per directory
   synth/                  deluge::synth      the voice-building library, templated over a numeric backend
     sources/              L1 sources
     engines/              L1 engines and the engine API; foreign engines' adapters
@@ -70,7 +71,7 @@ src/                      directories and CMakeLists.txt only
     midi/                 MIDI runtime: follow, learn, routing
     clap/                 external .clap hosting
   storage/                deluge::storage
-    files/                browse, load and save, the settings store
+    files/                browse, load and save, the settings store (name order: `name_order`)
     stream/               sample streaming (crate)
     resource/             the resource manager (crate)
     sample/               convert/, fill/, peaks/, reader/, source/ (crates); peaks/ is the sample-owned waveform
@@ -137,12 +138,12 @@ Rules inside the layers:
 | `base/numeric/` | `deluge::base::numeric` | bits, FPU division, integer limits, small tables, fixed point; `util/`'s math as it leaves |
 | `base/containers/` | `deluge::base::containers` | modules: `fixed_vector`, `segmented_vector`; `util/container`'s lists as they leave |
 | `base/concurrency/` | `deluge::base::concurrency` | modules: `publication` and `spsc_ring` (`target_architecture.md` §4.2, mechanisms 1 and 2), `snapshot_domain` and `retire_list`; the model retire queue (`src/deluge/util/model_retire_queue.h`) as it leaves |
-| `base/text/` | `deluge::base::text` | `number_format` (a module, on `std::to_chars`); the pure-text part of `util/`'s string helpers as it leaves |
+| `base/text/` | `deluge::base::text` | `number_format` (a module); the pure-text part of `util/`'s string helpers as it leaves |
 | `base/alloc/`, `notify/`, `log/`, `site/`, `events/` | as named | the allocator (and `memory/`'s pools as they leave), notifications, call-site logging |
 
 Inside the layer, a concern may use the root; `containers` and `concurrency` may use `numeric`; any other edge is a
 row in `scripts/layers.toml`. Base stays standard library only: a piece that needs `music/` or the card (note names,
-the browser's file ordering) belongs to the library whose meaning it is, not to base.
+the browser's file ordering, now `src/storage/files`) belongs to the library whose meaning it is, not to base.
 
 ### Where today's directories go
 

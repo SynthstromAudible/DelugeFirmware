@@ -1,0 +1,12 @@
+# Like CMake, only for Linux.
+[specs.sample_reader_specs]
+only = ["native"]
+sources = ["**/*_spec.cpp"]
+support = [
+    "mock_streaming_fill.cpp",
+    "../../../../../tests/support/mocks/mock_critical_section.cpp",
+    "../../../../../src/deluge/model/sample/sample_reader_bridge.cpp",
+    "../../../../../src/deluge/model/sample/sample_transpose.cpp",
+]
+include_dirs = ["../../../../../include", "../../../../../src", "../../../../../src/deluge"]
+deps = ["deluge_test_rust_sim", "sample_convert", "gfx_oled", "crate_headers", "argon", "neon"]

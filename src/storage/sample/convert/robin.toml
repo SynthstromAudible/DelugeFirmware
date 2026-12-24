@@ -1,0 +1,11 @@
+[library.sample_convert]
+use = ["small", "app_options"]
+sources = ["shim.cpp"]
+deps = ["audio_stream_kernels"]
+private_deps = ["argon", "neon", "gfx_oled"]
+when.debug.flags = ["-Wno-psabi", "-Wno-unused-parameter", "-Werror=write-strings"]
+
+# In the app, it is compiled like the app's own code.
+[library.sample_convert.when.with_app.yes]
+flags = ["-Wnull-dereference", "-Wparentheses", "-Wsequence-point", "-Werror=switch"]
+private_deps = ["log", "eyalroz_printf"]

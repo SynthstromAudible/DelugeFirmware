@@ -359,17 +359,10 @@ std::string_view format_range_key(int32_t value, const void* hook_ctx, std::span
 	const bool sharps =
 	    ctx == nullptr || ctx->model == nullptr
 	    || deluge::music::western::spelling_of(ctx->model->scale.key) == deluge::music::western::Spelling::Sharps;
-	const deluge::music::western::NoteName name =
-	    deluge::music::western::note_name(std::clamp<int32_t>(value, 0, 11), sharps);
-	size_t len = 0;
-	if (len < scratch.size()) {
-		scratch[len++] = name.letter;
-	}
-	if (name.accidental != deluge::music::western::Accidental::None && len < scratch.size()) {
-		scratch[len++] =
-		    name.accidental == deluge::music::western::Accidental::Sharp ? '#' : deluge::ui::gfx::oled::kFlatGlyph;
-	}
-	return std::string_view{scratch.data(), len};
+	return deluge::music::western::note_text(scratch, std::clamp<int32_t>(value, 0, 11),
+	                                         sharps ? deluge::music::western::Spelling::Sharps
+	                                                : deluge::music::western::Spelling::Flats,
+	                                         {.flat_sign = deluge::ui::gfx::oled::kFlatGlyph, .octave = false});
 }
 
 // ---------------------------------------------------------------------------------------------

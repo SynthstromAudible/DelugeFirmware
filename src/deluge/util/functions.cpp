@@ -26,7 +26,6 @@
 #include "processing/audio_output.h"
 #include "project/midi_channels.h"
 #include "project/track_kind.h"
-#include "util/lookuptables/note_letters.h"
 #include "util/synth_noise.h"
 
 #include <cstring>
@@ -35,7 +34,7 @@
 #include <strings.h>
 
 import std.compat;
-import deluge.music.western;
+import deluge.base.text.ascii;
 import deluge.music.note_length;
 import deluge.base.text.number_format;
 
@@ -161,20 +160,6 @@ char const* sourceToStringShort(PatchSource source) {
 	default:
 		return "----";
 	}
-}
-
-bool memIsNumericChars(char const* mem, int32_t size) {
-	for (int32_t i = 0; i < size; i++) {
-		if (*mem < 48 || *mem >= 58) {
-			return false;
-		}
-		mem++;
-	}
-	return true;
-}
-
-bool stringIsNumericChars(std::string_view str) {
-	return memIsNumericChars(str.data(), str.size());
 }
 
 char const* getThingName(OutputType outputType) {
@@ -750,46 +735,6 @@ int32_t howMuchMoreMagnitude(uint32_t to, uint32_t from) {
 	return getMagnitudeOld(to) - getMagnitudeOld(from);
 }
 
-void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutDot, bool appendOctaveNo,
-                      deluge::music::western::Spelling spelling) {
-	char* thisChar = buffer;
-	// Floor division / positive modulo so negative note codes (e.g. from transposing below C-2) land in the right
-	// octave rather than truncating toward zero
-	int32_t noteCodeWithinOctave = noteCode % 12;
-	int32_t octave = noteCode / 12 - 2;
-	if (noteCodeWithinOctave < 0) {
-		noteCodeWithinOctave += 12;
-		octave--;
-	}
-
-	const bool useSharps = spelling == deluge::music::western::Spelling::Sharps;
-
-	*thisChar =
-	    useSharps ? noteCodeToNoteLetter[noteCodeWithinOctave] : noteCodeToNoteLetterFlats[noteCodeWithinOctave];
-
-	thisChar++;
-	if (noteCodeIsSharp[noteCodeWithinOctave]) {
-		char accidential = useSharps ? '#' : FLAT_CHAR;
-		*thisChar = accidential;
-		thisChar++;
-	}
-	if (appendOctaveNo) {
-		std::array<char, 12> digits{};
-		(void)deluge::base::text::format_int(digits, octave);
-		strcpy(thisChar, digits.data()); // terminates the string for us
-	}
-	else {
-		*thisChar = 0;
-	}
-
-	if (getLengthWithoutDot) {
-		*getLengthWithoutDot = strlen(buffer);
-		if (noteCodeIsSharp[noteCodeWithinOctave]) {
-			(*getLengthWithoutDot)--;
-		}
-	}
-}
-
 void concatenateLines(const char* lines[], size_t numLines, char* resultString) {
 	const size_t maxCharsPerLine = 19;
 	size_t resultIndex = 0;
@@ -891,7 +836,7 @@ bool doesFilenameFitPrefixFormat(char const* fileName, char const* filePrefix, i
 		return false;
 	}
 
-	if (!memIsNumericChars(&fileName[prefixLength], 3)) {
+	if (!deluge::base::text::all_digits(std::string_view{&fileName[prefixLength], 3})) {
 		return false;
 	}
 

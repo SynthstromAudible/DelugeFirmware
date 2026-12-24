@@ -1,0 +1,17 @@
+[library.widgets_core]
+use = ["app_warnings", "library_warnings"]
+sources = ["core/*.cpp"]
+public.include_dirs = ["../.."]
+deps = ["gfx_oled"]
+
+[library.widgets_oled]
+use = ["app_warnings", "library_warnings"]
+sources = ["oled/*.cpp"]
+public.include_dirs = ["../.."]
+deps = ["widgets_core", "gfx_oled", "text"]
+
+[library.widgets_grid]
+use = ["app_warnings", "library_warnings"]
+sources = ["grid/*.cpp"]
+public.include_dirs = ["../.."]
+deps = ["widgets_core", "gfx_grid"]

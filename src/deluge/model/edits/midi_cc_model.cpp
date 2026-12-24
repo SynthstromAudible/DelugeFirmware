@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/midi_cc_model.h"
+#include "project/version_capture.h"
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -238,7 +239,12 @@ Error rekey(::Song& song, const project::ParamAddress& owner, uint8_t from, uint
 		return Error::NONE;
 	}
 	CcEdit edit{.op = CcEdit::Op::Rekey, .cc = from, .to = to};
-	const Error error = move_lane(song, *ccs, from, to, edit);
+	Error error = Error::NONE;
+	{
+		// The edit's record holds both lanes it moves: no frame around it notes them as well
+		const project::VersionCapture own{song.project, project::VersionCapture::Keeps::Nothing};
+		error = move_lane(song, *ccs, from, to, edit);
+	}
 	if (error == Error::NONE) {
 		recordCcEdit(ccs->clip, std::move(edit));
 	}

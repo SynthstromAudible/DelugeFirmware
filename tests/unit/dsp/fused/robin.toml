@@ -1,0 +1,8 @@
+# Like CMake, only for Linux.
+[specs.dsp_fused_specs]
+only = ["native"]
+use = ["fused"]
+sources = ["**/*_spec.cpp"]
+support = ["../../../../src/deluge/bench/layered_drum_voicing.cpp"]
+include_dirs = ["../../../../tests/unit/dsp", "../../../../src/deluge", "../../../../src", "../../../../include"]
+deps = ["dsp_fp_fma", "argon", "neon"]

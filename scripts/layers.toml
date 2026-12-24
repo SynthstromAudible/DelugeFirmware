@@ -328,6 +328,8 @@ prefix = "music/western/"
 clean = true
 may_include = [
     "music/core/",
+    "base/contract/",
+    "base/text/",
 ]
 
 [[library]]
@@ -348,6 +350,15 @@ may_include = [
     # the sync words a note length is named from (header-only vocabulary)
     "plugin/types/sync.h",
     "plugin/types/display_mapping.h",
+]
+
+[[library]]
+name = "storage-files"
+root = "src/storage/files"
+prefix = "storage/files/"
+clean = true
+may_include = [
+    "base/text/",
 ]
 
 [[library]]
@@ -394,6 +405,8 @@ may_include = [
     # the FPU division helpers (an iterance steps its cycle with no integer divide), an integer type's limits as
     # constants, and fixed point (a song file's fractions are Q31 words)
     "base/numeric/",
+    # caseless names
+    "base/text/",
 ]
 
 # What a control does: the MIDI dispatcher, over the MIDI library's message and the project's target types.
@@ -451,6 +464,8 @@ may_include = [
     "base/contract/",
     # the moved-notes list `bind/ports/note_writes.h` answers with
     "base/containers/",
+    # caseless file names
+    "base/text/",
     "gui/l10n/setting_names.h",
     "gui/l10n/strings.h",
 ]
@@ -705,6 +720,8 @@ min_text = 153600
 min_data = 65536
 min_bss = 8192
 
+# base/text's integer formatter is deluge::base::digits, which this entry's namespace leaves out: the audio tier's
+# recorders name their files with it.
 [[placement]]
 path = "src/base/text"
 memory = "sdram"

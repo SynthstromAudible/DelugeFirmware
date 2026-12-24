@@ -996,7 +996,7 @@ std::span<const Case> mod_matrix_list() {
 		DELUGE_BENCH_CASE(list, publish_patched_set, PublishCase{});
 		DELUGE_BENCH_CASE(list, lane_write_own, LaneEditCase{LaneEdit::WriteOwn});
 		DELUGE_BENCH_CASE(list, lane_write_held, LaneEditCase{LaneEdit::WriteHeld});
-		DELUGE_BENCH_CASE(list, lane_shift_recorded, LaneEditCase{LaneEdit::ShiftRecorded});
+		DELUGE_BENCH_CASE(list, lane_shift, LaneEditCase{LaneEdit::Shift});
 		DELUGE_BENCH_CASE(list, slot_read, SlotRecordCase{SlotRecord::Read});
 		DELUGE_BENCH_CASE(list, slot_write_own, SlotRecordCase{SlotRecord::WriteOwn});
 		DELUGE_BENCH_CASE(list, slot_write_held, SlotRecordCase{SlotRecord::WriteHeld});

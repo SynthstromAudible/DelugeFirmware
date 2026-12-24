@@ -19,8 +19,6 @@
 // step's last argument; under Poly one Memory serves every lane and the kernel lays it out, so a lane over its own
 // region equals a Mono over a buffer of its own, bit for bit.
 
-#include "dsp/float/flush_to_zero.h"
-
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -35,6 +33,7 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
 
 using namespace deluge::dsp;
 

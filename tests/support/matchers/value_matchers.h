@@ -21,6 +21,7 @@
 #include <concepts>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <span>
 #include <string>
 #include <type_traits>
@@ -134,6 +135,34 @@ public:
 	}
 	bool match() override { return std::ranges::equal(actual(), expected()); }
 };
+
+/// @brief Matches an optional that holds a value equal to the expected one; a failure says what it held, or that it
+///        held nothing. Built for the optional's type by @ref hold_value.
+template <typename A>
+requires std::formattable<typename A::value_type, char>
+class HoldValue : public CppSpec::Matchers::MatcherBase<A, typename A::value_type> {
+public:
+	HoldValue(CppSpec::Expectation<A>& expectation, typename A::value_type expected)
+	    : CppSpec::Matchers::MatcherBase<A, typename A::value_type>(expectation, std::move(expected)) {}
+	std::string verb() override { return "hold"; }
+	std::string description() override { return std::format("hold {}", this->expected()); }
+	std::string failure_message() override { return std::format("expected to {}; {}", description(), held()); }
+	std::string failure_message_when_negated() override {
+		return std::format("expected not to {}; {}", description(), held());
+	}
+	bool match() override { return this->actual().has_value() && *this->actual() == this->expected(); }
+
+private:
+	[[nodiscard]] std::string held() {
+		return this->actual().has_value() ? std::format("it held {}", *this->actual()) : std::string{"it held nothing"};
+	}
+};
+
+/// @brief `expect(optional).to(hold_value(v))`: the optional holds a value equal to @p expected.
+template <typename T>
+auto hold_value(T expected) {
+	return CppSpec::matcher<HoldValue>(std::move(expected));
+}
 
 } // namespace deluge::test::matchers
 

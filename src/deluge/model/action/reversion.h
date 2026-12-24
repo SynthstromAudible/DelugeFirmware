@@ -27,16 +27,16 @@ namespace deluge::model {
 
 /// @brief One undo or redo, on the interaction tier.
 ///
-/// A reversion reads the card for exactly one reason: `ConsequenceAudioClipSetSample::revert()` binds the file the
-/// clip is going back to, and binding reads it if it is not already in memory.
+/// A reversion reads the card for exactly one reason: an audio clip's sample record going back binds the file it names
+/// (`runtime::sample_restored`), and binding reads it if it is not already in memory.
 ///
 /// So the read happens first, here, and the reversion itself runs card-free:
-/// - **Collect** asks the action logger which action the command would revert and copies out the file every
-///   consequence in it will want (@ref deluge::storage::Consequence::filePathNeededForRevert). An action with none --
-///   a note edit, a clip move, a swing change -- skips straight to Revert in the same pass.
+/// - **Collect** asks the action logger which action the command would revert and copies out the file every record
+///   pair in it will want (@ref deluge::edits::RecordPairs::files_needed). An action with none -- a note edit, a clip
+///   move, a swing change -- skips straight to Revert in the same pass.
 /// - **Samples** loads those files, one at a time, through the loader every other consumer uses, and holds a
 ///   reference to each so the reversion finds them in memory. A file that cannot be loaded is reported once and does
-///   not stop the reversion: `revert()` shows the error and carries on with an empty holder.
+///   not stop the reversion: the follower reports the error and carries on with an empty holder.
 /// - **Revert** runs `ActionLogger::undo()` or `::redo()` in one pass. Nothing in it reaches the card.
 ///
 /// A sound the reversion rebuilds (a drum, a synth's ranges) binds only the samples already in memory; the rest are

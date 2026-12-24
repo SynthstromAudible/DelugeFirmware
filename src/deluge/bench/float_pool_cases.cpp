@@ -22,15 +22,14 @@
 #include "bench/cases.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "dsp/float/wavetable/table.h"
 
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/tri_bands.h"
-#include "dsp/float/shaping/macro_curves.h"
 #include "memory/heaps.h"
 
 import std.compat;
 import deluge.base.contract;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.shaping;
+import deluge.dsp.fp.wavetable;
 using namespace deluge::site::literals;
 
 namespace deluge::bench {

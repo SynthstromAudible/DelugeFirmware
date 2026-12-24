@@ -30,8 +30,9 @@ struct fmt {};
 namespace literals {
 
 /// @brief `"loaded {} samples"_f`: the format text as a `fmt<…>` value.
+/// @note Not `consteval`: Clang 23.1 can leave a call to it for the linker, which then finds no such function.
 template <fixed_string F>
-consteval fmt<F> operator""_f() {
+constexpr fmt<F> operator""_f() {
 	return {};
 }
 

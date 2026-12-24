@@ -25,9 +25,12 @@
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
+#include "project/lane_access.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
+#include "project/shared.h"
 #include "project/slot_writer.h"
 
 import std.compat;
@@ -82,18 +85,53 @@ auto* laneInManager(Manager* mgr, const ParamAddress& address) {
 } // namespace
 
 DocAutoParam* Song::resolveParam(const ParamAddress& address) {
-	switch (address.owner.kind) {
-	case OwnerId::Kind::SONG:
-		return laneInManager(&master_params, address);
-	case OwnerId::Kind::CLIP:
-		return laneInManager(clip_params.writable(address.owner.id), address);
-	case OwnerId::Kind::INSTRUMENT:
-	case OwnerId::Kind::DRUM:
-		return laneInManager(backed_params.writable(address.owner, address.clip_id), address);
-	case OwnerId::Kind::NOTE_ROW:
-		return nullptr; // a melodic note row's lanes are held by its own expression set, not the tree
+	DocAutoParam* lane = [&] -> DocAutoParam* {
+		switch (address.owner.kind) {
+		case OwnerId::Kind::SONG:
+			return laneInManager(&master_params, address);
+		case OwnerId::Kind::CLIP:
+			return laneInManager(clip_params.writable(address.owner.id), address);
+		case OwnerId::Kind::INSTRUMENT:
+		case OwnerId::Kind::DRUM:
+			return laneInManager(backed_params.writable(address.owner, address.clip_id), address);
+		case OwnerId::Kind::NOTE_ROW:
+			return nullptr; // a melodic note row's lanes are held by its own expression set, not the tree
+		}
+		return nullptr;
+	}();
+	if (lane != nullptr) {
+		note_lane(address, *lane);
 	}
-	return nullptr;
+	return lane;
+}
+
+const DocAutoParam* Song::read_lane(const ParamAddress& address) const {
+	const LaneAccess& access = lane_access_.hook;
+	return access.read != nullptr ? access.read(*this, address, access.context) : read_param(address);
+}
+
+DocAutoParam* Song::write_lane(const ParamAddress& address) {
+	const LaneAccess& access = lane_access_.hook;
+	return access.write != nullptr ? access.write(*this, address, access.context) : resolveParam(address);
+}
+
+void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane) const {
+	const LaneNoted& noted = lane_noted_.hook;
+	if (noted.note != nullptr) {
+		if (noted.wants != nullptr && !noted.wants(address, noted.context)) {
+			return; // the frame keeps nothing of it: no copy is made, and what plays it is not told
+		}
+		if (const LaneAccess& access = lane_access_.hook; access.noting != nullptr) {
+			access.noting(*this, address, lane, access.context);
+		}
+		noted.note(address, Shared<DocAutoParam>::make(lane), noted.context);
+	}
+	else if (current_lane_write() == LaneWrite::Unrecorded) {
+		note_lane_write(); // a user edit no step holds, its clip offset as much as its nodes: the history is cleared
+	}
+	else {
+		note_unheld_record_edit(); // a lane an edit writes with no step's frame open strands the steps that hold it
+	}
 }
 
 const DocAutoParam* Song::read_param(const ParamAddress& address) const {

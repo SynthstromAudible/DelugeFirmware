@@ -78,7 +78,7 @@ baseline; `AutoParamData` is the lane itself.
 | ReversePlaybackSelectsLeftValueAtSteppedNode | ported: "at a stepped node, forward play takes its value and reverse the one before" |
 | DeletingAndRecreatingCurveRetainsClipBinding | ported: "a lane whose nodes are deleted follows its baseline, and a new curve is relative again" |
 | UnboundParametersKeepFullWidthValuesWithoutAllocating | ported: "a lane without nodes holds either extreme without allocating" |
-| UndoAndRedoSwapCurveOwnershipWithoutLosingScalarBinding | not ported: undo swaps whole lane values (`ConsequenceParamChange`), and a lane has no binding to lose; `edit-undo-redo` covers it |
+| UndoAndRedoSwapCurveOwnershipWithoutLosingScalarBinding | not ported: undo puts whole lane versions back (the lane store, `project::ParamLaneRecords`), and a lane has no binding to lose; `edit-undo-redo` covers it |
 | ClonePreservesEvaluatedCurveAndIndependentScalar | not ported: a lane holds no evaluated value; the independence is AutoParamCloneOwnsIndependentCurveAndScalar's leg |
 | CollectionReadFollowsBaseChangesWithoutCacheInvalidation | not ported: no render-value cache; the players resolve each published lane |
 | RenderReadReusesCurveValueUntilABaselineChanges | not ported: no render-value cache |

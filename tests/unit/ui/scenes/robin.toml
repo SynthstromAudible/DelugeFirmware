@@ -1,0 +1,18 @@
+[specs.scenes_specs]
+only = ["native", "mac"]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+shared_names = ["follow_spec", "row_blink_spec"]
+support = [
+    "../../../../src/ui/scenes/browser/naming.cpp",
+    "../../../../src/ui/scenes/automation/fold.cpp",
+    "../../../../src/ui/scenes/services/note_edit_session.cpp",
+    "../../../../src/ui/scenes/services/note_readout.cpp",
+    "../../../../src/ui/scenes/services/auditions.cpp",
+    "../../../../src/ui/scenes/services/follow.cpp",
+    "../../../../src/ui/scenes/services/load_save_presenter.cpp",
+    "../../../../src/ui/scenes/services/edit_presenter.cpp",
+    "../../../../src/ui/scenes/services/song_readouts.cpp",
+    "../../../../src/ui/scenes/services/output_type_leds.cpp",
+]
+deps = ["app_for_specs", "midi", "views_waveform", "widgets_grid", "project", "gfx_grid", "gfx_oled", "music", "deluge_ui_l10n"]

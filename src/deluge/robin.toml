@@ -1,0 +1,97 @@
+# The app: every source in this folder and below, new ones too. Patterns leave out the folders that have a robin.toml of
+# their own, so no other folder than bench and gui/l10n may have one here. There is no assembly now, and a pattern has to
+# match something: the first .S file needs "**/*.S" here, which CMake has.
+[library.deluge_app]
+only = ["app", "app-asan", "app-cov", "app-tsan", "firmware", "firmware-dev", "firmware-debug"]
+use = ["app_code"]
+sources = ["**/*.cpp", "**/*.c", "bench/app_bench.cpp"]
+link_deps = ["scenes", "views_grid"]
+
+[library.deluge_app.when.device]
+exclude = ["@sdram_sources.txt"]
+link_deps = ["deluge_app_gui"]
+
+# Code that runs only when somebody does something. The folders that voices read samples through are not among it.
+[library.deluge_app.when.device.files]
+"hid/**/*.cpp".optimize = "size"
+"io/debug/**/*.cpp".optimize = "size"
+"model/action/**/*.cpp".optimize = "size"
+"model/consequence/**/*.cpp".optimize = "size"
+"model/edits/**/*.cpp".optimize = "size"
+"model/favourite/**/*.cpp".optimize = "size"
+"model/project_bridge/**/*.cpp".optimize = "size"
+"processing/stem_export/**/*.cpp".optimize = "size"
+"storage/**/*.cpp".optimize = "size"
+"storage/audio/**/*.cpp".optimize = "speed"
+"storage/cluster/**/*.cpp".optimize = "speed"
+"storage/multi_range/**/*.cpp".optimize = "speed"
+# malloc and its family. The compiler may add calls to them when it is too late for LTO to provide them.
+"memory/c_allocator.cpp".flags = ["-fno-lto"]
+
+[library.deluge_app.when.stream_bench.on]
+sources = ["bench/stream_bench.cpp"]
+
+[library.deluge_app.when.wavetable_load_bench.on]
+sources = ["bench/wavetable_load_bench.cpp"]
+
+# A new source of the benchmarks has to be listed, as in CMakeLists.txt.
+[library.deluge_app.when.dsp_bench.on]
+link_deps = ["bench_dsp_fixed_cases"]
+sources = [
+    "bench/analog_drum_cases.cpp",
+    "bench/analog_drum_voicing.cpp",
+    "bench/layered_drum_voicing.cpp",
+    "bench/cases.cpp",
+    "bench/chain_cases.cpp",
+    "bench/dx7_cases.cpp",
+    "bench/envelope_cases.cpp",
+    "bench/fft_cases.cpp",
+    "bench/float_filter_cases.cpp",
+    "bench/float_instrument_cases.cpp",
+    "bench/float_pool_cases.cpp",
+    "bench/float_voice_cases.cpp",
+    "bench/float_warp_cases.cpp",
+    "bench/float_wavetable_cases.cpp",
+    "bench/fm_cases.cpp",
+    "bench/granular_cases.cpp",
+    "bench/layered_drum_cases.cpp",
+    "bench/macro_cases.cpp",
+    "bench/memory_cases.cpp",
+    "bench/memory_check.cpp",
+    "bench/mod_fx_cases.cpp",
+    "bench/mod_matrix_cases.cpp",
+    "bench/physical_cases.cpp",
+    "bench/pitch_shift_cases.cpp",
+    "bench/pmu_a9.cpp",
+    "bench/publish_cases.cpp",
+    "bench/record_pair_cases.cpp",
+    "bench/reverb_cases.cpp",
+    "bench/runner.cpp",
+    "bench/runtime_check.cpp",
+    "bench/serialization_cases.cpp",
+    "bench/slot_cases.cpp",
+    "bench/stretch_voice_cases.cpp",
+    "bench/stutter_cases.cpp",
+    "bench/topology_cases.cpp",
+    "bench/va_shape_cases.cpp",
+    "bench/wfm_cases.cpp",
+]
+
+# The part of the app that the device runs from SDRAM. src/platform/device/linker/sdram_sections.x has this name.
+[library.deluge_app_gui]
+only = ["firmware", "firmware-dev", "firmware-debug"]
+use = ["app_code", "sdram"]
+sources = ["@sdram_sources.txt"]
+optimize = "size"
+
+# deluge_storage_audio_stream_kernels in tests/support/cmake/libs.cmake, for the specs. The app compiles these sources
+# itself.
+[library.audio_stream_kernels]
+public.include_dirs = ["../../include", "..", "."]
+deps = ["crate_headers", "gfx_oled", "dsp_vector", "argon", "dsp_core"]
+private_deps = ["neon"]
+when.with_app.no.sources = [
+    "storage/audio/stream/convert.cpp",
+    "storage/audio/stream/stitch.cpp",
+    "util/audio_format_helpers.cpp",
+]

@@ -1,0 +1,6 @@
+# Like CMake, only for Linux.
+[specs.alloc_specs]
+only = ["native"]
+sources = ["**/*_spec.cpp"]
+include_dirs = ["../../../../tests/support/fixtures/memory"]
+deps = ["deluge_test_rust", "crate_headers"]

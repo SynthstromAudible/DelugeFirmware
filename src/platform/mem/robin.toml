@@ -1,0 +1,8 @@
+# The device's memcpy, memset and memmove, under all the names by which compilers call them. LTO would come too late for
+# such calls, and memmove must not be compiled into a call of itself.
+[library.platform_mem]
+only = ["device"]
+use = ["small"]
+sources = ["routines.S", "memmove.c"]
+files."memmove.c".flags = ["-fno-lto", "-fno-builtin"]
+public.include_dirs = ["."]

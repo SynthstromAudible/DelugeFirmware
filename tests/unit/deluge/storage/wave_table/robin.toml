@@ -1,0 +1,24 @@
+[specs.float_wave_table_specs]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+support = [
+    "../../../../../src/deluge/storage/wave_table/float_table_cache.cpp",
+    "../../../../../src/deluge/storage/wave_table/float_table.cpp",
+    "../../../../../src/deluge/storage/wave_table/float_table_cache_io.cpp",
+    "../../../../../src/deluge/storage/audio/audio_file_vector.cpp",
+    "../../../../../src/deluge/storage/wave_table/indexed_block_reader.cpp",
+    "host_memory.cpp",
+    "../../../../../tests/support/mocks/mock_file_io.cpp",
+    "../../../../../src/deluge/io/file.cpp",
+    "../../../../../tests/support/mocks/storage_channel_mocks.cpp",
+    "../../../../../tests/support/mocks/mock_hal.cpp",
+    "../../../../../tests/support/mocks/mock_critical_section.cpp",
+]
+include_dirs = [
+    "../../../../../include",
+    "../../../../../src/deluge",
+    "../../../../../src",
+    "../../../../../tests/support/mocks",
+    "../../../../../src/storage/stream/include",
+]
+deps = ["dsp_fp", "gfx_oled"]

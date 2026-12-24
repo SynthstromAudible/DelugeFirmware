@@ -4,7 +4,7 @@
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
-#include "model/edits/lane_records.h"
+#include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
@@ -13,6 +13,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "project/param_address.h"
+#include "project/version_capture.h"
 import std.compat;
 
 namespace deluge::edits {
@@ -22,6 +23,7 @@ uint64_t ClearNoteRow::merge_scope() const noexcept {
 }
 
 std::expected<Inverse, Error> ClearNoteRow::apply(Context& ctx) {
+	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address_);
 	if (!target) {
 		return std::unexpected(Error::BUG);
@@ -33,16 +35,12 @@ std::expected<Inverse, Error> ClearNoteRow::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	NoteRow* row = target->row;
-	std::optional<RecordedLanes> lanes;
 	if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *target->clip, *row)) {
-		lanes = clear_lanes(ctx, std::span{&*owner, 1}, [&](const project::ParamAddress& address) {
+		(void)clear_lanes(ctx, std::span{&*owner, 1}, [&](const project::ParamAddress& address) {
 			return address.space == project::ParamSpace::EXPRESSION ? clearSequenceAndMPE_ : clearAutomation_;
 		});
 	}
 	row->clear(stack, clearAutomation_, clearSequenceAndMPE_);
-	if (inverse && lanes) {
-		static_cast<SetRowNotes&>(*inverse).hold_lanes(std::move(*lanes));
-	}
 	return inverse;
 }
 

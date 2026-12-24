@@ -57,9 +57,9 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "util/outcome.h"
-#include "util/string.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 namespace deluge::model::session_model {
 
@@ -323,7 +323,7 @@ void copy_clip_name(const Clip& source, Clip& target, Output& output) {
 	int32_t counter = stem < whole ? std::atoi(name.c_str() + stem) : 2;
 	while (output.getClipFromName(name.c_str()) != nullptr) {
 		name.resize(stem);
-		name += deluge::string::fromInt(counter++);
+		name += deluge::base::text::int_text(counter++);
 	}
 	edits::clipSettingFor(target, "name", serialization::Value::make_text(std::string{name}));
 }

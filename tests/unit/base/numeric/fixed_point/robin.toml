@@ -1,0 +1,32 @@
+[specs.fixed_point_isa_specs]
+only = ["arm"]
+sources = ["*_spec.cpp"]
+include_dirs = ["../../../../../src/deluge", "../../../../../src"]
+deps = ["argon", "neon"]
+
+# These are linked into one object each, for a script that reads the instructions.
+[executable.fixed_point_probe_arm]
+only = ["arm"]
+use = ["probe"]
+sources = ["fixed_point_probe.cpp"]
+include_dirs = ["../../../../../src/deluge", "../../../../../src"]
+flags = ["-marm"]
+compile_deps = ["argon", "dsp_core", "dsp_vector", "neon"]
+
+[executable.fixed_point_probe_thumb]
+only = ["arm"]
+use = ["probe"]
+sources = ["fixed_point_probe.cpp"]
+include_dirs = ["../../../../../src/deluge", "../../../../../src"]
+flags = ["-mthumb"]
+compile_deps = ["argon", "dsp_core", "dsp_vector", "neon"]
+
+[test.fixed_point_codegen]
+only = ["arm"]
+run = "python"
+args = [
+    "tests/unit/base/numeric/fixed_point/check_codegen.py",
+    "{llvm-objdump}",
+    "{fixed_point_probe_arm}",
+    "{fixed_point_probe_thumb}",
+]

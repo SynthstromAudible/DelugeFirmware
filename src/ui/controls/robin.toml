@@ -1,0 +1,18 @@
+[library.controls]
+use = ["deluge_library"]
+sources = [
+    "board.cpp",
+    "page.cpp",
+    "resolve.cpp",
+    "section.cpp",
+    "takeover.cpp",
+    "knob_math.cpp",
+    "learned.cpp",
+    "follow.cpp",
+    "knob_focus.cpp",
+    "pages.cpp",
+]
+# As in CMake, these two are in no batch.
+files = { "knob_focus.cpp" = {}, "pages.cpp" = {} }
+public.include_dirs = ["../.."]
+deps = ["project", "plugin", "contract", "numeric", "music"]

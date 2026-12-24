@@ -1,0 +1,4 @@
+[specs.level3_runner_specs]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+deps = ["level3"]

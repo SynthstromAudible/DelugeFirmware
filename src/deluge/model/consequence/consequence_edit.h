@@ -47,6 +47,12 @@ public:
 	}
 	/// @return The held inverse's ReversibleEdit::follows_versions.
 	[[nodiscard]] bool reverts_last() const noexcept override { return inverse_ && inverse_->follows_versions(); }
+	/// @return The held inverse's ReversibleEdit::follows_lane_record.
+	[[nodiscard]] bool follows_lane_record() const noexcept override {
+		return inverse_ && inverse_->follows_lane_record();
+	}
+	/// @return The held inverse's ReversibleEdit::is_lane_record.
+	[[nodiscard]] bool is_lane_record() const noexcept override { return inverse_ && inverse_->is_lane_record(); }
 
 	/// @return Its own bytes and the held inverse's.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {

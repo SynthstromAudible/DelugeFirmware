@@ -1,0 +1,11 @@
+[library.gfx_oled]
+use = ["app_warnings", "library_warnings"]
+sources = ["oled/**/*.cpp", "oled/**/*.cppm"]
+public.include_dirs = ["../.."]
+deps = ["numeric", "contract"]
+
+[library.gfx_grid]
+use = ["app_warnings", "library_warnings"]
+sources = ["*.cpp", "*.cppm", "color/*.cppm", "grid/**/*.cpp", "grid/**/*.cppm"]
+public.include_dirs = ["../.."]
+deps = ["numeric", "contract"]

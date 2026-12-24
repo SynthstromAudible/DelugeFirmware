@@ -17,9 +17,6 @@
 
 // set_lane and get_lane over a struct with an f32 field and a u32 field: the u32 moves exactly, other lanes stay.
 
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/warp/warp_osc.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <tuple>
@@ -29,6 +26,7 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.warp;
 
 using namespace deluge::dsp;
 
@@ -36,7 +34,7 @@ namespace {
 template <class V>
 struct Mixed {
 	V level{};
-	fp::U32Of<V> phase{};
+	U32Of<V> phase{};
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields = std::tuple{&Mixed::level, &Mixed::phase};
 };

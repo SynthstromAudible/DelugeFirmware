@@ -29,7 +29,6 @@
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
 #include "model/consequence/consequence_edit.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/edits/reset_param_values.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_ids.h"
@@ -39,7 +38,6 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "project/param_layers.h"
 #include "project/preset_baselines.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
@@ -166,8 +164,8 @@ void keep_edit(const project::Song& model, const project::PresetRebase& rebase, 
 	}
 }
 
-/// @brief Each undo and redo record of a kept set's lane holds its offset over the baseline it moves from: it takes the
-/// same difference as the lane, so undoing it gives back the value it held (#5425's records hold values).
+/// @brief Each undo and redo record of a kept set's lanes holds its offset over the baseline it moves from: it takes
+/// the same difference as the lane, so undoing it gives back the value it held (#5425's records hold values).
 void keep_records(const project::Song& model, const project::PresetRebase& rebase,
                   std::span<const project::OwnerKey> kept) {
 	for (Action* first : actionLogger.firstAction) {
@@ -175,29 +173,7 @@ void keep_records(const project::Song& model, const project::PresetRebase& rebas
 			for (Consequence* c = action->firstConsequence; c != nullptr; c = c->next) {
 				if (c->type == Consequence::CONSEQUENCE_EDIT) {
 					keep_edit(model, rebase, kept, *static_cast<ConsequenceEdit*>(c));
-					continue;
 				}
-				if (c->type != Consequence::PARAM_CHANGE) {
-					continue;
-				}
-				auto& record = *static_cast<ConsequenceParamChange*>(c);
-				const project::OwnerKey key = project::OwnerKey::of(record.address);
-				if (!std::ranges::contains(kept, key)) {
-					continue;
-				}
-				const std::optional<project::OwnerId> owner = project::baseline_owner_of(model, key);
-				const auto move = std::ranges::find(rebase.moves, owner, &project::OwnerMove::owner);
-				if (!owner || move == rebase.moves.end()) {
-					continue;
-				}
-				project::Baselines before;
-				*before.by_owner.write(*owner) = move->before;
-				project::Baselines after;
-				*after.by_owner.write(*owner) = move->after;
-				const int64_t shift =
-				    int64_t{project::baseline_of(before, *owner, record.address.space, record.address.id)}
-				    - int64_t{project::baseline_of(after, *owner, record.address.space, record.address.id)};
-				record.state.clip_offset = project::add_saturating(record.state.clip_offset, shift);
 			}
 		}
 	}

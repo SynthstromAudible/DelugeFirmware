@@ -1,8 +1,6 @@
 // The float instrument's wavetables: leased by path, silent until the host's view is ready, held as long as the
 // generation that leased them, and released when it is freed.
 
-#include "dsp/float/warp/warp_osc.h"
-#include "dsp/float/wavetable/table.h"
 #include "instruments/float/codec.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/float_instrument.h"
@@ -30,9 +28,11 @@
 #include <variant>
 #include <vector>
 
-#include "float_wavetable_tables.h"
+#include "fp_wavetable_tables.h"
 
 #include <cppspec.hpp>
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 namespace {
 

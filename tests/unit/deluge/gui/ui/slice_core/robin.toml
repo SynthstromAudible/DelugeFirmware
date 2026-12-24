@@ -1,0 +1,46 @@
+# mock_slicer_env.cpp defines functions by their compiled names, which are others on a Mac.
+[specs.deluge_gui_ui_slice_core_specs]
+only = ["native"]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+support = [
+    "../../../../../../src/deluge/model/instrument/slice_core.cpp",
+    "../../../../../../tests/support/mocks/mock_slicer_env.cpp",
+    "../../../../../../tests/support/mocks/mock_display.cpp",
+    "../../../../../../tests/support/mocks/mock_hal.cpp",
+    "../../../../../../tests/support/mocks/mock_critical_section.cpp",
+    "../../../../../../src/project/node_state.cpp",
+    "../../../../../../tests/support/mocks/model_hooks_for_tests.cpp",
+    "../../../../../../src/project/lane_write_scope.cpp",
+    "../../../../../../src/deluge/runtime/app_loop.cpp",
+    "../../../../../../tests/support/mocks/mock_song.cpp",
+    "../../../../../../tests/support/mocks/mock_storage.cpp",
+    "../../../../../../src/deluge/storage/file_reader.cpp",
+    "../../../../../../src/deluge/storage/Deserializer.cpp",
+    "../../../../../../src/deluge/storage/JsonDeserializer.cpp",
+    "../../../../../../src/deluge/io/file.cpp",
+    "../../../../../../tests/support/mocks/storage_channel_mocks.cpp",
+    "../../../../../../tests/support/mocks/mock_file_io.cpp",
+    "../../../../../../tests/support/mocks/mock_firmware_version.cpp",
+]
+include_dirs = [
+    "../../../../../../src",
+    "../../../../../../src/deluge",
+    "../../../../../../include",
+    "../../../../../../tests/support/mocks",
+]
+defines = ["_GLIBCXX_USE_TBB_PAR_BACKEND=0"]
+deps = [
+    "gfx_oled",
+    "gfx_grid",
+    "serialization",
+    "instruments_classic",
+    "notify",
+    "music",
+    "midi",
+    "profile",
+    "crate_headers",
+    "argon",
+    "neon",
+    "dsp_fp",
+]

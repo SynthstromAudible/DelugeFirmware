@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import reach
 
 ROOT = Path("/r")
+TREE = ROOT / "build" / "coverage" / "host-app"
 
 EXPORT = {
     "data": [
@@ -103,13 +104,36 @@ DDIS = [
 class ExecutedTest(unittest.TestCase):
     def test_the_repository_files_with_a_covered_line(self):
         self.assertEqual(
-            reach.executed_files(EXPORT, ROOT), {"src/ui/menus/a.cpp", "src/dsp/x.h"}
+            reach.executed_files(EXPORT, ROOT, TREE),
+            {"src/ui/menus/a.cpp", "src/dsp/x.h"},
+        )
+
+    def test_a_relative_file_name_is_read_from_the_build_tree(self):
+        # The cross-worktree compile cache builds with paths relative to the tree, and llvm-cov reports them so.
+        export = {
+            "data": [
+                {
+                    "files": [
+                        {
+                            "filename": "../../../src/ui/menus/a.cpp",
+                            "summary": {"lines": {"covered": 3}},
+                        },
+                        {
+                            "filename": "../../../build/gen/b.cpp",
+                            "summary": {"lines": {"covered": 1}},
+                        },
+                    ]
+                }
+            ]
+        }
+        self.assertEqual(
+            reach.executed_files(export, ROOT, TREE), {"src/ui/menus/a.cpp"}
         )
 
 
 class ObjectsTest(unittest.TestCase):
     def setUp(self):
-        self.objects = reach.Objects.parse(DEPS, DDIS, ROOT)
+        self.objects = reach.Objects.parse(DEPS, DDIS, ROOT, TREE)
 
     def test_an_object_s_source_is_its_first_dependency(self):
         self.assertEqual(
@@ -130,6 +154,20 @@ class ObjectsTest(unittest.TestCase):
                 "src/music/tables.h",
                 "src/music/core/pitch.cppm",
             },
+        )
+
+    def test_relative_dependencies_are_read_from_the_build_tree(self):
+        deps = """app/CMakeFiles/app.dir/a.cpp.o: #deps 2, deps mtime 1 (VALID)
+    ../../../src/ui/menus/a.cpp
+    ../../../include/libdeluge/menu.h
+"""
+        objects = reach.Objects.parse(deps, [], ROOT, TREE)
+        self.assertEqual(
+            objects.sources["app/CMakeFiles/app.dir/a.cpp.o"], "src/ui/menus/a.cpp"
+        )
+        self.assertEqual(
+            objects.deps["app/CMakeFiles/app.dir/a.cpp.o"],
+            ["src/ui/menus/a.cpp", "include/libdeluge/menu.h"],
         )
 
     def test_a_gate_reaches_its_executed_units_and_files_only(self):
@@ -153,8 +191,13 @@ class CppTest(unittest.TestCase):
         self.assertEqual([p for p in tracked if Path(p).suffix in others], [])
 
     def test_a_path_through_the_build_tree_is_normalised_first(self):
-        self.assertEqual(reach._in_repo("/r/build/../src/x.h", ROOT), "src/x.h")
-        self.assertIsNone(reach._in_repo("/r/build/gen/x.h", ROOT))
+        self.assertEqual(reach._in_repo("/r/build/../src/x.h", ROOT, TREE), "src/x.h")
+        self.assertIsNone(reach._in_repo("/r/build/gen/x.h", ROOT, TREE))
+
+    def test_a_relative_path_is_read_from_the_build_tree(self):
+        self.assertEqual(reach._in_repo("../../../src/x.h", ROOT, TREE), "src/x.h")
+        self.assertIsNone(reach._in_repo("gen/x.h", ROOT, TREE))
+        self.assertIsNone(reach._in_repo("../../../../elsewhere/x.h", ROOT, TREE))
 
     def test_only_c_and_cpp_files_count(self):
         self.assertTrue(reach.is_cpp("src/a/b.cppm"))

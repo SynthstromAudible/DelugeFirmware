@@ -6,9 +6,12 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import llvm_root
 
@@ -43,6 +46,17 @@ class Tools(unittest.TestCase):
         mine = stub(self.tmp / "llvm" / "bin", "clang++")
         env = {**self.env, "DELUGE_LLVM_ROOT": str(self.tmp / "llvm")}
         self.assertEqual(llvm_root.llvm_tool("clang++", self.pack, env), str(mine))
+
+    def test_on_windows_the_tool_ends_in_exe(self):
+        # Only the name of the system that llvm_root sees changes: pathlib asks os.name itself.
+        mine = stub(self.pack, "llvm-ar.exe")
+        windows = types.SimpleNamespace(
+            name="nt", environ=os.environ, access=os.access, X_OK=os.X_OK
+        )
+        with mock.patch.object(llvm_root, "os", windows):
+            self.assertEqual(
+                llvm_root.llvm_tool("llvm-ar", self.pack, self.env), str(mine)
+            )
 
     def test_a_root_without_the_tool_is_an_error_naming_it(self):
         env = {**self.env, "DELUGE_LLVM_ROOT": str(self.tmp / "none")}
@@ -143,6 +157,32 @@ class TreeReuse(unittest.TestCase):
         self.assertIn(str(self.a), message)
         self.assertIn(str(self.b), message)
         self.assertIn(f"rm -rf {self.build}", message)
+
+
+class LinkerThreads(unittest.TestCase):
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.clangxx = stub(Path(self.tmp_dir.name), "clang++")
+
+    def tearDown(self):
+        self.tmp_dir.cleanup()
+
+    def flags(self, version: str) -> list[str]:
+        self.clangxx.write_text(f"#!/bin/sh\necho '{version}'\n")
+        return llvm_root.linker_thread_flags(str(self.clangxx))
+
+    def test_an_lld_before_24_links_with_one_thread(self):
+        for version in ("9.0.1", "23.1.0", "23.1.7"):
+            with self.subTest(version):
+                self.assertIn("-Wl,--threads=1", self.flags(version))
+
+    def test_thinlto_keeps_its_own_threads(self):
+        self.assertIn("-Wl,--thinlto-jobs=0", self.flags("23.1.0"))
+
+    def test_from_24_on_nothing_is_limited(self):
+        for version in ("24.0.0git", "24.1.0", "100.0.0"):
+            with self.subTest(version):
+                self.assertEqual(self.flags(version), [])
 
 
 if __name__ == "__main__":

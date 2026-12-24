@@ -65,7 +65,7 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
 
-#include "model/consequence/consequence_audio_clip_set_sample.h"
+#include "model/edits/sample_writes.h"
 #include "model/model_stack.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
@@ -516,21 +516,24 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		spec_fixture::QuietAudio quiet;
 		Rig r;
 		r.reseed(Sentinel{});
-		r.f.clip->setName("TAKE");
-		ConsequenceAudioClipSetSample undo{*r.f.clip};
 		{
-			// What a clear does after recording that consequence (`AudioClip::clearSample`).
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			r.f.clip->setSampleFilePath("");
-			r.f.clip->setName("");
+			r.f.clip->setName("TAKE");
 		}
-		alignas(ModelStack) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStack* stack = setupModelStackWithSong(memory, r.f.song);
-		const deluge::project::LaneWriteScope undoing{deluge::project::LaneWrite::Undo}; // as Action::revert
-		(void)undo.revert(BEFORE, stack);
+		actionLogger.deleteAllLogs();
+		const bool allowed = actionLogger.steps_allowed(); // the rig's root is no View
+		actionLogger.set_steps_allowed(true);
+		Action* step = actionLogger.getNewAction(ActionType::CLIP_CLEAR, ActionAddition::NOT_ALLOWED);
+		expect(step).not_().to_be_null();
+		// What a clear does (`AudioClip::clearSample`)
+		deluge::edits::record_sample_writes(*step, *r.f.song, *r.f.clip, "", [&] { r.f.clip->setSampleFilePath(""); });
+		actionLogger.closeAction(ActionType::CLIP_CLEAR);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(r.f.clip->name).to_equal(std::string{"TAKE"});
-		(void)undo.revert(AFTER, stack);
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(r.f.clip->name).to_equal(std::string{});
+		actionLogger.deleteAllLogs();
+		actionLogger.set_steps_allowed(allowed);
 		r.f.clip->sampleHolder.setAudioFile(r.sample);
 		r.reseed(Sentinel{});
 	});

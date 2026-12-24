@@ -13,13 +13,10 @@
 #endif
 #if defined(DELUGE_DSP_BENCH_FLOAT_VOICE) || defined(DELUGE_DSP_BENCH_FLOAT_WARP)                                      \
     || defined(DELUGE_DSP_BENCH_FLOAT_POOL_WARP)
-#include "dsp/float/osc/saw_bands.h"
 #endif
 #if defined(DELUGE_DSP_BENCH_FLOAT_WARP) || defined(DELUGE_DSP_BENCH_FLOAT_POOL_WARP)
-#include "dsp/float/osc/tri_bands.h"
 #endif
 #if defined(DELUGE_DSP_BENCH_FLOAT_WAVETABLE)
-#include "dsp/float/wavetable/table.h"
 #endif
 #if defined(DELUGE_DSP_BENCH_PROFILE)
 #include "libdeluge/trace.h"
@@ -30,6 +27,8 @@ import deluge.base.log;
 import deluge.base.site;
 #if defined(DELUGE_DSP_BENCH_PROFILE)
 import deluge.base.profile;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.wavetable;
 #endif
 
 namespace {

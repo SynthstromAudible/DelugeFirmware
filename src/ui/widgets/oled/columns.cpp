@@ -10,6 +10,7 @@
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
@@ -39,7 +40,7 @@ constexpr int32_t kSlotBleedY = 1;
 /// until it clears the column edges, centred at the bottom of the box, with side ticks filling
 /// the leftover width of a multi-slot column.
 void column_label(OledFrame& f, const Column& col, int32_t label_y, int32_t slot_x, int32_t slot_w, bool is_selected) {
-	// Strip spaces into the fixed-size buffer, matching legacy's removeSpaces.
+	// Strip spaces into the fixed-size buffer.
 	char buf[kTextBufferSize];
 	size_t len = 0;
 	for (const char c : col.label) {
@@ -86,18 +87,10 @@ void column_label(OledFrame& f, const Column& col, int32_t label_y, int32_t slot
 /// The digits of `v`, capped at two characters, matching legacy's fixed 2-character buffer: it
 /// truncates what does not fit rather than growing.
 std::string_view two_digits(char (&buf)[2], int32_t v) {
-	char reversed[12];
-	int32_t digits = 0;
-	uint32_t u = v < 0 ? 0u : static_cast<uint32_t>(v); // a page count is never negative
-	do {
-		reversed[digits++] = static_cast<char>('0' + (u % 10));
-		u /= 10;
-	} while (u != 0 && digits < 12);
-
-	size_t len = 0;
-	for (int32_t i = digits - 1; i >= 0 && len < 2; i--) {
-		buf[len++] = reversed[i];
-	}
+	std::array<char, 12> digits{};
+	const std::string_view all = base::text::format_int(digits, std::max(v, 0)); // a page count is never negative
+	const std::size_t len = std::min<std::size_t>(all.size(), 2);
+	std::copy_n(all.data(), len, buf);
 	return std::string_view{buf, len};
 }
 

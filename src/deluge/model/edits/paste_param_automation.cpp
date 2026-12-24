@@ -35,11 +35,8 @@ Error PasteParamAutomation::apply(Context& ctx) {
 	if (startPos_ >= loopLength) {
 		return Error::UNSPECIFIED;
 	}
-	// Open the Action, pre-snapshot the before-state (copy, not steal), then delegate to automation::paste.
-	Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_PASTE, addition_);
-	if (action != nullptr) {
-		action->recordParamChangeIfNotAlreadySnapshotted(*lane, /*stealData=*/false);
-	}
+	// Open the step the paste goes in (edits::apply's frame holds the lane), then delegate to automation::paste.
+	(void)actionLogger.getNewAction(ActionType::AUTOMATION_PASTE, addition_);
 	automation::paste(*lane, startPos_, endPos_, scaleFactor_, copied_, isPatchCable, loopLength);
 	if (copied_->nodes != nullptr && copied_->numNodes != 0) {
 		deluge::modulation::postLaneCommand(
