@@ -418,7 +418,10 @@ A ctest entry's own tree (`build/test-host`, `build/test-arm`, `build/test-ubsan
 runner.
 
 Every cargo-built test and product shares `build/cargo-harness`, and cargo takes an exclusive lock per target
-directory, so two runs at once serialize rather than run in parallel. `golden_vt_render` builds under the `harness`
+directory, so two runs at once serialize rather than run in parallel. The tests that link the host test tree
+(`builds = ["test-host"]`, which sets `DELUGE_CPP_TREE`) build in `build/cargo-harness-cpp` instead: the
+sample-convert crate's build script reads that variable, which is not in a unit's output name, so sharing a directory
+would rebuild the crates above it in place under another test's doctests. `golden_vt_render` builds under the `harness`
 profile (`build/cargo-harness/harness/golden_vt_render`); the C++ unit-test tree's staticlib builds under `host-test`.
 
 Running `cargo` by hand without the runner's target directory creates a local `target/`, and duplicate build trees add
