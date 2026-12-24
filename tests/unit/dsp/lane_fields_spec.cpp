@@ -17,8 +17,6 @@
 
 // set_lane and get_lane over a struct with an f32 field and a u32 field: the u32 moves exactly, other lanes stay.
 
-#include "dsp/fp/warp/warp_osc.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <tuple>
@@ -28,6 +26,7 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.warp;
 
 using namespace deluge::dsp;
 

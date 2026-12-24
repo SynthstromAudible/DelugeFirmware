@@ -17,16 +17,12 @@
 
 #pragma once
 
-#include "dsp/fp/physical/fir_string.h"
-#include "dsp/fp/physical/modal_bank.h"
-#include "dsp/fp/physical/modal_resonator.h"
-#include "dsp/fp/physical/string.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.delay;
+import deluge.dsp.fp.physical;
 
 /// @file
 /// @brief The physical list's cases: fp::ModalBank in its three placements and its per-block voicing, fp::String in

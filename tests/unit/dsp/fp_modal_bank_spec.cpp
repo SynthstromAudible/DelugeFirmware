@@ -19,8 +19,6 @@
 // with the decay its Q implies; the gains split it between the channels and ramp across a block; and the three
 // placements (Mono, Poly with lanes as voices, Bank with lanes as modes) agree with Mono bit for bit.
 
-#include "dsp/fp/physical/modal_bank.h"
-
 #include "fp_kernel_records.h"
 
 #include <algorithm>
@@ -41,6 +39,7 @@
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.physical;
 
 using namespace deluge::dsp;
 

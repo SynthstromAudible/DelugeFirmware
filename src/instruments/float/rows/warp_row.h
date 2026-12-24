@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/warp/warp_osc.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
@@ -33,6 +32,7 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.envelope;
 import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 /// @file
 /// @brief The warp engine as a float engine row: the warp source, the shaper slot and the filter/amp (an SVF and an

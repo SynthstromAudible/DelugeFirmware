@@ -15,19 +15,21 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "dsp/core/vectorize.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.fp.filter;
 
 /// @file
 /// @brief fp::ModalBank<M>: M resonant modes per copy, each a band-pass SVF with its own left and right gain, in float,
 /// written once over its value type.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.physical:modal_bank;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.filter;
+import deluge.dsp.vector;
+
+export namespace deluge::dsp::fp {
 
 /// @brief M modes per copy: each a band-pass section of fp::Svf's topology at its own frequency and Q, its output
 /// added into left and right through its own gains, in mode order. A processor with a stereo output.

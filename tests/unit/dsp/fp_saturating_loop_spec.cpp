@@ -21,8 +21,6 @@
 // reused lane starts silent; NaN settings clamp; every Poly lane equals its Mono bit for bit; its output is pinned by
 // digest.
 
-#include "dsp/fp/physical/saturating_loop.h"
-
 #include "fp_kernel_records.h"
 
 #include <algorithm>
@@ -41,6 +39,7 @@ import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.delay;
+import deluge.dsp.fp.physical;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

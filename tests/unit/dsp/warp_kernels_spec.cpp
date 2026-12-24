@@ -17,9 +17,6 @@
 
 // The warp kernels against references in double, and each lane of a pack against the scalar kernel, bit for bit.
 
-#include "dsp/fp/warp/output_warps.h"
-#include "dsp/fp/warp/phase_warps.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -30,6 +27,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.warp;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/warp/warp_osc.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
@@ -33,6 +32,7 @@ import deluge.dsp.vector;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.envelope;
 import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 /// @file
 /// @brief The Wavetable FM engine's voice source as a pool stage: six wavetable (or sine) operators, each heard at its

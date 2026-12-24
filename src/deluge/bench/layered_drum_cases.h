@@ -17,10 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/physical/bore.h"
-#include "dsp/fp/physical/feedback_comb.h"
-#include "dsp/fp/physical/saturating_loop.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
@@ -30,6 +26,7 @@ import deluge.dsp.fp.delay;
 import deluge.dsp.fp.mod;
 import deluge.dsp.fp.shaping;
 import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.physical;
 
 /// @file
 /// @brief The layered-drum list's cases: the layered drum's kernels (the resonators, the FM layer's carrier,

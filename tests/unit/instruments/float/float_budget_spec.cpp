@@ -1,7 +1,6 @@
 // The float instrument in the host's budget: it books each note at its marginal cost, rates its voices as the
 // legacy voice rates itself, fades the voice a cull takes, and is culled by another instrument's admission.
 
-#include "dsp/fp/warp/warp_osc.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
@@ -23,6 +22,7 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.fp.warp;
 
 namespace {
 

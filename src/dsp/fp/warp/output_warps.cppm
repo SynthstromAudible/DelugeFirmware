@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import deluge.dsp.core;
-import deluge.dsp.vector;
 
 /// @file
 /// @brief The warps that process an oscillator's rendered samples: ring, AM, fold, drive, and the dry/wet mix.
 /// @details Stateless, written once over V (f32 or Pack<f32, N>), division-free and libm-free.
-namespace deluge::dsp::fp::warp {
+export module deluge.dsp.fp.warp:output_warps;
+
+import deluge.dsp.core;
+import deluge.dsp.vector;
+
+export namespace deluge::dsp::fp::warp {
 
 /// @brief The largest |x · gain| @ref fold takes; beyond it the input clamps.
 inline constexpr f32 kFoldLimit = 200.f;

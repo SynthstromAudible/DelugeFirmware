@@ -20,8 +20,6 @@
 // harmonic bin); every modulator is periodic in f0, so every legitimate component sits on a multiple of bin 185 and
 // everything else is alias. WARP_ALIAS_PRINT=1 prints the measurements for re-recording.
 
-#include "dsp/fp/warp/warp_osc.h"
-
 #include "fp_wavetable_tables.h"
 #include "warp_alias_records.h"
 
@@ -45,6 +43,7 @@ import deluge.dsp.vector;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

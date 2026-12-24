@@ -18,9 +18,6 @@
 #pragma once
 
 #include "dsp/core/vectorize.h"
-#include "dsp/fp/physical/modal_bank.h"
-#include "dsp/fp/physical/modal_resonator.h"
-#include "dsp/fp/physical/voicing.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 #include "plugin/instrument.h"
@@ -31,6 +28,7 @@
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.dsp.fp.physical;
 
 /// @file
 /// @brief deluge.fx.modal: a 64-mode fp::ModalResonator as a slot kind, excited by the mono sum of its input, its pitch

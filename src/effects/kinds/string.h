@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/fp/physical/string.h"
-#include "dsp/fp/physical/voicing.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 #include "plugin/instrument.h"
@@ -31,6 +29,7 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.delay;
+import deluge.dsp.fp.physical;
 
 /// @file
 /// @brief deluge.fx.string: fp::String as a slot kind, excited by the mono sum of its input, its pitch a param.

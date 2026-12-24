@@ -19,9 +19,6 @@
 // master's period; a noise sync resets on its crossing), slot order, bounded feedback, the 2x path's fundamental, and
 // every lane of a pack equal to the scalar stage in every mode.
 
-#include "dsp/fp/warp/output_warps.h"
-#include "dsp/fp/warp/warp_osc.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -46,10 +43,12 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 import deluge.dsp.vector;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

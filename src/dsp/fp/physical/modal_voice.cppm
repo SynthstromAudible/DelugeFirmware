@@ -15,20 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fp/physical/modal_resonator.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.base.contract;
-import deluge.dsp.fp.math;
-
 /// @file
 /// @brief fp::ModalVoice: one voice's 16 modes, each a rotating complex one-pole (the coupled form) four to a vector,
 /// a view over state its owner holds (a voice pool slot's line), mono.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.physical:modal_voice;
+
+import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+import :modal_resonator;
+
+export namespace deluge::dsp::fp {
 
 inline constexpr std::size_t kModalModes = 16; ///< A modal voice's modes: four groups of four.
 
@@ -73,11 +72,11 @@ public:
 	static constexpr f32 kLargestGain = 4.f;
 
 	/// @brief A view of @p state.
-	explicit ModalVoice(ModalVoiceState& state) : s_{&state} {}
+	constexpr explicit ModalVoice(ModalVoiceState& state) : s_{&state} {}
 
 	/// @brief Takes @p settings for the next block, the poles reaching them as @p change says (at once before the
 	/// voice has started).
-	void configure(const ModalVoiceSettings& settings, TermChange change) {
+	constexpr void configure(const ModalVoiceSettings& settings, TermChange change) {
 		for (std::size_t i = 0; i < kModalModes; ++i) {
 			// Each comparison fails on NaN, which so takes the lower bound (0 for a gain)
 			const f32 f = settings.frequency[i];
@@ -92,7 +91,7 @@ public:
 	}
 
 	/// @brief @p n samples (at most kMaxBlock) of @p in rung into @p out, through @p acc (n packs of scratch).
-	void render(const f32* in, f32* out, std::size_t n, V* acc) {
+	constexpr void render(const f32* in, f32* out, std::size_t n, V* acc) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		deluge::contract::audit(n <= kMaxBlock);
 		std::fill_n(acc, n, V{0.f});
@@ -114,7 +113,7 @@ private:
 	/// The pole the trapezoidal SVF band-pass has at frequency @p f and quality @p q: with g = tan(π·f), k = 1/q,
 	/// c0 = 1 + g(g + k), a = r·cos θ = (1 − g²)/c0, r² = 1 − 2gk/c0 (1 − r² kept exact however near 1 r is) and
 	/// b = r·sin θ = g·√(4 − k²)/c0; the peak scale is 2Q(1 − r).
-	[[gnu::always_inline]] static void pole(V f, V q, V& a, V& b, V& radius, V& scale) {
+	[[gnu::always_inline]] static constexpr void pole(V f, V q, V& a, V& b, V& radius, V& scale) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V g = fast_tan_pi(f);
 		const V k = reciprocal(q);
@@ -205,7 +204,7 @@ private:
 	}
 
 	/// Group @p g put to rest.
-	void rest(std::size_t g) {
+	constexpr void rest(std::size_t g) {
 		const std::size_t at = 4 * g;
 		for (std::size_t l = 0; l < 4; ++l) {
 			s_->re[at + l] = 0.f;

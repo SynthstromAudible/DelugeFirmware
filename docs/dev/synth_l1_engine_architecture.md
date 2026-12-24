@@ -345,8 +345,8 @@ silence. The FIR string prefetches its lines into L1, so a spilled pool costs ab
 without; the L2's settings don't help): `docs/dev/a9_dsp_performance.md`, "Per-voice lines".
 
 **The resonator voice** (`src/synth/pool/resonator_stage.h`, `resonator_voice.h`) is the resonator engine's source:
-an exciter (Noise, Mallet or Grains, `dsp/fp/physical/exciters.h`) into a resonator (String, the FIR string,
-`dsp/fp/physical/fir_string.h`; more kinds to come), each live lane's part rendered alone, lanes as time, over its
+an exciter (Noise, Mallet or Grains, `dsp/fp/physical/exciters.cppm`) into a resonator (String, the FIR string,
+`dsp/fp/physical/fir_string.cppm`; more kinds to come), each live lane's part rendered alone, lanes as time, over its
 slot's line, a Poly bank's columns reaching its vectors through a transpose; then the shaper and the filter/amp. The
 exciter and resonator kinds are the sound's settings, taken at a part's start (`settings_for` takes the sound), so an
 edit reaches the next note and a ringing one carries on; a kind needing a different line size builds a new pool, whose
@@ -354,7 +354,7 @@ swap fades the held notes. The string glides to each block's pitch; once release
 damping, and the part finishes when its output has stayed under −100 dBFS for four blocks after its release. The noise
 seeds from the note, not the slot, so a pooled part is its solo render bit for bit.
 
-**The Modal resonator** (`dsp/fp/physical/modal_voice.h`, `mode_tables.h`; design in
+**The Modal resonator** (`dsp/fp/physical/modal_voice.cppm`, `mode_tables.cppm`; design in
 `docs/superpowers/specs/2026-12-07-modal-resonator-design.md`) is the second resonator kind: 16 modes a voice, each a
 rotating complex one-pole on the trapezoidal SVF band-pass's pole, four to a vector, their state (complex state,
 ramped gain, pole and last pole for the glide) in the voice's slot line in place of String's delay, zeroed at a
@@ -365,7 +365,7 @@ decay the reference mode's T60 (shortened up to 10× once released). A measured 
 loudness within about 1 dB across structure. Modal's line is much smaller than String's, so a switch between them
 builds a new pool and the ringing notes fade at the swap.
 
-**The Bowed resonator** (`dsp/fp/physical/bowed_string.h`; design in
+**The Bowed resonator** (`dsp/fp/physical/bowed_string.cppm`; design in
 `docs/superpowers/specs/2026-12-08-bowed-resonator-design.md`) is the third kind: Smith's bowed waveguide (as STK's
 Bowed), a nut line and a bridge line of 1024 samples each in the voice's slot line (so the lowest note is about
 43 Hz), meeting at the bow's friction junction, which steps four samples at a time. Its bow is the **Bow** exciter:
@@ -375,7 +375,7 @@ pressure, position the bow point, decay the bridge loss. Into String or Modal th
 Bowed drives the string with the bow off it. String and Bowed take the same line size, so a switch between them keeps
 the pool and the ringing notes ring on.
 
-**The Body resonator** (`dsp/fp/physical/fdn.h`; design in
+**The Body resonator** (`dsp/fp/physical/fdn.cppm`; design in
 `docs/superpowers/specs/2026-12-08-body-resonator-design.md`) is the fourth kind: a pitched four-line feedback delay
 network, a box, a tank or a plate ringing. Its lines (1024 samples each, 16 KB a voice in the slot line) sit at the
 note's period times ratios 2^(structure·k): every line the period at structure 0, an inharmonic 1 : 1.29 : 1.59 :

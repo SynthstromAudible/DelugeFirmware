@@ -8,10 +8,6 @@
 #include "effects/kinds/string.h"
 #include "effects/kinds/svf.h"
 
-#include "dsp/fp/physical/modal_bank.h"
-#include "dsp/fp/physical/modal_resonator.h"
-#include "dsp/fp/physical/string.h"
-#include "dsp/fp/physical/voicing.h"
 #include "plugin/clap/effect_host.h"
 #include "plugin/clap/hosted.h"
 
@@ -41,6 +37,7 @@ import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.filter;
 import deluge.dsp.fp.delay;
+import deluge.dsp.fp.physical;
 
 namespace {
 

@@ -15,17 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.fp.math;
-import deluge.dsp.fp.delay;
-
 /// @file
 /// @brief fp::SaturatingLoop: the layered drum's string loop, a saturating delay line with an inverted centre tap, over
 /// a line its owner holds.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.physical:saturating_loop;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.delay;
+import deluge.dsp.fp.math;
+
+export namespace deluge::dsp::fp {
 
 /// @brief The layered drum's string: one line read at the period D through @ref cubic_clip and written back
 /// with the input, and a tap at D/2 added to the output. A processor over owner-held Memory, one line per lane.

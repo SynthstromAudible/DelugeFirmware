@@ -16,19 +16,13 @@
  */
 #pragma once
 
-#include "dsp/fp/physical/bowed_string.h"
-#include "dsp/fp/physical/exciters.h"
-#include "dsp/fp/physical/fdn.h"
-#include "dsp/fp/physical/fir_string.h"
-#include "dsp/fp/physical/modal_resonator.h"
-#include "dsp/fp/physical/modal_voice.h"
-#include "dsp/fp/physical/mode_tables.h"
 #include "synth/pool/stage.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.base.contract;
+import deluge.dsp.fp.physical;
 
 /// @file
 /// @brief fp::ResonatorStage: a resonator engine's voice source, an exciter into a resonator, each part lanes-as-time

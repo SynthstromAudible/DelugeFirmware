@@ -18,10 +18,6 @@
 // The modal voice: each mode rings as the SVF band-pass's pole does and peaks at Q; a glide keeps a mode's energy;
 // four groups are the sum of each alone; the longest decay stays bounded; a zeroed state is at rest.
 
-#include "dsp/fp/physical/modal_bank.h"
-#include "dsp/fp/physical/modal_resonator.h"
-#include "dsp/fp/physical/modal_voice.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -37,6 +33,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
+import deluge.dsp.fp.physical;
 
 using namespace deluge::dsp;
 

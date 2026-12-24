@@ -15,20 +15,20 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.base.contract;
-import deluge.dsp.fp.math;
-import deluge.dsp.fp.filter;
-import deluge.dsp.fp.delay;
-
 /// @file
 /// @brief fp::String: a Karplus-Strong string with dispersion, over delay lines its owner holds, in float, written once
 /// over its value type.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.physical:string;
+
+import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.fp.delay;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+
+export namespace deluge::dsp::fp {
 
 /// @brief One string per copy: a delay line read with Hermite interpolation, a stiffness allpass (DISPERSION), the
 /// excitation added, a 3-tap FIR damping filter and a low-pass in the loop, and a second, linear tap at the pickup

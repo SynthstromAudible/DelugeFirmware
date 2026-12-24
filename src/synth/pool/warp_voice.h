@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/fp/warp/warp_osc.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
@@ -30,6 +29,7 @@ import deluge.dsp.vector;
 import deluge.base.contract;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 /// @file
 /// @brief The warp engine's voice source as a pool stage: two warped oscillators, noise and ratio sines, mixed at the

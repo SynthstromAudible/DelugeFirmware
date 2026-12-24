@@ -15,17 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.fp.math;
-
 /// @file
 /// @brief fp::BowedString: a bowed waveguide string (Smith's, as STK's Bowed) whose loop filters are FIR, so its bow
 /// junction, friction included, steps four samples at a time; a view over two lines and a state its owner holds.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.physical:bowed_string;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+
+export namespace deluge::dsp::fp {
 
 /// @brief A bowed string's state, its owner's: where the last render left it.
 struct BowedStringState {

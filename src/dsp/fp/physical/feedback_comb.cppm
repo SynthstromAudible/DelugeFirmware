@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief fp::FeedbackComb: a recursive comb with a gliding fractional delay, over a line its owner holds.
+export module deluge.dsp.fp.physical:feedback_comb;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fp.math;
 import deluge.dsp.fp.delay;
+import deluge.dsp.fp.math;
 
-/// @file
-/// @brief fp::FeedbackComb: a recursive comb with a gliding fractional delay, over a line its owner holds.
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief y = x + g·y[n − D]: the layered drum's string input comb. A processor over owner-held Memory, one line per
 /// lane.

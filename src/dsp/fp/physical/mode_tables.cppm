@@ -15,20 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fp/physical/modal_voice.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.fp.math;
-
 /// @file
 /// @brief The modal resonator's shapes (string, bar, marimba bar, membrane, plate, bell) as mode tables, and the
 /// voicing that turns the resonator's macros into a fp::ModalVoice's settings: the shape morphed by structure, each
 /// mode's decay from the decay and the material, its level from the brightness and the strike point.
-namespace deluge::dsp::fp::modes {
+export module deluge.dsp.fp.physical:mode_tables;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+import :modal_voice;
+
+export namespace deluge::dsp::fp::modes {
 
 /// @brief The shapes, in morph order.
 enum class Shape : uint8_t {

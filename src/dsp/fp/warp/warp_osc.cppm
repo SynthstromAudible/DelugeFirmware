@@ -14,20 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/fp/warp/output_warps.h"
-#include "dsp/fp/warp/phase_warps.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.drivers;
-import deluge.base.contract;
-import deluge.dsp.fp.math;
-import deluge.dsp.fp.osc;
-import deluge.dsp.fp.filter;
-import deluge.dsp.fp.wavetable;
 
 /// @file
 /// @brief fp::warp::Osc: one oscillator with two warp slots, rendered stage-major at 1× or 2×.
@@ -41,7 +27,21 @@ import deluge.dsp.fp.wavetable;
 /// phasor warps against a dry phasor's read); a slot at wet 1 in every lane takes the fully wet path unchanged.
 /// **SUPER** runs its copies copy-major through the phasor, read-warp and read passes, summing at each copy's gain;
 /// the output warps then act on the sum.
-namespace deluge::dsp::fp::warp {
+export module deluge.dsp.fp.warp:warp_osc;
+
+import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.vector;
+import :output_warps;
+import :phase_warps;
+
+export namespace deluge::dsp::fp::warp {
 
 /// @brief The wave a slot-free oscillator reads.
 enum class Shape : uint8_t {
@@ -511,7 +511,9 @@ struct PositionRamp {
 	V step{0.f};  ///< Per sample.
 };
 
-namespace detail {
+} // namespace deluge::dsp::fp::warp
+
+namespace deluge::dsp::fp::warp::detail {
 template <class V>
 struct SuperLanes;
 
@@ -1544,7 +1546,9 @@ struct SuperLanes {
 		return p.gain[j] * y;
 	}
 };
-} // namespace detail
+} // namespace deluge::dsp::fp::warp::detail
+
+export namespace deluge::dsp::fp::warp {
 
 /// @brief Renders @p out (render-rate samples) under @p modes from @p block, carrying @p state; @p phase is scratch
 /// of at least out.size(), and @p dry_phase too when a phasor slot's wet is below 1 in some lane (SUPER's own wet

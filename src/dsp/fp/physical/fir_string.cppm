@@ -14,17 +14,21 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-import std.compat;
+module;
+
 #include <cassert>
-import deluge.dsp.core;
-import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::FirString: a Karplus-Strong string whose loop is FIR only, so one voice steps four samples at a time
 /// (lanes as time) with plain loads; a view over a line and a state its owner holds (a voice pool slot and lane).
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.physical:fir_string;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+
+export namespace deluge::dsp::fp {
 
 /// @brief A FIR string's state between renders: plain fields, so a voice pool lane can hold it.
 struct FirStringState {

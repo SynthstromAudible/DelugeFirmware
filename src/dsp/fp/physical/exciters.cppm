@@ -14,17 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
 
 /// @file
 /// @brief Exciters for the resonators (a noise burst, a mallet, particles and an open-loop bow), each four samples a
 /// step with lanes as time (@p Neon, the last n mod 4 one at a time), beside its plain per-sample form. Each is a view
 /// over a state of plain fields its owner holds (a voice pool lane), made afresh for each render.
-namespace deluge::dsp::fp::exciter {
+export module deluge.dsp.fp.physical:exciters;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+
+export namespace deluge::dsp::fp::exciter {
 
 /// @brief Numerical Recipes' 32-bit LCG, x ← A·x + C, as one stream: scalar a step at a time, or four consecutive
 /// values a step (four serial steps, then one int-to-float convert of all four), the same sequence exactly.
@@ -35,12 +36,12 @@ struct Lcg {
 	uint32_t x = 22222U;
 
 	/// The next value, in [−1, 1).
-	[[nodiscard]] f32 next() {
+	[[nodiscard]] constexpr f32 next() {
 		x = (kA * x) + kC;
 		return to_unit(x);
 	}
 	/// The next four values, lane l the l-th; the stream moves on by four.
-	[[nodiscard]] Pack<f32, 4> next4() {
+	[[nodiscard]] constexpr Pack<f32, 4> next4() {
 		const uint32_t a = (kA * x) + kC;
 		const uint32_t b = (kA * a) + kC;
 		const uint32_t c = (kA * b) + kC;
@@ -50,7 +51,9 @@ struct Lcg {
 		const Pack<f32, 4> top = from_int_bits(U32Pack<4>::of(a, b, c, d) >> 8);
 		return (top * Pack<f32, 4>{2.f / 16777216.f}) - Pack<f32, 4>{1.f};
 	}
-	[[nodiscard]] static f32 to_unit(uint32_t v) { return (static_cast<f32>(v >> 8U) * (2.f / 16777216.f)) - 1.f; }
+	[[nodiscard]] static constexpr f32 to_unit(uint32_t v) {
+		return (static_cast<f32>(v >> 8U) * (2.f / 16777216.f)) - 1.f;
+	}
 };
 
 /// @brief A noise burst's state.

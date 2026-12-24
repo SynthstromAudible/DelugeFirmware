@@ -15,13 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fp/physical/modal_bank.h"
-
-import std.compat;
-import deluge.dsp.core;
-
 /// @file
 /// @brief The physical-modelling voicing layer: Mutable Instruments' knob curves (structure, brightness, damping,
 /// position) turned into the kernels' physical settings, once per block, in scalar code.
@@ -30,7 +23,13 @@ import deluge.dsp.core;
 /// MI's resources/lookup_tables.py generates. The sample rate is an argument, so the device voices at 44.1 kHz and
 /// the character check at MI's 48 kHz. MI's tables are regenerated from their formulas by @ref build_tables
 /// (voicing.cpp), not copied.
-namespace deluge::dsp::fp::voicing {
+export module deluge.dsp.fp.physical:voicing;
+
+import std.compat;
+import deluge.dsp.core;
+import :modal_bank;
+
+export namespace deluge::dsp::fp::voicing {
 
 /// @brief Builds MI's tables from their formulas, once (later calls return at once). Call it at boot, off the audio
 /// tier, as build_saw_bands is called, before any curve below or any voicing.
@@ -70,12 +69,16 @@ struct ModalKnobs {
 	std::size_t resolution = 64; ///< Modes computed, rounded down to even (MI's set_resolution).
 };
 
-namespace detail {
+} // namespace deluge::dsp::fp::voicing
+
+namespace deluge::dsp::fp::voicing::detail {
 /// @p x clamped to [0, 1]; NaN takes 0.
 [[nodiscard]] inline f32 unit(f32 x) {
 	return std::min(x >= 0.f ? x : 0.f, 1.f);
 }
-} // namespace detail
+} // namespace deluge::dsp::fp::voicing::detail
+
+export namespace deluge::dsp::fp::voicing {
 
 /// @brief MI's modal resonator voicing over ModalBank<M>'s settings (`Resonator::ComputeFilters` and the amplitudes its
 /// `Process` draws): the stretched partial series, each mode's Q (MI's 1 + f·q, q from damping, falling mode by mode

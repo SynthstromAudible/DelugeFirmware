@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief fp::Bore: the layered drum's tube, a two-section waveguide over four lines its owner holds.
+export module deluge.dsp.fp.physical:bore;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fp.math;
 import deluge.dsp.fp.delay;
+import deluge.dsp.fp.math;
 
-/// @file
-/// @brief fp::Bore: the layered drum's tube, a two-section waveguide over four lines its owner holds.
-namespace deluge::dsp::fp {
+export namespace deluge::dsp::fp {
 
 /// @brief The layered drum's tube: a bore of two sections, A (D/2 each way) from the driven end to a junction and B
 /// (D/4 each way) from the junction to the far end. A processor (input: the send) over owner-held Memory, four lines

@@ -19,7 +19,6 @@
 
 #include "bench/cases.h"
 #include "board_config.h"
-#include "dsp/fp/physical/voicing.h"
 #include "effects/kinds/sympathetic.h"
 
 import std.compat;
@@ -27,6 +26,7 @@ import deluge.base.contract;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fp.physical;
 
 namespace deluge::bench {
 

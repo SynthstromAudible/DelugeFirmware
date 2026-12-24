@@ -16,7 +16,6 @@
  */
 
 #include "instruments/float/rows/warp_row.h"
-#include "dsp/fp/warp/warp_osc.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/tone_codec.h"
 #include "instruments/float/rows/tone_controls.h"
@@ -40,6 +39,7 @@ import deluge.dsp.vector;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.shaping;
 import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.warp;
 
 namespace deluge::instruments::fp {
 

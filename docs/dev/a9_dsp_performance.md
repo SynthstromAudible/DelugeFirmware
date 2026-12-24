@@ -1019,7 +1019,7 @@ the ladder's.
 ## Float warp oscillator
 
 The `float_warp` list (`DELUGE_DSP_BENCH_CASES=float_warp`) times `fp::warp::Osc` (one oscillator with two warp
-slots, `src/dsp/fp/warp/warp_osc.h`) over four voices, one per NEON lane, against today's `fp::TableOscillator`
+slots, `src/dsp/fp/warp/warp_osc.cppm`) over four voices, one per NEON lane, against today's `fp::TableOscillator`
 saw. Lane l plays 110 Hz · 1.5^l; the slots run at depth 0.6; the modulator is a fixed triangle at twice lane 0's pitch
 and a hard sync's master a phasor at lane 0's pitch, both filled at setup. The 2x cases include the half-band
 decimator (`fp::HalfbandDecimator`, 47 taps) that brings them back to the output rate. Three runs of one image on the
@@ -1069,7 +1069,7 @@ voice-sample at the output rate:
 
 ### SUPER: seven copies of the phasor
 
-`Mode::SUPER` (`src/dsp/fp/warp/warp_osc.h`) turns the oscillator's phasor into up to seven detuned copies, each
+`Mode::SUPER` (`src/dsp/fp/warp/warp_osc.cppm`) turns the oscillator's phasor into up to seven detuned copies, each
 read through the oscillator's shape and summed at Szabo's normalised gains; the other slot's warp acts on every copy,
 an output warp once on the sum. Six `float_warp` cases, three runs of one image on the rig (2026-11-30), cycles per
 voice-sample at n = 128, mean ± sd:
@@ -1488,7 +1488,7 @@ designs over 0.3 to 0.5 of the input rate, the passband to 0.2 in every case:
 - **The alias gate barely moves.** With each decimator in `warp_alias_spec`, every mode's 2× alias share is within
   0.8 dB of the 47-tap FIR's except FM linear, which gains with the stopband (−55.0 dB with the FIR, −57.3 with 4
   coefficients, −66.5 with 6): the warps' alias is mostly folded in the 2× render itself, below the decimator's band.
-- **The engine takes the 4-coefficient form** (`warp::Decimator`, `src/dsp/fp/warp/warp_osc.h`). `float_warp` after
+- **The engine takes the 4-coefficient form** (`warp::Decimator`, `src/dsp/fp/warp/warp_osc.cppm`). `float_warp` after
   the change, three rounds, n = 128, the 47-tap FIR's figures in brackets: dry 2× 68.55 (109.52), PM 96.44 (138.01),
   PM with feedback 109.46 (151.32), FM linear 100.91 (142.27), hard sync 84.43 (125.76), squeeze 102.96 (144.29),
   harmonic 105.58 (146.85), fold 116.60 (157.53), two slots 131.16 (172.49), PM on one voice 274.18 (291.12); the

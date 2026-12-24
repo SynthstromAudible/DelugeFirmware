@@ -19,8 +19,6 @@
 // ulps of the exact double-precision code they replaced (kept here as the reference), the band and integer fields
 // equal.
 
-#include "dsp/fp/warp/warp_osc.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -42,6 +40,7 @@ import deluge.dsp.vector;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

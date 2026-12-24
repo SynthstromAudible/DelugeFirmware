@@ -15,12 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fp/physical/voicing.h"
+module deluge.dsp.fp.physical;
 
 import std.compat;
-import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.core;
 import deluge.dsp.fp.math;
+import :voicing;
 
 namespace deluge::dsp::fp::voicing {
 

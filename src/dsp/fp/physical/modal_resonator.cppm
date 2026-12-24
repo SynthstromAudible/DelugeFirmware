@@ -15,21 +15,20 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/fp/physical/modal_bank.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.base.contract;
-import deluge.dsp.fp.math;
-import deluge.dsp.fp.filter;
-
 /// @file
 /// @brief fp::ModalResonator: one 64-mode resonator as four lanes of ModalBank<16>, its block rendered modes outer and
 /// the block inner, so a group of four modes keeps its state in registers for the whole block.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.physical:modal_resonator;
+
+import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+import :modal_bank;
+
+export namespace deluge::dsp::fp {
 
 /// @brief How a new configure reaches the modes' filter terms.
 enum class TermChange : uint8_t {
@@ -56,7 +55,7 @@ public:
 	static constexpr std::size_t kMaxBlock = 128;
 
 	/// @brief Takes @p lanes' settings for the next block, the terms reaching it as @p change says.
-	void configure(const std::array<K::Settings, 4>& lanes, TermChange change) {
+	constexpr void configure(const std::array<K::Settings, 4>& lanes, TermChange change) {
 		for (std::size_t l = 0; l < 4; ++l) {
 			const K::Coefficients c = K::coefficients(lanes[l]);
 			for (std::size_t i = 0; i < 16; ++i) {
@@ -71,14 +70,14 @@ public:
 	}
 
 	/// @brief Silence: every mode at rest, and the next block takes its terms at once.
-	void reset() {
+	constexpr void reset() {
 		s_ = {};
 		prev_ = {};
 		have_prev_ = false;
 	}
 
 	/// @brief One block of @p in (at most kMaxBlock samples) into @p left and @p right, the same length.
-	void render_block(Signal in, Buffer left, Buffer right) {
+	constexpr void render_block(Signal in, Buffer left, Buffer right) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const std::size_t n = in.size();
 		deluge::contract::audit(n <= kMaxBlock && left.size() == n && right.size() == n);

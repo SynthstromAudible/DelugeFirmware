@@ -15,17 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.fp.math;
-
 /// @file
 /// @brief fp::Fdn: a pitched four-line feedback delay network (a body: a box, a tank or a plate ringing), its lines'
 /// lanes as time so one voice steps four samples at a time; a view over four lines and a state its owner holds.
-namespace deluge::dsp::fp {
+export module deluge.dsp.fp.physical:fdn;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+
+export namespace deluge::dsp::fp {
 
 /// @brief A body's state, its owner's: where the last render left it.
 struct FdnState {

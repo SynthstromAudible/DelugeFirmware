@@ -21,7 +21,6 @@
 // each send's timing taken from the grid's rule directly (a lower source's current sample, a higher one's previous, a
 // self send the average of its last two), not from the stage's schedule. The stage must match it bit for bit.
 
-#include "dsp/fp/warp/warp_osc.h"
 #include "synth/pool/wfm_kernels.h"
 #include "synth/pool/wfm_topology.h"
 
@@ -33,6 +32,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 namespace wfm_test {
 

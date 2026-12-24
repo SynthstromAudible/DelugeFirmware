@@ -14,17 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
 
 /// @file
 /// @brief The warps that rewrite a phase or an increment: FM, PM, sync, and the pulse-width family.
 /// @details Stateless; the caller owns the phasor. Each is written once over a phase type P (uint32_t or U32Pack<N>)
 /// and a signal type V (f32 or Pack<f32, N>), so a lane's result is the scalar kernel's bit for bit.
-namespace deluge::dsp::fp::warp {
+export module deluge.dsp.fp.warp:phase_warps;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+
+export namespace deluge::dsp::fp::warp {
 
 /// @brief @p inc · (1 + @p signal · @p depth): linear FM. Through zero (signal · depth < −1) the phase runs backwards.
 /// @param inc The increment, below half a cycle.
