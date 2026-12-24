@@ -117,3 +117,4 @@ When introducing a new feature or behavior modification that should be toggleabl
 ## Additional Developer Resources
 
 * Access more developer resources in [Additional Information](/docs/dev/additional_info.md).
+* Build the firmware, the unit specs and the app for a computer with Robin instead of CMake: [Building with Robin](/docs/dev/robin.md).
