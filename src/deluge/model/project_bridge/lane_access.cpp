@@ -16,10 +16,12 @@
  */
 #include "model/project_bridge/lane_access.h"
 
+#include "model/edits/midi_cc_model.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "processing/players/playing_value.h"
+#include "project/edit_guard.h"
 #include "project/lane_access.h"
 #include "project/lane_write_scope.h"
 #include "project/node_state.h"
@@ -58,6 +60,33 @@ project::DocAutoParam* write_lane(project::Song& song, const project::ParamAddre
 	}
 	const std::optional<LaneTarget> target = lane_exact_found(*static_cast<::Song*>(context), address);
 	return target ? doc_of(*target) : nullptr;
+}
+
+/// @return The lane @p address names, to write, made first where its owner lacks it and drops lanes (a listed CC).
+project::DocAutoParam* make_lane(project::Song& song, const project::ParamAddress& address, void* context) {
+	if (project::DocAutoParam* lane = write_lane(song, address, context)) {
+		return lane;
+	}
+	if (edits::midi_ccs::make_lane(*static_cast<::Song*>(context), address)) {
+		return write_lane(song, address, context);
+	}
+	return nullptr;
+}
+
+/// @return Whether the lane @p address names was held: dropped where its owner drops lanes (a listed CC), else left
+///         unautomated at offset 0.
+bool drop_lane(project::Song& song, const project::ParamAddress& address, void* context) {
+	if (edits::midi_ccs::drop_lane(*static_cast<::Song*>(context), address)) {
+		return true;
+	}
+	project::DocAutoParam* lane = write_lane(song, address, context);
+	if (lane == nullptr) {
+		return false;
+	}
+	const project::EditGuard guard{project::ModelEdit::NodeKernel};
+	lane->clear_nodes();
+	lane->clip_offset = 0;
+	return true;
 }
 
 /// @brief A lane version: its address, nodes and offset (a base's write keeps the nodes and their id).
@@ -125,7 +154,12 @@ void noting_lane(const project::Song& /*song*/, const project::ParamAddress& add
 } // namespace
 
 void install_lane_access(::Song& song) {
-	song.project.set_lane_access({.read = &read_lane, .write = &write_lane, .noting = &noting_lane, .context = &song});
+	song.project.set_lane_access({.read = &read_lane,
+	                              .write = &write_lane,
+	                              .noting = &noting_lane,
+	                              .make = &make_lane,
+	                              .drop = &drop_lane,
+	                              .context = &song});
 }
 
 void note_played(const project::ParamAddress& address, const project::DocAutoParam& lane, int32_t value) {

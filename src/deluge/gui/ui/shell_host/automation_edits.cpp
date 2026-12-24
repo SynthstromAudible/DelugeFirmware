@@ -199,7 +199,7 @@ std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional
 /// The lane a write of the knobs or the pads lands in, made as lane_for_edit() makes it, in the step the write's Edit
 /// records into: `SetParamValue`'s region write joins the note-edit step (NOTE_EDIT, ALLOWED); its @p scalar write
 /// (no region) joins the parameter-change step `recordUnautomatedParamChange` takes, which while the song records is
-/// the pass's own, found as recordCableEdit finds it. A change to either Edit's step is a change here too.
+/// the pass's own, found as edits::structure_step finds it. A change to either Edit's step is a change here too.
 std::optional<bridge::LaneTarget> lane_to_write(const ParamAddress& address, bool scalar = false) {
 	std::optional<EditStep> step = EditStep{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED};
 	if (scalar) {

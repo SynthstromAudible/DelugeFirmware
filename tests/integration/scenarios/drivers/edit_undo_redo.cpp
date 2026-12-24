@@ -11595,7 +11595,7 @@ void resolverCreatesCcLaneTarget(Song* song) {
 
 // cableDepthCreateAndUndo: a depth written to a cable a synth does not have makes the cable (the lane it lands in is
 // the cable's, read through the cable depth's knob mapping) and one undo takes it away; a polarity change recorded
-// through the cable's lane (edits::recordCableEdit taking a LaneTarget) undoes to the polarity before (P5-4a2c3b1).
+// through the cable's lane (edits::cableEditInStep) undoes to the polarity before (P5-4a2c3b1).
 void cableDepthCreateAndUndoTarget(Song* song) {
 	namespace bridge = deluge::bridge;
 	namespace classic = deluge::instruments::classic;
@@ -11647,12 +11647,14 @@ void cableDepthCreateAndUndoTarget(Song* song) {
 			                                                 : deluge::synth::CablePolarity::Bipolar;
 			const deluge::project::ParamAddress owner = *deluge::edits::ownerAddressFor(*made);
 			const std::optional<size_t> listed = deluge::edits::cables::index_in(cables.cableList(), source, target);
-			if (std::optional<CableEdit> edit =
-			        listed ? deluge::edits::cables::set_polarity(*song, owner, *listed, flipped) : std::nullopt) {
-				(void)actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE,
-				                                ActionAddition::NOT_ALLOWED);
-				deluge::edits::recordCableEdit(*made, std::move(*edit));
-				actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+			(void)actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::NOT_ALLOWED);
+			const std::optional<CableEdit> edit =
+			    listed ? deluge::edits::cableEditInStep(
+			                 *song, owner, std::nullopt,
+			                 [&] { return deluge::edits::cables::set_polarity(*song, owner, *listed, flipped); })
+				       : std::nullopt;
+			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+			if (edit) {
 				deluge::modulation::publishDirtyLanes(true);
 				check(cables.records()[*cables.records().find(source, target)].polarity == flipped,
 				      "cable-depth-create: the polarity flips");

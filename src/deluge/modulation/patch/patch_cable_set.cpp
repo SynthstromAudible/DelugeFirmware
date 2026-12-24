@@ -1064,11 +1064,15 @@ ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId
 		if (modelStack->song != nullptr && !owner) {
 			return modelStack->addAutoParam(nullptr);
 		}
+		const auto ensure = [&] {
+			return deluge::edits::cables::ensure({.cables = cables(), .depths = depths()}, s, target);
+		};
 		if (std::optional<CableEdit> added =
-		        deluge::edits::cables::ensure({.cables = cables(), .depths = depths()}, s, target)) {
+		        owner ? deluge::edits::cableEditInStep(*modelStack->song, *owner,
+		                                               deluge::synth::CableRecord{s, target, {}}, ensure)
+		              : ensure()) {
 			if (owner) {
 				deluge::edits::cables::mark_changed(*modelStack->song, *owner, *added);
-				deluge::edits::recordCableEdit(*owner, std::move(*added));
 				(void)rebuildFromList();
 			}
 			else {

@@ -127,23 +127,20 @@ BackedParamRecords::Noted BackedParamRecords::on_noted(Song& song, Noted noted) 
 }
 
 Shared<DocAutoParam> ParamLaneRecords::live(const Song& song, const Key& key) {
-	// A lane its owner does not hold (a CC or an expression lane made on demand, dropped while empty) plays as an
-	// unautomated one at offset 0
 	const DocAutoParam* lane = song.read_lane(key);
-	return lane != nullptr ? Shared<DocAutoParam>::make(*lane) : Shared<DocAutoParam>::make();
+	return lane != nullptr ? Shared<DocAutoParam>::make(*lane) : Shared<DocAutoParam>{};
 }
 void ParamLaneRecords::restore(Song& song, const Key& key, const Shared<Record>& version) {
-	DocAutoParam* lane = song.write_lane(key);
+	if (!version) {
+		(void)song.drop_lane(key);
+		return;
+	}
+	DocAutoParam* lane = song.make_lane(key);
 	if (lane == nullptr) {
 		return;
 	}
 	// One compound edit: the lane's nodes and its clip offset change together
 	const EditGuard guard{ModelEdit::NodeKernel};
-	if (!version) {
-		lane->clear_nodes();
-		lane->clip_offset = 0;
-		return;
-	}
 	lane->clip_offset = version->clip_offset;
 	lane->absolute_nodes = version->absolute_nodes;
 	lane->restore(version->version());
