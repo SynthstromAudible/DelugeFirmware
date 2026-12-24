@@ -47,6 +47,7 @@
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
 #include "project/automation_codec.h"
+#include "project/capture_stores.h"
 #include "project/doc_output.h"
 #include "project/interpolation.h"
 #include "project/lane_write_scope.h"
@@ -532,6 +533,49 @@ describe midi_cc_model(
 		        }
 		        expect(read).to_equal(values(deluge::project::decode_automation(kPreV2SavedLane, 384).value()));
 		        deluge::test::make_current(nullptr);
+	        });
+
+	    it(
+	        "reads a CC lane its clip does not hold as absent", _ {
+		        spec::SongFixture f = spec::make_midi_song();
+		        const auto live = deluge::project::ParamLaneRecords::live(f.song->project, cc_at(*f.clip, 20));
+		        expect(static_cast<bool>(live)).to_equal(false);
+	        });
+
+	    it(
+	        "drops a CC lane restored to absent, and makes it again restored to a version", _ {
+		        spec::SongFixture f = spec::make_midi_song();
+		        expect(turn(*f.song, cc_at(*f.clip, 20), 1 << 28)).to_equal(true);
+		        const auto version = deluge::project::ParamLaneRecords::live(f.song->project, cc_at(*f.clip, 20));
+		        expect(static_cast<bool>(version)).to_equal(true);
+		        {
+			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), {});
+		        }
+		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{});
+		        {
+			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), version);
+		        }
+		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{20});
+		        const deluge::project::DocAutoParam* lane = f.song->project.read_lane(cc_at(*f.clip, 20));
+		        expect(lane).not_().to_be_null();
+		        expect(lane != nullptr ? lane->clip_offset : -1).to_equal(version->clip_offset);
+	        });
+
+	    it(
+	        "makes the collection follow a CC lane a restore brings back", _ {
+		        spec::SongFixture f = spec::make_midi_song();
+		        expect(turn(*f.song, cc_at(*f.clip, 20), 1 << 28)).to_equal(true);
+		        const auto version = deluge::project::ParamLaneRecords::live(f.song->project, cc_at(*f.clip, 20));
+		        {
+			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), {});
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), version);
+		        }
+		        deluge::modulation::publishDirtyLanes(true);
+		        expect(follows(*f.song, *f.clip)).to_equal(true);
+		        expect(value_at(*f.song, cc_at(*f.clip, 20))).to_equal(std::optional<int32_t>{1 << 28});
 	        });
     });
 

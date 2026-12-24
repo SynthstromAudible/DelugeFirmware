@@ -60,6 +60,15 @@ struct Store {
 /// @brief The clip's CC list (sorted by CC), or empty where the model holds none.
 [[nodiscard]] std::span<const project::DocMidiParam> list_at(::Song& song, const project::ParamAddress& owner);
 
+/// @name A listed CC lane's presence, as the lane store's restore makes and drops it (project::Song::make_lane,
+///       drop_lane). An expression key is no listed CC: neither applies. The collection follows at once, as an edit's.
+/// @{
+/// @return Whether the clip holds @p lane's CC now: made, in its sorted place with an empty lane, where it lacked it.
+[[nodiscard]] bool make_lane(::Song& song, const project::ParamAddress& lane);
+/// @return Whether the clip held @p lane's CC, which it now lacks.
+[[nodiscard]] bool drop_lane(::Song& song, const project::ParamAddress& lane);
+/// @}
+
 /// @name Edits on a store. Each changes the store and returns the undo record, or none when there is nothing to do.
 /// @{
 /// @brief Create-on-edit: @p cc joins the list in its sorted place, with an empty lane; none where it is there.

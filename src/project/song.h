@@ -77,6 +77,14 @@ public:
 	/// @brief The lane @p address names, to write, through the installed access; its value as it stands is noted
 	///        first (note_lane).
 	[[nodiscard]] DocAutoParam* write_lane(const ParamAddress& address);
+	/// @brief The lane @p address names, to write, made first where its owner lacks it and drops lanes (a CC's entry):
+	///        a restore bringing a lane back. Unnoted: the lane store's restore is the write's record.
+	/// @return The lane, or nullptr where the access can neither reach nor make it.
+	[[nodiscard]] DocAutoParam* make_lane(const ParamAddress& address);
+	/// @brief Takes the lane @p address names away where its owner drops lanes (a CC's entry), else leaves it
+	///        unautomated at offset 0: a restore to a version with no lane. Unnoted, as make_lane().
+	/// @return Whether the lane was held.
+	bool drop_lane(const ParamAddress& address);
 	/// @brief @p access reaches the lanes from now on; a default-made one reaches the tree's alone.
 	void set_lane_access(LaneAccess access) noexcept { lane_access_.hook = access; }
 	/// @brief Runs the lane hook with @p lane's value as it stands, before @p address's lane is written. With no hook,

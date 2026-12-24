@@ -23,6 +23,7 @@
 #include "project/doc_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/edit_guard.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/lane_access.h"
@@ -113,6 +114,29 @@ const DocAutoParam* Song::read_lane(const ParamAddress& address) const {
 DocAutoParam* Song::write_lane(const ParamAddress& address) {
 	const LaneAccess& access = lane_access_.hook;
 	return access.write != nullptr ? access.write(*this, address, access.context) : resolveParam(address);
+}
+
+DocAutoParam* Song::make_lane(const ParamAddress& address) {
+	const LaneAccess& access = lane_access_.hook;
+	if (access.make != nullptr) {
+		return access.make(*this, address, access.context);
+	}
+	return access.write != nullptr ? access.write(*this, address, access.context) : resolveParam(address);
+}
+
+bool Song::drop_lane(const ParamAddress& address) {
+	const LaneAccess& access = lane_access_.hook;
+	if (access.drop != nullptr) {
+		return access.drop(*this, address, access.context);
+	}
+	DocAutoParam* lane = access.write != nullptr ? access.write(*this, address, access.context) : resolveParam(address);
+	if (lane == nullptr) {
+		return false;
+	}
+	const EditGuard guard{ModelEdit::NodeKernel};
+	lane->clear_nodes();
+	lane->clip_offset = 0;
+	return true;
 }
 
 void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane) const {

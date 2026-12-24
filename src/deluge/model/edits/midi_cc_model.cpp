@@ -184,6 +184,40 @@ std::span<const project::DocMidiParam> list_at(::Song& song, const project::Para
 	return store ? std::span<const project::DocMidiParam>{store->ccs} : std::span<const project::DocMidiParam>{};
 }
 
+bool make_lane(::Song& song, const project::ParamAddress& lane) {
+	const auto cc = static_cast<uint8_t>(lane.id.value);
+	const std::optional<bridge::MidiCcs> ccs = bridge::midi_ccs_at(song, lane);
+	if (lane.space != project::ParamSpace::MIDI_CC || !listed_kind(cc) || !ccs
+	    || ccs->collection->domMidi() == nullptr) {
+		return false;
+	}
+	std::vector<project::DocMidiParam>& list = *ccs->collection->domMidi();
+	if (holds(list, cc)) {
+		return true;
+	}
+	insert(list, cc, {});
+	ccs->collection->takeListAdditions();
+	modulation::markStructureChanged(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
+	return true;
+}
+
+bool drop_lane(::Song& song, const project::ParamAddress& lane) {
+	const auto cc = static_cast<uint8_t>(lane.id.value);
+	const std::optional<bridge::MidiCcs> ccs = bridge::midi_ccs_at(song, lane);
+	if (lane.space != project::ParamSpace::MIDI_CC || !listed_kind(cc) || !ccs
+	    || ccs->collection->domMidi() == nullptr) {
+		return false;
+	}
+	std::vector<project::DocMidiParam>& list = *ccs->collection->domMidi();
+	if (!holds(list, cc)) {
+		return false;
+	}
+	(void)take(list, cc);
+	ccs->collection->followList();
+	modulation::markStructureChanged(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
+	return true;
+}
+
 std::optional<CcEdit> ensure(Store store, uint8_t cc) {
 	if (holds(store.ccs, cc)) {
 		return std::nullopt;

@@ -5,6 +5,7 @@
 #include "project/topology/topology.h"
 #include "project/version_capture.h"
 
+#include "model_hooks_for_tests.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
@@ -351,6 +352,40 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		expect(song.topology.track(TrackId{7})).to_be_null();
 		song.topology.restore_track(TrackId{7}, held);
 		expect(song.topology.track(TrackId{7})).not_().to_be_null();
+	});
+	it("restores a lane's nodes and clip offset as one compound edit", _ {
+		deluge::project::Song song;
+		song.master_params.engine_params[1].emplace();
+		song.master_params.engine_params[1]->first = ParamId{90};
+		song.master_params.engine_params[1]->params.resize(43);
+		const deluge::project::ParamAddress volume{OwnerId::song(), deluge::project::ParamSpace::ENGINE, ParamId{129}};
+		deluge::project::DocAutoParam lane;
+		lane.clip_offset = 5;
+		(void)lane.write_nodes().insertSorted(0);
+		const int kernels = deluge::project::test::counts.kernels;
+		const int lone = deluge::project::test::counts.lone_node_edits;
+		deluge::project::ParamLaneRecords::restore(song, volume, deluge::project::Shared<deluge::project::DocAutoParam>::make(lane));
+		expect(deluge::project::test::counts.kernels).to_equal(kernels + 1);
+		expect(deluge::project::test::counts.lone_node_edits).to_equal(lone);
+		expect(song.resolveParam(volume)->clip_offset).to_equal(int64_t{5});
+	});
+
+	it("reads a lane its owner does not hold as no version", _ {
+		const deluge::project::Song song;
+		const deluge::project::ParamAddress volume{OwnerId::song(), deluge::project::ParamSpace::ENGINE, ParamId{129}};
+		expect(static_cast<bool>(deluge::project::ParamLaneRecords::live(song, volume))).to_equal(false);
+	});
+
+	it("restores a lane its owner cannot drop to no version as unautomated at offset 0", _ {
+		deluge::project::Song song;
+		song.master_params.engine_params[1].emplace();
+		song.master_params.engine_params[1]->first = ParamId{90};
+		song.master_params.engine_params[1]->params.resize(43);
+		const deluge::project::ParamAddress volume{OwnerId::song(), deluge::project::ParamSpace::ENGINE, ParamId{129}};
+		song.resolveParam(volume)->clip_offset = 7;
+		deluge::project::ParamLaneRecords::restore(song, volume, {});
+		expect(song.resolveParam(volume)->clip_offset).to_equal(int64_t{0});
+		expect(song.resolveParam(volume)->nodes().size()).to_equal(size_t{0});
 	});
 });
 // clang-format on

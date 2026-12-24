@@ -178,6 +178,17 @@ template <>
 struct Follow<project::ParamLaneRecords> : FollowDefault<project::ParamLaneRecords> {
 	static void restore(Context& ctx, const project::PairsOf<project::ParamLaneRecords>& pairs);
 	static void restored(Context& ctx, const project::PairsOf<project::ParamLaneRecords>& restored);
+	/// @return @p left where @p current and @p left are an absent lane and one that plays as absent (unautomated at
+	///         offset 0), either way: a look-up may make a dropped lane again, empty, and a write may leave one so.
+	///         Else @p current.
+	static project::Shared<project::DocAutoParam> judged(const Context& /*ctx*/, const project::ParamAddress& /*key*/,
+	                                                     project::Shared<project::DocAutoParam> current,
+	                                                     const project::Shared<project::DocAutoParam>& left) {
+		const auto absent = [](const project::Shared<project::DocAutoParam>& lane) {
+			return !lane || project::ParamLaneRecords::plays_as_absent(*lane);
+		};
+		return !current != !left && absent(current) && absent(left) ? left : current;
+	}
 };
 
 /// The master channel plays the chain as it stands now (model::followRecord).
