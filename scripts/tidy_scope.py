@@ -493,8 +493,8 @@ def built_modules(
     theirs first; then, where @p instructions names the entry's instruction set, the maps its database compiles in that
     set, those it names no set for (a synthesized BMI's own), and last those in the other set (a target built in ARM
     mode on the Thumb device gets its own synthesized BMI of each module it imports, which a Thumb compile refuses to
-    load); each in path order. A target's own interfaces (its CXXModules.json) count as a map of its own instruction
-    set: no map names a module none of the target's units imports, so only the target's list finds its own BMI of it.
+    load); each in path order. A target's own interfaces (its CXXModules.json, above the maps CMake writes under
+    its units' source paths) count as a map of the target's instruction set: no map names a module none of the target's units imports, so only the target's list finds its own BMI of it.
     A build tree nested in @p directory (a directory holding its own CMakeCache.txt) lends none: its maps name paths
     from its own top."""
     found: dict[str, str] = {}
@@ -506,7 +506,7 @@ def built_modules(
         """The set @p source is written for; False where no entry names it (a synthesized BMI's own map)."""
         if source.suffix == ".modmap":
             return sets.get(source, False)
-        return next((s for m, s in sets.items() if m.parent == source.parent), False)
+        return next((s for m, s in sets.items() if source.parent in m.parents), False)
 
     def rank(source: Path) -> int:
         found_set = instruction_set_of(source)
