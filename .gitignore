@@ -8,6 +8,8 @@
 /build*
 /e2-build*
 /dbt-build*
+# What Robin builds (docs/dev/robin.md)
+/.robin/
 *.launch
 /toolchain/*
 compile_commands.json
@@ -61,3 +63,5 @@ __pycache__/
 
 # Valgrind core dumps
 vgcore.*
+# qemu-arm core dumps, of the specs that abort on purpose
+/qemu_*.core

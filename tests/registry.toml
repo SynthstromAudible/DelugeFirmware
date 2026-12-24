@@ -1869,9 +1869,9 @@ runner = "cargo"
 builds = ["test-host"]
 kind = "unit"
 status = "gate"
-gates = "every #[test] in the core libraries: the allocator, dlog, the event renderer and its CLI, the resource manager, the sample crates and the build identity"
+gates = "every #[test] in the core libraries: the allocator, dlog, the event renderer and CLI, the resource manager, the sample crates, build identity and the host link"
 areas = ["platform", "storage", "model"]
-run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "dlog", "-p", "dlog-macros", "-p", "deluge_base_events", "-p", "deluge-events", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
+run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "dlog", "-p", "dlog-macros", "-p", "deluge_base_events", "-p", "deluge-events", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity", "-p", "deluge_platform_host_link"]
 junit = "${CARGO_TARGET_DIR}/nextest/ci/junit.xml"
 requires = ["cargo", "cargo-nextest", "cmake", "clang"]
 tier = "pr"
@@ -3176,7 +3176,9 @@ paths = ["scripts/**", "src/.clang-tidy", "src/deluge/.clang-tidy", "tools/*.py"
 [no-gate]
 paths = ["docs/**", "website/**", ".github/**", "**/*.md", "LICENSE*", "contrib/**", "CODEOWNERS", ".editorconfig",
          ".git-blame-ignore-revs", ".gitattributes", ".gitignore", ".clang-format", ".clang-format-ignore",
-         ".pre-commit-config.yaml", "assets/**", "IDE_Configs/**"]
+         ".pre-commit-config.yaml", "assets/**", "IDE_Configs/**",
+         # Every gate builds with CMake.
+         "robin/**", "**/robin.toml"]
 
 # A change here can reach any gate: the build system and the runner itself. A nested CMakeLists.txt reaches what its
 # directory's area reaches; the two listed here wire the whole app.

@@ -1,0 +1,32 @@
+# The scenes' specs that need the whole app.
+[scene_specs.scenes_in_app]
+sources = ["**/*_spec.cpp"]
+support = ["../../../harness/snapshot.cpp", "../../../../robin/app_object_dir.cpp"]
+use = ["app_warnings"]
+include_dirs = ["../../.."]
+public_include_dirs = ["."]
+deps = [
+    "deluge_app",
+    "scenes",
+    "contract",
+    "containers",
+    "concurrency",
+    "numeric",
+    "text",
+    "log",
+    "profile",
+    "serialization",
+    "midi",
+    "music",
+    "gfx_oled",
+    "gfx_grid",
+    "dsp_core",
+    "dsp_vector",
+    "dsp_drivers",
+    "dsp_fixed",
+    "dsp_fp",
+    "argon",
+    "deluge_ui_l10n",
+    "storage_files",
+]
+private_deps = ["test_paths", "scenes_fakes", "spec_main", "cppspec"]

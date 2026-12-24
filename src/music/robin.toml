@@ -1,0 +1,6 @@
+[library.music]
+use = ["library_warnings"]
+optimize = "size"
+sources = ["**/*.cpp", "**/*.cppm"]
+public.include_dirs = [".."]
+deps = ["plugin_types", "contract", "numeric", "text"]

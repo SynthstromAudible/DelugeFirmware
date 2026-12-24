@@ -1,0 +1,15 @@
+[specs.plugin_specs]
+sources = ["**/*_spec.cpp"]
+deps = ["plugin"]
+
+[executable.param_mapping_sweep]
+only = ["native", "mac"]
+sources = ["param_mapping_sweep.cpp"]
+include_dirs = ["../../../src", "."]
+flags = ["-O2", "-fsanitize=undefined", "-fno-sanitize-recover=undefined"]
+link_flags = ["-fsanitize=undefined"]
+deps = ["plugin_types", "numeric"]
+
+[test.param_mapping_sweep]
+run = "param_mapping_sweep"
+labels = ["nightly"]

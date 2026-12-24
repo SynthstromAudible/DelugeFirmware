@@ -1,0 +1,22 @@
+[specs.io_specs]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+support = [
+    "../../../../tests/support/mocks/mock_file_io.cpp",
+    "mock_stream_io.cpp",
+    "../../../../src/deluge/io/file.cpp",
+    "../../../../src/deluge/io/stream.cpp",
+    "../../../../tests/support/mocks/storage_channel_mocks.cpp",
+    "../../../../src/deluge/storage/existence_policy.cpp",
+    "../../../../src/deluge/storage/readback_policy.cpp",
+    "../../../../src/deluge/model/favourite/favourites_policy.cpp",
+    "../../../../src/deluge/storage/startup_song_policy.cpp",
+    "../../../../src/deluge/model/sample/recorder_write_policy.cpp",
+    "../../../../src/deluge/model/sample/recorder_finalize_policy.cpp",
+    "../../../../src/deluge/model/sample/recorder_create_policy.cpp",
+    "../../../../src/deluge/processing/stem_export/stem_search_policy.cpp",
+    "../../../../src/deluge/runtime/app_loop.cpp",
+    "../../../../tests/support/mocks/mock_hal.cpp",
+    "../../../../tests/support/mocks/mock_critical_section.cpp",
+]
+include_dirs = ["../../../../include", "../../../../src/deluge", "../../../../src", "../../../../tests/support/mocks"]

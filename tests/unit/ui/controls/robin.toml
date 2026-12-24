@@ -1,0 +1,6 @@
+[specs.controls_specs]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+support = ["../../../../tests/support/mocks/model_hooks_for_tests.cpp"]
+include_dirs = ["../../../../tests/support/mocks"]
+deps = ["controls", "project", "instruments_classic", "host_chains", "music"]

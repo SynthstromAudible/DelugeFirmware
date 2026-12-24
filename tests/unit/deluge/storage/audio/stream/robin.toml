@@ -1,0 +1,6 @@
+[specs.audio_stream_specs]
+sources = []
+host_sources = ["convert_cluster_spec.cpp", "convert_spec.cpp", "read_source_spec.cpp", "stitch_spec.cpp"]
+arm_sources = ["convert_simd_neon_parity_spec.cpp"]
+include_dirs = ["../../../../../../include", "../../../../../../src", "../../../../../../src/deluge"]
+deps = ["audio_stream_kernels", "gfx_oled", "crate_headers", "argon", "neon"]

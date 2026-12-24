@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string>
 #include <string_view>
+#include <unistd.h> // IWYU pragma: keep -- where macOS declares mkdtemp
 #include <vector>
 
 #include "support/test_paths.h"

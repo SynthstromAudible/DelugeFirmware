@@ -12,6 +12,8 @@ cache that `cmake/compile_cache.cmake` sets up. `DELUGE_COMPILE_CACHE` chooses w
 Set as a cache entry (`-DDELUGE_COMPILE_CACHE=…`), the mode is the tree's own choice. Left empty, the default, the
 environment variable of the same name chooses it at each configure, else ccache.
 
+[Robin](robin.md), the other way to build, has a cache of its own that worktrees share.
+
 ## The local sccache mode
 
 A second worktree of a commit another worktree has built takes nearly all of its objects from the cache. Measured on

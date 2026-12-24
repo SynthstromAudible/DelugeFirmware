@@ -1,0 +1,4 @@
+/* The C library for the device's processor, with the whole paths. In the one that comes with it, some systems leave out
+   the first part, and others do not, so that no --sysroot is right for both. */
+OUTPUT_FORMAT(elf32-littlearm)
+GROUP(/usr/arm-linux-gnueabihf/lib/libc.so.6 /usr/arm-linux-gnueabihf/lib/libc_nonshared.a AS_NEEDED(/usr/arm-linux-gnueabihf/lib/ld-linux-armhf.so.3))

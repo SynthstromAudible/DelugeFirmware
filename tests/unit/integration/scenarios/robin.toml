@@ -1,0 +1,7 @@
+# Not in support/: no file there may have the path of one in tests/support/.
+[specs.scenario_support_specs]
+only = ["native", "mac"]
+sources = ["support/*_spec.cpp"]
+support = ["../../../../tests/integration/scenarios/support/scenario_report.cpp"]
+spec_dirs = ["support"]
+include_dirs = ["../../../../tests/integration"]

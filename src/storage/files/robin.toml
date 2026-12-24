@@ -1,0 +1,4 @@
+[library.storage_files]
+use = ["library_warnings"]
+sources = ["*.cpp", "*.cppm"]
+deps = ["text"]

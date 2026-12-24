@@ -1,0 +1,69 @@
+# Programs whose threads race for what the app shares between its own. As CMake, each has a test that ThreadSanitizer is
+# in it, since without it the program would pass whatever happens.
+[executable.snapshot_primitive_stress]
+only = ["stress"]
+sources = ["snapshot_primitive_stress.cpp"]
+include_dirs = ["../../../src", "../../../include"]
+deps = ["contract", "concurrency"]
+
+[executable.sound_registry_stress]
+only = ["stress"]
+sources = ["sound_registry_stress.cpp"]
+include_dirs = ["../../../src", "../../../include"]
+deps = ["contract", "concurrency"]
+
+[executable.retire_list_stress]
+only = ["stress"]
+sources = ["retire_list_stress.cpp"]
+include_dirs = ["../../../src", "../../../include"]
+deps = ["contract", "concurrency"]
+
+[executable.container_exclusion_stress]
+only = ["stress"]
+sources = [
+    "container_exclusion_stress.cpp",
+    "../../../src/deluge/model/instrument/rendering_drums.cpp",
+    "../../../src/deluge/model/project_bridge/model_hooks.cpp",
+]
+include_dirs = ["stubs", "../../../src", "../../../src/deluge", "../../../include"]
+deps = ["etl", "contract", "numeric", "containers", "concurrency"]
+
+[test.snapshot_primitive_stress]
+run = "snapshot_primitive_stress"
+env = { TSAN_OPTIONS = "halt_on_error=1" }
+timeout = 1500
+
+[test.snapshot_primitive_stress_tsan_linked]
+only = ["stress"]
+run = "python"
+args = ["robin/tsan_linked.py", "{llvm-nm}", "{snapshot_primitive_stress}"]
+
+[test.sound_registry_stress]
+run = "sound_registry_stress"
+env = { TSAN_OPTIONS = "halt_on_error=1" }
+timeout = 1500
+
+[test.sound_registry_stress_tsan_linked]
+only = ["stress"]
+run = "python"
+args = ["robin/tsan_linked.py", "{llvm-nm}", "{sound_registry_stress}"]
+
+[test.retire_list_stress]
+run = "retire_list_stress"
+env = { TSAN_OPTIONS = "halt_on_error=1" }
+timeout = 1500
+
+[test.retire_list_stress_tsan_linked]
+only = ["stress"]
+run = "python"
+args = ["robin/tsan_linked.py", "{llvm-nm}", "{retire_list_stress}"]
+
+[test.container_exclusion_stress]
+run = "container_exclusion_stress"
+env = { TSAN_OPTIONS = "halt_on_error=1" }
+timeout = 1500
+
+[test.container_exclusion_stress_tsan_linked]
+only = ["stress"]
+run = "python"
+args = ["robin/tsan_linked.py", "{llvm-nm}", "{container_exclusion_stress}"]
