@@ -8,11 +8,11 @@
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 
 import std.compat;
 import deluge.music.western;
 import deluge.ui.gfx.oled.metrics;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::services {
 
@@ -25,7 +25,7 @@ namespace deluge::ui::scenes::services {
 		text += name.accidental == music::western::Accidental::Sharp ? '#' : gfx::oled::kFlatGlyph;
 	}
 	std::array<char, 12> octave{};
-	text += widgets::oled::detail::int_to_string(name.octave, 1, octave);
+	text += base::text::format_int(octave, name.octave);
 	return text;
 }
 

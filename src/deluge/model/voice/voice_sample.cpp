@@ -20,18 +20,13 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/sample_read/mixed_in.h"
-#include "dsp/fixed/sample_read/read_head.h"
-#include "dsp/fixed/timestretch/cache_tail.h"
 #include "harness/streaming_underrun.h"
-#include "io/debug/log.h"
 #include "libdeluge/memory.h"
 #include "memory/stack_guard.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_cache.h"
 #include "model/sample/sample_controls.h"
+#include "model/sample/sample_log.h"
 #include "model/sample/sample_read_lease.h"
 #include "model/voice/voice_sample_playback_guide.h"
 #include "model/voice/voice_sample_stretch_port.h"
@@ -47,8 +42,17 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
+
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
+using deluge::dsp::fixed::kMaxSampleValue;
 
 using namespace deluge::site::literals;
+
+using deluge::sample::sample_log;
 
 extern "C" {}
 
@@ -136,8 +140,8 @@ void VoiceSample::setupCacheLoopPoints(SamplePlaybackGuide* guide, Sample* sampl
 		cacheEndPointBytes = endPointCombinedIncrements * kCacheByteDepth * sample->numChannels;
 
 		if (cacheEndPointBytes > cache->waveformLengthBytes) {
-			D_PRINTLN("%d", cacheEndPointBytes);
-			D_PRINTLN("%d", cache->waveformLengthBytes);
+			sample_log::debug("{}"_f, cacheEndPointBytes);
+			sample_log::debug("{}"_f, cache->waveformLengthBytes);
 			if (ALPHA_OR_BETA_VERSION) {
 				deluge::contract::fail("E128"_f);
 			}
@@ -153,7 +157,6 @@ void VoiceSample::setupCacheLoopPoints(SamplePlaybackGuide* guide, Sample* sampl
 
 	// Yes looping
 	else {
-		// D_PRINTLN("yes looping");
 
 		// Loop start point
 		int32_t loopStartPointBytesRaw = guide->getLoopStartPlaybackAtByte();
@@ -326,11 +329,11 @@ bool VoiceSample::fudgeTimeStretchingToAvoidClick(Sample* sample, SamplePlayback
                                                   int32_t numSamplesTilLoop, int32_t playDirection,
                                                   int32_t priorityRating) {
 
-	D_PRINTLN("fudging  %d", numSamplesTilLoop);
+	sample_log::debug("fudging  {}"_f, numSamplesTilLoop);
 
 	stretcher = AudioEngine::solicitStretcher();
 	if (stretcher == nullptr) {
-		D_PRINTLN("fudging FAIL!!!!");
+		sample_log::warn("fudging FAIL!!!!"_f);
 		return true; // That failed, but no need to unassign
 	}
 	stretchedSample_ = sample;
@@ -347,7 +350,7 @@ bool VoiceSample::fudgeTimeStretchingToAvoidClick(Sample* sample, SamplePlayback
 	    .direction = playDirection == 1 ? deluge::synth::Direction::FORWARD : deluge::synth::Direction::REVERSE};
 	if (!stretcher->begin(port, context, position, motion, LoopType::None,
 	                      deluge::synth::SampleStretcher::Fudge{numSamplesTilLoop})) {
-		D_PRINTLN("fudging FAIL!!!!");
+		sample_log::warn("fudging FAIL!!!!"_f);
 		return false; // It's too late to salvage anything - our play pos has probably been mucked around
 	}
 
@@ -356,7 +359,7 @@ bool VoiceSample::fudgeTimeStretchingToAvoidClick(Sample* sample, SamplePlayback
 	    priorityRating); // Got to - because time stretching affects the reader's adherence to markers
 	// That's only going to make the chunk boundary later, so no need to check we haven't shot past it I think...
 	if (!success) {
-		D_PRINTLN("fudging FAIL!!!!");
+		sample_log::warn("fudging FAIL!!!!"_f);
 		return false;
 	}
 
@@ -655,7 +658,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* __restr
 			if (writingToCache) { // Writing
 
 				if (cache->writeBytePos > cacheBytePos) { // Could this really happen?
-					D_PRINTLN("cache written to by someone else");
+					sample_log::debug("cache written to by someone else"_f);
 					switchToReadingCacheFromWriting();
 				}
 			}
@@ -670,8 +673,6 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* __restr
 				    && cache->writeBytePos
 				           < cacheBytePos
 				                 + (TimeStretch::kDefaultFirstHopLength * kCacheByteDepth * sampleSourceNumChannels)) {
-
-					// D_PRINTLN("avoiding click near end");
 
 					bool success = stopReadingFromCache();
 					if (!success) {
@@ -746,7 +747,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* __restr
 				const bool canExit = stretcher->may_end(port, deluge::synth::Ratio::from_raw(kMaxSampleValue), synced,
 				                                        synced ? guide->getNumSamplesLaggingBehindSync(this) : 0);
 				if (canExit) {
-					D_PRINTLN("time stretcher no longer needed");
+					sample_log::debug("time stretcher no longer needed"_f);
 					endTimeStretching();
 					bool stillGoing =
 					    reassessReassessmentLocation(guide, sample,
@@ -828,7 +829,6 @@ timeStretchingConsidered:
 	// Replaying cached stuff!
 	// again unlikely since this is the fast case
 	if (cache && !writingToCache) [[unlikely]] {
-		// if (!getRandom255()) D_PRINTLN("reading cache");
 
 readCachedWindow:
 
@@ -838,7 +838,7 @@ readCachedWindow:
 		int32_t bytesTilLoopEndPoint = cacheLoopEndPointBytes - cacheBytePos;
 		if (bytesTilLoopEndPoint <= 0) { // Might be less than 0 if it was just changed... although the code that does
 		                                 // that is suppose to also detect that we're past it and restart the loop...
-			D_PRINTLN("Loop endpoint reached, reading cache");
+			sample_log::debug("Loop endpoint reached, reading cache"_f);
 			// Jump back to the loop start point. We'll find out in a moment whether that Cluster still exists (though
 			// it will if the one we were just at existed)
 			cacheBytePos -= cacheLoopLengthBytes;
@@ -848,15 +848,12 @@ readCachedWindow:
 		// If we've reached the actual end of the (unlooped) waveform
 		int32_t bytesTilWaveformEnd = cacheEndPointBytes - cacheBytePos;
 		if (bytesTilWaveformEnd <= 0) { // Probably couldn't actually get below 0?
-			// D_PRINTLN("waveform end reached, reading cache");
 			return false;
 		}
 
 		// If we've reached the exact end of what's been written to the cache...
 		int32_t bytesTilCacheEnd = cache->writeBytePos - cacheBytePos;
 		if (bytesTilCacheEnd == 0) {
-
-			// D_PRINTLN("Reached end of what's been cached");
 
 			// If we're here, then timeStretchRatio should be kMaxSampleValue, and phaseIncrement should *not*
 			// This should have been caught and dealt with above
@@ -1097,7 +1094,7 @@ uncachedPlayback:
 			if (cachingBytesTilLoopEnd
 			    <= 0) { // Might be less than 0 if it was just changed... although the code that does that is suppose to
 			            // also detect that we're past it and restart the loop...
-				D_PRINTLN("Loop endpoint reached, writing cache");
+				sample_log::debug("Loop endpoint reached, writing cache"_f);
 				switchToReadingCacheFromWriting();
 				goto readCachedWindow;
 			}
@@ -1106,7 +1103,6 @@ uncachedPlayback:
 			// would have triggered
 			int32_t cachingBytesTilWaveformEnd = cacheEndPointBytes - cache->writeBytePos;
 			if (cachingBytesTilWaveformEnd <= 0) { // Probably couldn't actually get below 0?
-				// D_PRINTLN("waveform end reached, writing cache");
 				return false;
 			}
 
@@ -1192,7 +1188,7 @@ uncachedPlaybackNotWriting:
 						numSamplesThisUncachedRead = step.frames;
 						break;
 					}
-					D_PRINTLN("loop point reached, timestretching");
+					sample_log::debug("loop point reached, timestretching"_f);
 					stretcher->wrap_to(stretchPort, stretchContext, step.restart,
 					                   stretchPart(numSamplesThisUncachedRead, numChannelsInOutputBuffer));
 					// Without this bound, a tiny loop at an extreme stretch could hang the audio routine forever
@@ -1404,7 +1400,7 @@ bool VoiceSample::sampleZoneChanged(SamplePlaybackGuide* voiceSource, Sample* sa
 
 	else if (markerType == MarkerType::LOOP_END) {
 
-		D_PRINTLN("MarkerType::LOOP_END");
+		sample_log::debug("MarkerType::LOOP_END"_f);
 		// If cache...
 		if (cache) {
 
@@ -1423,7 +1419,7 @@ loopBackToStartCached:
 		else {
 
 			if (stretcher != nullptr) {
-				D_PRINTLN("stretching");
+				sample_log::debug("stretching"_f);
 
 				if (((VoiceSamplePlaybackGuide*)voiceSource)->shouldObeyLoopEndPointNow()) {
 					int32_t bytePos =
@@ -1440,7 +1436,7 @@ loopBackToStartCached:
 				}
 			}
 			else {
-				D_PRINTLN("not stretching");
+				sample_log::debug("not stretching"_f);
 
 				// If we've shot past the loop end point...
 				if (((VoiceSamplePlaybackGuide*)voiceSource)->shouldObeyLoopEndPointNow()
@@ -1448,7 +1444,7 @@ loopBackToStartCached:
 				                 - ((VoiceSamplePlaybackGuide*)voiceSource)->loopEndPlaybackAtByte)
 				               * voiceSource->playDirection
 				           >= 0) {
-					D_PRINTLN("shot past");
+					sample_log::debug("shot past"_f);
 					goto loopBackToStartUncached;
 				}
 				else {
@@ -1571,7 +1567,7 @@ int32_t VoiceSample::getPlaySample(Sample* sample, SamplePlaybackGuide* guide) {
 }
 
 void VoiceSample::switchToReadingCacheFromWriting() {
-	D_PRINTLN("switchToReadingCacheFromWriting");
+	sample_log::debug("switchToReadingCacheFromWriting"_f);
 	writingToCache = false;
 	endTimeStretching();
 }
@@ -1598,7 +1594,6 @@ bool VoiceSample::possiblySetUpCache(InterpolationMode interpolationMode, Sample
 	                               guide->playDirection == -1, mayCreate, &writingToCache);
 
 	if (cache) {
-		// D_PRINTLN("cache gotten");
 		cacheBytePos = 0;
 
 		setupCacheLoopPoints(guide, (Sample*)guide->audioFileHolder->audioFile, loopingType);

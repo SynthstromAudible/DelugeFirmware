@@ -17,6 +17,9 @@
 
 #include "hid/encoder_input.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/threshold_readout.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -25,11 +28,8 @@
 #include "hid/led/pad_leds.h"
 #include "libdeluge/encoder_io.h"
 #include "model/song/song.h"
-#include "playback/playback_handler.h"
-#include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/load/song_loader.h"
-#include "util/functions.h"
 
 import std.compat;
 
@@ -69,8 +69,12 @@ void interpretEncodersTask() {
 }
 
 void tempoTurned(UI& ui, int8_t detents, bool encoder_pressed, bool shift_pressed) {
-	if (ui.tempoEncoderAction(detents, encoder_pressed, shift_pressed) == ActionResult::NOT_DEALT_WITH) {
-		playbackHandler.tempoEncoderAction(detents, encoder_pressed, shift_pressed);
+	// The shell's UIs hand every turn they do not take to the global controls themselves. With every UI taken down by a
+	// song load (the empty stack) nothing would: the turn goes to the global controls from here, so the tempo turns
+	// whatever is up, as `main`'s `interpretEncoders` turned it.
+	if (ui.tempoEncoderAction(detents, encoder_pressed, shift_pressed) == ActionResult::NOT_DEALT_WITH && uiStackEmpty()
+	    && deluge::gui::ui::routeTempoTurn(detents)) {
+		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
 }
 
@@ -159,7 +163,7 @@ bool interpretEncoders() {
 		}
 		else if (Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
 			if (currentSong) {
-				currentSong->changeThresholdRecordingMode(saturatedDelta);
+				deluge::gui::ui::threshold_readout::turn(*currentSong, saturatedDelta);
 			}
 		}
 		// With every UI taken down by a load, the select encoder sets the armed swap's loop count.

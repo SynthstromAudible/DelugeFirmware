@@ -20,8 +20,6 @@
 // the menu's volumes and the song's, with a trigger mid-click and one after the click has stopped; whether it sounds
 // after each block equals the frozen one's.
 
-#include "dsp/fixed/osc/click.h"
-
 #include "effects_workloads.h"
 #include "processing/metronome/metronome.h"
 #include "raw_frame.h"
@@ -40,6 +38,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.osc;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

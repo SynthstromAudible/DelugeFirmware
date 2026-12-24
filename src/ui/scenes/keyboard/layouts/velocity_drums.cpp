@@ -1,6 +1,5 @@
 #include "ui/scenes/keyboard/layouts/velocity_drums.h"
 
-#include "base/divide.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
@@ -8,14 +7,15 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::keyboard {
 
 namespace {
 
 namespace colors = deluge::ui::gfx::colors;
-using base::divide;
-using base::trunc_div;
+using base::numeric::divide;
+using base::numeric::trunc_div;
 
 /// @brief Whether @p a is before @p b on a clock that wraps.
 constexpr bool earlier(uint32_t a, uint32_t b) {

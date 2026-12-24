@@ -17,6 +17,7 @@
 #include "gui/ui/shell_host/automation_lanes.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/cable_records.h"
 #include "instruments/classic/cables.h"
@@ -255,8 +256,9 @@ public:
 	void write(bind::LaneRegion region, int32_t value, Interpolation interpolation,
 	           edits::SetParamValue::Write write = edits::SetParamValue::Write::USER) const {
 		edits::Context ctx{*currentSong, currentSong->project};
-		edits::SetParamValue edit{address_, value, region.pos,   region.length, edits::SetParamValue::Resolve::EXACT,
-		                          true,     write, interpolation};
+		edits::SetParamValue edit{address_,   value,         deluge::gui::ui::userWriteWhileRecording(),
+		                          region.pos, region.length, edits::SetParamValue::Resolve::EXACT,
+		                          true,       write,         interpolation};
 		(void)edits::apply(ctx, edit);
 	}
 
@@ -365,7 +367,7 @@ public:
 		const LaneWriter writer{at, *lane};
 		(void)model::control_write(
 		    *currentSong, {.address = at, .value = writer.value_of_knob(knob), .source = model::ControlSource::Editor},
-		    {});
+		    {}, deluge::gui::ui::userWriteWhileRecording());
 	}
 
 	void make_lane(const ParamAddress& address) override {

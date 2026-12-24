@@ -139,7 +139,7 @@ uint32_t sent_at_start(Song& song) {
 	playbackHandler.playbackState = 0;
 	playbackHandler.recording = RecordingMode::OFF;
 	const uint32_t before = deluge::players::reactionCounts().cc_send;
-	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	const uint32_t sent = deluge::players::reactionCounts().cc_send - before;
 	playbackHandler.endPlayback();
 	return sent;

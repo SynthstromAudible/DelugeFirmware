@@ -17,7 +17,6 @@
 
 #include "memory/stack_guard.h"
 #include "definitions.h"
-#include "io/debug/log.h"
 #include "memory/memory_log.h"
 import std.compat;
 import deluge.base.log;
@@ -71,7 +70,7 @@ void checkStack(char const* caller) {
 	// draw about 1 KB, measured from the image's prologues.
 	constexpr int32_t kHaltPathBytes = 2048;
 	if (distance < kHaltPathBytes) {
-		D_PRINTLN("COLLISION at %s", caller);
+		deluge::memory::memory_log::warn("COLLISION at={at}"_f, caller);
 		deluge::contract::fail("E338"_f);
 	}
 

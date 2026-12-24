@@ -8,6 +8,7 @@
 
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -302,6 +303,23 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 		hand.tap(ButtonId::Back);
 		hand.release(ButtonId::XEnc);
 		hand.up(0, 1);
+		expect(ab::arrangement()).to_equal(before);
+	});
+
+	// `origin/main:src/deluge/gui/views/arranger_view.cpp` `ArrangerView::buttonAction` clears from
+	// `UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON` exactly, which a record count-in's mode beside it broke.
+	it("does not clear the arrangement with X held and BACK during a record count-in", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		Hand hand{side};
+		const std::string before = ab::arrangement();
+		const int32_t saved = playbackHandler.ticksLeftInCountIn;
+		playbackHandler.ticksLeftInCountIn = 96;
+		hand.press(ButtonId::XEnc);
+		hand.tap(ButtonId::Back);
+		hand.release(ButtonId::XEnc);
+		playbackHandler.ticksLeftInCountIn = saved;
 		expect(ab::arrangement()).to_equal(before);
 	});
 

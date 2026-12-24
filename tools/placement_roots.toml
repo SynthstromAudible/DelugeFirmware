@@ -20,10 +20,13 @@ code_only = []
 [hot]
 # Code on a deadline: the audio and streaming tiers' tasks, the interrupt entry and every bound interrupt handler.
 # An SDRAM fetch there competes with sample streaming for the one 16-bit SDRAM bus.
+# The audio and streaming executors run in their SGIs' dispatches (named so a rename fails the gate); LTO inlines
+# InterruptExecutor::on_interrupt into them in some builds (the trace floor's executor hooks), so it is no root.
 roots = [
   '^_irq_handler$',
   '^rza1_hal::interrupt::dispatch_to::<',
-  '^<embassy_executor::platform::interrupt::InterruptExecutor>::on_interrupt$',
+  '^rza1_hal::interrupt::dispatch_to::<rza1_hal::interrupt::typelevel::SGI8, deluge_platform_device::runtime::device::AudioSgi>$',
+  '^rza1_hal::interrupt::dispatch_to::<rza1_hal::interrupt::typelevel::SGI9, deluge_platform_device::runtime::device::StreamSgi>$',
 ]
 # The app's audio and streaming tiers' tasks: a DSP bench image starts neither (check_placement.py --bench-image).
 app_roots = [
@@ -48,6 +51,22 @@ allow = [
   '^(Load|LoadInstrumentPreset|LoadMidiDeviceDefinition|LoadPattern|LoadSong)UI$',
   '^(Save|SaveInstrumentPreset|SaveKitRow|SaveMidiDeviceDefinition|SavePattern|SaveSong)UI$',
   '^(Rename|RenameOutput)UI$',
+  # The edits whose sources sdram_sources.txt lists: only SDRAM code (the GUI, loads, the session model) constructs
+  # them, so no audio-tier tick applies them. An edit the tick may apply stays in SRAM, its class unnamed here.
+  '^deluge::edits::\(anonymous namespace\)::PutDownExpression$',
+  '^deluge::edits::(AttachRecordedSample|ClearArea|ClearClip|ClearNoteRow|ClearRowArea)$',
+  '^deluge::edits::(ClearSongAutomation|HoldExpressionSet|MoveModKnobCC|MoveNotes|MultiplyClip)$',
+  '^deluge::edits::(NudgeNote|PasteNoteRow|PasteParamAutomation|PlaceNote|QuantizeRow|RemoveNotes)$',
+  '^deluge::edits::(RepeatNoteEdit|ResizeAudioClip|SetCablePolarity|SetChainView|SetClipColour)$',
+  '^deluge::edits::(SetClipLaunchStyle|SetClipSection|SetDxPatch|SetEuclideanEvents)$',
+  '^deluge::edits::(SetKitLaneSetting|SetKitSetting|SetNoteLength|SetNoteRowLength|SetSyncScaling)$',
+  '^deluge::edits::(SetVelocityToLevelEverywhere|ShiftClip|ShiftLane|ShiftNoteRow|ShiftSongTime)$',
+  '^deluge::edits::(UnmultiplyClip)$',
+  # A tap's tempo: only the tap (playback/tap_tempo.cpp, interaction tier) constructs it.
+  '^deluge::edits::SetSongSettings<PlaybackHandler::tapTempoButtonPress\(bool\)::\$_0>$',
+  # Interaction-tier jobs whose code sdram_sources.txt lists (model/session/, storage/load/).
+  '^deluge::model::session_model::\(anonymous namespace\)::CloneAudioTrack$',
+  '^deluge::storage::load::\(anonymous namespace\)::MidiDefinitionLoad$',
 ]
 
 # Findings on next when the gate landed, each with its reason. The list only shrinks: an entry that matches no finding
@@ -62,11 +81,6 @@ reason = "AudioEngine::renderSamplePreview asks the legacy UI stack which UI is 
 
 [[known]]
 rule = "hot"
-function = '^getRootUI\(\)$'
-reason = "SampleRecorder::feedAudio asks the legacy UI stack for its root UI"
-
-[[known]]
-rule = "hot"
 function = '^deluge::gui::ui::samplePreviewUIOpen\(\)$'
 reason = "AudioEngine::renderSamplePreview asks whether the sample preview UI is open"
 
@@ -75,14 +89,3 @@ reason = "AudioEngine::renderSamplePreview asks whether the sample preview UI is
 rule = "vtable"
 function = '^deluge::midi::\(anonymous namespace\)::KnobHitsOf$'
 reason = "MIDI learn's knob-hit query (any, of, the destructors), asked while handling MIDI input on the interaction tier"
-
-[[known]]
-rule = "vtable"
-function = '^deluge::storage::AsyncSampleLoad$'
-reason = "only its destructor is in SDRAM; the load object is released off the audio tier"
-
-# Edit records whose destructors are folded onto the GUI's identical copy; edits run on the interaction tier.
-[[known]]
-rule = "vtable"
-function = '^deluge::edits::SetKit(Lane)?Setting$'
-reason = "destructors only, run when an edit record is released off the audio tier"

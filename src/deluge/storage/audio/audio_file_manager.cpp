@@ -16,6 +16,7 @@
  */
 
 #include "storage/audio/audio_file_manager.h"
+#include "base/notify/message.h"
 #include "definitions.h"
 #include "dsp/float/wavetable/table.h"
 #include "libdeluge/channel.h"
@@ -35,8 +36,6 @@ using namespace deluge::site::literals;
 #include "runtime/app_loop.h"
 #endif
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/audio_load.h" // the async loader's request/collect pair
@@ -74,8 +73,11 @@ using namespace deluge::site::literals;
 #include "util/boot.h"
 #include "util/string.h"
 
+#include "storage/storage_log.h"
 #include <string.h>
 #include <strings.h>
+
+using deluge::storage::storage_log;
 
 AudioFileManager audioFileManager{};
 
@@ -149,7 +151,7 @@ void AudioFileManager::init() {
 		}
 		Cluster::set_size(clusterBytes);
 
-		D_PRINTLN("Cluster::size  %d clusterSizeMagnitude  %d", Cluster::size, Cluster::size_magnitude);
+		storage_log::debug("Cluster::size  {} clusterSizeMagnitude  {}"_f, Cluster::size, Cluster::size_magnitude);
 		cardEjected = false;
 		cardReadOnce = true;
 	}
@@ -188,9 +190,9 @@ void AudioFileManager::cardReinserted() {
 			goto clusterSizeChangedButItsOk;
 		}
 
-		D_PRINTLN("cluster size increased and we're in trouble");
+		storage_log::warn("cluster size increased and we're in trouble"_f);
 		cardDisabled = true;
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_REBOOT_TO_USE_THIS_SD_CARD);
+		deluge::base::notify::notice(deluge::base::notify::Message::RebootToUseThisSdCard);
 	}
 
 	// If cluster size decreased, we have to stop all current samples from ever sounding again. Pretty big trouble
@@ -198,7 +200,7 @@ void AudioFileManager::cardReinserted() {
 	else if (newClusterSize < Cluster::size) {
 
 clusterSizeChangedButItsOk:
-		D_PRINTLN("cluster size changed, and smaller than original so it's ok");
+		storage_log::debug("cluster size changed, and smaller than original so it's ok"_f);
 		AudioEngine::killAllVoices(); // Will also stop synth voices - too bad.
 
 		for (int32_t e = 0; e < static_cast<int32_t>(audioFiles.size()); e++) {
@@ -371,7 +373,7 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(std::string& filePath, s
 
 	highestUsedAudioRecordingNumber[folderID]++;
 
-	D_PRINTLN("new file: --------------  %d", highestUsedAudioRecordingNumber[folderID]);
+	storage_log::debug("new file: --------------  {}"_f, highestUsedAudioRecordingNumber[folderID]);
 
 	filePath = audioRecordingFolderNames[folderID];
 

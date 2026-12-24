@@ -9,6 +9,7 @@
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_audition.h"
 #include "ui/scenes/services/clip_launch.h"
@@ -39,7 +40,7 @@ Result handled() {
 
 Result repainted() {
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -150,7 +151,8 @@ Result AutomationScene::record_button(bool on, const UiContext& ctx) {
 
 void AutomationScene::arming_tick(uint32_t now_ms) {
 	const bool was = arming();
-	(void)launch_.tick(now_ms, launch_.arming().record_down() && !track_audition_);
+	// Not during a record count-in, a mode of its own in `main`, whose timer opened the view from no mode.
+	(void)launch_.tick(now_ms, launch_.arming().record_down() && !track_audition_ && !bind::engine_mode_active(ports_));
 	// RECORD's 500 ms come once: held into an audition, they open no arming view later.
 	if (const std::optional<uint32_t> due = launch_.next_due_ms();
 	    due && !launch_.arming_view() && static_cast<int32_t>(now_ms - *due) >= 0) {

@@ -17,7 +17,7 @@
 
 #include "modulation/params/structure_follow.h"
 
-#include "io/debug/log.h"
+#include "model/model_log.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -26,6 +26,9 @@
 #include "project/param_address.h"
 
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 namespace deluge::modulation {
 
@@ -72,7 +75,7 @@ void markStructureChanged(::Song& song, const project::OwnerKey& owner, Structur
 		// A cable edit names the param its cable reaches, whose patching the follow recomputes: a mark without one
 		// would recompute some other param's
 		if (!param) {
-			D_PRINTLN("cable structure marked with no param: refused");
+			model_log::info("cable structure marked with no param: refused"_f);
 			return;
 		}
 		const std::optional<bridge::SoundCables> cables = cablesOf(song, owner);

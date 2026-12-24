@@ -96,7 +96,6 @@ public:
 	void displayScaleName(deluge::music::ScaleChoice scale);
 	void displayCurrentScaleName();
 	void selectEncoderAction(int32_t offset);
-	static void drawMIDIControlNumber(int32_t controlNumber, bool automationExists);
 	static bool makeCurrentClipActiveOnInstrumentIfPossible(ModelStack* modelStack);
 	/// @brief Change the current clip's output type. Non-virtual: an unqualified call from a derived
 	///        class's own scope (e.g. KeyboardScreen's MIDI/CV buttons, which do not override this)

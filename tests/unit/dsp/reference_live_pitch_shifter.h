@@ -25,13 +25,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/curves/quick_log.h"
-#include "dsp/fixed/interpolation/sinc_interpolation.h"
-#include "dsp/fixed/interpolation/table_interpolation.h"
-#include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/shaping/tanh.h"
-#include "dsp/fixed/timestretch/crossfade.h"
 #include "synth/sources/input/input_channel.h"
 #include <algorithm>
 #include <array>
@@ -40,7 +33,16 @@
 #include <cstdlib>
 #include <cstring>
 #include <utility>
+import argon;
 import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.curves;
+import deluge.dsp.fixed.shaping;
+import deluge.dsp.fixed.head_search;
+import deluge.dsp.fixed.pitch_shift;
 
 // The legacy arithmetic, verbatim.
 // NOLINTBEGIN
@@ -71,8 +73,9 @@ template <int N>
 
 /// @brief A stereo windowed-sinc / linear sample interpolator over a sliding tap window (q31 backend).
 ///
-/// Holds the most recent @ref kInterpolationMaxNumSamples input samples per channel — the *tap window*, newest at
-/// index 0, oldest at the end. The owner feeds the window (@ref push_l / @ref push_r advance it by one sample,
+/// Holds the most recent @ref deluge::dsp::fixed::kInterpolationMaxNumSamples input samples per channel — the *tap
+/// window*, newest at index 0, oldest at the end. The owner feeds the window (@ref push_l / @ref push_r advance it by
+/// one sample,
 /// @ref jump_forward by several) and reads a sub-sample-accurate output frame with @ref interpolate (windowed-sinc,
 /// using the @p which_kernel-selected oversampling variant of @ref kWindowedSincKernel) or, on the cheap path,
 /// @ref interpolate_linear (2-tap linear).
@@ -81,7 +84,7 @@ template <int N>
 /// crossfades and jump-forward zero-fills — sample-specific window management that isn't generic interpolation, and
 /// which a later refactor may lift behind a richer API. The feed/read methods are the common path.
 struct ReferenceInterpolator {
-	using Window = std::array<int16_t, kInterpolationMaxNumSamples>;
+	using Window = std::array<int16_t, deluge::dsp::fixed::kInterpolationMaxNumSamples>;
 
 	/// @brief Sub-sample-accurate windowed-sinc interpolation of the current window.
 	/// @param channels 1 = mono (left window only), 2 = stereo (both).
@@ -124,13 +127,13 @@ private:
 	/// GCC nor Clang vectorises for n < 8 (the loop reads slots it has just written).
 	[[gnu::always_inline]] static constexpr void shift_window(Window& window, std::size_t n) {
 		if consteval {
-			for (int32_t i = kInterpolationMaxNumSamples - 1; i >= static_cast<int32_t>(n); i--) {
+			for (int32_t i = deluge::dsp::fixed::kInterpolationMaxNumSamples - 1; i >= static_cast<int32_t>(n); i--) {
 				window[i] = window[i - static_cast<int32_t>(n)];
 			}
 		}
 		else {
-			static_assert(kInterpolationMaxNumSamples == 2 * Argon<int16_t>::lanes);
-			if (n == 0 || n >= kInterpolationMaxNumSamples) {
+			static_assert(deluge::dsp::fixed::kInterpolationMaxNumSamples == 2 * Argon<int16_t>::lanes);
+			if (n == 0 || n >= deluge::dsp::fixed::kInterpolationMaxNumSamples) {
 				return; // 0: nothing moves. 16 and more: nothing stays, the caller refills every slot
 			}
 			auto low = Argon<int16_t>::Load(window.data());
@@ -199,7 +202,8 @@ private:
 
 inline StereoSample ReferenceInterpolator::interpolate(std::size_t channels, int32_t which_kernel, uint32_t osc_pos) {
 	constexpr size_t kNumBitsInTableSize = 8;
-	constexpr size_t kRshiftAmount = ((24 + kInterpolationMaxNumSamplesMagnitude) - 16 - kNumBitsInTableSize + 1);
+	constexpr size_t kRshiftAmount =
+	    ((24 + deluge::dsp::fixed::kInterpolationMaxNumSamplesMagnitude) - 16 - kNumBitsInTableSize + 1);
 
 	uint32_t rshifted;
 	if constexpr (kRshiftAmount >= 0) {
@@ -210,8 +214,8 @@ inline StereoSample ReferenceInterpolator::interpolate(std::size_t channels, int
 	}
 
 	int16_t strength2 = rshifted & std::numeric_limits<int16_t>::max();
-	const auto progress_small =
-	    static_cast<int32_t>(osc_pos >> (24 + kInterpolationMaxNumSamplesMagnitude - kNumBitsInTableSize));
+	const auto progress_small = static_cast<int32_t>(
+	    osc_pos >> (24 + deluge::dsp::fixed::kInterpolationMaxNumSamplesMagnitude - kNumBitsInTableSize));
 
 	// Position the (shared) kernel to sub-sample accuracy once, then weight each channel's window with it.
 	const int16_t* kernel_row = kWindowedSincKernel.variant(which_kernel) + progress_small * kSincKernelTaps;
@@ -290,14 +294,14 @@ public:
 
 	int32_t last_sample_read{};
 	int32_t last_angle{};
-	int32_t angle_lpf_mem[kDifferenceLPFPoles]{};
+	int32_t angle_lpf_mem[deluge::dsp::fixed::head_search::kDifferenceLPFPoles]{};
 
 	// Zero-initialised: the hop-cut decision reads percBuffer positions ahead of what giveInput has written during
 	// warm-up, so an unwritten slot must be a defined 0 rather than recycled allocator content.
-	uint8_t perc_buffer[kInputPercBufferSize]{};
+	uint8_t perc_buffer[deluge::dsp::fixed::pitch_shift::kInputPercBufferSize]{};
 
 	// Must be last!!! Cos we're gonna allocate and access it double-length for stereo
-	int32_t raw_buffer[kInputRawBufferSize]{};
+	int32_t raw_buffer[deluge::dsp::fixed::pitch_shift::kInputRawBufferSize]{};
 };
 
 class ReferenceLivePitchShifter;
@@ -355,7 +359,7 @@ public:
 	int8_t num_channels;
 	InputChannel channel;
 
-	uint32_t crossfade_progress; // Out of kMaxSampleValue
+	uint32_t crossfade_progress; // Out of deluge::dsp::fixed::kMaxSampleValue
 	// crossfadeIncrement + percThresholdForCut are only set at the first hop (before the crossfade/perc logic that
 	// reads them becomes reachable), so default-initialise them — otherwise a freshly-allocated shifter carries
 	// read-before-write garbage in these fields.
@@ -410,16 +414,20 @@ inline void ReferenceInputBuffer::give_input(int32_t num_samples, const Referenc
 
 		if (channel == InputChannel::Left) {
 			this_sample_read = input_read_pos[0] >> 2;
-			raw_buffer[num_raw_samples_processed & (kInputRawBufferSize - 1)] = input_read_pos[0];
+			raw_buffer[num_raw_samples_processed & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1)] =
+			    input_read_pos[0];
 		}
 		else if (channel == InputChannel::Right) {
 			this_sample_read = input_read_pos[1] >> 2;
-			raw_buffer[num_raw_samples_processed & (kInputRawBufferSize - 1)] = input_read_pos[1];
+			raw_buffer[num_raw_samples_processed & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1)] =
+			    input_read_pos[1];
 		}
 		else { // STEREO
 			this_sample_read = (input_read_pos[0] >> 2) + (input_read_pos[1] >> 2);
-			raw_buffer[(num_raw_samples_processed & (kInputRawBufferSize - 1)) * 2] = input_read_pos[0];
-			raw_buffer[(num_raw_samples_processed & (kInputRawBufferSize - 1)) * 2 + 1] = input_read_pos[1];
+			raw_buffer[(num_raw_samples_processed & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1)) * 2] =
+			    input_read_pos[0];
+			raw_buffer[(num_raw_samples_processed & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1)) * 2
+			           + 1] = input_read_pos[1];
 		}
 
 		int32_t angle = this_sample_read - last_sample_read;
@@ -428,7 +436,7 @@ inline void ReferenceInputBuffer::give_input(int32_t num_samples, const Referenc
 			angle = -angle;
 		}
 
-		for (int32_t p = 0; p < kDifferenceLPFPoles; p++) {
+		for (int32_t p = 0; p < deluge::dsp::fixed::head_search::kDifferenceLPFPoles; p++) {
 			int32_t distance_to_go = angle - angle_lpf_mem[p];
 			// A 1/512 step toward the angle, rounded: the rounded high word of the distance times 2^23
 			angle_lpf_mem[p] += mul_r(deluge::dsp::Q<31>::from_raw(distance_to_go), deluge::dsp::q<31>(0x1p-8)).raw();
@@ -436,7 +444,7 @@ inline void ReferenceInputBuffer::give_input(int32_t num_samples, const Referenc
 			angle = angle_lpf_mem[p];
 		}
 
-		if ((num_raw_samples_processed & (kPercBufferReductionSize - 1)) == 0) {
+		if ((num_raw_samples_processed & (deluge::dsp::fixed::pitch_shift::kPercBufferReductionSize - 1)) == 0) {
 
 			int32_t difference = angle - last_angle;
 			if (difference < 0) {
@@ -448,8 +456,8 @@ inline void ReferenceInputBuffer::give_input(int32_t num_samples, const Referenc
 
 			percussiveness = dsp::fixed::tanh<23>(dsp::Q<31>::from_raw(percussiveness)).raw();
 
-			perc_buffer[(num_raw_samples_processed >> kPercBufferReductionMagnitude) & (kInputPercBufferSize - 1)] =
-			    percussiveness;
+			perc_buffer[(num_raw_samples_processed >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude)
+			            & (deluge::dsp::fixed::pitch_shift::kInputPercBufferSize - 1)] = percussiveness;
 		}
 		last_angle = angle;
 
@@ -468,10 +476,11 @@ inline bool ReferenceInputBuffer::get_averages_for_crossfade(int32_t* totals, in
                                                              int32_t length_to_average_each, int32_t num_channels) {
 
 	int32_t current_pos = start_pos;
-	for (int32_t i = 0; i < TimeStretch::Crossfade::kNumMovingAverages; i++) {
+	for (int32_t i = 0; i < deluge::dsp::fixed::head_search::kNumMovingAverages; i++) {
 
 		totals[i] = 0;
-		int32_t end_pos = (current_pos + length_to_average_each) & (kInputRawBufferSize - 1);
+		int32_t end_pos =
+		    (current_pos + length_to_average_each) & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
 		// Splitting this in two by numChannels makes it a bit faster for mono, but slower for stereo
 		do {
@@ -480,7 +489,7 @@ inline bool ReferenceInputBuffer::get_averages_for_crossfade(int32_t* totals, in
 				totals[i] += raw_buffer[current_pos * 2 + 1] >> 16;
 			}
 
-			current_pos = (current_pos + 1) & (kInputRawBufferSize - 1);
+			current_pos = (current_pos + 1) & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		} while (current_pos != end_pos);
 	}
 
@@ -512,16 +521,17 @@ inline void ReferencePlayHead::render(dsp::Q<31>* __restrict__ output_buffer, in
 			if (num_samples_to_jump_forward) {
 				osc_pos &= 16777215;
 
-				// If jumping forward by more than kInterpolationMaxNumSamples, we first need to jump to the one before
-				// we're jumping forward to, to grab its value
-				if (num_samples_to_jump_forward > kInterpolationMaxNumSamples) {
+				// If jumping forward by more than deluge::dsp::fixed::kInterpolationMaxNumSamples, we first need to
+				// jump to the one before we're jumping forward to, to grab its value
+				if (num_samples_to_jump_forward > deluge::dsp::fixed::kInterpolationMaxNumSamples) {
 					raw_buffer_read_pos =
-					    (raw_buffer_read_pos + (num_samples_to_jump_forward - kInterpolationMaxNumSamples))
-					    & (kInputRawBufferSize - 1);
+					    (raw_buffer_read_pos
+					     + (num_samples_to_jump_forward - deluge::dsp::fixed::kInterpolationMaxNumSamples))
+					    & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
 					// Shouldn't be necesssary, but for some reason this seems to do
 					// some optimization and speed things up. Re-test?
-					num_samples_to_jump_forward = kInterpolationMaxNumSamples;
+					num_samples_to_jump_forward = deluge::dsp::fixed::kInterpolationMaxNumSamples;
 				}
 
 				interpolator_.jump_forward(num_samples_to_jump_forward);
@@ -534,7 +544,8 @@ inline void ReferencePlayHead::render(dsp::Q<31>* __restrict__ output_buffer, in
 						    static_cast<int16_t>(raw_buffer[raw_buffer_read_pos * 2 + 1] >> 16);
 					}
 
-					raw_buffer_read_pos = (raw_buffer_read_pos + 1) & (kInputRawBufferSize - 1);
+					raw_buffer_read_pos =
+					    (raw_buffer_read_pos + 1) & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 				}
 			}
 
@@ -566,29 +577,30 @@ inline void ReferencePlayHead::render(dsp::Q<31>* __restrict__ output_buffer, in
 				add_levelled<4>(output_buffer, raw_buffer[raw_buffer_read_pos * 2 + 1], amplitude);
 				output_buffer++;
 			}
-			raw_buffer_read_pos = (raw_buffer_read_pos + 1) & (kInputRawBufferSize - 1);
+			raw_buffer_read_pos =
+			    (raw_buffer_read_pos + 1) & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		} while (output_buffer != output_buffer_end);
 	}
 }
 
 // Returns how much longer (in raw samples) this play-head could play for before it reaches "now" time (which is itself
-// moving forward) and runs out of audio Only valid if phaseIncrement > kMaxSampleValue
+// moving forward) and runs out of audio Only valid if phaseIncrement > deluge::dsp::fixed::kMaxSampleValue
 // NOLINTNEXTLINE(readability-make-member-function-const): the header changes with the pitch-shifter rewrite (TODO.md)
 inline int32_t ReferencePlayHead::get_estimated_playtime_remaining([[maybe_unused]] uint32_t repitched_buffer_write_pos,
                                                                    ReferenceInputBuffer* live_input_buffer,
                                                                    int32_t phase_increment) {
 	uint32_t how_far_back = 0;
 	if (mode == PlayHeadMode::RAW_REPITCHING) {
-		uint32_t how_far_back_raw =
-		    (live_input_buffer->num_raw_samples_processed - raw_buffer_read_pos) & (kInputRawBufferSize - 1);
+		uint32_t how_far_back_raw = (live_input_buffer->num_raw_samples_processed - raw_buffer_read_pos)
+		                            & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		how_far_back = (static_cast<uint64_t>(how_far_back_raw) << 24) / static_cast<uint32_t>(phase_increment);
 	}
 	else {                 // DIRECT
 		return 2147483647; // It'd never run out
 	}
 
-	uint64_t estimate =
-	    (static_cast<uint64_t>(how_far_back) << 24) / static_cast<uint32_t>(phase_increment - kMaxSampleValue);
+	uint64_t estimate = (static_cast<uint64_t>(how_far_back) << 24)
+	                    / static_cast<uint32_t>(phase_increment - deluge::dsp::fixed::kMaxSampleValue);
 	if (estimate >= 2147483647) {
 		return 2147483647;
 	}
@@ -604,7 +616,7 @@ ReferencePlayHead::get_num_raw_samples_behind_input(ReferenceInputBuffer* live_i
                                                     [[maybe_unused]] int32_t phase_increment) {
 	if (mode == PlayHeadMode::RAW_REPITCHING) {
 		return static_cast<int32_t>((live_input_buffer->num_raw_samples_processed - raw_buffer_read_pos)
-		                            & (kInputRawBufferSize - 1));
+		                            & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1));
 	}
 
 	else { // DIRECT
@@ -615,8 +627,8 @@ ReferencePlayHead::get_num_raw_samples_behind_input(ReferenceInputBuffer* live_i
 /// @param numChannels a value between 0 and 1
 inline void ReferencePlayHead::fill_interpolation_buffer(ReferenceInputBuffer* live_input_buffer,
                                                          int32_t num_channels) {
-	for (int32_t i = 1; i <= kInterpolationMaxNumSamples; i++) {
-		int32_t pos = (uint32_t)(raw_buffer_read_pos - i) & (kInputRawBufferSize - 1);
+	for (int32_t i = 1; i <= deluge::dsp::fixed::kInterpolationMaxNumSamples; i++) {
+		int32_t pos = (uint32_t)(raw_buffer_read_pos - i) & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
 		interpolator_.buffer_l[i - 1] =
 		    static_cast<int16_t>(std::cmp_less(pos, live_input_buffer->num_raw_samples_processed)
@@ -625,8 +637,9 @@ inline void ReferencePlayHead::fill_interpolation_buffer(ReferenceInputBuffer* l
 	}
 
 	if (num_channels > 1) {
-		for (int32_t i = 1; i <= kInterpolationMaxNumSamples; i++) {
-			int32_t pos = (uint32_t)(raw_buffer_read_pos - i) & (kInputRawBufferSize - 1);
+		for (int32_t i = 1; i <= deluge::dsp::fixed::kInterpolationMaxNumSamples; i++) {
+			int32_t pos =
+			    (uint32_t)(raw_buffer_read_pos - i) & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
 			interpolator_.buffer_r[i - 1] =
 			    static_cast<int16_t>(std::cmp_less(pos, live_input_buffer->num_raw_samples_processed)
@@ -640,8 +653,8 @@ inline ReferenceLivePitchShifter::ReferenceLivePitchShifter(InputChannel new_cha
 	channel = new_channel;
 	num_channels = (new_channel == InputChannel::Stereo) ? 2 : 1;
 
-	if (phase_increment < kMaxSampleValue) {
-		next_crossfade_length = samples_til_hop_end = kInterpolationMaxNumSamples * 2;
+	if (phase_increment < deluge::dsp::fixed::kMaxSampleValue) {
+		next_crossfade_length = samples_til_hop_end = deluge::dsp::fixed::kInterpolationMaxNumSamples * 2;
 	}
 
 	else if (phase_increment < 17774841) { // If up by less than 1 semitone...
@@ -653,7 +666,7 @@ inline ReferenceLivePitchShifter::ReferenceLivePitchShifter(InputChannel new_cha
 		next_crossfade_length = samples_til_hop_end = 256;
 	}
 
-	crossfade_progress = kMaxSampleValue;
+	crossfade_progress = deluge::dsp::fixed::kMaxSampleValue;
 	samples_into_hop = 0;
 
 	consider_repitched_buffer(phase_increment);
@@ -691,7 +704,7 @@ inline int32_t ReferenceLivePitchShifter::render(dsp::Q<31>* __restrict__ output
 
 startRenderAgain:
 
-	if (!just_did_hop && phase_increment > kMaxSampleValue) {
+	if (!just_did_hop && phase_increment > deluge::dsp::fixed::kMaxSampleValue) {
 		int32_t max_playable_samples_newer =
 		    play_heads[PLAY_HEAD_NEWER].get_estimated_playtime_remaining(0, live_input_buffer, phase_increment);
 
@@ -702,25 +715,18 @@ startRenderAgain:
 
 			samples_til_hop_end = max_playable_samples_newer - next_crossfade_length;
 			++counts.shortenings;
-			// D_PRINTLN("shortening hop");
 
 			if (samples_til_hop_end < 0) {
 				samples_til_hop_end = 0;
 				next_crossfade_length = std::max(max_playable_samples_newer, 0_i32);
-				// D_PRINTLN("nex");
-				crossfade_progress = kMaxSampleValue;
-			}
-
-			else if (samples_til_hop_end == 0) {
-				// D_PRINTLN("to zero");
+				crossfade_progress = deluge::dsp::fixed::kMaxSampleValue;
 			}
 
 			else if (samples_til_hop_end > 0 && older_play_head_is_currently_sounding()) {
 				uint32_t min_crossfade_increment =
-				    (uint32_t)(kMaxSampleValue - crossfade_progress) / samples_til_hop_end + 1;
+				    (uint32_t)(deluge::dsp::fixed::kMaxSampleValue - crossfade_progress) / samples_til_hop_end + 1;
 				if (min_crossfade_increment > crossfade_increment) {
 					crossfade_increment = min_crossfade_increment;
-					// D_PRINTLN("d");
 				}
 			}
 		}
@@ -728,17 +734,16 @@ startRenderAgain:
 		if (samples_til_hop_end && older_play_head_is_currently_sounding()) {
 			uint32_t max_playable_samples_older =
 			    play_heads[PLAY_HEAD_OLDER].get_estimated_playtime_remaining(0, live_input_buffer, phase_increment);
-			// D_PRINTLN(maxPlayableSamplesOlder);
 			if (!max_playable_samples_older) {
-				crossfade_increment = kMaxSampleValue;
+				crossfade_increment = deluge::dsp::fixed::kMaxSampleValue;
 			}
 			else {
 				uint32_t min_crossfade_increment =
-				    (uint32_t)(kMaxSampleValue - crossfade_progress) / max_playable_samples_older + 1;
+				    (uint32_t)(deluge::dsp::fixed::kMaxSampleValue - crossfade_progress) / max_playable_samples_older
+				    + 1;
 				// crossfadeIncrement = std::max(crossfadeIncrement, minCrossfadeIncrement);
 				if (min_crossfade_increment > crossfade_increment) {
 					crossfade_increment = min_crossfade_increment;
-					// D_PRINTLN("c");
 				}
 			}
 		}
@@ -752,26 +757,26 @@ startRenderAgain:
 		int32_t how_far_back =
 		    play_heads[PLAY_HEAD_NEWER].get_num_raw_samples_behind_input(live_input_buffer, this, phase_increment);
 
-		uint32_t newer_play_head_perc_pos =
-		    (live_input_buffer->num_raw_samples_processed - how_far_back - 1) >> kPercBufferReductionMagnitude;
+		uint32_t newer_play_head_perc_pos = (live_input_buffer->num_raw_samples_processed - how_far_back - 1)
+		                                    >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 
-		uint32_t latest_perc_pos_before = (num_raw_samples_processed_at_start - 1) >> kPercBufferReductionMagnitude;
-		uint32_t latest_perc_pos_now =
-		    (live_input_buffer->num_raw_samples_processed - 1) >> kPercBufferReductionMagnitude;
+		uint32_t latest_perc_pos_before =
+		    (num_raw_samples_processed_at_start - 1) >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
+		uint32_t latest_perc_pos_now = (live_input_buffer->num_raw_samples_processed - 1)
+		                               >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 
 		if (latest_perc_pos_now != newer_play_head_perc_pos
 		    && (newer_play_head_perc_pos != play_heads[PLAY_HEAD_NEWER].perc_pos
 		        || latest_perc_pos_now != latest_perc_pos_before)) {
 
-			int32_t perc_latest = live_input_buffer->perc_buffer[latest_perc_pos_now & (kInputPercBufferSize - 1)];
+			int32_t perc_latest =
+			    live_input_buffer
+			        ->perc_buffer[latest_perc_pos_now & (deluge::dsp::fixed::pitch_shift::kInputPercBufferSize - 1)];
 			int32_t perc_newer_play_head =
-			    live_input_buffer->perc_buffer[newer_play_head_perc_pos & (kInputPercBufferSize - 1)];
+			    live_input_buffer->perc_buffer[newer_play_head_perc_pos
+			                                   & (deluge::dsp::fixed::pitch_shift::kInputPercBufferSize - 1)];
 
 			if (perc_latest >= perc_newer_play_head + perc_threshold_for_cut) {
-				/*
-				D_PRINT(percLatest);
-				D_PRINTLN(" vs  %d", percNewerPlayHead);
-				*/
 				samples_til_hop_end = 0;
 				++counts.cuts;
 			}
@@ -918,14 +923,9 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 
 	// int32_t numChannelsNow = numChannels;
 
-	// D_PRINTLN("");
-	if (crossfade_progress < kMaxSampleValue) {
+	if (crossfade_progress < deluge::dsp::fixed::kMaxSampleValue) {
 		// if (ALPHA_OR_BETA_VERSION) deluge::contract::fail("FADE"_f);
 	}
-	// D_PRINTLN(phaseIncrement);
-
-	// D_PRINTLN((uint32_t)(liveInputBuffer->numRawSamplesProcessed - playHeads[PLAY_HEAD_NEWER].rawBufferReadPos) &
-	// (kInputRawBufferSize - 1)); // How far behind raw buffer is being read
 
 	// What was new is now old
 	play_heads[PLAY_HEAD_OLDER] = play_heads[PLAY_HEAD_NEWER];
@@ -992,9 +992,10 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 
 	// First, work out the length we'd *like* to use for the moving averages
 	int32_t length_per_moving_average =
-	    ((uint64_t)phase_increment * TimeStretch::Crossfade::kMovingAverageLength) >> 24;
-	length_per_moving_average = std::clamp<int32_t>(
-	    length_per_moving_average, 1, TimeStretch::Crossfade::kMovingAverageLength * 2); // Keep things sensible
+	    ((uint64_t)phase_increment * deluge::dsp::fixed::head_search::kMovingAverageLength) >> 24;
+	length_per_moving_average =
+	    std::clamp<int32_t>(length_per_moving_average, 1,
+		                    deluge::dsp::fixed::head_search::kMovingAverageLength * 2); // Keep things sensible
 
 	// Ok, and this crossfade we're about to do, how long will it be in samples of (unpitched) source material?
 	int32_t crossfade_length_samples_source = ((uint64_t)this_crossfade_length * phase_increment) >> 24;
@@ -1003,12 +1004,12 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 	// examine?
 	int32_t max_offset_from_head =
 	    (uint32_t)(num_raw_samples_processed_latest - play_heads[PLAY_HEAD_OLDER].raw_buffer_read_pos)
-	    & (kInputRawBufferSize - 1);
+	    & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
 	// Ok, work out the end-pos of our moving-averages region
 	int32_t averages_end_offset_from_head =
 	    (crossfade_length_samples_source >> 1)
-	    + ((length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages) >> 1);
+	    + ((length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages) >> 1);
 	averages_end_offset_from_head =
 	    std::min(averages_end_offset_from_head,
 		         max_offset_from_head); // And make sure it's not beyond the end of the existent data
@@ -1018,19 +1019,20 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 	// started writing to buffer
 	length_per_moving_average =
 	    std::min(length_per_moving_average,
-		         averages_end_offset_from_head >> 1); // / TimeStretch::Crossfade::kNumMovingAverages
+		         averages_end_offset_from_head >> 1); // / deluge::dsp::fixed::head_search::kNumMovingAverages
 
 	int32_t averages_start_offset_from_head =
-	    averages_end_offset_from_head - (length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages);
+	    averages_end_offset_from_head
+	    - (length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages);
 
-	int32_t old_head_totals[TimeStretch::Crossfade::kNumMovingAverages];
+	int32_t old_head_totals[deluge::dsp::fixed::head_search::kNumMovingAverages];
 
 	// Occasionally (if we've only just switched pitch shifting on), that'll be zero, so we can'd do the moving
 	// averages. But if it's ok, then...
 	if (length_per_moving_average) {
 		int32_t averages_start_pos_old_head =
 		    (play_heads[PLAY_HEAD_OLDER].raw_buffer_read_pos + averages_start_offset_from_head)
-		    & (kInputRawBufferSize - 1);
+		    & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		live_input_buffer->get_averages_for_crossfade(old_head_totals, averages_start_pos_old_head,
 		                                              length_per_moving_average, num_channels);
 	}
@@ -1047,7 +1049,7 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 	// fine-tuning of the new play head pos - if we're going to do that (we might not - if lengthPerMovingAverage == 0)
 
 	// If pitch shifting up...
-	if (phase_increment > kMaxSampleValue) {
+	if (phase_increment > deluge::dsp::fixed::kMaxSampleValue) {
 		++counts.hops_up;
 
 		if (live_input_buffer) {
@@ -1063,16 +1065,19 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 			                          deluge::dsp::Q<31>::from_raw(random_element << 8));
 			min_search += scale_shl_wrap<2>(mul(deluge::dsp::Q<31>::from_raw(min_search), fraction)).raw();
 
-			int32_t back_edge = min_search >> kPercBufferReductionMagnitude; // Pixellated
+			int32_t back_edge =
+			    min_search >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude; // Pixellated
 			int32_t how_far_back_searched = 0;
 			int32_t perc_pos =
-			    (num_raw_samples_processed_at_now_time + kPercBufferReductionSize - 1) >> kPercBufferReductionMagnitude;
+			    (num_raw_samples_processed_at_now_time + deluge::dsp::fixed::pitch_shift::kPercBufferReductionSize - 1)
+			    >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 
 			uint32_t total_perc = 0;
 			float best_average = 0;
-			int32_t best_how_far_back = min_search >> kPercBufferReductionMagnitude; // Pixellated
+			int32_t best_how_far_back =
+			    min_search >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude; // Pixellated
 
-			while (back_edge < (max_search >> kPercBufferReductionMagnitude)) {
+			while (back_edge < (max_search >> deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude)) {
 
 				while (how_far_back_searched < back_edge) {
 					how_far_back_searched++;
@@ -1080,8 +1085,8 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 						goto stopPercSearch;
 					}
 					int32_t perc_here =
-					    live_input_buffer
-					        ->perc_buffer[(uint32_t)(perc_pos - how_far_back_searched) & (kInputPercBufferSize - 1)];
+					    live_input_buffer->perc_buffer[(uint32_t)(perc_pos - how_far_back_searched)
+					                                   & (deluge::dsp::fixed::pitch_shift::kInputPercBufferSize - 1)];
 					total_perc += perc_here;
 				}
 
@@ -1098,7 +1103,7 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 
 stopPercSearch:
 
-			how_far_back = best_how_far_back << kPercBufferReductionMagnitude;
+			how_far_back = best_how_far_back << deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 		}
 
 		else {
@@ -1106,7 +1111,8 @@ stopPercSearch:
 		}
 
 		samples_til_hop_end =
-		    ((uint64_t)how_far_back << 24) / (uint32_t)(phase_increment - kMaxSampleValue) - next_crossfade_length;
+		    ((uint64_t)how_far_back << 24) / (uint32_t)(phase_increment - deluge::dsp::fixed::kMaxSampleValue)
+		    - next_crossfade_length;
 		if (samples_til_hop_end < 100) {
 			samples_til_hop_end = 100; // Must be 100, not 200. Otherwise, shifting up 2 octaves gets messed up. (Though
 			                           // maybe not anymore?)
@@ -1117,7 +1123,7 @@ stopPercSearch:
 
 		int32_t min_distance_back = num_raw_samples_processed_at_now_time - num_raw_samples_processed_latest
 		                            + averages_start_offset_from_head
-		                            + (length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages);
+		                            + (length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages);
 		how_far_back = std::max(how_far_back, min_distance_back);
 
 		// NOLINTNEXTLINE(modernize-use-integer-sign-comparison): a negative howFarBack wraps, as it always has
@@ -1128,7 +1134,7 @@ stopPercSearch:
 		if (length_per_moving_average) {
 			averages_start_pos_new_head =
 			    (num_raw_samples_processed_at_now_time - how_far_back + averages_start_offset_from_head)
-			    & (kInputRawBufferSize - 1);
+			    & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 			search_size = 490; // Allow tracking down to about 45Hz
 			search_size = std::min(search_size, samples_til_hop_end);
 			num_full_directions_searched = 0;
@@ -1136,7 +1142,8 @@ stopPercSearch:
 		}
 
 		play_heads[PLAY_HEAD_NEWER].raw_buffer_read_pos =
-		    (uint32_t)(num_raw_samples_processed_at_now_time - how_far_back) & (kInputRawBufferSize - 1);
+		    (uint32_t)(num_raw_samples_processed_at_now_time - how_far_back)
+		    & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 	}
 
 	// Or if pitch shifting down...
@@ -1145,9 +1152,10 @@ stopPercSearch:
 		samples_til_hop_end = max_hop_length;
 
 		if (length_per_moving_average) {
-			averages_start_pos_new_head = (num_raw_samples_processed_latest
-			                               - length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages)
-			                              & (kInputRawBufferSize - 1);
+			averages_start_pos_new_head =
+			    (num_raw_samples_processed_latest
+			     - length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages)
+			    & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 			search_size = 980; // Allow tracking down to about 45Hz
 			search_size = std::min(search_size, samples_into_hop);
 			num_full_directions_searched = 1;
@@ -1156,9 +1164,9 @@ stopPercSearch:
 
 		play_heads[PLAY_HEAD_NEWER].raw_buffer_read_pos =
 		    (uint32_t)(num_raw_samples_processed_latest
-		               - (length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages)
+		               - (length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages)
 		               - averages_start_offset_from_head)
-		    & (kInputRawBufferSize - 1);
+		    & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 	}
 
 	int32_t best_offset = 0;
@@ -1171,39 +1179,43 @@ stopPercSearch:
 		// Ok, and now we're going to get that moving-average info for the new play-head in the position where we're
 		// currently proposing we put it - but we're then going to experiment with shifting that, below
 
-		if (((uint32_t)(averages_start_pos_new_head - averages_start_offset_from_head) & (kInputRawBufferSize - 1))
+		if (((uint32_t)(averages_start_pos_new_head - averages_start_offset_from_head)
+		     & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1))
 		    >= num_raw_samples_processed_latest) {
 			goto stopSearch;
 		}
 
-		if (((uint32_t)(num_raw_samples_processed_latest - averages_start_pos_new_head) & (kInputRawBufferSize - 1))
-		    < static_cast<uint32_t>(length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages)) {
+		if (((uint32_t)(num_raw_samples_processed_latest - averages_start_pos_new_head)
+		     & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1))
+		    < static_cast<uint32_t>(length_per_moving_average * deluge::dsp::fixed::head_search::kNumMovingAverages)) {
 			goto stopSearch;
 		}
 
-		int32_t new_head_totals[TimeStretch::Crossfade::kNumMovingAverages];
+		int32_t new_head_totals[deluge::dsp::fixed::head_search::kNumMovingAverages];
 		live_input_buffer->get_averages_for_crossfade(new_head_totals, averages_start_pos_new_head,
 		                                              length_per_moving_average, num_channels);
 
-		int32_t best_difference_abs = deluge::dsp::fixed::totalDifferenceAbs(old_head_totals, new_head_totals);
+		int32_t best_difference_abs =
+		    deluge::dsp::fixed::head_search::total_difference_abs(old_head_totals, new_head_totals);
 		int32_t times_sign_flipped = 0;
 
-		int32_t initial_total_change = deluge::dsp::fixed::totalChange(old_head_totals, new_head_totals);
+		int32_t initial_total_change = deluge::dsp::fixed::head_search::total_change(old_head_totals, new_head_totals);
 
 startSearch:
 		int32_t last_total_change = initial_total_change;
 
-		int32_t read_pos[TimeStretch::Crossfade::kNumMovingAverages + 1];
+		int32_t read_pos[deluge::dsp::fixed::head_search::kNumMovingAverages + 1];
 
 		read_pos[0] = averages_start_pos_new_head;
 		if (search_direction == -1) {
-			read_pos[0] = (uint32_t)(read_pos[0] - 1) & (kInputRawBufferSize - 1);
+			read_pos[0] = (uint32_t)(read_pos[0] - 1) & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		}
 
-		int32_t new_head_running_totals[TimeStretch::Crossfade::kNumMovingAverages];
-		for (int32_t i = 0; i < TimeStretch::Crossfade::kNumMovingAverages; i++) {
+		int32_t new_head_running_totals[deluge::dsp::fixed::head_search::kNumMovingAverages];
+		for (int32_t i = 0; i < deluge::dsp::fixed::head_search::kNumMovingAverages; i++) {
 			new_head_running_totals[i] = new_head_totals[i];
-			read_pos[i + 1] = (uint32_t)(read_pos[i] + length_per_moving_average) & (kInputRawBufferSize - 1);
+			read_pos[i + 1] = (uint32_t)(read_pos[i] + length_per_moving_average)
+			                  & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		}
 
 		int32_t offset_now = 0;
@@ -1211,7 +1223,8 @@ startSearch:
 
 		int32_t search_size_boundary = search_size;
 		if (search_direction == -1) {
-			if (num_raw_samples_processed_latest < kInputRawBufferSize) { // Is this right?
+			if (num_raw_samples_processed_latest
+			    < deluge::dsp::fixed::pitch_shift::kInputRawBufferSize) { // Is this right?
 				search_size_boundary =
 				    averages_start_pos_new_head - averages_start_offset_from_head
 				    - 1; // The -1 is becacuse of the 1 we subtract from readPos[0] above when searching left
@@ -1221,13 +1234,13 @@ startSearch:
 			}
 		}
 		else {
-			// readPos is sized [kNumMovingAverages + 1] and filled [0..kNumMovingAverages]
-			// (above); indexing [kNumMovingAverages + 1] read one past the end — adjacent
-			// stack garbage → wrong search boundary. The furthest filled read position is
-			// readPos[kNumMovingAverages].
-			search_size_boundary =
-			    (uint32_t)(num_raw_samples_processed_latest - read_pos[TimeStretch::Crossfade::kNumMovingAverages])
-			    & (kInputRawBufferSize - 1);
+			// readPos is sized [deluge::dsp::fixed::head_search::kNumMovingAverages + 1] and filled
+			// [0..kNumMovingAverages] (above); indexing [deluge::dsp::fixed::head_search::kNumMovingAverages + 1] read
+			// one past the end — adjacent stack garbage → wrong search boundary. The furthest filled read position is
+			// readPos[deluge::dsp::fixed::head_search::kNumMovingAverages].
+			search_size_boundary = (uint32_t)(num_raw_samples_processed_latest
+			                                  - read_pos[deluge::dsp::fixed::head_search::kNumMovingAverages])
+			                       & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 		}
 
 		{
@@ -1241,16 +1254,17 @@ startSearch:
 
 		do {
 
-			for (int32_t i = 0; i < TimeStretch::Crossfade::kNumMovingAverages + 1; i++) {
+			for (int32_t i = 0; i < deluge::dsp::fixed::head_search::kNumMovingAverages + 1; i++) {
 
 				int32_t read_value = live_input_buffer->raw_buffer[read_pos[i] * num_channels] >> 16;
 				if (num_channels == 2) {
 					read_value += live_input_buffer->raw_buffer[read_pos[i] * 2 + 1] >> 16;
 				}
 
-				read_pos[i] = (uint32_t)(read_pos[i] + search_direction) & (kInputRawBufferSize - 1);
+				read_pos[i] = (uint32_t)(read_pos[i] + search_direction)
+				              & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
-				if (i < TimeStretch::Crossfade::kNumMovingAverages) {
+				if (i < deluge::dsp::fixed::head_search::kNumMovingAverages) {
 					new_head_running_totals[i] -= read_value * search_direction;
 				}
 
@@ -1259,7 +1273,8 @@ startSearch:
 				}
 			}
 
-			int32_t difference_abs = deluge::dsp::fixed::totalDifferenceAbs(old_head_totals, new_head_running_totals);
+			int32_t difference_abs =
+			    deluge::dsp::fixed::head_search::total_difference_abs(old_head_totals, new_head_running_totals);
 
 			// If our very first read is worse, let's switch search direction right now - that'll improve our odds
 			if (offset_now == 0 && search_direction == 1 && !num_full_directions_searched
@@ -1278,7 +1293,8 @@ startSearch:
 				best_offset = new_offset_now;
 			}
 
-			int32_t this_total_change = deluge::dsp::fixed::totalChange(old_head_totals, new_head_running_totals);
+			int32_t this_total_change =
+			    deluge::dsp::fixed::head_search::total_change(old_head_totals, new_head_running_totals);
 
 			// If sign just flipped...
 			if ((this_total_change >= 0) != (last_total_change >= 0)) {
@@ -1286,7 +1302,7 @@ startSearch:
 				// Try going in between the samples for the most accurate positioning, lining-up-wise.
 				// The benefit of this is visible on a spectrum analysis if you're pitching a high-pitched sine wave
 				// right down, while also time stretching it
-				if (phase_increment != kMaxSampleValue
+				if (phase_increment != deluge::dsp::fixed::kMaxSampleValue
 				    && (this_offset_is_best_match || offset_now == best_offset)) { // If best was this one or last one
 					uint32_t this_total_difference_abs = std::abs(this_total_change);
 					uint32_t last_total_difference_abs = std::abs(last_total_change);
@@ -1294,7 +1310,7 @@ startSearch:
 					additional_osc_pos = ((uint64_t)last_total_difference_abs << 24)
 					                     / (uint32_t)(last_total_difference_abs + this_total_difference_abs);
 					if (search_direction == -1) {
-						additional_osc_pos = kMaxSampleValue - additional_osc_pos;
+						additional_osc_pos = deluge::dsp::fixed::kMaxSampleValue - additional_osc_pos;
 					}
 					if (this_offset_is_best_match != (search_direction == -1)) {
 						best_offset--;
@@ -1326,20 +1342,21 @@ searchNextDirection:
 stopSearch:
 
 	additional_osc_pos += play_heads[PLAY_HEAD_OLDER].osc_pos;
-	if (additional_osc_pos >= kMaxSampleValue) {
-		additional_osc_pos -= kMaxSampleValue;
+	if (additional_osc_pos >= deluge::dsp::fixed::kMaxSampleValue) {
+		additional_osc_pos -= deluge::dsp::fixed::kMaxSampleValue;
 		best_offset++;
 	}
 
 	play_heads[PLAY_HEAD_NEWER].raw_buffer_read_pos =
-	    (uint32_t)(play_heads[PLAY_HEAD_NEWER].raw_buffer_read_pos + best_offset) & (kInputRawBufferSize - 1);
+	    (uint32_t)(play_heads[PLAY_HEAD_NEWER].raw_buffer_read_pos + best_offset)
+	    & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 
 	// If still here, use raw direct buffer - usually because we're pitching down
 
-	if (phase_increment == kMaxSampleValue) {
+	if (phase_increment == deluge::dsp::fixed::kMaxSampleValue) {
 		play_heads[PLAY_HEAD_NEWER].mode = PlayHeadMode::RAW_DIRECT;
 		play_heads[PLAY_HEAD_NEWER].raw_buffer_read_pos =
-		    num_raw_samples_processed_at_now_time & (kInputRawBufferSize - 1);
+		    num_raw_samples_processed_at_now_time & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1);
 	}
 
 	else {
@@ -1355,16 +1372,16 @@ stopSearch:
 
 	if (this_crossfade_length) {
 		crossfade_progress = 0;
-		crossfade_increment = (kMaxSampleValue - 1) / this_crossfade_length + 1;
+		crossfade_increment = (deluge::dsp::fixed::kMaxSampleValue - 1) / this_crossfade_length + 1;
 	}
 	else {
-		crossfade_progress = kMaxSampleValue;
+		crossfade_progress = deluge::dsp::fixed::kMaxSampleValue;
 	}
 
 	/*
-	if (phaseIncrement > kMaxSampleValue) {
-	    uint64_t totalPlayableSamples = ((uint64_t)howFarBack << 24) / (uint32_t)(phaseIncrement - kMaxSampleValue);
-	    totalPlayableSamples = std::max(totalPlayableSamples, (uint64_t)2);
+	if (phaseIncrement > deluge::dsp::fixed::kMaxSampleValue) {
+	    uint64_t totalPlayableSamples = ((uint64_t)howFarBack << 24) / (uint32_t)(phaseIncrement -
+	deluge::dsp::fixed::kMaxSampleValue); totalPlayableSamples = std::max(totalPlayableSamples, (uint64_t)2);
 
 	    totalPlayableSamples = std::min(totalPlayableSamples, (uint64_t)16384);
 
@@ -1383,7 +1400,7 @@ inline void ReferenceLivePitchShifter::consider_repitched_buffer(int32_t /*phase
 }
 
 inline bool ReferenceLivePitchShifter::older_play_head_is_currently_sounding() {
-	return (crossfade_progress < kMaxSampleValue);
+	return (crossfade_progress < deluge::dsp::fixed::kMaxSampleValue);
 }
 
 inline bool ReferenceLivePitchShifter::may_be_removed_without_click() {

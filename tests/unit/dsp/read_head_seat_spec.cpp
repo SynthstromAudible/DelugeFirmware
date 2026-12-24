@@ -15,11 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The sample read head's state, seat, level copy and play byte (dsp/fixed/sample_read/read_head.h) against the
+// The sample read head's state, seat, level copy and play byte (dsp/fixed/sample_read/read_head.cppm) against the
 // legacy reader's records: its seats and copies (R10) and its reference byte (A0).
-
-#include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/sample_read/read_head.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -31,6 +28,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 namespace r = time_stretcher_records;

@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/fixed/curves/param_curve.h"
 #include "synth/matrix/descriptors.h"
 #include "synth/matrix/param_functions.h" // final_parameter_value_exp_with_dumb_envelope_hack
 #include "synth/modulation/cable_depth.h" // apply_range
@@ -26,6 +25,7 @@ import std.compat;
 import deluge.dsp.core;
 import argon;
 import deluge.dsp.vector;
+import deluge.dsp.fixed.curves;
 
 namespace deluge::synth::matrix {
 

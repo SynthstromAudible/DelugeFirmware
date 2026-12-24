@@ -160,6 +160,9 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kMaxSampleValue;
 
 using namespace deluge;
 
@@ -184,7 +187,7 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 /// `audio_clip.txt` starts real playback, and `AudioClipScene::compute_tick_square` then asks
 /// `Clip::getLivePos()` where the clip is -- which, on a song whose transport a spec started but
 /// whose audio thread never runs, reaches `getActualSwungTickCount`'s external-clock swing branch
-/// and divides by `(uint32_t)(50 + currentSong->project.groove.swing_amount)`
+/// and divides by `(uint32_t)(50 + currentSong->settings().groove.swing_amount)`
 /// (`PlaybackHandler::getActualSwungTickCount`): a **SIGFPE**, not a failure. Holding the latch takes legacy's
 /// own early return (`PlaybackHandler::getNumSwungTicksInSinceLastActionedSwungTick`).
 extern bool currentlyActioningSwungTickOrResettingPlayPos;
@@ -443,7 +446,7 @@ void attach_audio_sample(spec::AudioSongFixture& f, Sample* sample) {
 	// latch for the same reason, and `audio_clip.txt` needs it because that script starts real
 	// playback and `AudioClipScene::compute_tick_square` then asks the clip where it is.
 	currentlyActioningSwungTickOrResettingPlayPos = true;
-	PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
+	FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
 	PadLEDs::clearTickSquares(/*shouldSend=*/false);
 }
 

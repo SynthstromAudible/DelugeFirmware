@@ -141,6 +141,7 @@ add_library(deluge_ui_scenes STATIC
     services/load_save_presenter.cpp
     services/clip_transition.cpp
     services/edit_presenter.cpp
+    services/song_readouts.cpp
     services/output_type_leds.cpp
     # The menu entry's pure decisions: a shortcut pad's press and the SHIFT overview. See `services/menu_entry.h`.
     services/menu_entry.cpp
@@ -225,14 +226,15 @@ target_include_directories(deluge_ui_scenes PUBLIC
 )
 # deluge_ui_shell already brings deluge_ui_widgets_core/deluge_ui_widgets_oled/deluge_ui_widgets_grid/
 # deluge_base_notify PUBLIC (src/ui/shell/CMakeLists.txt). deluge_ui_views_oled and deluge_ui_views_grid are what the
-# scenes draw through. deluge_base: the number formatting the menu pages use.
+# scenes draw through. deluge_base_text and deluge_base_numeric: the number formatting and the division the menu pages
+# and the scenes import.
 # deluge_l10n: the strings, the names and the error texts, and src/deluge as the root its headers resolve from.
 # deluge_ui_scenes_bind: what a menu node edits, bound to the model's records and the engines' descriptors.
 if(NOT TARGET deluge_ui_scenes_bind)
   add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/bind ${CMAKE_CURRENT_BINARY_DIR}/bind)
 endif()
 target_link_libraries(deluge_ui_scenes PUBLIC deluge_ui_shell deluge_ui_scenes_bind deluge_ui_views_waveform deluge_ui_views_oled
-                                              deluge_ui_views_grid deluge_base
+                                              deluge_ui_views_grid deluge_base deluge_base_text deluge_base_numeric
                                               deluge_l10n deluge_arp)
 target_compile_options(deluge_ui_scenes PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 # UI code, run at menu and input rate: built for size, as deluge_ui_scenes_bind is.

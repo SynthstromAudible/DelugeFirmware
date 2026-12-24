@@ -5,10 +5,10 @@ written in and run by.
 
 The vocabulary and the kernel framework are the module `deluge.dsp.core` (`../core.cppm`, its partitions here).
 
-- **Vocabulary.** The fixed-point formats (`deluge.base.fixed_point`, declared in `deluge::dsp` by `:fixed_point`:
-  `Q<F>`, `UQ<F>` and their typed operations, each naming its overflow and rounding), the block spans (`:blocks`:
-  `f32`, `Buffer`, `Signal`, `StereoBuffer`, `StereoSignal`), stereo pairs and frames (`:stereo_pair`, `:frame`), lane
-  packs (`:pack`, `:lanes`) and the seam to the app's raw `int32_t` buffers (`:buffer_view`).
+- **Vocabulary.** The fixed-point formats (`deluge.base.numeric.fixed_point`, declared in `deluge::dsp` by
+  `:fixed_point`: `Q<F>`, `UQ<F>` and their typed operations, each naming its overflow and rounding), the block spans
+  (`:blocks`: `f32`, `Buffer`, `Signal`, `StereoBuffer`, `StereoSignal`), stereo pairs and frames (`:stereo_pair`,
+  `:frame`), lane packs (`:pack`, `:lanes`) and the seam to the app's raw `int32_t` buffers (`:buffer_view`).
 - **The kernel framework** (`:kernel`, `:mode`, `:concepts`). A kernel is a plain struct of Settings, Coefficients,
   State and a `step`; the concepts in `:concepts` are the contract a component offers its caller, and each component
   asserts its own where it is defined. Only what files outside the module name is exported: the framework's probes
@@ -23,4 +23,4 @@ The vocabulary and the kernel framework are the module `deluge.dsp.core` (`../co
   this with it), and nothing from the app (`src/deluge`) or a backend.
 - Fixed-point arithmetic goes through the typed operations, which map one to one onto Cortex-A9 instructions and have
   portable twins; the specs in `tests/unit/base/fixed_point` check both. A fixed-point parameter documents its Q-format.
-- No integer division on the device: divide through the FPU or by shifts (`base/divide.h`).
+- No integer division on the device: divide through the FPU or by shifts (`deluge.base.numeric.divide`).

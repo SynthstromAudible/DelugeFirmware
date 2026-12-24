@@ -18,17 +18,12 @@
 #include "model/clip/instrument_clip.h"
 #include "arp/params.h"
 #include "arp/values.h"
-#include "base/divide.h"
 #include "base/function_ref.h"
+#include "base/notify/message.h"
 #include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h"
-#include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
@@ -123,6 +118,7 @@ import std.compat;
 #include <strings.h>
 
 #include "model/drum/gate_drum.h" // IWYU pragma: keep — it makes GateDrums and passes them as Drum*; kit.h declares the class opaquely
+#include "model/model_log.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
@@ -131,8 +127,11 @@ import deluge.midi.protocol;
 import deluge.music.key_change;
 import deluge.ui.gfx.color;
 import deluge.base.contract;
+import deluge.base.numeric.divide;
 
 using namespace deluge::site::literals;
+
+using deluge::model::model_log;
 
 using deluge::ui::gfx::Color;
 
@@ -332,7 +331,7 @@ deleteClipAndGetOut:
 				// Invariant: a live source row is always bound. Its values live only in the DOM, so an
 				// unbound source is unrecoverable — loudly flag it (beta) and skip rather than emit wrong clone data.
 				if (ALPHA_OR_BETA_VERSION) {
-					D_PRINTLN("M3 clone: source note row unbound; cannot copy its DOM record");
+					model_log::debug("clone: source note row unbound, so its DOM record isn't copied"_f);
 				}
 				continue;
 			}
@@ -636,7 +635,7 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 						note_take_note_added(*this, *noteRow, 0);
 					}
 					if (!thisDrum->earlyNoteStillActive) {
-						D_PRINTLN("skipping next note");
+						model_log::debug("skipping next note"_f);
 
 						// We just inserted a note-on for an "early" note that is still sounding at time 0, so ignore
 						// note-ons until at least tick 1 to avoid double-playing that note
@@ -1708,7 +1707,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 			}
 			int32_t newDegree = *degree + change;
 			// A degree outside the scale's bounds wraps into the octave above or below.
-			const auto octaves = static_cast<int32_t>(deluge::base::floor_div(newDegree, numModeNotes));
+			const auto octaves = static_cast<int32_t>(deluge::base::numeric::floor_div(newDegree, numModeNotes));
 			const int32_t wrappedDegree = newDegree - (octaves * numModeNotes);
 			shiftForInterval[interval] = key.mode.at(wrappedDegree) + deluge::music::octave_steps(octaves) - interval;
 		}
@@ -2062,7 +2061,6 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 	// Can safely call audio routine again now
 	hold.reset();
 	AudioEngine::bypassCulling = true;
-	AudioEngine::logAction("bypassing culling in change instrument");
 
 	// If now a Kit, match NoteRows back up to Drums
 	if (newInstrument->type == OutputType::KIT) {
@@ -2452,7 +2450,6 @@ void InstrumentClip::unassignAllNoteRowsFromDrums(ModelStackWithTimelineCounter*
 			if (shouldRememberDrumNames) {
 				thisNoteRow->rememberDrumName();
 			}
-			AudioEngine::logAction("InstrumentClip::unassignAllNoteRowsFromDrums");
 
 			// If we're retaining links to Sounds, like if we're undo-ably "deleting" a Clip, just backup (and remove
 			// link to) the paramManager
@@ -2766,12 +2763,12 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 		if (docClip_ != nullptr) {
 			for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 				if (noteRows[i].docNoteRow_ == nullptr) {
-					D_PRINTLN("owner-2: unbound noteRow docNoteRow_ at save (index %d)", i);
+					model_log::debug("owner-2: unbound noteRow docNoteRow_ at save (index {})"_f, i);
 				}
 			}
 			if (std::ssize(docClip_->note_rows) != std::ssize(noteRows)) {
-				D_PRINTLN("owner-2: DocNoteRow pool size %d != live noteRow count %d at save",
-				          (int32_t)std::ssize(docClip_->note_rows), (int32_t)std::ssize(noteRows));
+				model_log::debug("owner-2: DocNoteRow pool size {} != live noteRow count {} at save"_f,
+				                 (int32_t)std::ssize(docClip_->note_rows), (int32_t)std::ssize(noteRows));
 			}
 		}
 #endif
@@ -2886,7 +2883,6 @@ someError:
 	int32_t readAutomationUpToPos = loopLength() > 0 ? loopLength() : kMaxSequenceLength;
 
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		// D_PRINTLN(tagName); delayMS(30);
 
 		int32_t temp;
 
@@ -4049,15 +4045,17 @@ bool InstrumentClip::isScrollWithinRange(int32_t scrollAmount, int32_t newYNote)
 	return true;
 }
 
-bool InstrumentClip::isEmpty(bool displayPopup) {
+bool InstrumentClip::isEmpty() {
 	// does this clip have notes?
-	if (containsAnyNotes()) {
-		if (displayPopup) {
-			deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_CLIP_NOT_EMPTY);
-		}
-		return false;
+	return !containsAnyNotes();
+}
+
+bool InstrumentClip::refusedForNotes(InstrumentClip* clip, Output* output) {
+	if ((clip != nullptr && !clip->isEmpty()) || (output != nullptr && !output->isEmpty())) {
+		deluge::base::notify::notice(deluge::base::notify::Message::ClipNotEmpty);
+		return true;
 	}
-	return true;
+	return false;
 }
 
 bool InstrumentClip::containsAnyNotes() {
@@ -4077,7 +4075,7 @@ int32_t InstrumentClip::getYNoteFromYDisplay(int32_t yDisplay, Song* song) {
 // Called when the user presses one of the instrument-type buttons (synth/kit/MIDI/CV). This function takes care of
 // deciding what Instrument / preset to switch to.
 Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-                                             const deluge::edits::StepOpening* opening) {
+                                             bool from_song_view, const deluge::edits::StepOpening* opening) {
 	OutputType oldOutputType = output->type;
 
 	if (oldOutputType == newOutputType) {
@@ -4085,7 +4083,8 @@ Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* mode
 	}
 
 	Availability availabilityRequirement;
-	bool canReplaceWholeInstrument = modelStack->song->shouldOldOutputBeReplaced(this, &availabilityRequirement);
+	bool canReplaceWholeInstrument =
+	    modelStack->song->shouldOldOutputBeReplaced(this, from_song_view, &availabilityRequirement);
 
 	modelStack->song->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E061", "H061");
 
@@ -4119,13 +4118,13 @@ Instrument* InstrumentClip::changeOutputType(ModelStackWithTimelineCounter* mode
 }
 
 bool InstrumentClip::beginChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-                                           deluge::storage::AcquireWalkSpec* walk) {
+                                           bool from_song_view, deluge::storage::AcquireWalkSpec* walk) {
 	if (output->type == newOutputType) {
 		return false;
 	}
 
 	Availability availabilityRequirement;
-	(void)modelStack->song->shouldOldOutputBeReplaced(this, &availabilityRequirement);
+	(void)modelStack->song->shouldOldOutputBeReplaced(this, from_song_view, &availabilityRequirement);
 
 	modelStack->song->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E061", "H061");
 
@@ -4144,12 +4143,12 @@ bool InstrumentClip::beginChangeOutputType(ModelStackWithTimelineCounter* modelS
 }
 
 Instrument* InstrumentClip::applyChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
-                                                  const deluge::storage::AcquireResult& acquired) {
+                                                  bool from_song_view, const deluge::storage::AcquireResult& acquired) {
 	if (acquired.error != Error::NONE) {
 		deluge::base::notify::notice(acquired.error);
 		return nullptr;
 	}
-	bool canReplaceWholeInstrument = modelStack->song->shouldOldOutputBeReplaced(this);
+	bool canReplaceWholeInstrument = modelStack->song->shouldOldOutputBeReplaced(this, from_song_view);
 	if (acquired.wasHibernating) {
 		modelStack->song->removeInstrumentFromHibernationList(acquired.instrument);
 	}
@@ -4283,10 +4282,6 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
-
-			if (!(noteRowCount & 15)) {
-				AudioEngine::logAction("nlkr");
-			}
 
 			bool paramManagerCloned = false;
 
@@ -4668,10 +4663,6 @@ useAlternativeLength:
 	lengthChanged(modelStack, oldLength);
 }
 
-bool InstrumentClip::currentlyScrollableAndZoomable() {
-	return !onKeyboardScreen || (getRootUI() == &sessionView && containsAnyNotes()); // Cheating a bit!
-}
-
 // Call this after setInstrument() / setAudioInstrument(). I forget exactly where setupPatching() fits into this
 // picture... Arranger view calls that before this...
 void InstrumentClip::setupAsNewKitClipIfNecessary(ModelStackWithTimelineCounter* modelStack) {
@@ -4692,8 +4683,8 @@ void InstrumentClip::abortRecording() {
 
 // ----- PlayPositionCounter implementation -------
 
-ActiveModOwner InstrumentClip::getActiveModOwner() {
-	if (output->type == OutputType::KIT && !affectEntire && getRootUI() != &sessionView && !arrangerIs(getRootUI())) {
+ActiveModOwner InstrumentClip::getActiveModOwner(bool song_or_arranger_root) {
+	if (output->type == OutputType::KIT && !affectEntire && !song_or_arranger_root) {
 		// A kit without affect-entire: its selected sound row's, where the drum has a note row in this clip (it may
 		// have been deleted); else nothing.
 		Drum* selected = static_cast<Kit*>(output)->selected_drum();
@@ -4702,7 +4693,7 @@ ActiveModOwner InstrumentClip::getActiveModOwner() {
 		}
 		return {.timeline = this, .owner = deluge::model::owner_of(*selected)};
 	}
-	return Clip::getActiveModOwner();
+	return Clip::getActiveModOwner(song_or_arranger_root);
 }
 
 void InstrumentClip::expectEvent() {
@@ -4754,9 +4745,7 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 			// If this is larger than 0x7fffffff we have significant problems down the line, so just cast here so we're
 			// honest.
 			auto quantizeInterval = static_cast<int32_t>(
-			    baseThing << (8 + modelStack->song->project.transport.inside_world_tick_magnitude
-			                  + modelStack->song->project.transport.inside_world_tick_magnitude_offset_from_bpm
-			                  - FlashStorage::recordQuantizeLevel));
+			    baseThing << (8 + modelStack->song->getInputTickMagnitude() - FlashStorage::recordQuantizeLevel));
 			auto offset = static_cast<int32_t>(unquantizedPos % quantizeInterval);
 			quantizedPos = static_cast<int32_t>(unquantizedPos - static_cast<uint32_t>(offset));
 

@@ -393,9 +393,10 @@ struct FakeMidiDevices final : MidiDevices {
 struct RecordingSongActions final : SongActions {
 	std::vector<music::ScaleChoice> scales; ///< every select_scale, in order
 	int drum_stem_exports = 0;              ///< every start_drum_stem_export
+	int stem_exports = 0;                   ///< every start_stem_export
 	void clear_song() override {}
 	void cancel_stem_export() override {}
-	void start_stem_export() override {}
+	void start_stem_export() override { ++stem_exports; }
 	void start_drum_stem_export() override { ++drum_stem_exports; }
 	std::expected<void, Refusal> enter_midi_learn() override { return {}; }
 	void exit_midi_learn() override {}
@@ -410,27 +411,19 @@ struct RecordingDeviceActions final : DeviceActions {
 	/// @brief Which action it was.
 	enum class Kind : uint8_t {
 		SAVE_SETTINGS,            ///< save_settings
-		DELETE_ALL_LOGS,          ///< delete_all_logs
 		RESET_SETTINGS,           ///< reset_settings
 		RESET_COMMUNITY_FEATURES, ///< reset_community_features
 		RESET_MIDI_FOLLOW,        ///< reset_midi_follow
 		RESET_MIDI_DEVICES,       ///< reset_midi_devices
 		FACTORY_RESET,            ///< factory_reset
 	};
-	std::vector<Kind> calls;                       ///< every action taken, in order
-	std::vector<std::string_view>* order{nullptr}; ///< when set, delete_all_logs appends "wipe" to it
+	std::vector<Kind> calls; ///< every action taken, in order
 	void save_settings() override { calls.push_back(Kind::SAVE_SETTINGS); }
 	void reset_settings() override { calls.push_back(Kind::RESET_SETTINGS); }
 	void reset_community_features() override { calls.push_back(Kind::RESET_COMMUNITY_FEATURES); }
 	void reset_midi_follow() override { calls.push_back(Kind::RESET_MIDI_FOLLOW); }
 	void reset_midi_devices() override { calls.push_back(Kind::RESET_MIDI_DEVICES); }
 	void factory_reset() override { calls.push_back(Kind::FACTORY_RESET); }
-	void delete_all_logs() override {
-		calls.push_back(Kind::DELETE_ALL_LOGS);
-		if (order != nullptr) {
-			order->push_back("wipe");
-		}
-	}
 };
 
 /// @brief Transport a spec sets directly.
@@ -440,8 +433,13 @@ struct FakeTransport final : Transport {
 	TransportRecording mode{TransportRecording::OFF}; ///< what `recording` answers
 	bool metronome{false};                            ///< what `metronome_on` answers
 	bool undo_ok{false};                              ///< what `undo_allowed` answers
+	bool record_ok{true};                             ///< what `record_allowed` answers
+	bool tap_ok{true};                                ///< what `midi_tap_allowed` answers
+	bool loop_ok{true};                               ///< what `loop_allowed` answers
 	bool overdubs{false};                             ///< what `overdubs_pending` answers
 	int32_t count_in{0};                              ///< what `count_in_visual` answers
+	uint16_t taps{0};                                 ///< what `tap_presses` answers
+	bool fill{false};                                 ///< what `fill_held` answers
 	bool arrangement{false};                          ///< what `arrangement_mode` answers
 	std::optional<int32_t> playback_start;            ///< what `arrangement_playback_start` answers
 	[[nodiscard]] bool playing() const override { return is_playing; }
@@ -449,8 +447,14 @@ struct FakeTransport final : Transport {
 	[[nodiscard]] TransportRecording recording() const override { return mode; }
 	[[nodiscard]] bool metronome_on() const override { return metronome; }
 	[[nodiscard]] bool undo_allowed() const override { return undo_ok; }
+	[[nodiscard]] bool record_allowed() const override { return record_ok; }
+	[[nodiscard]] bool midi_tap_allowed() const override { return tap_ok; }
+	[[nodiscard]] bool loop_allowed() const override { return loop_ok; }
 	[[nodiscard]] bool overdubs_pending() const override { return overdubs; }
 	[[nodiscard]] int32_t count_in_visual() const override { return count_in; }
+	[[nodiscard]] bool count_in_active() const override { return count_in > 0; }
+	[[nodiscard]] uint16_t tap_presses() const override { return taps; }
+	[[nodiscard]] bool fill_held() const override { return fill; }
 	[[nodiscard]] bool arrangement_mode() const override { return arrangement; }
 	[[nodiscard]] std::optional<int32_t> arrangement_playback_start() const override { return playback_start; }
 };
@@ -469,6 +473,11 @@ struct RecordingTransportActions final : TransportActions {
 			CLEAR_TEMPO_AUTOMATION,            ///< clear_tempo_automation
 			SHOW_SWING_INTERVAL,               ///< show_swing_interval
 			SHOW_TEMPO,                        ///< show_tempo
+			NUDGE_CLOCK,                       ///< nudge_clock
+			TURN_SWING_INTERVAL,               ///< turn_swing_interval
+			TURN_SWING_AMOUNT,                 ///< turn_swing_amount
+			EDIT_CLOCK_OUT_SCALE,              ///< edit_clock_out_scale
+			TURN_TEMPO,                        ///< turn_tempo
 			UNDO,                              ///< undo
 			BEGIN_OUTPUT_RECORDING,            ///< begin_output_recording
 			END_RECORDING_SOON,                ///< end_recording_soon
@@ -476,10 +485,19 @@ struct RecordingTransportActions final : TransportActions {
 			SELECT_TURN_WHILE_PLAYING,         ///< select_turn_while_playing
 			FILL,                              ///< fill
 			GRAB_TEMPO,                        ///< grab_tempo
+			PLAY_BY_MIDI,                      ///< play_by_midi
+			RESTART_PLAYBACK,                  ///< restart_playback
+			REQUEST_REVERSION,                 ///< request_reversion
+			LOOP,                              ///< loop
+			TRANSPOSE,                         ///< transpose
+			NEXT_SONG,                         ///< next_song
 		};
-		Kind kind{Kind::PLAY};       ///< which action it was
-		bool flag{false};            ///< TAP_TEMPO's normal, UNDO's redo, FILL's on
-		int8_t offset{0};            ///< SELECT_TURN_WHILE_PLAYING's turn
+		Kind kind{Kind::PLAY}; ///< which action it was
+		bool flag{false};      ///< TAP_TEMPO's normal, UNDO's and REQUEST_REVERSION's redo, FILL's and TRANSPOSE's on,
+		                       ///< LOOP's layering, TURN_TEMPO's song screen
+		bool fine{false};      ///< TURN_TEMPO's fine step
+		int8_t offset{0};      ///< the turn of SELECT_TURN_WHILE_PLAYING and of the tempo encoder's commands, and
+		                       ///< TRANSPOSE's note
 		project::ClipAddress clip{}; ///< GRAB_TEMPO's clip
 		bool operator==(const Call&) const = default;
 	};
@@ -492,6 +510,20 @@ struct RecordingTransportActions final : TransportActions {
 	void clear_tempo_automation() override { calls.push_back({.kind = Call::Kind::CLEAR_TEMPO_AUTOMATION}); }
 	void show_swing_interval() override { calls.push_back({.kind = Call::Kind::SHOW_SWING_INTERVAL}); }
 	void show_tempo() override { calls.push_back({.kind = Call::Kind::SHOW_TEMPO}); }
+	void nudge_clock(int8_t offset) override { calls.push_back({.kind = Call::Kind::NUDGE_CLOCK, .offset = offset}); }
+	void turn_swing_interval(int8_t offset) override {
+		calls.push_back({.kind = Call::Kind::TURN_SWING_INTERVAL, .offset = offset});
+	}
+	void turn_swing_amount(int8_t offset) override {
+		calls.push_back({.kind = Call::Kind::TURN_SWING_AMOUNT, .offset = offset});
+	}
+	void edit_clock_out_scale(int8_t offset) override {
+		calls.push_back({.kind = Call::Kind::EDIT_CLOCK_OUT_SCALE, .offset = offset});
+	}
+	void turn_tempo(int8_t offset, TempoStep step, bool song_screen) override {
+		calls.push_back(
+		    {.kind = Call::Kind::TURN_TEMPO, .flag = song_screen, .fine = step == TempoStep::Fine, .offset = offset});
+	}
 	void undo(bool redo) override { calls.push_back({.kind = Call::Kind::UNDO, .flag = redo}); }
 	void begin_output_recording() override { calls.push_back({.kind = Call::Kind::BEGIN_OUTPUT_RECORDING}); }
 	void end_recording_soon() override { calls.push_back({.kind = Call::Kind::END_RECORDING_SOON}); }
@@ -505,6 +537,16 @@ struct RecordingTransportActions final : TransportActions {
 	void grab_tempo(project::ClipAddress clip) override {
 		calls.push_back({.kind = Call::Kind::GRAB_TEMPO, .clip = clip});
 	}
+	void play_by_midi() override { calls.push_back({.kind = Call::Kind::PLAY_BY_MIDI}); }
+	void restart_playback() override { calls.push_back({.kind = Call::Kind::RESTART_PLAYBACK}); }
+	void request_reversion(bool redo) override {
+		calls.push_back({.kind = Call::Kind::REQUEST_REVERSION, .flag = redo});
+	}
+	void loop(bool layering) override { calls.push_back({.kind = Call::Kind::LOOP, .flag = layering}); }
+	void transpose(bool on, int32_t note) override {
+		calls.push_back({.kind = Call::Kind::TRANSPOSE, .flag = on, .offset = static_cast<int8_t>(note)});
+	}
+	void next_song() override { calls.push_back({.kind = Call::Kind::NEXT_SONG}); }
 };
 
 /// @brief MidiFeedback a spec sets directly, and every send, in order.
@@ -721,6 +763,26 @@ struct RecordingTakeActions final : TakeActions {
 	}
 	void finish() override;
 	void orphan() override;
+	/// @brief A take visit's call.
+	enum class Visit : uint8_t {
+		OPEN,     ///< open_visit
+		KEPT,     ///< close_visit(true)
+		NOT_KEPT, ///< close_visit(false)
+	};
+	std::vector<Visit> visits; ///< every visit call, in order; each also appends "visit", "kept" or "not kept" to order
+	bool open_visit() override {
+		visits.push_back(Visit::OPEN);
+		if (order != nullptr) {
+			order->push_back("visit");
+		}
+		return true;
+	}
+	void close_visit(bool kept) override {
+		visits.push_back(kept ? Visit::KEPT : Visit::NOT_KEPT);
+		if (order != nullptr) {
+			order->push_back(kept ? "kept" : "not kept");
+		}
+	}
 	/// @brief Whether a take is held: always, with no audio fake to hold it on.
 	[[nodiscard]] bool held() const { return audio == nullptr || audio->take.has_value(); }
 };
@@ -1011,7 +1073,8 @@ struct FakeHost {
 	RecordingCardActions card_actions;           ///< the card actions' recorder
 	FakeFavourites favourites;                   ///< the favourites bank's fake
 	FakeEngineView engine_view;                  ///< the engine view's fake
-	/// The wipe, the drum's name, the tick clear, the take's begin and the audition end, in the order they came.
+	/// The wipe, the take visit's calls, the drum's name, the tick clear, the take's begin and the audition end, in the
+	/// order they came.
 	std::vector<std::string_view> order;
 	/// @brief Ports pointing at this host's fakes; valid while it lives. The learn recorder keeps its global and
 	///        follow learns in the MIDI devices fake, the transport actions flip the transport fake, the take actions
@@ -1020,7 +1083,6 @@ struct FakeHost {
 		learn.devices = &midi;
 		transport_actions.transport = &transport;
 		take_actions.audio = &audio;
-		device_actions.order = &order;
 		writes.order = &order;
 		indicators.order = &order;
 		take_actions.order = &order;

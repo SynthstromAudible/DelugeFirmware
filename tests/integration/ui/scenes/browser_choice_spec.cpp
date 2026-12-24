@@ -1490,7 +1490,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		}
 		expect(browser::browser_scene().sliding()).to_be_true();
 		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
-		expect(currentUIMode).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
 		browser::browser_scene().finish_slide();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		(void)shellHostUI.timerCallback();

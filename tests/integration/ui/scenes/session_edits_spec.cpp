@@ -2,7 +2,9 @@
 /// @brief The host's `SessionEdits` on the eight-clip song: what each edit makes of the song, and each refusal.
 
 #include "definitions_cxx.hpp"
+#include "playback/playback_handler.h"
 #include "project/clip_address.h"
+#include "project/lane_write_scope.h"
 #include "project/track_kind.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
@@ -138,14 +140,20 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 
 	it("refuses the sync-scaling clip, the sync-scaling LED's alert saying why", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
-		currentSong->setSyncScalingClipRaw(currentSong->live.clips.session_clips[3]);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			currentSong->setSyncScalingClipRaw(currentSong->live.clips.session_clips[3]);
+		}
 		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, false);
 		expect(refusal_of(deluge::gui::shell_host::session_edits().remove_clip(clip_at(3))))
 		    .to_equal(static_cast<int>(EditRefusal::SyncScalingClip));
 		uitest::present_outcomes();
 		expect(clip_count()).to_equal(8);
 		expect(indicator_leds::getLedBlinkerIndex(IndicatorLED::SYNC_SCALING)).not_().to_equal(255);
-		currentSong->setSyncScalingClipRaw(nullptr);
+		{
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			currentSong->setSyncScalingClipRaw(nullptr);
+		}
 		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, false);
 	});
 
@@ -227,6 +235,23 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 		expect(refusal_of(made)).to_equal(-1);
 		expect(clip_count()).to_equal(9);
 		expect(currentSong->live.clips.session_clips[1]->isPendingOverdub).to_equal(true);
+	});
+
+	it("deletes a pending overdub with no step of its own, keeping the history", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		auto& edits = deluge::gui::shell_host::session_edits();
+		expect(edits.delete_clip(clip_at(7)).has_value()).to_equal(true); // an older step
+		expect(clip_count()).to_equal(7);
+		ss::Rig::play();
+		expect(refusal_of(edits.pending_overdub(clip_at(0), 1, false))).to_equal(-1);
+		expect(currentSong->live.clips.session_clips[1]->isPendingOverdub).to_equal(true);
+		const int32_t steps = ss::undo_steps();
+		expect(edits.delete_clip(clip_at(1)).has_value()).to_equal(true);
+		expect(clip_count()).to_equal(7);
+		expect(ss::undo_steps()).to_equal(steps);
+		playbackHandler.endPlayback();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(clip_count()).to_equal(8);
 	});
 
 	it("shows each refusal's reason, and nothing for a refusal the song shows", _ {

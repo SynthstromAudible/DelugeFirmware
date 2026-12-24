@@ -6,7 +6,8 @@
 
 Gate gates-selftest:
     the move gate refuses a file moved or copied out of src/deluge, staged or spread over a branch's commits, and
-    lets through a rewrite, a move between libraries, and an allowed pair only
+    lets through a rewrite, a move between libraries, a file of module declarations and imports alone, and an allowed
+    pair only
 """
 
 from __future__ import annotations
@@ -24,6 +25,18 @@ BODY = "".join(
     for i in range(40)
 )
 UNRELATED = "".join(f"constexpr int kRewritten{i} = {i * 3};\n" for i in range(40))
+LICENCE = (
+    "/*\n"
+    + "".join(
+        f" * The licence's line {i}, which every source file opens with.\n"
+        for i in range(14)
+    )
+    + " */\n"
+)
+UMBRELLA = (
+    LICENCE
+    + "\n/// @file\nexport module lib.a;\n\nexport import :b;\nexport import :c;\nimport std;\n"
+)
 TABLE_WITH_OTHER = TABLE + '\n[[directory]]\npath = "other"\ntarget = "src/other"\n'
 
 
@@ -108,6 +121,16 @@ class Staged(unittest.TestCase):
         self.repo.mv("src/deluge/a.cpp", "src/lib/a.cpp")
         self.assertEqual(self.run_main(), 0)
         self.repo.mv("src/deluge/b.cpp", "src/lib/b.cpp")
+        self.assertEqual(self.run_main(), 1)
+
+    def test_a_file_of_module_declarations_and_imports_alone_passes(self):
+        self.repo.commit("src/deluge/a.h", LICENCE + "\n#pragma once\n\nint a;\n")
+        self.repo.stage("src/lib/a.cppm", UMBRELLA)
+        self.assertEqual(self.run_main(), 0)
+
+    def test_a_licenced_copy_with_code_still_fails(self):
+        self.repo.commit("src/deluge/a.cpp", LICENCE + BODY)
+        self.repo.stage("src/lib/a.cppm", LICENCE + "export module lib.a;\n" + BODY)
         self.assertEqual(self.run_main(), 1)
 
     def test_paths_with_spaces_parse(self):

@@ -54,11 +54,13 @@ enum class MergeKey : uint8_t {
 	                   ///< record, the newest first (scoped by the lane).
 	RECORD_PAIRS,      ///< Owner records' versions either side of a step's edits (RecordPairs): the step's newest pairs
 	                   ///< take in the next edit's, keeping each record's oldest version.
-	SETTING_RUN, ///< A run of writes of one setting (a menu's turns): one step, its pairs the run's (scoped by the
-	             ///< run).
-	TrackOrder,  ///< A run of one held track's moves through the song's order: one step (scoped by the track).
-	PresetRun,   ///< A run of preset steps on one track: one step (scoped by the track the run started from).
-	Preview,     ///< A browser's preview: one step (scoped by the preview, edits::PreviewScope).
+	SETTING_RUN,  ///< A run of writes of one setting (a menu's turns): one step, its pairs the run's (scoped by the
+	              ///< run).
+	TrackOrder,   ///< A run of one held track's moves through the song's order: one step (scoped by the track).
+	PresetRun,    ///< A run of preset steps on one track: one step (scoped by the track the run started from).
+	Preview,      ///< A browser's preview: one step (scoped by the preview, edits::PreviewScope).
+	KitRowRelink, ///< A run of replacements of one kit row in a step (a scroll through a row's sounds): one relink of
+	              ///< its clips' rows, from the row the run started on to the one it ends on.
 };
 
 /// @brief A run a plain Edit's writes belong to: a step joins the newest one only while it holds the same run.
@@ -110,6 +112,9 @@ public:
 
 	/// @return The bytes this Edit holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
+	/// @brief Puts back, ahead of an undo's records, what of the state this inverse restores the views draw on the way
+	///        to the step (Consequence::revert_early). Nothing by default.
+	virtual void revert_early(::Song& /*song*/) const {}
 
 	/// @return The key shared by edits that merge into one undo step, or nullopt for an edit that never merges.
 	[[nodiscard]] virtual std::optional<MergeKey> merge_key() const noexcept { return std::nullopt; }
@@ -198,6 +203,11 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
 ///        it. The redo history ends, as any edit's does, with no step or with one. With no step, nothing holds the
 ///        records.
 void fold_into_newest(::Song& song, project::CapturedVersions captured);
+
+/// @brief [interaction] The history settled (an edit recorded, a fold, an undo or a redo done): the drums the
+///        hibernation keeps are retired, the records of those whose rows a step names staying for its undo to rebuild
+///        them. Nothing while an edit's capture, an undo or a preview is still open: its step may yet hold them.
+void settle_kept_drums(::Song& song);
 
 /// @brief Lands the mapping table writes the render queued for @p song (`bridge::applyPendingMappingOps`), which no
 ///        gesture made: in a frame of their own as edits, folded into the newest step, unless a frame is open (they are

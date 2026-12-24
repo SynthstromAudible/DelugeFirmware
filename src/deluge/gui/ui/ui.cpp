@@ -17,6 +17,7 @@
 
 #include "gui/ui/ui.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
@@ -32,9 +33,11 @@
 #include "libdeluge/control_surface.h"
 #include "model/song/song.h"
 import std.compat;
+import deluge.base.profile;
 import deluge.midi.device;
 
 using deluge::hid::display::OLED;
+using namespace deluge::site::literals;
 
 UI::UI() {
 	oledShowsUIUnderneath = false;
@@ -154,6 +157,10 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	}
 	uiNavigationHierarchy[level] = newUI;
 	numUIsOpen = level + 1;
+	deluge::gui::ui::send_engine_decisions();
+	if (level == 0) {
+		deluge::gui::ui::send_play_target();
+	}
 
 	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	PadLEDs::reassessGreyout();
@@ -162,10 +169,14 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	if (!success) {
 		numUIsOpen = oldNumUIs;
 		uiNavigationHierarchy[level] = oldRootUI;
+		deluge::gui::ui::send_engine_decisions();
 		if (level == 0 && oldRootSurface.has_value()) {
 			deluge::gui::ui::note_edit::take(*oldRootSurface); // the old root is back, with its note surface
 		}
 		PadLEDs::reassessGreyout();
+		if (level == 0) {
+			deluge::gui::ui::send_play_target();
+		}
 		oldUI->focusRegained();
 	}
 	return success;
@@ -178,6 +189,8 @@ void changeRootUI(UI* newUI) {
 	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
 	numUIsOpen = 1;
+	deluge::gui::ui::send_engine_decisions();
+	deluge::gui::ui::send_play_target();
 
 	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	PadLEDs::reassessGreyout();
@@ -192,6 +205,8 @@ void setRootUILowLevel(UI* newUI) {
 	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
 	numUIsOpen = 1;
+	deluge::gui::ui::send_engine_decisions();
+	deluge::gui::ui::send_play_target();
 	PadLEDs::reassessGreyout();
 }
 
@@ -240,6 +255,8 @@ void swapOutRootUILowLevel(UI* newUI) {
 	newUI = newUI->getUI();
 	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
+	deluge::gui::ui::send_engine_decisions();
+	deluge::gui::ui::send_play_target();
 }
 
 UI* getUIUpOneLevel(int32_t numLevelsUp) {
@@ -279,6 +296,7 @@ void closeUI(UI* uiToClose) {
 
 	UI* newUI = uiNavigationHierarchy[u - 1];
 	numUIsOpen = u;
+	deluge::gui::ui::send_engine_decisions();
 
 	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	PadLEDs::reassessGreyout();
@@ -315,6 +333,7 @@ bool openUI(UI* newUI) {
 	UI* oldUI = getCurrentUI();
 	uiNavigationHierarchy[numUIsOpen] = newUI;
 	numUIsOpen++;
+	deluge::gui::ui::send_engine_decisions();
 
 	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	PadLEDs::reassessGreyout();
@@ -322,6 +341,7 @@ bool openUI(UI* newUI) {
 
 	if (!success) {
 		numUIsOpen--;
+		deluge::gui::ui::send_engine_decisions();
 		PadLEDs::reassessGreyout();
 		oldUI->focusRegained(); // Or maybe we should instead let the caller deal with this failure, and call this if
 		                        // they wish?
@@ -361,7 +381,9 @@ void nullifyUIs() {
 		uiTeardownHook();
 	}
 	numUIsOpen = 0;
+	deluge::gui::ui::send_play_target();
 	give_up_root_surface();
+	deluge::gui::ui::send_engine_decisions();
 	doesOLEDNeedRendering = false;
 }
 
@@ -433,7 +455,11 @@ void doAnyPendingGridRendering() {
 	whichMainRowsNeedRendering &= ~mainRowsNow;
 	whichMainRowsNeedRefinement &= ~mainRowsNow;
 	whichSideRowsNeedRendering = 0;
+	if (!mainRowsNow && !sideRowsNow) {
+		return; // a timeline scroll holds the main pads, and the sidebar asked for nothing
+	}
 
+	const auto profiled = deluge::profile::ui::span("grid"_f);
 	for (int32_t u = numUIsOpen - 1; u >= 0; u--) {
 
 		if (!mainRowsNow && !sideRowsNow) {
@@ -467,6 +493,7 @@ void doAnyPendingGridRendering() {
 
 void doAnyPendingOLEDRendering() {
 	if (doesOLEDNeedRendering) {
+		const auto profiled = deluge::profile::ui::span("oled"_f);
 		int32_t u = numUIsOpen - 1;
 		while ((u > 0) && uiNavigationHierarchy[u]->oledShowsUIUnderneath) {
 			u--;
@@ -509,7 +536,7 @@ void doAnyPendingUIRendering() {
 	}
 }
 
-uint32_t currentUIMode = 0;
+UiModeWord currentUIMode;
 
 bool isUIModeActive(uint32_t uiMode) {
 	if (uiMode > EXCLUSIVE_UI_MODES_MASK) {

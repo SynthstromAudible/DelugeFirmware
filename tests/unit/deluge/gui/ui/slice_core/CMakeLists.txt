@@ -35,6 +35,7 @@ deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
     deluge_base_notify
     deluge_music
     deluge_midi
+    deluge_base_profile # the render stats sound.h reaches
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

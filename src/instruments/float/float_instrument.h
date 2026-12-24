@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "base/int_limits.h"
 #include "effects/kinds/kinds.h"
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
@@ -42,6 +41,7 @@
 
 #include <climits>
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 /// @file
 /// @brief The float instrument: layers of float engine rows, each playing its voices in a pool the instrument
@@ -1050,9 +1050,9 @@ private:
 	int latest_ = -1;              ///< The generation last handed over (interaction tier).
 	std::atomic<int> pending_{-1}; ///< A generation set_state built that the audio tier has not taken.
 	NoteMap notes_;
-	LayerValues values_{};                                         ///< The params' values (audio tier).
-	std::array<int, kMaxLayers> values_row_{};                     ///< The row whose params each layer's values hold.
-	static constexpr uint32_t kNoSetting = base::kMaxOf<uint32_t>; ///< No setting value waiting.
+	LayerValues values_{};                     ///< The params' values (audio tier).
+	std::array<int, kMaxLayers> values_row_{}; ///< The row whose params each layer's values hold.
+	static constexpr uint32_t kNoSetting = base::numeric::kMaxOf<uint32_t>; ///< No setting value waiting.
 	/// Each layer's setting values the audio tier took and the interaction tier has yet to write into the state
 	/// (apply_settings), by row param id: the state serial's low 16 bits it was taken under, then the step;
 	/// kNoSetting where none waits.

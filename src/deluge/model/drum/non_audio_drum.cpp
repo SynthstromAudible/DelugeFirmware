@@ -17,15 +17,12 @@
 
 #include "model/drum/non_audio_drum.h"
 #include "definitions.h"
-#include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "project/doc_drum.h"
 #include "project/lane_write_scope.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
-#include "util/functions.h"
 import std.compat;
 import deluge.base.contract;
 
@@ -59,8 +56,7 @@ void NonAudioDrum::killAllVoices() {
 }
 
 bool NonAudioDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset, uint8_t whichModEncoder) {
-	if ((getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) && (currentUIMode == UI_MODE_AUDITIONING)
-	    && whichModEncoder == 0) {
+	if (whichModEncoder == 0) {
 		return modChange(modelStack, offset, &channelEncoderCurrentOffset, &deluge::project::DrumIdentity::channel,
 		                 getNumChannels());
 	}

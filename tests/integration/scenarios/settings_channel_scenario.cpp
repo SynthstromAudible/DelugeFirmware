@@ -1015,7 +1015,7 @@ void runTick() {
 		// does not carry them forward.
 		g_beforeReset = SettingsChannelProbe::save();
 		SettingsChannelProbe::addUnknownSetting("scResetProbe", 7);
-		runtimeFeatureSettings.factoryReset(false);
+		runtimeFeatureSettings.factoryReset();
 		// Sampled before the queued re-read lands; sound because the reset unlinked the file, so that re-read adds
 		// nothing.
 		g_unknownAfterReset = SettingsChannelProbe::unknownSettingCount();

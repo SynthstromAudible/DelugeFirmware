@@ -17,13 +17,19 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "base/notify/notice_queue.h"
+#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/param_names.h"
 #include "gui/ui/song_menus.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "processing/stem_export/stem_export.h"
+#include "util/notify.h"
 
 #include "board_config.h"
 #include "board_controls.hpp"
@@ -37,6 +43,7 @@
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/keyboard_facts.h"
 #include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
@@ -49,14 +56,23 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
+#include "hid/led/indicator_leds.h"
+#include "io/midi/ui_receivers.h"
 #include "model//clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "project/device_settings.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/while_recording.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -97,8 +113,11 @@
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
+#include <etl/string.h>
 import std.compat;
+import deluge.midi.device;
 import deluge.midi.device_id;
+import deluge.midi.wire;
 
 using deluge::storage::load::songLoader;
 
@@ -260,6 +279,8 @@ deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
 	// Who holds what for note editing: the clip views' edit pads, through `note_edit_seam.h`. Only the UI tier reads
 	// it, so it sits in SDRAM, off the audio tier's SRAM budget; it is constant-initialised to all zeros there.
 	PLACE_SDRAM_BSS static deluge::ui::scenes::services::NoteEditSession session;
+	// Which note surface owns edits is part of what the engine's decisions are made of (a menu's note editor).
+	session.set_owner_observer(&send_engine_decisions);
 	return session;
 }
 
@@ -324,6 +345,19 @@ void refreshShellRootFacts() {
 	setViewStates(guestServices());
 	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), getRootUI() == &keyboardScreen,
 	                                                automation_is(getRootUI()));
+	// After the root's scene opened: the automation view's context, which decides its target, is set there.
+	send_play_target();
+}
+
+bool routeTempoTurn(int8_t offset) {
+	// `isOLEDSessionView` of `origin/main:src/deluge/playback/playback_handler.cpp`'s `tempoEncoderAction`.
+	GuestServices& services = guestServices();
+	deluge::ui::scenes::services::GlobalControls::ViewState state = services.controls.view_state();
+	state.shows_song_screen =
+	    getCurrentUI() == static_cast<UI*>(&sessionView) || arrangerShowsSongScreen(getCurrentUI());
+	services.controls.set_view_state(state);
+	ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
+	return runtime.shell().route_tempo_turn(offset, runtime.nowMs());
 }
 
 bool menuCurrent() {
@@ -456,11 +490,15 @@ const deluge::ui::scenes::menu::Node* lastScreen = nullptr;
 } // namespace
 
 void refreshMenuModeGates() {
+	// A record count-in or a stem export held a mode of its own in `main`, which neither gate names.
+	const bool engine = engine_mode_active();
 	const bool selectAndBack =
-	    currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING || currentUIMode == UI_MODE_NOTES_PRESSED
-	    || currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR || currentUIMode == UI_MODE_STUTTERING;
+	    !engine
+	    && (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING
+	        || currentUIMode == UI_MODE_NOTES_PRESSED || currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR
+	        || currentUIMode == UI_MODE_STUTTERING);
 	deluge::ui::scenes::menu_scene().set_host_mode_gates(
-	    {.learn = currentUIMode == UI_MODE_NONE, .select_and_back = selectAndBack});
+	    {.learn = !engine && currentUIMode == UI_MODE_NONE, .select_and_back = selectAndBack});
 }
 
 bool menuLearnMode() {
@@ -559,7 +597,7 @@ std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on
 	// `SoundEditor::buttonAction`'s SAVE arm; `soundMenuOpen` is its `!inSettingsMenu()`.
 	const Clip* clip = rootUIIsClipMinderScreen() ? getCurrentClip() : nullptr;
 	const bool instrument_clip_view = clip != nullptr && clip->type == ClipType::INSTRUMENT;
-	if (on && currentUIMode == UI_MODE_NONE && instrument_clip_view) {
+	if (on && currentUIMode == UI_MODE_NONE && !engine_mode_active() && instrument_clip_view) {
 		if (Buttons::isShiftButtonPressed()) {
 			deluge::ui::scenes::menu_scene().delete_range_press();
 		}
@@ -579,9 +617,11 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 		return std::nullopt;
 	}
 	deluge::ui::scenes::menu::MenuScene& menu = deluge::ui::scenes::menu_scene();
+	// Both arms act on a press from no mode, which a record count-in or a stem export was in `main`.
+	const bool engine = engine_mode_active();
 	if (menu.takes_affect_entire()) {
 		if (on) {
-			if (currentUIMode == UI_MODE_NONE) {
+			if (currentUIMode == UI_MODE_NONE && !engine) {
 				currentUIMode = UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR;
 				menu.set_affect_entire_hold(true);
 			}
@@ -591,6 +631,9 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 			currentUIMode = UI_MODE_NONE;
 			menu.set_affect_entire_hold(false);
 		}
+		return ActionResult::DEALT_WITH;
+	}
+	if (on && engine) {
 		return ActionResult::DEALT_WITH;
 	}
 	const ActionResult result = instrumentClipMinder().InstrumentClipMinder::buttonAction(b, on);
@@ -619,6 +662,7 @@ bool guestKnobsSeeAutomationEditor() {
 
 void wireShellGuestServices() {
 	GuestServices& services = guestServices();
+	installUiReceivers();
 	ShellHostUI::setCloseHook(&handOffGuestOverlays);
 	// From boot on, not from the first open: the slicer's and the drum creator's state is dropped on a teardown
 	// whether the guest is up or not.
@@ -702,3 +746,144 @@ deluge::ui::scenes::services::Follow& shared_arrangement_follow() {
 }
 
 } // namespace deluge::gui
+
+namespace deluge::gui::ui {
+namespace {
+
+using deluge::control::Arrival;
+using deluge::control::Control;
+using deluge::control::Edge;
+using deluge::control::Target;
+using deluge::midi::Kind;
+using deluge::project::GlobalCommand;
+
+/// What MIDI follow reads of the screen, as the song, arranger, performance and automation views show it.
+class HostFollowView final : public deluge::control::FollowView {
+public:
+	Clip* selected_clip() override {
+		RootUI* rootUI = getRootUI();
+		UIType uiType = UIType::NONE;
+		if (rootUI) {
+			uiType = rootUI->getUIType();
+		}
+		switch (uiType) {
+		case UIType::SESSION:
+			// in the song view, a clip pad held controls that clip
+			return sessionClipForLayout();
+		case UIType::ARRANGER:
+			return arrangerClipForSelection();
+		case UIType::PERFORMANCE:
+			// in the arranger performance view, a held audition pad controls its row's clip
+			if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
+				return arrangerClipForSelection();
+			}
+			return nullptr;
+		case UIType::AUTOMATION:
+			if (automation_on_arranger_view()) {
+				return arrangerClipForSelection();
+			}
+			return getCurrentClip();
+		default:
+			return getCurrentClip();
+		}
+	}
+	bool holding_row() override { return arrangerHoldingRow(); }
+	void cant_control(const deluge::bridge::RuntimeParam& param) override {
+		etl::string<40> popupMsg;
+		const char* name = deluge::gui::shell_host::getParamDisplayName(param);
+		if (name != deluge::l10n::get(deluge::l10n::String::STRING_FOR_NONE)) {
+			popupMsg.append("Can't control: \n");
+			popupMsg.append(name);
+		}
+		deluge::base::notify::notice(std::string_view(popupMsg));
+	}
+	bool immediate() override { return shellRuntime().shell().lowering().shift(); }
+	bool shows_written_param(Clip* clip, const deluge::project::ParamAddress& address, int32_t knob_pos) override {
+		const std::optional<deluge::bridge::ParamLane> lane =
+		    deluge::bridge::paramLaneFollowingTake(*currentSong, address);
+		if (!lane) {
+			return false;
+		}
+		RootUI* rootUI = getRootUI();
+		if (automation_is(rootUI)) {
+			// the clip written is the one the automation view must be editing, for the same param
+			return automation_possibly_refresh_editor_grid(clip, address);
+		}
+		if (rootUI == &performanceView) {
+			const auto [kind, id] = *lane;
+			const std::optional<deluge::project::ParamTarget> target =
+			    deluge::bridge::targetOf(deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE, kind, id);
+			return target && performanceViewShowsParam(target->id, knob_pos);
+		}
+		return false;
+	}
+};
+
+/// What of a received MIDI message is the user's input: MIDI learn goes to the current UI, which routes it through the
+/// shell's scenes and falls back to legacy's own learn; a global command goes to the shell's `GlobalControls`.
+class HostUiReceivers final : public deluge::control::UiReceivers {
+public:
+	bool learn(deluge::midi::GroupRef from, const Arrival& arrival) override {
+		const deluge::midi::Message& m = arrival.message;
+		// the channel, or the zone the shim found it in, as learn records note-ons and CCs
+		const int32_t corz = arrival.zone.value_or(m.channel);
+		switch (m.kind) {
+		case Kind::NoteOn:
+			return getCurrentUI()->noteOnReceivedForMidiLearn(from, corz, m.data1, m.data2);
+		case Kind::ControlChange:
+			return getCurrentUI()->ccReceivedForMidiLearn(from, corz, m.data1, m.data2);
+		case Kind::ProgramChange:
+			return getCurrentUI()->pcReceivedForMidiLearn(from, m.channel, m.data1);
+		case Kind::PitchBend:
+			return getCurrentUI()->pitchBendReceivedForMidiLearn(from, m.channel, m.data1, m.data2);
+		default:
+			return false;
+		}
+	}
+
+	void mapping(const Target& target, Edge edge) override {
+		if (edge != Edge::Press) {
+			return;
+		}
+		const bool shift = shellRuntime().shell().lowering().shift();
+		if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&target)) {
+			playbackHandler.midiMappingPressed(*section);
+		}
+		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&target)) {
+			playbackHandler.midiMappingPressed(*mute, shift);
+		}
+	}
+
+	deluge::control::FollowView& follow_view() override { return follow_; }
+
+	deluge::project::WhileRecording while_recording() override { return userWriteWhileRecording(); }
+
+	void incoming_note(int32_t note, uint8_t value) override {
+		deluge::gui::shell_host::highlight_incoming_note(note, value);
+	}
+
+	void norns_note(int32_t note, uint8_t value) override { deluge::gui::shell_host::light_norns_note(note, value); }
+
+	void command(GlobalCommand command, Edge edge, const Control& control) override {
+		const bool on = edge == Edge::Press;
+		sharedGlobalControls().midi_command(command, on, control.number, shellRuntime().nowMs());
+		if (command == GlobalCommand::SHIFT) {
+			// Legacy's readers still ask `Buttons`, and its LED is the command's own.
+			Buttons::commandToggleShift(on);
+			indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
+		}
+	}
+
+private:
+	HostFollowView follow_;
+};
+
+} // namespace
+
+void installUiReceivers() {
+	static HostUiReceivers receivers;
+	sharedGlobalControls().set_ports(&deluge::gui::shell_host::host_ports());
+	deluge::control::set_ui_receivers(&receivers);
+}
+
+} // namespace deluge::gui::ui

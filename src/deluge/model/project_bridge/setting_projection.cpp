@@ -106,7 +106,7 @@ std::optional<int32_t> integer_of(const Value& value) {
 Error applyReverbSetting(::Song& song, std::string_view path, int32_t v) {
 	if (path == "reverb/roomSize" || path == "reverb/dampening" || path == "reverb/width" || path == "reverb/hpf"
 	    || path == "reverb/lpf") {
-		AudioEngine::publishReverbSettings(song.project.reverb);
+		AudioEngine::publishReverbSettings(song.settings().reverb);
 	}
 	else if (path == "reverb/pan") {
 		AudioEngine::reverbPan = v;
@@ -127,7 +127,7 @@ Error applyReverbSetting(::Song& song, std::string_view path, int32_t v) {
 		AudioEngine::reverbSidechainShape = v;
 	}
 	else if (path == "reverb/compressor/syncLevel") {
-		AudioEngine::reverbSidechainSettings.sync_level = song.project.reverb.sidechain_sync;
+		AudioEngine::reverbSidechainSettings.sync_level = song.settings().reverb.sidechain_sync;
 	}
 	else {
 		return Error::UNSPECIFIED;
@@ -196,7 +196,7 @@ Error applySongSetting(::Song& song, std::string_view path, const Value& value) 
 		return Error::UNSPECIFIED;
 	}
 	if (path == "swingInterval") {
-		song.changeSwingInterval(*v);
+		playbackHandler.follow_settings(song); // the record holds it: the clock lays its ticks out again
 		return Error::NONE;
 	}
 	if (path == "syncScalingClip") {
@@ -1121,7 +1121,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 	}
 	if (address.group == SettingGroupId::SONG) {
 		if (path == "swingInterval") {
-			return Value::make_integer(deluge::plugin::index_of(song.project.groove.swing_interval));
+			return Value::make_integer(deluge::plugin::index_of(song.settings().groove.swing_interval));
 		}
 		if (path == "syncScalingClip") {
 			::Clip* clip = song.getSyncScalingClip();

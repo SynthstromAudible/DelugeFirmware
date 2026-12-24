@@ -144,8 +144,9 @@ void MidiLearn::begin() {
 	// `View::startMIDILearn` (`origin/main:src/deluge/gui/views/view.cpp`). Its guard is
 	// `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`: a press while some
 	// *other* mode is running is refused outright, and re-entering while already in learn is a
-	// deliberate no-op-shaped reset (it clears the held thing).
-	if (other_mode_active_ && !active_) {
+	// deliberate no-op-shaped reset (it clears the held thing). A record count-in and a stem export were such modes, on
+	// every root.
+	if ((other_mode_active_ || deluge::ui::scenes::bind::engine_mode_active(ports_)) && !active_) {
 		return;
 	}
 	pressed_ = LearnTarget{}; // `thingPressedForMidiLearn = MidiLearn::NONE`

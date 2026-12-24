@@ -1,16 +1,16 @@
 # The DSP library: the component architecture
 
 The shape every DSP library component takes, and the conventions every component
-follows. `src/dsp/` is the L0 DSP library: freestanding,
-header-first C++23 that may include only `base/`, `plugin/types/`, Argon, the
-standard library and its own headers, plus the root `board_config.h`
-(`scripts/layers.toml`'s `dsp` library). Its SIMD is Argon: `scripts/check_raw_neon.py` (the `raw-neon` gate) holds
+follows. `src/dsp/` is the L0 DSP library: freestanding C++23 modules that may
+use only `base/`, `plugin/types/`, Argon, the standard library and its own
+modules, plus the root `board_config.h` (`scripts/layers.toml`'s `dsp` library).
+The fixed-point backend is one module per directory, `deluge.dsp.fixed.<dir>`
+(`fixed/<dir>.cppm`, its partitions in `fixed/<dir>/`), all in the one library
+`deluge_dsp_fixed`. Its SIMD is Argon: `scripts/check_raw_neon.py` (the `raw-neon` gate) holds
 `arm_neon.h`, NEON intrinsics and types and NEON-register asm out of `src/` but for `dsp/vector/fixed_point.cppm`,
-and an operation Argon lacks is added to Argon. The constants it once took from
-`definitions_cxx.hpp` are its own: the sample format in `fixed/sample_format.h`,
-the interpolator's widest kernel in `fixed/interpolation/limits.h` and the pitch
-shifter's sizes in `fixed/pitch_shift/limits.h`; `definitions_cxx.hpp` re-exports
-them by their app names. Related:
+and an operation Argon lacks is added to Argon. The sample format (`fixed/sample_format.cppm`), the interpolator's
+widest kernel (`fixed/interpolation/limits.cppm`) and the pitch shifter's sizes (`fixed/pitch_shift/limits.cppm`) are
+its own; the app imports them from those modules. Related:
 [synth_phase1_l0_plan.md](synth_phase1_l0_plan.md),
 [synth_oscillator_plan.md](synth_oscillator_plan.md).
 
@@ -41,7 +41,7 @@ template <class T> struct StereoPair { T l, r; };      // a left/right pair
 using StereoSample = StereoPair<Q<31>>;                // one interleaved frame
 ```
 
-- The fixed-point sample is `Q<31>` (`deluge.base.fixed_point`, `src/base/fixed_point.cppm`; see
+- The fixed-point sample is `Q<31>` (`deluge.base.numeric.fixed_point`, `src/base/numeric/fixed_point.cppm`; see
   [fixed_point.md](fixed_point.md)), which `deluge.dsp.core` declares in `deluge::dsp` too. App buffers are
   `int32_t` storage, which `typed_view` views as `Q<31>` (`:buffer_view`).
 - The backend namespaces carry concrete aliases. `fixed` is the bit-exact Q<31>
@@ -97,12 +97,21 @@ modes (see [Modes](#modes)).
 **Everything per sample is `[[gnu::always_inline]]`.** The app's translation
 units inline only the cheapest calls, at an inline threshold of 5 at compile time
 and at the ThinLTO link (`CMakeLists.txt`), so a function above that stays a
-call unless it is `always_inline`. The wrappers are header templates instantiated in those
+call unless it is `always_inline`. The wrappers are templates instantiated in those
 translation units, so the DSP library's own `-finline-functions` does not reach
 them. Every function a kernel calls per sample or per vector (its `step`, the
 `Phasor` accessors, `base::constexpr_for` and its lane lambdas, the noise
 step) is therefore `[[gnu::always_inline]]`. Code that runs once per block needs
 no attribute.
+
+**Bodies in the interface.** In a module a function defined in its class is not
+implicitly inline: it is emitted out of line unless it is `constexpr`, so every
+in-class body in a `.cppm` is `constexpr` (an interface object defines nothing
+but its module initializer). A module's implementation units (`.cpp`) are compiled
+one by one, outside the unity batches, so a body one of them defines does not
+inline into another: what a per-sample or per-block caller in another file needs
+inlined lives in the interface (`WindowedSincKernel::variant`, declaring the tap
+table it indexes; `Compressor::seed` and `finish_level`).
 
 **The tail rule.** A wrapper writes every sample of the block, whatever its
 length; a block that is not a lane multiple ends with one partial step (see
@@ -262,7 +271,7 @@ instantiates it.
 
 ### A frame step over external memory: `Delay`
 
-`Delay` (`fixed/delay/delay_kernel.h`) is the reference for a fused component
+`Delay` (`fixed/delay/delay_kernel.cppm`) is the reference for a fused component
 whose step writes memory it does not own. It is a processor kernel of stereo
 frames, rendered in place as `Mono<Delay>::render_block(block, block)`. Each
 frame reads the primary tape at its head, runs the feedback chain
@@ -299,7 +308,7 @@ next frame is read.
 
 ### Block arithmetic in `prepare`, block inputs by event: `Compressor`
 
-`Compressor` (`fixed/dynamics/compressor_kernel.h`) is the reference for a
+`Compressor` (`fixed/dynamics/compressor_kernel.cppm`) is the reference for a
 processor kernel whose per-frame work follows arithmetic done once per block on
 values that arrive with each block. It is the RMS feedback compressor as one
 fused frame kernel of stereo frames, rendered in place as
@@ -358,7 +367,7 @@ fused frame kernel of stereo frames, rendered in place as
 
 ### A kernel over memory an engine component owns: `ModFx`
 
-`ModFx` (`fixed/mod_fx/mod_fx_kernel.h`) is the reference for a moded kernel
+`ModFx` (`fixed/mod_fx/mod_fx_kernel.cppm`) is the reference for a moded kernel
 whose memory belongs to an engine component. It is the mod FX as one processor
 kernel of stereo frames, rendered in place as `Mono<ModFx<>>::render_block(block, block, noise)`
 by `effects::ModFx` (`effects/mod_fx.{h,cpp}`). The kernel knows modes,
@@ -425,7 +434,7 @@ levels, its events and its `finish_level` call), and belongs beside
 
 ### Derived knob state and a send cursor: `Granular`
 
-`Granular` (`fixed/granular/granular_kernel.h`) is the granular effect as one
+`Granular` (`fixed/granular/granular_kernel.cppm`) is the granular effect as one
 processor kernel of stereo frames, rendered in place as
 `Mono<Granular<>>::render_block(block, block, noise)` by `effects::Granular`
 (`effects/granular.{h,cpp}`). The kernel knows a ring it is pointed at,
@@ -542,7 +551,7 @@ interaction tier lends it: `effects::DelayArena`
 
 ### A kernel over a tape its engine component owns, handed over by the song: `Stutter`
 
-`Stutter` (`fixed/stutter/stutter_kernel.h`) is the stutter as one processor
+`Stutter` (`fixed/stutter/stutter_kernel.cppm`) is the stutter as one processor
 kernel of stereo frames, rendered in place as `Mono<Stutter>::render_block(block, block)`
 by `effects::Stutter` (`effects/stutter.{h,cpp}`). The kernel knows
 the tape it is pointed at, the rate and whether it records or plays; the
@@ -625,7 +634,7 @@ each hop. Its pieces split by rate:
 
 ### A float kernel and a fixed one over one buffer, the model chosen per block: the reverb
 
-The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`fixed/reverb/freeverb.h`, q31) and
+The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`fixed/reverb/freeverb.cppm`, q31) and
 `fp::Plate` (`float/reverb/plate.h`, float, modes MUTABLE and DIGITAL), each rendered in place over the master block as
 `Mono<K>::render_block(block, block)` by one component, `effects::Reverb` (`effects/reverb.{h,cpp}`).
 
@@ -686,12 +695,12 @@ for line. The specs drive the adapters themselves (`effects::Bitcrush`, `Equaliz
 against it over every block size, on x86 and qemu-ARM; the monitoring kernels are held to it directly, and the
 engine's monitoring decision to a copy of the function it replaced.
 
-- **`duck_gain<DuckScale>` (`fixed/dynamics/duck_gain.h`).** A sidechain's duck as a squared level, once per block,
+- **`duck_gain<DuckScale>` (`fixed/dynamics/duck_gain.cppm`).** A sidechain's duck as a squared level, once per block,
   so a function rather than a kernel form. One law at two output scales, both named: `CLIP` (2^27 unducked, a clip
   chain's post-reverb volume) and `REVERB_RETURN` (2^29 unducked, the reverb's return). `effects::Sidechain::level`
   is the one place a duck becomes a level; `TrackChain` and `effects::Reverb` (which owns its return's `Sidechain`
   and a `ReturnDuck`, the depth and shape `AudioEngine::updateReverbParams` chooses) both call it.
-- **`SendAndVolume` (`fixed/vca/send_and_volume.h`).** A block-staged stereo kernel. Each block starts the gains at
+- **`SendAndVolume` (`fixed/vca/send_and_volume.cppm`).** A block-staged stereo kernel. Each block starts the gains at
   this block's volumes, works out the ramp's step from the last block's post-reverb volume and folds the pan in; then
   `process` runs four frames to a pair of NEON vectors (the gains for frames f and f + 1 in one vector, the four
   frames' channel sums for the send in another, each product the high word as the frame arithmetic's) and the
@@ -699,7 +708,7 @@ engine's monitoring decision to a copy of the function it replaced.
   as `Granular`'s is (`set_send` points it at the block's reverb input). Named quirk: the ramp starts at this block's
   gain and steps before the first frame, ending one block's change past its target. `prime` and `forget` are
   events.
-- **`ShelfPair` (`fixed/filter/shelf_pair.h`).** The EQ's two shelves. Not `OnePole`: the steps truncate, and the
+- **`ShelfPair` (`fixed/filter/shelf_pair.cppm`).** The EQ's two shelves. Not `OnePole`: the steps truncate, and the
   treble's is doubled while the bass's is not. Modes `BOTH`, `BASS`, `TREBLE` step only the bands that are on, so a
   flat band's memory holds; the adapter skips the kernel with both flat. The band coefficients are computed every
   block, so nothing is held between blocks and a clone copies nothing.
@@ -707,11 +716,11 @@ engine's monitoring decision to a copy of the function it replaced.
   interpolator (its `start` event zeroes the last input, the grab and the low position each time the effect switches
   on). `effects::Bitcrush` composes them and returns `BitcrushBlock{volume_shift}`, which the chain applies to its own
   post-FX volume.
-- **`Click` (`fixed/osc/click.h`).** The metronome's square, its aliasing named, gated between blocks after 1000
+- **`Click` (`fixed/osc/click.cppm`).** The metronome's square, its aliasing named, gated between blocks after 1000
   frames (`prepare` closes the gate; `trigger` and `sounding` are events). `Metronome` takes the song's post-FX
   volume from the engine, which reads it only while the click sounds.
-- **Monitoring (`fixed/mix/output_fold.h`, `fixed/mix/track_monitor.h`).** `output_monitor_fold` is the output
-  stage's per-sample fold by a shift (`STEREO`, `LEFT_ONLY`, `DIFFERENTIAL`), a function in a header free of the
+- **Monitoring (`fixed/mix/output_fold.cppm`, `fixed/mix/track_monitor.cppm`).** `output_monitor_fold` is the output
+  stage's per-sample fold by a shift (`STEREO`, `LEFT_ONLY`, `DIFFERENTIAL`), a function in a partition free of the
   kernel framework. `TrackMonitor` is an audio track's mixer kernel: the input at an amplitude ramped across the
   block, folded (`STEREO`, `LEFT`, `RIGHT`, `BALANCED`, `COMBINE`, the halves by division) and added; its State is
   reset by each block's `prepare`, so the track runs a local `Mono` over the block's input copied out of the ring.
@@ -728,10 +737,10 @@ synth: `dx7::` kernels for its tables' lookups, its envelopes, its LFO and its o
 `dx7::Graph` and `dx7::Voice`, that walk them. The app keeps the patch (`DxPatch`), the pool, the voice adapter, sysex,
 the codec and the UI.
 
-- **Tables lent by pointer.** `dx7::Tables` (`tables.h`: the exp2 and sine tables as delta/value pairs, the frequency
+- **Tables lent by pointer.** `dx7::Tables` (`tables.cppm`: the exp2 and sine tables as delta/value pairs, the frequency
   table, the MkI log-sine and exp tables) is built once at 44.1 kHz by `generate`, with the same libm calls in the same
   order the engine always made, and owned by `DxEngine` in its heap block, allocated on first DX use. Every lookup
-  (`lookup.h`) and kernel that reads them takes a `const Tables*` in its Coefficients, as the delay is lent its tape:
+  (`lookup.cppm`) and kernel that reads them takes a `const Tables*` in its Coefficients, as the delay is lent its tape:
   no table is rodata, because a `-funsafe-math-optimizations` build and two libms must not move a word, and
   `generate` is pinned against the verbatim reference word for word.
 - **The buses lent the same way.** The two intermediate buses operators render into are one `dx7::Buses`, owned by
@@ -742,18 +751,18 @@ the codec and the UI.
   owned by the patch, key sync its event) are `Control` kernels. The patch is edited live, so the envelopes and the
   LFO are configured from its bytes before every block and every event; the LFO delay is configured at note-on only,
   because the voice reads the delay once per note. The envelopes' States carry the engine's own state fields.
-- **The operator: twelve modes, and a vector step of its own.** `Operator` (`operator.h`) is a moded mixer kernel
+- **The operator: twelve modes, and a vector step of its own.** `Operator` (`fm_operator.cppm`) is a moded mixer kernel
   (modulation and accumulator in, one sample out): engine (modern or MkI) × input (none, a bus, the feedback history)
   × output (set or add). `prepare` ramps the gain over the block and moves the held phase on; `audible` is the
   engine's gate, `skip` the gated op's bookkeeping, `resume` loads the voice's state. The modern op with no feedback is
-  `ModernVectorOperator` (`modern_vector_operator.h`), a kernel of its own because a kernel has one `step_type`
+  `ModernVectorOperator` (`modern_vector_operator.cppm`), a kernel of its own because a kernel has one `step_type`
   (`QVec<24>`, four samples a step); both share `OperatorState` (phase and gain), so an op switches between them
   block by block with nothing to copy.
 - **The MkI stacks.** With feedback, MkI renders op 6's whole stack in algorithms 4 (three ops) and 6 (two) sample by
   sample, the feedback taken from the stack's bottom: `MkIFeedbackStack<N>`, a generator kernel. An op after op 6
   holds its new attenuation for the block, or falls from silence when that attenuation is 0, a named quirk.
-- **The graph, a component.** `Graph` (`graph.{h,cpp}`) holds the six `OperatorState`s and the feedback history and
-  walks the `constexpr` algorithm table (`algorithms.h`) once per block, a `Mono` per op: the gate, adding to an empty
+- **The graph, a component.** `Graph` (`graph.{cppm,cpp}`) holds the six `OperatorState`s and the feedback history and
+  walks the `constexpr` algorithm table (`algorithms.cppm`) once per block, a `Mono` per op: the gate, adding to an empty
   bus sets it, an empty input is no input, MkI fuses algorithms 4 and 6, and MkI shifts algorithm 32's feedback two
   steps further, each named where it is applied. It keeps no settings: each block's levels and pitches arrive with the
   block (`render_block(settings, out, buses)`), so a voice holds only its operators' phases and gains and the history.
@@ -773,7 +782,7 @@ the codec and the UI.
   input, but not on ops reading a bus: the kernel issues each block's loads a block ahead, which the compiler cannot
   do for the step without spilling (`a9_dsp_performance.md`, "DX7"), so the device keeps the kernel. The
   graph spec on ARM builds the graph with the kernel, and holds it to the same references as the Argon build.
-- **The voice, a component; noise a policy.** `Voice<Noise>` (`voice.h`, its note-on scaling in `voice_scaling.h`)
+- **The voice, a component; noise a policy.** `Voice<Noise>` (`voice.cppm`, its note-on scaling in `voice_scaling.cppm`)
   runs the envelopes, base pitches, LFO delay and graph for one note. Its verbs (`start`, `release`, `retune`,
   `render_block`) each take the patch as it stands: its bytes, clamped to the engine's ranges and lent by the owner
   (the app's `DxPatch` keeps one clamped copy, renewed at note-on and when the patch changes), the note and the
@@ -824,12 +833,11 @@ static value_type advance(const Coefficients&, State&, std::size_t n);
   `Coefficients` first), run on the wrapper's state through `Control::on` (see
   [`Control<K>`](#controlk-delugedspdriverscontrol)).
 
-`fixed::DuckEnvelope` (`fixed/dynamics/duck_envelope.h`) is the reference control
+`fixed::DuckEnvelope` (`fixed/dynamics/duck_envelope.cppm`) is the reference control
 kernel: the sidechain's duck, with `advance`, the events `hit`, `hit_at` and
 `stop`, and its quirks named where they are carried. Two hits arriving before a
-block combine by `combine_hit_strengths`, which `fixed/dynamics/hit_strength.h`
-holds as the one home of that rule. The header is free of the kernel core, so a
-caller that only combines hits needs no argon.
+block combine by `combine_hit_strengths`, which `fixed/dynamics/hit_strength.cppm`
+holds as the one home of that rule. The partition is free of the kernel core.
 
 A zero rate is a `DuckEnvelope` stage that never ends: the stage holds at its
 start, and placing a late hit divides by no zero. The owner's settings give one,
@@ -1301,7 +1309,7 @@ overloads it on non-const `Coefficients`.
 
 - **`CongruentialStep`** is the single definition of the synth's noise step,
   `x' = 69069·x + 1234567` (uint32, wrapping).
-- **`Cong`** (`cong.h`) is the generator: a plain value holding the state, whose
+- **`Cong`** (`cong.cppm`) is the generator: a plain value holding the state, whose
   `next()` steps it and returns the draw. It satisfies **`noise_stream`**, the
   concept a kernel's noise must meet (default-constructible, trivially copyable,
   `next()` returning `uint32_t`), so a wrapper can copy it into a local for a
@@ -1364,17 +1372,17 @@ These rules bind every kernel that runs across lanes, and every component rewrit
 
 Two rules on the arithmetic itself, because a float kernel's result depends on how the compiler rounds it:
 
-- **Fusion is explicit.** A multiply-add is written `mul_add(a, b, c)` (`vector/pack_f32.cppm`), which is fused where the
-  target has a fused float multiply-add (`kFusedMulAdd`: AArch64, ARMv7 with VFPv4, an x86 host built with `-mfma`) and
-  unfused on the Cortex-A9. The `f32` overload follows the same constant, so `Mono` and every lane fuse together. A
+- **Fusion is explicit.** A multiply-add is written `mul_add(a, b, c)` (`vector/pack_f32.cppm`), which is fused where
+  the target has a fused float multiply-add (`kFusedMulAdd`: AArch64, ARMv7 with VFPv4, an x86 host built with `-mfma`)
+  and unfused on the Cortex-A9. The `f32` overload follows the same constant, so `Mono` and every lane fuse together. A
   step, a `prepare` and a `coefficients` function open with `#pragma clang fp contract(off) reassociate(off)
   reciprocal(off)`, and so does each of `Pack<f32, N>`'s operations: `vector/pack_f32.cppm` builds the pack on Argon's
-  vectors, whose float operator bodies open with the same pragma (`ARGON_STRICT_FLOAT`). Clang fixes an operation's float semantics where its body is compiled, so the compiler
-  neither fuses, reorders nor takes a reciprocal on its own, whatever flags the including translation unit has (a
-  `-funsafe-math-optimizations` build's among them). Their `_unsafe_math` spec twins hold every lane to `Mono`
-  under those flags. No-signed-zeros stays set under them (`#pragma float_control(precise, on)` is ignored on 32-bit
-  ARM); it can change at most the sign of a zero. Output is bit-identical across machines per fusion policy (the
-  unfused host build equals the A9); fused against unfused is held to a tolerance spec.
+  vectors, whose float operator bodies open with the same pragma (`ARGON_STRICT_FLOAT`). Clang fixes an operation's
+  float semantics where its body is compiled, so the compiler neither fuses, reorders nor takes a reciprocal on its own,
+  whatever flags the including translation unit has (a `-funsafe-math-optimizations` build's among them).
+  No-signed-zeros stays set under such flags (`#pragma float_control(precise, on)` is ignored on 32-bit ARM); it can
+  change at most the sign of a zero. Output is bit-identical across machines per fusion policy (the unfused host build
+  equals the A9); fused against unfused is held to a tolerance spec.
 - **Flush-to-zero everywhere.** ARMv7 NEON always flushes denormals; scalar VFP, AArch64 NEON and x86 SSE do only when
   told. `fp::FlushToZero` (`float/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
   scalar reference and the float instrument hold it, so every lane agrees with the reference.
@@ -1720,7 +1728,7 @@ keeps the shared members of the coefficients that are not fields (every part's m
 
 ## Voicing and the engine boundary
 
-A voicing (`float/physical/voicing`, `float/physical/layered_drum_voicing`, `fixed/voicing/analog_drum_voicing`) turns
+A voicing (`float/physical/voicing`, `float/physical/layered_drum_voicing`, the bench's `analog_drum_voicing`) turns
 a model's knobs into its kernels' settings, once per block. It does two different jobs, and they belong at different
 layers:
 
@@ -1853,7 +1861,7 @@ audio tier, by `build_macro_curves()` (`float/shaping/macro_curves.{h,cpp}`, SDR
 equal MI's tables exactly.
 
 **Checks.** Each kernel's spec holds lane = Mono bit for bit (Poly at 2 and 4, blocks of 128 and 7), NaN and clamp
-behaviour, digest records (`tests/unit/dsp/float_kernel_records.h`), and its fused and unsafe-math twins. Character is
+behaviour, digest records (`tests/unit/dsp/float_kernel_records.h`), and its fused twin. Character is
 checked against vendored MI code (`tests/unit/dsp/reference_mi_macro.h`): sample by sample from a matched start where the
 arithmetic allows (event orderings, phase output, grain oscillators, the gate), by harmonic levels and alias floor
 otherwise. Those spectral checks and the 10^7-sample tail checks run on the host only (`DSP_SPEC_ON_QEMU`).
@@ -1918,7 +1926,7 @@ resonators) or 24 kHz (the voices) and converted through seconds. The string rin
 1.99·fs/D; the voicing leaves D uncorrected.
 
 **Checks.** Each kernel's spec holds lane = Mono bit for bit, NaN and clamp behaviour, a reused lane starting silent,
-digest records and the fused and unsafe-math twins.
+digest records and the fused twins.
 
 **What the layer above will need** (recorded, not designed here): a layered-drum voice selecting its modulator per
 block; `TzfmOscillator` or noise into `ChamberlinSvf` by SOURCE (cutoff = PITCH + 1.1·A³·m); `Folder` PARABOLIC →
@@ -1936,14 +1944,14 @@ carry its MIT notice under the GPL header.
 
 | Kernel | Form | MI's part |
 |---|---|---|
-| `Strike` (`envelope/strike.h`) | generator | `Excitation`: a delayed pulse, geometric decay, a pedestal while pending |
-| `ChamberlinSvf<P>` (`filter/chamberlin_svf.h`), LOW/BAND/HIGH | processor | `Svf`: Chamberlin, clamped integrators, punch; P = 2 is the hat's two passes, summed |
-| `SquareCluster<N>` (`osc/square_cluster.h`) | generator | the hat's six phase-MSB squares |
-| `Clip<N>` (`shaping/clip.h`), UNIPOLAR/BIPOLAR | processor | the hat VCA's one-sided clip; `CLIP` |
-| `Multiply<N>` (`vca/multiply.h`) | mixer | signal × envelope (hat VCA, snare noise, FM AM) |
-| `LeakyIntegrator` (`filter/leaky_integrator.h`) | processor | the bass drum's tone filter, forward Euler |
-| `ExpoDecay` (`envelope/expo_decay.h`) | generator | the FM drum's envelopes, on MI's `lut_env_expo` (`tables/expo_decay_curve.h`) |
-| `analog_drum_overdrive` (`shaping/analog_drum_overdrive.h`) | function | the FM drum's tanh(5x)/tanh(5) table |
+| `Strike` (`envelope/strike.cppm`) | generator | `Excitation`: a delayed pulse, geometric decay, a pedestal while pending |
+| `ChamberlinSvf<P>` (`filter/chamberlin_svf.cppm`), LOW/BAND/HIGH | processor | `Svf`: Chamberlin, clamped integrators, punch; P = 2 is the hat's two passes, summed |
+| `SquareCluster<N>` (`osc/square_cluster.cppm`) | generator | the hat's six phase-MSB squares |
+| `Clip<N>` (`shaping/clip.cppm`), UNIPOLAR/BIPOLAR | processor | the hat VCA's one-sided clip; `CLIP` |
+| `Multiply<N>` (`vca/multiply.cppm`) | mixer | signal × envelope (hat VCA, snare noise, FM AM) |
+| `LeakyIntegrator` (`filter/leaky_integrator.cppm`) | processor | the bass drum's tone filter, forward Euler |
+| `ExpoDecay` (`envelope/expo_decay.cppm`) | generator | the FM drum's envelopes, on MI's `lut_env_expo` (`tables/expo_decay_curve.cppm`) |
+| `analog_drum_overdrive` (`shaping/analog_drum_overdrive.cppm`) | function | the FM drum's tanh(5x)/tanh(5) table |
 
 Reused as they are: `DryWetBlend` for the FM drum's noise and overdrive blends, `fixed::sine` (four phases a call)
 for its sine. Noise is never a kernel's: the snare and FM drum take it as an input.
@@ -1952,10 +1960,10 @@ for its sine. Noise is never a kernel's: the snare and FM drum take it as an inp
 pulses up to 8.4 × full scale. Each assembled drum converts to Q31 once, after MI's final clip. The FM drum never
 leaves full scale and is Q31 throughout.
 
-**Physical units.** Settings take seconds, Hz and levels; MI's 48 kHz sample counts and per-sample ratios are
-converted in the voicing (`voicing/analog_drum_voicing.{h,cpp}`), whose functions copy MI's setter arithmetic on its
-16-bit knob words (and the FM drum's morph maps and integer bilinear interpolation) before converting. The voicing
-keeps each Strike pulse's area in time (its level scaled by ((1 − r)·fs)/((1 − r₄₈)·48000), exactly 1 at 48 kHz), since a
+**Physical units.** Settings take seconds, Hz and levels; MI's 48 kHz sample counts and per-sample ratios are converted
+in the voicing (`src/deluge/bench/analog_drum_voicing.{h,cpp}`), whose functions copy MI's setter arithmetic on its
+16-bit knob words (and the FM drum's morph maps and integer bilinear interpolation) before converting. The voicing keeps
+each Strike pulse's area in time (its level scaled by ((1 − r)·fs)/((1 − r₄₈)·48000), exactly 1 at 48 kHz), since a
 pulse that decays within a sample would strike a resonator up to 5 % harder at 44.1 kHz.
 
 **MI's word.** MI's drums truncate every product to a 16-bit word, and that changes how they decay (a slow
@@ -2010,7 +2018,7 @@ Each oscillator is a **stateful generator** that owns its phase:
   `SyncedPhasor` for hard sync.
 - `WavetableOscillator`: renders a `WaveTableData` view of the bands; the app's
   `WaveTable` owns loading and band management.
-- `BandBuilder` (`fixed/wavetable/band_builder.h`): builds a wavetable's bands a
+- `BandBuilder` (`fixed/wavetable/band_builder.cppm`): builds a wavetable's bands a
   cycle at a time from the cycles the app's reader hands it, into storage it is
   lent, allocating nothing: band 0 straight from a power-of-two cycle, every
   other band (and band 0 of any other cycle) from the cycle's spectrum through
@@ -2019,7 +2027,7 @@ Each oscillator is a **stateful generator** that owns its phase:
   reader (`WaveTableCycleReader`) and the yields between cycles and bands.
 
 Cross-cutting pieces are components too, not per-type branches:
-- `SyncedOscillator<Osc>` (`fixed/sync/`): hard sync as a generator that wraps a
+- `SyncedOscillator<Osc>` (`fixed/osc/`): hard sync as a generator that wraps a
   generator, taken by template parameter. It owns the resetter and seam state,
   restarts the wrapped oscillator at each resetter crossover, crossfades the
   seam, and fills each window to its exact length with the wrapped oscillator's
@@ -2130,32 +2138,33 @@ block's inputs from its params and makes one call.
 
 These are the reference blocks that later rewrites compose rather than re-derive.
 
-- **`OnePole`** (`filter/one_pole.h`): a one-pole low-pass with a coefficient, with `LOW_PASS`, `HIGH_PASS`
+- **`OnePole`** (`filter/one_pole.cppm`): a one-pole low-pass with a coefficient, with `LOW_PASS`, `HIGH_PASS`
   (`x − y` from the same updated memory) and `ALL_PASS` (`2y − x`) as modes over one memory. The granular
   processor's wet low-pass is one.
-- **`ShiftTracker<N>`** (`filter/shift_tracker.h`): a one-pole low-pass whose coefficient is a right shift by `N`, with
+- **`ShiftTracker<N>`** (`filter/shift_tracker.cppm`): a one-pole low-pass whose coefficient is a right shift by `N`, with
   `TRACK` (the slow part) and `REMOVE` (the input less it) modes. Its targets are the delay's DC blocker (`REMOVE`,
   shift 11) and the low-pass ladder's noise follower (`TRACK`, shift 7); `SeriesPoles` composes it as a test fixture.
-- **`Tanh<Drive>`** (`shaping/tanh_kernel.h`) and **`AntialiasedTanh`** (`shaping/antialiased_tanh.h`): the tanh
+- **`Tanh<Drive>`** (`shaping/tanh_kernel.cppm`) and **`AntialiasedTanh`** (`shaping/antialiased_tanh.cppm`): the tanh
   saturation curves. The drive of `Tanh` is a compile-time value, at most 29, because the table lookup shifts by
   `Drive + 2`. `AntialiasedTanh` keeps its previous table position in `State` and interpolates from it, so changing the
   drive between two steps moves only the drive. A caller that starts mid-signal uses `seed(c, s, sample)`, which places
   the position where stepping `sample` would, or `place(s, position)`, which sets it directly.
-- **`dry_wet_blend` / `DryWetBlend`** (`mix/dry_wet.h`): the dry/wet crossfade. The filters' fade runs it; the
+- **`dry_wet_blend` / `DryWetBlend`** (`mix/dry_wet.cppm`): the dry/wet crossfade. The filters' fade runs it; the
   compressor's `BLEND` step writes the same arithmetic with the dry level taken once per configure, pointing at it.
   `FULL_WET` returns the wet sample unchanged, because the blend at `Q<31>::max()` is not an identity.
 - **`wrapping_add` / `wrapping_sub`** (`deluge.dsp.core:wrapping`): raw-word add and subtract with two's-complement wrap,
-  defined for every input. On `Q<F>` values the same wrap is `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`).
+  defined for every input. On `Q<F>` values the same wrap is `add_wrap` / `sub_wrap`
+  (`deluge.base.numeric.fixed_point`).
 - **The tables** (`tables/`): `kSineSmall` (one turn of sine, Q15, 257 entries with the wrap) and `kDecaySmall4` /
   `kDecaySmall8` (the decay curves, UQ16), `constexpr` arrays the DSP library owns. The control-rate sine, the real DFT, the
   sine band and the decay lookups read them.
 - **`EnvelopeCurve`, `EnvelopeStage`** (`envelope/`): the classic envelope's curve and stage. A curve is so many eighths
   of an octave, normalised to run from full scale to 0 whatever its shape, within 2^-20 of its formula; a stage is a
   23-bit position whose end hands the next stage the time past it, the fraction of a sample included.
-- **`fft::magnitude`** (`fft/magnitude.h`): an FFT bin's magnitude within about 0.15%, from a table of √(1 + q²) at the
+- **`fft::magnitude`** (`fft/magnitude.cppm`): an FFT bin's magnitude within about 0.15%, from a table of √(1 + q²) at the
   rounded ratio of the smaller part to the larger, formed in 32 bits. The wavetable band builder and pitch detection use
   it.
-- **`Wavefolder`** (`shaping/wavefolder.h`): the voice's pre-filter fold as a scalar `Processor`: the input scaled by the
+- **`Wavefolder`** (`shaping/wavefolder.cppm`): the voice's pre-filter fold as a scalar `Processor`: the input scaled by the
   fold amount (floored at 0.1) through 3x − 8x³ (4(¾x − 2x³)) twice, shifted down 7. Its doublings and ×8 wrap, as the target's
   shifts do.
 - **`fp::LevelDetector`** (`float/dynamics/level_detector.h`): a block-rate level per channel, the block's mean
@@ -2171,7 +2180,7 @@ mode it needs (a section's LOW_PASS, the follower's TRACK). Each runs under `Ste
 per channel), and each moded one shares one `State` across its modes, so a mode change between blocks carries every
 memory.
 
-- **`LowPassLadder<Noise>`** (`low_pass_ladder.h`): the transistor-ladder low-pass.
+- **`LowPassLadder<Noise>`** (`low_pass_ladder.cppm`): the transistor-ladder low-pass.
   - Four `OnePole` sections and a `ShiftTracker<7>` TRACK noise follower. The 24 dB ladders step all four sections as
     LOW_PASS; the 12 dB ladder steps two LOW_PASS and one ALL_PASS.
   - Plain `tanh<N>` saturation: drive 2 on the input, and in the drive ladder, 7 on the feedback sum and 4 on the
@@ -2180,7 +2189,7 @@ memory.
     the resonance by the oversampling tables, so oversampling switching on or off under CPU load is a mode change.
   - The noise is its `Noise` policy ([Noise](#noise-fixednoise)): one draw per step, two when oversampled.
   - Its `reset` quirk silences the sections and keeps the follower.
-- **`HighPassLadder`** (`high_pass_ladder.h`): two `OnePole` HIGH_PASS sections and one LOW_PASS around a resonant
+- **`HighPassLadder`** (`high_pass_ladder.cppm`): two `OnePole` HIGH_PASS sections and one LOW_PASS around a resonant
   loop, and an `AntialiasedTanh` State.
   - The saturation is the mode, chosen per block from the processed resonance: BYPASS, TANH (`tanh<2>`) or ANTIALIASED
     (`AntialiasedTanh` at drive 1). The resonance cannot change within a block, so the loop makes no per-sample
@@ -2190,9 +2199,9 @@ memory.
     the last sample.
   - A fresh State's position is 0, not the curve's centre, because the filter set's zeroing leaves it there.
   - Its `reset` quirk silences the sections and keeps the position.
-- **`Svf`** (`svf.h`): the state-variable filter, two passes per sample over `{low, band}`, its band saturated by
+- **`Svf`** (`svf.cppm`): the state-variable filter, two passes per sample over `{low, band}`, its band saturated by
   `tanh<3>`. Modes BAND and NOTCH. Its gain compensation is the gain it was given.
-- **`FadeIn` and `FadeInMono`** (`fade_in.h`): the fade from a filter's dry input to its output after the filter is
+- **`FadeIn` and `FadeInMono`** (`fade_in.cppm`): the fade from a filter's dry input to its output after the filter is
   switched on, a mixer kernel of (dry, wet).
   - **The level.** The dry level is a float × 0.99 per step, computed in double. The wet level is 1 − dry in float,
     converted truncating (`from_float<31>`). Each sample is `dry_wet_blend` at the wet level, then the level steps. It
@@ -2205,7 +2214,7 @@ memory.
   - **Events.** `begin` starts or restarts a fade, and `zero` leaves none.
   - **Who uses which.** `FadeInMono` is the one the filter set runs. `FadeIn` is the frame-buffer form, for an owner
     whose blocks are frames.
-- **`FilterSet`** (`filter_set.h`): a low-pass and a high-pass slot, in series either way or in parallel.
+- **`FilterSet`** (`filter_set.cppm`): a low-pass and a high-pass slot, in series either way or in parallel.
   - **The slots.** Each is a union of the `Stereo` wrappers its families need: `Stereo<LowPassLadder<>>` or
     `Stereo<Svf>`, and `Stereo<HighPassLadder>` or `Stereo<Svf>`. A change of family rebuilds the member with a
     zero State.
@@ -2220,8 +2229,8 @@ memory.
   - **Cost.** What these passes cost, and what fusing the set into one loop could save, is measured in
     [a9_dsp_performance.md](a9_dsp_performance.md#filters).
 
-The compressor (`fixed/dynamics/compressor_kernel.h`) is a kernel, `Compressor`, which its owner
-`RmsFeedbackCompressor` (`rms_feedback_compressor.h`) renders as `Mono<Compressor>` (see
+The compressor (`fixed/dynamics/compressor_kernel.cppm`) is a kernel, `Compressor`, which its owner
+`RmsFeedbackCompressor` (`rms_feedback_compressor.cppm`) renders as `Mono<Compressor>` (see
 [Block arithmetic in `prepare`, block inputs by event](#block-arithmetic-in-prepare-block-inputs-by-event-compressor)).
 Its State holds the shared kernels' States: two `OnePole` detectors stepped HIGH_PASS, and two `AntialiasedTanh`
 saturators at drive 3, each seeded from the block's first frame after a reset (`AntialiasedTanh::seed`).
@@ -2270,17 +2279,17 @@ holds NE10's outputs, recorded on x86 and on ARM, at every size the firmware tra
 inverse 8 to 8192), over random, impulse, full-scale and real-cycle inputs, and `real_fft_spec` holds `RealFft` to
 them on x86, ARM and under UBSan.
 
-- **`Twiddles`** (`twiddles.h`): the factor list and the stage and real-split twiddles, laid out over one block the
+- **`Twiddles`** (`twiddles.cppm`): the factor list and the stage and real-split twiddles, laid out over one block the
   caller lends (`storage_bytes`, `lay_out`), generated in three stages (`factor`, `generate_stage_twiddles`,
-  `generate_super_twiddles`) so a loader can yield between them. The phase is float arithmetic and cos/sin take it as
-  a double, in NE10's operand order, because the tables differ when that order changes: under `-funsafe-math-optimizations` NE10's
-  tables differ from the plain build's from 32 points up, and `twiddles_unsafe_math_spec` holds the tables at those
-  flags to the records made at them; the firmware builds without it, so `twiddles_spec`'s plain records are the
-  device's tables. Under that flag both generators compile to NE10's float sequence: the same reciprocal of the length, multiply order, conversions and
-  cos, floor, sin, floor calls (NE10's `vmla.f64` is a `vmul.f64` and a `vadd.f64` here, which round the same: the
-  A9's VFPv3 has no fused multiply-add).
-- **`RealFft`** (`real_fft.h`): forward from 2^m samples to 2^(m−1)+1 bins and inverse back, over lent tables and
-  scratch, no state between calls. NE10's radix-8 and radix-4 stages and real splits are in `radix.h`: every sum and
+  `generate_super_twiddles`) so a loader can yield between them. The phase is float arithmetic and cos/sin take it as a
+  double, in NE10's operand order, because the tables differ when that order changes: under
+  `-funsafe-math-optimizations` NE10's tables differ from the plain build's from 32 points up; the firmware builds
+  without it, so `twiddles_spec`'s records are the device's tables. Under that flag both generators compile to NE10's
+  float sequence: the same reciprocal of the length, multiply order, conversions and cos, floor, sin, floor calls
+  (NE10's `vmla.f64` is a `vmul.f64` and a `vadd.f64` here, which round the same: the A9's VFPv3 has no fused
+  multiply-add).
+- **`RealFft`** (`real_fft.cppm`): forward from 2^m samples to 2^(m−1)+1 bins and inverse back, over lent tables and
+  scratch, no state between calls. NE10's radix-8 and radix-4 stages and real splits are in `radix.cppm`: every sum and
   difference wraps, every vector product is the saturating doubling high half (`MultiplyFixedQMax`, `vqdmulh`) except
   the 16-point inverse's, which rounds (`MultiplyRoundFixedQMax`, `vqrdmulh`), and only the forward split's outputs
   halve (`AddHalve`/`SubtractHalve`). The scalar 8-point paths differ: the 8-point inverse multiplies by √½ as a 64-bit
@@ -2288,7 +2297,7 @@ them on x86, ARM and under UBSan.
   input and wrote 128 bytes past its configuration; `RealFft` runs that stage on zero-padded locals and keeps lane 0,
   which is NE10's output.
 - **`FFTConfigManager`** (app, `dsp/fft/`) builds each size's transform on first use, yields to the cluster loader
-  between the twiddle stages, and keeps it for the run; `real_dft` (`real_dft.h`) is the band builder's DFT for a
+  between the twiddle stages, and keeps it for the run; `real_dft` (`real_dft.cppm`) is the band builder's DFT for a
   cycle that is not a power of two.
 
 **Codegen at shipping flags against NE10's** (`deluge.elf`, instructions per inner-loop iteration, four butterflies):
@@ -2597,10 +2606,10 @@ gates:
   has `Settings`, `Coefficients` and `State`, not the legacy class's members and
   verbs.
 - Are constants and bit-exactness quirks named?
-- Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`, and their
-  `QVec` forms in `vector/fixed_point.cppm`), or `wrapping_add` / `wrapping_sub` (`deluge.dsp.core:wrapping`) on raw words, because
-  signed overflow is undefined behaviour once a step is inlined. A left shift of a q31 (a doubling back from Q30, a
-  feedback scale) is a plain signed `<<`, with no cast through `uint32_t`: C++20 defines it as modular.
+- Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`deluge.base.numeric.fixed_point`, and
+  their `QVec` forms in `vector/fixed_point.cppm`), or `wrapping_add` / `wrapping_sub` (`deluge.dsp.core:wrapping`) on
+  raw words, because signed overflow is undefined behaviour once a step is inlined. A left shift of a q31 (a doubling
+  back from Q30, a feedback scale) is a plain signed `<<`, with no cast through `uint32_t`: C++20 defines it as modular.
 - Are there callback sinks, raw-pointer heads, out-parameters, or globals? (Noise
   comes in as the block's Context or a `Cong&`, never from a global.)
 - Is a block-rate signal a control kernel, and are its events functions on its

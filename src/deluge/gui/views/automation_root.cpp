@@ -21,6 +21,7 @@
 #include "gui/views/automation_root.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -50,7 +51,6 @@
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "io/midi/midi_transpose.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -71,6 +71,7 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
+#include "processing/stem_export/stem_export.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -281,7 +282,7 @@ void automation_focus_regained() {
 	}
 	clear_vanished_cable(*clip);
 	deluge::gui::shell_host::focus_knobs_on(clip);
-	MIDITranspose::exitScaleModeForMIDITransposeClips();
+	deluge::gui::ui::exit_midi_transpose_scale_mode_if_idle();
 	// The instrument clip's LEDs as its clip view lights them: the keyboard's off
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 	instrumentClipMinderSetLedStates(instrumentClipMinder());

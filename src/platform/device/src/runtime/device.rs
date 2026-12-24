@@ -97,6 +97,11 @@ const STREAM_SGI: u8 = 9;
 /// The storage SGI's GIC priority: less urgent than [`AUDIO_SGI_PRIORITY`], so audio preempts
 /// it, and below PMR (31), so it is forwarded.
 const STREAM_SGI_PRIORITY: Priority = Priority::P24;
+// The event stream runs these interrupts as their tiers, not as interrupt contexts of their own.
+const _: () = assert!(
+    crate::trace::irq::TIER_SGIS[0] == AUDIO_SGI as u16
+        && crate::trace::irq::TIER_SGIS[1] == STREAM_SGI as u16
+);
 
 /// Drives [`STREAM_EXEC`] from [`STREAM_SGI`]. The HAL dispatch acks and EOIs around it.
 ///
@@ -203,8 +208,12 @@ pub fn start() -> ! {
     // `core::fmt`'s template reads to `__aeabi_uread4`, a plain `ldr`. With no logger set, the
     // `log` macros return before formatting, so the HAL's own pre-MMU lines are dropped, not run.
     crate::trace::log_backend::install();
-    log::info!("deluge-rust: boot — Rust/Embassy BSP for RZ/A1L");
-    log::info!("deluge-rust: clocks/MMU/cache/SDRAM/GIC up");
+    crate::trace::dlog_sink::install();
+    dlog::info!(
+        "platform",
+        "deluge-rust: boot — Rust/Embassy BSP for RZ/A1L"
+    );
+    dlog::info!("platform", "deluge-rust: clocks/MMU/cache/SDRAM/GIC up");
 
     // Zero the app's SDRAM .bss: the loader placed its SDRAM content.
     unsafe { boot_mem::init_sdram_memory() };
@@ -219,11 +228,11 @@ pub fn start() -> ! {
             boot_mem::RUST_SDRAM_RESERVE,
         )
     };
-    log::info!("deluge-rust: SDRAM memory image ready");
+    dlog::info!("platform", "deluge-rust: SDRAM memory image ready");
 
     // Run C++ global constructors before any application code touches globals.
     unsafe { boot_mem::run_init_array() };
-    log::info!("deluge-rust: C++ global constructors done");
+    dlog::info!("platform", "deluge-rust: C++ global constructors done");
 
     // Clocks, caches, SDRAM and the static constructors are up, and IRQs are still masked.
     // Only a `DELUGE_DSP_BENCH` tree has a bench to run, so a normal image carries neither the call
@@ -413,35 +422,45 @@ async fn app_task() {
             "efatfs: {EFATFS_ARENA_SIZE}-byte arena too small for a DelugeHeap control block"
         );
         FS_ALLOCATOR.init(handle);
-        log::info!(
+        dlog::info!(
+            "platform",
             "efatfs: FS_ALLOCATOR initialised over a {} KiB arena",
             EFATFS_ARENA_SIZE / 1024
         );
 
         match crate::storage::efatfs::device::mount().await {
-            Ok(()) => log::info!("efatfs: mounted"),
+            Ok(()) => dlog::info!("platform", "efatfs: mounted"),
             Err(status) => {
-                log::warn!("efatfs: mount failed ({status}) — streamed samples will not load")
+                dlog::warn!(
+                    "platform",
+                    "efatfs: mount failed ({status}) — streamed samples will not load",
+                    status
+                )
             }
         }
     }
 
-    log::info!("deluge-rust: deluge_app_init() (registers the app's jobs)");
+    dlog::info!(
+        "platform",
+        "deluge-rust: deluge_app_init() (registers the app's jobs)"
+    );
     unsafe { sys::deluge_app_init(board::deluge_board()) };
     boot::mark_finished();
-    log::info!("deluge-rust: boot finished");
+    dlog::info!("platform", "deluge-rust: boot finished");
 
     core::future::pending::<()>().await
 }
 
 /// Every 4 s, a heartbeat: a late reader checks its ELF and re-anchors its clock, and a quiet stream still reports
-/// drops.
+/// drops. Then the interrupt contexts' names and the stats' reports.
 #[cfg(feature = "rtt")]
 #[embassy_executor::task]
 async fn heartbeat_task() {
     loop {
         embassy_time::Timer::after_secs(4).await;
         crate::trace::heartbeat();
+        crate::trace::irq::announce();
+        crate::trace::stats::heartbeat();
     }
 }
 

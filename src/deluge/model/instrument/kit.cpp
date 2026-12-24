@@ -21,8 +21,6 @@
 #include "base/notify/dirty_set.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "io/debug/log.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
@@ -88,7 +86,6 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "util/c_string.h"
 #include "util/functions.h" // stringToInt (id-first drum peek)
 #include "util/sound_menu_open.h"
 #include "util/string.h"
@@ -98,9 +95,13 @@ import deluge.midi.protocol;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+#include "model/model_log.h"
 #include <cstddef>
 #include <cstring>
 import deluge.dsp.core;
+import deluge.base.text.number_format;
+
+using deluge::model::model_log;
 
 namespace params = deluge::modulation::params;
 
@@ -530,7 +531,6 @@ Error Kit::readDrumFromFile(Deserializer& reader, Song* song, Clip* clip, DrumTy
 deluge::storage::Walk Kit::walkSampleDemands(deluge::storage::SampleLoadVisitor& visitor) {
 	// A kit read on its own also looks for its samples in its own folder. Within a song's load, in the song's.
 	visitor.beginInstrumentScope(dirPath, name, ThingType::KIT, deluge::storage::ScopeRule::WhenReading);
-	AudioEngine::logAction("Kit::loadAllSamples");
 	deluge::storage::Walk walk = deluge::storage::Walk::Continue;
 	for (Drum* thisDrum : drums()) {
 		if (visitor.drumCheckpoint() == deluge::storage::Walk::Stop
@@ -547,7 +547,6 @@ deluge::storage::Walk Kit::walkSampleDemands(deluge::storage::SampleLoadVisitor&
 // Caller must check that there is an activeClip.
 deluge::storage::Walk Kit::walkCrucialSampleDemands(deluge::storage::SampleLoadVisitor& visitor) {
 	visitor.beginInstrumentScope(dirPath, name, ThingType::KIT, deluge::storage::ScopeRule::Always);
-	AudioEngine::logAction("Kit::loadCrucialSamplesOnly");
 	for (int32_t i = 0; i < std::ssize(((InstrumentClip*)activeClip)->noteRows); i++) {
 		NoteRow* thisNoteRow = &((InstrumentClip*)activeClip)->noteRows[i];
 		if (!thisNoteRow->muted() && !thisNoteRow->hasNoNotes() && thisNoteRow->drum) {
@@ -1037,13 +1036,13 @@ void Kit::resyncLFOs(bool reset_state) {
 // newName must be allowed to be edited by this function
 Error Kit::makeDrumNameUnique(std::string* name, int32_t startAtNumber) {
 
-	D_PRINTLN("making unique newName:");
+	model_log::debug("making unique newName:"_f);
 
 	int32_t originalLength = name->size();
 
 	do {
 		char numberString[12];
-		intToString(startAtNumber, numberString);
+		(void)deluge::base::text::format_int(numberString, startAtNumber);
 		(*name).resize(originalLength);
 		(*name).append(numberString);
 		startAtNumber++;
@@ -1588,7 +1587,7 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, deluge:
 		deluge::model::live_note::NoteOn noteOn{.velocity = velocity,
 		                                        .record_mpe = mpeInput,
 		                                        .midi_channel = channel,
-		                                        .in_count_in = currentUIMode == UI_MODE_RECORD_COUNT_IN};
+		                                        .in_count_in = playbackHandler.count_in_active()};
 		thisDrum->getCombinedExpressionInputs(noteOn.mpe.data());
 		(void)deluge::model::live_note::drum_on(*modelStack, *this, *thisDrum, noteOn, shouldRecordNotes);
 
@@ -1663,10 +1662,7 @@ void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, deluge::m
 			if (thisNoteRow) {
 				deluge::edits::toggle_row_mute(*instrumentClip, *thisNoteRow, *modelStack->song);
 
-				UI* currentUI = getCurrentUI();
-				if (currentUI->getUIContextType() == UIType::INSTRUMENT_CLIP) {
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-				}
+				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			}
 		}
 	}

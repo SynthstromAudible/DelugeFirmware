@@ -32,6 +32,10 @@ enum class PatternPaste : uint8_t { Plain, NoOverwrite, NoScaling };
 /// @return Whether it is open.
 bool openPatternLoadBrowser(PatternPaste paste);
 
+/// @return Whether the pattern load browser scene is up: its pastes and previews are undoable actions on the clip's
+///         notes, and the timeline's zoom plays no pin animation under it.
+bool patternLoadOpen();
+
 /// @brief Open the file browser on the MIDI device definition row for the current clip's MIDI track, as its menu's
 ///        LINKED does.
 /// @return Whether it is open.

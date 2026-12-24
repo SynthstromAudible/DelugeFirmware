@@ -133,15 +133,9 @@ LEGACY_HID_DRIVERS = (
 )
 # ...and the matching regex, which is not mechanically derivable from the names above because
 # each is spelled with a different suffix (a call, a namespace qualifier, a member access).
-#
-# `PadLEDs::flashCursor` is excluded BY NAME: it is not a driver call, it is the persisted SETTING BYTE that
-# `flash::Status::readCurrentValue`/`writeCurrentValue`
-# read and write, ported as a value in `menu/nodes/settings.cpp` and recorded there
-# (the `hid/` state note in `nodes/settings.h`). Excluding the spelling rather than the file keeps the other four
-# drivers -- and every other `PadLEDs::` member -- gated inside `menu/nodes/settings.cpp` too.
 LEGACY_HID_DRIVER_RE = (
     r"\b(uiNeedsRendering\(|renderUIsForOled\(|indicator_leds::|"
-    r"PadLEDs::(?!flashCursor\b)|uiTimerManager\.)"
+    r"PadLEDs::|uiTimerManager\.)"
 )
 # The UI-stack entry points (declared in `gui/ui/ui.h`), matched with a following `(`.
 UI_STACK_CALLS = (
@@ -355,7 +349,7 @@ SHELL_HOST_GLUE = (
 )
 # A notice raised, the display or the OLED driven, an LED, the pads, a UI timer, a redraw asked for.
 ADAPTER_PRESENTATION_RX = (
-    r"\bnotify::notice\w*\(|\bdisplay->|\bOLED::|\bindicator_leds::|\bPadLEDs::(?!flashCursor\b)"
+    r"\bnotify::notice\w*\(|\bdisplay->|\bOLED::|\bindicator_leds::|\bPadLEDs::"
     r"|\buiTimerManager\.|\buiNeedsRendering\(|\brenderUIsForOled\("
 )
 # The UI stack read or changed, or the legacy UI mode read or written.
@@ -418,10 +412,39 @@ RULES = [
         "2026-08-26-ui-notifications-design.md",
     ),
     (
+        # No count in the baseline: a hit anywhere in NON_UI fails. `model-calls-ui` is the same for every file but
+        # `instrument_clip_minder.cpp` (the clip screen's own minder, which moves with the clip screens) and
+        # `playback_handler.cpp`'s `setLedStates` (the transport LEDs the legacy panel and the MIDI learn flow still
+        # read back).
         "model-calls-display",
         NON_UI,
         "symbol",
         r"\bdisplay->",
+        "2026-08-26-ui-notifications-design.md",
+    ),
+    (
+        # The names of the UI's helpers (the legacy views' free functions, the UI mode macros and readers, the held
+        # buttons, the UI timer's names) that `model-calls-ui`'s list does not carry. An engine that needs the UI to do
+        # something raises an outcome (`ViewFollowUp` for a step on a view); one that needs a UI fact is handed it by
+        # the UI.
+        "engines-no-view-names",
+        (NON_UI, "src/deluge/model/clip/instrument_clip_minder.{h,cpp}"),
+        "symbol",
+        (
+            r"\b(UI_MODE_\w+|isUIModeWithinRange\(|isNoUIModeActive\(|enterUIMode\(|exitUIMode\(|"
+            r"sessionRequestRendering\(|renderingNeededRegardlessOfUI\(|TimerName::|Buttons::\w+|"
+            r"arrangerIs\(|automation_is\(|instrumentClipIs\(|rootUIIsClipMinderScreen\(|"
+            r"rootUIRefusesRecordToggle\(|arrangerHoldingInstance\(|arrangerLastInteractedArrangementPos\(|"
+            r"arrangerReassessFollow\(|arrangerKeepPressFromActing\(|arrangerPlaybackStartedWithScroll\(|"
+            r"arrangerShowsSongScreen\(|arrangerExitSubModeWithoutAction\(|arrangerRefreshRows\(|"
+            r"arrangerOpenAsRoot\(|arrangerScrollToTopLeft\(|arrangerTransitionToArrangementEditor\(|"
+            r"sessionTransitionTo\w+\(|sessionClipForLayout\(|sessionClipIndexForLayout\(|"
+            r"sessionKeepPressFromActing\(|sessionSetLedStates\(|instrumentClipMinderSetLedStates\(|"
+            r"refreshTripletsLed\(|undoClip(?:Scroll|Zoom)\(|automation_on_arranger_view\(|"
+            r"automation_root_view\(|automation_reset_shortcut_blinking\(|performanceViewShowsParam\(|"
+            r"transitionToArrangerOrSession\(|noteEditorOpen\(|noteRowEditorOpen\(|patternLoadOpen\(|"
+            r"scaleListOpen\()"
+        ),
         "2026-08-26-ui-notifications-design.md",
     ),
     (
@@ -979,8 +1002,8 @@ RULES = [
     ),
     (
         # The services' boundary, stated as a rule. See `LEGACY_HID_DRIVERS` above for what the
-        # five spellings are, why the other seven of `model-calls-ui`'s alternatives are not
-        # repeated here, and why `PadLEDs::flashCursor` is excluded by name.
+        # five spellings are, and why the other seven of `model-calls-ui`'s alternatives are not
+        # repeated here.
         #
         # Same ratchet-not-proof caveat as every symbol row: it sees these spellings, not every
         # possible one, and `is_comment_line` skips only whole-line comments.

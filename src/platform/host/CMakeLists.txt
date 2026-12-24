@@ -200,10 +200,6 @@ add_compile_definitions(DELUGE_HOST)
 # The audible window's parameter dump (src/deluge/processing/sound/param_dump.h): host renders only.
 add_compile_definitions(DELUGE_PARAM_DUMP)
 
-# Enable D_PRINTLN (gated on ENABLE_TEXT_OUTPUT; the firmware turns it on for debug builds). The host routes it to
-# stderr (deluge_log), so the app's debug log — storage activity, "FULL internal" memory pressure, MEM_GUARD /
-# reason_check reports — is visible when reproducing issues on the sim.
-add_compile_definitions(ENABLE_TEXT_OUTPUT=1)
 
 if(DELUGE_SIM_NEON_NATIVE)
     # Real NEON (arm-linux cross or an arm64 host): the toolchain provides <arm_neon.h>; argon's

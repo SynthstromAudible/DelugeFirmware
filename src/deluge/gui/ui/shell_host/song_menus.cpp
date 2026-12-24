@@ -5,7 +5,6 @@
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
 #include "ui/scenes/menu/context.h"
-#include "util/scale_list_open.h"
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
 

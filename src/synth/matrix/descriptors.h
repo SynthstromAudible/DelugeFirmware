@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "dsp/fixed/curves/param_curve.h"
-#include "dsp/fixed/sample_format.h"
 #include "modulation/params/param.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
 
 import std.compat;
+import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.curves;
 
 /// @file
 /// @brief What the matrix compiler reads from a source and a destination: how a cable converts its source, how a

@@ -43,6 +43,7 @@
 #include "plugin/types/remote_controls.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/engines/engine_watch.h"
+#include "processing/engines/render_stats.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/reaction_counts.h"
@@ -55,7 +56,6 @@
 #include "project/song.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/vca/pan.h"
 #include "effects/codec.h"
 #include "effects/mod_fx.h"
 #include "instruments/classic/codec.h"
@@ -144,11 +144,13 @@
 #include "util/synth_noise.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.base.profile;
 
 using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
 import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
 
 using namespace deluge;
 
@@ -1822,16 +1824,13 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	// Perform the actual patching
 	const uint32_t soundSourcesChanged = sourcesChanged.load(std::memory_order_acquire);
 	if (soundSourcesChanged != 0u) {
-#if defined(DELUGE_STREAM_BENCH)
-		const uint32_t t0 = deluge::bench::render_profile::cycles();
-#endif
+		const uint32_t t0 = deluge::render_stats::cycles();
 		deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run(
 		    matrixPass(), matrixBlock(paramView, PresetGather::ROUTED), soundSourcesChanged);
 		deluge::param_dump::plane(GlobalityGlobal, this, nullptr, params.param_final_values);
-#if defined(DELUGE_STREAM_BENCH)
-		deluge::bench::render_profile::g_totals.sound_patch += deluge::bench::render_profile::cycles() - t0;
-		++deluge::bench::render_profile::g_totals.sound_blocks;
-#endif
+		if constexpr (deluge::render_stats::kCompiled) {
+			deluge::render_stats::sound_patch(deluge::render_stats::cycles() - t0);
+		}
 	}
 
 	// Setup some reverb-related stuff
@@ -1957,9 +1956,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// paramLPF is only mutated after the loop), so build it once here rather than per voice.
 		const deluge::synth::matrix::MatrixBlock controlBlock = matrixBlock(paramView, PresetGather::ROUTED);
 
-#if defined(DELUGE_STREAM_BENCH)
-		voiceHost_.benchFrames = sound_mono.size();
-#endif
+		voiceHost_.blockFrames = sound_mono.size();
 		// Without the USB interrupt's time: it lands in a Sound's voices by chance, and is not what they cost
 		const auto voice_rows = deluge::render::voice_rows();
 		const uint32_t voicesStart = deluge_work_cycle_count();
@@ -2030,10 +2027,15 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	reportEngineView(static_cast<uint32_t>(output.size()));
 
 	checkStack("delay");
-	if (fxSection_.process(sound_stereo,
-	                       fxSectionInputs(*this, paramView, *paramManager, delayWorkingState, !synth_.voices().empty(),
-	                                       reverbSendAmount),
-	                       {reverbBuffer, sound_stereo.size()})) {
+	bool sent = false;
+	{
+		const auto profiled = deluge::profile::audio_detail::span("sound fx"_f);
+		sent = fxSection_.process(sound_stereo,
+		                          fxSectionInputs(*this, paramView, *paramManager, delayWorkingState,
+		                                          !synth_.voices().empty(), reverbSendAmount),
+		                          {reverbBuffer, sound_stereo.size()});
+	}
+	if (sent) {
 		AudioEngine::timeThereWasLastSomeReverb = AudioEngine::audioSampleTimer;
 	}
 
@@ -2779,6 +2781,18 @@ void Sound::unbindSlot() {
 	applyRouting();
 }
 
+void Sound::releaseSlot() {
+	if (slotModel_ == nullptr) {
+		return;
+	}
+	slotModel_ = nullptr;
+	ownedState_ = {};
+	ownedRouting_ = {};
+	bindEffects();
+	deriveConfig();
+	applyRouting();
+}
+
 bool Sound::followSlot() {
 	if (slotModel_ == nullptr) {
 		return false;
@@ -2827,7 +2841,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	const deluge::project::SoundRouting& record = this->routing();
 	const deluge::serialization::Value routing = deluge::project::encode_routing(record);
 	deluge::instruments::classic::SoundPieces pieces = deluge::instruments::classic::encode_pieces(
-	    state(), {.input_tick_magnitude = currentSong->getInputTickMagnitude()},
+	    state(), {.input_tick_magnitude = currentSong->getSavedInputTickMagnitude()},
 	    // the threshold the render last applied, its param's
 	    core().compressor().dsp().threshold().raw(), &routing);
 
@@ -2858,7 +2872,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	if (arpSettings != nullptr) {
 		writer.writeOpeningTagBeginning("arpeggiator");
 		deluge::bridge::writeArpAttributes(writer, *arpSettings, arpRecord, false,
-		                                   currentSong->getInputTickMagnitude());
+		                                   currentSong->getSavedInputTickMagnitude());
 		writer.closeTag();
 	}
 

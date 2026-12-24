@@ -34,10 +34,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/dx7/envelope.h"
+module deluge.dsp.fixed.dx7;
 
 import std.compat;
 import deluge.dsp.core;
+import :envelope;
 
 namespace deluge::dsp::fixed::dx7 {
 

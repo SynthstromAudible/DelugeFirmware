@@ -16,11 +16,11 @@
  */
 
 #include "bench/stream_bench.h"
-#include "bench/render_profile.h"
+#include "libdeluge/trace.h"
+#include "processing/engines/render_stats.h"
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h"
-#include "gui/ui/ui.h"
 #include "harness/streaming_underrun.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/streaming_loader.h"
@@ -40,10 +40,6 @@ using deluge::storage::load::SongLoadOutcome;
 
 namespace deluge::bench {
 
-namespace render_profile {
-Totals g_totals{};
-} // namespace render_profile
-
 namespace {
 
 using namespace deluge::log::literals;
@@ -56,6 +52,44 @@ using sb_log = deluge::log::Channel<"stream_bench", deluge::log::Level::Info>;
 /// @p v as a 32-bit field: every count and time the bench reports fits 32 bits.
 constexpr uint32_t u32(auto v) {
 	return static_cast<uint32_t>(v);
+}
+
+static_assert(render_stats::kCompiled, "the stream bench reads the render stats: build it at DELUGE_LOG_FLOOR=trace");
+
+/// The render stats one phase took, as the bench reports them.
+struct RenderTotals {
+	uint64_t voice_render;
+	uint64_t sound_patch;
+	uint64_t voice_note_on;
+	uint32_t voice_blocks;
+	uint32_t sound_blocks;
+	uint32_t note_ons;
+	uint32_t culled_voices;                       ///< Voices the CPU cull released, terminated or killed.
+	int32_t direness_max;                         ///< The highest CPU direness the render reached.
+	std::array<uint64_t, 4> voice_render_by_kind; ///< voice_render's cycles, split by voice kind.
+	std::array<uint64_t, 4> voice_frames_by_kind; ///< Voice-frames rendered (voices × window frames), by kind.
+	uint32_t stolen_voices;                       ///< Voices a note-on over budget stole.
+	uint64_t players;                             ///< Cycles in the players' block work (players::playBlock).
+};
+
+/// @brief The phase's totals from the stats @p t took.
+RenderTotals totals(const render_stats::Taken& t) {
+	RenderTotals r{};
+	for (size_t k = 0; k < t.voice_render.size(); ++k) {
+		r.voice_render += t.voice_render[k].sum;
+		r.voice_blocks += t.voice_render[k].count;
+		r.voice_render_by_kind[k] = t.voice_render[k].sum;
+		r.voice_frames_by_kind[k] = t.voice_frames[k].sum;
+	}
+	r.sound_patch = t.sound_patch.sum;
+	r.sound_blocks = t.sound_patch.count;
+	r.voice_note_on = t.note_on.sum;
+	r.note_ons = t.note_on.count;
+	r.culled_voices = u32(t.culled.sum);
+	r.direness_max = static_cast<int32_t>(t.direness.max);
+	r.stolen_voices = t.stolen.count;
+	r.players = t.players.sum;
+	return r;
 }
 
 /// A phase's, metric's or load phase's name as an event field.
@@ -97,7 +131,7 @@ struct Bench {
 	Micros phase_start = 0;
 	const char* phase = "";
 	bool load_done = false;
-	render_profile::Totals render{}; ///< The phase's cycles in voice renders, voice patching and sound patching.
+	RenderTotals render{}; ///< The phase's cycles in voice renders, voice patching and sound patching.
 	bool load_ok = false;
 	const char* load_path = ""; ///< the song openLoad() named
 	int32_t failures = 0;
@@ -149,8 +183,13 @@ void beginPhase(const char* phase) {
 	appLoop.resetStats();
 	g.underrun_wait_base = underrunWaits();
 	g.underrun_unassign_base = underrunUnassigns();
-	render_profile::enable();
-	render_profile::g_totals = {};
+	// The bench takes the render stats per phase: the heartbeat must not take them between.
+	deluge_stats_set_reporting(false);
+	std::ignore = render_stats::take();
+	// The platform's stats (on `audio_timing`, at trace in a bench run) are reported, not taken: what they gathered
+	// since the last phase goes out before its start, and tools/audio_timing.py reads only what follows.
+	deluge_stats_report_now();
+	sb_log::info("STREAM-BENCH-PHASE-START phase={phase}"_f, name(phase));
 }
 
 /// Ends the measured phase: captures its counters, then reports them a line per tick and goes on to @p next.
@@ -163,7 +202,9 @@ void endPhase(Stage next) {
 	}
 	g.underrun_wait = underrunWaits() - g.underrun_wait_base;
 	g.underrun_unassign = underrunUnassigns() - g.underrun_unassign_base;
-	g.render = render_profile::g_totals;
+	g.render = totals(render_stats::take());
+	// After the render stats' take, so it reports only the platform's: the phase's, before its STREAM-BENCH-PHASE.
+	deluge_stats_report_now();
 	g.line = 0;
 	g.after_report = next;
 	enter(Stage::Report);
@@ -459,7 +500,7 @@ void step() {
 	case Stage::LoadingSecond:
 		// While playing, a load that has its essential samples arms a song swap for the end of the current loop and
 		// loads the rest meanwhile; it completes only once the swap happens. The arm is the end of the load proper.
-		if (currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED) {
+		if (songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			sb_log::info("STREAM-BENCH-ARMED ms={ms}"_f, u32((nowUs() - g.stage_start) / 1000));
 			printLoadPhases();
 			enter(Stage::AfterLoad);

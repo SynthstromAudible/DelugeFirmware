@@ -22,6 +22,7 @@
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/clip_mode.h"
+#include "project/doc_audio_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
@@ -31,6 +32,7 @@
 #include "project/param_store_map.h"
 #include "project/record_store.h"
 #include "project/shared.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
@@ -114,6 +116,16 @@ struct ClipModeRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
+/// @brief Each audio clip's descriptor record (its sample and settings), by clip id.
+struct AudioClipRecords {
+	using Key = uint32_t;
+	using Record = DocAudioClip;
+	using Noted = RecordStore<Key, Record>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
 /// @brief Each clip's own param manager (an audio or MIDI clip's), by clip id.
 struct ClipParamRecords {
 	using Key = uint32_t;
@@ -144,6 +156,16 @@ struct MasterChainRecord {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
+/// @brief The song's own settings, as one record of parts (song_settings.h).
+struct SongSettingsRecord {
+	using Key = std::monostate;
+	using Record = SongSettings;
+	using Noted = NotedRecord<Record>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
 /// @brief The song's MIDI-learned mappings, as one list. It has no parts: a change behind the step is a clash.
 struct MappingRecords {
 	using Key = std::monostate;
@@ -155,10 +177,10 @@ struct MappingRecords {
 };
 
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
-/// param managers after the drums, so a kit row's drum is there when its managers follow, and a clip's mode before its
-/// records.
-using CapturedStores =
-    StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords, ClipModeRecords,
-	          ClipParamRecords, BackedParamRecords, MasterChainRecord, MappingRecords>;
+/// param managers after the drums, so a kit row's drum is there when its managers follow, a clip's mode before its
+/// records, and the song's settings after the clips their sync scaling names.
+using CapturedStores = StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords,
+                                 ClipModeRecords, AudioClipRecords, ClipParamRecords, BackedParamRecords,
+                                 MasterChainRecord, SongSettingsRecord, MappingRecords>;
 
 } // namespace deluge::project

@@ -17,6 +17,7 @@
 
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/browser_host.h"
+#include "gui/ui/sample_visit.h"
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host_ui.h"
 
@@ -42,6 +43,8 @@ namespace {
 
 /// The drum the creator made for the guest now open, until the guest closes.
 SoundDrum* creatorDrum = nullptr;
+/// Whether BACK with no file undoes the creator's sample visit (`openShellDrumCreator`).
+bool creatorUndoesOnBack = false;
 
 /// Whether @p kit still holds @p drum: the guest's own loads can replace a kit's drums before it closes.
 bool kitHolds(const Kit& kit, const SoundDrum* drum) {
@@ -64,7 +67,7 @@ bool fileChosen(SoundDrum& drum) {
 
 } // namespace
 
-bool openShellDrumCreator(InstrumentClip* clip, SoundDrum* drum) {
+bool openShellDrumCreator(InstrumentClip* clip, SoundDrum* drum, bool undo_on_back) {
 	// `enterDrumCreator`'s `soundEditor.setup(clip, &menu_item::file0SelectorMenu, 0)`: a kit clip under the clip view,
 	// on source 0's file selector, whose hook pushes the browser.
 	if (!openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false, /*sessionOrArrangerRoot=*/false,
@@ -72,6 +75,7 @@ bool openShellDrumCreator(InstrumentClip* clip, SoundDrum* drum) {
 		return false;
 	}
 	creatorDrum = drum;
+	creatorUndoesOnBack = undo_on_back;
 	// Legacy opens the browser over the clip view with no editor; its exit leaves the UI mode alone.
 	shellHostUI.markVisitWithoutEditor();
 	// The browser is pushed from the menu's next render, after this returns; `enterDrumCreator` opens it with no
@@ -95,7 +99,9 @@ bool openShellDrumRecorder(InstrumentClip* clip) {
 }
 
 void forgetShellDrumCreator() {
-	creatorDrum = nullptr;
+	if (std::exchange(creatorDrum, nullptr) != nullptr) {
+		(void)close_sample_visit(SampleVisitEnd::Chosen); // what it landed stands, as a guest's teardown leaves it
+	}
 	setShellBrowserFromDrumCreator(false);
 }
 
@@ -106,12 +112,21 @@ void discardShellDrumCreatorBeforeClose() {
 	}
 	Kit* kit = getCurrentKit();
 	if (kit == nullptr || !kitHolds(*kit, drum)) {
+		(void)close_sample_visit(SampleVisitEnd::Dropped); // what it landed and still stands is undone
 		return;
 	}
 	InstrumentClip* clip = getCurrentInstrumentClip();
-	// `SampleBrowser::exitAction` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`): only with no file
-	// chosen, and only while the kit holds a drum no row uses.
-	if (kit->getFirstUnassignedDrum(clip) != nullptr && !fileChosen(*drum) && drum->id()) {
+	// With no file chosen the visit's row and drum are undone; with one, they and the sample are one step
+	const bool chosen = fileChosen(*drum);
+	if (!close_sample_visit(chosen || !std::exchange(creatorUndoesOnBack, false) ? SampleVisitEnd::Chosen
+	                                                                             : SampleVisitEnd::Dropped)) {
+		uiNeedsRendering(&instrumentClipRootView());
+		return;
+	}
+	// A history wipe let go of the visit: `SampleBrowser::exitAction`
+	// (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) deletes the drum, only with no file chosen, and
+	// only while the kit holds a drum no row uses.
+	if (kit->getFirstUnassignedDrum(clip) != nullptr && !chosen && drum->id()) {
 		shell_host::remove_drum(project::ClipAddress{.clip_id = clip->id()}, project::KitRowId{*drum->id()});
 		uiNeedsRendering(&instrumentClipRootView());
 	}

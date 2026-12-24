@@ -19,13 +19,16 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
+#include "gui/ui/tempo_automation.h"
+#include "gui/ui/threshold_readout.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
+#include "hid/hid_log.h" // IWYU pragma: keep — the ENABLE_MATRIX_DEBUG lines log on its channel
 #include "model/settings/runtime_feature_settings.h"
-#include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -33,6 +36,10 @@
 #include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
 import std.compat;
+
+#if ENABLE_MATRIX_DEBUG
+using namespace deluge::log::literals;
+#endif
 
 #include "util/functions.h"
 #include "util/notify.h"
@@ -86,7 +93,8 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 // This is a debug feature that allows us to output SYSEX debug logging button presses
 // See contributing.md for more information
 #if ENABLE_MATRIX_DEBUG
-	D_PRINT("UI=%s, Button=%s, On=%d", getCurrentUI()->getUIName(), getButtonName(b), on);
+	deluge::hid::hid_log::debug("button ui={} button={} on={}"_f, deluge::site::capped<40>(getCurrentUI()->getUIName()),
+	                            deluge::site::capped<40>(getButtonName(b)), on);
 #endif
 	if (on) {
 		// If the user presses a different button while holding shift, don't consider the shift press for the purposes
@@ -157,7 +165,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 
 			else {
 
-				playbackHandler.playButtonPressed(kInternalButtonPressLatency);
+				playbackHandler.playButtonPressed(kInternalButtonPressLatency, deluge::gui::ui::play_request());
 
 				// Begin output-recording simultaneously with playback
 				if (isButtonPressed(RECORD) && playbackHandler.playbackState && !recordButtonPressUsedUp) {
@@ -190,7 +198,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 
 		// Press off
 		else {
-			if (currentSong != nullptr && currentSong->thresholdRecordingModePopupUp()) {
+			if (deluge::gui::ui::threshold_readout::up()) {
 				deluge::base::notify::notice_cancel_popup();
 			}
 			else if (!recordButtonPressUsedUp
@@ -198,7 +206,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 				if (deluge::recording::isCurrentlyResampling()) {
 					deluge::recording::endRecordingSoon(kInternalButtonPressLatency);
 				}
-				else {
+				else if (deluge::gui::ui::record_toggle_allowed()) {
 					playbackHandler.recordButtonPressed();
 				}
 			}
@@ -209,7 +217,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 	else if (b == TEMPO_ENC) {
 		if (on) {
 			if (isShiftButtonPressed()) {
-				playbackHandler.commandClearTempoAutomation();
+				deluge::gui::ui::clear_tempo_automation();
 			}
 			else if (isButtonPressed(TAP_TEMPO)) {
 				playbackHandler.commandDisplaySwingInterval();

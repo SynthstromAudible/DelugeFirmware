@@ -13,6 +13,8 @@
 #include "gui/ui/shell_host/clip_commands.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
+#include "gui/ui/undo_navigation.h"
+#include "gui/ui/undo_record.h"
 #include "gui/views/automation_root.h"
 #include "model/edits/scale_change_request.h"
 #include "modulation/action/action_type.h"
@@ -353,7 +355,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 
 		expect(guest_top()).to_equal(std::format("kind={} save=true",
 		                                         static_cast<int32_t>(deluge::ui::scenes::save::kSaveSceneKind)));
-		expect(currentUIMode).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
+		expect(static_cast<uint32_t>(currentUIMode)).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
 	});
 
 	it("saves no row of a melodic clip", _ {
@@ -408,8 +410,17 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		const int32_t length = clip->loopLength();
 		expect(ne::model_digest()).to_contain(std::string{"[r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0: "
 		                                                  "120/24/80/20/0/0 288/24/80/20/0/0]"});
+		const uint32_t zoom_before = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 
 		expect(deluge::gui::shell_host::clip_commands().double_length(current_clip())).to_have_value();
+		// The step's view after is the zoom the doubled clip is shown at, which a redo returns to
+		const uint32_t zoom_after = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+		expect(zoom_after).not_().to_equal(zoom_before);
+		const deluge::gui::ui::UndoView* const view = deluge::gui::ui::undo_view(*actionLogger.firstAction[BEFORE]);
+		expect(view).not_().to_be_null();
+		if (view != nullptr) {
+			expect(view->clip_x_zoom[AFTER]).to_equal(static_cast<int32_t>(zoom_after));
+		}
 
 		expect(clip->loopLength()).to_equal(length * 2);
 		expect(ne::model_digest())

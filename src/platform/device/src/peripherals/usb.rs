@@ -70,12 +70,14 @@ struct MeteredUsbInterrupt;
 impl rza1_hal::interrupt::Handler<rza1_hal::interrupt::typelevel::USB0> for MeteredUsbInterrupt {
     unsafe fn on_interrupt() {
         let began = crate::services::deluge_cycle_count();
-        // SAFETY: the caller's contract: this is USB0's interrupt.
-        unsafe {
-            <rza1_hal::usb::DualRoleInterruptHandler<rza1_hal::peripherals::USB0> as rza1_hal::interrupt::Handler<
-                rza1_hal::interrupt::typelevel::USB0,
-            >>::on_interrupt()
-        };
+        dlog::span!("usb", "interrupt", || {
+            // SAFETY: the caller's contract: this is USB0's interrupt.
+            unsafe {
+                <rza1_hal::usb::DualRoleInterruptHandler<rza1_hal::peripherals::USB0> as rza1_hal::interrupt::Handler<
+                    rza1_hal::interrupt::typelevel::USB0,
+                >>::on_interrupt()
+            }
+        });
         crate::work_cycles::add_interrupt(
             crate::services::deluge_cycle_count().wrapping_sub(began),
         );
@@ -201,7 +203,10 @@ async fn run_host(
     match deluge_bsp::usb::host::usb_host_supervisor(host_driver, spawner, &SUPERVISOR_STOP) {
         Ok(token) => spawner.spawn(token),
         Err(_) => {
-            log::error!("usb: no room for the host supervisor; the port serves a computer");
+            dlog::error!(
+                "usb",
+                "usb: no room for the host supervisor; the port serves a computer"
+            );
             return Session::Device;
         }
     }
@@ -213,7 +218,7 @@ async fn run_host(
                     window = false;
                     SUPERVISOR_STOP.request();
                     if SUPERVISOR_STOP.outcome().await == StopOutcome::HostKept {
-                        log::info!("usb: a device connected, the port stays a host");
+                        dlog::info!("usb", "usb: a device connected, the port stays a host");
                         continue;
                     }
                     // The supervisor gave the port up by itself.
@@ -235,7 +240,7 @@ async fn run_host(
     SUPERVISOR_STOP.shut_down();
     SUPERVISOR_STOP.ended().await;
     HOST.store(false, Ordering::Release);
-    log::info!("usb: host role ended");
+    dlog::info!("usb", "usb: host role ended");
     next
 }
 
@@ -300,7 +305,8 @@ async fn run_device(
         builder.handler(handler_ref);
 
         let mut device = builder.build();
-        log::info!(
+        dlog::info!(
+            "usb",
             "usb: device started ({})",
             if with_audio { "MIDI + audio" } else { "MIDI" }
         );
@@ -330,6 +336,6 @@ async fn run_device(
         usb_audio::end_session();
     }
     rza1_hal::usb::disconnect(usb0.reborrow());
-    log::info!("usb: device role ended");
+    dlog::info!("usb", "usb: device role ended");
     next
 }

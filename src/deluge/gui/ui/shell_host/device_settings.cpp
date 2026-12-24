@@ -10,7 +10,6 @@
 #include "hid/display/screensaver.h"
 #include "hid/led/pad_leds.h"
 #include "instruments/classic/cables.h"
-#include "io/debug/log.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
@@ -32,11 +31,15 @@
 #include "util/value_scaling.h"
 
 #include "board_config.h"
+#include "gui/ui_log.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 import std.compat;
 
 import deluge.music.core;
+
+using namespace deluge::log::literals;
+using deluge::gui::ui_log;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -491,7 +494,7 @@ std::optional<Value> load_pads_and_screen(const SettingInfo& row) {
 												  : ShortcutsVersion::V3));
 	}
 	if (path == device_path::kPlayCursor) {
-		return choice(row, PadLEDs::flashCursor);
+		return choice(row, FlashStorage::flashCursor);
 	}
 	if (path == device_path::kTextKeyboardLayout) {
 		return choice(row, std::to_underlying(FlashStorage::keyboardLayout));
@@ -538,10 +541,10 @@ std::optional<DeviceWrite> store_pads_and_screen(std::string_view path, int32_t 
 		// Leaving the slow flash clears its tick squares, judged on the value being replaced while it is still the
 		// current one (`flash::Status::writeCurrentValue` in
 		// `origin/main:src/deluge/gui/menu_item/flash/status.h`).
-		if (PadLEDs::flashCursor == FLASH_CURSOR_SLOW) {
+		if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW) {
 			PadLEDs::clearTickSquares(true);
 		}
-		PadLEDs::flashCursor = static_cast<uint8_t>(stored);
+		FlashStorage::flashCursor = static_cast<uint8_t>(stored);
 		return DeviceWrite::STORED;
 	}
 	if (path == device_path::kTextKeyboardLayout) {
@@ -821,7 +824,7 @@ class HostDeviceSettings final : public deluge::ui::scenes::bind::DeviceSettings
 				return std::move(*value);
 			}
 		}
-		D_PRINTLN("device setting %.*s has no home", static_cast<int>(row.path.size()), row.path.data());
+		ui_log::debug("device setting {} has no home"_f, row.path);
 		return Value::make_integer(row.default_value);
 	}
 
@@ -835,7 +838,7 @@ class HostDeviceSettings final : public deluge::ui::scenes::bind::DeviceSettings
 			}
 		}
 		// A row this host keeps nowhere: refused rather than dropped, so the write is seen not to have happened.
-		D_PRINTLN("device setting %.*s has no home", static_cast<int>(path.size()), path.data());
+		ui_log::debug("device setting {} has no home"_f, path);
 		return DeviceWrite::REFUSED;
 	}
 };

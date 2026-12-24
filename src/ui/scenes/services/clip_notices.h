@@ -21,6 +21,31 @@ inline void clip_popup(l10n::String text) {
 }
 } // namespace detail
 
+/// @brief What a new instrument for a clip is.
+enum class NewInstrumentKind : uint8_t { Kit, FmSynth, Synth };
+
+/// @brief A new instrument could not be named: every number is taken.
+inline void show_no_unused_instrument_number() {
+	detail::clip_popup(l10n::String::STRING_FOR_NO_FURTHER_UNUSED_INSTRUMENT_NUMBERS);
+}
+
+/// @brief A new instrument was made for the clip: said on the console.
+inline void show_new_instrument(NewInstrumentKind kind) {
+	l10n::String text = l10n::String::STRING_FOR_NEW_SYNTH_CREATED;
+	if (kind == NewInstrumentKind::Kit) {
+		text = l10n::String::STRING_FOR_NEW_KIT_CREATED;
+	}
+	else if (kind == NewInstrumentKind::FmSynth) {
+		text = l10n::String::STRING_FOR_NEW_FM_SYNTH_CREATED;
+	}
+	base::notify::notice_string(static_cast<uint16_t>(std::to_underlying(text)), base::notify::Notice::Kind::Console);
+}
+
+/// @brief The scale could not change: a clip's notes do not fit the new one.
+inline void show_cant_change_scale() {
+	detail::clip_popup(l10n::String::STRING_FOR_CANT_CHANGE_SCALE);
+}
+
 /// @brief What CLEAR cleared: the notes alone, or the clip.
 inline void show_clip_cleared(bind::ClearedWhat what) {
 	detail::clip_popup(what == bind::ClearedWhat::Notes ? l10n::String::STRING_FOR_NOTES_CLEARED

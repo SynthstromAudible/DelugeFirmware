@@ -32,7 +32,6 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
-#include "io/debug/log.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_controls.h"
@@ -40,6 +39,7 @@
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
+#include "model/model_log.h"
 #include "model/output.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
@@ -62,6 +62,9 @@
 #include "synth/modulation/cable.h"
 
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 namespace deluge::bridge {
 
@@ -164,7 +167,7 @@ bool writeKnobPairs(
 	deluge::edits::SetControls edit{*address, controls};
 	if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 		// The record resolved but its owner did not: write both copies, so they stay equal.
-		D_PRINTLN("controls refused: knobs written directly");
+		model_log::info("controls refused: knobs written directly"_f);
 		applyControls(sound, controls);
 		*song.project.resolveControls(*address) = std::move(controls);
 	}

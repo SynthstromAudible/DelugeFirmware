@@ -68,7 +68,6 @@ GLUE = (
     "src/deluge/util/sound_menu_open",
     "src/deluge/gui/ui/root_knobs",
     "src/deluge/gui/ui/notify_drain",
-    "src/deluge/util/note_editor_open",
     "src/deluge/util/sample_preview_open",
     "src/deluge/util/shell_slice_out",
 )

@@ -19,11 +19,11 @@
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 
 #include "model/clip/clip.h"
 #include "model/edits/edit_midi_cc.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/model_log.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
@@ -38,6 +38,9 @@
 #include "project/param_automation.h"
 
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 namespace deluge::edits::midi_ccs {
 
@@ -169,7 +172,7 @@ std::optional<Store> store_at(::Song& song, const project::ParamAddress& owner) 
 		return std::nullopt;
 	}
 	if (ccs->collection->domMidi() == nullptr) {
-		D_PRINTLN("MIDI clip's CC collection reads no model list: CC edit refused"); // a missed bind
+		model_log::info("the MIDI clip's CC collection reads no model list: CC edit refused"_f); // a missed bind
 		return std::nullopt;
 	}
 	return Store{*ccs->collection->domMidi()};
@@ -209,7 +212,7 @@ std::optional<CcEdit> ensure(::Song& song, const project::ParamAddress& owner, u
 		return std::nullopt;
 	}
 	if (ccs->collection->domMidi() == nullptr) {
-		D_PRINTLN("MIDI clip's CC collection reads no model list: CC edit refused"); // a missed bind
+		model_log::info("the MIDI clip's CC collection reads no model list: CC edit refused"_f); // a missed bind
 		return std::nullopt;
 	}
 	std::optional<CcEdit> made = ensure(Store{*ccs->collection->domMidi()}, cc);

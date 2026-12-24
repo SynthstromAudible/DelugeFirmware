@@ -16,13 +16,6 @@
  */
 
 #include "synth/voice/voice.h"
-#include "dsp/fixed/curves/exp_curve.h"
-#include "dsp/fixed/curves/param_curve.h"
-#include "dsp/fixed/interpolation/table_interpolation.h" // get_decay4
-#include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/sample_format.h"
-#include "dsp/fixed/shaping/wavefolder.h"
-#include "dsp/fixed/vca/pan.h"
 #include "effects/saturation.h"
 #include "modulation/params/param.h"
 #include "plugin/types/sync.h"
@@ -59,6 +52,12 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.curves;
+import deluge.dsp.fixed.shaping;
 
 using namespace deluge;
 using deluge::dsp::fixed::get_decay4;

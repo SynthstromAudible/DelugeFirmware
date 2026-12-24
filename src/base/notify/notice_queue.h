@@ -156,6 +156,11 @@ void notice_notification(std::string_view title, std::string_view value);
 /// @return Its token, which `popup_up` answers for from this raise on.
 PopupToken notice_popup(std::string_view text, uint8_t popup_type = 0, bool persistent = false);
 
+/// @brief `notice_popup` under a token the caller took from `NoticeQueue::next_token` earlier, for an owner that asks
+///        `popup_up` about the popup before the one who shows it has decided to. [any]
+/// @param token The token; 0 names none.
+PopupToken notice_popup_as(PopupToken token, std::string_view text, uint8_t popup_type = 0, bool persistent = false);
+
 /// @brief `notice_popup` for an l10n string id, resolved where it is shown. [any]
 PopupToken notice_popup(uint16_t string_id, uint8_t popup_type, bool persistent);
 

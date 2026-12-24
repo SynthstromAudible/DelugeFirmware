@@ -4,6 +4,7 @@
 ///        `tests/fixtures/card-song-browsers.card`, through the app's own catalogue.
 
 #include "base/error.h"
+#include "base/notify/dirty_set.h"
 #include "libdeluge/control_surface.h"
 #include "support/board_buttons.h"
 #include "support/fake_song_ports.h"
@@ -13,6 +14,7 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/lister.h"
 #include "ui/scenes/bind/ports/card_actions.h"
+#include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -64,8 +66,9 @@ struct Opened {
 	deluge::ui::shell::Shell shell{fake, deluge::ui::scenes::deluge_profile(), reg, deluge::ui::shell::Services{},
 	                               deluge::ui::shell::ShellConfig{}};
 	uint32_t now = 1000;
-	Opened() {
+	explicit Opened(deluge::ui::scenes::bind::Favourites* favourites = nullptr) {
 		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.favourites = favourites;
 		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::gui::shell_host::lister();
 		ctx.ports.song_load = &load;
 		ctx.ports.song_preview = &preview;
@@ -99,6 +102,13 @@ struct Opened {
 	void hold(ButtonId b, bool on) {
 		const auto [x, y] = deluge::ui::scenes::spec::board_xy(b);
 		shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(on ? 255 : 0)}, now);
+		run(20);
+	}
+	/// @brief A pad pressed and let go, the shell ticking between.
+	void tap(uint8_t x, uint8_t y) {
+		shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, x, y, 64}, now);
+		run(20);
+		shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, x, y, 0}, now);
 		run(20);
 	}
 	void turn(int16_t detents) {
@@ -154,6 +164,24 @@ describe song_load_scene("the song browser", $ {
 		held.land("SONGS", {{"SONG000.XML", false}});
 		(void)sl::song_load_scene().after_render();
 		expect(sl::song_load_scene().defers_input()).to_be_false();
+	});
+
+	it("draws a bank applied under it afresh, its current favourite flashing from then", _ {
+		deluge::ui::scenes::bind::test::FakeFavourites fake;
+		fake.slots[4] = 2;
+		fake.current = 4;
+		Opened o{&fake};
+		o.tap(9, 7); // a main pad with the keys hidden brings the keys and the favourites row up
+		const size_t from = o.fake.flashes_sent.size();
+		o.run(200);
+		// The bank the card just loaded replaces what the row drew: the row flashes from the draw that follows.
+		deluge::base::notify::raise(deluge::base::notify::Dirty::FavouritesBank);
+		o.run(100);
+		const size_t before = o.fake.flashes_sent.size();
+		o.run(350);
+		expect(o.fake.flashes_sent.size() - before).to_equal(size_t(0)); // the period the draw began has none to flash
+		o.run(300);
+		expect(o.fake.flashes_sent.size() - from).to_equal(size_t(1));
 	});
 
 	it("begins the load on Select's press, and takes nothing but BACK while the song stages", _ {

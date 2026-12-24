@@ -23,6 +23,7 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "project/while_recording.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
@@ -298,5 +299,10 @@ private:
 /// @brief The firmware's one shell runtime.
 /// @return The runtime, built over the scenes' registry and the Deluge board.
 [[nodiscard]] ShellRuntime& shellRuntime();
+
+/// @brief What a user's write to a lane does while the lane records: with SHIFT held or latched on the shell, it
+/// deletes the lane's automation. Every user write the host makes (a knob, a menu, a learned or followed MIDI knob, an
+/// expression, the automation editor, a performance pad) reads it at the write, as each read SHIFT there in main.
+[[nodiscard]] deluge::project::WhileRecording userWriteWhileRecording();
 
 } // namespace deluge::gui::ui

@@ -14,7 +14,6 @@
 ///
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` runs under.
 
-#include "base/divide.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -33,6 +32,7 @@
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "project/sample_marker.h"
+#include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -132,6 +132,7 @@
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.divide;
 
 using deluge::ui::gfx::Color;
 
@@ -246,9 +247,9 @@ struct PadDiff {
 /// @param length The length the fake answers in place of the host's, when given.
 bind::test::FakeWaveforms host_fake(const bind::WaveformAddress& at, std::optional<uint64_t> length = std::nullopt) {
 	const bind::Waveforms& host = *deluge::gui::shell_host::host_ports().waveforms;
-	const int64_t whole =
-	    deluge::base::ceil_div(static_cast<int64_t>(host.info(at).value_or(bind::WaveformInfo{}).length_samples),
-		                       deluge::ui::views::waveform::kColumns);
+	const int64_t whole = deluge::base::numeric::ceil_div(
+	    static_cast<int64_t>(host.info(at).value_or(bind::WaveformInfo{}).length_samples),
+	    deluge::ui::views::waveform::kColumns);
 	const deluge::ui::views::waveform::PeakRead read =
 	    host.peaks(at, {.scroll = 0, .zoom = std::max<int64_t>(1, whole)});
 	bind::test::FakeWaveforms::Entry entry{.at = at, .info = host.info(at).value_or(bind::WaveformInfo{})};
@@ -329,7 +330,10 @@ struct FakeMarkerRig {
 		    {deluge::synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
 			                            .file_path = "SAMPLES/a.wav",
 			                            .zone = {.start = 0, .end = 1000}}}));
-		fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip).end_pos = 1000;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip)->end_pos = 1000;
+		}
 		fakes.host.waveforms.waveforms.push_back({.at = kRange, .info = kInfo});
 		bind::WaveformInfo clip = kInfo;
 		clip.identity = 2; // another file than the range's
@@ -469,7 +473,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			r.open(r.range_context(), SampleMarker::START);
 			r.tick(0);
 			const deluge::ui::views::waveform::Window window{.scroll = marker_scene().x_scroll(), .zoom = marker_scene().x_zoom()};
-			expect(window.zoom).to_equal(deluge::base::ceil_div(1000, deluge::ui::views::waveform::kColumns));
+			expect(window.zoom).to_equal(deluge::base::numeric::ceil_div(1000, deluge::ui::views::waveform::kColumns));
 			expect(r.fakes.host.waveforms.reads.size()).to_equal(size_t{1});
 			if (!r.fakes.host.waveforms.reads.empty()) {
 				expect(r.fakes.host.waveforms.reads[0])
@@ -487,7 +491,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			FakeMarkerRig r;
 			r.open(r.range_context(), SampleMarker::START);
 			r.tick(0);
-			expect(marker_scene().x_zoom()).to_equal(deluge::base::ceil_div(1000, deluge::ui::views::waveform::kColumns));
+			expect(marker_scene().x_zoom()).to_equal(deluge::base::numeric::ceil_div(1000, deluge::ui::views::waveform::kColumns));
 			bind::WaveformInfo& info = r.fakes.host.waveforms.waveforms[0].info;
 			info.length_samples = 160;
 			info.identity = 7; // another file
@@ -1313,8 +1317,8 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	it("draws the playhead on every row with the flash cursor Slow, flashes it Fast, and shows nothing Off", _ {
 		// `graphicsRoutine` (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`): `(pos - xScroll) / xZoom`, all
 		// eight rows, through `PadLEDs::setTickSquares`.
-		const uint8_t saved = PadLEDs::flashCursor;
-		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
+		const uint8_t saved = FlashStorage::flashCursor;
+		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
 		Rig r;
 		bind::test::FakeWaveforms playing = host_fake(r.address());
 		r.waveforms = &playing;
@@ -1335,7 +1339,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		}
 		// Fast: nothing painted; the PIC flashes each row's square when it moves (`setTickSquares`' fast arm), and
 		// only then -- the square it is on was already handed over under Slow.
-		PadLEDs::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
 		size_t from = r.fake.flashes_sent.size();
 		r.tick(40);
 		expect(r.fake.grid().grid().at(7, 0)).not_().to_equal(tick);
@@ -1349,7 +1353,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(at_nine).to_equal(size_t{8});
 		expect(r.fake.grid().grid().at(9, 0)).not_().to_equal(tick);
 		// Off: nothing, and nothing asked for.
-		PadLEDs::flashCursor = FLASH_CURSOR_OFF;
+		FlashStorage::flashCursor = FLASH_CURSOR_OFF;
 		from = r.fake.flashes_sent.size();
 		playing.waveforms[0].position = 11 * kZoomMax;
 		r.tick(80);
@@ -1357,7 +1361,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(r.fake.flashes_sent.size()).to_equal(from);
 		expect(marker_scene().next_timer()).not_().to_equal(std::optional<uint32_t>{15});
 		// The voice ends under Slow: one more frame, which clears the playhead, and then no more.
-		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
 		playing.waveforms[0].position = 7 * kZoomMax;
 		r.tick(100);
 		r.tick(120);
@@ -1368,7 +1372,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.tick(160);
 		expect(r.fake.grid().grid().at(7, 0)).not_().to_equal(tick);
 		expect(marker_scene().next_timer()).not_().to_equal(std::optional<uint32_t>{15});
-		PadLEDs::flashCursor = saved;
+		FlashStorage::flashCursor = saved;
 	});
 
 	it("adds a loop start by holding START and tapping to its right", _ {
@@ -1784,7 +1788,10 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.waveforms = &long_file;
 		bind::test::RecordingClipWrites clip_writes;
 		constexpr int64_t kZoom = int64_t{1} << 20;
-		r.f.clip->setSampleStartPos((uint64_t{1} << 31) - kZoom + 9); // column 2047 at a scroll of 9
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			r.f.clip->setSampleStartPos((uint64_t{1} << 31) - kZoom + 9); // column 2047 at a scroll of 9
+		}
 		services::view_state().forget_unless(r.f.song->project.identity());
 		services::view_state().set_sample_view(
 		    {.kind = services::ViewKey::Kind::AUDIO_CLIP, .id = deluge::project::ClipAddress{r.f.clip->id()}.clip_id},
@@ -2031,8 +2038,8 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 
 	it("presents the playhead's column on every row, painted with the flash cursor Slow", _ {
-		const uint8_t saved = PadLEDs::flashCursor;
-		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
+		const uint8_t saved = FlashStorage::flashCursor;
+		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
 		Rig r;
 		r.open(SampleMarker::END);
 		r.tick(0);
@@ -2044,11 +2051,11 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		for (const deluge::ui::widgets::grid::TickSquare& t : d.per_row) {
 			expect(static_cast<int32_t>(t.col)).to_equal(7);
 		}
-		PadLEDs::flashCursor = FLASH_CURSOR_OFF;
+		FlashStorage::flashCursor = FLASH_CURSOR_OFF;
 		const deluge::ui::views::grid::Playhead off = marker_scene().present_playhead(16, 7 * kZoomMax);
 		expect(off.paint).to_be_false();
 		expect(off.flash).to_be_false();
-		PadLEDs::flashCursor = saved;
+		FlashStorage::flashCursor = saved;
 	});
 
 	// --- goldens ------------------------------------------------------------------------------

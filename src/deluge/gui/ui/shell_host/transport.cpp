@@ -1,6 +1,6 @@
 #include "ui/scenes/bind/ports/transport.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/transport.h"
-#include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
@@ -37,11 +37,17 @@ public:
 		return TransportRecording::OFF;
 	}
 	[[nodiscard]] bool metronome_on() const override { return playbackHandler.metronomeOn; }
-	[[nodiscard]] bool undo_allowed() const override { return actionLogger.allowedToDoReversion(); }
+	[[nodiscard]] bool undo_allowed() const override { return deluge::gui::ui::reversion_allowed(); }
+	[[nodiscard]] bool record_allowed() const override { return deluge::gui::ui::record_toggle_allowed(); }
+	[[nodiscard]] bool midi_tap_allowed() const override { return deluge::gui::ui::midi_tap_allowed(); }
+	[[nodiscard]] bool loop_allowed() const override { return deluge::gui::ui::loop_allowed(); }
 	[[nodiscard]] bool overdubs_pending() const override {
 		return currentSong != nullptr && currentSong->hasAnyPendingNextOverdubs();
 	}
 	[[nodiscard]] int32_t count_in_visual() const override { return playbackHandler.count_in_visual(); }
+	[[nodiscard]] bool count_in_active() const override { return playbackHandler.count_in_active(); }
+	[[nodiscard]] uint16_t tap_presses() const override { return playbackHandler.tap_presses(); }
+	[[nodiscard]] bool fill_held() const override { return currentSong != nullptr && currentSong->isFillModeActive(); }
 	[[nodiscard]] bool arrangement_mode() const override { return currentPlaybackMode == &arrangement; }
 	[[nodiscard]] std::optional<int32_t> arrangement_playback_start() const override {
 		return arrangement_mode() ? std::optional{arrangement.playbackStartedAtPos} : std::nullopt;

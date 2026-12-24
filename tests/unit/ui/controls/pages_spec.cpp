@@ -104,7 +104,7 @@ const ui::controls::KnobFocus kKitChain{.owner = ui::controls::ChainFocus{.chain
 /// The song in mode @p mode.
 project::Song song_in_mode(uint8_t mode) {
 	project::Song song{};
-	song.mod_knob_mode = mode;
+	song.settings.write()->mod_knob_mode = mode;
 	return song;
 }
 
@@ -247,7 +247,7 @@ describe pages("the pages a press moves between, from the published records and 
 			// A sound whose knobs on this button are saved (so its page decorates them), and a MIDI track whose CCs
 			// are of every kind.
 			project::Song song = filter_on_lower_knob(mode);
-			song.mod_knob_mode = mode;
+			song.settings.write()->mod_knob_mode = mode;
 			(*song.output_structure.write(8)).mod_knob_mode = mode;
 			project::DocOutput& midi_output = (*song.output_structure.write(5));
 			midi_output.mod_knob_mode = mode;

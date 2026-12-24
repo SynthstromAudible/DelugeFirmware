@@ -62,15 +62,15 @@ Result handled() {
 
 Result repainted() {
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
 /// @brief @p r with main's popup @p id raised.
 Result& with_popup(Result& r, l10n::String id) {
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::Popup,
-	                                        .surface = shell::SurfaceRole::Main,
-	                                        .popup_string = static_cast<uint16_t>(id)});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::Popup,
+	                                            .surface = shell::SurfaceRole::Main,
+	                                            .popup_string = static_cast<uint16_t>(std::to_underlying(id))});
 	return r;
 }
 
@@ -171,7 +171,7 @@ void AutomationScene::point_knobs_at_range(const project::ParamAddress& address,
 	    || timeline_.pos_from_square(range.second.x) > length) {
 		return;
 	}
-	// The rings on the range's two ends, the left ring on its first node, the right on its last.
+	// The knob indicators on the range's two ends, the left indicator on its first node, the right on its last.
 	const int32_t first = timeline_.pos_from_square(range.first.x);
 	const int32_t last = range_end(range, length);
 	const std::optional<int32_t> left = f->knob_at(address, first);
@@ -232,7 +232,7 @@ void AutomationScene::show_lane_knobs(bool pad_selected) {
 	if (editor == nullptr || f == nullptr || ((pad_selection_mode_ || held) && !pad_selected)) {
 		return;
 	}
-	// A range in pad selection shows each end on its own ring (#5459's displaySelectedAutomation)
+	// A range in pad selection shows each end on its own knob indicator (#5459's displaySelectedAutomation)
 	if (const Range* range = std::get_if<Range>(&editor->selection); range != nullptr && pad_selection_mode_) {
 		const std::optional<bind::LaneFacts> lane = f->lane(editor->address, window());
 		if (lane && lane->effective_length > 0 && column_in_lane(range->second.x, *lane) && ports_ != nullptr
@@ -321,13 +321,13 @@ bind::ValueText AutomationScene::shown_value(const project::ParamAddress& addres
 
 void AutomationScene::show_zoom_level() const {
 	if (model_ != nullptr) {
-		timeline::show_zoom_level(timeline_.x_zoom, model_->transport.input_tick_magnitude());
+		timeline::show_zoom_level(timeline_.x_zoom, model_->playing_input_tick_magnitude());
 	}
 }
 
 void AutomationScene::show_bars_and_beats(uint32_t ticks, bool count_from_one) const {
 	if (model_ != nullptr) {
-		timeline::show_bars_and_beats(ticks, count_from_one, model_->transport.input_tick_magnitude());
+		timeline::show_bars_and_beats(ticks, count_from_one, model_->playing_input_tick_magnitude());
 	}
 }
 
@@ -423,7 +423,7 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 				point_knobs_at(address, column_middle(x, lane->effective_length));
 			}
 		}
-		// The hold over with the song stopped: the rings back on the knobs' value, as `main` shows it again.
+		// The hold over with the song stopped: the knob indicators back on the knobs' value, as `main` shows it again.
 		const bool clocks = ports_->transport != nullptr && ports_->transport->clocks_active();
 		if (!pad_selection_mode_ && !clocks) {
 			show_lane_knobs(false);

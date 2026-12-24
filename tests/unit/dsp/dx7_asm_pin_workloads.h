@@ -22,7 +22,6 @@
 
 #pragma once
 
-#include "dsp/fixed/noise/noise.h"
 #include "reference_dx7.h"
 
 #include <algorithm>
@@ -32,6 +31,7 @@
 #include <span>
 #include <string>
 #include <vector>
+import deluge.dsp.fixed.noise;
 
 #if defined(__arm__)
 extern "C" void reference_neon_fm_kernel(const int32_t* in, const int32_t* busin, int32_t* out, int count,

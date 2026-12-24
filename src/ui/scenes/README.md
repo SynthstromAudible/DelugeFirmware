@@ -964,7 +964,7 @@ pads. They share one read and one paint, and none of them holds the sample.
 * **`src/ui/views/waveform/` holds the arithmetic** (`deluge_ui_views_waveform`, header-only, standard library only): the window
   (`Window`), the view's navigation (`WaveformView`: open, scroll, zoom and the marker pins), the column answers
   (`ColumnState`, `ColumnRead`, `PeakRead`) and the paint arithmetic (`Bar`, `bar_of`, `single_row_brightness`, in
-  Q8.24 pad units), with `base/divide.h` for every division by a runtime divisor.
+  Q8.24 pad units), with `deluge.base.numeric.divide` for every division by a runtime divisor.
 * **The host answers the port.** `gui/ui/shell_host/waveforms.cpp` resolves the address to its sample and reads its
   columns from the sample's peak index (`sample::waveform_columns`, `model/sample/waveform_scan.h`; the index is the
   `storage/sample/peaks` crate, filled by the cluster fill, the recorder and the background scan, and started from the
@@ -999,7 +999,7 @@ scrolls with the cursor now, how far behind the left edge the cursor sits, and w
 began), one per shell. The host owns it (`shared_arrangement_follow()`, reset with the song) and hands every scene it as
 `Ports::follow`: the arranger and the automation view's arranger context share it, and the playback side reaches it
 through `arranger_root.h`. It is pure arithmetic over `bind::ArrangementNavigation`, with no model and no clock, and
-divides through `base/divide.h`, since it runs every frame while the arrangement plays.
+divides through `deluge.base.numeric.divide`, since it runs every frame while the arrangement plays.
 
 `NoteEditSession` (`services/note_edit_session.h`) is not a router service: it is the one note-editing state every
 note surface shares, which the host owns (`shared_note_edit_session()`, reset with the song) and hands every scene as
@@ -1238,7 +1238,7 @@ and `gui/ui/menu_entry.cpp`'s table names all fourteen.
   `ShellHostUI::opened()`.
 * **The node ids**: `deluge_boot` calls `assigned_node_ids()` explicitly, rather than relying on the
   registry's construction reaching it first.
-* **The play-cursor flash** (`PadLEDs::flashCursor`, flash byte 36) is read where it is drawn: the device's
+* **The play-cursor flash** (`FlashStorage::flashCursor`, flash byte 36) is read where it is drawn: the device's
   `pads/playCursor` row, which the audio clip view, the slicer and the marker editor read each frame: Slow
   paints the playhead, Fast flashes it through the PIC (`ui::widgets::grid::flash_tick_squares`), Off shows nothing.
 

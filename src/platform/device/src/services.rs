@@ -298,6 +298,57 @@ pub extern "C" fn deluge_trace_emit(body: *const u8, length: usize) {
     crate::trace::emit(unsafe { core::slice::from_raw_parts(body, length) });
 }
 
+/// Appends the caller's context id to a span frame's body and writes the frame (`crate::trace`). `[task]` `[audio]`
+/// `[isr]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_trace_emit_span(body: *const u8, length: usize, end: bool) {
+    if body.is_null() {
+        return;
+    }
+    // SAFETY: the caller passes `length` readable bytes.
+    let body = unsafe { core::slice::from_raw_parts(body, length) };
+    if let Some((frame, n)) = crate::trace::span_body(body, end) {
+        crate::trace::emit(&frame[..n]);
+    }
+}
+
+/// Copies a stat into @p out and resets it, interrupts masked; false when it has never been added to. `[task]`
+/// `[audio]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_stat_take(
+    stat: *mut crate::trace::stats::DelugeStat,
+    out: *mut crate::trace::stats::DelugeStat,
+) -> bool {
+    if stat.is_null() || out.is_null() {
+        return false;
+    }
+    // SAFETY: the caller passes two valid stats; `take` masks interrupts around the stat's copy and reset.
+    match unsafe { crate::trace::stats::take(stat) } {
+        Some(taken) => {
+            // SAFETY: as above.
+            unsafe { out.write(taken) };
+            true
+        }
+        None => false,
+    }
+}
+
+/// Reports and resets every stat whose channel is at trace. `[task]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_stats_report_now() {
+    crate::trace::stats::report_now();
+}
+
+/// Whether the heartbeat reports the stats. `[task]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_stats_set_reporting(on: bool) {
+    crate::trace::stats::set_reporting(on);
+}
+
 /// The event stream's clock: embassy-time's monotonic tick count (OSTM, 1 MHz), which runs while the core sleeps.
 /// `[task]` `[audio]` `[isr]`
 #[cfg(target_os = "none")]
@@ -545,6 +596,10 @@ abi_pin!(
 #[cfg(target_os = "none")]
 abi_pin!(
     deluge_trace_emit,
+    deluge_trace_emit_span,
+    deluge_stat_take,
+    deluge_stats_report_now,
+    deluge_stats_set_reporting,
     deluge_trace_now,
     deluge_trace_set_level,
     deluge_trace_drain

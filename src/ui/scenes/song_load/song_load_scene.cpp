@@ -1,4 +1,5 @@
 #include "ui/scenes/song_load/song_load_scene.h"
+#include "base/notify/dirty_set.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 
 #include "base/error.h"
@@ -58,7 +59,7 @@ constexpr uint32_t kPollMs = browser::kListingPollMs;
 Result repaint_all() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -149,6 +150,12 @@ bool SongLoadScene::on_enter(const SceneId& /*id*/) {
 	return true;
 }
 
+void SongLoadScene::on_model_changed(const base::notify::DirtySet& dirty) {
+	if (dirty.has(base::notify::Dirty::FavouritesBank)) {
+		favourites_.changed();
+	}
+}
+
 void SongLoadScene::on_exit() {
 	favourites_.close();
 	browse_.end();
@@ -173,8 +180,8 @@ void SongLoadScene::leave() {
 Result SongLoadScene::close() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSongLoadSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kSongLoadSceneKind});
 	return r;
 }
 
@@ -256,15 +263,16 @@ Result SongLoadScene::favourite_press(uint8_t position) {
 	const browser::FavouritesRow::Press pressed = favourites_.press(position, shift_, file);
 	Result r = favourites_.take_dirty() ? repaint_all() : handled();
 	if (const auto* refused = std::get_if<browser::FavouritesRow::Refused>(&pressed)) {
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
-		                                 .surface = SurfaceRole::Main,
-		                                 .popup_string = static_cast<uint16_t>(refused->popup)});
+		(void)r.actions.try_push_back(
+		    Action{.kind = Action::Kind::Popup,
+			       .surface = SurfaceRole::Main,
+			       .popup_string = static_cast<uint16_t>(std::to_underlying(refused->popup))});
 	}
 	else if (const auto* recall = std::get_if<browser::FavouritesRow::Recall>(&pressed)) {
 		// `setFileByFullPath`: list the favourite's folder and land on it.
 		recall_pending_ = true;
 		browse_.by_path(recall->path);
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -331,7 +339,7 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			}
 			Result r = handled();
 			if (item->folder) {
-				(void)r.actions.push_back(
+				(void)r.actions.try_push_back(
 				    Action{.kind = Action::Kind::Popup,
 					       .surface = SurfaceRole::Main,
 					       .popup_string = static_cast<uint16_t>(
@@ -339,7 +347,7 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 				return r;
 			}
 			context_menu::context_menu_scene().open(ctx_);
-			(void)r.actions.push_back(Action{
+			(void)r.actions.try_push_back(Action{
 			    .kind = Action::Kind::Push,
 			    .id = SceneId{context_menu::kContextMenuSceneKind,
 				              static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
@@ -375,12 +383,13 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (ctx.shift && favourites_.shown(keys_visible_)) {
 				Result r = handled();
 				if (const std::optional<deluge::l10n::String> popup = favourites_.recolour(event.delta)) {
-					(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
-					                                 .surface = SurfaceRole::Main,
-					                                 .popup_string = static_cast<uint16_t>(*popup)});
+					(void)r.actions.try_push_back(
+					    Action{.kind = Action::Kind::Popup,
+						       .surface = SurfaceRole::Main,
+						       .popup_string = static_cast<uint16_t>(std::to_underlying(*popup))});
 				}
 				if (favourites_.take_dirty()) {
-					(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+					(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 				}
 				return r;
 			}
@@ -388,7 +397,7 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 		case deluge::ui::widgets::core::EncoderRole::Horizontal: {
 			Result r = handled();
 			if (browse_.cursor_turn(event.delta)) {
-				(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+				(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 			}
 			return r;
 		}

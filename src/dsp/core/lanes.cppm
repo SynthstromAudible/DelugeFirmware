@@ -16,8 +16,8 @@
  */
 
 /// @file
-/// @brief deluge.base.fixed_point's 32-bit arithmetic on lane packs: each operation applies its scalar operation lane
-/// by lane.
+/// @brief deluge.base.numeric.fixed_point's 32-bit arithmetic on lane packs: each operation applies its scalar
+/// operation lane by lane.
 ///
 /// Lifted: the wrapping and saturating sums, differences and negations, the clamps (`clamp_high`, `clamp_bits<N>`,
 /// `clamp_unsigned_bits<N>`), the multiplies (`mul`, `mul_r`, `mla`, `mla_r`, `mls`, `mls_r`, `mul_wide`, `mla_wide`,

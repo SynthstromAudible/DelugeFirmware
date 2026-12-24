@@ -21,7 +21,8 @@
 /// A kernel's step written once over its value type V runs on Q<31> for one stream and on `Pack<Q<31>, N>` for N
 /// streams at once, each operation across every lane before the next. The same expression resolves for both: the
 /// pack's operations are hidden friends, found by argument-dependent lookup on a pack and invisible otherwise, so they
-/// never hide the scalar functions a kernel reaches by ordinary lookup (deluge.base.fixed_point's `add_wrap`, `mul_r`,
+/// never hide the scalar functions a kernel reaches by ordinary lookup (deluge.base.numeric.fixed_point's `add_wrap`,
+/// `mul_r`,
 /// ...; `:lanes` applies them to a pack). The scalar @ref select, @ref min and @ref max below complete the
 /// set for a clamp.
 ///

@@ -1,5 +1,4 @@
 #pragma once
-#include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -12,6 +11,7 @@ import std.compat;
 
 import deluge.midi.device_id;
 import deluge.ui.gfx.oled.geometry;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::shell {
 
@@ -36,6 +36,13 @@ enum class SceneKind : uint8_t {
 	Screensaver,   ///< The idle animation.
 	Notification,  ///< The one-line top banner legacy's `displayNotification` draws.
 	FirstApp = 16, ///< The first kind an application may register; application kinds run upwards.
+};
+
+/// @brief A readout of the song that its screen shows as it stands, where a scene draws one, and a popup shows
+///        elsewhere.
+enum class SongReadout : uint8_t {
+	Tempo,       ///< the tempo, as it is set or asked for
+	KeyAndScale, ///< the root note and scale
 };
 
 /// @brief Whether @p kind is a scene the notices show (`Notices`): a popup, the banner, the console or the working
@@ -298,10 +305,10 @@ struct Action {
 /// nothing, or ask for a repaint while letting the event fall through.
 ///
 /// Eight actions is well past what any single event produces (the busiest path is a pop
-/// plus a push plus a popup); a ninth is dropped by `base::FixedVector::push_back` rather than growing.
+/// plus a push plus a popup); a ninth is dropped by `base::containers::FixedVector::push_back` rather than growing.
 struct Result {
 	bool handled = false;
-	base::FixedVector<Action, 8> actions;
+	base::containers::FixedVector<Action, 8> actions;
 
 	/// @brief The "I did nothing with this" result: not handled, no actions.
 	static Result unhandled() { return {}; }
@@ -677,6 +684,11 @@ public:
 	///         editor.
 	virtual bool is_root() const { return false; }
 	/// @}
+
+	/// @brief Whether this scene's own screen shows @p what as it stands, so that a request to show it needs no popup.
+	/// @param what The readout.
+	/// @return False (the default) for every scene whose screen does not.
+	[[nodiscard]] virtual bool draws_song_readout([[maybe_unused]] SongReadout what) const { return false; }
 
 	/// @name Saved state
 	/// `replace_root` saves and restores; `SceneStack::remove` also saves (the excised scene, alone)

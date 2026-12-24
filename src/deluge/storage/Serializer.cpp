@@ -28,6 +28,7 @@
 #include "util/c_string.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.base.text.number_format;
 
 using namespace deluge::site::literals;
 #include <string.h>
@@ -114,7 +115,7 @@ void XMLSerializer::write(char const* output) {
 
 void XMLSerializer::writeTag(char const* tag, int32_t number, bool box) {
 	char buffer[12];
-	intToString(number, buffer);
+	(void)deluge::base::text::format_int(buffer, number);
 	writeTag(tag, buffer, box);
 }
 
@@ -133,7 +134,7 @@ void XMLSerializer::writeTag(char const* tag, char const* contents, bool box, bo
 void XMLSerializer::writeAttribute(char const* name, int32_t number, bool onNewLine) {
 
 	char buffer[12];
-	intToString(number, buffer);
+	(void)deluge::base::text::format_int(buffer, number);
 
 	writeAttribute(name, buffer, onNewLine);
 }

@@ -9,6 +9,7 @@
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "support/fake_song_ports.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -195,7 +196,7 @@ struct PendingEdits final : bind::SessionEdits {
 	bool record_arrangement() override { return false; }
 	bool end_arrangement_record() override { return false; }
 	void toggle_affect_entire() override {}
-	void transpose(int8_t) override {}
+	bool transpose(int8_t, bool) override { return true; }
 	void shift_clip_colour(ClipAddress, int8_t) override {}
 	bool move_clip(ClipAddress, int8_t) override { return false; }
 	void set_layout(bool) override {}
@@ -281,6 +282,66 @@ describe session_scene_select("scenes/session SessionScene's select press", $ {
 		(void)scene.handle(select, ctx);
 		expect(launch.cancels).to_equal(1);
 		expect(views.calls).to_equal(std::vector<std::string>{"song menu"});
+		scene.set_ports(nullptr);
+	});
+});
+
+describe session_scene_stem_export("scenes/session SessionScene during a clip stem export", $ {
+	// `origin/main:src/deluge/gui/views/session_view.cpp` `SessionView::buttonAction`: every button but BACK is taken
+	// and does nothing while the export runs, and BACK offers its cancel.
+	it("offers the export's cancel on BACK and takes every other button, doing nothing, while one runs", _ {
+		CountdownFacts facts;
+		bind::test::RecordingRootViews views;
+		bind::test::FakeAudioFacts audio;
+		bind::Ports ports{};
+		ports.session = &facts;
+		ports.root_views = &views;
+		ports.audio = &audio;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		const deluge::ui::shell::UiContext ctx{{}, {}, false, false, 100, deluge::ui::shell::deluge_profile()};
+		const auto press = [](deluge::ui::shell::ButtonId b) {
+			return deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = true, .button = b};
+		};
+
+		audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .mixdown = false};
+		for (const deluge::ui::shell::ButtonId b :
+		     {deluge::ui::shell::ButtonId::Keyboard, deluge::ui::shell::ButtonId::Clip,
+		      deluge::ui::shell::ButtonId::SelectEnc, deluge::ui::shell::ButtonId::Play}) {
+			expect(scene.handle(press(b), ctx).handled).to_equal(true, "taken while exporting");
+		}
+		expect(views.calls).to_equal(std::vector<std::string>{}, "no view opened");
+		(void)scene.handle(press(deluge::ui::shell::ButtonId::Back), ctx);
+		expect(views.calls).to_equal(std::vector<std::string>{"stem export cancel"});
+
+		// Cancelled: the buttons act again, as `main`'s cleared `processStarted` let them.
+		audio.export_progress->running = false;
+		(void)scene.handle(press(deluge::ui::shell::ButtonId::Keyboard), ctx);
+		expect(views.calls).to_equal(std::vector<std::string>{"stem export cancel", "performance"});
+		scene.set_ports(nullptr);
+	});
+
+	// `UI_MODE_RECORD_COUNT_IN` (`origin/main:src/deluge/playback/playback_handler.cpp`
+	// `setupPlaybackUsingInternalClock`) closed every arm of `SessionView::buttonAction` asking for no mode.
+	it("leaves for no other view on KEYBOARD during a record count-in, as it does from rest", _ {
+		CountdownFacts facts;
+		bind::test::RecordingRootViews views;
+		bind::test::FakeTransport transport;
+		bind::Ports ports{};
+		ports.session = &facts;
+		ports.root_views = &views;
+		ports.transport = &transport;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		const deluge::ui::shell::UiContext ctx{{}, {}, false, false, 100, deluge::ui::shell::deluge_profile()};
+		const deluge::ui::shell::UiEvent keyboard{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = true,
+		                                          .button = deluge::ui::shell::ButtonId::Keyboard};
+		transport.count_in = 4;
+		(void)scene.handle(keyboard, ctx);
+		expect(views.calls).to_equal(std::vector<std::string>{}, "none during the count-in");
+		transport.count_in = 0;
+		(void)scene.handle(keyboard, ctx);
+		expect(views.calls).to_equal(std::vector<std::string>{"performance"}, "the control: from rest");
 		scene.set_ports(nullptr);
 	});
 });
@@ -455,4 +516,4 @@ describe session_scene("scenes/session SessionScene's playheads", $ {
 });
 // clang-format on
 
-DELUGE_SPEC(session_scene_spec, session_scene, session_scene_select, session_scene_landing)
+DELUGE_SPEC(session_scene_spec, session_scene, session_scene_select, session_scene_landing, session_scene_stem_export)

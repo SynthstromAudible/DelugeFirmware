@@ -66,6 +66,7 @@
 #include "libdeluge/audio_load.h"     // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
+#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
@@ -972,7 +973,7 @@ void prepareLeg() {
 			ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(
 			    modelStackMemory, currentSong, static_cast<InstrumentClip*>(g_synthClip));
 			Instrument* midi =
-			    static_cast<InstrumentClip*>(g_synthClip)->changeOutputType(modelStack, OutputType::MIDI_OUT);
+			    static_cast<InstrumentClip*>(g_synthClip)->changeOutputType(modelStack, OutputType::MIDI_OUT, false);
 			printf("PL-PROBE leg=midi-def written=%d midi=%d\n", written ? 1 : 0, midi != nullptr ? 1 : 0);
 		});
 		g_midiDefReadsBefore = deluge::storage::load::instrumentLoad.documentReads();
@@ -1099,6 +1100,15 @@ void actLeg() {
 			// The original's document is still being read on the first wait tick, where the gate is looked at.
 			deluge_file_bytes_set_latency_ms(kDocumentHoldMs);
 		}
+		// What the visit landed with its browser up is its step
+		const bool stepped = actionLogger.preview_open() && actionLogger.firstAction[BEFORE] != nullptr;
+		printf("RV-STEP leg=%s stepped=%d\n", legName(g_leg), stepped ? 1 : 0);
+		if (!stepped) {
+			g_report.fail("RV-STEP the visit's landing opened no undo step under its browser");
+		}
+		// The visit's step undoes a back-out that has one; a history wipe lets go of it, and the back-out then puts the
+		// original back by itself, which is what these legs measure.
+		actionLogger.deleteAllLogs();
 		// The mute pad, which is what backs out of the browser, and the guest tick that delivers it.
 		(void)getCurrentUI()->padAction(kDisplayWidth, 0, 1);
 		tickGuest();

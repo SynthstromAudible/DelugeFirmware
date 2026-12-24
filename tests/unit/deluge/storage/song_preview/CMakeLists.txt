@@ -16,13 +16,15 @@ deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_firmware_version.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_hal.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_critical_section.cpp
-    ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_print.cpp
+    ${DELUGE_REPO_ROOT}/tests/support/mocks/printf_sink.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_display.cpp
   LIBRARIES
     etl::etl
     deluge_serialization
     deluge_base
-    deluge_base_modules
+    deluge_base_numeric
+    deluge_base_containers
+    deluge_base_concurrency
     deluge_ui_gfx_grid
     deluge_ui_gfx_oled
     deluge_music

@@ -22,10 +22,10 @@ static RING: Shared = Shared(UnsafeCell::new(Ring {
 }));
 
 /// IRQ and FIQ masked until dropped, then the previous mask restored. Each asm statement is a compiler barrier.
-struct Masked(u32);
+pub struct Masked(u32);
 
 impl Masked {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let cpsr: u32;
         // SAFETY: reads CPSR and masks IRQ and FIQ; Drop restores the previous mask.
         unsafe { core::arch::asm!("mrs {0}, cpsr", "cpsid if", out(reg) cpsr) };
@@ -82,6 +82,7 @@ pub fn init(mut channel: rtt_target::UpChannel) {
 pub fn ready() {
     let _ = with_ring(|ring| ring.writer.set_ready());
     heartbeat();
+    super::irq::announce();
 }
 
 /// Writes one event frame, @p body being `[site LEB128][payload]`. A panic raised while the ring is held loses its

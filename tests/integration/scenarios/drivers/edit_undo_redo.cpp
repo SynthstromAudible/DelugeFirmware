@@ -16,6 +16,7 @@
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "effects/reverb.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/arrangement_edits.h"
 #include "gui/ui/shell_host/clip_edits.h"
@@ -36,6 +37,7 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
+#include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "libdeluge/system.h"
@@ -52,7 +54,6 @@
 #include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_edit.h"
-#include "model/consequence/consequence_tempo_change.h"
 #include "model/drum/drum.h"
 #include "model/edits/add_note.h"
 #include "model/edits/cable_model.h"
@@ -85,8 +86,8 @@
 #include "model/edits/set_note_row_length.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
-#include "model/edits/set_swing.h"
-#include "model/edits/set_tempo.h"
+#include "model/edits/set_song_settings.h"
+#include "model/edits/setting_edit.h"
 #include "model/edits/shift_clip.h"
 #include "model/edits/shift_note_row.h"
 #include "model/edits/square.h"
@@ -158,9 +159,11 @@
 #include "project/clip_address.h"
 #include "project/doc_audio_clip.h"
 #include "project/edit_guard.h"
+#include "project/fraction.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/iterance.h"
+#include "project/lane_write_scope.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
@@ -170,8 +173,10 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/setting_group.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "scenarios/drivers/tree_load.h"
+#include "serialization/tree.h"
 #include "storage/audio/audio_file.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
@@ -185,6 +190,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "util/notify.h"
@@ -239,6 +245,7 @@
 #include "project/param_node.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
 #include "serialization/schema/extras.h"
@@ -877,7 +884,8 @@ void laneOpsWithoutAddressTarget(Song* song) {
 	check(deluge::players::addressIndexLookups == lookups, "lane-ops-without-address: no address is looked up");
 	// A knob turned there: the user's write, unlogged as a sound being set up has no undo
 	const int32_t turned = value ^ 0x01000000;
-	deluge::automation::set_current_value_from_user(lane, turned, /*shouldLogAction=*/false);
+	deluge::automation::set_current_value_from_user(lane, turned, deluge::project::WhileRecording::Record,
+	                                                /*shouldLogAction=*/false);
 	std::fprintf(io.out, "LEG-RAN lane-ops-without-address-turn\n");
 	check(unpatched.findDocParamForKey(kId) != nullptr
 	          && base_value(unpatched.baselineOf(kId), *unpatched.findDocParamForKey(kId)) == turned,
@@ -1103,8 +1111,8 @@ void clearRevealsClipValueTarget(Song* song) {
 	const int32_t played_early = players::shownValue(*song, *address) ^ 0x01000000; // over the loop's start
 	const int32_t played_late = played_early ^ 0x02000000;                          // and over its end
 	deluge::edits::Context ctx{*song, song->project};
-	deluge::edits::SetParamValue early{*address, played_early, 0, 24};
-	deluge::edits::SetParamValue late{*address, played_late, 48, 24};
+	deluge::edits::SetParamValue early{*address, played_early, deluge::project::WhileRecording::Record, 0, 24};
+	deluge::edits::SetParamValue late{*address, played_late, deluge::project::WhileRecording::Record, 48, 24};
 	check(apply_checked(ctx, early) == Error::NONE && apply_checked(ctx, late) == Error::NONE,
 	      "clear-reveals-clip-value: the song's volume is automated");
 	play();
@@ -1179,7 +1187,8 @@ void rowMoveKeepsAddressTarget(Song* song) {
 	      "row-move: the index finds the moved row's lane by the same address");
 	const int32_t original = players::shownValue(*song, *address);
 	const int32_t value = original ^ 0x02000000;
-	deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+	                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "row-move: the edit by address applies");
 	{
 		AudioExcludedSection section;
@@ -1189,7 +1198,8 @@ void rowMoveKeepsAddressTarget(Song* song) {
 		check(drum->player().patched(p) == value, "row-move: the edit plays on the moved row's drum");
 	}
 	check(players::shownValue(*song, *address) == value, "row-move: the edit shows by address");
-	deluge::edits::SetParamValue back{*address, original, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue back{*address, original, deluge::project::WhileRecording::Record,
+	                                  0,        0,        deluge::edits::SetParamValue::Resolve::WRITE};
 	(void)deluge::edits::apply(ctx, back);
 	deluge::edits::MoveNoteRow moveBack{deluge::project::ClipId{clip->id()}, row, last};
 	check(deluge::edits::apply(ctx, moveBack, nullptr) == Error::NONE && clip->noteRows[last].drum == drum,
@@ -1430,7 +1440,8 @@ void scriptEditUndoRedo(const char* label, Song* song, ModelStackWithAutoParam* 
 
 	// (2) Forward: the Edit funnels the mutation and pre-logs its ConsequenceParamChange.
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetParamValue edit{*addr, newValue, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue edit{*addr, newValue, deluge::project::WhileRecording::Record,
+	                                  0,     0,        deluge::edits::SetParamValue::Resolve::EXACT};
 	check(apply_checked(ctx, edit) == Error::NONE, "apply succeeds");
 	checkLanesPublished(__LINE__);
 	Snapshot post = snapshotOf(msap);
@@ -1638,6 +1649,7 @@ void ccTarget(Song* song) {
 	deluge::edits::SetParamValue write{
 	    {.owner = owner.owner, .space = deluge::project::ParamSpace::MIDI_CC, .id = {cc}},
 	    1 << 28,
+	    deluge::project::WhileRecording::Record,
 	    0,
 	    0,
 	    deluge::edits::SetParamValue::Resolve::WRITE};
@@ -1878,8 +1890,9 @@ void cableTarget(Song* song) {
 	if (!depth) {
 		return;
 	}
-	deluge::edits::SetParamValue write{*deluge::edits::addressFor(*depth), 1 << 28, 0, 0,
-	                                   deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue write{
+	    *deluge::edits::addressFor(*depth),          1 << 28, deluge::project::WhileRecording::Record, 0, 0,
+	    deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, write);
 	checkLanesPublished(__LINE__);
 	check(cables.records().size() == bare.size() + 1, "create-on-edit: one more record");
@@ -1904,8 +1917,9 @@ void cableTarget(Song* song) {
 	    || !zero->collection->findDocParamForKey(zero->param_id)->nodes().empty()) {
 		return;
 	}
-	deluge::edits::SetParamValue clear{*deluge::edits::addressFor(*zero), 0, 0, 0,
-	                                   deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue clear{
+	    *deluge::edits::addressFor(*zero),           0, deluge::project::WhileRecording::Record, 0, 0,
+	    deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, clear);
 	checkLanesPublished(__LINE__);
 	if (clip->isActiveOnOutput()) {
@@ -3226,7 +3240,7 @@ InstrumentClip* start_take(Song* song, int16_t early_note = -1, bool begin = tru
 		static_cast<MelodicInstrument*>(empty->output)->earlyNotes[early_note] = {.velocity = 80,
 		                                                                          .still_active = false};
 	}
-	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	if (!begin) {
 		empty->armedForRecording = true;
 		return empty->getCurrentlyRecordingLinearly() ? nullptr : static_cast<InstrumentClip*>(empty);
@@ -3837,6 +3851,38 @@ void passAbortRecordOffTarget(Song* song) {
 
 /// A long take under a small budget, its step the newest throughout: older steps are dropped, the take's never. (An
 /// open step behind a newer one under the budget is the race leg's small-budget variant.)
+constexpr deluge::edits::StepOpening kTempoStep{.type = ActionType::TEMPO_CHANGE,
+                                                .addition = ActionAddition::NOT_ALLOWED};
+
+/// @return The song's settings as set.
+const deluge::project::SongSettings& settings_of(const Song& song) {
+	return *song.project.settings.get();
+}
+
+/// @return The song's tempo as set, in samples per timer tick (UQ32.32).
+uint64_t tick_of(const Song& song) {
+	return settings_of(song).samples_per_timer_tick_big;
+}
+
+/// @brief A tempo of @p samples samples per timer tick, as one edit in @p opening.
+Error apply_tempo(double samples, deluge::edits::StepOpening opening) {
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetSongSettings edit{[samples](Song& each) { each.setTempoFromNumSamples(samples); }};
+	return deluge::edits::apply(ctx, edit, opening);
+}
+
+/// @brief A swing of @p amount, as one edit in @p opening.
+Error apply_swing(int8_t amount, deluge::edits::StepOpening opening) {
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetSongSettings edit{[amount](Song& each) { each.setSwingAmount(amount); }};
+	return deluge::edits::apply(ctx, edit, opening);
+}
+
+/// @return Whether the clock plays the song's settings as set: the current song's, with nothing playing on its own.
+bool clock_follows(const Song& song) {
+	return playbackHandler.clock() == deluge::playback::ClockTiming::of(settings_of(song));
+}
+
 void passBudgetTarget(Song* song) {
 	InstrumentClip* clip = start_take(song);
 	if (clip == nullptr) {
@@ -3852,12 +3898,7 @@ void passBudgetTarget(Song* song) {
 		BudgetReset& operator=(const BudgetReset&) = delete;
 		~BudgetReset() { actionLogger.reset_budget_for_test(); }
 	} const budget_reset;
-	deluge::edits::Context ctx{*song, song->project};
-	deluge::edits::SetTempo older{static_cast<double>(song->project.transport.samples_per_timer_tick_big >> 32) + 2.0};
-	check(deluge::edits::apply(
-	          ctx, older,
-	          deluge::edits::StepOpening{.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::NOT_ALLOWED})
-	          == Error::NONE,
+	check(apply_tempo(static_cast<double>(tick_of(*song) >> 32) + 2.0, kTempoStep) == Error::NONE,
 	      "pass budget: an older step");
 	const TakeState before = take_state(clip);
 	actionLogger.set_budget_for_test(1);
@@ -4511,37 +4552,34 @@ std::pair<int, int> count_records(const Action* step) {
 	return counts;
 }
 
-// Set the song-global swing amount via SetSwing, undo/redo; two turns in one step make one record, and undo returns to
-// the swing before the first. Every song has a groove, so this always runs.
+// Set the song-global swing amount, undo/redo; two turns in one step make one record, and undo returns to the swing
+// before the first. Every song has a groove, so this always runs.
 void swingTarget(Song* song) {
 	std::fprintf(io.out, "# target swing\n");
-	const int8_t before = song->project.groove.swing_amount;
+	const int8_t before = settings_of(*song).groove.swing_amount;
 	const int8_t first = (before == 20) ? 21 : 20; // any value != current, within -49..49
 	const int8_t second = static_cast<int8_t>(first + 1);
 
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	constexpr deluge::edits::StepOpening kSwingStep{.type = ActionType::SWING_CHANGE,
 	                                                .addition = ActionAddition::ALLOWED};
-	deluge::edits::SetSwing first_turn{first};
-	check(deluge::edits::apply(ctx, first_turn, kSwingStep) == Error::NONE, "swing: first turn applies");
+	check(apply_swing(first, kSwingStep) == Error::NONE, "swing: first turn applies");
 	check_topology("an apply");
-	deluge::edits::SetSwing second_turn{second};
-	check(deluge::edits::apply(ctx, second_turn, kSwingStep) == Error::NONE, "swing: second turn applies");
+	check(apply_swing(second, kSwingStep) == Error::NONE, "swing: second turn applies");
 	check_topology("an apply");
 	checkLanesPublished(__LINE__);
-	check(song->project.groove.swing_amount == second, "swing: value set");
+	check(settings_of(*song).groove.swing_amount == second, "swing: value set");
 	check(count_records(actionLogger.firstAction[BEFORE]) == std::pair{1, 1},
 	      "swing: two turns in one step make one edit record");
 	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
 	      "swing: two turns make one step");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
-	check(song->project.groove.swing_amount == before, "swing: undo restores the swing before the first turn");
+	check(settings_of(*song).groove.swing_amount == before, "swing: undo restores the swing before the first turn");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
-	check(song->project.groove.swing_amount == second, "swing: redo re-applies the last turn");
+	check(settings_of(*song).groove.swing_amount == second, "swing: redo re-applies the last turn");
 }
 
 // Set a clip's loop length via SetClipLength in a step of its own, undo/redo: the step holds the Edit's inverse.
@@ -4779,9 +4817,9 @@ void audioClipResizeTarget(Song* song) {
 // AudioClip::finishLinearRecording performs (`model/clip/audio_clip.cpp`: record the consequence *before* mutating
 // filePath/endPos, then set them) -- i.e. simulate "a sample got set onto a blank clip". Undoing that action makes
 // filePathToRevertTo == "" at revert time, landing in the empty branch, which still round-trips filePath/endPos
-// through setSampleFilePath/setSampleEndPos back to docAudioClip_ + sampleHolder. That's a genuine regression
+// through setSampleFilePath/setSampleEndPos back to the record + sampleHolder. That's a genuine regression
 // guard on the revert: if the setter routing broke (e.g. reverted to the wrong record, or stopped writing
-// docAudioClip_), this fails.
+// the record), this fails.
 void audioClipSetSampleTarget(Song* song) {
 	AudioClip* clip = nullptr;
 	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
@@ -4792,7 +4830,7 @@ void audioClipSetSampleTarget(Song* song) {
 		auto* ac = (AudioClip*)cl;
 		// Need a clip with NO sample assigned, so the consequence's filePathToRevertTo captures "" and revert()
 		// takes the empty branch (no loadFile call) -- see the comment above.
-		if (!ac->sampleHolder.filePath.empty() || ac->docAudioClip_ == nullptr) {
+		if (!ac->sampleHolder.filePath.empty() || ac->doc() == nullptr) {
 			continue;
 		}
 		clip = ac;
@@ -4804,9 +4842,9 @@ void audioClipSetSampleTarget(Song* song) {
 	std::fprintf(io.out, "# target audio-clip-set-sample\n");
 
 	check(clip->sampleHolder.filePath.empty(), "set-sample: baseline clip has no sample (sampleHolder)");
-	check(clip->docAudioClip_->file_path.empty(), "set-sample: baseline clip has no sample (docAudioClip_)");
+	check(clip->doc()->file_path.empty(), "set-sample: baseline clip has no sample (the record)");
 	uint64_t oldEndPos = clip->sampleHolder.endPos;
-	check(clip->docAudioClip_->end_pos == oldEndPos, "set-sample: baseline endPos in sync");
+	check(clip->doc()->end_pos == oldEndPos, "set-sample: baseline endPos in sync");
 
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
@@ -4826,9 +4864,9 @@ void audioClipSetSampleTarget(Song* song) {
 	actionLogger.closeAction(ActionType::RECORD);
 
 	check(clip->sampleHolder.filePath == newFilePath, "set-sample: filePath set (sampleHolder)");
-	check(clip->docAudioClip_->file_path == newFilePath, "set-sample: filePath set (docAudioClip_)");
+	check(clip->doc()->file_path == newFilePath, "set-sample: filePath set (the record)");
 	check(clip->sampleHolder.endPos == newEndPos, "set-sample: endPos set (sampleHolder)");
-	check(clip->docAudioClip_->end_pos == newEndPos, "set-sample: endPos set (docAudioClip_)");
+	check(clip->doc()->end_pos == newEndPos, "set-sample: endPos set (the record)");
 
 	// The record names its clip: another clip current and the clip moved in the list, undo still finds it
 	ClipArray& session = song->live.clips.session_clips;
@@ -4845,10 +4883,9 @@ void audioClipSetSampleTarget(Song* song) {
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(clip->sampleHolder.filePath.empty(), "set-sample: undo restores empty filePath (sampleHolder)");
-	check(clip->docAudioClip_->file_path.empty(),
-	      "set-sample: undo restores empty filePath (docAudioClip_ round-trip)");
+	check(clip->doc()->file_path.empty(), "set-sample: undo restores empty filePath (the record round-trip)");
 	check(clip->sampleHolder.endPos == oldEndPos, "set-sample: undo restores endPos (sampleHolder)");
-	check(clip->docAudioClip_->end_pos == oldEndPos, "set-sample: undo restores endPos (docAudioClip_ round-trip)");
+	check(clip->doc()->end_pos == oldEndPos, "set-sample: undo restores endPos (the record round-trip)");
 	revert_checked(AFTER, false, false);
 	check(clip->sampleHolder.filePath == newFilePath, "set-sample: redo sets the filePath again");
 	check(clip->sampleHolder.endPos == newEndPos, "set-sample: redo sets the endPos again");
@@ -4856,38 +4893,33 @@ void audioClipSetSampleTarget(Song* song) {
 	song->setCurrentClip(current_before);
 }
 
-constexpr deluge::edits::StepOpening kTempoStep{.type = ActionType::TEMPO_CHANGE,
-                                                .addition = ActionAddition::NOT_ALLOWED};
-
-// Set the song tempo via SetTempo (the grab-from-clip structural path), undo/redo; the step holds one edit record.
+// Set the song tempo (the grab-from-clip structural path), undo/redo; the step holds one edit record.
 // Song-global, always runs.
 void tempoTarget(Song* song) {
 	std::fprintf(io.out, "# target tempo\n");
-	uint64_t before = song->project.transport.samples_per_timer_tick_big;
+	uint64_t before = tick_of(*song);
 	// Doubling the samples-per-tick halves the tempo — a guaranteed-different value.
 	double target = (double)(before >> 32) * 2.0 + 1.0;
 
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetTempo edit{target};
-	check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "tempo: apply succeeds");
+	check(apply_tempo(target, kTempoStep) == Error::NONE, "tempo: apply succeeds");
 	check_topology("an apply");
 	checkLanesPublished(__LINE__);
-	check(song->project.transport.samples_per_timer_tick_big != before, "tempo: value changed");
+	check(tick_of(*song) != before, "tempo: value changed");
 	check(count_records(actionLogger.firstAction[BEFORE]) == std::pair{1, 1}, "tempo: the step holds one edit record");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
-	check(song->project.transport.samples_per_timer_tick_big == before, "tempo: undo restores");
+	check(tick_of(*song) == before, "tempo: undo restores");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
-	check(song->project.transport.samples_per_timer_tick_big != before, "tempo: redo re-applies");
+	check(tick_of(*song) != before, "tempo: redo re-applies");
 }
 
 // Undoing a tempo of 1000 BPM or more back below it, while playing, resets the play position.
 void fast_tempo_target(Song* song) {
 	std::fprintf(io.out, "# target fast-tempo\n");
-	const uint64_t before = song->project.transport.samples_per_timer_tick_big;
+	const uint64_t before = tick_of(*song);
 	const float bpm_before = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
 	if (!(bpm_before < 1000)) {
 		std::fprintf(io.out, "# fast-tempo: the song is already at 1000 BPM or more\n");
@@ -4896,9 +4928,7 @@ void fast_tempo_target(Song* song) {
 	const double target = song->getTimePerTimerTickFloat() * bpm_before / 1500.0;
 
 	actionLogger.deleteAllLogs();
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetTempo edit{target};
-	check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "fast-tempo: apply succeeds");
+	check(apply_tempo(target, kTempoStep) == Error::NONE, "fast-tempo: apply succeeds");
 	check(playbackHandler.calculateBPM(song->getTimePerTimerTickFloat()) >= 1000, "fast-tempo: at 1000 BPM or more");
 
 	// Playback from a clip view plays the current clip's mode, so there must be one.
@@ -4909,12 +4939,21 @@ void fast_tempo_target(Song* song) {
 	}
 	Clip* const current_before = getCurrentClip();
 	song->setCurrentClip(song->live.clips.session_clips[0]);
-	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	const int64_t started_at = playbackHandler.lastSwungTickActioned;
 	playbackHandler.lastSwungTickActioned = started_at + 96; // the play position has moved on
 	revert_checked(BEFORE, false, false);
-	check(song->project.transport.samples_per_timer_tick_big == before, "fast-tempo: undo restores");
+	check(tick_of(*song) == before, "fast-tempo: undo restores");
 	check(playbackHandler.lastSwungTickActioned == started_at, "fast-tempo: undo below 1000 BPM resets the play pos");
+	// While the arrangement records, the same undo leaves the play position
+	revert_checked(AFTER, false, false);
+	const RecordingMode recording_before = playbackHandler.recording;
+	playbackHandler.recording = RecordingMode::ARRANGEMENT;
+	playbackHandler.lastSwungTickActioned = started_at + 96;
+	check(actionLogger.revert(BEFORE, false, false), "fast-tempo: the undo while the arrangement records");
+	check(playbackHandler.lastSwungTickActioned == started_at + 96,
+	      "fast-tempo: undo below 1000 BPM leaves the play pos while the arrangement records");
+	playbackHandler.recording = recording_before;
 	if (playbackHandler.playbackState) {
 		playbackHandler.endPlayback();
 	}
@@ -4926,9 +4965,7 @@ void fast_tempo_target(Song* song) {
 std::pair<uint32_t, uint32_t> undo_tempo_while_playing(double step_to, int32_t last_ago, int32_t next_in) {
 	constexpr uint32_t kNow = 1'000'000;
 	actionLogger.deleteAllLogs();
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetTempo edit{step_to};
-	check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "tempo-timing: apply succeeds");
+	check(apply_tempo(step_to, kTempoStep) == Error::NONE, "tempo-timing: apply succeeds");
 	AudioEngine::audioSampleTimer = kNow;
 	playbackHandler.timeLastTimerTickBig = uint64_t{kNow - last_ago} << 32;
 	playbackHandler.timeNextTimerTickBig = uint64_t{kNow + next_in} << 32;
@@ -4945,11 +4982,15 @@ void tempo_timing_target(Song* song) {
 		std::fprintf(io.out, "# tempo-timing: no session clip to play from\n");
 		return;
 	}
-	const uint64_t before = song->project.transport.samples_per_timer_tick_big;
+	const uint64_t before = tick_of(*song);
 	Clip* const current_before = getCurrentClip();
 	song->setCurrentClip(song->live.clips.session_clips[0]);
-	song->setTimePerTimerTick(uint64_t{1000} << 32, false);
-	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		song->setTimePerTimerTick(uint64_t{1000} << 32);
+	}
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 
 	// 500 samples a tick back to 1000: both gaps double.
 	const auto [last_slower, next_slower] = undo_tempo_while_playing(500.0, 300, 500);
@@ -4966,7 +5007,11 @@ void tempo_timing_target(Song* song) {
 	if (playbackHandler.playbackState) {
 		playbackHandler.endPlayback();
 	}
-	song->setTimePerTimerTick(before, false);
+	{
+		const deluge::project::DefaultWriteScope seed{
+		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+		song->setTimePerTimerTick(before);
+	}
 	actionLogger.deleteAllLogs();
 	song->setCurrentClip(current_before);
 }
@@ -4984,27 +5029,28 @@ void budget_target(Song* song) {
 	} const budget_reset;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	constexpr int kSteps = 10;
-	std::array<uint64_t, kSteps + 1> tempos{song->project.transport.samples_per_timer_tick_big};
+	std::array<uint64_t, kSteps + 1> tempos{tick_of(*song)};
 	for (int i = 1; i <= kSteps; i++) {
 		// Alternately double and halve the samples per tick: every edit changes the tempo.
 		const double ticks = static_cast<double>(tempos[i - 1] >> 32);
-		deluge::edits::SetTempo edit{(i % 2 == 1) ? (ticks * 2.0) + 1.0 : ticks / 2.0};
-		check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "budget: a tempo edit applies");
-		tempos[i] = song->project.transport.samples_per_timer_tick_big;
+		check(apply_tempo((i % 2 == 1) ? (ticks * 2.0) + 1.0 : ticks / 2.0, kTempoStep) == Error::NONE,
+		      "budget: a tempo edit applies");
+		tempos[i] = tick_of(*song);
 		if (i == 1) {
-			const std::size_t step_bytes = actionLogger.firstAction[BEFORE]->memory_bytes();
+			const std::size_t step_bytes = actionLogger.step_bytes(*actionLogger.firstAction[BEFORE]);
 			actionLogger.set_budget_for_test((step_bytes * 7) / 2);
 		}
 	}
-	const std::size_t budget = (actionLogger.firstAction[BEFORE]->memory_bytes() * 7) / 2;
+	// The budget holds once the newest step closes: a step's records land after it opens, so the close drops for them
+	actionLogger.closeAction(ActionType::TEMPO_CHANGE);
+	const std::size_t budget = (actionLogger.step_bytes(*actionLogger.firstAction[BEFORE]) * 7) / 2;
 	check(actionLogger.undo_memory_bytes() <= budget, "budget: undo holds no more than the budget");
 	for (int i = kSteps; i > kSteps - 3; i--) {
 		check(actionLogger.revert(BEFORE, false, false), "budget: one of the three kept steps undoes");
-		check(song->project.transport.samples_per_timer_tick_big == tempos[i - 1],
-		      "budget: the undo restores that step's before-tempo");
+		check(tick_of(*song) == tempos[i - 1], "budget: the undo restores that step's before-tempo");
 	}
 	check(!actionLogger.revert(BEFORE, false, false), "budget: the older steps were dropped");
-	check(song->project.transport.samples_per_timer_tick_big == tempos[kSteps - 3], "budget: nothing more undone");
+	check(tick_of(*song) == tempos[kSteps - 3], "budget: nothing more undone");
 	check_topology("the budget's undos");
 
 	// The redo list, past the budget with no undo step left to drop, goes whole.
@@ -5014,8 +5060,8 @@ void budget_target(Song* song) {
 	check(actionLogger.firstAction[AFTER] == nullptr, "budget: a redo list past the budget is dropped");
 
 	// The newest undo step is never dropped, however small the budget.
-	deluge::edits::SetTempo again{static_cast<double>(song->project.transport.samples_per_timer_tick_big >> 32) + 2.0};
-	check(deluge::edits::apply(ctx, again, kTempoStep) == Error::NONE, "budget: a tempo edit applies");
+	check(apply_tempo(static_cast<double>(tick_of(*song) >> 32) + 2.0, kTempoStep) == Error::NONE,
+	      "budget: a tempo edit applies");
 	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
 	      "budget: the newest step stays, alone");
 	actionLogger.deleteAllLogs();
@@ -5031,48 +5077,40 @@ void whole_steps_target(Song* song) {
 		return;
 	}
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	const double ticks = static_cast<double>(song->project.transport.samples_per_timer_tick_big >> 32);
-	deluge::edits::SetTempo first{(ticks * 2.0) + 1.0};
+	g_marks.clear();
+	PushMark first{1};
 	check(deluge::edits::apply(ctx, first, step) == Error::NONE, "whole-steps: the first edit applies");
 	deluge::memory::failNextAllocationOfSize(sizeof(ConsequenceEdit));
-	deluge::edits::SetTempo second{ticks + 3.0};
+	PushMark second{2};
 	check(deluge::edits::apply(ctx, second, step) == Error::NONE, "whole-steps: the second edit applies");
 	check(!deluge::memory::allocationFailurePending(), "whole-steps: the second edit's record failed");
-	const uint64_t after = song->project.transport.samples_per_timer_tick_big;
 	check(!actionLogger.revert(BEFORE, false, false), "whole-steps: the half-recorded step is gone, with the history");
 	check(actionLogger.firstAction[BEFORE] == nullptr && actionLogger.firstAction[AFTER] == nullptr,
 	      "whole-steps: no history is left");
-	check(song->project.transport.samples_per_timer_tick_big == after, "whole-steps: the tempo is the second edit's");
+	check(g_marks == std::vector<int>{1, 2}, "whole-steps: both edits stand");
 	check_topology("the whole-steps undo");
-
-	// A legacy record that cannot be made breaks the history the same way.
-	actionLogger.closeAction(ActionType::TEMPO_CHANGE); // the knob's record opens a step of its own
-	const uint64_t tempo = song->project.transport.samples_per_timer_tick_big;
-	deluge::memory::failNextAllocationOfSize(sizeof(ConsequenceTempoChange));
-	actionLogger.recordTempoChange(tempo, tempo + (uint64_t{1} << 32));
-	check(!deluge::memory::allocationFailurePending(), "whole-steps: the legacy record failed");
-	check(actionLogger.history_broken(), "whole-steps: a failed legacy record breaks the history");
-	check(!actionLogger.revert(BEFORE, false, false), "whole-steps: the broken history has nothing to undo");
+	g_marks.clear();
 }
 
-// The tempo knob's legacy record joining a grab-tempo step keeps the step's one edit record: undo returns to the tempo
-// before the grab, redo to the knob's.
+// A tempo knob turn joining a grab-tempo step keeps one step: undo returns to the tempo before the grab, redo to the
+// knob's.
 void tempo_join_target(Song* song) {
 	std::fprintf(io.out, "# target tempo-join\n");
 	actionLogger.deleteAllLogs();
-	const uint64_t before = song->project.transport.samples_per_timer_tick_big;
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetTempo grab{static_cast<double>(before >> 32) * 2.0 + 1.0};
-	check(deluge::edits::apply(ctx, grab, kTempoStep) == Error::NONE, "tempo-join: the grab applies");
-	const uint64_t knob = song->project.transport.samples_per_timer_tick_big + (uint64_t{5} << 32);
-	song->setTimePerTimerTick(knob, true); // the knob's path: it records a legacy tempo change
-	check(count_records(actionLogger.firstAction[BEFORE]) == std::pair{1, 1}, "tempo-join: one edit record, joined");
+	const uint64_t before = tick_of(*song);
+	check(apply_tempo(static_cast<double>(before >> 32) * 2.0 + 1.0, kTempoStep) == Error::NONE,
+	      "tempo-join: the grab applies");
+	const double knob_samples = static_cast<double>(tick_of(*song) >> 32) + 5.0;
+	check(apply_tempo(knob_samples, {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::ALLOWED})
+	          == Error::NONE,
+	      "tempo-join: the knob's turn applies");
+	const uint64_t knob = tick_of(*song);
 	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
 	      "tempo-join: one step");
 	revert_checked(BEFORE, false, false);
-	check(song->project.transport.samples_per_timer_tick_big == before, "tempo-join: undo restores the tempo");
+	check(tick_of(*song) == before, "tempo-join: undo restores the tempo");
 	revert_checked(AFTER, false, false);
-	check(song->project.transport.samples_per_timer_tick_big == knob, "tempo-join: redo restores the knob's tempo");
+	check(tick_of(*song) == knob, "tempo-join: redo restores the knob's tempo");
 	actionLogger.deleteAllLogs();
 }
 
@@ -5083,14 +5121,14 @@ void history_marks_target(Song* song) {
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	constexpr deluge::edits::StepOpening kSwingStep{.type = ActionType::SWING_CHANGE,
 	                                                .addition = ActionAddition::ALLOWED};
-	const int8_t swing = song->project.groove.swing_amount;
+	const int8_t swing = settings_of(*song).groove.swing_amount;
 
 	// Dropping the history some other way clears the mark: the next step is not dropped with it.
 	actionLogger.deleteAllLogs();
 	actionLogger.note_record_failed();
 	actionLogger.deleteAllLogs();
-	deluge::edits::SetSwing turn{static_cast<int8_t>(swing == 10 ? 11 : 10)};
-	check(deluge::edits::apply(ctx, turn, kSwingStep) == Error::NONE, "history-marks: a swing edit applies");
+	check(apply_swing(static_cast<int8_t>(swing == 10 ? 11 : 10), kSwingStep) == Error::NONE,
+	      "history-marks: a swing edit applies");
 	actionLogger.settle();
 	check(actionLogger.firstAction[BEFORE] != nullptr, "history-marks: deleting the logs cleared the mark");
 
@@ -5098,7 +5136,7 @@ void history_marks_target(Song* song) {
 	actionLogger.note_record_failed();
 	actionLogger.settle();
 	check(actionLogger.firstAction[BEFORE] == nullptr, "history-marks: the broken history is gone");
-	song->project.groove.swing_amount = swing;
+	song->setSwingAmount(swing);
 
 	// An edit that fails leaves no step behind.
 	g_marks.clear();
@@ -5651,6 +5689,283 @@ std::pair<InstrumentClip*, InstrumentClip*> two_view_clips(Song* song) {
 	return {nullptr, nullptr};
 }
 
+/// The song's sync-scaling state: its clip, the input tick scale and the tick magnitude.
+struct SyncScalingState {
+	const Clip* clip;
+	uint32_t scale;
+	int32_t magnitude;
+	bool operator==(const SyncScalingState&) const = default;
+};
+
+SyncScalingState sync_scaling_state(Song& song) {
+	return {song.getSyncScalingClip(), song.getInputTickScale(), settings_of(song).clock_scale};
+}
+
+/// @brief The SYNC_SCALING gesture's write: the song's sync-scaling clip becomes the one numbered @p clip_id (none for
+///        -1), through the app's write port, as the global controls write it; its step closed.
+void write_sync_scaling(int32_t clip_id) {
+	(void)deluge::gui::shell_host::host_ports().writes->write(
+	    {.target = {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+		            .path = "syncScalingClip",
+		            .group = deluge::project::SettingGroupId::SONG},
+		 .menu_value = clip_id});
+	if (actionLogger.firstAction[BEFORE] != nullptr) {
+		actionLogger.firstAction[BEFORE]->openForAdditions = false;
+	}
+}
+
+/// @return Two session clips of different lengths, neither recording nor arrangement-only; null when the song has none.
+std::pair<Clip*, Clip*> two_scaling_clips(Song* song) {
+	Clip* first = nullptr;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->output == nullptr || clip->getCurrentlyRecordingLinearly() || clip->isArrangementOnlyClip()) {
+			continue;
+		}
+		if (first == nullptr) {
+			first = clip;
+		}
+		else if (clip->loopLength() != first->loopLength()) {
+			return {first, clip};
+		}
+	}
+	return {nullptr, nullptr};
+}
+
+/// @return Whether the step numbered @p serial is still in the undo log.
+bool step_logged(uint32_t serial) {
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		if (step->serial == serial) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// @return The song's own setting at @p path, as its record holds it.
+std::optional<int64_t> song_setting(Song& song, std::string_view path) {
+	const std::optional<deluge::serialization::Value> value = deluge::project::read_setting(
+	    song.project, {deluge::project::SettingGroupId::SONG, deluge::project::SongAddress{}}, path);
+	return value ? deluge::serialization::int_of(&*value) : std::nullopt;
+}
+
+/// A song setting at @p path written as the song menu writes it, to @p to: one undo step after an older one, which
+/// stays; undo gives back the value before and redo the value after, the clock following the record throughout.
+void song_setting_leg(Song& song, const std::string& name, std::string_view path, int64_t to) {
+	actionLogger.deleteAllLogs();
+	Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+	const uint32_t olderSerial = older != nullptr ? older->serial : 0;
+	actionLogger.closeAction(ActionType::MISC);
+	const std::optional<int64_t> before = song_setting(song, path);
+	deluge::edits::songSettingFor(path, deluge::serialization::Value::make_integer(to));
+	if (actionLogger.firstAction[BEFORE] != nullptr) {
+		actionLogger.firstAction[BEFORE]->openForAdditions = false;
+	}
+	const std::optional<int64_t> after = song_setting(song, path);
+	check(after == std::optional<int64_t>{to} && after != before, (name + ": the write sets the value").c_str());
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->serial != olderSerial,
+	      (name + ": the write is an undo step").c_str());
+	revert_checked(BEFORE, false, false);
+	check(song_setting(song, path) == before, (name + ": undo gives back the value before").c_str());
+	check(clock_follows(song), (name + ": the clock follows the undo").c_str());
+	check(olderSerial != 0 && step_logged(olderSerial), (name + ": the older step stays").c_str());
+	revert_checked(AFTER, false, false);
+	check(song_setting(song, path) == after, (name + ": redo gives back the value after").c_str());
+	actionLogger.deleteAllLogs();
+}
+
+/// The reverb, the swing interval and a disabled scale, written from the song menu, each undo as a step; the reverb's
+/// engine follows the record.
+void songSettingsUndoTarget(Song* song) {
+	std::fprintf(io.out, "# target song-settings-undo\n");
+	const float room = settings_of(*song).reverb.room_size;
+	const int64_t room_to = deluge::project::q31_of(room < 0.5F ? 0.8F : 0.2F);
+	song_setting_leg(*song, "song-settings: reverb", "reverb/roomSize", room_to);
+	check(deluge::project::q31_of(AudioEngine::reverb.settings().room_size)
+	          == deluge::project::q31_of(settings_of(*song).reverb.room_size),
+	      "song-settings: the engine's reverb follows the redo");
+	revert_checked(BEFORE, false, false);
+	const int64_t interval = song_setting(*song, "swingInterval").value_or(0);
+	song_setting_leg(*song, "song-settings: swing interval", "swingInterval", interval == 5 ? 6 : 5);
+	const int64_t disabled = song_setting(*song, "scales/disabled/1").value_or(0);
+	song_setting_leg(*song, "song-settings: disabled scale", "scales/disabled/1", disabled != 0 ? 0 : 1);
+}
+
+/// @return The master tempo lane's value where the song plays, in hundredths of a BPM.
+int32_t tempo_lane_value(Song& song) {
+	const deluge::players::ManagerReads manager{song.paramManager};
+	return song.reads(manager).unpatched(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kTempo));
+}
+
+/// Three tempo knob turns make one step; its undo gives back the tempo, the master tempo lane keeping the last turn.
+void tempoKnobRunTarget(Song* song) {
+	std::fprintf(io.out, "# target tempo-knob-run\n");
+	actionLogger.deleteAllLogs();
+	const uint64_t before = tick_of(*song);
+	const int32_t lane_before = tempo_lane_value(*song);
+	const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
+	for (int32_t turn = 1; turn <= 3; turn++) {
+		deluge::edits::set_tempo_bpm(*song, bpm + static_cast<float>(turn),
+		                             {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::ALLOWED});
+	}
+	check(tick_of(*song) != before, "tempo-knob-run: the turns set the tempo");
+	const int32_t lane_turned = tempo_lane_value(*song);
+	check(lane_turned != lane_before, "tempo-knob-run: the turns set the tempo lane");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "tempo-knob-run: three turns make one step");
+	revert_checked(BEFORE, false, false);
+	check(tick_of(*song) == before, "tempo-knob-run: undo gives back the tempo");
+	check(clock_follows(*song), "tempo-knob-run: the clock follows the undo");
+	// The lane's unautomated value is no step's, as on the base: the undo leaves it at the last turn's
+	check(tempo_lane_value(*song) == lane_turned, "tempo-knob-run: undo leaves the tempo lane at the last turn");
+	actionLogger.deleteAllLogs();
+}
+
+/// A tempo step, then reverb, swing and sync-scaling steps: undoing them leaves the tempo set, and a fourth undo gives
+/// back the tempo alone, refusing nothing.
+void olderTempoUndoTarget(Song* song) {
+	auto [clip, other] = two_scaling_clips(song);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-clip-for-older-tempo-undo\n");
+		return;
+	}
+	std::fprintf(io.out, "# target older-tempo-undo\n");
+	write_sync_scaling(-1);
+	actionLogger.deleteAllLogs();
+	const deluge::project::SongSettings before = settings_of(*song);
+	check(apply_tempo(static_cast<double>(before.samples_per_timer_tick_big >> 32) + 3.0, kTempoStep) == Error::NONE,
+	      "older-tempo-undo: the tempo step");
+	const uint64_t tempo = tick_of(*song);
+	deluge::edits::songSettingFor("reverb/roomSize", deluge::serialization::Value::make_integer(deluge::project::q31_of(
+	                                                     before.reverb.room_size < 0.5F ? 0.8F : 0.2F)));
+	check(apply_swing(static_cast<int8_t>(before.groove.swing_amount == 7 ? 8 : 7),
+	                  {.type = ActionType::SWING_CHANGE, .addition = ActionAddition::NOT_ALLOWED})
+	          == Error::NONE,
+	      "older-tempo-undo: the swing step");
+	write_sync_scaling(static_cast<int32_t>(clip->id()));
+	for (int32_t undo = 0; undo < 3; undo++) {
+		revert_checked(BEFORE, false, false);
+	}
+	check(tick_of(*song) == tempo, "older-tempo-undo: the newer undos leave the tempo set");
+	check(settings_of(*song).reverb == before.reverb && settings_of(*song).groove == before.groove
+	          && settings_of(*song).sync_scaling == before.sync_scaling,
+	      "older-tempo-undo: the newer undos give back reverb, swing and sync scaling");
+	check(actionLogger.revert(BEFORE, false, false), "older-tempo-undo: the tempo undo is not refused");
+	check(tick_of(*song) == before.samples_per_timer_tick_big, "older-tempo-undo: the tempo goes back");
+	check(clock_follows(*song), "older-tempo-undo: the clock follows");
+	actionLogger.deleteAllLogs();
+}
+
+/// The first loop recording's tempo lands in the take's step: its undo gives back the tempo before.
+void recordingTempoTarget(Song* song) {
+	std::fprintf(io.out, "# target recording-tempo\n");
+	actionLogger.deleteAllLogs();
+	const uint64_t before = tick_of(*song);
+	const uint64_t loop = static_cast<uint64_t>(song->getTimePerTimerTickFloat() * 96.0F * 3.0F);
+	(void)playbackHandler.setTempoFromAudioClipLength(loop);
+	check(tick_of(*song) != before, "recording-tempo: the loop sets the tempo");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->type == ActionType::RECORD,
+	      "recording-tempo: in a recording step");
+	revert_checked(BEFORE, false, false);
+	check(tick_of(*song) == before, "recording-tempo: its undo gives back the tempo");
+	check(clock_follows(*song), "recording-tempo: the clock follows");
+	actionLogger.deleteAllLogs();
+}
+
+/// Sync scaling set to one clip, moved to another, then cleared, each an undo step after an older one, which stays:
+/// each undo gives back the clip, input tick scale and tick magnitude before it, and each redo those after.
+void syncScalingTarget(Song* song) {
+	auto [a, b] = two_scaling_clips(song);
+	if (a == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-sync-scaling\n");
+		return;
+	}
+	std::fprintf(io.out, "# target sync-scaling\n");
+	write_sync_scaling(-1);
+	Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+	const uint32_t olderSerial = older != nullptr ? older->serial : 0;
+	actionLogger.closeAction(ActionType::MISC);
+	for (const int32_t to : {static_cast<int32_t>(a->id()), static_cast<int32_t>(b->id()), -1}) {
+		const SyncScalingState before = sync_scaling_state(*song);
+		const Action* const prior = actionLogger.firstAction[BEFORE];
+		write_sync_scaling(to);
+		const SyncScalingState after = sync_scaling_state(*song);
+		check(after.clip == (to < 0 ? nullptr : song->clipForId(static_cast<uint32_t>(to))),
+		      "sync-scaling: the write sets the clip");
+		check(actionLogger.firstAction[BEFORE] != prior, "sync-scaling: the write is an undo step");
+		revert_checked(BEFORE, false, false);
+		check(sync_scaling_state(*song) == before, "sync-scaling: undo gives back the clip, scale and magnitude");
+		revert_checked(AFTER, false, false);
+		check(sync_scaling_state(*song) == after, "sync-scaling: redo gives back the clip, scale and magnitude");
+	}
+	check(olderSerial != 0 && step_logged(olderSerial), "sync-scaling: the older step survives the gesture");
+}
+
+/// Sync scaling set to a clip, cleared, and the clip deleted: undoing the delete brings the clip back by its id, and
+/// undoing the clear makes it the sync-scaling clip again.
+void syncScalingClipGoneTarget(Song* song) {
+	// A session clip with no arrangement instances, and another left (the last may not go): its delete takes it out of
+	// the song, not to the arrangement's list
+	Clip* a = nullptr;
+	const auto real =
+	    std::ranges::count_if(song->live.clips.session_clips, [](const Clip* clip) { return !clip->isPendingOverdub; });
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (a == nullptr && real > 1 && clip->output != nullptr && !clip->getCurrentlyRecordingLinearly()
+		    && !clip->output->clipHasInstance(*song, clip)) {
+			a = clip;
+		}
+	}
+	if (a == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-sync-scaling-gone\n");
+		return;
+	}
+	std::fprintf(io.out, "# target sync-scaling-clip-gone\n");
+	const uint32_t id = a->id();
+	write_sync_scaling(static_cast<int32_t>(id));
+	const SyncScalingState set = sync_scaling_state(*song);
+	write_sync_scaling(-1);
+	check(deluge::model::session_model::remove_clip(*a, true).has_value(), "sync-scaling-gone: the clip goes");
+	if (actionLogger.firstAction[BEFORE] != nullptr) {
+		actionLogger.firstAction[BEFORE]->openForAdditions = false;
+	}
+	check(song->clipForId(id) == nullptr, "sync-scaling-gone: the clip is gone");
+	revert_checked(BEFORE, false, false);
+	check(song->clipForId(id) != nullptr, "sync-scaling-gone: undo brings the clip back by its id");
+	revert_checked(BEFORE, false, false);
+	const SyncScalingState back = sync_scaling_state(*song);
+	check(back.clip == song->clipForId(id) && back.scale == set.scale && back.magnitude == set.magnitude,
+	      "sync-scaling-gone: undoing the clear makes the clip the sync-scaling clip again");
+	write_sync_scaling(-1);
+}
+
+/// Sync scaling set to a clip and cleared, then the clip gone with no step (no gesture's delete): undoing the clear is
+/// refused, changing nothing, and the history stays. Late in the run: the clip is gone from the song for good.
+void syncScalingRefusedTarget(Song* song) {
+	Clip* again = nullptr;
+	const auto real =
+	    std::ranges::count_if(song->live.clips.session_clips, [](const Clip* clip) { return !clip->isPendingOverdub; });
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (again == nullptr && real > 1 && clip->output != nullptr && !clip->getCurrentlyRecordingLinearly()
+		    && !clip->output->clipHasInstance(*song, clip)) {
+			again = clip;
+		}
+	}
+	if (again == nullptr) {
+		std::fprintf(io.out, "# no-clip-for-sync-scaling-refused\n");
+		return;
+	}
+	std::fprintf(io.out, "# target sync-scaling-refused\n");
+	const uint32_t id = again->id();
+	write_sync_scaling(static_cast<int32_t>(id));
+	write_sync_scaling(-1);
+	const Action* const clear = actionLogger.firstAction[BEFORE];
+	check(deluge::model::session_model::remove_clip(*again, false).has_value(), "sync-scaling-gone: the clip goes");
+	const SyncScalingState cleared = sync_scaling_state(*song);
+	check(!actionLogger.revert(BEFORE, false, false), "sync-scaling-gone: undoing the clear of a clip gone is refused");
+	check(actionLogger.firstAction[BEFORE] == clear && clear != nullptr,
+	      "sync-scaling-gone: the refused undo keeps the history");
+	check(sync_scaling_state(*song) == cleared, "sync-scaling-gone: the refused undo changes nothing");
+}
+
 /// A step that reorders two clips, with their view states changed after it opened: undo and redo with navigation give
 /// each clip its own state back, wherever the clips are.
 void clipStatesTarget(Song* song) {
@@ -6186,7 +6501,7 @@ void recordingStartTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		song->setCurrentClip(source);
 		playbackHandler.recording = RecordingMode::NORMAL;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		if (!overdub->getCurrentlyRecordingLinearly()) {
 			std::fprintf(io.out, "# recording-start: the overdub did not begin recording in this song\n");
 			stop();
@@ -6237,7 +6552,7 @@ void recordingStartTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		song->setCurrentClip(empty);
 		playbackHandler.recording = RecordingMode::NORMAL;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		if (empty->getCurrentlyRecordingLinearly()) {
 			const std::vector<int> found = kinds();
 			const bool clipStep = !found.empty() && found.back() == Consequence::CLIP_BEGIN_LINEAR_RECORD;
@@ -6785,10 +7100,12 @@ void kitRowEditsTarget(Song* song) {
 	check_topology("kit-add");
 	check(drum != nullptr, "kit-add: the reconciler built its drum");
 	revert_checked(BEFORE, false, false);
-	check(kit->drumWithId(drumId) == nullptr && song->live.drum_hibernation.holds(kitRow),
-	      "kit-add: undone, it hibernates");
+	check(kit->drumWithId(drumId) == nullptr && !song->live.drum_hibernation.holds(kitRow)
+	          && song->project.drum_structure.find(drumId) != nullptr,
+	      "kit-add: undone, no drum is kept and its records stay");
 	revert_checked(AFTER, false, false);
-	check(kit->drumWithId(drumId) == drum, "kit-add: redone, the same drum");
+	drum = kit->drumWithId(drumId);
+	check(drum != nullptr, "kit-add: redone, a drum built from its records");
 
 	deluge::edits::AddNoteRow addRow{clipId, static_cast<int32_t>(std::ssize(clip->noteRows)), kitRow};
 	step(
@@ -6850,24 +7167,28 @@ void kitRowEditsTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 	// Moved to the front first, so its place is one an undo must restore
 	deluge::edits::writes::move_kit_row(ctx, *kit, kitRow, 0);
-	std::vector<const Drum*> order;
+	std::vector<std::optional<uint32_t>> order;
 	for (const Drum* d : kit->drums()) {
-		order.push_back(d);
+		order.push_back(d->id());
 	}
 	const auto kit_order = [&] {
-		std::vector<const Drum*> now;
+		std::vector<std::optional<uint32_t>> now;
 		for (const Drum* d : kit->drums()) {
-			now.push_back(d);
+			now.push_back(d->id());
 		}
 		return now;
 	};
 	deluge::edits::RemoveKitRow removeKit{track, kitRow};
 	step(
 	    removeKit, "kit-remove",
-	    [&] { return kit->drumWithId(drumId) == nullptr && song->live.drum_hibernation.holds(kitRow); },
+	    [&] {
+		    return kit->drumWithId(drumId) == nullptr && !song->live.drum_hibernation.holds(kitRow)
+		           && song->project.drum_structure.find(drumId) != nullptr;
+	    },
 	    [&] { return kit_order() == order; });
 	actionLogger.deleteAllLogs();
-	check(!song->live.drum_hibernation.holds(kitRow), "kit-remove: let go of once no record can re-add it");
+	check(!song->live.drum_hibernation.holds(kitRow) && song->project.drum_structure.find(drumId) == nullptr,
+	      "kit-remove: its records let go of once no step can re-add it");
 	check_topology("kit-remove let go");
 	song->setCurrentClip(nullptr);
 }
@@ -7715,7 +8036,8 @@ void playerSwitchTarget(Song* song) {
 			                                          .id = *depth,
 			                                          .clip_id = output->getActiveClip()->id()};
 			deluge::edits::Context ctx{*song, song->project};
-			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar};
+			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar,
+			                                  deluge::project::WhileRecording::Record};
 			if (deluge::edits::apply(ctx, make) == Error::NONE) {
 				deluge::modulation::publishDirtyLanes(true);
 				{
@@ -7877,7 +8199,8 @@ void expressionReactsOnceTarget(Song* song) {
 		const uint32_t expressionBefore = players::reactionCounts().expression;
 		const uint32_t playerBefore = players::playerReactions;
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+		                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
 		}
@@ -8116,7 +8439,8 @@ void midiClipCCsTarget(Song* song) {
 		const int32_t value = players::shownValue(*lane) ^ 0x40000000;
 		const uint32_t sentBefore = deluge::output_trace::midi.count;
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+		                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
 		}
@@ -8155,7 +8479,8 @@ void unplayedReactionsTarget(Song* song) {
 			return false;
 		}
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue e{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue e{*address, value, deluge::project::WhileRecording::Record,
+		                               0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 		return deluge::edits::apply(ctx, e) == Error::NONE;
 	};
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
@@ -8284,7 +8609,11 @@ void laneChangedTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		const int32_t before = players::shownValue(*lane);
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue e{*address, before ^ 0x10000000, 0, 0,
+		deluge::edits::SetParamValue e{*address,
+		                               before ^ 0x10000000,
+		                               deluge::project::WhileRecording::Record,
+		                               0,
+		                               0,
 		                               deluge::edits::SetParamValue::Resolve::WRITE};
 		if (deluge::edits::apply(ctx, e) == Error::NONE) {
 			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
@@ -8357,7 +8686,7 @@ void regionOutsidePlayheadTarget(Song* song) {
 		Clip* const currentBefore = getCurrentClip();
 		song->setCurrentClip(clip); // playback sets up from the current clip
 		playbackHandler.recording = RecordingMode::OFF;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		{
 			AudioExcludedSection section;
 			players::playBlock(*song);
@@ -8365,8 +8694,8 @@ void regionOutsidePlayheadTarget(Song* song) {
 		const int32_t playing = players::shownValue(*lane);
 		deluge::edits::Context ctx{*song, song->project};
 		// A held region three quarters in: the playhead is at the clip's start
-		deluge::edits::SetParamValue edit{*address, 0x30000000, length * 3 / 4, length / 8,
-		                                  deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address,       0x30000000, deluge::project::WhileRecording::Record,
+		                                  length * 3 / 4, length / 8, deluge::edits::SetParamValue::Resolve::WRITE};
 		(void)deluge::edits::apply(ctx, edit);
 		std::fprintf(io.out, "LEG-RAN region-outside-playhead\n");
 		check(players::shownValue(*lane) == playing,
@@ -8431,7 +8760,7 @@ void overrideCarriesValueTarget(Song* song) {
 		song->persistentView.lastClipInstanceEnteredStartPos =
 		    -1; // the session plays, not a song saved in the arranger
 		playbackHandler.recording = RecordingMode::OFF;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		playbackHandler.ticksLeftInCountIn = 0; // past any count-in: the edit is made while the automation plays
 		{
 			AudioExcludedSection section;
@@ -8439,7 +8768,8 @@ void overrideCarriesValueTarget(Song* song) {
 		}
 		constexpr int32_t kTurned = 0x30000000;
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue edit{*address, kTurned, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address, kTurned, deluge::project::WhileRecording::Record,
+		                                  0,        0,       deluge::edits::SetParamValue::Resolve::WRITE};
 		(void)deluge::edits::apply(ctx, edit);
 		std::fprintf(io.out, "LEG-RAN override-carries-value\n");
 		check(synth.player().patched(kKey) == kTurned,
@@ -8505,7 +8835,8 @@ void newCableDepthPlaysTarget(Song* song) {
 		    lane != nullptr && at != 255 ? deluge::edits::addressFor(*lane) : std::nullopt;
 		if (address) {
 			constexpr int32_t kDepth = 0x2345678;
-			deluge::edits::SetParamValue edit{*address, kDepth, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+			deluge::edits::SetParamValue edit{*address, kDepth, deluge::project::WhileRecording::Record,
+			                                  0,        0,      deluge::edits::SetParamValue::Resolve::WRITE};
 			(void)deluge::edits::apply(ctx, edit);
 			std::fprintf(io.out, "LEG-RAN new-cable-depth-plays\n");
 			check(base_value(cables.baselineOfCable(at), *cables.docForParam(at)) == kDepth,
@@ -8791,7 +9122,7 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		const int32_t arrangerPosBefore = song->persistentView.lastClipInstanceEnteredStartPos;
 		song->persistentView.lastClipInstanceEnteredStartPos = -1;
 		playbackHandler.recording = RecordingMode::OFF;
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		playbackHandler.ticksLeftInCountIn = 0;
 		{
 			AudioExcludedSection section;
@@ -8804,7 +9135,8 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		constexpr int32_t kTurned = 0x30000000;
 		AudioEngine::audioSampleTimer += 100;
 		lane->autoParam->setCurrentValueInResponseToUserInput(kTurned, deluge::bridge::target_of(*lane, std::nullopt),
-		                                                      true, length / 8, true, false);
+		                                                      deluge::project::WhileRecording::Record, true, length / 8,
+		                                                      true, false);
 		{
 			deluge::memory::RenderBlock block;
 			deluge::modulation::applyRecordEvents(*song);
@@ -8944,7 +9276,8 @@ void ccBindTakesModelBaseTarget(Song* song) {
 		const int32_t original = players::shownValue(*lane);
 		const int32_t value = original ^ 0x20000000;
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+		                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 		const uint32_t sentBeforeEdit = players::reactionCounts().cc_send;
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
@@ -9215,7 +9548,8 @@ void songParamsTarget(Song* song) {
 	const int32_t before = players::shownValue(*lane);
 	const int32_t value = before ^ 0x20000000;
 	deluge::edits::Context ctx{*song, song->project};
-	deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+	                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 	if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 		return;
 	}
@@ -9231,7 +9565,8 @@ void songParamsTarget(Song* song) {
 	}
 	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == value,
 	      "song-params: the step keeps the player's unautomated value");
-	deluge::edits::SetParamValue back{*address, before, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue back{*address, before, deluge::project::WhileRecording::Record,
+	                                  0,        0,      deluge::edits::SetParamValue::Resolve::WRITE};
 	(void)deluge::edits::apply(ctx, back);
 	block();
 
@@ -9300,8 +9635,10 @@ void songTickPlaysFromPlayerTarget(Song* song) {
 	}
 	// Two regions, as a knob turned over each bar writes them
 	deluge::edits::Context ctx{*song, song->project};
-	deluge::edits::SetParamValue first{*address, kFirst, 0, bar, deluge::edits::SetParamValue::Resolve::WRITE};
-	deluge::edits::SetParamValue second{*address, kSecond, bar, bar, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue first{*address, kFirst, deluge::project::WhileRecording::Record,
+	                                   0,        bar,    deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue second{*address, kSecond, deluge::project::WhileRecording::Record,
+	                                    bar,      bar,     deluge::edits::SetParamValue::Resolve::WRITE};
 	if (deluge::edits::apply(ctx, first) != Error::NONE || deluge::edits::apply(ctx, second) != Error::NONE) {
 		check(false, "song-tick: the tempo regions are written");
 		return;
@@ -9355,7 +9692,7 @@ void songTickPlaysFromPlayerTarget(Song* song) {
 	song->setParamsInAutomationMode(false);
 	publish();
 	arrangement.lastProcessedPos = posBefore;
-	song->setBPM(bpmBefore, false);
+	song->setBPM(bpmBefore);
 	actionLogger.deleteAllLogs();
 }
 
@@ -9444,7 +9781,8 @@ void playerReactionTarget(Song* song) {
 		const uint32_t lpfBefore = players::soundLpfReactions;
 		const uint32_t playerBefore = players::playerReactions;
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+		                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
 		}
@@ -9575,8 +9913,9 @@ void sourceSilenceTarget(Song* song) {
 		int32_t applied = 0;
 		// Silent and unautomated, with a cable from the first local LFO into it: the cable is not usable
 		fresh();
-		deluge::edits::SetParamValue silence{*address, std::numeric_limits<int32_t>::min(), 0, 0,
-		                                     deluge::edits::SetParamValue::Resolve::EXACT};
+		deluge::edits::SetParamValue silence{
+		    *address, std::numeric_limits<int32_t>::min(),         deluge::project::WhileRecording::Record, 0,
+		    0,        deluge::edits::SetParamValue::Resolve::EXACT};
 		applied += apply_checked(ctx, silence) == Error::NONE ? 1 : 0;
 		fresh();
 		const std::optional<deluge::bridge::LaneTarget> depth = deluge::edits::cableDepthLaneForEdit(
@@ -9584,8 +9923,9 @@ void sourceSilenceTarget(Song* song) {
 		if (!depth) {
 			return;
 		}
-		deluge::edits::SetParamValue cable{*deluge::edits::addressFor(*depth), 1 << 28, 0, 0,
-		                                   deluge::edits::SetParamValue::Resolve::EXACT};
+		deluge::edits::SetParamValue cable{
+		    *deluge::edits::addressFor(*depth),          1 << 28, deluge::project::WhileRecording::Record, 0, 0,
+		    deluge::edits::SetParamValue::Resolve::EXACT};
 		applied += apply_checked(ctx, cable) == Error::NONE ? 1 : 0;
 		deluge::modulation::publishDirtyLanes(true);
 		const auto usable = [&] {
@@ -9595,7 +9935,11 @@ void sourceSilenceTarget(Song* song) {
 		check(!usable(), "source-silence: a cable into a silent source is not usable");
 		// Automated over a region, the source can sound: its cable becomes usable
 		fresh();
-		deluge::edits::SetParamValue region{*address, 0, 0, clip->loopLength() / 4,
+		deluge::edits::SetParamValue region{*address,
+		                                    0,
+		                                    deluge::project::WhileRecording::Record,
+		                                    0,
+		                                    clip->loopLength() / 4,
 		                                    deluge::edits::SetParamValue::Resolve::EXACT};
 		applied += apply_checked(ctx, region) == Error::NONE ? 1 : 0;
 		deluge::modulation::publishDirtyLanes(true);
@@ -9930,7 +10274,8 @@ void basePublishedTarget(Song* song) {
 	}
 	deluge::edits::Context ctx{*song, song->project};
 	const int32_t edited = base_of(*lane) + 23456789;
-	deluge::edits::SetParamValue write{*address, edited, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue write{*address, edited, deluge::project::WhileRecording::Record,
+	                                   0,        0,      deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, write);
 	modulation::publishDirtyLanes(true);
 	const modulation::LaneSnapshot* published = collection.published();
@@ -9945,7 +10290,8 @@ void basePublishedTarget(Song* song) {
 	                            + (basesOf(collection).size() * sizeof(modulation::LaneSnapshot::Base));
 	deluge::memory::failNextAllocationOfSize(snapshotSize);
 	const int32_t again = edited + 1;
-	deluge::edits::SetParamValue retry{*address, again, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue retry{*address, again, deluge::project::WhileRecording::Record,
+	                                   0,        0,     deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, retry); // the operation's end publishes, and that build fails
 	check(collection.published() == published, "base-published: a failed build keeps the published snapshot");
 	check(modulation::publishFailures == failuresBefore + 1, "base-published: the failure is counted");
@@ -10198,7 +10544,8 @@ void recordExpressionTarget(Song* song) {
 		actionLogger.firstAction[BEFORE] = nullptr;
 		actionLogger.firstAction[AFTER] = nullptr;
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		deluge::edits::RecordExpressionValue edit{*address, before + 1234567, 0, false};
+		deluge::edits::RecordExpressionValue edit{*address, before + 1234567, 0, false,
+		                                          deluge::project::WhileRecording::Record};
 		check(apply_checked(ctx, edit) == Error::NONE, "record-expression: applies");
 		checkLanesPublished(__LINE__);
 		check(deluge::players::shownValue(*lane) == before + 1234567, "record-expression: the lane takes the value");
@@ -10245,7 +10592,7 @@ void undoAcrossClipDeleteTarget(Song* song) {
 			actionLogger.firstAction[BEFORE] = nullptr;
 			actionLogger.firstAction[AFTER] = nullptr;
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
-			deluge::edits::SetParamValue turn{*address, before + 12345678};
+			deluge::edits::SetParamValue turn{*address, before + 12345678, deluge::project::WhileRecording::Record};
 			check(apply_checked(ctx, turn) == Error::NONE, "undo-across-delete: the turn applies");
 			checkLanesPublished(__LINE__);
 			if (actionLogger.firstAction[BEFORE] != nullptr) {
@@ -10373,7 +10720,11 @@ void newShapesTarget(Song* song) {
 			actionLogger.firstAction[BEFORE] = nullptr;
 			actionLogger.firstAction[AFTER] = nullptr;
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
-			deluge::edits::SetParamValue edit{*address, before + 7654321, 0, 0,
+			deluge::edits::SetParamValue edit{*address,
+			                                  before + 7654321,
+			                                  deluge::project::WhileRecording::Record,
+			                                  0,
+			                                  0,
 			                                  deluge::edits::SetParamValue::Resolve::EXACT};
 			check(apply_checked(ctx, edit) == Error::NONE, "melodic row: the write applies");
 			checkLanesPublished(__LINE__);
@@ -11259,7 +11610,8 @@ void cableDepthCreateAndUndoTarget(Song* song) {
 		std::fprintf(io.out, "# target cable-depth-create-and-undo\n");
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue turn{cable, 1 << 28, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue turn{cable, 1 << 28, deluge::project::WhileRecording::Record,
+		                                  0,     0,       deluge::edits::SetParamValue::Resolve::WRITE};
 		check(deluge::edits::apply(ctx, turn) == Error::NONE, "cable-depth-create: the write applies");
 		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
 		const std::optional<bridge::LaneTarget> made = bridge::lane_at(*song, cable);
@@ -11339,7 +11691,7 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		const std::vector<deluge::project::ParamNode> nodesBefore = nodes();
 
 		// A value edit
-		deluge::edits::SetParamValue value{volume, base ^ 0x10000000};
+		deluge::edits::SetParamValue value{volume, base ^ 0x10000000, deluge::project::WhileRecording::Record};
 		check(deluge::edits::apply(ctx, value) == Error::NONE, "param-undo-by-lane: the value edit applies");
 		actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 		const int32_t edited = base_value(0, *doc());
@@ -11351,7 +11703,8 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 
 		// A region edit
 		const int32_t quarter = clip->loopLength() / 4;
-		deluge::edits::SetParamValue region{volume, base ^ 0x20000000, quarter, quarter};
+		deluge::edits::SetParamValue region{volume, base ^ 0x20000000, deluge::project::WhileRecording::Record, quarter,
+		                                    quarter};
 		check(deluge::edits::apply(ctx, region) == Error::NONE, "param-undo-by-lane: the region edit applies");
 		actionLogger.closeAction(actionLogger.firstAction[BEFORE] != nullptr ? actionLogger.firstAction[BEFORE]->type
 		                                                                     : ActionType::NOTE_EDIT);
@@ -11424,7 +11777,8 @@ void learnedCcCreatesLaneTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		constexpr int32_t kSent = 1 << 28;
-		instrument->processParamFromInputMIDIChannel(cc, kSent, setupModelStackWithTimelineCounter(memory, song, clip));
+		instrument->processParamFromInputMIDIChannel(cc, kSent, setupModelStackWithTimelineCounter(memory, song, clip),
+		                                             deluge::project::WhileRecording::Record);
 		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
 		const std::optional<bridge::LaneTarget> made = bridge::lane_at(*song, address);
 		std::fprintf(io.out, "LEG-RAN learned-cc-creates-lane cc=%d\n", cc);
@@ -11449,7 +11803,8 @@ void learnedCcCreatesLaneTarget(Song* song) {
 			    key->owner, deluge::project::ParamTarget{deluge::project::ParamSpace::MIDI_CC,
 				                                         deluge::plugin::ParamId{static_cast<uint32_t>(knobCc)}});
 			deluge::edits::Context ctx{*song, song->project};
-			deluge::edits::SetParamValue turn{knob, kSent, 0, 0, deluge::edits::SetParamValue::Resolve::LEARNED};
+			deluge::edits::SetParamValue turn{knob, kSent, deluge::project::WhileRecording::Record,
+			                                  0,    0,     deluge::edits::SetParamValue::Resolve::LEARNED};
 			check(deluge::edits::apply(ctx, turn) == Error::NONE, "learned-cc-creates-lane: the learned knob applies");
 			actionLogger.closeAction(actionLogger.getParameterChangeActionType());
 			const std::optional<bridge::LaneTarget> knobLane = bridge::lane_at(*song, knob);
@@ -11497,7 +11852,8 @@ void followReachesLaneByAddressTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		static_cast<MelodicInstrument*>(clip->output)
 		    ->processParamFromInputMIDIChannel(CC_NUMBER_AFTERTOUCH, sent,
-			                                   setupModelStackWithTimelineCounter(memory, song, clip));
+			                                   setupModelStackWithTimelineCounter(memory, song, clip),
+			                                   deluge::project::WhileRecording::Record);
 		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
 		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*song, address);
 		std::fprintf(io.out, "LEG-RAN follow-reaches-lane-by-address %s\n",
@@ -11842,6 +12198,12 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	ccStartOnRenderTarget(song);
 	knobMoveTarget(song);
 	undoAcrossClipDeleteTarget(song);
+	syncScalingTarget(song);
+	songSettingsUndoTarget(song);
+	tempoKnobRunTarget(song);
+	olderTempoUndoTarget(song);
+	recordingTempoTarget(song);
+	syncScalingClipGoneTarget(song);
 	recordExpressionTarget(song);
 	workingCopiesTarget(song);
 	stagedSnapshotTarget(song);
@@ -11936,6 +12298,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	knobLaneMatchesFocusTarget(song);
 	laneOpsWithoutAddressTarget(song);
 	laneOpsMatchMembersTarget(song); // it edits nodes and puts them back
+	syncScalingRefusedTarget(song);  // late: a clip goes with no step
 	dropWithClipsTarget(song);       // last: it drops every parked set
 	std::free(xml);
 	std::fprintf(io.out, "EUR-SNAPSHOT stale=%d\n", static_cast<int>(g_lanesStale));

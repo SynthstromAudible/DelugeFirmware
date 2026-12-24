@@ -39,7 +39,6 @@
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
-#include "util/note_editor_open.h"
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
@@ -89,7 +88,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "modulation/action/action_type.h"
@@ -103,6 +101,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.base.containers.fixed_vector;
 
 using deluge::project::Iterance;
 
@@ -395,7 +394,7 @@ bool menu_on_guest_stack() {
 } // namespace
 
 // clang-format off
-describe note_mode_reads_predicates("util/note_editor_open.h -- legacy's question, asked of the menu scene's mode too", $ {
+describe note_mode_reads_predicates("gui/ui/shell_note_mode.h -- legacy's question, asked of the menu scene's mode too", $ {
 	it("both answer false with the menu off the guest's stack, and on it at a root that is not a note root", _ {
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;

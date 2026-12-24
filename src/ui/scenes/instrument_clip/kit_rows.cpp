@@ -26,6 +26,7 @@
 #include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -136,9 +137,11 @@ bool InstrumentClipScene::creator_pad(uint8_t y, bool on, const UiContext& ctx) 
 		if (ports_->note_holds != nullptr) {
 			ports_->note_holds->press_without_row(clip);
 		}
-		// Only with nothing else going on: no audition, no notes, no button mode, no screen over the view
-		const bool idle = s != nullptr && !s->auditioning() && s->count() == 0 && !state_.new_kit_row && !state_.x_mode
-		                  && !state_.session_held && !ctx.held.has(ButtonId::Load) && !ctx.held.has(ButtonId::Save)
+		// Only with nothing else going on: no audition, no notes, no button mode, no screen over the view, no record
+		// count-in
+		const bool idle = s != nullptr && !bind::engine_mode_active(ports_) && !s->auditioning() && s->count() == 0
+		                  && !state_.new_kit_row && !state_.x_mode && !state_.session_held
+		                  && !ctx.held.has(ButtonId::Load) && !ctx.held.has(ButtonId::Save)
 		                  && ports_->drum_creator != nullptr && ports_->drum_creator->may_open();
 		const std::optional<bind::ClipScreenFacts> screen = ports_->clip_rows->screen(clip);
 		if (idle && screen.has_value()) {
@@ -171,10 +174,11 @@ bool InstrumentClipScene::creator_pad(uint8_t y, bool on, const UiContext& ctx) 
 
 bool InstrumentClipScene::audition_save(bool on, const UiContext& ctx) {
 	const services::NoteEditSession* s = session();
-	// Legacy's "auditioning" mode exactly, the SAVE press itself the only hold besides the audition
-	if (s == nullptr || !clip_.has_value() || !s->auditioning() || s->count() != 0 || state_.session_held
-	    || state_.x_mode || ctx.held.has(ButtonId::Load) || quantize_.running() || ports_->clip_rows == nullptr
-	    || ports_->clip_commands == nullptr) {
+	// Legacy's "auditioning" mode exactly, the SAVE press itself the only hold besides the audition (a record count-in
+	// beside it fails the test)
+	if (s == nullptr || !clip_.has_value() || bind::engine_mode_active(ports_) || !s->auditioning() || s->count() != 0
+	    || state_.session_held || state_.x_mode || ctx.held.has(ButtonId::Load) || quantize_.running()
+	    || ports_->clip_rows == nullptr || ports_->clip_commands == nullptr) {
 		return false;
 	}
 	const project::ClipAddress clip = *clip_;
@@ -200,7 +204,8 @@ bool InstrumentClipScene::stem_export_button(ButtonId button, bool on) {
 	if (ports_ == nullptr) {
 		return false;
 	}
-	if (button == ButtonId::Back && ports_->audio != nullptr && ports_->audio->stem_export().has_value()) {
+	if (button == ButtonId::Back && ports_->audio != nullptr
+	    && ports_->audio->stem_export().value_or(bind::StemExportProgress{.running = false}).running) {
 		if (on && ports_->root_views != nullptr) {
 			ports_->root_views->open_stem_export_cancel();
 		}
@@ -214,14 +219,19 @@ bool InstrumentClipScene::stem_export_button(ButtonId button, bool on) {
 	if (!screen || !screen->kit) {
 		return true;
 	}
+	// Refused too while an export is in flight, a cancelled one's teardown included: one export at a time.
+	const bool exporting = ports_->audio != nullptr && ports_->audio->stem_export().has_value();
 	if (const bind::Transport* transport = ports_->transport;
-	    transport != nullptr
-	    && (transport->clocks_active() || transport->recording() != bind::TransportRecording::OFF
-	        || transport->arrangement_mode())) {
+	    exporting
+	    || (transport != nullptr
+	        && (transport->clocks_active() || transport->recording() != bind::TransportRecording::OFF
+	            || transport->arrangement_mode()))) {
 		base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_CANT_EXPORT_STEMS));
 	}
 	else if (ports_->song_actions != nullptr) {
 		ports_->song_actions->start_drum_stem_export();
+		// The export took the SAVE hold: its release opens no save browser.
+		controls_->end_save_hold();
 	}
 	return true;
 }

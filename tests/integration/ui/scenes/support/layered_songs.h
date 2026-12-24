@@ -18,6 +18,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/while_recording.h"
 #include "storage/save/document_jobs.h"
 #include "storage/storage_manager.h"
 #include "support/song_fixture.h"
@@ -271,7 +272,8 @@ inline bool patch(Song& song, const deluge::project::OwnerId& owner, const Clip*
 	if (!address) {
 		return false;
 	}
-	deluge::edits::SetParamValue write{*address, amount, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue write{*address, amount, deluge::project::WhileRecording::Record,
+	                                   0,        0,      deluge::edits::SetParamValue::Resolve::EXACT};
 	deluge::edits::Context ctx{song, song.project};
 	return deluge::edits::apply(ctx, write) == Error::NONE;
 }

@@ -37,7 +37,6 @@ constexpr deluge::runtime::Micros uiTimerRunDelayUs(int64_t remainingSamples) {
 
 enum class TimerName {
 	DISPLAY,
-	TAP_TEMPO_SWITCH_OFF,
 	LED_BLINK,
 	LED_BLINK_TYPE_1,
 	LEVEL_INDICATOR_BLINK,

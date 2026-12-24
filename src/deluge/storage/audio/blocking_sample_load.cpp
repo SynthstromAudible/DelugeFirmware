@@ -20,7 +20,6 @@
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/audio_clip.h"
-#include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
@@ -34,7 +33,6 @@ BlockingSampleLoad::BlockingSampleLoad(bool mayReadCard, AudioLoadContext* conte
 }
 
 Walk BlockingSampleLoad::rangeCheckpoint(int32_t /*rangeIndex*/) {
-	AudioEngine::logAction("SourceResources::loadAllSamples");
 	return Walk::Continue;
 }
 

@@ -32,12 +32,22 @@
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action_logger.h"
+#include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/edits/audio_input_for.h"
+#include "model/edits/edit.h"
+#include "model/edits/preview_scope.h"
+#include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
 #include "model/sample/sample_recorder.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "project/lane_write_scope.h"
 #include "project/setting_group.h"
+#include "project/version_capture.h"
+#include "storage/browse/sample_claim.h"
 #include "storage/flash_storage.h"
 #include "support/card_access.h"
 #include "support/menu_context.h"
@@ -72,6 +82,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "support/audio_clip_rig.h"
 
@@ -204,7 +215,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 	it("flashes the cursor through the PIC with the flash cursor FAST, once per square, and paints none", _ {
 		// `PadLEDs::setTickSquares`' fast arm: `flashMainPad` for each row whose square moved.
 		Rig r;
-		PadLEDs::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
 		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 		r.seed(Sentinel{.last_processed_pos = 240});
 		const size_t from = r.fake.flashes_sent.size();
@@ -507,11 +518,15 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		r.reseed(Sentinel{});
 		r.f.clip->setName("TAKE");
 		ConsequenceAudioClipSetSample undo{*r.f.clip};
-		// What a clear does after recording that consequence (`AudioClip::clearSample`).
-		r.f.clip->setSampleFilePath("");
-		r.f.clip->setName("");
+		{
+			// What a clear does after recording that consequence (`AudioClip::clearSample`).
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			r.f.clip->setSampleFilePath("");
+			r.f.clip->setName("");
+		}
 		alignas(ModelStack) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStack* stack = setupModelStackWithSong(memory, r.f.song);
+		const deluge::project::LaneWriteScope undoing{deluge::project::LaneWrite::Undo}; // as Action::revert
 		(void)undo.revert(BEFORE, stack);
 		expect(r.f.clip->name).to_equal(std::string{"TAKE"});
 		(void)undo.revert(AFTER, stack);
@@ -657,6 +672,81 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		r.f.clip->recorder = recorder;
 		expect(deluge::ui::scenes::menu::relevance::audio_clip_has_sample(ctx)).to_be_false();
 		r.f.clip->recorder = nullptr;
+	});
+
+	it("keeps one length and one set of record versions for two samples landed in one visit", _ {
+		spec_fixture::QuietAudio quiet;
+		Rig r;
+		r.reseed(Sentinel{});
+		actionLogger.deleteAllLogs();
+		const int32_t length = r.f.clip->loopLength();
+		deluge::edits::PreviewScope scope;
+		scope.open(ActionType::TRACK_EDIT);
+		for (const int32_t times : {2, 4}) {
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				r.f.clip->setSampleTranspose(times); // the landing sets it back to 0
+			}
+			deluge::storage::browse::land_audio_clip_sample(*r.f.clip, length * times);
+		}
+		int32_t pairs = 0;
+		for (const Consequence* c = actionLogger.firstAction[BEFORE]->firstConsequence; c != nullptr; c = c->next) {
+			const auto* edit = c->type == Consequence::CONSEQUENCE_EDIT ? static_cast<const ConsequenceEdit*>(c) : nullptr;
+			pairs += edit != nullptr && edit->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS ? 1 : 0;
+		}
+		expect(pairs).to_equal(1);
+		scope.commit();
+		actionLogger.deleteAllLogs();
+		r.reseed(Sentinel{});
+	});
+
+	it("names for an undo's pre-load the sample file its step puts back", _ {
+		spec_fixture::QuietAudio quiet;
+		Rig r;
+		r.reseed(Sentinel{});
+		const std::string seeded = r.f.clip->doc()->file_path;
+		const std::string before = "SAMPLES/BEFORE.WAV";
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			r.f.clip->setSampleFilePath(before.c_str());
+		}
+		deluge::project::VersionCapture frame{r.f.song->project};
+		{
+			const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Edit};
+			r.f.clip->setSampleFilePath("SAMPLES/OTHER.WAV");
+		}
+		const deluge::edits::RecordPairs step{frame.take(), r.f.song};
+		std::vector<std::string> files;
+		step.files_needed(files);
+		expect(files).to_equal(std::vector<std::string>{before});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed back
+			r.f.clip->setSampleFilePath(seeded.c_str());
+		}
+		r.reseed(Sentinel{});
+	});
+
+	it("undoes a step on the clip's sample settings after a write of its overdub cloning outside any step", _ {
+		spec_fixture::QuietAudio quiet;
+		Rig r;
+		r.reseed(Sentinel{});
+		const int16_t transpose = r.f.clip->doc()->transpose;
+		deluge::project::VersionCapture frame{r.f.song->project};
+		{
+			const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Edit};
+			r.f.clip->setSampleTranspose(transpose + 3);
+		}
+		deluge::edits::RecordPairs step{frame.take(), r.f.song};
+		{
+			// What a linear record's arming writes, in no step
+			const deluge::project::LaneWriteScope runtime{deluge::project::LaneWrite::Runtime};
+			r.f.clip->setOverdubsShouldCloneOutput(!r.f.clip->overdubsShouldCloneOutput);
+		}
+		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
+		const deluge::project::LaneWriteScope undoing{deluge::project::LaneWrite::Undo};
+		expect(step.apply(ctx).has_value()).to_be_true();
+		expect(r.f.clip->doc()->transpose).to_equal(transpose);
+		r.reseed(Sentinel{});
 	});
 
 });

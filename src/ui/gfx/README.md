@@ -21,13 +21,12 @@ and `icons` imports `canvas`.
 
 Rules (the imports enforced by `scripts/check_layers.py`, as the `ui-gfx`, `ui-gfx-oled`, `ui-gfx-oled-font`,
 `ui-gfx-color`, `ui-gfx-grid-pad-grid` and `ui-gfx-grid-tween` libraries in `scripts/layers.toml`):
-- May import only `deluge.ui.gfx.*`, the C++ standard library, `deluge.base.contract` and `deluge.base.bits`, and
-  include `base/small_tables.h`.
+- May import only `deluge.ui.gfx.*`, the C++ standard library, `deluge.base.contract` and `deluge.base.numeric.*`.
 - No mutable globals. No heap allocation in drawing paths.
 - No knowledge of the board: geometry, dimensions and style arrive as values.
 - The OLED modules and the grid modules do not import each other.
 - `deluge.ui.gfx.oled.font` does not import the canvas: measuring a string needs no framebuffer.
-- The sine and exp lookup tables and their linear readers are `base/small_tables.h`'s, shared with DSP.
+- The sine and exp lookup tables and their linear readers are `deluge.base.numeric.small_tables`'s, shared with DSP.
 
 Run the check locally with `python3 scripts/check_layers.py`; it is also the `layers` ctest.
 

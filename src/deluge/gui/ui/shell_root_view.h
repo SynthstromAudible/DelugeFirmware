@@ -513,9 +513,16 @@ public:
 	ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) override {
 		noteTouched();
 		if constexpr (HasTempoEncoder<Hooks>) {
-			return Hooks::tempo_encoder(offset, encoderButtonPressed, shiftButtonPressed);
+			if (Hooks::tempo_encoder(offset, encoderButtonPressed, shiftButtonPressed) == ActionResult::DEALT_WITH) {
+				return ActionResult::DEALT_WITH;
+			}
 		}
-		return ActionResult::NOT_DEALT_WITH;
+		// Not the view's: the global controls turn the tempo, swing or clock.
+		if (!routeTempoTurn(offset)) {
+			return ActionResult::NOT_DEALT_WITH;
+		}
+		ShellRuntime::armTickSoon();
+		return ActionResult::DEALT_WITH;
 	}
 
 	/// @brief A mod button, which `Buttons::buttonAction` takes before the current UI's `buttonAction`: legacy's own

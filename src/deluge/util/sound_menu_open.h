@@ -26,9 +26,9 @@ class ParamManagerForTimeline;
 
 /// @file
 /// @brief "Is the sound menu open?", asked by the views, the keyboard screen and the automation display of the menu
-///        that runs on the guest, where the current UI is `ShellHostUI`. Header in `util/` on `note_editor_open.h`'s
-///        terms; the answers are the guest's own: `gui/ui/shell_guest_services.cpp`, except the published owner and
-///        params (`gui/ui/browser_host.cpp`) and the shortcut press (`gui/ui/menu_entry.cpp`).
+///        that runs on the guest, where the current UI is `ShellHostUI`. The answers are the guest's own:
+///        `gui/ui/shell_guest_services.cpp`, except the published owner and params (`gui/ui/browser_host.cpp`) and the
+///        shortcut press (`gui/ui/menu_entry.cpp`).
 
 namespace deluge::gui::ui {
 
@@ -49,7 +49,7 @@ ParamManagerForTimeline* soundMenuStackParams();
 std::optional<deluge::project::OwnerKey> soundMenuOwner();
 
 /// @brief Whether the menu is the guest's frontmost scene and the guest is the current UI, whatever the menu's
-///        root: the guest's `getCurrentUI() == &soundEditor`.
+///        root.
 bool menuCurrent();
 
 /// @brief The menu re-reads its focused value from the model (`MenuScene::read_value_again`) when it is frontmost,

@@ -1,5 +1,6 @@
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/view_actions.h"
 #include "gui/ui/shell_runtime.h"
@@ -21,8 +22,9 @@ public:
 	void end_audition(deluge::ui::scenes::bind::AuditionEnd how) override {
 		using deluge::ui::scenes::bind::AuditionEnd;
 		switch (how) {
+		// Auditioning alone: a record count-in held its own mode beside the audition in `main`.
 		case AuditionEnd::ClipViewWhenAuditioning:
-			if (currentUIMode == UI_MODE_AUDITIONING) {
+			if (currentUIMode == UI_MODE_AUDITIONING && !gui::ui::engine_mode_active()) {
 				instrumentClipCancelAllAuditioning();
 			}
 			break;
@@ -32,7 +34,8 @@ public:
 			}
 			break;
 		case AuditionEnd::KeyboardWhenAuditioning:
-			if (getRootUI() == &keyboardScreen && currentUIMode == UI_MODE_AUDITIONING) {
+			if (getRootUI() == &keyboardScreen && currentUIMode == UI_MODE_AUDITIONING
+			    && !gui::ui::engine_mode_active()) {
 				keyboardExitAuditionMode();
 			}
 			break;

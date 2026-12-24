@@ -20,7 +20,6 @@
 #include "clip.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -32,6 +31,7 @@
 #include "model/edits/clip_address_for.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
+#include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_build.h"
@@ -76,8 +76,13 @@ import std.compat;
 import deluge.ui.gfx.color;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.fixed.sample_format;
+
+using deluge::dsp::fixed::kMaxSampleValue;
 
 using namespace deluge::site::literals;
+
+using deluge::model::model_log;
 
 using deluge::ui::gfx::Color;
 
@@ -100,7 +105,11 @@ extern "C" {}
 AudioClip::AudioClip(Song& song, uint32_t loadedId) : Clip(ClipType::AUDIO, song, loadedId) {
 	// The base Clip ctor has already minted/bound id_ and docClip_. Bind this clip's AudioClip-specific DOM record
 	// under the same durable id, as the Clip base ctor does for docClip_.
-	docAudioClip_ = &song.project.getOrCreateDocAudioClip({.clip_id = id()});
+	audioClips_ = &song.project.audio_clip_structure;
+	{
+		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load}; // a new clip's defaults
+		(void)audioClips_->write(id());
+	}
 	voiceSample = nullptr;
 	guide.audioFileHolder = &sampleHolder; // It needs to permanently point here
 
@@ -116,10 +125,12 @@ AudioClip::~AudioClip() {
 	// Drop this clip's DOM descriptor record so the store doesn't accumulate dead entries. Mirrors the
 	// docClip_ removal in ~Clip: guarded on the clip being currentSong's (a whole song is torn down with currentSong
 	// null or already another song, and its entire project — audio_clip_structure included — goes with it) and on
-	// docAudioClip_ being bound.
-	if (currentSong && docAudioClip_ != nullptr) {
+	// the record being bound.
+	if (currentSong && doc() != nullptr) {
 		std::optional<deluge::project::ClipAddress> addr = deluge::edits::clipAddressFor(*this);
 		if (addr && currentSong->project.resolveClip(*addr) == docClip_) {
+			const deluge::project::DefaultWriteScope scope{
+			    deluge::project::LaneWrite::Load}; // the record follows a clip leaving the song
 			currentSong->project.removeDocAudioClip(*addr);
 		}
 	}
@@ -166,6 +177,7 @@ Error AudioClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFla
 	newClip->output = output;
 	deluge::bridge::bind_clip_to_tree(modelStack->song->project, *newClip);
 
+	const deluge::project::DefaultWriteScope fresh{deluge::project::LaneWrite::Fresh}; // the clone's own record
 	newClip->setAttack(attack());
 
 	memcpy(&newClip->sampleControls, &sampleControls, sizeof(sampleControls));
@@ -186,6 +198,7 @@ Error AudioClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFla
 
 void AudioClip::copyBasicsFrom(Clip const* otherClip) {
 	Clip::copyBasicsFrom(otherClip);
+	const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Fresh}; // the copy's own record
 	setOverdubsShouldCloneOutput(((AudioClip*)otherClip)->overdubsShouldCloneOutput);
 }
 
@@ -318,7 +331,7 @@ void AudioClip::finishLinearRecording(ModelStackWithTimelineCounter* modelStack,
 	                                            // in the Sample
 
 	// setAudioFile (manuallySelected) just set startPos/endPos on the sampleHolder cache but not the
-	// record; reflect the resolved window into docAudioClip_ so save persists the recorded length, not a stale zone.
+	// record; reflect the resolved window into the record so save persists the recorded length, not a stale zone.
 	syncSampleRecordFromEngine();
 
 	if (recorder->recordingExtraMargins) {
@@ -747,7 +760,7 @@ justDontTimeStretch:
 						goto justDontTimeStretch;
 					}
 					else {
-						D_PRINTLN("sync:  %d", numSamplesDrift);
+						model_log::debug("sync:  {}"_f, numSamplesDrift);
 					}
 				}
 			}
@@ -819,8 +832,6 @@ justDontTimeStretch:
 					}
 
 					if (numSamplesOfPreMarginAvailable > 2) {
-						// D_PRINTLN("");
-						// D_PRINTLN("might attempt fudge");
 
 						int32_t crossfadeLength = std::min(numSamplesOfPreMarginAvailable, kAntiClickCrossfadeLength);
 
@@ -996,8 +1007,7 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 	// If recording from session to arranger...
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT && isArrangementOnlyClip()) {
 
-		D_PRINTLN("");
-		D_PRINTLN("AudioClip::posReachedEnd, at pos:  %d", playbackHandler.getActualArrangementRecordPos());
+		model_log::debug("AudioClip::posReachedEnd, at pos:  {}"_f, playbackHandler.getActualArrangementRecordPos());
 
 		if (!deluge::channel::has_made_clip_room()) {
 			return;
@@ -1140,22 +1150,24 @@ void AudioClip::getScrollAndZoomInSamples(int32_t xScroll, int32_t xZoom, int64_
 	}
 }
 
-// Attack is DOM-owned: the accessor reads/writes docAudioClip_ directly (no engine copy).
+// Attack is DOM-owned: the accessor reads/writes the record directly (no engine copy).
 // Bound for the whole clip lifetime (ctor→dtor), so an unbound record here is a logic error, not a runtime state.
 int32_t AudioClip::attack() const {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4A"_f);
-	return docAudioClip_->attack;
+	const deluge::project::DocAudioClip* const record = doc();
+	deluge::contract::check(record != nullptr, "AC4A"_f);
+	return record->attack;
 }
 void AudioClip::setAttack(int32_t value) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4A"_f);
-	docAudioClip_->attack = value;
+	deluge::contract::check(audioClips_ != nullptr, "AC4A"_f);
+	docWrite()->attack = value;
 }
 
-// Voice priority is DOM-owned: the accessor reads/writes docAudioClip_ directly (no engine copy).
+// Voice priority is DOM-owned: the accessor reads/writes the record directly (no engine copy).
 // Bound for the whole clip lifetime (ctor→dtor), so an unbound record here is a logic error, not a runtime state.
 VoicePriority AudioClip::voicePriority() const {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4P"_f);
-	return docAudioClip_->voice_priority;
+	const deluge::project::DocAudioClip* const record = doc();
+	deluge::contract::check(record != nullptr, "AC4P"_f);
+	return record->voice_priority;
 }
 // Voice::priority_rating() puts the VoicePriority in the top two bits, with at least one active Voice counted below
 // them, so leaving the rest zero loads our Clusters ahead of every Voice of the same VoicePriority, but behind Voices
@@ -1165,25 +1177,25 @@ int32_t AudioClip::getClusterPriority() const {
 }
 
 void AudioClip::setVoicePriority(VoicePriority value) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4P"_f);
-	docAudioClip_->voice_priority = value;
+	deluge::contract::check(audioClips_ != nullptr, "AC4P"_f);
+	docWrite()->voice_priority = value;
 }
 
 // SampleControls descriptor fields are DOM-owned with `sampleControls` kept as a derived render cache.
 // Each setter writes the authoritative record AND re-seeds the cache; render keeps reading the cache directly.
 void AudioClip::setInterpolationMode(InterpolationMode mode) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4S"_f);
-	docAudioClip_->interpolation_mode = mode;
+	deluge::contract::check(audioClips_ != nullptr, "AC4S"_f);
+	docWrite()->interpolation_mode = mode;
 	sampleControls.interpolationMode = mode;
 }
 void AudioClip::setPitchAndSpeedIndependent(bool independent) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4S"_f);
-	docAudioClip_->pitch_and_speed_independent = independent;
+	deluge::contract::check(audioClips_ != nullptr, "AC4S"_f);
+	docWrite()->pitch_and_speed_independent = independent;
 	sampleControls.pitchAndSpeedAreIndependent = independent;
 }
 void AudioClip::setReversed(bool reversed) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4S"_f);
-	docAudioClip_->reversed = reversed;
+	deluge::contract::check(audioClips_ != nullptr, "AC4S"_f);
+	docWrite()->reversed = reversed;
 	sampleControls.reversed = reversed;
 }
 
@@ -1197,47 +1209,55 @@ void AudioClip::claimFromPlaybackStart() {
 }
 
 void AudioClip::setSampleStartPos(uint64_t value) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
-	docAudioClip_->start_pos = value;
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
+	docWrite()->start_pos = value;
 	sampleHolder.startPos = value;
 }
 void AudioClip::setSampleEndPos(uint64_t value) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
-	docAudioClip_->end_pos = value;
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
+	docWrite()->end_pos = value;
 	sampleHolder.endPos = value;
 }
 void AudioClip::setSampleFilePath(const char* value) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
-	docAudioClip_->file_path = value;
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
+	docWrite()->file_path = value;
 	sampleHolder.filePath = value;
 }
 void AudioClip::setSampleTranspose(int32_t value) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
-	docAudioClip_->transpose = value;
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
+	docWrite()->transpose = value;
 	sampleHolder.transpose = value;
 }
 void AudioClip::setSampleCents(int32_t value) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
-	docAudioClip_->cents = value;
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
+	docWrite()->cents = value;
 	sampleHolder.cents = value;
 }
 void AudioClip::setOverdubsShouldCloneOutput(bool value) {
-	deluge::contract::check(docAudioClip_ != nullptr, "AC4H"_f);
-	docAudioClip_->overdubs_should_clone = value;
+	deluge::contract::check(audioClips_ != nullptr, "AC4H"_f);
+	docWrite()->overdubs_should_clone = value;
 	overdubsShouldCloneOutput = value;
 }
 
 // Reflect the resolved sample window from the engine cache into the record at the end of a sample-load gesture.
 // `loadFile`/`setAudioFile` derive filePath/startPos/endPos onto the sampleHolder cache but never touch
-// docAudioClip_; save reads the record, so without this reflection a browse-load or recording-finish would persist a
+// the record; save reads the record, so without this reflection a browse-load or recording-finish would persist a
 // stale/empty sample. file_path is resolved as audioFile ? audioFile->filePath : filePath.
 void AudioClip::syncSampleRecordFromEngine() {
-	if (docAudioClip_ == nullptr) {
+	if (doc() == nullptr) {
 		return;
 	}
-	docAudioClip_->file_path = sampleHolder.audioFile ? sampleHolder.audioFile->filePath : sampleHolder.filePath;
-	docAudioClip_->start_pos = sampleHolder.startPos;
-	docAudioClip_->end_pos = sampleHolder.endPos;
+	const DocWrite d = docWrite();
+	d->file_path = sampleHolder.audioFile ? sampleHolder.audioFile->filePath : sampleHolder.filePath;
+	d->start_pos = sampleHolder.startPos;
+	d->end_pos = sampleHolder.endPos;
+}
+
+void AudioClip::dropSample() {
+	sampleHolder.setAudioFile(nullptr);
+	if (playbackHandler.playbackState && playbackHandler.recording == RecordingMode::NORMAL) {
+		activeIfNoSolo = false;
+	}
 }
 
 // Seed the engine's runtime caches from the authoritative DocAudioClip.
@@ -1246,10 +1266,10 @@ void AudioClip::syncSampleRecordFromEngine() {
 // directly via their accessors. All AudioClip persistent fields are DOM-authoritative and save reads the record
 // directly.
 void AudioClip::deriveEngineFromDoc() {
-	if (docAudioClip_ == nullptr) {
+	if (doc() == nullptr) {
 		return;
 	}
-	const deluge::project::DocAudioClip& d = *docAudioClip_;
+	const deluge::project::DocAudioClip& d = *doc();
 	sampleHolder.filePath = d.file_path;
 	sampleHolder.startPos = d.start_pos;
 	sampleHolder.endPos = d.end_pos;
@@ -1264,34 +1284,34 @@ void AudioClip::deriveEngineFromDoc() {
 
 void AudioClip::writeDataToFile(Serializer& writer, Song* song) {
 
-	// Every persistent AudioClip field is DOM-authoritative and read straight from docAudioClip_ below.
+	// Every persistent AudioClip field is DOM-authoritative and read straight from the record below.
 	writer.writeAttribute("clipName", docClip_->name.c_str());
 	writer.writeAttribute("trackName", output->name.c_str());
 
-	writer.writeAttribute("filePath", docAudioClip_->file_path.c_str());
-	writer.writeAttribute("startSamplePos", docAudioClip_->start_pos);
-	writer.writeAttribute("endSamplePos", docAudioClip_->end_pos);
+	writer.writeAttribute("filePath", doc()->file_path.c_str());
+	writer.writeAttribute("startSamplePos", doc()->start_pos);
+	writer.writeAttribute("endSamplePos", doc()->end_pos);
 	// The SampleControls descriptor fields read from the authoritative record, not the engine cache. `reversed` here
-	// is the stored value (docAudioClip_->reversed); for an AudioClip invertReversed is only ever false
+	// is the stored value (doc()->reversed); for an AudioClip invertReversed is only ever false
 	// (Voice/Sound/arp toggle it for sound sources, never clips), so this equals isCurrentlyReversed().
-	writer.writeAttribute("pitchSpeedIndependent", docAudioClip_->pitch_and_speed_independent);
-	if (docAudioClip_->interpolation_mode == InterpolationMode::Linear) {
+	writer.writeAttribute("pitchSpeedIndependent", doc()->pitch_and_speed_independent);
+	if (doc()->interpolation_mode == InterpolationMode::Linear) {
 		writer.writeAttribute("linearInterpolation", 1);
 	}
-	if (docAudioClip_->reversed) {
+	if (doc()->reversed) {
 		writer.writeAttribute("reversed", 1);
 	}
 	writer.writeAttribute("attack", attack());
 	writer.writeAttribute("priority", util::to_underlying(voicePriority()));
 
-	if (docAudioClip_->transpose) {
-		writer.writeAttribute("transpose", docAudioClip_->transpose);
+	if (doc()->transpose) {
+		writer.writeAttribute("transpose", doc()->transpose);
 	}
-	if (docAudioClip_->cents) {
-		writer.writeAttribute("cents", docAudioClip_->cents);
+	if (doc()->cents) {
+		writer.writeAttribute("cents", doc()->cents);
 	}
 
-	writer.writeAttribute("overdubsShouldCloneAudioTrack", docAudioClip_->overdubs_should_clone);
+	writer.writeAttribute("overdubsShouldCloneAudioTrack", doc()->overdubs_should_clone);
 
 	if (onAutomationClipView) {
 		writer.writeAttribute("onAutomationInstrumentClipView", 1);
@@ -1354,49 +1374,53 @@ someError:
 		// The descriptor is read DOM-first into the DocAudioClip; the engine runtime cache is derived from
 		// it after the parse loop (deriveEngineFromDoc, below). trackName stays an engine-side load local.
 		else if (!strcmp(tagName, "filePath")) {
-			reader.readTagOrAttributeValueString(docAudioClip_->file_path);
+			{
+				std::string path;
+				reader.readTagOrAttributeValueString(path);
+				docWrite()->file_path = std::move(path);
+			}
 		}
 
 		else if (!strcmp(tagName, "overdubsShouldCloneAudioTrack")) {
-			docAudioClip_->overdubs_should_clone = reader.readTagOrAttributeValueInt();
+			docWrite()->overdubs_should_clone = reader.readTagOrAttributeValueInt();
 		}
 
 		else if (!strcmp(tagName, "startSamplePos")) {
-			docAudioClip_->start_pos = reader.readTagOrAttributeValueInt();
+			docWrite()->start_pos = reader.readTagOrAttributeValueInt();
 		}
 
 		else if (!strcmp(tagName, "endSamplePos")) {
-			docAudioClip_->end_pos = reader.readTagOrAttributeValueInt();
+			docWrite()->end_pos = reader.readTagOrAttributeValueInt();
 		}
 
 		else if (!strcmp(tagName, "pitchSpeedIndependent")) {
-			docAudioClip_->pitch_and_speed_independent = reader.readTagOrAttributeValueInt();
+			docWrite()->pitch_and_speed_independent = reader.readTagOrAttributeValueInt();
 		}
 
 		else if (!strcmp(tagName, "linearInterpolation")) {
 			if (reader.readTagOrAttributeValueInt()) {
-				docAudioClip_->interpolation_mode = InterpolationMode::Linear;
+				docWrite()->interpolation_mode = InterpolationMode::Linear;
 			}
 		}
 
 		else if (!strcmp(tagName, "attack")) {
-			docAudioClip_->attack = reader.readTagOrAttributeValueInt();
+			docWrite()->attack = reader.readTagOrAttributeValueInt();
 		}
 
 		else if (!strcmp(tagName, "priority")) {
-			docAudioClip_->voice_priority = static_cast<VoicePriority>(reader.readTagOrAttributeValueInt());
+			docWrite()->voice_priority = static_cast<VoicePriority>(reader.readTagOrAttributeValueInt());
 		}
 
 		else if (!strcmp(tagName, "reversed")) {
-			docAudioClip_->reversed = reader.readTagOrAttributeValueInt();
+			docWrite()->reversed = reader.readTagOrAttributeValueInt();
 		}
 
 		else if (!strcmp(tagName, "transpose")) {
-			docAudioClip_->transpose = reader.readTagOrAttributeValueInt();
+			docWrite()->transpose = reader.readTagOrAttributeValueInt();
 		}
 
 		else if (!strcmp(tagName, "cents")) {
-			docAudioClip_->cents = reader.readTagOrAttributeValueInt();
+			docWrite()->cents = reader.readTagOrAttributeValueInt();
 		}
 
 		else if (!strcmp(tagName, "params")) {
@@ -1617,7 +1641,7 @@ ParamManagerForTimeline* AudioClip::getCurrentParamManager() {
 	return &paramManager;
 }
 
-bool AudioClip::isEmpty(bool displayPopup) {
+bool AudioClip::isEmpty() {
 	if (sampleHolder.audioFile) {
 		return false;
 	}

@@ -34,6 +34,7 @@
 import std.compat;
 #include <clap/plugin.h>
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 class Song;
 using StereoSample = deluge::dsp::StereoSample;
@@ -49,9 +50,6 @@ class SampleStretcher;
 struct StretchContext;
 struct HopBudget;
 } // namespace deluge::synth
-namespace deluge::dsp::fixed::sample_read {
-struct Staging;
-} // namespace deluge::dsp::fixed::sample_read
 class VoiceVector;
 class Metronome;
 namespace deluge::instruments::classic {
@@ -145,12 +143,7 @@ struct ReverbSettings;
  * any that improve overall performance.
  */
 
-/// For advanced debugging printouts.
-#define DO_AUDIO_LOG 0
-
 namespace AudioEngine {
-#define logAction(string) logAudioAction(string, __FILE__, __LINE__)
-
 using VoicePool = deluge::memory::ObjectPool<SoundVoice, deluge::memory::fast_allocator>;
 using VoiceSamplePool = deluge::memory::ObjectPool<VoiceSample, deluge::memory::fast_allocator>;
 using SampleStretcherPool = deluge::memory::ObjectPool<deluge::synth::SampleStretcher, deluge::memory::fast_allocator>;
@@ -221,7 +214,6 @@ void stopAnyPreviewing();
 
 void songSwapAboutToHappen();
 void killAllVoices(bool deletingSong = false);
-void logAudioAction(char const* string, const char* file, int line);
 
 void getReverbParamsFromSong(Song* song);
 
@@ -337,7 +329,7 @@ int32_t* inputRingStart();
 int32_t* inputRingEnd();
 extern int32_t cpuDireness;
 extern InputMonitoringMode inputMonitoringMode;
-/// The reverb sidechain's settings: the song's (project.reverb), or, on auto, those of the owner with the most
+/// The reverb sidechain's settings: the song's settings' reverb, or, on auto, those of the owner with the most
 /// reverb. Its sync type is set only from the menu.
 extern deluge::effects::SidechainState reverbSidechainSettings;
 extern uint32_t timeThereWasLastSomeReverb;
@@ -348,7 +340,7 @@ extern deluge::effects::Reverb reverb;
 /// adds no reverb while it rebuilds. From the interaction tier, or from the render itself in a song swap at a launch;
 /// an audio-tier call during an interaction-tier rebuild is taken up by that rebuild before it commits.
 void setReverbModel(deluge::effects::ReverbModel model);
-/// @brief Publishes the song's reverb knobs (project.reverb), which the render takes up at its next block. From the
+/// @brief Publishes the song's reverb knobs, which the render takes up at its next block. From the
 /// interaction tier, or from the render itself in a song swap at a launch.
 void publishReverbSettings(const deluge::project::ReverbSettings& knobs);
 /// The next tick of the clock every voice's envelope stamps are taken from.

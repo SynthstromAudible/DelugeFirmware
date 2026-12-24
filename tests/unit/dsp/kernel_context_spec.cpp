@@ -1,4 +1,3 @@
-#include "dsp/fixed/noise/cong.h"
 
 #include <concepts>
 #include <cstdint>
@@ -9,6 +8,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 using namespace deluge::dsp;
 using deluge::dsp::fixed::Cong;

@@ -39,7 +39,7 @@ fn setup_linker_script(manifest_dir: &Path, out_dir: &Path) {
         out_dir.join("sdram_sections.x"),
     )
     .unwrap();
-    for fragment in ["sites.x", "build_id.x", "channels.x"] {
+    for fragment in ["sites.x", "build_id.x", "channels.x", "stats.x"] {
         fs::copy(linker_src.join(fragment), out_dir.join(fragment)).unwrap();
     }
     println!("cargo:rustc-link-search={}", out_dir.display());
@@ -52,6 +52,8 @@ fn setup_linker_script(manifest_dir: &Path, out_dir: &Path) {
     println!("cargo:rustc-link-arg=-Wl,-T,build_id.x");
     // The channel records a host's level command reaches.
     println!("cargo:rustc-link-arg=-Wl,-T,channels.x");
+    // The stat records the heartbeat task reports.
+    println!("cargo:rustc-link-arg=-Wl,-T,stats.x");
     println!("cargo:rustc-link-arg=-Wl,--build-id=sha1");
     println!("cargo:rustc-link-arg=-Wl,-T,link.x");
     // libgcc's unwinder searches [__exidx_start, __exidx_end), which `link.x` sets around its own
@@ -120,10 +122,11 @@ fn emit_bench_cfg(build_dir: &Path) {
 const MEASUREMENT_HEAP_FLOOR: usize = 80 * 1024;
 
 /// Lowers the SRAM heap's floor (`__sram_heap_floor`, 100 KiB in `linker/sdram_sections.x`) for an image that is never
-/// shipped: the rig harness, the audio-timing probe, USB rings in SDRAM, the DSP bench and the streaming bench. Their
-/// code and buffers take SRAM a shipping image does not carry, so they may leave a smaller heap than one may.
+/// shipped: the rig harness, the trace log floor (its sites, spans and stats), USB rings in SDRAM, the DSP bench and the
+/// streaming bench. Their code and buffers take SRAM a shipping image does not carry, so they may leave a smaller heap
+/// than one may.
 fn emit_measurement_floor(build_dir: &Path) {
-    let feature = ["RIG_HARNESS", "AUDIO_TIMING", "USB_RINGS_SDRAM"]
+    let feature = ["RIG_HARNESS", "FLOOR_TRACE", "USB_RINGS_SDRAM"]
         .iter()
         .any(|f| env::var_os(format!("CARGO_FEATURE_{f}")).is_some());
     let bench = ["DELUGE_DSP_BENCH", "DELUGE_STREAM_BENCH"]

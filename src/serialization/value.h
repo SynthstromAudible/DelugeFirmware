@@ -63,6 +63,13 @@ public:
 
 	/// @brief A scalar's text: text as it is, a number as written, `true`, `false` or `null`.
 	[[nodiscard]] const std::string& str() const { return std::get<std::string>(data_); }
+	/// @brief A scalar's text, or `{map}` or `[array]`: for a message, where a value of any shape may turn up.
+	[[nodiscard]] std::string_view scalar_text() const {
+		if (const std::string* text = std::get_if<std::string>(&data_)) {
+			return *text;
+		}
+		return is_map() ? "{map}" : "[array]";
+	}
 	/// @brief This whole number.
 	/// @return It, or nullopt for anything that is not a whole number (see is_integer()).
 	[[nodiscard]] std::optional<int64_t> as_integer() const;

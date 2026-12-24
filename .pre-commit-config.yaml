@@ -160,6 +160,15 @@ repos:
         language: system
         pass_filenames: false
         files: ^(src/deluge/gui/|src/ui/scenes/|scripts/check_setting_menus\.py)
+      - id: history-wipes
+        name: history wipes
+        description: >-
+          only a song load, a cleared song and the undo logger itself throw away the whole undo history
+          (deleteAllLogs): every other edit keeps it
+        entry: python3 scripts/check_history_wipes.py
+        language: system
+        pass_filenames: false
+        files: ^(src/|scripts/check_history_wipes\.py)
       - id: spec-comparisons
         name: spec comparisons
         description: >-

@@ -19,30 +19,25 @@
 #include "base/notify/notice_queue.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/session_root.h"
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
-#include "model/action/clip_view_state.h"
 #include "model/action/step_owner.h"
+#include "model/action/step_views.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/consequence/consequence.h"
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_param_change.h"
-#include "model/consequence/consequence_tempo_change.h"
+#include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/version_visit.h"
 #include "model/instrument/kit.h"
+#include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_generation.h"
@@ -59,15 +54,12 @@
 #include "playback/playhead_checks.h"
 #include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
-#include "project/edit_keep_alive.h"
 #include "project/topology/ids.h"
-#include "util/exceptions.h"
-#include "util/functions.h"
-#include "util/note_editor_open.h"
 #include "util/notify.h"
-#include "util/pattern_load_open.h"
-#include "util/scale_list_open.h"
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 ActionLogger actionLogger{};
 
@@ -99,25 +91,53 @@ void ActionLogger::deleteLastAction() {
 
 	firstAction[BEFORE] = firstAction[BEFORE]->nextAction;
 
+	forget_step(*toDelete);
 	toDelete->prepareForDestruction(BEFORE, currentSong);
 	toDelete->~Action();
 	delugeDealloc(toDelete);
+	heads_moved();
+}
+
+void ActionLogger::heads_moved() {
+	if (views_ != nullptr) {
+		views_->heads_changed();
+	}
+}
+
+void ActionLogger::forget_step(const Action& step) {
+	if (views_ != nullptr) {
+		views_->dropped(step.id);
+	}
+}
+
+std::size_t ActionLogger::step_bytes(const Action& step) const noexcept {
+	return step.memory_bytes() + (views_ != nullptr ? views_->memory_bytes(step.id) : 0);
+}
+
+void ActionLogger::note_clip_scroll_home(const Action& step) {
+	if (views_ != nullptr) {
+		views_->clip_scroll_home(step.id);
+	}
+}
+
+void ActionLogger::note_clip_y_scroll_before(const Action& step, deluge::project::ClipId clip, int32_t y_scroll) {
+	if (views_ != nullptr) {
+		views_->clip_y_scroll_before(step.id, clip, y_scroll);
+	}
 }
 
 bool ActionLogger::may_open_step(ActionType type, bool from_menu) const {
 	if (!currentSong) {
 		return false;
 	}
-	// If not on a View, not allowed!
-	// Exception for sound editor note editor UI which can edit notes on the grid
-	// Exception for sound editor note row editor UI which can edit note rows on the grid
-	// Exception for the pattern load browser, which pastes into the clip's note rows
-	// Exception for the scale list, whose change of scale moves the clips' notes
+	// If the UI is not on a View, not allowed (steps_allowed_: the UI sends it, and names the exceptions: the note
+	// editor, the note-row editor, the pattern load browser and the scale list, whose edits are undoable)
 	// Exception for a menu's Edit, made with the menu up: undoable as any Edit is
 	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
-	if ((getCurrentUI() != getRootUI()) && type != ActionType::RECORD && !from_menu
-	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
-	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()) {
+	// Exception for a browser's preview (a preset or definition browser over its view): what it lands is its step, and
+	// only that kind of step opens under it
+	const bool previews_step = preview_open() && type == preview_type();
+	if (!steps_allowed_ && type != ActionType::RECORD && !from_menu && !previews_step) {
 		return false;
 	}
 	// Recording the arrangement records no undo
@@ -145,7 +165,7 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 	// See if we can add to an existing action...
 	if (addToExistingIfPossible != ActionAddition::NOT_ALLOWED && firstAction[BEFORE]
 	    && firstAction[BEFORE]->openForAdditions && firstAction[BEFORE]->type == newActionType
-	    && firstAction[BEFORE]->view == getRootUI()
+	    && (!gates_ || gates_->joinable == firstAction[BEFORE]->id)
 	    && (addToExistingIfPossible == ActionAddition::ALLOWED
 	        || firstAction[BEFORE]->creationTime == AudioEngine::audioSampleTimer)) {
 		newAction = firstAction[BEFORE];
@@ -172,56 +192,111 @@ Action* ActionLogger::open_step(ActionType type, bool keep_newest_open) {
 		firstAction[BEFORE]->openForAdditions = false;
 	}
 
-	// And make a new one
+	Action* const newAction = make_step(type);
+	if (newAction == nullptr) {
+		return nullptr;
+	}
+	// Only now put the new action into the list of undo actions - because in making it, we may have decided to delete
+	// it and get out (if we ran out of RAM while the UI kept its view)
+	newAction->nextAction = firstAction[BEFORE];
+	firstAction[BEFORE] = newAction;
+	heads_moved();
+	enforce_budget(); // the previous step is closed, or records behind this one only while its pass's notes drain
+	return newAction;
+}
+
+Action* ActionLogger::make_step(ActionType type) {
 	void* actionMemory = deluge::memory::alloc_sdram(sizeof(Action));
 
 	if (!actionMemory) {
-		D_PRINTLN("no ram to create new Action");
+		model_log::debug("no ram to create new Action"_f);
 		return nullptr;
 	}
 
 	Action* newAction = new (actionMemory) Action(type);
+	newAction->id = next_step_id_++;
 	newAction->serial = ++last_serial_;
 
-	// Each instrument clip's view state, by id: no room for it, no step
-	try {
-		for (Clip* clip : AllClips::everywhere(currentSong)) {
-			if (const std::optional<ClipViewState> state = ClipViewState::of(*clip)) {
-				newAction->clip_states.emplace_back(deluge::project::ClipId{clip->id()}, *state);
-			}
-		}
-	} catch (deluge::exception&) {
+	// The UI keeps where the step was made: no room for it, no step
+	if (views_ != nullptr && !views_->opened(newAction->id)) {
 		newAction->~Action();
 		delugeDealloc(actionMemory);
 		return nullptr;
 	}
 
-	// Only now put the new action into the list of undo actions - because in the above steps, we may have decided to
-	// delete it and get out (if we ran out of RAM while creating the ActionClipStates)
-	newAction->nextAction = firstAction[BEFORE];
-	firstAction[BEFORE] = newAction;
-
-	// And fill out all the snapshot stuff that the Action captures at a song-wide level
-	newAction->yScrollSongView[BEFORE] = currentSong->getYScrollSongViewWithoutPendingOverdubs();
-	newAction->xScrollClip[BEFORE] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
-	newAction->xZoomClip[BEFORE] = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-
-	newAction->yScrollArranger[BEFORE] = currentSong->persistentView.arrangementYScroll;
-	newAction->xScrollArranger[BEFORE] = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-	newAction->xZoomArranger[BEFORE] = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-
-	newAction->modeNotes[BEFORE] = currentSong->project.scale.key.mode;
-
-	newAction->tripletsOn = currentSong->persistentView.tripletsOn;
-	newAction->tripletsLevel = currentSong->persistentView.tripletsLevel;
-	newAction->affectEntireSongView = currentSong->persistentView.affectEntire;
-
-	newAction->view = getRootUI();
 	if (Clip* current = getCurrentClip(); current != nullptr) {
 		newAction->current_clip = deluge::project::ClipId{current->id()};
 	}
-	enforce_budget(); // the previous step is closed, or records behind this one only while its pass's notes drain
 	return newAction;
+}
+
+Action* ActionLogger::make_held_step(ActionType type) {
+	return make_step(type);
+}
+
+void ActionLogger::link_step(Action* step) {
+	deleteLastActionIfEmpty();
+	if (firstAction[BEFORE] != nullptr) {
+		firstAction[BEFORE]->openForAdditions = false;
+	}
+	step->serial = ++last_serial_; // the newest: the steps made while it was held came before it
+	step->nextAction = firstAction[BEFORE];
+	firstAction[BEFORE] = step;
+	heads_moved();
+	updateAction(step);
+	step->openForAdditions = false;
+	deleteLog(AFTER);
+	enforce_budget();
+}
+
+Action* ActionLogger::detach_newest_step() {
+	Action* const step = firstAction[BEFORE];
+	if (step != nullptr) {
+		firstAction[BEFORE] = step->nextAction;
+		step->nextAction = nullptr;
+		heads_moved();
+	}
+	return step;
+}
+
+void ActionLogger::free_held_step(Action* step) noexcept {
+	forget_step(*step);
+	step->prepareForDestruction(BEFORE, currentSong);
+	step->~Action();
+	delugeDealloc(step);
+}
+
+bool ActionLogger::put_back_held(Action& step) {
+	if (step.firstConsequence == nullptr) {
+		return false; // it holds nothing: nothing to put back
+	}
+	const bool was_reverting = std::exchange(reverting_, true);
+	const bool was_putting_back = std::exchange(putting_back_, true);
+	bool kept = false;
+	{
+		const deluge::edits::LenientPutBack lenient;
+		revertAction(&step, false, false, BEFORE); // no view moves: the visit's screen stays as it is
+		kept = lenient.kept();
+	}
+	putting_back_ = was_putting_back;
+	reverting_ = was_reverting;
+	return kept;
+}
+
+void ActionLogger::note_visit(deluge::edits::VersionVisit& visit) noexcept {
+	forget_visit(visit);
+	visit.next_open_ = open_visits_;
+	open_visits_ = &visit;
+}
+
+void ActionLogger::forget_visit(deluge::edits::VersionVisit& visit) noexcept {
+	for (deluge::edits::VersionVisit** link = &open_visits_; *link != nullptr; link = &(*link)->next_open_) {
+		if (*link == &visit) {
+			*link = visit.next_open_;
+			visit.next_open_ = nullptr;
+			return;
+		}
+	}
 }
 
 namespace {
@@ -297,36 +372,10 @@ void ActionLogger::close_passes_before(deluge::playback::RecordingPass pass) {
 }
 
 void ActionLogger::updateAction(Action* newAction) {
-	// Each kept clip's scroll after the step, by id. This runs at every recorded note: the states were taken in the
-	// walk's order, so each clip is looked for where the last one was found first
-	auto& states = newAction->clip_states;
-	std::size_t expected = 0;
-	for (Clip* clip : AllClips::everywhere(currentSong)) {
-		if (clip->type != ClipType::INSTRUMENT || states.empty()) {
-			continue;
-		}
-		const deluge::project::ClipId id{clip->id()};
-		std::size_t at = expected < states.size() && states[expected].first == id ? expected : states.size();
-		for (std::size_t i = 0; at == states.size() && i < states.size(); i++) {
-			if (states[i].first == id) {
-				at = i;
-			}
-		}
-		if (at < states.size()) {
-			states[at].second.y_scroll[AFTER] = static_cast<InstrumentClip*>(clip)->yScroll;
-			expected = at + 1;
-		}
+	// The view now is the step's view after it: the UI's to keep
+	if (views_ != nullptr) {
+		views_->updated(newAction->id);
 	}
-
-	newAction->yScrollSongView[AFTER] = currentSong->getYScrollSongViewWithoutPendingOverdubs();
-	newAction->xScrollClip[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
-	newAction->xZoomClip[AFTER] = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-
-	newAction->yScrollArranger[AFTER] = currentSong->persistentView.arrangementYScroll;
-	newAction->xScrollArranger[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-	newAction->xZoomArranger[AFTER] = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-
-	newAction->modeNotes[AFTER] = currentSong->project.scale.key.mode;
 }
 
 ActionType ActionLogger::getParameterChangeActionType() const {
@@ -365,39 +414,11 @@ void ActionLogger::recordUnautomatedParamChange(const deluge::bridge::LaneTarget
 	action->recordParamChangeIfNotAlreadySnapshotted(lane, false);
 }
 
-void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter) {
-
-	Action* action = getNewAction(ActionType::TEMPO_CHANGE, ActionAddition::ALLOWED);
-	if (!action) {
-		return;
-	}
-
-	// A step this joins keeps its oldest tempo: a legacy record's before-value is kept and its after-value updated,
-	// and an edit's inverse already restores the tempo before it (its redo is the tempo undo replaces)
-	if (action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::TEMPO_CHANGE) {
-		static_cast<ConsequenceTempoChange*>(action->firstConsequence)->timePerBig[AFTER] = timePerBigAfter;
-	}
-	else if (action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::CONSEQUENCE_EDIT) {}
-	else {
-
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceTempoChange));
-
-		if (consMemory) {
-			ConsequenceTempoChange* newConsequence =
-			    new (consMemory) ConsequenceTempoChange(timePerBigBefore, timePerBigAfter);
-			action->addConsequence(newConsequence);
-		}
-		else {
-			note_record_failed();
-		}
-	}
-}
-
 // Returns whether anything was reverted.
 // doNavigation and updateVisually are only false when doing one of those undo-Clip-resize things as part of another
 // Clip resize.
 bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation) {
-	D_PRINTLN("ActionLogger::revert");
+	model_log::debug("ActionLogger::revert"_f);
 	deluge::modulation::LaneOperation operation; // its lanes published for the render once it is whole
 	if (currentSong != nullptr) {
 		deluge::channel::remove_dropped_clips(*currentSong); // no gesture holds a clip or a place here
@@ -414,8 +435,9 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 	if (firstAction[time]) {
 		Action* toRevert = firstAction[time];
 
-		// If we're in a UI mode, and reverting this Action would mean changing UI, we have to disallow that.
-		if (toRevert->view != getRootUI() && !isNoUIModeActive()) {
+		// If we're in a UI mode, and reverting this Action would mean changing UI, we have to disallow that: the
+		// UI's decision
+		if (gates_ && gates_->revertible[time] != toRevert->id) {
 			return false;
 		}
 		// A step one of whose records cannot go back as things stand (a route with no slot) stays where it is. What
@@ -435,242 +457,50 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 			revertAction(toRevert, updateVisually, doNavigation, time);
 			reverting_ = outer;
 		}
+		if (currentSong != nullptr) {
+			deluge::edits::settle_kept_drums(*currentSong); // the step that went across holds its rows now
+		}
 		revertGeneration_++;
 
 		toRevert->nextAction = firstAction[1 - time];
 		firstAction[1 - time] = toRevert;
+		heads_moved();
 		return true;
 	}
 
 	return false;
 }
 
-enum class Animation {
-	NONE,
-	SCROLL,
-	ZOOM,
-	CLIP_MINDER_TO_SESSION,
-	SESSION_TO_CLIP_MINDER,
-	ENTER_KEYBOARD_VIEW,
-	EXIT_KEYBOARD_VIEW,
-	CHANGE_CLIP,
-	CLIP_MINDER_TO_ARRANGEMENT,
-	ARRANGEMENT_TO_CLIP_MINDER,
-	SESSION_TO_ARRANGEMENT,
-	ARRANGEMENT_TO_SESSION,
-	ENTER_AUTOMATION_VIEW,
-	EXIT_AUTOMATION_VIEW,
-};
-
 // doNavigation and updateVisually are only false when doing one of those undo-Clip-resize things as part of another
 // Clip resize
 void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavigation, TimeType time) {
-	currentSong->deletePendingOverdubs();
-
-	// The step's clip and its clips' view states, by id: those the song holds now are brought back before the revert,
-	// where undo's animations draw them; those the revert brings back, after it
-	::Clip* step_clip =
-	    action->current_clip ? currentSong->clipForId(std::to_underlying(*action->current_clip)) : nullptr;
-	std::vector<std::size_t> states_after_revert;
-	try {
-		states_after_revert.reserve(action->clip_states.size());
-	} catch (deluge::exception&) {
-		// No room: clips the revert brings back keep the view state they had
+	if (!putting_back_) {
+		currentSong->deletePendingOverdubs(); // an undo's; a visit's put-back is no undo, and leaves them armed
 	}
 
-	Animation whichAnimation = Animation::NONE;
-	uint32_t songZoomBeforeTransition = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-	uint32_t arrangerZoomBeforeTransition = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-
-	if (doNavigation) {
-
-		// If it's an arrangement record action...
-		if (action->type == ActionType::ARRANGEMENT_RECORD) {
-
-			// If user is in song view or arranger view, just stay in that UI.
-			if (arrangerIs(getCurrentUI()) || getCurrentUI() == &sessionView) {
-				action->view = getRootUI();
-
-				// If in arranger view, don't go scrolling anywhere - that'd just visually confuse things
-				if (arrangerIs(getCurrentUI())) {
-					action->xScrollArranger[time] = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-				}
-			}
-		}
-
-		// We only want to display one animation
-
-		// A browser can undo its preview while still open. Restore the data underneath it without navigating
-		// away or treating the overlay as a timeline screen for scroll/zoom animations. A step whose clip the song does
-		// not hold now (the revert may bring it back) takes no animation: they enter or change to that clip
-		const bool step_clip_held = !action->current_clip || step_clip != nullptr;
-		if (updateVisually && getCurrentUI() == getRootUI() && step_clip_held) {
-
-			// Switching between session / arranger
-			if (action->view == &sessionView && arrangerIs(getCurrentUI())) {
-				whichAnimation = Animation::ARRANGEMENT_TO_SESSION;
-			}
-			else if (arrangerIs(action->view) && getCurrentUI() == &sessionView) {
-				whichAnimation = Animation::SESSION_TO_ARRANGEMENT;
-			}
-
-			// Switching between session and clip view
-			else if (action->view == &sessionView && getCurrentUI()->toClipMinder()) {
-				whichAnimation = Animation::CLIP_MINDER_TO_SESSION;
-			}
-			else if (action->view->toClipMinder() && getCurrentUI() == &sessionView) {
-				whichAnimation = Animation::SESSION_TO_CLIP_MINDER;
-			}
-
-			// Entering / exiting arranger
-			else if (arrangerIs(action->view) && getCurrentUI()->toClipMinder()) {
-				whichAnimation = Animation::CLIP_MINDER_TO_ARRANGEMENT;
-			}
-			else if (action->view->toClipMinder() && arrangerIs(getCurrentUI())) {
-				whichAnimation = Animation::ARRANGEMENT_TO_CLIP_MINDER;
-			}
-
-			// Then entering or exiting keyboard view
-			else if (action->view == &keyboardScreen && getCurrentUI() != &keyboardScreen) {
-				whichAnimation = Animation::ENTER_KEYBOARD_VIEW;
-			}
-			else if (action->view != &keyboardScreen && getCurrentUI() == &keyboardScreen) {
-				whichAnimation = Animation::EXIT_KEYBOARD_VIEW;
-			}
-
-			// Then entering or exiting automation view
-			else if (automation_is(action->view) && !automation_is(getCurrentUI())) {
-				whichAnimation = Animation::ENTER_AUTOMATION_VIEW;
-			}
-			else if (!automation_is(action->view) && automation_is(getCurrentUI())) {
-				whichAnimation = Animation::EXIT_AUTOMATION_VIEW;
-			}
-
-			// Or if we've changed Clip but ended up back in the same view...
-			else if (getCurrentUI()->toClipMinder() && getCurrentClip() != step_clip) {
-				whichAnimation = Animation::CHANGE_CLIP;
-			}
-
-			// Or if none of those is happening, we might like to do a horizontal zoom or scroll - only if [vertical
-			// scroll isn't changed], and we're not on keyboard view
-			else {
-				if (getCurrentUI() != &keyboardScreen) {
-
-					if (arrangerIs(getCurrentUI())) {
-						if (currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT] != action->xZoomArranger[time]) {
-							whichAnimation = Animation::ZOOM;
-						}
-
-						else if (currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]
-						         != action->xScrollArranger[time]) {
-							whichAnimation = Animation::SCROLL;
-						}
-					}
-
-					else {
-						if (currentSong->persistentView.xZoom[NAVIGATION_CLIP] != action->xZoomClip[time]) {
-							whichAnimation = Animation::ZOOM;
-						}
-
-						else if (currentSong->persistentView.xScroll[NAVIGATION_CLIP] != action->xScrollClip[time]) {
-							whichAnimation = Animation::SCROLL;
-						}
-					}
-				}
-			}
-		}
-
-		// Change some stuff that'll need to get changed in any case
-		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = action->xZoomClip[time];
-		currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT] = action->xZoomArranger[time];
-
-		// Restore states of each Clip
-		for (std::size_t i = 0; i < action->clip_states.size(); i++) {
-			const auto& [id, state] = action->clip_states[i];
-			::Clip* clip = currentSong->clipForId(std::to_underlying(id));
-			if (clip == nullptr) {
-				if (states_after_revert.size() < states_after_revert.capacity()) {
-					states_after_revert.push_back(i);
-				}
-			}
-			else if (clip->type == ClipType::INSTRUMENT) {
-				// The gold knobs edit the selected row's params unless they act on the whole clip
-				if (state.restore(*static_cast<InstrumentClip*>(clip), time)) {
-					deluge::project::edit_keep_alive().request_focus(clip->id());
-					deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
-				}
-			}
-		}
-
-		// Vertical scroll
-		currentSong->persistentView.songViewYScroll = action->yScrollSongView[time];
-		currentSong->persistentView.arrangementYScroll = action->yScrollArranger[time];
-
-		// Musical Scale
-		currentSong->project.scale.key.mode = action->modeNotes[time];
-
-		// Other stuff
-		// currentSong->modKnobMode = action->modKnobModeSongView;
-		currentSong->persistentView.affectEntire = action->affectEntireSongView;
-		currentSong->persistentView.tripletsOn = action->tripletsOn;
-		currentSong->persistentView.tripletsLevel = action->tripletsLevel;
-
-		// Now do the animation we decided on - for animations which we prefer to set up before reverting the actual
-		// action
-		if (whichAnimation == Animation::SCROLL && arrangerIs(getCurrentUI())) {
-			bool worthDoingAnimation = arrangerInitiateXScroll(action->xScrollArranger[time]);
-			if (!worthDoingAnimation) {
-				whichAnimation = Animation::NONE;
-				goto otherOption;
-			}
-		}
-		else {
-otherOption:
-			if (!arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
-				currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] =
-				    action->xScrollArranger[time]; // Have to do this if we didn't do the actual scroll animation yet
-					                               // some scrolling happened
-			}
-		}
-
-		if (whichAnimation == Animation::SCROLL && !arrangerIs(getCurrentUI())) {
-			undoClipScroll(action->xScrollClip[time]);
-		}
-		else if (arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
-			currentSong->persistentView.xScroll[NAVIGATION_CLIP] =
-			    action->xScrollClip[time]; // Have to do this if we didn't do the actual scroll animation yet some
-				                           // scrolling happened
-		}
-
-		if (whichAnimation == Animation::ZOOM) {
-			if (arrangerIs(getCurrentUI())) {
-				arrangerInitiateXZoom(howMuchMoreMagnitude(action->xZoomArranger[time], arrangerZoomBeforeTransition),
-				                      action->xScrollArranger[time], arrangerZoomBeforeTransition);
-			}
-			else {
-				undoClipZoom(howMuchMoreMagnitude(action->xZoomClip[time], songZoomBeforeTransition),
-				             action->xScrollClip[time], songZoomBeforeTransition);
-			}
-		}
-
-		else if (whichAnimation == Animation::CLIP_MINDER_TO_SESSION) {
-			sessionTransitionToSessionView();
-		}
-
-		else if (whichAnimation == Animation::SESSION_TO_CLIP_MINDER && step_clip != nullptr) {
-			sessionTransitionToViewForClip(step_clip);
-			goto currentClipSwitchedOver; // Skip the below - our call to transitionToViewForClip will switch it over
-			                              // for us
-		}
-
-		// Swap currentClip over. Can only do this after calling transitionToSessionView(). Previously, we did this much
-		// earlier, causing a crash. Hopefully moving it later here is ok...
-		if (step_clip != nullptr) { // none for a song not yet in a clip view, or a clip the revert brings back
+	// The step's view comes back around its records, by the UI: before them, the view and the step's current clip;
+	// after them, the clips they brought back and the screen they change to. With no UI the current clip, the song's
+	// own, still comes back
+	const deluge::model::RevertNote note{.step = action->id,
+	                                     .time = time,
+	                                     .type = action->type,
+	                                     .current_clip = action->current_clip,
+	                                     .navigate = doNavigation,
+	                                     .update_visually = updateVisually};
+	::Clip* step_clip = nullptr;
+	if (doNavigation && time == BEFORE) {
+		// The scale mode the step opened in, which the views lay a clip's rows out by as they navigate
+		action->revert_early(*currentSong);
+	}
+	if (views_ != nullptr) {
+		views_->reverting(note);
+	}
+	else if (doNavigation && action->current_clip) {
+		step_clip = currentSong->clipForId(std::to_underlying(*action->current_clip));
+		if (step_clip != nullptr) {
 			currentSong->setCurrentClip(step_clip);
 		}
 	}
-
-currentClipSwitchedOver:
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
@@ -685,174 +515,24 @@ currentClipSwitchedOver:
 	// The walk is whole: its lanes and topology go to the render once, now, before the playback mode re-reads them
 	deluge::modulation::publishOperationNow();
 
-	// The clips the revert brought back: their view states, and the step's clip if it was one of them
-	if (doNavigation) {
-		for (const std::size_t i : states_after_revert) {
-			const auto& [id, state] = action->clip_states[i];
-			::Clip* clip = currentSong->clipForId(std::to_underlying(id));
-			if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
-				// The gold knobs edit the selected row's params unless they act on the whole clip
-				if (state.restore(*static_cast<InstrumentClip*>(clip), time)) {
-					deluge::project::edit_keep_alive().request_focus(clip->id());
-					deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
-				}
-			}
-		}
-		if (step_clip == nullptr && action->current_clip) {
-			if (::Clip* clip = currentSong->clipForId(std::to_underlying(*action->current_clip))) {
-				currentSong->setCurrentClip(clip);
-			}
-		}
+	if (views_ != nullptr) {
+		views_->reverted(note);
 	}
-
-	// Some "animations", we prefer to do after we've reverted the action
-	if (whichAnimation == Animation::ENTER_KEYBOARD_VIEW) {
-		changeRootUI(&keyboardScreen);
-	}
-
-	else if (whichAnimation == Animation::EXIT_KEYBOARD_VIEW) {
-
-		if (getCurrentClip()->onAutomationClipView) {
-			changeRootUI(&automation_root_view());
+	else if (doNavigation && step_clip == nullptr && action->current_clip) {
+		// The step's clip, which the revert brought back
+		if (::Clip* clip = currentSong->clipForId(std::to_underlying(*action->current_clip))) {
+			currentSong->setCurrentClip(clip);
 		}
-		else {
-			changeRootUI(&instrumentClipRootView());
-		}
-	}
-
-	else if (whichAnimation == Animation::ENTER_AUTOMATION_VIEW) {
-		changeRootUI(&automation_root_view());
-	}
-
-	else if (whichAnimation == Animation::EXIT_AUTOMATION_VIEW) {
-		automation_reset_shortcut_blinking();
-		if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-			changeRootUI(&instrumentClipRootView());
-		}
-		else {
-			changeRootUI(&audioClipView);
-		}
-	}
-
-	else if (whichAnimation == Animation::CHANGE_CLIP) {
-		if (action->view != getCurrentUI()) {
-			changeRootUI(action->view);
-		}
-		else {
-			getCurrentUI()->focusRegained();
-			// if changing clips, the section / clip name may need to be refreshed on the display
-			renderUIsForOled();
-			renderingNeededRegardlessOfUI(); // Didn't have this til March 2020, and stuff didn't update. Guess this is
-			                                 // just needed? Can't remember specifics just now
-		}
-	}
-
-	else if (whichAnimation == Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-		arrangerOpenAsRoot();
-	}
-
-	else if (whichAnimation == Animation::ARRANGEMENT_TO_CLIP_MINDER) {
-		if (getCurrentClip()->type == ClipType::AUDIO) {
-			changeRootUI(&audioClipView);
-		}
-		else if (getCurrentInstrumentClip()->onKeyboardScreen) {
-			changeRootUI(&keyboardScreen);
-		}
-		else if (getCurrentClip()->onAutomationClipView) {
-			changeRootUI(&automation_root_view());
-		}
-		else {
-			changeRootUI(&instrumentClipRootView());
-		}
-	}
-
-	else if (whichAnimation == Animation::SESSION_TO_ARRANGEMENT) {
-		arrangerOpenAsRoot();
-	}
-
-	else if (whichAnimation == Animation::ARRANGEMENT_TO_SESSION) {
-		changeRootUI(&sessionView);
 	}
 
 	if (updateVisually) {
-		UI* currentUI = getCurrentUI();
-
-		if (instrumentClipIs(currentUI)) {
-			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
-			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
-			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-				if (whichAnimation == Animation::NONE) {
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-				}
-			}
-		}
-		else if (automation_is(currentUI)) {
-			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
-			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
-			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-					deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-				}
-				if (whichAnimation == Animation::NONE) {
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-				}
-			}
-		}
-		else if (currentUI == &audioClipView) {
-			if (whichAnimation == Animation::NONE) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-			}
-		}
-		else if (currentUI == &keyboardScreen) {
-			if (whichAnimation != Animation::ENTER_KEYBOARD_VIEW) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-			}
-		}
-		// Got to try this even if we're supposedly doing a horizontal scroll animation or something cos that may have
-		// failed if the Clip wasn't long enough before we did the action->revert() ...
-		else if (currentUI == &sessionView) {
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		}
-		else if (arrangerIs(currentUI)) {
-			arrangerRefreshRows(whichAnimation == Animation::NONE);
-		}
-
-		// Usually need to re-display the mod LEDs etc, but not if either of these animations is happening, which means
-		// that it'll happen anyway when the animation finishes - and also, if we just deleted the Clip which was the
-		// activeModControllableClip, well that'll temporarily be pointing to invalid stuff. Check the actual UI mode
-		// rather than the whichAnimation variable we've been using in this function, because under some circumstances
-		// that'll bypass the actual animation / UI-mode. We would also put the "explode" animation for transitioning
-		// *to* arranger here, but it just doesn't get used during reversion.
-		if (!isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING) && !isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING)
-		    && !isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
-			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
-		}
-
-		// So long as we're not gonna animate to different UI...
-		switch (whichAnimation) {
-		case Animation::CLIP_MINDER_TO_SESSION:
-		case Animation::SESSION_TO_CLIP_MINDER:
-		case Animation::CLIP_MINDER_TO_ARRANGEMENT:
-		case Animation::ARRANGEMENT_TO_CLIP_MINDER:
-			break;
-
-		default:
-			ClipMinder* clipMinder = getCurrentUI()->toClipMinder();
-			if (clipMinder) {
-				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-					instrumentClipMinderSetLedStates(*clipMinder);
-				}
-			}
-			else if (getCurrentUI() == &sessionView) {
-				sessionSetLedStates();
-			}
-			refreshTripletsLed(*getCurrentUI());
-		}
+		// Each scene draws the revert's changes to what it shows (the clip views and the arranger take their rows and
+		// colours again) and ignores the facts for what it does not.
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+		// The view LEDs are set again, their blink starting over.
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 	}
 
 #ifdef DELUGE_HOST
@@ -887,6 +567,13 @@ void ActionLogger::closeActionUnlessCreatedJustNow(ActionType actionType) {
 }
 
 void ActionLogger::deleteAllLogs() {
+	// Open visits are let go of with the history: their held steps hold what the wipe frees
+	while (open_visits_ != nullptr) {
+		deluge::edits::VersionVisit* const visit = open_visits_;
+		open_visits_ = visit->next_open_;
+		visit->next_open_ = nullptr;
+		visit->drop();
+	}
 	deleteLog(BEFORE);
 	deleteLog(AFTER);
 	free_redo_steps(std::exchange(redo_aside_, nullptr));
@@ -912,6 +599,7 @@ void ActionLogger::open_fold() noexcept {
 	folding_ = true;
 	fold_anchor_ = newest_serial();
 	fold_redo_aside_ = std::exchange(firstAction[AFTER], nullptr);
+	heads_moved();
 }
 
 void ActionLogger::close_fold() {
@@ -938,6 +626,7 @@ void ActionLogger::close_fold() {
 	}
 	if (held && firstAction[AFTER] == nullptr) {
 		firstAction[AFTER] = aside; // every write is in a step the redo history came after
+		heads_moved();
 		return;
 	}
 	free_redo_steps(aside);
@@ -953,7 +642,7 @@ std::size_t ActionLogger::undo_memory_bytes() const noexcept {
 	std::size_t bytes = 0;
 	for (const Action* list : firstAction) {
 		for (const Action* step = list; step != nullptr; step = step->nextAction) {
-			bytes += step->memory_bytes();
+			bytes += step_bytes(*step);
 		}
 	}
 	return bytes;
@@ -979,7 +668,7 @@ void ActionLogger::enforce_budget() {
 		if (droppable == nullptr) {
 			break;
 		}
-		total -= (*droppable)->memory_bytes();
+		total -= step_bytes(**droppable);
 		delete_step(droppable);
 	}
 	if (total > budget_bytes_) {
@@ -988,14 +677,19 @@ void ActionLogger::enforce_budget() {
 }
 
 void ActionLogger::deleteLog(int32_t time) {
+	const bool any = firstAction[time] != nullptr;
 	while (firstAction[time]) {
 		Action* toDelete = firstAction[time];
 
 		firstAction[time] = firstAction[time]->nextAction;
 
+		forget_step(*toDelete);
 		toDelete->prepareForDestruction(time, currentSong);
 		toDelete->~Action();
 		delugeDealloc(toDelete);
+	}
+	if (any && views_ != nullptr) {
+		views_->heads_changed();
 	}
 }
 
@@ -1038,40 +732,29 @@ void ActionLogger::undo() {
 	// Ok, do the actual undo.
 	if (revert(BEFORE)) {
 displayUndoMessage:
-#ifdef undoLedX
-		indicator_leds::indicateAlertOnLed(undoLedX, undoLedY);
-#else
 		deluge::base::notify::notice("Undo", deluge::base::notify::Notice::Kind::Console);
-#endif
 	}
 }
 
 void ActionLogger::redo() {
 	if (revert(AFTER)) {
-#ifdef redoLedX
-		indicator_leds::indicateAlertOnLed(redoLedX, redoLedY);
-#else
 		deluge::base::notify::notice("Redo", deluge::base::notify::Notice::Kind::Console);
-#endif
 	}
 }
-
-const uint32_t reversionUIModes[] = {
-    UI_MODE_AUDITIONING,
-    UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
-    UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
-    UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
-    0,
-};
 
 bool ActionLogger::allowedToDoReversion() {
 	if (preview_open()) {
 		return false; // a browser's preview is open: its cancel is its undo
 	}
-	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
+	for (const deluge::edits::VersionVisit* visit = open_visits_; visit != nullptr; visit = visit->next_open_) {
+		if (visit->refuses_reversion()) {
+			return false; // a running take's: its sound, source and range stay as it began on them
+		}
+	}
+	if (reversion_gate_ != nullptr && !reversion_gate_()) {
 		return false;
 	}
-	return currentSong && isUIModeWithinRange(reversionUIModes);
+	return currentSong != nullptr;
 }
 
 void ActionLogger::notifyClipRecordingAborted(Clip* clip) {
@@ -1114,14 +797,17 @@ void ActionLogger::delete_step(Action** link) {
 #endif
 	Action* const step = *link;
 	*link = step->nextAction;
+	forget_step(*step);
 	step->prepareForDestruction(BEFORE, currentSong);
 	step->~Action();
 	delugeDealloc(step);
+	heads_moved();
 }
 
 void ActionLogger::free_redo_steps(Action* list) noexcept {
 	while (list != nullptr) {
 		Action* const next = list->nextAction;
+		forget_step(*list);
 		list->prepareForDestruction(AFTER, currentSong);
 		list->~Action();
 		delugeDealloc(list);
@@ -1129,13 +815,15 @@ void ActionLogger::free_redo_steps(Action* list) noexcept {
 	}
 }
 
-void ActionLogger::open_preview(uint32_t serial) noexcept {
+void ActionLogger::open_preview(uint32_t serial, ActionType type) noexcept {
 	if (preview_open()) {
 		close_preview();
 	}
 	preview_serial_ = serial;
+	preview_type_ = type;
 	preview_anchor_ = newest_serial();
 	redo_aside_ = std::exchange(firstAction[AFTER], nullptr);
+	heads_moved();
 }
 
 void ActionLogger::close_preview() noexcept {
@@ -1146,6 +834,7 @@ void ActionLogger::close_preview() noexcept {
 	Action* const aside = std::exchange(redo_aside_, nullptr);
 	if (newest_serial() <= preview_anchor_ && firstAction[AFTER] == nullptr) {
 		firstAction[AFTER] = aside; // the history is as the preview found it
+		heads_moved();
 		return;
 	}
 	free_redo_steps(aside);

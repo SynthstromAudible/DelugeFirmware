@@ -18,25 +18,15 @@
 #include "playback/playback_handler.h"
 #include "base/function_ref.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "control/midi_dispatch.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
-#include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
-#include "io/debug/log.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
@@ -44,7 +34,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
-#include "io/midi/midi_transpose.h"
+#include "io/midi/ui_receivers.h"
 #include "libdeluge/audio_io.h"
 #include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
@@ -58,14 +48,13 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_begin_playback.h"
-#include "model/consequence/consequence_tempo_change.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
-#include "model/edits/set_swing.h"
-#include "model/edits/set_tempo.h"
+#include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
+#include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
@@ -95,18 +84,20 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/device_settings.h"
+#include "project/lane_write_scope.h"
 #include "project/midi_settings.h"
 #include "project/param_address.h"
+#include "project/play_request.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "util/c_string.h"
 #include "util/etl_string.h"
-#include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 #include "util/shell_slice_out.h"
 #include <cassert>
 #include <etl/string.h>
@@ -116,14 +107,18 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
+#include "playback/playback_log.h"
 
 import std.compat;
 import deluge.midi.protocol;
 import deluge.midi.wire;
 import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.base.text.number_format;
 
 using namespace deluge::site::literals;
+
+using deluge::playback::playback_log;
 
 PlaybackHandler playbackHandler{};
 
@@ -211,12 +206,12 @@ bool PlaybackHandler::holdNextSongIfBusy() {
 	// kit, and only the guest it would take down finishes it. Each hold says so.
 	if (deluge::recording::inputTakeInProgress()) {
 		nextSongPending_ = true;
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NEXT_SONG_AFTER_TAKE);
+		deluge::base::notify::notice(deluge::base::notify::Message::NextSongAfterTake);
 		return true;
 	}
 	if (deluge::gui::ui::shellSliceOut()) {
 		nextSongPending_ = true;
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_NEXT_SONG_AFTER_SLICE);
+		deluge::base::notify::notice(deluge::base::notify::Message::NextSongAfterSlice);
 		deluge::runtime::appLoop.request(slowJob);
 		return true;
 	}
@@ -224,6 +219,8 @@ bool PlaybackHandler::holdNextSongIfBusy() {
 }
 
 void PlaybackHandler::slowRoutine() {
+	endTapTempoRunWhenDue();
+
 	// A next-song held back by an input take goes once the take is over: clearing the foreground recording asks for
 	// this job's run (AudioEngine::setForegroundRecording). One held back by a slice is tried again until the slice is
 	// in: nothing publishes its end.
@@ -244,7 +241,7 @@ void PlaybackHandler::slowRoutine() {
 	}
 	if (pendingGlobalMIDICommand != GlobalMIDICommand::NONE) {
 
-		D_PRINTLN("actioning pending command -----------------------------------------");
+		playback_log::debug("actioning pending command -----------------------------------------"_f);
 
 		// Snapshot which command (UNDO vs REDO) and clear the pending flag now, before handing it over. A
 		// reversion whose samples have to be loaded outlives this call, and slowRoutine() can be re-entered
@@ -257,9 +254,9 @@ void PlaybackHandler::slowRoutine() {
 		if (actionLogger.allowedToDoReversion()) {
 
 			if (ALPHA_OR_BETA_VERSION && pendingGlobalMIDICommandNumClustersWritten) {
-				char buffer[12];
-				intToString(pendingGlobalMIDICommandNumClustersWritten, buffer);
-				deluge::base::notify::notice(std::string_view(buffer));
+				std::array<char, 12> buffer{};
+				deluge::base::notify::notice(
+				    deluge::base::text::format_int(buffer, pendingGlobalMIDICommandNumClustersWritten));
 			}
 
 			// The reversion runs on the interaction tier: it loads the files its consequences will bind
@@ -272,32 +269,21 @@ void PlaybackHandler::slowRoutine() {
 	}
 }
 
-void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
+void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency, const deluge::project::PlayRequest& request) {
 
 	// If not currently playing
 	if (!playbackState) {
-		setupPlaybackUsingInternalClock(buttonPressLatency);
-		D_PRINTLN("Play");
+		setupPlaybackUsingInternalClock(request, buttonPressLatency);
+		playback_log::debug("Play"_f);
 	}
 
 	// Or if currently playing...
 	else {
-		D_PRINTLN("~Play");
+		playback_log::debug("~Play"_f);
 
-		bool accessibility = FlashStorage::accessibilityShortcuts;
-
-		RootUI* rootUI = getRootUI();
-
-		bool isArrangerView =
-		    arrangerIs(rootUI)
-		    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
-		    || (automation_is(rootUI) && automation_on_arranger_view());
-
-		bool isRestartShortcutPressed =
-		    (accessibility && Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT))
-		    || (!accessibility && Buttons::isButtonPressed(deluge::hid::button::X_ENC));
-
-		bool isArrangementPadPressed = isArrangerView && arrangerHoldingInstance();
+		const bool isArrangerView = play_target_.arrangement_screen;
+		const bool isRestartShortcutPressed = request.restart_shortcut;
+		const bool isArrangementPadPressed = isArrangerView && request.held_pos.has_value();
 		// placeholders:
 		// isSongPadPressed = restart playhead in song view
 		// isClipPadPressed = restart playhead in clip view
@@ -310,7 +296,7 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 			// If wanting to switch into arranger...
 			if (currentPlaybackMode == &session && isArrangerView) {
 				if (isArrangementPadPressed) {
-					arrangementPosToStartAtOnSwitch = arrangerLastInteractedArrangementPos();
+					arrangementPosToStartAtOnSwitch = *request.held_pos;
 				}
 				else {
 					arrangementPosToStartAtOnSwitch = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
@@ -323,10 +309,10 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 			// Otherwise, if internal clock, restart playback
 			else {
 				if (isInternalClockActive() && recording != RecordingMode::ARRANGEMENT) {
-					forceResetPlayPos(currentSong);
+					forceResetPlayPos(currentSong, false, request);
 				}
 				else {
-					deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_FOLLOWING_EXTERNAL_CLOCK);
+					deluge::base::notify::notice(deluge::base::notify::Message::FollowingExternalClock);
 				}
 			}
 		}
@@ -351,59 +337,53 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 	}
 }
 
-static const uint32_t recordButtonUIModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL,
-                                               UI_MODE_RECORD_COUNT_IN, UI_MODE_AUDITIONING, 0};
-
 void PlaybackHandler::recordButtonPressed() {
 
-	// A root whose own hold is not a UI mode answers for it.
-	if (isUIModeWithinRange(recordButtonUIModes) && !rootUIRefusesRecordToggle()) {
+	if (recording == RecordingMode::OFF) {
+		deluge::playback::begin_pass(); // record start: what follows is a take of its own
+	}
 
-		if (recording == RecordingMode::OFF) {
-			deluge::playback::begin_pass(); // record start: what follows is a take of its own
-		}
+	// Disallow recording to begin if song pre-loaded
+	if (recording == RecordingMode::OFF && preLoadedSong) {
+		return;
+	}
 
-		// Disallow recording to begin if song pre-loaded
-		if (recording == RecordingMode::OFF && preLoadedSong) {
-			return;
-		}
+	bool wasRecordingArrangement = (recording == RecordingMode::ARRANGEMENT);
 
-		bool wasRecordingArrangement = (recording == RecordingMode::ARRANGEMENT);
+	if (recording == RecordingMode::OFF) {
+		recording = RecordingMode::NORMAL;
+	}
+	else {
+		switch_recording_off();
+	}
 
-		if (recording == RecordingMode::OFF) {
-			recording = RecordingMode::NORMAL;
-		}
-		else {
-			switch_recording_off();
-		}
+	if (recording == RecordingMode::OFF) {
 
-		if (recording == RecordingMode::OFF) {
-
-			if (!wasRecordingArrangement && playbackState) {
-				if (currentPlaybackMode == &session) {
-					bool anyClipsRemoved = currentSong->deletePendingOverdubs(nullptr, nullptr, true);
-					if (anyClipsRemoved) {
-						// use root UI in case this is called from performance view
-						sessionRequestRendering(getRootUI());
-					}
-				}
-				else {
-					arrangement.endAnyLinearRecording();
+		if (!wasRecordingArrangement && playbackState) {
+			if (currentPlaybackMode == &session) {
+				bool anyClipsRemoved = currentSong->deletePendingOverdubs(nullptr, nullptr, true);
+				if (anyClipsRemoved) {
+					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 				}
 			}
+			else {
+				arrangement.endAnyLinearRecording();
+			}
 		}
-		setLedStates();
-		if (wasRecordingArrangement) {
-			currentSong->setParamsInAutomationMode(false);
-			currentSong->endInstancesOfActiveClips(getActualArrangementRecordPos());
-			currentSong->resumeClipsClonedForArrangementRecording();
-			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds); // the song LED back
-		}
+	}
+	setLedStates();
+	if (wasRecordingArrangement) {
+		currentSong->setParamsInAutomationMode(false);
+		currentSong->endInstancesOfActiveClips(getActualArrangementRecordPos());
+		currentSong->resumeClipsClonedForArrangementRecording();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds); // the song LED back
 	}
 }
 
-void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency, bool allowCountIn,
-                                                      bool restartingPlayback, bool restartingPlaybackAtBeginning) {
+void PlaybackHandler::setupPlaybackUsingInternalClock(const deluge::project::PlayRequest& request,
+                                                      int32_t buttonPressLatency, bool restartingPlayback,
+                                                      bool restartingPlaybackAtBeginning) {
 	if (!currentSong) {
 		return;
 	}
@@ -412,9 +392,8 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 
 	int32_t newPos = 0;
 
-	RootUI* rootUI = getRootUI();
-	// The arranger as the root, whichever view hosts it.
-	const bool arrangerRoot = arrangerIs(rootUI);
+	// The arrangement's timeline on the screen: a start from the screen reads its scroll.
+	const bool isArrangerView = play_target_.arrangement_screen;
 
 	// here we will figure out if we should start playback from the current screen or arrangement pad pressed
 	bool startFromCurrentScreen = false;
@@ -422,13 +401,8 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 
 	// if we're restarting playback from beginning, do that
 	if (!restartingPlaybackAtBeginning) {
-		bool isArrangerView =
-		    arrangerRoot
-		    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
-		    || (automation_is(rootUI) && automation_on_arranger_view());
-
 		// second priority - if we're holding pad in arranger, play from that pad
-		isArrangementPadPressed = isArrangerView && arrangerHoldingInstance();
+		isArrangementPadPressed = isArrangerView && request.held_pos.has_value();
 
 		// if not holding arranger pad, we'll check the scenarios for starting playback from current screen
 		if (!isArrangementPadPressed) {
@@ -438,10 +412,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 			}
 			// if playback was off
 			else {
-				bool accessibility = FlashStorage::accessibilityShortcuts;
-				bool isRestartShortcutPressed =
-				    (accessibility && Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT))
-				    || (!accessibility && Buttons::isButtonPressed(deluge::hid::button::X_ENC));
+				const bool isRestartShortcutPressed = request.restart_shortcut;
 
 				bool alternativePlaybackStartBehaviour =
 				    runtimeFeatureSettings.get(RuntimeFeatureSettingType::AlternativePlaybackStartBehaviour)
@@ -464,14 +435,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 		}
 	}
 
-	int32_t navSys;
-	// we might not need this but just always grab it for simplicity
-	if (arrangerRoot) {
-		navSys = NAVIGATION_ARRANGEMENT;
-	}
-	else {
-		navSys = NAVIGATION_CLIP;
-	}
+	const int32_t navSys = isArrangerView ? NAVIGATION_ARRANGEMENT : NAVIGATION_CLIP;
 
 	// playback restart command - restart should always restart, regardless of what else you're doing. playback
 	// restart command follows play button logic
@@ -480,7 +444,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	}
 	// second priority - if you're holding an arranger pad then restart from there
 	else if (isArrangementPadPressed) {
-		newPos = arrangerLastInteractedArrangementPos();
+		newPos = *request.held_pos;
 	}
 	// next is <> + play / cross screen + play, or recording into arranger - start from the current left edge scroll
 	// position this is good even for cross screen playback since the last cursor position isn't visible
@@ -496,12 +460,10 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	}
 
 	// See if we want a count-in
-	if (allowCountIn && !doingTempolessRecord && recording == RecordingMode::NORMAL && countInBars
-	    && (!currentUIMode || currentUIMode == UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON) && getCurrentUI() == rootUI) {
+	if (request.allow_count_in && !doingTempolessRecord && recording == RecordingMode::NORMAL && countInBars) {
 
 		ticksLeftInCountIn = currentSong->getBarLength() * countInBars;
 		currentVisualCountForCountIn = 0; // Reset it. In a moment it'll display as 4 - 12.
-		currentUIMode = UI_MODE_RECORD_COUNT_IN;
 	}
 	else {
 		ticksLeftInCountIn = 0;
@@ -593,43 +555,39 @@ bool PlaybackHandler::currentlySendingMIDIOutputClocks() {
 
 uint32_t PlaybackHandler::timerTicksToOutputTicks(uint32_t timerTicks) {
 	// If inside world spinning faster than outside world
-	if (currentSong->project.transport.inside_world_tick_magnitude > 0) {
-		timerTicks >>= currentSong->project.transport.inside_world_tick_magnitude;
+	if (clock_.inside_world_tick_magnitude() > 0) {
+		timerTicks >>= clock_.inside_world_tick_magnitude();
 
 		// If outside world spinning faster than inside world
 	}
-	else if (currentSong->project.transport.inside_world_tick_magnitude < 0) {
-		timerTicks <<= (0 - currentSong->project.transport.inside_world_tick_magnitude);
+	else if (clock_.inside_world_tick_magnitude() < 0) {
+		timerTicks <<= (0 - clock_.inside_world_tick_magnitude());
 	}
 
 	return timerTicks;
 }
 
-void PlaybackHandler::tapTempoAutoSwitchOff() {
-	tapTempoNumPresses = 0;
-	setLedStates();
-}
-
 void PlaybackHandler::decideOnCurrentPlaybackMode() {
-	// If in arranger...
-	if (arrangerIs(getRootUI())
-	    || (!getRootUI() && currentSong && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)) {
-		goto useArranger;
+	using deluge::project::PlayFrom;
+	const bool enteredFromArrangement =
+	    currentSong != nullptr && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1;
+	bool useArrangement = false;
+	switch (play_target_.from) {
+	case PlayFrom::Arrangement:
+		useArrangement = true;
+		break;
+	case PlayFrom::Session:
+		useArrangement = enteredFromArrangement;
+		break;
+	case PlayFrom::CurrentClip:
+		useArrangement = enteredFromArrangement || getCurrentClip()->isArrangementOnlyClip();
+		break;
 	}
-
-	if (!rootUIIsClipMinderScreen() && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
-		goto useArranger;
-	}
-
-	if (rootUIIsClipMinderScreen()
-	    && (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1
-	        || getCurrentClip()->isArrangementOnlyClip())) {
-useArranger:
-		deluge::playback::notePositionWrite();
+	deluge::playback::notePositionWrite();
+	if (useArrangement) {
 		currentPlaybackMode = &arrangement;
 	}
 	else {
-		deluge::playback::notePositionWrite();
 		currentPlaybackMode = &session;
 	}
 }
@@ -641,7 +599,8 @@ void PlaybackHandler::setupPlayback(int32_t newPlaybackState, int32_t playFromPo
 
 	deluge::playback::begin_pass(); // play start: what is recorded from here is a take of its own
 
-	if (shouldShiftAccordingToClipInstance && currentPlaybackMode == &arrangement && rootUIIsClipMinderScreen()) {
+	if (shouldShiftAccordingToClipInstance && currentPlaybackMode == &arrangement
+	    && play_target_.from == deluge::project::PlayFrom::CurrentClip) {
 		playFromPos += currentSong->persistentView.lastClipInstanceEnteredStartPos;
 	}
 
@@ -681,7 +640,8 @@ void PlaybackHandler::setupPlayback(int32_t newPlaybackState, int32_t playFromPo
 		currentSong->resyncLFOs(true);
 	}
 
-	arrangerReassessFollow(playFromPos);
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArrangerFollowReassessAt,
+	                           static_cast<uint32_t>(playFromPos));
 
 	setLedStates();
 
@@ -710,9 +670,8 @@ void PlaybackHandler::endPlayback() {
 	}
 
 	ignoringMidiClockInput = false;
-	if (currentUIMode == UI_MODE_RECORD_COUNT_IN) {
-		currentUIMode = UI_MODE_NONE;
-	}
+	// A stop ends a count-in under way: nothing reads it as running once playback has stopped.
+	ticksLeftInCountIn = 0;
 
 	bool wasRecordingArrangement = (recording == RecordingMode::ARRANGEMENT);
 
@@ -756,6 +715,7 @@ void PlaybackHandler::endPlayback() {
 	}
 
 	setLedStates();
+	end_automated_tempo(); // the arrangement's tempo automation stops with it
 
 	// How long each playhead move held the render off, so far (ALPHA builds' debug output)
 	deluge::playback::MaskedSpan::report();
@@ -766,7 +726,7 @@ void PlaybackHandler::getMIDIClockOutTicksToInternalTicksRatio(uint32_t* interna
 	*internalTicksPer = 1; // 12 rather than 24 so we get twice as many ticks, because only every 2nd one is rising-edge
 	*midiClockOutTicksPer = 1;
 
-	int16_t magnitudeAdjustment = currentSong->project.transport.inside_world_tick_magnitude;
+	int16_t magnitudeAdjustment = clock_.inside_world_tick_magnitude();
 
 	if (magnitudeAdjustment >= 0) {
 		*internalTicksPer <<= magnitudeAdjustment;
@@ -790,7 +750,7 @@ uint64_t PlaybackHandler::getTimePerInternalTickBig() {
 		return (uint64_t)timePerInternalTickMovingAverage << 32;
 	}
 	else {
-		return currentSong->project.transport.samples_per_timer_tick_big;
+		return clock_.samples_per_timer_tick_big;
 	}
 }
 
@@ -808,7 +768,7 @@ void PlaybackHandler::scheduleNextTimerTick(uint32_t doubleSwingInterval) {
 	nextTimerTickScheduled = lastTimerTickActioned + doubleSwingInterval;
 
 	uint64_t timeTilNextBig =
-	    currentSong->project.transport.samples_per_timer_tick_big
+	    clock_.samples_per_timer_tick_big
 	    * (uint64_t)doubleSwingInterval; // To improve: this can overflow if tempo down around 0.001 BPM
 	timeNextTimerTickBig = timeLastTimerTickBig + timeTilNextBig;
 }
@@ -843,7 +803,7 @@ void PlaybackHandler::actionTimerTick() {
 void PlaybackHandler::actionTimerTickPart2() {
 
 	// Schedule next timer tick. Normal case is two swing intervals away.
-	int32_t leftShift = 10 - deluge::plugin::index_of(currentSong->project.groove.swing_interval);
+	int32_t leftShift = 10 - deluge::plugin::index_of(clock_.swing_interval);
 	leftShift = std::max(leftShift, 0_i32);
 	uint32_t timeTilNextTimerTick = 3 << (leftShift); // That's doubleSwingInterval
 
@@ -942,11 +902,11 @@ void PlaybackHandler::scheduleTriggerClockOutTickParamsKnown(uint32_t analogOutT
                                                              uint64_t fractionNextAnalogOutTick) {
 	if (fractionNextAnalogOutTick < nextTimerTickScheduled * analogOutTicksPer) {
 		triggerClockOutTickScheduled = true;
-		timeNextTriggerClockOutTick = (timeLastTimerTickBig
-		                               + ((uint64_t)((fractionNextAnalogOutTick - fractionLastTimerTick)
-		                                             * currentSong->project.transport.samples_per_timer_tick_big))
-		                                     / analogOutTicksPer)
-		                              >> 32;
+		timeNextTriggerClockOutTick =
+		    (timeLastTimerTickBig
+		     + ((uint64_t)((fractionNextAnalogOutTick - fractionLastTimerTick) * clock_.samples_per_timer_tick_big))
+		           / analogOutTicksPer)
+		    >> 32;
 	}
 }
 
@@ -1018,11 +978,11 @@ void PlaybackHandler::scheduleMIDIClockOutTickParamsKnown(uint32_t midiClockOutT
                                                           uint64_t fractionNextMIDIClockOutTick) {
 	if (fractionNextMIDIClockOutTick < nextTimerTickScheduled * midiClockOutTicksPer) {
 		midiClockOutTickScheduled = true;
-		timeNextMIDIClockOutTick = (timeLastTimerTickBig
-		                            + ((uint64_t)((fractionNextMIDIClockOutTick - fractionLastTimerTick)
-		                                          * currentSong->project.transport.samples_per_timer_tick_big))
-		                                  / midiClockOutTicksPer)
-		                           >> 32;
+		timeNextMIDIClockOutTick =
+		    (timeLastTimerTickBig
+		     + ((uint64_t)((fractionNextMIDIClockOutTick - fractionLastTimerTick) * clock_.samples_per_timer_tick_big))
+		           / midiClockOutTicksPer)
+		    >> 32;
 	}
 }
 
@@ -1232,30 +1192,28 @@ void PlaybackHandler::scheduleSwungTickFromInternalClock() {
 		uint32_t swungTicksIntoTimerBit = nextSwungTick - lastTimerTickActioned;
 
 		if (currentSong->hasAnySwing()) {
-			int32_t leftShift = 9 - deluge::plugin::index_of(currentSong->project.groove.swing_interval);
+			int32_t leftShift = 9 - deluge::plugin::index_of(clock_.swing_interval);
 			leftShift = std::max(leftShift, 0_i32);
 			uint32_t swingInterval = 3 << (leftShift);
 
 			// Before swing mid-point
 			if (swungTicksIntoTimerBit <= swingInterval) {
-				uint64_t timeInBig = currentSong->project.transport.samples_per_timer_tick_big * swungTicksIntoTimerBit
-				                     * (uint32_t)(50 + currentSong->project.groove.swing_amount) / 50;
+				uint64_t timeInBig = clock_.samples_per_timer_tick_big * swungTicksIntoTimerBit
+				                     * (uint32_t)(50 + clock_.swing_amount) / 50;
 				scheduledSwungTickTime = (uint64_t)(timeLastTimerTickBig + timeInBig) >> 32;
 			}
 
 			// After swing mid-point
 			else {
 				uint32_t swungTicksTilEnd = (swingInterval << 1) - swungTicksIntoTimerBit;
-				uint64_t timeTilEndBig = currentSong->project.transport.samples_per_timer_tick_big * swungTicksTilEnd
-				                         * (uint32_t)(50 - currentSong->project.groove.swing_amount) / 50;
+				uint64_t timeTilEndBig =
+				    clock_.samples_per_timer_tick_big * swungTicksTilEnd * (uint32_t)(50 - clock_.swing_amount) / 50;
 				scheduledSwungTickTime = (uint64_t)(timeNextTimerTickBig - timeTilEndBig) >> 32;
 			}
 		}
 		else {
 			scheduledSwungTickTime =
-			    (timeLastTimerTickBig
-			     + swungTicksIntoTimerBit * currentSong->project.transport.samples_per_timer_tick_big)
-			    >> 32;
+			    (timeLastTimerTickBig + swungTicksIntoTimerBit * clock_.samples_per_timer_tick_big) >> 32;
 		}
 	}
 }
@@ -1282,13 +1240,12 @@ int32_t PlaybackHandler::getNumSwungTicksInSinceLastTimerTick(uint32_t* timeRema
 			*timeRemainder = 0; // To be improved
 		}
 
-		int32_t leftShift = 9 - deluge::plugin::index_of(currentSong->project.groove.swing_interval);
+		int32_t leftShift = 9 - deluge::plugin::index_of(clock_.swing_interval);
 		leftShift = std::max(leftShift, 0_i32);
 		uint32_t swingInterval = 3 << (leftShift);
 
 		// First, see if we're in the first half still
-		uint32_t timePassedFiddledWith =
-		    (uint32_t)(timePassed * 50) / (uint32_t)(50 + currentSong->project.groove.swing_amount);
+		uint32_t timePassedFiddledWith = (uint32_t)(timePassed * 50) / (uint32_t)(50 + clock_.swing_amount);
 		uint32_t ticksIn = timePassedFiddledWith / timePerTimerTick;
 		if (ticksIn < swingInterval) {
 			return ticksIn;
@@ -1296,8 +1253,7 @@ int32_t PlaybackHandler::getNumSwungTicksInSinceLastTimerTick(uint32_t* timeRema
 
 		// Or if we're still here, it's in the second half
 		uint32_t timeTilNextTimerTick = (uint32_t)(timeNextTimerTickBig >> 32) - AudioEngine::audioSampleTimer;
-		uint32_t timeTilNextFiddledWith =
-		    (uint32_t)(timeTilNextTimerTick * 50) / (uint32_t)(50 - currentSong->project.groove.swing_amount);
+		uint32_t timeTilNextFiddledWith = (uint32_t)(timeTilNextTimerTick * 50) / (uint32_t)(50 - clock_.swing_amount);
 		if (!timeTilNextFiddledWith) {
 			return 1; // Otherwise we'd get a negative number when subtracting 1 below
 		}
@@ -1360,7 +1316,7 @@ int64_t PlaybackHandler::getActualSwungTickCount(uint32_t* timeRemainder) {
 		// Yes swing
 		else {
 
-			int32_t leftShift = 9 - deluge::plugin::index_of(currentSong->project.groove.swing_interval);
+			int32_t leftShift = 9 - deluge::plugin::index_of(clock_.swing_interval);
 			leftShift = std::max(leftShift, 0_i32);
 			uint32_t swingInterval = 3 << (leftShift);
 			uint32_t doubleSwingInterval = swingInterval << 1;
@@ -1369,8 +1325,7 @@ int64_t PlaybackHandler::getActualSwungTickCount(uint32_t* timeRemainder) {
 			float posWithinSwingBlock = currentInternalTick - startOfSwingBlock;
 
 			// First, see if we're in the first half still
-			float swungTicksIn =
-			    (uint32_t)(posWithinSwingBlock * 50) / (uint32_t)(50 + currentSong->project.groove.swing_amount);
+			float swungTicksIn = (uint32_t)(posWithinSwingBlock * 50) / (uint32_t)(50 + clock_.swing_amount);
 			if (swungTicksIn < swingInterval) {
 				actualSwungTick = startOfSwingBlock + swungTicksIn;
 			}
@@ -1378,8 +1333,7 @@ int64_t PlaybackHandler::getActualSwungTickCount(uint32_t* timeRemainder) {
 			// Or, if we're in the second half
 			else {
 				float posTilEndOfSwingBlock = (float)doubleSwingInterval - posWithinSwingBlock;
-				float swungTicksTilEnd =
-				    (uint32_t)(posTilEndOfSwingBlock * 50) / (uint32_t)(50 - currentSong->project.groove.swing_amount);
+				float swungTicksTilEnd = (uint32_t)(posTilEndOfSwingBlock * 50) / (uint32_t)(50 - clock_.swing_amount);
 				actualSwungTick = startOfSwingBlock + doubleSwingInterval - (swungTicksTilEnd + 1); // Round that bit up
 			}
 		}
@@ -1545,13 +1499,11 @@ int32_t PlaybackHandler::getInternalTickTime(int64_t internalTickCount) {
 		// what our returned value will be compared to.
 		if (!nextTimerTickScheduled) {
 			return AudioEngine::audioSampleTimer
-			       + (((int64_t)currentSong->project.transport.samples_per_timer_tick_big * internalTickCount) >> 32);
+			       + (((int64_t)clock_.samples_per_timer_tick_big * internalTickCount) >> 32);
 		}
 
 		int32_t numTicksAfterLastTimerTick = internalTickCount - lastTimerTickActioned; // Could be negative
-		return (int64_t)(timeLastTimerTickBig
-		                 + (int64_t)currentSong->project.transport.samples_per_timer_tick_big
-		                       * numTicksAfterLastTimerTick)
+		return (int64_t)(timeLastTimerTickBig + (int64_t)clock_.samples_per_timer_tick_big * numTicksAfterLastTimerTick)
 		       >> 32;
 	}
 
@@ -1570,7 +1522,6 @@ int32_t PlaybackHandler::getInternalTickTime(int64_t internalTickCount) {
 
 // Caller must remove OLED working animation.
 void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
-	AudioEngine::logAction("PlaybackHandler::doSongSwap start");
 
 	if (currentSong) {
 
@@ -1579,39 +1530,37 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 
 			// If we're preserving the tempo (either cos we chose to or because we're following external clock)
 			if (isExternalClockActive() || songSwapShouldPreserveTempo) {
-
-				// Since we're currentlyPlaying, we know that there still is a currentSong
-
-				// We want to keep the old song's tempo. We need to account for the fact that the two songs might
-				// have different magnitudes though, before we do anything like copy the timePerTimerTick. So we
-				// apply any difference in magnitude to the timePerTimerTick before we copy / compare it.
-				int32_t magnitudeDifference = preLoadedSong->project.transport.inside_world_tick_magnitude
-				                              - currentSong->project.transport.inside_world_tick_magnitude;
-
+				// The incoming song's settings take the tempo playing now, as its load would: it is not yet
+				// current, and no history holds it. The two songs might have different magnitudes, so the
+				// difference is applied to the tick length before it is copied or compared.
+				const deluge::project::DefaultWriteScope swap_scope{deluge::project::LaneWrite::Load};
+				const deluge::project::SongSettings& incoming = preLoadedSong->settings();
+				int32_t clock_scale = incoming.clock_scale;
+				uint64_t playing = clock_.samples_per_timer_tick_big;
+				const int32_t magnitudeDifference = clock_scale - clock_.inside_world_tick_magnitude();
 				if (magnitudeDifference >= 0) {
-					currentSong->project.transport.samples_per_timer_tick_big >>= magnitudeDifference;
+					playing >>= magnitudeDifference;
 				}
 				else {
-					currentSong->project.transport.samples_per_timer_tick_big <<= (0 - magnitudeDifference);
+					playing <<= (0 - magnitudeDifference);
 				}
 
 				// If tempo magnitude matching, we now need to look at how similar the (potentially modified)
-				// timePerTimerTick's are, and shift magnitudes if they're really different
+				// tick lengths are, and shift magnitudes if they're really different
 				if (tempoMagnitudeMatchingEnabled) {
-					while (preLoadedSong->project.transport.samples_per_timer_tick_big
-					       > currentSong->project.transport.samples_per_timer_tick_big * 1.414) {
-						currentSong->project.transport.samples_per_timer_tick_big <<= 1;
-						preLoadedSong->project.transport.inside_world_tick_magnitude--;
+					while (incoming.samples_per_timer_tick_big > playing * 1.414) {
+						playing <<= 1;
+						clock_scale--;
 					}
-					while (preLoadedSong->project.transport.samples_per_timer_tick_big
-					       < currentSong->project.transport.samples_per_timer_tick_big * 0.707) {
-						currentSong->project.transport.samples_per_timer_tick_big >>= 1;
-						preLoadedSong->project.transport.inside_world_tick_magnitude++;
+					while (incoming.samples_per_timer_tick_big < playing * 0.707) {
+						playing >>= 1;
+						clock_scale++;
 					}
 				}
 
-				preLoadedSong->project.transport.samples_per_timer_tick_big =
-				    currentSong->project.transport.samples_per_timer_tick_big;
+				auto written = preLoadedSong->project.settings.write();
+				written->clock_scale = clock_scale;
+				written->samples_per_timer_tick_big = playing;
 			}
 
 			// Any MIDI or gate notes wouldn't be stopped by our killAllVoices() call below
@@ -1627,6 +1576,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 		AudioExcludedSection section; // the render's song and its snapshot change together
 		currentSong = preLoadedSong;
 		deluge::model::promote_incoming(*currentSong);
+		adopt_clock(*currentSong);
 	}
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were the outgoing song's
 	// The index and the takeover states are the current song's. A swap may run on the song's tick, so the app loop
@@ -1700,7 +1650,6 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	// What the swap changes that only the interaction tier writes -- the knobs, MIDI follow's stored clips, the load's
 	// mode and animation: done at once on the interaction tier, asked for on the render (an armed launch).
 	deluge::playback::songSwappedOut(outgoing);
-	AudioEngine::logAction("PlaybackHandler::doSongSwap end");
 }
 
 void PlaybackHandler::analogClockRisingEdge(uint32_t time) {
@@ -1747,6 +1696,10 @@ void PlaybackHandler::setupPlaybackUsingExternalClock(bool switchingFromInternal
 
 	tempoMagnitudeMatchingActiveNow = (!switchingFromInternalClock && !fromContinueCommand
 	                                   && tempoMagnitudeMatchingEnabled && !usingAnalogClockInput);
+	if (tempoMagnitudeMatchingActiveNow) {
+		clock_.match_adjustment = 0; // a match starts from the clock scale as set
+		publish_match();
+	}
 	// Tempo magnitude matching just wouldn't really make sense if playing from a "continue" command, because each
 	// time we realise the tempo is actually double or half, that'd mean we'd have to re-interpret the
 	// start-position at the new magnitude, so completely jump the play-cursor to a different place, whose first
@@ -1757,7 +1710,7 @@ void PlaybackHandler::setupPlaybackUsingExternalClock(bool switchingFromInternal
 	numInputTickTimesCounted = 0;
 
 	stickyCurrentTimePerInternalTickInverse = veryCurrentTimePerInternalTickInverse =
-	    currentSong->project.transport.inverse_samples_per_timer_tick; // Sets defaults
+	    clock_.inverse_samples_per_timer_tick; // Sets defaults
 	timePerInternalTickMovingAverage = lowpassedTimePerInternalTick = stickyTimePerInternalTick =
 	    currentSong->getTimePerTimerTickRounded();
 
@@ -1795,14 +1748,14 @@ void PlaybackHandler::setupPlaybackUsingExternalClock(bool switchingFromInternal
 }
 
 void PlaybackHandler::positionPointerReceived(uint16_t position) {
-	D_PRINTLN("position");
+	playback_log::debug("position"_f);
 	uint32_t pos = static_cast<uint32_t>(position) * 6;
 
-	if (currentSong->project.transport.inside_world_tick_magnitude >= 0) {
-		pos <<= currentSong->project.transport.inside_world_tick_magnitude;
+	if (clock_.inside_world_tick_magnitude() >= 0) {
+		pos <<= clock_.inside_world_tick_magnitude();
 	}
 	else {
-		pos >>= (0 - currentSong->project.transport.inside_world_tick_magnitude);
+		pos >>= (0 - clock_.inside_world_tick_magnitude());
 	}
 
 	// If following external clock right now, jump to the position (actually 1 tick before the position, so the next
@@ -1832,7 +1785,7 @@ void PlaybackHandler::startMessageReceived() {
 	if (ignoringMidiClockInput || !midiInClockEnabled) {
 		return;
 	}
-	D_PRINTLN("start");
+	playback_log::debug("start"_f);
 	// If we already are playing
 	if (playbackState) {
 
@@ -1855,7 +1808,7 @@ bool PlaybackHandler::startIgnoringMidiClockInputIfNecessary() {
 
 	if (isInternalClockActive()
 	    && (int32_t)(AudioEngine::audioSampleTimer - timeLastMIDIStartOrContinueMessageSent) < 50 * 44) {
-		D_PRINTLN("ignoring midi clock input");
+		playback_log::debug("ignoring midi clock input"_f);
 		ignoringMidiClockInput = true;
 		return true;
 	}
@@ -1870,7 +1823,7 @@ void PlaybackHandler::continueMessageReceived() {
 		return;
 	}
 
-	D_PRINTLN("continue");
+	playback_log::debug("continue"_f);
 	// If we already are playing
 	if (playbackState) {
 
@@ -1907,7 +1860,6 @@ void PlaybackHandler::clockMessageReceived(uint32_t time) {
 	if (ignoringMidiClockInput || !midiInClockEnabled) {
 		return;
 	}
-	// D_PRINTLN("clock");
 
 	if (playbackState) {
 		inputTick(false, time);
@@ -1931,7 +1883,7 @@ void PlaybackHandler::scheduleSwungTickFromExternalClock() {
 	}
 	else {
 
-		int32_t leftShift = 10 - deluge::plugin::index_of(currentSong->project.groove.swing_interval);
+		int32_t leftShift = 10 - deluge::plugin::index_of(clock_.swing_interval);
 		leftShift = std::max(leftShift, 0_i32);
 		uint32_t doubleSwingInterval = 3 << (leftShift);
 
@@ -1942,15 +1894,13 @@ void PlaybackHandler::scheduleSwungTickFromExternalClock() {
 
 		// If in first half of interval
 		if (swungTickWithinInterval <= (doubleSwingInterval >> 1)) {
-			internalTickWithinIntervalTimes50 =
-			    swungTickWithinInterval * (50 + currentSong->project.groove.swing_amount);
+			internalTickWithinIntervalTimes50 = swungTickWithinInterval * (50 + clock_.swing_amount);
 		}
 
 		// Or if in second half of interval
 		else {
 			int32_t ticksTilEnd = doubleSwingInterval - swungTickWithinInterval;
-			internalTickWithinIntervalTimes50 =
-			    doubleSwingInterval * 50 - ticksTilEnd * (50 - currentSong->project.groove.swing_amount);
+			internalTickWithinIntervalTimes50 = doubleSwingInterval * 50 - ticksTilEnd * (50 - clock_.swing_amount);
 		}
 
 		internalTickPositionForNextSwungTickTimes50 = internalTickWithinIntervalTimes50 + (startOfSwingInterval * 50);
@@ -2042,14 +1992,16 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 			// If input ticks coming in too slow (and not about to overflow any numbers)...
 			while (expectedTimeSinceVeryFirst < 2147483648uL
 			       && timeSinceVeryFirst > expectedTimeSinceVeryFirst * 1.46) {
-				currentSong->project.transport.inside_world_tick_magnitude++;
+				clock_.match_adjustment++; // the clock alone: the clock scale as set stays
+				publish_match();
 				expectedTimeSinceVeryFirst <<= 1;
 				targetedTimePerInputTick <<= 1;
 			}
 
 			// If input ticks coming in too fast (and not about to make any numbers 0)...
 			while (targetedTimePerInputTick > 1 && timeSinceVeryFirst < expectedTimeSinceVeryFirst * 0.68) {
-				currentSong->project.transport.inside_world_tick_magnitude--;
+				clock_.match_adjustment--;
+				publish_match();
 				expectedTimeSinceVeryFirst >>= 1;
 				targetedTimePerInputTick >>= 1;
 			}
@@ -2057,8 +2009,8 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 			// If we've done this enough times, don't do it again
 			if (lastInputTickReceived >= kNumInputTicksToAllowTempoTargeting) {
 				tempoMagnitudeMatchingActiveNow = false;
-				D_PRINTLN("finished tempo magnitude matching. magnitude =  %d",
-				          currentSong->project.transport.inside_world_tick_magnitude);
+				playback_log::debug("finished tempo magnitude matching. magnitude =  {}"_f,
+				                    clock_.inside_world_tick_magnitude());
 			}
 		}
 	}
@@ -2069,7 +2021,7 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 	if (lastInputTickReceived != 0) {
 		uint32_t timeLastInputTickTook = timeThisInputTick - timeLastInputTicks[0];
 
-		D_PRINTLN("time since last:  %d", timeLastInputTickTook);
+		playback_log::debug("time since last:  {}"_f, timeLastInputTickTook);
 
 		uint32_t internalTicksPer;
 		uint32_t inputTicksPer;
@@ -2104,8 +2056,6 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 		if ((lowpassedTimePerInternalTick >> 2) > quarter_raised(deluge::dsp::q<30>(1.05), stickyTimePerInternalTick)
 		    || (stickyTimePerInternalTick >> 2)
 		           > quarter_raised(deluge::dsp::q<30>(1.05), lowpassedTimePerInternalTick)) {
-			// D_PRINTLN("5% tempo jump");
-			// D_PRINTLN(lowpassedTimePerInternalTick);
 			slowpassedTimePerInternalTick = lowpassedTimePerInternalTick << slowpassedTimePerInternalTickSlowness;
 			stickyTimePerInternalTick = lowpassedTimePerInternalTick;
 
@@ -2117,7 +2067,6 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 		         || (stickyTimePerInternalTick >> 2)
 		                > quarter_raised(deluge::dsp::q<30>(1.01),
 		                                 slowpassedTimePerInternalTick >> slowpassedTimePerInternalTickSlowness)) {
-			// D_PRINTLN("1% tempo jump");
 			stickyTimePerInternalTick = lowpassedTimePerInternalTick =
 			    slowpassedTimePerInternalTick >> slowpassedTimePerInternalTickSlowness;
 
@@ -2174,7 +2123,7 @@ uint32_t PlaybackHandler::getTimePerInternalTickInverse(bool getStickyValue) {
 		}
 	}
 	else {
-		return currentSong->project.transport.inverse_samples_per_timer_tick;
+		return clock_.inverse_samples_per_timer_tick;
 	}
 }
 
@@ -2196,7 +2145,7 @@ void PlaybackHandler::getAnalogOutTicksToInternalTicksRatio(uint32_t* internalTi
 	    12; // 12 rather than 24 so we get twice as many ticks, because only every 2nd one is rising-edge
 	*analogOutTicksPer = analogOutTicksPPQN;
 
-	int16_t magnitudeAdjustment = currentSong->project.transport.inside_world_tick_magnitude;
+	int16_t magnitudeAdjustment = clock_.inside_world_tick_magnitude();
 
 	if (magnitudeAdjustment >= 0) {
 		*internalTicksPer <<= magnitudeAdjustment;
@@ -2211,7 +2160,7 @@ void PlaybackHandler::getInternalTicksToInputTicksRatio(uint32_t* inputTicksPer,
 	int16_t inputTickMagnitude;
 	uint32_t inputTickScale;
 
-	inputTickMagnitude = currentSong->project.transport.inside_world_tick_magnitude;
+	inputTickMagnitude = clock_.inside_world_tick_magnitude();
 	inputTickScale = currentSong->getInputTickScale();
 
 	if (usingAnalogClockInput) {
@@ -2268,15 +2217,14 @@ void PlaybackHandler::resyncMIDIClockOutTicksToInternalTicks() {
 void PlaybackHandler::commandDisplaySwingInterval() {
 	etl::string<30> text;
 	text.append("Swing: ");
-	if (currentSong->project.groove.swing_amount == 0) {
+	if (clock_.swing_amount == 0) {
 		text.append("off");
 	}
 	else {
-		deluge::string::appendInt(text, currentSong->project.groove.swing_amount + 50);
+		deluge::string::appendInt(text, clock_.swing_amount + 50);
 	}
 	text.append("\n");
-	syncValueToString(deluge::plugin::index_of(currentSong->project.groove.swing_interval), text,
-	                  currentSong->getInputTickMagnitude());
+	syncValueToString(deluge::plugin::index_of(clock_.swing_interval), text, currentSong->getInputTickMagnitude());
 	swing_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::SWING), false);
 }
 
@@ -2288,31 +2236,31 @@ void PlaybackHandler::commandClearTempoAutomation() {
 void PlaybackHandler::commandDisplaySwingAmount() {
 	etl::string<30> text;
 	text.append("Swing: ");
-	if (currentSong->project.groove.swing_amount == 0) {
+	if (clock_.swing_amount == 0) {
 		text.append("off");
 	}
 	else {
-		deluge::string::appendInt(text, currentSong->project.groove.swing_amount + 50);
+		deluge::string::appendInt(text, clock_.swing_amount + 50);
 	}
 	text.append("\n");
-	syncValueToString(deluge::plugin::index_of(currentSong->project.groove.swing_interval), text,
-	                  currentSong->getInputTickMagnitude());
+	syncValueToString(deluge::plugin::index_of(clock_.swing_interval), text, currentSong->getInputTickMagnitude());
 	swing_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::SWING), false);
 }
 
 void PlaybackHandler::commandEditSwingInterval(int8_t offset) {
-	deluge::edits::songSettingFor("swingInterval",
-	                              deluge::serialization::Value::make_integer(wrapSwingIntervalSyncLevel(
-	                                  deluge::plugin::index_of(currentSong->project.groove.swing_interval) + offset)));
+	deluge::edits::songSettingFor(
+	    "swingInterval", deluge::serialization::Value::make_integer(
+	                         wrapSwingIntervalSyncLevel(deluge::plugin::index_of(clock_.swing_interval) + offset)));
 	commandDisplaySwingInterval();
 }
 
 void PlaybackHandler::commandEditSwingAmount(int8_t offset) {
-	int32_t newSwingAmount = std::clamp(currentSong->project.groove.swing_amount + offset, -49, 49);
-	if (newSwingAmount != currentSong->project.groove.swing_amount) {
+	int32_t newSwingAmount = std::clamp(clock_.swing_amount + offset, -49, 49);
+	if (newSwingAmount != clock_.swing_amount) {
 		// Successive turns join one step, which keeps the first turn's swing for undo to return to.
 		deluge::edits::Context swing_ctx{*currentSong, currentSong->project};
-		deluge::edits::SetSwing swing_edit{static_cast<int8_t>(newSwingAmount)};
+		deluge::edits::SetSongSettings swing_edit{
+		    [newSwingAmount](Song& song) { song.setSwingAmount(static_cast<int8_t>(newSwingAmount)); }};
 		(void)deluge::edits::apply(swing_ctx, swing_edit,
 		                           {.type = ActionType::SWING_CHANGE, .addition = ActionAddition::ALLOWED});
 	}
@@ -2351,7 +2299,7 @@ void PlaybackHandler::commandNudgeClock(int8_t offset) {
 			numInputTicksToSkip++; // Perform one less tick
 		}
 	}
-	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_SYNC_NUDGED);
+	deluge::base::notify::notice(deluge::base::notify::Message::SyncNudged);
 }
 
 void PlaybackHandler::commandEditClockOutScale(int8_t offset) {
@@ -2366,35 +2314,32 @@ void PlaybackHandler::commandEditClockOutScale(int8_t offset) {
 
 			magnitude -= offset;
 
-			currentSong->setTempoFromParams(magnitude, whichValue, true);
-
-			// We need to speed up (and resync) relative to incoming clocks
-			currentSong->project.transport.inside_world_tick_magnitude += offset;
-			resyncInternalTicksToInputTicks(currentSong);
-
-			// We do not need to call resyncAnalogOutTicksToInternalTicks(). Yes the insideWorldTickMagnitude has
-			// changed, but whatever effect this has on the scaling of input ticks to internal ticks, it has the
-			// opposite effect on the scaling of internal ticks to analog out ticks, so nothing needs to change
+			// The tempo at the old scale, then the scale: one step. The internal ticks speed up (and resync)
+			// relative to incoming clocks as the clock follows; the clock outputs, scaled the other way, need nothing
+			const float tempoBPM = currentSong->bpmFromParams(magnitude, whichValue);
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			deluge::edits::SetSongSettings scale{[tempoBPM, offset](Song& song) {
+				song.setBPMInner(tempoBPM);
+				deluge::project::SongSettings after = song.settings();
+				after.clock_scale += offset;
+				song.writeSettings(after);
+			}};
+			(void)deluge::edits::apply(ctx, scale,
+			                           {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::NOT_ALLOWED});
+			currentSong->setTempoLane(tempoBPM);
 		}
 	}
 
-	// Otherwise, change the output-tick scale - if we're actually sending out-ticks
+	// Otherwise, change the output-tick scale: the clock outputs resync as the clock follows
 	else {
-
-		currentSong->project.transport.inside_world_tick_magnitude -= offset;
-
-		if (isInternalClockActive()) {
-
-			// Fix MIDI beat clock output
-			if (currentlySendingMIDIOutputClocks()) {
-				resyncMIDIClockOutTicksToInternalTicks();
-				sendOutPositionViaMIDI(getCurrentInternalTickCount());
-			}
-
-			// Fix analog out clock
-			resyncAnalogOutTicksToInternalTicks();
-		}
-
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::SetSongSettings scale{[offset](Song& song) {
+			deluge::project::SongSettings after = song.settings();
+			after.clock_scale -= offset;
+			song.writeSettings(after);
+		}};
+		(void)deluge::edits::apply(ctx, scale,
+		                           {.type = ActionType::SETTING_EDIT, .addition = ActionAddition::NOT_ALLOWED});
 		commandDisplayTempo();
 	}
 }
@@ -2421,7 +2366,8 @@ void PlaybackHandler::commandEditTempoCoarse(int8_t offset) {
 		magnitude++;
 	}
 
-	currentSong->setTempoFromParams(magnitude, whichValue, true);
+	deluge::edits::set_tempo_bpm(*currentSong, currentSong->bpmFromParams(magnitude, whichValue),
+	                             {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::ALLOWED});
 
 	displayTempoFromParams(magnitude, whichValue);
 }
@@ -2430,84 +2376,53 @@ void PlaybackHandler::commandEditTempoFine(int8_t offset) {
 	int32_t tempoBPM = calculateBPMForDisplay() + 0.5f;
 	tempoBPM += offset;
 	if (tempoBPM > 0) {
-		currentSong->setBPM(tempoBPM, true);
+		deluge::edits::set_tempo_bpm(*currentSong, static_cast<float>(tempoBPM),
+		                             {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::ALLOWED});
 		displayTempoBPM(tempoBPM);
 	}
 }
 
-void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) {
+void PlaybackHandler::turnSwingInterval(int8_t offset) {
 	if (currentSong == nullptr) {
-		return; // a stopped song load is between songs: there is no tempo or swing to show or change
+		return; // a stopped song load is between songs: there is no swing to show or change
 	}
-
-	if (Buttons::isButtonPressed(deluge::hid::button::TAP_TEMPO)) {
-		if (deluge::base::notify::popup_up(swing_popup_)) {
-			// If not yet displaying, don't change the value
-			return commandEditSwingInterval(offset);
-		}
-		else {
-			return commandDisplaySwingInterval();
-		}
+	if (deluge::base::notify::popup_up(swing_popup_)) {
+		// If not yet displaying, don't change the value
+		commandEditSwingInterval(offset);
 	}
-
-	offset = std::max((int8_t)-1, std::min((int8_t)1, offset));
-
-	// Nudging sync
-	if (Buttons::isButtonPressed(deluge::hid::button::X_ENC)) {
-		return commandNudgeClock(offset);
-	}
-
-	// Adjust swing
-	else if (shiftButtonPressed) {
-		if (deluge::base::notify::popup_up(swing_popup_)) {
-			return commandEditSwingAmount(offset);
-		}
-		else {
-			return commandDisplaySwingAmount();
-		}
-	}
-
-	// If MIDI learn button down, change clock out scale
-	else if (Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
-		return commandEditClockOutScale(offset);
-	}
-
-	// Otherwise, change tempo
 	else {
-		// if external clock is not active
-		if (!isExternalClockActive()) {
-			// allow tempo editing if the following conditions are met:
-			// a) the tempo popup is displayed
-			// b) we have an OLED display and are in session view
-			// c) we have an OLED display, are in arranger view and are not holding a pad
-			//   - if you are holding a pad in arranger view, tempo is edited with a popup
-			UI* currentUI = getCurrentUI();
-			bool isOLEDSessionView = currentUI == &sessionView || arrangerShowsSongScreen(currentUI);
-			if (deluge::base::notify::popup_up(tempo_popup_) || isOLEDSessionView) {
-				// Truth table for how we decide between adjusting coarse and fine tempo:
-				//
-				// Setting | Button | Mode
-				// -----------------------
-				//  On     | Off    | Fine
-				//  On     | On     | Coarse
-				//  Off    | Off    | Coarse
-				//  Off    | On     | Fine
-				//
-				bool feature = runtimeFeatureSettings.get(RuntimeFeatureSettingType::FineTempoKnob)
-				               == RuntimeFeatureStateToggle::On;
-				bool button = Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC);
+		commandDisplaySwingInterval();
+	}
+}
 
-				if (feature == button) {
-					return commandEditTempoCoarse(offset);
-				}
-				else {
-					return commandEditTempoFine(offset);
-				}
-			}
-			else {
-				commandDisplayTempo();
-			}
+void PlaybackHandler::turnSwingAmount(int8_t offset) {
+	if (currentSong == nullptr) {
+		return;
+	}
+	if (deluge::base::notify::popup_up(swing_popup_)) {
+		commandEditSwingAmount(offset);
+	}
+	else {
+		commandDisplaySwingAmount();
+	}
+}
+
+void PlaybackHandler::turnTempo(int8_t offset, bool fine, bool song_screen) {
+	if (currentSong == nullptr || isExternalClockActive()) {
+		return;
+	}
+	// Edit when the tempo popup is up or the song screen shows the tempo (the session view, and the arranger not
+	// holding an instance: held, the tempo is edited in a popup); otherwise show the tempo first.
+	if (deluge::base::notify::popup_up(tempo_popup_) || song_screen) {
+		if (fine) {
+			commandEditTempoFine(offset);
 		}
+		else {
+			commandEditTempoCoarse(offset);
+		}
+	}
+	else {
+		commandDisplayTempo();
 	}
 }
 
@@ -2596,7 +2511,7 @@ void PlaybackHandler::setMidiInClockEnabled(bool newValue) {
 }
 
 void PlaybackHandler::getCurrentTempoParams(int32_t* magnitude, int8_t* whichValue) {
-	getTempoParamsFromTimePer(currentSong->project.transport.samples_per_timer_tick_big, magnitude, whichValue);
+	getTempoParamsFromTimePer(clock_.samples_per_timer_tick_big, magnitude, whichValue);
 }
 
 void PlaybackHandler::getTempoParamsFromTimePer(uint64_t timePer, int32_t* magnitude, int8_t* whichValue) {
@@ -2642,8 +2557,7 @@ void PlaybackHandler::getTempoParamsAtArrangementPos(int32_t pos, int32_t* magni
 
 void PlaybackHandler::displayTempoFromParams(int32_t magnitude, int8_t whichValue) {
 	float tempoBPM = metronomeValuesBPM[whichValue];
-	magnitude += currentSong->project.transport.inside_world_tick_magnitude
-	             + currentSong->project.transport.inside_world_tick_magnitude_offset_from_bpm;
+	magnitude += clock_.input_tick_magnitude();
 	if (magnitude > 0) {
 		tempoBPM /= ((uint32_t)1 << magnitude);
 	}
@@ -2681,39 +2595,17 @@ void PlaybackHandler::getTempoStringForOLED(float tempoBPM, etl::istring& buffer
 }
 
 void PlaybackHandler::displayTempoBPM(float tempoBPM) {
-	// The 7-seg needs to work so much harder there's no point trying to share the code.
-	etl::string<27> text;
-	UI* currentUI = getCurrentUI();
-	// if we're currently in song or arranger view, we'll render tempo on the display instead of a popup
-	// except: if you're in arranger view and hodling a pad, show popup for tempo at the pad's position
-	if ((currentUI == &sessionView || arrangerShowsSongScreen(currentUI))
-	    && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
-		// The session's own screen draws the tempo as it moves (its graphics routine). The arranger's song screen
-		// is the session's resting screen, which draws the tempo as it stands.
-		if (currentUI != &sessionView) {
-			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		}
-	}
-	else {
-		text.append("Tempo: ");
-		getTempoStringForOLED(tempoBPM, text);
-		tempo_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::TEMPO), false);
-	}
+	// The popup's token is taken here, and `turnTempo` asks about it at once: whether the scenes show the
+	// tempo on a screen or in a popup is theirs.
+	tempo_popup_ = deluge::base::notify::notices().next_token();
+	deluge::outcome::raise(deluge::base::notify::OutcomeKind::TempoShown,
+	                       deluge::base::notify::TempoOutcome{.bpm = tempoBPM, .token = tempo_popup_});
 }
 
 void PlaybackHandler::setLedStates() {
-
-	indicator_leds::setLedState(IndicatorLED::PLAY, playbackState);
-
-	if (AudioEngine::foregroundRecordingSource() < AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION
-	    && recording != RecordingMode::ARRANGEMENT) {
-		indicator_leds::setLedState(IndicatorLED::RECORD, recording == RecordingMode::NORMAL);
-	}
-
-	bool syncedLEDOn = isExternalClockActive();
-	deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, syncedLEDOn);
-
-	indicator_leds::setLedState(IndicatorLED::TAP_TEMPO, metronomeOn);
+	// PLAY, RECORD and TAP TEMPO are the shell's: the fact wakes it to derive them from the state set here.
+	deluge::base::notify::raise(deluge::base::notify::Dirty::TransportLeds);
+	deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, isExternalClockActive());
 }
 
 void PlaybackHandler::toggleMetronomeStatus() {
@@ -2743,7 +2635,8 @@ void PlaybackHandler::resyncInternalTicksToInputTicks(Song* song) {
 }
 
 // This is that special MIDI command for Todd T
-void PlaybackHandler::forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning) {
+void PlaybackHandler::forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning,
+                                        const deluge::project::PlayRequest& request) {
 	if (playbackState) {
 
 		endPlayback();
@@ -2753,7 +2646,9 @@ void PlaybackHandler::forceResetPlayPos(Song* song, bool restartingPlaybackAtBeg
 		}
 
 		else {
-			setupPlaybackUsingInternalClock(0, false, true, restartingPlaybackAtBeginning);
+			setupPlaybackUsingInternalClock(
+			    {.restart_shortcut = request.restart_shortcut, .held_pos = request.held_pos, .allow_count_in = false},
+			    0, true, restartingPlaybackAtBeginning);
 		}
 	}
 }
@@ -2762,7 +2657,7 @@ void PlaybackHandler::grabTempoFromClip(Clip* clip) {
 
 	if (clip->type != ClipType::AUDIO || clip->getCurrentlyRecordingLinearly()
 	    || !((AudioClip*)clip)->sampleHolder.audioFile) {
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_CANT_GRAB_TEMPO_FROM_CLIP);
+		deluge::base::notify::notice(deluge::base::notify::Message::CantGrabTempoFromClip);
 		return;
 	}
 
@@ -2771,14 +2666,14 @@ void PlaybackHandler::grabTempoFromClip(Clip* clip) {
 	double timePerTick = (double)loopLengthSamples / clip->loopLength();
 
 	deluge::edits::Context tempo_ctx{*currentSong, currentSong->project};
-	deluge::edits::SetTempo tempo_edit{timePerTick};
+	deluge::edits::SetSongSettings tempo_edit{[timePerTick](Song& song) { song.setTempoFromNumSamples(timePerTick); }};
 	(void)deluge::edits::apply(tempo_ctx, tempo_edit,
 	                           {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::NOT_ALLOWED});
 
 	commandDisplayTempo();
 }
 
-uint32_t PlaybackHandler::setTempoFromAudioClipLength(uint64_t loopLengthSamples, Action* action) {
+uint32_t PlaybackHandler::setTempoFromAudioClipLength(uint64_t loopLengthSamples) {
 
 	uint32_t ticksLong = 3;
 
@@ -2793,25 +2688,12 @@ uint32_t PlaybackHandler::setTempoFromAudioClipLength(uint64_t loopLengthSamples
 		}
 		ticksLong <<= 1;
 	}
-	uint64_t timePerBigBefore = currentSong->project.transport.samples_per_timer_tick_big;
-
-	currentSong->setTempoFromNumSamples(timePerTick, false);
-
-	// Record that change, ourselves. We sent false above because that mechanism of recording it would do all this
-	// other stuff
-	if (action) {
-
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceTempoChange));
-
-		if (consMemory) {
-			ConsequenceTempoChange* newConsequence = new (consMemory)
-			    ConsequenceTempoChange(timePerBigBefore, currentSong->project.transport.samples_per_timer_tick_big);
-			action->addConsequence(newConsequence);
-		}
-		else {
-			actionLogger.note_record_failed();
-		}
-	}
+	// In the take's step; with no step (a menu up), unrecorded
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetSongSettings tempo{[timePerTick](Song& song) { song.setTempoFromNumSamples(timePerTick); }};
+	(void)deluge::edits::apply(
+	    ctx, tempo,
+	    {.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED, .owner = deluge::playback::current_pass()});
 
 	commandDisplayTempo();
 
@@ -2819,7 +2701,7 @@ uint32_t PlaybackHandler::setTempoFromAudioClipLength(uint64_t loopLengthSamples
 }
 
 void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, int32_t buttonLatencyForTempolessRecord,
-                                               bool shouldExitRecordMode) {
+                                               bool shouldExitRecordMode, const deluge::project::PlayRequest& request) {
 
 	bool foundAnyYet = false;
 	uint32_t ticksLong = 3;
@@ -2851,7 +2733,7 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 				uint64_t loopLengthSamples = sampleHolder->getDurationInSamples(true);
 				action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
 
-				ticksLong = setTempoFromAudioClipLength(loopLengthSamples, action);
+				ticksLong = setTempoFromAudioClipLength(loopLengthSamples);
 			}
 
 			// Set length, if different
@@ -2898,17 +2780,15 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 			}
 		}
 
-		setupPlaybackUsingInternalClock(0,
-		                                false); // Send 0 for buttonPressLatency - cos we know that another
-		                                        // tempoless record is not about to begin, cos we just finished one
+		// 0 for the latency: another tempoless record is not about to begin, as one just finished
+		setupPlaybackUsingInternalClock(
+		    {.restart_shortcut = request.restart_shortcut, .held_pos = request.held_pos, .allow_count_in = false});
 	}
 }
 
-static const uint32_t noteRecordingUIModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING,
-                                                UI_MODE_RECORD_COUNT_IN, 0};
-
 bool PlaybackHandler::shouldRecordNotesNow() {
-	return (isEitherClockActive() && recording != RecordingMode::OFF && isUIModeWithinRange(noteRecordingUIModes)
+	return (isEitherClockActive() && recording != RecordingMode::OFF && note_recording_allowed_
+	        && !stemExport.running() // a stem export records no notes: it held a mode no recording list holds
 	        && (!playbackHandler.ticksLeftInCountIn
 	            || getTimeLeftInCountIn()
 	                   <= kLinearRecordingEarlyFirstNoteAllowance) // If doing a count-in, only allow notes to be
@@ -2944,130 +2824,29 @@ void PlaybackHandler::stopAnyRecording() {
 	}
 }
 
-void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
-	if (tapTempoNumPresses == 0) {
-		tapTempoFirstPressTime = AudioEngine::audioSampleTimer;
-	}
-	else {
-		uint64_t totalTimeBetweenBig = (uint64_t)(uint32_t)(AudioEngine::audioSampleTimer - tapTempoFirstPressTime)
-		                               << 32;
-		uint64_t timePerQuarterNoteBig = totalTimeBetweenBig / tapTempoNumPresses;
-
-		int16_t magnitudeChange = currentSong->project.transport.inside_world_tick_magnitude + 3;
-
-		if (magnitudeChange >= 0) {
-			timePerQuarterNoteBig >>= magnitudeChange;
-		}
-		else {
-			timePerQuarterNoteBig <<= (-magnitudeChange);
-		}
-		// timePerQuarterNote no longer represents quarter notes, but 3-ticks's
-
-		if (useNormalTapTempoBehaviour || (tapTempoNumPresses > 2)) {
-			actionLogger.closeAction(ActionType::TEMPO_CHANGE); // Don't add to previous action
-			currentSong->setTimePerTimerTick(timePerQuarterNoteBig / 3,
-			                                 true); // Put the fraction in the middle; it's more likely to be
-			                                        // accurate since we've been rounding down
-			actionLogger.closeAction(ActionType::TEMPO_CHANGE); // Don't allow next action to add to this one
-
-			commandDisplayTempo();
-		}
-	}
-	tapTempoNumPresses++;
-
-	indicator_leds::blinkLed(IndicatorLED::TAP_TEMPO, 255, 1);
-
-	uiTimerManager.setTimer(TimerName::TAP_TEMPO_SWITCH_OFF, 1100);
+void PlaybackHandler::midiPlay(const deluge::project::PlayRequest& request) {
+	playButtonPressed(kMIDIKeyInputLatency, request);
 }
 
-void PlaybackHandler::midiCommandPressed(GlobalMIDICommand command, int32_t note) {
-	switch (command) {
-	case GlobalMIDICommand::TRANSPOSE:
-		MIDITranspose::doTranspose(true, note);
-		break;
-
-	case GlobalMIDICommand::PLAYBACK_RESTART:
-		if (recording != RecordingMode::ARRANGEMENT) {
-			forceResetPlayPos(currentSong, true);
-		}
-		break;
-
-	case GlobalMIDICommand::PLAY:
-		playButtonPressed(kMIDIKeyInputLatency);
-		break;
-
-	case GlobalMIDICommand::RECORD:
-		recordButtonPressed();
-		break;
-
-	case GlobalMIDICommand::LOOP:
-	case GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING:
-		tryLoopCommand(command);
-		break;
-
-	case GlobalMIDICommand::REDO:
-	case GlobalMIDICommand::UNDO:
-		if (actionLogger.allowedToDoReversion()) {
-			// We're going to "pend" it rather than do it right now in any case.
-			// Firstly, we don't want to do it while we may be in some card access routine - e.g. by a
-			// SampleRecorder. Secondly, reversion can take a lot of time, and may want to call the audio
-			// routine - which is locked cos we're in it!
-			pendingGlobalMIDICommand = command;
-			pendingGlobalMIDICommandNumClustersWritten = 0;
-			deluge::runtime::appLoop.request(slowJob);
-		}
-		break;
-
-	case GlobalMIDICommand::FILL:
-		currentSong->changeFillMode(true);
-		break;
-
-	case GlobalMIDICommand::NEXT_SONG:
-		if (!holdNextSongIfBusy()) {
-			currentSong->loadNextSong();
-		}
-		break;
-
-	case GlobalMIDICommand::SHIFT:
-		Buttons::commandToggleShift(true);
-		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-		break;
-
-	// case GlobalMIDICommand::TAP:
-	default:
-		if (getCurrentUI() == getRootUI()) {
-			if (currentUIMode == UI_MODE_NONE) {
-				tapTempoButtonPress(true);
-			}
-		}
-		break;
+void PlaybackHandler::midiRestart() {
+	if (recording != RecordingMode::ARRANGEMENT) {
+		forceResetPlayPos(currentSong, true);
 	}
 }
 
-void PlaybackHandler::tryLoopCommand(GlobalMIDICommand command) {
-	if (actionLogger.allowedToDoReversion()
-	    // Not quite sure if this describes exactly what we want but it'll do...
-	    || currentUIMode == UI_MODE_RECORD_COUNT_IN) {
-		OverDubType overdubNature =
-		    (command == GlobalMIDICommand::LOOP) ? OverDubType::Normal : OverDubType::ContinuousLayering;
-		loopCommand(overdubNature);
-	}
+void PlaybackHandler::midiRequestReversion(bool redo) {
+	// We're going to "pend" it rather than do it right now in any case.
+	// Firstly, we don't want to do it while we may be in some card access routine - e.g. by a
+	// SampleRecorder. Secondly, reversion can take a lot of time, and may want to call the audio
+	// routine - which is locked cos we're in it!
+	pendingGlobalMIDICommand = redo ? GlobalMIDICommand::REDO : GlobalMIDICommand::UNDO;
+	pendingGlobalMIDICommandNumClustersWritten = 0;
+	deluge::runtime::appLoop.request(slowJob);
 }
 
-void PlaybackHandler::midiCommandReleased(GlobalMIDICommand command, int32_t note) {
-	switch (command) {
-	case GlobalMIDICommand::TRANSPOSE:
-		MIDITranspose::doTranspose(false, note);
-		break;
-	case GlobalMIDICommand::FILL:
-		currentSong->changeFillMode(false);
-		break;
-	case GlobalMIDICommand::SHIFT:
-		Buttons::commandToggleShift(false);
-		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-		break;
-	default:
-		break;
+void PlaybackHandler::midiNextSong() {
+	if (!holdNextSongIfBusy()) {
+		currentSong->loadNextSong();
 	}
 }
 
@@ -3078,18 +2857,17 @@ void PlaybackHandler::midiMappingPressed(const deluge::project::SectionLaunchTar
 	session.armSection(target.section, kMIDIKeyInputLatency);
 }
 
-void PlaybackHandler::midiMappingPressed(const deluge::project::ClipMuteTarget& target) {
+void PlaybackHandler::midiMappingPressed(const deluge::project::ClipMuteTarget& target, bool immediate) {
 	if (arrangement.hasPlaybackActive()) {
 		switchToSession();
 	}
 
 	session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
 	               .clip = deluge::project::ClipId{target.clip_id},
-	               .immediate = Buttons::isShiftButtonPressed(),
+	               .immediate = immediate,
 	               .button_latency = kMIDIKeyInputLatency});
 
-	// use root UI in case this is called from performance view
-	sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 }
 
 void PlaybackHandler::expectEvent() {
@@ -3113,11 +2891,6 @@ void PlaybackHandler::scheduleNextEvent() {
 	}
 }
 
-bool PlaybackHandler::subModeAllowsRecording() {
-	return (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HORIZONTAL_ZOOM
-	        || currentUIMode == UI_MODE_HORIZONTAL_SCROLL);
-}
-
 bool PlaybackHandler::isCurrentlyRecording() {
 	return (playbackState && recording != RecordingMode::OFF);
 }
@@ -3139,15 +2912,8 @@ void PlaybackHandler::switchToArrangement() {
 	}
 	arrangement.resetPlayPos(arrangementPosToStartAtOnSwitch);
 	resumeTicks(wasHeld);
-	arrangerReassessFollow();
-	if (!isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)
-	    && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
-		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-	}
-
-	if (getCurrentUI() == &sessionView) {
-		PadLEDs::reassessGreyout();
-	}
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArrangerFollowReassess);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 }
 
 void PlaybackHandler::switchToSession() {
@@ -3161,11 +2927,8 @@ void PlaybackHandler::switchToSession() {
 
 		session.setupPlayback();
 	}
+	end_automated_tempo(); // the arrangement's tempo automation stops with it
 	stopOutputRecordingAtLoopEnd = false;
-
-	if (getCurrentUI() == &sessionView) {
-		PadLEDs::reassessGreyout();
-	}
 }
 
 int32_t PlaybackHandler::getActualArrangementRecordPos() {
@@ -3177,7 +2940,8 @@ int32_t PlaybackHandler::getArrangementRecordPosAtLastActionedSwungTick() {
 }
 
 // Warning - this might get called during card routine!
-void PlaybackHandler::loopCommand(OverDubType overdubNature) {
+void PlaybackHandler::loopCommand(OverDubType overdubNature, const LoopSource& source,
+                                  const deluge::project::PlayRequest& request) {
 	bool anyGotArmedToStop;
 	bool mustEndTempolessRecordingAfter = false;
 
@@ -3186,7 +2950,7 @@ void PlaybackHandler::loopCommand(OverDubType overdubNature) {
 		if (recording == RecordingMode::OFF) {
 			recording = RecordingMode::NORMAL;
 		}
-		playButtonPressed(kMIDIKeyInputLatency);
+		playButtonPressed(kMIDIKeyInputLatency, request);
 	}
 
 	// Or, if doing count-in, stop that and playback altogether
@@ -3222,8 +2986,8 @@ probablyExitRecordMode:
 	else if (currentSong->deletePendingOverdubs()) {
 		// TODO: this traverses all Clips. So does further down. This could be combined
 		session.launchSchedulingMightNeedCancelling();
-		// use root UI in case this is called from performance view
-		sessionRequestRendering(getRootUI());
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 
 		goto probablyExitRecordMode;
 	}
@@ -3261,10 +3025,12 @@ doCreateNextOverdub:
 			int32_t clipIndexToCreateOverdubFrom;
 
 			// If we're holding down a Clip in Session View, prioritize that
-			if (getRootUI() == &sessionView && sessionClipForLayout() != nullptr) {
-				clipToCreateOverdubFrom = sessionClipForLayout();
-				clipIndexToCreateOverdubFrom = sessionClipIndexForLayout();
-				sessionKeepPressFromActing();
+			if (source.held != nullptr) {
+				clipToCreateOverdubFrom = source.held;
+				clipIndexToCreateOverdubFrom = source.held_index;
+				if (source.used != nullptr) {
+					source.used();
+				}
 			}
 
 			// Otherwise, prioritize the currentClip - so long as it's not arrangement-only
@@ -3317,18 +3083,18 @@ doCreateNextOverdub:
 					}
 				}
 				else {
-					deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_AUDIO_TRACK_HAS_NO_INPUT_CHANNEL);
+					deluge::base::notify::notice(deluge::base::notify::Message::AudioTrackHasNoInputChannel);
 				}
 			}
 			else {
-				deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_CREATE_OVERDUB_FROM_WHICH_CLIP);
+				deluge::base::notify::notice(deluge::base::notify::Message::CreateOverdubFromWhichClip);
 			}
 		}
 	}
 
 	if (mustEndTempolessRecordingAfter) {
 		bool shouldExitRecordMode = (overdubNature != OverDubType::ContinuousLayering);
-		finishTempolessRecording(true, kMIDIKeyInputLatency, shouldExitRecordMode);
+		finishTempolessRecording(true, kMIDIKeyInputLatency, shouldExitRecordMode, request);
 	}
 }
 
@@ -3422,21 +3188,8 @@ public:
 	FirmwareReceivers(deluge::midi::GroupRef from, bool* doingMidiThru) : from_{from}, thru_{doingMidiThru} {}
 
 	bool learn(const Arrival& arrival) override {
-		const Message& m = arrival.message;
-		// the channel, or the zone the shim found it in, as learn records note-ons and CCs
-		const int32_t corz = arrival.zone.value_or(m.channel);
-		switch (m.kind) {
-		case Kind::NoteOn:
-			return getCurrentUI()->noteOnReceivedForMidiLearn(from_, corz, m.data1, m.data2);
-		case Kind::ControlChange:
-			return getCurrentUI()->ccReceivedForMidiLearn(from_, corz, m.data1, m.data2);
-		case Kind::ProgramChange:
-			return getCurrentUI()->pcReceivedForMidiLearn(from_, m.channel, m.data1);
-		case Kind::PitchBend:
-			return getCurrentUI()->pitchBendReceivedForMidiLearn(from_, m.channel, m.data1, m.data2);
-		default:
-			return false;
-		}
+		deluge::control::UiReceivers* const ui = deluge::control::ui_receivers();
+		return ui != nullptr && ui->learn(from_, arrival);
 	}
 
 	void expression(const Arrival& arrival) override {
@@ -3458,24 +3211,14 @@ public:
 	}
 
 	void command(GlobalCommand command, Edge edge, const Control& control) override {
-		const auto legacy = static_cast<GlobalMIDICommand>(std::to_underlying(command));
-		if (edge == Edge::Press) {
-			playbackHandler.midiCommandPressed(legacy, control.number);
-		}
-		else {
-			playbackHandler.midiCommandReleased(legacy, control.number);
+		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+			ui->command(command, edge, control);
 		}
 	}
 
 	void mapping(const Target& target, Edge edge) override {
-		if (edge != Edge::Press) {
-			return;
-		}
-		if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&target)) {
-			playbackHandler.midiMappingPressed(*section);
-		}
-		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&target)) {
-			playbackHandler.midiMappingPressed(*mute);
+		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+			ui->mapping(target, edge);
 		}
 	}
 
@@ -3598,4 +3341,145 @@ void PlaybackHandler::dispatchReceivedMidi(deluge::midi::GroupRef from, const de
 	FirmwareLookup lookup{from};
 	FirmwareReceivers receivers{from, allNotesOff ? nullptr : doingMidiThru};
 	deluge::control::dispatch(arrival, lookup, receivers);
+}
+
+namespace {
+
+/// @brief @p gap samples scaled by the samples-per-tick ratio @p new_time_big / @p old_time_big (both 32.32).
+///
+/// The product goes through a float: @p new_time_big can be huge, and below about 2 BPM the product overflows even a
+/// `uint64_t`. A product of 2^32 or more saturates to `UINT32_MAX`, as the device's float-to-unsigned conversion does;
+/// every product below it converts exactly as an unchecked conversion would.
+uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_time_big) {
+	const float scaled = (float)gap * new_time_big / old_time_big;
+	constexpr float kTwoTo32 = 4294967296.0f;
+	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : deluge::base::numeric::kMaxOf<uint32_t>;
+}
+
+} // namespace
+
+void PlaybackHandler::adopt_clock(const Song& song) {
+	clock_ = deluge::playback::ClockTiming::of(song.settings());
+	followed_tick_ = clock_.samples_per_timer_tick_big;
+	if (&song == currentSong) {
+		currentSong->project.clock_match = 0;
+	}
+}
+
+void PlaybackHandler::publish_match() {
+	if (currentSong != nullptr) {
+		currentSong->project.clock_match = clock_.match_adjustment;
+	}
+}
+
+void PlaybackHandler::follow_settings(const Song& song) {
+	if (&song != currentSong) {
+		return;
+	}
+	const deluge::project::SongSettings& settings = song.settings();
+	if (settings.samples_per_timer_tick_big != followed_tick_) {
+		followed_tick_ = settings.samples_per_timer_tick_big;
+		clock_.tempo_from_automation = false;
+		play_tick_length(settings.samples_per_timer_tick_big);
+		// Synced delays' tapes follow the tempo: their reserves in the delay arena with them
+		if (!deluge_in_audio_context() && !deluge::memory::inRenderBlock()) {
+			deluge::model::refreshDelayReserves(*currentSong);
+		}
+	}
+	clock_.swing_amount = settings.groove.swing_amount;
+	if (settings.groove.swing_interval != clock_.swing_interval) {
+		clock_.swing_interval = settings.groove.swing_interval;
+		follow_swing_interval();
+	}
+	if (settings.clock_scale != clock_.clock_scale || settings.sync_scaling.offset_from_bpm != clock_.offset_from_bpm) {
+		clock_.clock_scale = settings.clock_scale;
+		clock_.offset_from_bpm = settings.sync_scaling.offset_from_bpm;
+		if (isExternalClockActive()) {
+			// The internal ticks re-sync to the input's; the clock outputs, scaled the other way, need nothing
+			resyncInternalTicksToInputTicks(currentSong);
+		}
+		else if (isInternalClockActive()) {
+			if (currentlySendingMIDIOutputClocks()) {
+				resyncMIDIClockOutTicksToInternalTicks();
+				sendOutPositionViaMIDI(getCurrentInternalTickCount());
+			}
+			resyncAnalogOutTicksToInternalTicks();
+		}
+	}
+}
+
+void PlaybackHandler::play_automated_tempo(uint64_t samples_per_timer_tick_big) {
+	clock_.tempo_from_automation = true;
+	play_tick_length(samples_per_timer_tick_big);
+}
+
+void PlaybackHandler::end_automated_tempo() {
+	if (!clock_.tempo_from_automation) {
+		return;
+	}
+	clock_.tempo_from_automation = false;
+	play_tick_length(followed_tick_);
+	if (currentSong != nullptr) {
+		currentSong->forgetAutomatedTempo(); // the next tick automation plays takes the clock again
+	}
+}
+
+void PlaybackHandler::play_tick_length(uint64_t samples_per_timer_tick_big) {
+	const uint64_t old_tick = clock_.samples_per_timer_tick_big;
+	if (isInternalClockActive()) {
+		// The gaps to the last and next timer ticks keep their place in the tick
+		uint32_t sinceLast = AudioEngine::audioSampleTimer - (uint32_t)(timeLastTimerTickBig >> 32);
+		sinceLast = scale_timer_tick_gap(sinceLast, samples_per_timer_tick_big, old_tick);
+		timeLastTimerTickBig = (uint64_t)(uint32_t)(AudioEngine::audioSampleTimer - sinceLast) << 32;
+
+		// A next tick the render has not yet actioned lies behind the timer: its gap wraps to nearly 2^32, and a
+		// slower tempo saturates it, so the tick lands one sample behind the timer and is actioned at once.
+		uint32_t tilNext = (uint32_t)(timeNextTimerTickBig >> 32) - AudioEngine::audioSampleTimer;
+		tilNext = scale_timer_tick_gap(tilNext, samples_per_timer_tick_big, old_tick);
+		timeNextTimerTickBig = (uint64_t)(AudioEngine::audioSampleTimer + tilNext) << 32;
+	}
+
+	clock_.samples_per_timer_tick_big = samples_per_timer_tick_big;
+	clock_.inverse_samples_per_timer_tick = deluge::playback::ClockTiming::inverse_of(samples_per_timer_tick_big);
+
+	// Reschedule upcoming swung, MIDI and trigger clock out ticks
+	if (isInternalClockActive()) {
+		scheduleSwungTickFromInternalClock();
+		if (cvEngine.isTriggerClockOutputEnabled()) {
+			scheduleTriggerClockOutTick();
+		}
+		if (currentlySendingMIDIOutputClocks()) {
+			scheduleMIDIClockOutTick();
+		}
+	}
+}
+
+void PlaybackHandler::follow_swing_interval() {
+	if (!isInternalClockActive()) {
+		return;
+	}
+	int32_t leftShift = 10 - deluge::plugin::index_of(clock_.swing_interval);
+	leftShift = std::max(leftShift, 0_i32);
+	const uint32_t doubleSwingInterval = 3 << (leftShift);
+
+	// Rejig the timer tick stuff
+	const uint64_t currentInternalTick = getCurrentInternalTickCount();
+	const uint64_t startOfSwingWindow = currentInternalTick / doubleSwingInterval * doubleSwingInterval;
+	if (startOfSwingWindow != lastTimerTickActioned) {
+		timeLastTimerTickBig = (uint64_t)getInternalTickTime(startOfSwingWindow) << 32;
+		lastTimerTickActioned = startOfSwingWindow;
+	}
+	scheduleNextTimerTick(doubleSwingInterval);
+
+	// Reschedule all the other stuff
+	swungTickScheduled = false;
+	scheduleSwungTickFromInternalClock();
+	if (currentlySendingMIDIOutputClocks()) {
+		midiClockOutTickScheduled = false;
+		scheduleMIDIClockOutTick();
+	}
+	if (cvEngine.isTriggerClockOutputEnabled()) {
+		triggerClockOutTickScheduled = false;
+		scheduleTriggerClockOutTick();
+	}
 }

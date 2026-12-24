@@ -106,25 +106,25 @@ describe setting_groups_song("the song settings group", $ {
 	it("refuses a value outside its row, or a path no row holds, and changes nothing", _ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
-		const ReverbSettings before = song.reverb;
+		const ReverbSettings before = song.settings.get()->reverb;
 		expect(write_setting(song, address, "reverb/model", Value::make_text("9"))).to_be_false();
 		expect(write_setting(song, address, "no/such/path", Value::make_text("1"))).to_be_false();
-		expect(song.reverb).to_equal(before);
+		expect(song.settings.get()->reverb).to_equal(before);
 	});
 
 	it("keeps the reverb model in the record", _ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
 		expect(write_setting(song, address, "reverb/model", Value::make_text("1"))).to_be_true();
-		expect(static_cast<int>(song.reverb.model)).to_equal(1);
+		expect(static_cast<int>(song.settings.get()->reverb.model)).to_equal(1);
 	});
 
 	it("disables one preset scale per path, leaving the others", _ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
 		expect(write_setting(song, address, "scales/disabled/3", Value::make_text("1"))).to_be_true();
-		expect(song.scale.disabled_scales.contains(deluge::test::preset_at(3))).to_be_true();
-		expect(std::popcount(deluge::music::built_in_scales().bits_of(song.scale.disabled_scales))).to_equal(1);
+		expect(song.settings.get()->disabled_scales.contains(deluge::test::preset_at(3))).to_be_true();
+		expect(std::popcount(deluge::music::built_in_scales().bits_of(song.settings.get()->disabled_scales))).to_equal(1);
 	});
 });
 
@@ -381,7 +381,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("round-trips the audio clip group through a clip's descriptor", _ {
 		Song song;
-		(void)song.audio_clip_structure.getOrCreate(12);
+		(void)song.audio_clip_structure.write(12);
 		expect(round_trip(song, SettingGroupId::AUDIO_CLIP, ClipAddress{.clip_id = 12})).to_equal(std::string{});
 	});
 

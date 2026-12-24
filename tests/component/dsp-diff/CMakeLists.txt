@@ -11,6 +11,8 @@ foreach(level O0 O2)
   target_include_directories(${target} PRIVATE
     ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/tests)
   deluge_test_neon(${target})
+  # The raw word helpers (unit/dsp/raw_words.h) are written over deluge.base.numeric's high-word multiplies and limits.
+  target_link_libraries(${target} PRIVATE deluge_base_numeric)
   # The emulator a cross-built tree runs its binaries under, its words joined by | to pass as one -D value.
   string(REPLACE ";" "|" emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
   add_test(NAME ${target}

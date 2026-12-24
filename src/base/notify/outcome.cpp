@@ -75,12 +75,18 @@ void set_outcome_observer(OutcomeHost observer) {
 	hooks().observer.store(observer, std::memory_order_release);
 }
 
+bool outcome_host_installed() {
+	return hooks().host.load(std::memory_order_acquire) != nullptr;
+}
+
 void raise_outcome(const Outcome& o) {
 	if (OutcomeHost observer = hooks().observer.load(std::memory_order_acquire)) {
 		observer(o);
 	}
-	// The ring takes the outcome before the host runs, so whatever the host raises in turn follows it.
-	if (!outcomes().raise(o)) {
+	// The ring takes the outcome before the host runs, so whatever the host raises in turn follows it. A host-only
+	// kind is acted on at the raise and no service reads it, so it takes no slot: a launch that begins many takes in
+	// one tick must not push a presenter's outcome out.
+	if (!host_only(o.kind) && !outcomes().raise(o)) {
 		hooks().dropped.fetch_add(1, std::memory_order_relaxed);
 	}
 	if (OutcomeHost host = hooks().host.load(std::memory_order_acquire)) {

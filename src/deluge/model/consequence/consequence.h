@@ -39,7 +39,6 @@ public:
 		CLIP_BEGIN_LINEAR_RECORD = 2,
 		PARAM_CHANGE = 3,
 		CONSEQUENCE_EDIT = 5, ///< A ConsequenceEdit: a ReversibleEdit's inverse
-		TEMPO_CHANGE = 6,     ///< A ConsequenceTempoChange
 		OVERDUB_BEGUN = 7,    ///< A ConsequenceOverdubBegun: a pending overdub's recording start, by id
 	};
 
@@ -48,6 +47,9 @@ public:
 
 	virtual void prepareForDestruction(int32_t whichQueueActionIn, Song* song) {}
 	virtual Error revert(TimeType time, ModelStack* modelStack) = 0;
+	/// @brief Puts back, ahead of an undo's records, what of the state before the step the views draw on the way to it:
+	///        an undo's navigation starts its transition before the records revert. Nothing by default.
+	virtual void revert_early(Song& /*song*/) const {}
 	/// @brief What revert() would refuse with in @p song as it stands, changing nothing; Error::NONE where it goes
 	/// ahead. A step any of whose records refuses is not undone (or redone), and stays where it is.
 	/// @param step_end    The baselines the whole step leaves (ReversibleEdit::end_baselines); null judges by @p

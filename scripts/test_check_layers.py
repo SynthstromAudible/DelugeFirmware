@@ -940,9 +940,13 @@ class RealTable(unittest.TestCase):
 
     def test_the_dsp_library_includes_only_its_allow_list(self):
         accepted = (
-            '#include "dsp/core/vectorize.h"\n#include "base/divide.h"\n'
+            '#include "dsp/core/vectorize.h"\nimport deluge.base.numeric.divide;\n'
             '#include "plugin/types/sync.h"\n#include "board_config.h"\n'
             "#include <arm_neon.h>\n#include <cstdint>\nimport argon;\n"
+        )
+        self.repo.plant(
+            "src/base/numeric/divide.cppm",
+            "export module deluge.base.numeric.divide;\n",
         )
         self.assertEqual(self.library_found("dsp", accepted), [])
         for outside in (
@@ -962,7 +966,7 @@ class RealTable(unittest.TestCase):
                 self.assertEqual(len(self.library_found("dsp", outside)), 1)
 
     def test_the_effects_library_may_use_the_l0_dsp_library(self):
-        accepted = '#include "dsp/core/vectorize.h"\n#include "dsp/fixed/filter/filter_set.h"\n'
+        accepted = '#include "dsp/core/vectorize.h"\n#include "dsp/fixed/filter/filter_set.cppm"\n'
         self.assertEqual(self.library_found("effects", accepted), [])
         self.assertEqual(
             len(self.library_found("effects", '#include "util/functions.h"\n')), 1
@@ -1066,8 +1070,14 @@ class RealTable(unittest.TestCase):
             ),
             1,
         )
+        self.repo.plant(
+            "src/base/numeric/small_tables.cppm",
+            "export module deluge.base.numeric.small_tables;\n",
+        )
         self.assertEqual(
-            self.library_found("ui-gfx-grid-tween", '#include "base/small_tables.h"\n'),
+            self.library_found(
+                "ui-gfx-grid-tween", "import deluge.base.numeric.small_tables;\n"
+            ),
             [],
         )
         self.assertEqual(

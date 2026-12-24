@@ -1,8 +1,6 @@
 // dx7::PitchEnvelope through Control, against the reference PitchEnv over every block length: start, release at
 // block 60 and a patch edit at block 90, for the init voice, every rate, levels crossing both ways and a held level.
 
-#include "dsp/fixed/dx7/envelope_params.h"
-#include "dsp/fixed/dx7/pitch_envelope.h"
 #include "dx7_workloads.h"
 #include "reference_dx7.h"
 #include <cstddef>
@@ -13,6 +11,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.dx7;
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Control;

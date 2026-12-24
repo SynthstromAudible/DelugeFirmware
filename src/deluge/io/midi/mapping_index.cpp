@@ -21,7 +21,6 @@
 #include "io/midi/mapping_index_stale.h"
 #include "libdeluge/system.h"
 
-#include "base/int_limits.h"
 #include "model/clip/clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/reversible_edit.h"
@@ -36,6 +35,7 @@
 #include "ui/controls/takeover.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::midi {
 
@@ -186,7 +186,7 @@ void MappingIndex::rebuild(MappingSnapshot snapshot) {
 				    const std::optional<uint32_t> index = awake.sessionIndex(target.clip_id);
 				    if (mapping.source.contains_something() && index) {
 					    // Clips after every section, the last in the session first.
-					    const uint32_t rank = base::kMaxOf<uint32_t> - *index;
+					    const uint32_t rank = base::numeric::kMaxOf<uint32_t> - *index;
 					    commands_.push_back({mapping.source.channel_or_zone, rank, entryOf(mapping, *index)});
 				    }
 			    }

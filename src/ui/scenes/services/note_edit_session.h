@@ -1,6 +1,5 @@
 #pragma once
 
-#include "base/fixed_vector.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -9,6 +8,7 @@
 #include "ui/scenes/services/note_readout.h"
 
 import std.compat;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::scenes::services {
 
@@ -155,7 +155,7 @@ public:
 	void forget_remembered();
 	[[nodiscard]] std::span<const EditPress> remembered() const;
 	/// @brief The held presses' notes, or the remembered ones when none is held.
-	[[nodiscard]] base::FixedVector<project::NoteSpan, kMaxEditPresses> note_targets() const;
+	[[nodiscard]] base::containers::FixedVector<project::NoteSpan, kMaxEditPresses> note_targets() const;
 	/// @brief The leftmost of `note_targets()` in the clip, which a read shows: the one whose first note starts first
 	///        (`first_note`, else `pos`; a press on a note's tail counts from the note's start), the first held or
 	///        kept on a tie.
@@ -171,6 +171,9 @@ public:
 	/// @brief The menu surface if one lies over the root, else the root's; none with no clip view as root.
 	[[nodiscard]] std::optional<NoteSurface> owner() const;
 	[[nodiscard]] std::optional<NoteSurface> root_surface() const;
+	/// @brief Have @p observer called after the owner may have changed (`take`, `give_up`, `reset`); it survives
+	///        `reset`. The host uses it to tell the engine whether a note editor is up.
+	void set_owner_observer(void (*observer)()) { owner_observer_ = observer; }
 	/// @}
 
 	/// @name The readout
@@ -188,6 +191,12 @@ public:
 	void reset();
 
 private:
+	void notify_owner_changed() const {
+		if (owner_observer_ != nullptr) {
+			owner_observer_();
+		}
+	}
+
 	std::array<std::optional<EditPress>, kMaxEditPresses> presses_{};
 	std::optional<uint32_t> first_press_ms_{};
 	std::optional<uint32_t> last_press_ms_{};
@@ -203,9 +212,10 @@ private:
 	bool row_edited_ = false;
 	bool blinking_ = false;
 	bool flash_on_ = false;
-	base::FixedVector<EditPress, kMaxEditPresses> remembered_{};
+	base::containers::FixedVector<EditPress, kMaxEditPresses> remembered_{};
 	std::optional<NoteSurface> root_{};
 	std::optional<NoteSurface> menu_{};
+	void (*owner_observer_)() = nullptr;
 	NoteReadout readout_{};
 	DrumAlert drum_alert_{};
 };

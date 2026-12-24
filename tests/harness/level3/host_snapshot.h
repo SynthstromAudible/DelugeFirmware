@@ -30,7 +30,7 @@
 #ifndef HOST_SNAPSHOT_H
 #define HOST_SNAPSHOT_H
 
-#include "harness/ui_script.h" // UI_SCRIPT_STATE_LINE_BYTES -- the one shared line-width constant
+#include "harness/ui_script_abi.h" // UI_SCRIPT_STATE_LINE_BYTES -- the one shared line-width constant
 
 #include <stddef.h>
 #include <stdint.h>

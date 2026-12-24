@@ -17,7 +17,7 @@
 
 #pragma once
 /// @file
-/// @brief What the app does with a MIDI device that the device's own data does not: its name on the display, its
+/// @brief What the app does with a MIDI device that the device's own data does not: its
 ///        reference in flash and in files, and the readings of its input bend ranges.
 
 import std.compat;
@@ -26,9 +26,6 @@ import deluge.midi.protocol;
 
 class Serializer;
 class Deserializer;
-
-/// @brief The device as the display names it: DIN's and each upstream port's string, or a hosted device's name.
-[[nodiscard]] char const* displayName(const deluge::midi::Device& device);
 
 /// @brief The device's reference in the flash settings: an id for DIN and upstream, the USB ids for a hosted device.
 void writeDeviceToFlash(const deluge::midi::Device& device, uint8_t* memory);

@@ -1,4 +1,3 @@
-#include "base/int_limits.h"
 #include "plugin/types/arp.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/interpolation_mode.h"
@@ -29,12 +28,14 @@
 #include "project/sequence_direction.h"
 #include "project/setting_group.h"
 #include "project/song.h"
+#include "project/song_settings.h"
 #include "serialization/schema/lookup.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
 import std.compat;
 import deluge.music.core;
+import deluge.base.numeric.int_limits;
 
 namespace deluge::project {
 
@@ -50,7 +51,8 @@ using plugin::UserScale;
 using serialization::Value;
 
 /// A fraction setting a menu shows as 0..50 (`kMaxMenuValue`), stored as the file's Q31.
-constexpr UserScale kFiftyths{.user_min = 0, .user_max = 50, .stored_min = 0, .stored_max = base::kMaxOf<int32_t>};
+constexpr UserScale kFiftyths{
+    .user_min = 0, .user_max = 50, .stored_min = 0, .stored_max = base::numeric::kMaxOf<int32_t>};
 
 constexpr SettingInfo integer(std::string_view path, int32_t min, int32_t max, int32_t default_value = 0,
                               UserScale user = {}, SettingUnits units = SettingUnits::None,
@@ -148,40 +150,41 @@ std::span<const SettingInfo> song_table() {
 	}();
 	static const std::vector<SettingInfo> rows = [] {
 		std::vector<SettingInfo> out{
-		    integer("reverb/roomSize", 0, base::kMaxOf<int32_t>, q31_of(30.0f / 50), kFiftyths, SettingUnits::None,
-			        &kFloatFractionExtras),
-		    integer("reverb/dampening", 0, base::kMaxOf<int32_t>, q31_of(36.0f / 50), kFiftyths, SettingUnits::None,
-			        &kFloatFractionExtras),
-		    integer("reverb/width", 0, base::kMaxOf<int32_t>, base::kMaxOf<int32_t>, kFiftyths, SettingUnits::None,
-			        &kFloatFractionExtras),
-		    integer("reverb/hpf", 0, base::kMaxOf<int32_t>, 0, kFiftyths, SettingUnits::None, &kReverbFilterExtras),
-		    integer("reverb/lpf", 0, base::kMaxOf<int32_t>, base::kMaxOf<int32_t>, kFiftyths, SettingUnits::None,
+		    integer("reverb/roomSize", 0, base::numeric::kMaxOf<int32_t>, q31_of(30.0f / 50), kFiftyths,
+			        SettingUnits::None, &kFloatFractionExtras),
+		    integer("reverb/dampening", 0, base::numeric::kMaxOf<int32_t>, q31_of(36.0f / 50), kFiftyths,
+			        SettingUnits::None, &kFloatFractionExtras),
+		    integer("reverb/width", 0, base::numeric::kMaxOf<int32_t>, base::numeric::kMaxOf<int32_t>, kFiftyths,
+			        SettingUnits::None, &kFloatFractionExtras),
+		    integer("reverb/hpf", 0, base::numeric::kMaxOf<int32_t>, 0, kFiftyths, SettingUnits::None,
 			        &kReverbFilterExtras),
+		    integer("reverb/lpf", 0, base::numeric::kMaxOf<int32_t>, base::numeric::kMaxOf<int32_t>, kFiftyths,
+			        SettingUnits::None, &kReverbFilterExtras),
 		    SettingInfo{.path = "reverb/pan",
 			            .kind = SettingKind::Integer,
-			            .min = base::kMinOf<int32_t>,
-			            .max = base::kMaxOf<int32_t>,
+			            .min = base::numeric::kMinOf<int32_t>,
+			            .max = base::numeric::kMaxOf<int32_t>,
 			            .extras = &kPanExtras},
 		    integer("reverb/model", 0, 2, 1),
 		    SettingInfo{.path = "reverb/compressor/attack",
 			            .kind = SettingKind::Integer,
 			            .min = 0,
-			            .max = base::kMaxOf<int32_t>,
+			            .max = base::numeric::kMaxOf<int32_t>,
 			            .extras = &kReverbSidechainAttackExtras},
 		    SettingInfo{.path = "reverb/compressor/release",
 			            .kind = SettingKind::Integer,
 			            .min = 0,
-			            .max = base::kMaxOf<int32_t>,
+			            .max = base::numeric::kMaxOf<int32_t>,
 			            .extras = &kReverbSidechainReleaseExtras},
 		    // The volume (with -1 = automatic) truncates onto its menu; its menu keeps that mapping.
-		    integer("reverb/compressor/volume", base::kMinOf<int32_t>, base::kMaxOf<int32_t>),
-		    integer("reverb/compressor/shape", base::kMinOf<int32_t>, base::kMaxOf<int32_t>, -601295438, {},
-			        SettingUnits::None, &kReverbSidechainShapeExtras),
+		    integer("reverb/compressor/volume", base::numeric::kMinOf<int32_t>, base::numeric::kMaxOf<int32_t>),
+		    integer("reverb/compressor/shape", base::numeric::kMinOf<int32_t>, base::numeric::kMaxOf<int32_t>,
+			        -601295438, {}, SettingUnits::None, &kReverbSidechainShapeExtras),
 		    integer("reverb/compressor/syncLevel", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SyncLevel,
 			        &kReverbSidechainSyncExtras),
 		    integer("swingInterval", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SyncLevel),
 		    // A clip's durable id; -1 = none.
-		    integer("syncScalingClip", -1, base::kMaxOf<int32_t>, -1),
+		    integer("syncScalingClip", -1, base::numeric::kMaxOf<int32_t>, -1),
 		};
 		for (const std::string& path : scale_paths) {
 			out.push_back(boolean(path));
@@ -204,7 +207,8 @@ std::optional<music::ScaleId> disabled_scale_of(std::string_view path) {
 }
 
 std::optional<Value> read_song(const Song& song, std::string_view path) {
-	const ReverbSettings& r = song.reverb;
+	const SongSettings& settings = *song.settings.get();
+	const ReverbSettings& r = settings.reverb;
 	if (path == "reverb/roomSize") {
 		return number(q31_of(r.room_size));
 	}
@@ -242,24 +246,25 @@ std::optional<Value> read_song(const Song& song, std::string_view path) {
 		return number(plugin::index_of(r.sidechain_sync));
 	}
 	if (path == "swingInterval") {
-		return number(plugin::index_of(song.groove.swing_interval));
+		return number(plugin::index_of(settings.groove.swing_interval));
 	}
 	if (path == "syncScalingClip") {
-		return number(song.transport.sync_scaling_clip_id ? int64_t{*song.transport.sync_scaling_clip_id} : -1);
+		return number(settings.sync_scaling.clip_id ? int64_t{*settings.sync_scaling.clip_id} : -1);
 	}
 	if (const std::optional<music::ScaleId> scale = disabled_scale_of(path)) {
-		return number(song.scale.disabled_scales.contains(*scale) ? 1 : 0);
+		return number(settings.disabled_scales.contains(*scale) ? 1 : 0);
 	}
 	return std::nullopt;
 }
 
 void write_song(Song& song, std::string_view path, int32_t v) {
-	ReverbSettings& r = song.reverb;
+	// The record is written only where the value changes it: a write that changes nothing makes no step
+	SongSettings after = *song.settings.get();
+	ReverbSettings& r = after.reverb;
 	if (path == "syncScalingClip") {
-		song.transport.sync_scaling_clip_id = v < 0 ? std::nullopt : std::optional<uint32_t>{static_cast<uint32_t>(v)};
-		return;
+		after.sync_scaling.clip_id = v < 0 ? std::nullopt : std::optional<uint32_t>{static_cast<uint32_t>(v)};
 	}
-	if (path == "reverb/roomSize") {
+	else if (path == "reverb/roomSize") {
 		r.room_size = fraction_of(v);
 	}
 	else if (path == "reverb/dampening") {
@@ -296,15 +301,18 @@ void write_song(Song& song, std::string_view path, int32_t v) {
 		r.sidechain_sync = plugin::sync_level_from_index(v);
 	}
 	else if (path == "swingInterval") {
-		song.groove.swing_interval = plugin::sync_level_from_index(v);
+		after.groove.swing_interval = plugin::sync_level_from_index(v);
 	}
 	else if (const std::optional<music::ScaleId> scale = disabled_scale_of(path)) {
 		if (v != 0) {
-			song.scale.disabled_scales.add(*scale);
+			after.disabled_scales.add(*scale);
 		}
 		else {
-			song.scale.disabled_scales.remove(*scale);
+			after.disabled_scales.remove(*scale);
 		}
+	}
+	if (after != *song.settings.get()) {
+		*song.settings.write() = std::move(after);
 	}
 }
 
@@ -638,7 +646,8 @@ constexpr SettingInfo kAudioInputTable[] = {
     SettingInfo{.path = "mode", .kind = SettingKind::Choice, .choices = kAudioModeWords},
     SettingInfo{.path = "inputChannel", .kind = SettingKind::Choice, .choices = kInputChannelWords, .default_value = 1},
     // Another track's durable id; -1 = none.
-    integer("outputRecordingFrom", -1, base::kMaxOf<int32_t>, -1, {}, SettingUnits::None, &kRecordingFromExtras),
+    integer("outputRecordingFrom", -1, base::numeric::kMaxOf<int32_t>, -1, {}, SettingUnits::None,
+	        &kRecordingFromExtras),
 };
 static_assert(plugin::conditions_are_valid(kAudioInputTable));
 static_assert(plugin::mappings_are_valid(kAudioInputTable));
@@ -704,8 +713,8 @@ constexpr plugin::SettingDescriptorExtras kInterpolationExtras{
 constexpr SettingInfo kAudioClipTable[] = {
     // A row's range is int32: a marker past 2^31 frames (an 8-bit file over 2 GB) is refused, though the record holds
     // 64 bits.
-    integer("startSamplePos", 0, base::kMaxOf<int32_t>),
-    integer("endSamplePos", 0, base::kMaxOf<int32_t>),
+    integer("startSamplePos", 0, base::numeric::kMaxOf<int32_t>),
+    integer("endSamplePos", 0, base::numeric::kMaxOf<int32_t>),
     SettingInfo{.path = "transpose",
 	            .kind = SettingKind::Integer,
 	            .min = -96,
@@ -716,8 +725,8 @@ constexpr SettingInfo kAudioClipTable[] = {
     SettingInfo{.path = "linearInterpolation", .kind = SettingKind::Bool, .extras = &kInterpolationExtras},
     boolean("pitchSpeedIndependent", 1),
     boolean("reversed"),
-    integer("attack", base::kMinOf<int32_t>, base::kMaxOf<int32_t>, base::kMinOf<int32_t>, {}, SettingUnits::None,
-	        &kStandardExtras),
+    integer("attack", base::numeric::kMinOf<int32_t>, base::numeric::kMaxOf<int32_t>, base::numeric::kMinOf<int32_t>,
+	        {}, SettingUnits::None, &kStandardExtras),
     SettingInfo{.path = "priority",
 	            .kind = SettingKind::Choice,
 	            .choices = plugin::kVoicePriorityWords,
@@ -1077,11 +1086,10 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 	}
 	case SettingGroupId::AUDIO_CLIP: {
 		const auto* clip = std::get_if<ClipAddress>(&address.owner);
-		DocAudioClip* record = clip != nullptr ? song.audio_clip_structure.find(clip->clip_id) : nullptr;
-		if (record == nullptr) {
+		if (clip == nullptr || song.audio_clip_structure.find(clip->clip_id) == nullptr) {
 			return false;
 		}
-		write_audio_clip(*record, path, v);
+		write_audio_clip(*song.audio_clip_structure.write(clip->clip_id), path, v);
 		return true;
 	}
 	case SettingGroupId::CLIP:

@@ -51,6 +51,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/runtime_check.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/layered_drum_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/analog_drum_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/analog_drum_voicing.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/reverb_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/dx7_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/fm_cases.cpp
@@ -163,6 +164,11 @@ target_link_libraries(deluge_app PUBLIC
     deluge_ui_shell # surfaces, scene stack, input lowering, services, tick, flush
     deluge_base_notify # the model->UI notification channel
     deluge_base_log # log sites (deluge.base.log)
+    deluge_base_profile # spans, counters and stats (deluge.base.profile)
+    deluge_base_numeric # bits, division, limits, fixed point
+    deluge_base_containers # FixedVector, SegmentedVector
+    deluge_base_concurrency # the render's publication, retirement and event lane
+    deluge_base_text # numbers as text
 )
 # The UI layers above the app that its entry points and legacy views call into: linked, not compiled against (their
 # headers come through SHARED_INCLUDE), so the app's own compiles take nothing from them. The link closure
@@ -171,7 +177,6 @@ target_link_libraries(deluge_app PRIVATE $<LINK_ONLY:deluge_ui_scenes> $<LINK_ON
 
 target_compile_definitions(deluge_app PUBLIC
     $<$<CONFIG:DEBUG,RELWITHDEBINFO>:IN_HARDWARE_DEBUG=1>
-    $<$<CONFIG:DEBUG,RELWITHDEBINFO>:ENABLE_TEXT_OUTPUT=1>
 )
 
 # The share of a block period the render may spend before a new voice steals the lowest-priority one
@@ -204,7 +209,7 @@ if(_dsp_bench_on)
     target_compile_options(deluge_bench_dsp_fixed_cases PRIVATE
       ${DELUGE_COMMON_COMPILE_OPTIONS} -fno-lto -finline-functions -marm)
     target_compile_definitions(deluge_bench_dsp_fixed_cases PRIVATE DELUGE_DSP_BENCH=1
-      $<$<CONFIG:DEBUG,RELWITHDEBINFO>:IN_HARDWARE_DEBUG=1> $<$<CONFIG:DEBUG,RELWITHDEBINFO>:ENABLE_TEXT_OUTPUT=1>)
+      $<$<CONFIG:DEBUG,RELWITHDEBINFO>:IN_HARDWARE_DEBUG=1>)
     # The app's include roots and the libraries the cases render, as the bench spec builds them
     # (tests/unit/deluge/bench); linking deluge_app itself would make a cycle with an OBJECT library.
     target_include_directories(deluge_bench_dsp_fixed_cases PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/..)
@@ -240,6 +245,9 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FFT_INVERSE=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "mod_matrix")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_MOD_MATRIX=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "profile")
+        # No cases: what a log frame, a span and a stat add cost (app_bench.cpp). Build at DELUGE_LOG_FLOOR=trace.
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_PROFILE=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "va_shapes")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_VA_SHAPES=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "pitch_shift")

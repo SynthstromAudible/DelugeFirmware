@@ -1,4 +1,3 @@
-#include "base/fixed_vector.h"
 #include "ui/shell/profile.h"
 
 #include <cstddef>
@@ -8,6 +7,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.base.containers.fixed_vector;
 using namespace deluge::ui::shell;
 
 // clang-format off
@@ -21,8 +21,10 @@ describe shell_profile("shell::profile", $ {
 		expect(s.any()).to_be_false();
 	});
 	it("FixedVector refuses past capacity", _ {
-		deluge::base::FixedVector<int, 2> v;
-		expect(v.push_back(1)).to_be_true(); expect(v.push_back(2)).to_be_true(); expect(v.push_back(3)).to_be_false();
+		deluge::base::containers::FixedVector<int, 2> v;
+		expect(v.try_push_back(1)).not_().to_be_null();
+		expect(v.try_push_back(2)).not_().to_be_null();
+		expect(v.try_push_back(3)).to_be_null();
 		expect(v.size()).to_equal(size_t(2));
 	});
 	it("names every button", _ {

@@ -27,7 +27,6 @@
 #include "gui/views/clip_transition_running.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
-#include "util/c_string.h"
 
 import std.compat;
 
@@ -35,6 +34,7 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.base.text.number_format;
 
 using deluge::ui::gfx::Color;
 namespace colors = deluge::ui::gfx::colors;
@@ -53,8 +53,6 @@ unsigned long greyoutChangeStartTime;
 
 bool needToSendOutMainPadColours;
 bool needToSendOutSidebarColours;
-
-uint8_t flashCursor;
 
 uint8_t slowFlashSquares[kDisplayHeight];
 uint8_t slowFlashColours[kDisplayHeight];
@@ -81,7 +79,7 @@ void clearTickSquares(bool shouldSend) {
 
 	uint32_t colsToSend = 0;
 
-	if (flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
+	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 
 			if (slowFlashSquares[y] != 255) {
@@ -92,7 +90,7 @@ void clearTickSquares(bool shouldSend) {
 
 	memset(slowFlashSquares, 255, sizeof(slowFlashSquares));
 
-	if (shouldSend && flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
+	if (shouldSend && FlashStorage::flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
 		if (colsToSend) {
 			for (int32_t x = 0; x < 8; x++) {
 				if (colsToSend & (1 << x)) {
@@ -114,7 +112,7 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 
 	uint32_t colsToSend = 0;
 
-	if (flashCursor == FLASH_CURSOR_SLOW) {
+	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW) {
 		if (!shouldNotRenderDuringTimerRoutine()) {
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
 				if (squares[y] != slowFlashSquares[y] || colours[y] != slowFlashColours[y]) {
@@ -132,7 +130,7 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 			}
 		}
 	}
-	else if (flashCursor == FLASH_CURSOR_FAST) {
+	else if (FlashStorage::flashCursor == FLASH_CURSOR_FAST) {
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			if (squares[y] != slowFlashSquares[y] && squares[y] != 255) {
 
@@ -161,7 +159,7 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 	memcpy(slowFlashSquares, squares, kDisplayHeight);
 	memcpy(slowFlashColours, colours, kDisplayHeight);
 
-	if (flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
+	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
 		// Actually send everything, if there was a change
 		if (colsToSend) {
 			for (int32_t x = 0; x < 8; x++) {
@@ -199,7 +197,6 @@ Color prepareColour(int32_t x, int32_t y, Color colourSource);
 
 // You'll want to call uartFlushToPICIfNotSending() after this
 void sortLedsForCol(int32_t x) {
-	AudioEngine::logAction("MatrixDriver::sortLedsForCol");
 
 	x &= 0b11111110;
 
@@ -222,7 +219,8 @@ const Color flashColours[3] = {
 };
 
 Color prepareColour(int32_t x, int32_t y, Color colourSource) {
-	if (flashCursor == FLASH_CURSOR_SLOW && slowFlashSquares[y] == x && currentUIMode != UI_MODE_HORIZONTAL_SCROLL) {
+	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW && slowFlashSquares[y] == x
+	    && currentUIMode != UI_MODE_HORIZONTAL_SCROLL) {
 		if (slowFlashColours[y] == 1) { // If it's to be the "muted" colour, get that
 			colourSource = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
 		}
@@ -327,7 +325,7 @@ void changeRefreshTime(int32_t offset) {
 	}
 	setRefreshTime(newTime);
 	char buffer[12];
-	intToString(refreshTime, buffer);
+	(void)deluge::base::text::format_int(buffer, refreshTime);
 	(void)deluge::base::notify::notice_popup(buffer, 0, false);
 }
 
@@ -338,10 +336,11 @@ void changeDimmerInterval(int32_t offset) {
 		setDimmerInterval(newInterval);
 	}
 
+	const int32_t percent = (25 - dimmerInterval) << 2;
 	char text[20];
 	strcpy(text, "Brightness: ");
 	char* pos = strchr(text, 0);
-	intToString((25 - dimmerInterval) << 2, pos);
+	(void)deluge::base::text::format_int(std::span<char>{text}.subspan(static_cast<size_t>(pos - text)), percent);
 	pos = strchr(text, 0);
 	*(pos++) = '%';
 	*pos = 0;
@@ -412,7 +411,6 @@ void timerRoutine() {
 }
 
 void sendOutMainPadColours() {
-	AudioEngine::logAction("sendOutMainPadColours 1");
 	if (deluge_control_pad_output_space() <= kNumBytesInMainPadRedraw) {
 		sendOutMainPadColoursSoon();
 		return;
@@ -427,8 +425,6 @@ void sendOutMainPadColours() {
 	deluge_control_flush();
 
 	needToSendOutMainPadColours = false;
-
-	AudioEngine::logAction("sendOutMainPadColours 2");
 }
 
 // Sends just the pair of columns holding column x, when nothing else on the grid has changed: an eighth of the bytes of

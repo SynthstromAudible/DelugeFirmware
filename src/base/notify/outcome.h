@@ -53,6 +53,17 @@ enum class OutcomeKind : uint8_t {
 	SessionEditNoted,   ///< RefusalOutcome (why = Refusal::SwitchingToTrackFailed / Refusal::Copied)
 	SyncScalingChanged, ///< the sync-scaling clip refused an edit (no payload)
 	RecordArmChanged,   ///< FlagOutcome
+	// Readouts of the song
+	TempoShown, ///< TempoOutcome: the tempo was set or asked for; the screen on top shows it, or a popup does
+	ScaleShown, ///< ScaleOutcome: the song's key was asked for or may have moved; the screen on top shows it, or a
+	            ///< popup
+	// Takes
+	TakeBegan, ///< ClipOutcome: a clip began recording linearly (session or arrangement); outside a clip view the UI
+	           ///< makes it the current clip
+	SessionTakeBegan, ///< SessionTakeOutcome: a session clip began recording linearly; the UI follows it or repaints
+	                  ///< its row
+	TakeUndone, ///< ClipOutcome: undoing a take's start left its clip active and current; the UI keeps it active when
+	            ///< it shows the clip, and deactivates it otherwise
 	// Card files
 	FileDeleteEnded, ///< FlagOutcome: on = the card removed the file, off = it refused or stalled
 	// Failure
@@ -76,26 +87,42 @@ enum class Replacement : uint8_t { PresetStep, TypeChange, NewInstrument, Switch
 
 /// A step on a legacy view or adapter, which the engine host performs.
 enum class FollowUp : uint8_t {
-	KnobsOnClip,            ///< clip
-	KnobsOnSong,            ///<
-	EndKnobsStutter,        ///<
-	RewriteViewLeds,        ///<
-	RefreshKnobIndicators,  ///<
-	KeyboardLayout,         ///< clip: refresh when it is the current instrument clip
-	KeyboardInstrument,     ///< output
-	SessionRows,            ///<
-	MinderLeds,             ///<
-	ClipRootRedraw,         ///<
-	RowColoursIfClipRoot,   ///<
-	PadsIfClipRoot,         ///<
-	OutputChangedUnderRoot, ///<
-	ClearWorkingNow,        ///< `display->removeWorkingAnimation()`
-	ClearLoadingNow,        ///< `display->removeLoadingAnimation()`
-	ArmTickSoon,            ///< the shell's tick asked for soon, to take what the completion left
-	ArrangementRecordBegan, ///< clip = the play position's low 32 bits
-	ReleaseUis,             ///< every UI taken down (`nullifyUIs`), the song about to be replaced
-	UiForNewSong,           ///< the new song's root UI set up (`setUIForNewSong`)
-	EndHeldPresses,         ///< every held pad's press ended through the UI that started it, before the UIs go
+	KnobsOnClip,              ///< clip
+	KnobsOnSong,              ///<
+	EndKnobsStutter,          ///<
+	RewriteViewLeds,          ///<
+	RefreshKnobIndicators,    ///<
+	KeyboardLayout,           ///< clip: refresh when it is the current instrument clip
+	KeyboardInstrument,       ///< output
+	SessionRows,              ///<
+	MinderLeds,               ///<
+	ClipRootRedraw,           ///<
+	RowColoursIfClipRoot,     ///<
+	PadsIfClipRoot,           ///<
+	OutputChangedUnderRoot,   ///<
+	ClearWorkingNow,          ///< the working animation comes down at once
+	ClearLoadingNow,          ///< the loading animation comes down at once
+	ArmTickSoon,              ///< the shell's tick asked for soon, to take what the completion left
+	ArrangementPlaybackBegan, ///< id = the arrangement's x scroll the playback began at (two's complement)
+	ArrangerFollowReassess,   ///< whether the screen follows the play cursor, judged again at the arrangement's live
+	                          ///< position
+	ArrangerFollowReassessAt, ///< the same, at the position the id carries
+	ArrangerPressUsed,        ///< the arranger's held instance has acted: its release does nothing more
+	ReleaseUis,               ///< every UI taken down (`nullifyUIs`), the song about to be replaced
+	UiForNewSong,             ///< the new song's root UI set up (`setUIForNewSong`)
+	EndHeldPresses,           ///< every held pad's press ended through the UI that started it, before the UIs go
+};
+
+/// Why a DX7 cartridge was refused. The UI says each in the user's language.
+enum class DxCartridgeError : uint8_t {
+	None, ///< the file parsed
+	FileTooSmall,
+	NoSysexStart,
+	NoSysexEnd,
+	InvalidLength,
+	ChecksumFail,
+	SysexId,
+	ReadError, ///< the card could not be read
 };
 
 /// Where a one-off failure happened, so its presenter can word it.
@@ -105,7 +132,7 @@ enum class Where : uint8_t {
 	OutputSwap,
 	SessionEdit,
 	Preview,
-	Cartridge,   ///< detail = the l10n string id the parser chose
+	Cartridge,   ///< detail = the `DxCartridgeError` the parser chose
 	Multisample, ///< a folder import's finish: its error, or with none "error creating multisampled instrument"
 	SliceAudition,
 	Randomize,
@@ -157,15 +184,34 @@ struct RandomizedOutcome {
 struct FlagOutcome {
 	bool on;
 };
+/// A tempo to show. The popup's wording and the choice of screen or popup are the scenes'.
+struct TempoOutcome {
+	float bpm;      ///< beats per minute, as the engine would show it (an arranger's held position included)
+	uint16_t token; ///< the popup's token (`NoticeQueue::next_token`), which the raiser asks `popup_up` about
+};
+/// The song's key, to show. Its wording depends on the song's note spelling, so the host reads the name from the song.
+struct ScaleOutcome {
+	int16_t root;      ///< the song's root note now
+	bool when_changed; ///< shown only when the root is not the one a song screen last showed (a transposing MIDI note)
+};
+/// A clip a take names.
+struct ClipOutcome {
+	uint32_t clip; ///< Clip::id()
+};
+/// A session take that began.
+struct SessionTakeOutcome {
+	uint32_t clip;              ///< Clip::id()
+	bool current_shares_output; ///< the song's current clip, before the take's own clone, played the take's output
+};
 struct FailureOutcome {
 	int16_t error_code;
 	Where where;
-	uint16_t detail; ///< Where::Cartridge: an l10n string id; else 0
+	uint16_t detail; ///< Where::Cartridge: a `DxCartridgeError`; else 0
 };
 
 using Payload = std::variant<std::monostate, DocumentOutcome, LoopsOutcome, ArmOutcome, GateOutcome, RefusalOutcome,
                              InstrumentOutcome, ChannelOutcome, BlinkOutcome, FollowUpOutcome, RandomizedOutcome,
-                             FlagOutcome, FailureOutcome>;
+                             FlagOutcome, TempoOutcome, ScaleOutcome, ClipOutcome, SessionTakeOutcome, FailureOutcome>;
 
 struct Outcome {
 	OutcomeKind kind = OutcomeKind::Failed;
@@ -177,6 +223,11 @@ static_assert(std::is_trivially_copyable_v<Outcome>);
 template <class T>
 [[nodiscard]] const T* payload_of(const Outcome& outcome) {
 	return std::get_if<T>(&outcome.payload);
+}
+
+/// @return Whether @p kind is acted on only by the host, at the raise: no service reads it, so it takes no ring slot.
+[[nodiscard]] constexpr bool host_only(OutcomeKind kind) {
+	return kind == OutcomeKind::TakeBegan || kind == OutcomeKind::SessionTakeBegan || kind == OutcomeKind::TakeUndone;
 }
 
 /// Room for a load's or swap's whole burst, the host-only kinds included, so none pushes out a presenter's
@@ -207,6 +258,9 @@ OutcomeQueue& outcomes();
 using OutcomeHost = void (*)(const Outcome&);
 /// The shell-host's synchronous handler; called on the raising tier just after the ring takes the outcome.
 void set_outcome_host(OutcomeHost host);
+/// @return Whether a host is installed: the raiser of an outcome whose act is the host's takes its own no-UI branch
+///         when none is (a render or export with no UI).
+[[nodiscard]] bool outcome_host_installed();
 /// A spec's observer, called before the host.
 void set_outcome_observer(OutcomeHost observer);
 

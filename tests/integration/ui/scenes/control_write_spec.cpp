@@ -26,6 +26,7 @@
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/while_recording.h"
 
 #include "support/layered_songs.h"
 #include "support/param_store_digest.h"
@@ -147,7 +148,7 @@ describe control_write("control_write", ${
 		link(song, *loaded.synth);
 		const ControlWrite write{.address = lpf_of(loaded, loaded.clips[0]), .value = 0x30000000,
 		                         .source = ControlSource::Knob};
-		expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+		expect(deluge::model::control_write(song, write, {}, deluge::project::WhileRecording::Record)).to_equal(Error::NONE);
 		expect(song.project.baselines.param(loaded.owner, ip::kLpfFrequency)).to_equal(0x30000000);
 		expect(held(song, lpf_of(loaded, loaded.clips[1]))).to_equal(std::optional<int64_t>{0x30000000});
 		const Action* step = actionLogger.firstAction[BEFORE];
@@ -168,7 +169,7 @@ describe control_write("control_write", ${
 		Song& song = *loaded.song;
 		const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
 		const ControlWrite write{.address = lpf, .value = 0x40000000, .source = ControlSource::Knob};
-		expect(deluge::model::control_write(song, write, {.region_length = 96, .region_pos = 0})).to_equal(Error::NONE);
+		expect(deluge::model::control_write(song, write, {.region_length = 96, .region_pos = 0}, deluge::project::WhileRecording::Record)).to_equal(Error::NONE);
 		expect(automated(song, lpf)).to_equal(true);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		spec::make_current(nullptr);
@@ -190,7 +191,7 @@ describe control_write("control_write", ${
 		const project::ParamAddress lpf = lpf_of(loaded, &clip);
 		expect(deluge::model::control_layer(song, lpf, {})).to_equal(deluge::model::ControlLayer::Live);
 		const ControlWrite write{.address = lpf, .value = 0x30000000, .source = ControlSource::Knob};
-		expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+		expect(deluge::model::control_write(song, write, {}, deluge::project::WhileRecording::Record)).to_equal(Error::NONE);
 		deluge::modulation::commitRecording(song);
 		expect(automated(song, lpf)).to_equal(true);
 		spec::make_current(nullptr);
@@ -211,7 +212,7 @@ describe control_write("control_write", ${
 		playbackHandler.recording = RecordingMode::NORMAL;
 		const project::ParamAddress lpf = lpf_of(loaded, &clip);
 		const ControlWrite write{.address = lpf, .value = 0x30000000, .source = ControlSource::Knob};
-		expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+		expect(deluge::model::control_write(song, write, {}, deluge::project::WhileRecording::Record)).to_equal(Error::NONE);
 		deluge::project::reset_unheld_record_edits();
 		deluge::modulation::commitRecording(song);
 		expect(deluge::project::unheld_record_edits()).to_equal(uint32_t{0});
@@ -244,7 +245,7 @@ describe control_write("control_write", ${
 			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 			playbackHandler.recording = RecordingMode::NORMAL;
 			const ControlWrite write{.address = lpf_of(loaded, &clip), .value = 0x30000000, .source = ControlSource::Knob};
-			expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+			expect(deluge::model::control_write(song, write, {}, deluge::project::WhileRecording::Record)).to_equal(Error::NONE);
 			deluge::modulation::commitRecording(song);
 		}
 		const std::string taken = deluge::ui::scenes::spec::param_store_digest(song.project);
@@ -268,7 +269,7 @@ describe control_write("control_write", ${
 		Song& song = *loaded.song;
 		const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
 		const ControlWrite write{.address = lpf, .value = 0x30000000, .source = ControlSource::Menu};
-		expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+		expect(deluge::model::control_write(song, write, {}, deluge::project::WhileRecording::Record)).to_equal(Error::NONE);
 		expect(std::pair{held(song, lpf), automated(song, lpf)})
 		    .to_equal(std::pair{std::optional<int64_t>{0x30000000}, false});
 		actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
@@ -287,7 +288,7 @@ describe control_write("control_write", ${
 		spec::PopupCapture popups;
 		const ControlWrite write{.address = route_of(loaded, loaded.clips[0]), .value = 0x10000000,
 		                         .source = ControlSource::Knob};
-		expect(deluge::model::control_write(song, write, {})).to_equal(Error::TooManyPatchCables);
+		expect(deluge::model::control_write(song, write, {}, deluge::project::WhileRecording::Record)).to_equal(Error::TooManyPatchCables);
 		expect(popups.last(spec::PopupEvent::Kind::ERROR_CODE))
 		    .to_equal(std::optional<std::string>{std::to_string(static_cast<int32_t>(Error::TooManyPatchCables))});
 		spec::make_current(nullptr);
@@ -305,7 +306,7 @@ describe control_write("control_write", ${
 		const ControlContext pad{.performance = true};
 		expect(deluge::model::control_layer(song, volume, pad)).to_equal(deluge::model::ControlLayer::Live);
 		const ControlWrite write{.address = volume, .value = 0x10000000, .source = ControlSource::Performance};
-		expect(deluge::model::control_write(song, write, pad)).to_equal(Error::NONE);
+		expect(deluge::model::control_write(song, write, pad, deluge::project::WhileRecording::Record)).to_equal(Error::NONE);
 		expect(held(song, volume)).to_equal(std::optional<int64_t>{0x10000000});
 		spec::make_current(nullptr);
 	});

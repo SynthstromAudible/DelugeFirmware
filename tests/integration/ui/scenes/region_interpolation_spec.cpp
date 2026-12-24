@@ -38,6 +38,7 @@
 
 #include "definitions_cxx.hpp"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
@@ -125,15 +126,18 @@ std::optional<Interpolation> edges_of(const std::vector<project::ParamNode>& nod
 void write_region(const project::ParamAddress& address, SetParamValue::Resolve resolve,
                   std::optional<Interpolation> interpolation) {
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	SetParamValue edit = interpolation ? SetParamValue{address,
-	                                                   kRegionValue,
-	                                                   kRegionPos,
-	                                                   kRegionLength,
-	                                                   resolve,
-	                                                   true,
-	                                                   SetParamValue::Write::USER,
-	                                                   *interpolation}
-	                                   : SetParamValue{address, kRegionValue, kRegionPos, kRegionLength, resolve};
+	SetParamValue edit = interpolation
+	                         ? SetParamValue{address,
+	                                         kRegionValue,
+	                                         deluge::project::WhileRecording::Record,
+	                                         kRegionPos,
+	                                         kRegionLength,
+	                                         resolve,
+	                                         true,
+	                                         SetParamValue::Write::USER,
+	                                         *interpolation}
+	                         : SetParamValue{address,    kRegionValue,  deluge::project::WhileRecording::Record,
+	                                         kRegionPos, kRegionLength, resolve};
 	(void)deluge::edits::apply(ctx, edit);
 }
 

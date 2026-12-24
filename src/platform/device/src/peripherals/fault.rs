@@ -1,6 +1,6 @@
 //! `libdeluge/fault.h` — what the portable crash reporter needs from this board.
 //!
-//! The pad-grid pattern is the app's (`src/deluge/io/debug/fault_pattern.c`), so a photographed
+//! The pad-grid pattern is the app's (`src/deluge/io/debug/fault_pattern.cpp`), so a photographed
 //! panel decodes the same on any board. Only the board-specific parts live here: getting bytes to
 //! the PIC, and saying which addresses are code or stack.
 //!

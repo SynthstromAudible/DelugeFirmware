@@ -1,7 +1,5 @@
 #include "effects/saturation.h"
 
-#include "dsp/fixed/shaping/antialiased_tanh.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +9,7 @@
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.shaping;
 
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;

@@ -19,6 +19,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "synth/matrix/descriptors.h"
 #include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
@@ -69,7 +70,7 @@ Error turn_arp_rate(deluge::ui::scenes::spec::SongFixture& f, int32_t word) {
 	                           .id = arp::param::kRate,
 	                           .clip_id = f.clip->id()};
 	deluge::edits::Context ctx{*f.song, f.song->project};
-	deluge::edits::SetParamValue turn{address, word};
+	deluge::edits::SetParamValue turn{address, word, deluge::project::WhileRecording::Record};
 	return deluge::edits::apply(ctx, turn);
 }
 
@@ -146,7 +147,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 			                         .id = *depth,
 			                         .clip_id = f.clip->id()};
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar};
+			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 			expect(deluge::edits::apply(ctx, make)).to_equal(Error::NONE);
 			const deluge::synth::RoutedDestination* destination =
 			    f.clip->paramManager.getPatchCableSet()->getDestinationForParam(params::GLOBAL_ARP_RATE);

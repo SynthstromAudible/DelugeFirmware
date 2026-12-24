@@ -48,6 +48,7 @@ DECLARED: tuple[Event, ...] = (
     _event("BENCH-PARKED", rust=True),
     # The stream bench (src/deluge/bench/stream_bench.cpp), read by tools/stream_bench.py, which keeps every per-phase
     # event's numbers, and tools/audio_timing.py.
+    _event("STREAM-BENCH-PHASE-START", "phase"),
     _event(
         "STREAM-BENCH-PHASE",
         "phase ms underrun_wait underrun_unassign depth_mean_x100 depth_max",
@@ -110,11 +111,26 @@ DECLARED: tuple[Event, ...] = (
         "sram sram_free sram_min frunk frunk_free frunk_min sdram_free sdram_min stack stack_hw",
     ),
     _event("STACK", "used free", "at"),
-    # The audio-timing probes' records (src/platform/device/src/audio), read by tools/audio_timing.py.
-    _event("AUDIO-TIMING", rust=True),
+    # The stack guard's collision (src/deluge/memory/stack_guard.cpp), just before its halt; tools/device_check.py
+    # fails a run on it.
+    _event("COLLISION", "at"),
+    # The playhead and automation edits' render holds (src/deluge/playback/move_section.cpp) at each stop, which the
+    # device ui-scripts d02 and d04 report: each masked section site's longest hold, and the published lanes' bytes.
+    _event("PM-SPAN", "site longest_us count"),
+    _event("LANES-MEM", "bytes"),
+    # The wavetable load bench (src/deluge/bench/wavetable_load_bench.cpp): one WT-LOAD per kind and pass, ok=0 with
+    # the error, ok=1 with the table's note, frames and phase times.
+    _event("WT-LOAD-BEGIN", "source"),
+    _event(
+        "WT-LOAD",
+        "kind pass ok total_us",
+        "error note frames hash_us read_us build_us store_us",
+    ),
+    _event("WT-LOAD-BOTH", "distinct"),
+    _event("WT-LOAD-FAIL", "what"),
+    _event("WT-LOAD-DONE", "failures"),
     _event("CHANNEL-LEVEL", rust=True),
     _event("EVENTS-DRAIN", required="on"),
-    _event("USB-AUDIO-TIMING", rust=True),
     # A contract violation (deluge.base.contract), whatever its message: the device halts after it. Read by
     # tools/deluge_jlink.py's --fail-on-event and the rig checks.
     _event("CONTRACT", decoder=True),

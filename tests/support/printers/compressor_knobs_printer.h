@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "support/printers/fixed_point_printer.h"
 
 #include <ostream>
+import deluge.dsp.fixed.dynamics;
 
 /// @file
 /// @brief Prints the compressor's knobs in a failed CppSpec comparison, alone or as a container element.

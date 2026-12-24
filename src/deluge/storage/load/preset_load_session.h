@@ -13,6 +13,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/edits/preview_scope.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/track_edits.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
@@ -55,7 +56,9 @@ public:
 	/// @brief The visit begins: remember what it started from, open its preview, the one undo step its replaces record
 	///        into, and back up the clip's preset slot, which no load stores between steps. A visit is always bound to
 	///        an instrument first.
-	void begin();
+	/// @param from_song_view Whether the root view the visit was opened over is the song view, where a preset change
+	///        replaces the whole instrument; the visit's loads and its revert use it.
+	void begin(bool from_song_view);
 	/// @return The visit's serial: its replaces' undo step holds the run its preview's (`edits::PreviewScope::run`).
 	[[nodiscard]] uint32_t visit() const noexcept { return preview_.run().scope; }
 	/// @brief The visit ends on what it landed: its preview commits (one step, or nothing with nothing landed).
@@ -97,8 +100,14 @@ public:
 	/// @brief Swap @p newInstrument in for the visit's instrument, in one pass, as @p decision says.
 	Error swapInstrument(const InstrumentLoadRequest& request, const InstrumentLoadDecision& decision,
 	                     Instrument* newInstrument);
-	/// @brief Replace the kit row's drum with @p newDrum, in one pass.
-	/// @return Error::NONE, or FILE_CORRUPTED when the new drum has no param manager.
+	/// @brief [interaction] Opens the visit's preview ahead of begin(), which then keeps it: for a gesture whose edit
+	///        is the visit's first (a kit row made for the browser's sound), so the edit is in the visit's step.
+	void open_visit();
+	/// @return The step the visit's edits open, or join while it is the newest.
+	[[nodiscard]] deluge::edits::StepOpening visit_step() const noexcept { return preview_.step(); }
+	/// @brief Replace the kit row's drum with @p newDrum, an edit in the visit's step: every row of the kit's clips on
+	///        the replaced kit row follows it, and the replaced drum hibernates until the visit closes.
+	/// @return Error::NONE, FILE_CORRUPTED when the new drum has no param manager, or the edit's error.
 	Error swapKitRow(const InstrumentLoadRequest& request, SoundDrum* newDrum);
 	/// @brief Put @p initialInstrument back on the clip, as @p target says.
 	void swapRevert(const RevertTarget& target, Instrument* initialInstrument);
@@ -114,6 +123,8 @@ private:
 	/// @return Whether the step was the newest (undone, or standing where its undo was refused); false leaves the
 	///         instrument to be put back as it was found.
 	bool cancelVisit();
+	/// @brief The kit row's drum is the one its row plays now.
+	void followRowDrum();
 	/// @return The next variation of @p oldName no listed entry has: `NAME 2`, or one past its number.
 	[[nodiscard]] std::string unusedVariation(const std::string& oldName) const;
 
@@ -122,6 +133,7 @@ private:
 	InstrumentClip* clip_{};            ///< Null from the arranger or session.
 	Instrument* instrumentToReplace_{}; ///< What the last load left: the next one replaces it.
 	bool loadingSynthToKitRow_{};
+	bool fromSongView_{}; ///< The visit was opened over the song view (begin()).
 	SoundDrum* soundDrumToReplace_{};
 	std::optional<deluge::project::NoteRowAddress> row_; ///< The kit row loaded into, by address.
 	Error currentError_ = Error::NONE;
@@ -132,6 +144,8 @@ private:
 	std::string initialDirPath_;
 	bool changedInstrumentForClip_{};
 	bool replacedWholeInstrument_{};
+	bool swappedKitRow_{};                            ///< The visit put a new drum on its kit row.
+	bool visitOpened_{};                              ///< open_visit() opened the preview for the next begin().
 	deluge::edits::PreviewScope preview_;             ///< The visit's preview (begin()).
 	std::optional<deluge::project::TrackId> track_{}; ///< The track the visit started on, while it had one.
 };

@@ -19,12 +19,10 @@
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/shell_host/keyboard_facts.h"
-#include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/ui_receivers.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/bend_range_for.h"
@@ -58,6 +56,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/record_store.h"
+#include "project/while_recording.h"
 #include "util/misc.h"
 import std.compat;
 
@@ -204,7 +203,7 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			deluge::model::live_note::NoteOn noteOn{.velocity = velocity,
 			                                        .record_mpe = mpeValuesOrNull != nullptr,
 			                                        .midi_channel = midiChannel,
-			                                        .in_count_in = currentUIMode == UI_MODE_RECORD_COUNT_IN};
+			                                        .in_count_in = playbackHandler.count_in_active()};
 			std::copy_n(mpeValues, kNumExpressionDimensions, noteOn.mpe.begin());
 			(void)deluge::model::live_note::melodic_on(*modelStack, *this, note, noteOn, shouldRecordNotes);
 		}
@@ -224,8 +223,9 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 	}
 	} // end match switch
 
-	if (highlightNoteValue != -1) {
-		deluge::gui::shell_host::highlight_incoming_note(note, static_cast<uint8_t>(highlightNoteValue));
+	if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers();
+	    highlightNoteValue != -1 && ui != nullptr) {
+		ui->incoming_note(note, static_cast<uint8_t>(highlightNoteValue));
 	}
 }
 
@@ -247,7 +247,9 @@ void MelodicInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelSt
 	         && instrumentClip->onKeyboardScreen && instrumentClip->output
 	         && instrumentClip->output->type == OutputType::MIDI_OUT
 	         && ((MIDIInstrument*)instrumentClip->output)->getChannel() == midiChannel) {
-		deluge::gui::shell_host::light_norns_note(note, on ? static_cast<uint8_t>(velocity) : 0);
+		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+			ui->norns_note(note, on ? static_cast<uint8_t>(velocity) : 0);
+		}
 	}
 }
 
@@ -290,7 +292,8 @@ void MelodicInstrument::receivedPitchBend(ModelStackWithTimelineCounter* modelSt
 		// themselves
 
 		newValue = (int32_t)(((uint32_t)data1 | ((uint32_t)data2 << 7)) - 8192) << 18;
-		processParamFromInputMIDIChannel(CC_NUMBER_PITCH_BEND, newValue, modelStackWithTimelineCounter);
+		processParamFromInputMIDIChannel(CC_NUMBER_PITCH_BEND, newValue, modelStackWithTimelineCounter,
+		                                 deluge::control::midi_while_recording());
 		break;
 	}
 }
@@ -335,7 +338,8 @@ void MelodicInstrument::receivedCC(ModelStackWithTimelineCounter* modelStackWith
 		if (ccNumber == CC_EXTERNAL_MOD_WHEEL) {
 			// this is the same range as mpe Y axis but unipolar
 			value32 = (value) << 24;
-			processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, value32, modelStackWithTimelineCounter);
+			processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, value32, modelStackWithTimelineCounter,
+			                                 deluge::control::midi_while_recording());
 			// Don't also pass to ccReveived since it will now be handled by output mono expression in midi
 			// clips instead
 			return;
@@ -353,12 +357,9 @@ void MelodicInstrument::possiblyRefreshAutomationEditorGrid(int32_t ccNumber) {
 	// if you're in automation midi clip view and editing the same CC that was just updated
 	// by a learned midi knob, then re-render the pads on the automation editor grid
 	if (type == OutputType::MIDI_OUT) {
-		if (automation_is(getRootUI())) {
-			if (activeClip->selectedParam
-			    && static_cast<int32_t>(activeClip->selectedParam->target.id.value) == ccNumber) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-			}
+		if (activeClip->selectedParam && static_cast<int32_t>(activeClip->selectedParam->target.id.value) == ccNumber) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		}
 	}
 }
@@ -408,7 +409,8 @@ void MelodicInstrument::receivedAftertouch(ModelStackWithTimelineCounter* modelS
 
 		// Or, channel pressure
 		else {
-			processParamFromInputMIDIChannel(CC_NUMBER_AFTERTOUCH, valueBig, modelStackWithTimelineCounter);
+			processParamFromInputMIDIChannel(CC_NUMBER_AFTERTOUCH, valueBig, modelStackWithTimelineCounter,
+			                                 deluge::control::midi_while_recording());
 		}
 	}
 }
@@ -577,7 +579,8 @@ MelodicInstrument::learnedLaneFor(::Song& song, const deluge::project::OwnerKey&
 
 // Big part of this function is that it can decide to call possiblyCloneForArrangementRecording().
 void MelodicInstrument::processParamFromInputMIDIChannel(int32_t cc, int32_t newValue,
-                                                         ModelStackWithTimelineCounter* modelStack) {
+                                                         ModelStackWithTimelineCounter* modelStack,
+                                                         deluge::project::WhileRecording whileRecording) {
 
 	int32_t modPos = 0;
 	int32_t modLength = 0;
@@ -605,9 +608,10 @@ void MelodicInstrument::processParamFromInputMIDIChannel(int32_t cc, int32_t new
 		// mayDelete=false: this value may need to be re-output as MIDI, so don't prune nodes in a linear run.
 		deluge::edits::Context editCtx{*currentSong, currentSong->project};
 		if (const std::optional<deluge::project::ParamAddress> editAddress = deluge::edits::addressFor(*lane)) {
-			deluge::edits::SetParamValue edit{
-			    *editAddress,       newValue, modPos, modLength, deluge::edits::SetParamValue::Resolve::EXACT,
-			    /*mayDelete=*/false};
+			deluge::edits::SetParamValue edit{*editAddress,       newValue,
+			                                  whileRecording,     modPos,
+			                                  modLength,          deluge::edits::SetParamValue::Resolve::EXACT,
+			                                  /*mayDelete=*/false};
 			deluge::edits::apply(editCtx, edit);
 		}
 	}
@@ -658,8 +662,9 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 							             // note here.
 				NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
 				if (noteRow) {
-					bool success = noteRow->recordPolyphonicExpressionEvent(modelStackWithNoteRow, newValue,
-					                                                        expressionDimension, false);
+					bool success =
+					    noteRow->recordPolyphonicExpressionEvent(modelStackWithNoteRow, newValue, expressionDimension,
+						                                         false, deluge::control::midi_while_recording());
 					if (success) {
 						continue;
 					}

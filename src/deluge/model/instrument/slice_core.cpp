@@ -23,7 +23,10 @@
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
+#include "model/edits/kit_row_edits.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/preview_scope.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
@@ -31,10 +34,12 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_held.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "model/voice/voice_sample.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
@@ -43,6 +48,8 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
+#include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "serialization/value.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_file_holder.h"
@@ -53,6 +60,7 @@
 #include "synth/sources/source_slot.h"
 #include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
+#include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/outcome.h"
 #include "util/string.h"
@@ -75,6 +83,7 @@ void setUpSoundParam(ModelStackWithThreeMainThings& owner, int32_t param, int32_
 	deluge::edits::SetParamValue edit{
 	    deluge::project::ParamAddress::of(sound->owner, deluge::project::engine_target(param), sound->clip_id),
 	    value,
+	    deluge::project::WhileRecording::Record, // a setup write records nothing
 	    0,
 	    0,
 	    deluge::edits::SetParamValue::Resolve::EXACT,
@@ -89,6 +98,7 @@ void setUpLane(const deluge::bridge::LaneTarget& lane, int32_t value) {
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::SetParamValue edit{*address,
 		                                  value,
+		                                  deluge::project::WhileRecording::Record, // a setup write records nothing
 		                                  0,
 		                                  0,
 		                                  deluge::edits::SetParamValue::Resolve::EXACT,
@@ -412,19 +422,28 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			setUpSoundParam(*modelStack, params::LOCAL_ENV_0_RELEASE, deluge::plugin::preset_word(1));
 		}
 
+		// The further drums and their rows are the sample browser's visit's edits, in its step (with none open, as
+		// from a scenario's slicer opened on a file, a step of their own)
+		const deluge::edits::StepOpening step = deluge::edits::PreviewScope::open_step().value_or(
+		    deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::ALLOWED});
+		std::vector<deluge::project::KitRowId> added;
+		// A failure stops the slicing there: the drums adopted before it still get their rows, then it is returned
+		Error failed = Error::NONE;
+
 		// Do the rest of the Drums
 		for (int32_t i = 1; i < sliceCount; i++) {
 
 			// Make the Drum and its ParamManager
 			ParamManagerForTimeline paramManager;
-			Error error = paramManager.setupWithPatching();
-			if (error != Error::NONE) {
-				return error;
+			if (const Error error = paramManager.setupWithPatching(); error != Error::NONE) {
+				failed = error;
+				break;
 			}
 
 			void* drumMemory = deluge::memory::alloc_fast(sizeof(SoundDrum));
 			if (!drumMemory) {
-				return Error::INSUFFICIENT_RAM;
+				failed = Error::INSUFFICIENT_RAM;
+				break;
 			}
 
 			SoundDrum* newDrum = new (drumMemory) SoundDrum();
@@ -432,17 +451,43 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			MultisampleRange* range = (MultisampleRange*)newDrum->getOrCreateFirstRange(0);
 			if (!range) {
 				AudioEngine::retire(newDrum);
-				return Error::INSUFFICIENT_RAM;
+				failed = Error::INSUFFICIENT_RAM;
+				break;
 			}
 
 			Sound::initParams(&paramManager);
 
-			// The drum is a sample drum before addDrum binds it, so its record starts as one.
+			// The drum is a sample drum before the kit adopts it, so its record starts as one.
 			newDrum->setupAsSample(&paramManager);
-			kit->addDrum(newDrum);
-			// Name after addDrum binds the DocDrum (setName writes the model, which requires binding).
-			deluge::edits::laneSettingFor(
-			    *newDrum, "name", deluge::serialization::Value::make_text(std::string{deluge::string::fromInt(i + 1)}));
+			if (doEnvelopes) {
+				paramManager.getPatchedParamSet()->setBaseOf(params::LOCAL_ENV_0_ATTACK,
+				                                             deluge::plugin::preset_word(1));
+				if (i != sliceCount - 1) {
+					paramManager.getPatchedParamSet()->setBaseOf(params::LOCAL_ENV_0_RELEASE,
+					                                             deluge::plugin::preset_word(1));
+				}
+			}
+			deluge::bridge::park_params(*currentSong, newDrum, *getCurrentClip(), paramManager, false); // for its row
+			std::optional<deluge::project::KitRowId> id;
+			if (kit->id()) {
+				deluge::edits::Context ctx{*currentSong, currentSong->project};
+				deluge::edits::AdoptKitRowDrum adopt{deluge::project::TrackId{*kit->id()}, *newDrum,
+				                                     std::string{deluge::string::fromInt(i + 1)}};
+				(void)deluge::edits::apply(ctx, adopt, step);
+				id = adopt.id();
+			}
+			if (!id) {
+				deluge::bridge::drop_held_params(newDrum); // it never reached the kit
+				AudioEngine::retire(newDrum);
+				failed = Error::INSUFFICIENT_RAM;
+				break;
+			}
+			try {
+				added.push_back(*id);
+			} catch (deluge::exception&) {
+				failed = Error::INSUFFICIENT_RAM; // the drum stays the kit's, with no row of its own
+				break;
+			}
 
 			range->sampleHolder.startPos = nextDrumStart;
 			nextDrumStart = (uint64_t)lengthInSamples * (i + 1) / sliceCount;
@@ -456,26 +501,22 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			range->sampleHolder.setAudioFile(sample, false, false, CLUSTER_ENQUEUE);
 			// This new drum's slice range was just populated (zone + file): reflect it into the record.
 			deluge::edits::recordRanges(*newDrum, 0);
-
-			if (doEnvelopes) {
-				paramManager.getPatchedParamSet()->setBaseOf(params::LOCAL_ENV_0_ATTACK,
-				                                             deluge::plugin::preset_word(1));
-				if (i != sliceCount - 1) {
-					paramManager.getPatchedParamSet()->setBaseOf(params::LOCAL_ENV_0_RELEASE,
-					                                             deluge::plugin::preset_word(1));
-				}
-			}
-
-			// I moved this here, from being earlier/above. Is this fine?
-			deluge::bridge::park_params(*currentSong, newDrum, *getCurrentClip(), paramManager, false); // for setDrum
 		}
 
-		// Make NoteRows for all these new Drums
-		getCurrentKit()->resetDrumTempValues();
-		firstDrum->noteRowAssignedTemp = 1;
+		// A row on top of the clip's rows for each new drum, in the kit's order
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		for (const deluge::project::KitRowId id : added) {
+			deluge::edits::AddNoteRow row{deluge::project::ClipId{clip->id()}, std::numeric_limits<int32_t>::max(), id};
+			if (const Error error = deluge::edits::apply(ctx, row, step);
+			    error != Error::NONE && failed == Error::NONE) {
+				failed = error; // the rows after it are still added
+			}
+		}
+		if (failed != Error::NONE) {
+			return failed;
+		}
 	}
-	ModelStackWithTimelineCounter* modelStack = (ModelStackWithTimelineCounter*)modelStackMemory;
-	getCurrentInstrumentClip()->assignDrumsToNoteRows(modelStack);
 
 	getCurrentInstrument()->beenEdited();
 

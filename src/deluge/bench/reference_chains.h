@@ -24,7 +24,6 @@
 
 #pragma once
 
-#include "base/int_limits.h"
 #include "bench/raw_ops.h"
 #include "effects/chain_core.h"
 #include "effects/filter.h"
@@ -34,6 +33,7 @@
 #include "effects/track_chain.h"
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 
 namespace chain_reference {
 
@@ -66,7 +66,7 @@ inline void process_fx(fx::ChainCore& c, std::span<StereoSample> buffer, fx::Mod
 		    // The volume times the send, shifted up by 5 in 64 bits and held at full scale.
 		    .send_amount = deluge::dsp::Q<31>::from_raw(
 		        static_cast<int32_t>(std::min<int64_t>(int64_t{multiply_32x32_rshift32(*postFXVolume, verbAmount)} << 5,
-				                                       int64_t{deluge::base::kMaxOf<int32_t>}))),
+				                                       int64_t{deluge::base::numeric::kMaxOf<int32_t>}))),
 		    .sound = anySoundComingIn,
 		};
 		auto volume = deluge::dsp::Q<27>::from_raw(*postFXVolume);

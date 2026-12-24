@@ -19,15 +19,15 @@
 // element-by-element loop it replaces, for every shift distance and over long random feeds the way the sample
 // reader and live pitch shifter drive it (shift, then refill the vacated head slots).
 
-#include "dsp/fixed/interpolation/interpolator.h"
 #include <cstdint>
 #include <random>
 #include <tuple>
 
-#include "dsp/fixed/interpolation/limits.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.interpolation;
+
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 
 namespace {
 using deluge::dsp::fixed::Interpolator;

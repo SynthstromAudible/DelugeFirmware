@@ -8,7 +8,6 @@
 /// The sample never touches the card: its peak index is seeded (`peak_seed.h`), so every column on block boundaries is
 /// answered from the index and the waveform the fixture asked for is drawn with no reader opened.
 
-#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -61,6 +60,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+import deluge.dsp.fixed.sample_format;
 
 namespace deluge::ui::scenes::spec::marker_fx {
 
@@ -293,7 +293,7 @@ struct Rig {
 };
 
 /// @brief An audio clip holding the sample, its markers set through the clip's own setters, with a `Shell` for the
-///        scene. An audio clip's markers live in its descriptor record (`AudioClip::docAudioClip_`), which a save
+///        scene. An audio clip's markers live in its descriptor record (`AudioClip::the record`), which a save
 ///        writes.
 struct AudioRig {
 	spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -314,9 +314,12 @@ struct AudioRig {
 		deluge::ui::scenes::spec::make_current(
 		    f.song); // the app's ports and waveforms resolve addresses in the current song
 		f.clip->sampleHolder.audioFile = sample;
-		f.clip->sampleHolder.neutralPhaseIncrement = kMaxSampleValue;
-		f.clip->setSampleStartPos(0);
-		f.clip->setSampleEndPos(kSampleLength);
+		f.clip->sampleHolder.neutralPhaseIncrement = deluge::dsp::fixed::kMaxSampleValue;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.clip->setSampleStartPos(0);
+			f.clip->setSampleEndPos(kSampleLength);
+		}
 		f.clip->sampleControls.reversed = false;
 	}
 	~AudioRig() {
@@ -352,7 +355,7 @@ struct AudioRig {
 
 	/// @brief The descriptor record's markers, as a save writes them.
 	[[nodiscard]] std::pair<uint64_t, uint64_t> recorded() const {
-		return {f.clip->docAudioClip_->start_pos, f.clip->docAudioClip_->end_pos};
+		return {f.clip->doc()->start_pos, f.clip->doc()->end_pos};
 	}
 	/// @brief The holder's markers, as playback reads them.
 	[[nodiscard]] std::pair<uint64_t, uint64_t> played() const {

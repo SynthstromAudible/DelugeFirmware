@@ -54,7 +54,7 @@ pattern = "tests/unit/dsp/arm/*"
 reason = "built only in the ARM unit tree"
 
 [[exclude]]
-pattern = "tests/unit/base/fixed_point/*"
+pattern = "tests/unit/base/numeric/fixed_point/*"
 reason = "built only in the ARM unit tree (the A9 instruction specs and probes)"
 
 [[exclude]]
@@ -92,10 +92,6 @@ reason = "the UI shows the compressor through the effect: its DSP display functi
 [[facade]]
 header = "src/deluge/util/functions.h"
 reason = "the legacy tree's helpers, split into cfunctions.h and name_compare.h without changing their includers"
-
-[[facade]]
-header = "src/deluge/io/debug/log.h"
-reason = "<string> must be seen before printf.h redefines the string formatting functions"
 
 [[facade]]
 header = "src/deluge/gui/colour/colour.h"

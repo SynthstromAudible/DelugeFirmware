@@ -16,13 +16,13 @@
  */
 
 #include "model/action/action.h"
+#include "model/edits/record_pairs.h"
 
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
-#include "model/action/clip_view_state.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
@@ -35,7 +35,6 @@
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "project/topology/ids.h"
 #include "util/container/enum_to_string_map.hpp"
 #include "util/exceptions.h"
 
@@ -111,8 +110,14 @@ void Action::deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool 
 	}
 }
 
+void Action::revert_early(Song& song) const {
+	for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
+		c->revert_early(song);
+	}
+}
+
 std::size_t Action::memory_bytes() const noexcept {
-	std::size_t bytes = sizeof(Action) + (clip_states.capacity() * sizeof(clip_states[0]));
+	std::size_t bytes = sizeof(Action);
 	for (const Consequence* consequence = firstConsequence; consequence != nullptr; consequence = consequence->next) {
 		bytes += consequence->memory_bytes();
 	}
@@ -190,9 +195,16 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 			continue;
 		}
 		for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-			// After an error it is too late to stop: call no more reverts
+			// After an error it is too late to stop: call no more reverts. A lenient put-back carries on: what a
+			// failing inverse would have put back stands
 			if (error == Error::NONE && c->reverts_in_pass == pass) {
-				error = c->revert(time, modelStack);
+				const Error reverted = c->revert(time, modelStack);
+				if (reverted != Error::NONE && deluge::edits::LenientPutBack::active()) {
+					deluge::edits::LenientPutBack::note_stood();
+				}
+				else {
+					error = reverted;
+				}
 			}
 		}
 	}
@@ -282,15 +294,5 @@ void Action::recordAudioClipSampleChange(AudioClip* clip) {
 	}
 	else {
 		actionLogger.note_record_failed();
-	}
-}
-
-void Action::updateYScrollClipViewAfter(InstrumentClip& clip) {
-	const deluge::project::ClipId id{clip.id()};
-	for (auto& [state_clip, state] : clip_states) {
-		if (state_clip == id) {
-			state.y_scroll[AFTER] = clip.yScroll;
-			return;
-		}
 	}
 }

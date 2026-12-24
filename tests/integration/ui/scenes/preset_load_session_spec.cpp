@@ -5,6 +5,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/project_bridge/param_held.h"
+#include "support/popup_capture.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
@@ -53,7 +54,7 @@ struct Scope {
 		fx::make_current(song.song);
 		presetLoadSession.bindInstrument(OutputType::SYNTH, song.instrument, song.clip);
 		presetLoadSession.setHooks({.nameListed = &listed});
-		presetLoadSession.begin();
+		presetLoadSession.begin(false);
 	}
 	~Scope() {
 		presetLoadSession.setHooks({});
@@ -111,6 +112,20 @@ describe preset_load_session("the preset browse session", $ {
 		expect(presetLoadSession.canChangeType(OutputType::MIDI_OUT)).to_be_true();
 	});
 
+	it("says the clip is not empty when a clip with notes is refused a change to a kit, and says nothing when it is let", _ {
+		Scope scope;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_equal(true);
+		expect(popups.seen_text()).to_equal(std::string{});
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, scope.song.song, scope.song.clip);
+		NoteRow* const row = scope.song.clip->getOrCreateNoteRowForYNote(60, stack)->getNoteRow();
+		(void)row->notes.insertAt(0);
+		row->notes[0].setLength(24);
+		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_equal(false);
+		expect(popups.seen_text()).to_equal(std::string{"popup: Clip not empty\n"});
+	});
+
 	it("decides nothing to load for no entry (FILE NOT FOUND), a folder, or the instrument already in place", _ {
 		Scope scope;
 		InstrumentLoadRequest none{};
@@ -138,6 +153,24 @@ describe preset_load_session("the preset browse session", $ {
 		expect(d.reuse).to_equal(static_cast<Instrument*>(nullptr));
 		expect(d.shouldReplaceWhole).to_be_true();
 		expect(d.needToAdd).to_be_true();
+	});
+
+	it("refuses a preset a track with no active clip holds when the visit opened over the song view, and reuses it from a clip screen", _ {
+		Scope scope;
+		SoundInstrument* const other = fx::add_session_synth(scope.song, "SYNT001");
+		for (Clip* const clip : scope.song.song->live.clips.session_clips) {
+			if (clip->output == other) {
+				clip->activeIfNoSolo = false;
+			}
+		}
+		presetLoadSession.begin(true);
+		InstrumentLoadDecision d = presetLoadSession.decide(Scope::browse("SYNT001", other));
+		expect(d.done).to_equal(true);
+		expect(static_cast<int>(d.error)).to_equal(static_cast<int>(Error::PRESET_IN_USE));
+		presetLoadSession.begin(false);
+		d = presetLoadSession.decide(Scope::browse("SYNT001", other));
+		expect(d.done).to_equal(false);
+		expect(d.reuse).to_equal(static_cast<Instrument*>(other));
 	});
 
 	it("wakes a hibernating instrument rather than reading its file", _ {

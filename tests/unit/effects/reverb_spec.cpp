@@ -17,7 +17,6 @@
 
 // The reverb component (effects/reverb.h) against the reverb reference: every workload, the model hand-over,
 // settings publication, and which model renders.
-#include "dsp/fixed/dynamics/duck_gain.h"
 #include "effects/reverb.h"
 
 #include "effects/sidechain.h"
@@ -43,6 +42,7 @@
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.dynamics;
 
 namespace {
 namespace rw = reverb_workloads;

@@ -116,10 +116,6 @@ bool instrumentClipFollowCurrentClip();
 ///         instrument was made.
 InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
                                                     const deluge::storage::AcquireResult& acquired);
-/// @brief @p clip's output changed to @p newOutputType (`completeChangeOutputType`), the clip LEDs and rows after it.
-/// @return Whether the change was made.
-bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, InstrumentClip* clip, bool doBlink,
-                                            const deluge::storage::AcquireResult* acquired);
 /// @brief Every held audition ends, its notes stopped (`cancelAllAuditioning`).
 void instrumentClipCancelAllAuditioning();
 /// @brief The song's scale or root changed under the view (`onScaleChanged`): its rows drawn again.

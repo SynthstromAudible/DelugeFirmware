@@ -1,7 +1,7 @@
 # The DSP library and synth specs built with the tree's own flags: on the x86 host (NEON through SIMDe), on the A9 under
 # qemu (its own NEON) and on the host under UBSan, so every assertion that holds on both architectures is also an
 # x86-against-NEON check of a vector kernel. The specs held to other flags build beside them, one driver per
-# directory: fused/ (an FMA target's -mfma), unsafe_math/ (unsafe-math float flags) and arm/ (the A9's own assembly).
+# directory: fused/ (an FMA target's -mfma) and arm/ (the A9's own assembly).
 # README.md says how to add one.
 if(DELUGE_TEST_TREE STREQUAL "host" AND NOT (UNIX AND NOT APPLE))
   # The specs assume the Linux host tree's NEON, SIMDe's portable path, which the golden captures were made against. The triangle distribution
@@ -22,6 +22,7 @@ deluge_specs_driver(dsp_specs TREES host arm ubsan NEON
   ONLY_HOST triangle_distribution_spec.cpp reference_mi_drums_spec.cpp reference_mi_macro_spec.cpp
             mi_physical_reference_spec.cpp analog_drums_reference_spec.cpp
   SOURCES alloc_seams.cpp reference_patcher.cpp matrix_rules_model.cpp
+          ${DELUGE_REPO_ROOT}/src/deluge/bench/analog_drum_voicing.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/processing/metronome/metronome.cpp
           ${DELUGE_DSP_SPEC_ASM}
   # deluge_ui_gfx_oled: the references include definitions_cxx.hpp, which imports deluge.ui.gfx.oled.font.
@@ -39,7 +40,8 @@ endif()
 # to scripts/check_layers.py's transitive synth-boundary rule. The source set is the `nm -u` closure of the synth
 # objects: param-math (param_functions), the numeric LUTs, interpolation, the noise stream (synth_noise), the routing
 # compile (patch_routing) and the matrix (compiler, evaluator). It is listed by hand, not linked from the libraries:
-# the list is what the proof states.
+# the list is what the proof states. The fixed backend is linked for its modules' interfaces, which the listed sources
+# import.
 if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
   add_executable(synth_link_test
     ${CMAKE_CURRENT_LIST_DIR}/synth_link_main.cpp
@@ -53,7 +55,7 @@ if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
     ${DELUGE_REPO_ROOT}/src/deluge/util/lookuptables/lookuptables.cpp
     ${DELUGE_REPO_ROOT}/src/synth/modulation/patch_routing.cpp
   )
-  target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_vector deluge_dsp_drivers)
+  target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed)
   deluge_test_neon(synth_link_test)
   target_include_directories(synth_link_test PRIVATE
     ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)

@@ -19,8 +19,6 @@
 // against, word for word. Oracle derives from ReadHead so the control plane (check, walk, reshape) is the real one;
 // only the reads and the helpers they use are these copies, which shadow ReadHead's names.
 
-#include "dsp/fixed/sample_read/read_head.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +26,9 @@
 #include <optional>
 #include <span>
 #include <variant>
+import deluge.dsp.core;
+import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.sample_read;
 
 namespace read_kernels_oracle {
 
@@ -206,9 +207,9 @@ struct Oracle : ReadHead {
 			return;
 		}
 		phase &= (1u << 24) - 1;
-		if (steps > kInterpolationMaxNumSamples) {
-			at += static_cast<std::ptrdiff_t>(steps - kInterpolationMaxNumSamples) * stride;
-			steps = kInterpolationMaxNumSamples;
+		if (steps > deluge::dsp::fixed::kInterpolationMaxNumSamples) {
+			at += static_cast<std::ptrdiff_t>(steps - deluge::dsp::fixed::kInterpolationMaxNumSamples) * stride;
+			steps = deluge::dsp::fixed::kInterpolationMaxNumSamples;
 		}
 		auto feed = state.window.advance(static_cast<std::size_t>(steps));
 		while (feed.remaining() != 0) {

@@ -10,7 +10,6 @@
 /// column takes the same-moment path (`claims_live_pad`): a mute lands at the press, as `main` lands it.
 /// The screen is main's: the session's resting screen, or the held track's or instance's names.
 
-#include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
@@ -42,6 +41,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::project {
 class Song;
@@ -93,6 +93,11 @@ public:
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kArrangerSceneKind; }
 	[[nodiscard]] bool is_root() const override { return true; }
+	/// @brief The song's screen draws the root note and scale always, and the tempo except under an instance held
+	///        alone, where the tempo is the held position's and shows as a popup. `origin/main:src/deluge/playback/
+	///        playback_handler.cpp` `displayTempoBPM` compares the whole UI mode with the hold's, so a stutter the
+	///        knobs hold over it (a further mode bit) puts the tempo on the screen again.
+	[[nodiscard]] bool draws_song_readout(shell::SongReadout what) const override;
 	/// @brief The status column: a mute, solo or arm lands at the press.
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
@@ -301,11 +306,21 @@ private:
 	/// @brief The song's tracks changed: a track that replaced another (a new type, a preset, a conversion) takes its
 	///        rows and its hold, a new track lands on its row and is auditioned while its pad is down, and any other
 	///        change fills the rows again.
-	void reconcile_tracks();
+	/// @param from_output_changed The change comes with `Dirty::OutputChanged`: a track that appears alone, one no
+	///        pad made, is a take's new output, and the hold the view was in ends and MIDI learn with it.
+	void reconcile_tracks(bool from_output_changed = false);
+	/// @brief A take's new output ends the stutter the knobs hold, the hold the view was in, and MIDI learn: a track
+	///        that appeared alone, with no pad having made it (`pending_track_`), while `Dirty::OutputChanged` came and
+	///        the view is the one on screen.
+	/// @param from_output_changed `Dirty::OutputChanged` is among the facts.
+	/// @param none_gone No track went away with the new one.
+	void end_hold_for_new_output(bool from_output_changed, bool none_gone);
 	/// @brief A track's audition hold begins on row @p y (its pad @p pad_row): the note, the knobs and its screen.
 	void begin_track_hold(uint8_t y, uint8_t pad_row, project::TrackId track);
 	/// @brief Whether a stem export runs: every button but BACK is ignored meanwhile.
 	[[nodiscard]] bool stem_export_running() const;
+	/// @return Whether a stem export runs and has not been cancelled: its BACK still offers the cancel.
+	[[nodiscard]] bool stem_export_cancellable() const;
 	/// @}
 
 	/// @name Time and navigation (`arranger/time_gestures.cpp`)
@@ -440,6 +455,7 @@ private:
 		return a;
 	}();
 	bool export_shown_ = false; ///< the screen last drawn as a stem export's count
+	bool export_seen_ = false;  ///< a stem export ran as `on_model_changed` last looked; its end reads the rows again
 	bool names_drawn_ = false;  ///< the screen shows a hold's names, until the root's whole-screen render ends them
 	bool landed_names_ = false; ///< those names are a track's that landed over another row's hold
 	/// The scene asked for the next whole-screen render itself. Under a UI over the view that render draws the UI, so
@@ -466,7 +482,7 @@ private:
 
 	/// @name What the present step draws from, which a view only borrows
 	/// @{
-	mutable std::array<base::FixedVector<widgets::grid::InstanceSpan, kMainColumns>, kRows> spans_{};
+	mutable std::array<base::containers::FixedVector<widgets::grid::InstanceSpan, kMainColumns>, kRows> spans_{};
 	mutable std::string type_text_;
 	mutable std::string name_text_;
 	mutable std::string info_text_;

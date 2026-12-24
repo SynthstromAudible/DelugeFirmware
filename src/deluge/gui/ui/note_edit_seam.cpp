@@ -17,7 +17,6 @@
 
 #include "gui/ui/note_edit_seam.h"
 
-#include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_note_session.h"
@@ -29,6 +28,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 import std.compat;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::gui::ui::note_edit {
 
@@ -361,7 +361,7 @@ std::optional<Press> remembered(uint8_t i) {
 	return from_session(kept[i]);
 }
 
-base::FixedVector<project::NoteSpan, kSlots> note_targets() {
+base::containers::FixedVector<project::NoteSpan, kSlots> note_targets() {
 	return session().note_targets();
 }
 

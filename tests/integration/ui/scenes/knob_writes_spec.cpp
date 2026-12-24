@@ -29,6 +29,7 @@
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
 #include "synth/modulation/cable.h"
@@ -54,7 +55,7 @@ using deluge::project::ParamSpace;
 /// @brief Apply a knob's write of @p value at @p address on @p song.
 bool turn(::Song& song, const ParamAddress& address, int32_t value) {
 	deluge::edits::Context ctx{song, song.project};
-	SetParamValue write{address, value, 0, 0, SetParamValue::Resolve::WRITE};
+	SetParamValue write{address, value, deluge::project::WhileRecording::Record, 0, 0, SetParamValue::Resolve::WRITE};
 	return deluge::edits::apply(ctx, write) == Error::NONE;
 }
 
@@ -208,7 +209,7 @@ describe knob_writes("a gold knob's write by address", ${
 		// Each clip holds its own automation of the filter, and its own stutter rate.
 		const auto region = [&](const ParamAddress& address, int32_t value) {
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			SetParamValue write{address, value, 0, 48};
+			SetParamValue write{address, value, deluge::project::WhileRecording::Record, 0, 48};
 			return deluge::edits::apply(ctx, write) == Error::NONE;
 		};
 		expect(region(on(*f.clip, lpf), 1 << 24)).to_be_true();

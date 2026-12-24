@@ -46,6 +46,7 @@
 #include "project/doc_output.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "storage/flash_storage.h"
 #include "support/global_guest_menu.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -77,6 +78,7 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/led_frame.h"
 
+#include "base/notify/dirty_set.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -121,6 +123,7 @@
 #include "instruments/classic/state_access.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -446,6 +449,26 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
 		expect(recorder_scene().next_timer().has_value()).to_be_false();
+	});
+
+	// --- the finished sample, as a fact ---------------------------------------------------------
+
+	it("tells the views its sample is ready once the capture finishes, whatever view is up", _ {
+		Guards g;
+		Rig r;
+		r.open();
+		r.tick(0);
+		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		// Everything it was asked for is captured: the next block it is fed ends the capture.
+		rec->numSamplesToRunBeforeBeginningCapturing = 0;
+		rec->numSamplesCaptured = 0;
+		rec->sample->lengthInSamples = 0;
+		rec->status = RecorderStatus::CAPTURING_DATA_WAITING_TO_STOP;
+		(void)deluge::base::notify::dirty().drain();
+		std::array<StereoSample, 4> block{};
+		rec->feedAudio(block);
+		const int32_t raised = deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::SampleReady) ? 1 : 0;
+		expect(raised).to_equal(1);
 	});
 
 	// --- stopping -----------------------------------------------------------------------------
@@ -982,12 +1005,12 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		// `AudioRecorder::opened`'s `PadLEDs::clearTickSquares(true)`.
 		Guards g;
 		Rig r;
-		const uint8_t saved_cursor = PadLEDs::flashCursor;
-		PadLEDs::flashCursor = FLASH_CURSOR_FAST; // nothing to send to the pads
+		const uint8_t saved_cursor = FlashStorage::flashCursor;
+		FlashStorage::flashCursor = FLASH_CURSOR_FAST; // nothing to send to the pads
 		PadLEDs::slowFlashSquares[2] = 3;
 		r.open();
 		expect(static_cast<int32_t>(PadLEDs::slowFlashSquares[2])).to_equal(255);
-		PadLEDs::flashCursor = saved_cursor;
+		FlashStorage::flashCursor = saved_cursor;
 	});
 
 	it("clears the clipping flag when it reports it, so one clip is one popup", _ {
@@ -1743,6 +1766,7 @@ struct FakesRig {
 } // namespace recorder_fakes
 
 using TakeCall = recorder_fakes::Kind;
+using TakeVisit = bind::test::RecordingTakeActions::Visit;
 using ActionKind = deluge::ui::shell::Action::Kind;
 
 // clang-format off
@@ -1760,22 +1784,33 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		expect(RecorderScene::can(c)).to_be_true();
 	});
 
-	it("wipes the undo log, names the drum, clears the tick squares, begins and ends the audition, in that order", _ {
+	it("keeps the history: opens the take's visit, names the drum, clears the tick squares, begins and ends the audition, in that order", _ {
 		recorder_fakes::FakesRig r;
 		expect(r.enter(r.kit_ctx())).to_be_true();
-		expect(r.host.order).to_equal(std::vector<std::string_view>{"wipe", "name", "ticks", "begin", "audition"});
+		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "ticks", "begin", "audition"});
 		expect(r.host.view_actions.ends).to_equal(std::vector<bind::AuditionEnd>{bind::AuditionEnd::ClipViewWhenAuditioning});
 		expect(r.scene.recording()).to_be_true();
 		expect(r.scene.last_enter_refused()).to_be_false();
 		r.scene.on_exit();
 	});
 
-	it("refuses before the wipe while a load may replace what the take attaches to", _ {
+	it("refuses before the visit while a load may replace what the take attaches to", _ {
 		recorder_fakes::FakesRig r;
 		r.host.card.replacing = true;
 		expect(r.enter(r.kit_ctx())).to_be_false();
-		expect(r.host.order).to_equal(std::vector<std::string_view>{});
+		expect(r.host.order).to_equal(std::vector<std::string_view>{"not kept"});
 		expect(r.scene.recording()).to_be_false();
+	});
+
+	it("refuses a second entry while its take runs, leaving the take's visit open, though a load has begun", _ {
+		recorder_fakes::FakesRig r;
+		expect(r.enter(r.kit_ctx())).to_be_true();
+		r.host.order.clear();
+		r.host.card.replacing = true;
+		expect(r.enter(r.kit_ctx())).to_be_false();
+		expect(r.host.order).to_equal(std::vector<std::string_view>{});
+		expect(r.scene.recording()).to_be_true();
+		r.scene.on_exit();
 	});
 
 	it("still ends the audition when the take cannot begin, and refuses the entry", _ {
@@ -1819,6 +1854,51 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		expect(r.host.take_actions.calls).to_equal(std::vector<TakeCall>{TakeCall::BEGIN, TakeCall::FINISH});
 		expect(recorder_fakes::count_actions(result, ActionKind::Remove)).to_equal(size_t{1});
 		expect(r.scene.recording()).to_be_false();
+	});
+
+	it("opens the visit before the row is named and closes it kept when the take attaches", _ {
+		recorder_fakes::FakesRig r;
+		expect(r.enter(r.kit_ctx())).to_be_true();
+		r.host.audio.take_path = std::string{recorder_fakes::kTakePath};
+		r.take().settled = true;
+		(void)r.scene.after_render();
+		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "ticks", "begin", "audition", "kept"});
+		r.scene.on_exit();
+		expect(r.host.take_actions.visits).to_equal(std::vector<TakeVisit>{TakeVisit::OPEN, TakeVisit::KEPT});
+	});
+
+	it("closes the visit not kept when the app refuses the attach", _ {
+		recorder_fakes::FakesRig r;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		r.host.sound_writes.accept = false;
+		expect(r.enter(r.ctx())).to_be_true();
+		r.host.audio.take_path = std::string{recorder_fakes::kTakePath};
+		r.take().settled = true;
+		(void)r.scene.after_render();
+		expect(r.host.take_actions.visits).to_equal(std::vector<TakeVisit>{TakeVisit::OPEN, TakeVisit::NOT_KEPT});
+	});
+
+	it("closes the visit not kept for an aborted take", _ {
+		recorder_fakes::FakesRig r;
+		expect(r.enter(r.ctx())).to_be_true();
+		r.take().settled = true;
+		r.take().aborted = true;
+		(void)r.scene.after_render();
+		expect(r.host.take_actions.visits).to_equal(std::vector<TakeVisit>{TakeVisit::OPEN, TakeVisit::NOT_KEPT});
+	});
+
+	it("closes the visit not kept when left while recording", _ {
+		recorder_fakes::FakesRig r;
+		expect(r.enter(r.ctx())).to_be_true();
+		r.scene.on_exit();
+		expect(r.host.take_actions.visits).to_equal(std::vector<TakeVisit>{TakeVisit::OPEN, TakeVisit::NOT_KEPT});
+	});
+
+	it("closes a visit it found open when it refuses to open, as a creator's take row goes with it", _ {
+		recorder_fakes::FakesRig r;
+		r.host.card.replacing = true;
+		expect(r.enter(r.kit_ctx())).to_be_false();
+		expect(r.host.take_actions.visits).to_equal(std::vector<TakeVisit>{TakeVisit::NOT_KEPT});
 	});
 
 	it("attaches nothing from an aborted take and still finishes it", _ {
@@ -1953,13 +2033,13 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		expect(popups.seen()).to_equal(std::vector<std::string>{});
 	});
 
-	it("with no take port, wipes, names, clears and ends the audition, then refuses with no error", _ {
+	it("with no take port, opens no visit, names, clears and ends the audition, then refuses with no error", _ {
 		recorder_fakes::FakesRig r;
 		deluge::ui::scenes::spec::PopupCapture popups;
 		MenuContext c = r.kit_ctx();
 		c.ports.take_actions = nullptr;
 		expect(r.enter(c)).to_be_false();
-		expect(r.host.order).to_equal(std::vector<std::string_view>{"wipe", "name", "ticks", "audition"});
+		expect(r.host.order).to_equal(std::vector<std::string_view>{"name", "ticks", "audition"});
 		expect(r.scene.recording()).to_be_false();
 		expect(r.scene.next_timer().has_value()).to_be_false();
 		expect(popups.seen()).to_equal(std::vector<std::string>{});

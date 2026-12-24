@@ -18,20 +18,20 @@
 #pragma once
 
 import std.compat;
+import deluge.base.numeric.high_word;
+import deluge.base.numeric.int_limits;
 
 #ifdef __ARM_FEATURE_DSP
 #include <arm_acle.h>
 #endif
 
-#include "base/high_word_asm.h"
-#include "base/int_limits.h"
-
 /// @file
 /// @brief The raw word arithmetic of the independent references (the bench's reference chains and the specs'
 /// reference models), which the typed operations are checked against: the A9's high-word multiplies,
 /// multiply-accumulates and saturating ops (one instruction each on ARM, with exact portable twins elsewhere), and the
-/// shift-and-saturate helpers built on them. Written apart from deluge.base.fixed_point's operations, so that the
-/// checks compare two implementations; it shares only the instruction wrappers of high_word_asm.h. Not for new code.
+/// shift-and-saturate helpers built on them. Written apart from deluge.base.numeric.fixed_point's operations, so that
+/// the checks compare two implementations; it shares only the instruction wrappers of deluge.base.numeric.high_word.
+/// Not for new code.
 
 namespace deluge::bench::raw {
 
@@ -41,46 +41,46 @@ namespace deluge::bench::raw {
 	return std::countl_zero(input);
 }
 
-// The ARM instructions, where the core has the DSP extension (as deluge.base.fixed_point guards them); portable twins
-// below
+// The ARM instructions, where the core has the DSP extension (as deluge.base.numeric.fixed_point guards them); portable
+// twins below
 #ifdef __ARM_FEATURE_DSP
 /// This multiplies two numbers in signed Q31 fixed point as if they were q32, so the return value is half what it
 /// should be. Use this when several corrective shifts can be accumulated and then combined
 [[gnu::always_inline]] inline int32_t multiply_32x32_rshift32(int32_t a, int32_t b) {
-	return deluge::base::detail::arm::smmul(a, b);
+	return deluge::base::numeric::arm::smmul(a, b);
 }
 
 /// This multiplies two numbers in signed Q31 fixed point and rounds the result
 [[gnu::always_inline]] inline int32_t multiply_32x32_rshift32_rounded(int32_t a, int32_t b) {
-	return deluge::base::detail::arm::smmulr(a, b);
+	return deluge::base::numeric::arm::smmulr(a, b);
 }
 
 /// This multiplies two numbers in signed Q31 fixed point, returning the result in q31. This is more useful for readable
 /// multiplies
 [[gnu::always_inline]] inline int32_t q31_mult(int32_t a, int32_t b) {
-	return deluge::base::detail::arm::smmul(a, b) * 2;
+	return deluge::base::numeric::arm::smmul(a, b) * 2;
 }
 
 /// This multiplies a number in q31 by a number in q32 (e.g. unsigned, 2^32 representing one), returning a scaled value
 /// a
 [[gnu::always_inline]] inline int32_t q31t_rescale(int32_t a, uint32_t proportion) {
 	// The same bits as the uint32: smmul reads them as signed
-	return deluge::base::detail::arm::smmul(a, static_cast<int32_t>(proportion));
+	return deluge::base::numeric::arm::smmul(a, static_cast<int32_t>(proportion));
 }
 
 /// Multiplies A and B, adds to sum, and returns output
 [[gnu::always_inline]] inline int32_t multiply_accumulate_32x32_rshift32_rounded(int32_t sum, int32_t a, int32_t b) {
-	return deluge::base::detail::arm::smmlar(sum, a, b);
+	return deluge::base::numeric::arm::smmlar(sum, a, b);
 }
 
 /// Multiplies A and B, adds to sum, and returns output
 [[gnu::always_inline]] inline int32_t multiply_accumulate_32x32_rshift32(int32_t sum, int32_t a, int32_t b) {
-	return deluge::base::detail::arm::smmla(sum, a, b);
+	return deluge::base::numeric::arm::smmla(sum, a, b);
 }
 
 /// Multiplies A and B, subtracts from sum, and returns output
 [[gnu::always_inline]] inline int32_t multiply_subtract_32x32_rshift32_rounded(int32_t sum, int32_t a, int32_t b) {
-	return deluge::base::detail::arm::smmlsr(sum, a, b);
+	return deluge::base::numeric::arm::smmlsr(sum, a, b);
 }
 
 /// computes limit((val >> rshift), 2**bits)
@@ -163,17 +163,19 @@ template <uint8_t bits>
 /// Matches ARM `qadd`: saturating add, clamped to the signed 32-bit range.
 [[gnu::always_inline]] inline int32_t add_saturate(int32_t a, int32_t b) {
 	int64_t r = static_cast<int64_t>(a) + b;
-	return r > base::kMaxOf<std::int32_t>
-	           ? base::kMaxOf<std::int32_t>
-			   : (r < base::kMinOf<std::int32_t> ? base::kMinOf<std::int32_t> : static_cast<int32_t>(r));
+	return r > base::numeric::kMaxOf<std::int32_t>
+	           ? base::numeric::kMaxOf<std::int32_t>
+			   : (r < base::numeric::kMinOf<std::int32_t> ? base::numeric::kMinOf<std::int32_t>
+			                                              : static_cast<int32_t>(r));
 }
 
 /// Matches ARM `qsub`: saturating subtract, clamped to the signed 32-bit range.
 [[gnu::always_inline]] inline int32_t subtract_saturate(int32_t a, int32_t b) {
 	int64_t r = static_cast<int64_t>(a) - b;
-	return r > base::kMaxOf<std::int32_t>
-	           ? base::kMaxOf<std::int32_t>
-			   : (r < base::kMinOf<std::int32_t> ? base::kMinOf<std::int32_t> : static_cast<int32_t>(r));
+	return r > base::numeric::kMaxOf<std::int32_t>
+	           ? base::numeric::kMaxOf<std::int32_t>
+			   : (r < base::numeric::kMinOf<std::int32_t> ? base::numeric::kMinOf<std::int32_t>
+			                                              : static_cast<int32_t>(r));
 }
 
 [[gnu::always_inline]] constexpr int32_t q31_from_float(float value) {
@@ -195,7 +197,7 @@ template <uint8_t bits>
 
 	// saturate if |value| >= 1.f (vcvt.s32.f32 #31 saturates to INT32_MIN / INT32_MAX)
 	if (exponent >= 0) {
-		return negative ? base::kMinOf<std::int32_t> : base::kMaxOf<std::int32_t>;
+		return negative ? base::numeric::kMinOf<std::int32_t> : base::numeric::kMaxOf<std::int32_t>;
 	}
 
 	// |value| < 2^-31 truncates to 0; the shift would be >= the operand width.

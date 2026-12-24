@@ -55,6 +55,7 @@ builds only `golden-vt-render`.
 | dsp-diff | component | script | differential | gate | the ARM/NEON DSP fast paths must be byte-identical to the portable host fallback | dsp | nightly | unit | ~5m |
 | log-round-trip | component | script | differential | gate | a fixture's log records render the same in host form and in device form (asm records, frames decoded by deluge-events), each at its call line | platform | pr | unit | ~1m |
 | deluge-events-link | unit | script | unit | gate | the capture links read a device that writes the event stream through its decoder, keeping the decoder across a reconnect | tooling | pr | tooling | ~1s |
+| dlog-device-records | unit | script | unit | gate | Rust log, span and stat sites built for the device write their records, locations, channels and stats where C++'s do | tooling, libraries | pr | tooling | ~1s |
 | device-events-contract | unit | script | unit | gate | every event the tools read is a site, or a Rust log message, with the fields the tools read | tooling, libraries | pr | tooling | ~1s |
 | elf-build-id | unit | script | unit | gate | CI files each firmware ELF under the GNU build id its event stream's heartbeat names | tooling | pr | tooling | ~1s |
 | log-round-trip-selftest | unit | script | unit | gate | the log round trip's comparison: a record's text, fields or call line that differs is a difference | platform | pr | tooling | ~1s |
@@ -182,7 +183,7 @@ builds only `golden-vt-render`.
 | recorder-write | integration | scenario | property | gate | a real recording must still read back byte-correctly | platform, host-app, storage, model, ui, synth | nightly | app | ~10m |
 | unit | unit | ctest | unit | gate | the test directories under tests/unit that name the host tree (the DSP library specs among them), and the gfx-layer and layer-rules checks, on the host | all | pr | unit-cpp | ~5s |
 | unit-arm | unit | ctest | unit | gate | the DSP library, NEON, model, effects, instrument, music, waveform view, serialization, plugin, host-chain and bench specs and model equality hold on ARM | dsp, synth, effects, model, ui, bench, test-support | pr | unit-cpp-variants | ~5s |
-| crates | unit | cargo | unit | gate | every #[test] in the core libraries: the allocator, the event renderer and its CLI, the resource manager, the sample crates and the build identity | platform, storage, model | pr | unit | ~20s |
+| crates | unit | cargo | unit | gate | every #[test] in the core libraries: the allocator, dlog, the event renderer and its CLI, the resource manager, the sample crates and the build identity | platform, storage, model | pr | unit | ~20s |
 | peaks-loom | unit | cargo | property | gate | the peak index's fold-then-publish protocol under loom: a full mask implies every child's value is folded | storage | nightly | unit | ~30s |
 | bsp-host | unit | cargo | unit | gate | the Rust BSP's host tests and in-crate #[test]s | platform | pr | unit | ~30s |
 | sample-convert | unit | cargo | unit | gate | deluge_storage_sample_convert's sample format conversions agree with the app C++ the host test tree builds | storage | pr | storage | ~1m |
@@ -232,6 +233,7 @@ builds only `golden-vt-render`.
 | clip-clone-roundtrip | integration | corpus | property | gate | InstrumentClip::clone() of a corpus song's clip is a distinct, deep-independent copy of its note rows, notes, param collections and stores | platform, host-app, storage, model, synth, effects, corpus-driver | nightly | model | ~10s |
 | param-snapshot-bench | integration | scenario | benchmark | investigative | nothing: it times ParamSnapshot::applyPatch against the full projection rebuild for the same single-param edits | platform, host-app, storage, model, ui, synth | manual | app | ~2s |
 | setting-menus | unit | script | unit | gate | no gesture under src/deluge/gui or src/ui/scenes sets a bound sound's instrument state outside its Edit | ui, tooling | pr | tooling | ~1s |
+| history-wipes | unit | script | unit | gate | only a song load, a cleared song and the undo logger itself throw away the whole undo history | ui, tooling | pr | tooling | ~1s |
 | test-support-names | unit | script | unit | gate | no per-directory support/ folder under tests/ holds a path tests/support/ also holds | all | pr | tooling | ~1s |
 | spec-discovery | unit | script | unit | gate | a test tree builds exactly the test directories that name it, and refuses a spec no driver builds or a CMakeLists.txt that names no tree or an unknown one | tooling | pr | tooling | ~1s |
 | doc-hygiene-selftest | unit | script | unit | gate | the UI docs lint flags history breadcrumbs, any line number in a citation, and a backticked path naming no one file or a symbol that file lacks | tooling | pr | tooling | ~1s |

@@ -14,7 +14,9 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "sine.h"
+
+module deluge.dsp.fixed.osc;
+
 import std.compat;
 import deluge.dsp.vector;
 

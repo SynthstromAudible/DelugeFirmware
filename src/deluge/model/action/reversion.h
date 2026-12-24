@@ -39,6 +39,9 @@ namespace deluge::model {
 ///   not stop the reversion: `revert()` shows the error and carries on with an empty holder.
 /// - **Revert** runs `ActionLogger::undo()` or `::redo()` in one pass. Nothing in it reaches the card.
 ///
+/// A sound the reversion rebuilds (a drum, a synth's ranges) binds only the samples already in memory; the rest are
+/// read in after it, on this job, by @ref RebuiltSampleLoads, while the next undo or redo may already run.
+///
 /// A command arriving while one is in flight is REFUSED, not queued: undo and redo are steps rather than
 /// destinations, and silently dropping one would lose an edit.
 class Reversion {

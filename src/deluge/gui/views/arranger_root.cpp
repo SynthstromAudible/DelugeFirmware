@@ -24,9 +24,10 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/views/arranger_view.h"
 
-#include "base/divide.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
+#include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
@@ -69,15 +70,16 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/widgets/grid/waveform_collapse.h"
 #include "util/outcome.h"
-#include "util/pattern_load_open.h"
 
 #include "board_config.h"
 #include "board_layout.hpp"
+#include "processing/stem_export/stem_export.h"
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 import std.compat;
+import deluge.base.numeric.divide;
 
 namespace {
 
@@ -87,8 +89,8 @@ using deluge::ui::scenes::arranger::arranger_scene;
 ///         scroll too.
 [[nodiscard]] int32_t arrangement_column(int32_t pos) {
 	const auto& persistent = currentSong->persistentView;
-	return static_cast<int32_t>(deluge::base::floor_div(int64_t{pos} - persistent.xScroll[NAVIGATION_ARRANGEMENT],
-	                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT]));
+	return static_cast<int32_t>(deluge::base::numeric::floor_div(
+	    int64_t{pos} - persistent.xScroll[NAVIGATION_ARRANGEMENT], persistent.xZoom[NAVIGATION_ARRANGEMENT]));
 }
 
 /// @return Whether the scene holds an instance: not one kept only for its screen on the way into its clip.
@@ -161,13 +163,14 @@ void graphics_routine_following(bool follow) {
 
 /// @brief The UI modes under which the arranger follows the play cursor under another root, none held included; 0
 ///        ends the list.
-constexpr std::array<uint32_t, 5> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
-                                                 UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM,
-                                                 UI_MODE_STEM_EXPORT, 0};
+constexpr std::array<uint32_t, 4> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
+                                                 UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM, 0};
 
-/// @return Whether the arranger takes an audition pad's press under another root in the UI mode now.
+/// @return Whether the arranger takes an audition pad's press under another root in the UI mode now: not during a
+///         record count-in or a stem export, each a mode of its own in `main`.
 [[nodiscard]] bool audition_press_taken() {
-	return currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+	return (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)
+	       && !deluge::gui::ui::engine_mode_active();
 }
 
 /// @brief The audio input selector opened over the root for @p output's track, the rows of the root that do not show
@@ -304,7 +307,7 @@ void arrangerArmingModeFollows(bool arming) {
 	if (arming && !automation_is(getRootUI())) {
 		return;
 	}
-	if (arming && currentUIMode == UI_MODE_NONE) {
+	if (arming && currentUIMode == UI_MODE_NONE && !deluge::gui::ui::engine_mode_active()) {
 		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
 	}
 	else if (!arming && currentUIMode == UI_MODE_VIEWING_RECORD_ARMING) {
@@ -440,28 +443,12 @@ void arrangerPlaybackStartedWithScroll(int32_t x_scroll) {
 	deluge::gui::shared_arrangement_follow().playback_started(x_scroll);
 }
 
-void arrangerExitSubModeWithoutAction() {
-	if (isUIModeActive(UI_MODE_STUTTERING)) {
-		deluge::gui::shell_host::end_knobs_stutter();
-	}
-	arranger_scene().exit_sub_mode();
-	if (isUIModeActive(UI_MODE_MIDI_LEARN)) {
-		deluge::gui::ui::sharedMidiLearn().end();
-	}
-}
-
 void arrangerRefreshRows(bool redraw) {
 	arranger_scene().refresh_rows();
 	if (redraw) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	}
-}
-
-void arrangerScrollToTopLeft(int32_t y_scroll) {
-	deluge::gui::shell_host::set_arrangement_navigation(0, currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT],
-	                                                    y_scroll);
-	arrangerRefreshRows(false);
 }
 
 void arrangerRefreshHeldRowModTarget() {
@@ -526,8 +513,9 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		persistent.xScroll[NAVIGATION_CLIP] =
 		    into_clip < 0
 		        ? 0
-		        : static_cast<int32_t>(
-		              deluge::base::trunc_div(deluge::base::divide(into_clip, loop_length).remainder, screen) * screen);
+		        : static_cast<int32_t>(deluge::base::numeric::trunc_div(
+		                                   deluge::base::numeric::divide(into_clip, loop_length).remainder, screen)
+		                               * screen);
 	}
 
 	const deluge::project::ClipAddress address{clip.id()};
@@ -547,18 +535,18 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 	const uint32_t arrangement_zoom = persistent.xZoom[NAVIGATION_ARRANGEMENT];
 	// The repeat of the clip the pressed column falls in (16.16 squares).
 	int64_t x_start_big = int64_t{arrangement_column(instance_start + window.start)} << 16;
-	const int64_t clip_length_big = deluge::base::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
+	const int64_t clip_length_big = deluge::base::numeric::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
 	if (clip_length_big != 0) {
 		while (((x_start_big + clip_length_big) >> 16) <= x) {
 			x_start_big += clip_length_big;
 		}
 	}
 	using deluge::ui::scenes::services::ClipTransitionSpec;
-	ClipTransitionSpec spec{
-	    .x_start_big = static_cast<int32_t>(x_start_big),
-	    .x_width_big = static_cast<int32_t>(deluge::base::trunc_div(window.end - window.start, arrangement_zoom) << 16),
-	    .y_origin_big = y << 16,
-	    .duration_ms = kClipCollapseSpeed};
+	ClipTransitionSpec spec{.x_start_big = static_cast<int32_t>(x_start_big),
+	                        .x_width_big = static_cast<int32_t>(
+	                            deluge::base::numeric::trunc_div(window.end - window.start, arrangement_zoom) << 16),
+	                        .y_origin_big = y << 16,
+	                        .duration_ms = kClipCollapseSpeed};
 	if (waveform) {
 		// No fade after it: the audio clip view has no sidebar to fade in.
 		spec.kind = ClipTransitionSpec::Kind::WaveformExplode;
@@ -575,7 +563,7 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		deluge::gui::play_clip_transition(spec, UI_MODE_EXPLODE_ANIMATION,
 		                                  {.root = deluge::gui::clip_view_root(view), .zooms = !keyboard});
 	}
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW, kColoursUnasked);
 	return true;
 }
 
@@ -608,10 +596,10 @@ bool arrangerTransitionToArrangementEditor() {
 	const deluge::gui::ClipTimeWindow window = deluge::gui::clip_time_window();
 	const int32_t loop_length = clip->loopLength();
 	const uint32_t arrangement_zoom = persistent.xZoom[NAVIGATION_ARRANGEMENT];
-	const int64_t clip_length_big = deluge::base::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
+	const int64_t clip_length_big = deluge::base::numeric::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
 	constexpr int64_t kMiddleBig = int64_t{kDisplayWidth >> 1} << 16;
 	int64_t x_start_big = int64_t{arrangement_column(instance->pos + window.start)} << 16;
-	const int64_t extra_repeats = deluge::base::trunc_div(instance->length - 1, loop_length);
+	const int64_t extra_repeats = deluge::base::numeric::trunc_div(instance->length - 1, loop_length);
 	int64_t distance = 0;
 	for (int64_t i = 0; i < extra_repeats; ++i) {
 		if (i == 0) {
@@ -629,12 +617,12 @@ bool arrangerTransitionToArrangementEditor() {
 	}
 
 	using deluge::ui::scenes::services::ClipTransitionSpec;
-	ClipTransitionSpec spec{
-	    .x_start_big = static_cast<int32_t>(x_start_big),
-	    .x_width_big = static_cast<int32_t>(deluge::base::trunc_div(window.end - window.start, arrangement_zoom) << 16),
-	    .y_origin_big = row << 16,
-	    .duration_ms = kClipCollapseSpeed,
-	    .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs};
+	ClipTransitionSpec spec{.x_start_big = static_cast<int32_t>(x_start_big),
+	                        .x_width_big = static_cast<int32_t>(
+	                            deluge::base::numeric::trunc_div(window.end - window.start, arrangement_zoom) << 16),
+	                        .y_origin_big = row << 16,
+	                        .duration_ms = kClipCollapseSpeed,
+	                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs};
 	if (audio) {
 		const std::optional<deluge::ui::widgets::grid::WaveformTransition> waveform =
 		    deluge::ui::scenes::services::waveform_source(deluge::gui::shell_host::host_ports(), currentSong->project,
@@ -657,6 +645,7 @@ bool arrangerTransitionToArrangementEditor() {
 	deluge::gui::play_clip_transition(spec, UI_MODE_IMPLODE_ANIMATION,
 	                                  {.root = &arrangerView, .no_fade_if_following = true});
 	deluge::gui::shared_arrangement_follow().stop(); // judged again where the screen lands
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW,
+	                                 deluge::gui::ui::device_colours_follow_clip());
 	return true;
 }

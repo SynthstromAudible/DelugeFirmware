@@ -16,9 +16,9 @@
  */
 #pragma once
 
-#include "dsp/fixed/interpolation/limits.h"
 #include "plugin/types/interpolation_mode.h"
 import std.compat;
+import deluge.dsp.fixed.interpolation;
 
 namespace deluge::synth {
 

@@ -16,9 +16,8 @@
  */
 #pragma once
 
-#include "dsp/fixed/noise/cong.h"
-
 import std.compat;
+import deluge.dsp.fixed.noise;
 
 namespace deluge {
 /// @brief The synth's one noise stream. Oscillator phases, noise sources, random modulation, the LFO's random waves,

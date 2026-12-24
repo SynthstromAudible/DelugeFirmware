@@ -22,6 +22,7 @@
 #include "project/param_automation.h"
 #include "project/param_node.h"
 #include "project/version_capture.h"
+#include "project/while_recording.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
@@ -287,7 +288,7 @@ describe record_handle("a working copy's handle", ${
 			{
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // the knob turn, as its gesture scopes it
 				const deluge::project::ParamStoresShield own_records{f.song->project}; // as edits::apply shields an Edit's
-				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, true, livePos, true, false);
+				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, deluge::project::WhileRecording::Record, true, livePos, true, false);
 			}
 			// The write is still queued, in the frame it was made in, when the collection moves
 			collection.rebaseTo(nullptr, {});
@@ -355,7 +356,7 @@ describe record_handle("a working copy's handle", ${
 			{
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // the knob turn, as its gesture scopes it
 				const deluge::project::ParamStoresShield own_records{f.song->project}; // as edits::apply shields an Edit's
-				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, true, livePos, true, false);
+				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, deluge::project::WhileRecording::Record, true, livePos, true, false);
 			}
 			wc::applyRecordEvents(*f.song);
 			const wc::WorkingCopy copy = wc::find_working_copy(*lane->collection, lane->param_id);

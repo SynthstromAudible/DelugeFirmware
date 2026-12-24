@@ -18,13 +18,13 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/wavetable/wave_table_data.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/band_samples.h"
 #include "util/containers.h"
 import std.compat;
+import deluge.dsp.fixed.wavetable;
 
 class Sample;
 class FileByteSource;

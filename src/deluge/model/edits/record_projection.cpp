@@ -17,19 +17,24 @@
 
 #include "model/edits/record_projection.h"
 #include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "model/drum/drum.h"
 
 #include "model/baselines.h"
+#include "model/clip/audio_clip.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
+#include "model/edits/runtime_follow_ups.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/song_settings_projection.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
@@ -39,6 +44,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/shared.h"
+#include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/version_capture.h"
@@ -117,9 +123,12 @@ void Follow<project::TrackRecords>::restore(Context& ctx, const project::PairsOf
 
 namespace {
 
-/// @return Whether the drum @p id is there: in a kit of @p ctx's song, or kept by its hibernation.
+/// @return Whether the drum @p id is there: in a kit of @p ctx's song, kept by its hibernation, or retired with its
+///        records held by an undo step (which rebuilds it from them).
 [[nodiscard]] bool drum_there(const Context& ctx, uint32_t id) {
-	return ctx.song.drumForId(id) != nullptr || ctx.song.live.drum_hibernation.holds(project::KitRowId{id});
+	const project::KitRowId row{id};
+	return ctx.song.drumForId(id) != nullptr || ctx.song.live.drum_hibernation.holds(row)
+	       || ctx.song.live.drum_hibernation.held(row);
 }
 
 } // namespace
@@ -194,10 +203,45 @@ void Follow<project::ClipModeRecords>::restored(Context& /*ctx*/,
 	}
 }
 
+void Follow<project::AudioClipRecords>::restored(Context& ctx,
+                                                 const project::PairsOf<project::AudioClipRecords>& restored) {
+	for (const auto& pair : restored) {
+		::Clip* found = ctx.song.clipForId(pair.key);
+		if (found == nullptr || found->type != ClipType::AUDIO) {
+			continue; // its clip went, and its sample with it
+		}
+		runtime::sample_restored(ctx.song, *static_cast<::AudioClip*>(found));
+	}
+}
+
 void Follow<project::MasterChainRecord>::restored(Context& ctx,
                                                   const project::PairsOf<project::MasterChainRecord>& restored) {
 	if (!restored.empty()) {
 		model::followRecord(*ctx.song.live.master_channel.effectsOwner());
+	}
+}
+
+bool Follow<project::SongSettingsRecord>::admits(const Context& ctx, const std::monostate& /*key*/,
+                                                 const project::Shared<project::SongSettings>& back) {
+	const std::optional<uint32_t> clip = back ? back->sync_scaling.clip_id : std::nullopt;
+	return !clip || ctx.song.clipForId(*clip) != nullptr;
+}
+
+void Follow<project::SongSettingsRecord>::restored(Context& ctx,
+                                                   const project::PairsOf<project::SongSettingsRecord>& restored) {
+	const auto bpm_of = [&](uint64_t samples_per_timer_tick_big) {
+		return ctx.song.calculateBPM(static_cast<float>(samples_per_timer_tick_big) / 4294967296.0F);
+	};
+	for (const auto& pair : restored) {
+		const project::SongSettings& before = *pair.before;
+		bridge::project_song_settings(ctx.song, before);
+		// The set tempo the undo leaves and the one it restores: what tempo automation plays is not the undo's
+		const uint64_t left = before.samples_per_timer_tick_big;
+		const uint64_t now = ctx.song.settings().samples_per_timer_tick_big;
+		if (&ctx.song == currentSong && left != now && bpm_of(left) >= 1000 && bpm_of(now) < 1000
+		    && playbackHandler.recording != RecordingMode::ARRANGEMENT) {
+			playbackHandler.forceResetPlayPos(&ctx.song);
+		}
 	}
 }
 

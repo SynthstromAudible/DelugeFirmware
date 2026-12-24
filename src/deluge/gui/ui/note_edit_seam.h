@@ -26,7 +26,6 @@
 /// `Axis` and `Surface` mirror the session's `EditPress`, `TurnAxis` and `NoteSurface`, and `note_edit_seam.cpp` holds
 /// them equal with `static_assert`s. Times are milliseconds on the shell's clock (`now_ms()`).
 
-#include "base/fixed_vector.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -34,6 +33,7 @@
 #include "project/topology/ids.h"
 
 import std.compat;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::gui::ui::note_edit {
 
@@ -158,7 +158,7 @@ void forget_remembered();
 /// @brief The target kept at @p i; none past `remembered_count()`.
 [[nodiscard]] std::optional<Press> remembered(uint8_t i);
 /// @brief The notes a note edit acts on: the held presses', in slot order, or the kept targets' with none held.
-[[nodiscard]] base::FixedVector<project::NoteSpan, kSlots> note_targets();
+[[nodiscard]] base::containers::FixedVector<project::NoteSpan, kSlots> note_targets();
 
 /// @brief The notes @p press reaches: its note, or a blurred square's notes.
 [[nodiscard]] project::NoteSpan span_of(const Press& press);

@@ -1,4 +1,5 @@
 #include "ui/scenes/preset_load/preset_load_scene.h"
+#include "base/notify/dirty_set.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 
 #include "base/error.h"
@@ -92,7 +93,7 @@ constexpr uint8_t kAuditionColumn = gfx::grid::kDelugeGrid.main_cols + 1;
 Result repaint_all() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -104,7 +105,7 @@ Result handled() {
 
 Result popup(String text) {
 	Result r = handled();
-	(void)r.actions.push_back(
+	(void)r.actions.try_push_back(
 	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
 	return r;
 }
@@ -184,6 +185,12 @@ bool PresetLoadScene::on_enter(const SceneId& /*id*/) {
 	return true;
 }
 
+void PresetLoadScene::on_model_changed(const base::notify::DirtySet& dirty) {
+	if (dirty.has(base::notify::Dirty::FavouritesBank)) {
+		favourites_.changed();
+	}
+}
+
 void PresetLoadScene::on_exit() {
 	// However the browser goes, no load of its own stays out behind it, and what it landed stands.
 	if (ctx_.ports.preset_load != nullptr) {
@@ -222,8 +229,8 @@ Result PresetLoadScene::close() {
 	ctx_.ports.preset_load->cancel_loads();
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
-	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kPresetLoadSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = context_menu::kContextMenuSceneKind});
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kPresetLoadSceneKind});
 	return r;
 }
 
@@ -321,7 +328,7 @@ Result PresetLoadScene::long_press() {
 	}
 	context_menu::context_menu_scene().open(ctx_);
 	Result r = handled();
-	(void)r.actions.push_back(Action{
+	(void)r.actions.try_push_back(Action{
 	    .kind = Action::Kind::Push,
 	    .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
 		              .arg = static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::LoadPreset))}});
@@ -370,14 +377,15 @@ Result PresetLoadScene::favourite_press(uint8_t position) {
 	const browser::FavouritesRow::Press pressed = favourites_.press(position, shift_, file);
 	Result r = favourites_.take_dirty() ? repaint_all() : handled();
 	if (const auto* refused = std::get_if<browser::FavouritesRow::Refused>(&pressed)) {
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
-		                                 .surface = SurfaceRole::Main,
-		                                 .popup_string = static_cast<uint16_t>(refused->popup)});
+		(void)r.actions.try_push_back(
+		    Action{.kind = Action::Kind::Popup,
+			       .surface = SurfaceRole::Main,
+			       .popup_string = static_cast<uint16_t>(std::to_underlying(refused->popup))});
 	}
 	else if (const auto* recall = std::get_if<browser::FavouritesRow::Recall>(&pressed)) {
 		// `setFileByFullPath`: list the favourite's folder and land on it, which loads it.
 		browse_.by_path(recall->path);
-		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
 	return r;
 }
@@ -443,10 +451,10 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			}
 			context_menu::context_menu_scene().open(ctx_);
 			Result r = handled();
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Push,
-			                                 .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
-			                                               .arg = static_cast<uint16_t>(std::to_underlying(
-			                                                   context_menu::DescriptorId::DeleteFile))}});
+			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Push,
+			                                     .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
+			                                                   .arg = static_cast<uint16_t>(std::to_underlying(
+			                                                       context_menu::DescriptorId::DeleteFile))}});
 			return r;
 		}
 		case ButtonId::Synth:
@@ -497,24 +505,25 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			Result r = handled();
 			if (ctx.shift && favourites_.shown(true)) {
 				if (const std::optional<deluge::l10n::String> recoloured = favourites_.recolour(event.delta)) {
-					(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
-					                                 .surface = SurfaceRole::Main,
-					                                 .popup_string = static_cast<uint16_t>(*recoloured)});
+					(void)r.actions.try_push_back(
+					    Action{.kind = Action::Kind::Popup,
+						       .surface = SurfaceRole::Main,
+						       .popup_string = static_cast<uint16_t>(std::to_underlying(*recoloured))});
 				}
 				if (favourites_.take_dirty()) {
-					(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+					(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 				}
 			}
 			if (load.root_shows_audition() && !ctx.shift && !ctx.held.has(ButtonId::XEnc)) {
 				load.vertical(event.delta);
-				(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+				(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
 			}
 			return r;
 		}
 		case deluge::ui::widgets::core::EncoderRole::Horizontal: {
 			Result r = handled();
 			if (!load.ui_mode_set() && browse_.cursor_turn(event.delta)) {
-				(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
+				(void)r.actions.try_push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 			}
 			return r;
 		}

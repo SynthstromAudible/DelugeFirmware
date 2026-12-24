@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/fixed/filter/filter_set.h"
-#include "dsp/fixed/noise/cong.h"
 #include "effects/saturation.h"
 #include "modulation/params/param.h"
 #include "plugin/types/voice_priority.h"
@@ -45,6 +43,8 @@
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.filter;
 
 namespace deluge::synth {
 

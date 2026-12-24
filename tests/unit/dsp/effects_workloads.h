@@ -21,7 +21,6 @@
 
 #pragma once
 
-#include "dsp/fixed/noise/noise.h"
 #include "raw_frame.h"
 
 #include <algorithm>
@@ -30,6 +29,7 @@
 #include <cstdint>
 #include <limits>
 #include <vector>
+import deluge.dsp.fixed.noise;
 
 namespace effects_workloads {
 

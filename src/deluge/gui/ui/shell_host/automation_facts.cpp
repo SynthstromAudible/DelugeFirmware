@@ -6,13 +6,15 @@
 /// CC or expression lane made where missing, and each column's value at the column's middle. The lane's stored word
 /// (Q31, Q30 for a cable's depth) is converted here, through the param's knob mapping, to the display
 /// position the port answers (an integer, the knob position plus 64). Nothing on the column reads divides: the window's
-/// positions are sums and shifts, and a triplets view's divides through the FPU (`base::divide`).
+/// positions are sums and shifts, and a triplets view's divides through the FPU (`base::numeric::divide`).
 
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/cc_names.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/param_names.h"
 #include "gui/views/automation_root.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
@@ -595,7 +597,7 @@ public:
 		const std::optional<model::EffectsOwner> owner = effects_of(address);
 		const model::EffectsOwner* const effects = owner ? &*owner : nullptr;
 		if (!bind::is_cable({.plugin = plugin, .target = address.target()})) {
-			return {.name = params::getParamDisplayName(runtime->kind, runtime->index, effects)};
+			return {.name = getParamDisplayName(*runtime, effects)};
 		}
 		// The cable's source, the one furthest from the param; a range cable (onto another cable's depth) also
 		// names the source of the innermost cable, the one onto the param.
@@ -610,7 +612,7 @@ public:
 			name += sourceToStringShort(route->source);
 			name += " -> ";
 		}
-		name += params::getPatchedParamShortName(runtime->index, effects);
+		name += getPatchedParamShortName(static_cast<uint8_t>(runtime->index), effects);
 		return {.name = std::move(name)};
 	}
 
@@ -651,7 +653,7 @@ private:
 	/// @p midi's name for @p cc.
 	[[nodiscard]] static std::string cc_text(::MIDIInstrument& midi, int32_t cc) {
 		etl::string<30> text;
-		(void)midi.appendCCName(text, cc);
+		(void)deluge::gui::shell_host::append_cc_name(text, cc, midi.getNameFromCC(cc));
 		return {text.c_str()};
 	}
 

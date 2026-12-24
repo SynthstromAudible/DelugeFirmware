@@ -19,8 +19,6 @@
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/curves/exp_curve.h"
-#include "dsp/fixed/mix/track_monitor.h"
 #include "instruments/classic/params.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -63,6 +61,8 @@ using namespace deluge::site::literals;
 #include <cstring>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.mix;
+import deluge.dsp.fixed.curves;
 
 namespace params = deluge::modulation::params;
 EnumStringMap<AudioOutputMode, kNumAudioOutputModes> aoModeStringMap({{

@@ -8,11 +8,11 @@
 
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
-#include "io/debug/log.h"
 #include "model/action/action.h" // recordParamChangeIfNotAlreadySnapshotted (region undo snapshot)
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h" // Clip::getCurrentlyRecordingLinearly (region context)
 #include "model/instrument/kit.h"
+#include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_selection.h"
@@ -37,6 +37,9 @@
 #include "project/param_edit.h"
 #include "project/song.h" // Song::read_param
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 namespace deluge::edits {
 
@@ -151,8 +154,8 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 	// setValueForRegion, which manages its own Action). The recording-armed branch never yields an
 	// unautomated-value-change Action — it either early-exits (shift-delete / clip-too-short) or falls through with
 	// nodes now non-empty — so excluding every (isPlaying && recordingArmed) case matches it exactly.
-	// setValuePossiblyForRegion sends (length != 0 && timelineCounterIsSet) to setValueForRegion; everything else is
-	// the scalar path that reaches the interior unautomated-change log.
+	// automation::set_value_possibly_for_region sends (length != 0 && timelineCounterIsSet) to setValueForRegion;
+	// everything else is the scalar path that reaches the interior unautomated-change log.
 	const bool scalarPath = length_ == 0 || lane.timeline == nullptr;
 
 	// Hoisted out of the pre-log so the model-first decision below can reuse them. recordingActive is the exact
@@ -223,7 +226,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 	}
 
 	// A scalar write while recording automation, and a lane not yet in the project tree: the engine's own setter.
-	automation::set_value_possibly_for_region(lane, newValue_, pos_, length_, interpolation_,
+	automation::set_value_possibly_for_region(lane, newValue_, pos_, length_, interpolation_, whileRecording_,
 	                                          mayDeleteNodesInLinearRun_);
 	settleCableDepth(lane);
 	return Error::NONE;
@@ -235,7 +238,7 @@ void SetParamValue::emitEvent(Context& ctx) {
 	// The store write is owned by apply() (model-first via ParamSnapshot::applyPatch where the lane resolves;
 	// lanes not yet in the tree keep the in-line poke), so emitEvent does not patch.
 	if (ctx.model.read_param(address_) == nullptr) {
-		D_PRINTLN("M4 event feed: SetParamValue address did not resolve to a DOM param");
+		model_log::debug("event feed: SetParamValue's address resolves to no DOM param"_f);
 	}
 #else
 	(void)ctx;

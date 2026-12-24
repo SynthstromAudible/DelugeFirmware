@@ -9,6 +9,7 @@
 /// side asked.
 
 #include "definitions_cxx.hpp"
+#include "project/play_request.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 
 import std.compat;
@@ -62,8 +63,10 @@ void focus_clip(Clip* clip);
 /// @brief RECORD + SESSION with the song stopped: the arrangement recorded from the arranger's scroll (its record
 ///        mode, the active clips' first instances placed, playback started, RECORD and SESSION blinking). The caller
 ///        spends RECORD's press.
+/// @param request What the UI's press asks of the start (the restart shortcut held); the arrangement records from the
+///                arranger's scroll whatever it asks.
 /// @return Whether recording began: not while playing, nor when placing the instances fails (its error shown).
-[[nodiscard]] bool record_arrangement();
+[[nodiscard]] bool record_arrangement(const project::PlayRequest& request);
 /// @brief The arrangement record ended where it has got to, the cloned clips resumed.
 /// @return Whether one was under way.
 bool end_arrangement_record();

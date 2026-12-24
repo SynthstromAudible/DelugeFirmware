@@ -20,8 +20,6 @@
 // pinned against a reference that reads kTanhSmallTable entry by entry, at every drive 0 to 29, at the bounds of every
 // saturation width and on random inputs, and on a recorded digest of those outputs.
 
-#include "dsp/fixed/shaping/tanh.h"
-#include "dsp/fixed/shaping/tanh_small_table.h"
 #include "raw_shaping.h"
 
 #include <array>
@@ -33,6 +31,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fixed.shaping;
 
 using deluge::dsp::fixed::kTanhCentre;
 using deluge::dsp::fixed::kTanhSmallTable;

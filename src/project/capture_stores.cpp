@@ -20,6 +20,7 @@
 #include "project/baselines.h"
 #include "project/clip_mode.h"
 #include "project/clip_params.h"
+#include "project/doc_audio_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
@@ -27,6 +28,7 @@
 #include "project/param_automation.h"
 #include "project/shared.h"
 #include "project/song.h"
+#include "project/song_settings.h"
 #include "project/topology/topology.h"
 
 import std.compat;
@@ -83,6 +85,16 @@ DrumRecords::Noted DrumRecords::on_noted(Song& song, Noted noted) {
 	return song.drum_structure.by_id.on_noted(noted);
 }
 
+Shared<DocAudioClip> AudioClipRecords::live(const Song& song, const Key& key) {
+	return song.audio_clip_structure.version(key);
+}
+void AudioClipRecords::restore(Song& song, const Key& key, Shared<Record> version) {
+	song.audio_clip_structure.restore(key, std::move(version));
+}
+AudioClipRecords::Noted AudioClipRecords::on_noted(Song& song, Noted noted) {
+	return song.audio_clip_structure.by_id.on_noted(noted);
+}
+
 Shared<DocClipMode> ClipModeRecords::live(const Song& song, const Key& key) {
 	return song.clip_modes.version(key);
 }
@@ -121,6 +133,16 @@ void MasterChainRecord::restore(Song& song, const Key& /*key*/, Shared<Record> v
 }
 MasterChainRecord::Noted MasterChainRecord::on_noted(Song& song, Noted noted) {
 	return song.master_effects.on_noted(noted);
+}
+
+Shared<SongSettings> SongSettingsRecord::live(const Song& song, const Key& /*key*/) {
+	return song.settings.version();
+}
+void SongSettingsRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version) {
+	song.settings.restore(std::move(version));
+}
+SongSettingsRecord::Noted SongSettingsRecord::on_noted(Song& song, Noted noted) {
+	return song.settings.on_noted(noted);
 }
 
 Shared<MappingTable::Entries> MappingRecords::live(const Song& song, const Key& /*key*/) {

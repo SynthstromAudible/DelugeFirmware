@@ -56,7 +56,9 @@ struct PlaybackState {
 	int32_t playback_state = playbackHandler.playbackState;
 	RecordingMode recording = playbackHandler.recording;
 	uint32_t ui_mode = currentUIMode;
+	int32_t ticks_left_in_count_in = playbackHandler.ticksLeftInCountIn;
 	~PlaybackState() {
+		playbackHandler.ticksLeftInCountIn = ticks_left_in_count_in;
 		playbackHandler.playbackState = playback_state;
 		playbackHandler.recording = recording;
 		currentUIMode = ui_mode;
@@ -125,7 +127,9 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 	PlaybackState saved;
 	spec::SongFixture f = fresh(s);
 	playbackHandler.recording = s.record ? RecordingMode::NORMAL : RecordingMode::OFF;
-	currentUIMode = s.count_in ? UI_MODE_RECORD_COUNT_IN : UI_MODE_NONE;
+	// Playback's own count-in; no UI mode stands for it.
+	playbackHandler.ticksLeftInCountIn = s.count_in ? 96 : 0;
+	currentUIMode = UI_MODE_NONE;
 	const bool record = s.record;
 
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];

@@ -17,7 +17,6 @@
 
 #include "synth/engines/drawing/classic_drawing.h"
 
-#include "dsp/fixed/dx7/algorithms.h"
 #include "modulation/params/param.h"
 #include "plugin/types/engine_drawing.h"
 #include "plugin/types/engine_view.h"
@@ -28,8 +27,9 @@
 #include "synth/types/osc_type.h"
 
 import std.compat;
-import deluge.base.fixed_point;
+import deluge.base.numeric.fixed_point;
 import deluge.dsp.core;
+import deluge.dsp.fixed.dx7;
 
 namespace deluge::synth::drawing {
 
@@ -77,7 +77,7 @@ void render(OscType type, uint32_t pulse_width, std::size_t n, const F& each) {
 		std::ranges::fill(raw, dsp::Q<31>{});
 		source.render_into(controls, increment, raw, std::span{scratch.data(), count});
 		for (std::size_t i = 0; i < count; ++i) {
-			piece[i] = base::to_float(raw[i]);
+			piece[i] = base::numeric::to_float(raw[i]);
 		}
 		each(at, std::span<const float>{piece.data(), count});
 	}

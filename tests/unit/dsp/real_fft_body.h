@@ -20,9 +20,6 @@
 // fixed::fft::RealFft against the recorded transforms: forward and inverse at every size the firmware transforms, over
 // every input set, bit for bit; and the smallest forward kept inside the spans it is lent.
 
-#include "dsp/fixed/fft/complex.h"
-#include "dsp/fixed/fft/real_fft.h"
-#include "dsp/fixed/fft/twiddles.h"
 #include "real_fft_records.h"
 #include "real_fft_workloads.h"
 #include <algorithm>
@@ -33,6 +30,7 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.fixed.fft;
 
 namespace {
 
@@ -41,12 +39,7 @@ using real_fft_workloads::Direction;
 
 static_assert(!std::is_polymorphic_v<RealFft>);
 
-#if REAL_FFT_UNSAFE_MATH
-// built with unsafe-math float flags: the records made under them
-constexpr const auto& kRecords = real_fft_records::kRecordsUnsafeMath;
-#else
 using real_fft_records::kRecords;
-#endif
 
 constexpr Complex kGuard{0x5A5A5A5A, -0x5A5A5A5B};
 constexpr std::size_t kGuardEntries = 16;

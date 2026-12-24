@@ -73,12 +73,15 @@ pub async fn render_task() {
     #[cfg(target_os = "none")]
     match deluge_bsp::audio::tx_block_signal() {
         Some(signal) => block_signal_loop(signal).await,
-        None => log::warn!("audio: no transmit block signal; the render ticks on a timer"),
+        None => dlog::warn!(
+            "audio",
+            "audio: no transmit block signal; the render ticks on a timer"
+        ),
     }
     loop {
         let deadline = Instant::now() + period;
         Timer::at(deadline).await;
-        #[cfg(all(feature = "audio-timing", target_os = "none"))]
+        #[cfg(all(feature = "floor-trace", target_os = "none"))]
         crate::audio::device::note_wake_late((Instant::now() - deadline).as_micros() as u32);
         // SAFETY: the app's render tick, called only from this task, on the audio tier.
         unsafe { crate::sys::deluge_app_audio_tick() };
@@ -90,11 +93,11 @@ pub async fn render_task() {
 /// during a tick wakes the next wait at once.
 #[cfg(all(has_app, target_os = "none"))]
 async fn block_signal_loop(signal: rza1_hal::ring_buffer::BlockSignal) -> ! {
-    #[cfg(feature = "audio-timing")]
+    #[cfg(feature = "floor-trace")]
     let mut last_wake = Instant::now();
     loop {
         signal.wait().await;
-        #[cfg(feature = "audio-timing")]
+        #[cfg(feature = "floor-trace")]
         {
             // How much longer than one block this wake came after the last.
             let start = Instant::now();

@@ -105,7 +105,7 @@ bool deluge_scenario_start_recording();
 ///
 /// Lets a harness stuck waiting on deluge_scenario_song_load_in_progress() distinguish
 /// which phase of the song load it's parked in (e.g.
-/// `UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES` vs. `..._UNESSENTIAL_SAMPLES_ARMED`) without a
+/// the essential-samples gate vs. the song load's armed swap) without a
 /// debugger attach. Not part of the scenario's normal control flow.
 /// @return The current `currentUIMode` bitmask.
 uint32_t deluge_scenario_debug_ui_mode();

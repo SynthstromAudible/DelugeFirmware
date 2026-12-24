@@ -65,6 +65,12 @@ enum class NoteModeKind : uint8_t {
 /// `None`, whatever `menu_context().root` still says.
 NoteModeKind activeNoteMode();
 
+/// @return Whether the menu's note editor owns note edits (`MENU_NOTE`): the menu lays its surface over the root while
+///         it is stacked at that root, and lifts it as it leaves.
+bool noteEditorOpen();
+/// @return Whether the menu's note-row editor owns note edits (`MENU_NOTE_ROW`).
+bool noteRowEditorOpen();
+
 /// @brief `SoundEditor::buttonAction`'s two note arms (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 /// @return `std::nullopt` for a button that is not the note mode's, else the handler's own result.
 std::optional<ActionResult> forwardNoteButton(deluge::hid::Button b, bool on);

@@ -25,6 +25,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
 #include "extern.h"            // picFirmwareVersion
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_note_mode.h"       // activeNoteMode(), noteModeLegacyCalls()
@@ -194,7 +195,7 @@ PadForwardTarget forwardGridPad(int32_t x, int32_t y, int32_t velocity) {
 	else if (root == &performanceView) {
 		target = PadForwardTarget::Performance; // the performance-view arm
 	}
-	else if (currentUIMode == UI_MODE_NONE && velocity != 0) {
+	else if (currentUIMode == UI_MODE_NONE && !deluge::gui::ui::engine_mode_active() && velocity != 0) {
 		// The tail: the firmware-version item's three diagnostic pads pop up their number and keep the menu open;
 		// any other press closes it.
 		target = (y == 7 && (x == 13 || x == 14 || x == 15) && onFirmwareVersionMenu())
@@ -232,7 +233,8 @@ ShortcutPadGate shortcutPadGate(bool shift) {
 	}
 	static constexpr uint32_t kShortcutPadUIModes[] = {UI_MODE_AUDITIONING,
 	                                                   UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, 0};
-	if (!isUIModeWithinRange(kShortcutPadUIModes)) {
+	// The list names neither a record count-in's mode nor a stem export's.
+	if (!isUIModeWithinRange(kShortcutPadUIModes) || deluge::gui::ui::engine_mode_active()) {
 		return ShortcutPadGate::Swallow;
 	}
 	return shift ? ShortcutPadGate::Shift : ShortcutPadGate::Audition;

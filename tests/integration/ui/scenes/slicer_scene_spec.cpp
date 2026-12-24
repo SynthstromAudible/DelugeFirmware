@@ -31,10 +31,12 @@
 
 #include "board_layout.hpp"
 #include "fake_slice_ops.h"
+#include "fakes.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "libdeluge/board.h"
+#include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -76,7 +78,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -88,6 +89,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.containers.fixed_vector;
 
 using deluge::ui::gfx::Color;
 
@@ -375,6 +377,24 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		expect(slicer_scene().num_manual_slices()).to_equal(1);
 		expect(slicer_scene().current_slice()).to_equal(0);
 		expect(slicer_scene().mode()).to_equal(Mode::Region);
+	});
+
+	it("keeps the history as it opens and as it resets on a scene above closing", _ {
+		Rig r;
+		FakeOps ops;
+		slicer_scene().set_ops(&ops);
+		bind::test::RecordingDeviceActions device;
+		bind::Ports ports = deluge::gui::shell_host::host_ports();
+		ports.device_actions = &device;
+		slicer_scene().set_ports(&ports);
+		r.open();
+		r.tick(0);
+		const SceneId menu{deluge::ui::scenes::context_menu::kContextMenuSceneKind,
+		                   static_cast<uint16_t>(deluge::ui::scenes::context_menu::DescriptorId::ResetFlash)};
+		expect(r.shell.stack().push(menu)).to_be_true();
+		r.shell.stack().pop();
+		slicer_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		expect(device.calls).to_equal(std::vector<bind::test::RecordingDeviceActions::Kind>{});
 	});
 
 	it("swallows a REGION main pad, which main hands to the sample browser beneath", _ {
@@ -680,14 +700,14 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 	});
 
 	it("draws the playhead only with the flash cursor Slow and flashes it Fast, the setting the host answers", _ {
-		// `PadLEDs::flashCursor`: Off draws none, Fast only flashes the pad (no pixel), Slow substitutes one.
+		// `FlashStorage::flashCursor`: Off draws none, Fast only flashes the pad (no pixel), Slow substitutes one.
 		Rig r;
 		FakeOps ops;
 		slicer_scene().set_ops(&ops);
 		r.open();
 		ops.next_play_position = static_cast<int32_t>(slicer_scene().x_scroll() + 5 * slicer_scene().x_zoom());
 		const Color tick = deluge::ui::widgets::grid::tick_colour(deluge::ui::widgets::grid::TickColour::Normal, Color{});
-		const uint8_t saved = PadLEDs::flashCursor;
+		const uint8_t saved = FlashStorage::flashCursor;
 		slicer_scene().set_mode(Mode::Region);
 		// Each leg waits out the 15 ms playhead tick, so each reads a frame drawn under its own setting.
 		uint32_t at = 0;
@@ -695,13 +715,13 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		                                    std::pair{uint8_t{FLASH_CURSOR_FAST}, false},
 		                                    std::pair{uint8_t{FLASH_CURSOR_SLOW}, true},
 		                                    std::pair{uint8_t{FLASH_CURSOR_OFF}, false}}) {
-			PadLEDs::flashCursor = setting;
+			FlashStorage::flashCursor = setting;
 			r.settle(at);
 			at += 20;
 			expect(r.fake.grid().grid().at(5, 7) == tick).to_equal(drawn);
 		}
 		// Fast: the PIC flashes rows 7 to 4 when the square moves, and paints nothing.
-		PadLEDs::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
 		ops.next_play_position = static_cast<int32_t>(slicer_scene().x_scroll() + 9 * slicer_scene().x_zoom());
 		const size_t from = r.fake.flashes_sent.size();
 		r.settle(at);
@@ -713,7 +733,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		}
 		expect(rows).to_equal(std::vector<int32_t>{4, 5, 6, 7});
 		expect(r.fake.grid().grid().at(9, 7)).not_().to_equal(tick);
-		PadLEDs::flashCursor = saved;
+		FlashStorage::flashCursor = saved;
 	});
 
 	it("asks for a tick every 15 ms while something plays, and for none when nothing does", _ {

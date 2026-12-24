@@ -26,6 +26,7 @@
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -55,9 +56,9 @@ using shell::ButtonId;
 using shell::UiContext;
 
 bool InstrumentClipScene::navigation_idle(const UiContext& ctx) const {
-	// Legacy's isNoUIModeActive, as this scene's holds stand for its modes
+	// Legacy's isNoUIModeActive, as this scene's holds stand for its modes, and a record count-in's and a stem export's
 	const services::NoteEditSession* s = session();
-	return idle_but_auditions(ctx.now_ms) && !s->auditioning();
+	return idle_but_auditions(ctx.now_ms) && !s->auditioning() && !bind::engine_mode_active(ports_);
 }
 
 bool InstrumentClipScene::idle_but_auditions(uint32_t now_ms) const {
@@ -77,13 +78,13 @@ void InstrumentClipScene::publish_timeline(int32_t before_scroll, uint32_t befor
 
 void InstrumentClipScene::show_zoom_level() const {
 	if (model_ != nullptr) {
-		timeline::show_zoom_level(timeline_.x_zoom, model_->transport.input_tick_magnitude());
+		timeline::show_zoom_level(timeline_.x_zoom, model_->playing_input_tick_magnitude());
 	}
 }
 
 void InstrumentClipScene::show_bars_and_beats(uint32_t ticks, bool count_from_one) const {
 	if (model_ != nullptr) {
-		timeline::show_bars_and_beats(ticks, count_from_one, model_->transport.input_tick_magnitude());
+		timeline::show_bars_and_beats(ticks, count_from_one, model_->playing_input_tick_magnitude());
 	}
 }
 
@@ -112,8 +113,9 @@ bool InstrumentClipScene::nav_horizontal(int8_t offset, const UiContext& ctx) {
 	}
 	const bool idle = navigation_idle(ctx);
 	const bool y_held = ctx.held.has(ButtonId::YEnc);
-	// X held alone: the mode legacy's zoom asks for exclusively
-	const bool x_alone = state_.x_mode && !state_.session_held && !state_.new_kit_row && !quantize_.running();
+	// X held alone: the mode legacy's zoom asks for exclusively, which a count-in beside it broke
+	const bool x_alone = state_.x_mode && !state_.session_held && !state_.new_kit_row && !quantize_.running()
+	                     && !bind::engine_mode_active(ports_);
 	if (idle && ctx.shift && !y_held) {
 		length_turn(offset, *screen);
 	}

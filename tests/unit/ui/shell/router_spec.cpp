@@ -336,7 +336,7 @@ describe shell_router("shell::Router", $ {
 		Action push;
 		push.kind = Action::Kind::Push;
 		push.id = SceneId{kB};
-		scene_result.actions.push_back(push);
+		scene_result.actions.try_push_back(push);
 		r.scene_a.next_result = scene_result;
 		r.global_controls.next_result = handled_no_actions();
 
@@ -371,9 +371,9 @@ describe shell_router("shell::Router", $ {
 		repaint.surface = SurfaceRole::Main;
 		Result res;
 		res.handled = true;
-		res.actions.push_back(pop);
-		res.actions.push_back(lock);
-		res.actions.push_back(repaint);
+		res.actions.try_push_back(pop);
+		res.actions.try_push_back(lock);
+		res.actions.try_push_back(repaint);
 		r.scene_b.next_result = res;
 
 		r.router.route(button_event(ButtonId::Back, true), make_ctx(r.lowering));
@@ -392,7 +392,7 @@ describe shell_router("shell::Router", $ {
 		replace_root.id = SceneId{kB};
 		Result res2;
 		res2.handled = true;
-		res2.actions.push_back(replace_root);
+		res2.actions.try_push_back(replace_root);
 		r.scene_a.next_result = res2;
 
 		r.router.route(button_event(ButtonId::Back, true), make_ctx(r.lowering));
@@ -413,7 +413,7 @@ describe shell_router("shell::Router", $ {
 		pop.kind = Action::Kind::Pop;
 		Result res;
 		res.handled = true;
-		res.actions.push_back(pop);
+		res.actions.try_push_back(pop);
 		r.scene_b.next_result = res;
 		r.router.route(button_event(ButtonId::Back, true), make_ctx(r.lowering));
 		expect(r.stack.top().kind()).to_equal(kA);
@@ -428,7 +428,7 @@ describe shell_router("shell::Router", $ {
 		pop.kind = Action::Kind::Pop;
 		Result res;
 		res.handled = true;
-		res.actions.push_back(pop);
+		res.actions.try_push_back(pop);
 		r.scene_b.next_result = res;
 		r.router.route(button_event(ButtonId::Back, true), make_ctx(r.lowering));
 		expect(r.lowering.press_used_up(ButtonId::SelectEnc)).to_be_false();
@@ -448,7 +448,7 @@ describe shell_router("shell::Router", $ {
 		remove.pop_to = kA;
 		Result res;
 		res.handled = true;
-		res.actions.push_back(remove);
+		res.actions.try_push_back(remove);
 		r.scene_b.next_result = res;
 
 		r.router.route(button_event(ButtonId::Back, true), make_ctx(r.lowering));
@@ -463,7 +463,7 @@ describe shell_router("shell::Router", $ {
 		repaint_all.kind = Action::Kind::RepaintAll;
 		Result res;
 		res.handled = true;
-		res.actions.push_back(repaint_all);
+		res.actions.try_push_back(repaint_all);
 		r.scene_a.next_result = res;
 
 		r.router.route(button_event(ButtonId::Back, true), make_ctx(r.lowering));
@@ -480,7 +480,7 @@ describe shell_router("shell::Router", $ {
 		repaint_none.surface = SurfaceRole::None;
 		Result res;
 		res.handled = true;
-		res.actions.push_back(repaint_none);
+		res.actions.try_push_back(repaint_none);
 		r.scene_a.next_result = res;
 
 		r.router.route(button_event(ButtonId::Back, true), make_ctx(r.lowering));
@@ -561,7 +561,7 @@ describe shell_router("shell::Router", $ {
 		popup.popup_if_free = true;
 		Result res;
 		res.handled = true;
-		res.actions.push_back(popup);
+		res.actions.try_push_back(popup);
 		r.scene_a.next_result = res;
 
 		r.router.route(button_event(ButtonId::Back, true), make_ctx(r.lowering));

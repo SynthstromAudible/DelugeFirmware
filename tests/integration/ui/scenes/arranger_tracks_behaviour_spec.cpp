@@ -7,10 +7,15 @@
 /// session clip; the arrangement shows a track a row from the first.
 
 #include "gui/ui/ui.h"
+#include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
+#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "project/lane_write_scope.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
+#include "support/outcome_capture.h"
+#include "support/popup_capture.h"
 #include "support/preset_card.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 
@@ -82,6 +87,53 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 		}
 		hand.tap(kStatus, 2);
 		expect(track_at(2).mutedInArrangementMode).to_be_false("unmuted");
+	});
+
+	it("moves the master transpose interval, not the key, with SHIFT and Y_ENC held while the vertical encoder turns", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		Hand hand{side};
+		const int32_t root = currentSong->project.scale.key.root;
+		const int32_t interval = currentSong->masterTransposeInterval;
+		hand.press(ButtonId::Shift);
+		hand.press(ButtonId::YEnc);
+		hand.rows(1);
+		hand.release(ButtonId::YEnc);
+		hand.release(ButtonId::Shift);
+		expect(currentSong->masterTransposeInterval).to_equal(interval + 1);
+		expect(static_cast<int32_t>(currentSong->project.scale.key.root)).to_equal(root);
+	});
+
+	it("leaves the master transpose interval alone with Y_ENC held and no SHIFT", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		Hand hand{side};
+		const int32_t interval = currentSong->masterTransposeInterval;
+		hand.press(ButtonId::YEnc);
+		hand.rows(1);
+		hand.release(ButtonId::YEnc);
+		expect(currentSong->masterTransposeInterval).to_equal(interval);
+	});
+
+	it("says why the arranger transposed nothing when no clip is in a scale", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		Hand hand{side};
+		for (InstrumentClip* clip : InstrumentClips::everywhere(currentSong)) {
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				clip->set_in_scale_mode(false);
+			}
+		}
+		deluge::ui::scenes::spec::PopupCapture popups;
+		hand.press(ButtonId::YEnc);
+		hand.rows(1);
+		hand.release(ButtonId::YEnc);
+		uitest::present_outcomes();
+		expect(popups.last_popup()).to_equal(std::string{"Can't Transpose: No Scale Mode Clips"});
 	});
 
 	it("does nothing on a status pad past the last track", _ {

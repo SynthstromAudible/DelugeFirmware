@@ -45,6 +45,11 @@ public:
 	/// @brief Takes in @p newer's pairs (a RecordPairs): each record keeps this one's before and takes @p newer's
 	///        after.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
+	/// @brief Rebases the pairs onto the records as @p ctx's model holds them now, for a step linked after the steps
+	///        made since its edits (a visit's, VersionVisit::commit): each record's after is what it holds now, and
+	///        its before that with only this step's changes taken back (project::put_back3), so its undo keeps what
+	///        those steps changed.
+	void rebase(const Context& ctx);
 
 	/// @brief Writes into @p into each baselines record's outcome (what apply() gives back), so the step's other
 	///        records are judged by the baselines it leaves; a clash writes nothing (refusal() refuses it).
@@ -63,6 +68,8 @@ public:
 	void fold(project::CapturedVersions newer, ::Song& song);
 	/// @return The pairs it holds.
 	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
+	/// @brief Adds to @p into each sample file its apply binds: an audio clip's that its record goes back to.
+	void files_needed(std::vector<std::string>& into) const;
 	/// @return The run its pairs are of (StepOpening::run), or none.
 	[[nodiscard]] const std::optional<RunKey>& run() const noexcept { return run_; }
 	/// @brief Names the run its pairs are of.
@@ -72,6 +79,10 @@ public:
 	[[nodiscard]] bool leads_step() const noexcept override { return leads_; }
 
 private:
+	/// @brief Drops the pairs of drums the step itself made (no version before it) that it has detached since, and
+	///        that no track version of the step names: a scroll's drums past, which neither undo nor redo comes back
+	///        to. The step stops holding them, and their records go with them.
+	void drop_passed_drums(const ::Song& song);
 	/// @brief Holds in @p song's hibernation each kit row a version names of a track whose kit the step changed, and
 	///        releases the rows it held before.
 	void hold_rows(::Song& song);
@@ -89,6 +100,28 @@ private:
 	std::optional<RunKey> run_;                            ///< The run its pairs are of, or none.
 	bool leads_{false};         ///< Whether its pairs revert before the step's other records.
 	std::size_t pair_bytes_{0}; ///< What its pairs hold (count()).
+};
+
+/// @brief While it lives, a revert puts back leniently: a record, or a part of one, changed since stands rather than
+///        clashing (project::put_back3), nothing is refused, and an inverse whose target has gone leaves what it would
+///        have put back as it stands, the step's other inverses still reverting. Scopes nest.
+class LenientPutBack {
+public:
+	LenientPutBack() noexcept;
+	~LenientPutBack();
+	LenientPutBack(const LenientPutBack&) = delete;
+	LenientPutBack& operator=(const LenientPutBack&) = delete;
+	LenientPutBack(LenientPutBack&&) = delete;
+	LenientPutBack& operator=(LenientPutBack&&) = delete;
+	/// @return Whether, since this scope opened, a record or part changed since stood.
+	[[nodiscard]] bool kept() const noexcept;
+	/// @return Whether a lenient scope is open.
+	[[nodiscard]] static bool active() noexcept;
+	/// @brief Notes that what an inverse would have put back stood, its target gone.
+	static void note_stood() noexcept;
+
+private:
+	uint32_t kept_at_open_;
 };
 
 } // namespace deluge::edits

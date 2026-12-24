@@ -251,7 +251,7 @@ bool give_launch(::Song& song, project::ClipId id, const ClipLaunch& launch) {
 		base::notify::raise(base::notify::Dirty::CurrentClip); // a clip view open on the clip it left follows
 	}
 	if (launch.sync_scaling) {
-		song.setSyncScalingClipRaw(clip);
+		song.live.sync_scaling_clip = clip; // the settings name it: an undo puts their version back after the clips
 	}
 	return true;
 }

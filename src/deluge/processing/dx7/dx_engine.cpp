@@ -16,7 +16,6 @@
  */
 
 #include "processing/dx7/dx_engine.h"
-#include "dsp/fixed/dx7/tables.h"
 #include "memory/fast_allocator.h"
 #include "memory/memory_allocator_interface.h"
 #include "memory/object_pool.h"
@@ -27,6 +26,7 @@ import deluge.base.contract;
 
 using namespace deluge::site::literals;
 #include <gsl/gsl>
+import deluge.dsp.fixed.dx7;
 
 DxEngine* dxEngine = nullptr;
 

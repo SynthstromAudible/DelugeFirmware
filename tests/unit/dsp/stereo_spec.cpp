@@ -1,4 +1,3 @@
-#include "dsp/fixed/noise/noise.h"
 
 #include <array>
 #include <concepts>
@@ -14,6 +13,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.noise;
 
 using namespace deluge::dsp;
 

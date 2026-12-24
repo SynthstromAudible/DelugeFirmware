@@ -20,14 +20,16 @@
 // itself -- which is what lets a host test link the parser without linking the instrument model
 // behind it.
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
-#include "processing/engines/audio_engine.h"
 #include "serialization/release_version.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 import std.compat;
+#include "storage/storage_log.h"
 #include <string.h>
+
+using namespace deluge::log::literals;
+using deluge::storage::storage_log;
 
 /*******************************************************************************
 
@@ -509,7 +511,7 @@ void JsonDeserializer::exitTag(char const* exitTagName, bool closeObject) {
 	// Since the value could be an object or array, we need to skip forward until we hit the
 	// matching closing character. This can involve counting open and close characters until
 	// we get a match.
-	D_PRINTLN("Unread value detected");
+	storage_log::debug("Unread value detected"_f);
 	readState = JsonState::ValueRead; // declare victory prematurely.
 	skipWhiteSpace();
 	char leadingChar, trailingChar, currentChar, balanceCtr = 1;
@@ -529,7 +531,7 @@ void JsonDeserializer::exitTag(char const* exitTagName, bool closeObject) {
 		return;
 	}
 	else {
-		D_PRINTLN("Malformed value encountered.");
+		storage_log::warn("Malformed value encountered."_f);
 	}
 
 	while ((balanceCtr > 0) && readChar(&currentChar)) {
@@ -541,8 +543,6 @@ void JsonDeserializer::exitTag(char const* exitTagName, bool closeObject) {
 }
 
 Error JsonDeserializer::openJsonFile(char const* firstTagName, char const* altTagName, bool ignoreIncorrectFirmware) {
-
-	AudioEngine::logAction("openJsonFile");
 
 	reset();
 

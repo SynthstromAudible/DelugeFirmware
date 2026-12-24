@@ -17,9 +17,9 @@
 
 #include "model/favourite/favourite_manager.h"
 
+#include "base/notify/dirty_set.h"
+#include "base/notify/message.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "gui/ui/ui.h"
 #include "io/file.hpp"
 #include "model/favourite/favourites_policy.h"
 #include "runtime/app_loop.h"
@@ -376,12 +376,12 @@ void FavouritesManager::applyResult() {
 			else {
 				resetFavourites();
 			}
-			getCurrentUI()->favouritesBankApplied();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::FavouritesBank);
 		}
 		// else: an answer for a bank the user has since left. Discarded.
 	}
 	else if (outcome == SettingsOutcome::WriteFailed) {
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_SD_CARD_ERROR, 0, false);
+		(void)deluge::base::notify::notice_popup(deluge::base::notify::Message::SdCardError, 0, false);
 		// Retried by the next save or close of this bank, if it is still the one on screen.
 		if (!currentCategory.empty() && bankState_ == BankState::Loaded && intent.path == getFilenameForSave()) {
 			unsavedChanges = true;

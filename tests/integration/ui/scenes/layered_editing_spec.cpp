@@ -87,6 +87,7 @@
 #include "project/param_layers.h"
 #include "project/record_store.h"
 #include "project/setting_group.h"
+#include "project/while_recording.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -428,7 +429,7 @@ describe layered_editing("Layered editing", ${
 				deluge::edits::Context ctx{*loaded.song, loaded.song->project};
 				deluge::edits::SetParamValue edit{lpf,
 				                                  140,
-				                                  8,
+				                                  deluge::project::WhileRecording::Record, 8,
 				                                  4,
 				                                  deluge::edits::SetParamValue::Resolve::EXACT,
 				                                  true,
@@ -469,7 +470,7 @@ describe layered_editing("Layered editing", ${
 		};
 		const auto make_route = [](Song& song, const project::ParamAddress& address, int32_t strength) {
 			deluge::edits::Context ctx{song, song.project};
-			deluge::edits::SetPatchCable edit{address, strength, deluge::instruments::classic::Polarity::Bipolar};
+			deluge::edits::SetPatchCable edit{address, strength, deluge::instruments::classic::Polarity::Bipolar, deluge::project::WhileRecording::Record};
 			return deluge::edits::apply(ctx, edit);
 		};
 		// A write of @p value over the whole of @p clip's loop, as the automation editor's region write makes it
@@ -477,7 +478,7 @@ describe layered_editing("Layered editing", ${
 			deluge::edits::Context ctx{song, song.project};
 			deluge::edits::SetParamValue edit{address,
 			                                  value,
-			                                  0,
+			                                  deluge::project::WhileRecording::Record, 0,
 			                                  clip->loopLength(),
 			                                  deluge::edits::SetParamValue::Resolve::EXACT,
 			                                  true,
@@ -534,7 +535,7 @@ describe layered_editing("Layered editing", ${
 			seed(song, filter, 0x20000000, {{.pos = 0, .offset = 0}, {.pos = 72, .offset = 0}});
 			(void)deluge::model::control_write(
 			    song, {.address = filter, .value = 0x60000000, .source = deluge::model::ControlSource::Learned},
-			    {.region_length = 24, .region_pos = 24});
+			    {.region_length = 24, .region_pos = 24}, deluge::project::WhileRecording::Record);
 			const int32_t region = value_at(song, filter, 24);
 			expect(region).not_().to_equal(value_at(song, filter, 0));
 			expect(std::pair{value_at(song, filter, 12), value_at(song, filter, 30)})
@@ -585,7 +586,7 @@ describe layered_editing("Layered editing", ${
 			const project::ParamAddress route = route_of(loaded, clip);
 			expect(route_polarity(song, loaded, clip).has_value()).to_be_false();
 			(void)deluge::model::control_write(
-			    song, {.address = route, .value = kStrength, .source = deluge::model::ControlSource::Learned}, {});
+			    song, {.address = route, .value = kStrength, .source = deluge::model::ControlSource::Learned}, {}, deluge::project::WhileRecording::Record);
 			end_step();
 			const std::optional<uint8_t> created = route_polarity(song, loaded, clip);
 			expect(created.has_value()).to_be_true();

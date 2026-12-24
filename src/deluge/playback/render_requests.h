@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "base/notify/outcome.h"
 #include "project/owner_key.h"
 
 import std.compat;
@@ -27,7 +28,7 @@ class Output;
 /// The render's hand-over of interaction-owned work.
 ///
 /// Playback runs on the render, and some of what it does changes state only the interaction tier owns: the gold
-/// knobs' focus, MIDI follow's stored clips, the UI mode, the display. The render never writes that state. It
+/// knobs' focus, MIDI follow's stored clips, the song load's arm, the display. The render never writes that state. It
 /// posts a request, and the interaction tier does the work before its next job. Called on the interaction tier, the
 /// same entry points do the work at once, so an immediate and an armed song swap run one code path.
 namespace deluge::playback {
@@ -36,11 +37,11 @@ namespace deluge::playback {
 ///        the interaction tier's side of the swap.
 ///
 /// That side is: stop the outgoing song's auditioning, let go of the gold knobs if they are on the outgoing song,
-/// forget MIDI follow's stored clips from the outgoing song, tell the instrument load a song was made current, and show
-/// the load's LOADING mode and animation. On the interaction tier it is done at once. On the render it is posted, and
-/// done before the interaction tier's next job: until then an interaction handler the render preempted sees everything
-/// still naming @p outgoing, which stays alive until the interaction tier hands it to AudioEngine::retire(Song*) --
-/// which applies the requests first.
+/// forget MIDI follow's stored clips from the outgoing song, tell the instrument load a song was made current, move the
+/// song load's arm to "new song playing", and show the load's LOADING animation. On the interaction tier it is done at
+/// once. On the render it is posted, and done before the interaction tier's next job: until then an interaction handler
+/// the render preempted sees everything still naming @p outgoing, which stays alive until the interaction tier hands it
+/// to AudioEngine::retire(Song*) -- which applies the requests first.
 /// @param outgoing the song swapped out, or nullptr when there was none (it was already retired)
 void songSwappedOut(Song* outgoing);
 
@@ -69,7 +70,7 @@ enum class InteractionOwned : uint8_t {
 	MidiFollowStoredClips,  ///< MidiFollow's clipForLastNoteReceived
 	LoadingAnimation,       ///< the display's working / loading animation
 	InstrumentLoadNotified, ///< InstrumentLoad::songMadeCurrent()
-	UiMode,                 ///< currentUIMode
+	SongArm,                ///< SongLoader::arm_state()
 	LoadSongFlag,           ///< SongLoader::deletedPartsOfOldSong
 	Auditioning,            ///< Song::stopAllAuditioning()
 	kCount,
@@ -95,9 +96,9 @@ int32_t renderRequestOverflows();
 int32_t outgoingAuditioningAfterLastSwap();
 /// @brief Host only: put around a render block; counts it as a render write to each plain global it changed.
 ///
-/// Reads currentUIMode and SongLoader::deletedPartsOfOldSong, plain globals the interaction tier writes, on the render:
-/// a harness probe for the single-executor golden_vt_render, not for use under the TSan lens, where it would itself be
-/// a race.
+/// Reads the song loader's arm state and SongLoader::deletedPartsOfOldSong, plain globals the interaction tier writes,
+/// on the render: a harness probe for the single-executor golden_vt_render, not for use under the TSan lens, where it
+/// would itself be a race.
 class RenderBlockInteractionWatch {
 public:
 	RenderBlockInteractionWatch();
@@ -107,7 +108,8 @@ public:
 
 private:
 	bool watching_;
-	uint32_t uiMode_ = 0;
+	deluge::base::notify::ArmState arm_{};
+	bool armEngaged_ = false;
 	bool loadSongFlag_ = false;
 };
 

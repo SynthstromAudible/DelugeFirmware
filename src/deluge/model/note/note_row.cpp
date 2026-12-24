@@ -20,7 +20,6 @@
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
@@ -70,6 +69,7 @@
 #include "project/param_address.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
@@ -84,7 +84,10 @@ import std.compat;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+#include "model/model_log.h"
 #include <string.h>
+
+using deluge::model::model_log;
 
 using deluge::project::Iterance;
 
@@ -1032,7 +1035,7 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 			int32_t areaEndPosThisScreen = areaBeginPosThisScreen + squareWidthThisScreen;
 			if (areaEndPosThisScreen > effectiveLength) {
 				squareWidthThisScreen = effectiveLength - areaBeginPosThisScreen;
-				D_PRINTLN("square width cut short:  %d", newNumNotesThisScreen);
+				model_log::debug("square width cut short:  {}"_f, newNumNotesThisScreen);
 
 				// If that's ended up 0 or negative, there's nothing for us to do. Though there'd probably be no harm if
 				// this check wasn't here, and in a perfect world maybe we'd check this before deciding how many search
@@ -1204,7 +1207,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 	if (nudgeOffset >= 0 && (numScreens - 1) * wrapEditLevel + editPos + 1 == effectiveLength) {
 		Note* __restrict__ lastSourceNote = &notes[numSourceNotes - 1];
 		if (lastSourceNote->pos == effectiveLength - 1) {
-			D_PRINTLN("wrapping right");
+			model_log::debug("wrapping right"_f);
 			destNote = &newNotes[nextIndexToCopyTo];
 			*destNote = *lastSourceNote;
 			destNote->pos = 0;
@@ -1221,7 +1224,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 			if (destNote->length > maxLength) {
 				// But only if that next note won't itself get nudged!
 				if (((uint32_t)nextSourceNote->pos % wrapEditLevel) != editPos) {
-					D_PRINTLN("constraining length in right wrap");
+					model_log::debug("constraining length in right wrap"_f);
 					destNote->length = maxLength;
 				}
 			}
@@ -1271,7 +1274,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 				if (noteToNudge->pos == preNudgeNotePos) {
 					// Ok, we've got one we'll be nudging left.
-					D_PRINTLN("nudging note left");
+					model_log::debug("nudging note left"_f);
 
 					if (preNudgeNotePos == 0) {
 						wrappingLeft = true;
@@ -1285,7 +1288,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 							int32_t postNudgeNotePos = preNudgeNotePos - 1;
 							int32_t maxLength = postNudgeNotePos - destNote->pos;
 							if (destNote->length > maxLength) {
-								D_PRINTLN("constraining length of prev note");
+								model_log::debug("constraining length of prev note"_f);
 								destNote->length = maxLength;
 							}
 						}
@@ -1310,7 +1313,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 				// If there was a nudge note, it will be the last one we copied. If so...
 				if (destNote->pos == preNudgeNotePos) {
-					D_PRINTLN("nudging note right");
+					model_log::debug("nudging note right"_f);
 
 					int32_t postNudgeNotePos = preNudgeNotePos + 1;
 					destNote->pos = postNudgeNotePos; // Nudge it
@@ -1335,11 +1338,11 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 					else { // Or if there's no more Notes, in which case wrap length
 						Note* __restrict__ firstNote = &newNotes[0];
 						maxLength = firstNote->pos + effectiveLength - postNudgeNotePos;
-						D_PRINTLN("potentially wrapping note length");
+						model_log::debug("potentially wrapping note length"_f);
 					}
 
 					if (destNote->length > maxLength) {
-						D_PRINTLN("constraining right-nudged note length");
+						model_log::debug("constraining right-nudged note length"_f);
 						destNote->length = maxLength;
 					}
 				}
@@ -1367,7 +1370,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 	// If a nudged note wrapped around left
 	if (wrappingLeft) {
-		D_PRINTLN("placing left-wrapped nudged note at end");
+		model_log::debug("placing left-wrapped nudged note at end"_f);
 
 		int32_t nudgedPos = effectiveLength - 1;
 
@@ -1400,11 +1403,11 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 	// Or a less extreme case where we just nudged the very first Note left and it didn't wrap - but we still need to
 	// check the final Note's length
 	else if (firstNoteGotNudgedLeft) {
-		D_PRINTLN("checking cos first note got nudged left");
+		model_log::debug("checking cos first note got nudged left"_f);
 		Note* __restrict__ firstDestNote = &newNotes[0];
 		int32_t maxLength = firstDestNote->pos + effectiveLength - destNote->pos;
 		if (destNote->length > maxLength) {
-			D_PRINTLN("yup, constraining last note's length");
+			model_log::debug("yup, constraining last note's length"_f);
 			destNote->length = maxLength;
 		}
 	}
@@ -2049,7 +2052,7 @@ void NoteRow::attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack
 
 	int32_t timeAgo = AudioEngine::audioSampleTimer - noteOnTime;
 
-	D_PRINTLN("timeAgo:  %d", timeAgo);
+	model_log::debug("timeAgo:  {}"_f, timeAgo);
 
 	if (timeAgo < 0) { // Gregory J got this. And Vinz
 #if ALPHA_OR_BETA_VERSION
@@ -2090,7 +2093,7 @@ void NoteRow::attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack
 	             sound->allowsVeryLateNoteStart(((InstrumentClip*)modelStack->getTimelineCounter()), thisParamManager)))
 	    || timeAgo < kAmountNoteOnLatenessAllowed) {
 
-		D_PRINTLN("doing late");
+		model_log::debug("doing late"_f);
 
 		if (!allows) {
 			swungTicksBeforeLastActionedOne = 0;
@@ -3784,7 +3787,8 @@ needToDoIt:
 
 // Returns whether success.
 bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack, int32_t newValueBig,
-                                              int32_t expressionDimension, bool forDrum) {
+                                              int32_t expressionDimension, bool forDrum,
+                                              deluge::project::WhileRecording whileRecording) {
 
 	uint32_t livePos = modelStack->getLivePos();
 	if (livePos < ignoreNoteOnsBefore_) {
@@ -3821,7 +3825,8 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 		if (const std::optional<deluge::project::ParamAddress> address =
 		        deluge::edits::addressFor(*modelStackWithAutoParam)) {
 			deluge::edits::Context editCtx{*currentSong, currentSong->project};
-			deluge::edits::RecordExpressionValue edit{*address, newValueBig, static_cast<int32_t>(livePos), doMPEMode};
+			deluge::edits::RecordExpressionValue edit{*address, newValueBig, static_cast<int32_t>(livePos), doMPEMode,
+			                                          whileRecording};
 			deluge::edits::apply(editCtx, edit);
 		}
 	}

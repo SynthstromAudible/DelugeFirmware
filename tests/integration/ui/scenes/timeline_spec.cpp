@@ -77,7 +77,7 @@ namespace spec_fixture = deluge::ui::scenes::spec;
 /// `menu/nodes/settings.cpp` uses for `jcong`. **Not a convenience.** `Clip::getLivePos()` (`model/clip/clip.cpp`) adds
 /// `getNumSwungTicksInSinceLastActionedSwungTick()` to `lastProcessedPos`; on a song no transport ever started that
 /// reaches `getActualSwungTickCount`'s external-clock swing branch and divides by
-/// `(uint32_t)(50 + currentSong->project.groove.swing_amount)`, which is a **SIGFPE, not a failure** -- found by
+/// `(uint32_t)(50 + currentSong->settings().groove.swing_amount)`, which is a **SIGFPE, not a failure** -- found by
 /// running the tick-square examples without this. Holding the latch takes
 /// `getNumSwungTicksInSinceLastActionedSwungTick`'s own early return, so `getLivePos()` is exactly `lastProcessedPos`,
 /// which is what a stopped transport means.

@@ -15,12 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/fixed/fft/real_dft.h"
-#include "dsp/fixed/fft/complex.h"
-#include "dsp/fixed/tables/sine_small.h"
+module deluge.dsp.fixed.fft;
+
 import std.compat;
-import deluge.dsp.core;
 import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.fixed.tables;
+import :complex;
+import :real_dft;
 
 namespace deluge::dsp::fixed::fft {
 

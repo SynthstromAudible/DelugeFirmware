@@ -72,6 +72,7 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
+#include "project/while_recording.h"
 #include "scenarios/drivers/tree_load.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
@@ -309,6 +310,7 @@ void recordScript(ModelStackWithAutoParam* msap, int32_t loopLength, bool mpe) {
 		AudioEngine::audioSampleTimer += e.timerAdvance;
 		const int32_t livePos = loopLength != 0 ? e.livePos * loopLength / 72 : e.livePos;
 		msap->autoParam->setCurrentValueInResponseToUserInput(e.value, deluge::bridge::target_of(*msap, std::nullopt),
+		                                                      deluge::project::WhileRecording::Record,
 		                                                      /*shouldLogAction=*/true, livePos,
 		                                                      /*mayDeleteNodesInLinearRun=*/!mpe, mpe);
 		renderBlockStart();
@@ -441,9 +443,9 @@ void burstCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) {
 	auto record = [&](bool blockEach) {
 		for (int32_t i = 0; i < kWrites; i++) {
 			AudioEngine::audioSampleTimer += 100;
-			lane->autoParam->setCurrentValueInResponseToUserInput((i % 7) * 300000000 - 900000000,
-			                                                      deluge::bridge::target_of(*lane, std::nullopt), true,
-			                                                      i * len / (kWrites + 10), true, false);
+			lane->autoParam->setCurrentValueInResponseToUserInput(
+			    (i % 7) * 300000000 - 900000000, deluge::bridge::target_of(*lane, std::nullopt),
+			    deluge::project::WhileRecording::Record, true, i * len / (kWrites + 10), true, false);
 			if (blockEach) {
 				renderBlockStart();
 			}
@@ -491,7 +493,8 @@ void queuedUndoCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) {
 	const Take before = takeOf(lane);
 	AudioEngine::audioSampleTimer += 100;
 	lane->autoParam->setCurrentValueInResponseToUserInput(700000000, deluge::bridge::target_of(*lane, std::nullopt),
-	                                                      true, clip->loopLength() / 3, true, false);
+	                                                      deluge::project::WhileRecording::Record, true,
+	                                                      clip->loopLength() / 3, true, false);
 	actionLogger.closeAction(ActionType::RECORD);
 	actionLogger.revert(BEFORE, false, false);
 	renderBlockStart();
@@ -509,8 +512,9 @@ int32_t valueAt(ModelStackWithAutoParam* lane, int32_t pos, int32_t len) {
 /// A value recorded into @p lane at @p pos, and the render's next block.
 void recordAt(ModelStackWithAutoParam* lane, int32_t value, int32_t pos) {
 	AudioEngine::audioSampleTimer += 100;
-	lane->autoParam->setCurrentValueInResponseToUserInput(value, deluge::bridge::target_of(*lane, std::nullopt), true,
-	                                                      pos, true, false);
+	lane->autoParam->setCurrentValueInResponseToUserInput(value, deluge::bridge::target_of(*lane, std::nullopt),
+	                                                      deluge::project::WhileRecording::Record, true, pos, true,
+	                                                      false);
 	renderBlockStart();
 }
 
@@ -526,7 +530,8 @@ void regionWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lan
 	const int32_t len = clip->loopLength();
 	recordAt(lane, 300000000, len / 8);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetParamValue region{*address, -400000000, len / 2, len / 8};
+	deluge::edits::SetParamValue region{*address, -400000000, deluge::project::WhileRecording::Record, len / 2,
+	                                    len / 8};
 	const bool applied = deluge::edits::apply(ctx, region) == Error::NONE;
 	renderBlockStart();
 	recordAt(lane, 600000000, len * 7 / 8);
@@ -671,7 +676,8 @@ void overriddenAtRecordStartCase(InstrumentClip* clip, ModelStackWithAutoParam* 
 	}
 	AudioEngine::audioSampleTimer += 100;
 	lane->autoParam->setCurrentValueInResponseToUserInput(500000000, deluge::bridge::target_of(*lane, std::nullopt),
-	                                                      true, len / 8, true, false);
+	                                                      deluge::project::WhileRecording::Record, true, len / 8, true,
+	                                                      false);
 	const bool overriding = deluge::players::playingOverride(*lane->paramCollection, lane->paramId).value_or(false)
 	                        && deluge::modulation::workingCopy(*lane->paramCollection, lane->paramId) == nullptr;
 	const Take beforeTake = takeOf(lane);
@@ -708,7 +714,8 @@ void regionOutsideEditCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) 
 	const int32_t len = clip->loopLength();
 	AudioEngine::audioSampleTimer += 100;
 	lane->autoParam->setCurrentValueInResponseToUserInput(300000000, deluge::bridge::target_of(*lane, std::nullopt),
-	                                                      true, len / 8, true, false);
+	                                                      deluge::project::WhileRecording::Record, true, len / 8, true,
+	                                                      false);
 	lane->autoParam->setValueForRegion(len / 2, len / 8, -400000000, deluge::bridge::target_of(*lane, std::nullopt),
 	                                   deluge::project::Interpolation::step());
 	renderBlockStart();
@@ -730,7 +737,8 @@ void baseWhileOverridingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	clip->armedForRecording = false;
 	AudioEngine::audioSampleTimer += 100;
 	lane->autoParam->setCurrentValueInResponseToUserInput(500000000, deluge::bridge::target_of(*lane, std::nullopt),
-	                                                      true, len / 8, true, false);
+	                                                      deluge::project::WhileRecording::Record, true, len / 8, true,
+	                                                      false);
 	renderBlockStart();
 	clip->lastProcessedPos = len / 2;
 	AudioEngine::audioSampleTimer += 2000;
@@ -755,7 +763,8 @@ void renderTakeEndCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) {
 	const int32_t len = clip->loopLength();
 	AudioEngine::audioSampleTimer += 100;
 	lane->autoParam->setCurrentValueInResponseToUserInput(300000000, deluge::bridge::target_of(*lane, std::nullopt),
-	                                                      true, len / 8, true, false);
+	                                                      deluge::project::WhileRecording::Record, true, len / 8, true,
+	                                                      false);
 	{
 		deluge::memory::RenderBlock block;
 		deluge::modulation::applyRecordEvents(*currentSong);
@@ -884,7 +893,8 @@ void clipCases(Song* song) {
 		deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), len * 3 / 4, -200000000, true);
 		AudioEngine::audioSampleTimer += 100;
 		lane->autoParam->setCurrentValueInResponseToUserInput(500000000, deluge::bridge::target_of(*lane, std::nullopt),
-		                                                      true, len / 8, true, false);
+		                                                      deluge::project::WhileRecording::Record, true, len / 8,
+		                                                      true, false);
 		renderBlockStart();
 		dumpParam("after-record", lane);
 		const int32_t positions[] = {len / 4, len / 2, len * 5 / 8, len * 3 / 4, len - 1};

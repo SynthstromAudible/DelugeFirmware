@@ -2,7 +2,6 @@
 /// @brief The host's `ClipRowFacts`: what an instrument clip's rows show on the main pads, read from the song.
 
 #include "gui/ui/shell_host/clip_rows.h"
-#include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
@@ -35,6 +34,7 @@ import std.compat;
 
 import deluge.music.western;
 import deluge.ui.gfx.color;
+import deluge.base.containers.fixed_vector;
 
 using deluge::ui::gfx::Color;
 
@@ -101,8 +101,8 @@ bind::RowFact row_fact(::InstrumentClip& clip, int32_t note, ::NoteRow* row,
 					continue;
 				}
 				if (const std::optional<project::NoteRowAddress> address = bridge::address_of(clip, *hidden)) {
-					fact.hidden_rows.push_back(*address);
-					fact.hidden_pitches.push_back(static_cast<int16_t>(pitch));
+					fact.hidden_rows.try_push_back(*address);
+					fact.hidden_pitches.try_push_back(static_cast<int16_t>(pitch));
 				}
 			}
 		}
@@ -149,18 +149,18 @@ bind::RowCells cells_over(::NoteRow& row, const bind::SquareEdges& edges, int32_
 	for (int32_t x = 0; x < kCols; ++x) {
 		const auto [decided, note] = decide(row, search[x], edges[x], loop);
 		if (decided == Decided::HEAD || decided == Decided::WITHIN) {
-			out.push_back({.start_col = static_cast<int16_t>(x),
-			               .len_cols = 1,
-			               .velocity = static_cast<uint8_t>(note->getVelocity()),
-			               .starts_within = decided == Decided::WITHIN,
-			               .fill = static_cast<project::FillMode>(note->getFill()),
-			               .non_default = non_default_params(*note)});
+			out.try_push_back({.start_col = static_cast<int16_t>(x),
+			                   .len_cols = 1,
+			                   .velocity = static_cast<uint8_t>(note->getVelocity()),
+			                   .starts_within = decided == Decided::WITHIN,
+			                   .fill = static_cast<project::FillMode>(note->getFill()),
+			                   .non_default = non_default_params(*note)});
 			current = note;
 		}
 		else if (decided == Decided::TAIL) {
 			if (current == nullptr || out.empty()) {
 				// Continuing in from the left of the window: a start before it, which draws nothing.
-				out.push_back({.start_col = -1, .len_cols = 1});
+				out.try_push_back({.start_col = -1, .len_cols = 1});
 				current = note;
 			}
 			out[out.size() - 1].len_cols++;
@@ -226,9 +226,9 @@ public:
 		return out;
 	}
 
-	[[nodiscard]] base::FixedVector<bind::RowMoveFact, bind::kMaxRowMoves>
+	[[nodiscard]] base::containers::FixedVector<bind::RowMoveFact, bind::kMaxRowMoves>
 	scale_moves(project::ClipAddress address, int32_t scroll_before) const override {
-		base::FixedVector<bind::RowMoveFact, bind::kMaxRowMoves> out;
+		base::containers::FixedVector<bind::RowMoveFact, bind::kMaxRowMoves> out;
 		::InstrumentClip* clip = instrument_clip(address);
 		if (clip == nullptr || clip->output->type == OutputType::KIT) {
 			return out;
@@ -243,9 +243,10 @@ public:
 			if (!on_screen(from) && !on_screen(to)) {
 				continue;
 			}
-			if (!out.push_back(bind::RowMoveFact{.fact = row_fact(*clip, row.y(), &row, std::nullopt),
-			                                     .from = static_cast<int16_t>(from),
-			                                     .to = static_cast<int16_t>(to)})) {
+			if (out.try_push_back(bind::RowMoveFact{.fact = row_fact(*clip, row.y(), &row, std::nullopt),
+			                                        .from = static_cast<int16_t>(from),
+			                                        .to = static_cast<int16_t>(to)})
+			    == nullptr) {
 				break;
 			}
 		}
@@ -295,7 +296,7 @@ public:
 		for (int32_t i = row->notes.firstAtOrAfter(static_cast<int32_t>(from));; ++i) {
 			const Note* note = row->notes.tryGet(i);
 			if (note == nullptr || static_cast<uint32_t>(note->pos) - from >= length
-			    || !out.push_back(static_cast<uint32_t>(note->pos))) {
+			    || out.try_push_back(static_cast<uint32_t>(note->pos)) == nullptr) {
 				break;
 			}
 		}

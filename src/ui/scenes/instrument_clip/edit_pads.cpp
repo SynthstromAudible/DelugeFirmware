@@ -24,6 +24,7 @@
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/instrument_clip/words.h"
@@ -52,7 +53,7 @@ namespace {
 Result repainted() {
 	Result r;
 	r.handled = true;
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -64,11 +65,12 @@ void popup(const NotePopup& p) {
 
 bool InstrumentClipScene::edit_pads_allowed() const {
 	// Legacy's edit-pad modes: none, notes pressed, X held. Every other hold refuses the press: an audition, SESSION,
-	// a drum row being added or dragged, SCALE, learn, SAVE or LOAD, a quantize.
+	// a drum row being added or dragged, SCALE, learn, SAVE or LOAD, a quantize, and a record count-in (main's list
+	// does not name it).
 	const services::NoteEditSession* s = session();
-	return s != nullptr && !s->auditioning() && !state_.session_held && !state_.new_kit_row.has_value()
-	       && !state_.dragging_kit_row && !state_.scale_pressed_ms.has_value() && !quantize_.running()
-	       && (learn_ == nullptr || !learn_->active())
+	return s != nullptr && !bind::engine_mode_active(ports_) && !s->auditioning() && !state_.session_held
+	       && !state_.new_kit_row.has_value() && !state_.dragging_kit_row && !state_.scale_pressed_ms.has_value()
+	       && !quantize_.running() && (learn_ == nullptr || !learn_->active())
 	       && (controls_ == nullptr || (!controls_->holding_load() && !controls_->holding_save()));
 }
 

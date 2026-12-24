@@ -9,6 +9,7 @@
 #include "ui/scenes/bind/ports/clip_notes.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/keyboard/columns/sidebar.h"
 #include "ui/scenes/keyboard/layout.h"
@@ -56,7 +57,7 @@ Result handled() {
 Result repainted() {
 	Result r = handled();
 	// The pads, the sidebar and the screen: a gesture can change any of them.
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -460,8 +461,8 @@ Result KeyboardScene::turn(const UiEvent& event, const UiContext& ctx) {
 		store();
 		return repainted();
 	case EncoderRole::Vertical:
-		if (ctx.shift && !auditioning() && !scale_held_) {
-			// SHIFT: the clip's colours move instead.
+		if (ctx.shift && !auditioning() && !scale_held_ && !bind::engine_mode_active(ports_)) {
+			// SHIFT, from no mode: the clip's colours move instead.
 			if (ports_->clip_edits != nullptr) {
 				ports_->clip_edits->shift_colour(ctx_.clip.clip, event.delta);
 			}
@@ -496,8 +497,9 @@ Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
 			keyboard_used_ = false;
 		}
 		keyboard_held_ = event.on;
-		// Released unused, with nothing else going on: back to the clip's own view.
-		if (!event.on && !keyboard_used_ && !auditioning() && !scale_held_ && ports_->root_views != nullptr) {
+		// Released unused, with nothing else going on (a record count-in included): back to the clip's own view.
+		if (!event.on && !keyboard_used_ && !auditioning() && !scale_held_ && !bind::engine_mode_active(ports_)
+		    && ports_->root_views != nullptr) {
 			if (ctx_.clip.on_automation) {
 				ports_->root_views->to_automation(deluge::ui::scenes::bind::AutomationEntry{});
 			}
@@ -521,7 +523,8 @@ Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
 	case ButtonId::Scale:
 		return scale_button(event.on, ctx);
 	case ButtonId::Session:
-		if (event.on && !auditioning() && !scale_held_ && ports_->root_views != nullptr) {
+		if (event.on && !auditioning() && !scale_held_ && !bind::engine_mode_active(ports_)
+		    && ports_->root_views != nullptr) {
 			ports_->root_views->to_session_or_arranger();
 			return handled();
 		}
@@ -573,6 +576,10 @@ Result KeyboardScene::scale_button(bool on, const UiContext& ctx) {
 		return handled();
 	}
 	const bool in_scale = ctx_.clip.in_scale_mode;
+	// Both press arms act from no mode or an audition alone, so neither during a record count-in.
+	if (on && bind::engine_mode_active(ports_)) {
+		return handled();
+	}
 	if (on) {
 		if (!auditioning()) {
 			if (ctx.shift && in_scale) {

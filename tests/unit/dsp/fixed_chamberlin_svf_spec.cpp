@@ -19,8 +19,6 @@
 // arithmetic (tier 1), and against MI's own Svf by ring pitch, decay and band spectrum (tier 2), on the bass drum's
 // resonator, the snare's bodies and noise filter, and the hat's filters, each driven as the MI original drives it.
 
-#include "dsp/fixed/filter/chamberlin_svf.h"
-
 #include "analog_drum_exact_models.h"
 #include "analog_drum_kernel_records.h"
 #include "analog_drum_spec_helpers.h"
@@ -41,6 +39,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.drivers;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

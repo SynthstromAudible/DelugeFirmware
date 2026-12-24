@@ -17,7 +17,7 @@
 #pragma once
 
 // Built float wavetables for specs: T1's TableBuilder over seeded series, with the transforms it needs, cached. Its
-// arithmetic rounds as written in every build (the unsafe-math twins include it too), so a table is the same table.
+// arithmetic rounds as written in every build, so a table is the same table.
 
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_fft.h"
@@ -77,8 +77,8 @@ struct Table {
 /// Cycle @p j of @p frames, sample @p n of 2048: harmonics 1…@p top at 1/h, each frame's phases seeded from @p seed.
 using Source = double (*)(uint32_t j, uint32_t frames, std::size_t n, uint32_t seed, std::size_t top);
 
-/// The default source: per frame, seeded noise from an integer hash (exact in every build's float flags, so a table is
-/// the same bytes under the unsafe-math twins), band-limited by the build. @p top is unused.
+/// The default source: per frame, seeded noise from an integer hash (exact under every build's float flags, so a table
+/// is the same bytes in every build), band-limited by the build. @p top is unused.
 inline double seeded_series(uint32_t j, uint32_t /*frames*/, std::size_t n, uint32_t seed, std::size_t /*top*/) {
 	uint32_t h = (seed * 0x9E3779B1U) ^ (j * 0x85EBCA77U) ^ (static_cast<uint32_t>(n) * 0xC2B2AE3DU);
 	h ^= h >> 16;
@@ -128,8 +128,8 @@ inline Table build(uint32_t frames, uint32_t seed, wt::Kind kind = wt::Kind::PLA
 
 /// A table of @p frames written directly in the built layout: every band's every frame (a single cycle twice) seeded
 /// int16 from an integer hash, its guard sample 0 again, and band b's gain 2^−(b mod 3). No build runs, so the bytes
-/// are the same under every float flag (the unsafe-math twins rebuild the builder with the device's): for specs that
-/// pin what the oscillator does with a table, not what the builder makes.
+/// are the same under every float flag: for specs that pin what the oscillator does with a table, not what the builder
+/// makes.
 inline Table synthetic(uint32_t frames, uint32_t seed) {
 	Table t;
 	t.samples.assign(wt::table_samples(frames), 0);

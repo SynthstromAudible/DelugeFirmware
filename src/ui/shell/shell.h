@@ -1,5 +1,4 @@
 #pragma once
-#include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
 #include "libdeluge/control_surface.h"
 #include "ui/shell/input_lowering.h"
@@ -22,6 +21,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::shell {
 
@@ -419,6 +419,13 @@ public:
 	/// @param now_ms The wall clock, for the `UiContext` and the screensaver.
 	/// @return True if the top scene or a service reported `handled`.
 	bool route_lowered_turn(widgets::core::EncoderRole role, int8_t offset, uint32_t now_ms);
+	/// @brief Route a tempo encoder turn the host has already lowered: with no scene over the root, the chain (the root
+	///        scene's quantize first); with one over it, the global controls alone, as no UI over the root takes the
+	///        tempo encoder (`origin/main:src/deluge/hid/encoder_input.cpp` gives the turn to the playback handler
+	///        whatever the current UI, but for the clip view's and the automation note editor's quantize).
+	/// @param offset The turn in detents. @param now_ms The wall clock.
+	/// @return True if the root scene or the global controls took it.
+	bool route_tempo_turn(int8_t offset, uint32_t now_ms);
 	/// @brief Hand @p event to the stack's root scene alone, applying its result: the input a host above the root
 	///        passed down because none of its own scenes takes it (a pad outside the menu's regions). Like
 	///        `route_midi`, it queues nothing in the lowering and opens no tick window; a button or pad is recorded
@@ -578,7 +585,7 @@ private:
 	///        the dirty facts onto the gates.
 	///
 	/// `Dirty::Oled` invalidates the OLED surfaces; `GridMain`/`GridSidebar`/`ClipContent`/
-	/// `NoteRows` invalidate the grid; every other fact is a model change with no surface named,
+	/// `NoteRows`/`FavouritesBank` invalidate the grid; every other fact is a model change with no surface named,
 	/// so it invalidates both. `Dirty::SongSwapped` additionally -- once every scene has had its
 	/// `on_model_changed` -- calls `replace_root(hooks.root_for_song(ctx))` if `set_song_hooks`
 	/// was given real hooks; this is the narrower of the song-swap protocol's two paths (see
@@ -733,7 +740,7 @@ private:
 	/// once. Built by `rebuild_service_list()` -- from the constructor, and again from every
 	/// `set_services()` call -- rather than once per tick, since the slots change only when an
 	/// application says so.
-	base::FixedVector<Service*, 7> service_list_;
+	base::containers::FixedVector<Service*, 7> service_list_;
 	/// The hooks `song_loading(false)` and a bare `Dirty::SongSwapped` ask for the application's
 	/// song root through; unset (`root_for_song == nullptr`) until `set_song_hooks` is called.
 	SongHooks song_hooks_;
@@ -771,17 +778,17 @@ private:
 		return a;
 	}();
 	/// The scenes stacked when the last tick ended; one missing from it was pushed since.
-	base::FixedVector<Scene*, kStackDepth> up_at_last_tick_;
+	base::containers::FixedVector<Scene*, kStackDepth> up_at_last_tick_;
 	/// The scenes drawn this tick, in the order they were drawn; each gets one `after_render()`.
-	base::FixedVector<Scene*, kStackDepth> rendered_this_tick_;
+	base::containers::FixedVector<Scene*, kStackDepth> rendered_this_tick_;
 	/// The widget-owned shapes `pump_input` left in the snapshot this tick.
 	widgets::core::InputClaims owned_{};
 	/// The widget-owned shapes `pump_input` withdrew and routed this tick.
 	widgets::core::InputClaims routed_{};
 	/// The scenes stacked, and those of them that could read pads, when this tick's first pad event came off the
 	/// queue, and whether one did.
-	base::FixedVector<Scene*, kStackDepth> stacked_at_pads_;
-	base::FixedVector<Scene*, kStackDepth> pad_readers_;
+	base::containers::FixedVector<Scene*, kStackDepth> stacked_at_pads_;
+	base::containers::FixedVector<Scene*, kStackDepth> pad_readers_;
 	bool pads_arrived_ = false;
 	/// The scene `pump_input` last asked `Scene::owns`, and whether a different one was asked earlier this tick.
 	Scene* decider_ = nullptr;

@@ -42,7 +42,10 @@
 #include "synth/matrix/param_format.h" // param_neutral
 #include "util/functions.h"
 import std.compat;
+import deluge.base.profile;
 import deluge.dsp.core;
+
+using namespace deluge::site::literals;
 
 namespace params = deluge::modulation::params;
 
@@ -120,7 +123,13 @@ TrackChannel::~TrackChannel() {
 			recorder->feedAudio(channel_audio, true, recorder->recordingOwnClip ? 3 : 2);
 		}
 	};
-	if (chain_.process(channel_audio, in, levels, rendered_last_time, {block.reverb_buffer, output.size()}, record)) {
+	bool sent = false;
+	{
+		const auto profiled = deluge::profile::audio_detail::span("track chain"_f);
+		sent =
+		    chain_.process(channel_audio, in, levels, rendered_last_time, {block.reverb_buffer, output.size()}, record);
+	}
+	if (sent) {
 		AudioEngine::timeThereWasLastSomeReverb = AudioEngine::audioSampleTimer;
 	}
 

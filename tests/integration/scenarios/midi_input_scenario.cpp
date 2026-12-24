@@ -558,7 +558,7 @@ void leg_clock_song_position() {
 	din_in(song_position);
 	const int32_t kept = playbackHandler.posToNextContinuePlaybackFrom;
 	din.settings().receive_clock = saved;
-	const int32_t magnitude = currentSong->project.transport.inside_world_tick_magnitude;
+	const int32_t magnitude = currentSong->settings().clock_scale;
 	const uint32_t ticks = 144 * 6;
 	const auto want = static_cast<int32_t>(magnitude >= 0 ? ticks << magnitude : ticks >> -magnitude);
 	Bytes got = le32(ignored);

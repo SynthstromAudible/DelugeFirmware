@@ -16,5 +16,6 @@ and free of any thread library, so they build for the device and the host alike.
 - `observation.cppm` — `Observation<T>`: mechanism 4, a newest-wins triple buffer the render reports sampled state up
   through for display (an engine's live drawing values); a publish the reader has not taken is replaced, never queued.
 
-Built into `deluge_base_modules` (`src/base/CMakeLists.txt`) until the base concerns get their own libraries; specs in
-`tests/unit/base/concurrency/`, races in `tests/component/stress/` (the `snapshot-primitive-tsan` gate).
+Built into `deluge_base_concurrency` (`src/base/CMakeLists.txt`; row `base-concurrency` in `scripts/layers.toml`:
+the contract and the standard library); specs in `tests/unit/base/concurrency/`, races in `tests/component/stress/`
+(the `snapshot-primitive-tsan` gate).

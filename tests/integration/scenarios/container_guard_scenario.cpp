@@ -122,6 +122,7 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "serialization/value.h"
 #include "storage/load/song_actions.h"
 #include "storage/preset_acquisition.h"
@@ -623,8 +624,9 @@ void turnParam(ModelStackWithThreeMainThings* ms, int32_t id, int32_t value) {
 	ModelStackWithParamId* withId = ms->addParamCollectionAndId(summary->paramCollection, summary, id);
 	ModelStackWithAutoParam* withParam = withId->paramCollection->getAutoParamFromId(withId);
 	deluge::edits::Context context{*currentSong, currentSong->project};
-	deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*withParam), value, 0, 0,
-	                                  deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue edit{
+	    *deluge::edits::addressFor(*withParam),      value, deluge::project::WhileRecording::Record, 0, 0,
+	    deluge::edits::SetParamValue::Resolve::EXACT};
 	deluge::edits::apply(context, edit);
 }
 
@@ -642,8 +644,9 @@ void turnParamIn(ModelStackWithThreeMainThings* ms, ParamCollectionSummary* summ
 		return;
 	}
 	deluge::edits::Context context{*currentSong, currentSong->project};
-	deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*withParam), value, 0, 0,
-	                                  deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue edit{
+	    *deluge::edits::addressFor(*withParam),      value, deluge::project::WhileRecording::Record, 0, 0,
+	    deluge::edits::SetParamValue::Resolve::EXACT};
 	deluge::edits::apply(context, edit);
 }
 
@@ -939,7 +942,7 @@ bool setupLeg() {
 		// The clip becomes a MIDI clip, whose CC automation is its own store in the song's clip params.
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
-		return (g_clip->changeOutputType(ms, OutputType::MIDI_OUT) != nullptr)
+		return (g_clip->changeOutputType(ms, OutputType::MIDI_OUT, false) != nullptr)
 		           ? true
 				   : setupFailed("the clip became no MIDI clip");
 	}
@@ -2046,7 +2049,7 @@ void runTick() {
 			g_stage = Stage::Summary;
 			break;
 		}
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		g_timerAtStart = AudioEngine::audioSampleTimer;
 		g_blocks = 0;
 		g_stage = Stage::Before;

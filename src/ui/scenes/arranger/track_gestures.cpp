@@ -16,6 +16,7 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_audition.h"
@@ -24,6 +25,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/song_notices.h"
 #include "ui/scenes/services/track_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -68,6 +70,12 @@ bool ArrangerScene::refuses_record_toggle() const {
 	return held_instance_.has_value() || held_track_.has_value()
 	       || (launch_.arming_view() && !launch_.arming().record_down()) || x_enc_mode_
 	       || (controls_ != nullptr && controls_->holding_save());
+}
+
+bool ArrangerScene::stem_export_cancellable() const {
+	const std::optional<bind::StemExportProgress> progress =
+	    ports_ != nullptr && ports_->audio != nullptr ? ports_->audio->stem_export() : std::nullopt;
+	return progress.has_value() && progress->running;
 }
 
 bool ArrangerScene::stem_export_running() const {
@@ -146,7 +154,23 @@ Result ArrangerScene::audition_pad(uint8_t y, bool on) {
 	return repaint();
 }
 
-void ArrangerScene::reconcile_tracks() {
+void ArrangerScene::end_hold_for_new_output(bool from_output_changed, bool none_gone) {
+	// Only while the view is the one on screen: under a menu or a browser the hold is the UI's.
+	const bool on_screen = ports_ == nullptr || ports_->ui == nullptr || ports_->ui->root_current();
+	if (!from_output_changed || !none_gone || pending_track_ || !on_screen) {
+		return;
+	}
+	// The knobs' stutter first, then the hold, then MIDI learn.
+	if (bind::TrackAudition* const audition = ports_ != nullptr ? ports_->track_audition : nullptr) {
+		audition->end_knobs_stutter();
+	}
+	exit_sub_mode();
+	if (learn_ != nullptr && learn_->active()) {
+		learn_->end();
+	}
+}
+
+void ArrangerScene::reconcile_tracks(bool from_output_changed) {
 	const std::vector<bind::ArrangementTrack>& tracks = tracks_now();
 	const auto changed = [this] {
 		// Drawn again at the next tick, as a change to the model under the view is. The raise also has legacy's
@@ -175,6 +199,7 @@ void ArrangerScene::reconcile_tracks() {
 		known_tracks_.push_back(t.track);
 	}
 	changed();
+	end_hold_for_new_output(from_output_changed, gone.empty());
 	if (added.size() == 1 && gone.size() == 1) {
 		// One track became another (a new type, a preset, a conversion to audio): it takes the other's rows, as they
 		// stand, and its hold, auditioned again while the hold is on it.
@@ -242,8 +267,8 @@ void ArrangerScene::held_track_pad(uint8_t x, uint8_t y, bool on) {
 std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const UiContext& ctx) {
 	const bool on = event.on;
 	if (stem_export_running()) {
-		// Only BACK acts while a stem export runs: it offers the export's cancel.
-		if (event.button == ButtonId::Back && on && ports_ != nullptr && ports_->root_views != nullptr) {
+		// Only BACK acts while a stem export runs: it offers the export's cancel, until it is cancelled.
+		if (event.button == ButtonId::Back && on && stem_export_cancellable() && ports_->root_views != nullptr) {
 			ports_->root_views->open_stem_export_cancel();
 		}
 		return handled();
@@ -273,6 +298,8 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 			}
 			else if (ports_ != nullptr && ports_->song_actions != nullptr) {
 				ports_->song_actions->start_stem_export();
+				// The export took the SAVE hold, as the drum export does: the arranger takes the release from here.
+				controls_->end_save_hold();
 				return handled();
 			}
 		}
@@ -280,7 +307,7 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 			if (launch_.record_button(on, ctx)) {
 				// The arming view ended; the transport's RECORD still takes the button.
 				Result r = Result::unhandled();
-				(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+				(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 				return r;
 			}
 		}
@@ -359,7 +386,9 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 Result ArrangerScene::vertical_turn(int8_t offset, const UiContext& ctx) {
 	if (ctx.held.has(ButtonId::YEnc)) {
 		if (mode() == Mode::None && !x_enc_mode_ && ports_ != nullptr && ports_->session_edits != nullptr) {
-			ports_->session_edits->transpose(offset);
+			if (!ports_->session_edits->transpose(offset, ctx.shift)) {
+				services::cant_transpose();
+			}
 		}
 		return handled();
 	}
@@ -410,7 +439,7 @@ shell::Result ArrangerScene::open_audio_input(project::TrackId track) {
 	context_menu::context_menu_scene().open(ctx);
 	context_menu::context_menu_scene().grey_rows(rows_not_showing(track));
 	shell::Result r = repaint();
-	(void)r.actions.push_back(
+	(void)r.actions.try_push_back(
 	    shell::Action{.kind = shell::Action::Kind::Push,
 		              .id = shell::SceneId{.kind = context_menu::kContextMenuSceneKind,
 		                                   .arg = std::to_underlying(context_menu::DescriptorId::AudioSource)}});

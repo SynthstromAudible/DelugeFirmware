@@ -3,10 +3,13 @@
 ///        default params, and filed with no undo step (as `main`'s drum creator files none).
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/create_drum.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -18,7 +21,10 @@
 #include "support/song_fixture.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
+
+#include "modulation/action/action_type.h"
 
 #include "cppspec.hpp"
 
@@ -100,6 +106,38 @@ describe create_drum("model/instrument create_drum", ${
 		actionLogger.deleteAllLogs();
 		expect(made_row(f, false)).not_().to_be_null();
 		expect(undo_steps()).to_equal(0);
+		spec::make_current(saved);
+		display = nullptr;
+	});
+
+	it("files its drum in the step it is given, which undo takes back and redo brings again", _ {
+		display = &spec::quiet_display();
+		spec::SongFixture f = spec::make_kit_song();
+		Song* const saved = currentSong;
+		spec::make_current(f.song);
+		setRootUILowLevel(&instrumentClipRootView()); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		NoteRow* row =
+		    f.clip->createNewNoteRowForKit(setupModelStackWithTimelineCounter(memory, f.song, f.clip), /*atStart=*/false);
+		expect(row).not_().to_be_null();
+		if (row != nullptr) {
+			const deluge::edits::StepOpening step{.type = ActionType::KIT_ROW_EDIT,
+			                                      .addition = ActionAddition::ALLOWED};
+			expect(deluge::model::create_drum(*f.song, *f.clip, *row, false, step)).to_equal(Error::NONE);
+			expect(undo_steps()).to_equal(1);
+			const std::optional<uint32_t> id = row->drum != nullptr ? row->drum->id() : std::nullopt;
+			expect(id.has_value()).to_be_true();
+			auto* kit = static_cast<Kit*>(f.instrument);
+			(void)actionLogger.revert(BEFORE, false, false);
+			expect(row->drum).to_be_null();
+			expect(kit->drumWithId(id.value_or(0))).to_be_null();
+			(void)actionLogger.revert(AFTER, false, false);
+			expect(row->drum).not_().to_be_null();
+			expect(drum_name(row)).to_equal(std::string{"U1"});
+		}
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
 		spec::make_current(saved);
 		display = nullptr;
 	});

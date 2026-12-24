@@ -20,6 +20,7 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/root_views.h"
@@ -27,7 +28,6 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 
-#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "gui/ui/browser_host.h"
@@ -62,6 +62,7 @@ import deluge.midi.device;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.geometry;
 import deluge.base.contract;
+import deluge.base.numeric.int_limits;
 
 using namespace deluge::site::literals;
 
@@ -697,7 +698,7 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 	//
 	// Unlike `buttonAction`'s (see there) this guard is not redundant with `on_pad`'s and is
 	// covered by an example that folds a coordinate on purpose.
-	if (x >= 0 && y >= 0 && x <= base::kMaxOf<uint8_t> && y <= base::kMaxOf<uint8_t>) {
+	if (x >= 0 && y >= 0 && x <= base::numeric::kMaxOf<uint8_t> && y <= base::numeric::kMaxOf<uint8_t>) {
 		// The release of a press the shell was fed is the shell's too, whatever the claim now says: a Shift + pad
 		// shortcut is released with Shift up, and leaving that release with legacy would leave the pad held in the
 		// shell for good.
@@ -950,16 +951,9 @@ void ShellHostUI::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 
 ActionResult ShellHostUI::tempoEncoderAction(int8_t offset, bool /*encoderButtonPressed*/,
                                              bool /*shiftButtonPressed*/) {
-	// Only the root scene's, with no scene over it, as only the current view's `tempoEncoderAction` is asked; the
-	// lowering holds the tempo button and SHIFT as the scene reads them
-	if (shell().stack().has_input_scene_above_root()) {
-		return ActionResult::NOT_DEALT_WITH;
-	}
-	deluge::ui::shell::UiEvent turn{deluge::ui::shell::UiEvent::Kind::Encoder};
-	turn.encoder = EncoderRole::Tempo;
-	turn.delta = offset;
-	turn.lowered = true;
-	if (!shell().route_to_root(turn, nowMs())) {
+	// The scene on top first, whatever it is, then the global controls, which read the held buttons and SHIFT as the
+	// shell holds them.
+	if (!routeTempoTurn(offset)) {
 		return ActionResult::NOT_DEALT_WITH;
 	}
 	armTickSoon();
@@ -1076,12 +1070,13 @@ void ShellHostUI::selectEncoderAction(int8_t offset) {
 		return;
 	}
 	// `SoundEditor::selectEncoderAction`'s gate, after its automation-view forward: the menu edits only in the UI modes
-	// `selectEncoderUIModes` lists, and not in learn mode, which the menu holds itself rather than in `currentUIMode`
-	// (`MenuScene::learn_mode`). The press's gate, a different test, is the menu's (`MenuScene::set_host_mode_gates`).
-	// Only the menu is a sound editor screen; a scene it opened takes its turns as before.
+	// `selectEncoderUIModes` lists (no count-in, no stem export), and not in learn mode, which the menu holds itself
+	// rather than in `currentUIMode` (`MenuScene::learn_mode`). The press's gate, a different test, is the menu's
+	// (`MenuScene::set_host_mode_gates`). Only the menu is a sound editor screen; a scene it opened takes its turns as
+	// before.
 	const deluge::ui::shell::Scene& top = shell().stack().input_top();
 	if (top.kind() == deluge::ui::scenes::menu::kMenuSceneKind
-	    && (!isUIModeWithinRange(selectEncoderUIModes) || menuLearnMode())) {
+	    && (!isUIModeWithinRange(selectEncoderUIModes) || engine_mode_active() || menuLearnMode())) {
 		return;
 	}
 	// `void`: legacy discards nothing because there is nothing to discard
@@ -1366,13 +1361,10 @@ void ShellHostUI::closeGuest() {
 	close();
 
 	// `exitCompletely`'s last statement, after its `close()`: the modes the menu was left under end with it (a held
-	// AFFECT ENTIRE, the audition the note-row editor keeps, a browser scroll). Two cases keep `main`'s value instead.
-	// A stem export a menu item started has engaged its own mode before this close, where `main` resets first and
-	// engages after, so that mode is what is left. A visit `main` runs with no editor open (`markVisitWithoutEditor`)
-	// ends as `main`'s browser's and recorder's exits do, with the mode untouched.
+	// AFFECT ENTIRE, the audition the note-row editor keeps, a browser scroll). A visit `main` runs with no editor open
+	// (`markVisitWithoutEditor`) ends as `main`'s browser's and recorder's exits do, with the mode untouched.
 	if (!std::exchange(visitWithoutEditor_, false)) {
-		currentUIMode =
-		    (currentUIMode & EXCLUSIVE_UI_MODES_MASK) == UI_MODE_STEM_EXPORT ? UI_MODE_STEM_EXPORT : UI_MODE_NONE;
+		currentUIMode = UI_MODE_NONE;
 		// The audition pads still held stay held, out of the audition mode: a main pad then edits notes again.
 		note_edit::leave_audition_mode();
 	}

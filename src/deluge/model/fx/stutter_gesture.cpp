@@ -31,6 +31,7 @@
 #include "playback/playback_handler.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
+#include "processing/stem_export/stem_export.h"
 #include "project/owner_key.h"
 import std.compat;
 
@@ -38,9 +39,18 @@ namespace deluge::model {
 
 namespace params = deluge::modulation::params;
 
+namespace {
+/// The UI's decision (`set_stutter_allowed`); no UI mode is up before it first sends one.
+bool stutter_allowed_by_ui = true;
+} // namespace
+
+void set_stutter_allowed(bool allowed) {
+	stutter_allowed_by_ui = allowed;
+}
+
 void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager,
                   const std::optional<project::OwnerKey>& key) {
-	if (!stutter_ui::mayBegin()) {
+	if (!stutter_allowed_by_ui || playbackHandler.count_in_active() || stemExport.running()) {
 		return;
 	}
 	SongStutter& stutter = currentSong->live.stutter;

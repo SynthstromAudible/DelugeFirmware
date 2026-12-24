@@ -26,7 +26,6 @@
 #include "processing/players/set_kind.h"
 #include "processing/players/sound_player.h"
 
-#include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/stack_guard.h"
@@ -44,6 +43,7 @@
 #include "modulation/params/param_set.h"
 #include "processing/dx7/held_dx_patch.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/engines/render_stats.h"
 #include "processing/engines/voice_budget.h"
 #include "processing/sound/source_resources.h"
 #include "project/instrument_slot.h"
@@ -64,6 +64,7 @@
 import std.compat;
 #include <cstddef>
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 struct CableGroup;
 using StereoSample = deluge::dsp::StereoSample;
@@ -75,10 +76,6 @@ namespace deluge::project {
 struct ArpRecord;
 struct Song;
 } // namespace deluge::project
-
-namespace deluge::dsp::fixed {
-class Cong;
-} // namespace deluge::dsp::fixed
 
 namespace deluge::synth {
 struct BlockValues;
@@ -229,30 +226,31 @@ struct SoundVoiceHost {
 	/// @return What @p fn returns: whether the voice goes on.
 	template <class Fn>
 	bool timed_voice(Fn&& fn, bool renders) const {
-#if defined(DELUGE_STREAM_BENCH)
-		const uint32_t t0 = deluge::bench::render_profile::cycles();
-#endif
+		const uint32_t t0 = deluge::render_stats::cycles();
 		if (renders) {
 			checkStack("SoundVoiceHost::timed_voice");
 		}
 		const bool going = std::forward<Fn>(fn)();
-#if defined(DELUGE_STREAM_BENCH)
-		countVoice(deluge::bench::render_profile::cycles() - t0, renders);
-#endif
+		if constexpr (deluge::render_stats::kCompiled) {
+			countVoice(deluge::render_stats::cycles() - t0, renders);
+		}
 		return going;
 	}
-#if defined(DELUGE_STREAM_BENCH)
-	uint32_t benchFrames{}; ///< The block's frames, for the bench's per-kind frame count
-	/// @brief Adds one voice's render, of @p cycles, to the stream bench's totals.
+	uint32_t blockFrames{}; ///< The block's frames, for the render stats' per-kind frame count
+	/// @brief Adds one voice's render, of @p cycles, to the render stats.
 	/// @param cycles The render's cycles.
 	/// @param renders Whether it rendered frames (past its first call).
 	void countVoice(uint32_t cycles, bool renders) const;
-#endif
 
 	/// @brief Runs @p fn, a note-on answering whether it started, inside the stream bench's note-on bracket.
 	template <class Fn>
 	static bool timed(Fn&& fn) {
-		return deluge::bench::render_profile::timed_note_on(std::forward<Fn>(fn));
+		const uint32_t t0 = deluge::render_stats::cycles();
+		const bool started = std::forward<Fn>(fn)();
+		if constexpr (deluge::render_stats::kCompiled) {
+			deluge::render_stats::note_on(deluge::render_stats::cycles() - t0);
+		}
+		return started;
 	}
 };
 
@@ -354,6 +352,10 @@ public:
 	/// they are copied into the sound's own, which it then plays; the slot is left as it was. Nothing when it plays
 	/// its own state already.
 	void unbindSlot();
+	/// @brief Stop playing the slot the sound is bound into and keep none of it, as the sound goes while its record
+	/// stays (an undo step holds the row): the slot is left exactly as it was, and the sound plays an empty state of
+	/// its own until it is destroyed. Nothing when it plays its own state already.
+	void releaseSlot();
 	/// @return The model the sound's slot is in, or nullptr when the sound plays its own state.
 	[[nodiscard]] deluge::project::Song* slotModel() const { return slotModel_; }
 	/// @return The address of the sound's slot; meaningful when slotModel() is set.

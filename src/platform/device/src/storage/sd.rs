@@ -151,14 +151,17 @@ pub async fn card_service() {
         // between the edge and here, in which case there is nothing to identify
         // and the next insertion edge will raise a fresh request.
         if !sd::is_inserted() {
-            log::info!("sd: card gone again before re-init; waiting for the next insertion");
+            dlog::info!(
+                "storage",
+                "sd: card gone again before re-init; waiting for the next insertion"
+            );
             INIT_IN_FLIGHT.store(false, Ordering::Release);
             continue;
         }
         let r = sd::init().await;
         LAST_INIT_OK.store(r.is_ok(), Ordering::Release);
         match r {
-            Ok(()) => log::info!("sd: card re-identified"),
+            Ok(()) => dlog::info!("storage", "sd: card re-identified"),
             // Not fatal, and not retried here: an unreadable or half-seated card
             // leaves the app in its "ejected" state, still polling, and any later
             // reseat raises another insertion edge (or, still seated, the level
@@ -306,7 +309,8 @@ fn status_bits() -> u8 {
     {
         static DIAG_LEFT: AtomicBool = AtomicBool::new(true);
         if DIAG_LEFT.swap(false, Ordering::Relaxed) {
-            log::info!(
+            dlog::info!(
+                "storage",
                 "DIAG sd: status_bits — inserted={} ready={} wp={}",
                 sd::is_inserted(),
                 sd::is_ready(),
@@ -544,7 +548,7 @@ pub extern "C" fn deluge_block_poll_card_event(unit: u8) -> DelugeCardEvent {
         // accept a transfer against the old card.
         sd::invalidate();
         LAST_INIT_OK.store(false, Ordering::Release);
-        log::info!("sd: card removed");
+        dlog::info!("storage", "sd: card removed");
         return CARD_EJECTED;
     }
 
@@ -553,7 +557,7 @@ pub extern "C" fn deluge_block_poll_card_event(unit: u8) -> DelugeCardEvent {
     if sd::is_inserted() && INSERTION_PENDING.swap(false, Ordering::Relaxed) {
         // The app observes `card_service`'s completion as `deluge_block_ready()` turning true.
         CARD_INIT_REQ.signal(());
-        log::info!("sd: card inserted; re-init requested");
+        dlog::info!("storage", "sd: card inserted; re-init requested");
         return CARD_INSERTED;
     }
 
@@ -567,7 +571,10 @@ pub extern "C" fn deluge_block_poll_card_event(unit: u8) -> DelugeCardEvent {
         INIT_IN_FLIGHT.load(Ordering::Acquire),
     ) {
         CARD_INIT_REQ.signal(());
-        log::info!("sd: card seated but no longer ready; re-init requested");
+        dlog::info!(
+            "storage",
+            "sd: card seated but no longer ready; re-init requested"
+        );
     }
 
     CARD_NONE

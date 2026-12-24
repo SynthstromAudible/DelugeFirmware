@@ -3,11 +3,11 @@
 ///        pad and its landings call the same functions, so each has one copy.
 
 #include "gui/ui/shell_host/track_audition.h"
-#include "base/divide.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/ui.h"
 #include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -26,6 +26,7 @@
 
 import std.compat;
 import deluge.music.core;
+import deluge.base.numeric.divide;
 
 namespace deluge::gui::shell_host {
 
@@ -36,7 +37,7 @@ constexpr int32_t kAuditionOctaveBase = 60;
 
 /// @brief The note a melodic track auditions: the song key's root in the octave from middle C.
 int32_t audition_note() {
-	return static_cast<int32_t>(base::divide(currentSong->project.scale.key.root + 120, 12).remainder)
+	return static_cast<int32_t>(base::numeric::divide(currentSong->project.scale.key.root + 120, 12).remainder)
 	       + kAuditionOctaveBase;
 }
 
@@ -86,6 +87,13 @@ public:
 	void begin_audition(project::TrackId track) override { begin_track_audition(track); }
 	void end_audition(project::TrackId track) override { end_track_audition(track); }
 	void point_knobs(project::TrackId track) override { point_knobs_at_track(track); }
+	[[nodiscard]] bool knobs_stuttering() const override { return ::isUIModeActive(UI_MODE_STUTTERING); }
+	void end_knobs_stutter() override {
+		// Only a stutter the knobs hold ends.
+		if (::isUIModeActive(UI_MODE_STUTTERING)) {
+			deluge::gui::shell_host::end_knobs_stutter();
+		}
+	}
 };
 
 } // namespace

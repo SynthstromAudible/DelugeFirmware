@@ -18,7 +18,7 @@
 #include "modulation/arpeggiator.h"
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/curves/param_curve.h"
+#include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/arp_ratchet.h"
@@ -45,14 +45,11 @@ import std.compat;
 import deluge.music.core;
 
 #define MIN_MPE_MODULATED_VELOCITY 10
-#define ARP_DEBUG false
-
-#if ARP_DEBUG
-#define ARP_PRINTLN D_PRINTLN
-#else
-#define ARP_PRINTLN(...)
-#endif
 import deluge.dsp.core;
+import deluge.dsp.fixed.curves;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 namespace params = deluge::modulation::params;
 
 namespace {
@@ -84,9 +81,7 @@ ArpeggiatorSettings::ArpeggiatorSettings() {
 		song = currentSong;
 	}
 	if (song) {
-		syncLevel = (SyncLevel)(8
-		                        - (song->project.transport.inside_world_tick_magnitude
-		                           + song->project.transport.inside_world_tick_magnitude_offset_from_bpm));
+		syncLevel = (SyncLevel)(8 - song->getInputTickMagnitude());
 	}
 	else {
 		syncLevel = (SyncLevel)(8 - FlashStorage::defaultMagnitude);
@@ -534,7 +529,7 @@ bool Arpeggiator::handlePendingNotes(ArpeggiatorSettings* settings, ArpReturnIns
 					if (arp_note->isStartablePending()) {
 						instruction->arpNoteOn = arp_note;
 						instruction->sampleSyncLengthOn = arp_note->sampleSyncLength;
-						ARP_PRINTLN("found a pending a live note, starting it");
+						model_log::trace("found a pending a live note, starting it"_f);
 						// arp note status will be marked playing after it is started
 						return true;
 					}
@@ -1522,7 +1517,7 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 						}
 						arpNote->noteCodeOnPostArp[n] = note + target_offset - base_offset;
 						arpNote->noteStatus[n] = ArpNoteStatus::PENDING;
-						ARP_PRINTLN("pending a note in an arp chord");
+						model_log::trace("pending a note in an arp chord"_f);
 					}
 				}
 			}
@@ -1640,7 +1635,7 @@ int32_t ArpeggiatorBase::doTickForward(ArpeggiatorSettings* settings, ArpReturnI
 	}
 
 	if (handlePendingNotes(settings, instruction)) {
-		ARP_PRINTLN("pending during tick forward");
+		model_log::trace("pending during tick forward"_f);
 		return 0;
 	}
 	// Make sure we actually intended to sync

@@ -2,7 +2,6 @@
 /// @brief What the marker editor's two surfaces show, as the plain structs the views draw. Const members: nothing here
 ///        writes the scene or reads a frame.
 
-#include "base/divide.h"
 #include "project/device_settings.h"
 #include "project/sample_marker.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -22,6 +21,7 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.base.numeric.divide;
 
 namespace deluge::ui::scenes::marker {
 
@@ -135,7 +135,7 @@ views::grid::Playhead MarkerScene::present_playhead(int32_t main_cols, std::opti
 		return d;
 	}
 	if (pos.has_value() && *pos >= view_.scroll()) {
-		const int64_t col = base::floor_div(*pos - view_.scroll(), view_.zoom());
+		const int64_t col = base::numeric::floor_div(*pos - view_.scroll(), view_.zoom());
 		if (col < main_cols) {
 			d.per_row.fill(deluge::ui::widgets::grid::TickSquare{
 			    .col = static_cast<uint8_t>(col), .colour = deluge::ui::widgets::grid::TickColour::Normal});
