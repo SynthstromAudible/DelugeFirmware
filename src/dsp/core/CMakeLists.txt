@@ -14,6 +14,7 @@ target_sources(deluge_dsp_core PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CUR
     pack.cppm
     phasor.cppm
     stereo_pair.cppm
+    supersaw_tuning.cppm
     wrapping.cppm
 )
 target_compile_features(deluge_dsp_core PUBLIC cxx_std_23)

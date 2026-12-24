@@ -19,11 +19,10 @@ export module deluge.dsp.fixed.osc:supersaw;
 
 import std.compat;
 import deluge.dsp.core;
-import :supersaw_tuning;
 
 export namespace deluge::dsp::fixed {
 
-/// The supersaw's tuning (dsp/fixed/osc/supersaw_tuning.cppm), under the names the kernel and its spec use.
+/// The supersaw's tuning (dsp/core/supersaw_tuning.cppm), under the names the kernel and its spec use.
 namespace supersaw_internal {
 using supersaw::centre_mix;
 using supersaw::kDetuneOffsets;

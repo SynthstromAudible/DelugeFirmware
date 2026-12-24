@@ -1,5 +1,4 @@
-// The plate's LFO pair (dsp/float/reverb/plate_lfo.h) against the reference's FxEngine, and what it runs at.
-#include "dsp/float/reverb/plate_lfo.h"
+// The plate's LFO pair (dsp/fp/reverb/plate_lfo.cppm) against the reference's FxEngine, and what it runs at.
 #include "reference_reverb.h"
 
 #include <algorithm>
@@ -12,6 +11,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fp.reverb;
 
 namespace {
 using deluge::dsp::fp::PlateLfo;

@@ -19,18 +19,6 @@
 // master's period; a noise sync resets on its crossing), slot order, bounded feedback, the 2x path's fundamental, and
 // every lane of a pack equal to the scalar stage in every mode.
 
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/math/blep.h"
-#include "dsp/float/math/param_ramp.h"
-#include "dsp/float/math/sine.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/tri_bands.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/warp/output_warps.h"
-#include "dsp/float/warp/warp_osc.h"
-#include "dsp/float/wavetable/read.h"
-#include "dsp/float/wavetable/rotate.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -48,16 +36,19 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/float/wavetable/table.h"
-#include "float_wavetable_tables.h"
+#include "fp_wavetable_tables.h"
 #include "warp_osc_records.h"
 #include "warp_spec_support.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 import deluge.dsp.vector;
-import deluge.dsp.fixed.osc;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

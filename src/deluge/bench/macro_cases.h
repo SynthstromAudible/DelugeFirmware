@@ -17,24 +17,14 @@
 
 #pragma once
 
-#include "dsp/float/envelope/vactrol.h"
-#include "dsp/float/filter/low_pass_gate.h"
-#include "dsp/float/filter/svf_low_high.h"
-#include "dsp/float/osc/event_oscillator.h"
-#include "dsp/float/osc/fm_pair.h"
-#include "dsp/float/osc/grainlet.h"
-#include "dsp/float/osc/harmonic_bank.h"
-#include "dsp/float/osc/quadrature_sine.h"
-#include "dsp/float/osc/z_oscillator.h"
-#include "dsp/float/shaping/clip_drive.h"
-#include "dsp/float/shaping/folder.h"
-#include "dsp/float/shaping/table_shaper.h"
-#include "dsp/float/shaping/terrain.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.shaping;
+import deluge.dsp.fp.envelope;
 
 /// @file
 /// @brief The macro list's cases: the Macro engine's primitive kernels (MI's macro-oscillator families A, B, C and I)

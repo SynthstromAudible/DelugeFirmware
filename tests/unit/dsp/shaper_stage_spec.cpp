@@ -18,12 +18,6 @@
 // The shaper slot as a pool stage: the input exactly at amount 0 and in NONE, each kernel at full depth and fully wet
 // at amount 1, every bank width as its lanes alone, and bounded on loud inputs and wild amounts.
 
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/shaping/bit_crush.h"
-#include "dsp/float/shaping/clip_drive.h"
-#include "dsp/float/shaping/folder.h"
-#include "dsp/float/shaping/macro_curves.h"
-#include "dsp/float/shaping/table_shaper.h"
 #include "synth/pool/shaper_stage.h"
 
 #include <algorithm>
@@ -46,6 +40,8 @@
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.shaping;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;
@@ -161,7 +157,7 @@ template <class V>
 through_bank(ShaperKind kind, LaneLayout layout, const std::vector<std::vector<f32>>& in,
              const std::vector<f32>& amounts, ShaperStage::StateT<V>& state, bool rotate = true,
              std::span<const std::size_t> sizes = kRagged) {
-	constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+	constexpr std::size_t kN = dsp::kLanesOf<V>;
 	const ShaperStage::Shared shared{.kind = kind, .layout = layout};
 	std::vector<std::vector<f32>> out(kN, std::vector<f32>(in[0].size()));
 	std::size_t at = 0;

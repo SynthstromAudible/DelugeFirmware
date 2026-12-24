@@ -29,6 +29,7 @@ deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
     deluge_ui_gfx_oled
     deluge_music
     deluge_midi
+    deluge_dsp_fp
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

@@ -17,11 +17,6 @@
 
 // The triangle bands' spectrum, and read_band from u32 phase: exact at whole indices, linear between, lane for lane.
 
-#include "dsp/float/osc/band_read.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/tri_bands.h"
-#include "dsp/float/osc/u32_pack.h"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -34,6 +29,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.osc;
 
 using namespace deluge::dsp;
 
@@ -91,9 +87,9 @@ describe band_read_spec_body("band read", ${
 	});
 	it("reads every lane as the scalar read, bit for bit", _ {
 		const f32* t = fp::tri_bands();
-		fp::U32Pack<4> start;
-		fp::U32Pack<4> bits;
-		fp::U32Pack<4> phase;
+		U32Pack<4> start;
+		U32Pack<4> bits;
+		U32Pack<4> phase;
 		for (std::size_t i = 0; i < 4; ++i) {
 			start.set(i, static_cast<uint32_t>(fp::band_offset(3 * i)));
 			bits.set(i, fp::band_bits(3 * i)); // a different size in every lane

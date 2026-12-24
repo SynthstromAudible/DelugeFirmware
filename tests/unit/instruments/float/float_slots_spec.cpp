@@ -2,7 +2,6 @@
 // added to the output; slot params published by stable id and modulated from the layer pass (LastNote included); a
 // ringing slot keeps the layer live; a kind change rescans and crossfades; a chain the host cannot allocate is refused.
 
-#include "dsp/float/warp/warp_osc.h"
 #include "effects/kinds/string.h"
 #include "effects/kinds/svf.h"
 #include "effects/slot_state.h"
@@ -39,6 +38,7 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.fp.warp;
 
 namespace {
 

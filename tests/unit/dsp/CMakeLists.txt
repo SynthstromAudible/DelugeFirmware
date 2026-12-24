@@ -23,10 +23,11 @@ deluge_specs_driver(dsp_specs TREES host arm ubsan NEON
             mi_physical_reference_spec.cpp analog_drums_reference_spec.cpp
   SOURCES alloc_seams.cpp reference_patcher.cpp matrix_rules_model.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/bench/analog_drum_voicing.cpp
+          ${DELUGE_REPO_ROOT}/src/deluge/bench/layered_drum_voicing.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/processing/metronome/metronome.cpp
           ${DELUGE_DSP_SPEC_ASM}
   # deluge_ui_gfx_oled: the references include definitions_cxx.hpp, which imports deluge.ui.gfx.oled.font.
-  LIBRARIES deluge_synth $<LINK_ONLY:deluge_effects> deluge_dsp_fixed deluge_dsp_float deluge_test_dsp_closure
+  LIBRARIES deluge_synth $<LINK_ONLY:deluge_effects> deluge_dsp_fixed deluge_dsp_fp deluge_test_dsp_closure
             deluge_ui_gfx_oled etl::etl
   INCLUDES ${DELUGE_DSP_SPEC_INCLUDES}
   DEFINITIONS ${DELUGE_DSP_SPEC_DEFINITIONS})

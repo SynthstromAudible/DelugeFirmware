@@ -16,13 +16,13 @@
  */
 
 // The float library's NaN-safe clamp: a value held to a range, NaN taking the range's low end.
-#include "dsp/float/math/clamp.h"
 
 #include <cmath>
 #include <limits>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.fp.math;
 
 namespace {
 using deluge::dsp::fp::clamp_nan_low;

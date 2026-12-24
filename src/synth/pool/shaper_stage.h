@@ -16,12 +16,6 @@
  */
 #pragma once
 
-#include "dsp/float/math/param_ramp.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/shaping/bit_crush.h"
-#include "dsp/float/shaping/clip_drive.h"
-#include "dsp/float/shaping/folder.h"
-#include "dsp/float/shaping/table_shaper.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
 
@@ -30,6 +24,8 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.base.contract;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.shaping;
 
 /// @file
 /// @brief ShaperStage: a voice's shaper slot as a pool stage, one of the Macro shaping kernels or none.
@@ -151,7 +147,7 @@ struct ShaperStage {
 	template <class V>
 	static void render_block(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
 	                         StateT<V>& state, std::span<V> io) {
-		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+		constexpr std::size_t kN = dsp::kLanesOf<V>;
 		if (shared.kind == ShaperKind::None) {
 			return;
 		}
@@ -285,9 +281,9 @@ private:
 		constexpr dsp::f32 kFewest = 6.F;
 		const dsp::f32 span = std::log2(Crush::kMost / kFewest);
 		V levels{};
-		for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
-			const dsp::f32 x = dsp::fp::lane_of(a, l);
-			dsp::fp::put_lane(levels, l, kFewest * std::exp2(span * (1.F - x)));
+		for (std::size_t l = 0; l < dsp::kLanesOf<V>; ++l) {
+			const dsp::f32 x = dsp::lane_of(a, l);
+			dsp::put_lane(levels, l, kFewest * std::exp2(span * (1.F - x)));
 		}
 		return levels;
 	}
@@ -347,7 +343,7 @@ private:
 	/// pattern). The columns are 2 KB of stack at most.
 	template <class V>
 	static void render_columns(const Shared& shared, const BlockT<V>& block, StateT<V>& state, std::span<V> io) {
-		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+		constexpr std::size_t kN = dsp::kLanesOf<V>;
 		const std::size_t n = io.size();
 		deluge::contract::audit(n <= kColumn);
 		std::array<dsp::f32, kN * kColumn> columns; // every sample written before it is read
