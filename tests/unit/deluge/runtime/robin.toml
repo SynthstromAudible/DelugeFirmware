@@ -1,0 +1,5 @@
+[specs.runtime_specs]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+support = ["../../../../src/deluge/runtime/app_loop.cpp"]
+include_dirs = ["../../../../src/deluge", "../../../../include"]

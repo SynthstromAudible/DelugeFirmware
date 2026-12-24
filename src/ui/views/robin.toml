@@ -1,0 +1,15 @@
+[library.views_waveform]
+public.include_dirs = ["../.."]
+deps = ["numeric"]
+
+[library.views_oled]
+use = ["app_warnings", "library_warnings"]
+sources = ["oled/**/*.cpp"]
+public.include_dirs = ["../.."]
+deps = ["widgets_oled", "gfx_oled", "text"]
+
+[library.views_grid]
+use = ["app_warnings", "library_warnings"]
+sources = ["grid/*.cpp"]
+public.include_dirs = ["../.."]
+deps = ["widgets_grid", "gfx_grid"]

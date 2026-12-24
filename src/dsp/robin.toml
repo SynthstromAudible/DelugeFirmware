@@ -1,0 +1,46 @@
+# src/dsp/CMakeLists.txt and the folders' own.
+
+[library.neon.when.neon.simde]
+public.include_dirs = ["../platform/host/compat"]
+deps = ["simde"]
+
+[library.dsp_core]
+use = ["small"]
+sources = ["core.cppm", "core/*.cppm"]
+public.include_dirs = [".."]
+deps = ["numeric", "contract"]
+
+[library.dsp_vector]
+use = ["small"]
+sources = ["vector.cppm", "vector/*.cppm"]
+deps = ["dsp_core", "argon", "contract"]
+private_deps = ["neon"]
+
+[library.dsp_drivers]
+use = ["small"]
+sources = ["drivers.cppm", "drivers/*.cppm"]
+deps = ["dsp_core", "dsp_vector", "argon", "contract"]
+private_deps = ["neon"]
+
+[library.dsp_fixed]
+use = ["deluge_library", "dsp_code"]
+sources = ["fixed/**/*.cpp", "fixed/**/*.cppm"]
+deps = ["dsp_core", "dsp_vector", "dsp_drivers", "argon", "numeric", "contract"]
+private_deps = ["neon"]
+
+[library.dsp_fp]
+use = ["deluge_library", "dsp_code"]
+sources = ["fp/**/*.cpp", "fp/**/*.cppm"]
+deps = ["dsp_core", "dsp_vector", "dsp_drivers", "argon", "numeric", "contract"]
+private_deps = ["neon"]
+link_deps = ["dsp_closure"]
+
+# The DX7's operators in assembly, for the device's processor.
+[library.dsp_fixed.when.arm_kernels.on]
+sources = ["fixed/dx7/neon_fm_kernel.s"]
+defines = ["DELUGE_DX7_NEON_KERNEL=neon_fm_kernel"]
+
+# For processors that can multiply and add with one rounding.
+[library.dsp_fp_fma]
+variant_of = "dsp_fp"
+when.neon.simde.flags = ["-mfma"] # ARM processors do that without being told

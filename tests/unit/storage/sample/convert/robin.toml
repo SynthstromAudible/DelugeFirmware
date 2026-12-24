@@ -1,0 +1,12 @@
+# The conversion's object, for a script that reads its instructions.
+[executable.sample_convert_probe]
+only = ["arm"]
+sources = ["../../../../../src/deluge/storage/audio/stream/convert.cpp"]
+include_dirs = ["../../../../../include", "../../../../../src", "../../../../../src/deluge"]
+compile_deps = ["crate_headers", "gfx_oled", "dsp_vector", "argon", "dsp_core", "neon"]
+link_flags = ["-r", "-nostdlib"]
+
+[test.sample_convert_neon]
+only = ["arm"]
+run = "python"
+args = ["robin/neon_check.py", "{llvm-objdump}", "{sample_convert_probe}"]

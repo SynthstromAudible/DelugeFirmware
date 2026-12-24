@@ -1,0 +1,18 @@
+[library.synth]
+use = ["deluge_library", "dsp_code"]
+sources = ["**/*.cpp"]
+public.include_dirs = [".."]
+include_dirs = ["../deluge"]
+deps = [
+    "dsp_core",
+    "dsp_vector",
+    "dsp_drivers",
+    "dsp_fixed",
+    "dsp_fp",
+    "plugin_types",
+    "base",
+    "contract",
+    "numeric",
+]
+private_deps = ["argon", "neon", "etl"]
+link_deps = ["effects", "dsp_closure"]

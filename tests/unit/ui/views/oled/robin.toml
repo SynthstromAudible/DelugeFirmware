@@ -1,0 +1,5 @@
+[specs.ui_views_oled_specs]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+shared_names = ["keyboard_spec"]
+deps = ["app_for_specs", "views_oled", "gfx_grid", "gfx_oled"]

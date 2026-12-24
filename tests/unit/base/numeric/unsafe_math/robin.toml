@@ -1,0 +1,6 @@
+# Like CMake, only for Linux.
+[specs.base_unsafe_math_specs]
+only = ["native", "arm"]
+sources = ["**/*_spec.cpp"]
+include_dirs = ["../../../../../src"]
+flags = ["-O2", "-funsafe-math-optimizations"]

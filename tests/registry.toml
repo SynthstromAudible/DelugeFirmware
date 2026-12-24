@@ -3176,7 +3176,9 @@ paths = ["scripts/**", "src/.clang-tidy", "src/deluge/.clang-tidy", "tools/*.py"
 [no-gate]
 paths = ["docs/**", "website/**", ".github/**", "**/*.md", "LICENSE*", "contrib/**", "CODEOWNERS", ".editorconfig",
          ".git-blame-ignore-revs", ".gitattributes", ".gitignore", ".clang-format", ".clang-format-ignore",
-         ".pre-commit-config.yaml", "assets/**", "IDE_Configs/**"]
+         ".pre-commit-config.yaml", "assets/**", "IDE_Configs/**",
+         # Every gate builds with CMake.
+         "robin/**", "**/robin.toml"]
 
 # A change here can reach any gate: the build system and the runner itself. A nested CMakeLists.txt reaches what its
 # directory's area reaches; the two listed here wire the whole app.

@@ -1,0 +1,13 @@
+[specs.base_specs]
+sources = ["**/*_spec.cpp"]
+host_sources = [
+    "function_ref_spec.cpp",
+    "contract/backtrace_spec.cpp",
+    "contract/contract_checks_spec.cpp",
+    "containers/fixed_vector_contract_spec.cpp",
+    "text/number_format_contract_spec.cpp",
+    "text/hex_contract_spec.cpp",
+]
+include_dirs = ["../../../src"]
+deps = ["base"]
+host_deps = ["app_for_specs", "midi"]

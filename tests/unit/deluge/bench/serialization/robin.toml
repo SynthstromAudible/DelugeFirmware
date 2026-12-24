@@ -1,0 +1,9 @@
+[specs.bench_serialization_specs]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+support = [
+    "../../../../../src/deluge/bench/serialization_cases.cpp",
+    "../../../../../tests/support/mocks/model_hooks_for_tests.cpp",
+]
+include_dirs = ["../../../../../src/deluge", "../../../../../src", "../../../../../tests/support/mocks"]
+deps = ["project"]

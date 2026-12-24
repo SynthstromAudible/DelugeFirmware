@@ -1,0 +1,28 @@
+# Linking all of `scenes` proves that no scene needs the app.
+[specs.deluge_scenes_fake]
+only = ["native", "mac"]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+support = [
+    "../../../../../tests/support/mocks/model_hooks_for_tests.cpp",
+    "../../../../../tests/support/mocks/printf_sink.cpp",
+    "../../../../../tests/unit/ui/scenes/bind/support/model_fixture.cpp",
+]
+include_dirs = ["../../../../../tests/unit/ui/scenes/bind"]
+deps = [
+    "scenes",
+    "scenes_fakes",
+    "scenes_bind",
+    "deluge_l10n",
+    "host_chains",
+    "controls",
+    "app_for_specs",
+    "argon",
+    "neon",
+    "midi",
+    "music",
+    "gfx_grid",
+    "gfx_oled",
+    "deluge_ui_l10n",
+]
+link_whole = ["scenes"]

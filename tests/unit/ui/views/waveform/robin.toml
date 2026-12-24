@@ -1,0 +1,3 @@
+[specs.ui_views_waveform_specs]
+sources = ["**/*_spec.cpp"]
+deps = ["views_waveform"]
