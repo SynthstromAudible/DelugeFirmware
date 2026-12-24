@@ -19,7 +19,7 @@
 /// @brief EnvBank: envelopes stepped a block at a time, each lane of V its own Program. A stage's level comes from its
 /// phase in closed form (fp::Envelope's curve), so a block costs one curve per lane, every lane in one vector pass; a
 /// lane whose stage ends inside the block, or that is released there, walks its stages as a scalar. Its stages enter
-/// as fp::Envelope's do (stages.h): the same program gives the same levels at a block's edges, to the per-sample
+/// as fp::Envelope's do (stages.cppm): the same program gives the same levels at a block's edges, to the per-sample
 /// stepper's rounding.
 export module deluge.dsp.fp.envelope:block_envelope;
 

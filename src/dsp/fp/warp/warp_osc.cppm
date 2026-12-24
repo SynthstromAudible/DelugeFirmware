@@ -504,7 +504,8 @@ struct RampWindow {
 	std::size_t length = 0; ///< The block's length; 0 is the call's.
 };
 
-/// @brief WAVETABLE's frame position over a block: the first sample's value, then its per-sample step (param_ramp.h).
+/// @brief WAVETABLE's frame position over a block: the first sample's value, then its per-sample step
+/// (param_ramp.cppm).
 template <class V>
 struct PositionRamp {
 	V value{0.f}; ///< The next sample's position.

@@ -14,10 +14,10 @@ rewritten into the tree, over state and memory their owner holds:
 | Spike kernel | In the tree as |
 |---|---|
 | FIR-loop string | `fp::FirString` (`dsp/fp/physical/fir_string.cppm`), the resonator row's `String` kind |
-| Bowed waveguide string | `fp::BowedString` (`bowed_string.h`), the `Bowed` kind |
-| Coupled-form modal bank | `fp::ModalVoice` (`modal_voice.h`), 16 modes voiced from `mode_tables.h`: the `Modal` kind |
-| Feedback delay network | `fp::Fdn` (`fdn.h`), the `Body` kind |
-| Exciters | `fp::exciter::{NoiseBurst, Mallet, Particles, SynthBow}` (`exciters.h`) |
+| Bowed waveguide string | `fp::BowedString` (`bowed_string.cppm`), the `Bowed` kind |
+| Coupled-form modal bank | `fp::ModalVoice` (`modal_voice.cppm`), 16 modes voiced from `mode_tables.cppm`: the `Modal` kind |
+| Feedback delay network | `fp::Fdn` (`fdn.cppm`), the `Body` kind |
+| Exciters | `fp::exciter::{NoiseBurst, Mallet, Particles, SynthBow}` (`exciters.cppm`) |
 | Sympathetic strings | the slot effect `deluge.fx.sympathetic` (`effects/kinds/sympathetic.h`), eight `fp::FirString`s |
 | Lanes as time | `SampleLanes<K, N>` in `deluge.dsp.drivers` |
 | Control-rate LPG | the vactrol in the float tone chain's filter/amp stage |

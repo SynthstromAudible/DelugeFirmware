@@ -1835,7 +1835,7 @@ list with the case state in SRAM read within 0.8% on every case.
 
 - **The contiguous layout stays.** It is faster than the interleaved one on every string case: 9% in Mono PLAIN
   (368.1 against 406.4), 15% in Poly4 PLAIN (241.6 against 282.6), 14% in Mono DISPERSION and 13% in Poly4
-  DISPERSION. `CONTIGUOUS` remains the default; `INTERLEAVED` is still in `delay_line.h`, its specs and these cases,
+  DISPERSION. `CONTIGUOUS` remains the default; `INTERLEAVED` is still in `delay_line.cppm`, its specs and these cases,
   to be removed.
 - **Lanes as modes win for one voice.** One 64-mode resonator costs 2,466 cycles a sample in `Mono`, 1,500 in
   `Bank<ModalBank<16>, 4>` (1.64x) and 1,330 a voice in `Poly<ModalBank<64>, 4>` (1.85x). `Mono` runs the VFP: 2,429

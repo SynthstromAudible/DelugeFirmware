@@ -224,7 +224,7 @@ its unison), four macros, four LFOs, each its own kind (per layer or per part, f
 rate or a tempo division locked to the host's beat, seven computed shapes including the warbler), and four envelopes
 (ADSR, AD, AHD or ASR, their curves, per part, opened by its note, or per layer, by its first held note, legato or
 not), whose times and levels are layer params like any other. `dsp::fp::EnvBank` steps an envelope's `Program` a
-block at a time in closed form, sharing its curve and its stage rules (`stages.h`) with the per-sample `fp::Envelope`.
+block at a time in closed form, sharing its curve and its stage rules (`stages.cppm`) with the per-sample `fp::Envelope`.
 **Lanes are parts.** A part's modulation state (`PartModT<V>`: its LFOs and envelopes, its mix, its envelopes' params,
 its amp program's bookkeeping) is the voice pool's per-lane state, packed in the part's bank beside its stages' states
 and moved with it; a layer's four LFOs and four envelopes are each one bank, a lane each. A layer pass each block

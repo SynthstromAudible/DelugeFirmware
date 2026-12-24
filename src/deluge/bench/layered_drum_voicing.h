@@ -28,7 +28,7 @@ import deluge.dsp.fp.physical;
 /// block, in scalar code.
 /// @details Every curve is a closed form. Knobs are in [0, 1] (a byte / 255); the rate is an argument, and every
 /// constant given at 48 kHz (the resonator's) is converted from it, so the kernels keep their times at any rate. All of
-/// it is libm-free (fp/math/coefficients.h), so every target computes the same settings.
+/// it is libm-free (fp/math/coefficients.cppm), so every target computes the same settings.
 namespace deluge::bench::layered_drum {
 
 using dsp::f32;

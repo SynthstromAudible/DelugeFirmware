@@ -6,7 +6,8 @@ use only `base/`, `plugin/types/`, Argon, the standard library and its own
 modules, plus the root `board_config.h` (`scripts/layers.toml`'s `dsp` library).
 The fixed-point backend is one module per directory, `deluge.dsp.fixed.<dir>`
 (`fixed/<dir>.cppm`, its partitions in `fixed/<dir>/`), all in the one library
-`deluge_dsp_fixed`. Its SIMD is Argon: `scripts/check_raw_neon.py` (the `raw-neon` gate) holds
+`deluge_dsp_fixed`; the f32 backend likewise, `deluge.dsp.fp.<dir>` (`fp/<dir>.cppm`, its partitions in `fp/<dir>/`)
+in `deluge_dsp_fp`, importing nothing of `fixed`. Their SIMD is Argon: `scripts/check_raw_neon.py` (the `raw-neon` gate) holds
 `arm_neon.h`, NEON intrinsics and types and NEON-register asm out of `src/` but for `dsp/vector/fixed_point.cppm`,
 and an operation Argon lacks is added to Argon. The sample format (`fixed/sample_format.cppm`), the interpolator's
 widest kernel (`fixed/interpolation/limits.cppm`) and the pitch shifter's sizes (`fixed/pitch_shift/limits.cppm`) are
@@ -635,7 +636,7 @@ each hop. Its pieces split by rate:
 ### A float kernel and a fixed one over one buffer, the model chosen per block: the reverb
 
 The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`fixed/reverb/freeverb.cppm`, q31) and
-`fp::Plate` (`fp/reverb/plate.h`, float, modes MUTABLE and DIGITAL), each rendered in place over the master block as
+`fp::Plate` (`fp/reverb/plate.cppm`, float, modes MUTABLE and DIGITAL), each rendered in place over the master block as
 `Mono<K>::render_block(block, block)` by one component, `effects::Reverb` (`effects/reverb.{h,cpp}`).
 
 - **Two kernels, one interface.** Both take a q31 send by cursor (`set_send`, with the two return levels: a cursor as
@@ -662,7 +663,7 @@ The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`f
   its modulated reads not truncated, and its excursion `size_t(16 × kRatio) = 10`. `static_assert`s keep every read
   inside its line, at the LFO's reach (`kLfoMin`, `kLfoMax`): the lanes are nominally 0 to 1, and the recurrence's
   float rounding carries them to about 6.8e-4 past either end, where they settle and stay.
-- **The LFO is a control kernel inside the plate.** `fp::PlateLfo` (`fp/reverb/plate_lfo.h`) on
+- **The LFO is a control kernel inside the plate.** `fp::PlateLfo` (`fp/reverb/plate_lfo.cppm`) on
   `ArgonHalf<float>` is advanced through `kernel_ops::advance_at` when the write index, stepping down, is a multiple of
   32, read every frame through `value()` (`y_0 + 0.5f`), and started by an event that reads the coefficients
   (`Plate::start`), sent after every reset.
@@ -1384,7 +1385,7 @@ Two rules on the arithmetic itself, because a float kernel's result depends on h
   change at most the sign of a zero. Output is bit-identical across machines per fusion policy (the unfused host build
   equals the A9); fused against unfused is held to a tolerance spec.
 - **Flush-to-zero everywhere.** ARMv7 NEON always flushes denormals; scalar VFP, AArch64 NEON and x86 SSE do only when
-  told. `fp::FlushToZero` (`fp/math/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
+  told. `fp::FlushToZero` (`fp/math/flush_to_zero.cppm`) sets it for a scope and restores the previous control word, and the
   scalar reference and the float instrument hold it, so every lane agrees with the reference.
 
 The float kernels are `fp::OnePole`, `fp::Smoother` and `fp::Svf` (`fp/filter/`):
@@ -1595,7 +1596,7 @@ bit for bit a scalar copy stepped at the lanes' run split (a `Mono` alone takes 
 
 ### Oscillators
 
-Both oscillators share `step_phase` (`fp/osc/phase.h`): the phase advances by the increment and wraps into [0, 1)
+Both oscillators share `step_phase` (`fp/osc/phase.cppm`): the phase advances by the increment and wraps into [0, 1)
 with one compare and subtract, since the increment is below 1.
 
 **`fp::BlepOscillator`** is a saw or a pulse (`Mode::SAW`, `Mode::PULSE`) made from the naive waveform less a two-sample
@@ -1614,7 +1615,7 @@ non-negative value below 2^23, a NEON convert), and the gather loads one `f32` p
 first sample in the set, is a coefficient field. The scalar `gather` and `trunc_nonnegative` overloads in
 `vector/pack_f32.cppm` make the same reads for `Mono`.
 
-**The band set** (`fp/osc/saw_bands.h`) is 11 bands of 2048 samples plus a repeated first sample, so an
+**The band set** (`fp/osc/saw_bands.cppm`) is 11 bands of 2048 samples plus a repeated first sample, so an
 interpolation at the top of the cycle reads inside the band. Band b holds harmonics 1 … 2^(10 − b): band 0 is the
 richest and band 10 a sine. `saw_band_for(inc)` picks the smallest b whose top harmonic h has h · inc < 0.5, so a band
 never aliases at its pitch. The set is 11 · 2049 · 4 = about 90 KB of `f32`.
@@ -1626,7 +1627,7 @@ sparsest band to the richest, each band adding its new harmonics to the band bef
 storage is a global in SDRAM on the device, all-zero until built; the build takes about 0.18 s on the A9, which is why
 it is explicit and not a static constructor. The Gibbs overshoot of a truncated series rides above ±1.
 
-### `Ladder` (`fp/filter/ladder.h`)
+### `Ladder` (`fp/filter/ladder.cppm`)
 
 `fp::Ladder` is a four-pole ladder of its own design (not the q31 ladder's sound): four topology-preserving one-pole
 stages, `y = G·x + β·s` with `G = g/(1 + g)`, `β = 1 − G` and `g = tan(π·fc)`, under a feedback loop solved in closed
@@ -1652,7 +1653,7 @@ oscillation grows until the saturator holds it. `drive` (clamped to [1, 8]) scal
   A9 DRIVE costs about 4 times CLEAN. The tap mixes assume each stage filters the one before, and DRIVE's stages
   each saturate their own input, so its HP and BP are exact at small signals and leak a little of what they reject
   when driven hard (a compensated HP at drive 8 and resonance 2 settles at −0.29 on a DC input of 0.5).
-- **The saturator** `fp::soft_clip` (`fp/math/saturators.h`, over V) is the odd quintic
+- **The saturator** `fp::soft_clip` (`fp/math/saturators.cppm`, over V) is the odd quintic
   `x − 2x³/(3L²) + x⁵/(5L⁴)` on its input clamped to ±L, L = 15/8, ±1 beyond. Its slope `(1 − x²/L²)²` is 1 at 0,
   never negative, and reaches 0 with zero curvature at ±L, so the curve enters the clamp with no corner. It is defined
   by these properties, not as an approximation of tanh: a polynomial that meets the clamp cannot also follow tanh
@@ -1661,7 +1662,7 @@ oscillation grows until the saturator holds it. `drive` (clamped to [1, 8]) scal
 The ladder has no oversampling: on high notes its saturators fold harmonics back into the band (a host measure in
 `fp_ladder_spec`; the figures are in [a9_dsp_performance.md](a9_dsp_performance.md#ladder-and-drift)).
 
-### `Drift` (`fp/mod/drift.h`)
+### `Drift` (`fp/mod/drift.cppm`)
 
 `fp::Drift` is per-voice slow noise for wandering a voice's pitch and cutoff: a scalar object, one per voice, stepped
 once per block, not a kernel. Each `next()` draws a uniform value in [−1, 1] from a 32-bit xorshift (shifts 13, 17,
@@ -1672,7 +1673,7 @@ The owner applies the value through `configure`, linearised: a cutoff `fc·(1 + 
 `inc·(1 + d·cents·ln2/1200)` (within 0.03 cent at ±10 cents). Reconfiguring a whole voice chain each block recomputes
 every part's coefficients; the bench's drifting ladder voice measures that cost.
 
-### `Envelope` (`fp/envelope/envelope.h`)
+### `Envelope` (`fp/envelope/envelope.cppm`)
 
 `fp::Envelope` runs a program of up to 8 segments. Every `Segment` goes from the level there is to its `target` in
 `length` samples along main's curve of `curve` octaves (positive is steep at the start, negative at the end, 0 a line),
@@ -1706,7 +1707,7 @@ entered by a gate-on, and the `release` a gate-off enters, or `kOff` to ignore i
   moves), `four_segment` (DX7-shaped) and `looping`, in samples and octaves. A sustain of 0 is a sustain like any
   other: freeing a silent voice is the pool's.
 
-### `Vca<E>` (`fp/vca/vca.h`)
+### `Vca<E>` (`fp/vca/vca.cppm`)
 
 `fp::Vca<E>` is a processor: `y = (x · e) · gain`, in that order, where `e` is the next level of an envelope part `E`.
 `E`'s Settings, Coefficients and State nest in the Vca's, so a lane carries its own program, stage and gain, and the
@@ -1753,7 +1754,7 @@ and a Karplus-Strong string with dispersion, with a voicing layer that turns MI'
 MI's code is the source of the algorithms and the knob curves; the kernels follow this document's rules, and a
 host-only spec (`tests/unit/dsp/mi_physical_reference_spec.cpp`) holds them to the MI original's character, not its bits.
 
-### `ModalBank<M>` (`fp/physical/modal_bank.h`)
+### `ModalBank<M>` (`fp/physical/modal_bank.cppm`)
 
 M band-pass modes per copy, each fp::Svf's section (through `svf_tick`, so it rounds as `Svf` does) at its own
 frequency and Q, its band-pass added into left and right through its own two gains, in mode order. A processor with a
@@ -1770,7 +1771,7 @@ stereo output (`StereoPair<V>`).
 - **Gains** ramp per sample to each block's target; a mode at rest (both integrators zero) takes its target at once,
   so an impulse into a fresh or reset bank is heard whole and nothing clicks.
 
-### `String<L>` (`fp/physical/string.h`)
+### `String<L>` (`fp/physical/string.cppm`)
 
 One string per copy: Hermite read, the stiffness allpass and curved bridge (`DISPERSION` mode), the excitation, a
 3-tap FIR damping filter and a Q-0.5 low-pass in the loop, and a linear pickup tap. A mixer (excitation, dispersion
@@ -1789,7 +1790,7 @@ noise) with a stereo output (out, aux) and owner-held `Memory` (its two lines).
 - **Per block / per sample.** Everything that divides is computed in `coefficients` (scalar); the period, the pickup
   delay, the compensation and the FIR's gain and brightness ramp per sample.
 
-### Delay lines (`fp/delay/delay_line.h`)
+### Delay lines (`fp/delay/delay_line.cppm`)
 
 stmlib's `DelayLine` conventions over V: `write`, `step_back`, `read`, `read_linear`, `read_hermite` and the Schroeder
 `allpass`, indices held as integers in floats so a lane equals the scalar line bit for bit, in either layout.
@@ -1829,27 +1830,27 @@ HP, the magic circle's x and y, a grain's amplitude and pitch), and holds severa
 loop closes within one sample (the FM pair). Everything else composes above.
 
 **Ramps.** MI's code interpolates its parameters across each 12-sample block; here every setting ramps per sample
-across our block (`fp/math/param_ramp.h`). The current value is a State field, the per-sample step a Block field
+across our block (`fp/math/param_ramp.cppm`). The current value is a State field, the per-sample step a Block field
 computed in `prepare` as `ramp_step(target, value, ramp_inverse(n))`; sample i reads value + i·step (`ramp_next`),
 and an event within a sample reads `ramp_subsample(value, step, t)`. A block's targets are reached at its end, so a
 setting lags up to one block; a ramp can settle a few ulps short of its target, which the specs allow for.
 
 **Triggers carry a sample offset.** An event such as `Vactrol::trigger(state, offset)` arms a per-lane countdown
-(`fp/math/countdown.h`, an integer held in a float, −1 idle); the step asks `Countdown::fires`, branch-free, and
+(`fp/math/countdown.cppm`, an integer held in a float, −1 idle); the step asks `Countdown::fires`, branch-free, and
 the trigger lands on exactly that sample of the next block, or a later one when the offset runs past it (offsets
 are held to 2^24, where the count is still exact). A countdown holds one trigger: of two pending, the earlier is kept,
 so the first of two triggers in a block lands on time. Control kernels (`Decay`, `GrainEnvelope`) take the offset
 into their block arithmetic instead, keeping the earlier pending one the same way.
 
 **Events by mask.** An oscillator's discontinuities (the wrap, the pw edge, a sync reset) are evaluated in MI's
-order with masks (`fp/math/events.h`: `both`, `either`, `event_time`), so the lanes of a pack stay in lockstep;
-each is corrected by a polyBLEP placed at its time (`fp/math/blep.h`, `osc/reset_blep.h`).
+order with masks (`fp/math/events.cppm`: `both`, `either`, `event_time`), so the lanes of a pack stay in lockstep;
+each is corrected by a polyBLEP placed at its time (`fp/math/blep.cppm`, `osc/reset_blep.cppm`).
 
 **Division and roots.** `Pack<f32, N>` has no division: per-sample reciprocals use `reciprocal` and reciprocal square
 roots `rsqrt` (`vector/pack_f32.cppm`), NEON's estimate refined by two Newton steps, with exact scalar emulations of
 VRECPE/VRECPS and VRSQRTE/VRSQRTS (`vector/recip_estimate.cppm`, held to the instructions by
 `tests/unit/dsp/arm/recip_estimate_neon_parity_spec.cpp`), so a host and every lane take the device's value.
-Sines are `sine_unit` (`fp/math/sine.h`), an odd degree-9 polynomial on a quarter period, within 2e-6.
+Sines are `sine_unit` (`fp/math/sine.cppm`), an odd degree-9 polynomial on a quarter period, within 2e-6.
 
 **Harmonic bank placements.** Lanes as voices: `Poly<HarmonicBank<24>, 4>`. Lanes as harmonics, for one voice:
 `Bank<HarmonicBankStride4<6>, 4, mix::Sum>` configured by `deinterleave_harmonics<6>`, lane l carrying harmonics
@@ -2167,7 +2168,7 @@ These are the reference blocks that later rewrites compose rather than re-derive
 - **`Wavefolder`** (`shaping/wavefolder.cppm`): the voice's pre-filter fold as a scalar `Processor`: the input scaled by the
   fold amount (floored at 0.1) through 3x − 8x³ (4(¾x − 2x³)) twice, shifted down 7. Its doublings and ×8 wrap, as the target's
   shifts do.
-- **`fp::LevelDetector`** (`fp/dynamics/level_detector.h`): a block-rate level per channel, the block's mean
+- **`fp::LevelDetector`** (`fp/dynamics/level_detector.cppm`): a block-rate level per channel, the block's mean
   absolute sample smoothed by a one-pole (1 ms attack, 10 ms release) and reported as its natural log. The reverb's
   gate and the recorder's threshold read it. Its int32 sum of a block's absolute samples wraps above a mean of 2^24,
   about twice the level the render buffer clips at.
@@ -2377,8 +2378,8 @@ its data-cache stalls 12,290 and 24,883), so those ratios measure where the data
   full phase relocation into the engine, per-voice
   noise, the L1 `SourceEngine`/CLAP boundary.
 - **Not yet described here.** These are in the library but this document does not cover them yet:
-  `fp/warp/` (the phase-warp oscillator), `EnvBank` (`fp/envelope/block_envelope.h`), `ModalResonator`
-  (`fp/physical/modal_resonator.h`), the pool's resonator stages (`src/synth/pool/`), `fp/wavetable/`,
+  `fp/warp/` (the phase-warp oscillator), `EnvBank` (`fp/envelope/block_envelope.cppm`), `ModalResonator`
+  (`fp/physical/modal_resonator.cppm`), the pool's resonator stages (`src/synth/pool/`), `fp/wavetable/`,
   `fp/fft/` and `U32Pack` (`vector/u32_pack.cppm`).
 
 ## Measuring

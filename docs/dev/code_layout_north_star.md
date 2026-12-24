@@ -48,6 +48,7 @@ src/                      directories and CMakeLists.txt only
     vector/               deluge.dsp.vector: the vector machinery, over Argon (imported as the module argon)
     drivers/              deluge.dsp.drivers: the loops that run kernels over blocks
     fixed/                deluge.dsp.fixed.<dir>: the fixed-point components, a module per directory and sample_format
+    fp/                   deluge.dsp.fp.<dir>: the f32 kernels, a module per directory
   synth/                  deluge::synth      the voice-building library, templated over a numeric backend
     sources/              L1 sources
     engines/              L1 engines and the engine API; foreign engines' adapters
