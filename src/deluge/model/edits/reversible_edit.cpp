@@ -221,17 +221,6 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured)
 
 } // namespace
 
-void hold_lane_record(Action& step, ::Song& song) {
-	if (const RecordPairs* held = lane_record_of(step); held != nullptr && !undone_before(step, *held)) {
-		return;
-	}
-	Inverse pairs = make_inverse<RecordPairs>(project::CapturedVersions{}, &song);
-	if (pairs) {
-		static_cast<RecordPairs&>(*pairs).set_lanes();
-	}
-	add_inverse(step, std::move(pairs));
-}
-
 void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured, std::optional<RunKey> run) {
 	if (captured.empty()) {
 		return;

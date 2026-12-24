@@ -279,6 +279,33 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		expect(outer.take().empty()).to_be_true();
 	});
 
+	it("notes a store's writes past a shield and a keep-nothing frame into the keeping frame outside them", _ {
+		deluge::project::Song song = song_with_output("was");
+		VersionCapture outer{song};
+		{
+			const deluge::project::ShieldedStores<deluge::project::OutputRecords> shield{song};
+			VersionCapture keeps_nothing{song, VersionCapture::Keeps::Nothing};
+			const deluge::project::NotedPastShields<deluge::project::OutputRecords> lifted{song};
+			rename(song, LaneWrite::Edit, "now");
+		}
+		const CapturedVersions got = outer.take();
+		expect(got.of<deluge::project::OutputRecords>().size()).to_equal(1UZ);
+	});
+
+	it("notes a store's writes as it would without the lift where no keeping frame is open", _ {
+		deluge::project::Song song = song_with_output("was");
+		{
+			const deluge::project::NotedPastShields<deluge::project::OutputRecords> lifted{song};
+			rename(song, LaneWrite::Edit, "now");
+		}
+		VersionCapture frame{song};
+		{
+			const deluge::project::NotedPastShields<deluge::project::OutputRecords> lifted{song};
+			rename(song, LaneWrite::Edit, "again");
+		}
+		expect(frame.take().of<deluge::project::OutputRecords>().size()).to_equal(1UZ);
+	});
+
 	it("a record made in the frame has no before, a record erased has no after", _ {
 		deluge::project::Song song = song_with_output("was");
 		CapturedVersions got;

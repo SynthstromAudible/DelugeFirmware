@@ -64,7 +64,7 @@ std::optional<CableEdit> cableEditInStep(::Song& song, const project::ParamAddre
 			song.project.note_lane_as_is(depth_at(owner, arriving->source, arriving->target));
 		}
 		done = write();
-		return Error::NONE;
+		return StructureWrite{.changed = done.has_value()};
 	});
 	return done;
 }

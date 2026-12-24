@@ -172,9 +172,11 @@ events become writes to the note records, and an undo applies a transaction's in
       and delete-at-zero run in `edits::in_structure_step` (`edits::cableEditInStep` for cables): each lane it makes,
       moves or drops is noted first (`Song::note_lane_as_is`) and held as a lane pair. A cable's list is its sound's
       manager pair, judged and restored as structure only (`FollowManager`); a CC's listing is its lane's presence,
-      the managers shielded. Inside an edit under way the edit's frame notes the lanes, and the step's lane record
-      stands older than the managers' pairs (`edits::hold_lane_record`), so undo puts the list back first and the
-      lanes onto it. A write that changes nothing opens no step.
+      the managers shielded. Inside an edit under way the edit's frame notes the lanes and, past the shield a plain
+      Edit puts on the managers (`project::NotedPastShields`), the managers, so one frame's pairs hold both, in the
+      edit's step: its lane record stands older than the managers' pairs, so undo puts the list back before the lanes
+      onto it. On redo the lane record goes first: a cable the step made comes back with its depth in its manager's
+      version, and its lane pair, finding no cable, leaves it. A write that changes nothing opens no step.
     - **One kind of record.** Every undo record is a `ConsequenceEdit`: an Edit's inverse or record pairs.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu

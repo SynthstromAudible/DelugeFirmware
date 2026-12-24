@@ -217,7 +217,7 @@ bool ensure(::Song& song, const project::ParamAddress& owner, uint8_t cc, Record
 			const project::ParamStoresShield sets{song.project};
 			song.project.note_lane_as_is(lane);
 			insert(list, cc, {});
-			return Error::NONE;
+			return StructureWrite{.changed = true};
 		});
 	}
 	else {
@@ -238,7 +238,8 @@ Error rekey(::Song& song, const project::ParamAddress& owner, uint8_t from, uint
 		const project::ParamStoresShield sets{song.project}; // both lanes' pairs hold the move, as ensure()'s does
 		song.project.note_lane_as_is(cc_lane(ccs->clip, from));
 		song.project.note_lane_as_is(cc_lane(ccs->clip, to));
-		return move_lane(song, *ccs, from, to);
+		const Error moved = move_lane(song, *ccs, from, to);
+		return StructureWrite{.error = moved, .changed = moved == Error::NONE};
 	});
 	modulation::markStructureChanged(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
 	return error;

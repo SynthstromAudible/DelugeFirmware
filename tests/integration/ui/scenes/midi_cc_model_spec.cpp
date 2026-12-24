@@ -33,6 +33,7 @@
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/move_mod_knob_cc.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/midi_instrument.h"
@@ -250,11 +251,14 @@ struct KnobRig {
 		return std::ranges::all_of(clips(), [&](InstrumentClip* clip) { return follows(*f.song, *clip); });
 	}
 };
-/// @return How many of @p step's consequences are not edits' (a structure delta's own record).
-std::size_t other_consequences_in(const Action* step) {
+/// @return How many of @p step's records hold an Edit's own way back rather than record pairs (as a structure delta
+///         did): none, where the step holds what it changed as versions.
+std::size_t inverses_in(const Action* step) {
 	std::size_t count = 0;
 	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
-		count += c->type != Consequence::CONSEQUENCE_EDIT ? 1 : 0;
+		const deluge::edits::ReversibleEdit* inverse =
+		    c->type == Consequence::CONSEQUENCE_EDIT ? static_cast<const ConsequenceEdit*>(c)->inverse() : nullptr;
+		count += inverse == nullptr || inverse->merge_key() != deluge::edits::MergeKey::RECORD_PAIRS ? 1 : 0;
 	}
 	return count;
 }
@@ -614,7 +618,7 @@ describe midi_cc_model(
 		        changeRootUI(&sessionView);
 		        actionLogger.deleteAllLogs();
 		        expect(turn(*f.song, cc_at(*f.clip, 20), 1 << 28)).to_equal(true);
-		        expect(other_consequences_in(actionLogger.firstAction[BEFORE])).to_equal(size_t{0});
+		        expect(inverses_in(actionLogger.firstAction[BEFORE])).to_equal(size_t{0});
 		        expect(held_before(actionLogger.firstAction[BEFORE], cc_at(*f.clip, 20)))
 		            .to_equal(std::optional<bool>{false});
 		        actionLogger.deleteAllLogs();
