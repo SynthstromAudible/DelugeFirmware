@@ -25,6 +25,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
+#include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/version_capture.h"
 
@@ -43,20 +44,40 @@ Action* structure_step() {
 }
 
 Error in_structure_step(::Song& song, deluge::base::function_ref<Error()> write) {
-	Action* const step = structure_step();
-	if (step == nullptr) {
-		const project::LaneWriteScope scope{project::LaneWrite::Runtime};
-		return write();
-	}
 	Error error = Error::NONE;
 	project::CapturedVersions captured;
-	{
+	const bool nested = project::capture_open() && project::capture_detail::recorded_write();
+	if (nested) {
+		// Inside an edit under way: the lanes are its frame's to note, so its step holds one pair per lane with the
+		// before the edit found. The param managers are this write's own (a plain Edit shields them as its own to
+		// record), noted here
+		using Managers = project::StoreList<project::ClipParamRecords, project::BackedParamRecords>;
+		project::BasicCapturedVersions<Managers> managers;
+		{
+			project::BasicVersionCapture<Managers> frame{song.project};
+			error = write();
+			managers = frame.take();
+		}
+		captured.of<project::ClipParamRecords>() = std::move(managers.of<project::ClipParamRecords>());
+		captured.of<project::BackedParamRecords>() = std::move(managers.of<project::BackedParamRecords>());
+	}
+	else {
 		project::VersionCapture frame{song.project};
 		const project::LaneWriteScope scope{project::LaneWrite::Edit};
 		error = write();
 		captured = frame.take();
 	}
-	record_pairs(*step, song, std::move(captured));
+	if (captured.empty()) {
+		return error; // nothing changed: no step opens for it
+	}
+	if (Action* const step = structure_step()) {
+		if (nested) {
+			// The edit under way folds its lanes in after this: its lane record stands older than these pairs, so an
+			// undo puts the managers back first and the lanes onto them
+			hold_lane_record(*step, song);
+		}
+		record_pairs(*step, song, std::move(captured));
+	}
 	return error;
 }
 

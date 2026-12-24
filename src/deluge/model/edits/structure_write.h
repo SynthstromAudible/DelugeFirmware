@@ -29,10 +29,11 @@ namespace deluge::edits {
 ///        recording). None where steps are off.
 [[nodiscard]] Action* structure_step();
 
-/// @brief Runs @p write, a structure write that notes each lane it makes, moves or drops before it writes it, in
-///        structure_step(): its own capture frame notes what it replaces, and the step holds that as record pairs
-///        (newer than what the step holds already). With no step, @p write runs as a value no step holds: nothing is
-///        recorded, and the history stays.
+/// @brief Runs @p write, a structure write that notes each lane it makes, moves or drops before it writes it, in its
+///        own capture frame; what it replaced goes to structure_step() as record pairs (newer than what the step holds
+///        already). Inside a recorded write's open frame (an edit under way) that frame notes its lanes
+///        instead, so the edit's step holds one pair per lane; the param managers' pairs are still its own. A write
+///        that changed nothing opens no step; with no step (steps off) nothing is recorded, and the history stays.
 /// @return What @p write returns.
 Error in_structure_step(::Song& song, deluge::base::function_ref<Error()> write);
 

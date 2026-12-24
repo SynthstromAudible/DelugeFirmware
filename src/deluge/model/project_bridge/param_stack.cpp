@@ -489,10 +489,9 @@ bool adopt_derived(::Song& song, const Holding& holding, const project::ParamAdd
 	}
 	const project::ParamAddress sound{address.owner, project::ParamSpace::ENGINE, {}, address.clip_id};
 	const project::RouteBaseline route = set->baselineTable()->route(set->baselineOwner(), address.id);
-	if (std::optional<CableEdit> edit = edits::cables::add(
-	        song, sound, {source, target, static_cast<deluge::synth::CablePolarity>(route.polarity)})) {
-		deluge::edits::recordCableEdit(sound, std::move(*edit));
-	}
+	const deluge::synth::CableRecord adopted{source, target, static_cast<deluge::synth::CablePolarity>(route.polarity)};
+	(void)deluge::edits::cableEditInStep(song, sound, adopted,
+	                                     [&] { return edits::cables::add(song, sound, adopted); });
 	set->adoptDerivedLane(source, target);
 	return true;
 }
@@ -772,9 +771,10 @@ std::optional<LaneTarget> cable_lane_at(::Song& song, const project::ParamAddres
 	const project::ParamAddress sound{address.owner, project::ParamSpace::ENGINE, {}, address.clip_id};
 	if (const std::optional<size_t> index =
 	        edits::cables::index_of_depth(edits::cables::list_at(song, sound), address.id)) {
-		if (std::optional<CableEdit> edit =
-		        edits::cables::set_polarity(song, sound, *index, static_cast<deluge::synth::CablePolarity>(polarity))) {
-			deluge::edits::recordCableEdit(sound, std::move(*edit));
+		if (deluge::edits::cableEditInStep(song, sound, std::nullopt, [&] {
+			    return edits::cables::set_polarity(song, sound, *index,
+				                                   static_cast<deluge::synth::CablePolarity>(polarity));
+		    })) {
 			// The lane is used at once: the set takes the polarity from the list now (decision 4)
 			(void)owner.manager->getPatchCableSet()->rebuildFromList();
 		}

@@ -18,11 +18,9 @@ class Song;
 /// changed; the player rebuilds and compiles them at its next publish (P5-4a2c3b2, decisions 2, 3 and 6). Nothing here
 /// builds a ModelStack or reads an engine manager.
 
-/// @brief A topology edit's undo record: the instrument's delta (the lists before and after, in edit order) and the
-/// depth lane the edited cable takes with it while it is out of the clip.
+/// @brief What a topology edit did: the instrument's delta (the lists before and after, in edit order).
 struct CableEdit {
 	deluge::instruments::classic::CableDelta delta;
-	deluge::project::DocAutoParam lane;
 };
 
 namespace deluge::edits::cables {
@@ -56,8 +54,8 @@ struct Affected {
 	std::optional<uint8_t> also;
 };
 
-/// @name Edits on a store. Each validates through `mod_matrix`, changes the store, and returns the undo record (the
-/// caller records it and marks the owner), or none when refused.
+/// @name Edits on a store. Each validates through `mod_matrix`, changes the store, and returns what it did (the caller
+/// marks the owner), or none when refused.
 /// @{
 [[nodiscard]] std::optional<CableEdit> add(Store store, synth::CableRecord cable);
 [[nodiscard]] std::optional<CableEdit> remove(Store store, size_t index);
@@ -67,9 +65,6 @@ struct Affected {
 [[nodiscard]] std::optional<CableEdit> ensure(Store store, PatchSource source, synth::CableTarget target);
 /// @brief Delete-at-zero: removes cable @p index when its depth holds nothing and the clip is its output's active one.
 [[nodiscard]] std::optional<CableEdit> settle(Store store, size_t index, bool holds_something, bool clip_active);
-/// @brief Put the store's cables as @p edit had them at @p time (BEFORE undoes, AFTER redoes), carrying the edited
-/// cable's depth lane out with it or back in.
-void apply(Store store, CableEdit& edit, TimeType time);
 /// @}
 
 /// @brief The params @p edit's cable changes the patching of.
@@ -87,9 +82,6 @@ void apply(Store store, CableEdit& edit, TimeType time);
                                               synth::CableTarget target);
 [[nodiscard]] std::optional<CableEdit> settle(::Song& song, const project::ParamAddress& owner, size_t index,
                                               bool holds_something, bool clip_active);
-/// @brief apply() on the owner's store, marked, and followed by the player at once (modulation::followStructureNow):
-/// the consequences an undo or redo reverts after it resolve their lanes through the set.
-void apply(::Song& song, const project::ParamAddress& owner, CableEdit& edit, TimeType time);
 /// @}
 
 /// @brief Mark the cables of the owner @p owner names changed by @p edit: the player rebuilds and compiles them from

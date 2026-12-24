@@ -17,6 +17,7 @@
 #pragma once
 
 #include "base/error.h"
+#include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/mod_matrix.h"
 #include "model/edits/cable_model.h"
@@ -31,11 +32,14 @@ class Song;
 
 namespace deluge::edits {
 
-/// @brief Record @p edit, a cable change of the sound at @p owner, into the open parameter-change Action, so a depth
-/// change and the topology change it caused undo as one step.
-void recordCableEdit(const project::ParamAddress& owner, CableEdit edit);
-/// @brief recordCableEdit() for the sound @p lane's owner is: its address from the lane, no engine stack.
-void recordCableEdit(const bridge::LaneTarget& lane, CableEdit edit);
+/// @brief Runs @p write, a cable edit of the sound at @p owner, in the structure step (edits::in_structure_step), so a
+/// depth change and the topology change it caused undo as one step: the owner's manager pair holds the list, and each
+/// depth lane the sound holds, and @p arriving's where it lacks it, is noted first, a pair of the step's lane record
+/// where the edit makes, moves or drops it.
+/// @return What @p write returns.
+std::optional<CableEdit> cableEditInStep(::Song& song, const project::ParamAddress& owner,
+                                         std::optional<deluge::synth::CableRecord> arriving,
+                                         deluge::base::function_ref<std::optional<CableEdit>()> write);
 
 /// @brief The depth lane of the cable from @p source to @p target on the sound at @p owner, for a write: the
 /// create-on-edit policy adds the cable to the model first when it is missing (recorded into the open Action), and the

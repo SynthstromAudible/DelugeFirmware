@@ -201,6 +201,11 @@ void lead_newest_pairs(Action& step);
 ///        breaks the history.
 void record_inverse(Action& step, Inverse inverse);
 
+/// @brief Makes @p step's lane record (RecordPairs::set_lanes) where it holds none that lane pairs fold into, so the
+///        records added after it stand newer: their undo runs first, the lanes' after (a lane put back onto the cable
+///        its set's pair brought back).
+void hold_lane_record(Action& step, ::Song& song);
+
 /// @brief Records @p captured, the versions owner records held either side of a change already made (a recording's
 ///        commit), into @p step: taken in by the step's newest record pairs when they are its newest record, else
 ///        added, holding the kit rows they name in @p song. No room breaks the history.
