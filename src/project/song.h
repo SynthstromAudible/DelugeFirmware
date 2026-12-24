@@ -90,6 +90,9 @@ public:
 	/// @brief Runs the lane hook with @p lane's value as it stands, before @p address's lane is written. With no hook,
 	///        notes nothing.
 	void note_lane(const ParamAddress& address, const DocAutoParam& lane) const;
+	/// @brief Runs the lane hook with @p address's lane as it stands, none where its owner lacks it: before a structure
+	///        write makes, moves or drops it (a CC joining or leaving its clip).
+	void note_lane_as_is(const ParamAddress& address) const;
 	/// @brief @p noted runs before each lane write a resolve-for-write seam reaches. A copy of the song carries none.
 	/// @return The hook it replaces.
 	LaneNoted on_lane_noted(LaneNoted noted) noexcept { return std::exchange(lane_noted_.hook, noted); }

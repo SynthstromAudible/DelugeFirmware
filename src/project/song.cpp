@@ -139,6 +139,21 @@ bool Song::drop_lane(const ParamAddress& address) {
 	return true;
 }
 
+void Song::note_lane_as_is(const ParamAddress& address) const {
+	if (const DocAutoParam* lane = read_lane(address)) {
+		note_lane(address, *lane);
+		return;
+	}
+	const LaneNoted& noted = lane_noted_.hook;
+	if (noted.note == nullptr) {
+		return; // nothing to clear or strand: the lane it makes holds no value a step left
+	}
+	if (noted.wants != nullptr && !noted.wants(address, noted.context)) {
+		return;
+	}
+	noted.note(address, Shared<DocAutoParam>{}, noted.context);
+}
+
 void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane) const {
 	const LaneNoted& noted = lane_noted_.hook;
 	if (noted.note != nullptr) {

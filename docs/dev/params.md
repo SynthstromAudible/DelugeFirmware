@@ -657,7 +657,9 @@ followed at the next publish point (`followPendingStructure`, from `walkDirty`),
 
 **A MIDI clip's CCs are the model's list.** `DocParamManager::midi_params`, sorted by CC, is what a MIDI clip holds. A
 CC lane is made, removed or re-keyed by a model edit by address (`model/edits/midi_cc_model.h`, `edits::midi_ccs`:
-`ensure`, `rekey`), which edits the list, records itself (`ConsequenceCcDelta`) and marks the clip's CCs changed; the
+`ensure`, `rekey`), which edits the list in the structure step (`edits::in_structure_step`: each lane it makes, moves
+or drops is a pair of the step's lane record, absent on the side where the clip lacks it) and marks the clip's CCs
+changed; the
 collection follows at the publish (`MIDIParamCollection::followList`). A look-up (`findDomMidi`,
 `bridge::midi_ccs_at`) makes nothing. A display's make (`Record::No`) takes no undo step, so drawing a lane never
 dirties the history. A knob's CC move (`MoveModKnobCC`) is one undo step over every clip of the track: undo

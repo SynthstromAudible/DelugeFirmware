@@ -25,11 +25,14 @@
 #include "integration/scenarios/drivers/driver.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/move_mod_knob_cc.h"
+#include "model/edits/record_pairs.h"
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/midi_instrument.h"
@@ -247,6 +250,35 @@ struct KnobRig {
 		return std::ranges::all_of(clips(), [&](InstrumentClip* clip) { return follows(*f.song, *clip); });
 	}
 };
+/// @return How many of @p step's consequences are not edits' (a structure delta's own record).
+std::size_t other_consequences_in(const Action* step) {
+	std::size_t count = 0;
+	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		count += c->type != Consequence::CONSEQUENCE_EDIT ? 1 : 0;
+	}
+	return count;
+}
+
+/// @return Whether @p step's lane pair of @p address holds a lane before the step, or none where no pair holds it.
+std::optional<bool> held_before(const Action* step, const ParamAddress& address) {
+	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		const auto* pairs =
+		    dynamic_cast<const deluge::edits::RecordPairs*>(static_cast<const ConsequenceEdit*>(c)->inverse());
+		if (pairs == nullptr) {
+			continue;
+		}
+		for (const auto& pair : pairs->pairs().of<deluge::project::ParamLaneRecords>()) {
+			if (pair.key == address) {
+				return static_cast<bool>(pair.before);
+			}
+		}
+	}
+	return std::nullopt;
+}
+
 } // namespace
 
 describe midi_cc_model(
@@ -282,9 +314,9 @@ describe midi_cc_model(
 	    it(
 	        "follows two CCs made in one job at one publish", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 20).has_value()).to_equal(true);
-		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 5).has_value()).to_equal(true);
-		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 20).has_value()).to_equal(false);
+		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 20)).to_equal(true);
+		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 5)).to_equal(true);
+		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 20)).to_equal(false);
 		        deluge::modulation::publishDirtyLanes(true);
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{5, 20});
 		        expect(follows(*f.song, *f.clip)).to_equal(true);
@@ -296,8 +328,7 @@ describe midi_cc_model(
 		        changeRootUI(&sessionView);
 		        actionLogger.deleteAllLogs();
 		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 40,
-				                                       deluge::edits::midi_ccs::Record::No)
-				           .has_value())
+				                                       deluge::edits::midi_ccs::Record::No))
 		            .to_equal(true);
 		        expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{40});
@@ -320,7 +351,7 @@ describe midi_cc_model(
 		        (void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
 				                                  PgmChangeSend::NEVER);
 		        const ParamAddress track{.owner = OwnerId::instrument(*f.instrument->id())};
-		        expect(deluge::edits::midi_ccs::ensure(*f.song, track, 30).has_value()).to_equal(true);
+		        expect(deluge::edits::midi_ccs::ensure(*f.song, track, 30)).to_equal(true);
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{30});
 		        expect(follows(*f.song, *f.clip)).to_equal(true);
 	        });
@@ -329,7 +360,7 @@ describe midi_cc_model(
 	        "makes no CC for an owner that does not resolve", _ {
 		        spec::SongFixture f = spec::make_midi_song();
 		        const ParamAddress gone{.owner = OwnerId::clip(f.clip->id() + 1000)};
-		        expect(deluge::edits::midi_ccs::ensure(*f.song, gone, 20).has_value()).to_equal(false);
+		        expect(deluge::edits::midi_ccs::ensure(*f.song, gone, 20)).to_equal(false);
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{});
 		        expect(f.song->pendingStructure.empty()).to_equal(true);
 	        });
@@ -340,7 +371,7 @@ describe midi_cc_model(
 		        InstrumentClip* midiClip = add_midi_track(f);
 		        const ParamAddress synth{.owner = OwnerId::instrument(*f.instrument->id()), .clip_id = f.clip->id()};
 		        expect(deluge::edits::cables::add(*f.song, synth, kCutoff).has_value()).to_equal(true);
-		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*midiClip), 7).has_value()).to_equal(true);
+		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*midiClip), 7)).to_equal(true);
 		        deluge::modulation::publishDirtyLanes(true);
 		        PatchCableSet& set = *f.clip->paramManager.getPatchCableSet();
 		        expect(set.getPatchCableIndex(kCutoff.source, kCutoff.target)).not_().to_equal(uint8_t{255});
@@ -576,6 +607,55 @@ describe midi_cc_model(
 		        deluge::modulation::publishDirtyLanes(true);
 		        expect(follows(*f.song, *f.clip)).to_equal(true);
 		        expect(value_at(*f.song, cc_at(*f.clip, 20))).to_equal(std::optional<int32_t>{1 << 28});
+	        });
+	    it(
+	        "holds a CC a write makes as a lane pair whose before is absent, and no other record", _ {
+		        spec::SongFixture f = spec::make_midi_song();
+		        changeRootUI(&sessionView);
+		        actionLogger.deleteAllLogs();
+		        expect(turn(*f.song, cc_at(*f.clip, 20), 1 << 28)).to_equal(true);
+		        expect(other_consequences_in(actionLogger.firstAction[BEFORE])).to_equal(size_t{0});
+		        expect(held_before(actionLogger.firstAction[BEFORE], cc_at(*f.clip, 20)))
+		            .to_equal(std::optional<bool>{false});
+		        actionLogger.deleteAllLogs();
+		        nullifyUIs();
+	        });
+
+	    it(
+	        "redoes a CC add after a look-up made its lane again, empty", _ {
+		        spec::SongFixture f = spec::make_midi_song();
+		        changeRootUI(&sessionView);
+		        actionLogger.deleteAllLogs();
+		        expect(turn(*f.song, cc_at(*f.clip, 20), 1 << 28)).to_equal(true);
+		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{});
+		        (void)deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 20,
+				                                      deluge::edits::midi_ccs::Record::No);
+		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{20});
+		        expect(actionLogger.revert(AFTER, false, false)).to_equal(true);
+		        expect(value_at(*f.song, cc_at(*f.clip, 20))).to_equal(std::optional<int32_t>{1 << 28});
+		        expect(follows(*f.song, *f.clip)).to_equal(true);
+		        actionLogger.deleteAllLogs();
+		        nullifyUIs();
+	        });
+
+	    it(
+	        "refuses the redo of a CC add whose lane a value no step holds made since", _ {
+		        spec::SongFixture f = spec::make_midi_song();
+		        changeRootUI(&sessionView);
+		        actionLogger.deleteAllLogs();
+		        expect(turn(*f.song, cc_at(*f.clip, 20), 1 << 28)).to_equal(true);
+		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		        (void)deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 20,
+				                                      deluge::edits::midi_ccs::Record::No);
+		        {
+			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Runtime};
+			        set_base(*ccs_of(*f.clip).docForParam(ccs_of(*f.clip).params.firstAtOrAfter(20)), 0, 1234);
+		        }
+		        expect(actionLogger.revert(AFTER, false, false)).to_equal(false);
+		        expect(deluge::players::shownValue(ccs_of(*f.clip), 20)).to_equal(1234);
+		        actionLogger.deleteAllLogs();
+		        nullifyUIs();
 	        });
     });
 

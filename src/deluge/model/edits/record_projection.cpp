@@ -214,8 +214,10 @@ void Follow<project::ParamLaneRecords>::restore(Context& ctx,
 			}
 		}
 		project::ParamLaneRecords::restore(ctx.model, pair.key, pair.after);
-		if (lane) {
-			modulation::markLanesChanged(*lane->collection); // republished for the render at the next publish
+		// A lane the restore made has a player only now
+		const std::optional<bridge::LaneTarget> now = lane ? lane : bridge::lane_exact_found(ctx.song, pair.key);
+		if (now) {
+			modulation::markLanesChanged(*now->collection); // republished for the render at the next publish
 		}
 	}
 }
