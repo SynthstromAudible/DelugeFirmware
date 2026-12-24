@@ -1,12 +1,12 @@
 # Building with Robin
 
 [Robin](https://github.com/FirestormAudio/robin-build) builds the C++ code of the firmware, the unit specs, the app for
-a computer and the plugins, from the same sources and with the same flags as CMake. `./dbt` still uses CMake: Robin is a
-second way to build, and neither touches what the other has built.
+a computer and the plugins, from the same sources and with the same flags as CMake. `./dbt` uses CMake unless told
+otherwise: Robin is a second way to build, and neither touches what the other has built.
 
 ```sh
 robin list                                                 # the builds and options there are
-robin build firmware:app && python3 robin/image.py         # the firmware: .robin/out/firmware/deluge.uf2
+./dbt build --robin                                        # the firmware: .robin/out/firmware/deluge.uf2
 robin test specs                                           # the unit specs
 ```
 
@@ -18,6 +18,7 @@ robin test specs                                           # the unit specs
    cargo install --locked --git https://github.com/FirestormAudio/robin-build --rev $(cat robin/VERSION)
    ```
 
+   `./dbt` runs the `robin` on `PATH` or in `~/.cargo/bin`, where this puts it, or the one that `DELUGE_ROBIN` names.
 2. For the firmware, have the toolchain that `./dbt` downloads on its first run. Robin takes the one in
    `toolchain/current`, or in a worktree its clone's, if `DBT_TOOLCHAIN_PATH` names the clone, as for `./dbt`.
    `DELUGE_LLVM_ROOT` names another Clang.
@@ -35,9 +36,14 @@ worktree takes from there what the first has compiled. It has no use for `DELUGE
 | `firmware-dev` | `RelWithDebInfo`: as fast, with logging |
 | `firmware-debug` | `Debug`. The image would not fit into the device's memory, so this only shows that all of it compiles |
 
-`robin build firmware:app` compiles the code and lists it in `.robin/out/firmware/app.link.json`. `robin/image.py
-firmware` has Cargo link that with the Rust half, runs the checks that `./dbt build` runs on an image, and writes
-`deluge.elf`, `.hex` and `.uf2` beside the list. What comes after `--`, it passes on to `cargo build`.
+`./dbt build --robin` makes `firmware`, and `./dbt build relwithdebinfo --robin` makes `firmware-dev`. More arguments go
+to `cargo build`, as without `--robin`. `./dbt run` and `./dbt gdb` still use CMake's image; `./dbt run --file
+.robin/out/firmware/deluge.elf` loads Robin's.
+
+It runs two steps, which also work by themselves. `robin build firmware:app` compiles the code and lists it in
+`.robin/out/firmware/app.link.json`. `robin/image.py firmware` has Cargo link that with the Rust half, runs the checks
+that `./dbt build` runs on an image, and writes `deluge.elf`, `.hex` and `.uf2` beside the list. What comes after `--`,
+it passes on to `cargo build`.
 
 `robin build firmware`, without `:app`, builds the same and the libraries that only other programs use. For the builds of
 the app and the plugins, name the target, as below.

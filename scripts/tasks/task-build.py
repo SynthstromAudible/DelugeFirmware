@@ -28,6 +28,7 @@ import build_identity
 import link_closure
 import llvm_root
 import memory_routines
+import robin_build
 import stage_uf2
 import util
 import zero_sections
@@ -88,6 +89,11 @@ def argparser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--clippy",
         help="Lint the Rust BSP for the device (cargo clippy -D warnings) instead of linking the firmware",
+        action="store_true",
+    )
+    parser.add_argument(
+        "--robin",
+        help="Build the C++ with Robin instead of CMake, into .robin/out (docs/dev/robin.md)",
         action="store_true",
     )
     # Anything unrecognised is forwarded to `cargo build` (e.g. --features).
@@ -436,11 +442,21 @@ def sdk_config_args(root: Path) -> list[str]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    (args, cargo_extra) = argparser().parse_known_args(argv)
+    parser = argparser()
+    (args, cargo_extra) = parser.parse_known_args(argv)
 
     root = util.get_git_root()
     os.chdir(root)
     config = BUILD_CONFIGS.get(args.config, args.config)
+
+    if args.robin:
+        if args.clean_first or args.clippy:
+            parser.error("--clean-first and --clippy do not work with --robin")
+        if config not in robin_build.BUILDS:
+            parser.error(
+                "Robin makes no image of the debug build; `robin build firmware-debug:app` compiles it"
+            )
+        return robin_build.build(root, config, cargo_extra, args.verbose)
 
     # ── Configure the clang tree if it isn't already ─────────────────────────
     # Via task-configure so the generator, cross-configs and compile_commands
