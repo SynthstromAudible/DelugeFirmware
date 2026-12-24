@@ -12,7 +12,6 @@ deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_display.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_hal.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_critical_section.cpp
-    ${DELUGE_REPO_ROOT}/src/deluge/util/c_string.cpp
     ${DELUGE_REPO_ROOT}/src/project/node_state.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/model_hooks_for_tests.cpp
     ${DELUGE_REPO_ROOT}/src/project/lane_write_scope.cpp
@@ -36,6 +35,7 @@ deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
     deluge_music
     deluge_midi
     deluge_base_profile # the render stats sound.h reaches
+    deluge_base_text # the deserializers' hex fields
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

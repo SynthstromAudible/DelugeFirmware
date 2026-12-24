@@ -197,6 +197,9 @@ class DinListener:
 
     def __init__(self, sock: socket.socket):
         self.sock = sock
+        # Room for ~10k of those datagrams, so a receiving thread a loaded machine starves loses nothing. The kernel
+        # caps it at net.core.rmem_max.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 << 20)
         self.got = bytearray()
         self.lock = threading.Lock()
         self.done = threading.Event()

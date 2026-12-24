@@ -20,7 +20,6 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/learn_mapping.h"
@@ -200,9 +199,9 @@ std::vector<ParamAddress> writes() {
 	std::vector<ParamAddress> out;
 	for (const Action* action = actionLogger.firstAction[BEFORE]; action != nullptr; action = action->nextAction) {
 		for (const Consequence* step = action->firstConsequence; step != nullptr; step = step->next) {
-			if (const std::optional<ParamAddress> address = spec::value_record_address(*step)) {
-				out.push_back(*address);
-			}
+			std::vector<ParamAddress> lanes = spec::value_record_addresses(*step);
+			std::ranges::reverse(lanes); // reversed with the rest below, keeping a record's own order
+			out.insert(out.end(), lanes.begin(), lanes.end());
 		}
 	}
 	std::ranges::reverse(out);

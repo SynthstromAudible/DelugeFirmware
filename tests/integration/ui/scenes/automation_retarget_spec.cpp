@@ -20,14 +20,18 @@
 #include "gui/views/keyboard_root.h"
 #include "hid/button.h"
 #include "libdeluge/control_surface.h"
+#include "model/action/action_logger.h"
 #include "model/edits/clip_address_for.h"
 #include "model/instrument/kit.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -250,6 +254,36 @@ describe automation_retarget("the automation view follows the menu's param", $ {
 		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 		r.press(kMidiX, kMidiY);
 		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_LPF_RESONANCE)).to_be_true();
+	});
+
+	it("makes a Select turn on the view's param an undo step, and undoes it to the value before", _ {
+		Rig r;
+		r.open(nodes::sound_filters);
+		r.press(kSelectEncButtonX, kSelectEncButtonY);
+		r.press(kKitX, kKitY);
+		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
+		const deluge::project::ParamAddress lpf{
+		    .owner = deluge::project::OwnerId::instrument(*r.song.instrument->id()),
+		    .space = deluge::project::ParamSpace::ENGINE,
+		    .id = deluge::bridge::paramIdOf(params::Kind::Patched, params::LOCAL_LPF_FREQ),
+		    .clip_id = r.song.clip->id()};
+		const auto offset = [&] {
+			const deluge::project::DocAutoParam* lane = r.song.song->project.read_param(lpf);
+			return lane != nullptr ? std::optional{lane->clip_offset} : std::nullopt;
+		};
+		actionLogger.deleteAllLogs();
+		// What the app's stack observer sends while the menu is up over the root (steps_allowed_by_ui): no step a
+		// legacy menu write would open
+		actionLogger.set_steps_allowed(false);
+		const std::optional<int64_t> before = offset();
+		r.turn(2);
+		expect(offset()).not_().to_equal(before);
+		expect(actionLogger.history_broken()).to_equal(false);
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		expect(offset()).to_equal(before);
+		actionLogger.deleteAllLogs();
+		actionLogger.set_steps_allowed(true);
 	});
 
 	it("returns the view to its overview on BACK from a param to a list", _ {

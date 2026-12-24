@@ -22,6 +22,7 @@
 #include "model/consequence/consequence.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
+#include "model/edits/take_facts.h"
 #include "model/topology/instance_list.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
@@ -38,9 +39,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/working_copy_table.h"
 #include "model/clip/clip.h"
-#include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_edit.h"
-#include "model/consequence/consequence_overdub_begun.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
 #include "model/output.h"
@@ -616,11 +615,15 @@ void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass
 			}
 		}
 		if (start.kind == RecordingStart::CLIP) {
-			oldest(make_consequence<ConsequenceClipBeginLinearRecord>(start.clip));
+			if (!step->add_fact_oldest(edits::TakeBegan{start.clip})) {
+				actionLogger.note_record_failed();
+			}
 			continue;
 		}
-		// Undo, walking back, stops the overdub, then removes it; redo adds it back, then turns it on
-		oldest(make_consequence<ConsequenceOverdubBegun>(start.clip));
+		// Undo stops the overdub before its records go back, then removes it; redo adds it back, then turns it on
+		if (!step->add_fact_oldest(edits::OverdubBegan{start.clip})) {
+			actionLogger.note_record_failed();
+		}
 		oldest(make_consequence<ConsequenceEdit>(edits::make_inverse<edits::RemoveClip>(start.clip)));
 		actionLogger.note_clip_scroll_home(*step); // for undoing looping, as a clip's existence was recorded
 	}

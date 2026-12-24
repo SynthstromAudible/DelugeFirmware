@@ -325,4 +325,10 @@ struct DocParamManager {
 	}
 };
 
+/// @brief @p structure as the lane store sees it from @p lanes: which lanes exist, the cables and the rest are
+///        @p structure's; each lane both hold is @p lanes' (an engine param by its set and id, a cable's depth by id, a
+///        CC by number). A lane's content is the lane store's (ParamLaneRecords), so a manager's undo judges and puts
+///        back its structure alone.
+[[nodiscard]] DocParamManager with_lanes_of(const DocParamManager& structure, const DocParamManager& lanes);
+
 } // namespace deluge::project

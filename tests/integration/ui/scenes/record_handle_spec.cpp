@@ -287,6 +287,7 @@ describe record_handle("a working copy's handle", ${
 			const int32_t livePos = f.clip->loopLength() / 4;
 			{
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // the knob turn, as its gesture scopes it
+				deluge::project::VersionCapture frame{f.song->project}; // as edits::apply holds an Edit's writes
 				const deluge::project::ParamStoresShield own_records{f.song->project}; // as edits::apply shields an Edit's
 				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, deluge::project::WhileRecording::Record, true, livePos, true, false);
 			}
@@ -355,6 +356,7 @@ describe record_handle("a working copy's handle", ${
 			const int32_t livePos = f.clip->loopLength() / 4;
 			{
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // the knob turn, as its gesture scopes it
+				deluge::project::VersionCapture frame{f.song->project}; // as edits::apply holds an Edit's writes
 				const deluge::project::ParamStoresShield own_records{f.song->project}; // as edits::apply shields an Edit's
 				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, deluge::project::WhileRecording::Record, true, livePos, true, false);
 			}

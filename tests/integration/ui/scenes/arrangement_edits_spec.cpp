@@ -560,7 +560,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 			    .to_equal(-1);
 			{
 				// A write the history holds no record of, as a slip would make it
-				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Runtime};
 				std::ignore = deluge::bridge::doc_of(*lane)->write_nodes().insertSorted(amount > 0 ? 7 : 9);
 			}
 			const std::vector<int64_t> changed = nodes_of(*lane);

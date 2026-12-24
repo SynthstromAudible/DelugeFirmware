@@ -1,24 +1,13 @@
 #pragma once
 
-// What a recording kernel changed of a lane, kept so undo puts it back and redo makes it again, exactly: the lane's
-// version (its nodes and node-state id) and clip offset either side. A kernel writes the lane's nodes through a
-// NodeWriter; the record holds the version the lane had before and the one it left, shared with the lane, so undo and
-// redo read nothing but the record and allocate nothing.
+// The way a node kernel writes a lane's nodes (NodeWriter). The kernel's caller holds the lane's undo: the step's lane
+// record, as pairs of the versions the lane had before and after.
 
-#include "project/param_automation.h"
 #include "project/param_node.h"
 
 import std.compat;
 
 namespace deluge::project {
-
-/// @brief What a kernel changed of a lane: its version and clip offset either side.
-struct LaneRecord {
-	LaneVersion before;
-	LaneVersion after;
-	int64_t clip_before{0};
-	int64_t clip_after{0};
-};
 
 /// @brief Makes a kernel's changes to a lane's nodes. A kernel reads the nodes through it and writes them only through
 /// it.
@@ -56,24 +45,5 @@ private:
 
 /// @return A node at @p pos with @p offset, interpolated as @p interpolated says.
 [[nodiscard]] RelativeParamNode make_node(int32_t pos, int64_t offset, bool interpolated);
-
-/// @return Whether @p lane holds the version @p record left it at, so undo may run.
-[[nodiscard]] bool undoable(const DocAutoParam& lane, const LaneRecord& record);
-/// @return Whether @p lane holds the version @p record found it at, so redo may run.
-[[nodiscard]] bool redoable(const DocAutoParam& lane, const LaneRecord& record);
-
-/// @brief Put @p lane back as @p record found it: its version and clip offset.
-void undo(DocAutoParam& lane, const LaneRecord& record);
-/// @brief Make @p lane again as @p record left it: its version and clip offset.
-void redo(DocAutoParam& lane, const LaneRecord& record);
-
-/// @brief A preset save moved the lane's clip offset by @p clip_offset_shift (its baseline the other way, so the clip
-/// value stays): move the clip offsets @p record puts back with it. Node offsets are from the clip value, which the
-/// save keeps, so they stay.
-void keep_values(LaneRecord& record, int64_t clip_offset_shift);
-
-/// @return The bytes @p record holds beyond itself: the nodes of its version from before. Its version after is the
-/// lane's or a newer record's version from before, counted there. A record holding no version holds nothing.
-[[nodiscard]] std::size_t record_bytes(const LaneRecord& record);
 
 } // namespace deluge::project

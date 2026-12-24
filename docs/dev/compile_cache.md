@@ -29,7 +29,7 @@ would: the release image of the warm worktree matches the cold one's in every lo
 ### Setting it up
 
 `scripts/build/setup_compile_cache.sh` does all of the below and is safe to run again (`--configure` also reconfigures
-the checkout's device build). By hand:
+the checkout's device build and its host and test trees). By hand:
 
 1. Install sccache (0.19 or newer), so that `sccache` is on the PATH.
 2. Build the CMake this mode needs, once: `scripts/build/build_cmake_bmi.sh`. It builds CMake v4.5.1 with
@@ -37,8 +37,9 @@ the checkout's device build). By hand:
    version reads `4.5.1-deluge-bmi`. Stock CMake names a module unit's compiled interface by a hash of its absolute
    path, so no other checkout could share an importer's object.
 3. `export DELUGE_COMPILE_CACHE=sccache` in your shell. `./dbt` then configures with that CMake (from
-   `DELUGE_CMAKE_BMI`, `~/.local/opt/cmake-deluge-bmi` by default). An existing tree switches mode at its next
-   configure (`./dbt configure`, or delete the tree).
+   `DELUGE_CMAKE_BMI`, `~/.local/opt/cmake-deluge-bmi` by default). An existing tree keeps the CMake that configured
+   it, even when a build re-runs its configure: configure it again with the patched CMake (`cmake -S <source> -B
+   <tree>`; `setup_compile_cache.sh --configure` does each of the checkout's trees), or delete it.
 
 sccache's own settings apply: `SCCACHE_DIR` and `SCCACHE_CACHE_SIZE` choose where the cache lives and how big it grows.
 The launcher sets `SCCACHE_CLIENT_SIDE=1` unless you set it: sccache's server cannot cache a compile that reads a

@@ -53,25 +53,27 @@ def is_cpp(path: str) -> bool:
     return path.endswith(CPP_SUFFIXES)
 
 
-def _in_repo(path: str, root: Path) -> str | None:
-    """`path`, absolute, as a repository path; None outside the repository or inside its build/ trees."""
+def _in_repo(path: str, root: Path, tree: Path) -> str | None:
+    """`path` as a repository path; None outside the repository or inside its build/ trees. A relative path is read from
+    build tree `tree`, as the compile cache's relative-path launcher and llvm-cov leave it."""
     try:
-        rel = PurePosixPath(posixpath.normpath(path)).relative_to(
-            PurePosixPath(str(root))
-        )
+        rel = PurePosixPath(
+            posixpath.normpath(posixpath.join(str(tree), path))
+        ).relative_to(PurePosixPath(str(root)))
     except ValueError:
         return None
     return None if rel.parts[:1] == ("build",) else str(rel)
 
 
-def executed_files(export: dict, root: Path) -> set[str]:
-    """The repository files of an `llvm-cov export -summary-only` report with at least one covered line."""
+def executed_files(export: dict, root: Path, tree: Path) -> set[str]:
+    """The repository files of an `llvm-cov export -summary-only` report of build tree `tree`'s binary with at least
+    one covered line."""
     return {
         rel
         for data in export["data"]
         for f in data["files"]
         if f["summary"]["lines"]["covered"] > 0
-        and (rel := _in_repo(f["filename"], root)) is not None
+        and (rel := _in_repo(f["filename"], root, tree)) is not None
     }
 
 
@@ -86,8 +88,11 @@ class Objects:
     providers: dict[str, str] = field(default_factory=dict)
 
     @classmethod
-    def parse(cls, deps_text: str, ddis: list[dict], root: Path) -> "Objects":
-        """From `ninja -t deps` output and the tree's parsed .ddi files. An object's source is its first dependency."""
+    def parse(
+        cls, deps_text: str, ddis: list[dict], root: Path, tree: Path
+    ) -> "Objects":
+        """From build tree `tree`'s `ninja -t deps` output and its parsed .ddi files. An object's source is its first
+        dependency."""
         objects = cls()
         current = None
         for line in deps_text.splitlines():
@@ -98,9 +103,10 @@ class Objects:
                     objects.deps[current] = []
             elif line.strip() and current is not None:
                 dep = line.strip()
-                if not objects.deps[current] and (rel := _in_repo(dep, root)):
+                rel = _in_repo(dep, root, tree)
+                if not objects.deps[current] and rel:
                     objects.sources[current] = rel
-                if (rel := _in_repo(dep, root)) is not None:
+                if rel is not None:
                     objects.deps[current].append(rel)
         for ddi in ddis:
             for rule in ddi.get("rules", []):
@@ -143,7 +149,7 @@ class Objects:
 def read_objects(tree: Path, deps_text: str, root: Path) -> Objects:
     """The objects of build tree `tree`, from its `ninja -t deps` output and its .ddi files."""
     ddis = [json.loads(p.read_text()) for p in sorted(tree.rglob("*.ddi"))]
-    return Objects.parse(deps_text, ddis, root)
+    return Objects.parse(deps_text, ddis, root, tree)
 
 
 @dataclass
@@ -238,12 +244,13 @@ def measure(
     profiles: Path,
     objects: "Objects",
     root: Path,
+    tree: Path,
     profdata: str,
     llvm_cov: str,
     run,
 ) -> list[str]:
-    """The C and C++ files a gate reaches, from the profiles under `profiles` of its runs of `binary`. `run` runs a
-    command and returns its stdout (subprocess, in use)."""
+    """The C and C++ files a gate reaches, from the profiles under `profiles` of its runs of `binary`, built in `tree`.
+    `run` runs a command and returns its stdout (subprocess, in use)."""
     raws = sorted(str(p) for p in profiles.rglob("*.profraw"))
     if not raws:
         raise ValueError(f"no profiles under {profiles}")
@@ -260,5 +267,5 @@ def measure(
             ]
         )
     )
-    reached = objects.gate_reach(executed_files(export, root))
+    reached = objects.gate_reach(executed_files(export, root, tree))
     return {p for p in reached if is_cpp(p)}

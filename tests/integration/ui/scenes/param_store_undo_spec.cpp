@@ -72,7 +72,8 @@ private:
 	std::function<void(deluge::edits::Context&)> write_;
 };
 
-/// @brief Sets a lane's clip offset; its undo is its own inverse, as a recorded lane edit's is (a LaneRecords step).
+/// @brief Sets a lane's clip offset; its undo is its own inverse, an edit that writes a lane and holds its own way
+/// back.
 class SetOffset final : public deluge::edits::ReversibleEdit {
 public:
 	SetOffset(project::BackedParamKey key, deluge::plugin::ParamId id, int64_t offset)
@@ -149,16 +150,28 @@ std::size_t engine_cables(const spec::SongFixture& f) {
 	return f.clip->paramManager.getPatchCableSet()->records().records().size();
 }
 
-/// @return The backed pairs @p step's versioned record holds, or null.
-const project::PairsOf<project::BackedParamRecords>* backed_pairs_of(Action* step) {
+/// The fixture clip's low-pass frequency lane.
+project::ParamAddress lpf_of(const spec::SongFixture& f) {
+	const project::BackedParamKey key = clip_key(f);
+	return {.owner = key.owner, .space = project::ParamSpace::ENGINE, .id = ip::kLpfFrequency, .clip_id = key.clip_id};
+}
+
+/// @return The pair of @p step's lane record for @p address, or null.
+const project::VersionPair<project::ParamAddress, project::DocAutoParam>*
+lane_pair_of(Action* step, const project::ParamAddress& address) {
 	for (Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
 		if (c->type != Consequence::CONSEQUENCE_EDIT) {
 			continue;
 		}
 		const auto* pairs =
 		    dynamic_cast<const deluge::edits::RecordPairs*>(static_cast<ConsequenceEdit*>(c)->inverse());
-		if (pairs != nullptr) {
-			return &pairs->pairs().of<project::BackedParamRecords>();
+		if (pairs == nullptr || !pairs->holds_lanes()) {
+			continue;
+		}
+		for (const auto& pair : pairs->pairs().of<project::ParamLaneRecords>()) {
+			if (pair.key == address) {
+				return &pair;
+			}
 		}
 	}
 	return nullptr;
@@ -200,9 +213,7 @@ describe param_store_undo("an undo step's param manager versions", ${
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
 		const project::BackedParamKey key = clip_key(f);
-		Run turn{[&](deluge::edits::Context& ctx) {
-			ctx.model.backed_params.write(key.owner, key.clip_id).findEngineParam(ip::kLpfFrequency)->clip_offset = 1000;
-		}};
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(lpf_of(f))->clip_offset = 1000; }};
 		Action* step = nullptr;
 		expect(in_new_step(*f.song, turn, &step)).to_equal(Error::NONE);
 		expect(undo()).to_equal(true);
@@ -210,13 +221,13 @@ describe param_store_undo("an undo step's param manager versions", ${
 			const LaneWriteScope scope{LaneWrite::Load}; // a write no step records
 			f.song->project.backed_params.write(key.owner, key.clip_id).findEngineParam(ip::kLpfFrequency)->clip_offset = 77;
 		}
-		const project::PairsOf<project::BackedParamRecords>* pairs = backed_pairs_of(step);
-		expect(pairs != nullptr ? pairs->size() : 0UZ).to_equal(1UZ);
-		if (pairs == nullptr || pairs->size() != 1 || !(*pairs)[0].before) {
+		const auto* pair = lane_pair_of(step, lpf_of(f));
+		expect(pair).not_().to_be_null();
+		if (pair == nullptr || !pair->before) {
 			return;
 		}
 		// The step now redoes: its before is what the redo writes back
-		expect((*pairs)[0].before->findEngineParam(ip::kLpfFrequency)->clip_offset).to_equal(int64_t{1000});
+		expect(pair->before->clip_offset).to_equal(int64_t{1000});
 		expect(f.song->project.backed_params.find(key.owner, key.clip_id)->findEngineParam(ip::kLpfFrequency)->clip_offset)
 		    .to_equal(int64_t{77});
 		actionLogger.deleteAllLogs();
@@ -228,7 +239,7 @@ describe param_store_undo("an undo step's param manager versions", ${
 		actionLogger.deleteAllLogs();
 		const project::BackedParamKey key = clip_key(f);
 		PatchedParamSet* set = f.clip->paramManager.getPatchedParamSet();
-		Run turn{[&](deluge::edits::Context& /*ctx*/) { set->findDocParamForKey(params::LOCAL_LPF_FREQ)->clip_offset = 1000; }};
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(lpf_of(f))->clip_offset = 1000; }};
 		Action* step = nullptr;
 		expect(in_new_step(*f.song, turn, &step)).to_equal(Error::NONE);
 		expect(set->readDocParamForKey(params::LOCAL_LPF_FREQ)->clip_offset).to_equal(int64_t{1000}); // the handle reads
@@ -237,15 +248,74 @@ describe param_store_undo("an undo step's param manager versions", ${
 			const LaneWriteScope scope{LaneWrite::Load}; // a write no step records
 			set->findDocParamForKey(params::LOCAL_LPF_FREQ)->clip_offset = 77;
 		}
-		const project::PairsOf<project::BackedParamRecords>* pairs = backed_pairs_of(step);
-		expect(pairs != nullptr ? pairs->size() : 0UZ).to_equal(1UZ);
-		if (pairs == nullptr || pairs->size() != 1 || !(*pairs)[0].before) {
+		const auto* pair = lane_pair_of(step, lpf_of(f));
+		expect(pair).not_().to_be_null();
+		if (pair == nullptr || !pair->before) {
 			return;
 		}
-		expect(std::tuple{(*pairs)[0].before->findEngineParam(ip::kLpfFrequency)->clip_offset,
+		expect(std::tuple{pair->before->clip_offset,
 		                  f.song->project.backed_params.find(key.owner, key.clip_id)->findEngineParam(ip::kLpfFrequency)->clip_offset,
 		                  set->readDocParamForKey(params::LOCAL_LPF_FREQ)->clip_offset})
 		    .to_equal(std::tuple{int64_t{1000}, int64_t{77}, int64_t{77}});
+		actionLogger.deleteAllLogs();
+	});
+
+	it("undoes a cable add whose manager changed only in lanes since", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::BackedParamKey key = clip_key(f);
+		const std::pair<std::size_t, std::size_t> before{model_cables(*f.song, f), engine_cables(f)};
+		Run add{[&](deluge::edits::Context& ctx) { handle_of(ctx.model, f).write_cables()->push_back(lfo_to_lpf()); }};
+		expect(in_new_step(*f.song, add)).to_equal(Error::NONE);
+		{
+			const LaneWriteScope scope{LaneWrite::Runtime}; // a value the instrument sets as it plays: no step holds it
+			f.song->project.backed_params.write(key.owner, key.clip_id).findEngineParam(ip::kLpfFrequency)->clip_offset = 77;
+		}
+		expect(undo()).to_equal(true);
+		expect(std::pair{model_cables(*f.song, f), engine_cables(f)}).to_equal(before);
+		actionLogger.deleteAllLogs();
+	});
+
+	it("keeps a lane as it stands when a cable add is undone", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::BackedParamKey key = clip_key(f);
+		Run add{[&](deluge::edits::Context& ctx) { handle_of(ctx.model, f).write_cables()->push_back(lfo_to_lpf()); }};
+		expect(in_new_step(*f.song, add)).to_equal(Error::NONE);
+		{
+			const LaneWriteScope scope{LaneWrite::Runtime}; // a value the instrument sets as it plays: no step holds it
+			f.song->project.backed_params.write(key.owner, key.clip_id).findEngineParam(ip::kLpfFrequency)->clip_offset = 77;
+		}
+		(void)undo();
+		expect(f.song->project.backed_params.find(key.owner, key.clip_id)->findEngineParam(ip::kLpfFrequency)->clip_offset)
+		    .to_equal(int64_t{77});
+		actionLogger.deleteAllLogs();
+	});
+
+	it("undoes a step's cable and lane though another of the sound's lanes changed since, which keeps its value", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::BackedParamKey key = clip_key(f);
+		const auto lane = [&](deluge::plugin::ParamId id) {
+			return f.song->project.backed_params.find(key.owner, key.clip_id)->findEngineParam(id)->clip_offset;
+		};
+		const std::size_t cables = model_cables(*f.song, f);
+		const int64_t lpf = lane(ip::kLpfFrequency);
+		Run step{[&](deluge::edits::Context& ctx) {
+			handle_of(ctx.model, f).write_cables()->push_back(lfo_to_lpf());
+			ctx.model.resolveParam(lpf_of(f))->clip_offset = lpf + 500; // where a lane is resolved for writing, the lane store notes it
+		}};
+		expect(in_new_step(*f.song, step)).to_equal(Error::NONE);
+		{
+			const LaneWriteScope scope{LaneWrite::Runtime}; // a value the instrument sets as it plays: no step holds it
+			f.song->project.backed_params.write(key.owner, key.clip_id).findEngineParam(ip::kLpfResonance)->clip_offset = 77;
+		}
+		expect(undo()).to_equal(true);
+		expect(std::tuple{model_cables(*f.song, f), lane(ip::kLpfFrequency), lane(ip::kLpfResonance)})
+		    .to_equal(std::tuple{cables, lpf, int64_t{77}});
 		actionLogger.deleteAllLogs();
 	});
 

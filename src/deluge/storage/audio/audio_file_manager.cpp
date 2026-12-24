@@ -27,6 +27,8 @@
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.base.text.number_format;
+import deluge.base.text.utf8;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
@@ -70,7 +72,6 @@ using namespace deluge::site::literals;
 #include "storage/wave_table/float_wave_table.h"
 #include "storage/wave_table/wave_table.h"
 #include "util/boot.h"
-#include "util/string.h"
 
 #include "storage/storage_log.h"
 #include <string.h>
@@ -386,7 +387,8 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(std::string& filePath, s
 	// default to putting it in the main folder if the song isn't named
 	if (songName->empty()) {
 		filePath.append("/REC");
-		filePath.append(deluge::string::fromInt(highestUsedAudioRecordingNumber[folderID], 5));
+		std::array<char, 12> number{};
+		filePath.append(deluge::base::text::format_int(number, highestUsedAudioRecordingNumber[folderID], 5));
 		filePath.append(".WAV");
 
 		if (doingTempFolder) {
@@ -1348,7 +1350,7 @@ bool AudioFileManager::admissibleAsyncLoadPath(std::string_view path) {
 	// `cstr_to_path`/`decode_candidates`), and both must: a path this accepts and the loader refuses is
 	// a load that can never complete, while one this refuses and the loader would have accepted only
 	// costs a synchronous load.
-	return path.size() < DELUGE_PATH_MAX && deluge::string::isValidUtf8(path);
+	return path.size() < DELUGE_PATH_MAX && deluge::base::text::is_valid_utf8(path);
 }
 
 bool AudioFileManager::admissibleAsyncCandidates(const char* candidates, uint32_t numCandidates) {

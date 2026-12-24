@@ -56,13 +56,14 @@
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "util/string.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
+
+import deluge.base.text.ascii;
 
 // The headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded `printf_`. That
 // implementation emits through `putchar_`, which the Rust BSP builds do not define -- this harness links the Rust BSP
@@ -247,7 +248,7 @@ bool listingFinished() {
 bool fixtureSelected(const char* leg) {
 	const auto& browser = deluge::ui::scenes::pattern_load::pattern_load_scene();
 	const std::string name{browser.entered_text()};
-	const bool selected = browser.file_index() >= 0 && deluge::string::caselessEquals(name, kStem);
+	const bool selected = browser.file_index() >= 0 && deluge::base::text::caseless_equal(name, kStem);
 	printf("PT-LISTED leg=%s selected=%d name=%s\n", leg, selected ? 1 : 0, name.c_str());
 	if (!selected) {
 		g_report.fail("the listing did not select the fixture");

@@ -25,9 +25,9 @@
 #include "project/lane_write_scope.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
-#include "util/string.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 GateDrum::GateDrum() : NonAudioDrum(DrumType::GATE) {
 	// The gate channel default (2) is applied by adoptDrum when it binds the DocDrum — the ctor runs before the drum is
@@ -114,7 +114,7 @@ std::string GateDrum::getDrumName() {
 	}
 	buffer.append("GATE ");
 
-	buffer.append(deluge::string::fromInt(channel() + 1));
+	buffer.append(deluge::base::text::int_text(channel() + 1));
 
 	return buffer;
 }

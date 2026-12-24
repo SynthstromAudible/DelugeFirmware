@@ -31,11 +31,13 @@
 import std;
 
 ConsequenceInstrumentDelta::ConsequenceInstrumentDelta(deluge::project::ParamAddress owner, CableEdit edit)
-    : owner_(owner), edit_(std::move(edit)) {
+    : owner_(owner), edit_(std::move(edit)),
+      present_(edit_.delta.op == deluge::instruments::classic::CableDelta::Op::Add) {
 }
 
 Error ConsequenceInstrumentDelta::revert(TimeType time, ModelStack* modelStack) {
 	deluge::edits::cables::apply(*modelStack->song, owner_, edit_, time);
+	present_ = !present_;
 	return Error::NONE;
 }
 

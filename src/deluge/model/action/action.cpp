@@ -18,23 +18,19 @@
 #include "model/action/action.h"
 #include "model/edits/record_pairs.h"
 
-#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
-#include "memory/heaps.h"
 #include "model/action/action_logger.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_audio_clip_set_sample.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/edits/lane_states.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_states.h"
+#include "model/edits/take_facts.h"
 #include "modulation/action/action_type.h"
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
-#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "util/container/enum_to_string_map.hpp"
 #include "util/exceptions.h"
 
@@ -44,6 +40,9 @@
 #include "modulation/automation/record_events.h"
 #include "processing/engines/audio_engine.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 Action::Action(ActionType newActionType) {
 	firstConsequence = nullptr;
@@ -121,7 +120,77 @@ std::size_t Action::memory_bytes() const noexcept {
 	for (const Consequence* consequence = firstConsequence; consequence != nullptr; consequence = consequence->next) {
 		bytes += consequence->memory_bytes();
 	}
-	return bytes;
+	return bytes + facts_.capacity() * sizeof(deluge::edits::TakeFact);
+}
+
+bool Action::add_fact(deluge::edits::TakeFact fact) noexcept {
+	try {
+		facts_.push_back(fact);
+	} catch (...) {
+		return false;
+	}
+	return true;
+}
+
+bool Action::add_fact_oldest(deluge::edits::TakeFact fact) noexcept {
+	try {
+		facts_.insert(facts_.begin(), fact);
+	} catch (...) {
+		return false;
+	}
+	return true;
+}
+
+std::optional<deluge::project::ClipId> Action::sole_take_began() const noexcept {
+	if (firstConsequence != nullptr || facts_.size() != 1) {
+		return std::nullopt;
+	}
+	const auto* take = std::get_if<deluge::edits::TakeBegan>(&facts_.front());
+	return take != nullptr ? std::optional{take->clip} : std::nullopt;
+}
+
+void Action::take_facts_of(Action& newer) {
+	if (facts_.empty()) {
+		std::swap(facts_, newer.facts_); // no allocation
+		return;
+	}
+	try {
+		facts_.insert(facts_.end(), newer.facts_.begin(), newer.facts_.end());
+	} catch (...) {
+		actionLogger.note_record_failed(); // no room for them: the take's undo is lost
+	}
+	newer.facts_.clear();
+}
+
+void Action::hand_facts(TimeType time, ::Song& song, bool before_records) {
+	if (facts_.empty()) {
+		return;
+	}
+	deluge::edits::TakeHandler* const handler = deluge::edits::take_handler();
+	if (handler == nullptr) {
+		deluge::contract::fail("E491"_f); // no app installed what a take's undo does
+		return;
+	}
+	const bool undo = time == BEFORE;
+	// A take's start is the step's oldest: undo reaches it last, redo first. The others are its newest
+	const bool takes = undo != before_records;
+	const auto hand = [&](deluge::edits::TakeFact& fact) {
+		if (std::holds_alternative<deluge::edits::TakeBegan>(fact) != takes) {
+			return;
+		}
+		if (undo) {
+			handler->undo(song, fact);
+		}
+		else {
+			handler->redo(song, fact);
+		}
+	};
+	if (undo) {
+		std::ranges::for_each(facts_ | std::views::reverse, hand);
+	}
+	else {
+		std::ranges::for_each(facts_, hand);
+	}
 }
 
 void Action::add_consequence(ConsequenceRecord record) {
@@ -143,6 +212,45 @@ void Action::addConsequence(Consequence* consequence) {
 	firstConsequence = consequence;
 }
 
+namespace {
+
+/// @brief Calls @p visit on each of @p first's records in the order Action::revert takes them: pass by pass
+///        (@p pass_of), each pass in the list's order, but a record that follows its step's lane record
+///        (Consequence::follows_lane_record) and stands before it in the list goes right after it.
+template <class PassOf, class Visit>
+void in_revert_order(Consequence* first, PassOf&& pass_of, Visit&& visit) {
+	for (const uint8_t pass : {0, 1, 2}) {
+		const Consequence* lanes = nullptr;
+		for (const Consequence* c = first; c != nullptr && lanes == nullptr; c = c->next) {
+			if (pass_of(*c) == pass && c->is_lane_record()) {
+				lanes = c;
+			}
+		}
+		Consequence* held = nullptr; // the first of those waiting for the lane record, linked through the list
+		bool lanes_done = lanes == nullptr;
+		for (Consequence* c = first; c != nullptr; c = c->next) {
+			if (pass_of(*c) != pass) {
+				continue;
+			}
+			if (!lanes_done && c->follows_lane_record()) {
+				held = held != nullptr ? held : c;
+				continue;
+			}
+			visit(*c);
+			if (c == lanes) {
+				lanes_done = true;
+				for (Consequence* w = held; w != nullptr && w != c; w = w->next) {
+					if (pass_of(*w) == pass && w->follows_lane_record()) {
+						visit(*w);
+					}
+				}
+			}
+		}
+	}
+}
+
+} // namespace
+
 Error Action::revert_refusal(Song& song) const {
 	bool may_refuse = false;
 	for (const Consequence* c = firstConsequence; c != nullptr && !may_refuse; c = c->next) {
@@ -161,16 +269,16 @@ Error Action::revert_refusal(Song& song) const {
 		// Judged in the order revert() takes them, each lane as the records before leave it
 		deluge::edits::LaneStates lane_states;
 		deluge::edits::RecordStates record_states;
-		for (const uint8_t pass : {0, 1, 2}) {
-			for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-				if (c->revert_pass() != pass) {
-					continue;
-				}
-				if (const Error error = c->revert_refusal(song, &step_end, &lane_states, &record_states);
-				    error != Error::NONE) {
-					return error;
-				}
-			}
+		Error refused = Error::NONE;
+		in_revert_order(
+		    firstConsequence, [](const Consequence& c) { return c.revert_pass(); },
+		    [&](const Consequence& c) {
+			    if (refused == Error::NONE) {
+				    refused = c.revert_refusal(song, &step_end, &lane_states, &record_states);
+			    }
+		    });
+		if (refused != Error::NONE) {
+			return refused;
 		}
 	} catch (deluge::exception&) {
 		return Error::INSUFFICIENT_RAM; // no room to judge the step: it stays where it is
@@ -183,31 +291,27 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
 	Error error = Error::NONE;
 	// Records freeing what others need (a route's slot) go first, records reading what the step's versions put back go
-	// last, the rest between, each pass in the list's order. Which pass a record is in is read before any reverts: a
-	// reverted record holds its way back, which may not free.
-	std::array<bool, 3> passes{};
+	// last, the rest between, each pass in the list's order (a record following the step's lane record after it). Which
+	// pass a record is in is read before any reverts: a reverted record holds its way back, which may not free.
+	hand_facts(time, *modelStack->song, true);
 	for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
 		c->reverts_in_pass = c->revert_pass();
-		passes[c->reverts_in_pass] = true;
 	}
-	for (const uint8_t pass : {0, 1, 2}) {
-		if (!passes[pass]) {
-			continue;
-		}
-		for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-			// After an error it is too late to stop: call no more reverts. A lenient put-back carries on: what a
-			// failing inverse would have put back stands
-			if (error == Error::NONE && c->reverts_in_pass == pass) {
-				const Error reverted = c->revert(time, modelStack);
-				if (reverted != Error::NONE && deluge::edits::LenientPutBack::active()) {
-					deluge::edits::LenientPutBack::note_stood();
-				}
-				else {
-					error = reverted;
-				}
-			}
-		}
-	}
+	in_revert_order(
+	    firstConsequence, [](const Consequence& c) { return c.reverts_in_pass; },
+	    [&](Consequence& c) {
+		    // After an error it is too late to stop: call no more reverts. A lenient put-back carries on: what a
+		    // failing inverse would have put back stands
+		    if (error == Error::NONE) {
+			    const Error reverted = c.revert(time, modelStack);
+			    if (reverted != Error::NONE && deluge::edits::LenientPutBack::active()) {
+				    deluge::edits::LenientPutBack::note_stood();
+			    }
+			    else {
+				    error = reverted;
+			    }
+		    }
+	    });
 
 	Consequence* thisConsequence = firstConsequence;
 	Consequence* newFirstConsequence = nullptr;
@@ -219,80 +323,8 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 		thisConsequence = nextConsequence;
 	}
 	firstConsequence = newFirstConsequence;
+	if (error == Error::NONE) {
+		hand_facts(time, *modelStack->song, false);
+	}
 	return error;
-}
-
-bool Action::containsConsequenceParamChange(const deluge::project::ParamAddress& address) {
-	for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-		if (c->type == Consequence::PARAM_CHANGE && static_cast<ConsequenceParamChange*>(c)->address == address) {
-			return true;
-		}
-	}
-	return false;
-}
-
-void Action::recordParamChangeIfNotAlreadySnapshotted(ModelStackWithAutoParam const* modelStack, bool stealData) {
-	recordParamChangeIfNotAlreadySnapshotted(deluge::bridge::target_of(*modelStack, std::nullopt), stealData);
-}
-
-void Action::recordParamChangeIfNotAlreadySnapshotted(const deluge::bridge::LaneTarget& lane, bool stealData) {
-	const std::optional<deluge::project::ParamAddress> address = deluge::bridge::address_of(lane);
-	if (!address) {
-		return;
-	}
-
-	// If we already have a snapshot of this, we can get out.
-	if (containsConsequenceParamChange(*address)) {
-
-		// Except, if we were planning to steal the data, well we'd better pretend we've just done that by deleting it
-		// instead.
-		if (stealData) {
-			deluge::bridge::doc_of(lane)->clear_nodes();
-		}
-		return;
-	}
-
-	recordParamChange(*address, lane, stealData);
-}
-
-void Action::recordParamChangeDefinitely(ModelStackWithAutoParam const* modelStack, bool stealData) {
-	recordParamChangeDefinitely(deluge::bridge::target_of(*modelStack, std::nullopt), stealData);
-}
-
-void Action::recordParamChangeDefinitely(const deluge::bridge::LaneTarget& lane, bool stealData) {
-	if (const std::optional<deluge::project::ParamAddress> address = deluge::bridge::address_of(lane)) {
-		recordParamChange(*address, lane, stealData);
-	}
-}
-
-void Action::recordParamChange(const deluge::project::ParamAddress& address, const deluge::bridge::LaneTarget& lane,
-                               bool stealData) {
-#if ALPHA_OR_BETA_VERSION
-	if (deluge::memory::onRenderTier()) {
-		++deluge::modulation::renderUndoCalls;
-	}
-#endif
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceParamChange));
-
-	if (consMemory) {
-		ConsequenceParamChange* newCons =
-		    new (consMemory) ConsequenceParamChange(address, *lane.song, *deluge::bridge::doc_of(lane), stealData);
-		addConsequence(newCons);
-	}
-	else {
-		actionLogger.note_record_failed();
-	}
-}
-
-// Call this *before* you change the Sample or its filePath
-void Action::recordAudioClipSampleChange(AudioClip* clip) {
-	// for some unknown reason this doesn't work on live looping?
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceAudioClipSetSample));
-	if (consMemory) {
-		ConsequenceAudioClipSetSample* cons = new (consMemory) ConsequenceAudioClipSetSample(*clip);
-		addConsequence(cons);
-	}
-	else {
-		actionLogger.note_record_failed();
-	}
 }

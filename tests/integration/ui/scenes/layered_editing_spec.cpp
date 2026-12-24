@@ -16,7 +16,6 @@
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_param_change.h"
 #include "model/control_write.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
@@ -51,7 +50,6 @@
 #include "project/instrument_slot.h"
 #include "project/interpolation.h"
 #include "project/lane_write_scope.h"
-#include "project/node_state.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -72,6 +70,7 @@
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
+#include "support/value_records.h"
 
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
@@ -83,7 +82,6 @@
 #include "project/edit_guard.h"
 #include "project/instrument_slot.h"
 #include "project/interpolation.h"
-#include "project/node_state.h"
 #include "project/param_layers.h"
 #include "project/record_store.h"
 #include "project/setting_group.h"
@@ -230,7 +228,11 @@ std::pair<std::size_t, std::size_t> records_of_newest_step() {
 	if (const Action* step = actionLogger.firstAction[BEFORE]) {
 		for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
 			all++;
-			snapshots += c->type == Consequence::PARAM_CHANGE ? 1 : 0;
+			snapshots +=
+			    c->type == Consequence::CONSEQUENCE_EDIT
+			            && static_cast<const ConsequenceEdit*>(c)->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS
+			        ? spec::value_record_count(*c)
+					: 0;
 		}
 	}
 	return {all, snapshots};
@@ -1303,35 +1305,6 @@ describe layered_editing("Layered editing", ${
 			spec::make_current(nullptr);
 		});
 	});
-	it("snapshots a lane by sharing its version, and its swap back gives the lane its nodes and id", _ {
-		Loaded loaded = fixture();
-		expect(loaded.clips.size()).to_equal(std::size_t{1});
-		if (loaded.clips.size() != 1) {
-			return;
-		}
-		const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
-		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*loaded.song, lpf);
-		expect(lane.has_value()).to_be_true();
-		if (lane) {
-			project::DocAutoParam& doc = *deluge::bridge::doc_of(*lane);
-			const project::LaneVersion before = doc.version();
-			const project::NodeStateId id = doc.node_state();
-			ConsequenceParamChange snapshot{lpf, *loaded.song, doc, false};
-			expect(snapshot.state.version).to_equal(before);
-			{
-				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
-				(void)doc.write_nodes().insertSorted(8);
-			}
-			expect(doc.version()).not_().to_equal(before);
-			{
-				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
-				lane->auto_param->swapState(&snapshot.state, *lane);
-			}
-			expect(doc.version()).to_equal(before);
-			expect(doc.node_state()).to_equal(id);
-		}
-		spec::make_current(nullptr);
-	});
 	it("republishes a lane by its version: one that keeps its version keeps its copy, one written anew is copied", _ {
 		Loaded loaded = fixture();
 		expect(loaded.clips.size()).to_equal(std::size_t{1});
@@ -1353,8 +1326,7 @@ describe layered_editing("Layered editing", ${
 			expect(published()).to_equal(first);
 			{
 				// The same nodes, written anew: a new version
-				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
-				const deluge::project::ParamStoresShield own_records{loaded.song->project}; // a lane write: no step's
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Runtime}; // no step holds it
 				(void)deluge::bridge::doc_of(*lane)->write_nodes();
 			}
 			expect(published()).not_().to_equal(first);

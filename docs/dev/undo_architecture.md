@@ -47,12 +47,12 @@ events become writes to the note records, and an undo applies a transaction's in
   - a clip's section and launch style are reversible Edits (P5-3e1);
   - a take's step is found by its recording pass (P5-3e2), below;
   - a lane's undo holds versions (P5-5 step 1a): a lane's nodes are a shared, immutable version (`LaneVersion`), and
-    each lane record (`LaneRecord`, a recorded param snapshot's `AutoParamState`) holds the version before and after
-    rather than steps or a copy. Undo gives the lane its version back, refused where the lane no longer holds the
-    version the record left it at; it allocates nothing. The owners' records follow (below); the render reads only
-    publications (P5-5 1c-i: the topology published at each operation's end and at a song swap, lanes and bases before
-    a player binds them, model payloads freed two render blocks after they are let go of), and a refresh that finds a
-    track unchanged keeps its version, so an undo's restored version stays the one it restored;
+    each lane record (a pair of `ParamLaneRecords`, a recorded param snapshot's `AutoParamState`) holds the version
+    before and after rather than steps or a copy. Undo gives the lane its version back, refused where the lane no longer
+    holds the version the record left it at; it allocates nothing. The owners' records follow (below); the render reads
+    only publications (P5-5 1c-i: the topology published at each operation's end and at a song swap, lanes and bases
+    before a player binds them, model payloads freed two render blocks after they are let go of), and a refresh that
+    finds a track unchanged keeps its version, so an undo's restored version stays the one it restored;
   - owner records are versions found by id (P5-5 step 1b-i): an output's record, a drum's (with its instrument slot), an
     effect chain, each owner's baselines, the mapping table and a topology track each hold a shared payload
     (`Record`, `RecordStore`), which a write copies only while something else holds it. The engine finds its record by
@@ -138,6 +138,31 @@ events become writes to the note records, and an undo applies a transaction's in
       onto one (one step for clip and track), and a gesture's delete of a track's last session clip (its
       `RemoveClip` and `DeleteTrack` in one `CLIP_DELETE` step) are steps. A reorder, a type change, a convert to
       audio and a preset replace write the list through the records but still clear the history (2b-ii).
+  - a lane is a record of the lane store (P5-5 step 3c-i):
+    - **Keyed by its address.** `project::ParamLaneRecords` is a capture store over the lanes inside the param
+      managers: its key a `ParamAddress`, its record the lane's `DocAutoParam` (nodes as a shared version, clip offset).
+      The project song notes a lane where it is resolved for writing (`Song::resolveParam`); the engine's own store
+      reaches it through the bridge's lane access (`bridge::install_lane_access`: read, write, and the value playing
+      when a frame notes it). A lane noted under `Edit` or `RecordingCommit` with no frame open is an edit no step
+      holds, and the scene audits fail on it.
+    - **One pair per lane per step.** A step's lane pairs are a record of their own in the step (`RecordPairs::
+      set_lanes`), standing where its frame first recorded: older than the frame's other pairs, newer than records the
+      frame made first (a kit row's expression set). A gesture opens its step's frame through `edits::LaneCapture`, a
+      take's commit into its pass's step (else the newest). A record that adds or removes a lane's owner and carries
+      the lane (a cable, a CC) reverts first when it brings the lane back and last when it takes it away.
+    - **Refused on a clash.** Undo puts a lane back only where it still holds what the step left (its node-state id
+      and value); a preset save shifts a kept set's pairs as it shifts the lanes (`RecordPairs::keep_values`).
+    - **Every Edit's lanes are pairs (P5-5 step 3c-ii).** No Edit holds its own way back of a lane: a clear, a length
+      change, a multiply, a shift, a nudge and a note move write their lanes through the node kernels' changed forms
+      (`project::shift_changed` and the rest), each lane noted for the frame first (`edits::note_lane`). A `versioned()`
+      edit's lanes and sets are its pairs alone; a `keeps_lanes()` edit (a clip's length or shift, a note move) keeps an
+      inverse for what is not yet a capture store (a clip's structure, its sample window, the rows it made) and holds
+      only its lanes as pairs. An edit's lanes fold into the step's lane record only where nothing but record pairs
+      stands newer; otherwise they make a newer lane record, so they go back before that inverse does. An inverse that
+      sets a length (`follows_lane_record()`) and stands before its pass's first lane record, in the order that pass
+      reverts, goes right after that lane record, so it meets the lanes as the step left them; the length's own revert
+      writes no lane, so a second lane record of the step meets them as it left them too. A later edit's
+      lanes that merge into an older inverse fold into the newest lane record standing newer than it that holds each.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the
@@ -162,7 +187,6 @@ events become writes to the note records, and an undo applies a transaction's in
 - **Gesture runs are still "the newest step holding my run"** (`join_same_scope_only`). They move onto `step_for` with
   an owner of their own next.
 - **Legacy records left:**
-  - `ConsequenceParamChange` (MPE and knob automation until P5-4);
   - the tempo record;
   - the audio sample record (by id);
   - the clip begin/overdub records (by id).

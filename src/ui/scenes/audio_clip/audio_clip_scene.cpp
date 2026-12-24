@@ -72,6 +72,7 @@
 #include "ui/views/grid/waveform.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 import deluge.base.numeric.bits;
 import deluge.music.core;
@@ -1157,28 +1158,20 @@ void AudioClipScene::show_bars_and_beats(uint32_t number, bool count_from_one) {
 	const timeline::BarsBeats b = timeline::TimelineState::bars_and_beats(number, one_bar, count_from_one);
 
 	// `TimelineView::displayNumberOfBarsAndBeats`'s `sprintf(buffer, "%d : %d : %d",
-	// ...)` then `popupTextTemporary`. Formatted by hand for `render_oled`'s reason -- `deluge::string::fromInt` is in
-	// `util/`, which this layer may not include -- and raised through the notify seam because it is computed text
-	// rather than an l10n id (`ui/scenes/slicing/slicer_scene.cpp` makes the same split).
+	// ...)` then `popupTextTemporary`, raised through the notify seam because it is computed text rather than an l10n
+	// id (`ui/scenes/slicing/slicer_scene.cpp` makes the same split).
 	std::array<char, 15> buffer{}; // legacy's own `char buffer[15]`
 	size_t len = 0;
-	const auto append_int = [&](uint32_t v) {
-		std::array<char, 12> digits{};
-		size_t n = 0;
-		do {
-			digits[n++] = static_cast<char>('0' + (v % 10));
-			v /= 10;
-		} while (v != 0 && n < digits.size());
-		while (n > 0 && len + 1 < buffer.size()) {
-			buffer[len++] = digits[--n];
-		}
-	};
 	const auto append = [&](std::string_view s) {
 		for (const char c : s) {
 			if (len + 1 < buffer.size()) {
 				buffer[len++] = c;
 			}
 		}
+	};
+	const auto append_int = [&](uint32_t v) {
+		std::array<char, 12> digits{};
+		append(base::text::format_int(digits, v));
 	};
 	append_int(b.bar);
 	append(" : ");

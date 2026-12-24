@@ -32,6 +32,7 @@
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
 #include "project/device_settings.h"
+#include "project/lane_write_scope.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
@@ -54,6 +55,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/sample_writes.h"
 #include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
@@ -238,17 +240,21 @@ bool setupSampleChange(const char* first, const char* second, int32_t yDisplay) 
 	currentSong->setCurrentClip(g_unClip);
 	deluge::gui::shell_host::focus_knobs_on(g_unClip);
 
-	g_unClip->sampleHolder.filePath = first;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
+		g_unClip->setSampleFilePath(first);
+	}
 	(void)g_unClip->sampleHolder.loadFile(false, false, true);
 
 	Action* action = actionLogger.getNewAction(ActionType::CLIP_CLEAR);
 	if (action == nullptr) {
 		return false;
 	}
-	action->recordAudioClipSampleChange(g_unClip);
-
-	g_unClip->sampleHolder.setAudioFile(nullptr);
-	g_unClip->sampleHolder.filePath = second;
+	// The step holds the sample's change: undo binds the first sample again, which the reversion reads in first
+	deluge::edits::record_sample_writes(*action, *currentSong, *g_unClip, g_unClip->name, [&] {
+		g_unClip->sampleHolder.setAudioFile(nullptr);
+		g_unClip->setSampleFilePath(second);
+	});
 	(void)g_unClip->sampleHolder.loadFile(false, false, true);
 	// Nothing holds the first sample now, so the undo cannot find it in memory.
 	(void)audioFileManager.tryToDeleteAudioFileFromMemoryIfItExists(first);

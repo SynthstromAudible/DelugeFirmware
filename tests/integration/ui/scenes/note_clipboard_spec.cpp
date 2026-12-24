@@ -325,6 +325,67 @@ int32_t read_shown(const char* path, host::PatternPaste paste) {
 	return static_cast<int32_t>(error);
 }
 
+/// @brief Write @p text as the card file @p path, replacing one there.
+void write_text(const std::string& path, std::string_view text) {
+	auto file = deluge::io::File::open(path, DELUGE_FILE_WRITE_CREATE);
+	if (!file.has_value()) {
+		return;
+	}
+	(void)file->write(std::as_bytes(std::span{text}));
+	(void)file->close();
+}
+
+/// @return A pattern file of one row, on pitch 64, of @p count notes whose hex note data is @p note_data, read over the
+///         synth song's clip at a square of 24 ticks with overwrite: the read's error and the clip's notes after.
+std::string read_note_data(std::string_view note_data, int32_t count) {
+	PatternScope scope;
+	InstrumentClip& clip = scope.fresh(24);
+	const std::string path = std::format("{}/T22HEX.XML", fx::kMelodic);
+	write_text(path, std::format("<pattern>\n"
+	                             "\t<attributes\n"
+	                             "\t\tpatternVersion=\"0.0.1\"\n"
+	                             "\t\tscreenWidth=\"384\"\n"
+	                             "\t\tscaleType=\"0\"\n"
+	                             "\t\tyNoteOfBottomRow=\"60\" />\n"
+	                             "\t<noteRows>\n"
+	                             "\t\t<noteRow\n"
+	                             "\t\t\tnumNotes=\"{}\"\n"
+	                             "\t\t\tyNote=\"64\"\n"
+	                             "\t\t\tyDisplay=\"2\"\n"
+	                             "\t\t\tnoteDataWithSplitProb=\"{}\" />\n"
+	                             "\t</noteRows>\n"
+	                             "</pattern>\n",
+	                             count, note_data));
+	if (StorageManager::openDocumentSynchronously(path.c_str(), "pattern", "") != Error::NONE) {
+		return "not opened";
+	}
+	const Error error = read_as_loader({.overwrite = true});
+	(void)activeDeserializer->closeWriter();
+	StorageManager::releaseDocumentStaging();
+	return std::format("{} | {}", static_cast<int32_t>(error), fx::notes_of(&clip));
+}
+
+/// @return Each top-level tag of the document @p body read as a hex value, -1 where it is not one: `name=value`, in
+///         file order.
+std::string read_hex_tags(std::string_view body) {
+	const PatternScope scope;
+	const std::string path = std::format("{}/T22HEXV.XML", fx::kMelodic);
+	write_text(path, std::format("<pattern>\n{}</pattern>\n", body));
+	if (StorageManager::openDocumentSynchronously(path.c_str(), "pattern", "") != Error::NONE) {
+		return "not opened";
+	}
+	std::string out;
+	char const* tag = nullptr;
+	while (*(tag = activeDeserializer->readNextTagOrAttributeName())) {
+		const std::string name{tag};
+		out += std::format("{}{}={}", out.empty() ? "" : " ", name, activeDeserializer->readTagOrAttributeValueHex(-1));
+		activeDeserializer->exitTag(name.c_str());
+	}
+	(void)activeDeserializer->closeWriter();
+	StorageManager::releaseDocumentStaging();
+	return out;
+}
+
 /// @brief The host's clipboard as a scene uses it: each copy and paste then says what it did, through the scenes'
 ///        presenter.
 struct SayingClipboard {
@@ -648,6 +709,25 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 		const uint32_t clip = getCurrentInstrumentClip()->id();
 		expect(fake.calls).to_equal(std::vector<std::string>{std::format("copy_automation {}[0,384) knob 1", clip),
 		                                                     std::format("paste_automation {}[0,384) knob 0", clip)});
+	});
+
+	context("a pattern file's hex fields", _ {
+		it("reads a note written in lower-case hex as its upper-case twin", _ {
+			const std::string upper = read_note_data("0x000000300000000C400000000000", 1);
+			expect(upper).to_equal(std::string{"0 | 64:48+12@64"});
+			expect(read_note_data("0x000000300000000c400000000000", 1)).to_equal(upper);
+		});
+
+		it("drops a note with a field that is not hexadecimal, and keeps the row's others", _ {
+			expect(read_note_data("0x000000300000000C400000000000000000600000000G400000000000", 2))
+			    .to_equal(read_note_data("0x000000300000000C400000000000", 1));
+		});
+
+		it("reads a hex value in either case, and the error value for one that is not hexadecimal", _ {
+			expect(read_hex_tags("\t<bad>0x12G4</bad>\n\t<upper>0x12F4</upper>\n\t<lower>0x12f4</lower>\n"
+			                     "\t<bare>12F4</bare>\n"))
+			    .to_equal(std::string{"bad=-1 upper=4852 lower=4852 bare=-1"});
+		});
 	});
 });
 // clang-format on

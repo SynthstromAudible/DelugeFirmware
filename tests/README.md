@@ -418,7 +418,10 @@ A ctest entry's own tree (`build/test-host`, `build/test-arm`, `build/test-ubsan
 runner.
 
 Every cargo-built test and product shares `build/cargo-harness`, and cargo takes an exclusive lock per target
-directory, so two runs at once serialize rather than run in parallel. `golden_vt_render` builds under the `harness`
+directory, so two runs at once serialize rather than run in parallel. The tests that link the host test tree
+(`builds = ["test-host"]`, which sets `DELUGE_CPP_TREE`) build in `build/cargo-harness-cpp` instead: the
+sample-convert crate's build script reads that variable, which is not in a unit's output name, so sharing a directory
+would rebuild the crates above it in place under another test's doctests. `golden_vt_render` builds under the `harness`
 profile (`build/cargo-harness/harness/golden_vt_render`); the C++ unit-test tree's staticlib builds under `host-test`.
 
 Running `cargo` by hand without the runner's target directory creates a local `target/`, and duplicate build trees add
@@ -548,11 +551,19 @@ A spec judges a value with the matcher that prints it when it fails: `expect(a).
 | `memcmp(a, b, n) == 0` | `to_equal_bytes(expect(std::span<const uint8_t>(a, n)), std::span<const uint8_t>(b, n))` |
 | `c1 && c2` | one expectation each, one that reads through a pointer an earlier one checks inside `if` |
 | one of several values | `expect(a).to_satisfy([&](auto v) { return v == x \|\| v == y; })` |
+| `opt && *opt == v` | `expect(opt).to(hold_value(v))`; empty: `expect(opt).not_().to_have_value()` |
+| `compare(a, b) < 0`, `== 0`, `> 0` (an order of names) | `expect(a).to(sort_before(b, compare))`, `sort_with`, `sort_after` |
 
 `to_be_at_most`, `to_be_at_least` and `to_equal_bytes` are free functions, which argument-dependent lookup finds from
 `expect(...)`, in `#include "support/matchers/value_matchers.h"`; the others, `to_contain` among them, are CppSpec's
 members. A matcher's last argument is a message naming the subject,
 which a failure prints on the line above the matcher's own: `expect(x).to_equal(want, "the row count")`.
+`hold_value` (`support/matchers/value_matchers.h`) and `sort_before`, `sort_with` and `sort_after`
+(`support/matchers/order_matchers.h`) are matchers in CppSpec's one-expression form, `expect(x).to(m)`: a matcher
+class derives from `CppSpec::Matchers::MatcherBase`, and a function in `deluge::test::matchers` names it with
+`CppSpec::matcher<M>(args...)`. A spec takes the name with a `using` (`using deluge::test::matchers::hold_value;`).
+A matcher only one spec uses lives in that spec's anonymous namespace, written the same way. New matchers take this
+form; `to_be_at_least` and its kin predate it.
 Two function pointers compare as addresses through `address_of` (`tests/support/matchers/address_of.h`, with
 `using deluge::test::matchers::address_of;`):
 `expect(address_of(node.get)).to_equal(address_of(&get_level))`, since `std::ostream` prints one as `1`.

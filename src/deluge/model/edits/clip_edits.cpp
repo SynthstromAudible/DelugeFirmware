@@ -214,6 +214,16 @@ std::expected<Inverse, Error> MoveClip::apply(Context& ctx) {
 	return inverse;
 }
 
+std::expected<Inverse, Error> SetClipName::apply(Context& ctx) {
+	::Clip* const clip = ctx.song.clipForId(std::to_underlying(clip_));
+	if (clip == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	Inverse inverse = make_inverse<SetClipName>(clip_, clip->name);
+	clip->setName(name_);
+	return inverse;
+}
+
 std::expected<Inverse, Error> SetClipTrack::apply(Context& ctx) {
 	const Topology& topology = ctx.model.topology;
 	const std::optional<project::TrackId> from = topology.track_of(clip_);

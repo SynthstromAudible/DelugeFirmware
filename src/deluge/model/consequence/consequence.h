@@ -36,10 +36,7 @@ class RecordStates;
 class Consequence {
 public:
 	enum {
-		CLIP_BEGIN_LINEAR_RECORD = 2,
-		PARAM_CHANGE = 3,
 		CONSEQUENCE_EDIT = 5, ///< A ConsequenceEdit: a ReversibleEdit's inverse
-		OVERDUB_BEGUN = 7,    ///< A ConsequenceOverdubBegun: a pending overdub's recording start, by id
 	};
 
 	Consequence();
@@ -74,17 +71,15 @@ public:
 	/// @return Whether revert() reads what the step's version pairs put back (a track listed again), so it goes after
 	///         the step's others, undo and redo alike.
 	[[nodiscard]] virtual bool reverts_last() const noexcept { return false; }
+	/// @return Whether it reverts after its step's lane record (ReversibleEdit::follows_lane_record), undo and redo
+	/// alike.
+	[[nodiscard]] virtual bool follows_lane_record() const noexcept { return false; }
+	/// @return Whether it is its step's lane record.
+	[[nodiscard]] virtual bool is_lane_record() const noexcept { return false; }
 	/// @return The pass Action::revert takes this record in: 0 first, 1 with the step's others, 2 last.
 	[[nodiscard]] uint8_t revert_pass() const noexcept { return reverts_first() ? 0 : reverts_last() ? 2 : 1; }
 	/// @return The bytes this record holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
-	/// @brief The file this consequence's revert() will bind, if it binds one.
-	///
-	/// deluge::model::Reversion asks every consequence this BEFORE reverting and loads what comes back, so revert()
-	/// finds the file in memory and reads nothing. A consequence that binds no file returns null, which is almost
-	/// all of them.
-	/// @return The file path revert() needs bound first, or null if it needs none.
-	[[nodiscard]] virtual const std::string* filePathNeededForRevert() const { return nullptr; }
 	Consequence* next{};
 	uint8_t type;
 	/// The pass Action::revert takes this record in (revert_pass()): read for every record before any goes back.

@@ -53,6 +53,7 @@
 #include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
@@ -67,6 +68,7 @@
 #include "project/clip_address.h"
 #include "project/edit_guard.h"
 #include "project/interpolation.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -998,7 +1000,7 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 	dumpParam("initial", msap);
 
 	// Capture the pre-record state (empty nodes + initial value) for the undo test below. AutoParamState is the
-	// snapshot an Action holds for undo; swapState(&state) swaps it with the live param.
+	// state an undo swaps in; automation::swap_state swaps it with the live param.
 	AutoParamState undoState;
 	undoState.value = deluge::players::shownValue(*msap);
 	undoState.clip_offset = msap->doc()->clip_offset;
@@ -1022,12 +1024,18 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 		return 3;
 	}
 
-	// Undo (swapState with the pre-record snapshot) must revert to empty/initial; redo (swap again) must restore
-	// the recorded automation exactly — exercising the AutoParam::swapState node/value swap on the DOM store.
+	// Undo (swap_state with the pre-record state) must revert to empty/initial; redo (swap again) must restore
+	// the recorded automation exactly — exercising automation::swap_state's node/value swap on the DOM store.
 	const deluge::bridge::LaneTarget lane = deluge::bridge::target_of(*msap, std::nullopt);
-	ap.swapState(&undoState, lane);
+	{
+		const deluge::project::LaneWriteScope undo{deluge::project::LaneWrite::Undo};
+		deluge::automation::swap_state(lane, &undoState);
+	}
 	dumpParam("after-undo", msap);
-	ap.swapState(&undoState, lane);
+	{
+		const deluge::project::LaneWriteScope undo{deluge::project::LaneWrite::Undo};
+		deluge::automation::swap_state(lane, &undoState);
+	}
 	dumpParam("after-redo", msap);
 
 	// Persistence: save the song and reload it; the recorded automation must survive the DOM serialization

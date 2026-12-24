@@ -34,8 +34,8 @@ if (Python3_Interpreter_FOUND)
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/../../../scripts/check_layer_rules.py)
 endif ()
 
-# ETL (etl::string) is used by util/string helpers pulled in transitively via functions.h,
-# so make it available to the spec drivers.
+# ETL (etl::string): the app's text builders take etl::istring (functions.h's note-length names among them), so the
+# spec drivers reach it.
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deps.cmake)
 FetchContent_MakeAvailable(etl)
 link_libraries(etl::etl)
@@ -154,8 +154,6 @@ add_library(deluge_spec STATIC
   ${_src}/deluge/storage/build_value.cpp
   ${_src}/deluge/storage/value_tree_deserializer.cpp
   ${_src}/deluge/util/audio_format_helpers.cpp
-  ${_src}/deluge/util/string.cpp
-  ${_src}/deluge/util/c_string.cpp
   ${_src}/deluge/util/lookuptables/lookuptables.cpp
   ${_tests}/support/mocks/mock_display.cpp
   ${_tests}/support/mocks/mock_display_c_abi.cpp
@@ -189,7 +187,7 @@ add_library(deluge_spec STATIC
 )
 # deluge_ui_widgets_oled: the starfield and rainfall animations the specs and previews drive. deluge_rust_rs: the
 # umbrella staticlib above, because audio_file_format.cpp's header parse is its Rust decoder (deluge-sdk's
-# deluge-audio-format, reached through include/libdeluge/audio_format.h). deluge_music: util/string.h and the
+# deluge-audio-format, reached through include/libdeluge/audio_format.h). deluge_music: the
 # project headers import the module deluge.music. deluge_base_log: fault_pattern.cpp logs on the fault channel.
 # deluge_ui_l10n: the legacy string ids (gui/l10n/strings.h) are the module deluge.ui.l10n's. deluge_dsp_fp: the audio
 # engine's and the sample recorder's headers import deluge.dsp.fp.dynamics.

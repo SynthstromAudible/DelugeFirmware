@@ -91,12 +91,16 @@ an instrument's or a sound drum's own params, which an arranger row edits. `edit
 an engine stack; edit_undo_redo checks over the corpus that the exact lookup of every lane's address finds the lane its
 stack named.
 
-Undo records the address. `ConsequenceParamChange` holds the lane's address and the state not in it, and reverts by
-swapping that state with the lane `lane_exact` finds; an Action keeps one record per address. A cable topology
+Undo records the address. A lane is a record of the lane store (`project::ParamLaneRecords`), keyed by its address:
+the project song notes a lane where it is resolved for writing (`Song::resolveParam`, and the engine's own store through
+the bridge's lane access, `bridge::install_lane_access`), and the frame a step opens (`edits::apply`'s,
+`edits::LaneCapture`'s) takes one before/after pair per lane into the step's lane record. Undo puts a lane back only
+where it still holds what the step left; a preset save shifts each pair of a kept set's lanes as it shifts the lane
+(`RecordPairs::keep_values`). No Edit holds its own way back of a lane: the node kernels' changed forms
+(`project::shift_changed` and the rest) say whether a lane changed, and the step's pairs hold it. A cable topology
 edit's record (`ConsequenceInstrumentDelta`) holds its sound's address and reverts by putting the model's cable list
-back (`edits::cables::apply`; see "Model-first cables" below). No Edit and no undo record holds an engine stack. The record sites take the lane
-(`Action::recordParamChangeIfNotAlreadySnapshotted`, `ActionLogger::recordUnautomatedParamChange`) and name it by its
-address; what still builds a stack beside an edit is listed under "Lane work off stacks" below.
+back (`edits::cables::apply`; see "Model-first cables" below). No Edit and no undo record holds an engine stack; what
+still builds a stack beside an edit is listed under "Lane work off stacks" below.
 
 ## Base and played value
 
@@ -565,9 +569,8 @@ owner is `knobLaneAt(song, focus)`, and a view points the knobs through `Timelin
 A lane's operations are free functions over a `LaneTarget` (`modulation/automation/lane_ops.h`): setting a value or a
 region, deleting, copying, pasting, trimming, swapping state, stealing nodes, reading the value at a position and the
 distance to the next node, with a lane's loop length from its row or timeline (`loop_length_of`). The `AutoParam`
-members are one-line forwarders to them until a2c3c. Undo records name a lane by its `LaneTarget`
-(`Action::recordParamChangeIfNotAlreadySnapshotted`, `ActionLogger::recordUnautomatedParamChange`,
-`edits::recordCableEdit`); `Consequence::revert` keeps its stack until the new undo. The Edits (`SetParamValue`,
+members are one-line forwarders to them until a2c3c. A lane's undo is its pair in the lane store (see "Undo records
+the address" above); a cable edit's record names its sound (`edits::recordCableEdit`). The Edits (`SetParamValue`,
 `SetPatchCable`, `PasteParamAutomation`, `DeleteParamAutomation`, `SetCablePolarity`) work on the lane the resolver
 gives.
 
