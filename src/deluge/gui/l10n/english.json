@@ -1226,6 +1226,7 @@
     "STRING_FOR_CANT_FREEZE_ARP_KIT_ROW": "Can't freeze: arp plays a row outside the kit arp",
     "STRING_FOR_CANT_FREEZE_ARP_AUTOMATION": "Can't freeze: automation in the way",
     "STRING_FOR_CANT_FREEZE_ARP_FILL_NOTES": "Can't freeze: fill notes in the way",
-    "STRING_FOR_CANT_FREEZE_ARP_NO_NOTES": "Nothing to freeze"
+    "STRING_FOR_CANT_FREEZE_ARP_NO_NOTES": "Nothing to freeze",
+    "STRING_FOR_COMMUNITY_FEATURE_SHORTCUT_PAD_NAMES": "Shortcut Pad Names"
   }
 }

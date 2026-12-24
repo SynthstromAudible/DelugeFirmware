@@ -226,6 +226,11 @@ void RuntimeFeatureSettings::init() {
 	SetupOnOffSetting(settings[RuntimeFeatureSettingType::MasterLimiter], STRING_FOR_COMMUNITY_FEATURE_MASTER_LIMITER,
 	                  "masterLimiter", RuntimeFeatureStateToggle::Off);
 
+	// Shortcut pad names: the 7SEG scrolls the name of what a held shortcut pad edits
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::ShortcutPadNames],
+	                  STRING_FOR_COMMUNITY_FEATURE_SHORTCUT_PAD_NAMES, "shortcutPadNames",
+	                  RuntimeFeatureStateToggle::Off);
+
 	// Shortcut Overlay
 	auto& overlay = settings[RuntimeFeatureSettingType::ShortcutOverlay];
 	overlay.displayName = STRING_FOR_COMMUNITY_FEATURE_SHORTCUT_OVERLAY;

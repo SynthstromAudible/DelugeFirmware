@@ -2,6 +2,8 @@
 #include "gui/ui/sound_editor.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "gui/menu_item/dx/param.h"
 #include "gui/menu_item/file_selector.h"
@@ -1433,6 +1435,10 @@ void SoundEditor::selectEncoderAction(int8_t offset) {
 			}
 		}
 
+		// Turning the encoder shows the value, so there's nothing to go back to when the pad is released
+		namedShortcutX = kNoSelection;
+		namedShortcutY = kNoSelection;
+
 		item->selectEncoderAction(item->isSubmenu() ? offset : scaledOffset);
 		if (inNoteEditor()) {
 			deluge::gui::noteClipboard.syncPasteItem(); // Show or hide the paste preview for the newly highlighted item
@@ -1547,7 +1553,39 @@ std::tuple<MenuItem*, bool> SoundEditor::get_basic_shortcut_action(int32_t x, in
 
 static const uint32_t shortcutPadUIModes[] = {UI_MODE_AUDITIONING, UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, 0};
 
+void SoundEditor::showShortcutPadName(int32_t x, int32_t y) {
+	if (!display->have7SEG() || !runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ShortcutPadNames)
+	    || getCurrentUI() != this) {
+		return;
+	}
+
+	// The 7SEG's own names are cut down to four letters, so get the title in English, as the OLED shows it
+	const l10n::Language* language = l10n::chosenLanguage;
+	l10n::chosenLanguage = &l10n::built_in::english;
+	const std::string name{getCurrentMenuItem()->getTitle()};
+	l10n::chosenLanguage = language;
+
+	display->setScrollingText(name.c_str(), 0, 400);
+	namedShortcutX = x;
+	namedShortcutY = y;
+}
+
+void SoundEditor::hideShortcutPadName(int32_t x, int32_t y) {
+	if (x != namedShortcutX || y != namedShortcutY) {
+		return;
+	}
+	namedShortcutX = kNoSelection;
+	namedShortcutY = kNoSelection;
+	if (getCurrentUI() == this) {
+		getCurrentMenuItem()->readValueAgain();
+	}
+}
+
 ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool on) {
+	if (!on) {
+		hideShortcutPadName(x, y);
+	}
+
 	// Underlying views can forward pads here while the sound editor is open. Apply
 	// this restriction here too, so keyboard/performance shortcuts cannot bypass it.
 	// Settings has no clip parameter context for sound parameter shortcuts.
@@ -1791,6 +1829,7 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 			}
 
 			enterOrUpdateSoundEditor(on);
+			showShortcutPadName(x, y);
 		}
 	}
 

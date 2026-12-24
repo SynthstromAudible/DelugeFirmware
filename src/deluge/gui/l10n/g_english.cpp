@@ -1239,6 +1239,7 @@ Language english{
         {STRING_FOR_CANT_FREEZE_ARP_AUTOMATION, "Can't freeze: automation in the way"},
         {STRING_FOR_CANT_FREEZE_ARP_FILL_NOTES, "Can't freeze: fill notes in the way"},
         {STRING_FOR_CANT_FREEZE_ARP_NO_NOTES, "Nothing to freeze"},
+        {STRING_FOR_COMMUNITY_FEATURE_SHORTCUT_PAD_NAMES, "Shortcut Pad Names"},
     },
 };
 } // namespace deluge::l10n::built_in

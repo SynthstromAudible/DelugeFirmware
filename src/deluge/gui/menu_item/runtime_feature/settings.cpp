@@ -36,6 +36,13 @@ public:
 	bool isRelevant(ModControllableAudio*, int32_t) const override { return display->haveOLED(); }
 };
 
+// The same for features that only affect the 7-segment display, real or emulated.
+class SevenSegOnlySettingToggle final : public SettingToggle {
+public:
+	using SettingToggle::SettingToggle;
+	bool isRelevant(ModControllableAudio*, int32_t) const override { return display->have7SEG(); }
+};
+
 // The RoundedCorners toggle additionally pushes its value into the Canvas drawing flag,
 // so the low-level primitives don't have to read runtime feature settings themselves.
 class RoundedCornersSettingToggle final : public OledOnlySettingToggle {
@@ -79,6 +86,7 @@ SettingToggle menu_arp_freeze(RuntimeFeatureSettingType::ArpFreeze);
 SettingToggle menu_enable_physical_engine(RuntimeFeatureSettingType::EnablePhysicalEngine);
 SettingToggle menuMasterGlue(RuntimeFeatureSettingType::MasterGlue);
 SettingToggle menuMasterLimiter(RuntimeFeatureSettingType::MasterLimiter);
+SevenSegOnlySettingToggle menuShortcutPadNames(RuntimeFeatureSettingType::ShortcutPadNames);
 
 std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettings> subMenuEntries{
     &menuDrumRandomizer,
@@ -110,7 +118,8 @@ std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettin
     &menu_arp_freeze,
     &menu_enable_physical_engine,
     &menuMasterGlue,
-    &menuMasterLimiter};
+    &menuMasterLimiter,
+    &menuShortcutPadNames};
 
 Settings::Settings(l10n::String name, l10n::String title) : menu_item::Submenu(name, title, subMenuEntries) {
 }
