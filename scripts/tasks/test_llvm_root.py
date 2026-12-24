@@ -159,5 +159,31 @@ class TreeReuse(unittest.TestCase):
         self.assertIn(f"rm -rf {self.build}", message)
 
 
+class LinkerThreads(unittest.TestCase):
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.clangxx = stub(Path(self.tmp_dir.name), "clang++")
+
+    def tearDown(self):
+        self.tmp_dir.cleanup()
+
+    def flags(self, version: str) -> list[str]:
+        self.clangxx.write_text(f"#!/bin/sh\necho '{version}'\n")
+        return llvm_root.linker_thread_flags(str(self.clangxx))
+
+    def test_an_lld_before_24_links_with_one_thread(self):
+        for version in ("9.0.1", "23.1.0", "23.1.7"):
+            with self.subTest(version):
+                self.assertIn("-Wl,--threads=1", self.flags(version))
+
+    def test_thinlto_keeps_its_own_threads(self):
+        self.assertIn("-Wl,--thinlto-jobs=0", self.flags("23.1.0"))
+
+    def test_from_24_on_nothing_is_limited(self):
+        for version in ("24.0.0git", "24.1.0", "100.0.0"):
+            with self.subTest(version):
+                self.assertEqual(self.flags(version), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -208,6 +208,7 @@ def device_cxx_env(root: Path, config: str, runtimes: str) -> dict[str, str]:
         # The C++ half's ThinLTO modules come from a cache the links share.
         f"-Wl,--thinlto-cache-dir={root / 'target' / Path(RUST_TARGET).stem / 'thinlto-cache'}",
         "-Wl,--thinlto-cache-policy=cache_size_bytes=1g",
+        *llvm_root.linker_thread_flags(clangxx),
     ]
     # Unwind tables for every Rust function, core's included (it is built from source), though panics abort: a halt's
     # backtrace unwinds through them (deluge_contract_emit_backtrace).
