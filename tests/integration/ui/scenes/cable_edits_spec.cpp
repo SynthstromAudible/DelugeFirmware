@@ -24,6 +24,7 @@
 #include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
@@ -32,6 +33,8 @@
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
+#include "playback/recording_pass.h"
 #include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
@@ -228,6 +231,20 @@ void make_cable(const spec::SongFixture& f, PatchSource source, int32_t destinat
 	(void)apply(f, made);
 	actionLogger.deleteAllLogs();
 }
+
+/// @brief A song recording on its internal clock, as a PLAY with RECORD armed leaves it; undone when the scope ends.
+struct Recording {
+	Recording() {
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		playbackHandler.recording = RecordingMode::NORMAL;
+	}
+	Recording(const Recording&) = delete;
+	Recording& operator=(const Recording&) = delete;
+	~Recording() {
+		playbackHandler.recording = RecordingMode::OFF;
+		playbackHandler.playbackState = 0;
+	}
+};
 
 } // namespace
 
@@ -838,6 +855,27 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(listed(cables_of(f))).to_contain(depth_of(kCutoff.source, params::LOCAL_LPF_FREQ));
 		expect(deluge::players::shownValue(cables_of(f), PatchCableSet::getParamId(kCutoff.target, kCutoff.source)))
 		    .to_equal(1 << 28);
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
+	});
+	it("puts a cable a recording knob makes into the pass's step, one undo taking it back", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		{
+			const Recording recording;
+			deluge::playback::begin_pass();
+			deluge::edits::SetPatchCable turn{cable(f, kCutoff.source, params::LOCAL_LPF_FREQ), 0x10000000,
+			                                  Polarity::Bipolar, deluge::project::WhileRecording::Record};
+			expect(apply(f, turn)).to_equal(Error::NONE);
+			expect(listed(cables_of(f))).to_contain(depth_of(kCutoff.source, params::LOCAL_LPF_FREQ));
+			const Action* step = actionLogger.firstAction[BEFORE];
+			expect(step).not_().to_be_null();
+			expect(step != nullptr ? step->type : ActionType::MISC).to_equal(ActionType::RECORD);
+			expect(step != nullptr ? step->nextAction : nullptr).to_be_null(); // one step
+		}
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(listed(cables_of(f))).not_().to_contain(depth_of(kCutoff.source, params::LOCAL_LPF_FREQ));
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
 	});
