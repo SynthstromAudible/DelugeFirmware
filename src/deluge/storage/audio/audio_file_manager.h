@@ -30,6 +30,7 @@ extern "C" {
 
 class Sample;
 class SampleCache;
+class WaveTable;
 class String;
 class SampleRecorder;
 class Output;
@@ -92,8 +93,12 @@ public:
 	AudioFileVector audioFiles;
 
 	void init();
+	/// @param fastPreview For type WAVETABLE, for the browser's preview: if a new WaveTable has to be made, make a
+	///        WaveTable::fastPreview one and keep it in the preview cache instead of audioFiles, so it never ends up
+	///        playing in a song. An existing WaveTable from audioFiles may still be returned.
 	AudioFile* getAudioFileFromFilename(String& fileName, bool mayReadCard, Error* error, FilePointer* filePointer,
-	                                    AudioFileType type, bool makeWaveTableWorkAtAllCosts = false);
+	                                    AudioFileType type, bool makeWaveTableWorkAtAllCosts = false,
+	                                    bool fastPreview = false);
 	bool loadCluster(Cluster& cluster, int32_t minNumReasonsAfter = 0);
 
 	/// @brief Finishes off Clusters the SD interrupt has read, and gets it reading any that are enqueued.
@@ -161,6 +166,8 @@ public:
 	void deleteUnusedAudioFileFromMemory(AudioFile& audioFile, int32_t i);
 	void deleteUnusedAudioFileFromMemoryIndexUnknown(AudioFile& audioFile);
 	bool tryToDeleteAudioFileFromMemoryIfItExists(char const* filePath);
+	/// @brief If @p audioFile is in the preview cache, takes it out and returns true. For whoever's about to delete it.
+	bool forgetPreviewWaveTable(AudioFile const* audioFile);
 
 	void thingBeginningLoading(ThingType newThingType);
 	void thingFinishedLoading();
@@ -186,6 +193,12 @@ public:
 	void firstCardRead();
 
 private:
+	void rememberPreviewWaveTable(WaveTable* waveTable);
+
+	/// WaveTable::fastPreview tables, most recent first, so scrolling back to a file in the browser doesn't rebuild
+	/// it. Like unused AudioFiles they hold no reasons, so they get stolen when memory's needed.
+	std::array<WaveTable*, 2> previewWaveTables_{};
+
 	/// @brief A Cluster the SD interrupt has finished reading, waiting for finishClusterReads().
 	struct ClusterRead {
 		Cluster* cluster; ///< nullptr if forgetClusterRead() was called for it

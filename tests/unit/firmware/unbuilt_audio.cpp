@@ -69,7 +69,7 @@ void loopCrossfadeReaderUnassigned(SampleLowLevelReader* /*reader*/) {
 	unbuiltFirmware();
 }
 void previewSample(String* /*path*/, FilePointer* /*filePointer*/, bool /*shouldActuallySound*/,
-                   PreviewVolume const& /*volume*/) {
+                   PreviewVolume const& /*volume*/, bool /*asWavetable*/) {
 	unbuiltFirmware();
 }
 void registerSideChainHit(int32_t /*strength*/) {

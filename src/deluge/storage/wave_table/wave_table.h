@@ -23,6 +23,8 @@
 #include "storage/wave_table/wave_table_band_data.h"
 #include "util/container/array/ordered_resizeable_array.h"
 
+#define WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE 7 // That's in samples - it'll be twice as many bytes.
+
 class Sample;
 class WaveTableReader;
 
@@ -61,6 +63,10 @@ public:
 	int32_t numCycleTransitionsNextPowerOf2Magnitude;
 	int32_t waveIndexMultiplier;
 	OrderedResizeableArrayWith32bitKey bands;
+
+	/// Browse-preview table: setup() builds one raw band with no FFT mipmap, and AudioFileManager leaves it out of
+	/// audioFiles, so whoever asked for it owns it. Must be set before setup().
+	bool fastPreview = false;
 
 protected:
 	void numReasonsIncreasedFromZero() override;
