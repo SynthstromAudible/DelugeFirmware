@@ -501,12 +501,19 @@ def built_modules(
     top = Path(directory)
     sources = sorted([*top.rglob("*.modmap"), *top.rglob("CXXModules.json")])
     sets = map_instruction_sets(directory) if instructions is not None else {}
+    # Each directory holding a map, at any depth, with the set of the first map under it: a target's list takes the
+    # set of the maps under its directory in one lookup, where a scan of every map per list takes minutes on the
+    # device tree.
+    under: dict[Path, str | None] = {}
+    for map_path, map_set in sets.items():
+        for parent in map_path.parents:
+            under.setdefault(parent, map_set)
 
     def instruction_set_of(source: Path) -> str | None | bool:
         """The set @p source is written for; False where no entry names it (a synthesized BMI's own map)."""
         if source.suffix == ".modmap":
             return sets.get(source, False)
-        return next((s for m, s in sets.items() if source.parent in m.parents), False)
+        return under.get(source.parent, False)
 
     def rank(source: Path) -> int:
         found_set = instruction_set_of(source)
