@@ -13,7 +13,7 @@
 ./dbt test --ci-matrix --tier pr             # the selection by CI job, as JSON
 ./dbt test --update-readme                   # regenerate tests/README.md's table
 ./dbt test --update golden-synth             # re-record the named tests' baselines
-./dbt test --clean                           # drop the shared cargo target dir
+./dbt test --clean                           # drop the cargo target dirs
 ./dbt test --dump-expanded                   # every entry as the runner sees it (JSON)
 """
 
@@ -126,7 +126,7 @@ def argparser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--clean",
         action="store_true",
-        help="Remove every tree the runner builds (build/test-*, build/host-app, build/cargo-harness)",
+        help="Remove every tree the runner builds (build/test-*, build/host-app, build/cargo-harness, build/cargo-harness-cpp)",
     )
     parser.add_argument(
         "--ci-matrix",
@@ -1407,10 +1407,11 @@ def cmd_update_readme(root: Path, entries: list[hr.Harness]) -> int:
 
 
 def cmd_clean(root: Path) -> int:
-    """Remove every tree the runner builds: the ctest trees, the host-app objects and the shared cargo dir."""
+    """Remove every tree the runner builds: the ctest trees, the host-app objects and the cargo dirs."""
     trees = sorted((root / "build").glob("test-*")) + [
         root / tb.HOST_APP_TREE,
         root / SHARED_TARGET_SUBDIR,
+        root / tb.CPP_TARGET_SUBDIR,
     ]
     removed = False
     for tree in trees:
