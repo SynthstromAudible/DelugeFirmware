@@ -25,11 +25,23 @@
 #include <cstdint>
 #include <span>
 
+/// Whether the delay amount is also its feedback
+enum class DelayMode : uint8_t {
+	/// Nobody has chosen, e.g. any file from before there was a choice. Plays as MACRO, and isn't written to files
+	UNSET,
+	/// One knob: the amount is the feedback too, so more of it is both louder and longer
+	MACRO,
+	/// Two: the amount is only how loud the delay is, and UNPATCHED_DELAY_FEEDBACK is the feedback
+	FEEDBACK,
+};
+
 class Delay {
 public:
 	struct State {
 		bool doDelay;
 		int32_t userDelayRate;
+		/// How loud the delay is heard. The same as delayFeedbackAmount unless the feedback has its own control
+		int32_t delayAmount;
 		int32_t delayFeedbackAmount;
 		int32_t analog_saturation = 8;
 	};
@@ -43,6 +55,7 @@ public:
 		analog = rhs.analog;
 		syncLevel = rhs.syncLevel;
 		syncType = rhs.syncType;
+		mode = rhs.mode;
 		return *this;
 	}
 
@@ -65,6 +78,7 @@ public:
 	int32_t userRateLastTime;
 	bool pingPong = true;
 	bool analog = false;
+	DelayMode mode = DelayMode::UNSET;
 
 	SyncType syncType = SYNC_TYPE_EVEN;
 
@@ -75,6 +89,10 @@ public:
 
 	int32_t postLPFL;
 	int32_t postLPFR;
+
+	// The same for the delay as heard, when that isn't the feedback
+	int32_t wetPostLPFL;
+	int32_t wetPostLPFR;
 
 	int32_t prevFeedback = 0;
 

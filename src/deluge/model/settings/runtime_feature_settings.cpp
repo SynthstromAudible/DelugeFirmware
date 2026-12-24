@@ -238,6 +238,17 @@ void RuntimeFeatureSettings::init() {
 	    {l10n::getView(STRING_FOR_SHORTCUT_OVERLAY_MENU_AND_CLIP),
 	     static_cast<uint32_t>(RuntimeFeatureStateShortcutOverlay::MenuAndClip)},
 	};
+
+	// Whether the delay amount of a new sound is its feedback too, or the feedback has its own control
+	auto& newDelayMode = settings[RuntimeFeatureSettingType::NewDelayMode];
+	newDelayMode.displayName = STRING_FOR_COMMUNITY_FEATURE_NEW_DELAY_MODE;
+	newDelayMode.xmlName = "newDelayMode";
+	newDelayMode.value = static_cast<uint32_t>(RuntimeFeatureStateNewDelayMode::Macro);
+	newDelayMode.options = {
+	    {l10n::getView(STRING_FOR_DELAY_MODE_MACRO), static_cast<uint32_t>(RuntimeFeatureStateNewDelayMode::Macro)},
+	    {l10n::getView(STRING_FOR_DELAY_MODE_FEEDBACK),
+	     static_cast<uint32_t>(RuntimeFeatureStateNewDelayMode::Feedback)},
+	};
 }
 
 void RuntimeFeatureSettings::factoryReset(bool showPopup) {

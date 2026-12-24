@@ -209,6 +209,9 @@ public:
 	/// that goes with each: each Clip's, each kit row's and the backed up ones. With only, just that one: a preset
 	/// just read, whose ParamManagers are all backed up
 	void resolveLoadedDistortionModes(ModControllableAudio* only = nullptr);
+	/// Gives a preset just read, if nobody has chosen its delay's mode, the one Community Features has for new sounds.
+	/// It sounds the same: see ModControllableAudio::setDelayMode()
+	void setLoadedPresetDelayMode(ModControllableAudio* preset);
 	void replaceInstrument(Instrument* oldInstrument, Instrument* newInstrument, bool keepNoteRowsWithMIDIInput = true);
 	void stopAllMIDIAndGateNotesPlaying();
 	void stopAllAuditioning();

@@ -153,7 +153,7 @@ inline int64_t unpatched(Owner owner, ModControllable& controls, ParamManager& p
 	if (owner != Owner::SOUND && (p == params_::UNPATCHED_DELAY_AMOUNT || p == params_::UNPATCHED_DELAY_RATE)) {
 		const Delay::State state =
 		    static_cast<GlobalEffectable&>(controls).createDelayWorkingState(params, false, false);
-		return p == params_::UNPATCHED_DELAY_AMOUNT ? state.delayFeedbackAmount : state.userDelayRate;
+		return p == params_::UNPATCHED_DELAY_AMOUNT ? state.delayAmount : state.userDelayRate;
 	}
 	if (owner != Owner::SOUND) {
 		if (std::optional<int64_t> value = detail::filter(static_cast<GlobalEffectable&>(controls), params, p)) {

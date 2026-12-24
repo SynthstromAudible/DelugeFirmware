@@ -265,6 +265,7 @@ void Sound::setupSampleRowModes() {
 
 void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
 	setupSampleRowModes();
+	setupNewDelayMode(paramManager);
 
 	sources[0].oscType = OscType::SAMPLE;
 	sources[1].oscType = OscType::SAMPLE;
@@ -2633,8 +2634,10 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 	// Setup delay
 	Delay::State delayWorkingState{};
-	delayWorkingState.delayFeedbackAmount = paramFinalValues[params::GLOBAL_DELAY_FEEDBACK - params::FIRST_GLOBAL];
+	delayWorkingState.delayAmount = paramFinalValues[params::GLOBAL_DELAY_FEEDBACK - params::FIRST_GLOBAL];
+	delayWorkingState.delayFeedbackAmount = getDelayFeedback(*paramManager, delayWorkingState.delayAmount);
 	if (shouldLimitDelayFeedback) {
+		delayWorkingState.delayAmount = std::min(delayWorkingState.delayAmount, (q31_t)(1 << 30) - (1 << 26));
 		delayWorkingState.delayFeedbackAmount =
 		    std::min(delayWorkingState.delayFeedbackAmount, (q31_t)(1 << 30) - (1 << 26));
 	}
@@ -5273,6 +5276,12 @@ ModelStackWithAutoParam* Sound::getParamFromModEncoderDeeper(int32_t whichModEnc
 
 	if (knob->paramDescriptor.isJustAParam()) {
 		int32_t p = knob->paramDescriptor.getJustTheParam();
+
+		// With shift, the delay amount's knob is the feedback, if that has its own control
+		if (p == params::GLOBAL_DELAY_FEEDBACK && delay.mode == DelayMode::FEEDBACK
+		    && Buttons::isShiftButtonPressed()) {
+			p = params::UNPATCHED_START + params::UNPATCHED_DELAY_FEEDBACK;
+		}
 
 		// Unpatched param
 		if (p >= params::UNPATCHED_START) {
