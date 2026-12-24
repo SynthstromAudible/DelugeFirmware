@@ -783,6 +783,38 @@ step bit-exact with it (`dx7::ModernVectorOperator`). Cycles per sample, one run
   that flag caught.
 - **The controls move by 0.0-1.4%**, the bound on placement noise between the two images.
 
+## Amp model
+
+`deluge.dsp.fixed.amp_model` runs Neural Amp Modeler's A2 network in 16-bit fixed point, in its two sizes: lite (3
+channels) and full (8). Nothing calls it yet. Its layers are assembly (`fixed/amp_model/lite_kernel.s`,
+`full_kernel.s`) that keeps every running sum in registers, so its cost is loads, multiplies and, above all, where its
+memory is.
+
+Measured on 2026-12-24 with a standalone benchmark on the device, nothing else running: the same layer and filter code
+under an earlier C++ wrapper, not this module in the firmware. Cycles per sample over 96 blocks of 128, history slack
+1,024, and the share of the CPU at 44.1 kHz. "Flushed" empties L1 and L2 before each block, as a busy song nearly does;
+"warm" leaves them alone.
+
+| in SDRAM | lite, warm | lite, flushed | full, warm | full, flushed |
+|---|---:|---:|---:|---:|
+| nothing | 1,044 (12%) | 1,063 (12%) | 5,164 (58%) | 5,164 (58%) |
+| history | 1,661 (19%) | 2,793 (32%) | 8,323 (94%) | 9,078 (103%) |
+| history, weights | 1,771 (20%) | 3,003 (34%) | 9,462 (107%) | 10,303 (117%) |
+| history, weights, code | 1,774 (20%) | 3,746 (42%) | 9,470 (107%) | 11,190 (127%) |
+
+- **The history's place decides the cost.** Full does not run in real time with its history in SDRAM.
+- **The least slack is not the fastest.** At slack 256, lite with everything in SDRAM takes 1,455 cycles warm but 4,042
+  flushed; on-chip it takes 1,153.
+- **A longer prefetch is slower** at every placement tried: 128 and 256 bytes ahead against lite's 64, 256 and 384
+  against full's 128.
+
+What a network needs, in bytes (`history_words`, `weight_words`; the past inputs alone are 38,076 and 101,536):
+
+| | history, slack 128 | 256 | 512 | 1,024 | weights | kernel code |
+|---|---:|---:|---:|---:|---:|---:|
+| lite | 76,992 | 95,424 | 132,288 | 206,016 | 4,832 | 22,340 |
+| full | 200,192 | 249,344 | 347,648 | 544,256 | 26,112 | 32,272 |
+
 ## Live pitch shifter
 
 The `pitch_shift` list (`DELUGE_DSP_BENCH_CASES=pitch_shift`) times the read head's resampled read
