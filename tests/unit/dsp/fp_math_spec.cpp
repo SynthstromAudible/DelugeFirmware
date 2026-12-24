@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// The libm-free coefficient math (fp/math/coefficients.h) against the library, over dense sweeps of its domains.
+// The libm-free coefficient math (fp/math/coefficients.cppm) against the library, over dense sweeps of its domains.
 
 #include <cstddef>
 

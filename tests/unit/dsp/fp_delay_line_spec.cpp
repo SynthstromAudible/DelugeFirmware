@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The float delay-line helpers (fp/delay/delay_line.h): reads, writes, Hermite and the allpass over V in both line
+// The float delay-line helpers (fp/delay/delay_line.cppm): reads, writes, Hermite and the allpass over V in both line
 // layouts, against stmlib's DelayLine reimplemented here, and every pack lane equal to the scalar line bit for bit.
 
 #include <algorithm>

@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The physical-modelling voicing layer (fp/physical/voicing.h): MI's tables regenerated from their formulas against
+// The physical-modelling voicing layer (fp/physical/voicing.cppm): MI's tables regenerated from their formulas against
 // MI's own, and MI's resonator curves over fp::ModalBank's settings: the 0.49 ceiling and active count, Q against
 // brightness, the stereo spread, the lane deinterleave, and frequencies in Hz at either sample rate.
 

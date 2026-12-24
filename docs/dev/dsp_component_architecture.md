@@ -1795,7 +1795,7 @@ noise) with a stereo output (out, aux) and owner-held `Memory` (its two lines).
 stmlib's `DelayLine` conventions over V: `write`, `step_back`, `read`, `read_linear`, `read_hermite` and the Schroeder
 `allpass`, indices held as integers in floats so a lane equals the scalar line bit for bit, in either layout.
 
-### Voicing (`fp/physical/voicing.{h,cpp}`)
+### Voicing (`fp/physical/voicing.{cppm,cpp}`)
 
 Scalar, per block, the sample rate an argument. `modal_voicing<M>` is MI's `Resonator::ComputeFilters` and its
 amplitudes (Q scaled by fs/48000 so decays in seconds match MI's at any rate), placed by `spread`; `string_voicing` is
@@ -1858,7 +1858,7 @@ first + l + 4j by the stride-4 recurrence c(k + 4) = 2·cos 4θ·c(k) − c(k �
 The two sum in different orders, so each has its own record; they agree within 2e-5.
 
 **Tables.** MI's waveshaper and wavefolder curves are regenerated from `lookup_tables.py`'s formulas once, off the
-audio tier, by `build_macro_curves()` (`fp/shaping/macro_curves.{h,cpp}`, SDRAM, libm-free); the fold curves
+audio tier, by `build_macro_curves()` (`fp/shaping/macro_curves.{cppm,cpp}`, SDRAM, libm-free); the fold curves
 equal MI's tables exactly.
 
 **Checks.** Each kernel's spec holds lane = Mono bit for bit (Poly at 2 and 4, blocks of 128 and 7), NaN and clamp
