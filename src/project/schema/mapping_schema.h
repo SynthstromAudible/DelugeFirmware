@@ -22,6 +22,8 @@
 
 import std.compat;
 
+import deluge.base.text.hex;
+
 namespace deluge::project::schema {
 
 namespace sch = deluge::serialization::schema;
@@ -33,12 +35,9 @@ namespace mapping_detail {
 
 /// Writes a USB id as hex text, as lsusb shows it: "0x1c75".
 inline void write_usb_id(const uint16_t& id, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	std::array<char, 4> digits{};
-	const std::to_chars_result result = std::to_chars(digits.data(), digits.data() + digits.size(), id, 16);
-	const auto written = static_cast<size_t>(result.ptr - digits.data());
+	std::array<char, 5> digits{};
 	std::string text{"0x"};
-	text.append(digits.size() - written, '0'); // four digits, as lsusb shows them
-	text.append(digits.data(), written);
+	text += base::text::format_hex(digits, id, 4, base::text::HexCase::Lower);
 	out.text(text);
 }
 

@@ -33,9 +33,9 @@ bool main_image_lit() {
 
 // clang-format off
 describe halt_screen_spec_body("the halt screen", ${
-	it("names the site in hex, the build by its id's first four bytes, and the tier", _ {
+	it("names the site in eight hex digits, the build by its id's first four bytes, and the tier", _ {
 		const auto lines = halt_lines(0x1a2b, kBuildId, DELUGE_TIER_AUDIO);
-		expect(std::string_view{lines[0].data()}).to_equal("Halted: site 1a2b");
+		expect(std::string_view{lines[0].data()}).to_equal("Halted: site 00001a2b");
 		expect(std::string_view{lines[1].data()}).to_equal("Build deadbeef");
 		expect(std::string_view{lines[2].data()}).to_equal("Tier: audio");
 		expect(std::string_view{lines[3].data()}).to_equal("Note both, reboot.");

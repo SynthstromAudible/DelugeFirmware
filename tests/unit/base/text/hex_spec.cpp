@@ -43,6 +43,14 @@ describe hex("deluge.base.text.hex", ${
 			expect(hex_of(uint32_t{0xABCDE}, 4)).to_equal(std::string{"BCDE"});
 		});
 
+		it("writes lower-case letters when asked", _ {
+			std::array<char, 5> out{};
+			expect(std::string{text::format_hex(out, uint16_t{0x1C75}, 4, text::HexCase::Lower)})
+			    .to_equal(std::string{"1c75"});
+			expect(std::string{text::format_hex(out, uint16_t{0xABCD}, 4, text::HexCase::Upper)})
+			    .to_equal(std::string{"ABCD"});
+		});
+
 		it("terminates the text", _ {
 			std::array<char, 4> out{'x', 'x', 'x', 'x'};
 			(void)text::format_hex(out, uint8_t{0xFF});
