@@ -6,9 +6,12 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import llvm_root
 
@@ -43,6 +46,17 @@ class Tools(unittest.TestCase):
         mine = stub(self.tmp / "llvm" / "bin", "clang++")
         env = {**self.env, "DELUGE_LLVM_ROOT": str(self.tmp / "llvm")}
         self.assertEqual(llvm_root.llvm_tool("clang++", self.pack, env), str(mine))
+
+    def test_on_windows_the_tool_ends_in_exe(self):
+        # Only the name of the system that llvm_root sees changes: pathlib asks os.name itself.
+        mine = stub(self.pack, "llvm-ar.exe")
+        windows = types.SimpleNamespace(
+            name="nt", environ=os.environ, access=os.access, X_OK=os.X_OK
+        )
+        with mock.patch.object(llvm_root, "os", windows):
+            self.assertEqual(
+                llvm_root.llvm_tool("llvm-ar", self.pack, self.env), str(mine)
+            )
 
     def test_a_root_without_the_tool_is_an_error_naming_it(self):
         env = {**self.env, "DELUGE_LLVM_ROOT": str(self.tmp / "none")}

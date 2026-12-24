@@ -17,6 +17,9 @@ mod device;
 fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let repo_root = manifest_dir.join("../../..").canonicalize().unwrap();
+    // Windows gives a path that begins with `\\?\`, to which clang cannot append a header's name with a `/`.
+    #[cfg(windows)]
+    let repo_root = PathBuf::from(repo_root.to_str().unwrap().trim_start_matches(r"\\?\"));
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
 
     // `has_app`: the C++ app is linked and `sys` is bindgen's output, on the device and under

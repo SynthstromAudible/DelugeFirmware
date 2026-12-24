@@ -26,6 +26,8 @@ def llvm_tool(
     env = os.environ if env is None else env
     root = env.get(ENV)
     path = Path(root) / "bin" / name if root else Path(toolchain_bin) / name
+    if os.name == "nt":
+        path = path.with_name(f"{path.name}.exe")
     if not (path.is_file() and os.access(path, os.X_OK)):
         why = f"{ENV} is set, but " if root else ""
         raise SystemExit(f"{why}{path} is not an executable")
