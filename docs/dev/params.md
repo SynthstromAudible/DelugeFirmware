@@ -617,7 +617,7 @@ cannot use to the end, as it always has. An unedited song therefore compiles as 
 
 A cable edit is a model edit by the sound's address (`model/edits/cable_model.h`, `edits::cables`): `add`, `remove`,
 `set_polarity`, `reroute`, `ensure` (create-on-edit) and `settle` (delete-at-zero) apply the mod matrix's host-free
-decisions (`instruments/classic/mod_matrix.h`) to the list and its depth lanes, return the undo record, and mark the
+decisions (`instruments/classic/mod_matrix.h`) to the list and its depth lanes, return what they did, and mark the
 sound's cables changed (`modulation::markStructureChanged(…, StructureKind::Cables)`, the one structure-follow step
 (P5-4a2c3b3)). The player follows at the next publish point: the publish rebuilds and compiles each marked set before it
 publishes it, then recomputes the patching of the params the edits reached. `bridge::sound_cables_at` finds the set;
