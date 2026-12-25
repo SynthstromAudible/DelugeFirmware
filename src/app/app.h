@@ -3,6 +3,7 @@
 /// @file
 /// @brief `deluge::app::App`: the application's one object, owning the UI's services over the shell they serve.
 
+#include "libdeluge/control_surface.h"
 #include "ui/scenes/services/edit_presenter.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
@@ -11,6 +12,8 @@
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/shell.h"
+
+import std;
 
 namespace deluge::app {
 
@@ -33,6 +36,23 @@ public:
 	///        re-seats its slots together (`Shell::set_services`).
 	void install_services();
 
+	/// @brief How the pass ticks the shell: the shell's own tick, or a host's that runs it with what surrounds it.
+	/// @return The shell's deadline after the tick, in milliseconds on the pass's clock; none to wait for input.
+	using Tick = std::optional<uint32_t> (*)(deluge::ui::shell::Shell& shell, uint32_t now_ms);
+
+	/// @brief One pass of the UI: the board's input lowered into the shell, then a tick.
+	/// @param now_ms The clock the pass runs on, in milliseconds.
+	/// @return The shell's next deadline, absolute on that clock; none to wait for input (`app/rearm.h`).
+	std::optional<uint32_t> ui_pass(uint32_t now_ms);
+	/// @brief Tick the shell with @p tick from the next pass on.
+	void set_tick(Tick tick) { tick_ = tick; }
+	/// @brief What else hears each board event the pass lowers, before the shell does: the board's queue as it comes,
+	///        and each run of encoder edges as a `DELUGE_EVENT_ENCODER` event (`x` the encoder's index, `value` its
+	///        edges).
+	using BoardObserver = void (*)(const DelugeInputEvent& event);
+	/// @brief Show every board event to @p observer from the next pass on; null for none.
+	void set_board_observer(BoardObserver observer) { board_observer_ = observer; }
+
 	/// @brief The shell the services serve.
 	[[nodiscard]] deluge::ui::shell::Shell& shell() { return shell_; }
 
@@ -54,7 +74,12 @@ public:
 	/// @}
 
 private:
+	/// @brief The shell's own tick, and its deadline after it.
+	static std::optional<uint32_t> shell_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms);
+
 	deluge::ui::shell::Shell& shell_;
+	Tick tick_ = &App::shell_tick;
+	BoardObserver board_observer_ = nullptr;
 	deluge::ui::scenes::services::MidiLearn learn_;
 	deluge::ui::scenes::services::ModKnobs knobs_;
 	deluge::ui::scenes::services::GlobalControls controls_;

@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "libdeluge/control_surface.h"
+
 #include "button.h"
 #include "definitions_cxx.hpp"
 import std.compat;
@@ -32,6 +34,9 @@ bool isShiftButtonPressed();
 bool isShiftStuck();
 void noPressesHappening();
 void ignoreCurrentShiftForSticky();
+/// @brief Keep the buttons' held state and SHIFT's for a board event the shell acts on: what is held and whether SHIFT
+///        is pressed or stuck, as `buttonAction` would leave them, with none of its actions.
+void noteBoardEvent(const DelugeInputEvent& ev);
 const char* getButtonName(deluge::hid::Button b);
 
 /**

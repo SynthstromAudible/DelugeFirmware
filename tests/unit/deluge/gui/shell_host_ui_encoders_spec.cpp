@@ -60,38 +60,28 @@ describe shell_host_ui_encoders("gui::ui::ShellHostUI: encoders, and the input h
 		expect(static_cast<int>(select->ev.delta)).to_equal(4);
 	});
 
-	it("saturates a turn past the int8_t edge ceiling instead of wrapping it negative", _ {
+	it("carries a turn wider than one edge call whole, in several, never wrapping it negative", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
 
-		// The ceiling, with the arithmetic: `Shell::on_encoder_edges` takes an `int8_t`
-		// and the Deluge is two edges per detent, so 63 detents (126 edges)
-		// is the largest that fits and 64 (128 edges) narrows to -128, i.e. **-64 detents**.
-		// The guest can be handed more than 63: legacy's `detentDelta` accumulates in
-		// `DetentedEncoder::pos` across every pass `interpretEncoders` skips during the SD routine
-		// (`hid/encoder_input.cpp`'s `interpretEncoders`) or a stem export.
-		r.base.seen.clear();
-		(void)r.guest.verticalEncoderAction(63);
-		r.guest.shell().tick(1);
-		const PatternScene::Seen* atCeiling = first_of(r.base, UiEvent::Kind::Encoder);
-		expect(atCeiling).not_().to_be_null();
-		expect(static_cast<int>(atCeiling->ev.delta)).to_equal(63);
-
-		r.base.seen.clear();
-		(void)r.guest.verticalEncoderAction(64);
-		r.guest.shell().tick(2);
-		const PatternScene::Seen* past = first_of(r.base, UiEvent::Kind::Encoder);
-		expect(past).not_().to_be_null();
-		// Not -64, and not 0 either: saturated, the choice legacy makes for its own two narrowing
-		// encoders (`hid/encoder_input.cpp`'s `interpretEncoders`).
-		expect(static_cast<int>(past->ev.delta)).to_equal(63);
-
-		r.base.seen.clear();
-		(void)r.guest.verticalEncoderAction(-500);
-		r.guest.shell().tick(3);
-		const PatternScene::Seen* negative = first_of(r.base, UiEvent::Kind::Encoder);
-		expect(negative).not_().to_be_null();
-		expect(static_cast<int>(negative->ev.delta)).to_equal(-63);
+		// `Shell::on_encoder_edges` takes an `int8_t` and the Deluge gives four edges per detent, so one call carries
+		// 31 detents. The guest can be handed more: legacy's `detentDelta` accumulates across every pass
+		// `interpretEncoders` skips during the SD routine or a stem export.
+		const auto turned = [&](int32_t detents, uint32_t t) {
+			r.base.seen.clear();
+			(void)r.guest.verticalEncoderAction(detents);
+			r.guest.shell().tick(t);
+			int32_t sum = 0;
+			for (const PatternScene::Seen& s : r.base.seen) {
+				if (s.ev.kind == UiEvent::Kind::Encoder) {
+					sum += s.ev.delta;
+				}
+			}
+			return sum;
+		};
+		expect(turned(31, 1)).to_equal(31);
+		expect(turned(64, 2)).to_equal(64);
+		expect(turned(-100, 3)).to_equal(-100);
 	});
 
 	it("resolves an encoder role through the profile's table, not a fixed board index", _ {

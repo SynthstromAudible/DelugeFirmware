@@ -64,7 +64,7 @@ bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
 	// stack without ever taking the input of the scene it is drawn over (`Scene::input_transparent`,
 	// and legacy's own popups, which are composited into the OLED image and route nothing --
 	// `OLED::sendMainImage` (`hid/display/oled.cpp`)).
-	Result scene_result = target_for(event).handle(event, ctx);
+	const Result scene_result = target_for(event).handle_routed(event, ctx);
 	apply(scene_result);
 	if (scene_result.handled) {
 		return true;

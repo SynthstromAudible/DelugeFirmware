@@ -580,8 +580,9 @@ void wireShellGuestServices() {
 	services.learn().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
 	services.controls().set_ports(&deluge::ports::host_ports());
 	services.controls().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
-	// `Buttons::buttonAction` runs its tail after the guest and the root views decline a button.
-	services.controls().set_host_runs_tail(true);
+	// Legacy's input handlers run `Buttons::buttonAction`'s tail after the guest and the root views decline a button;
+	// with the ui pass lowering the board's input, the global controls run it.
+	services.controls().set_host_runs_tail(!ShellRuntime::passDrivesInput());
 	services.knobs().set_ports(&deluge::ports::host_ports());
 	services.knobs().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
 	// The clip the views have open, which the global buttons and MIDI learn ask about.

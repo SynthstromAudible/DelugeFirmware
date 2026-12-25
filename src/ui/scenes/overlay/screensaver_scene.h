@@ -151,7 +151,7 @@ public:
 	bool is_grid_overlay() const override { return true; }
 	/// @brief True: legacy's screensaver is a canvas override, not a `UI`. Input reaches it only
 	///        through `shell::Screensaver::note_activity`, which pops this scene *before* the event
-	///        is lowered (`Shell::on_board_event`), exactly as legacy's `dispatchInputEvent`
+	///        is lowered (`Shell::on_board_event`), exactly as main's `readButtonsAndPadsMeasuring`
 	///        calls `noteActivity()` and then continues into the real UI's handler.
 	bool input_transparent() const override { return true; }
 

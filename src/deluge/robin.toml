@@ -4,7 +4,7 @@
 [library.deluge_app]
 only = ["app", "app-asan", "app-cov", "app-tsan", "firmware", "firmware-dev", "firmware-debug"]
 use = ["app_code"]
-sources = ["**/*.cpp", "**/*.c", "bench/app_bench.cpp", "../app/app.cpp", "../app/composition.cpp"]
+sources = ["**/*.cpp", "**/*.c", "bench/app_bench.cpp", "../app/app.cpp", "../app/composition.cpp", "../app/entry.cpp"]
 link_deps = ["scenes", "views_grid"]
 
 [library.deluge_app.when.device]

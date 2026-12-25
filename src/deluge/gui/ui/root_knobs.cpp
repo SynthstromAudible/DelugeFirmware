@@ -68,6 +68,12 @@ using deluge::ui::scenes::services::ModTurn;
 ///        the `View` code it stands for.
 class RootKnobPresentation final : public KnobPresentation {
 public:
+	/// @brief `knobs_now`'s refresh: the focus told the song and the root view now, and on nothing unless it is in the
+	///        current song.
+	bool begin_gesture() override {
+		refreshKnobsForRoot();
+		return deluge::ports::knobs_on_current_song();
+	}
 	/// @brief Performance view showing this param itself (which draws its display here), or a song load in flight
 	///        (main's `View::modEncoderAction_existentParam`, `origin/main:src/deluge/gui/views/view.cpp`).
 	bool suppress_value_popup(const ModTurn& turn) override {
@@ -143,6 +149,10 @@ ModKnobs* knobs_now() {
 }
 
 } // namespace
+
+KnobPresentation& presentation() {
+	return root_presentation;
+}
 
 void turn(int32_t knob, int32_t offset) {
 	if (knob < 0 || knob > base::numeric::kMaxOf<uint8_t>) {

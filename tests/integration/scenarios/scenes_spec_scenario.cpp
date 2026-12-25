@@ -21,6 +21,7 @@
 /// fails when the file's entry returned non-zero. `SCENES_SPEC=--list` prints every id as `SCENES-SPEC-ID <id>` and
 /// exits.
 
+#include "app/entry.h"
 #include "scenarios/support/scenario_declare.h"
 
 #include "entries.h"
@@ -147,6 +148,9 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	// The specs were written against an app with no UI open: each one installs what it drives. deluge_app_init has
 	// already opened the root UI, so it goes first.
 	nullifyUIs();
+	// They drive the legacy UIs' input handlers, which feed the shell, rather than the board's input through the ui
+	// pass.
+	deluge::app::hand_input_to_legacy();
 	// Nor did they run under a live audio tier: a render between an example's write and its check would consume state
 	// it set (an arpeggiator's restart flag, a voice). Held for the whole file, as `QuietAudio` holds it per example.
 	std::optional<AudioEngine::AudioTickHold> audio_hold;

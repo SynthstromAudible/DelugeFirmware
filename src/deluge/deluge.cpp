@@ -30,17 +30,13 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/halt_hook.h"
 #include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
 #include "hid/display/seven_segment_tombstone.h"
 #include "hid/encoder_input.h"
-#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "io/debug/event_drain.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
@@ -116,6 +112,7 @@ using namespace deluge::site::literals;
 #include <stdlib.h>
 
 #include "app/composition.h"
+#include "app/entry.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -270,56 +267,6 @@ bool isShortPress(uint32_t pressTime) {
 	return ((int32_t)(AudioEngine::audioSampleTimer - pressTime) < FlashStorage::holdTime);
 }
 
-// Dispatch one decoded input event.
-static void dispatchInputEvent(const DelugeInputEvent& ev) {
-	switch (ev.kind) {
-	case DELUGE_EVENT_PAD: {
-		deluge::hid::display::Screensaver::noteActivity();
-		// value is the velocity; 255 means "use the instrument default", 0 a release.
-		matrixDriver.padAction(ev.x, ev.y, ev.value);
-		if (ev.value) {
-			Buttons::ignoreCurrentShiftForSticky();
-		}
-		break;
-	}
-	case DELUGE_EVENT_BUTTON: {
-		deluge::hid::display::Screensaver::noteActivity();
-		Buttons::buttonAction(deluge::hid::button::fromXY(ev.x, ev.y), ev.value);
-		break;
-	}
-	case DELUGE_EVENT_NO_PRESSES:
-		// The safety net that releases any pad the firmware still thinks is held (e.g. because a release
-		// event was lost under load); see issue #3168.
-		matrixDriver.noPressesHappening();
-		Buttons::noPressesHappening();
-		break;
-	default:
-		break; // ENCODER events do not arrive on this channel
-	}
-}
-
-bool readButtonsAndPads() {
-	bool anything = false;
-
-	// Drain the queue: the BSP wakes this job once for a burst.
-	DelugeInputEvent ev;
-	while (deluge_control_poll_event(&ev)) {
-		anything = true;
-		dispatchInputEvent(ev);
-	}
-
-	if (Buttons::shiftHasChanged()
-	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::LightShiftLed) == RuntimeFeatureStateToggle::On) {
-		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-	}
-
-	return anything;
-}
-void readButtonsAndPadsOnce() {
-	// returns a bool: this is just a type wrapper
-	readButtonsAndPads();
-}
-
 void setUIForLoadedSong(Song* song) {
 
 	UI* newUI;
@@ -462,7 +409,8 @@ void startupWhenCardReady() {
 // time. A job runs when its gap has passed since its last run ended, or when a reason it listens for
 // arrives. The render is not a job: the BSP's audio tier drives it (deluge_app_audio_tick).
 void registerJobs() {
-	appLoop.add("interpret encoders", &encoders::interpretEncodersTask, kNever, DELUGE_WAKE_ENCODERS);
+	// The UI: the board's input lowered into the shell and its tick, when input arrives or the shell asks.
+	deluge::app::register_ui_job();
 	// Updates MIDI and clock.
 	appLoop.add("playback routine", [] { playbackHandler.routine(); }, us(0.0015), 0);
 	appLoop.add("midi routine", [] { playbackHandler.midiRoutine(); }, us(0.0015), 0);
@@ -476,8 +424,6 @@ void registerJobs() {
 	// Lends the delays' arena a region when a tape the render took has used its margin, and returns the regions it no
 	// longer needs. Runs when the render takes or gives back a tape.
 	deluge::model::registerDelayArenaJob();
-	// Runs only when the BSP has queued pad or button events, and drains them all.
-	appLoop.add("buttons and pads", &readButtonsAndPadsOnce, kNever, DELUGE_WAKE_INPUT);
 	appLoop.add("pending UI", &doAnyPendingUIRendering, us(0.02), 0);
 	// The MIDI debug cable's read of the event ring, when a host has turned it on; nothing to do otherwise.
 	appLoop.add("event drain", [] { deluge::debug::drainEvents(); }, us(0.02), 0);

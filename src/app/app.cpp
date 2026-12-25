@@ -1,8 +1,12 @@
 #include "app/app.h"
 
-#include "board_controls.hpp" // kDelugeControls
-#include "gui/ui/ui.h"        // send_engine_decisions
+#include "board_controls.hpp"  // kDelugeControls
+#include "definitions_cxx.hpp" // kSampleRate
+#include "gui/ui/ui.h"         // send_engine_decisions
+#include "libdeluge/control_surface.h"
+#include "libdeluge/encoder_io.h"
 #include "ports/knob_focus.h"
+#include "storage/flash_storage.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -12,6 +16,7 @@
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/shell.h"
+#include "ui/widgets/core/input.h"
 
 namespace deluge::app {
 
@@ -25,6 +30,39 @@ App::App(deluge::ui::shell::Shell& shell)
 	knobs_.set_publishing(true);
 	// Which note surface owns edits is part of what the engine's decisions are made of (a menu's note editor).
 	note_edits_.set_owner_observer(&deluge::gui::ui::send_engine_decisions);
+}
+
+std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
+	// The device's hold time, which the settings menu may have moved since the last pass.
+	shell_.lowering().set_hold_time_ms(
+	    static_cast<uint16_t>(static_cast<uint32_t>(FlashStorage::holdTime) * 1000u / kSampleRate));
+	DelugeInputEvent event;
+	while (deluge_control_poll_event(&event)) {
+		if (board_observer_ != nullptr) {
+			board_observer_(event);
+		}
+		shell_.on_board_event(event, now_ms);
+	}
+	// The board's encoder ordinals are the profile's: each run of edges at the time the board decoded it.
+	const std::span<const deluge::ui::widgets::core::EncoderRole> roles = shell_.lowering().profile().encoder_by_index;
+	for (size_t i = 0; i < roles.size(); ++i) {
+		std::array<DelugeEncoderEdges, DELUGE_ENCODER_EDGE_RUNS> runs{};
+		const uint8_t n = deluge_encoder_take_timed_quadrature_edges(static_cast<uint8_t>(i), runs.data(),
+		                                                             static_cast<uint8_t>(runs.size()));
+		for (uint8_t r = 0; r < n; ++r) {
+			if (board_observer_ != nullptr) {
+				board_observer_(DelugeInputEvent{
+				    .kind = DELUGE_EVENT_ENCODER, .x = static_cast<uint8_t>(i), .y = 0, .value = runs[r].edges});
+			}
+			shell_.on_encoder_edges(static_cast<uint8_t>(i), runs[r].edges, now_ms, runs[r].time_us);
+		}
+	}
+	return tick_(shell_, now_ms);
+}
+
+std::optional<uint32_t> App::shell_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms) {
+	shell.tick(now_ms);
+	return shell.next_wake(now_ms);
 }
 
 void App::install_services() {

@@ -118,7 +118,7 @@ void Screensaver::timerEvent() {
 	// service arms and pushes `overlay::ScreensaverScene` on the same idle period this class
 	// uses, from the same two settings, woken by the same presses --
 	// `Shell::on_board_event`/`on_encoder_edges` call `note_activity()` exactly where
-	// `dispatchInputEvent` calls `noteActivity()`. Both would draw: this class renders into its own
+	// main's `readButtonsAndPadsMeasuring` calls `noteActivity()`. Both would draw: this class renders into its own
 	// canvas and calls `OLED::markChanged()`, while the scene renders through the guest's surfaces
 	// into `OLED::main`. That is a visibly wrong screen, not a duplicated no-op.
 	// `shell::Screensaver` advances only when the shell ticks, and the shell ticks only while

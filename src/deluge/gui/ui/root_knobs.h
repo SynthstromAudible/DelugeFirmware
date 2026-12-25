@@ -30,8 +30,15 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 
+namespace deluge::ui::scenes::services {
+class KnobPresentation;
+} // namespace deluge::ui::scenes::services
+
 /// @brief The root views' gold knobs and mod buttons: `UI`'s base hooks forward here.
 namespace deluge::gui::ui::root_knobs {
+
+/// @brief What the knobs show through over a root view: the shell's notices, `indicator_leds` and `View`.
+[[nodiscard]] deluge::ui::scenes::services::KnobPresentation& presentation();
 
 /// @brief A gold-knob turn over a root view (accelerated by `interpretEncoders`).
 /// @param knob   0 for the lower knob, 1 for the upper.

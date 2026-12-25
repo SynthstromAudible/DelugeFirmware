@@ -184,6 +184,9 @@ struct UiContext {
 	/// (`EncoderAcceleration::advance(…, getSystemTime(), …)`) while its UI timers, and `now_ms`, run on audio
 	/// samples. 0 in a context built without one.
 	uint32_t acceleration_clock_ms = 0;
+	/// Whether routing runs the root view's own claims (`Scene::handle_routed`): set while the shell reads the board
+	/// itself; a host that feeds the shell from a root view of its own runs them there instead.
+	bool root_claims = false;
 
 	/// @brief Has \p b's current press already been consumed by something else?
 	///
@@ -517,6 +520,10 @@ public:
 	/// @brief An event a stacked scene handed this one (`hand_on`), as `handle` takes one routed to it.
 	/// @return `handle`'s answer by default.
 	virtual Result handle_handed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
+	/// @brief An event the router routes to this scene as the one taking input, around `handle`: a root view's own
+	///        claims (`UiContext::root_claims`).
+	/// @return `handle`'s answer by default.
+	virtual Result handle_routed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
 
 	/// @brief Advance any time-based state.
 	/// @param dt_ms Milliseconds since this scene was last ticked.

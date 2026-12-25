@@ -25,6 +25,10 @@ public:
 
 	virtual ~KnobPresentation() = default;
 
+	/// @brief Bring the knobs' focus up to date for a gesture about to be shown here.
+	/// @return False when the focus points at nothing (a song swap's leftovers): the gesture is taken and does nothing.
+	virtual bool begin_gesture() { return true; }
+
 	/// @brief Should this turn show no value popup? Asked once per turn, before the write.
 	/// @param turn The turn, with `new_knob_pos` set.
 	/// @return True to show nothing. A presentation may draw its own display here (performance view's).

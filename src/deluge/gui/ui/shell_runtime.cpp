@@ -57,6 +57,11 @@ using deluge::ui::gfx::Color;
 
 namespace deluge::gui::ui {
 
+namespace {
+/// Whether the application's ui pass lowers the board's input into the shell.
+PLACE_SDRAM_BSS bool g_pass_drives_input = false;
+} // namespace
+
 ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, const DelugeBoard& board,
                            const deluge::ui::shell::BoardProfile& profile)
     : surfaces_(board, profile), shell_(surfaces_, profile, registry, deluge::ui::shell::Services{}, config_) {
@@ -177,6 +182,14 @@ void ShellRuntime::armTickSoon() {
 	uiTimerManager.setTimer(TimerName::UI_SPECIFIC, kMinRearmMs);
 }
 
+bool ShellRuntime::passDrivesInput() {
+	return g_pass_drives_input;
+}
+
+void ShellRuntime::setPassDrivesInput(bool drives) {
+	g_pass_drives_input = drives;
+}
+
 namespace {
 /// @brief Take up the device's hold time, which the settings menu may have moved since the last event: legacy re-reads
 ///        `FlashStorage::holdTime` on every press.
@@ -202,14 +215,19 @@ void ShellRuntime::feedDetents(deluge::ui::widgets::core::EncoderRole role, int3
 	}
 	const std::span<const deluge::ui::widgets::core::EncoderRole> byIndex =
 	    shell_.lowering().profile().encoder_by_index;
+	// Whole cycles, so each is one detent whichever way the encoder last clicked; a turn wider than one call carries
+	// goes over in several.
 	const int32_t per = config_.lowering.edges_per_detent > 0 ? config_.lowering.edges_per_detent : 1;
 	const int32_t limit = 127 / per;
-	const auto edges = static_cast<int8_t>(std::clamp(detents, -limit, limit) * per);
 	for (size_t i = 0; i < byIndex.size(); i++) {
 		if (byIndex[i] != role) {
 			continue;
 		}
-		shell_.on_encoder_edges(static_cast<uint8_t>(i), edges, nowMs(), time_us);
+		while (detents != 0) {
+			const int32_t step = std::clamp(detents, -limit, limit);
+			shell_.on_encoder_edges(static_cast<uint8_t>(i), static_cast<int8_t>(step * per), nowMs(), time_us);
+			detents -= step;
+		}
 		return;
 	}
 }

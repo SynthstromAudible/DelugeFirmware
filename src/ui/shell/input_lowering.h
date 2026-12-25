@@ -18,14 +18,19 @@ namespace deluge::ui::shell {
 /// The defaults are the legacy defaults, converted to milliseconds: `FlashStorage::holdTime` is
 /// `defaultHoldTime (2) * kSampleRate / 20` audio samples (`resetSettings` in `storage/flash_storage.cpp`),
 /// which is 100 ms at 44.1 kHz; `kShortPressTime` is `kSampleRate / 2`
-/// (`definitions_cxx.hpp`), 500 ms; and `DetentedEncoder::applyEdges` takes two A-pin edges
-/// -- one quadrature cycle -- per detent click (`DetentedEncoder::applyEdges`).
+/// (`definitions_cxx.hpp`), 500 ms. A detent's edges are a board fact: the Deluge's encoders give four per detent
+/// (`kDelugeEdgesPerDetent`); the default, two, is the unit the shell's specs turn in.
 struct LoweringConfig {
 	/// A press shorter than this counts as a tap for the sticky-shift rule.
 	uint16_t hold_time_ms = 100;
 	/// A press shorter than this counts as short for `was_short_press()`.
 	uint16_t short_press_ms = 500;
-	/// A-pin edges per detent click on a `EncoderKind::Detented` encoder; 0 is read as 1.
+	/// Quadrature edges per detent click on a `EncoderKind::Detented` encoder; 0 is read as 1.
+	///
+	/// The board confirms each edge one edge late, so the first click takes one edge fewer than this, continuing
+	/// takes this many, and a reversal takes half (the pending edge is retraced before reverse edges confirm). A
+	/// partial reverse turn cancels on returning to the detent, without undoing the click it reported. Whole cycles
+	/// are therefore whole detents in either direction.
 	uint8_t edges_per_detent = 2;
 	/// Whether a tap on shift latches it (the `ShiftIsSticky` runtime feature). Settable after
 	/// construction through `set_shift_is_sticky`, because the settings menu toggles it live.
@@ -106,8 +111,8 @@ public:
 	/// @brief Lower one event from `deluge_control_poll_event`.
 	///
 	/// `DELUGE_EVENT_PAD`, `DELUGE_EVENT_BUTTON` and `DELUGE_EVENT_NO_PRESSES` are the device's three shapes.
-	/// `DELUGE_EVENT_ENCODER` never arrives on this channel on the Deluge (`dispatchInputEvent` in
-	/// `src/deluge/deluge.cpp`) but the host injector uses it; its `x` is the encoder index and its `value` is a signed
+	/// `DELUGE_EVENT_ENCODER` never arrives on this channel on the Deluge (its encoders come as timed edges,
+	/// `on_encoder_edges`) but the host injector uses it; its `x` is the encoder index and its `value` is a signed
 	/// count of A-pin *edges*, the same unit `deluge_encoder_take_quadrature_edges` reports, so it is handed straight
 	/// to the encoder path.
 	/// @param ev     The event.
@@ -364,7 +369,8 @@ public:
 	/// While set, `on_board_event`, `on_host_pad` and `on_encoder_edges` queue instead of lowering; releasing it
 	/// replays the queue in arrival order, each event with the clock it arrived at. `DELUGE_EVENT_NO_PRESSES` is
 	/// deferred like everything else rather than dropped -- dropping it strands whatever the
-	/// firmware still believes is held (issue #3168; `dispatchInputEvent` in `src/deluge/deluge.cpp` handles it).
+	/// firmware still believes is held (issue #3168; main's `readButtonsAndPads` in `origin/main:src/deluge/deluge.cpp`
+	/// handles it).
 	///
 	/// @note Dropping the oldest can separate a press from its release, so a scene that pairs the
 	///       two may see a release for a button it never saw pressed. `held()` stays correct
@@ -495,9 +501,10 @@ private:
 
 	/// @name Encoder state
 	/// @{
-	int32_t edge_accumulator_[kEncoderCount]{}; ///< Partial detents, carried between ticks.
-	int8_t tick_delta_[kEncoderCount]{};        ///< What each encoder contributed to this tick.
-	uint32_t acceleration_clock_ms_ = 0;        ///< See set_acceleration_clock_ms().
+	int32_t edge_accumulator_[kEncoderCount]{};      ///< Partial detents, carried between ticks.
+	std::array<int8_t, kEncoderCount> last_click_{}; ///< Each detented encoder's last click: +1, -1, or 0 for none yet.
+	int8_t tick_delta_[kEncoderCount]{};             ///< What each encoder contributed to this tick.
+	uint32_t acceleration_clock_ms_ = 0;             ///< See set_acceleration_clock_ms().
 	ui::widgets::core::EncoderAcceleration
 	    knob_acceleration_[kEncoderCount]{}; ///< `ContinuousEncoder`'s acceleration, per role.
 	/// @}

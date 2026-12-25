@@ -197,6 +197,12 @@ public:
 	/// too (`kShellSlicerPollMs`).
 	/// @param now_ms The clock the tick just ran on. @param owner The host that ran it.
 	void rearm(uint32_t now_ms, const ::UI* owner);
+
+	/// @brief Whether the application's ui pass lowers the board's input into the shell, rather than legacy's input
+	///        handlers feeding it through the current UI.
+	[[nodiscard]] static bool passDrivesInput();
+	/// @brief Set whether the ui pass lowers the board's input (`passDrivesInput`).
+	static void setPassDrivesInput(bool drives);
 	/// @brief Ask for a tick at the earliest moment legacy can express.
 	///
 	/// For every path that changes the shell's state from *outside* a tick: `Shell::next_wake()` is stale there, so
@@ -287,7 +293,8 @@ private:
 	/// The milliseconds `nowMs()` counts from the audio-sample counter; a reading moves it on, hence `mutable`.
 	mutable SampleClockMs clock_;
 	/// Declared before `shell_`, which copies it.
-	deluge::ui::shell::ShellConfig config_{.greys_in_send_path = true,
+	deluge::ui::shell::ShellConfig config_{.lowering = {.edges_per_detent = deluge::ui::shell::kDelugeEdgesPerDetent},
+	                                       .greys_in_send_path = true,
 	                                       .frame_ms = deluge::ui::shell::kGraphicsRoutineMs};
 	GuestSurfaceSet surfaces_;
 	deluge::ui::shell::Shell shell_;

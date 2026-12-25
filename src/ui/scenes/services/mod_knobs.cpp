@@ -297,6 +297,10 @@ int32_t ModKnobs::mode() const {
 
 Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx) {
 	now_ms_ = ctx.now_ms;
+	KnobPresentation& out = presentation_now();
+	const bool over_root = &out != &guest_;
+	// The root view's gestures run on its focus as it stands now; one on nothing is taken all the same.
+	const auto ready = [&] { return !over_root || out.begin_gesture(); };
 
 	// A mod button: `Buttons::buttonAction`'s mod-button loop ends in `goto dealtWith`, so it is always claimed.
 	if (event.kind == UiEvent::Kind::Button) {
@@ -305,8 +309,9 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 			// Claimed even when the board has no such section: the button is a mod button all the same.
 			if (const std::optional<ui::controls::Logical> section =
 			        ui::controls::map_input(board_, {.kind = ui::controls::Physical::Kind::SectionButton,
-			                                         .index = static_cast<uint8_t>(which)})) {
-				section_button(section->index, event.on, guest_);
+			                                         .index = static_cast<uint8_t>(which)});
+			    section && ready()) {
+				section_button(section->index, event.on, out);
 			}
 			Result r = guest_.take_result();
 			r.handled = true;
@@ -323,9 +328,10 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 			const bool mode_held =
 			    current >= 0 && ctx.held.has(static_cast<ButtonId>(static_cast<uint8_t>(ButtonId::Mod0) + current));
 			if (const std::optional<ui::controls::Logical> slot = ui::controls::map_input(
-			        board_, {.kind = ui::controls::Physical::Kind::SlotPress, .index = physical})) {
+			        board_, {.kind = ui::controls::Physical::Kind::SlotPress, .index = physical});
+			    slot && ready()) {
 				push(slot->index, event.on,
-				     {.shift = ctx.shift, .learn = ctx.held.has(ButtonId::Learn), .mode_held = mode_held}, guest_);
+				     {.shift = ctx.shift, .learn = ctx.held.has(ButtonId::Learn), .mode_held = mode_held}, out);
 			}
 			Result r = guest_.take_result();
 			r.handled = true;
@@ -365,13 +371,26 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 		// host's lowered turn is accelerated already.
 		const double speed =
 		    event.lowered ? 1.0 : lowering_.calc_next_knob_speed(event.encoder, delta, ctx.acceleration_clock_ms);
-		turning_raw_ = !event.lowered;
-		turn(slot->index, static_cast<int8_t>(static_cast<double>(delta) * speed), ctx.now_ms, guest_);
-		turning_raw_ = false;
+		if (ready()) {
+			turning_raw_ = !event.lowered;
+			turn(slot->index, static_cast<int8_t>(static_cast<double>(delta) * speed), ctx.now_ms, out);
+			turning_raw_ = false;
+			if (over_root) {
+				// `PerformanceView::modEncoderAction`'s tail and its kin: the view shows what the knobs wrote.
+				static_cast<RootScene*>(stack_.root())->root_knob_turned();
+			}
+		}
 	}
 	Result r = guest_.take_result();
 	r.handled = true;
 	return r;
+}
+
+KnobPresentation& ModKnobs::presentation_now() {
+	if (root_presentation_ != nullptr && root_takes_input(stack_)) {
+		return *root_presentation_;
+	}
+	return guest_;
 }
 
 void ModKnobs::turn(int32_t knob, int32_t offset, uint32_t now_ms, KnobPresentation& out) {

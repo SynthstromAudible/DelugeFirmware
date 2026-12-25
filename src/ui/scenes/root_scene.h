@@ -12,6 +12,7 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
+#include "ui/widgets/core/input.h"
 
 import std.compat;
 
@@ -127,10 +128,47 @@ public:
 		}
 		return handle(event, ctx);
 	}
+	/// @brief The view's claims around its own input (`UiContext::root_claims`): a pad, a gold knob's turn or push the
+	///        view takes from the knobs, and a button the scene still takes but the global controls do not.
+	shell::Result handle_routed(const shell::UiEvent& event, const shell::UiContext& ctx) final {
+		if (!ctx.root_claims) {
+			return handle(event, ctx);
+		}
+		switch (event.kind) {
+		case shell::UiEvent::Kind::Pad:
+			if (root_pad_claimed(event.x, event.y, event.velocity)) {
+				return shell::Result{.handled = true};
+			}
+			break;
+		case shell::UiEvent::Kind::Encoder:
+			if ((event.encoder == widgets::core::EncoderRole::GoldLower
+			     || event.encoder == widgets::core::EncoderRole::GoldUpper)
+			    && root_knob_turn_claimed(event.encoder == widgets::core::EncoderRole::GoldLower ? 0 : 1,
+			                              event.delta)) {
+				return shell::Result{.handled = true};
+			}
+			break;
+		case shell::UiEvent::Kind::EncoderButton:
+			if ((event.button == shell::ButtonId::ModEnc0 || event.button == shell::ButtonId::ModEnc1)
+			    && root_knob_push_claimed(event.button == shell::ButtonId::ModEnc0 ? 0 : 1, event.on)) {
+				return shell::Result{.handled = true};
+			}
+			break;
+		case shell::UiEvent::Kind::Button: {
+			const bool claimed = root_button_claimed(event.button, event.on);
+			shell::Result r = handle(event, ctx);
+			r.handled = r.handled || claimed;
+			return r;
+		}
+		default:
+			break;
+		}
+		return handle(event, ctx);
+	}
 	/// @return Whether a tempo encoder turn is the scene's own now, before the global controls' tempo: the host hands
 	///        it to the scene's shell as the tempo encoder's detents.
 	[[nodiscard]] virtual bool root_takes_tempo_turn() const { return false; }
-	/// @brief Button @p b pressed (@p on) or let go while the view takes input, after the scene saw it.
+	/// @brief Button @p b pressed (@p on) or let go while the view takes input, asked before the scene takes it.
 	/// @return Whether the view took it whole, so the global controls' arms do not run.
 	virtual bool root_button_claimed([[maybe_unused]] shell::ButtonId b, [[maybe_unused]] bool on) { return false; }
 	/// @brief Playback began or ended, whether or not the view takes input.

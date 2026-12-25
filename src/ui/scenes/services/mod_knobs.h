@@ -297,6 +297,10 @@ public:
 	///       through `handle()` instead.
 	void mod_button_action(int32_t which_button, bool on) { section_button(which_button, on, guest_); }
 
+	/// @brief Show what `handle()` takes while the root view takes input through @p presentation, rather than the
+	///        shell's; null for the shell's throughout.
+	void set_root_presentation(KnobPresentation* presentation) { root_presentation_ = presentation; }
+
 	/// @brief What knob @p knob's indicator reads.
 	/// @param knob 0 for the lower knob, 1 for the upper.
 	/// @return What it reads; with no song, a default that declares nothing (`indicator_level`).
@@ -437,6 +441,11 @@ private:
 	uint32_t now_ms_ = 0;
 	/// The shell's presentation, which `handle()` shows through and whose blink state `leds()` declares.
 	GuestKnobPresentation guest_;
+	/// `set_root_presentation`'s.
+	KnobPresentation* root_presentation_ = nullptr;
+	/// @brief Where `handle()` shows what it takes now: the root view's presentation while that view takes input and
+	///        one is set, the shell's otherwise.
+	[[nodiscard]] KnobPresentation& presentation_now();
 	/// Played automation posted a notice (`Dirty::PlayedAutomation`), which the next tick takes.
 	bool automation_noticed_ = false;
 	std::optional<uint32_t> automation_display_ms_;

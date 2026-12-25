@@ -28,6 +28,7 @@
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/hid_log.h" // IWYU pragma: keep — the ENABLE_MATRIX_DEBUG lines log on its channel
+#include "libdeluge/control_surface.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
@@ -332,6 +333,42 @@ void noPressesHappening() {
 		}
 	}
 }
+void noteBoardEvent(const DelugeInputEvent& ev) {
+	switch (ev.kind) {
+	case DELUGE_EVENT_BUTTON: {
+		const bool on = ev.value != 0;
+		if (ev.x >= NUM_BUTTON_COLS || ev.y >= NUM_BUTTON_ROWS) {
+			return;
+		}
+		buttonStates[ev.x][ev.y] = on;
+		if (on) {
+			considerShiftReleaseForSticky = false;
+		}
+		if (deluge::hid::button::fromXY(ev.x, ev.y) == deluge::hid::button::SHIFT) {
+			commandToggleShift(on);
+		}
+		break;
+	}
+	case DELUGE_EVENT_PAD:
+		if (ev.value != 0) {
+			ignoreCurrentShiftForSticky();
+		}
+		break;
+	case DELUGE_EVENT_NO_PRESSES:
+		for (int32_t x = 0; x < NUM_BUTTON_COLS; x++) {
+			for (int32_t y = 0; y < NUM_BUTTON_ROWS; y++) {
+				if (buttonStates[x][y]) {
+					noteBoardEvent(
+					    DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(x), static_cast<uint8_t>(y), 0});
+				}
+			}
+		}
+		break;
+	default:
+		break;
+	}
+}
+
 void ignoreCurrentShiftForSticky() {
 	considerShiftReleaseForSticky = false;
 }

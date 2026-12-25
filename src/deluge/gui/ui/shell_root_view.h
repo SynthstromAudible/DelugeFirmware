@@ -659,8 +659,8 @@ private:
 	}
 
 	/// @brief A control the shell is not fed through was touched: the screensaver wakes and re-arms as for the ones it
-	/// is
-	///        (`Shell::note_activity`), where legacy's `dispatchInputEvent` and `interpretEncoders` note every one.
+	///        is (`Shell::note_activity`), where main's `readButtonsAndPadsMeasuring` and `interpretEncoders` note
+	///        every one.
 	void noteTouched() { runtime_().shell().note_activity(runtime_().nowMs()); }
 
 	/// @brief An encoder turn: fed while current, otherwise the root scene's alone.

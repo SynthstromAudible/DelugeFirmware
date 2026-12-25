@@ -372,13 +372,29 @@ void InputLowering::apply_encoder_edges(uint8_t index, int8_t edges, uint64_t ti
 	const EncoderKind kind = r < profile_.encoder_kind.size() ? profile_.encoder_kind[r] : EncoderKind::Detented;
 	int8_t delta = 0;
 	if (kind == EncoderKind::Detented) {
-		// `DetentedEncoder::applyEdges`: accumulate edges, hand over whole detents, keep the
-		// remainder for next time.
-		const int per = cfg_.edges_per_detent > 0 ? cfg_.edges_per_detent : 1;
-		edge_accumulator_[r] += edges;
-		const int detents = edge_accumulator_[r] / per;
-		edge_accumulator_[r] -= detents * per;
-		delta = static_cast<int8_t>(std::clamp(detents, -128, 127));
+		// `LoweringConfig::edges_per_detent`'s rule: the threshold for a click depends on the last click's direction.
+		const int32_t per = cfg_.edges_per_detent > 0 ? cfg_.edges_per_detent : 1;
+		const auto threshold = [&](int8_t direction) {
+			const int8_t last = last_click_[r];
+			if (last == 0) {
+				return std::max(per - 1, int32_t{1});
+			}
+			return last == direction ? per : std::max(per / 2, int32_t{1});
+		};
+		int32_t& acc = edge_accumulator_[r];
+		acc += edges;
+		int32_t detents = 0;
+		while (acc >= threshold(1)) {
+			acc -= threshold(1);
+			last_click_[r] = 1;
+			++detents;
+		}
+		while (acc <= -threshold(-1)) {
+			acc += threshold(-1);
+			last_click_[r] = -1;
+			--detents;
+		}
+		delta = static_cast<int8_t>(std::clamp(detents, int32_t{-128}, int32_t{127}));
 	}
 	else {
 		// `ContinuousEncoder::applyEdges`: the raw edge count is the magnitude; acceleration is
@@ -406,8 +422,8 @@ void InputLowering::on_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut
 	}
 	had_input_ = true;
 	if (velocity != 0) {
-		// `dispatchInputEvent` (`src/deluge/deluge.cpp`) calls `Buttons::ignoreCurrentShiftForSticky()` on every pad
-		// press, so shift held over a pad press does not latch when shift is then tapped off.
+		// Main's `sendPadOrButton` (`origin/main:src/deluge/deluge.cpp`) calls `Buttons::ignoreCurrentShiftForSticky()`
+		// on every pad press, so shift held over a pad press does not latch when shift is then tapped off.
 		consider_shift_release_for_sticky_ = false;
 	}
 	const bool down = velocity != 0;

@@ -87,7 +87,7 @@ const char* scene_kind_name(SceneKind k);
 ///        stack, render every surface that needs a frame, and derive the LEDs.
 ///
 /// One object replacing the legacy `doAnyPendingUIRendering` / `uiTimerManager.routine` / the UI
-/// half of `readButtonsAndPadsOnce` / `GRAPHICS_ROUTINE` quartet (`src/deluge/deluge.cpp`). It owns
+/// half of `readButtonsAndPadsOnce` / `GRAPHICS_ROUTINE` quartet (`origin/main:src/deluge/deluge.cpp`). It owns
 /// the scene stack, the input lowering, the router, the three overlay scenes and the `Notices`
 /// service that drives them; it *borrows* the `SurfaceSet` (the only hardware seam) and the board
 /// profile. Nothing here is global, and nothing on the tick path allocates -- `state_lines()`,
@@ -260,6 +260,8 @@ public:
 	/// @brief Pop every queued engine outcome and hand it to each service in `service_list_`, in raise order. `tick`
 	///        and `tick_notices` call it just before they drain the notices, so a presenter's notices show that tick.
 	void drain_outcomes();
+	/// @brief Whether routing runs the root view's own claims (`UiContext::root_claims`); false until the host says.
+	void set_root_claims(bool runs) { root_claims_ = runs; }
 	/// @brief `set_owns_notices`'s value.
 	bool owns_notices() const { return owns_notices_; }
 	/// @brief Show the notices while nothing else may run: drain the queue, time the notice scenes, and redraw only
@@ -809,7 +811,8 @@ private:
 	/// Whether the last tick stacked a frame-driven scene: the next frame is due a frame after a run starts.
 	bool frame_driven_last_tick_ = false;
 	/// Whether the lowering accepted anything this tick -- `RepaintGate::needs_frame`'s
-	/// `had_input`, and the port of legacy's `anything` flag in `readButtonsAndPads` (`src/deluge/deluge.cpp`).
+	/// `had_input`, and the port of legacy's `anything` flag in `readButtonsAndPads`
+	/// (`origin/main:src/deluge/deluge.cpp`).
 	bool had_input_ = false;
 	/// Whether the lowering's tick window is open; see the class note on the tick window.
 	bool tick_open_ = false;
@@ -828,6 +831,7 @@ private:
 	bool ticked_ = false;
 	/// `set_owns_notices`.
 	bool owns_notices_ = true;
+	bool root_claims_ = false; ///< `set_root_claims`.
 	/// `set_draws_notice_popups`.
 	bool draws_notice_popups_ = true;
 	/// `set_draws_notification`.

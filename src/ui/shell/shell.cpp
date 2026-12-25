@@ -374,11 +374,10 @@ bool Shell::route_midi(const UiEvent& event, uint32_t now_ms) {
 	// the one that opened it, and a board event arriving afterwards would then share it. Harmless
 	// today and pointless always: nothing this routes reads tick-scoped state.
 	//
-	// The screensaver: legacy does not wake it for MIDI either. `Screensaver::noteActivity()`
-	// (`hid/display/screensaver.cpp`) has exactly three callers -- the pad and button arms of
-	// `dispatchInputEvent` in `src/deluge/deluge.cpp` and `interpretEncoders` in `hid/encoder_input.cpp` -- and
-	// none of `PlaybackHandler`'s
-	// MIDI dispatchers is one. A MIDI message is not a user touching the box.
+	// The screensaver: legacy does not wake it for MIDI either. Main's callers of `Screensaver::noteActivity()` are the
+	// board's presses (`readButtonsAndPadsMeasuring`, `origin/main:src/deluge/deluge.cpp`) and turns
+	// (`interpretEncoders`), and none of `PlaybackHandler`'s MIDI dispatchers is one. A MIDI message is not a user
+	// touching the box.
 	return router_.route(event, make_context(now_ms));
 }
 
@@ -826,6 +825,7 @@ UiContext Shell::make_context(uint32_t now_ms) const {
 	    .profile = profile_,
 	    .lowering = &lowering_,
 	    .acceleration_clock_ms = lowering_.acceleration_clock_ms(),
+	    .root_claims = root_claims_,
 	};
 }
 

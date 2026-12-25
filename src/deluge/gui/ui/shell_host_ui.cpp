@@ -700,8 +700,9 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 			// (`UITimerManager::routine`), not to this one -- so the guard is here instead: arm only when this guest is
 			// still the current UI. A menu that closed leaves the guest current, and the arm is *required* there: the
 			// tick is what notices nothing stacked takes input and closes the guest (`timerCallback`).
-			shell().note_activity(nowMs()); // as `dispatchInputEvent` (`deluge/deluge.cpp`) notes it: every pad is
-			                                // activity, forwarded or not
+			// As main's `readButtonsAndPadsMeasuring` (`origin/main:src/deluge/deluge.cpp`) notes it: every pad is
+			// activity, forwarded or not.
+			shell().note_activity(nowMs());
 			const deluge::ui::shell::GridPadClaim claim = shell().stack().input_top().grid_pad_claim();
 			if (claim == deluge::ui::shell::GridPadClaim::AllButClipAudition) {
 				forwardClipAuditionPad(x, y, velocity);
@@ -752,7 +753,7 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 	// state except through `padAction`'s `getCurrentUI() == this` guard, for its reason: `TimerName::UI_SPECIFIC` is
 	// delivered to whoever is current (`UITimerManager::routine`).
 	if (const std::optional<ActionResult> result = routeHandedButton(b, on)) {
-		shell().note_activity(nowMs()); // as in `dispatchInputEvent`
+		shell().note_activity(nowMs()); // as main's `readButtonsAndPadsMeasuring`
 		if (getCurrentUI() == this) {
 			armTickSoon();
 		}
@@ -763,7 +764,7 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 	// item's own. Below the note forward,
 	// whose roots these never share; the handler may swap the root, so the same guard applies.
 	if (const std::optional<ActionResult> result = forwardAutomationButton(b, on)) {
-		shell().note_activity(nowMs()); // as in `dispatchInputEvent`
+		shell().note_activity(nowMs()); // as main's `readButtonsAndPadsMeasuring`
 		if (getCurrentUI() == this) {
 			armTickSoon();
 		}
@@ -773,7 +774,7 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 	// SAVE under the menu is the sound editor's own arm (`forwardMenuSaveButton`): Shift deletes the picker's range, a
 	// plain press opens the save-preset screen, which may leave this guest behind it.
 	if (const std::optional<ActionResult> result = forwardMenuSaveButton(b, on)) {
-		shell().note_activity(nowMs()); // as in `dispatchInputEvent`
+		shell().note_activity(nowMs()); // as main's `readButtonsAndPadsMeasuring`
 		if (getCurrentUI() == this) {
 			armTickSoon();
 		}
@@ -783,7 +784,7 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 	// KEYBOARD, SESSION and Fill under the menu are the sound editor's own arms (`forwardMenuViewButton`); KEYBOARD and
 	// SESSION change the root, and SESSION closes this guest, so the same guard applies.
 	if (const std::optional<ActionResult> result = forwardMenuViewButton(b, on)) {
-		shell().note_activity(nowMs()); // as in `dispatchInputEvent`
+		shell().note_activity(nowMs()); // as main's `readButtonsAndPadsMeasuring`
 		if (getCurrentUI() == this) {
 			armTickSoon();
 		}
@@ -792,14 +793,14 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 
 	// AFFECT ENTIRE under the menu: the hold on a kit row's item that uses it, else the clip's own toggle.
 	if (const std::optional<ActionResult> result = forwardMenuAffectEntire(b, on)) {
-		shell().note_activity(nowMs()); // as in `dispatchInputEvent`
+		shell().note_activity(nowMs()); // as main's `readButtonsAndPadsMeasuring`
 		if (getCurrentUI() == this) {
 			armTickSoon();
 		}
 		return *result;
 	}
 
-	// The exact inverse of `dispatchInputEvent`'s (`deluge/deluge.cpp`) `deluge::hid::button::fromXY(ev.x, ev.y)`: a
+	// The exact inverse of `deluge::hid::button::fromXY(ev.x, ev.y)`, which decodes the board's buttons: a
 	// `hid::Button` is `9 * (y + kDisplayHeight * 2) + x` and `toXY` undoes it
 	// (`hid/button.h`, `hid/button.cpp`). Feeding matrix coordinates rather than a
 	// `ButtonId` is deliberate -- `InputLowering::on_matrix` is what owns the matrix-to-`ButtonId`
