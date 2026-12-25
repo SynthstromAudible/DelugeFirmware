@@ -115,6 +115,7 @@ using namespace deluge::site::literals;
 #include "util/misc.h"
 #include <stdlib.h>
 
+#include "app/composition.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -747,11 +748,9 @@ static void deluge_boot(const DelugeBoard* board) {
 	// Install the audio clip clone follower: a cloned clip's marker-editor view starts as the original's.
 	deluge::gui::ui::wireShellClipCloneViews();
 
-	// Build the three real services over the guest's `Shell` and install them. After
-	// `setupBlankSong()` above: all three take `currentSong`, and `ModKnobs` also mirrors `View`'s
-	// active mod controllable, neither of which exists earlier. `ShellHostUI::opened()` calls it
-	// again on every open, to re-read both.
-	deluge::gui::ui::wireShellGuestServices();
+	// Compose the application: its services read `currentSong`, which exists only after `setupBlankSong()` above.
+	// `ShellHostUI::opened()` wires them again on every open, to read the song again.
+	deluge::app::compose();
 
 	// The UI is up: start the idle countdown. This also supplies the ported screensaver service's
 	// timeout for the first time (see `settingsChanged` itself).

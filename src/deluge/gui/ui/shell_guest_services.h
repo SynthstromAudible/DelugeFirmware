@@ -24,39 +24,20 @@ import std.compat;
 import deluge.midi.device;
 
 /// @file
-/// @brief The three real `shell::Service`s the guest runs, and the one call that wires them.
+/// @brief The legacy side of the UI's services: what they borrow from legacy, read again on each wiring.
 ///
-/// @par Why this is its own translation unit and not three members of `ShellHostUI`
-///
-/// The guest owns the `Shell`, the `GuestSurfaceSet` and the three services, and three members
-/// would be the obvious shape. It does not build: the host spec suite
-/// compiles `gui/ui/shell_host_ui.cpp` **directly** and never builds the `deluge_ui_scenes` closure
-/// (`tests/trees/host/CMakeLists.txt`, which fakes `deluge::ui::scenes::scene_registry()` for exactly
-/// that reason), and `services::ModKnobs`, `services::GlobalControls` and `services::MidiLearn` are
-/// concrete classes over `model/` that cannot be faked the way a free function can. Naming their
-/// types in `shell_host_ui.cpp` would take the `shell_host_ui_*_spec` examples off the board.
-///
-/// So the guest keeps the `Shell` and this file keeps the services, joined by a single
-/// no-arguments function the host suite stubs in `tests/unit/deluge/gui/support/fake_legacy_ui.cpp`. The
-/// ownership is the same -- the services outlive nothing but the process, and they are installed
-/// into `shellHostUI`'s own `Shell` -- and the seam is one symbol wide.
-///
-/// @par What this closes
-///
-/// Each of the three services is constructed from the `Shell`'s own `SceneStack&` (two also from its
-/// `InputLowering&`), so a real service cannot exist before the shell it serves; `Shell::set_services`
-/// installs it afterwards. This is the application making that call (see `ui/scenes/registry.h`'s
-/// boot-wiring note).
+/// The services themselves are the `App`'s (`app/app.h`), built over the runtime's shell. This file seeds them from
+/// legacy's facts (the song, the clip the views have open) and installs the hooks legacy calls them through. It is its
+/// own translation unit because the host spec suite compiles `gui/ui/shell_host_ui.cpp` directly, against fakes, and
+/// stubs the one call that joins the two (`tests/unit/deluge/gui/support/fake_legacy_ui.cpp`).
 
 namespace deluge::gui::ui {
 
-/// @brief Construct the three services over `shellHostUI`'s `Shell` (once), re-seed everything they
-///        borrow from legacy, and install them.
+/// @brief Re-seed everything the `App`'s services borrow from legacy, and install them into its shell.
 ///
-/// Idempotent and cheap: the services themselves are built on the first call and kept; every call
-/// re-reads `currentSong` and the clip the views have open, then re-installs the slots. `Shell::set_services` is
-/// defined to be safe over a live set (it rebuilds the deduplicated tick list from scratch), so re-calling costs three
-/// pointer stores and a list rebuild.
+/// Idempotent and cheap: every call re-reads `currentSong` and the clip the views have open, then re-installs the
+/// slots. `Shell::set_services` is defined to be safe over a live set (it rebuilds the deduplicated tick list from
+/// scratch), so re-calling costs a few pointer stores and a list rebuild.
 ///
 /// Call it at boot -- so the slots are never empty -- and again from `ShellHostUI::opened()`, which
 /// is the moment the borrowed model state can have moved since. Both callers exist; see the

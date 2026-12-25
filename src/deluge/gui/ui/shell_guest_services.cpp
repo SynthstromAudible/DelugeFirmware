@@ -16,6 +16,8 @@
  */
 
 #include "gui/ui/shell_guest_services.h"
+#include "app/app.h"
+#include "app/composition.h"
 #include "base/notify/notice_queue.h"
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
@@ -32,7 +34,6 @@
 #include "util/notify.h"
 
 #include "board_config.h"
-#include "board_controls.hpp"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
@@ -93,9 +94,7 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
-#include "ui/scenes/services/edit_presenter.h"
 #include "ui/scenes/services/global_controls.h"
-#include "ui/scenes/services/load_save_presenter.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -124,41 +123,9 @@ using deluge::storage::load::songLoader;
 namespace deluge::gui::ui {
 namespace {
 
-/// @brief The three services, in the one order their constructors allow.
-///
-/// `learn` first because `GlobalControls` takes a `LearnMode&` and a real application passes the
-/// same `MidiLearn` it also puts in `Services::midi_learn` (`GlobalControls`'s constructor);
-/// member order is what makes that reference valid rather than a promise. Same shape as
-/// `tests/integration/ui/scenes/scene_scripts_spec.cpp`'s `RealServices`, which is the level-2 demonstration of
-/// this wiring.
-struct GuestServices {
-	deluge::ui::scenes::services::MidiLearn learn;
-	deluge::ui::scenes::services::ModKnobs knobs;
-	deluge::ui::scenes::services::GlobalControls controls;
-	deluge::ui::scenes::services::LoadSavePresenter loadSave;
-	deluge::ui::scenes::services::EditPresenter edits;
-
-	explicit GuestServices(deluge::ui::shell::Shell& shell)
-	    : learn(shell.stack()),
-	      knobs(deluge::ui::scenes::overlay::param_popup_scene(), shell.stack(), shell.lowering(), kDelugeControls),
-	      controls(shell.stack(), shell.lowering(), learn) {
-		// The knobs' focus requests and owners resolve against the app's song; until a set of knobs is installed over
-		// them, these are the ones the firmware shows.
-		deluge::ports::install_knob_resolvers(knobs);
-		knobs.set_publishing(true);
-	}
-};
-
-/// @brief The one set, built on first use over `shellHostUI`'s own `Shell`.
-///
-/// A function-local static rather than a namespace-scope object, for the reason
-/// `deluge::ui::scenes::menu_scene()` gives: it must not participate in static-initialisation order across
-/// translation units, and `shellHostUI` -- whose `SceneStack` and `InputLowering` these three hold
-/// references to -- is a global in another one. The first call happens at boot, long after every
-/// global is constructed.
-GuestServices& guestServices() {
-	static GuestServices services{deluge::gui::ui::shellRuntime().shell()};
-	return services;
+/// @brief The firmware's services, which the `App` owns.
+deluge::app::App& guestServices() {
+	return deluge::app::legacy_app();
 }
 
 } // namespace
@@ -186,15 +153,15 @@ PLACE_SDRAM_BSS deluge::ui::scenes::services::MidiLearn* g_shared_learn = nullpt
 } // namespace
 
 deluge::ui::scenes::services::ModKnobs& sharedModKnobs() {
-	return g_shared_knobs != nullptr ? *g_shared_knobs : guestServices().knobs;
+	return g_shared_knobs != nullptr ? *g_shared_knobs : guestServices().knobs();
 }
 
 deluge::ui::scenes::services::GlobalControls& sharedGlobalControls() {
-	return g_shared_controls != nullptr ? *g_shared_controls : guestServices().controls;
+	return g_shared_controls != nullptr ? *g_shared_controls : guestServices().controls();
 }
 
 deluge::ui::scenes::services::MidiLearn& sharedMidiLearn() {
-	return g_shared_learn != nullptr ? *g_shared_learn : guestServices().learn;
+	return g_shared_learn != nullptr ? *g_shared_learn : guestServices().learn();
 }
 
 void learnNoteOn(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t note, int32_t velocity) {
@@ -229,12 +196,7 @@ void installSharedServices(deluge::ui::scenes::services::ModKnobs* knobs,
 }
 
 deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
-	// Who holds what for note editing: the clip views' edit pads, through `note_edit_seam.h`. Only the UI tier reads
-	// it, so it sits in SDRAM, off the audio tier's SRAM budget; it is constant-initialised to all zeros there.
-	PLACE_SDRAM_BSS static deluge::ui::scenes::services::NoteEditSession session;
-	// Which note surface owns edits is part of what the engine's decisions are made of (a menu's note editor).
-	session.set_owner_observer(&send_engine_decisions);
-	return session;
+	return deluge::app::legacy_app().note_edits();
 }
 
 bool rootIsTimelineView() {
@@ -243,18 +205,18 @@ bool rootIsTimelineView() {
 }
 
 void refreshKnobsForRoot() {
-	GuestServices& services = guestServices();
-	services.knobs.set_ports(&deluge::ports::host_ports());
-	services.knobs.set_model(currentSong != nullptr ? &currentSong->project : nullptr);
+	deluge::app::App& services = guestServices();
+	services.knobs().set_ports(&deluge::ports::host_ports());
+	services.knobs().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
 }
 
 namespace {
 /// @brief Every service that reads the song, pointed at @p song (null for none).
 void setServicesSong(const deluge::project::Song* song) {
-	GuestServices& services = guestServices();
-	services.learn.set_model(song);
-	services.controls.set_model(song);
-	services.knobs.set_model(song);
+	deluge::app::App& services = guestServices();
+	services.learn().set_model(song);
+	services.controls().set_model(song);
+	services.knobs().set_model(song);
 	// The holds name the song's rows, so they go with it. A refresh on a song (a root switch, a menu opening over the
 	// clip) keeps them: a pad held through it is still held.
 	if (song == nullptr) {
@@ -269,7 +231,7 @@ PLACE_SDRAM_BSS bool g_learn_was_active = false;
 } // namespace
 
 void mirrorShellLearnUiMode() {
-	mirrorLearnUiMode(guestServices().learn.active(), g_learn_was_active);
+	mirrorLearnUiMode(guestServices().learn().active(), g_learn_was_active);
 }
 
 void mirrorLearnUiMode(bool active, bool& was_active) {
@@ -286,9 +248,9 @@ void mirrorLearnUiMode(bool active, bool& was_active) {
 
 void forgetShellServicesSong() {
 	// A learn under way names its held thing by the outgoing song's ids, which the next song's reuse.
-	guestServices().learn.end();
+	guestServices().learn().end();
 	// A LOAD or SAVE hold ends with the UIs it was held over, as legacy's UI mode goes with them.
-	guestServices().controls.end_load_save_hold();
+	guestServices().controls().end_load_save_hold();
 	setServicesSong(nullptr);
 }
 
@@ -602,7 +564,7 @@ void mpeZonesPotentiallyUpdated() {
 }
 
 void wireShellGuestServices() {
-	GuestServices& services = guestServices();
+	deluge::app::App& services = guestServices();
 	installUiReceivers();
 	ShellHostUI::setCloseHook(&handOffGuestOverlays);
 	// From boot on, not from the first open: the slicer's and the drum creator's state is dropped on a teardown
@@ -614,14 +576,14 @@ void wireShellGuestServices() {
 
 	// The app's ports and the record of the song it plays, which the learn, the global controls and the knobs act
 	// through and read.
-	services.learn.set_ports(&deluge::ports::host_ports());
-	services.learn.set_model(currentSong != nullptr ? &currentSong->project : nullptr);
-	services.controls.set_ports(&deluge::ports::host_ports());
-	services.controls.set_model(currentSong != nullptr ? &currentSong->project : nullptr);
+	services.learn().set_ports(&deluge::ports::host_ports());
+	services.learn().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
+	services.controls().set_ports(&deluge::ports::host_ports());
+	services.controls().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
 	// `Buttons::buttonAction` runs its tail after the guest and the root views decline a button.
-	services.controls.set_host_runs_tail(true);
-	services.knobs.set_ports(&deluge::ports::host_ports());
-	services.knobs.set_model(currentSong != nullptr ? &currentSong->project : nullptr);
+	services.controls().set_host_runs_tail(true);
+	services.knobs().set_ports(&deluge::ports::host_ports());
+	services.knobs().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
 	// The clip the views have open, which the global buttons and MIDI learn ask about.
 	deluge::ui::scenes::services::view_state().set_current_view(
 	    currentSong != nullptr ? deluge::gui::menuViewOf(currentSong->getCurrentClip())
@@ -632,34 +594,8 @@ void wireShellGuestServices() {
 
 	// The ports the overlays read: the count-in's transport and the screensaver's device settings.
 	deluge::ports::install_scene_ports();
-	// The clip-arm flash the audio clip view's macros column reads and re-arms.
-	deluge::ui::scenes::audio_clip::audio_clip_scene().set_global_controls(&services.controls);
-	// The SAVE and LOAD holds the performance view's layout chords end.
-	deluge::ui::scenes::performance::performance_scene().set_global_controls(&services.controls);
-	// The clip-arm flash the keyboard view's session column reads and re-arms.
-	deluge::ui::scenes::keyboard::keyboard_scene().set_global_controls(&services.controls);
-	// MIDI learn, which the session's pads offer targets to, and the global controls, told the session's mode: the
-	// session scene draws and takes the sidebar under the performance view already.
-	deluge::ui::scenes::session::session_scene().set_learn(&services.learn);
-	deluge::ui::scenes::session::session_scene().set_controls(&services.controls);
-	// The same for the arranger, which offers its audition pads to learn.
-	deluge::ui::scenes::arranger::arranger_scene().set_learn(&services.learn);
-	deluge::ui::scenes::arranger::arranger_scene().set_controls(&services.controls);
-	// The automation view's clip sidebar flashes its learnable pads with MIDI learn.
-	deluge::ui::scenes::automation::automation_scene().set_learn(&services.learn);
-	deluge::ui::scenes::automation::automation_scene().set_controls(&services.controls);
-	// The instrument clip view offers its pads and the shortcuts to learn, and reads the SAVE and LOAD holds.
-	deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_learn(&services.learn);
-	deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_controls(&services.controls);
-
-	// Installs the services into the guest's `Shell`. Safe over a live set:
-	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a
-	// second call neither double-ticks nor strands a slot (`ui/shell/shell.h`'s `set_services`).
-	deluge::gui::ui::shellRuntime().shell().set_services({.mod_knobs = &services.knobs,
-	                                                      .global_controls = &services.controls,
-	                                                      .midi_learn = &services.learn,
-	                                                      .load_save = &services.loadSave,
-	                                                      .edits = &services.edits});
+	// The services into the shell, and to the scenes that act through them.
+	services.install_services();
 	// The engines' outcomes: the synchronous half here, the presenters above at tick.
 	deluge::ports::installEngineHost();
 }
@@ -677,11 +613,7 @@ void wireShellClipCloneViews() {
 namespace deluge::gui {
 
 deluge::ui::scenes::services::Follow& shared_arrangement_follow() {
-	// The arrangement's play-cursor follow, read by the arranger's frames and the playback side's hooks. Only the UI
-	// tier reads it, so it sits in SDRAM, off the audio tier's SRAM budget; it is constant-initialised to all zeros
-	// there, which is its first state.
-	PLACE_SDRAM_BSS static deluge::ui::scenes::services::Follow follow;
-	return follow;
+	return deluge::app::legacy_app().follow();
 }
 
 } // namespace deluge::gui

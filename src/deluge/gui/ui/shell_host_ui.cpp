@@ -161,13 +161,11 @@ bool ShellHostUI::opened() {
 	}
 	refreshOledUnderneath();
 
-	// **Install the three services, and re-seed everything they borrow from legacy.** They are not
-	// members of this class -- see `gui/ui/shell_guest_services.h` for why the host spec suite
-	// forbids that -- but they are installed into *this* shell, over its own `SceneStack` and
-	// `InputLowering`. Called here as well as at boot because `currentSong` and `View`'s active mod
-	// controllable can both have moved since the last open, and an unseeded `ModKnobs` does not
-	// merely do nothing: it declares every mod LED off and both knob indicators at zero, on every
-	// tick the guest runs.
+	// **Install the services, and re-seed everything they borrow from legacy.** They are the `App`'s
+	// (`app/app.h`), installed into the shell this guest shows, over its `SceneStack` and `InputLowering`. Called here
+	// as well as at boot because `currentSong` and `View`'s active mod controllable can both have moved since the last
+	// open, and an unseeded `ModKnobs` does not merely do nothing: it declares every mod LED off and both knob
+	// indicators at zero, on every tick the guest runs.
 	//
 	// **After the refusal check**, like the arm below and for a weaker version of the same reason:
 	// a refused open is rolled back to the previous UI (`openUI`), so there is no

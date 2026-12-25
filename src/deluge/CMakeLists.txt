@@ -5,6 +5,8 @@ file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_LIST_DIR}/*.S
   ${CMAKE_CURRENT_LIST_DIR}/*.c
   ${CMAKE_CURRENT_LIST_DIR}/*.cpp
+  # The application object and its composition (src/app), which the legacy UI reaches until it is root.
+  ${CMAKE_CURRENT_LIST_DIR}/../app/*.cpp
 )
 
 # The DSP benchmark (bench/) is in the app only on a device build with DELUGE_DSP_BENCH. Its boot hook,

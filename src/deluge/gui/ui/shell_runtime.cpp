@@ -63,10 +63,10 @@ ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, con
 	// `Services{}` and a `ShellConfig` whose only set fields are board facts (`greys_in_send_path`, because legacy's
 	// `prepareColour` greys every pad a host sends; `frame_ms`) on purpose, and both stay that way.
 	//
-	// The three real services each take this shell's own `SceneStack&`, so they cannot exist before it. They are built
-	// over `shell()` and installed through `Shell::set_services` from `wireShellGuestServices()`, called at boot and
-	// from the guest's `opened()`. This object is a static-init global, so the constructor is not a place a real
-	// service (or a real setting) can be reached from at all: `screensaver_idle_ms` is seated through
+	// The services each take this shell's own `SceneStack&`, so they cannot exist before it. The `App` builds them
+	// over `shell()` (`app/app.h`) and installs them through `Shell::set_services` from `wireShellGuestServices()`,
+	// called at boot and from the guest's `opened()`. This object is a static-init global, so the constructor is not a
+	// place a real service (or a real setting) can be reached from at all: `screensaver_idle_ms` is seated through
 	// `Shell::set_screensaver_idle_ms` from `Screensaver::settingsChanged()`, and `lowering.hold_time_ms` through
 	// `InputLowering::set_hold_time_ms` on every event a host feeds.
 	surfaces_.observe(shell_.stack());

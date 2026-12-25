@@ -53,6 +53,9 @@ SECTIONS {
         __placement_ui_bss_start = .;
         *(.bss.*6deluge2ui*)
         __placement_ui_bss_end = .;
+        __placement_app_bss_start = .;
+        *(.bss.*_ZN6deluge3app* .bss.*_ZZN6deluge3app* .bss.*_ZZNK6deluge3app* .bss.*_ZGVN6deluge3app* .bss.*_ZGVZN6deluge3app* .bss.*_ZGVZNK6deluge3app*)
+        __placement_app_bss_end = .;
         __placement_base_text_bss_start = .;
         *(.bss.*_ZN6deluge4base4text* .bss.*_ZZN6deluge4base4text* .bss.*_ZZNK6deluge4base4text* .bss.*_ZGVN6deluge4base4text* .bss.*_ZGVZN6deluge4base4text* .bss.*_ZGVZNK6deluge4base4text*)
         __placement_base_text_bss_end = .;
@@ -108,6 +111,10 @@ SECTIONS {
         __placement_ui_text_start = .;
         *(.text.*6deluge2ui*)
         __placement_ui_text_end = .;
+        /* deluge::app: the application object and its composition, built at boot and used at input rate */
+        __placement_app_text_start = .;
+        *(.text.*_ZN6deluge3app* .text.*_ZNK6deluge3app* .text.*_ZZN6deluge3app* .text.*_ZZNK6deluge3app*)
+        __placement_app_text_end = .;
         /* deluge::base::text: numbers as text, for saves, names and the screens: never per sample */
         __placement_base_text_text_start = .;
         *(.text.*_ZN6deluge4base4text* .text.*_ZNK6deluge4base4text* .text.*_ZZN6deluge4base4text* .text.*_ZZNK6deluge4base4text*)
@@ -160,6 +167,9 @@ SECTIONS {
         __placement_ui_data_start = .;
         *(.rodata.*6deluge2ui* .data.*6deluge2ui*)
         __placement_ui_data_end = .;
+        __placement_app_data_start = .;
+        *(.rodata.*_ZN6deluge3app* .rodata.*_ZNK6deluge3app* .rodata.*_ZZN6deluge3app* .rodata.*_ZZNK6deluge3app* .rodata.*_ZTVN6deluge3app* .rodata.*_ZTIN6deluge3app* .rodata.*_ZTSN6deluge3app* .data.*_ZN6deluge3app* .data.*_ZNK6deluge3app* .data.*_ZZN6deluge3app* .data.*_ZZNK6deluge3app* .data.*_ZTVN6deluge3app* .data.*_ZTIN6deluge3app* .data.*_ZTSN6deluge3app*)
+        __placement_app_data_end = .;
         __placement_base_text_data_start = .;
         *(.rodata.*_ZN6deluge4base4text* .rodata.*_ZNK6deluge4base4text* .rodata.*_ZZN6deluge4base4text* .rodata.*_ZZNK6deluge4base4text* .rodata.*_ZTVN6deluge4base4text* .rodata.*_ZTIN6deluge4base4text* .rodata.*_ZTSN6deluge4base4text* .data.*_ZN6deluge4base4text* .data.*_ZNK6deluge4base4text* .data.*_ZZN6deluge4base4text* .data.*_ZZNK6deluge4base4text* .data.*_ZTVN6deluge4base4text* .data.*_ZTIN6deluge4base4text* .data.*_ZTSN6deluge4base4text*)
         __placement_base_text_data_end = .;
