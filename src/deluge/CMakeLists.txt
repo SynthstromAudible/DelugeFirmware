@@ -1,5 +1,3 @@
-add_subdirectory(gui/l10n)
-
 # Add the sources to the target
 file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_LIST_DIR}/*.S
@@ -11,8 +9,6 @@ file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
 # app_bench.cpp, is always in, and is empty without the option. The host trees build the runner and the cases for
 # their spec only (tests/unit/deluge/bench); the PMU counters program CP15, which only the device has.
 list(FILTER deluge_SOURCES EXCLUDE REGEX .*/bench/.*)
-# The strings are a library of their own (gui/l10n/CMakeLists.txt), which the app links.
-list(FILTER deluge_SOURCES EXCLUDE REGEX "/src/deluge/gui/l10n/")
 list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/app_bench.cpp)
 # The streaming benchmark (bench/stream_bench.h) is in the app only on a device build with DELUGE_STREAM_BENCH.
 set(_stream_bench_on FALSE)
@@ -137,7 +133,6 @@ target_include_directories(deluge_app PUBLIC
 )
 
 target_link_libraries(deluge_app PUBLIC
-    deluge_l10n # the legacy names over deluge.ui.l10n (gui/l10n: l10n.h, strings.h, short_label.h, language.h)
     eyalroz_printf
     deluge_dsp # the clean L0 library primitives migrate into (synth untangling Phase 1)
     deluge_synth # the synth library: sources and the modulation core

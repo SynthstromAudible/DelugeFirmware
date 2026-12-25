@@ -706,12 +706,8 @@ std::string text_of(deluge::ui::l10n::TextId id) {
 	return std::string{deluge::ui::l10n::text(id)};
 }
 
-std::string text_of(const char* name) {
-	return std::string{name};
-}
-
-std::string text_of(const std::optional<services::ParamLabel>& label) {
-	return label ? std::string{label->text()} : std::string{"(usual)"};
+std::string text_of(const std::optional<deluge::ui::l10n::TextId>& id) {
+	return id ? text_of(*id) : std::string{"(usual)"};
 }
 
 /// @brief The text @p table gives the entry @p matches picks, or @p fallback.

@@ -48,7 +48,7 @@ jobs:
             echo "Only website files changed, skipping firmware jobs"
             echo "firmware=false" >> "$GITHUB_OUTPUT"
           fi
-          sources='^(website/|src/deluge/gui/l10n/english\.json$|\.github/workflows/(ci|changes)\.yml$)'
+          sources='^(website/|src/ui/l10n/catalog/english\.json$|\.github/workflows/(ci|changes)\.yml$)'
           if grep -qE "$sources" <<< "$files"; then
             echo "website=true" >> "$GITHUB_OUTPUT"
           else

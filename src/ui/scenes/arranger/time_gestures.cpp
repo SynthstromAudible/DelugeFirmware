@@ -37,6 +37,7 @@ import deluge.music.note_length;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.numeric.divide;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::arranger {
 
@@ -114,7 +115,9 @@ void ArrangerScene::show_bars_and_beats(int32_t ticks) const {
 		if (at != n.text && end - at >= 3) {
 			at = std::copy_n(" : ", 3, at);
 		}
-		at = std::to_chars(at, end, part).ptr;
+		std::array<char, 21> digits{};
+		const std::string_view text = base::text::format_int(digits, part);
+		at = std::copy_n(text.data(), std::min(text.size(), static_cast<size_t>(end - at)), at);
 	}
 	(void)base::notify::notices().push(n);
 }

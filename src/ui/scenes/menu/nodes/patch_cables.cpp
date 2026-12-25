@@ -66,7 +66,7 @@
 
 import std.compat;
 import deluge.base.text.number_format;
-import deluge.ui.l10n.id;
+import deluge.ui.l10n;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -235,13 +235,14 @@ std::string_view destination_short_name(const MenuContext& ctx, uint8_t p) {
 			modes[e] = deluge::instruments::classic::envelope(*state, e).mode;
 		}
 		if (const auto name = services::envelope_param_name(id, modes, /*brief=*/true)) {
-			return name->text();
+			return deluge::ui::l10n::text(*name);
 		}
 	}
 	const deluge::effects::FilterState* filter =
 	    state != nullptr ? &deluge::instruments::classic::sound_effects(*state).filter : nullptr;
-	return filter != nullptr ? services::patched_param_short_name(id, filter->lpf_mode, filter->hpf_mode)
-	                         : services::patched_param_short_name(id);
+	return deluge::ui::l10n::text(filter != nullptr
+	                                  ? services::patched_param_short_name(id, filter->lpf_mode, filter->hpf_mode)
+									  : services::patched_param_short_name(id));
 }
 
 /// @brief `((int64_t)paramValue * kMaxMenuPatchCableValue + (1 << 29)) >>

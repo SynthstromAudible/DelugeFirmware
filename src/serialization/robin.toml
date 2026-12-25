@@ -3,7 +3,7 @@ use = ["library_warnings"]
 optimize = "size"
 sources = ["*.cpp", "schema/*.cpp", "*.cppm"]
 public.include_dirs = ["..", "{release_version}"]
-deps = ["contract"]
+deps = ["contract", "text"]
 
 # What cmake/release_version.cmake does.
 [command.release_version]

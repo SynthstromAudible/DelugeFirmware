@@ -10,9 +10,8 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 
 #include <cstdint>
-#include <cstdio>
-#include <cstdlib>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -33,7 +32,7 @@ std::vector<MenuParamCell> walk() {
 		}
 		const ParamRef p = n->bind.param;
 		out.push_back({.node = id,
-		               .name = n->name,
+		               .name = static_cast<deluge::ui::l10n::TextId>(n->name),
 		               .table = static_cast<uint8_t>(param_table_of(p)), // 0 a sound's, 1 a chain's, 2 the arp's
 		               .id = param_id_of(p).value,
 		               .patched = is_patched(p)});
@@ -47,11 +46,6 @@ std::vector<MenuParamCell> walk() {
 describe menu_param_ids_cases("the menu's params by table and id", ${
 	it("names every item's param as the kind tables did", _ {
 		const std::vector<MenuParamCell> cells = walk();
-		if (std::getenv("MENU_PARAM_IDS_RECORD") != nullptr) {
-			for (const MenuParamCell& c : cells) {
-				std::printf("MENU-PARAM-IDS {%u, %u, %u, %u, %s},\n", c.node, c.name, c.table, c.id, c.patched ? "true" : "false");
-			}
-		}
 		expect(cells.size()).to_equal(std::size(reference::kMenuParamIds));
 		for (size_t i = 0; i < cells.size() && i < std::size(reference::kMenuParamIds); i++) {
 			MenuParamCell want = reference::kMenuParamIds[i];
@@ -74,7 +68,7 @@ describe menu_param_ids_cases("the menu's params by table and id", ${
 				}
 			}
 			expect(cells[i].node).to_equal(want.node);
-			expect(cells[i].name).to_equal(want.name);
+			expect(std::to_underlying(cells[i].name)).to_equal(std::to_underlying(want.name));
 			expect(cells[i].table).to_equal(want.table);
 			expect(cells[i].id).to_equal(want.id);
 			expect(cells[i].patched).to_equal(want.patched);

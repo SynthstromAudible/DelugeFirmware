@@ -2,6 +2,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::serialization::schema {
 
 std::string WalkContext::path() const {
@@ -14,7 +16,7 @@ std::string WalkContext::path() const {
 			joined += *key;
 		}
 		else if (const auto* index = std::get_if<std::size_t>(&step)) {
-			joined += std::to_string(*index);
+			joined += deluge::base::text::int_text(*index);
 		}
 		else {
 			joined += std::get<std::string>(step);

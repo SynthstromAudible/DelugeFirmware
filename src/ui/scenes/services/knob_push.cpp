@@ -44,6 +44,7 @@
 
 import std.compat;
 import deluge.music.note_length;
+import deluge.base.text.number_format;
 import deluge.ui.l10n;
 
 namespace deluge::ui::scenes::services {
@@ -445,7 +446,7 @@ std::string cc_name(const project::DocOutput& output, const project::ModKnobCc& 
 	    label != output.device->cc_labels.end() && !label->second.empty()) {
 		return label->second;
 	}
-	return "CC " + std::to_string(cc.number);
+	return "CC " + deluge::base::text::int_text(cc.number);
 }
 
 /// The name a mod button shows for knob @p knob: its param's, as the filter modes name morph and the envelopes' modes
@@ -478,9 +479,8 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 			out += source_short_name(second);
 			out += " -> ";
 		}
-		out += envelope_param_name(destination, inputs.envelopes, /*brief=*/true)
-		           .value_or(ParamLabel{patched_param_short_name(destination, fx.filter.lpf_mode, fx.filter.hpf_mode)})
-		           .text();
+		out += l10n::text(envelope_param_name(destination, inputs.envelopes, /*brief=*/true)
+		                      .value_or(patched_param_short_name(destination, fx.filter.lpf_mode, fx.filter.hpf_mode)));
 		return out;
 	}
 	if (assignment.plugin == project::OwnerPlugin::GLOBAL_EFFECTABLE) {
@@ -492,9 +492,8 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 		return {};
 	}
 	return std::string{
-	    envelope_param_name(id, inputs.envelopes)
-	        .value_or(ParamLabel{param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode)})
-	        .text()};
+	    l10n::text(envelope_param_name(id, inputs.envelopes)
+		               .value_or(param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode)))};
 }
 
 /// Both knobs' names, the upper first; the stutter button's lower knob has none on the song.
@@ -714,7 +713,7 @@ CompTurn comp_turn(const bind::CompArm& arm, const effects::EffectStates& effect
 		shown = dsp::fixed::compressor_blend_percent(dsp::Q<31>::from_raw(stored));
 		unit = " %";
 	}
-	out.value_text = std::to_string(shown) + unit;
+	out.value_text = deluge::base::text::int_text(shown) + unit;
 	return out;
 }
 

@@ -2,7 +2,7 @@
 use = ["app_warnings", "library_warnings"]
 optimize = "size"
 sources = ["**/*.cpp"]
-public.include_dirs = ["../..", "../../../include"]
+public.include_dirs = ["../..", "../../../include", "../../deluge"]
 deps = [
     "shell",
     "scenes_bind",
@@ -12,7 +12,6 @@ deps = [
     "base",
     "text",
     "numeric",
-    "deluge_l10n",
     "arp",
     "containers",
     "contract",

@@ -2,6 +2,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::serialization {
 
 /// In-memory, format-agnostic parse tree shared by the XML and JSON deserializers.
@@ -25,7 +27,9 @@ public:
 	/// @brief Make a whole number.
 	/// @param n The number.
 	/// @return The value, whose text is @p n in decimal.
-	[[nodiscard]] static Value make_integer(int64_t n) { return Value{std::to_string(n), Category::Number}; }
+	[[nodiscard]] static Value make_integer(int64_t n) {
+		return Value{deluge::base::text::int_text(n), Category::Number};
+	}
 	/// @brief Make a real number, written as the shortest text that reads back as the same double.
 	/// @param n The number.
 	/// @return The value; null when @p n is not finite.

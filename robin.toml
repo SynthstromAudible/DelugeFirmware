@@ -19,7 +19,9 @@ module_unit_defines = ["DELUGE_MODULE_UNIT"]
 include_dirs = ["{std}/overlay", "{runtimes}/share/libc++/v1"]
 
 [toolchain.host]
-root = ["$DELUGE_HOST_LLVM", "/usr"]
+# The first of these that is set: DELUGE_LLVM_ROOT's Clang builds for the computer too, as ./dbt's host trees take it
+# (scripts/tasks/llvm_root.py), so both builds compile the specs with one compiler.
+root = ["$DELUGE_HOST_LLVM", "$DELUGE_LLVM_ROOT", "/usr"]
 sysroot = "xcrun"
 
 [toolchain.host.std]
@@ -528,7 +530,6 @@ defines = ["DELUGE_VOICE_BUDGET_PERCENT={voice_budget_percent}"]
 public.include_dirs = ["src/deluge", "src", "include"]
 deps = [
     "crate_headers",
-    "deluge_l10n",
     "deluge_ui_l10n",
     "eyalroz_printf",
     "third_party",

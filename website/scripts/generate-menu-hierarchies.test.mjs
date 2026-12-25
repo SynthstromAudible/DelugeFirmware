@@ -46,6 +46,17 @@ test("slot siblings become one row per slot", () => {
   ])
 })
 
+test("siblings that share a name without a star are not slots, whatever their titles", () => {
+  const root = submenu(1, "Oscillator 1", [
+    leaf(2, "Transpose", { title: "Osc* transpose" }),
+    leaf(3, "Transpose", { available_when: "is_dx7", type: "number" }),
+  ])
+  assert.deepEqual(
+    convertTree(root, "s", noTags).children.map((c) => c.title),
+    ["Osc* transpose", "Transpose"],
+  )
+})
+
 test("siblings of the same shape are one row", () => {
   const root = submenu(1, "Randomizer", [
     leaf(2, "Gate Spread"),
@@ -190,32 +201,29 @@ test("every root of the dump is placed or named as undocumented", () => {
   )
 })
 
-test("the clip settings menu reads its labels from the English strings", () => {
+test("the clip settings menu reads its labels from the English catalog, a plain text or an entry's text", () => {
   const english = {
-    STRING_FOR_CONVERT_TO_AUDIO: "Convert to Audio",
-    STRING_FOR_CLIP_MODE: "Clip Mode",
-    STRING_FOR_DEFAULT_LAUNCH: "Infinite",
-    STRING_FOR_FILL_LAUNCH: "Fill",
-    STRING_FOR_ONCE_LAUNCH: "Once",
-    STRING_FOR_CLIP_NAME: "Clip Name",
+    ConvertToAudio: "Convert to Audio",
+    ClipMode: { text: "Clip Mode", short: "MODE" },
+    DefaultLaunch: "Infinite",
+    FillLaunch: "Fill",
+    OnceLaunch: "Once",
+    ClipName: "Clip Name",
   }
   const tree = convertTree(clipSettingsRoot(english), "c", noTags)
   assert.deepEqual(labels(tree), ["Convert to Audio", "Clip Mode", "Clip Name"])
   assert.deepEqual(labels(tree.children[1]), ["Infinite", "Fill", "Once"])
-  assert.throws(
-    () => clipSettingsRoot({}),
-    /has no STRING_FOR_CONVERT_TO_AUDIO/,
-  )
+  assert.throws(() => clipSettingsRoot({}), /has no ConvertToAudio/)
 })
 
 test("the reference is the sections, the clip settings menu, and its inputs", () => {
   const english = {
-    STRING_FOR_CONVERT_TO_AUDIO: "a",
-    STRING_FOR_CLIP_MODE: "b",
-    STRING_FOR_DEFAULT_LAUNCH: "c",
-    STRING_FOR_FILL_LAUNCH: "d",
-    STRING_FOR_ONCE_LAUNCH: "e",
-    STRING_FOR_CLIP_NAME: "f",
+    ConvertToAudio: "a",
+    ClipMode: "b",
+    DefaultLaunch: "c",
+    FillLaunch: "d",
+    OnceLaunch: "e",
+    ClipName: "f",
   }
   const reference = JSON.parse(buildReference(everyRoot(), english, {}))
   assert.deepEqual(Object.keys(reference.trees), [
@@ -293,8 +301,8 @@ test("the committed dump names the values each kind of list offers", () => {
 test("the committed dump lists the rows DX7 parameters draws, each with the params it reaches", () => {
   const rows = at([
     "Sound",
-    "Oscillator 1",
-    "Type",
+    "Master",
+    "Synth Mode",
     "DX7 source",
     "DX7 parameters",
   ]).rows
@@ -463,7 +471,7 @@ test("the committed dump names the values a custom page or a worded number lists
     ["Disabled", "Enabled"],
   )
   assert.deepEqual(
-    at(["Sound", "Oscillator 1", "Type", "DX7 source", "engine version"])
+    at(["Sound", "Master", "Synth Mode", "DX7 source", "engine version"])
       .options,
     ["auto", "modern", "vintage"],
   )

@@ -3,7 +3,7 @@
 `menu-hierarchies.json` is the website's menu reference, written by
 `website/scripts/generate-menu-hierarchies.mjs` (`pnpm run generate:menu-hierarchy`) from `menu-tree.json` below,
 `website/src/data/menu-hierarchy-tags.json` (each row's version tag, by key or by `<section>/<key>`) and
-`src/deluge/gui/l10n/english.json` (the clip settings context menu, which is not part of the menu tree).
+`src/ui/l10n/catalog/english.json` (the clip settings context menu, which is not part of the menu tree).
 `pnpm run check` fails when the file is not what those give, so a change that regenerates `menu-tree.json`
 regenerates this file too. Each row is `{"key", "oled", "title", "code", "option"?, "tag"?, "children"}`: `key` is
 the row's labels from its section's top level down, slugged (`midi-commands`), and names its anchor on the reference

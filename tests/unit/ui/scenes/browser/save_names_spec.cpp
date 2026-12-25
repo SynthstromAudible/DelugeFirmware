@@ -227,6 +227,7 @@ describe slot_name_group("next slot name", ${
 	it("non-digit after prefix is slot one", _ {
 		// The parse stops at the first non-digit, having read none: slot 0 + 1, no padding.
 		expect(next_slot_name("SYNTHY", "SYNT")).to_equal(std::string{"SYNT1"});
+		expect(next_slot_name("SYNT", "SYNT")).to_equal(std::string{"SYNT1"});
 	});
 
 	it("digits then suffix use the digits", _ {
@@ -240,6 +241,13 @@ describe slot_name_group("next slot name", ${
 
 	it("kit prefix", _ {
 		expect(next_slot_name("KIT20", "KIT")).to_equal(std::string{"KIT21"});
+	});
+
+	it("counts on past any integer's width", _ {
+		expect(next_slot_name("SYNT99999999999999999999", "SYNT"))
+		    .to_equal(std::string{"SYNT100000000000000000000"});
+		expect(next_slot_name("SYNT000000000000000000000041", "SYNT"))
+		    .to_equal(std::string{"SYNT000000000000000000000042"});
 	});
 });
 

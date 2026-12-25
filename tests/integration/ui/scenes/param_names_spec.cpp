@@ -49,14 +49,6 @@ std::string text_of(std::string_view view) {
 std::string text_of(ui::l10n::TextId id) {
 	return std::string{ui::l10n::text(id)};
 }
-
-std::string text_of(const char* name) {
-	return std::string{name};
-}
-
-std::string text_of(const services::ParamLabel& label) {
-	return std::string{label.text()};
-}
 } // namespace
 
 // clang-format off

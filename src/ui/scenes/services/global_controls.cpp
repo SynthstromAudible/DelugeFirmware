@@ -50,6 +50,8 @@
 import std.compat;
 import deluge.ui.l10n.id;
 
+import deluge.base.text.number_format;
+
 namespace deluge::ui::scenes::services {
 
 using deluge::ui::l10n::TextId;
@@ -906,9 +908,7 @@ void GlobalControls::show_count_in() {
 	// them (`origin/main:src/deluge/playback/playback_handler.cpp`); none left cancels it.
 	if (count_in > 0) {
 		std::array<char, 12> digits{};
-		const auto [end, ec] = std::to_chars(digits.data(), digits.data() + digits.size(), count_in);
-		(void)ec;
-		(void)deluge::base::notify::notice_popup(std::string_view{digits.data(), end}, 0, true);
+		(void)deluge::base::notify::notice_popup(deluge::base::text::format_int(digits, count_in), 0, true);
 	}
 	else {
 		deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);

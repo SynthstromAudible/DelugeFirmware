@@ -48,6 +48,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::instruments::classic {
 
 using serialization::Value;
@@ -1199,16 +1201,16 @@ Value dump_flat(const SoundState& record, const FlatSoundState& state) {
 	}
 	map.set("voicePriorityIndex", number(std::to_underlying(state.voice_priority)));
 	map.set("oscillatorSync", number(state.oscillator_sync ? 1 : 0));
-	map.set("syncTypes", text(std::to_string(std::to_underlying(state.lfo_sync_type[0])) + ","
-	                          + std::to_string(std::to_underlying(state.lfo_sync_type[1])) + ","
-	                          + std::to_string(std::to_underlying(state.lfo_sync_type[2])) + ","
-	                          + std::to_string(std::to_underlying(state.lfo_sync_type[3]))));
-	map.set("modulatorTranspose",
-	        text(std::to_string(state.modulator_transpose[0]) + "," + std::to_string(state.modulator_transpose[1])));
-	map.set("modulatorCents",
-	        text(std::to_string(state.modulator_cents[0]) + "," + std::to_string(state.modulator_cents[1])));
-	map.set("modulatorPhases", text(std::to_string(state.modulator_retrigger_phase[0]) + ","
-	                                + std::to_string(state.modulator_retrigger_phase[1])));
+	map.set("syncTypes", text(deluge::base::text::int_text(std::to_underlying(state.lfo_sync_type[0])) + ","
+	                          + deluge::base::text::int_text(std::to_underlying(state.lfo_sync_type[1])) + ","
+	                          + deluge::base::text::int_text(std::to_underlying(state.lfo_sync_type[2])) + ","
+	                          + deluge::base::text::int_text(std::to_underlying(state.lfo_sync_type[3]))));
+	map.set("modulatorTranspose", text(deluge::base::text::int_text(state.modulator_transpose[0]) + ","
+	                                   + deluge::base::text::int_text(state.modulator_transpose[1])));
+	map.set("modulatorCents", text(deluge::base::text::int_text(state.modulator_cents[0]) + ","
+	                               + deluge::base::text::int_text(state.modulator_cents[1])));
+	map.set("modulatorPhases", text(deluge::base::text::int_text(state.modulator_retrigger_phase[0]) + ","
+	                                + deluge::base::text::int_text(state.modulator_retrigger_phase[1])));
 	map.set("toModulator1", number(state.modulator1_to_modulator0 ? 1 : 0));
 	for (size_t s = 0; s < state.sources.size(); s++) {
 		const SourceState& src = state.sources[s];
@@ -1226,7 +1228,7 @@ Value dump_flat(const SoundState& record, const FlatSoundState& state) {
 			ranges.append(dump_range(range));
 		}
 		source.set("ranges", std::move(ranges));
-		map.set("source" + std::to_string(s + 1), std::move(source));
+		map.set("source" + deluge::base::text::int_text(s + 1), std::move(source));
 	}
 	return map;
 }

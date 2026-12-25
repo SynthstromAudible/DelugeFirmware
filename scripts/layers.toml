@@ -149,8 +149,8 @@ name = "plugin-types"
 root = "src/plugin/types"
 prefix = "plugin/types/"
 clean = true
-# a menu number is a Q31 word times its steps
-may_include = ["base/numeric/"]
+# a menu number is a Q31 word times its steps; an Integer setting's stored text
+may_include = ["base/numeric/", "base/text/"]
 
 # The L0 DSP library: the kernels reach only the base, the plugin contract's types, the board's config and the SIMD
 # headers.
@@ -181,6 +181,8 @@ may_include = [
     "serialization/",
     # an integer type's limits as constants
     "base/numeric/",
+    # a parameter's id and a sync word as text
+    "base/text/",
 ]
 # The vendored CLAP headers, the plugin boundary's ABI (plugin/clap includes them as <clap/...>).
 system = [
@@ -282,6 +284,8 @@ may_include = [
     # the block values begin_block makes for the synth's voices, and the engine's facts it makes them from
     "synth/voice/block_values.h",
     "synth/voice/host_block.h",
+    # the numbers its records write as text
+    "base/text/",
 ]
 
 [[library]]
@@ -310,6 +314,8 @@ prefix = "serialization/"
 clean = true
 may_include = [
     "base/contract/",
+    # a JSON integer's and a version's digits
+    "base/text/",
 ]
 
 [[library]]
@@ -350,6 +356,8 @@ may_include = [
     # the sync words a note length is named from (header-only vocabulary)
     "plugin/types/sync.h",
     "plugin/types/display_mapping.h",
+    # a length's count
+    "base/text/",
 ]
 
 [[library]]
@@ -628,7 +636,7 @@ reason = "the shell knows no model: it includes the toolkit, gfx, notify, midi i
 [[rule]]
 name = "scenes-includes-outside"
 files = ["src/ui/scenes/**"]
-pattern = '^(?!ui/|base/|libdeluge/|midi/|io/|model/|modulation/|playback/|processing/|storage/|gui/l10n/|effects/|host/chains/|instruments/|synth/modulation/|plugin/|serialization/|project/|music/|arp/)(?:.*/)'
+pattern = '^(?!ui/|base/|libdeluge/|midi/|io/|model/|modulation/|playback/|processing/|storage/|effects/|host/chains/|instruments/|synth/modulation/|plugin/|serialization/|project/|music/|arp/)(?:.*/)'
 reason = "the scenes include the UI stack, the model and its ports, never the legacy UI or the app's internals"
 
 [[rule]]
@@ -647,7 +655,7 @@ reason = "no scene builds a model stack"
 [[rule]]
 name = "scenes-includes-gui"
 files = ["src/ui/scenes/**"]
-pattern = '^(gui/(?!l10n/)|hid/)'
+pattern = '^(gui/|hid/)'
 reason = "the scenes draw through the toolkit, never the legacy gui or hid"
 
 [[rule]]
@@ -766,3 +774,14 @@ name = "engines-no-ui"
 files = ["src/deluge/{storage/load,storage/save,storage/browse,model/session}/**"]
 pattern = '^(gui/|hid/display/|hid/led/)'
 reason = "lane (c): the engines raise outcomes; the shell decides what they look like"
+
+# The strings the UI shows are the UI's alone: src/ui, and the legacy UI under gui/ and hid/. A lower layer raises an
+# outcome or a code, or names a domain value, and the UI picks the words. An import of deluge.ui.l10n or one of its
+# partitions counts as an include of the file that declares it; the generated id module (deluge.ui.l10n.id), which
+# no scanned root declares, is scripts/check_layer_rules.py's `below-ui-no-l10n-import`.
+[[rule]]
+name = "below-ui-no-l10n"
+files = ["src/**"]
+exclude = ["src/ui/**", "src/deluge/gui/**", "src/deluge/hid/**"]
+pattern = '^ui/l10n/'
+reason = "nothing below the UI includes or imports ui/l10n: the lower layers report, the UI words it"

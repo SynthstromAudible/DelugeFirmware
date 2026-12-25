@@ -120,9 +120,9 @@ the views claim the cursor and the press. The patch-cable items (`nodes/patch_ca
 
 * **Includes.** `ui/scenes/`, `ui/shell/`, `ui/`, `ui/gfx/`, `base/`, `libdeluge/`, the standard library,
   and — as the model-aware layer — `model/`, `modulation/`, `playback/`, `processing/`, `storage/`,
-  `io/`, `gui/l10n/`, the engines' and model's words (`engines/`, `plugin/`, `serialization/`, `project/`, …).
-  Never the rest of `gui/`, never `hid/` (`scenes-includes-outside`, `scenes-includes-gui`), and no root-level
-  header (`scenes-includes-root-header`, which counts a quoted include naming a file at the top of an include root).
+  `io/`, the engines' and model's words (`engines/`, `plugin/`, `serialization/`, `project/`, …). The strings are
+  `deluge.ui.l10n`'s, imported. Never `gui/`, never `hid/` (`scenes-includes-outside`, `scenes-includes-gui`), and
+  no root-level header (`scenes-includes-root-header`, which counts a quoted include naming a file at the top of an include root).
 * **No model stack, no Edits, no engine pointers.** `model/model_stack.h` and
   `modulation/automation/auto_param.h` are not included anywhere in the layer
   (`scenes-model-stack`); a node edits through `bind::Target` and its write leaves as a request a
@@ -152,7 +152,7 @@ the views claim the cursor and the press. The patch-cable items (`nodes/patch_ca
 ## Building and testing
 
 `deluge_ui_scenes` links no part of the app (`scenes-link-app`): it links the shell, its binding to the model, the
-waveform view, `deluge_base` and the strings (`deluge_l10n`). Every tree builds it; the firmware and the host app
+waveform view, `deluge_base` and the strings (`deluge_ui_l10n`). Every tree builds it; the firmware and the host app
 archive it beside `deluge_app` (the Rust BSP's build scripts).
 
 | tree | what it holds |
@@ -167,7 +167,7 @@ Nothing under `src/ui/scenes` depends on a spec tree existing.
 
 ### The l10n bridge and the profile
 
-`src/ui/shell` may not include `gui/l10n/`, so `ui::shell::deluge_profile()` leaves
+`src/ui/shell` may not import the strings (`deluge.ui.l10n`), so `ui::shell::deluge_profile()` leaves
 `BoardProfile::text`/`error_text` null. This layer may, and supplies them (`l10n_bridge.h`): `text_lookup` says a
 notice's string id, a `base::notify::Message` code through the services map `services::message_string`
 (`services/message_text.h`) and any other id through `l10n::text` (`deluge.ui.l10n`, the locale in use);

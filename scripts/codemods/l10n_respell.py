@@ -3,10 +3,12 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""Respell the legacy strings' names (src/deluge/gui/l10n) as ui/l10n's, in the files and folders given.
+"""Respell the legacy strings' names (those of src/deluge/gui/l10n, which wave 4 deleted) as ui/l10n's, in the files
+and folders given.
 
-The migration's waves 1 and 2 run it over their directories, and a branch that was open meanwhile runs it again after
-merging next: respelled code is left alone. Run from the repository root:
+The migration's waves 1 and 2 ran it over their directories; a branch that was open meanwhile runs it again after
+merging next, which no longer has the legacy names at all: respelled code is left alone. It reads
+catalog/legacy_names.json, which is kept for it alone. Run from the repository root:
 
     scripts/codemods/l10n_respell.py src/ui tests
 
@@ -17,11 +19,11 @@ What it rewrites:
 - the type `deluge::l10n::String` as `TextId` and `kNumStrings` as `kTextCount`; in a file with `using …l10n::String;`,
   its bare `String` too, and in the UI's namespace a bare `String::STRING_FOR_…` (the bridge's) as `l10n::TextId::…`;
 - the lookups `get`, `getView`, `shortLabel` and `shortForm` as `c_str`, `text`, `label` and `short_text`;
-- `#include "gui/l10n/strings.h"` as `import deluge.ui.l10n.id;`, and `l10n.h` and `short_label.h` as
-  `import deluge.ui.l10n;`, the import joining the file's import run (after its module declaration, else after its
-  last include), std first and the rest by name;
+- `#include "gui/l10n/strings.h"` as `import deluge.ui.l10n.id;`, and `#include "gui/l10n/l10n.h"` and
+  `#include "gui/l10n/short_label.h"` as `import deluge.ui.l10n;`, the import joining the file's import run (after
+  its module declaration, else after its last include), std first and the rest by name;
 - an assignment of English to `chosenLanguage` is deleted, with a spec hook that held only it (the locale in use is
-  English from the start), and the include of `gui/l10n/language.h` with it once no code in the file names the
+  English from the start), and `#include "gui/l10n/language.h"` with it once no code in the file names the
   language.
 
 A qualifier `l10n::` stays relative in a file in `namespace deluge::ui…`, or one that aliases `l10n` as
