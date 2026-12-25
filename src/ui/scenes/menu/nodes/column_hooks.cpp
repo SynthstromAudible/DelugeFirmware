@@ -48,6 +48,7 @@ import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -74,9 +75,8 @@ ValueText put_string(String id, std::span<char> out) {
 }
 
 ValueText put_int(int32_t value, std::span<char> out) {
-	char buf[12];
-	const int written = std::snprintf(buf, sizeof(buf), "%d", static_cast<int>(value));
-	return written <= 0 ? ValueText{} : put(std::string_view{buf, static_cast<size_t>(written)}, out);
+	std::array<char, 12> digits{};
+	return put(deluge::base::text::format_int(digits, value), out);
 }
 
 /// The choice @p node's listed entry @p value stands for, or what the record stores when no choice does.
@@ -331,9 +331,7 @@ ValueText hold_time_text(const MenuContext&, int32_t value, ValueTextUse use, st
 	if (value == 20) {
 		return put("1 SEC", out);
 	}
-	char buf[12];
-	const int written = std::snprintf(buf, sizeof(buf), "%d MS", static_cast<int>(value * 50));
-	return written <= 0 ? ValueText{} : put(std::string_view{buf, static_cast<size_t>(written)}, out);
+	return put(deluge::base::text::int_text(value * 50) + " MS", out);
 }
 
 ValueText default_magnitude_text(const MenuContext&, int32_t value, ValueTextUse use, std::span<char> out) {
@@ -354,12 +352,7 @@ ValueText arp_rhythm_screen_text(const MenuContext&, int32_t value, ValueTextUse
 	if (use != ValueTextUse::Column || value < 0 || value > plugin::kMaxMenuSteps) {
 		return kValueTextFallback;
 	}
-	char name[12];
-	const std::string_view pattern = plugin::kArpRhythms[static_cast<size_t>(value)].name;
-	const int written = std::snprintf(name, sizeof(name), "%d: %.*s", static_cast<int>(value),
-	                                  static_cast<int>(pattern.size()), pattern.data());
-	// "%d: " alone is three bytes, so `written` is positive.
-	return put(std::string_view{name, std::min(static_cast<size_t>(written), sizeof(name) - 1)}, out);
+	return put(plugin::arp_rhythm_label(value), out);
 }
 
 ValueText on_off_text(const MenuContext&, int32_t value, ValueTextUse use, std::span<char> out) {

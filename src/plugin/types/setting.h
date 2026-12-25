@@ -693,7 +693,7 @@ inline constexpr DisplayMapping kLinearMapping{};
 /// @brief The text a file writes for stored value @p stored of @p row; the inverse of stored_value.
 /// @param row     The setting's row.
 /// @param stored  The stored value.
-/// @param scratch Where an Integer's digits are written; 12 characters hold any int32_t.
+/// @param scratch Where an Integer's digits are written; 11 characters hold any int32_t.
 /// @return The text (a Choice's word, "0"/"1", or the digits in @p scratch), or nullopt for a choice index the row
 ///         does not have, a Bool other than 0 or 1, a @p scratch too small, or a Text or Structured row.
 [[nodiscard]] inline std::optional<std::string_view> stored_text(const SettingInfo& row, int32_t stored,

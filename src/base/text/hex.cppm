@@ -1,6 +1,6 @@
 /// @file
-/// @brief Hexadecimal: fixed-width upper-case fields, as the song and pattern files hold note data and automation,
-///        and their parse.
+/// @brief Hexadecimal: fixed-width fields, upper-case as the song and pattern files hold note data and automation or
+///        lower-case as a USB id is written, and their parse.
 
 export module deluge.base.text.hex;
 

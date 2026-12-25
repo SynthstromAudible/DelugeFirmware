@@ -227,6 +227,7 @@ describe slot_name_group("next slot name", ${
 	it("non-digit after prefix is slot one", _ {
 		// The parse stops at the first non-digit, having read none: slot 0 + 1, no padding.
 		expect(next_slot_name("SYNTHY", "SYNT")).to_equal(std::string{"SYNT1"});
+		expect(next_slot_name("SYNT", "SYNT")).to_equal(std::string{"SYNT1"});
 	});
 
 	it("digits then suffix use the digits", _ {

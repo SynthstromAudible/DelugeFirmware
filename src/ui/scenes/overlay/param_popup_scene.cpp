@@ -27,6 +27,7 @@
 #include "project/midi_command.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::overlay {
 
@@ -67,11 +68,8 @@ struct FixedAppend {
 		buf[len] = '\0';
 	}
 	void append_int(int32_t v) {
-		char tmp[16];
-		const int n = std::snprintf(tmp, sizeof(tmp), "%d", v);
-		if (n > 0) {
-			append(std::string_view{tmp, static_cast<size_t>(n)});
-		}
+		std::array<char, 12> digits{};
+		append(deluge::base::text::format_int(digits, v));
 	}
 };
 
@@ -218,13 +216,7 @@ int32_t format_value(const PluginParam& param, int32_t knob_pos, const PopupCont
 	}
 	if (deluge::ui::scenes::bind::is_arp_rhythm(param)) {
 		const int32_t display_value = calculate_knob_pos_for_display(param, knob_pos + plugin::kMaxKnobPosition / 2);
-		char name[12];
-		const std::string_view pattern = plugin::kArpRhythms[static_cast<size_t>(display_value)].name;
-		const int n = std::snprintf(name, sizeof(name), "%d: %.*s", static_cast<int>(display_value),
-		                            static_cast<int>(pattern.size()), pattern.data());
-		if (n > 0) {
-			out.append(std::string_view{name, std::min(static_cast<size_t>(n), sizeof(name) - 1)});
-		}
+		out.append(plugin::arp_rhythm_label(display_value));
 		return display_value;
 	}
 	const int32_t display_value = calculate_knob_pos_for_display(param, knob_pos + plugin::kMaxKnobPosition / 2);

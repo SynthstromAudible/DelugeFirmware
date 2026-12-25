@@ -22,6 +22,7 @@
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.base.text.hex;
 
 namespace deluge::project {
 
@@ -32,8 +33,9 @@ namespace {
 
 /// The text a hex attribute holds: `0x` and @p digits upper-case digits.
 Value hex_text(uint32_t value, int digits) {
-	char text[11];
-	std::snprintf(text, sizeof text, "0x%0*X", digits, value);
+	std::array<char, 9> hex{};
+	std::string text{"0x"};
+	text += base::text::format_hex(hex, value, digits);
 	return Value::make_text(text);
 }
 
