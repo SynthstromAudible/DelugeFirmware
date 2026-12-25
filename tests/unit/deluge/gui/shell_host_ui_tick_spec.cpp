@@ -90,15 +90,8 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		// (`gui/ui_timer_manager.cpp`) -- so arming it while something else is current hands
 		// this guest's tick to that something else.
 		//
-		// This is not hypothetical, and it is not a state the guest puts itself into: three of the
-		// dispatcher's arms end in `openUI(...)` (`gui/ui/shell_action_dispatch.cpp`), and legacy's
-		// `NO_NAVIGATION` semantics correctly leave the menu on the shell stack when they do --
-		// so `timerCallback`'s `depth() == 0` close does not fire and control reaches `rearmTimer`
-		// with a foreign UI on top. `dispatchShellActions` is stubbed in this suite, so the *cause*
-		// cannot be reproduced here; the guest's response to the resulting state can, and is exactly
-		// what this pins. The end-to-end version, with the real dispatcher opening the real
-		// `performanceView`, is `tests/integration/ui/scenes/menu_actions_spec.cpp`'s
-		// `menu_action_three_verbs`.
+		// The state arises when a UI opens over the guest while its menu stays stacked, so the `depth() == 0` close
+		// does not fire and control reaches `rearmTimer` with a foreign UI on top.
 		Rig r;
 		// A scene that wants a wake on every tick, so "nothing was armed" cannot be the shell simply
 		// having nothing to ask for -- `next_wake()` answering `nullopt` takes a different early

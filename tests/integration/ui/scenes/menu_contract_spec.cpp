@@ -194,7 +194,6 @@ describe menu_contract_drain("scenes::MenuScene::after_render -- the drain order
 		                             Band::PendingAction, Band::Repaint,     Band::PendingScene};
 		const std::span<const Band> got = menu_scene().drain_trace();
 		expect(std::vector<Band>(got.begin(), got.end())).to_equal(want);
-		(void)menu_scene().take_action(); // the drained request is not left for a later group to perform
 	});
 });
 

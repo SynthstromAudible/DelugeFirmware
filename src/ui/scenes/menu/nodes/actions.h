@@ -47,13 +47,9 @@
 /// ## Divergences, named rather than absorbed
 ///
 ///   * **`soundEditor.exitCompletely()`** (`Start::selectButtonPress` in
-///     `origin/main:src/deluge/gui/menu_item/stem_export/start.h`) closes the whole menu before the export starts.
-///     `MenuAction::StartStemExport`'s dispatcher performs it, and it has to be the dispatcher rather than this item:
-///     the scene cannot pop itself out from under a request it has not yet handed over. The port's own ascend is a
-///     no-op once the dispatcher pops the scene. **Performed in equivalent form rather than verbatim** --
-///     `closePortedMenu` (`gui/ui/shell_action_dispatch.cpp`) empties the guest's scene stack, because under the guest
-///     the open UI is `ShellHostUI` and the literal call would walk `closeUI` off the front of the navigation stack.
-///     Argued in full at that helper.
+///     `origin/main:src/deluge/gui/menu_item/stem_export/start.h`) closes the whole menu before the export starts:
+///     `MenuScene::perform` leaves with a `Remove` of the menu, as its root-Back does. The port's own ascend before it
+///     changes nothing anyone sees.
 ///   * (**`isRelevant() == (getRootUI() == &sessionView)`** on `song::MidiLearn`
 ///     (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`) and `song::ConfigureMacros`
 ///     (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`) is not a divergence.
@@ -63,9 +59,6 @@
 ///     `session_view_root` too and reports it as `MenuContext::is_session_view`, and both nodes carry
 ///     `relevance::is_session_view`. The two bools are a deliberately coarse encoding of that three-way fact: nothing
 ///     tells the arranger from the automation view, because no legacy `isRelevant` does.)
-///   * **`ConfigureMacros`/`MidiLearn` open legacy `ContextMenu` subclasses that are not
-///     ported.** The intent names the action, not a `context_menu::DescriptorId`; when those two
-///     menus are ported the dispatcher is where the two spellings meet.
 
 #include "gui/l10n/strings.h"
 #include "ui/scenes/menu/action.h"

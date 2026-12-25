@@ -155,8 +155,7 @@ deluge::ui::widgets::core::Response PerformEditorItem::draw(deluge::ui::widgets:
 		return state.tick.render_resp;
 	}
 
-	// The request carries the mode; the dispatcher closes the menu and sets it on the performance view's scene
-	// (`openPerformanceView`, `gui/ui/shell_action_dispatch.cpp`).
+	// The request carries the mode; `MenuScene::perform` leaves the menu and sets it on the performance view's scene.
 	state.walk.pending_action =
 	    MenuActionRequest{.action = MenuAction::OpenPerformanceView, .arg = static_cast<uint16_t>(mode)};
 

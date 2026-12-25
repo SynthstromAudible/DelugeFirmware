@@ -1,37 +1,23 @@
 /// @file
-/// @brief The **action seam** (`ui/scenes/menu/action.h`) and the five items that use it, driven
-///        through a real `Shell` over the real menu tables.
+/// @brief The **action seam** (`ui/scenes/menu/action.h`) and the five items that use it, driven through a real
+///        `Shell` over the real menu tables: each press is performed by the menu at the render that filed it.
 ///
-/// What is covered here, and what is not, matters more than usual for this spec, because the seam
-/// deliberately splits one legacy statement in half:
+///   * `menu_action_seam`, `menu_action_items`: nothing is performed without a press, across quiet ticks or on a deep
+///     link; each song verb performs its own song action once; the two song windows open over the parent list, and
+///     a refused MIDI learn opens none.
+///   * `menu_action_perform`, `menu_action_open_perform`: `PerformEditorItem` renders legacy's option list, seeds its
+///     cursor from the view's mode, and its press gives the view the mode -- with its conditional reset -- and
+///     leaves the menu; DISABLED goes up a level.
+///   * `menu_action_stem_export`: the export each root view starts, and the menu's leaving.
+///   * `menu_action_three_verbs`: the clip length really moves to the sample's, MIDI learn really arms on the session,
+///     and each window opens on the rig's stack.
+///   * `menu_action_dispatch`: under the guest -- an action the closing guest's last input filed is dropped, and a
+///     press is performed through the guest's own tick.
+///   * `menu_action_screensaver`, `menu_action_settings`: settings writes apply at the write, through the device
+///     port.
 ///
-///   * **Covered:** that pressing select on each of the five items files exactly one
-///     `MenuActionRequest`, with the right *identity* and the right payload; that the four pure
-///     verbs never descend into a screen of their own (legacy's `shouldEnterSubmenu() == false`);
-///     that `PerformEditorItem` renders legacy's own option list, seeds its cursor from the mode,
-///     and reproduces both of `selectButtonPress`'s two return values; that nothing files an action
-///     without a press, across quiet ticks; and that the five item-to-action pairings are pinned by
-///     identity, with a permutation proof that the pinning is not vacuous.
-///   * **Covered in `menu_action_dispatch`:** that `gui::ui::dispatchShellActions`
-///     is what takes a filed request out of the outbox. That is the consumer half's *seam*, not its
-///     body.
-///   * **Covered in `menu_action_open_perform`:** that `OpenPerformanceView` is
-///     *performed* -- the menu closed, the view's mode set, and its conditional reset.
-///   * **Covered in `menu_action_stem_export`:** the whole of `StartStemExport`'s
-///     `getRootUI()` fan-out, driven by name through `stemExportTypeForRootUI()`, plus the arm end
-///     to end down the one branch that starts nothing, plus the close.
-///   * **Covered in `menu_action_three_verbs`:** that the remaining three verbs are
-///     *performed* -- the clip's length really moves to the sample's, MIDI learn really arms, and
-///     each context menu really lands on `uiNavigationHierarchy`.
-///   * **Covered in `menu_action_screensaver`:** that both screensaver items move the legacy screensaver's
-///     idle timer and the guest's `shell::Screensaver` idle period at the write, through the device port's store for
-///     their rows, with no reboot.
-///   * **NOT covered:** the acting half of `StartStemExport` -- `startStemExportProcess` would arm the recorder and
-///     leave `UI_MODE_STEM_EXPORT` entered for an export job no spec drives (see that group's own note).
-///
-/// The three one-line verbs run their real callees: the audio clip scene under `audioClipView`, and `sessionView`.
-/// The identity pinning is kept alongside -- it is what says the right *item* files the right *action*, which no effect
-/// assertion can say on its own.
+/// The song verbs run on recorded song actions (`bind::test::RecordingSongActions`) except where an example says it
+/// runs the app's.
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -53,7 +39,6 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/actions.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -83,7 +68,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h" // isUIOpen / nullifyUIs / setRootUILowLevel, for the groups that use the real UI stack
 #include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -119,13 +103,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "fakes.h"
 #include "ports/song_actions.h"
 #include "support/menu_context.h"
 #include "ui/widgets/core/led_frame.h"
@@ -143,8 +127,6 @@ using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
-using deluge::ui::scenes::menu::MenuAction;
-using deluge::ui::scenes::menu::MenuActionRequest;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::BoardProfile;
@@ -194,6 +176,14 @@ constexpr const Node* kRoots[] = {&nodes::root_song, &nodes::root_audio_clip, &n
 
 struct Rig {
 	spec::SongFixture song = spec::make_synth_song();
+	/// The song actions a press reaches, recorded; an example that wants the app's sets `song_actions` instead.
+	deluge::ui::scenes::bind::test::RecordingSongActions songs;
+	/// The song actions `open` hands the menu.
+	deluge::ui::scenes::bind::SongActions* song_actions = &songs;
+	/// The root view `open` says the menu opens over.
+	menu::RootView root_view = menu::RootView::Session;
+	/// Whether `open` says the menu's clip is a kit's.
+	bool kit = false;
 	const BoardProfile& profile;
 	deluge::ui::shell::SceneRegistry reg = scene_registry();
 	uitest::FakeSurfaceSet fake;
@@ -227,14 +217,32 @@ struct Rig {
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) is the arm being stood in for; `sessionView` of its three
 		// views, because that is the one where both items are shown.
 		const bool song_root = &root == &nodes::root_song;
-		const MenuContext ctx =
-		    spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
-			             /*session_or_arranger_root=*/song_root,
-			             /*session_view_root=*/song_root, /*kit_global_fx=*/false);
+		MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
+		                               /*session_or_arranger_root=*/song_root,
+		                               /*session_view_root=*/song_root, /*kit_global_fx=*/false);
+		ctx.ports.song_actions = song_actions;
+		ctx.root_view = root_view;
+		ctx.is_kit = kit;
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(root, ctx);
 		shell.init(SceneId{SceneKind::FirstApp, menu::node_id(root)});
 		return ctx;
+	}
+
+	/// @return Whether the menu is on the stack, under a window or not.
+	[[nodiscard]] bool menu_stacked() {
+		for (size_t i = 0; i < shell.stack().depth(); i++) {
+			if (shell.stack().id_at(i).kind == SceneKind::FirstApp) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// @return Every song action a press performed, counted.
+	[[nodiscard]] int performed() const {
+		return songs.stem_exports + songs.clip_stem_exports + songs.drum_stem_exports + songs.midi_learns
+		       + songs.macros_configs;
 	}
 
 	void edges(uint8_t index, int16_t count, uint32_t at_ms) {
@@ -279,6 +287,8 @@ struct GuestRig {
 	deluge::ui::shell::SceneRegistry reg = scene_registry();
 	deluge::gui::ui::ShellRuntime runtime{reg, deluge::ui::shell::kDelugeBoard, deluge_profile()};
 	deluge::gui::ui::ShellHostUI ui{runtime};
+	/// The song actions a press reaches, recorded.
+	deluge::ui::scenes::bind::test::RecordingSongActions songs;
 
 	GuestRig(const GuestRig&) = delete;
 	GuestRig& operator=(const GuestRig&) = delete;
@@ -297,10 +307,11 @@ struct GuestRig {
 	/// session-view context, then let `opened()` do the `Shell::init` push.
 	bool open(const Node& root) {
 		const bool song_root = &root == &nodes::root_song;
-		const MenuContext ctx =
-		    spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
-			             /*session_or_arranger_root=*/song_root,
-			             /*session_view_root=*/song_root, /*kit_global_fx=*/false);
+		MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
+		                               /*session_or_arranger_root=*/song_root,
+		                               /*session_view_root=*/song_root, /*kit_global_fx=*/false);
+		ctx.ports.song_actions = &songs;
+		ctx.root_view = menu::RootView::Session;
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(root, ctx);
 		ui.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
@@ -352,26 +363,17 @@ int32_t visible_index_of(const Node& parent, const Node& child, const MenuContex
 	return -1;
 }
 
-/// @brief Open @p parent, walk the cursor onto @p child, and press select -- through the real
-///        lowering, the real `list` widget and the real `enter_child` -- leaving whatever was filed
-///        **in the outbox**.
-///
-/// `press_child` below is this plus the drain. Split so the groups where the dispatcher must be the
-/// only reader of the outbox (`menu_action_open_perform` and after) can reuse the same walk instead
-/// of a second copy of it; `press_perform_mode` is the one page whose payload varies and keeps its
-/// own.
-/// @return false when @p child is not visible in @p parent -- the case `press_child` reports as an
-///         unengaged request.
-bool press_child_leaving_request(Rig& r, const Node& parent, const Node& child) {
+/// @brief Open @p parent, walk the cursor onto @p child, and press select -- through the real lowering, the real
+///        `list` widget and the real `enter_child` -- and tick, so the menu performs what the press filed.
+/// @return false when @p child is not visible in @p parent.
+bool press_child(Rig& r, const Node& parent, const Node& child) {
 	const MenuContext ctx = r.open(parent);
 	const int32_t index = visible_index_of(parent, child, ctx);
 	if (index < 0) {
 		return false;
 	}
-	// Settle the first frame, then walk. One detent per tick, which is what the widget's own
-	// clamping walk expects.
+	// Settle the first frame, then walk. One detent per tick, which is what the widget's own clamping walk expects.
 	r.shell.tick(5);
-	(void)scene().take_action(); // nothing may have been filed yet; assert that separately.
 	for (int32_t i = 0; i < index; i++) {
 		r.turn(1, static_cast<uint32_t>(10 + i * 10));
 		r.shell.tick(static_cast<uint32_t>(15 + i * 10));
@@ -379,15 +381,6 @@ bool press_child_leaving_request(Rig& r, const Node& parent, const Node& child) 
 	r.enter(static_cast<uint32_t>(100));
 	r.shell.tick(static_cast<uint32_t>(110));
 	return true;
-}
-
-/// @brief `press_child_leaving_request`, drained.
-/// @return The action the scene filed as a result, drained exactly once.
-MenuActionRequest press_child(Rig& r, const Node& parent, const Node& child) {
-	if (!press_child_leaving_request(r, parent, child)) {
-		return MenuActionRequest{};
-	}
-	return scene().take_action();
 }
 
 /// @brief The performance view's editing mode as `EditingMode::readCurrentValue`'s answer: the scene's own, read by
@@ -479,9 +472,6 @@ bool column_latched() {
 
 /// @brief Open `perform_editor`, walk the cursor onto @p mode and press select, through the real
 ///        widget and the real lowering -- `press_child`'s walk, on the one page whose payload varies.
-///
-/// Leaves the filed request in the outbox **undrained**, deliberately: in this group the dispatcher
-/// is the only thing allowed to read it.
 void press_perform_mode(Rig& r, PerformanceEditingMode mode) {
 	// The cursor starts at DISABLED, so the walk below is `mode` detents from 0: `PerformEditorItem::on_focus` seeds it
 	// from the view, and the caller's `seed_view_away_from` leaves its editing modes off, which is DISABLED.
@@ -494,27 +484,6 @@ void press_perform_mode(Rig& r, PerformanceEditingMode mode) {
 	r.enter(100);
 	r.shell.tick(110);
 }
-
-/// @brief Save and restore the `stemExport` fields the `StartStemExport` group reads or moves.
-///
-/// `exportMixdown` (`processing/stem_export/stem_export.h`) is what main's arranger arm branches on
-/// (`Start::selectButtonPress` in `origin/main:src/deluge/gui/menu_item/stem_export/start.h`) and is a user setting
-/// elsewhere, so an example that moves it must put it back. `processStarted` and `currentStemExportType` are the first
-/// two things `StemExport::startStemExportProcess` (`processing/stem_export/stem_export.cpp`) writes
-/// (`currentStemExportType`, then `processStarted`), and are how the group below says that no export was started.
-struct StemExportGuard {
-	bool saved_mixdown = stemExport.exportMixdown;
-	bool saved_started = stemExport.processStarted;
-	StemExportType saved_type = stemExport.currentStemExportType;
-	StemExportGuard(const StemExportGuard&) = delete;
-	StemExportGuard& operator=(const StemExportGuard&) = delete;
-	StemExportGuard() = default;
-	~StemExportGuard() {
-		stemExport.exportMixdown = saved_mixdown;
-		stemExport.processStarted = saved_started;
-		stemExport.currentStemExportType = saved_type;
-	}
-};
 
 /// @brief Empty the **global** guest's scene stack, whichever way an example ended.
 ///
@@ -534,54 +503,16 @@ struct GlobalGuestGuard {
 	}
 };
 
-/// @brief Open the menu at @p root on the ONE guest whose stack the dispatcher's close acts
-///        on, over @p song's context -- `GuestRig::open`, aimed at the global instead of a local.
-///
-/// **This is the only thing in this file that touches `shellHostUI`, and it has to be.**
-/// `closePortedMenu` removes the menu scene from `shellHostUI.shell().stack()` (see
-/// `gui/ui/shell_action_dispatch.cpp`), because the guest is a singleton with one open site
-/// (`gui/ui/menu_entry.cpp`) and this seam's sibling reads the same global for the same
-/// kind of question (`menuCurrent`, `gui/ui/shell_guest_services.cpp`). A local
-/// `GuestRig` has its own `Shell`, so its stack is not the one production empties -- an example
-/// built on one could only ever assert that nothing happened to it.
-///
-/// The contamination `GuestRig`'s note warns about is the scene left behind, and `GlobalGuestGuard`
-/// is what answers it: every example using this leaves the global at depth 0, the state it was
-/// constructed in. `menu_entry_spec.cpp` drives the same global harder still, through
-/// `openUI(&shellHostUI)`.
-///
-/// No `openUI` here, deliberately: this example needs the menu on the guest's *scene* stack, not the
-/// guest on `uiNavigationHierarchy`. Keeping it off means no `closeUI(&shellHostUI)` can run in this
-/// process, and so no root view's `focusRegained` either.
-bool open_global_guest(const Node& root, spec::SongFixture& song) {
-	const bool song_root = &root == &nodes::root_song;
-	const MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
-	                                     /*session_or_arranger_root=*/song_root,
-	                                     /*session_view_root=*/song_root, /*kit_global_fx=*/false);
-	(void)menu::assign_node_ids(kRoots);
-	menu_scene().open(root, ctx);
-	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
-	return shellHostUI.opened();
-}
-
-/// @brief `open_global_guest`, but with the guest **on `uiNavigationHierarchy`** as well as on its
+/// @brief Open the menu at @p root on the global guest, with the guest **on `uiNavigationHierarchy`** as well as on its
 ///        own scene stack -- so `getCurrentUI() == &shellHostUI`, the way production leaves it.
 ///
-/// `open_global_guest` above deliberately keeps the guest off the UI stack, and says why. The
-/// re-arm example below needs the opposite, and needs it for the thing under test: the guard in
-/// `ShellHostUI::rearmTimer` is `getCurrentUI() != this`, so an example where the guest was never
-/// current could not tell a working guard from a broken one -- it would take the early return in
-/// both worlds and pass vacuously.
+/// The re-arm example needs it for the thing under test: the guard in `ShellHostUI::rearmTimer` is
+/// `getCurrentUI() != this`, so an example where the guest was never current could not tell a working guard from a
+/// broken one. `openUI(&shellHostUI)` is production's own call (`gui/ui/menu_entry.cpp`), and runs `opened()` itself.
 ///
-/// `openUI(&shellHostUI)` is production's own call (`gui/ui/menu_entry.cpp`) and
-/// `menu_entry_spec.cpp` already drives the global this way. It runs `opened()` itself, so this
-/// does NOT call `opened()` first the way `open_global_guest` does -- doing both would push the
-/// initial scene twice.
-///
-/// @warning Seat a root UI first. `openUI` writes `uiNavigationHierarchy[numUIsOpen]` (`ui.cpp`),
-///          so with an empty hierarchy the guest lands at index 0 and becomes `getRootUI()` -- the
-///          precondition `stemExportTypeForRootUI`'s note in `gui/ui/shell_action_dispatch.cpp`
-///          spells out. Teardown is `UiStackGuard`'s `nullifyUIs()`, never `closeUI`.
+/// @warning Seat a root UI first. `openUI` writes `uiNavigationHierarchy[numUIsOpen]` (`ui.cpp`), so with an empty
+///          hierarchy the guest lands at index 0 and becomes `getRootUI()`. Teardown is `UiStackGuard`'s
+///          `nullifyUIs()`, never `closeUI`; `GlobalGuestGuard` empties the guest's stack.
 bool open_global_guest_on_ui_stack(const Node& root, spec::SongFixture& song) {
 	const bool song_root = &root == &nodes::root_song;
 	const MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
@@ -607,31 +538,20 @@ struct UiSpecificTimerGuard {
 	~UiSpecificTimerGuard() { uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC); }
 };
 
-/// @brief What `stemExportTypeForRootUI()` chose, as an `int`, with `-1` for "nothing".
-///
-/// One expectation per answer, and never `operator*` on the optional: `expect` does not abort the
-/// example, so a two-step `has_value()` then `*chosen` turns a red assertion into a libstdc++
-/// `_M_is_engaged()` abort that takes the rest of the group with it -- measured, on the first
-/// mutation run of this group. `-1` is outside `StemExportType`'s four enumerators
-/// (`definitions_cxx.hpp`), so "nothing" compares unequal to every real answer rather than
-/// aliasing one.
-int chosen_stem_export_type() {
-	const std::optional<StemExportType> chosen = deluge::gui::ui::stemExportTypeForRootUI();
-	return chosen.has_value() ? static_cast<int>(*chosen) : -1;
-}
-
-/// @brief Every item that files an action, paired with what it must file. Asserted by identity.
-struct Pairing {
+/// @brief A song verb's item, the list it sits in, and the song action its press performs, counted.
+struct SongVerb {
 	const Node* node;
 	const Node* parent;
-	MenuAction action;
+	int deluge::ui::scenes::bind::test::RecordingSongActions::* count;
 };
 
-const std::array<Pairing, 4> kVerbs{{
-    {&nodes::start_stem_export, &nodes::stem_export, MenuAction::StartStemExport},
-    {&nodes::set_clip_length, &nodes::audio_clip_actions, MenuAction::SetClipLengthToSampleLength},
-    {&nodes::song_midi_learn, &nodes::root_song, MenuAction::OpenSongMidiLearn},
-    {&nodes::configure_song_macros, &nodes::root_song, MenuAction::OpenSongMacros},
+/// The three items whose press performs a song action, over the session (the rig's root view).
+const std::array<SongVerb, 3> kSongVerbs{{
+    {&nodes::start_stem_export, &nodes::stem_export,
+	 &deluge::ui::scenes::bind::test::RecordingSongActions::clip_stem_exports},
+    {&nodes::song_midi_learn, &nodes::root_song, &deluge::ui::scenes::bind::test::RecordingSongActions::midi_learns},
+    {&nodes::configure_song_macros, &nodes::root_song,
+	 &deluge::ui::scenes::bind::test::RecordingSongActions::macros_configs},
 }};
 
 // --- the three one-line verbs --------------------------------------------------------
@@ -653,13 +573,10 @@ struct ActionLogGuard {
 	~ActionLogGuard() { actionLogger.deleteAllLogs(); }
 };
 
-/// @return Whether the guest shows the context menu scene on @p id, as the song menu's two mode windows open.
-bool song_window_up(deluge::ui::scenes::context_menu::DescriptorId id) {
+/// @return Whether @p stack shows the context menu scene on @p id on top, as the song menu's two mode windows open.
+bool song_window_up(deluge::ui::shell::SceneStack& stack, deluge::ui::scenes::context_menu::DescriptorId id) {
 	namespace cm = deluge::ui::scenes::context_menu;
-	if (!isUIOpen(&shellHostUI) || !shellHostUI.shell().stack().has_input_scene()) {
-		return false;
-	}
-	return shellHostUI.shell().stack().input_top().kind() == cm::kContextMenuSceneKind
+	return stack.has_input_scene() && stack.input_top().kind() == cm::kContextMenuSceneKind
 	       && cm::context_menu_scene().descriptor_id() == id;
 }
 
@@ -876,7 +793,7 @@ void seed_screensaver(ScreensaverMode mode, uint8_t minutes) {
 }
 
 /// @brief Open the ported Screensaver page, step into @p child, and turn the encoder until the item
-///        reads @p target -- leaving whatever the write filed **in the outbox**.
+///        reads @p target.
 ///
 /// A real gesture: a detent walk
 /// down the parent list to the wanted row, a row press to descend (neither `ScreensaverModeMenu` nor
@@ -891,7 +808,6 @@ void seed_screensaver(ScreensaverMode mode, uint8_t minutes) {
 int32_t choose_screensaver(Rig& r, const Node& child, bool enum_item, int32_t target) {
 	const MenuContext ctx = r.open(nodes::screensaver);
 	r.shell.tick(5);
-	(void)scene().take_action(); // opening the page files nothing; the group asserts that separately
 
 	// `kScreensaverChildren` is `{&screensaver_mode, &screensaver_timeout}`
 	// (`ui/scenes/menu/nodes/settings.h`), but the row is resolved rather than assumed -- a
@@ -906,7 +822,6 @@ int32_t choose_screensaver(Rig& r, const Node& child, bool enum_item, int32_t ta
 	}
 	r.enter(100);
 	r.shell.tick(110);
-	(void)scene().take_action(); // nor does descending into the leaf
 
 	auto read = [enum_item] {
 		return enum_item ? static_cast<int32_t>(scene().state().enum_index) : scene().state().edit_int;
@@ -931,136 +846,97 @@ int32_t choose_screensaver(Rig& r, const Node& child, bool enum_item, int32_t ta
 
 // clang-format off
 describe menu_action_seam("scenes::menu action seam", $ {
-	it("files nothing at all until something is pressed, across twenty quiet ticks", _ {
+	it("performs nothing at all until something is pressed, across twenty quiet ticks", _ {
 		select_language();
 		Rig r;
 		(void)r.open(nodes::stem_export);
 		for (uint32_t t = 0; t < 20; t++) {
 			r.shell.tick(10 + t * 10);
-			expect(scene().take_action().engaged()).to_be_false();
 		}
+		expect(r.performed()).to_equal(0);
+		expect(r.menu_stacked()).to_be_true();
 	});
 
-	it("empties the outbox on the poll, so one press is not delivered twice", _ {
+	it("performs a press once, however many ticks follow", _ {
 		select_language();
 		Rig r;
-		const MenuActionRequest first = press_child(r, nodes::stem_export, nodes::start_stem_export);
-		expect(first.action).to_equal(MenuAction::StartStemExport);
-		// Reading empties the slot -- a dispatcher that polls every tick must not see the same export
-		// request four times.
-		expect(scene().take_action().engaged()).to_be_false();
-		r.shell.tick(200);
-		expect(scene().take_action().engaged()).to_be_false();
-		// **This is not an exactly-once guarantee, and the example is not claiming one.**
-		// `take_action()` is a one-slot mailbox with a silent overwrite (see its warning): a caller
-		// that skips a poll gets the request late, and two filed between polls would lose the first.
-		// What is guaranteed, and what is checked here, is that a delivered request is delivered once.
+		expect(press_child(r, nodes::stem_export, nodes::start_stem_export)).to_be_true();
+		expect(r.songs.clip_stem_exports).to_equal(1);
+		for (uint32_t t = 0; t < 5; t++) {
+			r.shell.tick(200 + t * 10);
+		}
+		expect(r.performed()).to_equal(1);
 	});
 
-	it("survives a re-root: a request already accepted is still delivered", _ {
+	it("drops an action filed since its last render as it leaves the stack", _ {
 		select_language();
 		Rig r;
-		const MenuContext ctx = r.open(nodes::stem_export);
+		(void)r.open(nodes::stem_export);
 		r.shell.tick(5);
-		r.enter(10);
-		r.shell.tick(20);
-		// `retarget` drops `MenuWalkState::pending_action`, but the drain has already moved this one into
-		// the scene's own outbox, which it must not drop -- see `MenuScene::taken_action_`.
-		menu_scene().open(nodes::root_song, ctx);
-		expect(scene().take_action().action).to_equal(MenuAction::StartStemExport);
+		menu_scene().state_for_spec().walk.pending_action = menu::MenuActionRequest{.action = menu::MenuAction::StartStemExport};
+		r.shell.stack().pop(SceneKind::Null);
+		expect(menu_scene().state().walk.pending_action.engaged()).to_be_false();
+		expect(r.performed()).to_equal(0);
 	});
 });
 
-describe menu_action_items("scenes::menu the four pure verbs", $ {
-	it("each files its own action, and only its own", _ {
+describe menu_action_items("scenes::menu the song verbs", $ {
+	it("each performs its own song action, and only its own", _ {
 		select_language();
-		for (const Pairing& p : kVerbs) {
+		for (const SongVerb& v : kSongVerbs) {
 			Rig r;
-			const MenuActionRequest got = press_child(r, *p.parent, *p.node);
-			expect(static_cast<int>(got.action)).to_equal(static_cast<int>(p.action));
-			expect(static_cast<int>(got.arg)).to_equal(0);
+			expect(press_child(r, *v.parent, *v.node)).to_be_true();
+			expect(r.songs.*v.count).to_equal(1);
+			expect(r.performed()).to_equal(1);
 		}
 	});
 
-	it("opened as a root, files NOTHING -- there was no press", _ {
-		// **A deep link files nothing, and that is the point.** Filing the action on a `SceneId::arg` deep link onto
-		// one of these items would be the port firing `selectButtonPress` with no press behind it. Main cannot: it
-		// never navigates into these items at all (`shouldEnterSubmenu() == false`, `SoundEditor::buttonAction` in
+	it("opened as a root, performs NOTHING -- there was no press", _ {
+		// **A deep link performs nothing, and that is the point.** Performing on a `SceneId::arg` deep link onto one
+		// of these items would be the port firing `selectButtonPress` with no press behind it. Main cannot: it never
+		// navigates into these items at all (`shouldEnterSubmenu() == false`, `SoundEditor::buttonAction` in
 		// `origin/main:src/deluge/gui/ui/sound_editor.cpp`), so the only way to reach the body is a press on the
-		// parent's row, and `Toggle` -- the same shape -- guards the other way in explicitly
-		// (`Toggle::selectButtonPress` in `origin/main:src/deluge/gui/menu_item/toggle.h`).
-		// `ValueSession::enter_leaf`'s `FocusCause` is that discriminator and `CustomItem::on_focus_is_press` is its
-		// scope.
-		//
-		// A deep link onto one of these therefore shows the item's own title and does nothing --
-		// which is still the one path `ActionItem::render` is reached by, so it is still pinned
-		// here. Starting a stem export because a scene id was restored is not a defensible reading
-		// of "put the user back where they were".
+		// parent's row. `ValueSession::enter_leaf`'s `FocusCause` is that discriminator and
+		// `CustomItem::on_focus_is_press` is its scope. Starting a stem export because a scene id was restored is not a
+		// defensible reading of "put the user back where they were".
 		select_language();
 		Rig r;
 		(void)r.open(nodes::start_stem_export);
 		r.shell.tick(10);
-		expect(scene().take_action().engaged()).to_be_false();
 		expect(scene().focused()).to_equal(&nodes::start_stem_export);
 		expect(static_cast<int>(scene().state().depth)).to_equal(0);
-		// And it stays quiet: nothing re-fires on later ticks either.
 		for (uint32_t t = 0; t < 5; t++) {
 			r.shell.tick(20 + t * 10);
-			expect(scene().take_action().engaged()).to_be_false();
 		}
+		expect(r.performed()).to_equal(0);
+		expect(r.menu_stacked()).to_be_true();
 	});
 
-	it("still files on a real press, so the guard is narrow rather than a mute button", _ {
-		// The other side of the same discriminator, over all four items: a descent from the parent
-		// list is `FocusCause::RowPress` and still acts. Without this the example above could be
-		// satisfied by an item that never fires at all.
+	it("leaves the parent list under a song window: the item shows no screen of its own", _ {
 		select_language();
-		for (const Pairing& p : kVerbs) {
+		namespace cm = deluge::ui::scenes::context_menu;
+		for (const auto& [node, id] : {std::pair{&nodes::song_midi_learn, cm::DescriptorId::MidiLearnMode},
+		                               std::pair{&nodes::configure_song_macros, cm::DescriptorId::SongMacros}}) {
 			Rig r;
-			const MenuActionRequest got = press_child(r, *p.parent, *p.node);
-			expect(got.engaged()).to_be_true();
-			expect(static_cast<int>(got.action)).to_equal(static_cast<int>(p.action));
-		}
-	});
-
-	it("pins the item-to-action mapping by identity, and the pinning is not vacuous", _ {
-		select_language();
-		// The mapping under test, read off the shipped items rather than re-derived.
-		std::vector<int> observed;
-		for (const Pairing& p : kVerbs) {
-			const auto* item = dynamic_cast<const nodes::ActionItem*>(p.node->custom);
-			expect(item).not_().to_be_null();
-			observed.push_back(item != nullptr ? static_cast<int>(item->action()) : -1);
-		}
-		std::vector<int> expected;
-		for (const Pairing& p : kVerbs) {
-			expected.push_back(static_cast<int>(p.action));
-		}
-		expect(observed).to_equal(expected);
-
-		// ... and a single transposition of it must NOT compare equal, or the assertion above could
-		// be passing on an all-`None` list. The pad-colour example carries the same proof.
-		std::vector<int> swapped = observed;
-		std::swap(swapped[0], swapped[2]);
-		expect(swapped).not_().to_equal(expected);
-
-		// The four actions are pairwise distinct, so "files the right one" is a real discriminator.
-		std::set<int> distinct(observed.begin(), observed.end());
-		expect(static_cast<int>(distinct.size())).to_equal(4);
-	});
-
-	it("never shows a screen of its own: the press leaves the parent list up", _ {
-		select_language();
-		for (const Pairing& p : kVerbs) {
-			Rig r;
-			const MenuActionRequest got = press_child(r, *p.parent, *p.node);
-			expect(got.engaged()).to_be_true();
-			// Main's `shouldEnterSubmenu() == false` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the item
-			// is never navigated into. The port descends for the width of one `after_render` and
-			// ascends inside it, so by the time the tick is over the parent is focused again.
-			expect(scene().focused()).to_equal(p.parent);
+			expect(press_child(r, nodes::root_song, *node)).to_be_true();
+			// Main's `shouldEnterSubmenu() == false` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the item is
+			// never navigated into. The port descends for the width of one `after_render` and ascends inside it.
+			expect(scene().focused()).to_equal(&nodes::root_song);
 			expect(static_cast<int>(scene().state().depth)).to_equal(0);
+			expect(song_window_up(r.shell.stack(), id)).to_be_true();
+			expect(r.menu_stacked()).to_be_true();
 		}
+	});
+
+	it("opens no window when MIDI learn refuses", _ {
+		select_language();
+		Rig r;
+		r.songs.refuse_midi_learn = true;
+		expect(press_child(r, nodes::root_song, nodes::song_midi_learn)).to_be_true();
+		expect(r.songs.midi_learns).to_equal(1);
+		expect(song_window_up(r.shell.stack(), deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode))
+		    .to_be_false();
+		expect(static_cast<int>(r.shell.stack().input_top().kind())).to_equal(static_cast<int>(SceneKind::FirstApp));
 	});
 });
 
@@ -1114,7 +990,7 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 			(void)r.open(nodes::perform_editor);
 			r.shell.tick(10);
 			expect(static_cast<int>(scene().state().list[0].cursor)).to_equal(static_cast<int>(mode));
-			expect(scene().take_action().engaged()).to_be_false(); // opening files nothing
+			expect(r.menu_stacked()).to_be_true(); // opening performs nothing
 		}
 	});
 
@@ -1129,10 +1005,10 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 		set_view_mode(PerformanceEditingMode::PARAM); // changed outside the menu
 		scene().read_value_again();
 		expect(static_cast<int>(scene().state().list[0].cursor)).to_equal(static_cast<int>(PerformanceEditingMode::PARAM));
-		expect(scene().take_action().engaged()).to_be_false();
+		expect(r.menu_stacked()).to_be_true();
 	});
 
-	it("files OpenPerformanceView carrying the chosen mode, and stays on the page", _ {
+	it("gives the performance view the chosen mode, and leaves the menu", _ {
 		select_language();
 		for (const auto mode : {PerformanceEditingMode::VALUE, PerformanceEditingMode::PARAM}) {
 			PerformViewGuard guard;
@@ -1147,18 +1023,13 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 			r.enter(100);
 			r.shell.tick(110);
 
-			const MenuActionRequest got = scene().take_action();
-			expect(got.action).to_equal(MenuAction::OpenPerformanceView);
-			expect(static_cast<int>(got.arg)).to_equal(static_cast<int>(mode));
-			// The cursor stays on the chosen mode; the dispatcher, not the press, writes the view's two bools.
-			expect(static_cast<int>(scene().state().list[0].cursor)).to_equal(static_cast<int>(mode));
-			expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::DISABLED));
-			// `NO_NAVIGATION` (`EditingMode::selectButtonPress`): main does not leave this page.
-			expect(scene().focused()).to_equal(&nodes::perform_editor);
+			expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(mode));
+			// Main opened the view over the menu; here the view is beneath it, and the menu leaves.
+			expect(r.menu_stacked()).to_be_false();
 		}
 	});
 
-	it("goes up a level on DISABLED and files nothing, which is legacy's return nullptr", _ {
+	it("goes up a level on DISABLED and performs nothing, which is legacy's return nullptr", _ {
 		select_language();
 		PerformViewGuard guard;
 		Rig r;
@@ -1170,7 +1041,7 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 		r.enter(10);
 		r.shell.tick(20);
 		expect(scene().focused()).to_equal(&nodes::perform_editor);
-		expect(scene().take_action().engaged()).to_be_false();
+		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
 
 		// Back to DISABLED, then press.
 		r.turn(-1, 30);
@@ -1180,64 +1051,28 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 		r.enter(50);
 		r.shell.tick(60);
 
-		expect(scene().take_action().engaged()).to_be_false();
+		expect(r.menu_stacked()).to_be_true();
 		expect(scene().focused()).to_equal(&nodes::root_performance);
 		// And the view is untouched: main's DISABLED arm writes nothing either.
 		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
 	});
 
-	it("files nothing across twenty quiet ticks while sitting on a non-DISABLED option", _ {
+	it("performs nothing across twenty quiet ticks while sitting on a non-DISABLED option", _ {
 		select_language();
 		PerformViewGuard guard;
 		Rig r;
 		set_view_mode(PerformanceEditingMode::PARAM);
 		(void)r.open(nodes::perform_editor);
+		set_view_mode_keeping_root(PerformanceEditingMode::VALUE); // moved outside the menu: a press would undo it
 		for (uint32_t t = 0; t < 20; t++) {
 			r.shell.tick(10 + t * 10);
-			expect(scene().take_action().engaged()).to_be_false();
 		}
+		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
+		expect(r.menu_stacked()).to_be_true();
 	});
 });
 
-describe menu_action_dispatch("gui::ui::dispatchShellActions over the real outbox", $ {
-	// The other side of the seam, in the binary that has every half: `deluge_ui_scenes_spec` links the
-	// real `menu_scene()`, the real `dispatchShellActions` AND the real
-	// `ShellHostUI::timerCallback` (`nm -C` on the driver shows all three as `T`). The host suite's
-	// `tests/unit/deluge/gui/shell_action_dispatch_spec.cpp` links only the last of those -- it stubs the
-	// dispatcher, because the real one belongs to the `deluge_ui_scenes` closure that suite never
-	// builds -- so what it pins is the CALL SITE in isolation.
-	//
-	// Two isolated halves are not the composition, and the third example below is the one that says
-	// so: a stub at the call site plus a separate proof that the real function reads the outbox does
-	// not prove the real call site calls the real function. That example drives a real guest's own
-	// `timerCallback()` and asserts the real outbox is empty afterwards.
-	//
-	// Nothing in THIS group asserts that anything is performed -- it is about the drain. Each arm's
-	// effect has its own group below.
-
-	it("takes the request a real item press filed, and leaves the outbox empty", _ {
-		select_language();
-		{
-			// The control, and it is not decoration: without it the example below is satisfied by a
-			// press that filed nothing at all, which is exactly how a drain test passes vacuously.
-			Rig control;
-			(void)control.open(nodes::stem_export);
-			control.shell.tick(5);
-			control.enter(10);
-			control.shell.tick(20);
-			expect(scene().take_action().action).to_equal(MenuAction::StartStemExport);
-		}
-
-		Rig r;
-		(void)r.open(nodes::stem_export);
-		r.shell.tick(5);
-		r.enter(10);
-		r.shell.tick(20);
-		// Deliberately NOT drained by hand here -- the dispatcher is the only thing that reads it.
-		deluge::gui::ui::dispatchShellActions();
-		expect(scene().take_action().engaged()).to_be_false();
-	});
-
+describe menu_action_dispatch("scenes::menu actions under the guest", $ {
 	it("the file selector's opening leaves the keyboard's audition mode at once, and files nothing", _ {
 		// `FileSelector::beginSession`: with the keyboard at the root and a note auditioning, opening the file selector
 		// stops it before the browser opens; anywhere else it does nothing.
@@ -1262,81 +1097,46 @@ describe menu_action_dispatch("gui::ui::dispatchShellActions over the real outbo
 		currentUIMode = UI_MODE_NONE;
 	});
 
-	it("drops a request the closing guest's last input filed, so no later tick performs it", _ {
-		// `ShellHostUI::closeGuest` feeds the input that arrived since the last tick before it closes. A select press
-		// in it files its action on the way out, and the menu that would have acted is going.
+	it("performs the press the closing guest's last input made, before it closes", _ {
+		// `ShellHostUI::closeGuest` ticks the input that arrived since the last tick before it closes, so a select
+		// press in it is performed, as main performed a press before whatever closed the menu.
 		select_language();
 		UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		spec::SongFixture song = spec::make_synth_song();
-		const MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false,
-		                                     /*session_or_arranger_root=*/false, /*session_view_root=*/false,
-		                                     /*kit_global_fx=*/false);
+		deluge::ui::scenes::bind::test::RecordingSongActions songs;
+		MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false,
+		                               /*session_or_arranger_root=*/false, /*session_view_root=*/false,
+		                               /*kit_global_fx=*/false);
+		ctx.ports.song_actions = &songs;
+		ctx.root_view = menu::RootView::Session;
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(nodes::stem_export, ctx);
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::stem_export)});
 		setRootUILowLevel(&instrumentClipRootView());
 		expect(openUI(&shellHostUI)).to_be_true();
 		(void)shellHostUI.timerCallback(); // settle the first frame
-		(void)scene().take_action();
 
 		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
 		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
 		shellHostUI.closeNow();
 
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(scene().take_action().engaged()).to_be_false();
+		expect(songs.clip_stem_exports).to_equal(1);
+		expect(menu_scene().state().walk.pending_action.engaged()).to_be_false();
 	});
 
-	it("takes nothing when nothing was filed, and does not eat the next request", _ {
+	it("performs a press through the guest's own tick", _ {
+		// The composition, end to end: a real `ShellHostUI` over the real `scene_registry()`, a real select press
+		// through the guest's own `buttonAction`, and the guest's own `timerCallback()`.
 		select_language();
-		Rig r;
-		(void)r.open(nodes::stem_export);
-		r.shell.tick(5);
-		// Twenty polls against an empty outbox -- which is what every quiet tick of the guest is.
-		for (uint32_t t = 0; t < 20; t++) {
-			r.shell.tick(10 + t * 10);
-			deluge::gui::ui::dispatchShellActions();
-		}
-		// And the press after all of them still delivers, so the polling above left the seam intact
-		// rather than jamming it.
-		r.enter(300);
-		r.shell.tick(310);
-		expect(scene().take_action().action).to_equal(MenuAction::StartStemExport);
-	});
-
-	it("is reached BY the guest's own tick: press select, call timerCallback, outbox empty", _ {
-		// The composition, end to end and with nothing stubbed: a real `ShellHostUI` over the real
-		// `scene_registry()`, a real select press through the guest's own `buttonAction`, and the
-		// guest's own `timerCallback()` -- which is the only thing this example calls that could
-		// drain anything. `dispatchShellActions` is never named here.
-		select_language();
-
-		// The two legs differ in **one call** and share everything else: the same guest type over
-		// the same registry, the same scene singleton, the same node, the same press through the
-		// same input queue. Leg 1 ticks the SHELL directly (`guest.shell().tick`), which routes the
-		// press and runs `MenuScene::after_render` but is not the guest's tick and so does not
-		// poll; leg 2 ticks the GUEST (`timerCallback`), which does the same and then polls. So the
-		// difference between "outbox full" and "outbox empty" isolates `timerCallback`'s own extra
-		// work rather than comparing two different rigs.
-		{
-			GuestRig control;
-			expect(control.open(nodes::stem_export)).to_be_true();
-			control.ui.shell().tick(5);
-			control.press_enter();
-			control.ui.shell().tick(20);
-			// The press really files, on this exact path, through this exact guest. Without this the
-			// example below passes on a press that never filed anything.
-			expect(scene().take_action().action).to_equal(MenuAction::StartStemExport);
-		}
-
 		GuestRig r;
 		expect(r.open(nodes::stem_export)).to_be_true();
 		(void)r.ui.timerCallback(); // settle the first frame
-		expect(scene().take_action().engaged()).to_be_false(); // ...which files nothing on its own
+		expect(r.songs.clip_stem_exports).to_equal(0);
 		r.press_enter();
 		(void)r.ui.timerCallback();
-		expect(scene().take_action().engaged()).to_be_false();
+		expect(r.songs.clip_stem_exports).to_equal(1);
 	});
 });
 
@@ -1372,11 +1172,10 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		expect(choose_screensaver(r, nodes::screensaver_timeout, false, 9)).to_equal(int32_t(9));
 
 		// Nine minutes, on both: `arm()`'s `screensaverTimeoutMinutes * kMillisecondsPerMinute` and the identical formula
-		// the guest is handed. Nothing waits for a dispatcher.
+		// the guest is handed, at the write.
 		expect(static_cast<int>(FlashStorage::screensaverTimeoutMinutes)).to_equal(9);
 		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(540000));
 		expect(legacy_armed_ms()).to_equal(int32_t(540000));
-		expect(scene().take_action().engaged()).to_be_false();
 	});
 
 	it("the mode setter re-arms both the same way, and OFF cancels the legacy timer where a mode arms it", _ {
@@ -1405,7 +1204,6 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::OFF);
 		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(0));
 		expect(legacy_armed_ms()).to_equal(int32_t(-1));
-		expect(scene().take_action().engaged()).to_be_false();
 	});
 
 	it("does not ascend: the user is left standing on the item, as main leaves them", _ {
@@ -1441,17 +1239,13 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		Rig r;
 		const MenuContext ctx = r.open(nodes::screensaver);
 		r.shell.tick(5);
-		expect(scene().take_action().engaged()).to_be_false();
 		expect(visible_index_of(nodes::screensaver, nodes::screensaver_mode, ctx)).to_equal(int32_t(0));
 		r.enter(10);
 		r.shell.tick(20);
 		expect(scene().focused()).to_equal(&nodes::screensaver_mode);
-		expect(scene().take_action().engaged()).to_be_false();
 		// ...and it stays quiet across twenty ticks with the item open.
 		for (uint32_t t = 0; t < 20; t++) {
 			r.shell.tick(30 + t * 10);
-			deluge::gui::ui::dispatchShellActions();
-			expect(scene().take_action().engaged()).to_be_false();
 		}
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::DELUGE);
 		expect(static_cast<int>(FlashStorage::screensaverTimeoutMinutes)).to_equal(5);
@@ -1481,397 +1275,165 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::BLANK);
 		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(300000));
 		expect(legacy_armed_ms()).to_equal(int32_t(300000));
-		expect(scene().take_action().engaged()).to_be_false();
 	});
 });
 
-describe menu_action_open_perform("gui::ui::dispatchShellActions -- OpenPerformanceView", $ {
-	// The performance view's editing-mode route closes the menu and gives the mode to the view, the root beneath
-	// it (main opens the view a second time over the menu). The real dispatcher over the real scene, driven by a real
-	// select press on `nodes::perform_editor`.
-	//
-	// What each example must distinguish, and how:
+describe menu_action_open_perform("scenes::menu OpenPerformanceView", $ {
+	// The performance view's editing-mode route leaves the menu and gives the mode to the view, the root beneath it
+	// (main opens the view a second time over the menu), driven by a real select press on `nodes::perform_editor`.
 	//
 	//   * **the mode** -- seeded off (`seed_view_away_from`), so the assertion cannot pass on a value already there;
 	//   * **the reset** -- the view's first column, latched by a tap before the menu opens. VALUE's reset releases it
 	//     and PARAM keeps it ("cause that would reset param assignments to FX columns"), so the guard is pinned in both
-	//     directions;
-	//
-	// Every example has a control leg that asserts the request really is sitting in the outbox, so no subject's green
-	// can come from a press that filed nothing.
+	//     directions.
 
 	it("VALUE: gives the view value editing, and resets its presses", _ {
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
-
-		{
-			Rig control;
-			seed_view_away_from(PerformanceEditingMode::VALUE);
-			press_perform_mode(control, PerformanceEditingMode::VALUE);
-
-			expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::DISABLED));
-			expect(column_latched()).to_be_true();
-			const MenuActionRequest filed = scene().take_action();
-			expect(filed.action).to_equal(MenuAction::OpenPerformanceView);
-			expect(static_cast<int>(filed.arg)).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
-		}
-
 		Rig r;
 		seed_view_away_from(PerformanceEditingMode::VALUE);
+		expect(column_latched()).to_be_true();
 		press_perform_mode(r, PerformanceEditingMode::VALUE);
-		deluge::gui::ui::dispatchShellActions();
 
 		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
 		expect(column_latched()).to_be_false();
-		expect(scene().take_action().engaged()).to_be_false();
 	});
 
 	it("PARAM: gives the view param editing, and does NOT reset it", _ {
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
-
-		{
-			Rig control;
-			seed_view_away_from(PerformanceEditingMode::PARAM);
-			press_perform_mode(control, PerformanceEditingMode::PARAM);
-
-			expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::DISABLED));
-			expect(column_latched()).to_be_true();
-			const MenuActionRequest filed = scene().take_action();
-			expect(filed.action).to_equal(MenuAction::OpenPerformanceView);
-			expect(static_cast<int>(filed.arg)).to_equal(static_cast<int>(PerformanceEditingMode::PARAM));
-		}
-
 		Rig r;
 		seed_view_away_from(PerformanceEditingMode::PARAM);
+		expect(column_latched()).to_be_true();
 		press_perform_mode(r, PerformanceEditingMode::PARAM);
-		deluge::gui::ui::dispatchShellActions();
 
 		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::PARAM));
 		expect(column_latched()).to_be_true();
 		expect(deluge::ui::scenes::performance::performance_scene().state().layout[0].param.has_value()).to_be_true();
-		expect(scene().take_action().engaged()).to_be_false();
 	});
 
-	it("closes the menu over the view through the guest's own tick, and the view has the mode", _ {
-		// The composition example: the performance view rooted, the real guest opened over it, a real select press
-		// through the guest's own `buttonAction`, and the guest's own `timerCallback()`. `dispatchShellActions` is never
-		// named. The control ticks the SHELL (routes the press, does not poll); the subject ticks the GUEST.
+	it("leaves the guest's stack through the guest's own tick, and the view has the mode", _ {
+		// The composition: a real guest, a real select press through its own `buttonAction`, and its own
+		// `timerCallback()`.
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
-		{
-			GuestRig control;
-			set_view_mode(PerformanceEditingMode::VALUE);
-			expect(control.open(nodes::perform_editor)).to_be_true();
-			control.ui.shell().tick(5);
-			set_view_mode(PerformanceEditingMode::DISABLED);
-			control.press_enter();
-			control.ui.shell().tick(20);
-
-			expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::DISABLED));
-			expect(scene().take_action().action).to_equal(MenuAction::OpenPerformanceView);
-		}
-
 		GuestRig r;
 		set_view_mode(PerformanceEditingMode::VALUE);
 		expect(r.open(nodes::perform_editor)).to_be_true();
-		(void)r.ui.timerCallback(); // settle the first frame -- a render files nothing on its own
-		expect(scene().take_action().engaged()).to_be_false();
+		(void)r.ui.timerCallback(); // settle the first frame
 		set_view_mode(PerformanceEditingMode::DISABLED);
 		r.press_enter();
 		(void)r.ui.timerCallback();
-		(void)r.ui.timerCallback();
 
 		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
-		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(scene().take_action().engaged()).to_be_false();
+		bool menu_stacked = false;
+		for (size_t i = 0; i < r.ui.shell().stack().depth(); i++) {
+			menu_stacked = menu_stacked || r.ui.shell().stack().id_at(i).kind == SceneKind::FirstApp;
+		}
+		expect(menu_stacked).to_be_false();
 	});
 });
 
-describe menu_action_stem_export("gui::ui::dispatchShellActions -- StartStemExport", $ {
-	// The second arm with a body, and the one `ui/scenes/menu/action.h` keeps as a single enumerator, because "the choice
-	// is made from the root UI, which this layer cannot read". So the fan-out over `getRootUI()`
-	// (`Start::selectButtonPress` in `origin/main:src/deluge/gui/menu_item/stem_export/start.h`) is the whole of what
-	// this side of the seam adds, and it is what this group pins.
-	//
-	// **Why the chooser is driven by name and the arm is not, which is a real limit and not a
-	// preference.** `StemExport::startStemExportProcess` (`processing/stem_export/stem_export.cpp`) stops
-	// playback, presses record, enters `UI_MODE_STEM_EXPORT` and requests the export job through
-	// `deluge::runtime::appLoop` before it returns, and `StemExport::exportRoutine` then runs from the app loop. An
-	// example that let a matching arm reach it would arm the recorder and leave `UI_MODE_STEM_EXPORT` entered
-	// for a transport no spec is driving. So the
-	// four matching arms are driven through `stemExportTypeForRootUI()`, and the dispatcher's arm is
-	// driven end to end only where the chain falls through -- the branch that starts nothing.
-	//
-	// **The set these examples cover is the whole of main's chain**, stated so a reader can check it: `arrangerView`
-	// twice (`Start::selectButtonPress` is one root with two answers), `sessionView` once, `instrumentClipView` twice
-	// (the `&&` of its arm, once each way), plus the two ways to reach no arm at all -- a root main never names, and
-	// no root open. Six root states, five answers, and every `if` in `Start::selectButtonPress`
-	// (`origin/main:src/deluge/gui/menu_item/stem_export/start.h`) has an example on both sides of it.
-	//
-	// Each example seeds `currentStemExportType` at a value the answer is not, so no assertion can
-	// pass on a residue -- `StemExportGuard` puts it back.
+describe menu_action_stem_export("scenes::menu StartStemExport", $ {
+	// `Start::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/stem_export/start.h`): the menu leaves
+	// (`soundEditor.exitCompletely()`), and the root view picks the export -- the arranger's tracks or mixdown, the
+	// session's clips, an instrument clip view's kit's drums; any other root, none. The song actions are recorded, so
+	// which export starts is what each example reads.
 
-	it("arrangerView with exportMixdown set chooses MIXDOWN", _ {
-		UiStackGuard ui_guard;
-		StemExportGuard stem_guard;
-		spec::SongFixture song = spec::make_synth_song();
-
-		// `setRootUILowLevel` is legacy's own "seat the root, run no
-		// `opened()`" -- what `setupBlankSong` uses. `changeRootUI` would run the real
-		// view's `opened()`, which is a great deal of view work for a fact the chooser answers with
-		// one pointer comparison.
-		setRootUILowLevel(&arrangerView);
-		stemExport.exportMixdown = true;
-
-		expect(chosen_stem_export_type()).to_equal(static_cast<int>(StemExportType::MIXDOWN)); // arranger, mixdown
-	});
-
-	it("arrangerView without exportMixdown chooses TRACK", _ {
-		// The other half of the same `if` (the arranger arm without `exportMixdown`). Identical to the example above in
-		// every statement but the one `exportMixdown` assignment, which is what makes the pair say that the flag is
-		// read rather than that the arranger has a fixed answer.
-		UiStackGuard ui_guard;
-		StemExportGuard stem_guard;
-		spec::SongFixture song = spec::make_synth_song();
-
-		setRootUILowLevel(&arrangerView);
-		stemExport.exportMixdown = false;
-
-		expect(chosen_stem_export_type()).to_equal(static_cast<int>(StemExportType::TRACK)); // arranger, no mixdown
-	});
-
-	it("sessionView chooses CLIP", _ {
-		UiStackGuard ui_guard;
-		StemExportGuard stem_guard;
-		spec::SongFixture song = spec::make_synth_song();
-
-		// `exportMixdown` set, so this example also says the arranger's flag has no reach outside
-		// the arranger arm -- an implementation that tested it before the root would answer MIXDOWN
-		// here.
-		setRootUILowLevel(&sessionView);
-		stemExport.exportMixdown = true;
-
-		expect(chosen_stem_export_type()).to_equal(static_cast<int>(StemExportType::CLIP)); // the session-view arm
-	});
-
-	it("instrumentClipView over a KIT chooses DRUM", _ {
-		UiStackGuard ui_guard;
-		StemExportGuard stem_guard;
-		// The output type is the second half of the instrument-clip arm's `&&`, and `getCurrentOutputType()`
-		// reads it off the song's current clip (`model/song/song.cpp`) -- so the fixture is
-		// what varies between this example and the one below, not the root.
-		spec::SongFixture song = spec::make_kit_song();
-		expect(getCurrentOutputType()).to_equal(OutputType::KIT);
-
-		setRootUILowLevel(&instrumentClipRootView());
-
-		expect(chosen_stem_export_type()).to_equal(static_cast<int>(StemExportType::DRUM)); // instrument clip, KIT
-	});
-
-	it("instrumentClipView over a non-KIT output chooses nothing, which is legacy's fall-through", _ {
-		// The instrument-clip arm's `&&` in the direction that fails, and the end of `Start::selectButtonPress`: main
-		// returns `NO_NAVIGATION` having started no export. Same root as the example above, different output -- the one
-		// difference.
-		UiStackGuard ui_guard;
-		StemExportGuard stem_guard;
-		spec::SongFixture song = spec::make_synth_song();
-		expect(getCurrentOutputType()).to_equal(OutputType::SYNTH);
-
-		setRootUILowLevel(&instrumentClipRootView());
-
-		expect(chosen_stem_export_type()).to_equal(-1);
-	});
-
-	it("a root legacy never names, and no root at all, both choose nothing", _ {
-		UiStackGuard ui_guard;
-		StemExportGuard stem_guard;
-		spec::SongFixture song = spec::make_kit_song();
-		stemExport.exportMixdown = true;
-
-		// A real `RootUI` that `Start::selectButtonPress` simply does not test for. A KIT song with
-		// `exportMixdown` set, so both of the facts the other arms read are true here and neither
-		// can carry this one on its own.
-		setRootUILowLevel(&performanceView);
-		expect(chosen_stem_export_type()).to_equal(-1);
-
-		// And the null root: `getRootUI()` answers `nullptr` while `numUIsOpen == 0`
-		// (`gui/ui/ui.cpp`), which is legacy's "during song load / swap" (the comment on `numUIsOpen`).
-		// `nullifyUIs()` is how legacy itself gets there.
-		nullifyUIs();
-		expect(getRootUI()).to_be_null();
-		expect(chosen_stem_export_type()).to_equal(-1);
-	});
-
-	it("the arm itself starts no export where legacy's chain falls through", _ {
-		// The real `case MenuAction::StartStemExport:` end to end, driven by a real select press on
-		// `start_stem_export` -- down the one branch a spec can take, where nothing is exported.
+	it("the arranger starts its tracks' export, which the export settings make a mixdown", _ {
 		select_language();
-		UiStackGuard ui_guard;
-		StemExportGuard stem_guard;
-		GlobalGuestGuard guest_guard; // the arm's close runs here too; see the example below
+		Rig r;
+		r.root_view = menu::RootView::Arranger;
+		expect(press_child(r, nodes::stem_export, nodes::start_stem_export)).to_be_true();
+		expect(r.songs.stem_exports).to_equal(1);
+		expect(r.performed()).to_equal(1);
+	});
 
-		{
-			// The control, and it differs in EXACTLY ONE CALL: no `dispatchShellActions()`. Same
-			// rig, same root, same fixture, same press, same ticks. Its job is to say the press
-			// really files, so the subject's "nothing happened" is about the arm rather than about
-			// a press that never reached the item.
-			Rig control;
-			setRootUILowLevel(&instrumentClipRootView());
-			(void)control.open(nodes::stem_export);
-			control.shell.tick(5);
-			control.enter(10);
-			control.shell.tick(20);
-			expect(scene().take_action().action).to_equal(MenuAction::StartStemExport);
+	it("the session starts its clips' export", _ {
+		select_language();
+		Rig r;
+		r.root_view = menu::RootView::Session;
+		expect(press_child(r, nodes::stem_export, nodes::start_stem_export)).to_be_true();
+		expect(r.songs.clip_stem_exports).to_equal(1);
+		expect(r.performed()).to_equal(1);
+	});
+
+	it("an instrument clip's view over a kit starts its drums' export", _ {
+		select_language();
+		Rig r;
+		r.root_view = menu::RootView::InstrumentClip;
+		r.kit = true;
+		expect(press_child(r, nodes::stem_export, nodes::start_stem_export)).to_be_true();
+		expect(r.songs.drum_stem_exports).to_equal(1);
+		expect(r.performed()).to_equal(1);
+	});
+
+	it("an instrument clip's view over any other output, and any other root, start none", _ {
+		select_language();
+		struct Case {
+			menu::RootView view;
+			bool kit;
+		};
+		for (const Case c : {Case{menu::RootView::InstrumentClip, false}, Case{menu::RootView::AudioClip, false},
+		                     Case{menu::RootView::Automation, true}, Case{menu::RootView::Keyboard, true},
+		                     Case{menu::RootView::Performance, true}, Case{menu::RootView::Other, true}}) {
+			Rig r;
+			r.root_view = c.view;
+			r.kit = c.kit;
+			expect(press_child(r, nodes::stem_export, nodes::start_stem_export)).to_be_true();
+			expect(r.performed()).to_equal(0);
 		}
-
-		Rig r;
-		// `Rig` builds its own `make_synth_song()`, so this root is the instrument-clip arm's `&&` failing.
-		setRootUILowLevel(&instrumentClipRootView());
-		expect(chosen_stem_export_type()).to_equal(-1);
-		stemExport.processStarted = false;
-
-		(void)r.open(nodes::stem_export);
-		r.shell.tick(5);
-		r.enter(10);
-		r.shell.tick(20);
-		deluge::gui::ui::dispatchShellActions();
-
-		// Nothing was exported. `StemExport::startStemExportProcess` sets `processStarted`, so an arm that
-		// started an export would have set it before this line.
-		expect(stemExport.processStarted).to_be_false();
-		// And the request is out of the outbox.
-		//
-		// **What this example cannot say, measured rather than assumed.** Commenting the whole
-		// `startStemExport()` call out of the arm leaves it green: both assertions above hold of an
-		// empty arm too, because the drain happens in `dispatchShellActions` before the `switch`
-		// and the fall-through is legacy's own no-op. It is the example below, on the close, that
-		// reddens when the arm's body goes away. That is the price of a verb whose acting half
-		// cannot be run here, and it is why the close is pinned separately rather than trusted.
-		expect(scene().take_action().engaged()).to_be_false();
 	});
 
-	it("starts no second export while a cancelled one still tears down", _ {
+	it("takes the menu off the stack whatever it starts, which is exitCompletely()'s half", _ {
+		select_language();
+		for (const menu::RootView view : {menu::RootView::Session, menu::RootView::Other}) {
+			Rig r;
+			r.root_view = view;
+			(void)r.open(nodes::stem_export);
+			r.shell.tick(5);
+			expect(r.menu_stacked()).to_be_true();
+			r.enter(10);
+			r.shell.tick(20);
+			expect(r.menu_stacked()).to_be_false();
+		}
+	});
+
+	it("the app's clips' export starts no second export while a cancelled one still tears down", _ {
 		select_language();
 		UiStackGuard ui_guard;
-		GlobalGuestGuard guest_guard;
-		Rig r;
 		setRootUILowLevel(&sessionView);
+		spec::SongFixture song = spec::make_synth_song();
 		const deluge::ui::test::StemExportGuard export_guard;
 		stemExport.startStemExportProcess(StemExportType::CLIP);
 		stemExport.stopStemExportProcess();
 		expect(stemExport.isExportInFlight()).to_equal(true, "cancelled, still tearing down");
-		(void)r.open(nodes::stem_export);
-		r.shell.tick(5);
-		r.enter(10);
-		r.shell.tick(20);
-		deluge::gui::ui::dispatchShellActions();
+		deluge::ports::song_actions().start_clip_stem_export();
 		expect(stemExport.running()).to_equal(false, "no second export");
-	});
-
-	it("takes the menu scene off the guest's stack, which is exitCompletely()'s half", _ {
-		// `soundEditor.exitCompletely()` (`Start::selectButtonPress` in
-		// `origin/main:src/deluge/gui/menu_item/stem_export/start.h`) is the first statement of main's body, and
-		// under the guest what is open is `ShellHostUI` rather than `soundEditor`. The dispatcher's answer is
-		// `SceneStack::remove(SceneKind::FirstApp)` on the guest's own stack -- the same statement `MenuScene::handle`
-		// already uses for the short-Back exit, which IS `exitCompletely()` reached through `SoundEditor::goUpOneLevel`
-		// (`MenuScene::handle_event`'s Back arm, `ui/scenes/menu/menu_scene.cpp`; the Back arm of
-		// `SoundEditor::buttonAction` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`, the call to
-		// `exitCompletely`). The full argument, including why neither `closeUI` nor `closeGuest()` can be called from
-		// there, is at `closePortedMenu` in `gui/ui/shell_action_dispatch.cpp`.
-		//
-		// The guest is ticked through `Shell::tick` and NOT through `timerCallback`, on purpose: it
-		// is `timerCallback`'s empty-stack arm that performs
-		// the actual `closeUI`, and running that here would put a real root view's `focusRegained`
-		// inside the example. What this pins is the dispatcher's half -- the stack -- which is the
-		// half the dispatcher owns.
-		select_language();
-		UiStackGuard ui_guard;
-		StemExportGuard stem_guard;
-
-		{
-			// Control: one call different, `dispatchShellActions()`. The menu is still up, and the
-			// request is really sitting in the outbox.
-			GlobalGuestGuard control_guard;
-			spec::SongFixture control_song = spec::make_synth_song();
-			setRootUILowLevel(&instrumentClipRootView());
-			expect(open_global_guest(nodes::stem_export, control_song)).to_be_true();
-			shellHostUI.shell().tick(5);
-			(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-			(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
-			shellHostUI.shell().tick(20);
-
-			expect(shellHostUI.shell().stack().depth()).to_equal(size_t(1));
-			expect(scene().take_action().action).to_equal(MenuAction::StartStemExport);
-		}
-
-		GlobalGuestGuard guest_guard;
-		spec::SongFixture song = spec::make_synth_song();
-		// The fall-through root again, so this example is about the close and nothing else.
-		setRootUILowLevel(&instrumentClipRootView());
-		expect(chosen_stem_export_type()).to_equal(-1);
-
-		expect(open_global_guest(nodes::stem_export, song)).to_be_true();
-		shellHostUI.shell().tick(5);
-		expect(shellHostUI.shell().stack().depth()).to_equal(size_t(1));
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
-		shellHostUI.shell().tick(20);
-		// Still up after the tick that filed the request: the scene does not pop itself
-		// (`ui/scenes/menu/nodes/actions.h`), which is why this close is the dispatcher's.
-		expect(shellHostUI.shell().stack().depth()).to_equal(size_t(1));
-
-		deluge::gui::ui::dispatchShellActions();
-
-		expect(shellHostUI.shell().stack().depth()).to_equal(size_t(0));
-		expect(scene().take_action().engaged()).to_be_false();
 	});
 });
 
-describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one-line verbs", $ {
-	// The last three arms. Each is one legacy statement -- or, for the two mode windows, the mode and its window -- so
-	// they share a group rather than getting three of their own.
+describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and macros", $ {
+	// The clip length is the audio clip's view's edit, or the automation view's over it; MIDI learn and the macros
+	// enter the song view's mode through the app's song actions, then open their window over the menu.
 	//
-	// Every example is a control leg and a subject that **differ in exactly one call**,
-	// `dispatchShellActions()` -- same rig, same fixture, same root, same press, same ticks. The
-	// control's job is to say the press really filed, so the subject's effect is attributable to the
-	// arm and not to a press that never landed.
-	//
-	// `SessionView::gridModeActive` and `previousGridModeActive` are private (`origin/main:src/deluge/gui/views/session_view.h`), so the half of
-	// `enterMidiLearnMode`/`enterMacrosConfigMode` that moves them is asserted only through the state that is
-	// reachable -- `currentUIMode` and `currentSong->persistentView.sessionLayout` -- and the window through the guest's
-	// stack.
+	// `SessionView::gridModeActive` and `previousGridModeActive` are private
+	// (`origin/main:src/deluge/gui/views/session_view.h`), so the half of `enterMidiLearnMode`/`enterMacrosConfigMode`
+	// that moves them is asserted only through the state that is reachable -- `currentUIMode` and
+	// `currentSong->persistentView.sessionLayout` -- and the window through the rig's stack.
 
 	it("SetClipLengthToSampleLength: sets the clip's length from the sample, as legacy's view does", _ {
 		select_language();
 		UiStackGuard ui_guard;
 		spec::QuietAudio quiet;
-
-		{
-			// The control. One call different.
-			deluge::ui::scenes::spec::PopupCapture control_popups;
-			ActionLogGuard control_log;
-			Rig control;
-			const spec::AudioSongFixture f = seat_audio_clip_with_sample();
-			setRootUILowLevel(&audioClipView);
-			const int32_t seeded = f.clip->loopLength();
-
-			expect(press_child_leaving_request(control, nodes::audio_clip_actions, nodes::set_clip_length))
-			    .to_be_true();
-
-			expect(f.clip->loopLength()).to_equal(seeded);
-			expect(control_popups.seen()).to_equal(std::vector<std::string>{});
-			expect(scene().take_action().action).to_equal(MenuAction::SetClipLengthToSampleLength);
-		}
-
 		deluge::ui::scenes::spec::PopupCapture popups;
 		ActionLogGuard log_guard;
 		Rig r;
+		r.root_view = menu::RootView::AudioClip;
 		const spec::AudioSongFixture f = seat_audio_clip_with_sample();
-		// `audioClipView` as the root: the view the audio-clip menu is opened over, whose scene makes the edit.
 		setRootUILowLevel(&audioClipView);
 		deluge::ui::scenes::audio_clip::audio_clip_scene().open(deluge::edits::clipAddressFor(*f.clip),
 		                                                        &f.song->project);
@@ -1887,17 +1449,12 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		// the tempo `seat_audio_clip_with_sample` writes, this is the line that goes red.
 		expect(from_sample).not_().to_equal(seeded);
 
-		expect(press_child_leaving_request(r, nodes::audio_clip_actions, nodes::set_clip_length)).to_be_true();
-		deluge::gui::ui::dispatchShellActions();
+		expect(press_child(r, nodes::audio_clip_actions, nodes::set_clip_length)).to_be_true();
 
-		// `SetClipLengthEqualToSampleLength::selectButtonPress`
-		// (`origin/main:src/deluge/gui/menu_item/audio_clip/set_clip_length_equal_to_sample_length.h`) ->
-		// `AudioClipView::setClipLengthEqualToSampleLength`: the length, `adjustLoopLength`'s bars-and-beats readout
-		// and the popup.
+		// The length, `adjustLoopLength`'s bars-and-beats readout and the popup.
 		expect(f.clip->loopLength()).to_equal(from_sample);
 		// Two bars at 120 BPM: `displayNumberOfBarsAndBeats`' "bars : beats : sub-beats", zero-based.
 		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::l10n::get(String::STRING_FOR_CLIP_LENGTH_ADJUSTED))});
-		expect(scene().take_action().engaged()).to_be_false();
 	});
 
 	it("SetClipLengthToSampleLength: over an audio clip's automation view, the automation view makes the same edit", _ {
@@ -1907,6 +1464,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		deluge::ui::scenes::spec::PopupCapture popups;
 		ActionLogGuard log_guard;
 		Rig r;
+		r.root_view = menu::RootView::Automation;
 		const spec::AudioSongFixture f = seat_audio_clip_with_sample();
 		setRootUILowLevel(&automationView);
 		// The view's scene on the clip, as the view's opening puts it there.
@@ -1916,8 +1474,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		const int32_t from_sample = f.clip->sampleHolder.getLoopLengthAtSystemSampleRate(true);
 		expect(from_sample).not_().to_equal(seeded);
 
-		expect(press_child_leaving_request(r, nodes::audio_clip_actions, nodes::set_clip_length)).to_be_true();
-		deluge::gui::ui::dispatchShellActions();
+		expect(press_child(r, nodes::audio_clip_actions, nodes::set_clip_length)).to_be_true();
 
 		expect(f.clip->loopLength()).to_equal(from_sample);
 		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::l10n::get(String::STRING_FOR_CLIP_LENGTH_ADJUSTED))});
@@ -1927,36 +1484,21 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		select_language();
 		UiStackGuard ui_guard;
 		MidiLearnGuard learn_guard;
-
-		{
-			// The control. One call different.
-			Rig control;
-			// `sessionView` as the root, because that is the only root the item is relevant under
-			// (`song::MidiLearn::isRelevant`, `origin/main:src/deluge/gui/menu_item/song/midi_learn.h`) and because the
-			// song actions enter the mode on `sessionView` by name.
-			setRootUILowLevel(&sessionView);
-			// `View::startMIDILearn` only arms from `UI_MODE_NONE` or `UI_MODE_MIDI_LEARN`
-			// (`View::startMIDILearn`), so the seed is the mode under which legacy succeeds.
-			currentUIMode = UI_MODE_NONE;
-			expect(press_child_leaving_request(control, nodes::root_song, nodes::song_midi_learn)).to_be_true();
-
-			expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
-			expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode)).to_be_false();
-			expect(scene().take_action().action).to_equal(MenuAction::OpenSongMidiLearn);
-		}
-
 		Rig r;
+		r.song_actions = &deluge::ports::song_actions();
+		// `sessionView` as the root: the song actions enter the mode on the session.
 		setRootUILowLevel(&sessionView);
+		// `View::startMIDILearn` only arms from `UI_MODE_NONE` or `UI_MODE_MIDI_LEARN`, so the seed is the mode under
+		// which legacy succeeds.
 		currentUIMode = UI_MODE_NONE;
-		expect(press_child_leaving_request(r, nodes::root_song, nodes::song_midi_learn)).to_be_true();
-		deluge::gui::ui::dispatchShellActions();
+		expect(deluge::ui::scenes::session::session_scene().learning()).to_be_false();
+		expect(press_child(r, nodes::root_song, nodes::song_midi_learn)).to_be_true();
 
 		// `MidiLearn::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`): the song actions'
-		// `enter_midi_learn` -> the session scene's learn (the port of `View::startMIDILearn`), then the window, since
-		// the mode took.
+		// `enter_midi_learn` -> the session scene's learn, then the window, since the mode took.
 		expect(deluge::ui::scenes::session::session_scene().learning()).to_be_true();
-		expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode)).to_be_true();
-		expect(scene().take_action().engaged()).to_be_false();
+		expect(song_window_up(r.shell.stack(), deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode))
+		    .to_be_true();
 		// `View::startMIDILearn`'s `blinkLed(LEARN, 255, 1)`: LEARN on the fast blink while the window is up. The window
 		// is the top scene, so it says so over the song menu beneath, which puts LEARN out outside its own learn.
 		deluge::ui::widgets::core::LedFrame leds;
@@ -1976,11 +1518,11 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		}
 	});
 
-	it("OpenSongMidiLearn: opens no window when another UI mode keeps MIDI learn from arming", _ {
+	it("OpenSongMidiLearn: the app's song actions refuse while another UI mode keeps MIDI learn from arming", _ {
 		select_language();
 		UiStackGuard ui_guard;
 		MidiLearnGuard learn_guard;
-		Rig r;
+		spec::SongFixture song = spec::make_synth_song();
 		setRootUILowLevel(&sessionView);
 		(void)sessionView.opened();
 		// `View::startMIDILearn` arms only from no UI mode or from MIDI learn itself: SAVE held is a mode of its own.
@@ -1990,15 +1532,12 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		expect(scene.idle()).to_equal(false);
 		const auto grid_mode_before = scene.present_grid().modes.active;
 		const bool learning_before = scene.learning();
-		// The song menu's item asks the song actions, which refuse while the session is not idle (a menu opened over
-		// the session ends its own holds, so the refusal is the song actions' to make).
 		const auto armed = deluge::ports::song_actions().enter_midi_learn();
 		expect(armed.has_value()).to_be_false();
 		if (!armed) {
 			expect(static_cast<int>(armed.error()))
 			    .to_equal(static_cast<int>(deluge::ui::scenes::bind::Refusal::ModeNotAvailable));
 		}
-		expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode)).to_be_false();
 		// Nothing of the mode is left behind: the session's grid mode and its learning stay as they were.
 		expect(static_cast<int>(scene.present_grid().modes.active)).to_equal(static_cast<int>(grid_mode_before));
 		expect(scene.learning()).to_equal(learning_before);
@@ -2010,43 +1549,25 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 	it("OpenSongMacros: enters the macros grid mode and opens the context menu", _ {
 		select_language();
 		UiStackGuard ui_guard;
-
-		{
-			// The control. One call different.
-			Rig control;
-			setRootUILowLevel(&sessionView);
-			control.song.song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
-			expect(press_child_leaving_request(control, nodes::root_song, nodes::configure_song_macros)).to_be_true();
-
-			expect(currentSong->persistentView.sessionLayout).to_equal(SessionLayoutType::SessionLayoutTypeRows);
-			expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::SongMacros)).to_be_false();
-			expect(scene().take_action().action).to_equal(MenuAction::OpenSongMacros);
-		}
-
 		Rig r;
+		r.song_actions = &deluge::ports::song_actions();
 		setRootUILowLevel(&sessionView);
-		// Seeded at the layout the effect is NOT, so the assertion below cannot pass on a value that
-		// was already there. `Rig` owns this song and nothing outside the example reads it, so there
-		// is no guard to put it back.
+		// Seeded at the layout the effect is NOT, so the assertion below cannot pass on a value that was already there.
+		// `Rig` owns this song and nothing outside the example reads it, so there is no guard to put it back.
 		r.song.song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
-		expect(press_child_leaving_request(r, nodes::root_song, nodes::configure_song_macros)).to_be_true();
-		deluge::gui::ui::dispatchShellActions();
+		expect(press_child(r, nodes::root_song, nodes::configure_song_macros)).to_be_true();
 
 		// `ConfigureMacros::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`): the song
 		// actions' `enter_macros_config` -> `SessionView::enterMacrosConfigMode`, whose one write to state this spec can
-		// read is
-		// `currentSong->persistentView.sessionLayout = ...Grid`. Its other two
-		// writes, `previousLayout` and `gridModeActive`, are private members of `SessionView`.
+		// read is `currentSong->persistentView.sessionLayout = ...Grid`.
 		expect(currentSong->persistentView.sessionLayout).to_equal(SessionLayoutType::SessionLayoutTypeGrid);
-		expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::SongMacros)).to_be_true();
-		expect(scene().take_action().engaged()).to_be_false();
+		expect(song_window_up(r.shell.stack(), deluge::ui::scenes::context_menu::DescriptorId::SongMacros))
+		    .to_be_true();
 	});
 
 	it("the performance view's mode arm closes the guest, so its timer is armed for nothing beneath", _ {
-		// `OpenPerformanceView` closes the menu (`closePortedMenu`) and gives the mode to the view beneath. The
-		// guest's own tick then finds its stack at the root and closes, so `rearmTimer` hands no tick to the UI below.
-		// (No arm now ends in a legacy `openUI`: the song's MIDI learn window and macros menu are scenes on the guest's
-		// stack, and the guard in `ShellHostUI::rearmTimer` is defence in depth.)
+		// `OpenPerformanceView` leaves the menu and gives the mode to the view beneath. The guest's own tick then finds
+		// its stack at the root and closes, so `rearmTimer` hands no tick to the UI below.
 		select_language();
 		PerformViewGuard perform_guard;
 		UiStackGuard ui_guard;
@@ -2054,8 +1575,8 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 
 		{
 			// **The control, and it is the half that makes the subject mean anything.** Identical
-			// rig, identical guest, identical settle tick -- with no press, so the drain finds
-			// nothing, opens nothing, and the guest is still current when `rearmTimer` runs. The
+			// rig, identical guest, identical settle tick -- with no press, so nothing is performed, nothing is
+			// opened, and the guest is still current when `rearmTimer` runs. The
 			// timer IS armed here. Without this leg the subject's `to_be_false()` would also pass on
 			// a `rearmTimer` that never arms in this rig at all -- e.g. if `Shell::next_wake()`
 			// answered `nullopt` and took the early return.
@@ -2073,18 +1594,16 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 
 			expect(getCurrentUI()).to_equal(&shellHostUI); // nothing was opened over it
 			expect(uiTimerManager.isTimerSet(TimerName::UI_SPECIFIC)).to_be_true();
-			(void)scene().take_action();
 		}
 
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture song = spec::make_synth_song();
 		setRootUILowLevel(&sessionView);
 		// VALUE rather than DISABLED: `PerformEditorItem::on_focus` seeds the cursor from the view's mode
-		// (`ui/scenes/menu/nodes/actions.cpp`), and DISABLED is the arm that files nothing.
+		// (`ui/scenes/menu/nodes/actions.cpp`), and DISABLED is the arm that performs nothing.
 		set_view_mode(PerformanceEditingMode::VALUE);
 		expect(open_global_guest_on_ui_stack(nodes::perform_editor, song)).to_be_true();
-		(void)shellHostUI.timerCallback();                 // settle the first frame...
-		expect(scene().take_action().engaged()).to_be_false(); // ...which files nothing on its own
+		(void)shellHostUI.timerCallback(); // settle the first frame
 		set_view_mode(PerformanceEditingMode::DISABLED);
 
 		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
@@ -2096,7 +1615,6 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 		expect(getCurrentUI()).to_equal(&sessionView);
-		expect(scene().take_action().engaged()).to_be_false();
 	});
 
 });

@@ -34,6 +34,7 @@ struct CountingSongActions final : bind::SongActions {
 	void cancel_stem_export() override { ++stem_cancels; }
 	void start_stem_export() override {}
 	void start_drum_stem_export() override {}
+	void start_clip_stem_export() override {}
 	[[nodiscard]] std::expected<void, bind::Refusal> enter_midi_learn() override { return {}; }
 	void exit_midi_learn() override { ++learn_exits; }
 	void enter_macros_config() override {}

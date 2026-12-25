@@ -61,8 +61,8 @@
 # **One MenuAction verb, performed end to end, from a real press.**
 #
 # Everything above is the *shape* of a menu visit. Everything below drives
-# `MenuAction::SetClipLengthToSampleLength` through `gui::ui::dispatchShellActions`'s arm
-# (`gui/ui/shell_action_dispatch.cpp`) and photographs the popup it raises, the popup `main`'s
+# `MenuAction::SetClipLengthToSampleLength` through `MenuScene::perform`
+# (`ui/scenes/menu/menu_scene.cpp`) and photographs the popup it raises, the popup `main`'s
 # `audio_clip::SetClipLengthEqualToSampleLength::selectButtonPress` raises for the same verb.
 #
 # **Why this verb.** Of `MenuAction`'s five verbs, three sit in roots only the null-clip sites open
@@ -129,7 +129,7 @@
 
 # Three detents onto SET CLIP LENGTH EQUAL TO SAMPLE LENGTH (RENAME is first, then #5425's RESET PARAM VALUES and TRACK
 # LINK), then the press that performs the verb: `MenuScene`'s `ActionItem` files `MenuAction::SetClipLengthToSampleLength`
-# (`ui/scenes/menu/nodes/actions.h`) and `dispatchShellActions` makes the audio clip scene's edit, the one `main`'s
+# (`ui/scenes/menu/nodes/actions.h`) and `MenuScene::perform` makes the audio clip scene's edit, the one `main`'s
 # `selectButtonPress` makes through `audioClipView.setClipLengthEqualToSampleLength()`.
 6000   encoder Select +3
 6100   snapshot set-clip-length

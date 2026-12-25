@@ -359,24 +359,19 @@ opened the scene, and `MenuScene::reroot_to_scene_opener_page()` lands the user 
 
 ### The action seam (`menu/action.h`)
 
-`pending_scene` works because every scene a menu opens lives in `src/ui/scenes`. Five items run a legacy root UI's
-behaviour instead: the performance view's editing mode (the menu closes and the root view takes the mode), the
-stem export,
-the audio clip view's clip length to the sample's, and the song MIDI-learn and macros context menus. Those name the
-action for the host, as `MenuAction::OpenPerformanceView`, `StartStemExport`, `SetClipLengthToSampleLength`,
+`pending_scene` opens a scene. Five items do more: the performance view's editing mode (the menu leaves and the root
+view takes the mode), the stem export, the audio clip view's clip length to the sample's, and the song MIDI-learn and
+macros windows. They file `MenuAction::OpenPerformanceView`, `StartStemExport`, `SetClipLengthToSampleLength`,
 `OpenSongMidiLearn` and `OpenSongMacros`:
 
-1. `MenuAction` is a **closed** enum, so a dispatcher can `switch` over it with no `default:` and
+1. `MenuAction` is a **closed** enum, so `MenuScene::perform` `switch`es over it with no `default:` and
    `-Werror=switch` breaks on a new enumerator.
 2. `MenuActionRequest` is the enumerator plus one `uint16_t` payload.
 3. An item writes `MenuWalkState::pending_action` from `on_focus` or `render`.
-4. `after_render` drains it in the `pending_action` band and parks it in `MenuScene::take_action()`.
-
-**`take_action()` is a one-slot mailbox with a silent overwrite.** A menu cannot file two actions in
-one tick, so one slot holds only while its consumer polls every tick.
-`gui::ui::dispatchShellActions` (`gui/ui/shell_action_dispatch.{h,cpp}`) is that consumer, drained
-from `ShellHostUI::timerCallback` after every `Shell::tick` and above the close check, so no tick
-skips it. If it ever wants to be lazy, the slot has to become a queue first.
+4. `after_render` drains it in the `pending_action` band and performs it, through the ports (`SongActions`) and the
+   scenes beneath; the menu's leaving or a window's push goes into its result. The stem export the press starts is
+   the root view's (`MenuContext::root_view`): the arranger's tracks or mixdown, the session's clips, an instrument
+   clip view's kit's drums.
 
 **A setting's side effect is the host's, not an action.** A setting that is a DEVICE row has no setter: its node
 writes the device port (`Ports::device`), whose host store does what the item's write does, and has done it when the
@@ -403,7 +398,7 @@ asked; `ShellHostUI::closeGuest` and `ShellHostUI::uisTakenDown` deliver what th
 preview drops an older preview's held answer, which would otherwise end the new one's wait. Any other answer (an
 asynchronous load ending, the `.syx` read, the preview's load) is delivered when it arrives.
 
-One more outbox stays beside `take_action()`, the automation view's `MenuScene::take_transition()`: it parks one
+One outbox stays, the automation view's `MenuScene::take_transition()`: it parks one
 change of the value node per tick with its cause (a select release, BACK, a column button, a pad's jump;
 `menu/transition.h`), and `gui::ui::dispatchMenuTransitions` (`gui/ui/shell_automation_glue.{h,cpp}`) does to
 `automationView` what `main`'s sound editor does for that change. The buttons and encoders the view takes from under
@@ -413,8 +408,8 @@ ahead of the shell from the same file, as are the sound editor's KEYBOARD, SESSI
 
 `nodes::PerformEditorItem` shows the performance view's editing mode, which it reads as
 `UiFacts::performance_editing_mode()`; the host answers it from the performance scene's mode
-(`deluge/ports/ui_facts.cpp`), and the item's press files `MenuAction::OpenPerformanceView`, whose dispatcher closes
-the menu and sets the mode on the scene (`PerformanceScene::set_editing_mode`).
+(`deluge/ports/ui_facts.cpp`), and the item's press files `MenuAction::OpenPerformanceView`: the menu leaves and sets the mode on the scene
+(`PerformanceScene::set_editing_mode`).
 
 ### The note-range picker (`menu/nodes/multi_range.h`)
 

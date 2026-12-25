@@ -467,37 +467,8 @@ ActionResult ShellHostUI::timerCallback() {
 	// working animation is the shell's own scene.
 	tickShell(now);
 
-	// **The action drain, and both halves of where it sits are load-bearing.**
-	//
-	// `MenuScene::take_action()` is a one-slot mailbox with a silent overwrite
-	// (`MenuScene::take_action`, `ui/scenes/menu/menu_scene.h`), and it announces nothing: "`after_render` returns no
-	// `Action` announcing that one is waiting, so nothing enforces the polling: **poll after every
-	// tick, or requests are dropped or stale**" (the same warning). This line is the polling for the
-	// **menu's** outbox. `dispatchShellActions` performs whatever it finds.
-	//
-	// The browser host's poll below sits in the same place for its own reasons.
-	//
-	// **After the tick**, because a request is filed by `MenuScene::after_render`, and `after_render`
-	// is what `Shell::tick` runs as its step 7 -- a poll above
-	// `shell().tick` would read the slot before this tick's press could have filled it, and would
-	// therefore always deliver a tick late, against whatever state the next tick brings.
-	//
-	// **Above the close check below**, not beside `rearmTimer`, because that check `return`s. On the
-	// tick a short Back empties the stack there is nothing wrong with a request having been filed
-	// earlier in the same tick, and a poll placed after the return would leave it in the outbox --
-	// where it would sit, undelivered, until the next time the guest is opened and ticked, and would
-	// then run against a song and a root UI chosen since. That is exactly the "delivered whenever
-	// someone finally does" hazard, and the cheapest way not to have it is to have no path through
-	// this function that skips the poll.
-	//
-	// **Unconditional**, for the same reason: not gated on input, not on whether anything rendered,
-	// not on which scene is frontmost. Nothing here can know whether a request is waiting without
-	// asking, and asking is what takes it.
-	dispatchShellActions();
-
-	// The menu's transition record, the automation view's half of the same wall: filed by `after_render` too, so
-	// drained after the tick and above the close check for the same reasons, and after the action poll -- a menu action
-	// never moves the value node, so nothing turns on the order.
+	// The menu's transition record, the automation view's half of the wall: filed by `after_render`, so drained after
+	// the tick, and above the close check, which returns, so the closing tick's record is not left behind.
 	dispatchMenuTransitions();
 
 	// The browser host's poll: the answers this tick's requests left held, the `.syx` read, the preview's load and the
@@ -1292,9 +1263,9 @@ void ShellHostUI::clearToRoot() {
 void ShellHostUI::closeGuest() {
 	// Input fed since the last tick reaches the closing scenes first; whatever is left after is dropped below. A
 	// setting the flush's turn wrote has applied whole by the time the settings are saved, its setter having called the
-	// host; an open or a move the flush asked for goes with the menu.
+	// host; an action a press in it filed is performed in it, as main performed a press before whatever closed the
+	// menu.
 	flushPendingInput();
-	discardShellActionsBeforeClose();
 	// **Hand the two knob indicators back to legacy.** An indicator the guest drew marks legacy's shadow as handed over
 	// (`GuestSurfaceSet::set_indicator`), so `clearKnobIndicatorLevels()` writes both indicators dark whatever the
 	// shadow held. It must run **before** `close()`: `closeUI` hands focus to the UI beneath on the same call

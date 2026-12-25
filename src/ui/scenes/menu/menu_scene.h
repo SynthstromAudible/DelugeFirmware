@@ -319,7 +319,7 @@ public:
 	///
 	/// An event that can move the menu (a select release or BACK, which the render consumes; a column button, a pad's
 	/// jump) notes the value node it found; the record is filed after the tick's navigation, from that node to the one
-	/// the menu is on then. One record per tick; the host drains it after `Shell::tick`, as it drains `take_action`.
+	/// the menu is on then. One record per tick; the host drains it after `Shell::tick`.
 	/// @return The record, or nullopt when no such event arrived since the last call.
 	std::optional<MenuTransition> take_transition();
 
@@ -421,34 +421,6 @@ public:
 	///       name is unusable from every spec in `tests/integration/ui/scenes` -- which is precisely where this
 	///       accessor is meant to be read.
 	const MenuContext& menu_context() const { return ctx_; }
-
-	/// @brief Collect the root-UI action a menu item asked for, if any, and clear it.
-	///
-	/// The application-facing half of the action seam (`ui/scenes/menu/action.h`). `after_render`
-	/// drains `MenuWalkState::pending_action` into a one-slot outbox here -- beside where it drains
-	/// `pending_scene` into a `Push`, and for the same reason: an item's hook has no `Result` to put
-	/// anything in. `gui::ui::dispatchShellActions` (`gui/ui/shell_action_dispatch.h`) polls this
-	/// after ticking the shell, and is where each verb's legacy statement lands.
-	///
-	/// @note **Every one of these actions is performed.** The consumer polls once per guest tick and
-	///       has a body for each: `OpenPerformanceView`, `StartStemExport` and the three one-line verbs
-	///       (`SetClipLengthToSampleLength`, `OpenSongMidiLearn`, `OpenSongMacros`). A settings write's
-	///       side effect is no action: its setter calls the host through a port (`ui/scenes/bind/ports/`).
-	///
-	/// @warning **This is a one-slot mailbox with a silent overwrite, not an exactly-once queue.**
-	///          Two requests filed between two polls lose the first, and a request nobody polls for
-	///          is delivered whenever someone finally does -- arbitrarily later, against whatever
-	///          state exists then. `after_render` returns no `Action` announcing that one is
-	///          waiting, so nothing enforces the polling: **poll after every tick, or requests are
-	///          dropped or stale.** One route fills it, a `CustomItem` writing `pending_action` from
-	///          `on_focus` or `render`; each runs at most once per `after_render`, and no shipped item
-	///          files from both, so no shipped item can lose a request. A queue would need an overflow
-	///          policy of its own, or an `Action` kind that carries a root-UI call into `ui/shell/scene.h`;
-	///          the mailbox and this warning are the smaller answer.
-	///
-	/// @return The request, or `MenuAction::None` when none was filed since the last poll. Reading
-	///         clears the slot.
-	MenuActionRequest take_action();
 
 	/// @brief Put the DX7 pages on @p dx: the param the parameter page shows and the two lists' cursors, which the next
 	///        `open` carries over. An entry that opens the parameter page on a param of its own sets it first, as
@@ -728,10 +700,22 @@ private:
 	/// @brief When a cable page's cursor, standing at an edge, starts passing horizontal turns on; 0 while it moves.
 	uint32_t cable_edge_until_ms_ = 0;
 
-	/// @brief The one-slot outbox `take_action()` empties. Not part of `MenuState`: `retarget`
-	///        clears the whole of that on a re-root, and an action already filed must still be
-	///        delivered even if the path moves in the same tick.
-	MenuActionRequest taken_action_{};
+	/// @brief Perform the action @p req a menu item filed (`ui/scenes/menu/action.h`), at the render that filed it.
+	///
+	/// Each verb is a statement of main's root view or menu item, performed here through the ports and the scenes
+	/// beneath:
+	///   * `OpenPerformanceView`: the menu leaves and the performance view, beneath it, takes the mode
+	///     (`EditingMode::selectButtonPress`). Main opened the view a second time over the menu; here leaving the mode
+	///     lands on the view.
+	///   * `StartStemExport`: the menu leaves (`exitCompletely`), and the export the root view picks starts
+	///     (`Start::selectButtonPress`): the arranger's tracks or mixdown, the session's clips, an instrument clip
+	///     view's kit's drums; any other root starts none.
+	///   * `SetClipLengthToSampleLength`: the audio clip's view makes the edit, or the automation view over it.
+	///   * `OpenSongMidiLearn`, `OpenSongMacros`: the song view's mode, then its window over the menu; MIDI learn can
+	///     refuse (`View::startMIDILearn` arms only from no UI mode or from itself), and then no window opens.
+	/// @param req The request.
+	/// @param r   The render's result, which takes the menu's leaving or the window's push.
+	void perform(const MenuActionRequest& req, deluge::ui::shell::Result& r);
 
 	/// The shortcut pads: their blinks, the jump and the landing it arms.
 	MenuPads pads_;

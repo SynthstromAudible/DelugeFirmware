@@ -255,20 +255,12 @@ struct MenuWalkState {
 	/// @note Written by a `CustomItem`, read and cleared by `MenuScene::after_render`, and dropped
 	///       by `retarget` along with the rest of the per-visit state.
 	deluge::ui::shell::SceneId pending_scene{};
-	/// @brief A root-UI action a focused `CustomItem` asked to have performed, or
-	///        `MenuAction::None` for none -- the **verb** counterpart of `pending_scene`
-	///        (`ui/scenes/menu/action.h`).
-	///
-	/// `pending_scene` works because everything it can name is inside `src/ui/scenes`. The five items
-	/// in `nodes/actions.h` run legacy root-UI behaviour instead -- `openUI(&performanceView)`,
-	/// the clip length to the sample's, `stemExport.startStemExportProcess(...)`
-	/// -- every one of which names a symbol this layer may not include. So the item names an
-	/// *intent* and the application-side wiring performs it.
+	/// @brief An action a focused `CustomItem` asked to have performed, or `MenuAction::None` for none -- the
+	///        **verb** counterpart of `pending_scene` (`ui/scenes/menu/action.h`).
 	///
 	/// @note Written by a `CustomItem` (from `on_focus` for the four pure verbs, from `render` for
-	///       `PerformEditorItem`), read and cleared by `MenuScene::after_render` into
-	///       `MenuScene::take_action()`, and dropped by `retarget` along with the rest of the
-	///       per-visit state -- exactly `pending_scene`'s lifecycle.
+	///       `PerformEditorItem`), performed and cleared by `MenuScene::after_render`, and dropped by `retarget` along
+	///       with the rest of the per-visit state -- exactly `pending_scene`'s lifecycle.
 	MenuActionRequest pending_action{};
 	/// @brief Step up one level the next time this scene resumes -- legacy's
 	///        `SoundEditor::shouldGoUpOneLevelOnBegin` (`origin/main:src/deluge/gui/ui/sound_editor.h`).

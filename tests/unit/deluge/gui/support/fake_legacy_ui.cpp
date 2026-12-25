@@ -53,13 +53,12 @@ bool shift_stuck = false;
 int knob_indicator_clears = 0;
 bool knob_clear_saw_close = false;
 int service_wirings = 0;
-int action_dispatches = 0;
 int root_fact_refreshes = 0;
 bool root_takes_audition = false;
 int clip_audition_forwards = 0;
 PadCall last_clip_audition{};
 int transition_dispatches = 0;
-std::function<void()> on_action_dispatch{};
+std::function<void()> on_transition_dispatch{};
 int browser_host_polls = 0;
 int browser_answer_deliveries = 0;
 std::function<void()> on_browser_answer_delivery{};
@@ -114,13 +113,12 @@ void reset() {
 	knob_indicator_clears = 0;
 	knob_clear_saw_close = false;
 	service_wirings = 0;
-	action_dispatches = 0;
 	root_fact_refreshes = 0;
 	root_takes_audition = false;
 	clip_audition_forwards = 0;
 	last_clip_audition = {};
 	transition_dispatches = 0;
-	on_action_dispatch = nullptr;
+	on_transition_dispatch = nullptr;
 	browser_host_polls = 0;
 	browser_answer_deliveries = 0;
 	on_browser_answer_delivery = nullptr;
@@ -448,13 +446,6 @@ bool menuLearnMode() {
 	return false;
 }
 
-// `gui/ui/shell_action_dispatch.cpp`'s share, on the terms of the one above: the real one
-// reads `deluge::ui::scenes::menu_scene()` and its arms name `performanceView`, `audioClipView`,
-// `stemExport`, `soundEditor` and
-// `hid::display::Screensaver` -- the `deluge_ui_scenes` and legacy-view closures this suite never
-// builds. The counter and the callback are what let
-// `tests/unit/deluge/gui/shell_action_dispatch_spec.cpp` ask the only questions that live on this side of that seam:
-// whether `ShellHostUI::timerCallback` polls at all, how often, on which paths, and after what.
 std::optional<ActionResult> forwardAutomationButton(deluge::hid::Button, bool) {
 	return std::nullopt;
 }
@@ -526,6 +517,9 @@ ActionResult rootViewButtonAction(deluge::hid::Button b, bool on) {
 
 void dispatchMenuTransitions() {
 	fakelegacyui::transition_dispatches++;
+	if (fakelegacyui::on_transition_dispatch) {
+		fakelegacyui::on_transition_dispatch();
+	}
 }
 
 void refreshShellRootFacts() {
@@ -555,16 +549,6 @@ void mirrorShellLearnUiMode() {
 }
 
 void endShellRecorderTakeForTeardown() {
-}
-
-void dispatchShellActions() {
-	fakelegacyui::action_dispatches++;
-	if (fakelegacyui::on_action_dispatch) {
-		fakelegacyui::on_action_dispatch();
-	}
-}
-
-void discardShellActionsBeforeClose() {
 }
 
 // `gui/ui/shell_slice_ops.cpp`'s share: the real one drives `SliceCore` over the current kit. This suite has no

@@ -45,10 +45,13 @@
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
 
+#include "ui/scenes/audio_clip/audio_clip_scene.h" // perform: the clip length to the sample
 #include "ui/scenes/automation/automation_scene.h" // hand_on: the automation root
 #include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/browser/browser_scene.h"                 // on_resume: the browser's load blink
+#include "ui/scenes/context_menu/context_menu_scene.h"       // perform: the song menus' windows
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h" // hand_on and on_exit: the note editors' clip
 #include "ui/scenes/keyboard/keyboard_scene.h"               // hand_on: the keyboard root
 #include "ui/scenes/menu/node_id.h"
@@ -66,7 +69,8 @@
 #include "ui/scenes/menu/surface_present.h"
 #include "ui/scenes/menu/transition.h"
 #include "ui/scenes/performance/performance_scene.h" // hand_on: the performance root
-#include "ui/scenes/recorder/recorder_scene.h"       // on_resume: a refused recorder push
+#include "ui/scenes/performance/performance_state.h"
+#include "ui/scenes/recorder/recorder_scene.h" // on_resume: a refused recorder push
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/notice_queue.h"
@@ -219,6 +223,8 @@ bool MenuScene::on_enter(const SceneId& id) {
 }
 
 void MenuScene::on_exit() {
+	// An action filed since the last render acts on a menu that is going: it is not performed.
+	st_.walk.pending_action = MenuActionRequest{};
 	close_note_editors();
 	lift_note_surface();
 	stacked_ = false;
@@ -1338,10 +1344,85 @@ void MenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 // ---------------------------------------------------------------------------------------------
 // Navigation and commits: the one place the render pass's observations touch the model.
 
-MenuActionRequest MenuScene::take_action() {
-	const MenuActionRequest taken = taken_action_;
-	taken_action_ = MenuActionRequest{};
-	return taken;
+void MenuScene::perform(const MenuActionRequest& req, Result& r) {
+	const auto leave = [&r] {
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kMenuSceneKind});
+	};
+	const auto open_window = [this, &r](context_menu::DescriptorId id) {
+		MenuContext window{};
+		window.ports = ctx_.ports;
+		window.model = ctx_.model;
+		context_menu::context_menu_scene().open(window);
+		(void)r.actions.try_push_back(
+		    Action{.kind = Action::Kind::Push,
+			       .id = SceneId{.kind = context_menu::kContextMenuSceneKind, .arg = std::to_underlying(id)}});
+	};
+	bind::SongActions* const song = ctx_.ports.song_actions;
+	switch (req.action) {
+	case MenuAction::None:
+		break;
+
+	case MenuAction::OpenPerformanceView: {
+		const auto mode = static_cast<bind::PerformanceEditing>(req.arg);
+		if (mode == bind::PerformanceEditing::Disabled) {
+			break;
+		}
+		leave();
+		// The scene resets its presses for value editing and keeps its columns' params for param editing.
+		performance::performance_scene().set_editing_mode(mode == bind::PerformanceEditing::Value
+		                                                      ? performance::EditingMode::Value
+															  : performance::EditingMode::Param);
+		break;
+	}
+
+	case MenuAction::StartStemExport:
+		leave();
+		if (song == nullptr) {
+			break;
+		}
+		switch (ctx_.root_view) {
+		case RootView::Arranger:
+			song->start_stem_export();
+			break;
+		case RootView::Session:
+			song->start_clip_stem_export();
+			break;
+		case RootView::InstrumentClip:
+			if (ctx_.is_kit) {
+				song->start_drum_stem_export();
+			}
+			break;
+		default:
+			break;
+		}
+		break;
+
+	case MenuAction::SetClipLengthToSampleLength:
+		// The item hangs off the audio clip's root, which `context_for` picks only for an audio clip.
+		if (ctx_.root_view == RootView::Automation) {
+			automation::automation_scene().set_audio_length_to_sample();
+		}
+		else {
+			audio_clip::audio_clip_scene().set_clip_length_equal_to_sample_length();
+		}
+		base::notify::raise(base::notify::Dirty::GridMain);
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+		base::notify::raise(base::notify::Dirty::Oled);
+		break;
+
+	case MenuAction::OpenSongMidiLearn:
+		if (song != nullptr && song->enter_midi_learn().has_value()) {
+			open_window(context_menu::DescriptorId::MidiLearnMode);
+		}
+		break;
+
+	case MenuAction::OpenSongMacros:
+		if (song != nullptr) {
+			song->enter_macros_config();
+			open_window(context_menu::DescriptorId::SongMacros);
+		}
+		break;
+	}
 }
 
 Result MenuScene::after_render() {
@@ -1613,15 +1694,12 @@ Result MenuScene::after_render_navigation() {
 	}
 
 	// The verb half of the `pending_scene` seam (`ui/scenes/menu/action.h`): a `CustomItem` that asked
-	// for a root-UI action. Drained here, beside its noun counterpart below, for the same reason --
+	// for a root-view action. Drained here, beside its noun counterpart below, for the same reason --
 	// an item's hook has no `Result` to put anything in.
 	//
 	// Two things happen, and both are legacy's:
 	//
-	//   * The request goes into the one-slot outbox `take_action()` empties. There is no `Action`
-	//     kind for it and there must not be: the shell knows about scenes, and what these items run
-	//     is not a scene (`openUI(&performanceView)`, `stemExport.startStemExportProcess(...)`).
-	//     `gui::ui::dispatchShellActions` is the consumer.
+	//   * The request is performed (`perform`), its leaving or its window going into this render's result.
 	//   * The four `ActionItem`s ascend straight back out. Legacy never descends into them at all --
 	//     `shouldEnterSubmenu()` is false, so `SoundEditor` calls `selectButtonPress()` and stays on the parent list
 	//     (the `else` of that test in `SoundEditor::buttonAction`, `origin/main:src/deluge/gui/ui/sound_editor.cpp`).
@@ -1634,7 +1712,7 @@ Result MenuScene::after_render_navigation() {
 	// Placed **above** the repaint check so the ascend is covered by it.
 	if (st_.walk.pending_action.engaged()) {
 		trace_drain(DrainBand::PendingAction);
-		taken_action_ = st_.walk.pending_action;
+		const MenuActionRequest req = st_.walk.pending_action;
 		// `on_focus` fires from `enter_leaf`, i.e. before this tick's render; a request filed from
 		// `render` (`PerformEditorItem`) arrives with the item already drawn. The four that ascend
 		// are the four that file from `on_focus`, which is the same set as "main never enters
@@ -1652,6 +1730,7 @@ Result MenuScene::after_render_navigation() {
 			break;
 		}
 		st_.walk.pending_action = MenuActionRequest{};
+		perform(req, r);
 		r.handled = true;
 	}
 

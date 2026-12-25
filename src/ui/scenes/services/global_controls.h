@@ -106,12 +106,8 @@
 ///
 /// Every entry is a call into something `src/ui/scenes` may not name, with no seam that would let it
 /// be spelled honestly. The rule for all of them, as for the load/save pair: **port the arm's
-/// decision and leave the call as a documented no-op with a `@warning`, not as a new outbox.** A
-/// second outbox beside `menu/action.h`'s `MenuAction` mailbox would leave two seams for
-/// `gui::ui::dispatchShellActions` to drain; the mailbox has seven arms and that one consumer.
-/// What survives it is the half that was never about timing: `take_action()` is a **one-slot**
-/// mailbox with a silent overwrite (`menu/menu_scene.h`), and a second outbox would need its own
-/// polling contract and its own dispatcher arm. The SAVE and LOAD arms' three opens are the host's, through
+/// decision and leave the call as a documented no-op with a `@warning`, not as a new outbox.** The SAVE and LOAD arms'
+/// three opens are the host's, through
 /// `bind::RootViews` (`song_opens()`).
 ///
 ///   * **The `SYNC_SCALING` fill-mode arm's note halves** (`View::buttonAction` in

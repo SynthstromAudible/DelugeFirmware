@@ -60,6 +60,12 @@ public:
 		}
 	}
 
+	void start_clip_stem_export() override {
+		if (!stemExport.isExportInFlight()) {
+			stemExport.startStemExportProcess(StemExportType::CLIP);
+		}
+	}
+
 	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
 		if (!sessionEnterMidiLearnMode()) {
 			return std::unexpected(deluge::ui::scenes::bind::Refusal::ModeNotAvailable);

@@ -856,8 +856,7 @@ struct KitRig {
 describe browser_choice_target(
     "ports::sampleClaimTargetFor", $ {
 	    // The choosing half, driven by name. It is declared in `browser_host.h` rather than left
-	    // in the `.cpp`'s anonymous namespace for the reason `stemExportTypeForRootUI` is
-	    // (`gui/ui/shell_action_dispatch.h`): the acting half cannot be run in a spec, and this half must
+	    // in the `.cpp`'s anonymous namespace because the acting half cannot be run in a spec, and this half must
 	    // be. Nothing in this group touches a scene, a card or a song.
 
 	    it(

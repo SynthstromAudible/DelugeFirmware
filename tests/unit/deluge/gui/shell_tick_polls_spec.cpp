@@ -1,22 +1,12 @@
 /// @file
-/// @brief `ShellHostUI::timerCallback`'s poll of the menu's action outbox -- that it happens, how
-///        often, on which paths, and after what.
+/// @brief `ShellHostUI::timerCallback`'s polls after the tick -- the menu's transition record and the browser host's
+///        held answers: that they happen, how often, on which paths, and after what.
 ///
-/// **What this file can see, and what it deliberately cannot.** `deluge::gui::ui::dispatchShellActions()` is stubbed
-/// here, in `tests/unit/deluge/gui/support/fake_legacy_ui.cpp`, on exactly the terms `wireShellGuestServices` already
-/// is: the real one reads `deluge::ui::scenes::menu_scene()` and its arms name `performanceView`, `audioClipView`,
-/// and `stemExport`, none of which exist in this suite's link closure
-/// (`tests/trees/host/CMakeLists.txt`). So **nothing here asserts that a request is performed, or even that the outbox
-/// is what gets read** -- that half is `tests/integration/ui/scenes/menu_actions_spec.cpp`'s four
-/// `gui::ui::dispatchShellActions` groups (the drain, and one per verb body), in the binary that links the real scene.
-///
-/// What is left is the half that exists nowhere else: the call site. And it is the half that the
-/// hazard is actually about. `MenuScene::take_action()` is "a one-slot mailbox with a silent
-/// overwrite, not an exactly-once queue" and announces nothing --
-/// "`after_render` returns no `Action` announcing that one is waiting, so nothing enforces the
-/// polling: **poll after every tick, or requests are dropped or stale**"
-/// (`MenuScene::take_action`, `ui/scenes/menu/menu_scene.h`). Nothing in the shell, and nothing in the scene, can fail
-/// when a tick skips the poll. Only these examples can.
+/// `deluge::gui::ui::dispatchMenuTransitions()` is stubbed here (`tests/unit/deluge/gui/support/fake_legacy_ui.cpp`):
+/// the real one reads `deluge::ui::scenes::menu_scene()` and drives the automation view, neither of which this suite
+/// links (`tests/trees/host/CMakeLists.txt`). What is left is the call site, which is what the hazard is about: the
+/// record is a one-slot outbox that announces nothing (`MenuScene::take_transition`), so nothing in the shell or the
+/// scene fails when a tick skips the poll. Only these examples can.
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
@@ -127,7 +117,7 @@ struct Rig {
 		// every example. Clearing it here rather than at the end of the one example that sets it
 		// means a later example cannot call a lambda over a destroyed `Rig` even if it forgets --
 		// and `fakelegacyui::reset()` in the constructor is the belt to this file's braces.
-		fakelegacyui::on_action_dispatch = nullptr;
+		fakelegacyui::on_transition_dispatch = nullptr;
 		fakelegacyui::on_browser_answer_delivery = nullptr;
 		fakelegacyui::current_ui = nullptr;
 	}
@@ -152,12 +142,12 @@ void set_clock_ms(uint32_t ms) {
 } // namespace
 
 // clang-format off
-describe shell_action_dispatch("gui::ui::dispatchShellActions -- the poll in the tick", $ {
+describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick", $ {
 
 	it("polls on a tick that routed nothing and rendered nothing, which is the whole hazard", _ {
-		// `MenuScene::take_action`'s warning: no `Action` announces a waiting request, so a poll gated on
-		// "something happened this tick" would look correct and would strand a request filed on the
-		// tick before it. This is the example that says the poll is not gated on anything.
+		// No `Action` announces a waiting record, so a poll gated on "something happened this tick" would look correct
+		// and would strand a record filed on the tick before it. This is the example that says the poll is not gated
+		// on anything.
 		Rig r;
 		expect(r.open()).to_be_true();
 
@@ -169,7 +159,6 @@ describe shell_action_dispatch("gui::ui::dispatchShellActions -- the poll in the
 		expect(r.base.renders).to_be_greater_than(0);
 
 		const int settled_renders = r.base.renders;
-		fakelegacyui::action_dispatches = 0;
 		fakelegacyui::transition_dispatches = 0;
 
 		for (uint32_t i = 0; i < 5; i++) {
@@ -180,31 +169,21 @@ describe shell_action_dispatch("gui::ui::dispatchShellActions -- the poll in the
 		// Nothing was fed, so nothing was routed; nothing asked for a repaint, so nothing was drawn.
 		expect(r.base.events).to_equal(0);
 		expect(r.base.renders).to_equal(settled_renders);
-		// And the poll ran on every one of those five ticks regardless. Exactly five, not "at
-		// least": a poll that ran twice per tick would read the outbox a second time and, once the
-		// arms exist, perform nothing on the second read -- harmless today, but not what the one
-		// call site claims.
-		expect(fakelegacyui::action_dispatches).to_equal(5);
-		// The menu's transition record is polled beside it, on the same terms.
+		// And the poll ran on every one of those five ticks regardless, exactly once each.
 		expect(fakelegacyui::transition_dispatches).to_equal(5);
 	});
 
-	it("polls AFTER Shell::tick, so a request this tick's after_render filed is taken this tick", _ {
-		// The ordering, and the reason for it: a request is filed by `MenuScene::after_render`,
-		// which `Shell::tick` runs as its step 7. A poll above
-		// `shell_.tick` reads the outbox before step 7 can have filled it and is therefore always
-		// one tick late -- delivered, per `MenuScene::take_action`'s warning, "against whatever state exists
-		// then".
-		//
-		// The scene here files nothing (it cannot -- see this file's header). What it records is
-		// the two facts that make "the poll was after the tick" true: routing had already happened,
-		// and `after_render` had already run.
+	it("polls AFTER Shell::tick, so a record this tick's after_render filed is taken this tick", _ {
+		// A record is filed by `MenuScene::after_render`, which `Shell::tick` runs. A poll above the tick reads the
+		// outbox before it can have been filled and is always one tick late. The scene here files nothing; what it
+		// records is the two facts that make "the poll was after the tick" true: routing had already happened, and
+		// `after_render` had already run.
 		Rig r;
 		expect(r.open()).to_be_true();
 
 		int events_at_poll = -1;
 		int after_renders_at_poll = -1;
-		fakelegacyui::on_action_dispatch = [&r, &events_at_poll, &after_renders_at_poll] {
+		fakelegacyui::on_transition_dispatch = [&r, &events_at_poll, &after_renders_at_poll] {
 			events_at_poll = r.base.events;
 			after_renders_at_poll = r.base.after_renders;
 		};
@@ -219,7 +198,7 @@ describe shell_action_dispatch("gui::ui::dispatchShellActions -- the poll in the
 		set_clock_ms(10);
 		(void)r.guest.timerCallback();
 
-		expect(fakelegacyui::action_dispatches).to_equal(1);
+		expect(fakelegacyui::transition_dispatches).to_equal(1);
 		// Both are strictly stronger than "the poll happened": each is false if the call moves above
 		// `shell_.tick(now)`, and neither can be satisfied by a poll that merely ran.
 		expect(events_at_poll).to_equal(1);
@@ -229,10 +208,8 @@ describe shell_action_dispatch("gui::ui::dispatchShellActions -- the poll in the
 	it("polls on the tick that closes the guest, which returns before the re-arm", _ {
 		// `timerCallback`'s close arm `return`s: it does not fall through to `rearmTimer`, because
 		// `closeUI` unsets `TimerName::UI_SPECIFIC` itself. So "after the tick and before the
-		// re-arm" is satisfied by two different lines, and only one of them is on every path. A
-		// request filed earlier in this same tick and left in the one-slot outbox would sit there
-		// until the guest was next opened AND ticked, and would then run against a song and a root
-		// UI chosen since -- `MenuScene::take_action`'s warning, "delivered whenever someone finally does".
+		// re-arm" is satisfied by two different lines, and only one of them is on every path. A record filed earlier
+		// in this same tick and left in the outbox would sit there until the guest was next opened and ticked.
 		Rig r;
 		expect(r.open()).to_be_true();
 		r.base.remove_self_on_event = true;
@@ -253,7 +230,6 @@ describe shell_action_dispatch("gui::ui::dispatchShellActions -- the poll in the
 		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
 		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(-1));
 
-		expect(fakelegacyui::action_dispatches).to_equal(1);
 		expect(fakelegacyui::transition_dispatches).to_equal(1);
 	});
 
@@ -264,7 +240,7 @@ describe shell_action_dispatch("gui::ui::dispatchShellActions -- the poll in the
 		// (`gui/ui/shell_host_ui.h`'s input section).
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::action_dispatches = 0;
+		fakelegacyui::transition_dispatches = 0;
 
 		(void)r.guest.buttonAction(deluge::hid::button::BACK, true);
 		(void)r.guest.padAction(0, 0, 64);
@@ -272,13 +248,13 @@ describe shell_action_dispatch("gui::ui::dispatchShellActions -- the poll in the
 		(void)r.guest.verticalEncoderAction(1);
 		r.guest.selectEncoderAction(1);
 
-		expect(fakelegacyui::action_dispatches).to_equal(0);
+		expect(fakelegacyui::transition_dispatches).to_equal(0);
 
 		// And the very next tick polls once, so the zero above is about *where* the poll is rather
 		// than about a guest that had stopped polling.
 		set_clock_ms(10);
 		(void)r.guest.timerCallback();
-		expect(fakelegacyui::action_dispatches).to_equal(1);
+		expect(fakelegacyui::transition_dispatches).to_equal(1);
 	});
 });
 
@@ -326,4 +302,4 @@ describe shell_browser_answers("ShellHostUI delivering the browser host's held a
 });
 // clang-format on
 
-DELUGE_SPEC(shell_action_dispatch_spec, shell_action_dispatch, shell_browser_answers)
+DELUGE_SPEC(shell_tick_polls_spec, shell_tick_polls, shell_browser_answers)

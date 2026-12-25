@@ -412,14 +412,25 @@ struct FakeMidiDevices final : MidiDevices {
 struct RecordingSongActions final : SongActions {
 	std::vector<music::ScaleChoice> scales; ///< every select_scale, in order
 	int drum_stem_exports = 0;              ///< every start_drum_stem_export
+	int clip_stem_exports = 0;              ///< every start_clip_stem_export
 	int stem_exports = 0;                   ///< every start_stem_export
+	int midi_learns = 0;                    ///< every enter_midi_learn, refused or not
+	int macros_configs = 0;                 ///< every enter_macros_config
+	bool refuse_midi_learn = false;         ///< enter_midi_learn refuses, as another UI mode makes it
 	void clear_song() override {}
 	void cancel_stem_export() override {}
 	void start_stem_export() override { ++stem_exports; }
 	void start_drum_stem_export() override { ++drum_stem_exports; }
-	std::expected<void, Refusal> enter_midi_learn() override { return {}; }
+	void start_clip_stem_export() override { ++clip_stem_exports; }
+	std::expected<void, Refusal> enter_midi_learn() override {
+		++midi_learns;
+		if (refuse_midi_learn) {
+			return std::unexpected(Refusal::ModeNotAvailable);
+		}
+		return {};
+	}
 	void exit_midi_learn() override {}
-	void enter_macros_config() override {}
+	void enter_macros_config() override { ++macros_configs; }
 	void exit_macros_config() override {}
 	[[nodiscard]] std::optional<std::string_view> selected_macro_kind() const override { return std::nullopt; }
 	void select_scale(music::ScaleChoice scale) override { scales.push_back(scale); }

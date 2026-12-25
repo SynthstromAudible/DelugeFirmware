@@ -140,33 +140,25 @@ extern bool knob_clear_saw_close;
 /// function rather than three members.
 extern int service_wirings;
 
-/// @brief How many times `deluge::gui::ui::dispatchShellActions()` was called.
-///
-/// Faked for the same reason as `wireShellGuestServices`: the real one reads `deluge::ui::scenes::menu_scene()` and so
-/// belongs to the `deluge_ui_scenes` closure this suite never builds (`gui/ui/shell_action_dispatch.h`
-/// says so in its own words). What that leaves assertable here is the half that lives in
-/// `ShellHostUI::timerCallback` and cannot be seen from anywhere else -- **that the poll happens,
-/// once per tick, on every path through the tick, and after `Shell::tick` has run**. That the poll
-/// then empties `MenuScene`'s real outbox is `tests/integration/ui/scenes/menu_actions_spec.cpp`'s, in the
-/// binary where the real scene exists.
-extern int action_dispatches;
 /// @brief How many times `deluge::gui::ui::refreshShellRootFacts()` was called. The real one asks the root UI and
 ///        writes the menu and the knobs, none of which this suite builds.
 extern int root_fact_refreshes;
 /// @brief What the fake `rootTakesAuditionPad` answers: whether the root is the instrument clip view.
 extern bool root_takes_audition;
 /// @brief How many times `deluge::gui::ui::dispatchMenuTransitions()` was called: the poll of the menu's transition
-///        record, on the same terms as `action_dispatches`.
+///        record. The real one reads the menu scene and drives the automation view, neither of which this suite builds;
+///        what is left to assert here is that `ShellHostUI::timerCallback` polls, once per tick, on every path through
+///        it, and after `Shell::tick`.
 extern int transition_dispatches;
 
-/// @brief Called by the fake `dispatchShellActions()`, after it bumps `action_dispatches`.
+/// @brief Called by the fake `dispatchMenuTransitions()`, after it bumps `transition_dispatches`.
 ///
 /// The ordering questions this suite is about are all of the form "what had already happened when
 /// the poll ran", and the answers live in the example's own rig -- how many events its scene had
 /// been handed, whether `after_render` had run, whether the stack was still up. None of those is
 /// visible from this file, so instead of guessing which of them to record, the fake calls back and
 /// lets the example record whatever it is asking about. Empty by default; cleared by `reset()`.
-extern std::function<void()> on_action_dispatch;
+extern std::function<void()> on_transition_dispatch;
 
 /// @brief How many times the fake `pollShellBrowserHost()` has been called since `reset()`.
 ///
