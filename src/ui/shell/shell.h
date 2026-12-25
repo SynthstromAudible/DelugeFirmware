@@ -439,9 +439,10 @@ public:
 	/// @return True if @p scene reported `handled`.
 	bool route_to(Scene& scene, const UiEvent& event, uint32_t now_ms);
 	/// @brief Route @p event to the scene a stacked scene hands it on to (`Scene::hand_on`), the topmost that does, as
-	///        `route_to` routes it: ahead of the input top, whatever is stacked over the scene handing it on.
+	///        `route_to` routes it: ahead of the input top, whatever is stacked over the scene handing it on. Every
+	///        scene above the root scene is asked; with none at the bottom, every scene, with no root.
 	/// @param event The event. @param now_ms The wall clock.
-	/// @return Whether that scene took it; nothing when no stacked scene hands it on.
+	/// @return Whether that scene took it (`Scene::handle_handed`); nothing when no stacked scene hands it on.
 	std::optional<bool> route_handed(const UiEvent& event, uint32_t now_ms);
 	/// @brief May the pad at (@p x, @p y) go to the root scene now, through `route_live_pad`?
 	///
@@ -586,6 +587,9 @@ public:
 	std::string state_lines() const;
 
 private:
+	/// @brief `route_to`'s delivery, to `Scene::handle_handed` when @p handed (`route_handed`'s) and `Scene::handle`
+	///        otherwise.
+	bool deliver(Scene& scene, const UiEvent& event, uint32_t now_ms, bool handed);
 	/// @brief `on_model_changed` on every stacked scene, `Dirty::SongSwapped`'s bare re-query, and
 	///        the dirty facts onto the gates.
 	///

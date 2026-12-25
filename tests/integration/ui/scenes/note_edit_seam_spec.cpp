@@ -16,6 +16,7 @@
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
 #include "ports/audition_voices.h"
@@ -377,7 +378,8 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 		    .to_be_true();
 		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
 
-		deluge::gui::ui::noteModeLegacyCalls().noteEditorEditPad(0, 0, 0);
+		(void)shellHostUI.padAction(0, 0, 0); // the note editor hands the clip its edit pad's release
+		root_input::tick();
 		guard.pressed = false;
 		expect(note_edit::count()).to_equal(uint8_t{0});
 		expect(note_edit::remembered_count()).to_equal(uint8_t{1});

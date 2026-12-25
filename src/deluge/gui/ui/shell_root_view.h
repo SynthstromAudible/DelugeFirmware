@@ -27,7 +27,6 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
@@ -304,32 +303,14 @@ public:
 				ShellRuntime::armTickSoon();
 				return ActionResult::DEALT_WITH;
 			}
-			(void)runtime_().shell().route_to_root(
-			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
-				                           .x = static_cast<uint8_t>(x),
-				                           .y = static_cast<uint8_t>(y),
-				                           .velocity = padVelocity(velocity),
-				                           .on = velocity != 0},
-			    runtime_().nowMs());
+			(void)runtime_().shell().route_to_root(padEvent(x, y, velocity), runtime_().nowMs());
 			return ActionResult::DEALT_WITH;
 		}
-		if (!forwarding_ && settingsMenuOverRoot()) {
-			// The settings menu over the view takes no pad: each goes where `main`'s `SoundEditor::padAction` sends it
-			// (the view's own arm, or a press closing the menu), the view's own arm back here as a pad handed on.
-			forwarding_ = true;
-			(void)forwardGridPad(x, y, velocity);
-			forwarding_ = false;
+		if (settingsMenuOverRoot()) {
+			// The settings menu over the view takes no pad: each goes where the menu hands it (`MenuScene::hand_on`),
+			// the view's own arm back to this view's scene, or a press closing the menu.
+			(void)runtime_().shell().route_handed(padEvent(x, y, velocity), runtime_().nowMs());
 			ShellRuntime::armTickSoon();
-			return ActionResult::DEALT_WITH;
-		}
-		if (forwarding_) {
-			(void)runtime_().shell().route_to_root(
-			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
-				                           .x = static_cast<uint8_t>(x),
-				                           .y = static_cast<uint8_t>(y),
-				                           .velocity = padVelocity(velocity),
-				                           .on = velocity != 0},
-			    runtime_().nowMs());
 			return ActionResult::DEALT_WITH;
 		}
 		// A pad the scene plays a note on reaches it now, as legacy's `padAction` sounded it (`Shell::live_pad_open`).
@@ -592,20 +573,8 @@ public:
 			                           .encoder = role,
 			                           .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))});
 	}
-	/// @brief A pad's velocity as the scene reads it: the strike's own, or `USE_DEFAULT_VELOCITY` left whole so the
-	///        instrument's default velocity sounds.
-	static uint8_t padVelocity(int32_t velocity) {
-		return velocity == USE_DEFAULT_VELOCITY ? static_cast<uint8_t>(USE_DEFAULT_VELOCITY)
-		                                        : static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127));
-	}
 	/// @return Whether the root scene took the pad.
-	bool routePadToScene(int32_t x, int32_t y, int32_t velocity) {
-		return routeToScene(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
-		                                               .x = static_cast<uint8_t>(x),
-		                                               .y = static_cast<uint8_t>(y),
-		                                               .velocity = padVelocity(velocity),
-		                                               .on = velocity != 0});
-	}
+	bool routePadToScene(int32_t x, int32_t y, int32_t velocity) { return routeToScene(padEvent(x, y, velocity)); }
 	/// @}
 
 private:
@@ -742,8 +711,6 @@ private:
 	bool keys_over_ = false;
 	/// The greyout the pad driver was last told of.
 	deluge::ui::widgets::grid::GreyoutMask greyout_{};
-	/// A pad the settings menu over the view handed on is on its way back here: it is the view's own.
-	bool forwarding_ = false;
 };
 
 /// @brief Gold knob @p which's turn by @p offset handed to the root scene, whichever UI is current: for a root whose

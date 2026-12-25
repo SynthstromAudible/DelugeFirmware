@@ -94,8 +94,6 @@ constexpr std::array kAllButtons{
 
 /// @brief Which legacy call a recorder stood in for.
 enum class Call : uint8_t {
-	EditorEditPad,
-	RowPad,
 	ExitEditor,
 	ExitRow,
 	Count,
@@ -117,12 +115,6 @@ struct Recorder {
 Recorder g_rec{};
 
 const guest::NoteModeLegacyCalls kRecording{
-    .noteEditorEditPad = [](int32_t, int32_t, int32_t) { g_rec.counts[static_cast<size_t>(Call::EditorEditPad)]++; },
-    .noteRowEditorPad =
-        [](int32_t, int32_t, int32_t) {
-	        g_rec.counts[static_cast<size_t>(Call::RowPad)]++;
-	        return true;
-        },
     .exitNoteEditor = [] { g_rec.counts[static_cast<size_t>(Call::ExitEditor)]++; },
     .exitNoteRowEditor = [] { g_rec.counts[static_cast<size_t>(Call::ExitRow)]++; },
 };

@@ -497,11 +497,16 @@ public:
 	///        scroll turns to the clip whose notes they edit.
 	/// @param event The event, before any scene has had it.
 	/// @param root  The stack's root scene, or null.
-	/// @return The scene that takes @p event, made ready to (`Shell::route_handed` routes it there), or null to keep
-	/// it.
-	[[nodiscard]] virtual Scene* hand_on([[maybe_unused]] const UiEvent& event, [[maybe_unused]] Scene* root) {
-		return nullptr;
+	/// @return The scene that takes @p event, made ready to (`Shell::route_handed` routes it there, to
+	///         `handle_handed`), or null to keep it. A scene may name itself, for an event it acts on as the one it
+	///         hands on in place of handling (the menu closing on a pad it gives nothing). By default the root, for the
+	///         audition column a scene leaves it (`GridPadClaim::AllButAudition`), and null for anything else.
+	[[nodiscard]] virtual Scene* hand_on(const UiEvent& event, Scene* root) {
+		return event.kind == UiEvent::Kind::Pad && grid_pad_claim() == GridPadClaim::AllButAudition ? root : nullptr;
 	}
+	/// @brief An event a stacked scene handed this one (`hand_on`), as `handle` takes one routed to it.
+	/// @return `handle`'s answer by default.
+	virtual Result handle_handed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
 
 	/// @brief Advance any time-based state.
 	/// @param dt_ms Milliseconds since this scene was last ticked.
@@ -658,6 +663,9 @@ public:
 	///     The MIDI kinds sit deliberately *above* the gate (`MidiLearn::handle`), gated only on the
 	///     service's own learn mode: legacy reaches `View`'s learn from `PlaybackHandler` with no root-UI
 	///     test anywhere on the path, so gating them would invent a restriction legacy does not have.
+	///
+	///   * `Shell::route_handed` asks only the scenes above a bottom scene that is a root, and hands that one to
+	///     `hand_on` as the root; a bottom scene that is not one is asked like any other.
 	///
 	/// @warning **Keep this list current.** Whoever adds another reader of `is_root()` adds it here,
 	///          with what it gates; a stale list reads as evidence that the gate has one consumer

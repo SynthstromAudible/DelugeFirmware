@@ -121,16 +121,10 @@ void noteModeToggleNoteEditorParamMenu(int32_t on);
 /// @brief Every call the note mode makes into the instrument clip root, as replaceable pointers; each names the
 ///        `main` handler it stands for.
 ///
-/// `shell_pad_forward.h`'s `setPadForwardPerform`, for the same reason: the decisions around these calls are what a
-/// spec pins through them. The handlers themselves need no stand-in: each of their navigation-record calls is one of
-/// the `noteMode*` functions above, and `tests/integration/ui/scenes/note_mode_reads_spec.cpp` drives them for real.
+/// The decisions around these calls are what a spec pins through them. The handlers themselves need no stand-in: each
+/// of their navigation-record calls is one of the `noteMode*` functions above, and
+/// `tests/integration/ui/scenes/note_mode_reads_spec.cpp` drives them for real.
 struct NoteModeLegacyCalls {
-	/// `instrumentClipNoteEditorPad` (`main`'s `InstrumentClipView::handleNoteEditorEditPadAction`), for
-	/// `shell_pad_forward.cpp`.
-	void (*noteEditorEditPad)(int32_t x, int32_t y, int32_t on);
-	/// `instrumentClipNoteRowEditorPad` (`main`'s `InstrumentClipView::handleNoteRowEditorPadAction`), for
-	/// `shell_pad_forward.cpp`.
-	bool (*noteRowEditorPad)(int32_t x, int32_t y, int32_t on);
 	/// `instrumentClipExitNoteEditor` (`main`'s `InstrumentClipView::exitNoteEditor`).
 	void (*exitNoteEditor)();
 	/// `instrumentClipExitNoteRowEditor` (`main`'s `InstrumentClipView::exitNoteRowEditor`).

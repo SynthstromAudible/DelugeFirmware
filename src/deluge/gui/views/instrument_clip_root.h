@@ -92,13 +92,8 @@ bool instrumentClipScrollLeftIfPastEnd(int32_t length);
 bool instrumentClipZoomToMax(bool in_only = false);
 /// @brief The clip screen's zoom level on the display (`displayZoomLevel`).
 void instrumentClipDisplayZoomLevel();
-/// @name The menu's note and note-row editors over the clip screen
-/// The menu hands the screen its pads while it shows either editor; the scene takes them.
+/// @name The clip screen driven by name from the UIs over it, and the menu's note editors' ends
 /// @{
-/// @brief A main pad under the note editor.
-void instrumentClipNoteEditorPad(int32_t x, int32_t y, int32_t velocity);
-/// @brief Any pad under the note-row editor. @return False to close the menu.
-bool instrumentClipNoteRowEditorPad(int32_t x, int32_t y, int32_t velocity);
 /// @brief Audition pad row @p y pressed (@p velocity) or let go, on the clip view by name whichever view is the root:
 ///        `main`'s preset browser drives `instrumentClipView.padAction` over the keyboard too.
 void instrumentClipAuditionPad(int32_t y, int32_t velocity);

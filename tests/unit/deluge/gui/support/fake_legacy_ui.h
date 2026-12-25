@@ -189,17 +189,7 @@ extern int browser_answer_deliveries;
 ///        can record what had happened when the delivery ran. Empty by default; cleared by `reset()`.
 extern std::function<void()> on_browser_answer_delivery;
 
-/// @brief How many times `deluge::gui::ui::forwardGridPad()` was called.
-///
-/// The sibling of `action_dispatches` and `browser_host_polls`, on the same terms: the real
-/// `gui/ui/shell_pad_forward.cpp` names `keyboardScreen`, `instrumentClipView`, `performanceView`,
-/// `automationView` and `deluge::ui::scenes::menu_scene()`, none of which this suite builds. What that
-/// leaves assertable here is the question that lives on `ShellHostUI`'s side of the seam --
-/// whether a pad the scene did not claim reaches the forward at all, and with which arguments --
-/// not which arm the real decision takes; that is `tests/integration/ui/scenes/pad_forward_spec.cpp`'s, in the
-/// binary where the real legacy views exist.
-extern int pad_forwards;
-/// @brief The arguments of the last `forwardGridPad()` call.
+/// @brief A pad handed over: its coordinates and velocity.
 struct PadCall {
 	int32_t x, y, velocity;
 	bool operator==(const PadCall&) const = default;
@@ -207,7 +197,6 @@ struct PadCall {
 /// @brief How many pads `forwardClipAuditionPad` was handed, and the last one.
 extern int clip_audition_forwards;
 extern PadCall last_clip_audition;
-extern PadCall last_pad_forward;
 
 /// How many times `deluge::gui::ui::renderClipViewSidebarUnderMarker()` was called. The real one
 /// reads `getRootUI()` and draws `instrumentClipView`'s sidebar, neither of which this suite builds.

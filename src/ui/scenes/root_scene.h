@@ -119,6 +119,14 @@ public:
 	                              [[maybe_unused]] int32_t velocity) {
 		return false;
 	}
+	/// @brief A pad a scene over the view hands it (the menu's), which the view's own claim (`root_pad_claimed`) sees
+	///        first, as it sees every pad; any other event as `handle` takes it.
+	shell::Result handle_handed(const shell::UiEvent& event, const shell::UiContext& ctx) override {
+		if (event.kind == shell::UiEvent::Kind::Pad && root_pad_claimed(event.x, event.y, event.velocity)) {
+			return shell::Result{.handled = true};
+		}
+		return handle(event, ctx);
+	}
 	/// @return Whether a tempo encoder turn is the scene's own now, before the global controls' tempo: the host hands
 	///        it to the scene's shell as the tempo encoder's detents.
 	[[nodiscard]] virtual bool root_takes_tempo_turn() const { return false; }

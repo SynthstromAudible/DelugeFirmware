@@ -4,6 +4,8 @@
 /// @brief What a scene reads of the UI around it: audition, popups, the performance view's mode, the battery and the
 ///        firmware version.
 
+#include "project/owner_plugin.h"
+
 import std.compat;
 
 namespace deluge::ui::scenes::bind {
@@ -41,6 +43,20 @@ public:
 	/// @return A view over a string with static storage: it stays valid for the life of the program and answers the
 	///         same data on every call.
 	[[nodiscard]] virtual std::string_view firmware_version() const = 0;
+	/// @brief Whether no UI mode is on (`UI_MODE_NONE`): no hold, audition or animation of the root's.
+	[[nodiscard]] virtual bool ui_mode_none() const = 0;
+	/// @brief The param the automation view shows: the song's over the arrangement, the current clip's otherwise.
+	/// @return None when that owner has none selected, or there is no song or clip.
+	[[nodiscard]] virtual std::optional<project::PluginParam> automation_selected_param() const = 0;
+	/// @name What the firmware version page's diagnostic pads show
+	/// @{
+	/// @brief The SRAM's size in bytes.
+	[[nodiscard]] virtual int64_t sram_bytes() const = 0;
+	/// @brief How many voices and audio streams sound now.
+	[[nodiscard]] virtual int32_t voices_sounding() const = 0;
+	/// @brief The PIC's firmware version, as it reported it at boot.
+	[[nodiscard]] virtual int32_t pic_firmware_version() const = 0;
+	/// @}
 };
 
 } // namespace deluge::ui::scenes::bind

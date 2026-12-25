@@ -411,20 +411,25 @@ bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
 }
 
 std::optional<bool> Shell::route_handed(const UiEvent& event, uint32_t now_ms) {
-	Scene* const root = stack_.root();
+	Scene* const bottom = stack_.root();
+	Scene* const root = bottom != nullptr && bottom->is_root() ? bottom : nullptr;
 	const auto& scenes = stack_.scenes();
 	for (size_t i = scenes.size(); i-- > 0;) {
 		if (scenes[i] == root) {
 			break;
 		}
 		if (Scene* const taker = scenes[i]->hand_on(event, root); taker != nullptr) {
-			return route_to(*taker, event, now_ms);
+			return deliver(*taker, event, now_ms, true);
 		}
 	}
 	return std::nullopt;
 }
 
 bool Shell::route_to(Scene& scene, const UiEvent& event, uint32_t now_ms) {
+	return deliver(scene, event, now_ms, false);
+}
+
+bool Shell::deliver(Scene& scene, const UiEvent& event, uint32_t now_ms, bool handed) {
 	screensaver_.note_activity(now_ms);
 	// The root reads what is held as the hardware has it, though the UI over it saw these first
 	if (event.kind == UiEvent::Kind::Button) {
@@ -434,7 +439,7 @@ bool Shell::route_to(Scene& scene, const UiEvent& event, uint32_t now_ms) {
 		lowering_.note_live_pad(event.x, event.y, event.velocity);
 	}
 	const UiContext ctx = make_context(now_ms);
-	const Result r = scene.handle(event, ctx);
+	const Result r = handed ? scene.handle_handed(event, ctx) : scene.handle(event, ctx);
 	router_.apply(r);
 	if (r.handled) {
 		return true;

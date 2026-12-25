@@ -135,7 +135,16 @@ public:
 	///        first, which it already shows where it is the root. A vertical turn of the note editor over the
 	///        automation view scrolls the clip's rows, from which the automation view draws its audition column: its
 	///        next frame follows them.
+	///
+	///        A pad the menu claims no part of (`grid_pad_claim`) goes where `SoundEditor::padAction` sends it: the
+	///        keyboard's, the performance view's, the note editors' and the clip's audition column's to the root; the
+	///        automation view's sidebar to the root, and its main pads while the menu edits the param it shows; any
+	///        other press with no UI mode on is the menu's own (`handle_handed`), and the rest go nowhere.
 	deluge::ui::shell::Scene* hand_on(const deluge::ui::shell::UiEvent& event, deluge::ui::shell::Scene* root) override;
+	/// @brief A pad the menu kept for itself (`hand_on`): on the firmware version page, the diagnostic pads' notice;
+	///        any other closes the menu. Any other event as `handle` takes it.
+	deluge::ui::shell::Result handle_handed(const deluge::ui::shell::UiEvent& event,
+	                                        const deluge::ui::shell::UiContext& ctx) override;
 	/// @brief Select acts on its release, as `SoundEditor::buttonAction` does
 	/// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 	/// @return True.
@@ -272,6 +281,8 @@ public:
 
 	/// @brief The automation view's identity of the param `focused_value()` edits, or nullopt where it edits none.
 	std::optional<AutomationParam> focused_automation_param() const;
+	/// @brief Whether the menu edits the param the automation view shows (`bind::UiFacts::automation_selected_param`).
+	[[nodiscard]] bool shows_automation_param() const;
 
 	/// @brief Where a horizontal turn under the menu goes (`route_horizontal_turn`).
 	enum class HorizontalTurn : uint8_t {
@@ -560,6 +571,10 @@ public:
 	std::string_view page_title(NodeText& scratch) const { return menu::page_title(ctx_, st_, scratch); }
 
 private:
+	/// @brief `hand_on`'s answer for a pad, with the menu's note editor (@p note_editor) or note-row editor
+	///        (@p note_row_editor) laid over the clip, or neither.
+	deluge::ui::shell::Scene* pad_taker(const deluge::ui::shell::UiEvent& event, deluge::ui::shell::Scene* root,
+	                                    bool note_editor, bool note_row_editor);
 	/// @brief `on_enter`'s landing on @p id, with the note surface already laid.
 	bool enter(const deluge::ui::shell::SceneId& id);
 	/// @brief While stacked at the note editor's or note-row editor's root, that editor takes note edits over the root.

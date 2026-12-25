@@ -16,24 +16,17 @@
  */
 
 /// @file
-/// @brief The pad seam's consumer. See `shell_pad_forward.h` for why it lives here and what stays
-///        on the other side of the wall.
+/// @brief What a pad the menu claims no part of asks of the legacy root views. See `shell_pad_forward.h`.
 
 #include "gui/ui/shell_pad_forward.h"
 
-#include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
-#include "extern.h"            // picFirmwareVersion
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
-#include "gui/ui/shell_note_mode.h"       // activeNoteMode(), noteModeLegacyCalls()
-#include "gui/ui/ui.h"                    // getRootUI(), currentUIMode, UI_MODE_NONE
+#include "gui/ui/ui.h" // getRootUI(), currentUIMode, UI_MODE_NONE
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/performance_root.h"
-#include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h" // currentSong, getCurrentClip()
@@ -53,162 +46,9 @@ import deluge.ui.gfx.color;
 using deluge::ui::gfx::Color;
 
 namespace deluge::gui::ui {
-namespace {
-
-/// @brief `SoundEditor::isEditingAutomationViewParam`, asked
-///        of the menu instead of of `SoundEditor`.
-///
-/// **Not a call into main's copy, and this is the whole reason this function exists.** That copy opens with
-/// `getCurrentMenuItem()->getParamKind()`, and `getCurrentMenuItem()` is `menuItemNavigationRecord[navigationDepth]`
-/// (`SoundEditor::getCurrentMenuItem`) -- a zero-initialised member (`menuItemNavigationRecord` in
-/// `origin/main:src/deluge/gui/ui/sound_editor.h`) written only by `SoundEditor::setup`/`navigate`, neither of which
-/// runs under the guest. So main's copy dereferences null here on any boot that never ran `SoundEditor::setup`, and
-/// the state cannot be supplied here, because the open menu genuinely is `MenuScene`.
-///
-/// The param compared is the one `focused_value()` edits: on a horizontal page the focused column, as legacy's
-/// `getCurrentMenuItem()->getParamKind()` answers through `Submenu::getParamKind`; a cable page answers with the cable
-/// (kind `PATCH_CABLE`, id its descriptor word).
-///
-/// The `clip != nullptr` guard is the one main's `SoundEditor::isEditingAutomationViewParam` lacks, ahead of its
-/// `clip->lastSelectedParamKind` reads. Writing it in this copy is
-/// not a fix to `origin/main:src/deluge/gui/ui/sound_editor.cpp`; main's copy is untouched.
-bool menuShowsAutomationParam() {
-	// Main's `kind != NONE && paramID != kNoParamID` test is `focused_automation_param()` answering at all.
-	const std::optional<deluge::ui::scenes::menu::AutomationParam> param =
-	    deluge::ui::scenes::menu_scene().focused_automation_param();
-	if (!param) {
-		return false;
-	}
-	if (automation_on_arranger_view()) { // main's arranger arm
-		return currentSong != nullptr && currentSong->selectedParam == *param;
-	}
-	const Clip* clip = getCurrentClip(); // main's clip arm
-	return clip != nullptr && clip->selectedParam == *param;
-}
-
-/// @brief Whether the firmware-version item is what the menu shows: the half of the tail's firmware-version
-///        test (`getCurrentMenuItem() == &firmwareVersionMenu`) that asks the menu; the caller tests `x` and `y`.
-///
-/// `getCurrentMenuItem()` is unavailable here for the same reason `menuShowsAutomationParam` above
-/// does not call `SoundEditor::isEditingAutomationViewParam`: it is a `SoundEditor` member no guest
-/// path writes. The equivalent of "the firmware-version item is what's open" is the focused
-/// node's identity, the same shape the automation arm already asks for.
-bool onFirmwareVersionMenu() {
-	return deluge::ui::scenes::menu_scene().focused() == &deluge::ui::scenes::menu::nodes::firmware_version;
-}
-
-/// @brief The number a firmware-version diagnostic pad shows: (15, 7) the internal memory's size, (14, 7) the voices
-///        sounding, (13, 7) the PIC's firmware version (`SoundEditor::padAction`'s firmware-version arm on
-///        `origin/main:src/deluge/gui/ui/sound_editor.cpp`).
-int64_t firmwareDiagnostic(int32_t x) {
-	if (x == 15) {
-		return static_cast<int64_t>(deluge::memory::sram_size());
-	}
-	if (x == 14) {
-		return AudioEngine::getNumVoices() + AudioEngine::getNumAudio();
-	}
-	return picFirmwareVersion;
-}
-
-/// The real performer. Replaced by `setPadForwardPerform`; see its note.
-void performForward(PadForwardTarget target, int32_t x, int32_t y, int32_t velocity) {
-	switch (target) {
-	case PadForwardTarget::Keyboard:
-		keyboardScreen.padAction(x, y, velocity); // `SoundEditor::padAction`'s keyboard arm
-		break;
-	case PadForwardTarget::AuditionColumn:
-		instrumentClipRootView().padAction(x, y, velocity); // `SoundEditor::padAction`'s audition-column arm
-		break;
-	case PadForwardTarget::Automation:
-		automation_root_view().padAction(x, y, velocity); // main's `SoundEditor::handleAutomationViewPadAction`
-		break;
-	case PadForwardTarget::Performance:
-		(void)performanceView.padAction(x, y, velocity); // `SoundEditor::padAction`'s performance-view arm
-		break;
-	case PadForwardTarget::Exit:
-		closePortedMenu(); // `SoundEditor::padAction`'s tail `exitCompletely()`; see that function's own docblock
-		break;
-	case PadForwardTarget::FirmwareDiagnostic: {
-		char text[24] = {};
-		const auto [end, ec] = std::to_chars(std::begin(text), std::end(text) - 1, firmwareDiagnostic(x));
-		(void)ec;
-		deluge::base::notify::notice_text(std::string_view{text, static_cast<size_t>(end - text)});
-		break;
-	}
-	case PadForwardTarget::NoteEditorEdit:
-		noteModeLegacyCalls().noteEditorEditPad(x, y, velocity); // `SoundEditor::padAction`'s note-editor arm
-		break;
-	case PadForwardTarget::NoteRowEditor:
-		// The handler may have changed what is open by the time it answers; `closePortedMenu()` is safe whatever it
-		// did, because it only asks this guest's stack to remove the menu, which touches nothing when the menu is not
-		// there (`SceneStack::remove`). The arm is `SoundEditor::padAction`'s note-row branch
-		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): it calls `exitCompletely()` when
-		// the handler answers false.
-		if (!noteModeLegacyCalls().noteRowEditorPad(x, y, velocity)) {
-			closePortedMenu();
-		}
-		break;
-	case PadForwardTarget::None:
-		break;
-	}
-}
-
-PadForwardPerform perform = &performForward;
-
-} // namespace
-
-PadForwardTarget forwardGridPad(int32_t x, int32_t y, int32_t velocity) {
-	RootUI* root = getRootUI();
-	const NoteModeKind noteMode = activeNoteMode();
-
-	PadForwardTarget target = PadForwardTarget::None;
-	if (root == &keyboardScreen) {
-		target = PadForwardTarget::Keyboard; // `SoundEditor::padAction`'s keyboard arm
-	}
-	else if (instrumentClipIs(root) && noteMode == NoteModeKind::NoteEditor) {
-		// `SoundEditor::padAction`'s note-editor arm: the main grid to the note editor's edit action, the sidebar --
-		// both columns, the audition column included -- to `exitCompletely()`. Neither half tests `on` or
-		// `currentUIMode`, so neither does this, and the tail's `currentUIMode == UI_MODE_NONE && on` is never reached:
-		// main's arm returns before it. The mode is folded into this `else if`'s condition for the reason the
-		// `automationView` arm below gives.
-		target = x < kDisplayWidth ? PadForwardTarget::NoteEditorEdit : PadForwardTarget::Exit;
-	}
-	else if (instrumentClipIs(root) && noteMode == NoteModeKind::NoteRowEditor) {
-		// The note-row-editor arm: every pad to the note-row editor's handler, which decides the exit itself.
-		target = PadForwardTarget::NoteRowEditor;
-	}
-	else if (instrumentClipIs(root) && x == kDisplayWidth + 1) {
-		// The audition-column arm, below the two note arms, as in main.
-		target = PadForwardTarget::AuditionColumn;
-	}
-	else if (automation_is(root) && (x >= kDisplayWidth || menuShowsAutomationParam())) {
-		// The automation arm, whose body is main's `SoundEditor::handleAutomationViewPadAction`
-		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the sidebar half needs no param agreement, the main-grid
-		// half needs the menu to be showing the very param automation view is editing. The claim test is folded into
-		// THIS `else if`'s own condition, the same shape the clip screen's arms above use -- a bare
-		// `else if (root == &automationView) { if (claim) {...} }` would make this branch of the chain "taken" the
-		// moment the root matched, even when the inner claim failed, and the chain would never reach the tail below.
-		// `NOT_DEALT_WITH` from `handleAutomationViewPadAction` does not return in legacy either -- it falls to the
-		// tail the same way a declined claim here does.
-		target = PadForwardTarget::Automation;
-	}
-	else if (root == &performanceView) {
-		target = PadForwardTarget::Performance; // the performance-view arm
-	}
-	else if (currentUIMode == UI_MODE_NONE && !deluge::gui::ui::engine_mode_active() && velocity != 0) {
-		// The tail: the firmware-version item's three diagnostic pads pop up their number and keep the menu open;
-		// any other press closes it.
-		target = (y == 7 && (x == 13 || x == 14 || x == 15) && onFirmwareVersionMenu())
-		             ? PadForwardTarget::FirmwareDiagnostic
-		             : PadForwardTarget::Exit;
-	}
-
-	perform(target, x, y, velocity);
-	return target;
-}
 
 bool menuShowsAutomationViewParam() {
-	return menuShowsAutomationParam();
+	return deluge::ui::scenes::menu_scene().shows_automation_param();
 }
 
 bool rootKeepsShortcutPad(int32_t x, int32_t y) {
@@ -218,7 +58,7 @@ bool rootKeepsShortcutPad(int32_t x, int32_t y) {
 void forwardClipAuditionPad(int32_t x, int32_t y, int32_t velocity) {
 	const Clip* clip = getCurrentClip();
 	if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
-		perform(PadForwardTarget::AuditionColumn, x, y, velocity);
+		(void)instrumentClipRootView().padAction(x, y, velocity);
 	}
 }
 
@@ -258,10 +98,6 @@ bool takeSequenceDirectionShortcut(int32_t x, int32_t y) {
 	}
 	(void)instrumentClipOpenNoteRowEditor(/*play_direction=*/true);
 	return true;
-}
-
-void setPadForwardPerform(PadForwardPerform p) {
-	perform = (p != nullptr) ? p : &performForward;
 }
 
 bool renderClipViewSidebarUnderMarker(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],

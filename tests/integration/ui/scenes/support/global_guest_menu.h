@@ -103,9 +103,8 @@ inline menu::MenuContext menu_context_at(SongFixture& fx, menu::MenuContext::Roo
 ///
 /// **What it does not establish:** the guest on `uiNavigationHierarchy` (no `openUI`, so
 /// `getCurrentUI()` is whatever it was), a root UI (seat one with `setRootUILowLevel`, torn down by
-/// `UiStackGuard`), `currentUIMode`, or any recorder (`gui::ui::setNoteModeLegacyCalls`,
-/// `gui::ui::setPadForwardPerform`) -- the real legacy calls stay installed unless an example
-/// replaces them.
+/// `UiStackGuard`), `currentUIMode`, or any recorder (`gui::ui::setNoteModeLegacyCalls`) -- the real legacy calls
+/// stay installed unless an example replaces them.
 ///
 /// @return What `opened()` returned: false only if the guest refused to open.
 inline bool open_menu_on_global_guest_at(SongFixture& fx, menu::MenuContext::Root root) {

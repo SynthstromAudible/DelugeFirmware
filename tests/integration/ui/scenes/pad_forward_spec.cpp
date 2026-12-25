@@ -1,32 +1,11 @@
 /// @file
-/// @brief `gui::ui::forwardGridPad` -- `SoundEditor::padAction`'s root switch
-///        (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) and its tail, ported.
+/// @brief Where a pad the menu claims no part of goes (`MenuScene::hand_on`): `SoundEditor::padAction`'s root switch
+///        (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) and its tail, and the menu's pad gestures around it.
 ///
-/// What this pins: the six-way decision `forwardGridPad` makes over the real legacy root-UI
-/// singletons (`keyboardScreen`, `instrumentClipView`, `automationView`, `performanceView`, and the
-/// tail's fallback), through a recording `perform` installed by `setPadForwardPerform` -- so an
-/// example can assert the decision, and the coordinates the target would have been handed, without
-/// running a legacy view's own pad handler. Two exceptions run for real instead of through the
-/// recorder: "really removes the menu when the tail fires" restores the real `perform` and
-/// runs the real tail arm (`closePortedMenu`) against a real `MenuScene` on the real guest's scene
-/// stack -- that call names no legacy view, so it is safe to run for real here, and it is what covers
-/// the tail firing `closePortedMenu` outside the recorder; the `automationView` examples open a real
-/// `MenuScene` because `menuShowsAutomationParam` reads `menu_scene().focused_automation_param()` --
-/// there is no other way to give it an answer. A bare leaf opens on `menu_scene()` directly
-/// (`open_menu_node`); a horizontal page focused on a column, a cable's page and the pad-claim examples
-/// open through the shortcut entry (`open_shortcut_over`), on the guest's own stack.
-///
-/// The two note-mode arms (`SoundEditor::padAction` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`) are asked of a
-/// real `MenuScene` opened at `Root::NoteEditor` / `Root::NoteRowEditor` on the global guest's own stack, because
-/// `activeNoteMode()` reads exactly that. Their performer is pinned without running either legacy handler:
-/// `setNoteModeLegacyCalls` replaces the two `instrumentClipView` calls with recorders. (Both handlers' `soundEditor`
-/// navigation calls -- `readValueAgain`, `goUpOneLevel` and `toggleNoteEditorParamMenu` in
-/// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp` -- are gated on the note mode, and
-/// `note_mode_reads_spec.cpp` runs them.)
-///
-/// Nothing here asks
-/// `Scene::grid_pad_claim()`: that question is asked by this function's caller, before `forwardGridPad` is ever
-/// reached.
+/// The switch is pinned as a property: the scene `hand_on` names over each root scene, with the menu opened on a bare
+/// node (`open_menu_node`) or on the global guest's own stack where the note modes need it there. What a decision
+/// does is driven through the guest's own pad hook (`ShellHostUI::padAction`) with the root's scene at the bottom of
+/// the shared stack: the menu closing, the firmware version page's diagnostics, the root's own pads.
 
 #include "board_layout.hpp"
 #include "gui/l10n/strings.h"
@@ -34,6 +13,7 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_pad_forward.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/views/arranger_view.h"
 #include "hid/button.h"
 #include "hid/led/indicator_leds.h"
@@ -47,20 +27,21 @@
 
 #include "definitions_cxx.hpp"    // kDisplayWidth
 #include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/shell_note_mode.h"
-#include "gui/ui/ui.h" // setRootUILowLevel, nullifyUIs, currentUIMode, UI_MODE_*
+#include "gui/ui/ui.h"            // setRootUILowLevel, nullifyUIs, currentUIMode, UI_MODE_*
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
 #include "processing/sound/sound_instrument.h"
 #include "serialization/value.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/browser/browser_kind.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/performance/performance_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -123,7 +104,6 @@ import deluge.ui.gfx.color;
 using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
-using deluge::gui::ui::PadForwardTarget;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::SceneId;
@@ -182,45 +162,55 @@ bool open_shortcut_over_clip(InstrumentClip* clip, int32_t x, int32_t y) {
 	return spec::open_shortcut_over(&instrumentClipRootView(), clip, x, y);
 }
 
-/// @brief What the two note-mode pad handlers were handed, standing in for `instrumentClipView`'s.
-struct NotePadSeen {
-	int calls = 0;
-	int32_t x = -1;
-	int32_t y = -1;
-	int32_t velocity = -1;
-};
-NotePadSeen g_edit_pad{};
-NotePadSeen g_row_pad{};
-/// What the recording `noteRowEditorPad` answers -- legacy's `handled`.
-bool g_row_pad_handled = true;
+using deluge::ui::shell::Scene;
 
-void unused_exit() {
+/// @brief The scene the menu hands the pad at (@p x, @p y), pressed at @p velocity or let go at 0, over @p root.
+Scene* pad_taker(Scene& root, int32_t x, int32_t y, int32_t velocity) {
+	return menu_scene().hand_on(deluge::gui::ui::padEvent(x, y, velocity), &root);
+}
+Scene* scene_of(Scene& scene) {
+	return &scene;
+}
+Scene& keyboard_root() {
+	return keyboard::keyboard_scene();
+}
+Scene& clip_root() {
+	return instrument_clip::instrument_clip_scene();
+}
+Scene& automation_root() {
+	return automation::automation_scene();
+}
+Scene& performance_root() {
+	return performance::performance_scene();
+}
+/// The session view: a root no arm names.
+Scene& session_root() {
+	return session::session_scene();
+}
+Scene* the_menu() {
+	return &menu_scene();
+}
+/// @brief Whether the menu is on the guest's stack.
+bool menu_stacked() {
+	for (const Scene* scene : shellHostUI.shell().stack().scenes()) {
+		if (scene == the_menu()) {
+			return true;
+		}
+	}
+	return false;
 }
 
-/// @brief Every legacy note-mode call, with the two pad handlers recording and the rest inert.
-const deluge::gui::ui::NoteModeLegacyCalls kRecordingNotePads{
-    .noteEditorEditPad = [](int32_t x, int32_t y, int32_t v) { g_edit_pad = {g_edit_pad.calls + 1, x, y, v}; },
-    .noteRowEditorPad =
-        [](int32_t x, int32_t y, int32_t v) {
-	        g_row_pad = {g_row_pad.calls + 1, x, y, v};
-	        return g_row_pad_handled;
-        },
-    .exitNoteEditor = unused_exit,
-    .exitNoteRowEditor = unused_exit,
-};
-
-/// @brief Install `kRecordingNotePads` for one example, and put the real calls back however it ends.
-struct RecordingNotePads {
-	RecordingNotePads(const RecordingNotePads&) = delete;
-	RecordingNotePads& operator=(const RecordingNotePads&) = delete;
-	RecordingNotePads() {
-		g_edit_pad = NotePadSeen{};
-		g_row_pad = NotePadSeen{};
-		g_row_pad_handled = true;
-		deluge::gui::ui::setNoteModeLegacyCalls(&kRecordingNotePads);
-	}
-	~RecordingNotePads() { deluge::gui::ui::setNoteModeLegacyCalls(nullptr); }
-};
+/// @brief `open_menu_on_global_guest`, at @p node over @p clip rather than at the song's root.
+bool open_node_on_global_guest(Song& song, InstrumentClip* clip, const Node& node) {
+	const MenuContext ctx =
+	    spec::ctx_of(song, deluge::gui::menuViewOf(clip), 0, false, /*session_or_arranger_root=*/false,
+		             /*session_view_root=*/false, /*kit_global_fx=*/false);
+	const Node* const roots[] = {&node};
+	(void)menu::assign_node_ids(roots);
+	menu_scene().open(node, ctx);
+	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(node)});
+	return shellHostUI.opened();
+}
 
 /// @brief `menu_scene_spec.cpp`'s `Rig::open`, narrowed to a bare node rather than a root: the
 ///        four `menuShowsAutomationParam` examples below need `menu_scene().focused()` to answer a
@@ -256,357 +246,199 @@ extern uint32_t whichMainRowsNeedRendering; // `gui/ui/ui.cpp`: the main rows a 
 extern uint32_t whichSideRowsNeedRendering; // `gui/ui/ui.cpp`: the sidebar rows a render is pending for
 
 // clang-format off
-describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root switch", $ {
-	// The recording perform. `forwardGridPad` returns its decision too; the recorder exists so an
-	// example can also assert the coordinates the target would have been handed.
-	static PadForwardTarget seen;
-	static int32_t seen_x, seen_y, seen_v;
+describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a pad the menu leaves", $ {
+	// `SoundEditor::padAction`'s root switch and its tail (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): which
+	// scene the menu hands a pad it claims no part of, over each root. The root takes it; the menu keeps it to close
+	// on (or, on the firmware version page, to show a diagnostic); or it goes nowhere.
 
-	before_each([] {
-		seen = PadForwardTarget::None;
-		deluge::gui::ui::setPadForwardPerform([](PadForwardTarget t, int32_t x, int32_t y, int32_t v) {
-			seen = t; seen_x = x; seen_y = y; seen_v = v;
-		});
-	});
-	after_each([] { deluge::gui::ui::setPadForwardPerform(nullptr); });
-
-	it("sends every pad to the keyboard screen when that is the root", _ {
-		// `SoundEditor::padAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the `keyboardScreen` arm has no
-		// coordinate test at all.
-		UiStackGuard ui_guard;
-		setRootUILowLevel(&keyboardScreen);
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::Keyboard);
-		expect(seen_x).to_equal(3);
-	});
-
-	it("sends the audition column, and only that column, to the clip view", _ {
-		// main's `SoundEditor::padAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): `x == kDisplayWidth + 1`,
-		// nothing else.
-		UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
-		currentUIMode = UI_MODE_NONE;
-		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 4, 64))
-		    .to_equal(PadForwardTarget::AuditionColumn);
-	});
-
-	it("hands the marker's audition column to the clip view on an instrument clip, whatever the root", _ {
-		// main's `SampleMarkerEditor::padAction` (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`): no root
-		// test, only the clip's type.
+	it("hands every pad to the keyboard root, press and release", _ {
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&keyboardScreen);
-		deluge::gui::ui::forwardClipAuditionPad(kDisplayWidth + 1, 4, 64);
-		expect(seen).to_equal(PadForwardTarget::AuditionColumn);
-		expect(seen_v).to_equal(64);
+		open_menu_node(*fx.song, fx.clip, no_param_node);
+		expect(pad_taker(keyboard_root(), 3, 4, 64)).to_equal(scene_of(keyboard_root()));
+		expect(pad_taker(keyboard_root(), kDisplayWidth + 1, 4, 0)).to_equal(scene_of(keyboard_root()));
 	});
 
-	it("swallows the marker's audition column on an audio clip", _ {
+	it("hands the clip root its audition column, and closes on a main-grid press", _ {
 		UiStackGuard ui_guard;
-		spec::AudioSongFixture fx = spec::make_audio_clip_song();
-		setRootUILowLevel(&instrumentClipRootView());
-		deluge::gui::ui::forwardClipAuditionPad(kDisplayWidth + 1, 4, 64);
-		expect(seen).to_equal(PadForwardTarget::None);
-	});
-
-	it("lets a main-grid pad on a clip root fall through to the tail", _ {
-		// The audition-column `else if` of main's `SoundEditor::padAction` not taken -> its `// fall through below`
-		// comment -> the tail. This is NOT the note-editor arms -- no menu is on the global guest's stack here, so
-		// `activeNoteMode()` answers `None`, which is the port of neither `inNoteEditor()` nor `inNoteRowEditor()`
-		// holding. (The examples under "the note modes" below cover the note-editor arms.) This example is ordinary
-		// behaviour: `instrumentClipView` matches no coordinate-gated arm above it for a plain main-grid pad, so both
-		// legacy and the port fall to the tail the same way -- no divergence in this example.
-		UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		spec::SongFixture fx = spec::make_synth_song();
+		open_menu_node(*fx.song, fx.clip, no_param_node);
 		currentUIMode = UI_MODE_NONE;
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::Exit);
+		expect(pad_taker(clip_root(), kDisplayWidth + 1, 4, 64)).to_equal(scene_of(clip_root()));
+		expect(pad_taker(clip_root(), 3, 4, 64)).to_equal(the_menu());
 	});
 
-	it("sends everything to the performance view when that is the root", _ {
-		// main's `SoundEditor::padAction` returns `performanceView.padAction`'s own result for this root and never
-		// reaches the tail.
+	it("hands every pad to the performance root", _ {
 		UiStackGuard ui_guard;
-		setRootUILowLevel(&performanceView);
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::Performance);
+		spec::SongFixture fx = spec::make_synth_song();
+		open_menu_node(*fx.song, fx.clip, no_param_node);
+		expect(pad_taker(performance_root(), 3, 4, 64)).to_equal(scene_of(performance_root()));
 	});
 
-	it("does not exit on a release", _ {
-		// The tail's `&& on` in main's `SoundEditor::padAction`. Load-bearing: a swallowed release leaves legacy's
-		// audition state latched after a forwarded audition-column press.
+	it("closes on a press with no UI mode on, and hands a release or a press under a UI mode nowhere", _ {
+		// The tail's `currentUIMode == UI_MODE_NONE && on`. Load-bearing: a swallowed release leaves legacy's
+		// audition state latched after a handed audition-column press.
 		UiStackGuard ui_guard;
-		setRootUILowLevel(&sessionView);
+		spec::SongFixture fx = spec::make_synth_song();
+		open_menu_node(*fx.song, fx.clip, no_param_node);
 		currentUIMode = UI_MODE_NONE;
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 0)).to_equal(PadForwardTarget::None);
-	});
-
-	it("does not exit while a UI mode is active", _ {
-		// The tail's `currentUIMode == UI_MODE_NONE` in main's `SoundEditor::padAction`.
-		UiStackGuard ui_guard;
-		setRootUILowLevel(&sessionView);
+		expect(pad_taker(session_root(), 3, 4, 64)).to_equal(the_menu());
+		expect(pad_taker(session_root(), 3, 4, 0)).to_be_null();
 		currentUIMode = UI_MODE_AUDITIONING;
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::None);
+		expect(pad_taker(session_root(), 3, 4, 64)).to_be_null();
 		currentUIMode = UI_MODE_NONE;
 	});
 
-	it("answers the three firmware-version diagnostic pads with their popups, and does not exit", _ {
-		// `SoundEditor::padAction`'s tail (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): while `&firmwareVersionMenu`
-		// is open, `y == 7` and `x` in {13, 14, 15} pop up the PIC version, the voice count and the internal memory, and
-		// return `DEALT_WITH` without falling to `exitCompletely()`.
+	it("pops up the diagnostic each firmware version pad names, and stays open", _ {
+		// The tail's firmware-version arm: (13, 7), (14, 7) and (15, 7) pop up the PIC version, the voice count and the
+		// internal memory's size, without falling to `exitCompletely()`.
 		UiStackGuard ui_guard;
+		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		open_menu_node(*fx.song, fx.clip, nodes::firmware_version);
-		setRootUILowLevel(&sessionView); // any root with no matching forwarding arm
-		currentUIMode = UI_MODE_NONE;
-
-		expect(deluge::gui::ui::forwardGridPad(15, 7, 64)).to_equal(PadForwardTarget::FirmwareDiagnostic); // SRAM
-		expect(deluge::gui::ui::forwardGridPad(14, 7, 64)).to_equal(PadForwardTarget::FirmwareDiagnostic); // voices
-		expect(deluge::gui::ui::forwardGridPad(13, 7, 64)).to_equal(PadForwardTarget::FirmwareDiagnostic); // PIC
-		// A release is not a press: swallowed.
-		expect(deluge::gui::ui::forwardGridPad(14, 7, 0)).to_equal(PadForwardTarget::None);
-
-		// Control: a pad this carve-out does not name, on the same open menu, still exits -- the
-		// clause is additive, not a blanket "firmware-version menu never exits".
-		expect(deluge::gui::ui::forwardGridPad(12, 7, 64)).to_equal(PadForwardTarget::Exit);
-		expect(deluge::gui::ui::forwardGridPad(15, 6, 64)).to_equal(PadForwardTarget::Exit);
-	});
-
-	it("pops up the diagnostic each pad names, as main's displayPopup of the number", _ {
-		deluge::gui::ui::setPadForwardPerform(nullptr);
-		UiStackGuard ui_guard;
-		spec::SongFixture fx = spec::make_synth_song();
-		open_menu_node(*fx.song, fx.clip, nodes::firmware_version);
-		setRootUILowLevel(&sessionView);
+		expect(open_node_on_global_guest(*fx.song, fx.clip, nodes::firmware_version)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
 		deluge::ui::scenes::spec::PopupCapture popups;
 		const auto popped = [&popups](int32_t x) {
 			deluge::base::notify::Notice n;
 			while (deluge::base::notify::notices().pop(n)) {} // what was queued before
 			popups.clear();
-			(void)deluge::gui::ui::forwardGridPad(x, 7, 64);
+			(void)shellHostUI.padAction(x, 7, 64);
+			(void)shellHostUI.padAction(x, 7, 0);
 			return popups.seen();
 		};
 		const auto popup = [](int64_t number) { return std::vector<std::string>{"popup: " + std::to_string(number)}; };
 		expect(popped(15)).to_equal(popup(deluge::memory::sram_size()));
 		expect(popped(14)).to_equal(popup(AudioEngine::getNumVoices() + AudioEngine::getNumAudio()));
 		expect(popped(13)).to_equal(popup(picFirmwareVersion));
-		expect(deluge::ui::scenes::menu_scene().focused()).to_equal(&nodes::firmware_version);
+		expect(menu_stacked()).to_be_true();
+		expect(menu_scene().focused()).to_equal(&nodes::firmware_version);
+
+		// Control: a pad the carve-out does not name closes the menu.
+		(void)shellHostUI.padAction(12, 7, 64);
+		shellHostUI.shell().tick(1);
+		expect(menu_stacked()).to_be_false();
 	});
 
-	it("does exit on the same three pads when a different node is focused", _ {
-		// The carve-out is keyed on node identity, not on coordinate alone -- without
-		// `onFirmwareVersionMenu()`'s check, any menu open at `y == 7` would swallow these three
-		// pads regardless of what it was showing.
-		UiStackGuard ui_guard;
-		spec::SongFixture fx = spec::make_synth_song();
-		open_menu_node(*fx.song, fx.clip, no_param_node);
-		setRootUILowLevel(&sessionView);
-		currentUIMode = UI_MODE_NONE;
-
-		expect(deluge::gui::ui::forwardGridPad(15, 7, 64)).to_equal(PadForwardTarget::Exit);
-	});
-
-	it("really removes the menu scene when the tail fires", _ {
-		// The one example that runs the REAL perform: `closePortedMenu()` names no legacy view, so
-		// it is safe here, and this covers the tail firing `closePortedMenu` outside the recorder.
-		deluge::gui::ui::setPadForwardPerform(nullptr);
+	it("closes on the three diagnostic pads when another page is focused", _ {
+		// The carve-out is keyed on the page, not on the coordinate alone.
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_menu_on_global_guest(*fx.song)).to_be_true();
-		expect(shellHostUI.shell().stack().depth()).to_be_greater_than(0u);
-
-		setRootUILowLevel(&instrumentClipRootView());
+		expect(open_node_on_global_guest(*fx.song, fx.clip, no_param_node)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
-		(void)deluge::gui::ui::forwardGridPad(3, 4, 64);
-		expect(shellHostUI.shell().stack().depth()).to_equal(0u);
+		(void)shellHostUI.padAction(15, 7, 64);
+		shellHostUI.shell().tick(1);
+		expect(menu_stacked()).to_be_false();
 	});
 
 	// ---- the note modes (`SoundEditor::padAction` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`)
 	// ----------------------------------------------
 
-	it("under the note editor over the clip view, sends a main-grid pad to its edit action and a "
-	   "sidebar pad to Exit", _ {
-		// The edit action's own `if (on)` is the handler's (`InstrumentClipView::handleNoteEditorEditPadAction`). The
-		// arm itself, in `SoundEditor::padAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), tests neither
-		// `on` nor `currentUIMode`, and its exit is unconditional -- so a release and a UI mode take the same arms,
-		// which is what separates this Exit from the tail's (the `currentUIMode == UI_MODE_NONE && on` arm), and the
-		// audition column is the note arm's, not the `x == kDisplayWidth + 1` arm's.
+	it("under the note editor over the clip root, hands a main-grid pad to the clip and closes on a sidebar pad", _ {
+		// The note arm tests neither `on` nor `currentUIMode`, and its exit is unconditional -- so a release and a UI
+		// mode take the same arms, and the audition column is the note arm's, not the audition column arm's.
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteEditor)).to_be_true();
-		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::NoteEditorEdit);
-		expect(seen).to_equal(PadForwardTarget::NoteEditorEdit);
-		expect(seen_x).to_equal(3);
-		expect(seen_y).to_equal(4);
-		expect(seen_v).to_equal(64);
-		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth - 1, 7, 0)).to_equal(PadForwardTarget::NoteEditorEdit);
-
-		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth, 4, 64)).to_equal(PadForwardTarget::Exit);
-		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 4, 64)).to_equal(PadForwardTarget::Exit);
-		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth, 4, 0)).to_equal(PadForwardTarget::Exit);
+		expect(pad_taker(clip_root(), 3, 4, 64)).to_equal(scene_of(clip_root()));
+		expect(pad_taker(clip_root(), kDisplayWidth - 1, 7, 0)).to_equal(scene_of(clip_root()));
+		expect(pad_taker(clip_root(), kDisplayWidth, 4, 64)).to_equal(the_menu());
+		expect(pad_taker(clip_root(), kDisplayWidth + 1, 4, 64)).to_equal(the_menu());
+		expect(pad_taker(clip_root(), kDisplayWidth, 4, 0)).to_equal(the_menu());
 		currentUIMode = UI_MODE_AUDITIONING;
-		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 2, 64)).to_equal(PadForwardTarget::Exit);
+		expect(pad_taker(clip_root(), kDisplayWidth + 1, 2, 64)).to_equal(the_menu());
 		currentUIMode = UI_MODE_NONE;
 	});
 
-	it("under the note-row editor over the clip view, sends every pad to the note-row editor", _ {
-		// the `inNoteRowEditor` arm of `SoundEditor::padAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): no
-		// coordinate test, no `on` test, no mode test -- the handler decides, and the note-row editor normally runs
-		// with a row auditioned (`UI_MODE_AUDITIONING`).
+	it("under the note-row editor over the clip root, hands every pad to the clip", _ {
+		// No coordinate, `on` or mode test: the clip decides.
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteRowEditor)).to_be_true();
-		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::NoteRowEditor);
-		expect(seen_x).to_equal(3);
-		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth, 4, 64)).to_equal(PadForwardTarget::NoteRowEditor);
-		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 4, 64)).to_equal(PadForwardTarget::NoteRowEditor);
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 0)).to_equal(PadForwardTarget::NoteRowEditor);
+		for (const auto& [x, v] : {std::pair{3, 64}, std::pair{kDisplayWidth, 64}, std::pair{kDisplayWidth + 1, 64},
+		                           std::pair{3, 0}}) {
+			expect(pad_taker(clip_root(), x, 4, v)).to_equal(scene_of(clip_root()));
+		}
 		currentUIMode = UI_MODE_AUDITIONING;
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::NoteRowEditor);
+		expect(pad_taker(clip_root(), 3, 4, 64)).to_equal(scene_of(clip_root()));
 		currentUIMode = UI_MODE_NONE;
 	});
 
 	it("takes the note arms only while the menu is on the guest's stack", _ {
-		// Control for the two examples above, varying one thing: the same menu, same root and same
-		// root UI, with the menu removed from the stack. `menu_context().root` still reads
-		// `NoteEditor`; the arms must not.
+		// The same menu, root and clip, with the menu off the stack: `menu_context().root` still reads `NoteEditor`;
+		// the arms must not.
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteEditor)).to_be_true();
 		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(menu_scene().menu_context().root).to_equal(MenuContext::Root::NoteEditor);
-		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::Exit); // the tail
-		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 4, 64)).to_equal(PadForwardTarget::AuditionColumn);
+		expect(pad_taker(clip_root(), 3, 4, 64)).to_equal(the_menu()); // the tail
+		expect(pad_taker(clip_root(), kDisplayWidth + 1, 4, 64)).to_equal(scene_of(clip_root()));
 	});
 
-	it("keeps the note arms inside the clip view's case: another root takes its own arm", _ {
-		// `SoundEditor::potentialShortcutPadAction`'s `ignoreAction` gate comes before the note arms, and its tail is a separate root: the note arms are nested in
-		// `rootUI == &instrumentClipView`, so a note root over another root view changes nothing.
+	it("keeps the note arms inside the clip root's case: another root takes its own arm", _ {
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteRowEditor)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
 
-		setRootUILowLevel(&keyboardScreen);
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::Keyboard);
-		setRootUILowLevel(&performanceView);
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::Performance);
-		setRootUILowLevel(&sessionView);
-		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::Exit);
+		expect(pad_taker(keyboard_root(), 3, 4, 64)).to_equal(scene_of(keyboard_root()));
+		expect(pad_taker(performance_root(), 3, 4, 64)).to_equal(scene_of(performance_root()));
+		expect(pad_taker(session_root(), 3, 4, 64)).to_equal(the_menu());
 	});
 
-	it("the real performer hands a NoteEditorEdit pad to the note editor's edit action and leaves the "
-	   "menu open", _ {
-		// `SoundEditor::padAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) returns `DEALT_WITH` -- no exit.
-		// The sidebar half is its `exitCompletely()`, which is the `Exit` arm's `closePortedMenu()`.
-		deluge::gui::ui::setPadForwardPerform(nullptr);
-		RecordingNotePads recording;
+	it("through the guest, leaves the note editor open on a main-grid pad and closes it on a sidebar pad", _ {
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
+		root_input::open(); // the clip root's scene, under the menu
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteEditor)).to_be_true();
-		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 
-		(void)deluge::gui::ui::forwardGridPad(3, 4, 64);
-		expect(g_edit_pad.calls).to_equal(1);
-		expect(g_edit_pad.x).to_equal(3);
-		expect(g_edit_pad.y).to_equal(4);
-		expect(g_edit_pad.velocity).to_equal(64);
-		expect(shellHostUI.shell().stack().depth()).to_equal(1u);
+		(void)shellHostUI.padAction(3, 4, 64);
+		(void)shellHostUI.padAction(3, 4, 0);
+		root_input::tick();
+		expect(menu_stacked()).to_be_true();
 
-		(void)deluge::gui::ui::forwardGridPad(kDisplayWidth, 4, 64);
-		expect(g_edit_pad.calls).to_equal(1);
-		expect(shellHostUI.shell().stack().depth()).to_equal(0u);
+		(void)shellHostUI.padAction(kDisplayWidth, 4, 64);
+		shellHostUI.shell().tick(1);
+		expect(menu_stacked()).to_be_false();
 	});
 
-	it("the real performer closes the menu when the note-row editor's handler returns false, and "
-	   "only then", _ {
-		// Both answers are the recorder's, because the real handler returns true on every path
-		// (`InstrumentClipView::handleNoteRowEditorPadAction` in `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`) -- but the false arm is
-		// main's, kept rather than folded away: the `inNoteRowEditor` arm of `SoundEditor::padAction`
-		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), `bool handled = ...;` then
-		// `if (!handled) { exitCompletely(); }`.
-		deluge::gui::ui::setPadForwardPerform(nullptr);
-		RecordingNotePads recording;
-		UiStackGuard ui_guard;
-		GlobalGuestGuard guest_guard;
-		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteRowEditor)).to_be_true();
-		setRootUILowLevel(&instrumentClipRootView());
-		currentUIMode = UI_MODE_NONE;
-
-		g_row_pad_handled = true;
-		(void)deluge::gui::ui::forwardGridPad(3, 4, 64);
-		expect(g_row_pad.calls).to_equal(1);
-		expect(g_row_pad.x).to_equal(3);
-		expect(g_row_pad.y).to_equal(4);
-		expect(g_row_pad.velocity).to_equal(64);
-		expect(shellHostUI.shell().stack().depth()).to_equal(1u);
-
-		// A main-grid release, deliberately: without the note arm this pad reaches the tail rather
-		// than `AuditionColumn`'s real `instrumentClipView.padAction`, so a missing arm fails the
-		// expectations below instead of taking the whole binary down with it.
-		g_row_pad_handled = false;
-		(void)deluge::gui::ui::forwardGridPad(5, 2, 0);
-		expect(g_row_pad.calls).to_equal(2);
-		expect(g_row_pad.x).to_equal(5);
-		expect(g_row_pad.velocity).to_equal(0);
-		expect(shellHostUI.shell().stack().depth()).to_equal(0u);
-	});
-
-	it("sends a sidebar pad to automation view regardless of the param", _ {
-		// main's `SoundEditor::handleAutomationViewPadAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`):
-		// `(x >= kDisplayWidth) || editingParamInAutomationView` -- the sidebar half needs no param agreement at all.
+	it("hands a sidebar pad to the automation root whatever the param", _ {
+		// `SoundEditor::handleAutomationViewPadAction`: `(x >= kDisplayWidth) || editingParamInAutomationView`.
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		open_menu_node(*fx.song, fx.clip, no_param_node);
-		setRootUILowLevel(&automationView);
-		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth, 2, 64))
-		    .to_equal(PadForwardTarget::Automation);
+		expect(pad_taker(automation_root(), kDisplayWidth, 2, 64)).to_equal(scene_of(automation_root()));
 	});
 
-	it("sends a main-grid pad to automation view when the menu shows the same param", _ {
+	it("hands a main-grid pad to the automation root only while the menu edits the param it shows", _ {
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
+		open_menu_node(*fx.song, fx.clip, param_node);
+		currentUIMode = UI_MODE_NONE;
+
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
-		open_menu_node(*fx.song, fx.clip, param_node);
-		setRootUILowLevel(&automationView);
-		currentUIMode = UI_MODE_NONE;
-		expect(deluge::gui::ui::forwardGridPad(3, 2, 64)).to_equal(PadForwardTarget::Automation);
-	});
-
-	it("falls through to the tail when the menu shows a different param", _ {
-		// main's `SoundEditor::handleAutomationViewPadAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`)
-		// returns NOT_DEALT_WITH, and the automation arm of `SoundEditor::padAction` then does not return -- so main
-		// reaches the tail.
-		UiStackGuard ui_guard;
-		spec::SongFixture fx = spec::make_synth_song();
-		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
+		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(scene_of(automation_root()));
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::UnpatchedSound, params::UNPATCHED_BASS);
-		open_menu_node(*fx.song, fx.clip, param_node);
-		setRootUILowLevel(&automationView);
-		currentUIMode = UI_MODE_NONE;
-		expect(deluge::gui::ui::forwardGridPad(3, 2, 64)).to_equal(PadForwardTarget::Exit);
+		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(the_menu());
 	});
 
-	it("sends a main-grid pad to automation view from a horizontal page whose focused column is the view's param", _ {
-		// `SoundEditor::isEditingAutomationViewParam` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) asks
-		// `getCurrentMenuItem()->getParamKind()`, which on a horizontal page answers for its focused column
-		// (`Submenu::getParamKind`).
+	it("reads a horizontal page's focused column and a cable's page as the param they edit", _ {
+		// `getCurrentMenuItem()->getParamKind()` answers for a horizontal page's focused column
+		// (`Submenu::getParamKind`), and a cable's kind is `PATCH_CABLE` with its descriptor word as id.
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
@@ -615,40 +447,22 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::filters_group);
 		currentUIMode = UI_MODE_NONE;
-		expect(deluge::gui::ui::forwardGridPad(3, 2, 64)).to_equal(PadForwardTarget::Automation);
-	});
+		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(scene_of(automation_root()));
 
-	it("sends a main-grid pad to automation view from the page of the cable the view shows", _ {
-		// A cable's param kind is `PATCH_CABLE` and its id the cable's descriptor word
-		// (`PatchCableStrength::getModelStack` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`)), as
-		// the automation view records a selected cable.
-		GlobalGuestGuard guest_guard;
-		UiStackGuard ui_guard;
-		spec::SongFixture fx = spec::make_synth_song();
-		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
+		GlobalGuestGuard::empty_guest_stack();
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, kVibratoCableId);
 		expect(open_shortcut_over_automation(fx.clip, 6, 2)).to_be_true();
 		expect(menu_scene().focused_value()).to_equal(&nodes::vibrato);
-		currentUIMode = UI_MODE_NONE;
-		expect(deluge::gui::ui::forwardGridPad(3, 2, 64)).to_equal(PadForwardTarget::Automation);
-	});
+		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(scene_of(automation_root()));
 
-	it("falls through to the tail from a cable page when the view shows another cable", _ {
-		GlobalGuestGuard guest_guard;
-		UiStackGuard ui_guard;
-		spec::SongFixture fx = spec::make_synth_song();
-		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, static_cast<int32_t>(
 		    deluge::synth::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LfoGlobal2).word));
-		expect(open_shortcut_over_automation(fx.clip, 6, 2)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
-		expect(deluge::gui::ui::forwardGridPad(3, 2, 64)).to_equal(PadForwardTarget::Exit);
+		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(the_menu());
 	});
 
-	it("leaves Shift + (0,6) and (0,7) to the automation view when it is the root", _ {
+	it("leaves Shift + (0,6) and (0,7) to the automation root on its param, and closes on them off it", _ {
 		// `SoundEditor::potentialShortcutPadAction` exempts the interpolation and pad-selection pads from the
-		// shortcuts when the root is the automation view; on the view's param they reach `padAction`
-		// (`AutomationView::shortcutPadAction` toggles them).
+		// shortcuts while the automation view is the root; on the view's param they reach the view, off it the tail.
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
@@ -657,26 +471,19 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
 		ShiftHeld shift;
+		expect(pad_taker(automation_root(), 0, 6, 64)).to_equal(scene_of(automation_root()));
 		(void)shellHostUI.padAction(0, 6, 64);
-		expect(seen).to_equal(PadForwardTarget::Automation);
-		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
-		seen = PadForwardTarget::None;
+		(void)shellHostUI.padAction(0, 6, 0);
 		(void)shellHostUI.padAction(0, 7, 64);
-		expect(seen).to_equal(PadForwardTarget::Automation);
-	});
+		(void)shellHostUI.padAction(0, 7, 0);
+		shellHostUI.shell().tick(1);
+		expect(menu_stacked()).to_be_true();
+		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
 
-	it("closes the menu on Shift + (0,6) over the automation view off its param", _ {
-		// Legacy's own outcome: the pad is no shortcut there, and `padAction`'s tail closes the menu.
-		GlobalGuestGuard guest_guard;
-		UiStackGuard ui_guard;
-		spec::SongFixture fx = spec::make_synth_song();
-		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::UnpatchedSound, params::UNPATCHED_BASS);
-		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
-		ShiftHeld shift;
 		(void)shellHostUI.padAction(0, 6, 64);
-		expect(seen).to_equal(PadForwardTarget::Exit);
+		shellHostUI.shell().tick(2);
+		expect(menu_stacked()).to_be_false();
 	});
 
 	it("still claims Shift + (0,6) as a shortcut over any other root", _ {
@@ -687,13 +494,13 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		currentUIMode = UI_MODE_NONE;
 		ShiftHeld shift;
 		(void)shellHostUI.padAction(0, 6, 64);
-		expect(seen).to_equal(PadForwardTarget::None);
+		shellHostUI.shell().tick(1);
+		expect(menu_stacked()).to_be_true();
 	});
 
-	it("closes the menu on a mute pad over the instrument clip view with SHIFT held and no UI mode", _ {
-		// main's `SoundEditor::padAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`):
-		// `potentialShortcutPadAction` declines a sidebar pad, the `instrumentClipView` arm takes only the audition
-		// column, so the mute column reaches the tail, `currentUIMode == UI_MODE_NONE && on` -> `exitCompletely()`.
+	it("closes the menu on a mute pad over the clip root with SHIFT held and no UI mode", _ {
+		// `potentialShortcutPadAction` declines a sidebar pad, the clip arm takes only the audition column, so the mute
+		// column reaches the tail.
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
@@ -701,20 +508,18 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		currentUIMode = UI_MODE_NONE;
 		ShiftHeld shift;
 		(void)shellHostUI.padAction(kDisplayWidth, 2, 64);
-		expect(seen).to_equal(PadForwardTarget::Exit);
+		shellHostUI.shell().tick(1);
+		expect(menu_stacked()).to_be_false();
 	});
 
-	it("does not dereference a null clip", _ {
-		// The port guards a null `getCurrentClip()`; main's `SoundEditor::isEditingAutomationViewParam`
-		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) dereferences it unguarded and is left as it is.
+	it("does not read a null clip's param", _ {
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-		fx.song->setCurrentClip(nullptr); // no current clip -- `getCurrentClip()` returns nullptr
 		open_menu_node(*fx.song, fx.clip, param_node);
-		setRootUILowLevel(&automationView);
+		fx.song->setCurrentClip(nullptr);
 		currentUIMode = UI_MODE_NONE;
-		expect(deluge::gui::ui::forwardGridPad(3, 2, 64)).to_equal(PadForwardTarget::Exit);
+		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(the_menu());
 	});
 
 	it("takes SAVE under the menu as the sound editor's arm: Shift deletes the picker's range, a plain press saves", _ {
@@ -924,8 +729,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		(void)shellHostUI.padAction(8, 7, 64);
 		(void)shellHostUI.padAction(8, 7, 0);
 		shellHostUI.shell().tick(2);
-		expect(seen).to_equal(PadForwardTarget::None); // not forwarded
-		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
+		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_freq); // the menu's, not handed on
 		currentUIMode = UI_MODE_NONE;
 	});
 
@@ -942,7 +746,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		(void)shellHostUI.padAction(8, 7, 64);
 		shellHostUI.shell().tick(2);
 		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
-		expect(seen).to_equal(PadForwardTarget::None);
+		expect(menu_stacked()).to_be_true();
 		expect(menu_scene().focused_value()).to_equal(before);
 		currentUIMode = UI_MODE_NONE;
 	});
@@ -954,7 +758,6 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_shortcut_over_clip(fx.clip, 8, 7)).to_be_true();
 		shellHostUI.shell().tick(1);
-		deluge::gui::ui::setPadForwardPerform(nullptr); // the audition is the clip view's, for real
 		(void)shellHostUI.padAction(kDisplayWidth + 1, 3, 64);
 		root_input::tick(); // the clip view takes the audition on its tick
 		expect(isUIModeActive(UI_MODE_AUDITIONING)).to_be_true();
@@ -977,7 +780,6 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_shortcut_over_clip(fx.clip, 8, 7)).to_be_true();
 		shellHostUI.shell().tick(1);
-		deluge::gui::ui::setPadForwardPerform(nullptr);
 		(void)shellHostUI.padAction(kDisplayWidth + 1, 3, 64);
 		root_input::tick(); // the clip view takes the audition on its tick
 		(void)shellHostUI.padAction(kDisplayWidth + 1, 4, 64);
@@ -1216,7 +1018,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 			whichSideRowsNeedRendering = 0;
 		}
 
-		// This spec records the forward rather than performing it (`seen`); what it performs is the clip view's pad.
+		// The clip view's own audition pad, as the menu hands it on.
 		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Shell);
 		(void)instrumentClipRootView().padAction(kDisplayWidth + 1, 5, 64); // an audition note in range 2
 		(void)instrumentClipRootView().timerCallback(); // the tick that sounds the note

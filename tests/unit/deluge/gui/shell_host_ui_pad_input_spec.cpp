@@ -8,6 +8,7 @@
 #include "hid/button.h"
 #include "support/shell_host_ui_rig.h"
 
+#include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/shell/scene.h"
 #include <cstddef>
 #include <cstdint>
@@ -83,132 +84,132 @@ describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-p
 	});
 
 	// ---- input: the seam with `Scene::grid_pad_claim()` ----------------------------------------
+	//
+	// A pad the input top claims is fed to the shell; one it leaves goes where a scene stacked over the root hands it
+	// (`Shell::route_handed`). Here `over` is that scene, with the claim each example sets, and it hands every pad to
+	// `marker`, which records what it is handed.
 
-	it("feeds a pad the scene claims, and does not forward it", _ {
+	it("feeds a pad the scene claims, and hands nothing on", _ {
 		// `GridPadClaim::All` is the default, so this is every scene that existed before this seam.
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
-		r.base.claim = GridPadClaim::All;
+		r.stack_handing_over(GridPadClaim::All);
 
 		(void)r.guest.padAction(3, 4, 64);
 		r.guest.shell().tick(1);
 
-		expect(r.base.seen.size()).to_equal(size_t(1));
-		expect(fakelegacyui::pad_forwards).to_equal(0);
+		expect(r.over.seen.size()).to_equal(size_t(1));
+		expect(r.marker.seen.empty()).to_be_true();
 	});
 
-	it("forwards a pad the scene does not claim, and does not feed it", _ {
+	it("hands on a pad the scene does not claim, and does not feed it", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
-		r.base.claim = GridPadClaim::None;
+		r.stack_handing_over(GridPadClaim::None);
 
 		(void)r.guest.padAction(3, 4, 64);
 		r.guest.shell().tick(1);
 
-		expect(r.base.seen.empty()).to_be_true();
-		expect(fakelegacyui::pad_forwards).to_equal(1);
-		expect(fakelegacyui::last_pad_forward.x).to_equal(int32_t(3));
-		expect(fakelegacyui::last_pad_forward.y).to_equal(int32_t(4));
-		expect(fakelegacyui::last_pad_forward.velocity).to_equal(int32_t(64));
+		expect(r.over.seen.empty()).to_be_true();
+		expect(r.marker.seen.size()).to_equal(size_t(1));
+		if (!r.marker.seen.empty()) {
+			expect(static_cast<int>(r.marker.seen[0].ev.x)).to_equal(3);
+			expect(static_cast<int>(r.marker.seen[0].ev.y)).to_equal(4);
+			expect(static_cast<int>(r.marker.seen[0].ev.velocity)).to_equal(64);
+		}
 	});
 
-	it("under ShortcutsOnly feeds a shift-held main-grid press and forwards everything else", _ {
+	it("under ShortcutsOnly feeds a shift-held main-grid press and hands everything else on", _ {
 		// Main's `SoundEditor::potentialShortcutPadAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) returns
 		// `NOT_DEALT_WITH` for a release (`!on`), for a sidebar pad (`x >= kDisplayWidth`) and, with Shift up, for
 		// anything but an audition-held press in the instrument clip view; past that gate it claims
 		// unconditionally (its closing `return ActionResult::DEALT_WITH`).
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
-		r.base.claim = GridPadClaim::ShortcutsOnly;
+		r.stack_handing_over(GridPadClaim::ShortcutsOnly);
 
 		fakelegacyui::shift_button_pressed = true;
 		(void)r.guest.padAction(3, 4, 64);
 		r.guest.shell().tick(1);
-		expect(r.base.seen.size()).to_equal(size_t(1));
+		expect(r.over.seen.size()).to_equal(size_t(1));
 
 		(void)r.guest.padAction(kDisplayWidth + 1, 4, 64); // sidebar: never a shortcut
 		(void)r.guest.padAction(5, 4, 0);                  // the release of a press it never fed
 		fakelegacyui::shift_button_pressed = false;
 		(void)r.guest.padAction(3, 4, 64); // no shift
-		expect(fakelegacyui::pad_forwards).to_equal(3);
+		expect(r.marker.seen.size()).to_equal(size_t(3));
 	});
 
 	it("under ShortcutsOnly feeds an audition-held press marked as one, and swallows a refused one", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
-		r.base.claim = GridPadClaim::ShortcutsOnly;
+		r.stack_handing_over(GridPadClaim::ShortcutsOnly);
 
 		fakelegacyui::shortcut_gate = deluge::gui::ui::ShortcutPadGate::Audition;
 		(void)r.guest.padAction(3, 4, 64);
 		r.guest.shell().tick(1);
-		expect(r.base.seen.size()).to_equal(size_t(1));
-		expect(r.base.seen.back().ev.shortcut_without_shift).to_be_true();
+		expect(r.over.seen.size()).to_equal(size_t(1));
+		expect(r.over.seen.back().ev.shortcut_without_shift).to_be_true();
 
 		fakelegacyui::shortcut_gate = deluge::gui::ui::ShortcutPadGate::Shift;
 		(void)r.guest.padAction(6, 4, 64);
 		r.guest.shell().tick(2);
-		expect(r.base.seen.size()).to_equal(size_t(2));
-		expect(r.base.seen.back().ev.shortcut_without_shift).to_be_false();
+		expect(r.over.seen.size()).to_equal(size_t(2));
+		expect(r.over.seen.back().ev.shortcut_without_shift).to_be_false();
 
 		fakelegacyui::shortcut_gate = deluge::gui::ui::ShortcutPadGate::Swallow;
 		(void)r.guest.padAction(5, 4, 64);
 		r.guest.shell().tick(3);
-		expect(r.base.seen.size()).to_equal(size_t(2)); // not fed
-		expect(fakelegacyui::pad_forwards).to_equal(0); // and not forwarded
+		expect(r.over.seen.size()).to_equal(size_t(2)); // not fed
+		expect(r.marker.seen.empty()).to_be_true();     // and not handed on
 
 		fakelegacyui::shortcut_gate = deluge::gui::ui::ShortcutPadGate::Shift;
 		fakelegacyui::sequence_direction_answer = true;
 		(void)r.guest.padAction(4, 7, 64);
 		r.guest.shell().tick(4);
-		expect(r.base.seen.size()).to_equal(size_t(2)); // the note-row editor took it
-		expect(fakelegacyui::pad_forwards).to_equal(0);
+		expect(r.over.seen.size()).to_equal(size_t(2)); // the note-row editor took it
+		expect(r.marker.seen.empty()).to_be_true();
 	});
 
 	it("hands the audition column to the clip audition forward under AllButClipAudition, press and release", _ {
 		// `SampleMarkerEditor::padAction`'s audition arm: whatever the root, the host decides on the clip's type.
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
-		r.base.claim = GridPadClaim::AllButClipAudition;
+		r.stack_handing_over(GridPadClaim::AllButClipAudition);
 		fakelegacyui::root_takes_audition = false;
 		(void)r.guest.padAction(kDisplayWidth + 1, 4, 64);
 		(void)r.guest.padAction(kDisplayWidth + 1, 4, 0);
 		expect(fakelegacyui::clip_audition_forwards).to_equal(2);
 		expect(fakelegacyui::last_clip_audition.velocity).to_equal(int32_t(0));
-		expect(fakelegacyui::pad_forwards).to_equal(0);
+		expect(r.marker.seen.empty()).to_be_true();
 		(void)r.guest.padAction(3, 4, 64);
 		(void)r.guest.padAction(kDisplayWidth, 4, 64);
 		r.guest.shell().tick(1);
-		expect(r.base.seen.size()).to_equal(size_t(2));
+		expect(r.over.seen.size()).to_equal(size_t(2));
 		expect(fakelegacyui::clip_audition_forwards).to_equal(2);
 	});
 
-	it("forwards the audition column and keeps the rest under AllButAudition", _ {
+	it("hands the audition column on and keeps the rest under AllButAudition", _ {
 		// `SampleBrowser::padAction`'s first arm: the audition column is the instrument clip view's when that is the
 		// root, and the browser's (which swallows it) otherwise.
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
-		r.base.claim = GridPadClaim::AllButAudition;
+		r.stack_handing_over(GridPadClaim::AllButAudition);
 
 		fakelegacyui::root_takes_audition = true;
 		(void)r.guest.padAction(kDisplayWidth + 1, 4, 64);
-		expect(fakelegacyui::pad_forwards).to_equal(1);
+		expect(r.marker.seen.size()).to_equal(size_t(1));
 		(void)r.guest.padAction(3, 4, 64);
 		(void)r.guest.padAction(kDisplayWidth, 4, 64);
 		r.guest.shell().tick(1);
-		expect(r.base.seen.size()).to_equal(size_t(2));
-		expect(fakelegacyui::pad_forwards).to_equal(1);
+		expect(r.over.seen.size()).to_equal(size_t(2));
+		expect(r.marker.seen.size()).to_equal(size_t(1));
 
 		fakelegacyui::root_takes_audition = false;
 		(void)r.guest.padAction(kDisplayWidth + 1, 5, 64);
 		r.guest.shell().tick(2);
-		expect(fakelegacyui::pad_forwards).to_equal(1);
-		expect(r.base.seen.size()).to_equal(size_t(3));
+		expect(r.marker.seen.size()).to_equal(size_t(1));
+		expect(r.over.seen.size()).to_equal(size_t(3));
 	});
 
 	it("takes the main columns back when legacy's scroll finishes", _ {
@@ -272,74 +273,69 @@ describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-p
 		// leaving it with legacy would leave the shell holding the pad for good.
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
-		r.base.claim = GridPadClaim::ShortcutsOnly;
+		r.stack_handing_over(GridPadClaim::ShortcutsOnly);
 
 		fakelegacyui::shift_button_pressed = true;
 		(void)r.guest.padAction(3, 4, 64);
 		fakelegacyui::shift_button_pressed = false;
 		(void)r.guest.padAction(3, 4, 0);
 		r.guest.shell().tick(1);
-		expect(r.base.seen.size()).to_equal(size_t(2));
-		expect(fakelegacyui::pad_forwards).to_equal(0);
+		expect(r.over.seen.size()).to_equal(size_t(2));
+		expect(r.marker.seen.empty()).to_be_true();
 		expect(r.guest.shell().lowering().held_pads().test(3, 4)).to_be_false(); // the LEARN arm's "no pad held"
 
-		(void)r.guest.padAction(6, 2, 64); // no shift: legacy's
+		(void)r.guest.padAction(6, 2, 64); // no shift: handed on
 		(void)r.guest.padAction(6, 2, 0);  // and so is its release
-		(void)r.guest.padAction(3, 4, 0);  // a second release of the fed pad is legacy's
+		(void)r.guest.padAction(3, 4, 0);  // a second release of the fed pad is handed on
 		r.guest.shell().tick(2);
-		expect(r.base.seen.size()).to_equal(size_t(2));
-		expect(fakelegacyui::pad_forwards).to_equal(3);
+		expect(r.over.seen.size()).to_equal(size_t(2));
+		expect(r.marker.seen.size()).to_equal(size_t(3));
 	});
 
 	it("asks the input top, not the top", _ {
 		// A popup is `input_transparent()`, so it is not the scene whose grid this is. Asking
-		// `top()` would let a popup's default `All` swallow a pad the menu beneath would forward.
+		// `top()` would let a popup's default `All` swallow a pad the scene beneath would hand on.
 		Rig r;
-		r.base.claim = GridPadClaim::None;
 		expect(r.open()).to_be_true();
-		r.over.passive = true; // a popup / console line: drawn over, never taking input
-		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
-		fakelegacyui::reset();
+		r.stack_handing_over(GridPadClaim::None);
+		r.menu.passive = true; // a popup / console line: drawn over, never taking input
+		expect(r.guest.shell().stack().push(SceneId{deluge::ui::scenes::context_menu::kContextMenuSceneKind, 0}))
+		    .to_be_true();
 
 		(void)r.guest.padAction(3, 4, 64);
 
-		expect(fakelegacyui::pad_forwards).to_equal(1);
+		expect(r.marker.seen.size()).to_equal(size_t(1));
 	});
 
-	it("still arms the tick after a forward", _ {
-		// Load-bearing, not housekeeping: the `Exit` arm empties the guest's shell stack, and
-		// `ShellHostUI::timerCallback` is what then closes the guest.
-		// With no tick armed, the guest would sit open over an empty stack.
+	it("still arms the tick after a pad handed on", _ {
+		// Load-bearing, not housekeeping: a menu that closes on the pad empties the guest's shell stack, and
+		// `ShellHostUI::timerCallback` is what then closes the guest. With no tick armed, the guest would sit open
+		// over an empty stack.
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
-		r.base.claim = GridPadClaim::None;
+		r.stack_handing_over(GridPadClaim::None);
 
 		(void)r.guest.padAction(3, 4, 64);
 
 		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 	});
 
-	it("does NOT arm the tick after a forward that left some other UI current", _ {
-		// A forwarded pad runs a legacy view's own pad handler, which may open a UI over the guest and leave
-		// `getCurrentUI() != &guest` by the time `forwardGridPad` returns. Arming `TimerName::UI_SPECIFIC` there would
-		// hand this guest's tick to whatever just opened (`UITimerManager::routine`, `gui/ui_timer_manager.cpp`) -- the
-		// same hazard `rearmTimer`'s own guard exists for. `forwardGridPad` is faked in this suite (see
-		// `tests/unit/deluge/gui/support/fake_legacy_ui.h`), so the test stands in for "the forward opened another UI"
-		// the same way `shell_host_ui_tick_spec.cpp`'s `rearmTimer` example does: by setting `current_ui` directly
-		// rather than reproducing a real `openUI`.
+	it("does NOT arm the tick after a pad handed on that left some other UI current", _ {
+		// The scene handed the pad may open a UI over the guest and leave `getCurrentUI() != &guest` by the time it
+		// returns. Arming `TimerName::UI_SPECIFIC` there would hand this guest's tick to whatever just opened
+		// (`UITimerManager::routine`, `gui/ui_timer_manager.cpp`) -- the same hazard `rearmTimer`'s own guard exists
+		// for. The test stands in for "the scene opened another UI" the way `shell_host_ui_tick_spec.cpp`'s
+		// `rearmTimer` example does: by setting `current_ui` directly rather than reproducing a real `openUI`.
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
-		r.base.claim = GridPadClaim::None;
+		r.stack_handing_over(GridPadClaim::None);
 
 		OtherUI someone_else;
 		fakelegacyui::current_ui = &someone_else;
 
 		(void)r.guest.padAction(3, 4, 64);
 
-		expect(fakelegacyui::pad_forwards).to_equal(1); // the forward itself still happened
+		expect(r.marker.seen.size()).to_equal(size_t(1)); // the pad was still handed on
 		expect(fakelegacyui::timer_arms.empty()).to_be_true();
 
 		fakelegacyui::current_ui = &r.guest; // never leave a dangling pointer behind (see `Rig`)

@@ -212,15 +212,6 @@ void instrumentClipDisplayZoomLevel() {
 	                                              currentSong->getInputTickMagnitude());
 }
 
-void instrumentClipNoteEditorPad(int32_t x, int32_t y, int32_t velocity) {
-	(void)root().routePadToScene(x, y, velocity);
-}
-
-bool instrumentClipNoteRowEditorPad(int32_t x, int32_t y, int32_t velocity) {
-	(void)root().routePadToScene(x, y, velocity);
-	return true;
-}
-
 void instrumentClipAuditionPad(int32_t y, int32_t velocity) {
 	(void)root().routePadToScene(kDisplayWidth + 1, y, velocity);
 }

@@ -1205,9 +1205,11 @@ root views are scenes and the shell is the root (the root-view program, `docs/de
 and `gui/ui/menu_entry.cpp`'s table names all fourteen.
 
 * **Pads.** `ShellHostUI::claimsGridPad` asks the input top's `grid_pad_claim()`: `All` (the shell
-  takes every pad), `ShortcutsOnly` (shift-held main-grid pads; the rest go to the legacy root view
-  through `forwardGridPad`), or `None` (every pad is forwarded — the settings and note-editor roots,
-  as legacy's `padAction` gate). The release of a pad the shell was fed is always the shell's.
+  takes every pad), `ShortcutsOnly` (shift-held main-grid pads), or `None` (the settings and
+  note-editor roots, as legacy's `padAction` gate). A pad the input top leaves goes where a scene
+  stacked over the root hands it (`Shell::route_handed`, `Scene::hand_on`): the menu's
+  `SoundEditor::padAction` switch hands it to the root or keeps it to close on. The release of a pad
+  the shell was fed is always the shell's.
 * **Open.** `wireShellGuestServices()` re-installs the services over the guest's shell and re-seeds
   what they borrow from legacy (the song, the knob focus, the view state) on every open, as at boot.
 * **Close.** When nothing stacked takes input — an empty stack, or only passive overlays — the

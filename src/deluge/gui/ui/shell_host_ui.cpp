@@ -735,19 +735,15 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 			feedPad(px, py, velocity, shortcutWithoutShift);
 		}
 		else {
-			// The pad is the legacy root view's, as it is in `SoundEditor::padAction`.
+			// A pad the scenes stacked here claim no part of goes where one of them hands it (`Shell::route_handed`):
+			// the root's, or the menu's own when it closes on it.
 			//
-			// **The guest may not be current when this returns**, and nothing below may assume it
-			// is: the forward runs a legacy view's own pad handler, and nothing in it promises not to open a UI
-			// over the guest (its shortcut press re-roots this guest instead, but the rest is the view's); the `Exit`
-			// arm's `closePortedMenu()` empties this guest's own stack instead, which leaves the guest current.
-			// `armTickSoon` itself is unguarded (see `rearmTimer`'s docblock) -- arming `UI_SPECIFIC` while some other
-			// UI is current would deliver the tick to *that* UI
-			// (`UITimerManager::routine`), not to this one -- so the
-			// guard is here instead: arm only when this guest is still the current UI. `Exit` is
-			// unaffected by the guard -- the guest is current after the menu leaves its stack -- and the
-			// arm is *required* there: the tick is what notices nothing stacked takes input and closes
-			// the guest (`timerCallback`).
+			// **The guest may not be current when this returns**, and nothing below may assume it is: the root scene
+			// that takes the pad may open a UI over the guest. `armTickSoon` itself is unguarded (see `rearmTimer`'s
+			// docblock) -- arming `UI_SPECIFIC` while some other UI is current would deliver the tick to *that* UI
+			// (`UITimerManager::routine`), not to this one -- so the guard is here instead: arm only when this guest is
+			// still the current UI. A menu that closed leaves the guest current, and the arm is *required* there: the
+			// tick is what notices nothing stacked takes input and closes the guest (`timerCallback`).
 			shell().note_activity(nowMs()); // as `dispatchInputEvent` (`deluge/deluge.cpp`) notes it: every pad is
 			                                // activity, forwarded or not
 			const deluge::ui::shell::GridPadClaim claim = shell().stack().input_top().grid_pad_claim();
@@ -759,7 +755,7 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 				(void)getRootUI()->padPassedBeneath(x, y, velocity);
 			}
 			else {
-				(void)forwardGridPad(x, y, velocity);
+				(void)shell().route_handed(padEvent(x, y, velocity), nowMs());
 			}
 			if (getCurrentUI() == this) {
 				// A pad the root took can move it between views (the automation view's editor and overview, a kit row).

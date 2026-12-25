@@ -18,6 +18,7 @@
 #pragma once
 
 #include "board_layout.hpp"
+#include "definitions_cxx.hpp" // USE_DEFAULT_VELOCITY
 #include "gui/ui/shell_clock.h"
 #include "gui/ui/shell_guest_surfaces.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -299,6 +300,22 @@ private:
 /// @brief The firmware's one shell runtime.
 /// @return The runtime, built over the scenes' registry and the Deluge board.
 [[nodiscard]] ShellRuntime& shellRuntime();
+
+/// @brief A pad's velocity as a scene reads it: the strike's own, or `USE_DEFAULT_VELOCITY` left whole so the
+///        instrument's default velocity sounds.
+[[nodiscard]] inline uint8_t padVelocity(int32_t velocity) {
+	return velocity == USE_DEFAULT_VELOCITY ? static_cast<uint8_t>(USE_DEFAULT_VELOCITY)
+	                                        : static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127));
+}
+
+/// @brief The pad at (@p x, @p y) pressed at @p velocity, or let go at 0, as one `UiEvent`.
+[[nodiscard]] inline deluge::ui::shell::UiEvent padEvent(int32_t x, int32_t y, int32_t velocity) {
+	return deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
+	                                  .x = static_cast<uint8_t>(x),
+	                                  .y = static_cast<uint8_t>(y),
+	                                  .velocity = padVelocity(velocity),
+	                                  .on = velocity != 0};
+}
 
 /// @brief What a user's write to a lane does while the lane records: with SHIFT held or latched on the shell, it
 /// deletes the lane's automation. Every user write the host makes (a knob, a menu, a learned or followed MIDI knob, an

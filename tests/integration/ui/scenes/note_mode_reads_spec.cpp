@@ -43,8 +43,7 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/shell_pad_forward.h"
-#include "gui/ui/ui.h" // setRootUILowLevel, openUI, enterUIMode, currentUIMode
+#include "gui/ui/ui.h"            // setRootUILowLevel, openUI, enterUIMode, currentUIMode
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -321,17 +320,19 @@ struct LegacyViewGuard {
 	return raised;
 }
 
-/// @brief The note editor's edit-pad handler, as the menu calls it, then the root's tick that takes the pad.
+/// @brief A pad through the guest's own hook, which the note editor hands the clip, then the root's tick that takes
+///        it.
 void editor_pad(int32_t x, int32_t y, int32_t velocity) {
-	guest::noteModeLegacyCalls().noteEditorEditPad(x, y, velocity);
+	(void)shellHostUI.padAction(x, y, velocity);
 	root_input::tick();
 }
 
-/// @brief The note-row editor's pad handler, as the menu calls it, then the root's tick that takes the pad.
+/// @brief A pad through the guest's own hook, which the note-row editor hands the clip, then the root's tick that
+///        takes it. @return Whether the guest dealt with it.
 bool row_editor_pad(int32_t x, int32_t y, int32_t velocity) {
-	const bool handled = guest::noteModeLegacyCalls().noteRowEditorPad(x, y, velocity);
+	const ActionResult result = shellHostUI.padAction(x, y, velocity);
 	root_input::tick();
-	return handled;
+	return result == ActionResult::DEALT_WITH;
 }
 
 /// @brief The guest's vertical turn, which the menu hands the clip scene in a note mode, then the root's tick that
@@ -350,11 +351,11 @@ ActionResult forward_horizontal(int32_t offset) {
 	return result;
 }
 
-/// @brief A grid pad the guest forwards to the root, then the root's tick that takes it.
-auto forward_grid_pad(int32_t x, int32_t y, int32_t velocity) {
-	const auto target = deluge::gui::ui::forwardGridPad(x, y, velocity);
+/// @brief A grid pad through the guest's own hook, which the menu hands the root, then the root's tick that takes it.
+ActionResult forward_grid_pad(int32_t x, int32_t y, int32_t velocity) {
+	const ActionResult result = shellHostUI.padAction(x, y, velocity);
 	root_input::tick();
-	return target;
+	return result;
 }
 
 /// @brief The note mode @p root opened over the clip view, the clip view's scene opened first so it holds the clip.

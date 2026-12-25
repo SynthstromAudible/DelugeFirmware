@@ -1,11 +1,18 @@
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "definitions_cxx.hpp"
+#include "extern.h"
 #include "gui/ui/root_ui.h" // IWYU pragma: keep — defines RootUI, whose pointer is compared with a UI pointer (a conversion to its base)
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
 #include "hid/matrix/matrix_driver.h"
+#include "memory/heaps.h"
+#include "model/clip/clip.h"
+#include "model/song/song.h"
 #include "ports/knob_focus.h"
 #include "ports/ui_facts.h"
+#include "processing/engines/audio_engine.h"
+#include "project/owner_plugin.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "libdeluge/build_identity.h"
@@ -66,6 +73,19 @@ public:
 	}
 	[[nodiscard]] int32_t battery_millivolts() const override { return batteryMV; }
 	[[nodiscard]] std::string_view firmware_version() const override { return firmwareVersion_.view(); }
+	[[nodiscard]] bool ui_mode_none() const override { return isNoUIModeActive(); }
+	[[nodiscard]] std::optional<deluge::project::PluginParam> automation_selected_param() const override {
+		if (automation_on_arranger_view()) {
+			return currentSong != nullptr ? currentSong->selectedParam : std::nullopt;
+		}
+		const Clip* clip = getCurrentClip();
+		return clip != nullptr ? clip->selectedParam : std::nullopt;
+	}
+	[[nodiscard]] int64_t sram_bytes() const override { return static_cast<int64_t>(deluge::memory::sram_size()); }
+	[[nodiscard]] int32_t voices_sounding() const override {
+		return AudioEngine::getNumVoices() + AudioEngine::getNumAudio();
+	}
+	[[nodiscard]] int32_t pic_firmware_version() const override { return picFirmwareVersion; }
 
 private:
 	/// The release version and the identity the image was built from, composed once: a stable view.

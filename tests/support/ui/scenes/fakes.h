@@ -135,6 +135,11 @@ struct FakeUiFacts final : UiFacts {
 	PerformanceEditing performance{PerformanceEditing::Disabled}; ///< what `performance_editing_mode` answers
 	int32_t battery_mv{0};                                        ///< what `battery_millivolts` answers
 	std::string_view firmware{"2.0.0-test"};                      ///< what `firmware_version` answers
+	bool no_ui_mode{true};                                        ///< what `ui_mode_none` answers
+	std::optional<project::PluginParam> automation_param{};       ///< what `automation_selected_param` answers
+	int64_t sram{0};                                              ///< what `sram_bytes` answers
+	int32_t voices{0};                                            ///< what `voices_sounding` answers
+	int32_t pic_version{0};                                       ///< what `pic_firmware_version` answers
 	[[nodiscard]] bool auditioning() const override { return auditioning_now; }
 	[[nodiscard]] bool popup_showing() const override { return popup; }
 	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override { return root_pads.test(x, y); }
@@ -143,6 +148,13 @@ struct FakeUiFacts final : UiFacts {
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override { return performance; }
 	[[nodiscard]] int32_t battery_millivolts() const override { return battery_mv; }
 	[[nodiscard]] std::string_view firmware_version() const override { return firmware; }
+	[[nodiscard]] bool ui_mode_none() const override { return no_ui_mode; }
+	[[nodiscard]] std::optional<project::PluginParam> automation_selected_param() const override {
+		return automation_param;
+	}
+	[[nodiscard]] int64_t sram_bytes() const override { return sram; }
+	[[nodiscard]] int32_t voices_sounding() const override { return voices; }
+	[[nodiscard]] int32_t pic_firmware_version() const override { return pic_version; }
 };
 
 /// @brief SoundFacts a spec sets directly, keyed by slot id.

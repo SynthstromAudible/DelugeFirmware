@@ -49,8 +49,6 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 
 // The real calls: the clip screen's, whichever view hosts it
 constexpr NoteModeLegacyCalls kRealCalls{
-    .noteEditorEditPad = instrumentClipNoteEditorPad,
-    .noteRowEditorPad = instrumentClipNoteRowEditorPad,
     .exitNoteEditor = instrumentClipExitNoteEditor,
     .exitNoteRowEditor = instrumentClipExitNoteRowEditor,
 };

@@ -224,9 +224,11 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, hande
 		expect(r.base.seen.size()).to_equal(size_t(1));
 		expect(static_cast<int>(r.base.seen[0].ev.x)).to_equal(4);
 
-		r.base.claim = GridPadClaim::None;
+		r.over.claim = GridPadClaim::None;
+		r.over.hands_to = &r.marker;
+		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
 		(void)r.guest.padAction(3, 4, 64);
-		expect(fakelegacyui::pad_forwards).to_equal(1);
+		expect(r.marker.seen.size()).to_equal(size_t(1));
 		fakelegacyui::sd_routine_active = false;
 	});
 

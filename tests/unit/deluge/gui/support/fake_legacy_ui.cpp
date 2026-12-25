@@ -64,8 +64,6 @@ std::function<void()> on_action_dispatch{};
 int browser_host_polls = 0;
 int browser_answer_deliveries = 0;
 std::function<void()> on_browser_answer_delivery{};
-int pad_forwards = 0;
-PadCall last_pad_forward{};
 int marker_sidebar_requests = 0;
 bool marker_sidebar_answer = false;
 int menu_save_forwards = 0;
@@ -132,8 +130,6 @@ void reset() {
 	browser_host_polls = 0;
 	browser_answer_deliveries = 0;
 	on_browser_answer_delivery = nullptr;
-	pad_forwards = 0;
-	last_pad_forward = PadCall{};
 	marker_sidebar_requests = 0;
 	marker_sidebar_answer = false;
 	menu_save_forwards = 0;
@@ -599,20 +595,6 @@ void forgetShellDrumCreator() {
 void releaseShellSlicerBeforeClose() {
 	fakelegacyui::slicer_releases++;
 	fakelegacyui::slicer_release_saw_close = !fakelegacyui::closed.empty();
-}
-
-// `gui/ui/shell_pad_forward.cpp`'s share, on exactly the same terms as the two above: the real one
-// names `keyboardScreen`, `instrumentClipView`, `performanceView`, `automationView` and
-// `deluge::ui::scenes::menu_scene()` -- the `deluge_ui_scenes` and legacy-view closures this suite never
-// builds. The counter and the recorded arguments are what let `shell_host_ui_pad_input_spec.cpp` ask the only
-// question that lives on this side of that seam: whether `ShellHostUI::padAction` forwards a pad the
-// scene did not claim, and with which coordinates and velocity -- not which arm the real decision
-// takes, which is `tests/integration/ui/scenes/pad_forward_spec.cpp`'s, in the binary where the real legacy
-// views exist.
-PadForwardTarget forwardGridPad(int32_t x, int32_t y, int32_t velocity) {
-	fakelegacyui::pad_forwards++;
-	fakelegacyui::last_pad_forward = fakelegacyui::PadCall{x, y, velocity};
-	return PadForwardTarget::None;
 }
 
 // The clip-type half of the marker's audition arm is the real file's; here only that the pad was handed over.

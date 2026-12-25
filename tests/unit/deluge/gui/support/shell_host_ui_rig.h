@@ -316,6 +316,17 @@ struct Rig {
 		guest.setInitialScene(SceneId{k, 0});
 		return guest.opened();
 	}
+
+	/// @brief Stack `over` above the root with @p claim, handing every pad it leaves to `marker`, and reset the
+	///        legacy fakes: `over` is then the input top, and `marker` records what is handed on.
+	void stack_handing_over(GridPadClaim claim) {
+		over.claim = claim;
+		over.hands_to = &marker;
+		(void)guest.shell().stack().push(SceneId{kOver, 0});
+		over.seen.clear();
+		marker.seen.clear();
+		fakelegacyui::reset();
+	}
 };
 
 /// @brief A board whose pad grid is **taller and narrower** than legacy's, with legacy's own panel.

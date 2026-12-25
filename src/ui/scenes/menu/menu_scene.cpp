@@ -34,6 +34,8 @@
 #include "project/mapping_table.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/menu/action.h"
@@ -48,6 +50,7 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/browser/browser_scene.h"                 // on_resume: the browser's load blink
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h" // hand_on: the note editors' clip
+#include "ui/scenes/keyboard/keyboard_scene.h"               // hand_on: the keyboard root
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
 #include "ui/scenes/menu/nodes/note.h"
@@ -61,7 +64,8 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/menu/surface_present.h"
 #include "ui/scenes/menu/transition.h"
-#include "ui/scenes/recorder/recorder_scene.h" // on_resume: a refused recorder push
+#include "ui/scenes/performance/performance_scene.h" // hand_on: the performance root
+#include "ui/scenes/recorder/recorder_scene.h"       // on_resume: a refused recorder push
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/notice_queue.h"
@@ -89,6 +93,8 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::menu {
 
@@ -251,6 +257,10 @@ deluge::ui::shell::Scene* MenuScene::hand_on(const UiEvent& event, deluge::ui::s
 	using deluge::ui::widgets::core::EncoderRole;
 	const std::optional<services::NoteSurface> owner =
 	    ctx_.ports.note_session != nullptr ? ctx_.ports.note_session->owner() : std::nullopt;
+	if (event.kind == UiEvent::Kind::Pad) {
+		return pad_taker(event, root, owner == services::NoteSurface::MENU_NOTE,
+		                 owner == services::NoteSurface::MENU_NOTE_ROW);
+	}
 	if (owner != services::NoteSurface::MENU_NOTE && owner != services::NoteSurface::MENU_NOTE_ROW) {
 		return nullptr;
 	}
@@ -272,6 +282,64 @@ deluge::ui::shell::Scene* MenuScene::hand_on(const UiEvent& event, deluge::ui::s
 		clip.open(at, ctx_.model);
 	}
 	return &clip;
+}
+
+deluge::ui::shell::Scene* MenuScene::pad_taker(const UiEvent& event, deluge::ui::shell::Scene* root, bool note_editor,
+                                               bool note_row_editor) {
+	const deluge::ui::shell::SceneKind root_kind = root != nullptr ? root->kind() : deluge::ui::shell::SceneKind{};
+	const bool clip_root = root != nullptr && root_kind == instrument_clip::kInstrumentClipSceneKind;
+	if (root != nullptr && root_kind == keyboard::kKeyboardSceneKind) {
+		return root;
+	}
+	if (clip_root && note_editor) {
+		// The note editor edits the clip's notes with the main pads; a sidebar pad closes it.
+		return event.x < instrument_clip::kMainColumns ? root : this;
+	}
+	if (clip_root && (note_row_editor || event.x == instrument_clip::kAuditionColumn)) {
+		return root;
+	}
+	if (root != nullptr && root_kind == automation::kAutomationSceneKind
+	    && (event.x >= instrument_clip::kMainColumns || shows_automation_param())) {
+		return root;
+	}
+	if (root != nullptr && root_kind == performance::kPerformanceSceneKind) {
+		return root;
+	}
+	const bind::UiFacts* const ui = ctx_.ports.ui;
+	if (event.on && ui != nullptr && ui->ui_mode_none() && !bind::engine_mode_active(&ctx_.ports)) {
+		return this; // a press the views beneath take no part in closes the menu (`handle_handed`)
+	}
+	return nullptr;
+}
+
+bool MenuScene::shows_automation_param() const {
+	const std::optional<AutomationParam> param = focused_automation_param();
+	return param && ctx_.ports.ui != nullptr && ctx_.ports.ui->automation_selected_param() == *param;
+}
+
+deluge::ui::shell::Result MenuScene::handle_handed(const UiEvent& event, const deluge::ui::shell::UiContext& ctx) {
+	if (event.kind != UiEvent::Kind::Pad) {
+		return handle(event, ctx);
+	}
+	Result r;
+	r.handled = true;
+	const bind::UiFacts* const ui = ctx_.ports.ui;
+	if (event.on && event.y == 7 && event.x >= 13 && event.x <= 15 && focused() == &nodes::firmware_version
+	    && ui != nullptr) {
+		// The firmware version page's diagnostic pads: the SRAM's size, the voices sounding, the PIC's version.
+		int64_t value = ui->pic_firmware_version();
+		if (event.x == 15) {
+			value = ui->sram_bytes();
+		}
+		else if (event.x == 14) {
+			value = ui->voices_sounding();
+		}
+		std::array<char, 24> text{};
+		base::notify::notice_text(base::text::format_int(std::span<char>{text}, value));
+		return r;
+	}
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
+	return r;
 }
 
 void MenuScene::lay_note_surface() {
