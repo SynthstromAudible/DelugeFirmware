@@ -278,6 +278,14 @@ def queried(robin, build, targets, options=()):
     return json.loads(done.stdout)["targets"].values()
 
 
+def missing_tests(robin, build, ran):
+    """The tests that `build` declares and that are not among the names in `ran`. The checks ask this rather than count
+    the tests: a count goes stale with each spec added, and a test left out of a report would pass unseen."""
+    done = robin("query", build)
+    need(done.returncode == 0, f"robin query:\n{done.stderr[-8000:]}")
+    return sorted(json.loads(done.stdout)["tests"].keys() - set(ran))
+
+
 def commands_of(targets):
     """The commands for the sources of `targets`, which `queried` returned.
 
