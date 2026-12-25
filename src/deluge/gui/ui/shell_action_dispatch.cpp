@@ -339,8 +339,10 @@ bool hostInhibitsScreensaver() {
 
 void saveSettingsBeforeClose() {
 	// main's `SoundEditor::inSettingsMenu` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) reads the navigation
-	// record's root; the menu's is its context's, which outlives the stack on both close paths
-	// (`exitNoteModeBeforeClose`'s note).
+	// record's root; the menu's is its context's, which outlives the stack on both close paths: `exitUI` removes the
+	// input top before it closes, and `timerCallback` closes once nothing stacked takes input. Its writers are
+	// `openMenu`, Shift+Select (`GlobalControls::handle_settings_menu`, reached only over a root scene) and a song
+	// swap.
 	if (deluge::ui::scenes::menu_scene().menu_context().root != deluge::ui::scenes::menu::MenuContext::Root::Settings) {
 		return;
 	}

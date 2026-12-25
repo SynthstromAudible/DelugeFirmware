@@ -4,7 +4,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -74,8 +73,6 @@ std::optional<deluge::gui::ui::ShortcutPadGate> shortcut_gate{};
 bool sequence_direction_answer = false;
 int menu_affect_entire_forwards = 0;
 std::optional<ActionResult> menu_affect_entire_answer{};
-int note_mode_exits = 0;
-bool note_exit_saw_close = false;
 int settings_saves = 0;
 bool settings_save_saw_close = false;
 int drum_creator_discards = 0;
@@ -83,7 +80,6 @@ bool drum_creator_discard_saw_close = false;
 bool slice_out = false;
 int slicer_releases = 0;
 bool slicer_release_saw_close = false;
-bool note_exit_saw_knob_clear = false;
 std::vector<TimerArm> timer_arms;
 std::vector<TimerName> timer_unsets;
 
@@ -140,8 +136,6 @@ void reset() {
 	sequence_direction_answer = false;
 	menu_affect_entire_forwards = 0;
 	menu_affect_entire_answer = std::nullopt;
-	note_mode_exits = 0;
-	note_exit_saw_close = false;
 	settings_saves = 0;
 	settings_save_saw_close = false;
 	drum_creator_discards = 0;
@@ -149,7 +143,6 @@ void reset() {
 	slice_out = false;
 	slicer_releases = 0;
 	slicer_release_saw_close = false;
-	note_exit_saw_knob_clear = false;
 	timer_arms.clear();
 	timer_unsets.clear();
 	for (int32_t i = 0; i < util::to_underlying(TimerName::NUM_TIMERS); i++) {
@@ -630,16 +623,6 @@ bool renderClipViewSidebarUnderMarker(uint32_t, Color[][kDisplayWidth + kSideBar
                                       uint8_t[][kDisplayWidth + kSideBarWidth]) {
 	fakelegacyui::marker_sidebar_requests++;
 	return fakelegacyui::marker_sidebar_answer;
-}
-
-// `gui/ui/shell_note_mode.cpp`'s exit: the real one reads `deluge::ui::scenes::menu_scene()`.
-void exitNoteModeBeforeClose() {
-	fakelegacyui::note_mode_exits++;
-	// The order, recorded the way `clearKnobIndicatorLevels` records its own: legacy's note arms run
-	// before `exitCompletely`'s `close()` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), and `closeGuest` puts
-	// the call below the indicator clear.
-	fakelegacyui::note_exit_saw_close = !fakelegacyui::closed.empty();
-	fakelegacyui::note_exit_saw_knob_clear = fakelegacyui::knob_indicator_clears > 0;
 }
 
 bool hostInhibitsScreensaver() {

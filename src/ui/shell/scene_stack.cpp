@@ -302,10 +302,13 @@ bool SceneStack::replace_top(SceneId id) {
 
 	Scene* previous = stack_[at];
 	const SceneId previous_id = ids_[at];
-	previous->on_exit();
+	const bool itself = previous == scene;
+	if (!itself) {
+		previous->on_exit();
+	}
 	stack_[at] = scene;
 	ids_[at] = id;
-	if (!scene->on_enter(id)) {
+	if (!(itself ? scene->on_reenter(id) : scene->on_enter(id))) {
 		// Put the previous scene back and resume it -- **unconditionally**, which is the one arm
 		// that does not wait for the input top to change hands.
 		//

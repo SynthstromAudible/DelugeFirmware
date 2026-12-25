@@ -58,6 +58,10 @@ public:
 		}
 	}
 	void on_resume() override { resumes++; }
+	bool on_reenter(const SceneId& id) override {
+		reenters++;
+		return Scene::on_reenter(id);
+	}
 	bool is_root() const override { return root; }
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return greyout; }
 	void save_state(SceneState& s) const override {
@@ -75,7 +79,7 @@ public:
 	uint16_t arg = 0;
 	uint16_t restored = 0;
 	deluge::ui::widgets::grid::GreyoutMask greyout{}; ///< What `greyout_mask()` answers.
-	int enters = 0, exits = 0, resumes = 0, restores = 0;
+	int enters = 0, exits = 0, resumes = 0, restores = 0, reenters = 0;
 	mutable int saves = 0;
 };
 
@@ -581,6 +585,29 @@ describe shell_scene_stack("shell::SceneStack", $ {
 		expect(r.t.exits).to_equal(1);
 		expect(r.t.resumes).to_equal(1);                             // the exited scene is told
 		expect(r.b.resumes).to_equal(0);                             // and nothing else is
+	});
+
+	it("replace_top by the scene itself is one on_reenter, whose default is the exit and the entry", _ {
+		Rig r;
+		expect(r.st.push({kA, 1})).to_be_true();
+		expect(r.st.replace_top({kA, 2})).to_be_true();
+		expect(r.a.reenters).to_equal(1);
+		expect(r.a.exits).to_equal(1);
+		expect(r.a.enters).to_equal(2);
+		expect(r.a.arg).to_equal(uint16_t(2));
+
+		expect(r.st.replace_top({kB})).to_be_true(); // another scene: the plain exit
+		expect(r.a.reenters).to_equal(1);
+		expect(r.a.exits).to_equal(2);
+	});
+
+	it("a refused replace_top by the scene itself resumes it", _ {
+		Rig r;
+		expect(r.st.push({kA, 1})).to_be_true();
+		expect(r.st.replace_top({kA, 99})).to_be_false();
+		expect(r.a.reenters).to_equal(1);
+		expect(r.a.resumes).to_equal(1);
+		expect(r.st.top().kind()).to_equal(kA);
 	});
 
 	it("replace_root saves and restores POD state by SceneId", _ {

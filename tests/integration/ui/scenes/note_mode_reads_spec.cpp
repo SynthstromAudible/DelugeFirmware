@@ -65,6 +65,7 @@
 #include "ports/note_row_edits.h"
 #include "processing/sound/sound_drum.h"
 #include "project/sequence_direction.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/menu/context.h"
@@ -237,7 +238,8 @@ struct LegacyViewGuard {
 				(void)root_input::pad(sq.x, sq.y, 0);
 			}
 		}
-		deluge::gui::ui::noteModeLegacyCalls().exitNoteEditor(); // clears the note editor's remembered selection
+		// clears the note editor's remembered selection
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().note_editor_closed();
 		deluge::gui::ui::shared_note_edit_session() = saved_session;
 		currentUIMode = UI_MODE_NONE;
 		// `closeAction`, not `deleteAllLogs()` -- see `note_edits_port_spec.cpp`'s `ActionLogGuard`.

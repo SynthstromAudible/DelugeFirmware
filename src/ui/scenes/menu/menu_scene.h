@@ -126,8 +126,12 @@ public:
 	///        is refused.
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_resume() override;
-	/// @brief Off the stack: the note surface the menu laid lifts.
+	/// @brief Off the stack: a note editor the menu showed closes on the clip (`SoundEditor::exitCompletely`'s note
+	///        arms), and the note surface the menu laid lifts.
 	void on_exit() override;
+	/// @brief Re-rooted or retargeted in place: the exit and the entry, but a note editor it shows stays open
+	///        (`setup()` on the open menu leaves the clip's note mode as it is).
+	bool on_reenter(const deluge::ui::shell::SceneId& id) override;
 	/// @brief While its note editor or note-row editor lies over the clip it edits (`ctx.ports.note_session`), the
 	///        menu leaves that clip its scroll turns and its buttons, but for those its own chain takes first: Select,
 	///        Back, Save, Learn, the views, the column focus (Synth, Kit, MIDI, CV), Play, Shift and the gold-knob
@@ -581,6 +585,10 @@ private:
 	void lay_note_surface();
 	/// @brief The surface `lay_note_surface` laid for the context now installed gives note edits up.
 	void lift_note_surface();
+	/// @brief The clip's side of the note editor or note-row editor the menu leaves the stack showing: the note
+	///        editor's remembered notes and presses go, the note-row editor's silent audition and blink stop, and the
+	///        clip's pads and display are drawn again.
+	void close_note_editors() const;
 	/// @brief Whether the SHIFT shortcut overlay shows (`shortcut_overlay.h`).
 	bool overlay_up() const { return overlay_shown(ctx_, visit_.shift_held); }
 	/// @brief `after_render`'s navigation and its other arms, before the tick's transition is filed.
@@ -693,6 +701,8 @@ private:
 	void (*context_adopted_hook_)() = nullptr;
 	/// @brief On a scene stack: from an accepted `on_enter` (or a resume) to `on_exit`.
 	bool stacked_ = false;
+	/// @brief Inside `on_reenter`'s exit: the menu stays on the stack, so its note editors stay open.
+	bool reentering_ = false;
 	/// @brief The host's write after a jump from a scene over the menu (`set_reentry_hook`).
 	void (*reentry_hook_)() = nullptr;
 	/// @brief The host's UI-mode gates (`set_host_mode_gates`); unset, the menu's own learn mode alone gates.

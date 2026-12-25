@@ -221,8 +221,6 @@ extern bool sequence_direction_answer;
 extern int menu_affect_entire_forwards;
 extern std::optional<ActionResult> menu_affect_entire_answer;
 
-/// How many times `exitNoteModeBeforeClose()` was called.
-extern int note_mode_exits;
 /// How many times `saveSettingsBeforeClose()` was called.
 extern int settings_saves;
 /// What `shellSliceOut()` answers: whether a slice is out. False by default.
@@ -240,12 +238,6 @@ extern bool drum_creator_discard_saw_close;
 /// Whether `closeUI` had already run when `saveSettingsBeforeClose()` was called. Must be false: legacy saves before
 /// `exitCompletely`'s `close()` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 extern bool settings_save_saw_close;
-/// Whether `closeUI` had already run when `exitNoteModeBeforeClose()` was called. Must be false:
-/// main's note arms run before `exitCompletely`'s `close()` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
-extern bool note_exit_saw_close;
-/// Whether `clearKnobIndicatorLevels()` had already run when `exitNoteModeBeforeClose()` was called.
-/// Must be true: the exit goes below the existing indicator clear in `ShellHostUI::closeGuest`.
-extern bool note_exit_saw_knob_clear;
 /// @}
 
 /// @brief Which `UI` this suite's `getCurrentUI()` answers -- i.e. **who owns

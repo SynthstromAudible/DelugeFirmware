@@ -92,7 +92,7 @@ bool instrumentClipScrollLeftIfPastEnd(int32_t length);
 bool instrumentClipZoomToMax(bool in_only = false);
 /// @brief The clip screen's zoom level on the display (`displayZoomLevel`).
 void instrumentClipDisplayZoomLevel();
-/// @name The clip screen driven by name from the UIs over it, and the menu's note editors' ends
+/// @name The clip screen driven by name from the UIs over it
 /// @{
 /// @brief Audition pad row @p y pressed (@p velocity) or let go, on the clip view by name whichever view is the root:
 ///        `main`'s preset browser drives `instrumentClipView.padAction` over the keyboard too.
@@ -100,10 +100,6 @@ void instrumentClipAuditionPad(int32_t y, int32_t velocity);
 /// @brief A vertical turn on the clip view by name whichever view is the root: `main`'s preset browser and marker
 ///        editor drive `instrumentClipView.verticalEncoderAction` over the keyboard too.
 void instrumentClipVertical(int32_t offset);
-/// @brief The note editor closed: its remembered notes forgotten, its presses ended, the grid drawn again.
-void instrumentClipExitNoteEditor();
-/// @brief The note-row editor closed: its silent audition let go, the row's blink stopped.
-void instrumentClipExitNoteRowEditor();
 /// @brief The note-row editor opened on the one auditioned row (focused on the play direction with
 ///        @p play_direction), or its refusal popup. @return Whether it opened.
 bool instrumentClipOpenNoteRowEditor(bool play_direction);

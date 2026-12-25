@@ -49,7 +49,7 @@
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/browser/browser_scene.h"                 // on_resume: the browser's load blink
-#include "ui/scenes/instrument_clip/instrument_clip_scene.h" // hand_on: the note editors' clip
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h" // hand_on and on_exit: the note editors' clip
 #include "ui/scenes/keyboard/keyboard_scene.h"               // hand_on: the keyboard root
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
@@ -218,6 +218,7 @@ bool MenuScene::on_enter(const SceneId& id) {
 }
 
 void MenuScene::on_exit() {
+	close_note_editors();
 	lift_note_surface();
 	stacked_ = false;
 	if (ctx_.ports.writes != nullptr) {
@@ -347,6 +348,33 @@ void MenuScene::lay_note_surface() {
 	if (stacked_ && surface.has_value() && ctx_.ports.note_session != nullptr) {
 		ctx_.ports.note_session->take(*surface);
 	}
+}
+
+bool MenuScene::on_reenter(const SceneId& id) {
+	reentering_ = true;
+	on_exit();
+	reentering_ = false;
+	return on_enter(id);
+}
+
+void MenuScene::close_note_editors() const {
+	if (!stacked_ || reentering_) {
+		return;
+	}
+	const std::optional<services::NoteSurface> surface = note_surface_of(ctx_.root);
+	if (!surface.has_value()) {
+		return;
+	}
+	instrument_clip::InstrumentClipScene& clip = instrument_clip::instrument_clip_scene();
+	if (*surface == services::NoteSurface::MENU_NOTE) {
+		clip.note_editor_closed();
+	}
+	else {
+		clip.note_row_editor_closed();
+	}
+	base::notify::raise(base::notify::Dirty::GridMain);
+	base::notify::raise(base::notify::Dirty::GridSidebar);
+	base::notify::raise(base::notify::Dirty::Oled);
 }
 
 void MenuScene::lift_note_surface() {

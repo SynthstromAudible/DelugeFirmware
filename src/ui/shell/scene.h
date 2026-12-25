@@ -529,6 +529,14 @@ public:
 	virtual bool on_enter([[maybe_unused]] const SceneId& id) { return true; }
 	/// @brief Called when this scene leaves the stack.
 	virtual void on_exit() {}
+	/// @brief Called when a replace puts this scene in its own place at @p id (`SceneStack::replace_top`): by default
+	///        the exit and the entry a replace by another scene would run. A scene whose exit ends something its
+	///        re-entry does not (the menu's note editors) tells the two apart here.
+	/// @return False to refuse the entry, as `on_enter`.
+	virtual bool on_reenter(const SceneId& id) {
+		on_exit();
+		return on_enter(id);
+	}
 	/// @brief Called when this scene becomes the **input** top again because something above it
 	///        left.
 	///

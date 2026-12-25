@@ -1,14 +1,10 @@
 /// @file
 /// @brief The note editor's and note-row editor's input through the guest: which of `SoundEditor`'s note modes is on
 ///        (`gui/ui/shell_note_mode.h`), the buttons and scroll turns the menu hands the clip scene
-///        (`MenuScene::hand_on`), and the exit (the pads are `pad_forward_spec.cpp`'s).
+///        (`MenuScene::hand_on`), and the exit as the menu leaves the stack (the pads are `pad_forward_spec.cpp`'s).
 ///
 /// **Against a real `MenuScene` on the global guest's own stack**, because `activeNoteMode()` reads
 /// exactly that: `shellHostUI`'s `SceneStack` for the menu's identity, then `menu_context().root`.
-///
-/// **The exit through a recording seam, and why.** The legacy handlers the exit calls dereference
-/// `soundEditor.getCurrentMenuItem()` -- null under the guest -- on some of their paths; `setNoteModeLegacyCalls`
-/// replaces each `instrumentClipView` call with a recorder, and the routing is pinned through it.
 ///
 /// **Driven for real:** the clip scene's answer to a handed button on the paths that touch no navigation record --
 /// AFFECT_ENTIRE in both modes and every swallowed button.
@@ -18,11 +14,12 @@
 
 #include "gui/ui/shell_note_mode.h"
 
+#include "gui/ui/shell_guest_note_session.h" // shared_note_edit_session
+#include "ui/scenes/services/note_edit_session.h"
+
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/ui.h"            // setRootUILowLevel, nullifyUIs, openUI, clearPendingUIRendering
-#include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "processing/sound/sound_drum.h"
@@ -31,7 +28,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/profile.h"
@@ -47,6 +43,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -66,6 +63,7 @@ using deluge::ui::widgets::core::EncoderRole;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace button = deluge::hid::button;
 namespace guest = deluge::gui::ui;
+using deluge::ui::scenes::services::EditPress;
 namespace root_input = deluge::ui::test::root_input;
 using deluge::ui::scenes::spec::GlobalGuestGuard;
 using deluge::ui::scenes::spec::menu_context_at;
@@ -88,46 +86,6 @@ constexpr std::array kAllButtons{
     button::SYNC_SCALING,  button::TRIPLETS,     button::PLAY,      button::RECORD,        button::SHIFT,
     button::MOD7,          button::X_ENC,        button::Y_ENC,     button::MOD_ENCODER_0, button::MOD_ENCODER_1,
     button::SELECT_ENC,    button::TEMPO_ENC,
-};
-
-// ---- the recording seam -------------------------------------------------------------------------
-
-/// @brief Which legacy call a recorder stood in for.
-enum class Call : uint8_t {
-	ExitEditor,
-	ExitRow,
-	Count,
-};
-
-/// @brief Every call the recorders saw.
-struct Recorder {
-	std::array<int, static_cast<size_t>(Call::Count)> counts{};
-
-	int count(Call c) const { return counts[static_cast<size_t>(c)]; }
-	int total() const {
-		int n = 0;
-		for (int c : counts) {
-			n += c;
-		}
-		return n;
-	}
-};
-Recorder g_rec{};
-
-const guest::NoteModeLegacyCalls kRecording{
-    .exitNoteEditor = [] { g_rec.counts[static_cast<size_t>(Call::ExitEditor)]++; },
-    .exitNoteRowEditor = [] { g_rec.counts[static_cast<size_t>(Call::ExitRow)]++; },
-};
-
-/// @brief Install the recorders for one example, and put the real calls back however it ends.
-struct RecordingCalls {
-	RecordingCalls(const RecordingCalls&) = delete;
-	RecordingCalls& operator=(const RecordingCalls&) = delete;
-	RecordingCalls() {
-		g_rec = Recorder{};
-		guest::setNoteModeLegacyCalls(&kRecording);
-	}
-	~RecordingCalls() { guest::setNoteModeLegacyCalls(nullptr); }
 };
 
 /// @brief The buttons the menu's own chain takes first in either note mode: Select, Back, Save, Learn, the views,
@@ -415,84 +373,68 @@ describe note_mode_encoders("MenuScene::hand_on -- the scroll turns the note edi
 	});
 });
 
-describe note_mode_exit("gui::ui::exitNoteModeBeforeClose -- SoundEditor::exitCompletely's note arms", $ {
-	it("calls exitNoteEditor for the note editor and exitNoteRowEditor for the note-row editor, once each", _ {
-		RecordingCalls recording;
+describe note_mode_exit("MenuScene::on_exit -- SoundEditor::exitCompletely's note arms", $ {
+	// `SoundEditor::exitCompletely` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) runs
+	// `instrumentClipView.exitNoteEditor()` or `exitNoteRowEditor()` before its `close()`: here, the menu's own as it
+	// leaves the stack, whichever path removes it.
+	const auto remembered = [] { return guest::shared_note_edit_session().remembered().size(); };
+	const auto remember_one = [] {
+		(void)guest::shared_note_edit_session().remember(EditPress{.x = 3, .y = 1, .pos = 48});
+	};
+
+	it("forgets the note editor's remembered notes as the menu leaves the stack", _ {
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-
+		root_input::open(); // the clip root's scene, whose remembered notes they are
 		expect(open_menu_on_global_guest_at(fx, Root::NoteEditor)).to_be_true();
-		guest::exitNoteModeBeforeClose();
-		expect(g_rec.count(Call::ExitEditor)).to_equal(1);
-		expect(g_rec.total()).to_equal(1);
+		remember_one();
+		expect(remembered()).to_equal(size_t{1});
 
-		GlobalGuestGuard::empty_guest_stack();
-		expect(open_menu_on_global_guest_at(fx, Root::NoteRowEditor)).to_be_true();
-		guest::exitNoteModeBeforeClose();
-		expect(g_rec.count(Call::ExitRow)).to_equal(1);
-		expect(g_rec.total()).to_equal(2);
-	});
-
-	it("calls neither on any other root", _ {
-		RecordingCalls recording;
-		GlobalGuestGuard guest_guard;
-		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		for (Root root : kOtherRoots) {
-			GlobalGuestGuard::empty_guest_stack();
-			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			guest::exitNoteModeBeforeClose();
-		}
-		expect(g_rec.total()).to_equal(0);
-	});
-
-	it("still calls the root's exit once the menu has left the guest's stack -- which is where closeGuest "
-	   "calls it", _ {
-		// `ShellHostUI::exitUI` pops before it calls `closeGuest`, and `timerCallback` calls it only on
-		// an empty stack: keyed on `activeNoteMode()`, this would never fire from either.
-		RecordingCalls recording;
-		GlobalGuestGuard guest_guard;
-		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		expect(open_menu_on_global_guest_at(fx, Root::NoteEditor)).to_be_true();
 		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::None);
-
-		guest::exitNoteModeBeforeClose();
-		expect(g_rec.count(Call::ExitEditor)).to_equal(1);
-		expect(g_rec.total()).to_equal(1);
+		expect(remembered()).to_equal(size_t{0});
 	});
 
-	it("repaints the guest's main rows after the note editor's exit, as legacy's arm repaints its own, and "
-	   "not after the note-row editor's", _ {
-		// `SoundEditor::exitCompletely`: `uiNeedsRendering(this, 0xFFFFFFFF, 0)`, where `this` is the menu
-		// UI that is about to close -- the guest, here. The note-row arm has no repaint. The
-		// recorder stands in for `exitNoteEditor`, so its own `uiNeedsRendering(this, ...)`
-		// is not what sets the rows below.
-		RecordingCalls recording;
-		UiStackGuard ui_guard;
+	it("keeps them as the note-row editor or any other root's menu leaves", _ {
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&sessionView);
+		root_input::open();
+		std::vector<Root> roots{kOtherRoots.begin(), kOtherRoots.end()};
+		roots.push_back(Root::NoteRowEditor);
+		for (Root root : roots) {
+			GlobalGuestGuard::empty_guest_stack();
+			guest::shared_note_edit_session().forget_remembered();
+			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
+			remember_one();
+			expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
+			expect(remembered()).to_equal(size_t{1});
+		}
+		guest::shared_note_edit_session().forget_remembered();
+	});
 
-		// The guest on `uiNavigationHierarchy`, the way production leaves it -- `menu_actions_spec.cpp`'s
-		// `open_global_guest_on_ui_stack`: `openUI` runs `opened()` itself.
-		const Node* const roots[] = {&nodes::note_editor_root};
-		(void)menu::assign_node_ids(roots);
-		menu_scene().open(nodes::note_editor_root, menu_context_at(fx, Root::NoteEditor));
-		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::note_editor_root)});
-		expect(openUI(&shellHostUI)).to_be_true();
+	it("keeps them as the menu replaces itself (a re-root or a retarget in place)", _ {
+		GlobalGuestGuard guest_guard;
+		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
+		root_input::open();
+		expect(open_menu_on_global_guest_at(fx, Root::NoteEditor)).to_be_true();
+		remember_one();
+		const SceneId at{SceneKind::FirstApp,
+		                 deluge::ui::scenes::menu::node_id(deluge::ui::scenes::spec::menu_node_for_root(Root::NoteEditor))};
+		expect(shellHostUI.shell().stack().replace_top(at)).to_be_true();
+		expect(remembered()).to_equal(size_t{1});
+		expect(guest::noteEditorOpen()).to_be_true();
+		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
+		expect(remembered()).to_equal(size_t{0});
+	});
 
-		clearPendingUIRendering();
-		guest::exitNoteModeBeforeClose();
-		expect(whichMainRowsNeedRendering).to_equal(0xFFFFFFFFu);
-		expect(whichSideRowsNeedRendering).to_equal(0u);
-
-		menu_scene().open(nodes::note_row_editor_root, menu_context_at(fx, Root::NoteRowEditor));
-		clearPendingUIRendering();
-		guest::exitNoteModeBeforeClose();
-		expect(g_rec.count(Call::ExitRow)).to_equal(1);
-		expect(whichMainRowsNeedRendering).to_equal(0u);
-		expect(whichSideRowsNeedRendering).to_equal(0u);
-		clearPendingUIRendering();
+	it("keeps them while the menu stays on the stack", _ {
+		GlobalGuestGuard guest_guard;
+		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
+		root_input::open();
+		expect(open_menu_on_global_guest_at(fx, Root::NoteEditor)).to_be_true();
+		remember_one();
+		shellHostUI.shell().tick(1);
+		expect(remembered()).to_equal(size_t{1});
+		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 	});
 });
 // clang-format on

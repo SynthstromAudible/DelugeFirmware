@@ -34,7 +34,6 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -1322,20 +1321,8 @@ void ShellHostUI::closeGuest() {
 	// run it from, since `UI` declares none.
 	indicator_leds::clearKnobIndicatorLevels();
 
-	// **Then the note mode's own exit, which `SoundEditor::exitCompletely` runs before its `close()`**:
-	// main's `instrumentClipView.exitNoteEditor()` and a grid repaint, or `exitNoteRowEditor()`
-	// and `close()`. `exitNoteModeBeforeClose`
-	// (`gui/ui/shell_note_mode.h`) is that arm. It keys on the menu's root rather than on the stack,
-	// because on both paths into this function the menu has already left the stack. Here, below the
-	// indicator clear and before `close()`, because a close first would run the root
-	// view's `focusRegained` (`closeUI` in `gui/ui/ui.cpp`) while the note selection legacy clears first was
-	// still set.
-	//
-	// **`close()` is not re-checked against what the exit did**, which is legacy's order too:
-	// `exitCompletely` asks nothing between its note arms and its `close()`, and `closeUI` searches the
-	// hierarchy for this guest rather than assuming it is on top (`closeUI` in `gui/ui/ui.cpp`).
-	exitNoteModeBeforeClose();
-	// And its settings arm, which comes first there; the two roots never meet.
+	// `SoundEditor::exitCompletely`'s note arms are the menu's own, run as it leaves the stack (`MenuScene::on_exit`):
+	// before this close, so before the root view's `focusRegained` reads the note selection. Its settings arm:
 	// A visit with no editor open (a song menu, the browser or recorder a view opened) closes as main's UIs do there,
 	// saving nothing; the settings menu's close saves.
 	if (!visitWithoutEditor_) {

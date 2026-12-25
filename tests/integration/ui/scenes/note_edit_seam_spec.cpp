@@ -60,6 +60,7 @@
 #include <variant>
 
 #include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 
 #include "ports/note_row_edits.h"
@@ -397,7 +398,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 			expect(targets[0].length).to_equal(note_edit::span_of(kept).length);
 		}
 
-		deluge::gui::ui::noteModeLegacyCalls().exitNoteEditor();
+		(void)shellHostUI.shell().stack().remove(deluge::ui::shell::SceneKind::FirstApp); // the menu closes
 		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
 	});
 

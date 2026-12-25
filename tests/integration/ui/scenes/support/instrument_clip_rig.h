@@ -23,7 +23,6 @@
 #include "support/song_fixture.h"
 
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/edits/clip_address_for.h"
@@ -284,9 +283,6 @@ public:
 	ShimSide& operator=(const ShimSide&) = delete;
 
 	void enter() override {
-		// The case opens the clip on the scene's root view, which takes the menu's note-mode calls through the
-		// firmware's own.
-		deluge::gui::ui::setNoteModeLegacyCalls(nullptr);
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
 		inner_.enter();
 		start_ = clip_notes();

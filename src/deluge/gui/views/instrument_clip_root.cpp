@@ -220,16 +220,6 @@ void instrumentClipVertical(int32_t offset) {
 	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
 }
 
-void instrumentClipExitNoteEditor() {
-	instrument_clip_scene().note_editor_closed();
-	redraw_scene();
-}
-
-void instrumentClipExitNoteRowEditor() {
-	instrument_clip_scene().note_row_editor_closed();
-	redraw_scene();
-}
-
 bool instrumentClipOpenNoteRowEditor(bool play_direction) {
 	InstrumentClipScene& scene = instrument_clip_scene();
 	const std::optional<deluge::project::ClipAddress> clip = scene.clip();

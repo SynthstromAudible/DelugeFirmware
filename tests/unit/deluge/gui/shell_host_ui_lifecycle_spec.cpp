@@ -365,9 +365,9 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(fakelegacyui::knob_clear_saw_close).to_be_false();
 	});
 
-	it("runs the note mode's exit, the settings save, the drum creator's discard and the slicer's release on both "
-	   "close paths, after the indicator clear and before close()", _ {
-		// `SoundEditor::exitCompletely`'s note arms (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) run before its
+	it("runs the settings save, the drum creator's discard and the slicer's release on both close paths, before "
+	   "close()", _ {
+		// `SoundEditor::exitCompletely`'s settings arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) runs before its
 		// `close()`; `closeGuest` is the body of both of the guest's close paths, so both
 		// must reach it, and neither survive path may.
 		{
@@ -376,12 +376,9 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 			expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
 
 			expect(r.guest.exitUI()).to_equal(ActionResult::DEALT_WITH);
-			expect(fakelegacyui::note_mode_exits).to_equal(0);
+			expect(fakelegacyui::settings_saves).to_equal(0);
 
 			expect(r.guest.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-			expect(fakelegacyui::note_mode_exits).to_equal(1);
-			expect(fakelegacyui::note_exit_saw_knob_clear).to_be_true();
-			expect(fakelegacyui::note_exit_saw_close).to_be_false();
 			expect(fakelegacyui::settings_saves).to_equal(1);
 			expect(fakelegacyui::settings_save_saw_close).to_be_false();
 			expect(fakelegacyui::drum_creator_discards).to_equal(1);
@@ -398,12 +395,9 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 			r.base.remove_self_on_event = true;
 			(void)r.guest.buttonAction(deluge::hid::button::BACK, true);
 			fakelegacyui::reset();
-			expect(fakelegacyui::note_mode_exits).to_equal(0);
+			expect(fakelegacyui::settings_saves).to_equal(0);
 
 			expect(r.guest.timerCallback()).to_equal(ActionResult::DEALT_WITH);
-			expect(fakelegacyui::note_mode_exits).to_equal(1);
-			expect(fakelegacyui::note_exit_saw_knob_clear).to_be_true();
-			expect(fakelegacyui::note_exit_saw_close).to_be_false();
 			expect(fakelegacyui::settings_saves).to_equal(1);
 			expect(fakelegacyui::settings_save_saw_close).to_be_false();
 			expect(fakelegacyui::drum_creator_discards).to_equal(1);

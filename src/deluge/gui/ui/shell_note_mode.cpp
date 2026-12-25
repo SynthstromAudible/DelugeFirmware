@@ -24,8 +24,7 @@
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_host_ui.h"         // shellHostUI
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h" // uiNeedsRendering
-#include "gui/views/instrument_clip_root.h"
+#include "gui/ui/ui.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/note_edit_seam.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -46,14 +45,6 @@ namespace {
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 namespace nodes = deluge::ui::scenes::menu::nodes;
-
-// The real calls: the clip screen's, whichever view hosts it
-constexpr NoteModeLegacyCalls kRealCalls{
-    .exitNoteEditor = instrumentClipExitNoteEditor,
-    .exitNoteRowEditor = instrumentClipExitNoteRowEditor,
-};
-
-const NoteModeLegacyCalls* installed = &kRealCalls;
 
 /// @brief The mode a menu root names -- `inNoteEditor()` / `inNoteRowEditor()`'s comparison of
 ///        `menuItemNavigationRecord[0]` against the two root items (`SoundEditor::inNoteEditor` in
@@ -89,47 +80,6 @@ bool noteEditorOpen() {
 
 bool noteRowEditorOpen() {
 	return deluge::ports::note_edit::owner() == deluge::ports::note_edit::Surface::MENU_NOTE_ROW;
-}
-
-void exitNoteModeBeforeClose() {
-	// **The root alone, and why that is still this session's root.** Both of `ShellHostUI`'s close
-	// paths reach `closeGuest` with the menu already gone from the stack, so `activeNoteMode()` would
-	// answer `None` on every real close. `menu_context().root` outlives the stack, so what matters is
-	// every writer that could replace it between this session's open and its close. There are three:
-	//
-	//   * `openMenu`, the guest's one open site, runs `menu_scene().open(...)` before
-	//     `openUI(&shellHostUI)` (`openGuest` in `gui/ui/menu_entry.cpp`), so every session begins by
-	//     writing its own root.
-	//   * `GlobalControls::handle_settings_menu`, the port
-	//     of Shift+Select, re-opens the menu at `Root::Settings`, and the guest's shell does
-	//     install `GlobalControls` (`gui/ui/shell_guest_services.cpp`). It cannot run during a
-	//     guest session today: its arm is reached only when the input-taking scene is a root scene,
-	//     `stack_.input_top().is_root()` (`GlobalControls::handle`). `Scene::is_root` defaults to false,
-	//     and no scene the guest pushes overrides it. The overrides that answer true are the root views'
-	//     scenes (audio clip, performance, keyboard, session), each hosted by its own root shell
-	//     (`gui/views/*_root.cpp`); no `Action::Kind::Push` names their kinds, so none reaches the guest's
-	//     stack. **A future `is_root()` override on a scene the guest hosts would break this key**:
-	//     Shift+Select over that scene would re-root a note-mode session at `Settings`, and this function
-	//     would skip the note exit on close, leaving the note editor's remembered notes in the session.
-	//   * A song swap resets the root to `Settings` (`MenuScene::on_model_changed`).
-	switch (modeForRoot(deluge::ui::scenes::menu_scene().menu_context().root)) {
-	case NoteModeKind::NoteEditor:
-		// `SoundEditor::exitCompletely`, `origin/main:src/deluge/gui/ui/sound_editor.cpp`
-		noteModeLegacyCalls().exitNoteEditor();
-		// `exitCompletely`'s "refresh grid to potentially unhighlight edited notes" step is `uiNeedsRendering(this,
-		// 0xFFFFFFFF, 0)`, where `this` is the menu UI about to close -- this guest.
-		// `uiNeedsRendering` queues every main row against the guest's place in the hierarchy,
-		// and legacy's `close()` follows with the rows still pending (`SoundEditor::exitCompletely`), as
-		// `closeGuest`'s does here.
-		uiNeedsRendering(&shellHostUI, 0xFFFFFFFF, 0);
-		break;
-	case NoteModeKind::NoteRowEditor:
-		// `SoundEditor::exitCompletely`, with no repaint.
-		noteModeLegacyCalls().exitNoteRowEditor();
-		break;
-	case NoteModeKind::None:
-		break;
-	}
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -197,10 +147,10 @@ bool portedMenuOnAuditionedRowDirection() {
 
 void noteModeGoUpOneLevel() {
 	if (!deluge::ui::scenes::menu_scene().go_up_one_level()) {
-		// `SoundEditor::buttonAction`'s BACK arm's `exitCompletely()`, ported as `shell_pad_forward.cpp` ports
-		// `SoundEditor::padAction`'s (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): remove the menu, and let the
-		// guest close itself (`closePortedMenu`'s own docblock). The note arm of that exit runs from `closeGuest`
-		// (`exitNoteModeBeforeClose`).
+		// `SoundEditor::buttonAction`'s BACK arm's `exitCompletely()`
+		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): remove the menu, and let the guest close itself
+		// (`closePortedMenu`'s own docblock). The note arm of that exit is the menu's own, as it leaves the stack
+		// (`MenuScene::on_exit`).
 		closePortedMenu();
 	}
 }
@@ -260,14 +210,6 @@ void noteModeToggleNoteEditorParamMenu(int32_t on) {
 			noteModeGoUpOneLevel();
 		}
 	}
-}
-
-const NoteModeLegacyCalls& noteModeLegacyCalls() {
-	return *installed;
-}
-
-void setNoteModeLegacyCalls(const NoteModeLegacyCalls* calls) {
-	installed = (calls != nullptr) ? calls : &kRealCalls;
 }
 
 } // namespace deluge::gui::ui

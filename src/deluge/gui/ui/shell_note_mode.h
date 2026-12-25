@@ -18,18 +18,16 @@
 #pragma once
 
 /// @file
-/// @brief The note editor's and note-row editor's legacy half under the guest: whether a note mode is on, its exit,
-///        and the menu calls its handlers make. The buttons and scroll turns the note editors leave the clip are the
+/// @brief The note editor's and note-row editor's legacy half under the guest: whether a note mode is on, and the
+///        menu calls its handlers make. The buttons and scroll turns the note editors leave the clip are the
 ///        menu scene's to hand on (`MenuScene::hand_on`); the pads are `gui/ui/shell_pad_forward.cpp`'s.
 ///
 /// @par Why this is its own translation unit, and why it is in `gui/ui/`
 ///
-/// `shell_pad_forward.h`'s two reasons. **In `gui/ui/`** because the half that forwards gets to name
-/// the instrument clip root (`gui/views/instrument_clip_root.h`), which `src/ui/scenes` may not. **Its own translation
-/// unit** because `exitNoteModeBeforeClose` reads `deluge::ui::scenes::menu_scene()` -- the `deluge_ui_scenes` closure
-/// the host spec suite never builds (`tests/trees/host/CMakeLists.txt`) -- so `shell_host_ui.cpp` names only the
-/// exit, which `tests/unit/deluge/gui/support/fake_legacy_ui.cpp` fakes. This header names no `ui/scenes/` or
-/// `ui/shell/` type, so it is not a `LEGACY_PORT_SEAMS` entry; its `.cpp` is.
+/// **In `gui/ui/`** because its handlers' menu calls talk to the guest's menu in legacy's terms. **Its own translation
+/// unit** because it reads `deluge::ui::scenes::menu_scene()` -- the `deluge_ui_scenes` closure the host spec suite
+/// never builds (`tests/trees/host/CMakeLists.txt`). This header names no `ui/scenes/` or `ui/shell/` type, so it is
+/// not a `LEGACY_PORT_SEAMS` entry; its `.cpp` is.
 
 import std.compat;
 
@@ -59,19 +57,6 @@ NoteModeKind activeNoteMode();
 bool noteEditorOpen();
 /// @return Whether the menu's note-row editor owns note edits (`MENU_NOTE_ROW`).
 bool noteRowEditorOpen();
-
-/// @brief `SoundEditor::exitCompletely`'s two note arms (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), for
-/// `closeGuest`.
-///
-/// Keyed on `menu_context().root` alone, **not** on `activeNoteMode()`, and that is forced: both of
-/// the guest's close paths reach `closeGuest` after the menu has already left the stack --
-/// `exitUI` removes the input top first (`gui/ui/shell_host_ui.cpp`), and `timerCallback` closes once
-/// nothing stacked takes input.
-/// The key holds only while nothing else re-opens the menu mid-session. The `.cpp` names every writer
-/// of the menu's context -- `openMenu`, `GlobalControls::handle_settings_menu` (Shift+Select)
-/// and a song swap -- and the `Scene::is_root` gate that keeps the second out of a guest session
-/// today, which a future `is_root()` override on a scene the guest hosts would break.
-void exitNoteModeBeforeClose();
 
 /// @name The note-mode handlers' own menu calls, ported
 ///
@@ -117,25 +102,5 @@ void noteModeGoUpOneLevel();
 void noteModeToggleNoteEditorParamMenu(int32_t on);
 
 /// @}
-
-/// @brief Every call the note mode makes into the instrument clip root, as replaceable pointers; each names the
-///        `main` handler it stands for.
-///
-/// The decisions around these calls are what a spec pins through them. The handlers themselves need no stand-in: each
-/// of their navigation-record calls is one of the `noteMode*` functions above, and
-/// `tests/integration/ui/scenes/note_mode_reads_spec.cpp` drives them for real.
-struct NoteModeLegacyCalls {
-	/// `instrumentClipExitNoteEditor` (`main`'s `InstrumentClipView::exitNoteEditor`).
-	void (*exitNoteEditor)();
-	/// `instrumentClipExitNoteRowEditor` (`main`'s `InstrumentClipView::exitNoteRowEditor`).
-	void (*exitNoteRowEditor)();
-};
-
-/// @brief The calls in force: the real ones unless `setNoteModeLegacyCalls` replaced them.
-const NoteModeLegacyCalls& noteModeLegacyCalls();
-
-/// @brief Replace every legacy call the note mode makes; `nullptr` restores the real ones.
-/// @param calls Borrowed, not copied: it must outlive its installation.
-void setNoteModeLegacyCalls(const NoteModeLegacyCalls* calls);
 
 } // namespace deluge::gui::ui

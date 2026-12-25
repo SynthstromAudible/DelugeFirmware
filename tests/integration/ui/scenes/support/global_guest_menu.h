@@ -64,7 +64,7 @@ struct GlobalGuestGuard {
 
 /// @brief The node a root opens at: the two note roots' own, and `root_song` for every other root.
 ///
-/// `root_song` stands in for the rest because `activeNoteMode` and `exitNoteModeBeforeClose` read the
+/// `root_song` stands in for the rest because `activeNoteMode` and the menu's note exit read the
 /// context's root and nothing about the node, and `root_song`'s items need nothing but a `Song` --
 /// unlike, say, `Root::Drum`'s, which would need a drum a fixture may not build.
 inline const menu::Node& menu_node_for_root(menu::MenuContext::Root root) {
@@ -103,8 +103,7 @@ inline menu::MenuContext menu_context_at(SongFixture& fx, menu::MenuContext::Roo
 ///
 /// **What it does not establish:** the guest on `uiNavigationHierarchy` (no `openUI`, so
 /// `getCurrentUI()` is whatever it was), a root UI (seat one with `setRootUILowLevel`, torn down by
-/// `UiStackGuard`), `currentUIMode`, or any recorder (`gui::ui::setNoteModeLegacyCalls`) -- the real legacy calls
-/// stay installed unless an example replaces them.
+/// `UiStackGuard`), or `currentUIMode`.
 ///
 /// @return What `opened()` returned: false only if the guest refused to open.
 inline bool open_menu_on_global_guest_at(SongFixture& fx, menu::MenuContext::Root root) {
