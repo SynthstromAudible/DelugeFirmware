@@ -8,6 +8,7 @@
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/fm_engine.h"
 #include "synth/engines/source_levels.h"
+#include "synth/sources/backend.h"
 #include "synth/types/synth_mode.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"

@@ -16,13 +16,14 @@
  */
 
 #include "synth/engines/slot_engine.h"
-#include "synth/engines/engine.h"
 #include "synth/engines/pitch.h"
+#include "synth/sources/backend.h"
 #include "synth/sources/source_slot.h"
 #include "synth/sources/source_table.h"
 #include "synth/types/limits.h"
 #include "synth/types/synth_mode.h"
 #include "synth/voice/sound_config.h"
+#include "synth/voice/unison_part.h" // IWYU pragma: keep — B::UnisonPart, which the engine contract's blocks name
 #include "synth/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
 import std.compat;

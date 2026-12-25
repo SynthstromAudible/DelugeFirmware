@@ -18,6 +18,7 @@
 #include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/source_levels.h"
+#include "synth/sources/backend.h"
 #include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
 import std.compat;

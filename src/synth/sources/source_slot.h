@@ -17,9 +17,10 @@
 
 #pragma once
 
+#include "synth/sources/backend.h"
 #include "synth/sources/input/input_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "synth/sources/sample/sample_source.h"
-#include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/sources/source_table.h"
 #include "synth/sources/supersaw/supersaw_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "synth/sources/va/virtual_analog_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant

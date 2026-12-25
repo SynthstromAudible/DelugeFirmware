@@ -27,11 +27,14 @@ engine that owns both, not in a source.
 
 ## The contracts
 
-Both contracts are templates over a **numeric backend** (`src/synth/sources/backend.h`). `Fixed` is the q31 Deluge
-instrument's — `int32_t` samples and controls, `uint32_t` phases, the Deluge's per-type source blocks, voice types
-and control structs — and is the only one instantiated. The templates are named `Basic*<B>`; the plain names
-(`Source`, `SourceBlock`, `Engine`, `EngineBlock`, …) are their `Fixed` instantiations. Neither contract names a
-Deluge param index: the voice derives each engine's controls from its param planes.
+Both contracts are templates over a **numeric backend**, and name nothing of one: a backend supplies the sample,
+level, pan and phase types, its noise stream (`B::Noise`), the records a source starts and releases a note with
+(`B::SourceNote`, `B::SourceRelease`), its per-type source blocks, voice types and control structs. `Fixed`
+(`src/synth/sources/backend.h`) is the q31 Deluge instrument's and the only one instantiated; its per-type source
+blocks, note records and q31 mixing helpers are `src/synth/sources/source_blocks.h`. The templates are named
+`Basic*<B>`; the plain names (`Source`, `SourceBlock`, `Engine`, `EngineBlock`, …) are their `Fixed` instantiations,
+declared in `backend.h`. Neither contract names a Deluge param index: the voice derives each engine's controls from
+its param planes.
 
 ### Source (`src/synth/sources/source.h`)
 
@@ -39,9 +42,9 @@ Deluge param index: the voice derives each engine's controls from its param plan
 
 | Member | Does |
 |---|---|
-| `note_on(const SourceNote&) → bool` | starts the source for a note (a sample's reader, a DX7's pooled voice, the input's channel); false when it cannot play |
-| `render(const BasicSourceBlock<B>&) → SourceRenderResult` | adds one block into the buffer: `ACTIVE`, `UNASSIGN` (it ended), or `SKIP` (this part sits out the block) |
-| `release(const SourceRelease&) → bool` | the note-off (a sample plays past its loop end; a DX7's key-up); false when it ends now |
+| `note_on(const B::SourceNote&) → bool` | starts the source for a note (a sample's reader, a DX7's pooled voice, the input's channel); false when it cannot play |
+| `render(const BasicSourceBlock<B>&) → SourceRenderResult` | adds one block into the buffer: `Active`, `Unassign` (it ended), or `Skip` (this part sits out the block) |
+| `release(const B::SourceRelease&) → bool` | the note-off (a sample plays past its loop end; a DX7's key-up); false when it ends now |
 | `unassign(bool)` | lets go of what it holds |
 | `current_phase()`, `advance_phase(delta)` | an oscillator's phase, which osc sync reads from the master and advances on a skipped master |
 | `takes_input()` | declared: a processor source that renders the other slot's audio (a resonator); false everywhere |

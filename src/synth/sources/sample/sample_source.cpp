@@ -17,9 +17,11 @@
 
 #include "synth/sources/sample/sample_source.h"
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
+#include "synth/sources/backend.h"
 #include "synth/sources/sample/stretch_ratio.h"
 #include "synth/sources/sample/time_stretch_adjust.h"
 #include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/types/loop_type.h"
 import std.compat;
 import deluge.dsp.core;

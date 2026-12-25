@@ -17,14 +17,16 @@
 
 #include "synth/engines/dual_source_engine.h"
 #include "synth/engines/block_controls.h"
-#include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
+#include "synth/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
+#include "synth/sources/backend.h"
 #include "synth/sources/interpolation_buffer_size.h"
 #include "synth/sources/source.h"
 #include "synth/sources/source_slot.h"
 #include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
+#include "synth/voice/sound_config.h" // IWYU pragma: keep — B::SoundConfig, which the engine contract's blocks name
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;

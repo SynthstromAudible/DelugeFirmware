@@ -19,11 +19,12 @@
 
 #include "synth/engines/engine.h"
 #include "synth/engines/slot_engine.h"
-#include "synth/engines/source_levels.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
+#include "synth/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
+#include "synth/sources/backend.h"
 #include "synth/types/limits.h"
-#include "synth/voice/block_values.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/voice/unison_part.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/voice/voice_inputs.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
+#include "synth/voice/block_values.h" // IWYU pragma: keep — B::BlockValues, which the engine contract's blocks name
+#include "synth/voice/unison_part.h"  // IWYU pragma: keep — B::UnisonPart, which the engine contract's blocks name
+#include "synth/voice/voice_inputs.h" // IWYU pragma: keep — B::VoiceInputs, B::Setup and B::Release, which the engine contract's blocks name
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;

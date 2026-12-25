@@ -10,7 +10,9 @@
 
 #include "modulation/params/param.h"
 #include "synth/engines/engine.h"
+#include "synth/sources/backend.h"
 #include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/types/limits.h"
 #include "synth/types/osc_type.h"
 #include "synth/types/synth_mode.h"

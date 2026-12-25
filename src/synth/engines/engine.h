@@ -17,15 +17,12 @@
 
 #pragma once
 
-#include "synth/engines/engine_controls.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/engines/source_levels.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/sources/backend.h"
-#include "synth/voice/block_values.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/voice/sound_config.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/voice/unison_part.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/voice/voice_inputs.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
 import std.compat;
-import deluge.dsp.fixed.noise;
+
+/// @file
+/// @brief The L1 **Engine** contract: the coordinator that plays one voice's unison parts through its sources and
+/// mixes them, and the sound stage that follows. A template over a numeric backend (@p B), it names none: the
+/// backend supplies the voice, its controls and the noise stream.
 
 namespace deluge::synth {
 
@@ -40,9 +37,8 @@ struct BasicEngineNote {
 	uint32_t samples_late{};   ///< How far into the note playback starts
 	int32_t priority_rating{}; ///< The voice's cull rating (a sample ranks its loads by it)
 	bool reset{};              ///< A new voice; false when a voice is re-triggered and continues
-	dsp::fixed::Cong* noise{}; ///< The synth's noise stream
+	B::Noise* noise{};         ///< The synth's noise stream
 };
-using EngineNote = BasicEngineNote<Fixed>;
 
 /// @brief One block of an engine: the voice's buffer, the unison parts and levels it lends, scratch, and the controls
 /// the voice derived from its params for the engine's family.
@@ -58,7 +54,7 @@ struct BasicEngineBlock {
 	std::array<typename B::Sample*, 4> spare_buffers{}; ///< The render's work buffers; [0] is @ref osc_buffer
 	std::span<typename B::Sample> sync_scratch;         ///< A synced oscillator's work buffer
 	std::span<typename B::Sample> stereo_scratch;       ///< A stereo source's work buffer (see SourceBlock)
-	dsp::fixed::Cong* noise{};                          ///< The synth's noise stream
+	B::Noise* noise{};                                  ///< The synth's noise stream
 	/// The controls of the engine that plays: only its family's are built each block.
 	std::variant<std::monostate, typename B::DualSourceControls, typename B::FmControls, typename B::Dx7Controls>
 	    controls;
@@ -72,7 +68,6 @@ struct BasicEngineBlock {
 	/// @brief The DX7 engine's controls (a DX7 block).
 	[[nodiscard]] const B::Dx7Controls& dx7() const { return *std::get_if<typename B::Dx7Controls>(&controls); }
 };
-using EngineBlock = BasicEngineBlock<Fixed>;
 
 /// @brief What an engine's block left for the voice.
 struct EngineRenderResult {
@@ -95,7 +90,6 @@ public:
 	/// Processes the sound's summed voices in place.
 	virtual void render(std::span<typename B::Sample> sound_buffer) = 0;
 };
-using SoundStage = BasicSoundStage<Fixed>;
 
 /// @brief The L1 **Engine** contract, over the numeric backend @p B: one voice's timbre generator over all its unison
 /// parts. Each engine family relates the two source slots in its own way (dual-source engines mix, multiply or sync
@@ -118,7 +112,7 @@ public:
 	/// render goes inactive.
 	virtual void calculate_phase_increments(const BasicEngineNote<B>& note) = 0;
 	/// A new voice's random phases for unison part @p u beyond its sources' (drawn after theirs).
-	virtual void randomize_part(int32_t /*u*/, dsp::fixed::Cong& /*noise*/) {}
+	virtual void randomize_part(int32_t /*u*/, B::Noise& /*noise*/) {}
 	/// Renders one block into the voice's buffer, which the engine starts (the noise source, or cleared) and adds into.
 	virtual EngineRenderResult render(const BasicEngineBlock<B>& block) = 0;
 	/// The note-off's releases of the parts' sources (a sample's loop end, a DX7's key-up).
@@ -132,6 +126,5 @@ public:
 	/// The stage this engine needs run once per sound after its voices; none here. Declared with @ref BasicSoundStage.
 	[[nodiscard]] virtual BasicSoundStage<B>* sound_stage() { return nullptr; }
 };
-using Engine = BasicEngine<Fixed>;
 
 } // namespace deluge::synth

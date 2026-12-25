@@ -18,6 +18,7 @@
 
 #include "synth/engines/dual_source_engine.h"
 #include "synth/engines/engine.h"
+#include "synth/sources/backend.h"
 #include "synth/sources/source_slot.h"
 #include "synth/types/limits.h"
 #include "synth/types/osc_type.h"

@@ -18,11 +18,11 @@
 #pragma once
 
 #include "synth/engines/dx7_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
-#include "synth/engines/engine.h"
 #include "synth/engines/engine_table.h"
 #include "synth/engines/fm_engine.h"
 #include "synth/engines/ring_mod_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
 #include "synth/engines/subtractive_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
+#include "synth/sources/backend.h"
 #include "synth/table_rows.h"
 #include "synth/types/synth_mode.h"
 import std;

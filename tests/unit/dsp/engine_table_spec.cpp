@@ -15,7 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "instruments/classic/words.h"
-#include "synth/engines/engine.h"
 #include "synth/engines/engine_set.h"
 #include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
@@ -28,6 +27,7 @@
 #include <type_traits>
 #include <variant>
 
+#include "synth/sources/backend.h"
 #include "synth/sources/source_state.h"
 #include "synth/table_rows.h"
 

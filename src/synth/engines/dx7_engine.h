@@ -18,6 +18,7 @@
 #pragma once
 
 #include "synth/engines/engine.h"
+#include "synth/sources/backend.h"
 #include "synth/sources/dx7/dx7_source.h"
 #include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/types/limits.h"

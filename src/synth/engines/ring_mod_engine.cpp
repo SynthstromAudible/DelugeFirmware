@@ -21,7 +21,9 @@
 #include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
-#include "synth/sources/source.h" // add_panned
+#include "synth/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
+#include "synth/sources/backend.h"
+#include "synth/sources/source_blocks.h" // add_panned
 #include "synth/sources/source_slot.h"
 #include "synth/sources/supersaw/supersaw_source.h"
 #include "synth/sources/va/virtual_analog_source.h"
@@ -29,6 +31,7 @@
 #include "synth/types/limits.h"
 #include "synth/types/osc_type.h"
 #include "synth/voice/block_values.h"
+#include "synth/voice/sound_config.h" // IWYU pragma: keep — B::SoundConfig, which the engine contract's blocks name
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
