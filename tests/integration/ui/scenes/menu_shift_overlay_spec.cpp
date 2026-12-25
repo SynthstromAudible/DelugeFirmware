@@ -235,7 +235,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 		Rig r;
 		r.open(nodes::lpf_freq, [](MenuContext& ctx) {
 			ctx.root_greyout = MenuContext::RootGreyout::Nothing;
-			ctx.root_is_keyboard = true;
+			ctx.root_view = deluge::ui::scenes::menu::RootView::Keyboard;
 		});
 		expect(menu_scene().pad_regions()).to_equal(PadRegions::None);
 		expect(menu_scene().greyout_mask().cols).to_equal(uint32_t{0});

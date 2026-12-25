@@ -231,11 +231,11 @@ public:
 	/// the same measure `shouldForwardButtons` names.
 	const Node* focused_value() const;
 
-	/// @brief Replace the facts about the root UI under the menu that the opener set: its greyout arm, and
-	///        whether it is the keyboard screen or the automation view. The host calls it whenever the root, or
+	/// @brief Replace the facts about the root UI under the menu that the opener set: its greyout arm and
+	///        which view it is. The host calls it whenever the root, or
 	///        the automation view's editor, changes while the menu is open; legacy re-reads them on every
 	///        greyout (`SoundEditor::getGreyoutColsAndRows` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`).
-	void set_root_facts(MenuContext::RootGreyout greyout, bool root_is_keyboard, bool root_is_automation);
+	void set_root_facts(MenuContext::RootGreyout greyout, RootView root_view);
 	/// @brief Re-root the open menu at @p root on @p ctx, landed on @p column, which @p root lists: `setup()` and
 	///        `beginScreen` under the open sound editor (`enterNoteRowEditor` from inside it). The move is a `Replace`
 	///        at the next tick, as a shortcut's jump is.

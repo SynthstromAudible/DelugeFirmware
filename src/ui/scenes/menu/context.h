@@ -33,6 +33,18 @@ namespace deluge::ui::scenes::menu {
 
 struct Node;
 
+/// @brief The root view a menu opens over.
+enum class RootView : uint8_t {
+	Other,          ///< none, or one the menu does not tell apart
+	Session,        ///< the session view
+	Arranger,       ///< the arranger
+	InstrumentClip, ///< an instrument clip's view
+	AudioClip,      ///< an audio clip's view
+	Automation,     ///< the automation view, over either kind of clip or the arranger
+	Keyboard,       ///< the keyboard screen
+	Performance,    ///< the performance view
+};
+
 /// @brief Everything a menu item needs to know about what it is editing.
 ///
 /// One value replaces the twelve `soundEditor.current*` members: a menu
@@ -161,15 +173,10 @@ struct MenuContext {
 	};
 	RootGreyout root_greyout = RootGreyout::Menu;
 
-	/// @brief Whether the root UI under the menu is the keyboard screen (`getRootUI() ==
-	///        &keyboardScreen`), which this layer may not read: the menu's opener sets it.
+	/// @brief The root view under the menu: the menu's opener sets it, and the host again whenever the root changes.
 	///
 	/// Not read from `root_greyout`, which is also `Nothing` under the automation view's editor.
-	bool root_is_keyboard = false;
-
-	/// @brief Whether the root UI under the menu is the automation view (`getRootUI() == &automationView`), which
-	///        this layer may not read: the menu's opener sets it, and the host again whenever the root changes.
-	bool root_is_automation = false;
+	RootView root_view = RootView::Other;
 
 	/// @brief The MIDI CC the automation view's param editor has selected, which its CC rename edits the label of
 	///        (`rename::TargetId::MidiCc`); none for any other context. The CC rename's opener sets it, from the

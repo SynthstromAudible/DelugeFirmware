@@ -1433,7 +1433,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(settings_root);
-		menu_scene().set_root_facts(MenuContext::RootGreyout::SpareSidebar, false, true);
+		menu_scene().set_root_facts(MenuContext::RootGreyout::SpareSidebar, deluge::ui::scenes::menu::RootView::Automation);
 		r.shell.tick(0);
 		r.button(kShiftX, kShiftY, true, 10);
 		r.pad(8, 5, 64, 20);

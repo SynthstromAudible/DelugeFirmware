@@ -739,7 +739,7 @@ std::optional<int32_t> MenuScene::dx_column_flash(uint32_t now_ms) const {
 bool MenuScene::dx_column_flashing() const {
 	// `DxParam::hasSideColumn` (`origin/main:src/deluge/gui/menu_item/dx/param.cpp`): the parameter page over the
 	// keyboard screen.
-	return focused() == &nodes::dx_param && ctx_.root_is_keyboard && st_.dx.flash_anchor_ms.has_value();
+	return focused() == &nodes::dx_param && ctx_.root_view == RootView::Keyboard && st_.dx.flash_anchor_ms.has_value();
 }
 
 void MenuScene::delete_range_press() {
@@ -864,10 +864,9 @@ const Node* MenuScene::focused_value() const {
 	return menu::focused_value(ctx_, st_);
 }
 
-void MenuScene::set_root_facts(MenuContext::RootGreyout greyout, bool root_is_keyboard, bool root_is_automation) {
+void MenuScene::set_root_facts(MenuContext::RootGreyout greyout, RootView root_view) {
 	ctx_.root_greyout = greyout;
-	ctx_.root_is_keyboard = root_is_keyboard;
-	ctx_.root_is_automation = root_is_automation;
+	ctx_.root_view = root_view;
 }
 
 void MenuScene::note_transition(const UiEvent& event, const Result& r, const Node* value_before) {
@@ -1779,7 +1778,7 @@ Result MenuScene::handle_event(const UiEvent& event, const UiContext& ctx) {
 
 	// `SoundEditor::modEncoderAction`: in learn mode a gold turn learns that knob. Under the automation view legacy
 	// hands the turn to the view instead, which the knobs' service stands in for.
-	if (!ctx_.root_is_automation && visit_.learn.gold_turn(ctx_, st_, event)) {
+	if (ctx_.root_view != RootView::Automation && visit_.learn.gold_turn(ctx_, st_, event)) {
 		return Result{.handled = true};
 	}
 

@@ -6,9 +6,6 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/keyboard_root.h"
 #include "model/song/song.h"
 #include "ports/host_ports.h"
 #include "ui/scenes/menu/context.h"
@@ -50,8 +47,7 @@ deluge::ui::scenes::menu::MenuContext overview_context() {
 	    currentSong->project, &deluge::ports::host_ports(), deluge::gui::menuViewOf(getCurrentClip()), 0, false, false,
 	    false, deluge::gui::ui::editKitAffectEntire());
 	ctx.root_greyout = deluge::gui::menuRootGreyout();
-	ctx.root_is_keyboard = getRootUI() == &keyboardScreen;
-	ctx.root_is_automation = automation_is(getRootUI());
+	ctx.root_view = deluge::gui::menuRootView();
 	return ctx;
 }
 

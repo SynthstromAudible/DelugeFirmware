@@ -1557,7 +1557,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.open(SampleMarker::START);
 		expect(marker_scene().greyout_changes_instantly()).to_be_false();
 		MenuContext c = r.ctx();
-		c.root_is_keyboard = true;
+		c.root_view = deluge::ui::scenes::menu::RootView::Keyboard;
 		marker_scene().open(c);
 		expect(marker_scene().greyout_changes_instantly()).to_be_true();
 	});

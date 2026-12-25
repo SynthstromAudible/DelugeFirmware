@@ -47,6 +47,32 @@ deluge::ui::scenes::services::MenuView menuViewOf(::Clip* clip) {
 	return view;
 }
 
+deluge::ui::scenes::menu::RootView menuRootView() {
+	using deluge::ui::scenes::menu::RootView;
+	RootUI* const root = getRootUI();
+	if (root == nullptr) {
+		return RootView::Other;
+	}
+	switch (root->getUIType()) {
+	case UIType::SESSION:
+		return RootView::Session;
+	case UIType::ARRANGER:
+		return RootView::Arranger;
+	case UIType::INSTRUMENT_CLIP:
+		return RootView::InstrumentClip;
+	case UIType::AUDIO_CLIP:
+		return RootView::AudioClip;
+	case UIType::AUTOMATION:
+		return RootView::Automation;
+	case UIType::KEYBOARD_SCREEN:
+		return RootView::Keyboard;
+	case UIType::PERFORMANCE:
+		return RootView::Performance;
+	default:
+		return RootView::Other;
+	}
+}
+
 deluge::ui::scenes::menu::MenuContext::RootGreyout menuRootGreyout() {
 	using RootGreyout = deluge::ui::scenes::menu::MenuContext::RootGreyout;
 	RootUI* root = getRootUI();

@@ -926,7 +926,8 @@ Result MarkerScene::handle(const UiEvent& event, const UiContext& ctx) {
 		// With the automation view as the root, its interpolation and pad-selection pads (x 0, y 6 and 7) are no
 		// shortcut (`potentialShortcutPadAction`'s `ignoreAction`): with SHIFT they go on to the editor's own arms
 		// below, under any mode.
-		const bool root_keeps_pad = ctx_.root_is_automation && x == 0 && (event.y == 6 || event.y == 7);
+		const bool root_keeps_pad =
+		    ctx_.root_view == menu::RootView::Automation && x == 0 && (event.y == 6 || event.y == 7);
 		if (event.on && ctx.shift && !root_keeps_pad && x < kMainCols && !only_auditioning) {
 			r.handled = true;
 			if (!mode_up()) {

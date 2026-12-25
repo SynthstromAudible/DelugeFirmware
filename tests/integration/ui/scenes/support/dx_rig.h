@@ -147,7 +147,8 @@ struct MenuRig : DxRig {
 		if (sound_writes != nullptr) {
 			ctx.ports.sound_writes = sound_writes;
 		}
-		ctx.root_is_keyboard = keyboard_root;
+		ctx.root_view =
+		    keyboard_root ? deluge::ui::scenes::menu::RootView::Keyboard : deluge::ui::scenes::menu::RootView::Other;
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		while (shell.stack().depth() > 0) { // a fresh push, so the first frame is drawn whole
 			shell.stack().pop(SceneKind::Null);

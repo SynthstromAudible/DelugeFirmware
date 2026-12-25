@@ -225,7 +225,7 @@ public:
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {0b10, 0}; }
 	/// @brief `SampleMarkerEditor::opened`: over the keyboard screen the greyout is shown at once
 	///        (`PadLEDs::skipGreyoutFade`), elsewhere it fades in.
-	bool greyout_changes_instantly() const override { return ctx_.root_is_keyboard; }
+	[[nodiscard]] bool greyout_changes_instantly() const override { return ctx_.root_view == menu::RootView::Keyboard; }
 
 	/// @name Observable state
 	/// For specs, and for whoever wires the menu items up.

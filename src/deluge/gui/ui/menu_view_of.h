@@ -20,4 +20,7 @@ namespace deluge::gui {
 ///        ask.
 [[nodiscard]] deluge::ui::scenes::menu::MenuContext::RootGreyout menuRootGreyout();
 
+/// @return The root view under a menu opened now, as the menu's context names it.
+[[nodiscard]] deluge::ui::scenes::menu::RootView menuRootView();
+
 } // namespace deluge::gui

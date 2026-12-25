@@ -594,12 +594,12 @@ describe sample_items_opening("scenes::menu the sample items: what each one open
 	});
 
 	it("opens the marker editor over the keyboard root with the greyout shown at once", _ {
-		// `MarkerItem::on_focus` hands the menu's context to the editor, `root_is_keyboard` included.
+		// `MarkerItem::on_focus` hands the menu's context to the editor, `root_view` included.
 		spec::QuietAudio quiet;
 		CleanScenes clean;
 		ClipRig r;
 		MenuContext c = r.ctx();
-		c.root_is_keyboard = true;
+		c.root_view = deluge::ui::scenes::menu::RootView::Keyboard;
 		focus_in(r.shell, c, nodes::audio_clip_waveform);
 		expect(r.on_stack(marker::kMarkerSceneKind)).to_be_true();
 		expect(marker::marker_scene().greyout_changes_instantly()).to_be_true();

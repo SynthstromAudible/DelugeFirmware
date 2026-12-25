@@ -30,7 +30,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
@@ -170,8 +169,7 @@ menu::MenuContext resolveContext(Clip* clip, int32_t sourceIndex, bool performan
 	                                          deluge::gui::menuViewOf(clip), static_cast<int8_t>(sourceIndex),
 	                                          performanceView, sessionOrArrangerRoot, sessionViewRoot, kitGlobalFx);
 	ctx.root_greyout = deluge::gui::menuRootGreyout();
-	ctx.root_is_keyboard = getRootUI() == &keyboardScreen;
-	ctx.root_is_automation = automation_is(getRootUI());
+	ctx.root_view = deluge::gui::menuRootView();
 	return ctx;
 }
 

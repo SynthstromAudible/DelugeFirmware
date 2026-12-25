@@ -78,7 +78,7 @@ void wireShellClipCloneViews();
 [[nodiscard]] bool settingsMenuOverRoot();
 
 /// @brief Re-read the facts about the root UI that the open menu and the knobs hold: the menu's greyout arm and
-///        whether the root is the keyboard screen or the automation view (`MenuScene::set_root_facts`), and the song
+///        which view the root is (`MenuScene::set_root_facts`), and the song
 ///        the learn, the global controls and the knobs read (a root view ticks the shell with no guest open); with no
 ///        song, the note-edit session lets go of what it holds. Called whenever the root, or the automation view's
 ///        editor, changes under the menu, and when a root view opens.

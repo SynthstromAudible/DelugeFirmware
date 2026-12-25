@@ -581,7 +581,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		expect(shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, true)).to_equal(ActionResult::DEALT_WITH);
 		expect(getRootUI()).to_equal(&keyboardScreen);
 		expect(led_on(IndicatorLED::KEYBOARD)).to_be_true();
-		expect(menu_scene().menu_context().root_is_keyboard).to_be_true(); // the root facts were re-read
+		expect(std::to_underlying(menu_scene().menu_context().root_view)).to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Keyboard)); // the root facts were re-read
 		(void)shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, false); // the release changes nothing
 		expect(getRootUI()).to_equal(&keyboardScreen);
 		expect(shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, true)).to_equal(ActionResult::DEALT_WITH);

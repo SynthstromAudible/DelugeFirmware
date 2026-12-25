@@ -294,8 +294,7 @@ void forgetShellServicesSong() {
 
 void refreshShellRootFacts() {
 	setServicesSong(currentSong != nullptr ? &currentSong->project : nullptr);
-	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), getRootUI() == &keyboardScreen,
-	                                                automation_is(getRootUI()));
+	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), deluge::gui::menuRootView());
 	// After the root's scene opened: the automation view's context, which decides its target, is set there.
 	send_play_target();
 }

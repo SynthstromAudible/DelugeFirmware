@@ -259,7 +259,7 @@ std::optional<Result> MenuPads::handle_pad(MenuCore core, MenuWalk& walk, ValueS
 		}
 		// Over the automation view only a param's shortcut is taken; any other is swallowed
 		// (`potentialShortcutPadAction`'s `getParamKind() == Kind::NONE` refusal, ahead of `setup()`'s).
-		if (target != nullptr && ctx.root_is_automation && !is_automation_item(*target)) {
+		if (target != nullptr && ctx.root_view == RootView::Automation && !is_automation_item(*target)) {
 			Result r;
 			r.handled = true;
 			return r;

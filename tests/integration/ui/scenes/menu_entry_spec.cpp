@@ -793,17 +793,17 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 
 		root_input::open();
 		expect(entry::openMenuAtShortcut(f.clip, 8, 7, false, false, false, false)).to_be_true();
-		expect(deluge::ui::scenes::menu_scene().menu_context().root_is_keyboard).to_be_false();
+		expect(std::to_underlying(deluge::ui::scenes::menu_scene().menu_context().root_view)).not_().to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Keyboard));
 		closeGuest();
 
 		setRootUILowLevel(&keyboardScreen);
 		expect(entry::openMenuAtShortcut(f.clip, 8, 7, false, false, false, false)).to_be_true();
-		expect(deluge::ui::scenes::menu_scene().menu_context().root_is_keyboard).to_be_true();
+		expect(std::to_underlying(deluge::ui::scenes::menu_scene().menu_context().root_view)).to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Keyboard));
 		closeGuest();
 
 		setRootUILowLevel(&keyboardScreen);
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
-		expect(deluge::ui::scenes::menu_scene().menu_context().root_is_keyboard).to_be_true();
+		expect(std::to_underlying(deluge::ui::scenes::menu_scene().menu_context().root_view)).to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Keyboard));
 		closeGuest();
 	});
 

@@ -435,7 +435,7 @@ public:
 		if (id_ == BrowserId::MidiDeviceDefinition) {
 			return deluge::ui::widgets::grid::GreyoutMask{.cols = 0xFFFFFFFFu, .rows = 0};
 		}
-		return pads_ != BrowserPads::Root || keyboard_visible_ || ctx_.root_is_keyboard
+		return pads_ != BrowserPads::Root || keyboard_visible_ || ctx_.root_view == menu::RootView::Keyboard
 		           ? deluge::ui::widgets::grid::GreyoutMask{.cols = 0b10u, .rows = 0}
 				   : deluge::ui::widgets::grid::GreyoutMask{.cols = 0xFFFFFFFEu, .rows = 0};
 	}

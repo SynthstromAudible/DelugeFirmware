@@ -1093,7 +1093,7 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();
 		MenuContext ctx = sound_context(f);
-		ctx.root_is_keyboard = true;
+		ctx.root_view = deluge::ui::scenes::menu::RootView::Keyboard;
 		Rig r;
 		r.open_and_land(ctx, BrowserId::Sample);
 		expect(browser_scene().pads()).to_equal(BrowserPads::Root);

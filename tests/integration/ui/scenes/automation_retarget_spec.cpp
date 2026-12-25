@@ -148,7 +148,7 @@ struct Rig {
 	void open(const Node& root) {
 		MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false, false,
 		                               /*kit_global_fx=*/false);
-		ctx.root_is_automation = true;
+		ctx.root_view = deluge::ui::scenes::menu::RootView::Automation;
 		ctx.root_greyout = MenuContext::RootGreyout::SpareSidebar;
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(root, ctx);
@@ -203,8 +203,8 @@ describe automation_root_facts("the menu's root facts under the automation view"
 		on_overview(fx.clip);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		const MenuContext& ctx = menu_scene().menu_context();
-		expect(ctx.root_is_automation).to_be_true();
-		expect(ctx.root_is_keyboard).to_be_false();
+		expect(std::to_underlying(ctx.root_view)).to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Automation));
+		expect(std::to_underlying(ctx.root_view)).not_().to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Keyboard));
 		expect(ctx.root_greyout).to_equal(MenuContext::RootGreyout::SpareSidebar);
 	});
 
@@ -235,7 +235,7 @@ describe automation_root_facts("the menu's root facts under the automation view"
 		setRootUILowLevel(&instrumentClipRootView());
 		shellHostUI.refreshRootFacts();
 		const MenuContext& ctx = menu_scene().menu_context();
-		expect(ctx.root_is_automation).to_be_false();
+		expect(std::to_underlying(ctx.root_view)).not_().to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Automation));
 		expect(ctx.root_greyout).to_equal(MenuContext::RootGreyout::InstrumentClip);
 	});
 });
@@ -357,11 +357,11 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		expect(getRootUI()).to_equal(&automationView);
 		expect(automation_on_menu_view()).to_be_true();
 		expect(view_on(fx.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
-		expect(menu_scene().menu_context().root_is_automation).to_be_true();
+		expect(std::to_underlying(menu_scene().menu_context().root_view)).to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Automation));
 		(void)shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, true);
 		expect(getRootUI()).to_equal(&instrumentClipRootView());
 		expect(automation_on_menu_view()).to_be_false();
-		expect(menu_scene().menu_context().root_is_automation).to_be_false();
+		expect(std::to_underlying(menu_scene().menu_context().root_view)).not_().to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Automation));
 	});
 
 	it("leaves CLIP on an item with no param to the menu", _ {
@@ -401,7 +401,7 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		expect(getRootUI()).to_equal(&keyboardScreen);
 		expect(automation_on_menu_view()).to_be_false();
 		expect(fx.clip->onAutomationClipView).to_be_false();
-		expect(menu_scene().menu_context().root_is_keyboard).to_be_true();
+		expect(std::to_underlying(menu_scene().menu_context().root_view)).to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Keyboard));
 	});
 
 	it("leaves KEYBOARD to the sound editor's own arm, over every root", _ {

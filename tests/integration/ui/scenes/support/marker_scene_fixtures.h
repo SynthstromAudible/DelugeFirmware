@@ -256,7 +256,8 @@ struct Rig {
 		deluge::bridge::recordLoadedSound(*sound, *song.song);
 		(void)menu::assign_node_ids(menu::nodes::kAllRoots);
 		MenuContext c = ctx();
-		c.root_is_automation = root_is_automation;
+		c.root_view = root_is_automation ? deluge::ui::scenes::menu::RootView::Automation
+		                                 : deluge::ui::scenes::menu::RootView::Other;
 		menu_scene().open(menu::nodes::sample0_start, c);
 		shell.init(SceneId{SceneKind::FirstApp, menu::node_id(menu::nodes::sample0_start)});
 	}
