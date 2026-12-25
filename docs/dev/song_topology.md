@@ -215,7 +215,8 @@ clip row's drum against its link), every table read is compared with the records
 render= lists= mismatches=`), and the render songs that play an arrangement
 fail if no render-tier read took the table (`RENDER_EXPECT_SNAPSHOT_INSTANCES=1`).
 
-Each clip row's record (`project::DocNoteRow`) carries a `NoteRowId`, minted by the song's `Topology` whenever a row is
+Each clip row's record (`project::DocNoteRow`) owns the row's notes (`notes`, a `project::NoteSequence` of shared
+chunks, sorted by position) and carries a `NoteRowId`, minted by the song's `Topology` whenever a row is
 bound (a load, a new row, a clone's copy), and not saved: an id names a row while the song is open. A kit clip's row
 also links to its kit row, `kit_row`, the id of the drum it plays (`project::KitRowId`); the row's runtime object
 writes the link whenever its drum changes (`NoteRow::sync_kit_row`). The file names a kit row's drum the same way, as

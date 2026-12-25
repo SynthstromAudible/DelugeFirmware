@@ -2182,6 +2182,25 @@ private:
 	std::size_t destroyed_{0};
 };
 
+/// @brief What a LongRowCase times.
+enum class LongRow : uint8_t {
+	Walk,        ///< the render's walk of the row: each note found from the play position and read, once round
+	InsertErase, ///< one note inserted in the row's middle and erased again
+};
+
+/// @brief The long-row cases: a row of 2,000 notes, walked as the render walks it, or edited in its middle.
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work.
+class LongRowCase {
+public:
+	explicit LongRowCase(LongRow kind) : kind_{kind} {}
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	LongRow kind_;
+	int64_t sink_{0};
+};
+
 /// @brief The float kernels' bench settings, one struct per kernel: the kernel, its settings for a lane and block, and
 /// whether the settings change every block.
 struct FloatOnePoleSettings {

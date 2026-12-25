@@ -188,7 +188,7 @@ public:
 	[[nodiscard]] uint32_t serial() const { return serial_; }
 	void deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos);
 	void stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange = true,
-	                              Note* note = nullptr);
+	                              const Note* note = nullptr);
 	/// @param repeatLanes Whether the row's lanes repeat too (false where the caller repeats them, recording).
 	bool generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     int32_t numRepeatsRounded, bool repeatLanes = true);
@@ -297,7 +297,7 @@ public:
 	}
 	uint32_t getLivePos(ModelStackWithNoteRow const* modelStack);
 	/// @brief Starts @p note late, the play position already inside it (CatchNotes; a runtime follow-up of a place).
-	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, Note* note);
+	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, const Note* note);
 	bool hasIndependentPlayPos();
 
 	ParamManagerForTimeline paramManager;
@@ -313,6 +313,8 @@ public:
 	[[nodiscard]] const NoteVector& notes() const noexcept {
 		return docNoteRow_ != nullptr ? docNoteRow_->notes : unbound_notes_;
 	}
+	/// @return The row's notes to read while playing: the const view, so a read never takes a chunk to write.
+	[[nodiscard]] const NoteVector& played_notes() const noexcept { return notes(); }
 
 	/// Non-owning link to this row's authoritative record in its clip's DocClip.note_rows pool (the store for its
 	/// notes and the scalars above). Bound at create/clone/load by InstrumentClip; null until bound, when the scalar
@@ -471,7 +473,7 @@ private:
 	// the sound params. Returns any error from the clone/read.
 	Error readSoundParams(Deserializer& reader, InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
 
-	void playNote(bool, ModelStackWithNoteRow* modelStack, Note*, int32_t ticksLate = 0, uint32_t samplesLate = 0,
+	void playNote(bool, ModelStackWithNoteRow* modelStack, const Note*, int32_t ticksLate = 0, uint32_t samplesLate = 0,
 	              bool noteMightBeConstant = false, PendingNoteOnList* pendingNoteOnList = nullptr);
 	void playNextNote(InstrumentClip*, bool, bool noteMightBeConstant = false,
 	                  PendingNoteOnList* pendingNoteOnList = nullptr);

@@ -60,6 +60,7 @@ sources = [
     "bench/memory_check.cpp",
     "bench/mod_fx_cases.cpp",
     "bench/mod_matrix_cases.cpp",
+    "bench/note_cases.cpp",
     "bench/physical_cases.cpp",
     "bench/pitch_shift_cases.cpp",
     "bench/pmu_a9.cpp",

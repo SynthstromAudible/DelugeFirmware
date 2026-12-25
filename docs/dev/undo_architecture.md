@@ -178,6 +178,12 @@ events become writes to the note records, and an undo applies a transaction's in
       onto it. On redo the lane record goes first: a cable the step made comes back with its depth in its manager's
       version, and its lane pair, finding no cable, leaves it. A write that changes nothing opens no step.
     - **One kind of record.** Every undo record is a `ConsequenceEdit`: an Edit's inverse or record pairs.
+  - notes live in the row record (P5-5 plan B-i): a clip row's notes are its record's (`DocNoteRow::notes`, a
+    `project::NoteSequence`), one model note type (`project::Note`) throughout. The sequence is a spine of shared,
+    sorted chunks of up to 64 notes (`project::ChunkedPosVector`), so a later version can share every chunk an edit
+    leaves alone. The row's runtime object reads and writes its record's notes (`NoteRow::notes()`); a row bound to no
+    record keeps its own until it is bound, and its notes move with the binding either way. Undo of notes is still
+    the edit catalog's inverses and the recording deltas; holding note versions is plan B-ii.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the

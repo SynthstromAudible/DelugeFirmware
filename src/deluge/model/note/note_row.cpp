@@ -1602,7 +1602,7 @@ void NoteRow::deleteNoteByIndex(int32_t index) {
 }
 
 // note is usually supplied as NULL, and that means you don't get the lift-velocity
-void NoteRow::stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange, Note* note) {
+void NoteRow::stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange, const Note* note) {
 	if (!sequenced) {
 		return;
 	}
@@ -1780,7 +1780,7 @@ noFurtherNotes:
 	else {
 		bool justStoppedConstantNote = false;
 		bool alreadySearchedBackwards = false;
-		Note* thisNote = nullptr;
+		const Note* thisNote = nullptr;
 
 		// If user is auditioning note...
 		if (isAuditioning(modelStack)) {
@@ -1798,7 +1798,7 @@ noFurtherNotes:
 		// If a note is currently playing, all we can do is see if it's stopped yet.
 		if (sequenced) {
 
-			if (notes().empty()) {
+			if (played_notes().empty()) {
 stopNote:
 				// Ideally (but optionally) supply the note, so lift-velocity can be used
 				stopCurrentlyPlayingNote(modelStack, true, thisNote);
@@ -1816,12 +1816,12 @@ stopNote:
 				//&& (effectiveCurrentPos || getEffectiveSequenceDirectionMode(modelStack) !=
 				// SequenceDirection::PINGPONG));
 
-				int32_t i = notes().first_at_or_after(searchLessThan) - 1;
+				int32_t i = played_notes().first_at_or_after(searchLessThan) - 1;
 				bool wrapping = (i == -1);
 				if (wrapping) {
-					i = std::ssize(notes()) - 1;
+					i = std::ssize(played_notes()) - 1;
 				}
-				thisNote = &notes()[i];
+				thisNote = &played_notes()[i];
 
 				// If playing reversed, we have to check that we've even reached this note yet. Maybe we
 				// haven't, and there's actually no note that should be currently playing (e.g. after an undo).
@@ -1900,7 +1900,7 @@ currentlyOff:
 			ticksTilNextNoteEvent = 2147483647; // Do it again
 
 			// If no Notes at all...
-			if (notes().empty()) {
+			if (played_notes().empty()) {
 				goto noFurtherNotes;
 			}
 
@@ -1920,7 +1920,7 @@ currentlyOff:
 					// Special case for currentPos 0...
 					if (searchPos == 0) {
 						if (!allowingNoteTailsNow) {
-							if (!alreadySearchedBackwards && std::ssize(notes()) && !notes()[0].pos) {
+							if (!alreadySearchedBackwards && std::ssize(played_notes()) && !played_notes()[0].pos) {
 								nextNoteI = 0;
 								goto gotValidNoteIndex;
 							}
@@ -1942,14 +1942,14 @@ currentlyOff:
 				}
 
 				// When playing reversed this wants one left of the lower bound (the old LESS), else the bound itself
-				nextNoteI = notes().first_at_or_after(searchPos) - (int32_t)playingReversedNow;
+				nextNoteI = played_notes().first_at_or_after(searchPos) - (int32_t)playingReversedNow;
 
 				// Or if no further Notes until end of this NoteRow...
-				if (nextNoteI < 0 || nextNoteI >= std::ssize(notes())) {
+				if (nextNoteI < 0 || nextNoteI >= std::ssize(played_notes())) {
 					// If playing reversed, we might still want to try again, taking notice of a "wrapping" note
 					// at the right-hand end of this NoteRow.
 					if (playingReversedNow && allowingNoteTailsNow) {
-						nextNoteI = std::ssize(notes()) - 1;
+						nextNoteI = std::ssize(played_notes()) - 1;
 					}
 
 					// Otherwise, yeah, there are no further notes, so change course.
@@ -1960,7 +1960,7 @@ currentlyOff:
 
 				// Or if still here, we've decided on a valid note index
 gotValidNoteIndex:
-				Note* nextNote = (Note*)&notes()[nextNoteI];
+				const Note* nextNote = &played_notes()[nextNoteI];
 				int32_t newTicksTil = nextNote->pos - effectiveCurrentPos; // Assumes we're playing forwards - it'll get
 				                                                           // modified just below otherwise
 
@@ -2022,7 +2022,7 @@ bool NoteRow::isAuditioning(ModelStackWithNoteRow* modelStack) {
 }
 
 // Only call if we already know the "next note" should have already started
-void NoteRow::attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, Note* note) {
+void NoteRow::attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, const Note* note) {
 
 	bool currentlyPlayingReversed = modelStack->isCurrentlyPlayingReversed();
 
@@ -2130,7 +2130,7 @@ bool NoteRow::check_for_note_still_sounding(ModelStackWithNoteRow* modelStack, S
 	               ->addSoundFlags());
 }
 // Note may be NULL if it's a note-off, in which case you don't get lift-velocity
-void NoteRow::playNote(bool on, ModelStackWithNoteRow* modelStack, Note* thisNote, int32_t ticksLate,
+void NoteRow::playNote(bool on, ModelStackWithNoteRow* modelStack, const Note* thisNote, int32_t ticksLate,
                        uint32_t samplesLate, bool noteMightBeConstant, PendingNoteOnList* pendingNoteOnList) {
 	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
 	Output* output = clip->output;
@@ -2846,13 +2846,20 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::serialization::V
 	} catch (deluge::exception&) {
 		return Error::INSUFFICIENT_RAM;
 	}
-	(void)notes().reserve_extra(static_cast<int32_t>(read.size())); // if it fails, the insert below reports it
-	for (const deluge::project::Note& from : read) {
-		const int32_t i = notes().insert_sorted(from.pos, true).value_or(-1);
-		if (i == -1) {
+	if (notes().empty()) {
+		// The notes as read, in order, chunked with no room past them
+		if (!notes().assign(read)) {
 			return Error::INSUFFICIENT_RAM;
 		}
-		notes()[i] = from;
+	}
+	else {
+		for (const deluge::project::Note& from : read) {
+			const int32_t i = notes().insert_sorted(from.pos, true).value_or(-1);
+			if (i == -1) {
+				return Error::INSUFFICIENT_RAM;
+			}
+			notes()[i] = from;
+		}
 	}
 	if (docNoteRow_ != nullptr) {
 		deluge::project::keep_main_keys(node, deluge::project::MainKeyHome::NoteRow, docNoteRow_->extras);

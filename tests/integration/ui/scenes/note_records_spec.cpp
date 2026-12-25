@@ -210,11 +210,11 @@ describe note_records("a row's notes, held in its model record", ${
 		actionLogger.deleteAllLogs();
 	});
 
-	it("saves and loads a 2,000-note row unchanged", _ {
+	it("saves and loads a 2,001-note row unchanged, the load holding no room past its notes", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.clip->setLoopLength(8192);
 		std::vector<int32_t> keys;
-		for (int32_t n = 0; n < 2000; n++) {
+		for (int32_t n = 0; n < 2001; n++) {
 			spec::add_note(f.clip, kPitch, n * 4, 2);
 			keys.push_back(n * 4);
 		}
@@ -233,6 +233,8 @@ describe note_records("a row's notes, held in its model record", ${
 		auto* clip = static_cast<InstrumentClip*>(loaded->live.clips.session_clips[0]);
 		NoteRow* row = clip != nullptr ? row_at(*clip) : nullptr;
 		expect(row != nullptr ? keys_of(row->notes()) : std::vector<int32_t>{}).to_equal(keys);
+		// A load holds the notes it read and no room past them
+		expect(row != nullptr ? row->notes().capacity() : 0).to_equal(keys.size());
 		expect(spec::saved_json(*loaded)).to_equal(text);
 	});
 });

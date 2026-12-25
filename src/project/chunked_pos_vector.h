@@ -252,11 +252,12 @@ public:
 		if (search_from >= total) {
 			return total;
 		}
-		// The first chunk whose last key is at or after the key holds the answer, from search_from's chunk on.
-		std::size_t c = locate(search_from).first;
+		// The first chunk whose last key is at or after the key holds the answer, from search_from's chunk on: the
+		// chunks' last keys rise, so a binary search over the spine finds it.
+		std::size_t c = search_from == 0 ? 0 : locate(search_from).first;
 		auto last_key_before = [&](const Entry& entry) { return std::invoke(key_member, entry.chunk->back()) < key; };
 		const auto found =
-		    std::find_if_not(spine_.begin() + static_cast<std::ptrdiff_t>(c), spine_.end(), last_key_before);
+		    std::partition_point(spine_.begin() + static_cast<std::ptrdiff_t>(c), spine_.end(), last_key_before);
 		if (found == spine_.end()) {
 			return total;
 		}
