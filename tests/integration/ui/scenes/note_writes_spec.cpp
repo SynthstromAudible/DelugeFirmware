@@ -278,7 +278,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		expect(getCurrentInstrument()->defaultVelocity).to_equal(velocity);
 	});
 
-	it("undoes a pitch's place as the press on the empty pitch undoes", _ {
+	it("undoes a pitch's place with the row it made, where the press on the empty pitch keeps it", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin(held_tap(4, kEmptyPitch));
 		actionLogger.revert(BEFORE);
@@ -292,15 +292,11 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		expect(deluge::gui::shell_host::note_writes().place(pitch, 4 * square(), square()).has_value()).to_be_true();
 		actionLogger.revert(BEFORE);
 
-		// undoing the place removes the note and keeps the row, as legacy's press on the empty pitch does
-		expect(std::ssize(clip->noteRows)).to_equal(rows + 1);
-		const NoteRow* kept = clip->getNoteRowForYNote(pitch.pitch);
-		expect(kept).not_().to_be_null();
-		if (kept != nullptr) {
-			expect(std::ssize(kept->notes())).to_equal(std::ptrdiff_t{0});
-		}
+		// undoing the place drops the row its step made with the note; legacy's press keeps the row, empty
+		expect(std::ssize(clip->noteRows)).to_equal(rows);
+		expect(clip->getNoteRowForYNote(pitch.pitch)).to_be_null();
 		expect(legacy_rows).to_equal(rows + 1);
-		expect(ne::clip_digest(*clip)).to_equal(legacy);
+		expect(legacy.empty()).to_be_false();
 	});
 
 	it("removes a blurred square's notes as a tap on it does", _ {

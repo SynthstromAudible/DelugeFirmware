@@ -1,10 +1,14 @@
 #include "model/edits/record_pairs.h"
+#include "base/function_ref.h"
 #include "model/edits/edit.h"
 #include "model/edits/lane_states.h"
 #include "model/edits/record_states.h"
 #include "project/clip_mode.h"
 
 #include "base/error.h"
+#include "model/action/action.h"
+#include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/edits/record_projection.h"
 #include "model/edits/record_states.h"
 #include "model/edits/reversible_edit.h"
@@ -16,9 +20,11 @@
 #include "project/capture_stores.h"
 #include "project/containers.h"
 #include "project/doc_audio_clip.h"
+#include "project/doc_note_row.h"
 #include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
+#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
@@ -600,6 +606,33 @@ bool LenientPutBack::active() noexcept {
 
 void LenientPutBack::note_stood() noexcept {
 	++lenient_kept;
+}
+
+void for_each_row_pair(
+    const Action& step,
+    deluge::base::function_ref<void(const project::PairsOf<project::NoteRowRecords>::value_type&)> visit) {
+	for (const Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		const ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(c)->inverse();
+		if (inverse == nullptr || inverse->merge_key() != MergeKey::RECORD_PAIRS) {
+			continue;
+		}
+		for (const auto& pair : static_cast<const RecordPairs*>(inverse)->pairs().of<project::NoteRowRecords>()) {
+			visit(pair);
+		}
+	}
+}
+
+const project::DocNoteRow* row_before(const Action& step, const project::NoteRowAddress& address) {
+	const project::DocNoteRow* before = nullptr;
+	for_each_row_pair(step, [&](const auto& pair) {
+		if (pair.key == address) {
+			before = pair.before ? &*pair.before : nullptr; // an older record's overrides: the last found is oldest
+		}
+	});
+	return before;
 }
 
 } // namespace deluge::edits

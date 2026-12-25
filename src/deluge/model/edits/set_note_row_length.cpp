@@ -6,7 +6,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
@@ -20,7 +19,6 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
-#include "project/capture_stores.h"
 #include "project/doc_note_row.h"
 #include "project/note_address.h"
 #include "project/version_capture.h"
@@ -59,33 +57,10 @@ std::expected<Inverse, Error> SetNoteRowLength::apply(Context& ctx) {
 	return Inverse{};
 }
 
-namespace {
-
-/// @return The row @p address names as @p step's pairs hold it before the step, or null where they hold none.
-const project::DocNoteRow* row_before(const Action& step, const project::NoteRowAddress& address) {
-	for (const Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
-		if (c->type != Consequence::CONSEQUENCE_EDIT) {
-			continue;
-		}
-		const ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(c)->inverse();
-		if (inverse == nullptr || inverse->merge_key() != MergeKey::RECORD_PAIRS) {
-			continue;
-		}
-		for (const auto& pair : static_cast<const RecordPairs*>(inverse)->pairs().of<project::NoteRowRecords>()) {
-			if (pair.key == address) {
-				return pair.before ? &*pair.before : nullptr;
-			}
-		}
-	}
-	return nullptr;
-}
-
-} // namespace
-
 bool resume_trimmed_run(Context& ctx, project::NoteRowAddress address, int32_t new_length) {
 	Action* step = actionLogger.firstAction[BEFORE];
 	if (step == nullptr || !step->openForAdditions || step->type != ActionType::NOTEROW_LENGTH_EDIT
-	    || !holds_run(*step, RunKey{.key = MergeKey::ROW_NOTES, .scope = row_scope(address)})) {
+	    || !holds_run(*step, RunKey{.key = MergeKey::RowRun, .scope = row_scope(address)})) {
 		return false;
 	}
 	const project::DocNoteRow* before = row_before(*step, address);

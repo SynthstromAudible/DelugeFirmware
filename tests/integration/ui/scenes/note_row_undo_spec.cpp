@@ -39,6 +39,16 @@
 #include <cstdint>
 #include <vector>
 
+#include "model/action/step_owner.h"
+#include "model/edits/add_note.h"
+#include "model/edits/pad_notes.h"
+#include "model/edits/record_note.h"
+#include "model/edits/repeat_note_edit.h"
+#include "playback/recording_pass.h"
+#include "project/lane_write_scope.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -112,7 +122,7 @@ std::size_t row_pairs_in(const Action* step) {
 	return pairs;
 }
 
-/// How many note copies @p step holds of its own (a SetRowNotes or SetRowsNotes inverse).
+/// How many note copies @p step holds of its own (a SetRowsNotes inverse).
 std::size_t note_copies_in(const Action* step) {
 	std::size_t copies = 0;
 	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
@@ -120,8 +130,7 @@ std::size_t note_copies_in(const Action* step) {
 			continue;
 		}
 		const deluge::edits::ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(c)->inverse();
-		if (dynamic_cast<const deluge::edits::SetRowNotes*>(inverse) != nullptr
-		    || dynamic_cast<const deluge::edits::SetRowsNotes*>(inverse) != nullptr) {
+		if (dynamic_cast<const deluge::edits::SetRowsNotes*>(inverse) != nullptr) {
 			copies++;
 		}
 	}
@@ -203,6 +212,117 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(redo()).to_be_true();
 		expect(f.clip->getNoteRowForYNote(kPitch)->notes()[1].length).to_equal(6);
 		expect(keys_at(*f.clip, kPitch + 2)).to_equal(std::vector<int32_t>{0, 48});
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("holds a placed note's row as a pair, and its undo drops the row it made", _ {
+		spec::SongFixture f = two_rows();
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		constexpr int16_t kMade = kPitch + 5;
+		expect(f.clip->getNoteRowForYNote(kMade)).to_be_null();
+		deluge::edits::PlaceNote place{project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = kMade}, 24, 12,
+		                               24};
+		expect(apply_step(*f.song, place, ActionType::NOTE_EDIT)).to_equal(Error::NONE);
+		expect(place.made_row()).to_be_true();
+		const Action* step = actionLogger.firstAction[BEFORE];
+		expect(row_pairs_in(step)).to_equal(1UZ);
+		expect(note_copies_in(step)).to_equal(0UZ);
+		const std::optional<project::NoteRowId> made = f.clip->getNoteRowForYNote(kMade)->row_id();
+		expect(undo()).to_be_true();
+		expect(f.clip->getNoteRowForYNote(kMade)).to_be_null();
+		expect(redo()).to_be_true();
+		const NoteRow* again = f.clip->getNoteRowForYNote(kMade);
+		expect(again).not_().to_be_null();
+		if (again != nullptr) {
+			expect(again->row_id()).to_equal(made);
+			expect(keys_of(again->notes())).to_equal(std::vector<int32_t>{24});
+		}
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("merges a run of repeat edits on one row into one pair holding the oldest notes", _ {
+		spec::SongFixture f = two_rows();
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const deluge::edits::StepOpening opening{.type = ActionType::NOTE_REPEAT_EDIT,
+		                                         .addition = ActionAddition::ALLOWED,
+		                                         .join_same_scope_only = true};
+		for (const int32_t count : {2, 3}) {
+			deluge::edits::RepeatNoteEdit repeat{{.row = address_at(*f.clip), .pos = 0, .length = 24}, count};
+			expect(deluge::edits::apply(ctx, repeat, opening)).to_equal(Error::NONE);
+		}
+		const Action* step = actionLogger.firstAction[BEFORE];
+		expect(step).not_().to_be_null();
+		if (step != nullptr) {
+			expect(step->nextAction).to_be_null(); // the run's turns are one step
+		}
+		expect(row_pairs_in(step)).to_equal(1UZ);
+		expect(note_copies_in(step)).to_equal(0UZ);
+		expect(keys_at(*f.clip).size()).to_equal(5UZ);
+		expect(undo()).to_be_true();
+		expect(keys_at(*f.clip)).to_equal(std::vector<int32_t>{0, 24, 48});
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("undoes a gesture made during a take by its own note, after the take's undo", _ {
+		spec::SongFixture f = two_rows();
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const project::NoteRowAddress address = address_at(*f.clip);
+		const auto record = [&](int32_t pos) {
+			deluge::edits::RecordNoteOn on{address, pos, 90, false};
+			expect(deluge::edits::apply(ctx, on,
+			                            deluge::edits::StepOpening{.type = ActionType::RECORD,
+			                                                       .addition = ActionAddition::ALLOWED,
+			                                                       .owner = StepOwner{deluge::playback::current_pass()}}))
+			    .to_equal(Error::NONE);
+		};
+		record(15);
+		// The gesture's step closes the take's to later notes: they go into a take step of their own, on top
+		deluge::edits::PlaceNote place{address, 38, 4, 4};
+		expect(apply_step(*f.song, place, ActionType::NOTE_EDIT)).to_equal(Error::NONE);
+		record(63);
+		const std::vector<int32_t> all{0, 15, 24, 38, 48, 63};
+		expect(keys_at(*f.clip)).to_equal(all);
+		expect(undo()).to_be_true();
+		expect(keys_at(*f.clip)).to_equal(std::vector<int32_t>{0, 15, 24, 38, 48});
+		expect(undo()).to_be_true();
+		expect(keys_at(*f.clip)).to_equal(std::vector<int32_t>{0, 15, 24, 48});
+		expect(undo()).to_be_true();
+		expect(keys_at(*f.clip)).to_equal(std::vector<int32_t>{0, 24, 48});
+		expect(redo()).to_be_true();
+		expect(redo()).to_be_true();
+		expect(redo()).to_be_true();
+		expect(keys_at(*f.clip)).to_equal(all);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("refuses a gesture's undo where its note changed since behind the step", _ {
+		spec::SongFixture f = two_rows();
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		deluge::edits::AddNote add{address_at(*f.clip), 36, 6, 90, project::kProbabilityValueCount, {}, 0};
+		expect(apply_step(*f.song, add, ActionType::NOTE_EDIT)).to_equal(Error::NONE);
+		NoteRow* row = f.clip->getNoteRowForYNote(kPitch);
+		project::reset_unheld_record_edits();
+		{
+			// A write the history holds no record of, as a slip would make it
+			const project::LaneWriteScope scope{project::LaneWrite::Edit};
+			row->write_notes()[2].velocity = 40;
+		}
+		expect(project::unheld_record_edits()).to_equal(1U); // the audit sees the slip
+		project::reset_unheld_record_edits();
+		expect(undo()).to_be_false();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		expect(keys_at(*f.clip)).to_equal(std::vector<int32_t>{0, 24, 36, 48});
+		expect(f.clip->getNoteRowForYNote(kPitch)->notes()[2].velocity).to_equal(40);
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});

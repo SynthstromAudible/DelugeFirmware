@@ -38,11 +38,12 @@ using Inverse = std::unique_ptr<ReversibleEdit, InverseDelete>;
 enum class MergeKey : uint8_t {
 	SWING,          ///< The swing amount: a knob turned on and on is one step.
 	MIDI_TRANSPOSE, ///< A run of MIDI transposes: one step, its inverse growing to cover the run (ChangeScale).
-	ROW_NOTES,      ///< A run of edits of one row's notes: the step keeps the oldest snapshot (scoped by row).
-	ROW_SHIFT,      ///< A run of one row's rotations: one inverse, its amount the run's (scoped by row).
-	CLIP_SHIFT,     ///< A run of one clip's shifts: one inverse, its amount the run's (scoped by clip).
-	NOTE_PARAMS,    ///< A held turn on a set of notes: the step keeps the oldest snapshot (scoped by their rows).
-	ROW_PARAMS,     ///< A run of turns on one row's params: the step keeps the oldest state (scoped by the row).
+	RowRun,      ///< A run of turns on one row (a nudge, a quantize, a repeat): one step, its pairs the run's (scoped
+	             ///< by the row).
+	ROW_SHIFT,   ///< A run of one row's rotations: one inverse, its amount the run's (scoped by row).
+	CLIP_SHIFT,  ///< A run of one clip's shifts: one inverse, its amount the run's (scoped by clip).
+	NOTE_PARAMS, ///< A held turn on a set of notes: the step keeps the oldest snapshot (scoped by their rows).
+	ROW_PARAMS,  ///< A run of turns on one row's params: the step keeps the oldest state (scoped by the row).
 	CLIP_LENGTH, ///< A run of one clip's length turns: the step gathers its states, the oldest kept (scoped by clip).
 	RECORDED_NOTES,    ///< A take's recorded notes on one row: exact changes, the newest first (scoped by row).
 	CLIP_SECTION,      ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).

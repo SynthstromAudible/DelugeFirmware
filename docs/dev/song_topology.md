@@ -337,12 +337,11 @@ edited by Edits.
 The note Edits (`AddNote`, `RemoveNote`, `NudgeNote`, `PasteNoteRow`, `ClearNoteRow`, `SetEuclideanEvents`,
 `RepeatNoteEdit`, `SetNoteRowLength`, `ShiftNoteRow`) name their row by `NoteRowAddress` and resolve it through the row
 bridge's flat `RowTarget` (`model/project_bridge/row_target.h`), as a param resolves through `LaneTarget`; none borrows
-a ModelStack or an undo step. Each records an inverse holding ids and values: the row's notes as they were
-(`SetRowNotes`), or for a rotation the opposite rotation. A clip's notes are still engine data, so the inverse holds a
-copy, shaped like the record write it becomes once notes are records. A gone melodic row is made again at its y under
-its id where no row holds that y; undoing a scale change brings merged-away rows back under their ids. The engine's
+a ModelStack or an undo step. A row's notes are its record's (`DocNoteRow`), so each is versioned: the step holds the
+rows it wrote as pairs of versions, and undo puts back each row's notes note by note. A row a step made goes with its
+undo; undoing a scale change brings merged-away rows back under their ids. The engine's
 note functions record nothing; the automation an Edit moves records into the step it reaches through `Context::step`. Turns of one row (euclidean, repeat, length, rotation) are one step per run:
-the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run keeps its oldest snapshot, and a
+the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run's pairs keep each row's oldest version, and a
 turn back to where the run began cancels the step. `MultiplyClip` and `ShiftClip` name their clip: undo acts on it,
 never on the current clip.
 

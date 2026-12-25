@@ -30,8 +30,8 @@ public:
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds no notes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return ROW_NOTES: a run of turns on one row is one step, its pairs the run's.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
+	/// @return RowRun: a run of turns on one row is one step, its pairs the run's.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::RowRun; }
 	/// @return The row, packed with its clip.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 

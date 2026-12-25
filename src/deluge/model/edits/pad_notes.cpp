@@ -6,7 +6,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
-#include "model/edits/row_notes.h"
 #include "model/edits/runtime_follow_ups.h"
 #include "model/edits/square.h"
 #include "model/instrument/instrument.h"
@@ -43,9 +42,6 @@ void remove_made_row(Context& ctx, ::InstrumentClip& clip, project::NoteRowId id
 PlaceNote::PlaceNote(project::RowAddress row, int32_t pos, int32_t length, int32_t square_width,
                      std::optional<uint8_t> velocity)
     : row_(row), pos_(pos), length_(length), square_width_(std::max<int32_t>(square_width, 1)), velocity_(velocity) {
-	if (const auto* named = std::get_if<project::NoteRowAddress>(&row_)) {
-		scope_ = row_scope(*named);
-	}
 }
 
 std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
@@ -78,7 +74,6 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	scope_ = row_scope(*address);
 	const auto refuse = [&](Error error) -> std::expected<Inverse, Error> {
 		if (made_row_) {
 			remove_made_row(ctx, *clip, address->row);
@@ -102,7 +97,6 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 	if (!row.write_notes().reserve_for_key(pos_).has_value()) {
 		return refuse(Error::INSUFFICIENT_RAM);
 	}
-	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	// The copies on the other screens rebuild the array: the notes before, to put back if that fails
 	NoteVector before;
 	if (clip->wrapEditing) {
@@ -156,7 +150,7 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 		                           .fill = static_cast<uint8_t>(placed->fill)};
 	}
 	runtime::note_placed(ctx.song, *clip, row, pos_);
-	return inverse;
+	return Inverse{};
 }
 
 std::expected<Inverse, Error> RemoveNotes::apply(Context& ctx) {
@@ -169,17 +163,12 @@ std::expected<Inverse, Error> RemoveNotes::apply(Context& ctx) {
 	if (stack == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	const auto wrap = target->clip->getWrapEditLevel();
 	const auto start = static_cast<int32_t>(notes_.pos);
 	const int32_t width = notes_.length > 0 ? static_cast<int32_t>(notes_.length) : 1; // a single note: its start
 	target->row->clearArea(start, width, stack, wrap);
 	target->row->clearMPEUpUntilNextNote(stack, start, static_cast<int32_t>(wrap), true);
-	return inverse;
-}
-
-uint64_t RemoveNotes::merge_scope() const noexcept {
-	return row_scope(notes_.row);
+	return Inverse{};
 }
 
 std::expected<Inverse, Error> SetNoteLength::apply(Context& ctx) {
@@ -195,7 +184,6 @@ std::expected<Inverse, Error> SetNoteLength::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	const int32_t old_length = note->length;
-	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	int32_t new_length = length_;
 	int32_t area_start = 0;
 	int32_t area_width = 0;
@@ -211,11 +199,7 @@ std::expected<Inverse, Error> SetNoteLength::apply(Context& ctx) {
 	}
 	row.clearArea(area_start, area_width, stack, target->clip->getWrapEditLevel(), longer);
 	length_set_ = new_length;
-	return inverse;
-}
-
-uint64_t SetNoteLength::merge_scope() const noexcept {
-	return row_scope(row_);
+	return Inverse{};
 }
 
 } // namespace deluge::edits

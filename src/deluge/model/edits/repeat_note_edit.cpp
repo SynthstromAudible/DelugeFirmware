@@ -29,14 +29,13 @@ std::expected<Inverse, Error> RepeatNoteEdit::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	NoteRow* row = target->row;
-	Inverse inverse = SetRowNotes::for_run(ctx, *target, false, square_tag());
 	const Error error =
 	    row->editNoteRepeatAcrossAllScreens(static_cast<int32_t>(square_.pos), static_cast<int32_t>(square_.length),
 		                                    stack, target->clip->getWrapEditLevel(), new_count_);
 	if (error != Error::NONE) {
 		return std::unexpected(error); // no room: nothing changed
 	}
-	return inverse;
+	return Inverse{};
 }
 
 } // namespace deluge::edits

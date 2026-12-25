@@ -2997,7 +2997,7 @@ void padEntryTarget(Song* song) {
 }
 
 /// A note placed through the clip grid's NoteWrites port on a pitch with no row: the row made, the note placed, one
-/// step; undo removes the note and keeps the row.
+/// step; undo drops the row with the note, and redo makes it again.
 void notePlaceTarget(Song* song) {
 	int32_t index = -1;
 	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
@@ -3022,7 +3022,7 @@ void notePlaceTarget(Song* song) {
 	check(newest_step_by_edits(), "note place: the step holds Edits' inverses, no note record");
 	revert_checked(BEFORE, false, false);
 	NoteRow* row = clip->getNoteRowForYNote(pitch);
-	check(row != nullptr && row->notes().empty(), "note place: undo removes the note and keeps the row");
+	check(row == nullptr, "note place: undo drops the row it made with the note");
 	revert_checked(AFTER, false, false);
 	row = clip->getNoteRowForYNote(pitch);
 	check(row != nullptr && row->notes().size() == 1, "note place: redo places it again");
