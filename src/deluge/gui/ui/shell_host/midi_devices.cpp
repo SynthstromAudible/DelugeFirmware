@@ -2,7 +2,6 @@
 #include "gui/ui/shell_host/midi_devices.h"
 
 #include "definitions_cxx.hpp"
-import deluge.ui.l10n;
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -21,6 +20,7 @@ import std.compat;
 import deluge.midi.device;
 import deluge.midi.device_id;
 import deluge.midi.protocol;
+import deluge.ui.l10n;
 
 namespace deluge::gui::shell_host {
 namespace {

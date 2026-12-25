@@ -5,9 +5,9 @@
 ///        engine raises `base::notify::Message` codes instead (`util/notify.h`).
 
 #include "base/notify/notice_queue.h"
-import deluge.ui.l10n.id;
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::base::notify {
 

@@ -5,7 +5,6 @@
 #include "ui/scenes/bind/ports/performance_params.h"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
-import deluge.ui.l10n;
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/performance_params.h"
 #include "gui/ui/shell_runtime.h"
@@ -35,6 +34,7 @@ import deluge.ui.l10n;
 #include "project/param_address.h"
 #include "ui/scenes/services/setting_names.h"
 import std.compat;
+import deluge.ui.l10n;
 
 namespace deluge::gui::shell_host {
 namespace {

@@ -19,7 +19,6 @@
 #include "base/notify/notice_queue.h"
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
-import deluge.ui.l10n;
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/param_names.h"
@@ -117,6 +116,7 @@ import std.compat;
 import deluge.midi.device;
 import deluge.midi.device_id;
 import deluge.midi.wire;
+import deluge.ui.l10n;
 
 using deluge::storage::load::songLoader;
 

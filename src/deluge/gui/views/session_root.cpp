@@ -25,7 +25,6 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-import deluge.ui.l10n;
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -64,6 +63,7 @@ import deluge.ui.l10n;
 import std.compat;
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.l10n;
 
 namespace {
 

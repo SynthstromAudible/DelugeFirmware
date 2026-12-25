@@ -7,7 +7,6 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-import deluge.ui.l10n.id;
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -38,6 +37,7 @@ import deluge.ui.l10n.id;
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/ports.h"
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::gui::shell_host {
 namespace {

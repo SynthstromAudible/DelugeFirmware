@@ -1,10 +1,10 @@
 #include "gui/ui/shell_host/cc_names.h"
 
 #include "definitions_cxx.hpp"
-import deluge.ui.l10n;
 #include <etl/string.h>
 
 import std.compat;
+import deluge.ui.l10n;
 
 namespace deluge::gui::shell_host {
 

@@ -18,7 +18,6 @@
 #include "util/menu_entry.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-import deluge.ui.l10n.id;
 #include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/ui/browser_host.h" // publishMenuTarget
@@ -59,6 +58,7 @@ import deluge.ui.l10n.id;
 #include "util/sound_menu_open.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;

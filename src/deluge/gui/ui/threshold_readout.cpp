@@ -2,7 +2,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-import deluge.ui.l10n;
 #include "hid/display/display.h"
 #include "model/song/song.h"
 #include "util/misc.h"
@@ -10,6 +9,7 @@ import deluge.ui.l10n;
 #include <etl/string.h>
 
 import std.compat;
+import deluge.ui.l10n;
 
 namespace deluge::gui::ui::threshold_readout {
 namespace {

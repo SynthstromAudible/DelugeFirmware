@@ -1,8 +1,9 @@
 #include "gui/ui/tempo_automation.h"
 
-import deluge.ui.l10n.id;
 #include "gui/ui/string_notice.h"
 #include "playback/playback_handler.h"
+
+import deluge.ui.l10n.id;
 
 namespace deluge::gui::ui {
 
