@@ -17,6 +17,7 @@
 
 #pragma once
 import deluge.dsp.core;
+import deluge.dsp.fixed.noise;
 
 namespace deluge::synth {
 
@@ -35,6 +36,8 @@ struct VoiceBlock;
 struct NoteSetup;
 struct SoundConfig;
 struct ReleaseInfo;
+struct SourceNote;
+struct SourceRelease;
 
 /// @brief The numeric backend of the q31 Deluge instrument: what @ref BasicSource and @ref BasicEngine are built over.
 /// A float instrument defines its own backend with the same member names (float samples and controls, its own
@@ -64,6 +67,11 @@ struct Fixed {
 	using DualSourceControls = synth::DualSourceControls;
 	using FmControls = synth::FmControls;
 	using Dx7Controls = synth::Dx7Controls;
+
+	// What a source draws its noise from, and the records it starts and releases a note with
+	using Noise = dsp::fixed::Cong;
+	using SourceNote = synth::SourceNote;
+	using SourceRelease = synth::SourceRelease;
 };
 
 } // namespace deluge::synth

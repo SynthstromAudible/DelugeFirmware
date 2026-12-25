@@ -20,7 +20,6 @@
 #include "synth/types/osc_type.h"
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.wavetable;
 
@@ -165,8 +164,8 @@ struct BasicSourceBlock {
 	/// The work buffer when @ref stereo_buffer: an oscillator renders its mono block into its first @ref num_samples
 	/// samples, a stereo-unison sample its stereo block into all of it (2 × SSI_TX_BUFFER_NUM_SAMPLES samples).
 	std::span<typename B::Sample> stereo_scratch;
-	B::Sample* sync_scratch{};         ///< The oscillator hard-sync work buffer
-	deluge::dsp::fixed::Cong* noise{}; ///< The synth's noise stream (a live input's pitch shift draws from it)
+	B::Sample* sync_scratch{}; ///< The oscillator hard-sync work buffer
+	B::Noise* noise{};         ///< The synth's noise stream (a live input's pitch shift draws from it)
 	B::Wavetable wavetable{};
 	B::Dx7 dx7{};
 	B::SampleInputs sample{};
@@ -187,11 +186,11 @@ public:
 	virtual ~BasicSource() = default;
 
 	/// Starts the source for a note. @return false when the note cannot play.
-	virtual bool note_on(const SourceNote& /*note*/) { return true; }
+	virtual bool note_on(const B::SourceNote& /*note*/) { return true; }
 	/// Renders one block of @p block into @c block.osc_buffer. @return the source's outcome.
 	virtual SourceRenderResult render(const BasicSourceBlock<B>& block) = 0;
 	/// The note-off. @return false when the source ends now (a sample with no loop end left to play out).
-	virtual bool release(const SourceRelease& /*release*/) { return true; }
+	virtual bool release(const B::SourceRelease& /*release*/) { return true; }
 	/// Lets go of whatever the source holds for its note (a reader, a pooled voice, a pitch shifter).
 	virtual void unassign(bool /*deleting_song*/) {}
 	/// An oscillator source's phase, which osc sync reads from the master; none for other sources.
