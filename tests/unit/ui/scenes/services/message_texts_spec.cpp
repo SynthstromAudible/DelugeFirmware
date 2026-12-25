@@ -61,6 +61,7 @@ constexpr std::array kMessageTexts{
     MessageText{Message::CantGrabTempoFromClip, "Can't grab tempo from clip"},
     MessageText{Message::AudioTrackHasNoInputChannel, "Audio track has no input channel"},
     MessageText{Message::CreateOverdubFromWhichClip, "Create overdub from which clip?"},
+    MessageText{Message::FactoryReset, "Factory Reset"},
 };
 static_assert(kMessageTexts.size() + 1 == std::to_underlying(Message::Count), "every message has its text here");
 

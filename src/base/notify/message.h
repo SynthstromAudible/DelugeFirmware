@@ -3,14 +3,14 @@
 import std.compat;
 
 /// @file
-/// @brief The words the engine raises as a code. The engine names what happened; the UI's map
+/// @brief The words the layers below the UI raise as a code. They name what happened; the UI's map
 ///        (`ui/scenes/services/message_text.h`) names the `TextId` that says it, in the locale in use.
 
 namespace deluge::base::notify {
 
-/// @brief One notice the engine raises, named after what it says. 0 names none, so a `Notice` that carries no message
-///        stays a text or an l10n id. Nothing stores a message by number across a build: a notice lives in the queue
-///        until the shell's tick drains it.
+/// @brief One notice the layers below the UI raise, named after what it says. 0 names none, so a `Notice` that
+///        carries no message stays a text or an l10n id. Nothing stores a message by number across a build: a notice
+///        lives in the queue until the shell's tick drains it.
 enum class Message : uint8_t {
 	None = 0,
 	// The USB host stack's events, console lines
@@ -42,6 +42,8 @@ enum class Message : uint8_t {
 	CantGrabTempoFromClip,
 	AudioTrackHasNoInputChannel,
 	CreateOverdubFromWhichClip,
+	// The device's settings
+	FactoryReset,
 	/// One past the last: the count of codes, with `None`.
 	Count,
 };

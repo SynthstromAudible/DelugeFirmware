@@ -17,9 +17,9 @@
 
 #include "deluge.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/message.h"
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
-import deluge.ui.l10n.id;
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
@@ -77,7 +77,6 @@ using namespace deluge::site::literals;
 #if DELUGE_WAVETABLE_LOAD_BENCH
 #include "bench/wavetable_load_bench.h"
 #endif
-#include "gui/ui/string_notice.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
@@ -112,6 +111,7 @@ using namespace deluge::site::literals;
 #include "storage/startup_song.h"
 #include "storage/storage_manager.h"
 #include "util/misc.h"
+#include "util/notify.h"
 #include <stdlib.h>
 
 #include "gui/ui/shell_guest_services.h"
@@ -257,7 +257,7 @@ bool picSaysOLEDPresent = false;
 
 namespace Deluge {
 void factoryReset() {
-	deluge::base::notify::notice(deluge::ui::l10n::TextId::FactoryReset);
+	deluge::base::notify::notice(deluge::base::notify::Message::FactoryReset);
 	FlashStorage::factoryReset();
 	runtimeFeatureSettings.factoryReset();
 	deluge::midi::settings::factory_reset();

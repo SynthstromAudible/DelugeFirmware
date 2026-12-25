@@ -54,6 +54,8 @@ TextId message_string(base::notify::Message message) {
 		return TextId::AudioTrackHasNoInputChannel;
 	case Message::CreateOverdubFromWhichClip:
 		return TextId::CreateOverdubFromWhichClip;
+	case Message::FactoryReset:
+		return TextId::FactoryReset;
 	case Message::None:
 	case Message::Count:
 		break;
