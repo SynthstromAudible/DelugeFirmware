@@ -28,7 +28,7 @@ class VersionVisit;
 enum class VisitCancel : uint8_t;
 } // namespace deluge::edits
 
-namespace deluge::gui::ui {
+namespace deluge::ports {
 
 /// @brief How a take visit closes.
 enum class TakeVisitEnd : uint8_t {
@@ -47,4 +47,4 @@ std::optional<deluge::edits::VisitCancel> close_take_visit(TakeVisitEnd end);
 /// @return Whether a take visit is open: undo and redo are refused, so the take's sound, source and range stay put.
 [[nodiscard]] bool take_running();
 
-} // namespace deluge::gui::ui
+} // namespace deluge::ports

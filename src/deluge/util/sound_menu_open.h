@@ -27,7 +27,7 @@ class ParamManagerForTimeline;
 /// @file
 /// @brief "Is the sound menu open?", asked by the views, the keyboard screen and the automation display of the menu
 ///        that runs on the guest, where the current UI is `ShellHostUI`. The answers are the guest's own:
-///        `gui/ui/shell_guest_services.cpp`, except the published owner and params (`gui/ui/browser_host.cpp`) and the
+///        `gui/ui/shell_guest_services.cpp`, except the published owner and params (`ports/browser_host.cpp`) and the
 ///        shortcut press (`gui/ui/menu_entry.cpp`).
 
 namespace deluge::gui::ui {

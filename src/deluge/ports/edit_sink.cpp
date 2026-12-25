@@ -6,7 +6,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/take_visit.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
@@ -64,6 +63,7 @@
 #include "ports/control_facts.h"
 #include "ports/error_code.h"
 #include "ports/ports.h"
+#include "ports/take_visit.h"
 #include "processing/engines/audio_engine.h"
 #include "project/baseline_address.h"
 #include "project/clip_address.h"
@@ -451,7 +451,7 @@ bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, co
 	}
 	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::make_text(std::string{text})};
 	if (cause == deluge::ui::scenes::bind::WriteCause::Setup) {
-		if (edits::VersionVisit* take = gui::ui::take_visit(); take != nullptr) {
+		if (edits::VersionVisit* take = take_visit(); take != nullptr) {
 			// The recorder's setup (the row's REC name) is the take's: in its visit
 			edits::Context ctx{*currentSong, currentSong->project};
 			if (take->write(ctx, edit) != Error::NONE) {

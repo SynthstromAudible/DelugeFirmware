@@ -21,16 +21,15 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
+#include "ports/note_edit_seam.h"
 #include "ports/root_views.h"
 
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "gui/ui/browser_host.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_drum_creator.h"
@@ -45,6 +44,7 @@
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/browser_host.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -504,7 +504,7 @@ ActionResult ShellHostUI::timerCallback() {
 	// The browser host's poll: the answers this tick's requests left held, the `.syx` read, the preview's load and the
 	// browser's scroll. After the tick, because the answers were produced inside it; above the close check, so the
 	// closing tick's answers are delivered; unconditional, because nothing announces any of them.
-	pollShellBrowserHost();
+	deluge::ports::pollShellBrowserHost();
 
 	// The slicer's loads -- the open a SLICE asked for above, an audition, a slice -- advance on the guest's ticks, as
 	// the legacy slicer's do on its `graphicsRoutine`; `rearmTimer` keeps those ticks coming while one is out.
@@ -512,7 +512,7 @@ ActionResult ShellHostUI::timerCallback() {
 
 	// A drum creator's browser or take that refused: legacy opens its editor in their place, whose exit ends the UI
 	// mode, so this visit's close must too. Read before the close check below, which may close on this tick.
-	if (visitWithoutEditor_ && shellVisitFellBackToEditor()) {
+	if (visitWithoutEditor_ && deluge::ports::shellVisitFellBackToEditor()) {
 		visitWithoutEditor_ = false;
 	}
 
@@ -1140,7 +1140,7 @@ void ShellHostUI::uisTakenDown() {
 	shell().stack().reset();
 	runtime_.setRootHost(nullptr);
 	// As at the close: what the exits asked of the browser host is answered now.
-	deliverShellBrowserAnswers();
+	deluge::ports::deliverShellBrowserAnswers();
 	shell().notices().disarm_working();
 	shell().discard_pending_input();
 	padsOwned_ = deluge::ui::shell::PadRegions::None;
@@ -1346,7 +1346,7 @@ void ShellHostUI::closeGuest() {
 	clearToRoot();
 	// The exits just run may have asked the browser host for something (the sample browser stops its preview), and the
 	// answer it held would otherwise wait for a tick this guest no longer has.
-	deliverShellBrowserAnswers();
+	deluge::ports::deliverShellBrowserAnswers();
 	// Anything still pending after the flush was for the scenes just emptied.
 	shell().discard_pending_input();
 	padsOwned_ = deluge::ui::shell::PadRegions::None;
@@ -1366,7 +1366,7 @@ void ShellHostUI::closeGuest() {
 	if (!std::exchange(visitWithoutEditor_, false)) {
 		currentUIMode = UI_MODE_NONE;
 		// The audition pads still held stay held, out of the audition mode: a main pad then edits notes again.
-		note_edit::leave_audition_mode();
+		deluge::ports::note_edit::leave_audition_mode();
 	}
 }
 

@@ -44,7 +44,7 @@
 ///     per guest tick, so `perform_editor`, `start_stem_export`, `set_clip_length`, `song_midi_learn` and
 ///     `configure_song_macros` do what their items do. What each arm still owes is recorded per arm at
 ///     `gui/ui/shell_action_dispatch.h`.
-///  2. **A file chosen in the browser scene is claimed.** The browser's host (`gui/ui/browser_host.cpp`, installed by
+///  2. **A file chosen in the browser scene is claimed.** The browser's host (`ports/browser_host.cpp`, installed by
 ///     `wireShellGuestServices`) performs the sample claim (`SampleClaim`) on the press, so the sample loads; and
 ///     `shellSampleClaimDone`'s success arm then calls `MenuScene::reroot_to_scene_opener_page()`
 ///     (`ui/scenes/menu/menu_scene.h`), so a claimed file lands on the source page with the file selector focused.

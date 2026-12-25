@@ -37,7 +37,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
@@ -76,6 +75,7 @@
 #include "playback/playback_handler.h"
 #include "ports/host_ports.h"
 #include "ports/note_clipboard.h"
+#include "ports/note_edit_seam.h"
 #include "ports/note_row_edits.h"
 #include "ports/root_views.h"
 #include "ports/scale_commands.h"
@@ -356,7 +356,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 		mode |= kLegacyArrangerInstanceHold;
 	}
 	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}", session.count(),
-	                   held, deluge::gui::ui::note_edit::selected_y().value_or(0), drum, mode, ui_letter(getRootUI()),
+	                   held, deluge::ports::note_edit::selected_y().value_or(0), drum, mode, ui_letter(getRootUI()),
 	                   current_ui_letter(), editor, current);
 }
 

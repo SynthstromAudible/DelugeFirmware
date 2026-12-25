@@ -600,27 +600,9 @@ void dispatchShellActions() {
 void discardShellActionsBeforeClose() {
 }
 
-// `gui/ui/browser_host.cpp`'s poll: the real one reads `deluge::ui::scenes::browser::browser_scene()` and performs
-// loads that name `soundEditor`, `AudioEngine`, `slicer`, `PadLEDs` and `instrumentClipView`.
-void pollShellBrowserHost() {
-	fakelegacyui::browser_host_polls++;
-}
-
-// The held-answer half of the same file, on the same terms; the callback lets an example record what the guest had
-// done when it delivered.
-void deliverShellBrowserAnswers() {
-	fakelegacyui::browser_answer_deliveries++;
-	if (fakelegacyui::on_browser_answer_delivery) {
-		fakelegacyui::on_browser_answer_delivery();
-	}
-}
-
 // `gui/ui/shell_slice_ops.cpp`'s share: the real one drives `SliceCore` over the current kit. This suite has no
 // slicer: a spec says whether a slice is out, and the release records where in the close it ran.
 void pollShellSlicer() {
-}
-bool shellVisitFellBackToEditor() {
-	return false;
 }
 bool shellSlicerBusy() {
 	return false;
@@ -743,6 +725,25 @@ void discardShellDrumCreatorBeforeClose() {
 namespace deluge::ports {
 void forgetRootViewOpens() {
 }
+
+// `ports/browser_host.cpp`'s poll: the real one reads `deluge::ui::scenes::browser::browser_scene()` and performs
+// loads that name `soundEditor`, `AudioEngine`, `slicer`, `PadLEDs` and `instrumentClipView`.
+void pollShellBrowserHost() {
+	fakelegacyui::browser_host_polls++;
+}
+
+// The held-answer half of the same file, on the same terms; the callback lets an example record what the guest had
+// done when it delivered.
+void deliverShellBrowserAnswers() {
+	fakelegacyui::browser_answer_deliveries++;
+	if (fakelegacyui::on_browser_answer_delivery) {
+		fakelegacyui::on_browser_answer_delivery();
+	}
+}
+
+bool shellVisitFellBackToEditor() {
+	return false;
+}
 } // namespace deluge::ports
 
 namespace Buttons {
@@ -759,7 +760,7 @@ bool isButtonPressed(deluge::hid::Button b) {
 } // namespace Buttons
 
 // The note-edit seam the host's guest close tells that held auditions leave the audition mode: the suite holds none.
-namespace deluge::gui::ui::note_edit {
+namespace deluge::ports::note_edit {
 void leave_audition_mode() {
 }
-} // namespace deluge::gui::ui::note_edit
+} // namespace deluge::ports::note_edit

@@ -2,7 +2,6 @@
 #include "base/error.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/take_visit.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
@@ -24,6 +23,7 @@
 #include "model/song/song.h"
 #include "ports/ports.h"
 #include "ports/sound_writes.h"
+#include "ports/take_visit.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
@@ -145,7 +145,7 @@ public:
 			return false;
 		}
 		edits::AttachRecordedSample edit{slot, source, range, std::string{path}};
-		if (edits::VersionVisit* take = gui::ui::take_visit(); take != nullptr) {
+		if (edits::VersionVisit* take = ports::take_visit(); take != nullptr) {
 			edits::Context ctx{*currentSong, currentSong->project};
 			return take->write(ctx, edit) == Error::NONE; // the take's visit: one step with its name, once kept
 		}

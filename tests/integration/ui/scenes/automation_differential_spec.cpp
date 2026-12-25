@@ -37,7 +37,6 @@
 #include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -61,6 +60,7 @@
 #include "ports/arrangement_rows.h"
 #include "ports/arrangement_scroll.h"
 #include "ports/automation_facts.h"
+#include "ports/note_edit_seam.h"
 #include "ports/note_edits.h"
 #include "ports/track_edits.h"
 #include "ports/velocity_edits.h"
@@ -594,7 +594,7 @@ describe automation_differential("scenes/automation the automation view against 
 		}
 		expect(static_cast<int>(am::ShimSide::scene().mode()))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the view resumed into the note editor");
-		const uint8_t selected = deluge::gui::ui::note_edit::selected_y().value_or(0);
+		const uint8_t selected = deluge::ports::note_edit::selected_y().value_or(0);
 		expect(getCurrentInstrumentClip()->getNoteRowOnScreen(selected, currentSong))
 		    .not_()
 		    .to_be_null("the selected pad row's pitch has its row");
@@ -1197,7 +1197,7 @@ describe automation_differential("scenes/automation the automation view against 
 		enterUIMode(UI_MODE_QUANTIZE);
 		scene.feed(diff::Step::pad(kAudition, row, true), ++at);
 		(void)scene.frame(++at);
-		expect(deluge::gui::ui::note_edit::silent()).to_be_true("the audition is silent");
+		expect(deluge::ports::note_edit::silent()).to_be_true("the audition is silent");
 		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(row)).to_equal(std::optional<uint8_t>{});
 		scene.feed(diff::Step::pad(kAudition, row, false), ++at);
 		(void)scene.frame(++at);

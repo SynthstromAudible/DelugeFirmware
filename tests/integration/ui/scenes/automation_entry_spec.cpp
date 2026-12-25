@@ -7,10 +7,10 @@
 /// pad rows 0 to 2.
 
 #include "board_layout.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
 #include "modulation/patch/patch_cable.h"
 #include "ports/drum_selection.h"
+#include "ports/note_edit_seam.h"
 #include "ports/root_views.h"
 #include "support/scene_steps.h"
 #include "synth/modulation/cable.h"
@@ -184,11 +184,11 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		run.begin({Step::pad(kAudition, 0, true), Step::pad(kAudition, 0, false), Step::pad(kLpfX, kLpfY, true),
 		           Step::pad(kLpfX, kLpfY, false)});
 		expect(editor()).to_equal('p');
-		const uint8_t selected = deluge::gui::ui::note_edit::selected_y().value_or(0);
+		const uint8_t selected = deluge::ports::note_edit::selected_y().value_or(0);
 		select_drum_from_outside(drum_on_row(2));
 		expect(editor()).to_equal('o');
 		// The session's selected row is the audition's, not the drum's.
-		expect(deluge::gui::ui::note_edit::selected_y().value_or(0)).to_equal(selected);
+		expect(deluge::ports::note_edit::selected_y().value_or(0)).to_equal(selected);
 	});
 
 	it("keeps the param editor when the same drum is selected again, or with affect-entire on", _ {

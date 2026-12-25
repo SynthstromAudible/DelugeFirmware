@@ -17,7 +17,7 @@
 ///   * **NOT run, ever, in this file:** the claim itself. A real claim would mean a card read, an
 ///     `AudioFileManager` allocation and an `openUI(&soundEditor)` inside an assertion. `ClaimSpy`
 ///     installs a recording dispatcher through
-///     `deluge::gui::ui::setSampleClaimDispatch`, which is why the examples can press a real file at
+///     `deluge::ports::setSampleClaimDispatch`, which is why the examples can press a real file at
 ///     all -- see that function's own note.
 ///
 /// @par Why the guest examples open the browser from the menu rather than as the initial scene
@@ -82,7 +82,6 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/grid/keyboard.h"
 
-#include "gui/ui/browser_host.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -95,6 +94,7 @@
 #include "model/sample/last_file_path_loaded.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
+#include "ports/browser_host.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
@@ -147,7 +147,7 @@ extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
 } // namespace Buttons
 
 using namespace deluge::ui::scenes;
-using deluge::gui::ui::SampleClaimTarget;
+using deluge::ports::SampleClaimTarget;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::SceneId;
@@ -191,7 +191,7 @@ struct CleanBrowser {
 		// A file an earlier example previewed is the browsers' last file loaded, which a fresh browser opens beside, as
 		// legacy's does; each example starts from none, and with no preview wanted.
 		deluge::model::lastFilePathLoaded().clear();
-		deluge::gui::ui::shellPreviewer().cancel();
+		deluge::ports::shellPreviewer().cancel();
 	}
 	~CleanBrowser() { check("an example finished with a browser singleton still busy"); }
 	CleanBrowser(const CleanBrowser&) = delete;
@@ -201,7 +201,7 @@ private:
 	static void check(const char* what) {
 		// An answer an example's last request left held is delivered here, where no shell ticks, so it cannot reach
 		// the next example's browser.
-		deluge::gui::ui::deliverShellBrowserAnswers();
+		deluge::ports::deliverShellBrowserAnswers();
 		if (browser::browser_scene().listing_in_flight()) {
 			spec_bail(what);
 		}
@@ -210,7 +210,7 @@ private:
 
 /// @brief The claim seam, swapped for a recorder -- what lets these examples press a real file.
 ///
-/// `deluge::gui::ui::setSampleClaimDispatch` exists for this and nothing else; its own note argues
+/// `deluge::ports::setSampleClaimDispatch` exists for this and nothing else; its own note argues
 /// why. **This is not `BrowserScene::set_dispatch`**,
 /// which swaps the dispatcher on the scene's `Listing` -- the directory read, one layer down. There
 /// is no claim seam on `BrowserScene`: the claim happens in the legacy-side dispatcher, so the
@@ -229,9 +229,9 @@ struct DeleteSpy {
 	static void record(std::string_view path) { paths.emplace_back(path); }
 	DeleteSpy() {
 		paths.clear();
-		deluge::gui::ui::setFileDeleteDispatch(&record);
+		deluge::ports::setFileDeleteDispatch(&record);
 	}
-	~DeleteSpy() { deluge::gui::ui::setFileDeleteDispatch(nullptr); }
+	~DeleteSpy() { deluge::ports::setFileDeleteDispatch(nullptr); }
 	DeleteSpy(const DeleteSpy&) = delete;
 	DeleteSpy& operator=(const DeleteSpy&) = delete;
 };
@@ -242,9 +242,9 @@ struct CancelSpy {
 	static void record() { cancels++; }
 	CancelSpy() {
 		cancels = 0;
-		deluge::gui::ui::setSampleClaimCancel(&record);
+		deluge::ports::setSampleClaimCancel(&record);
 	}
-	~CancelSpy() { deluge::gui::ui::setSampleClaimCancel(nullptr); }
+	~CancelSpy() { deluge::ports::setSampleClaimCancel(nullptr); }
 	CancelSpy(const CancelSpy&) = delete;
 	CancelSpy& operator=(const CancelSpy&) = delete;
 };
@@ -261,20 +261,20 @@ struct ClaimSpy {
 	/// @brief Whether the last request is the guest's: @p path, its entered text, the guest's claim
 	///        arguments (`kShellSampleClaimArgs`) and `shellSampleClaimDone` as the completion.
 	static bool last_is_guest_claim_of(const std::string& path, const std::string& entered) {
-		const auto& args = deluge::gui::ui::kShellSampleClaimArgs;
+		const auto& args = deluge::ports::kShellSampleClaimArgs;
 		return last.path == path && last.enteredText == entered && last.mayDoPitchDetection == args.mayDoPitchDetection
 		       && last.mayDoSingleCycle == args.mayDoSingleCycle && last.mayDoWaveTable == args.mayDoWaveTable
-		       && last.completion == &deluge::gui::ui::shellSampleClaimDone;
+		       && last.completion == &deluge::ports::shellSampleClaimDone;
 	}
 
 	ClaimSpy() {
 		dispatches = 0;
 		last = {};
-		deluge::gui::ui::setSampleClaimDispatch(&record);
+		deluge::ports::setSampleClaimDispatch(&record);
 	}
 	/// Put the shipped dispatcher back, so a later example that forgot a spy fails loudly rather
 	/// than silently recording into a dead struct.
-	~ClaimSpy() { deluge::gui::ui::setSampleClaimDispatch(nullptr); }
+	~ClaimSpy() { deluge::ports::setSampleClaimDispatch(nullptr); }
 	ClaimSpy(const ClaimSpy&) = delete;
 	ClaimSpy& operator=(const ClaimSpy&) = delete;
 };
@@ -295,9 +295,9 @@ struct RefusingClaimSpy {
 
 	RefusingClaimSpy() {
 		dispatches = 0;
-		deluge::gui::ui::setSampleClaimDispatch(&refuse);
+		deluge::ports::setSampleClaimDispatch(&refuse);
 	}
-	~RefusingClaimSpy() { deluge::gui::ui::setSampleClaimDispatch(nullptr); }
+	~RefusingClaimSpy() { deluge::ports::setSampleClaimDispatch(nullptr); }
 	RefusingClaimSpy(const RefusingClaimSpy&) = delete;
 	RefusingClaimSpy& operator=(const RefusingClaimSpy&) = delete;
 };
@@ -417,7 +417,7 @@ struct ShellRig {
 	uint32_t clock = 0;
 
 	/// The application's browser host, as the guest installs it.
-	ShellRig() { deluge::gui::ui::wireShellBrowserHost(); }
+	ShellRig() { deluge::ports::wireShellBrowserHost(); }
 	ShellRig(const ShellRig&) = delete;
 	ShellRig& operator=(const ShellRig&) = delete;
 
@@ -556,7 +556,7 @@ struct MidiRig {
 
 	MidiRig(const MidiRig&) = delete;
 	MidiRig& operator=(const MidiRig&) = delete;
-	MidiRig() { deluge::gui::ui::wireShellBrowserHost(); }
+	MidiRig() { deluge::ports::wireShellBrowserHost(); }
 	~MidiRig() {
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);
@@ -640,7 +640,7 @@ int32_t visible_index_of(const MenuContext& ctx, const Node& page, const Node& i
 }
 
 std::string split_of(std::string_view path) {
-	const std::optional<SampleClaimTarget> t = deluge::gui::ui::sampleClaimTargetFor(path);
+	const std::optional<SampleClaimTarget> t = deluge::ports::sampleClaimTargetFor(path);
 	if (!t.has_value()) {
 		return "-";
 	}
@@ -660,9 +660,9 @@ struct ImportSpy {
 	ImportSpy() {
 		dispatches = 0;
 		last = {};
-		deluge::gui::ui::setFolderImportDispatch(&record);
+		deluge::ports::setFolderImportDispatch(&record);
 	}
-	~ImportSpy() { deluge::gui::ui::setFolderImportDispatch(nullptr); }
+	~ImportSpy() { deluge::ports::setFolderImportDispatch(nullptr); }
 	ImportSpy(const ImportSpy&) = delete;
 	ImportSpy& operator=(const ImportSpy&) = delete;
 };
@@ -773,7 +773,7 @@ void import_from_picker(ShellRig& r) {
 	}
 	long_press(r.shell, r.clock);
 	pick(r.shell, r.clock, 0); // MULTISAMPLES
-	deluge::gui::ui::pollShellBrowserHost();
+	deluge::ports::pollShellBrowserHost();
 }
 
 /// @brief A walk at depth 0 on @p submenu, with its column and its row both at @p focused.
@@ -829,7 +829,7 @@ struct KitRig {
 	KitRig& operator=(const KitRig&) = delete;
 	KitRig() {
 		(void)spec::add_drum<SoundDrum>(song);
-		deluge::gui::ui::wireShellBrowserHost();
+		deluge::ports::wireShellBrowserHost();
 	}
 	~KitRig() {
 		while (shell.stack().depth() > 0) {
@@ -854,7 +854,7 @@ struct KitRig {
 } // namespace
 
 describe browser_choice_target(
-    "gui::ui::sampleClaimTargetFor", $ {
+    "ports::sampleClaimTargetFor", $ {
 	    // The choosing half, driven by name. It is declared in `browser_host.h` rather than left
 	    // in the `.cpp`'s anonymous namespace for the reason `stemExportTypeForRootUI` is
 	    // (`gui/ui/shell_action_dispatch.h`): the acting half cannot be run in a spec, and this half must
@@ -894,7 +894,7 @@ describe browser_choice_target(
 		        // least one literal above and fails this.
 		        for (const std::string_view path : {std::string_view{"SAMPLES/OSC_A/A1.WAV"},
 				                                    std::string_view{"SAMPLES/X.WAV"}, std::string_view{"A1.WAV"}}) {
-			        const std::optional<SampleClaimTarget> t = deluge::gui::ui::sampleClaimTargetFor(path);
+			        const std::optional<SampleClaimTarget> t = deluge::ports::sampleClaimTargetFor(path);
 			        expect(t.has_value()).to_be_true();
 			        std::string rejoined{t.has_value() ? t->dir : std::string_view{}};
 			        if (!rejoined.empty()) {
@@ -940,7 +940,7 @@ describe browser_choice_host("gui::ui's browser host, performing on the press", 
 		r.open_browser();
 		for (int32_t i = 0; i < 20; i++) {
 			r.step();
-			deluge::gui::ui::pollShellBrowserHost();
+			deluge::ports::pollShellBrowserHost();
 		}
 		expect(r.browser_on_stack()).to_be_true();
 		expect(spy.dispatches).to_equal(0);
@@ -976,9 +976,9 @@ describe browser_choice_host("gui::ui's browser host, performing on the press", 
 		r.enter();
 		expect(RefusingClaimSpy::dispatches).to_equal(1);
 		expect(browser::browser_scene().awaiting_deferred_load()).to_be_true();
-		expect(deluge::gui::ui::shellBrowserAnswersHeld()).to_be_true();
-		deluge::gui::ui::pollShellBrowserHost();
-		expect(deluge::gui::ui::shellBrowserAnswersHeld()).to_be_false();
+		expect(deluge::ports::shellBrowserAnswersHeld()).to_be_true();
+		deluge::ports::pollShellBrowserHost();
+		expect(deluge::ports::shellBrowserAnswersHeld()).to_be_false();
 		expect(browser::browser_scene().awaiting_deferred_load()).to_be_false();
 		r.step();
 		r.step();
@@ -1025,7 +1025,7 @@ describe browser_choice_claim(
 		        r.enter();
 		        Sound* const sound =
 		            deluge::model::effects_owner_of(deluge::model::owner_of(*r.model.song.instrument))->sound;
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 
 		        expect(spy.dispatches).to_equal(1);
 		        expect(ClaimSpy::last.target.sound).to_equal(sound);
@@ -1051,13 +1051,13 @@ describe browser_choice_claim(
 		        // The host requests the load on the press. Before boot finishes the file opens directly, inside the
 		        // request, so its answer is held and the browser still waits.
 		        r.enter();
-		        expect(deluge::gui::ui::shellBrowserAnswersHeld()).to_be_true();
+		        expect(deluge::ports::shellBrowserAnswersHeld()).to_be_true();
 		        expect(r.browser_on_stack()).to_be_true();
 		        expect(browser::browser_scene().awaiting_deferred_load()).to_be_true();
 
 		        // Polled the same way a quiet guest tick polls, which is unconditionally; then the
 		        // load's own job, run until it finishes.
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(0);
 		        for (int32_t pass = 0;
 				     pass < 64 && deluge::storage::load::instrumentLoad.currentTicket().generation != 0; pass++) {
@@ -1080,9 +1080,9 @@ describe browser_choice_claim(
 		        // The values the auto-load feature's claim uses (`SampleBrowser::previewIfPossible`,
 		        // `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`): "auto-loaded into the current instrument
 		        // as if you had confirmed".
-		        expect(deluge::gui::ui::kShellSampleClaimArgs.mayDoPitchDetection).to_equal(1);
-		        expect(deluge::gui::ui::kShellSampleClaimArgs.mayDoSingleCycle).to_equal(1);
-		        expect(deluge::gui::ui::kShellSampleClaimArgs.mayDoWaveTable).to_equal(1);
+		        expect(deluge::ports::kShellSampleClaimArgs.mayDoPitchDetection).to_equal(1);
+		        expect(deluge::ports::kShellSampleClaimArgs.mayDoSingleCycle).to_equal(1);
+		        expect(deluge::ports::kShellSampleClaimArgs.mayDoWaveTable).to_equal(1);
 	        });
 
 	    it(
@@ -1093,7 +1093,7 @@ describe browser_choice_claim(
 		        ShellRig r;
 		        r.open_browser();
 		        r.enter();
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(1);
 
 		        // `claimCurrentFile` loads with the browser up; the claim here has not landed yet.
@@ -1124,7 +1124,7 @@ describe browser_choice_claim(
 		        ShellRig r;
 		        r.open_browser();
 		        r.enter();
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 		        expect(ClaimSpy::last.completion).not_().to_be_null();
 		        if (ClaimSpy::last.completion != nullptr) {
 			        ClaimSpy::last.completion(false);
@@ -1157,7 +1157,7 @@ describe browser_choice_claim(
 		        }
 		        expect(r.browser_on_stack()).to_be_true();
 		        r.enter();
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 		        expect(ClaimSpy::last.completion).not_().to_be_null();
 		        if (ClaimSpy::last.completion != nullptr) {
 			        ClaimSpy::last.completion(true);
@@ -1215,7 +1215,7 @@ describe browser_choice_reroot(
 		        expect(menu_scene().state().path[0]).to_equal(&nodes::file0_selector);
 
 		        r.enter();
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 		        // The claim was requested on the press -- the group above's subject, re-checked
 		        // here only so a failure below cannot be blamed on the press not having landed.
 		        expect(spy.dispatches).to_equal(1);
@@ -1262,7 +1262,7 @@ describe browser_choice_reroot(
 		        ShellRig r;
 		        r.open_browser();
 		        r.enter();
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 
 		        expect(menu_scene().reroot_to_scene_opener_page()).to_be_true();
 		        expect(menu_scene().state().path[0]).to_equal(&nodes::source_group);
@@ -1284,7 +1284,7 @@ describe browser_choice_reroot(
 		        ShellRig r;
 		        r.open_browser();
 		        r.enter();
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 		        r.step();
 		        (void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Shell);
 
@@ -1340,7 +1340,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		r.open_browser();
 		expect(browser::browser_scene().preview_outstanding()).to_be_true();
 		expect(deluge::model::lastFilePathLoaded().empty()).to_be_true();
-		deluge::gui::ui::pollShellBrowserHost();
+		deluge::ports::pollShellBrowserHost();
 		expect(deluge::model::lastFilePathLoaded()).to_equal(std::string{kChosenPath});
 		expect(spy.dispatches).to_equal(0);
 		// No load ends in a spec process: the browser still waits for the answer.
@@ -1355,12 +1355,12 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		ScratchCard card;
 		ShellRig r;
 		r.open_browser();
-		deluge::gui::ui::pollShellBrowserHost();
+		deluge::ports::pollShellBrowserHost();
 		browser::browser_scene().on_exit();
-		expect(deluge::gui::ui::shellPreviewer().pending()).to_be_false();
+		expect(deluge::ports::shellPreviewer().pending()).to_be_false();
 		expect(browser::browser_scene().preview_outstanding()).to_be_true();
-		expect(deluge::gui::ui::shellBrowserAnswersHeld()).to_be_true();
-		deluge::gui::ui::pollShellBrowserHost();
+		expect(deluge::ports::shellBrowserAnswersHeld()).to_be_true();
+		deluge::ports::pollShellBrowserHost();
 		expect(browser::browser_scene().preview_outstanding()).to_be_false();
 	});
 
@@ -1372,16 +1372,16 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		ScratchCard card;
 		ShellRig r;
 		r.open_browser();
-		deluge::gui::ui::pollShellBrowserHost();
+		deluge::ports::pollShellBrowserHost();
 		while (r.shell.stack().depth() > 0) {
 			r.shell.stack().pop(SceneKind::Null);
 		}
-		expect(deluge::gui::ui::shellBrowserAnswersHeld()).to_be_true();
+		expect(deluge::ports::shellBrowserAnswersHeld()).to_be_true();
 		r.open_browser();
 		expect(r.browser_on_stack()).to_be_true();
 		expect(browser::browser_scene().preview_outstanding()).to_be_true();
-		expect(deluge::gui::ui::shellBrowserAnswersHeld()).to_be_false();
-		deluge::gui::ui::pollShellBrowserHost();
+		expect(deluge::ports::shellBrowserAnswersHeld()).to_be_false();
+		deluge::ports::pollShellBrowserHost();
 		expect(browser::browser_scene().preview_outstanding()).to_be_true();
 		browser::browser_scene().preview_settled(true);
 		expect(browser::browser_scene().browse_blink()).to_equal(browser::BrowseBlink::Menu);
@@ -1430,7 +1430,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		r.step();
 		expect(browser::browser_scene().auto_load()).to_be_true();
 		browser::browser_scene().preview_settled(true);
-		deluge::gui::ui::pollShellBrowserHost();
+		deluge::ports::pollShellBrowserHost();
 		expect(spy.dispatches).to_equal(1);
 		expect(ClaimSpy::last.path).to_equal(std::string{kChosenPath});
 		expect(ClaimSpy::last.origin).to_equal(deluge::storage::browse::ClaimOrigin::AutoLoad);
@@ -1443,7 +1443,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 	});
 
 	it("cancels an auto-load claim whenever the selection asks for another preview", _ {
-		// `ShellBrowserHost::preview` (`gui/ui/browser_host.cpp`): a move supersedes the auto-load of the file
+		// `ShellBrowserHost::preview` (`ports/browser_host.cpp`): a move supersedes the auto-load of the file
 		// it left.
 		CleanBrowser clean;
 		ClaimSpy spy;
@@ -1453,7 +1453,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		r.open_browser();
 		expect(browser::browser_scene().preview_outstanding()).to_be_true();
 		expect(CancelSpy::cancels).to_equal(1); // the file the browser opened on, as the browser asked for it
-		deluge::gui::ui::pollShellBrowserHost(); // nothing asked
+		deluge::ports::pollShellBrowserHost(); // nothing asked
 		expect(CancelSpy::cancels).to_equal(1);
 		browser::browser_scene().on_exit(); // a stop
 		expect(CancelSpy::cancels).to_equal(2);
@@ -1534,22 +1534,22 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		r.open_browser();
 		expect(context_menu::descriptor(context_menu::DescriptorId::DeleteFile).accept(menu_scene().menu_context(), 0))
 		    .to_equal(context_menu::AfterAccept::Close);
-		deluge::gui::ui::pollShellBrowserHost();
+		deluge::ports::pollShellBrowserHost();
 		expect(DeleteSpy::paths.size()).to_equal(size_t(1));
 		expect(DeleteSpy::paths.empty() ? std::string{} : DeleteSpy::paths[0]).to_equal(std::string{kChosenPath});
 		const std::string before{browser::browser_scene().entered_text()};
 		uitest::present_outcomes(); // what the examples before left
 		deluge::ui::scenes::spec::PopupCapture popups;
-		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Failed);
+		deluge::ports::shellFileDeleteDone(kChosenPath, deluge::ports::FileDeleteOutcome::Failed);
 		uitest::present_outcomes();
 		expect(std::string{browser::browser_scene().entered_text()}).to_equal(before);
 		expect(popups.last_popup())
 		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_ERROR_DELETING_FILE)});
 		const std::size_t said = popups.events().size();
-		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Missing);
+		deluge::ports::shellFileDeleteDone(kChosenPath, deluge::ports::FileDeleteOutcome::Missing);
 		uitest::present_outcomes();
 		expect(popups.events().size()).to_equal(said); // not on the card: nothing to say
-		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Removed);
+		deluge::ports::shellFileDeleteDone(kChosenPath, deluge::ports::FileDeleteOutcome::Removed);
 		uitest::present_outcomes();
 		expect(std::string{browser::browser_scene().entered_text()}).not_().to_equal(before);
 		expect(popups.last_popup())
@@ -1568,7 +1568,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		ScratchCard card;
 		uitest::present_outcomes();
 		deluge::ui::scenes::spec::PopupCapture popups;
-		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Removed);
+		deluge::ports::shellFileDeleteDone(kChosenPath, deluge::ports::FileDeleteOutcome::Removed);
 		uitest::present_outcomes();
 		expect(popups.last_popup())
 		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
@@ -1709,7 +1709,7 @@ describe browser_choice_long_press(
 			        expect(scene_on_stack(r.shell, context_menu::kContextMenuSceneKind)).to_be_true();
 			        pick(r.shell, r.clock, w.detents);
 			        expect(scene_on_stack(r.shell, context_menu::kContextMenuSceneKind)).to_be_true();
-			        deluge::gui::ui::pollShellBrowserHost();
+			        deluge::ports::pollShellBrowserHost();
 			        expect(spy.dispatches).to_equal(1);
 			        expect(ClaimSpy::last.path).to_equal(std::string{kChosenPath});
 			        expect(ClaimSpy::last.enteredText).to_equal(std::string{"A1"});
@@ -1729,7 +1729,7 @@ describe browser_choice_long_press(
 		        r.open_browser();
 		        long_press(r.shell, r.clock);
 		        pick(r.shell, r.clock, 0);
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(1);
 		        expect(static_cast<int>(ImportSpy::last.kind))
 		            .to_equal(static_cast<int>(deluge::storage::browse::FolderImportKind::Multisamples));
@@ -1746,7 +1746,7 @@ describe browser_choice_long_press(
 		        r.open_browser();
 		        long_press(r.shell, r.clock);
 		        pick(r.shell, r.clock, 0);
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(1);
 		        expect(ImportSpy::last.target.source).to_equal(r.model.source);
 		        expect(ImportSpy::last.rangeChosen).not_().to_be_null();
@@ -1803,7 +1803,7 @@ describe browser_choice_long_press(
 		        expect(r.browser_on_stack()).to_be_true();
 		        long_press(r.shell, r.clock);
 		        pick(r.shell, r.clock, 0); // MULTISAMPLES
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(1);
 
 		        give_three_ranges(r.model); // what the import built
@@ -1953,7 +1953,7 @@ describe browser_choice_long_press(
 		        expect(static_cast<int>(context_menu::context_menu_scene().descriptor_id()))
 		            .to_equal(static_cast<int>(context_menu::DescriptorId::SampleBrowserKit));
 		        pick(r.shell, r.clock, 0);
-		        deluge::gui::ui::pollShellBrowserHost();
+		        deluge::ports::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(1);
 		        expect(static_cast<int>(ImportSpy::last.kind))
 		            .to_equal(static_cast<int>(deluge::storage::browse::FolderImportKind::Kit));
@@ -1972,7 +1972,7 @@ describe browser_choice_long_press(
 			        long_press(r.shell, r.clock);
 			        const int32_t item = browser::browser_scene().file_index();
 			        pick(r.shell, r.clock, 0);
-			        deluge::gui::ui::pollShellBrowserHost();
+			        deluge::ports::pollShellBrowserHost();
 			        expect(ImportSpy::last.completion).not_().to_be_null();
 			        if (ImportSpy::last.completion != nullptr) {
 				        ImportSpy::last.completion(success);

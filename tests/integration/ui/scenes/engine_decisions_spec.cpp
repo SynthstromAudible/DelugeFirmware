@@ -10,7 +10,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -22,6 +21,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/note_edit_seam.h"
 #include "support/global_guest_menu.h"
 #include "support/song_fixture.h"
 
@@ -32,7 +32,7 @@
 
 namespace {
 
-namespace note_edit = deluge::gui::ui::note_edit;
+namespace note_edit = deluge::ports::note_edit;
 using deluge::ui::scenes::spec::GlobalGuestGuard;
 using deluge::ui::scenes::spec::SongFixture;
 

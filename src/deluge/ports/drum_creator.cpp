@@ -20,14 +20,12 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/take_visit.h"
 #include "ports/clip_edits.h"
 #include "ports/error_code.h"
 #include "ports/note_edits.h"
+#include "ports/take_visit.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
-#include "gui/ui/sample_visit.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -46,6 +44,8 @@
 #include "ports/clip_lookup.h"
 #include "ports/drum_selection.h"
 #include "ports/engine_host.h"
+#include "ports/note_edit_seam.h"
+#include "ports/sample_visit.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
@@ -77,8 +77,8 @@ namespace {
 /// Where a take's row and drum land: the take's visit, opened for them; none when it could not be opened (they then
 /// file no undo step).
 std::optional<edits::Landing> take_landing() {
-	(void)gui::ui::open_take_visit();
-	if (edits::VersionVisit* take = gui::ui::take_visit(); take != nullptr) {
+	(void)ports::open_take_visit();
+	if (edits::VersionVisit* take = take_visit(); take != nullptr) {
 		return edits::Landing{take};
 	}
 	return std::nullopt;
@@ -244,10 +244,10 @@ public:
 		}
 		auditions().cut_to_one(current_audition_clip());
 		// The held audition's row: none when an undo has taken it away under the audition
-		const std::optional<project::RowAddress> selected = gui::ui::note_edit::selected_row();
+		const std::optional<project::RowAddress> selected = ports::note_edit::selected_row();
 		const auto* address = selected.has_value() ? std::get_if<project::NoteRowAddress>(&*selected) : nullptr;
 		::NoteRow* row = address != nullptr ? bridge::row_at(*currentSong, *address) : nullptr;
-		const std::optional<uint8_t> y = gui::ui::note_edit::selected_y();
+		const std::optional<uint8_t> y = ports::note_edit::selected_y();
 		if (row == nullptr || !y.has_value()) {
 			return std::nullopt;
 		}
@@ -257,7 +257,7 @@ public:
 			}
 			row->drum->drumWontBeRenderedForAWhile();
 		}
-		gui::ui::note_edit::audition_release(*y);
+		ports::note_edit::audition_release(*y);
 		auditions().reassess(current_audition_clip(), *y);
 		const std::expected<bool, bind::ErrorCode> made = deluge::ports::create_drum(*address, type);
 		if (!made.has_value()) {
@@ -276,16 +276,16 @@ public:
 			return false;
 		}
 		// The browser's new row is the sample visit's first edit, in its step; a take's, the take visit's
-		const bool visit = !record && gui::ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
+		const bool visit = !record && ports::open_sample_visit(ActionType::KIT_ROW_EDIT);
 		const int32_t rows_before = std::ssize(ic->noteRows);
 		const std::optional<project::NoteRowAddress> row = deluge::ports::empty_kit_row(
-		    y, record ? take_landing() : std::optional<edits::Landing>{gui::ui::sample_visit_step()});
+		    y, record ? take_landing() : std::optional<edits::Landing>{sample_visit_step()});
 		if (!row.has_value()) {
 			if (visit) {
-				(void)gui::ui::close_sample_visit(gui::ui::SampleVisitEnd::Dropped);
+				(void)ports::close_sample_visit(ports::SampleVisitEnd::Dropped);
 			}
 			if (record) {
-				gui::ui::close_take_visit(gui::ui::TakeVisitEnd::NotKept);
+				ports::close_take_visit(ports::TakeVisitEnd::NotKept);
 			}
 			return std::unexpected(error_code(Error::INSUFFICIENT_RAM));
 		}
@@ -305,7 +305,7 @@ public:
 			return false;
 		}
 		auditions().cut_to_one(current_audition_clip());
-		const std::optional<uint8_t> y = gui::ui::note_edit::selected_y();
+		const std::optional<uint8_t> y = ports::note_edit::selected_y();
 		::NoteRow* row = y.has_value() ? ic->getNoteRowOnScreen(*y, currentSong) : nullptr;
 		if (row == nullptr) {
 			return false;
@@ -363,9 +363,9 @@ public:
 			return std::nullopt;
 		}
 		auditions().cut_to_one(current_audition_clip());
-		const std::optional<project::RowAddress> selected = gui::ui::note_edit::selected_row();
+		const std::optional<project::RowAddress> selected = ports::note_edit::selected_row();
 		const auto* address = selected.has_value() ? std::get_if<project::NoteRowAddress>(&*selected) : nullptr;
-		const std::optional<uint8_t> y = gui::ui::note_edit::selected_y();
+		const std::optional<uint8_t> y = ports::note_edit::selected_y();
 		const std::optional<bridge::RowTarget> target =
 		    address != nullptr ? bridge::row_target(*currentSong, *address) : std::nullopt;
 		if (!target.has_value() || !y.has_value()) {
@@ -374,7 +374,7 @@ public:
 		if (playbackHandler.isEitherClockActive()) {
 			bridge::stop_row_note(*currentSong, *target->clip, *target->row);
 		}
-		gui::ui::note_edit::audition_release(*y);
+		ports::note_edit::audition_release(*y);
 		auditions().reassess(current_audition_clip(), *y);
 		const std::expected<std::optional<project::KitRowId>, bind::ErrorCode> flipped =
 		    deluge::ports::flip_drum(*address, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
@@ -396,7 +396,7 @@ Error enter_drum_creator(project::NoteRowAddress address, bool record, bool row_
 	::InstrumentClip* ic = target.has_value() ? current_kit_clip({.clip_id = target->clip->id()}) : nullptr;
 	if (ic == nullptr) {
 		if (record) {
-			gui::ui::close_take_visit(gui::ui::TakeVisitEnd::NotKept); // no take: the visit its row opened goes
+			ports::close_take_visit(ports::TakeVisitEnd::NotKept); // no take: the visit its row opened goes
 		}
 		return Error::NO_ERROR_BUT_GET_OUT;
 	}
@@ -404,17 +404,16 @@ Error enter_drum_creator(project::NoteRowAddress address, bool record, bool row_
 	const bool undo_on_back = row_is_new || target->row->drum != nullptr;
 	// The browser's drum is the sample visit's; a take's, the take visit's, which the recorder closes
 	if (!record) {
-		(void)gui::ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
+		(void)ports::open_sample_visit(ActionType::KIT_ROW_EDIT);
 	}
-	const Error made =
-	    model::create_drum(*currentSong, *ic, *target->row, record,
-		                   record ? take_landing() : std::optional<edits::Landing>{gui::ui::sample_visit_step()});
+	const Error made = model::create_drum(*currentSong, *ic, *target->row, record,
+	                                      record ? take_landing() : std::optional<edits::Landing>{sample_visit_step()});
 	if (made != Error::NONE) {
 		if (!record) {
-			(void)gui::ui::close_sample_visit(gui::ui::SampleVisitEnd::Dropped);
+			(void)ports::close_sample_visit(ports::SampleVisitEnd::Dropped);
 		}
 		else {
-			gui::ui::close_take_visit(gui::ui::TakeVisitEnd::NotKept);
+			ports::close_take_visit(ports::TakeVisitEnd::NotKept);
 		}
 		return made;
 	}
@@ -425,10 +424,10 @@ Error enter_drum_creator(project::NoteRowAddress address, bool record, bool row_
 	// The ported browser, or for a take the ported recorder, on the new drum (`gui/ui/shell_drum_creator.h`)
 	if (!(record ? gui::ui::openShellDrumRecorder(ic) : gui::ui::openShellDrumCreator(ic, drum, undo_on_back))) {
 		if (!record) {
-			(void)gui::ui::close_sample_visit(gui::ui::SampleVisitEnd::Chosen); // the drum stays, an ordinary empty one
+			(void)ports::close_sample_visit(ports::SampleVisitEnd::Chosen); // the drum stays, an ordinary empty one
 		}
 		else {
-			gui::ui::close_take_visit(gui::ui::TakeVisitEnd::NotKept); // no take: its row and drum go
+			ports::close_take_visit(ports::TakeVisitEnd::NotKept); // no take: its row and drum go
 		}
 		return Error::UNSPECIFIED;
 	}

@@ -215,7 +215,7 @@
 
 # **The claim.** A select press on the file is `BrowserScene`'s deferred choice (`main`'s
 # `SampleBrowser::enterKeyPress` file arm in `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) going through
-# `ShellBrowserHost` -> `claimSampleFile` (`gui/ui/browser_host.cpp`), whose completion
+# `ShellBrowserHost` -> `claimSampleFile` (`ports/browser_host.cpp`), whose completion
 # (`deliverSampleClaimDone`) re-roots the menu onto the source page on success.
 #
 # **The landing page is not photographed here.** The menu lands on the page and column `main` lands on. The file column

@@ -182,20 +182,11 @@ LEGACY_PORT_SEAMS = (
     "src/deluge/gui/ui/shell_guest_surfaces.cpp",
     "src/deluge/gui/ui/shell_guest_services.cpp",
     "src/deluge/gui/ui/shell_action_dispatch.cpp",
-    # The noun half of the same seam. It names
-    # `deluge::ui::scenes::browser::browser_scene()` for exactly the reason the row above does -- the
-    # scene hands a chosen file it may not load to its host, and this is the side of the wall that gets
-    # to name `AudioEngine`, `PadLEDs` and `instrumentClipView`. Its HEADER
-    # (`browser_host.h`) is deliberately NOT listed: it names no `ui/scenes/` type, taking
-    # `std::string_view` where the choice's path would go, so the seam is one translation unit wide.
-    "src/deluge/gui/ui/browser_host.cpp",
     # The pad half of the same seam. It names `keyboardScreen`,
-    # `instrumentClipView` and `performanceView` -- the legacy views the pad grid forwards to --
-    # for the same reason the row above names
-    # `AudioEngine`/`PadLEDs`/`instrumentClipView`: this is the side of the
-    # wall that gets to name them. Its HEADER (`shell_pad_forward.h`) is deliberately NOT listed: it
+    # `instrumentClipView` and `performanceView` -- the legacy views the pad grid forwards to: this is the side of
+    # the wall that gets to name them. Its HEADER (`shell_pad_forward.h`) is deliberately NOT listed: it
     # names no `ui/scenes/` or `ui/shell/` type, taking plain `int32_t` coordinates, so this seam is one
-    # translation unit wide -- exactly the line `browser_host.h` draws above.
+    # translation unit wide.
     #
     # The sixth arm, `automationView`, is the one arm that cannot be a bare
     # forward: whether the menu is editing an automation-view param is state no legacy object
@@ -253,12 +244,6 @@ LEGACY_PORT_SEAMS = (
     # on `shell_guest_knobs.h`'s terms. It includes the service's header whole: the arranger's root, the LED driver
     # and the shell host read and write the follow itself, and a pure value with no seam of its own needs none.
     "src/deluge/gui/ui/shell_guest_follow.h",
-    # The legacy clip views' way into that session: the edit pads they hold. It names the session and its `EditPress`
-    # because it converts the views' plain `Press` to and from them, and `shellRuntime()` for the clock the session's
-    # times are on. Its HEADER (`note_edit_seam.h`) is deliberately NOT listed: it names no `ui/scenes/` type -- `Press`
-    # and `Axis` are its own, held equal to the session's by `static_assert`s here -- so the legacy views include it
-    # without an exclusion, and this seam too is one translation unit wide.
-    "src/deluge/gui/ui/note_edit_seam.cpp",
     # The ports' host half: one file per port the scenes read or write through (`ui/scenes/bind/ports/`), and the one
     # `host_ports()` built from them. They name the port types because they ARE their implementations on this side of
     # the wall, and the legacy runtime objects the ports answer from (the audio engine, the card's loads, the UI
@@ -1176,22 +1161,8 @@ RULES = [
         "2026-12-16-gui-lane-b-adapters-design.md",
     ),
     (
-        "adapters-no-presentation",
-        ("src/deluge/gui/ui/browser_host.*",),
-        "symbol",
-        ADAPTER_PRESENTATION_RX,
-        "2026-12-16-gui-lane-b-adapters-design.md",
-    ),
-    (
         "adapters-no-ui-stack",
         ("src/deluge/ports/**", *SHELL_HOST_GLUE),
-        "symbol",
-        ADAPTER_UI_STACK_RX,
-        "2026-12-16-gui-lane-b-adapters-design.md",
-    ),
-    (
-        "adapters-no-ui-stack",
-        ("src/deluge/gui/ui/browser_host.*",),
         "symbol",
         ADAPTER_UI_STACK_RX,
         "2026-12-16-gui-lane-b-adapters-design.md",

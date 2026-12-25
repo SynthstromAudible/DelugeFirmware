@@ -137,7 +137,6 @@
 #include "gui/l10n/setting_names.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/note_edit_seam.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/clip/clip.h"
@@ -145,6 +144,7 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "ports/host_ports.h"
+#include "ports/note_edit_seam.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/dispatch.h"
@@ -396,7 +396,7 @@ void select_bottom_row(InstrumentClip& clip) {
 	else {
 		return;
 	}
-	deluge::gui::ui::note_edit::select_row(kBottomRow, deluge::project::ClipId{clip.id()}, row, pitch);
+	deluge::ports::note_edit::select_row(kBottomRow, deluge::project::ClipId{clip.id()}, row, pitch);
 }
 
 /// @brief The contexts a names hook, a range hook and a value's spelling are asked in: an otherwise empty one per

@@ -4,7 +4,6 @@
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
@@ -29,6 +28,7 @@
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
 #include "ports/drum_selection.h"
+#include "ports/note_edit_seam.h"
 #include "ports/note_edits.h"
 #include "ports/note_row_edits.h"
 #include "processing/engines/audio_engine.h"
@@ -56,7 +56,7 @@ namespace deluge::ports {
 namespace {
 
 namespace bind = deluge::ui::scenes::bind;
-namespace note_edit = deluge::gui::ui::note_edit;
+namespace note_edit = deluge::ports::note_edit;
 
 /// @brief The instrument clip @p clip names in the current song, or null.
 ::InstrumentClip* clip_of(project::ClipAddress clip) {

@@ -8,12 +8,12 @@
 
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/browser_host.h"
 #include "gui/ui/menu_view_of.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/control_surface.h"
 #include "model/lane_owner.h"
 #include "model/song/song.h"
+#include "ports/browser_host.h"
 #include "project/instrument_slot.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
@@ -127,7 +127,7 @@ struct MenuRig : DxRig {
 	uint32_t now = 0;
 
 	/// The application's browser host, as the guest installs it: a `.syx` file chosen here is read for real.
-	MenuRig() { deluge::gui::ui::wireShellBrowserHost(); }
+	MenuRig() { deluge::ports::wireShellBrowserHost(); }
 	~MenuRig() {
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);

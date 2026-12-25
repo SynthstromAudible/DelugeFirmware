@@ -21,7 +21,6 @@
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "board_layout.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_note_mode.h"
 #include "model/lane_owner.h"
@@ -29,6 +28,7 @@
 #include "playback/mode/playback_mode.h"
 #include "ports/audition_voices.h"
 #include "ports/knob_focus.h"
+#include "ports/note_edit_seam.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -234,7 +234,7 @@ struct LegacyViewGuard {
 
 	~LegacyViewGuard() {
 		for (const Square& sq : pressed) {
-			if (deluge::gui::ui::note_edit::count() > 0) {
+			if (deluge::ports::note_edit::count() > 0) {
 				(void)root_input::pad(sq.x, sq.y, 0);
 			}
 		}
@@ -458,7 +458,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(menu_on_guest_stack()).to_be_true();
-		expect(deluge::gui::ui::note_edit::note_targets().empty()).to_be_false();
+		expect(deluge::ports::note_edit::note_targets().empty()).to_be_false();
 	});
 
 	it("a vertical turn at the root neither goes up nor closes", _ {
@@ -516,10 +516,10 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		editor_pad(1, 0, 1);
 		legacy.pressed.push_back({1, 0});
 
-		const std::optional<uint8_t> held = deluge::gui::ui::note_edit::leftmost();
+		const std::optional<uint8_t> held = deluge::ports::note_edit::leftmost();
 		expect(held.has_value()).to_be_true();
 		if (held.has_value()) {
-			expect(deluge::gui::ui::note_edit::at(*held).value_or(deluge::gui::ui::note_edit::Press{}).x)
+			expect(deluge::ports::note_edit::at(*held).value_or(deluge::ports::note_edit::Press{}).x)
 			    .to_equal(uint8_t{1});
 		}
 		expect(menu_scene().state().edit_int).to_equal(int32_t{10});
@@ -555,7 +555,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(menu_scene().state().edit_int).to_equal(int32_t{80});
 		LegacyViewGuard::drain_notices();
 
-		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::ports::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
 		expect(popup_raised()).to_be_false();
@@ -574,7 +574,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		LegacyViewGuard::drain_notices();
 		(void)deluge::base::notify::dirty().drain();
 
-		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::ports::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
 		expect(popup_raised()).to_be_false();
@@ -594,7 +594,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		deluge::hid::display::OLED::removePopup();
 
-		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::ports::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
 		expect(deluge::gui::ui::shared_note_edit_session().readout().up()).to_be_true();
@@ -699,7 +699,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
-		expect(deluge::gui::ui::note_edit::note_targets().empty()).to_be_true();
+		expect(deluge::ports::note_edit::note_targets().empty()).to_be_true();
 		deluge::ui::scenes::spec::PopupCapture popups;
 
 		// The port directly, not through the pad handler: every real press that holds a note also selects it
@@ -753,7 +753,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 
 		expect(row_editor_pad(kDisplayWidth + 1, 1, 1)).to_be_true();
 
-		expect(deluge::gui::ui::note_edit::selected_y().value_or(0)).to_equal(uint8_t{1});
+		expect(deluge::ports::note_edit::selected_y().value_or(0)).to_equal(uint8_t{1});
 		expect(menu_scene().state().edit_int).to_equal(int32_t{legacy.row_at(1)->probabilityValue});
 		expect(menu_scene().state().edit_int).not_().to_equal(5);
 	});
@@ -983,7 +983,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		    deluge::gui::ui::shared_note_edit_session().leftmost_target();
 		expect(target.has_value()).to_be_true();
 		const std::optional<uint8_t> before = edits.probability(*target);
-		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::ports::note_edit::note_targets(),
 		                   {.param = deluge::project::NoteParam::PROBABILITY, .offset = -1});
 		expect(edits.probability(*target)).to_equal(before);
 		expect(deluge::gui::ui::shared_note_edit_session().readout().kind())

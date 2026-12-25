@@ -15,7 +15,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
@@ -27,6 +26,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "ports/note_edit_seam.h"
 #include "processing/engines/audio_engine.h"
 #include "project/note_address.h"
 
@@ -36,7 +36,7 @@ import std.compat;
 namespace deluge::ports {
 namespace {
 
-namespace note_edit = deluge::gui::ui::note_edit;
+namespace note_edit = deluge::ports::note_edit;
 
 /// @brief The expression dimension that is pressure.
 constexpr size_t kPressure = 2;
@@ -181,7 +181,7 @@ bool mpe_value(project::NoteRowAddress row, int32_t dimension, int32_t value) {
 		}
 	}
 	// An edit of the held notes: they are not deleted on release
-	deluge::gui::ui::note_edit::mark_turned();
+	deluge::ports::note_edit::mark_turned();
 	host::write_over_held_notes(*stack, dimension, value);
 	return true;
 }
@@ -202,7 +202,7 @@ void mpe_note_off(project::NoteRowAddress row) {
 	for (int32_t dimension = 0; dimension < kNumExpressionDimensions; dimension++) {
 		host::write_over_held_notes(*stack, dimension, static_cast<int32_t>(kept->values[dimension]) << 16);
 	}
-	deluge::gui::ui::note_edit::mark_turned();
+	deluge::ports::note_edit::mark_turned();
 }
 
 } // namespace deluge::model

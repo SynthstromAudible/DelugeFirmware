@@ -1,7 +1,7 @@
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ports/card_actions.h"
 
-#include "gui/ui/browser_host.h"
+#include "ports/browser_host.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h"
 
@@ -20,7 +20,7 @@ public:
 		AudioEngine::stopAnyPreviewing();
 		return audioFileManager.tryToDeleteAudioFileFromMemoryIfItExists(std::string{path}.c_str());
 	}
-	void remove_file(std::string_view path) override { deluge::gui::ui::deleteFileForBrowser(path); }
+	void remove_file(std::string_view path) override { deluge::ports::deleteFileForBrowser(path); }
 };
 
 } // namespace

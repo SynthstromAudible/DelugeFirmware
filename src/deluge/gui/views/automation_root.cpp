@@ -34,7 +34,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_root_view.h"
@@ -55,6 +54,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "ports/note_edit_seam.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "util/menu_entry.h"
 
@@ -162,7 +162,7 @@ void automation_set_entry(const bind::AutomationEntry& entry) {
 
 void automation_reset_shortcut_blinking() {
 	scene().reset_shortcut_blinking();
-	deluge::gui::ui::note_edit::stop_blink();
+	deluge::ports::note_edit::stop_blink();
 }
 
 bool automation_possibly_refresh_editor_grid(::Clip* clip, const deluge::project::ParamAddress& address) {
@@ -237,7 +237,7 @@ void automation_leave_menu_view() {
 	// again and takes its own.
 	if (instrumentClipIs(previous)) {
 		instrumentClipSwapInBackground();
-		deluge::gui::ui::note_edit::take(deluge::gui::ui::note_edit::Surface::CLIP_GRID);
+		deluge::ports::note_edit::take(deluge::ports::note_edit::Surface::CLIP_GRID);
 	}
 	else {
 		swapOutRootUILowLevel(previous);
@@ -254,7 +254,7 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 		indicator_leds::setLedState(IndicatorLED::CLIP_VIEW, true);
 	}
 	scene().stop_toggle_blinks();
-	deluge::gui::ui::note_edit::stop_blink();
+	deluge::ports::note_edit::stop_blink();
 	swapOutRootUILowLevel(&keyboardScreen);
 	keyboardOpenedInBackground();
 	PadLEDs::reassessGreyout();
@@ -295,12 +295,12 @@ void automation_audio_clip_length_to_sample() {
 }
 
 bool automation_current() {
-	const std::optional<deluge::gui::ui::note_edit::Surface> owner = deluge::gui::ui::note_edit::owner();
+	const std::optional<deluge::ports::note_edit::Surface> owner = deluge::ports::note_edit::owner();
 	return getCurrentUI() == getRootUI()
-	       && (owner == deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES
-	           || owner == deluge::gui::ui::note_edit::Surface::AUTOMATION_PARAMS);
+	       && (owner == deluge::ports::note_edit::Surface::AUTOMATION_NOTES
+	           || owner == deluge::ports::note_edit::Surface::AUTOMATION_PARAMS);
 }
 
 bool automation_notes_root() {
-	return deluge::gui::ui::note_edit::root_surface() == deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES;
+	return deluge::ports::note_edit::root_surface() == deluge::ports::note_edit::Surface::AUTOMATION_NOTES;
 }

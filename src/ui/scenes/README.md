@@ -394,7 +394,7 @@ out the menu. The file selector ends a keyboard audition the same way, through t
 of a kit or multisamples, the slice, the deletes of a sample or a `.syx`, the MIDI-definition load, the `.syx`
 cartridge read) and `preview` a `PreviewRequest`. Until one is installed (`BrowserScene::set_host`) the browser asks
 `null_browser_host()`, which performs nothing. `gui::ui::wireShellBrowserHost`, which `wireShellGuestServices()`
-calls, installs the application's `ShellBrowserHost` (`gui/ui/browser_host.cpp`); it performs each request
+calls, installs the application's `ShellBrowserHost` (`ports/browser_host.cpp`); it performs each request
 when the browser makes it. How a request ended comes back through the scene's answer methods (`deferred_load_done`,
 `long_press_done`, `slice_ready`, `file_delete_done`, `preview_settled`). An answer produced while its request is still
 being performed (a refusal, a claim that ends in its first pass, the preview's stop) is held, and
@@ -1009,7 +1009,7 @@ blocked turns, the auditioned rows and the surface each audition was taken on, t
 notes the note editor remembers after their pads are let go, and which surface owns note edits now (`NoteSurface`:
 the clip grid, the automation view's note editor or param editor, or the menu's note or note-row editor over one).
 Every surface asks the owner, never which view is current. Model edits do not happen here: they leave through the
-note ports below. The legacy clip views reach it through `gui/ui/note_edit_seam.h`, which names no scene type.
+note ports below. The legacy clip views reach it through `ports/note_edit_seam.h`, which names no scene type.
 
 `Auditions` (`services/auditions.h`) is not a router service either: it is an audition pad's decisions over the
 session — whether a press sounds (SHIFT, the Y encoder, a quantize and a sequenced row playing hold it silent), the

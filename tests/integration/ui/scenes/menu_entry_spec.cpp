@@ -27,7 +27,6 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "hid/display/display.h"
@@ -39,6 +38,7 @@
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
 #include "ports/knob_focus.h"
+#include "ports/note_edit_seam.h"
 #include "processing/sound/sound_drum.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
@@ -86,13 +86,13 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/ui/browser_host.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "model/project_bridge/row_stack.h"
 #include "ports/automation_facts.h"
+#include "ports/browser_host.h"
 #include "ports/drum_creator.h"
 #include "ports/keyboard_columns.h"
 #include "ports/root_views.h"
@@ -1785,7 +1785,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		HeldShift shift;
 		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
 		// The claim lands with SHIFT held: legacy's `claimCurrentFile` re-enters its editor and latches the fact.
-		entry::shellSampleClaimDone(true);
+		deluge::ports::shellSampleClaimDone(true);
 		// The browser leaves on its claim's success; no file was pressed here, so it is taken off as it takes itself.
 		(void)shellHostUI.shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
 		for (int i = 0; i < 3; i++) {
@@ -1823,7 +1823,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		   {
 			   HeldShift shift;
 			   (void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
-			   entry::shellSampleClaimDone(true);
+			   deluge::ports::shellSampleClaimDone(true);
 			   (void)shellHostUI.shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
 			   for (int i = 0; i < 3; i++) {
 				   (void)shellHostUI.timerCallback();
@@ -1842,7 +1842,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 			   (void)shellHostUI.timerCallback();
 		   }
 		   expect(shellHostUI.shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
-		   entry::shellSampleClaimDone(true);
+		   deluge::ports::shellSampleClaimDone(true);
 		   (void)shellHostUI.shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
 		   for (int i = 0; i < 3; i++) {
 			   (void)shellHostUI.timerCallback();
@@ -2331,12 +2331,12 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(kit);
 		root_input::open();
 		// `cancelAllAuditioning` lets go of the auditions only in the mode
-		deluge::gui::ui::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
+		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
 		expect(entry::openMenuAtShortcut(kit.clip, 11, 5, false, false, false, false)).to_be_true();
 		(void)shellHostUI.timerCallback();
 		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
-		expect(deluge::gui::ui::note_edit::row_auditioned(0)).to_be_true();
-		deluge::gui::ui::note_edit::audition_release(0);
+		expect(deluge::ports::note_edit::row_auditioned(0)).to_be_true();
+		deluge::ports::note_edit::audition_release(0);
 	});
 
 	it("silences a sounding audition as it ends them, as main's reassess does", _ {
@@ -2346,11 +2346,11 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(kit);
 		root_input::open();
 		currentUIMode = UI_MODE_AUDITIONING;
-		deluge::gui::ui::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
-		deluge::gui::ui::note_edit::set_row_velocity(0, uint8_t{100});
+		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
+		deluge::ports::note_edit::set_row_velocity(0, uint8_t{100});
 		instrumentClipCancelAllAuditioning();
-		expect(deluge::gui::ui::note_edit::row_auditioned(0)).to_equal(false);
-		expect(deluge::gui::ui::note_edit::row_velocity(0)).to_equal(std::optional<uint8_t>{});
+		expect(deluge::ports::note_edit::row_auditioned(0)).to_equal(false);
+		expect(deluge::ports::note_edit::row_velocity(0)).to_equal(std::optional<uint8_t>{});
 		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
 	});
 

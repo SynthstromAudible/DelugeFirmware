@@ -46,7 +46,6 @@
 #include "libdeluge/file_io.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/ui/browser_host.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -54,6 +53,7 @@
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/tier.h"
 #include "model/song/song.h"
+#include "ports/browser_host.h"
 #include "ports/host_ports.h"
 #include "storage/byte_channel.h"
 #include "storage/smsysex.h"
@@ -357,7 +357,7 @@ struct DeleteCounts {
 };
 
 DeleteCounts deleteCountsNow() {
-	const deluge::gui::ui::FileDeleteTally tally = deluge::gui::ui::fileDeleteTally();
+	const deluge::ports::FileDeleteTally tally = deluge::ports::fileDeleteTally();
 	return {tally.removed, tally.missing, tally.failed, deluge::storage::bytes::channelServedOps()};
 }
 
@@ -658,14 +658,14 @@ void runTick() {
 	case Stage::DeleteRefuse:
 		// A step after the accept, the removal is still held: the delete is pending, and DELA still listed until the
 		// card answers.
-		g_sawPending = deluge::gui::ui::fileDeletePending();
+		g_sawPending = deluge::ports::fileDeletePending();
 		g_listedWhilePending = PathOperationsBrowserProbe::listed(kDeleteA);
 		g_wait = Wait{g_report, "the delete ending", kMaxDeleteTicks};
 		g_stage = Stage::DeleteWait;
 		break;
 
 	case Stage::DeleteWait:
-		if (g_wait.poll(!deluge::gui::ui::fileDeletePending()) == WaitState::Pending) {
+		if (g_wait.poll(!deluge::ports::fileDeletePending()) == WaitState::Pending) {
 			break;
 		}
 		setChannelHold(0);
@@ -737,7 +737,7 @@ void runTick() {
 		break;
 
 	case Stage::AbsentWait:
-		if (g_wait.poll(!deluge::gui::ui::fileDeletePending()) == WaitState::Pending) {
+		if (g_wait.poll(!deluge::ports::fileDeletePending()) == WaitState::Pending) {
 			break;
 		}
 		g_stage = Stage::AbsentCheck;
@@ -776,7 +776,7 @@ void runTick() {
 		break;
 
 	case Stage::StallWait:
-		if (g_wait.poll(!deluge::gui::ui::fileDeletePending()) == WaitState::Pending) {
+		if (g_wait.poll(!deluge::ports::fileDeletePending()) == WaitState::Pending) {
 			break;
 		}
 		setChannelHold(0);
@@ -785,7 +785,7 @@ void runTick() {
 
 	case Stage::StallCheck: {
 		const DeleteCounts d = deleteCountsSince(g_deleteBefore);
-		const bool pending = deluge::gui::ui::fileDeletePending();
+		const bool pending = deluge::ports::fileDeletePending();
 		const bool listed = PathOperationsBrowserProbe::listed(kDeleteC);
 		const bool open = PathOperationsBrowserProbe::deleteMenuOpen();
 		printf("PO-DELETE-STALL ticks=%d pending=%d removed=%d missing=%d failed=%d listed=%d open=%d holdMs=%u\n",

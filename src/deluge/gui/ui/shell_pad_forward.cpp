@@ -26,7 +26,6 @@
 #include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
 #include "extern.h"            // picFirmwareVersion
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_note_mode.h"       // activeNoteMode(), noteModeLegacyCalls()
 #include "gui/ui/ui.h"                    // getRootUI(), currentUIMode, UI_MODE_NONE
@@ -38,6 +37,7 @@
 #include "model/clip/clip.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h" // currentSong, getCurrentClip()
+#include "ports/note_edit_seam.h"
 #include "processing/engines/audio_engine.h"
 
 #include "ui/scenes/menu/menu_scene.h"
@@ -246,7 +246,7 @@ bool takeSequenceDirectionShortcut(int32_t x, int32_t y) {
 	// `main`'s `getNumNoteRowsAuditioning()` counts the clip view's audition pads: none under another root.
 	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || !instrumentClipIs(getRootUI())
 	    || runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) != RuntimeFeatureStateToggle::On
-	    || deluge::gui::ui::note_edit::auditioned_count() != 1) {
+	    || deluge::ports::note_edit::auditioned_count() != 1) {
 		return false;
 	}
 	const deluge::ui::scenes::menu::MenuContext& ctx = scene.menu_context();

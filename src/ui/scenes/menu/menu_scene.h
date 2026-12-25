@@ -477,7 +477,7 @@ public:
 	///
 	/// @par Why an immediate mutator
 	///
-	/// Its caller is the application, between ticks (`gui::ui::shellSampleClaimDone`), and the shape
+	/// Its caller is the application, between ticks (`ports::shellSampleClaimDone`), and the shape
 	/// for that is `open()` -- which already installs a `MenuContext` and re-roots `path`/`depth`
 	/// from `gui/ui/menu_entry.cpp` with no mailbox in sight. A mailbox would also be wrong
 	/// rather than merely heavier: a pending re-root would sit in the field until the next

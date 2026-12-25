@@ -35,7 +35,7 @@
 import std.compat;
 import deluge.base.containers.fixed_vector;
 
-namespace deluge::gui::ui::note_edit {
+namespace deluge::ports::note_edit {
 
 /// @brief How many edit pads can be held at once: the slots a press is kept in.
 inline constexpr uint8_t kSlots = 8;
@@ -187,4 +187,4 @@ void give_up(Surface surface);
 /// @brief The shell's clock, in milliseconds (`shellRuntime().nowMs()`).
 [[nodiscard]] uint32_t now_ms();
 
-} // namespace deluge::gui::ui::note_edit
+} // namespace deluge::ports::note_edit

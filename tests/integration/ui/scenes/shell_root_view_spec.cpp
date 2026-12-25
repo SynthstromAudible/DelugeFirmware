@@ -15,7 +15,6 @@
 #include "effects/state.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
@@ -61,6 +60,7 @@
 #include "ports/host_ports.h"
 #include "ports/keyboard_facts.h"
 #include "ports/knob_focus.h"
+#include "ports/note_edit_seam.h"
 #include "ports/root_views.h"
 #include "ports/view_leds.h"
 #include "processing/engines/audio_engine.h"
@@ -719,10 +719,10 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(open_menu_over_keyboard(r)).to_be_true();
 		// `LoadInstrumentPresetUI::padAction`'s audition arm: `instrumentClipView.padAction`, over the keyboard too
 		instrumentClipAuditionPad(2, 64);
-		expect(deluge::gui::ui::note_edit::row_auditioned(2)).to_equal(true);
+		expect(deluge::ports::note_edit::row_auditioned(2)).to_equal(true);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
 		instrumentClipAuditionPad(2, 0);
-		expect(deluge::gui::ui::note_edit::row_auditioned(2)).to_equal(false);
+		expect(deluge::ports::note_edit::row_auditioned(2)).to_equal(false);
 		// The marker editor's and the preset browser's `instrumentClipView.verticalEncoderAction`: the clip's rows
 		const int32_t y_scroll = r.f.clip->yScroll;
 		instrumentClipVertical(1);
@@ -1028,7 +1028,7 @@ void audition_pad(uint8_t y, bool on) {
 describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instrument clip scene", $ {
 	using deluge::ui::scenes::instrument_clip::instrument_clip_scene;
 	using deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind;
-	using deluge::gui::ui::note_edit::auditioned_count;
+	using deluge::ports::note_edit::auditioned_count;
 
 	it("reassesses the held auditions as playback begins and as it ends", _ {
 		Guard guard;
@@ -1036,24 +1036,24 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_instrument_clip_root(r)).to_equal(true);
 		audition_pad(2, true);
-		expect(deluge::gui::ui::note_edit::row_velocity(2)).to_have_value();
+		expect(deluge::ports::note_edit::row_velocity(2)).to_have_value();
 		// A row that stopped sounding under a held pad sounds again at each edge
 		// (`PlaybackState` reaching the scene, as the shell's dirty fan-out hands it on).
 		const uint8_t saved_state = playbackHandler.playbackState;
 		deluge::base::notify::DirtySet playback;
 		playback.raise(deluge::base::notify::Dirty::PlaybackState);
-		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
+		deluge::ports::note_edit::set_row_velocity(2, std::nullopt);
 		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 		instrument_clip_scene().on_model_changed(playback);
-		expect(deluge::gui::ui::note_edit::row_velocity(2)).to_have_value();
-		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
+		expect(deluge::ports::note_edit::row_velocity(2)).to_have_value();
+		deluge::ports::note_edit::set_row_velocity(2, std::nullopt);
 		playbackHandler.playbackState = 0;
 		instrument_clip_scene().on_model_changed(playback);
-		expect(deluge::gui::ui::note_edit::row_velocity(2)).to_have_value();
+		expect(deluge::ports::note_edit::row_velocity(2)).to_have_value();
 		// No edge, no reassessment: the row stays silent.
-		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
+		deluge::ports::note_edit::set_row_velocity(2, std::nullopt);
 		instrument_clip_scene().on_model_changed(playback);
-		expect(deluge::gui::ui::note_edit::row_velocity(2)).not_().to_have_value();
+		expect(deluge::ports::note_edit::row_velocity(2)).not_().to_have_value();
 		playbackHandler.playbackState = saved_state;
 		audition_pad(2, false);
 	});

@@ -8,7 +8,6 @@
 /// pad rows 0 to 2.
 
 #include "board_layout.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
@@ -18,6 +17,7 @@
 #include "ports/audition_voices.h"
 #include "ports/clip_commands.h"
 #include "ports/host_ports.h"
+#include "ports/note_edit_seam.h"
 #include "project/clip_address.h"
 #include "project/mapping_table.h"
 #include "project/note_address.h"
@@ -195,7 +195,7 @@ std::string row_colours_and_song() {
 /// @brief What the quantize release leaves: quantize's bit, the held auditions and the song.
 std::string quantize_and_song() {
 	return std::format("quantize={} held={} | {}", (currentUIMode & UI_MODE_QUANTIZE) != 0,
-	                   deluge::gui::ui::note_edit::auditioned_count(), ne::model_digest());
+	                   deluge::ports::note_edit::auditioned_count(), ne::model_digest());
 }
 
 /// @return The newest undo step's type, none with an empty log.
@@ -457,7 +457,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(deluge::ports::clip_commands().stop_quantize(current_clip())).to_be_false();
 
 		expect(currentUIMode & UI_MODE_QUANTIZE).not_().to_equal(0u);
-		expect(deluge::gui::ui::note_edit::row_auditioned(kRow)).to_be_true();
+		expect(deluge::ports::note_edit::row_auditioned(kRow)).to_be_true();
 		expect(ne::ui_digest()).to_equal(before);
 	});
 
@@ -636,7 +636,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		run.feed({Step::pad(kAudition, kRow, false)});
 
 		expect(fake.calls).to_equal(std::vector<std::string>{std::format("stop_quantize {}", current_clip().clip_id)});
-		expect(deluge::gui::ui::note_edit::row_auditioned(kRow)).to_be_false();
+		expect(deluge::ports::note_edit::row_auditioned(kRow)).to_be_false();
 	});
 
 	// The host builds each command from its address, so its object names no instrument clip view member: the clip

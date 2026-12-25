@@ -19,7 +19,7 @@ ParamManager, but don't know anything about settings, UI or the larger applicati
   it, and a render-made clone's source).
 - `stutter_gesture`, `stutter_ui`: beginning and ending the song's stutter from a gold knob's press. Whether the UI's
   modes let one begin is a decision the UI sends (`set_stutter_allowed`); its UI half (`UI_MODE_STUTTERING`, the LED
-  redraw) is declared in `stutter_ui.h` and defined by the app's UI (`gui/ui/stutter_ui.cpp`), so this directory calls
+  redraw) is declared in `stutter_ui.h` and defined by the app's UI (`ports/stutter_ui.cpp`), so this directory calls
   no UI.
 - `chain_codec`: an owner's part of its file (a host chain's view words, the effects' attributes and tags, the learned
   knobs, a host chain's param block), called by each owner's codec where its file holds them.

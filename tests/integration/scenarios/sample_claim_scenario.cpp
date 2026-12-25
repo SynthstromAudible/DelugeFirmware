@@ -48,8 +48,6 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "gui/ui/browser_host.h"
-#include "gui/ui/sample_visit.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -88,7 +86,9 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
+#include "ports/browser_host.h"
 #include "ports/drum_selection.h"
+#include "ports/sample_visit.h"
 #include "ports/waveforms.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -938,7 +938,7 @@ bool openBrowser(const char* leg, Clip* clip, UI* rootUI, SoundDrum* drum = null
 
 /// The sample the browser's preview holds once its load has landed, or null while it loads or holds none.
 Sample* previewedSample() {
-	if (deluge::gui::ui::shellPreviewer().pending()) {
+	if (deluge::ports::shellPreviewer().pending()) {
 		return nullptr;
 	}
 	SourceResources& source = AudioEngine::sampleForPreview->sourceResources[0];
@@ -1656,13 +1656,13 @@ void openSliceVisit() {
 	Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 	g_sliceOlderStep = older != nullptr ? older->serial : 0;
 	actionLogger.closeAction(ActionType::MISC);
-	(void)deluge::gui::ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
+	(void)deluge::ports::open_sample_visit(ActionType::KIT_ROW_EDIT);
 }
 
 /// The landed region slice is the browser's one step after the older one, which stays; one undo gives the kit its
 /// drums and rows as they were.
 void checkSliceStep() {
-	(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::Chosen);
+	(void)deluge::ports::close_sample_visit(deluge::ports::SampleVisitEnd::Chosen);
 	const auto [steps, olderKept] = stepsSince(g_sliceOlderStep);
 	(void)actionLogger.revert(BEFORE, false, false);
 	const bool undone =
@@ -1679,7 +1679,7 @@ void checkSliceStep() {
 
 /// The slicer backed out of: the browser's visit, left, leaves no step.
 void checkSliceBack() {
-	(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::Left);
+	(void)deluge::ports::close_sample_visit(deluge::ports::SampleVisitEnd::Left);
 	const auto [steps, olderKept] = stepsSince(g_sliceOlderStep);
 	printf("SC-SLICE-BACK zone=%d steps=%d olderKept=%d\n", g_shellBackKept ? 1 : 0, steps, olderKept ? 1 : 0);
 	if (g_sliceOlderStep == 0 || steps != 0 || !olderKept) {
@@ -2392,7 +2392,7 @@ void actLeg() {
 		// the sound its menu resolved, no completion.
 		deluge::storage::browse::sampleClaim.request({.path = legFile(),
 		                                              .origin = deluge::storage::browse::ClaimOrigin::AutoLoad,
-		                                              .target = deluge::gui::ui::menuTarget()});
+		                                              .target = deluge::ports::menuTarget()});
 		return;
 	}
 	if (g_leg == Leg::Gate) {
@@ -2413,11 +2413,11 @@ void actLeg() {
 		// through the scenario, which hears how it ended.
 		g_imEmptyTold = false;
 		g_imEmptySucceeded = false;
-		deluge::gui::ui::setFolderImportDispatch(&observeEmptyImport);
+		deluge::ports::setFolderImportDispatch(&observeEmptyImport);
 		guestLongPressSelect();
 		const bool menuOnTop = guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 		const bool picked = guestPickOption(kImportOption);
-		deluge::gui::ui::setFolderImportDispatch(nullptr);
+		deluge::ports::setFolderImportDispatch(nullptr);
 		printf("SC-SETUP leg=import-empty menuOnTop=%d picked=%d inFlight=%d\n", menuOnTop ? 1 : 0, picked ? 1 : 0,
 		       deluge::storage::browse::folderImport.inFlight() ? 1 : 0);
 		return;

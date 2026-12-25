@@ -191,6 +191,7 @@ src/deluge/ports/arrangement_scroll.cpp	adapters-no-presentation	1
 src/deluge/ports/audition_voices.cpp	host-drives-clip-root	1
 src/deluge/ports/audition_voices.cpp	interaction-model-stacks	8
 src/deluge/ports/automation_root.cpp	host-drives-clip-root	1
+src/deluge/ports/browser_host.cpp	host-drives-clip-root	1
 src/deluge/ports/clip_commands.cpp	host-drives-clip-root	2
 src/deluge/ports/clip_edits.cpp	host-drives-clip-root	2
 src/deluge/ports/clip_edits.cpp	interaction-model-stacks	6

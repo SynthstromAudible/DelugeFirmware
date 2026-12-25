@@ -28,8 +28,8 @@
 
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/browser_host.h"
 #include "model/song/song.h"
+#include "ports/browser_host.h"
 #include "processing/sound/sound.h"
 #include "storage/DX7Cartridge.h"
 #include "storage/browse/dx_cartridge_bank.h"
@@ -191,7 +191,7 @@ void settle(MenuRig& r) {
 /// @brief Run the browser host's poll on @p r's ticks until the `.syx` read the browser asked for has ended.
 void read_bank(MenuRig& r) {
 	for (int32_t i = 0; i < 2000 && (browser_scene().awaiting_deferred_load() || i < 4); i++) {
-		deluge::gui::ui::pollShellBrowserHost();
+		deluge::ports::pollShellBrowserHost();
 		r.tick();
 	}
 	settle(r);
@@ -442,9 +442,9 @@ describe dx_cartridge("the DX7 cartridge", ${
 		shift_save(r);
 		expect(delete_menu_up(r)).to_be_true();
 		r.select(); // OK: the host deletes the file; an answer the request produced waits for the poll
-		for (int32_t i = 0; i < 400 && (card_has(TrashFile::kPath) || deluge::gui::ui::shellBrowserAnswersHeld());
+		for (int32_t i = 0; i < 400 && (card_has(TrashFile::kPath) || deluge::ports::shellBrowserAnswersHeld());
 		     i++) {
-			deluge::gui::ui::pollShellBrowserHost();
+			deluge::ports::pollShellBrowserHost();
 			r.tick();
 		}
 		settle(r);
@@ -545,7 +545,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		r.back();
 		settle(r);
 		expect(browser_up(r)).to_be_false();
-		deluge::gui::ui::pollShellBrowserHost(); // no browser waits for it: cancelled
+		deluge::ports::pollShellBrowserHost(); // no browser waits for it: cancelled
 		expect(deluge::storage::browse::dxCartridgeRead().busy()).to_be_false();
 		expect(r.focused()).to_equal(&nodes::dx_menu);
 	});
@@ -589,9 +589,9 @@ describe dx_cartridge("the DX7 cartridge", ${
 		// The host's `start` answered Idle inside the press. That answer is held, so the browser still waits until the
 		// guest's poll delivers it: answered inside the press, it would re-enter the browser from its own `handle`.
 		expect(browser_scene().awaiting_deferred_load()).to_be_true();
-		expect(deluge::gui::ui::shellBrowserAnswersHeld()).to_be_true();
-		deluge::gui::ui::pollShellBrowserHost();
-		expect(deluge::gui::ui::shellBrowserAnswersHeld()).to_be_false();
+		expect(deluge::ports::shellBrowserAnswersHeld()).to_be_true();
+		deluge::ports::pollShellBrowserHost();
+		expect(deluge::ports::shellBrowserAnswersHeld()).to_be_false();
 		r.tick();
 		expect(browser_up(r)).to_be_true();
 		expect(browser_scene().awaiting_deferred_load()).to_be_false();
@@ -615,7 +615,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		select_file(r, "BANK1");
 		r.select(); // answered Idle inside the press, and held
 		expect(read.busy()).to_be_true();
-		deluge::gui::ui::pollShellBrowserHost();
+		deluge::ports::pollShellBrowserHost();
 		expect(read.busy()).to_be_false();
 		r.back();
 		settle(r);

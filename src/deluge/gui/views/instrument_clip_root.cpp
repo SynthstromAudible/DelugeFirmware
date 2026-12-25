@@ -31,7 +31,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -47,6 +46,7 @@
 #include "ports/audition_voices.h"
 #include "ports/drum_creator.h"
 #include "ports/host_ports.h"
+#include "ports/note_edit_seam.h"
 #include "ports/song_clip_timeline.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/load/randomize_drums.h"
@@ -164,7 +164,7 @@ void instrumentClipCancelAllAuditioning() {
 	if (!isUIModeActive(UI_MODE_AUDITIONING)) {
 		return;
 	}
-	deluge::gui::ui::note_edit::end_auditions();
+	deluge::ports::note_edit::end_auditions();
 	// Every row now let go, each still sounding is silenced
 	deluge::ports::auditions().reassess_all(deluge::ports::current_audition_clip());
 	exitUIMode(UI_MODE_AUDITIONING);

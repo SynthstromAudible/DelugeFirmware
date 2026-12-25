@@ -34,9 +34,9 @@
 /// an older preview's held answer, which would otherwise end the new one's wait. Every other answer is delivered when
 /// it arrives.
 ///
-/// @par Why this is its own translation unit, and why it is in `gui/ui/`
+/// @par Why this is its own translation unit, and why it is in `ports/`
 ///
-/// **In `gui/ui/`** because performing a request is exactly the half that gets to name the symbols above. **Its own
+/// **In `ports/`** because performing a request is exactly the half that gets to name the symbols above. **Its own
 /// translation unit** because it names `deluge::ui::scenes::browser::browser_scene()`, and so belongs to the
 /// `deluge_ui_scenes` closure the host spec suite never builds (`tests/trees/host/CMakeLists.txt`). The host suite
 /// stubs the two functions the guest calls (`pollShellBrowserHost`, `deliverShellBrowserAnswers`) in
@@ -54,7 +54,7 @@ struct FolderImportRequest;
 class SamplePreviewer;
 } // namespace deluge::storage::browse
 
-namespace deluge::gui::ui {
+namespace deluge::ports {
 
 /// @brief The sample browser's preview, recording each load's path as the last file loaded
 ///        (`deluge::model::lastFilePathLoaded`), which the browser opens beside.
@@ -259,4 +259,4 @@ void pollShellBrowserHost();
 /// that count is already paid rather than adding to `shell_drum_creator.cpp`'s.
 bool shellVisitFellBackToEditor();
 
-} // namespace deluge::gui::ui
+} // namespace deluge::ports

@@ -9,7 +9,6 @@
 #include "ui/scenes/services/note_code_notice.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/views/automation_root.h"
@@ -18,6 +17,7 @@
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
+#include "ports/note_edit_seam.h"
 #include "ports/root_views.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "util/sound_menu_open.h"
@@ -27,7 +27,7 @@ namespace deluge::ports {
 
 namespace {
 
-namespace note_edit = deluge::gui::ui::note_edit;
+namespace note_edit = deluge::ports::note_edit;
 
 /// @brief Refreshes what shows the selection on @p clip, the kit's clip on screen, with its view current.
 void refresh_selection(Clip& clip, bool changed, bool send_midi_feedback) {

@@ -1,8 +1,8 @@
 #include "ui/scenes/bind/ports/take_actions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/take_visit.h"
 #include "model/sample/sample_recorder.h"
 #include "ports/take_actions.h"
+#include "ports/take_visit.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 
@@ -76,11 +76,11 @@ public:
 	}
 
 	bool open_visit() override {
-		(void)gui::ui::open_take_visit(); // a drum creator's take may have opened it for the row it made
-		return gui::ui::take_running();
+		(void)ports::open_take_visit(); // a drum creator's take may have opened it for the row it made
+		return ports::take_running();
 	}
 	void close_visit(bool kept) override {
-		gui::ui::close_take_visit(kept ? gui::ui::TakeVisitEnd::Kept : gui::ui::TakeVisitEnd::NotKept);
+		ports::close_take_visit(kept ? ports::TakeVisitEnd::Kept : ports::TakeVisitEnd::NotKept);
 	}
 	/// @brief The take held, or null.
 	[[nodiscard]] ::SampleRecorder* take() const { return take_; }

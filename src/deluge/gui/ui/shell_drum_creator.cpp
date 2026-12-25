@@ -16,10 +16,10 @@
  */
 
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/browser_host.h"
-#include "gui/ui/sample_visit.h"
 #include "gui/ui/shell_host_ui.h"
+#include "ports/browser_host.h"
 #include "ports/clip_edits.h"
+#include "ports/sample_visit.h"
 
 #include "gui/ui/ui.h" // uiNeedsRendering
 #include "gui/views/instrument_clip_root.h"
@@ -80,7 +80,7 @@ bool openShellDrumCreator(InstrumentClip* clip, SoundDrum* drum, bool undo_on_ba
 	shellHostUI.markVisitWithoutEditor();
 	// The browser is pushed from the menu's next render, after this returns; `enterDrumCreator` opens it with no
 	// `beginScreen`, so the file selector's own blink is never armed.
-	setShellBrowserFromDrumCreator(true);
+	deluge::ports::setShellBrowserFromDrumCreator(true);
 	return true;
 }
 
@@ -100,9 +100,10 @@ bool openShellDrumRecorder(InstrumentClip* clip) {
 
 void forgetShellDrumCreator() {
 	if (std::exchange(creatorDrum, nullptr) != nullptr) {
-		(void)close_sample_visit(SampleVisitEnd::Chosen); // what it landed stands, as a guest's teardown leaves it
+		(void)deluge::ports::close_sample_visit(
+		    deluge::ports::SampleVisitEnd::Chosen); // what it landed stands, as a guest's teardown leaves it
 	}
-	setShellBrowserFromDrumCreator(false);
+	deluge::ports::setShellBrowserFromDrumCreator(false);
 }
 
 void discardShellDrumCreatorBeforeClose() {
@@ -112,14 +113,16 @@ void discardShellDrumCreatorBeforeClose() {
 	}
 	Kit* kit = getCurrentKit();
 	if (kit == nullptr || !kitHolds(*kit, drum)) {
-		(void)close_sample_visit(SampleVisitEnd::Dropped); // what it landed and still stands is undone
+		(void)deluge::ports::close_sample_visit(
+		    deluge::ports::SampleVisitEnd::Dropped); // what it landed and still stands is undone
 		return;
 	}
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	// With no file chosen the visit's row and drum are undone; with one, they and the sample are one step
 	const bool chosen = fileChosen(*drum);
-	if (!close_sample_visit(chosen || !std::exchange(creatorUndoesOnBack, false) ? SampleVisitEnd::Chosen
-	                                                                             : SampleVisitEnd::Dropped)) {
+	if (!deluge::ports::close_sample_visit(chosen || !std::exchange(creatorUndoesOnBack, false)
+	                                           ? deluge::ports::SampleVisitEnd::Chosen
+											   : deluge::ports::SampleVisitEnd::Dropped)) {
 		uiNeedsRendering(&instrumentClipRootView());
 		return;
 	}

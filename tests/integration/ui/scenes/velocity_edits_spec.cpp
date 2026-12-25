@@ -6,11 +6,11 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "model/model_stack.h"
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
+#include "ports/note_edit_seam.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -444,7 +444,7 @@ describe velocity_edits("velocity editor ports", ${
 
 	it("forgets the square a press read once its slot is let go", _ {
 		OnView rig{K::SYNTH};
-		namespace note_edit = deluge::gui::ui::note_edit;
+		namespace note_edit = deluge::ports::note_edit;
 		const uint8_t y = ne::kNoteRows[0];
 		auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		const std::optional<uint8_t> slot = note_edit::press({.x = 3, .y = y});

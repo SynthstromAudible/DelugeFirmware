@@ -30,7 +30,7 @@ namespace deluge::edits {
 class VersionVisit;
 }
 
-namespace deluge::gui::ui {
+namespace deluge::ports {
 
 /// @brief How a sample visit closes.
 enum class SampleVisitEnd : uint8_t {
@@ -56,4 +56,4 @@ void take_sample_visit(deluge::edits::VersionVisit& take);
 /// @brief [interaction] A visit closed ToTake that no take took stands as Left leaves it.
 void settle_sample_visit();
 
-} // namespace deluge::gui::ui
+} // namespace deluge::ports

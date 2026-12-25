@@ -6,11 +6,11 @@
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
 #include "board_layout.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "modulation/action/action_type.h"
 #include "ports/clip_edits.h"
 #include "ports/host_ports.h"
+#include "ports/note_edit_seam.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
@@ -505,7 +505,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin({Step::pad(kAudition, kAbove + 1, true), Step::press(ButtonId::Midi, true),
 		           Step::press(ButtonId::Midi, false), Step::pad(kAudition, kAbove + 1, false)});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4m"});
-		expect(deluge::gui::ui::note_edit::row_auditioned(kAbove)).to_be_true();
+		expect(deluge::ports::note_edit::row_auditioned(kAbove)).to_be_true();
 		run.feed({Step::press(ButtonId::Back, true), Step::press(ButtonId::Back, false)});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 

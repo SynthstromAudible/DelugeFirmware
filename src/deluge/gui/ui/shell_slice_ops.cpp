@@ -20,12 +20,12 @@
 #include "definitions_cxx.hpp"
 #include "ports/audition_voices.h"
 
-#include "gui/ui/browser_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/instrument/slice_core.h"
 #include "model/instrument/sound_target.h"
 #include "model/sample/sample.h"
+#include "ports/browser_host.h"
 #include "ports/waveforms.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -106,7 +106,7 @@ public:
 				const uint64_t identity = deluge::ports::waveform_identity(*sample);
 				slicer_scene().open(deluge::ui::scenes::slicing::SliceFile{.identity = identity, .path = path_},
 				                    deluge::ui::scenes::browser::browser_scene().shown_waveform(identity));
-				shellSliceReady(true);
+				deluge::ports::shellSliceReady(true);
 				return;
 			}
 		}
@@ -115,7 +115,7 @@ public:
 		    static_cast<MultisampleRange*>(AudioEngine::sampleForPreview->getOrCreateFirstRange(0));
 		if (range == nullptr) {
 			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
-			shellSliceReady(false);
+			deluge::ports::shellSliceReady(false);
 			return;
 		}
 		range->sampleHolder.filePath.assign(path_);
@@ -174,7 +174,7 @@ private:
 	/// @brief Aim the slice at the sound the menu edits; false, aiming at nothing, when the menu names no sound
 	///        with a source and range (its context forgotten by a teardown), so a commit or an audition is refused.
 	bool retargetToMenu() {
-		const deluge::model::SoundTarget target = menuTarget();
+		const deluge::model::SoundTarget target = deluge::ports::menuTarget();
 		if (target.sound == nullptr || target.source == nullptr || target.range == nullptr) {
 			return false;
 		}
@@ -208,7 +208,7 @@ private:
 			const uint64_t identity = deluge::ports::waveform_identity(*sample);
 			slicer_scene().open(deluge::ui::scenes::slicing::SliceFile{.identity = identity, .path = path_},
 			                    deluge::ui::scenes::browser::browser_scene().shown_waveform(identity));
-			shellSliceReady(true);
+			deluge::ports::shellSliceReady(true);
 			return;
 		}
 		if (outcome->result == Result::Failed) {
@@ -219,7 +219,7 @@ private:
 		else if (outcome->error != Error::NONE) {
 			deluge::base::notify::notice(outcome->error);
 		}
-		shellSliceReady(false);
+		deluge::ports::shellSliceReady(false);
 	}
 
 	SliceCore core_{deluge::ports::audition_voices(), &deluge::ports::current_audition_clip};

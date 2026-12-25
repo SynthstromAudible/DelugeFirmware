@@ -31,7 +31,6 @@
 #include "board_layout.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_pad_forward.h"
@@ -43,6 +42,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "plugin/types/param.h"
 #include "ports/drum_selection.h"
+#include "ports/note_edit_seam.h"
 #include "processing/sound/sound_drum.h"
 
 #include "definitions_cxx.hpp"    // kDisplayWidth
@@ -973,7 +973,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		(void)shellHostUI.padAction(kDisplayWidth + 1, 3, 64);
 		root_input::tick(); // the clip view takes the audition on its tick
 		expect(isUIModeActive(UI_MODE_AUDITIONING)).to_be_true();
-		expect(deluge::gui::ui::note_edit::auditioned_count()).to_equal(uint8_t{1});
+		expect(deluge::ports::note_edit::auditioned_count()).to_equal(uint8_t{1});
 		(void)shellHostUI.padAction(4, 7, 64);
 		shellHostUI.shell().tick(2);
 		shellHostUI.shell().tick(3);

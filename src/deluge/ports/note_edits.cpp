@@ -16,7 +16,6 @@
 #include "ports/note_writes.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
@@ -34,6 +33,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "ports/audition_voices.h"
+#include "ports/note_edit_seam.h"
 #include "ports/song_clip_timeline.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
@@ -52,7 +52,7 @@ namespace deluge::ports {
 namespace {
 
 namespace bind = deluge::ui::scenes::bind;
-namespace note_edit = deluge::gui::ui::note_edit;
+namespace note_edit = deluge::ports::note_edit;
 
 /// @brief Each press slot's square as the clip screen last read it (`read_press_squares`).
 std::array<PressSquare, note_edit::kSlots> press_squares{};
@@ -599,7 +599,7 @@ void forget_press_square(uint8_t slot) {
 }
 
 void end_edit_press(uint8_t slot) {
-	if (gui::ui::note_edit::release(slot).has_value()) {
+	if (ports::note_edit::release(slot).has_value()) {
 		forget_press_square(slot);
 		forget_held_note_expression(slot);
 	}
@@ -615,7 +615,7 @@ void forget_ended_presses() {
 }
 
 void close_edit_presses_if_none() {
-	if (gui::ui::note_edit::count() == 0) {
+	if (ports::note_edit::count() == 0) {
 		deluge::ports::set_mod_region();
 		exitUIMode(UI_MODE_NOTES_PRESSED);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);

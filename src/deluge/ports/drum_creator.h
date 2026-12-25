@@ -22,7 +22,7 @@ namespace deluge::ports {
 ///        empty drum (`deluge/ports/drum_creator.cpp`).
 /// @return `Error::NONE` for the creator opened; `Error::NO_ERROR_BUT_GET_OUT` for a row on no current kit clip; the
 ///         error that made no drum, or `Error::UNSPECIFIED` for a guest that refused to open. The caller says it.
-/// The browser's creator makes its drum in the sample visit (`gui/ui/sample_visit.h`), opening it unless the caller
+/// The browser's creator makes its drum in the sample visit (`ports/sample_visit.h`), opening it unless the caller
 /// has: Back with no sample undoes it.
 /// @param row_is_new Whether the caller made @p row in the visit (`empty_kit_row`).
 Error enter_drum_creator(project::NoteRowAddress row, bool record, bool row_is_new = false);

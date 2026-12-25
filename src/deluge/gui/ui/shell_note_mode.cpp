@@ -23,7 +23,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_host_ui.h"         // shellHostUI
 #include "gui/ui/shell_runtime.h"
@@ -32,6 +31,7 @@
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/note_edit_seam.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "util/sound_menu_open.h" // menuCurrent
 
@@ -96,11 +96,11 @@ NoteModeKind activeNoteMode() {
 }
 
 bool noteEditorOpen() {
-	return note_edit::owner() == note_edit::Surface::MENU_NOTE;
+	return deluge::ports::note_edit::owner() == deluge::ports::note_edit::Surface::MENU_NOTE;
 }
 
 bool noteRowEditorOpen() {
-	return note_edit::owner() == note_edit::Surface::MENU_NOTE_ROW;
+	return deluge::ports::note_edit::owner() == deluge::ports::note_edit::Surface::MENU_NOTE_ROW;
 }
 
 std::optional<ActionResult> forwardNoteButton(deluge::hid::Button b, bool on) {

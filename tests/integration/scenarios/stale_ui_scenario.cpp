@@ -84,7 +84,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -111,6 +110,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
+#include "ports/note_edit_seam.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -742,7 +742,7 @@ void stepAuditionSetup() {
 	}
 	g_auditioned = static_cast<Instrument*>(clip->output);
 	(void)matrixDriver.padAction(kAuditionX, 0, 64);
-	if (!deluge::gui::ui::note_edit::row_auditioned(0) || !g_auditioned->isAnyAuditioningHappening()) {
+	if (!deluge::ports::note_edit::row_auditioned(0) || !g_auditioned->isAnyAuditioningHappening()) {
 		g_report.fail("AUDITION the audition pad did not start an audition, so nothing was tested");
 		(void)matrixDriver.padAction(kAuditionX, 0, 0);
 		g_stage = Stage::Report;
@@ -763,7 +763,7 @@ void stepAuditionRun() {
 	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!g_auditionChecked && songLoader.loadInFlight() && stackEmpty() && currentSong == g_songBefore) {
 		g_auditionChecked = true;
-		g_padStillPressed = deluge::gui::ui::note_edit::row_auditioned(0) || matrixDriver.isPadPressed(kAuditionX, 0);
+		g_padStillPressed = deluge::ports::note_edit::row_auditioned(0) || matrixDriver.isPadPressed(kAuditionX, 0);
 		g_stillAuditioning = g_auditioned->isAnyAuditioningHappening();
 	}
 	if (songLoader.loadInFlight() && stackEmpty()) {

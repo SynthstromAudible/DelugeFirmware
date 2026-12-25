@@ -18,7 +18,6 @@
 #include "gui/ui/ui.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
@@ -32,6 +31,7 @@
 #include "io/midi/device_registry.h"
 #include "libdeluge/control_surface.h"
 #include "model/song/song.h"
+#include "ports/note_edit_seam.h"
 import std.compat;
 import deluge.base.profile;
 import deluge.midi.device;
@@ -122,9 +122,9 @@ EmptyStackUI emptyStackUI;
 /// @brief The root is about to change: the outgoing root's note surface goes with it, and the incoming clip view takes
 ///        its own as it opens.
 void give_up_root_surface() {
-	namespace note_edit = deluge::gui::ui::note_edit;
-	if (const std::optional<note_edit::Surface> root = note_edit::root_surface()) {
-		note_edit::give_up(*root);
+	namespace note_edit = deluge::ports::note_edit;
+	if (const std::optional<deluge::ports::note_edit::Surface> root = deluge::ports::note_edit::root_surface()) {
+		deluge::ports::note_edit::give_up(*root);
 	}
 }
 } // namespace
@@ -150,8 +150,7 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	UI* oldUI = getCurrentUI();
 	UI* oldRootUI = uiNavigationHierarchy[level];
 	int32_t oldNumUIs = numUIsOpen;
-	const std::optional<deluge::gui::ui::note_edit::Surface> oldRootSurface =
-	    deluge::gui::ui::note_edit::root_surface();
+	const std::optional<deluge::ports::note_edit::Surface> oldRootSurface = deluge::ports::note_edit::root_surface();
 	if (level == 0) {
 		give_up_root_surface();
 	}
@@ -171,7 +170,7 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 		uiNavigationHierarchy[level] = oldRootUI;
 		deluge::gui::ui::send_engine_decisions();
 		if (level == 0 && oldRootSurface.has_value()) {
-			deluge::gui::ui::note_edit::take(*oldRootSurface); // the old root is back, with its note surface
+			deluge::ports::note_edit::take(*oldRootSurface); // the old root is back, with its note surface
 		}
 		PadLEDs::reassessGreyout();
 		if (level == 0) {

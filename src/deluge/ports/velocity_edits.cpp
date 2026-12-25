@@ -20,7 +20,6 @@
 #include "ui/scenes/bind/ports/note_edits.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -43,6 +42,7 @@
 #include "modulation/automation/record_events.h"
 #include "playback/playback_handler.h"
 #include "ports/automation_lanes.h"
+#include "ports/note_edit_seam.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -68,7 +68,7 @@ namespace deluge::ports {
 namespace {
 
 namespace bind = deluge::ui::scenes::bind;
-namespace note_edit = deluge::gui::ui::note_edit;
+namespace note_edit = deluge::ports::note_edit;
 
 using deluge::ui::scenes::automation::RelativeScale;
 

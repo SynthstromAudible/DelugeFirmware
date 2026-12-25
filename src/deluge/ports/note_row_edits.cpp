@@ -17,7 +17,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -43,6 +42,7 @@
 #include "ports/audition_voices.h"
 #include "ports/clip_lookup.h"
 #include "ports/drum_selection.h"
+#include "ports/note_edit_seam.h"
 #include "ports/song_clip_timeline.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
@@ -67,7 +67,7 @@ namespace deluge::ports {
 namespace {
 
 namespace bind = deluge::ui::scenes::bind;
-namespace note_edit = deluge::gui::ui::note_edit;
+namespace note_edit = deluge::ports::note_edit;
 
 /// @brief How long after the horizontal encoder's release a length turn is still taken for the rotation that came
 ///        before it: a turn after it sets the length.

@@ -23,7 +23,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
 #include "gui/views/clip_transition_running.h"
 #include "gui/views/instrument_clip_root.h"
@@ -43,6 +42,7 @@
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
 #include "ports/note_clipboard.h"
+#include "ports/note_edit_seam.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/load/randomize_drums.h"
 #include "ui/scenes/bind/ports/instrument_clip_root.h"
@@ -99,7 +99,7 @@ public:
 
 	void focus() override {
 		storage::load::randomizeDrums.cancelWalk();
-		gui::ui::note_edit::set_silent(false);
+		ports::note_edit::set_silent(false);
 		// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
 		PadLEDs::clearTickSquares(false);
 		focus_knobs_on(getCurrentInstrumentClip());

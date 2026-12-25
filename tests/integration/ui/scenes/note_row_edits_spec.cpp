@@ -6,9 +6,9 @@
 /// The kit song's three drums are on pad rows 0 to 2.
 
 #include "board_layout.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "modulation/action/action_type.h"
 #include "ports/audition_voices.h"
+#include "ports/note_edit_seam.h"
 #include "ports/note_edits.h"
 #include "ports/note_row_edits.h"
 #include "ports/note_writes.h"
@@ -89,7 +89,7 @@ using deluge::ui::scenes::bind::RowEditRead;
 
 RowEditRead<int32_t> change_length(project::RowAddress row, int32_t offset) {
 	RowEditRead<int32_t> read =
-	    deluge::ports::note_row_edits().change_length(row, offset, deluge::gui::ui::note_edit::now_ms());
+	    deluge::ports::note_row_edits().change_length(row, offset, deluge::ports::note_edit::now_ms());
 	services::show_row_steps(read);
 	return read;
 }
@@ -124,7 +124,7 @@ constexpr uint8_t kEmptyPitch = 2;
 
 /// @brief The selected row, which the audition held on its pad row named.
 project::RowAddress selected() {
-	return deluge::gui::ui::note_edit::selected_row().value_or(project::RowAddress{});
+	return deluge::ports::note_edit::selected_row().value_or(project::RowAddress{});
 }
 
 /// @brief The row on pad row @p y of the current clip, by its address.

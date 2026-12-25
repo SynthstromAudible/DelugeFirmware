@@ -21,9 +21,7 @@
 #include "gui/l10n/strings.h"
 #include "ports/knob_focus.h"
 
-#include "gui/ui/browser_host.h" // publishMenuTarget
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h"
@@ -41,7 +39,9 @@
 #include "model/output.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ports/browser_host.h" // publishMenuTarget
 #include "ports/host_ports.h"
+#include "ports/note_edit_seam.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -294,7 +294,7 @@ void latchMenuKitGlobalFxOnReentry() {
 
 void wireShellKitGlobalShortcuts() {
 	deluge::ui::scenes::menu_scene().set_kit_global_shortcut_source(&kitGlobalShortcutContext);
-	deluge::ui::scenes::menu_scene().set_context_adopted_hook(&publishMenuTarget);
+	deluge::ui::scenes::menu_scene().set_context_adopted_hook(&deluge::ports::publishMenuTarget);
 	deluge::ui::scenes::menu_scene().set_reentry_hook(&latchMenuKitGlobalFxOnReentry);
 }
 
@@ -447,7 +447,7 @@ void shortcutFactsPastGate(services::ShortcutPressFacts& facts, ShortcutOpen& op
 	facts.horizontal_menus =
 	    runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On;
 	facts.instrument_clip_root = instrumentClipIs(getRootUI());
-	facts.auditioned_rows = deluge::gui::ui::note_edit::auditioned_count();
+	facts.auditioned_rows = deluge::ports::note_edit::auditioned_count();
 }
 
 } // namespace

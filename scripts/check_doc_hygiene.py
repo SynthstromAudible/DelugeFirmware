@@ -63,7 +63,7 @@ GLUE = (
     "src/deluge/gui/ui/shell_",
     "src/deluge/gui/ui/menu_view_of",
     "src/deluge/gui/ui/menu_entry",
-    "src/deluge/gui/ui/browser_host",
+    "src/deluge/ports/browser_host",
     "src/deluge/util/menu_entry",
     "src/deluge/util/sound_menu_open",
     "src/deluge/gui/ui/root_knobs",

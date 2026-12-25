@@ -12,7 +12,6 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/views/instrument_clip_root.h"
 #include "memory/general_memory_allocator.h"
@@ -45,6 +44,7 @@
 #include "ports/automation_edits.h"
 #include "ports/automation_lanes.h"
 #include "ports/clip_lookup.h"
+#include "ports/note_edit_seam.h"
 #include "ports/song_clip_timeline.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
@@ -398,7 +398,7 @@ private:
 	///        with a held audition alone while one is held; a kit's selected drum alone with @p selected_drum_only.
 	void copy_rows(InstrumentClip& clip, bind::ClipWindow window, bool selected_drum_only) {
 		Kit* const kit = kit_of(clip);
-		const bool auditioned_only = gui::ui::note_edit::auditioned_count() > 0;
+		const bool auditioned_only = ports::note_edit::auditioned_count() > 0;
 		// Walked with a counter: sizing the rows' vector would divide by a row's size, which the A9 has no instruction
 		// for.
 		int32_t i = -1;
@@ -418,7 +418,7 @@ private:
 			}
 			if (auditioned_only
 			    && (y_display < 0 || y_display >= kDisplayHeight
-			        || !gui::ui::note_edit::row_auditioned(static_cast<uint8_t>(y_display)))) {
+			        || !ports::note_edit::row_auditioned(static_cast<uint8_t>(y_display)))) {
 				continue;
 			}
 			if (kit != nullptr && selected_drum_only) {

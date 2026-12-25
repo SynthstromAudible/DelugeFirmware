@@ -18,7 +18,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_note_mode.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -46,6 +45,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "ports/drum_selection.h"
+#include "ports/note_edit_seam.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
@@ -73,7 +73,6 @@ import deluge.base.containers.fixed_vector;
 namespace deluge::ports {
 
 namespace bind = deluge::ui::scenes::bind;
-namespace note_edit = deluge::gui::ui::note_edit;
 
 namespace {
 

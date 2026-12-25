@@ -7,7 +7,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/saved_view.h"
@@ -43,6 +42,7 @@
 #include "ports/indicators.h"
 #include "ports/knob_focus.h"
 #include "ports/note_clipboard.h"
+#include "ports/note_edit_seam.h"
 #include "ports/track_edits.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/instrument_slot.h"
@@ -496,7 +496,7 @@ storage::load::RandomizeRequest randomize_request() {
 	    .instrumentClip = clip,
 	    .randomizeAll = Buttons::isButtonPressed(deluge::hid::button::AFFECT_ENTIRE),
 	    .auditioning = isUIModeActive(UI_MODE_AUDITIONING),
-	    .auditioned = gui::ui::note_edit::auditioned_rows(),
+	    .auditioned = ports::note_edit::auditioned_rows(),
 	    .selectedDrum = kit->selected_drum(),
 	};
 }

@@ -19,16 +19,16 @@
 /// @brief The browser scene's host. See `browser_host.h` for why it lives here and how its answers reach the
 ///        browser.
 
-#include "gui/ui/browser_host.h"
+#include "ports/browser_host.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/sample_visit.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/fx/master_channel.h"
 #include "model/lane_owner.h"
 #include "ports/error_code.h"
+#include "ports/sample_visit.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/card_actions.h"
@@ -80,7 +80,7 @@ using deluge::storage::browse::DxCartridgeRead;
 using deluge::storage::browse::dxCartridgeRead;
 using deluge::storage::browse::PreviewSound;
 
-namespace deluge::gui::ui {
+namespace deluge::ports {
 
 using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserChoice;
@@ -532,18 +532,6 @@ void publishMenuTarget() {
 	publishedOwnerKey.store(menuOwnerKey(deluge::ui::scenes::menu_scene().menu_context(), target));
 }
 
-deluge::model::LaneOwner sound_menu_owner() {
-	return deluge::model::unpack_owner(publishedOwner.load(std::memory_order_relaxed));
-}
-
-ParamManagerForTimeline* soundMenuStackParams() {
-	return publishedParams.load(std::memory_order_relaxed);
-}
-
-std::optional<deluge::project::OwnerKey> soundMenuOwner() {
-	return publishedOwnerKey.load();
-}
-
 deluge::model::SoundTarget menuTarget() {
 	return resolvedFor(deluge::ui::scenes::menu_scene().menu_context());
 }
@@ -626,7 +614,7 @@ void dispatchChoice(const BrowserChoice& choice) {
 			importFolder(choice, deluge::storage::browse::FolderImportKind::Multisamples);
 			break;
 		case BrowserChoice::Op::Slice:
-			openShellSlice(choice.path);
+			deluge::gui::ui::openShellSlice(choice.path);
 			break;
 		case BrowserChoice::Op::DeleteFile:
 			deleteDispatch(choice.path);
@@ -670,7 +658,7 @@ void deliverSampleClaimDone(bool success) {
 	if (deluge::ui::scenes::menu_scene().reroot_to_scene_opener_page()) {
 		// Legacy re-enters its editor here (`SampleBrowser::claimCurrentFile`'s `enterOrUpdateSoundEditor`), whose
 		// write to `setupKitGlobalFXMenu` the latch takes.
-		latchMenuKitGlobalFxOnReentry();
+		deluge::gui::ui::latchMenuKitGlobalFxOnReentry();
 	}
 }
 
@@ -795,4 +783,17 @@ bool shellVisitFellBackToEditor() {
 	return deluge::ui::scenes::menu_scene().pushed_scene_refused();
 }
 
-} // namespace deluge::gui::ui
+} // namespace deluge::ports
+
+// The sound menu's published target, as `util/sound_menu_open.h` declares it: read on the audio tier.
+deluge::model::LaneOwner deluge::gui::ui::sound_menu_owner() {
+	return deluge::model::unpack_owner(deluge::ports::publishedOwner.load(std::memory_order_relaxed));
+}
+
+ParamManagerForTimeline* deluge::gui::ui::soundMenuStackParams() {
+	return deluge::ports::publishedParams.load(std::memory_order_relaxed);
+}
+
+std::optional<deluge::project::OwnerKey> deluge::gui::ui::soundMenuOwner() {
+	return deluge::ports::publishedOwnerKey.load();
+}

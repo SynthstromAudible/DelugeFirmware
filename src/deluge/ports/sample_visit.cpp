@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/sample_visit.h"
+#include "ports/sample_visit.h"
 #include "model/edits/preview_scope.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/version_visit.h"
@@ -23,7 +23,7 @@
 
 import std.compat;
 
-namespace deluge::gui::ui {
+namespace deluge::ports {
 
 namespace {
 
@@ -93,4 +93,4 @@ void settle_sample_visit() {
 	}
 }
 
-} // namespace deluge::gui::ui
+} // namespace deluge::ports

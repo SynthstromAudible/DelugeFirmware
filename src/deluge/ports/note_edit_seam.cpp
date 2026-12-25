@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/note_edit_seam.h"
+#include "ports/note_edit_seam.h"
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -30,7 +30,7 @@
 import std.compat;
 import deluge.base.containers.fixed_vector;
 
-namespace deluge::gui::ui::note_edit {
+namespace deluge::ports::note_edit {
 
 namespace {
 
@@ -69,7 +69,7 @@ static_assert(std::to_underlying(Surface::MENU_NOTE) == std::to_underlying(servi
 static_assert(std::to_underlying(Surface::MENU_NOTE_ROW) == std::to_underlying(services::NoteSurface::MENU_NOTE_ROW));
 
 services::NoteEditSession& session() {
-	return shared_note_edit_session();
+	return deluge::gui::ui::shared_note_edit_session();
 }
 
 services::EditPress to_session(const Press& press) {
@@ -399,7 +399,7 @@ std::optional<Surface> audition_owner(uint8_t y) {
 }
 
 uint32_t now_ms() {
-	return shellRuntime().nowMs();
+	return deluge::gui::ui::shellRuntime().nowMs();
 }
 
-} // namespace deluge::gui::ui::note_edit
+} // namespace deluge::ports::note_edit

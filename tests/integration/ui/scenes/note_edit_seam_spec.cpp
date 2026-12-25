@@ -1,5 +1,5 @@
 /// @file
-/// @brief The clip views' seam to the shell's one note-edit session (`gui/ui/note_edit_seam.h`), against the real
+/// @brief The clip views' seam to the shell's one note-edit session (`ports/note_edit_seam.h`), against the real
 ///        session (`shared_note_edit_session()`) and the clip's root (`instrumentClipRootView()`).
 ///
 /// **Covered:** a `Press` written through the seam reads back field for field from the session and from `at`;
@@ -14,12 +14,12 @@
 
 #include "board_config.h"
 #include "board_layout.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
 #include "ports/audition_voices.h"
+#include "ports/note_edit_seam.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/menu/context.h"
@@ -71,7 +71,7 @@ namespace Buttons {
 extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
 } // namespace Buttons
 
-namespace note_edit = deluge::gui::ui::note_edit;
+namespace note_edit = deluge::ports::note_edit;
 namespace services = deluge::ui::scenes::services;
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
@@ -165,7 +165,7 @@ std::optional<deluge::project::RowAddress> selected_target() {
 } // namespace
 
 // clang-format off
-describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the shell's note-edit session", $ {
+describe note_edit_seam_group("ports::note_edit, the clip views' seam to the shell's note-edit session", $ {
 	it("reads a press written through the seam back field for field from the session and from at()", _ {
 		EndAllPresses presses;
 		const note_edit::Press written = sample_press(5, 3);

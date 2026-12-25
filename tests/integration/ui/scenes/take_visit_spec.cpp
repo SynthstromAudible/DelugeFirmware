@@ -3,8 +3,6 @@
 ///        make meanwhile when it commits, and put back part by part when it is cancelled.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/sample_visit.h"
-#include "gui/ui/take_visit.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/settings.h"
@@ -25,7 +23,9 @@
 #include "playback/playback_handler.h"
 #include "ports/drum_creator.h"
 #include "ports/host_ports.h"
+#include "ports/sample_visit.h"
 #include "ports/session_edits.h"
+#include "ports/take_visit.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
@@ -52,7 +52,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-using deluge::gui::ui::TakeVisitEnd;
+using deluge::ports::TakeVisitEnd;
 using deluge::project::SlotAddress;
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;
@@ -94,8 +94,8 @@ struct TakeRig {
 		actionLogger.deleteAllLogs();
 	}
 	~TakeRig() {
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
-		(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::Left);
+		deluge::ports::close_take_visit(TakeVisitEnd::NotKept);
+		(void)deluge::ports::close_sample_visit(deluge::ports::SampleVisitEnd::Left);
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved);
 	}
@@ -156,23 +156,22 @@ struct TakeRig {
 	}
 	/// @brief A drum creator's browser: its sample visit opened, its new row and drum landed in the visit's step.
 	Error browser_row() {
-		(void)deluge::gui::ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
+		(void)deluge::ports::open_sample_visit(ActionType::KIT_ROW_EDIT);
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::AddNoteRow add{deluge::project::ClipId{f.clip->id()}, 0, std::nullopt};
-		if (deluge::edits::apply(ctx, add, deluge::gui::ui::sample_visit_step()) != Error::NONE || !add.id()) {
+		if (deluge::edits::apply(ctx, add, deluge::ports::sample_visit_step()) != Error::NONE || !add.id()) {
 			return Error::UNSPECIFIED;
 		}
 		NoteRow* row =
 		    deluge::bridge::row_at(*f.song, {.clip = deluge::project::ClipId{f.clip->id()}, .row = *add.id()});
-		return row == nullptr
-		           ? Error::UNSPECIFIED
-				   : deluge::model::create_drum(*f.song, *f.clip, *row, false,
-				                                deluge::edits::Landing{deluge::gui::ui::sample_visit_step()});
+		return row == nullptr ? Error::UNSPECIFIED
+		                      : deluge::model::create_drum(*f.song, *f.clip, *row, false,
+		                                                   deluge::edits::Landing{deluge::ports::sample_visit_step()});
 	}
 	/// @brief A take's new row and drum, as the drum creator's record path makes them, in the open take visit.
 	Error creator_row() {
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::VersionVisit* take = deluge::gui::ui::take_visit();
+		deluge::edits::VersionVisit* take = deluge::ports::take_visit();
 		deluge::edits::AddNoteRow add{deluge::project::ClipId{f.clip->id()}, 0, std::nullopt};
 		if (take == nullptr || take->apply(ctx, add) != Error::NONE || !add.id()) {
 			return Error::UNSPECIFIED;
@@ -194,11 +193,11 @@ describe take_visit("a take visit", ${
 		const spec::Resident take{"SAMPLES/RECORD/REC001.WAV"};
 		const std::string old_name = r.first->name();
 		const std::string old_file = r.file(*r.first);
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		expect(r.name(*r.first, "REC1")).to_be_true();
 		expect(r.gesture(*r.second, "sine")).to_equal(Error::NONE);
 		expect(deluge::ports::host_ports().sound_writes->attach_recording(r.slot(*r.first), 0, 0, "SAMPLES/RECORD/REC001.WAV")).to_be_true();
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::Kept);
+		deluge::ports::close_take_visit(TakeVisitEnd::Kept);
 		expect(steps()).to_equal(std::size_t{2});
 		expect(std::pair{r.first->name(), r.file(*r.first)}).to_equal(std::pair{std::string{"REC1"}, std::string{"SAMPLES/RECORD/REC001.WAV"}});
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
@@ -211,10 +210,10 @@ describe take_visit("a take visit", ${
 		TakeRig r;
 		const std::vector<const Drum*> drums = r.drums();
 		const std::vector<const Drum*> rows = r.rows();
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		expect(r.creator_row()).to_equal(Error::NONE);
 		expect(r.rows().size()).to_equal(rows.size() + 1);
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
+		deluge::ports::close_take_visit(TakeVisitEnd::NotKept);
 		expect(std::pair{r.drums(), r.rows()}).to_equal(std::pair{drums, rows});
 		expect(steps()).to_equal(std::size_t{0});
 	});
@@ -225,10 +224,10 @@ describe take_visit("a take visit", ${
 		expect(r.gesture(*r.second, "sine")).to_equal(Error::NONE);
 		const std::vector<const Drum*> drums = r.drums();
 		const std::vector<const Drum*> rows = r.rows();
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		NoteRow& row = r.f.clip->noteRows[0];
-		expect(deluge::model::create_drum(*r.f.song, *r.f.clip, row, true, deluge::edits::Landing{deluge::gui::ui::take_visit()})).to_equal(Error::NONE);
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
+		expect(deluge::model::create_drum(*r.f.song, *r.f.clip, row, true, deluge::edits::Landing{deluge::ports::take_visit()})).to_equal(Error::NONE);
+		deluge::ports::close_take_visit(TakeVisitEnd::NotKept);
 		expect(std::pair{r.drums(), r.rows()}).to_equal(std::pair{drums, rows});
 		expect(steps()).to_equal(std::size_t{1});
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
@@ -238,14 +237,14 @@ describe take_visit("a take visit", ${
 	it("a take not kept after a rename made during it leaves no row on a drum the kit does not hold", _ {
 		const ViewUp view;
 		TakeRig r;
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		expect(r.creator_row()).to_equal(Error::NONE);
 		auto* made = static_cast<SoundDrum*>(r.f.clip->noteRows[0].drum);
 		expect(made).not_().to_be_null();
 		if (made != nullptr) {
 			expect(r.name(*made, "KICK", bind::WriteCause::Gesture)).to_be_true();
 		}
-		expect(deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept)).to_equal(std::optional{deluge::edits::VisitCancel::Partly});
+		expect(deluge::ports::close_take_visit(TakeVisitEnd::NotKept)).to_equal(std::optional{deluge::edits::VisitCancel::Partly});
 		expect(r.rows_in_kit()).to_be_true();
 	});
 
@@ -253,7 +252,7 @@ describe take_visit("a take visit", ${
 		const ViewUp view;
 		TakeRig r;
 		expect(r.gesture(*r.second, "sine")).to_equal(Error::NONE); // an older step
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		expect(r.creator_row()).to_equal(Error::NONE);
 		const std::optional<deluge::project::NoteRowId> made = r.f.clip->noteRows[0].row_id();
 		expect(made.has_value()).to_be_true();
@@ -263,7 +262,7 @@ describe take_visit("a take visit", ${
 			deluge::edits::RemoveNoteRow remove{deluge::project::ClipId{r.f.clip->id()}, *made};
 			expect(deluge::edits::apply(ctx, remove, deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::NOT_ALLOWED})).to_equal(Error::NONE);
 		}
-		expect(deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept)).to_equal(std::optional{deluge::edits::VisitCancel::Partly});
+		expect(deluge::ports::close_take_visit(TakeVisitEnd::NotKept)).to_equal(std::optional{deluge::edits::VisitCancel::Partly});
 		expect(steps()).to_equal(std::size_t{2});
 		expect(r.rows_in_kit()).to_be_true();
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
@@ -275,9 +274,9 @@ describe take_visit("a take visit", ${
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		const auto armed = deluge::ports::session_edits().pending_overdub(deluge::project::ClipAddress{.clip_id = r.f.clip->id()}, 1, false);
 		expect(armed.has_value()).to_be_true();
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		expect(r.creator_row()).to_equal(Error::NONE);
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
+		deluge::ports::close_take_visit(TakeVisitEnd::NotKept);
 		expect(r.f.song->hasAnyPendingNextOverdubs()).to_be_true();
 		playbackHandler.endPlayback();
 	});
@@ -287,7 +286,7 @@ describe take_visit("a take visit", ${
 		TakeRig r;
 		const spec::Resident take{"SAMPLES/RECORD/REC002.WAV"};
 		const SlotAddress gone = r.slot(*r.first);
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
 		// The kit row delete's step: the rows that play the drum let go of it, then its row goes
 		Action* step = nullptr;
@@ -301,8 +300,8 @@ describe take_visit("a take visit", ${
 		deluge::edits::RemoveKitRow remove{deluge::project::TrackId{*r.kit().id()}, deluge::project::KitRowId{gone.id}};
 		expect(deluge::edits::apply(ctx, remove, step)).to_equal(Error::NONE);
 		expect(deluge::ports::host_ports().sound_writes->attach_recording(gone, 0, 0, "SAMPLES/RECORD/REC002.WAV")).to_be_false();
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
-		expect(deluge::gui::ui::take_running()).to_be_false();
+		deluge::ports::close_take_visit(TakeVisitEnd::NotKept);
+		expect(deluge::ports::take_running()).to_be_false();
 		expect(steps()).to_equal(std::size_t{1});
 	});
 
@@ -313,10 +312,10 @@ describe take_visit("a take visit", ${
 		const std::vector<const Drum*> rows = r.rows();
 		expect(r.browser_row()).to_equal(Error::NONE);
 		expect(steps()).to_equal(std::size_t{1});
-		expect(deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::ToTake)).to_be_false();
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::ports::close_sample_visit(deluge::ports::SampleVisitEnd::ToTake)).to_be_false();
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		expect(steps()).to_equal(std::size_t{0});
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
+		deluge::ports::close_take_visit(TakeVisitEnd::NotKept);
 		expect(std::pair{r.drums(), r.rows()}).to_equal(std::pair{drums, rows});
 		expect(steps()).to_equal(std::size_t{0});
 	});
@@ -329,10 +328,10 @@ describe take_visit("a take visit", ${
 		const std::vector<const Drum*> rows = r.rows();
 		const std::string old_file = r.file(*r.first);
 		expect(r.browser_row()).to_equal(Error::NONE);
-		(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::ToTake);
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		(void)deluge::ports::close_sample_visit(deluge::ports::SampleVisitEnd::ToTake);
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		expect(deluge::ports::host_ports().sound_writes->attach_recording(r.slot(*r.first), 0, 0, "SAMPLES/RECORD/REC003.WAV")).to_be_true();
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::Kept);
+		deluge::ports::close_take_visit(TakeVisitEnd::Kept);
 		expect(steps()).to_equal(std::size_t{1});
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(std::pair{r.drums(), r.rows()}).to_equal(std::pair{drums, rows});
@@ -343,27 +342,27 @@ describe take_visit("a take visit", ${
 		const ViewUp view;
 		TakeRig r;
 		expect(r.browser_row()).to_equal(Error::NONE);
-		(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::ToTake);
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept); // the recorder refused: no take visit opened
+		(void)deluge::ports::close_sample_visit(deluge::ports::SampleVisitEnd::ToTake);
+		deluge::ports::close_take_visit(TakeVisitEnd::NotKept); // the recorder refused: no take visit opened
 		expect(std::pair{steps(), actionLogger.preview_open()}).to_equal(std::pair{std::size_t{1}, false});
 	});
 
 	it("a take's creator on a row of no current kit clip closes the take's visit", _ {
 		const ViewUp view;
 		TakeRig r;
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		const deluge::project::NoteRowAddress nowhere{.clip = deluge::project::ClipId{0xFFFF'FFF0u}};
 		expect(deluge::ports::enter_drum_creator(nowhere, true)).to_equal(Error::NO_ERROR_BUT_GET_OUT);
-		expect(deluge::gui::ui::take_running()).to_be_false();
+		expect(deluge::ports::take_running()).to_be_false();
 	});
 
 	it("undo is refused while a take runs", _ {
 		const ViewUp view;
 		TakeRig r;
 		expect(actionLogger.allowedToDoReversion()).to_be_true();
-		expect(deluge::gui::ui::open_take_visit()).to_be_true();
+		expect(deluge::ports::open_take_visit()).to_be_true();
 		expect(actionLogger.allowedToDoReversion()).to_be_false();
-		deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept);
+		deluge::ports::close_take_visit(TakeVisitEnd::NotKept);
 		expect(actionLogger.allowedToDoReversion()).to_be_true();
 	});
 });

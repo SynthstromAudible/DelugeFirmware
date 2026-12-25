@@ -39,7 +39,6 @@
 
 #include "gui/ui/menu_view_of.h"
 
-#include "gui/ui/browser_host.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
@@ -63,6 +62,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/browser_host.h"
 #include "ports/engine_host.h"
 #include "ports/host_ports.h"
 #include "ports/keyboard_facts.h"
@@ -628,7 +628,7 @@ void wireShellGuestServices() {
 		                       : deluge::ui::scenes::services::MenuView{});
 
 	// The browser's host: what the browser scene asks to load, claim, import, slice, delete or preview.
-	wireShellBrowserHost();
+	deluge::ports::wireShellBrowserHost();
 
 	// The ports the overlays read: the count-in's transport and the screensaver's device settings.
 	deluge::ports::install_scene_ports();

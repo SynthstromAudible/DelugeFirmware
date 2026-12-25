@@ -19,7 +19,7 @@
 
 /// @file
 /// @brief The UI half of a stutter gesture: entering and leaving UI_MODE_STUTTERING with the LED redraw. Declared
-/// here for model/fx's stutter functions and defined by the app's UI (gui/ui/stutter_ui.cpp), so model/ calls no UI of
+/// here for model/fx's stutter functions and defined by the app's UI (ports/stutter_ui.cpp), so model/ calls no UI of
 /// its own.
 
 #include "project/owner_key.h"

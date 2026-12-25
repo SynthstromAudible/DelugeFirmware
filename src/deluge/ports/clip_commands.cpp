@@ -14,7 +14,6 @@
 #include "ports/clip_commands.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_guest_knobs.h"
@@ -42,6 +41,7 @@
 #include "modulation/action/action_type.h"
 #include "ports/audition_voices.h"
 #include "ports/clip_lookup.h"
+#include "ports/note_edit_seam.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
@@ -151,14 +151,14 @@ public:
 		if (current_clip_at(clip) == nullptr) {
 			return;
 		}
-		deluge::gui::ui::note_edit::set_silent(true);
+		deluge::ports::note_edit::set_silent(true);
 		auditions().reassess_all(current_audition_clip());
 		enterUIMode(UI_MODE_QUANTIZE);
 	}
 
 	bool stop_quantize(project::ClipAddress clip) override {
 		// Quantize stays while another audition is held
-		if (current_clip_at(clip) == nullptr || deluge::gui::ui::note_edit::auditioned_count() != 0) {
+		if (current_clip_at(clip) == nullptr || deluge::ports::note_edit::auditioned_count() != 0) {
 			return false;
 		}
 		exitUIMode(UI_MODE_QUANTIZE);

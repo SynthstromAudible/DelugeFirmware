@@ -14,15 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "gui/ui/take_visit.h"
-#include "gui/ui/sample_visit.h"
+#include "ports/take_visit.h"
 #include "model/edits/version_visit.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/sample_visit.h"
 
 import std.compat;
 
-namespace deluge::gui::ui {
+namespace deluge::ports {
 
 namespace {
 
@@ -69,4 +69,4 @@ bool take_running() {
 	return visit().is_open();
 }
 
-} // namespace deluge::gui::ui
+} // namespace deluge::ports
