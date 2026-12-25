@@ -46,6 +46,17 @@ test("slot siblings become one row per slot", () => {
   ])
 })
 
+test("siblings that share a name without a star are not slots, whatever their titles", () => {
+  const root = submenu(1, "Oscillator 1", [
+    leaf(2, "Transpose", { title: "Osc* transpose" }),
+    leaf(3, "Transpose", { available_when: "is_dx7", type: "number" }),
+  ])
+  assert.deepEqual(
+    convertTree(root, "s", noTags).children.map((c) => c.title),
+    ["Osc* transpose", "Transpose"],
+  )
+})
+
 test("siblings of the same shape are one row", () => {
   const root = submenu(1, "Randomizer", [
     leaf(2, "Gate Spread"),
@@ -293,8 +304,8 @@ test("the committed dump names the values each kind of list offers", () => {
 test("the committed dump lists the rows DX7 parameters draws, each with the params it reaches", () => {
   const rows = at([
     "Sound",
-    "Oscillator 1",
-    "Type",
+    "Master",
+    "Synth Mode",
     "DX7 source",
     "DX7 parameters",
   ]).rows
@@ -463,7 +474,7 @@ test("the committed dump names the values a custom page or a worded number lists
     ["Disabled", "Enabled"],
   )
   assert.deepEqual(
-    at(["Sound", "Oscillator 1", "Type", "DX7 source", "engine version"])
+    at(["Sound", "Master", "Synth Mode", "DX7 source", "engine version"])
       .options,
     ["auto", "modern", "vintage"],
   )

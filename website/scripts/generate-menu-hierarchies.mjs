@@ -241,13 +241,13 @@ export function convertTree(root, rootKey, tags, hides = []) {
     })
     const rows = [...values, ...rowsOf(node)]
     const counts = new Map()
-    for (const row of rows)
+    for (const row of rows.filter((r) => r.name.includes("*")))
       counts.set(row.name, (counts.get(row.name) ?? 0) + 1)
     const seen = new Map()
     return rows.map((row) => {
       const index = seen.get(row.name) ?? 0
       seen.set(row.name, index + 1)
-      const count = counts.get(row.name)
+      const count = counts.get(row.name) ?? 0
       const label = fillSlot(row.name, index, count)
       const title = fillSlot(row.title ?? row.name, index, count)
       return convertNode(row, label, title, keyFor(parentKey, label))
