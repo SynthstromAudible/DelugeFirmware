@@ -1715,6 +1715,13 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
   - `Off` disables the coloured shortcut overlay.
   - `On - Menu only (MENU)` (default) shows it while holding Shift in a sound editing menu.
   - `On - Menu + Clip (FULL)` also shows it while holding Shift in instrument and audio clip views.
+- `LCXL Mute/Solo LEDs (LCXL)` <Badge text="c1.4" variant="tip" />
+  - When On, the Deluge lights the mute and solo buttons of a Novation Launch Control XL (MK1/MK2) for the MIDI Follow
+    track channels Track 1 to Track 8 that are set. It detects the controller plugged into the Deluge, or through a
+    computer that passes SysEx both ways between it and the Deluge's USB MIDI port 3. Off by default.
+  - For the buttons to mute and solo the tracks as well as show their state, set them to send CC 89 (mute) and CC 90
+    (solo) on the same MIDI channel as the MIDI Follow track channel for that track.
+  - See [MIDI Follow Mode](/features/midi_follow_mode#launch-control-xl-mutesolo-leds) for the details.
 - `Arp Freeze (FREZ)` <Badge text="c1.4" variant="tip" />
   - When On (default), `FREEZE` is on the arpeggiator `PATTERN` menu of synth, MIDI, CV and kit clips. See section
     4.4.4 - Freeze Arpeggiator.

@@ -24,6 +24,7 @@
 #include "hid/hid_sysex.h"
 #include "hid/led/indicator_leds.h"
 #include "io/debug/log.h"
+#include "io/midi/device_specific/midi_device_launch_control_xl.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
@@ -811,6 +812,10 @@ bool developerSysexCodeReceived = false;
 
 void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
 	if (len < 4) {
+		return;
+	}
+	if (launch_control_xl::isIdentityReply({data, static_cast<size_t>(len)})) {
+		MIDIDeviceLaunchControlXL::foundUpstream();
 		return;
 	}
 	unsigned payloadOffset = 2;

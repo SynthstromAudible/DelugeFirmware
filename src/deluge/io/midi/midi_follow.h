@@ -18,12 +18,14 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "io/midi/device_specific/launch_control_xl_sysex.h"
 #include "model/global_effectable/global_effectable.h"
 #include "modulation/params/param.h"
 #include "storage/storage_manager.h"
 #include "util/containers.h"
 #include <array>
 #include <cstdint>
+#include <optional>
 
 class AudioClip;
 class InstrumentClip;
@@ -83,6 +85,12 @@ public:
 	void sendCCWithoutModelStackForMidiFollowFeedback(bool isAutomation = false);
 	/// Resolve the configured MIDI Follow feedback targets and send a learned CC value to each one.
 	void sendCCForMidiFollowFeedback(int32_t ccNumber, int32_t knobPos);
+	/// Call when tracks are added, removed or reordered, or one's active clip, mute or solo changes - any of which can
+	/// change what a Launch Control XL's mute / solo buttons show. Lights them shortly after, once for a whole burst of
+	/// changes. Does nothing unless the community feature is on
+	void trackFeedbackChanged();
+	/// As trackFeedbackChanged(), but sends even if nothing's changed: for a unit which has just connected
+	void resendTrackFeedback();
 
 	void handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounter& modelStack, Clip* clip, int32_t ccNumber,
 	                      int32_t ccValue);
@@ -159,6 +167,11 @@ private:
 	                                 int32_t ccNumber, int32_t knobPos);
 	/// Send a learned CC value to one feedback target channel.
 	void sendCCForMidiFollowFeedback(MIDIFollowChannelType feedbackChannelType, int32_t ccNumber, int32_t knobPos);
+	/// Light a connected Launch Control XL's mute / solo buttons for the Track1-8 channels that are set, if they've
+	/// changed
+	void sendTrackMuteSoloFeedback();
+	std::optional<launch_control_xl::Columns> last_track_feedback; // Empty to send whatever it is
+	bool trackFeedbackPending = false;
 
 	// Saving
 
