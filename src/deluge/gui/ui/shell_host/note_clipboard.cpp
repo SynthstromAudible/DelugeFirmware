@@ -181,12 +181,12 @@ void write_pattern_file(Serializer& writer, const CopiedNotes& notes) {
 		std::array<char, 9> buffer{};
 		for (Note note : row.notes.notes()) {
 			writer.write(base::text::format_hex(buffer, static_cast<uint32_t>(note.pos)).data());
-			writer.write(base::text::format_hex(buffer, static_cast<uint32_t>(note.getLength())).data());
-			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getVelocity())).data());
-			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getLift())).data());
-			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getProbability())).data());
-			writer.write(base::text::format_hex(buffer, note.getIterance().packed()).data());
-			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getFill())).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint32_t>(note.length)).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.velocity)).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.lift)).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.probability)).data());
+			writer.write(base::text::format_hex(buffer, note.iterance.packed()).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.fill)).data());
 		}
 		writer.write("\"");
 		writer.closeTag();
@@ -427,8 +427,8 @@ private:
 				}
 				y_display = 0;
 			}
-			const int32_t first = row.notes.firstAtOrAfter(window.start);
-			const int32_t past = row.notes.firstAtOrAfter(window.end);
+			const int32_t first = row.notes().first_at_or_after(window.start);
+			const int32_t past = row.notes().first_at_or_after(window.end);
 			if (past <= first) {
 				continue;
 			}
@@ -439,7 +439,7 @@ private:
 				                                   .accidental_offset = static_cast<int8_t>(accidental_offset)});
 			std::span<Note> out = copied.notes.notes();
 			for (int32_t n = first; n < past; n++) {
-				const Note& source = row.notes[n];
+				const Note& source = row.notes()[n];
 				Note& note = out[n - first];
 				note = source;
 				note.pos = source.pos - window.start;

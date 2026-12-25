@@ -1,8 +1,10 @@
 #include "project/note_codec.h"
 
-#include "project/doc_note.h"
 #include "project/iterance.h"
+#include "project/model_memory.h"
+#include "project/note.h"
 #include "project/note_probability.h"
+#include "project/note_sequence.h"
 #include "project/timeline_limits.h"
 #include "serialization/firmware_version.h"
 #include "serialization/tree.h"
@@ -24,16 +26,16 @@ constexpr FirmwareVersion kSplitProbabilitySince = FirmwareVersion::community({.
 
 /// The note one record holds, before normalise_notes. A lift-form record's probability byte also names its fill and
 /// iterance preset, as files before community 1.3 stored them.
-DocNote read_record(std::string_view record, bool lift_form) {
-	DocNote note{.pos = static_cast<int32_t>(serialization::hex_value(record.substr(0, 8))),
-	             .length = static_cast<int32_t>(serialization::hex_value(record.substr(8, 8))),
-	             .velocity = static_cast<uint8_t>(serialization::hex_value(record.substr(16, 2))),
-	             .probability = static_cast<uint8_t>(serialization::hex_value(record.substr(20, 2))),
-	             .iterance = kIteranceOff.packed(),
-	             .fill = std::to_underlying(FillMode::OFF),
-	             .lift = static_cast<uint8_t>(serialization::hex_value(record.substr(18, 2)))};
+Note read_record(std::string_view record, bool lift_form) {
+	Note note{.pos = static_cast<int32_t>(serialization::hex_value(record.substr(0, 8))),
+	          .length = static_cast<int32_t>(serialization::hex_value(record.substr(8, 8))),
+	          .velocity = static_cast<uint8_t>(serialization::hex_value(record.substr(16, 2))),
+	          .probability = static_cast<uint8_t>(serialization::hex_value(record.substr(20, 2))),
+	          .iterance = kIteranceOff,
+	          .fill = std::to_underlying(FillMode::OFF),
+	          .lift = static_cast<uint8_t>(serialization::hex_value(record.substr(18, 2)))};
 	if (!lift_form) {
-		note.iterance = static_cast<uint16_t>(serialization::hex_value(record.substr(22, 4)));
+		note.iterance = Iterance::from_packed(static_cast<int32_t>(serialization::hex_value(record.substr(22, 4))));
 		note.fill = static_cast<uint8_t>(serialization::hex_value(record.substr(26, 2)));
 		return note;
 	}
@@ -44,14 +46,14 @@ DocNote read_record(std::string_view record, bool lift_form) {
 	}
 	else if (note.probability > kProbabilityValueCount
 	         && note.probability <= kProbabilityValueCount + kIterancePresetCount) {
-		note.iterance = iterance_of_legacy_probability(note.probability).packed();
+		note.iterance = iterance_of_legacy_probability(note.probability);
 		note.probability = static_cast<uint8_t>(kProbabilityValueCount);
 	}
 	return note;
 }
 
 /// Apply the rules that do not depend on the note before: lift, length, velocity, probability, iterance and fill.
-void clamp(DocNote& note) {
+void clamp(Note& note) {
 	if (note.lift == 0 || note.lift > kMaxVelocity) {
 		note.lift = kDefaultLift;
 	}
@@ -65,7 +67,7 @@ void clamp(DocNote& note) {
 	    || note.probability >= (kProbabilityValueCount | kFollowPreviousProbability)) {
 		note.probability = static_cast<uint8_t>(kProbabilityValueCount);
 	}
-	note.iterance = Iterance::from_packed(note.iterance).packed();
+	note.iterance = Iterance::from_packed(note.iterance.packed());
 	if (note.fill > std::to_underlying(FillMode::FILL)) {
 		note.fill = std::to_underlying(FillMode::OFF);
 	}
@@ -78,7 +80,7 @@ bool fits(int32_t pos, int32_t length, int32_t min_pos) {
 }
 
 /// The notes of the hex string @p text: whole records of @p width chars after `0x`; a short tail is ignored.
-void read_hex(const std::string& text, std::size_t width, std::vector<DocNote>& notes) {
+void read_hex(const std::string& text, std::size_t width, std::vector<Note>& notes) {
 	if (!text.starts_with("0x")) {
 		return;
 	}
@@ -90,7 +92,7 @@ void read_hex(const std::string& text, std::size_t width, std::vector<DocNote>& 
 
 /// The markers of a row's `noteAnchors`, `0x` then two hex digits per note, onto @p notes in order. Unless it holds one
 /// per note, every note keeps the derived marker: a list that does not match the notes cannot say which is whose.
-void read_anchors(const Value& row_element, std::vector<DocNote>& notes) {
+void read_anchors(const Value& row_element, std::vector<Note>& notes) {
 	const std::string* text = serialization::text_of(row_element.find("noteAnchors"));
 	if (text == nullptr || !text->starts_with("0x") || text->size() != 2 + 2 * notes.size()) {
 		return;
@@ -105,7 +107,7 @@ void read_anchors(const Value& row_element, std::vector<DocNote>& notes) {
 /// The notes of the oldest form, a list of `<note velocity pos length>`: each takes the defaults it lacks, its velocity
 /// clamped to 1..127, and plays always, with no iterance or fill. Its pos rises to the end of the note before (the
 /// last of @p notes, whichever form held it).
-void read_list(const Value& list, std::vector<DocNote>& notes) {
+void read_list(const Value& list, std::vector<Note>& notes) {
 	for (const Value* element : serialization::elements_named(list, "note")) {
 		if (!element->is_map()) {
 			continue;
@@ -114,10 +116,12 @@ void read_list(const Value& list, std::vector<DocNote>& notes) {
 		const int64_t velocity = serialization::int_of(element->find("velocity")).value_or(kDefaultVelocity);
 		const int64_t pos = serialization::int_of(element->find("pos")).value_or(0);
 		const int64_t length = serialization::int_of(element->find("length")).value_or(1);
-		const DocNote note{
+		const Note note{
 		    .pos = static_cast<int32_t>(std::clamp<int64_t>(pos, min_pos, kMaxSequenceLength)),
 		    .length = static_cast<int32_t>(std::clamp<int64_t>(length, 1, int64_t{kMaxSequenceLength} + 1)),
 		    .velocity = static_cast<uint8_t>(std::clamp<int64_t>(velocity, 1, kMaxVelocity)),
+		    .probability = static_cast<uint8_t>(kProbabilityValueCount),
+		    .lift = kDefaultLift,
 		};
 		if (fits(note.pos, note.length, min_pos)) {
 			notes.push_back(note);
@@ -127,9 +131,9 @@ void read_list(const Value& list, std::vector<DocNote>& notes) {
 
 } // namespace
 
-void normalise_notes(std::vector<DocNote>& notes) {
+void normalise_notes(std::vector<Note>& notes) {
 	int32_t min_pos = 0;
-	std::erase_if(notes, [&](DocNote& note) {
+	std::erase_if(notes, [&](Note& note) {
 		clamp(note);
 		if (!fits(note.pos, note.length, min_pos)) {
 			return true;
@@ -139,8 +143,8 @@ void normalise_notes(std::vector<DocNote>& notes) {
 	});
 }
 
-std::vector<DocNote> decode_notes(const Value& row_element, const FirmwareVersion& firmware) {
-	std::vector<DocNote> notes;
+std::vector<Note> decode_notes(const Value& row_element, const FirmwareVersion& firmware) {
+	std::vector<Note> notes;
 	if (!row_element.is_map()) {
 		return notes;
 	}
@@ -158,9 +162,25 @@ std::vector<DocNote> decode_notes(const Value& row_element, const FirmwareVersio
 	return notes;
 }
 
-uint32_t notes_fingerprint(std::span<const DocNote> notes) noexcept {
+void normalise_notes(NoteSequence& notes) {
+	std::vector<Note> flat(notes.begin(), notes.end());
+	normalise_notes(flat);
+	if (!notes.assign(flat)) {
+		model_out_of_memory();
+	}
+}
+
+uint32_t notes_fingerprint(const NoteSequence& notes) noexcept {
 	NotesFingerprint fingerprint{notes.size()};
-	for (const DocNote& note : notes) {
+	for (const Note& note : notes) {
+		fingerprint.add(note);
+	}
+	return fingerprint.value();
+}
+
+uint32_t notes_fingerprint(std::span<const Note> notes) noexcept {
+	NotesFingerprint fingerprint{notes.size()};
+	for (const Note& note : notes) {
 		fingerprint.add(note);
 	}
 	return fingerprint.value();

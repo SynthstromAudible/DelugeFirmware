@@ -13,6 +13,7 @@
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "project/lane_write_scope.h"
@@ -183,15 +184,15 @@ std::string note_faults() {
 	for (NoteRow& row : clip.noteRows) {
 		const int32_t length = row.loopLengthIfIndependent() != 0 ? row.loopLengthIfIndependent() : clip.loopLength();
 		int32_t last = -1;
-		for (Note& note : row.notes) {
+		for (Note& note : row.notes()) {
 			if (note.pos < 0 || note.pos >= length) {
 				faults += std::format(" pos {} outside {}", note.pos, length);
 			}
-			if (note.getLength() < 1) {
-				faults += std::format(" length {}", note.getLength());
+			if (note.length < 1) {
+				faults += std::format(" length {}", note.length);
 			}
-			if (note.getVelocity() < 1 || note.getVelocity() > 127) {
-				faults += std::format(" velocity {}", note.getVelocity());
+			if (note.velocity < 1 || note.velocity > 127) {
+				faults += std::format(" velocity {}", note.velocity);
 			}
 			if (note.pos <= last) {
 				faults += std::format(" order {} after {}", note.pos, last);

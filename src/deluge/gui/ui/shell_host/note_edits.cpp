@@ -70,8 +70,8 @@ struct SpanNotes {
 	if (row == nullptr) {
 		return std::nullopt;
 	}
-	const int32_t first = row->notes.firstAtOrAfter(static_cast<int32_t>(span.pos));
-	const Note* note = row->notes.tryGet(first);
+	const int32_t first = row->notes().first_at_or_after(static_cast<int32_t>(span.pos));
+	const Note* note = row->notes().try_get(first);
 	if (note == nullptr || !note_edit::in_span(note->pos, span)) {
 		return std::nullopt;
 	}
@@ -81,7 +81,7 @@ struct SpanNotes {
 /// @brief The first note @p span reaches; null with none.
 [[nodiscard]] Note* first_note(const project::NoteSpan& span) {
 	const std::optional<SpanNotes> notes = notes_of(span);
-	return notes.has_value() ? notes->row->notes.tryGet(notes->first) : nullptr;
+	return notes.has_value() ? notes->row->notes().try_get(notes->first) : nullptr;
 }
 
 /// @brief The row @p row names, when it has one: a `PitchRow` has none.
@@ -102,9 +102,9 @@ struct SpanNotes {
 	uint32_t sum = 0;
 	uint32_t count = 0;
 	int32_t index = found->first;
-	for (Note* note = found->row->notes.tryGet(index); note != nullptr && note_edit::in_span(note->pos, span);
-	     note = found->row->notes.tryGet(++index)) {
-		sum += note->getVelocity();
+	for (Note* note = found->row->notes().try_get(index); note != nullptr && note_edit::in_span(note->pos, span);
+	     note = found->row->notes().try_get(++index)) {
+		sum += note->velocity;
 		++count;
 	}
 	return count != 0 ? std::optional{note_edit::mean_velocity(sum, count)} : std::nullopt;
@@ -175,21 +175,21 @@ struct Targets {
 		uint32_t velocity_sum = 0;
 		uint32_t note_count = 0;
 		int32_t index = found->first;
-		for (Note* note = found->row->notes.tryGet(index); note != nullptr && note_edit::in_span(note->pos, span);
-		     note = found->row->notes.tryGet(++index)) {
-			velocity_sum += note->getVelocity();
+		for (Note* note = found->row->notes().try_get(index); note != nullptr && note_edit::in_span(note->pos, span);
+		     note = found->row->notes().try_get(++index)) {
+			velocity_sum += note->velocity;
 			++note_count;
 		}
-		Note& first = *found->row->notes.tryGet(found->first);
+		Note& first = *found->row->notes().try_get(found->first);
 		targets.presses[i] = note_edit::Press{
 		    .row = span.row,
 		    .blurred = span.length > 0,
 		    .pos = span.pos,
-		    .length = span.length > 0 ? span.length : static_cast<uint32_t>(first.getLength()),
+		    .length = span.length > 0 ? span.length : static_cast<uint32_t>(first.length),
 		    .velocity = note_edit::mean_velocity(velocity_sum, note_count),
-		    .probability = static_cast<uint8_t>(first.getProbability()),
-		    .iterance = first.getIterance(),
-		    .fill = static_cast<project::FillMode>(first.getFill()),
+		    .probability = static_cast<uint8_t>(first.probability),
+		    .iterance = first.iterance,
+		    .fill = static_cast<project::FillMode>(first.fill),
 		};
 	}
 	return targets;
@@ -209,7 +209,8 @@ void store(const Targets& targets) {
 [[nodiscard]] Note* note_under(::InstrumentClip& clip, const note_edit::Press& press) {
 	::NoteRow* row =
 	    press.row.clip == project::ClipId{clip.id()} ? clip.find_row(press.row.row) : static_cast<::NoteRow*>(nullptr);
-	return row != nullptr ? row->notes.tryGet(row->notes.firstAtOrAfter(static_cast<int32_t>(press.pos))) : nullptr;
+	return row != nullptr ? row->notes().try_get(row->notes().first_at_or_after(static_cast<int32_t>(press.pos)))
+	                      : nullptr;
 }
 
 /// @return A press's own value of @p param: a probability with its latch bit, an iterance packed, a fill mode.
@@ -310,10 +311,11 @@ bind::SeenVelocity turn_velocity(std::span<const project::NoteSpan> notes, int32
 			uint32_t count = 0;
 			if (const std::optional<SpanNotes> found = notes_of(span)) {
 				int32_t index = found->first;
-				for (Note* note = found->row->notes.tryGet(index);
-				     note != nullptr && note_edit::in_span(note->pos, span); note = found->row->notes.tryGet(++index)) {
-					shown = seen_velocity(shown, static_cast<uint8_t>(note->getVelocity()));
-					sum += note->getVelocity();
+				for (Note* note = found->row->notes().try_get(index);
+				     note != nullptr && note_edit::in_span(note->pos, span);
+				     note = found->row->notes().try_get(++index)) {
+					shown = seen_velocity(shown, static_cast<uint8_t>(note->velocity));
+					sum += note->velocity;
 					++count;
 				}
 			}
@@ -398,9 +400,9 @@ std::optional<bind::TurnValue> turn_note_params(std::span<const project::NoteSpa
 			if (note == nullptr) {
 				continue;
 			}
-			target->probability = note->getProbability();
-			target->iterance = note->getIterance();
-			target->fill = static_cast<project::FillMode>(note->getFill());
+			target->probability = note->probability;
+			target->iterance = note->iterance;
+			target->fill = static_cast<project::FillMode>(note->fill);
 		}
 		// the menu's editor may have edited notes across rows: the whole grid shows them
 		if (deluge::gui::ui::noteEditorOpen()) {
@@ -481,17 +483,17 @@ public:
 
 	[[nodiscard]] std::optional<uint8_t> probability(project::NoteSpan notes) const override {
 		Note* note = first_note(notes);
-		return note != nullptr ? std::optional{static_cast<uint8_t>(note->getProbability())} : std::nullopt;
+		return note != nullptr ? std::optional{static_cast<uint8_t>(note->probability)} : std::nullopt;
 	}
 
 	[[nodiscard]] std::optional<project::Iterance> iterance(project::NoteSpan notes) const override {
 		Note* note = first_note(notes);
-		return note != nullptr ? std::optional{note->getIterance()} : std::nullopt;
+		return note != nullptr ? std::optional{note->iterance} : std::nullopt;
 	}
 
 	[[nodiscard]] std::optional<project::FillMode> fill(project::NoteSpan notes) const override {
 		Note* note = first_note(notes);
-		return note != nullptr ? std::optional{static_cast<project::FillMode>(note->getFill())} : std::nullopt;
+		return note != nullptr ? std::optional{static_cast<project::FillMode>(note->fill)} : std::nullopt;
 	}
 
 	bind::SeenVelocity turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset,

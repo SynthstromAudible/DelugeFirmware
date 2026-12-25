@@ -196,7 +196,7 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 		if (!from) {
 			continue;
 		}
-		Note* note = from->row->notes.tryGet(from->row->notes.firstAtOrAfter(move.pos));
+		Note* note = from->row->notes().try_get(from->row->notes().first_at_or_after(move.pos));
 		if (note == nullptr || note->pos != move.pos) {
 			continue;
 		}

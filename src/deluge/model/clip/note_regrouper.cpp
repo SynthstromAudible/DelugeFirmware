@@ -39,9 +39,11 @@ struct ClipRows {
 
 	[[nodiscard]] std::size_t row_count() const { return rows.size(); }
 	[[nodiscard]] int32_t pitch(std::size_t row) const { return rows[static_cast<int32_t>(row)].y(); }
-	[[nodiscard]] std::size_t note_count(std::size_t row) const { return rows[static_cast<int32_t>(row)].notes.size(); }
+	[[nodiscard]] std::size_t note_count(std::size_t row) const {
+		return rows[static_cast<int32_t>(row)].notes().size();
+	}
 	[[nodiscard]] AnchorMarker marker(std::size_t row, std::size_t note) const {
-		return rows[static_cast<int32_t>(row)].notes[static_cast<int32_t>(note)].anchor;
+		return rows[static_cast<int32_t>(row)].notes()[static_cast<int32_t>(note)].anchor;
 	}
 };
 
@@ -55,15 +57,15 @@ struct MovedNote {
 
 /// The row's first note's marker when every note of it is marked; none when any is not, or it is empty.
 std::optional<AnchorMarker> lead_marker(const NoteRow& row) {
-	if (row.notes.size() == 0) {
+	if (row.notes().size() == 0) {
 		return std::nullopt;
 	}
-	for (const Note& note : row.notes) {
+	for (const Note& note : row.notes()) {
 		if (note.anchor.is_derived()) {
 			return std::nullopt;
 		}
 	}
-	return row.notes[0].anchor;
+	return row.notes()[0].anchor;
 }
 
 /// Adds a copy of @p note to @p row, keeping its lift and marker. Adds nothing if it overlaps a note already there.
@@ -73,9 +75,9 @@ void add_moved_note(NoteRow& row, const Note& note, ModelStackWithNoteRow* model
 	    == 0) {
 		return;
 	}
-	const auto added = row.notes.lower_bound(note.pos);
-	if (added != row.notes.end() && added->pos == note.pos) {
-		added->setLift(note.lift);
+	const auto added = row.notes().lower_bound(note.pos);
+	if (added != row.notes().end() && added->pos == note.pos) {
+		added->lift = static_cast<uint8_t>(note.lift);
 		added->anchor = note.anchor;
 	}
 }
@@ -101,7 +103,7 @@ std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange
 	int32_t numLeaving = 0;
 	for (const NoteRow& row : noteRows) {
 		const RegroupPlanner::RowPlan plan = planner.plan_row(row.y(), lead_marker(row));
-		for (const Note& note : row.notes) {
+		for (const Note& note : row.notes()) {
 			if (planner.fate(row.y(), note.anchor, plan).pitch != plan.new_pitch) {
 				numLeaving++;
 			}
@@ -127,8 +129,8 @@ std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange
 
 		// Sort the notes into those staying in the row, and those moving elsewhere
 		bool anyLeaving = false;
-		for (int32_t n = std::ssize(row.notes) - 1; n >= 0; n--) {
-			Note& note = row.notes[n];
+		for (int32_t n = std::ssize(row.notes()) - 1; n >= 0; n--) {
+			Note& note = row.notes()[n];
 			const RegroupPlanner::NoteFate fate = planner.fate(y, note.anchor, plan);
 			if (fate.pitch == plan.new_pitch) {
 				note.anchor = fate.marker;
@@ -141,7 +143,7 @@ std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange
 			MovedNote moved{.pitch = fate.pitch, .note = note};
 			moved.note.anchor = fate.marker;
 			movedNotes.push_back(moved); // within what was reserved
-			row.notes.erase(row.notes.begin() + n);
+			row.notes().erase(row.notes().begin() + n);
 		}
 		moveRow(row, i, plan.new_pitch);
 	}
@@ -204,8 +206,8 @@ bool NoteRegrouper::sortAndMergeRows(std::vector<uint8_t>& wasInScale, std::vect
 		int32_t survivorIndex = i;
 		for (int32_t k = i + 1; k < runEnd; k++) {
 			const bool stays = deluge::music::survives_merge(
-			    {.was_in_scale = wasInScale[survivorIndex] != 0, .notes = noteRows[survivorIndex].notes.size()},
-			    {.was_in_scale = wasInScale[k] != 0, .notes = noteRows[k].notes.size()});
+			    {.was_in_scale = wasInScale[survivorIndex] != 0, .notes = noteRows[survivorIndex].notes().size()},
+			    {.was_in_scale = wasInScale[k] != 0, .notes = noteRows[k].notes().size()});
 			if (!stays) {
 				survivorIndex = k;
 			}
@@ -220,7 +222,7 @@ bool NoteRegrouper::sortAndMergeRows(std::vector<uint8_t>& wasInScale, std::vect
 			}
 			NoteRow& source = noteRows[k];
 			stopRow(source, k);
-			for (const Note& note : source.notes) {
+			for (const Note& note : source.notes()) {
 				if (note.pos >= survivorLoopLength) {
 					continue;
 				}

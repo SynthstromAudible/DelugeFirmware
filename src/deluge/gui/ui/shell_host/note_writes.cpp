@@ -175,9 +175,9 @@ void knobs_on_held_note() {
 	if (single) {
 		const std::optional<bridge::RowTarget> target =
 		    bridge::row_target(*currentSong, note_edit::span_of(*single).row);
-		Note* note =
-		    target ? target->row->notes.tryGet(target->row->notes.firstAtOrAfter(static_cast<int32_t>(single->pos)))
-			       : nullptr;
+		Note* note = target ? target->row->notes().try_get(
+		                          target->row->notes().first_at_or_after(static_cast<int32_t>(single->pos)))
+		                    : nullptr;
 		if (note != nullptr && note->pos == static_cast<int32_t>(single->pos)) {
 			deluge::gui::shell_host::set_mod_region(
 			    note->pos, bridge::distance_to_next_note(*currentSong, *clip, *target->row, *note), target->address);
@@ -282,7 +282,7 @@ public:
 		}
 		Note& tailed = *last_note(*stack->getNoteRow(), note);
 		const int32_t pos = tailed.pos;
-		const int32_t old_length = tailed.getLength();
+		const int32_t old_length = tailed.length;
 		int32_t new_length = static_cast<int32_t>(end) - pos;
 		if (new_length < 0) {
 			new_length += stack->getLoopLength(); // a wrapped note
@@ -305,7 +305,7 @@ public:
 			}
 			Note& lengthened = *last_note(*stack->getNoteRow(), span);
 			const int32_t pos = lengthened.pos;
-			const int32_t old_length = lengthened.getLength();
+			const int32_t old_length = lengthened.length;
 			const int32_t new_length = old_length + squares * square_width(0, stack->getLoopLength());
 			if (new_length <= 0 || new_length == old_length) {
 				continue;
@@ -384,7 +384,7 @@ public:
 		const edits::Square reached =
 		    edits::classify_square(note_row, bridge::loop_length_of(*after), sized.start, width, /*allow_tails=*/true);
 		const auto note_at = [&](int32_t pos) {
-			Note* found = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(pos));
+			Note* found = note_row.notes().try_get(note_row.notes().first_at_or_after(pos));
 			return found != nullptr && found->pos == pos ? found : nullptr;
 		};
 		Note* first =
@@ -398,11 +398,11 @@ public:
 		                        .width = width,
 		                        .first = static_cast<uint32_t>(first->pos),
 		                        .last = static_cast<uint32_t>(last->pos),
-		                        .last_length = static_cast<uint32_t>(last->getLength()),
-		                        .velocity = static_cast<uint8_t>(first->getVelocity()),
-		                        .probability = static_cast<uint8_t>(first->getProbability()),
-		                        .iterance = first->getIterance(),
-		                        .fill = static_cast<project::FillMode>(first->getFill())};
+		                        .last_length = static_cast<uint32_t>(last->length),
+		                        .velocity = static_cast<uint8_t>(first->velocity),
+		                        .probability = static_cast<uint8_t>(first->probability),
+		                        .iterance = first->iterance,
+		                        .fill = static_cast<project::FillMode>(first->fill)};
 	}
 
 	std::optional<uint32_t> press_tail(project::NoteRowAddress row, bool blurred, uint32_t pos, uint32_t length,
@@ -596,8 +596,8 @@ private:
 		::NoteRow& note_row = *stack.getNoteRow();
 		if (new_length > old_length) {
 			new_length = std::min(new_length, note_row.getDistanceToNextNote(pos, &stack)); // not into the next note
-			Note* note = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(pos));
-			if (note == nullptr || note->pos != pos || note->getLength() == new_length) {
+			Note* note = note_row.notes().try_get(note_row.notes().first_at_or_after(pos));
+			if (note == nullptr || note->pos != pos || note->length == new_length) {
 				return new_length;
 			}
 			return set_length(row, pos, new_length).value_or(old_length);
@@ -658,13 +658,13 @@ private:
 		// A note on the destination row overlapping the moved note's start, the row's last note wrapping round
 		const auto occupied = [&](int32_t pitch, int32_t pos, int32_t /*length*/) {
 			::NoteRow* row = clip.getNoteRowForYNote(pitch);
-			if (row == nullptr || row->notes.empty()) {
+			if (row == nullptr || row->notes().empty()) {
 				return false;
 			}
 			const int32_t loop_length = deluge::bridge::loop_length_of(clip, *row);
-			const int32_t right = row->notes.firstAtOrAfter(pos + 1);
+			const int32_t right = row->notes().first_at_or_after(pos + 1);
 			const bool wrapping = right == 0;
-			const Note& note = wrapping ? *row->notes.tryGetLast() : row->notes[right - 1];
+			const Note& note = wrapping ? *row->notes().try_get_last() : row->notes()[right - 1];
 			const int32_t left_end = note.pos + note.length - (wrapping ? loop_length : 0);
 			return left_end > pos;
 		};
@@ -830,7 +830,7 @@ private:
 		if (row == nullptr) {
 			return nullptr;
 		}
-		const Note* first = row->notes.tryGet(row->notes.firstAtOrAfter(static_cast<int32_t>(span.pos)));
+		const Note* first = row->notes().try_get(row->notes().first_at_or_after(static_cast<int32_t>(span.pos)));
 		return first != nullptr && note_edit::in_span(first->pos, span) ? stack : nullptr;
 	}
 
@@ -838,9 +838,9 @@ private:
 	/// @pre A note starts in @p span (`row_with_note`).
 	[[nodiscard]] static Note* last_note(::NoteRow& row, const project::NoteSpan& span) {
 		if (span.length == 0) {
-			return row.notes.tryGet(row.notes.firstAtOrAfter(static_cast<int32_t>(span.pos)));
+			return row.notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(span.pos)));
 		}
-		return row.notes.tryGet(row.notes.firstAtOrAfter(static_cast<int32_t>(span.pos + span.length)) - 1);
+		return row.notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(span.pos + span.length)) - 1);
 	}
 
 	/// @brief The press slots holding @p notes, one each and in the order given; none unless @p notes are every held
@@ -970,10 +970,10 @@ private:
 		// note, so it never finds one.
 		const Note* landing = nullptr;
 		if (offset > 0) {
-			landing = note_row.notes.tryGet(new_pos == 0 ? 0 : note_row.notes.firstAtOrAfter(new_pos));
+			landing = note_row.notes().try_get(new_pos == 0 ? 0 : note_row.notes().first_at_or_after(new_pos));
 		}
 		else if (pos != 0) {
-			landing = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(pos) - 1);
+			landing = note_row.notes().try_get(note_row.notes().first_at_or_after(pos) - 1);
 		}
 		if (landing != nullptr && landing->pos == new_pos) {
 			return {.pos = pos};
@@ -1056,11 +1056,11 @@ std::optional<SquarePress> press_square(project::NoteRowAddress row, int32_t sta
 	}
 	// X held on the empty square after a note, on a row with tails: that note fills the square
 	if (square.kind == edits::SquareKind::EXTENDABLE && extend_previous && allow_tails) {
-		Note* previous = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(square.first));
+		Note* previous = note_row.notes().try_get(note_row.notes().first_at_or_after(square.first));
 		if (previous == nullptr) {
 			return std::nullopt;
 		}
-		edits::SetNoteLength edit{row, square.first, previous->getLength() + start + width - square.note_end};
+		edits::SetNoteLength edit{row, square.first, previous->length + start + width - square.note_end};
 		return edits::apply(ctx, edit, HostNoteWrites::kNoteEditStep) == Error::NONE
 		           ? std::optional{SquarePress::EXTENDED}
 				   : std::nullopt;
@@ -1082,12 +1082,12 @@ std::optional<int32_t> press_tail(project::NoteRowAddress row, bool blurred, int
 	if (blurred) {
 		// several notes under the held square: the last before the pressed square's end
 		::NoteRow& note_row = *stack->getNoteRow();
-		Note* note = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(square_start + square_width) - 1);
+		Note* note = note_row.notes().try_get(note_row.notes().first_at_or_after(square_start + square_width) - 1);
 		if (note == nullptr) {
 			return std::nullopt;
 		}
 		pos = note->pos;
-		length = note->getLength();
+		length = note->length;
 	}
 	// Up to the pressed square's start; through it when the note did not reach it
 	int32_t new_length = square_start - pos;

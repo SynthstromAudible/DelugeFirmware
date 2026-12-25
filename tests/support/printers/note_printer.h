@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "project/doc_note.h"
+#include "project/note.h"
 
 #include <ios>
 #include <ostream>
@@ -35,11 +35,11 @@ namespace deluge::project {
 /// @param os   The stream to print to.
 /// @param note The note.
 /// @return @p os.
-inline std::ostream& operator<<(std::ostream& os, const DocNote& note) {
+inline std::ostream& operator<<(std::ostream& os, const Note& note) {
 	return os << "{pos " << note.pos << ", length " << note.length << ", velocity " << int{note.velocity}
-	          << ", probability " << int{note.probability} << ", iterance 0x" << std::hex << note.iterance << std::dec
-	          << ", fill " << int{note.fill} << ", lift " << int{note.lift} << ", anchor " << int{note.anchor.byte()}
-	          << '}';
+	          << ", probability " << int{note.probability} << ", iterance 0x" << std::hex << note.iterance.packed()
+	          << std::dec << ", fill " << int{note.fill} << ", lift " << int{note.lift} << ", anchor "
+	          << int{note.anchor.byte()} << '}';
 }
 
 } // namespace deluge::project

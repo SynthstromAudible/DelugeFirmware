@@ -1648,6 +1648,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/capture_stores.cpp" = { except = ["corpus-guard"] }
 "src/project/capture_stores.h" = "all"
 "src/project/chain_writer.h" = "all"
+"src/project/chunked_pos_vector.h" = "all"
 "src/project/clean_header.cpp" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/project/clean_header.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/project/clip_address.h" = "all"
@@ -1668,7 +1669,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/doc_audio_clip.h" = "all"
 "src/project/doc_clip.h" = "all"
 "src/project/doc_drum.h" = "all"
-"src/project/doc_note.h" = "all"
+"src/project/note.h" = "all"
 "src/project/doc_note_row.h" = "all"
 "src/project/doc_output.h" = "all"
 "src/project/document.cpp" = ["model-decode-diff"]
@@ -2933,6 +2934,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/note_recording_stem_export_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_roots_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_row_edits_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/note_records_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_turns_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_writes_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/notify_target_spec.cpp" = ["ui-scenes-spec"]
@@ -3209,7 +3211,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/support/printers/controller_mapping_printer.h" = ["ui-scenes-spec"]
 "tests/support/printers/controls_facts_printer.h" = ["ui-scenes-spec"]
 "tests/support/printers/doc_clip_printer.h" = ["ui-scenes-spec"]
-"tests/support/printers/doc_note_printer.h" = ["model-decode-diff"]
+"tests/support/printers/note_printer.h" = ["model-decode-diff"]
 "tests/support/printers/doc_output_printer.h" = ["ui-scenes-spec"]
 "tests/support/printers/dx_pad_printer.h" = ["ui-scenes-spec"]
 "tests/support/printers/effect_sections_printer.h" = ["ui-scenes-spec"]

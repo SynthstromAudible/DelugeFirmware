@@ -190,15 +190,15 @@ describe pattern_load_port("the host's pattern loader", $ {
 		(void)fx::add_drum<GateDrum>(kit);
 		(void)fx::add_drum<GateDrum>(kit); // selected
 		for (NoteRow& row : kit.clip->noteRows) {
-			const auto i = row.notes.insertSorted(0);
-			row.notes[*i].setLength(12);
-			row.notes[*i].setVelocity(64);
+			const auto i = row.notes().insert_sorted(0);
+			row.notes()[*i].length = 12;
+			row.notes()[*i].velocity = static_cast<uint8_t>(64);
 		}
 		actionLogger.deleteAllLogs();
 		deluge::gui::shell_host::bind_pattern_load(bind::PatternRow::Drum, bind::PasteMode::NoScaling);
 		deluge::gui::shell_host::pattern_load().begin();
-		expect(static_cast<int>(kit.clip->noteRows[0].notes.size())).to_equal(1);
-		expect(static_cast<int>(kit.clip->noteRows[1].notes.size())).to_equal(0);
+		expect(static_cast<int>(kit.clip->noteRows[0].notes().size())).to_equal(1);
+		expect(static_cast<int>(kit.clip->noteRows[1].notes().size())).to_equal(0);
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
 		fx::make_current(saved);

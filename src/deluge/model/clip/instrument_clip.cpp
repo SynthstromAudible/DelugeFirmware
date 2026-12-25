@@ -145,14 +145,14 @@ namespace {
 /// @brief Notes the note @p row just took at @p pos into @p clip's take: its undo removes it.
 void note_take_note_added(const InstrumentClip& clip, NoteRow& row, int32_t pos) {
 	const std::optional<deluge::project::NoteRowId> row_id = row.row_id();
-	const int32_t index = row.notes.firstAtOrAfter(pos);
-	if (!row_id || index >= std::ssize(row.notes)) {
+	const int32_t index = row.notes().first_at_or_after(pos);
+	if (!row_id || index >= std::ssize(row.notes())) {
 		return;
 	}
 	deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_ADDED,
 	                                        .clip = deluge::project::ClipId{clip.id()},
 	                                        .row = *row_id,
-	                                        .after = row.notes[index]});
+	                                        .after = row.notes()[index]});
 }
 
 } // namespace
@@ -323,7 +323,8 @@ deleteClipAndGetOut:
 
 	// The copied engine rows are unbound (NoteRow's copy ctor drops docNoteRow_). Rebuild the clone's own note-row
 	// pool by copying each SOURCE row's DocNoteRow (the authoritative field values) in vector order, then binding the
-	// cloned row to it. A clone's values flow model->model, never through an engine field.
+	// cloned row to it: the record copy carries the notes. A clone's values flow model->model, never through an engine
+	// field.
 	if (newClip->docClip_ != nullptr && docClip_ != nullptr) {
 		newClip->docClip_->note_rows.clear();
 		for (int32_t n = 0; n < std::ssize(newClip->noteRows); n++) {
@@ -337,12 +338,31 @@ deleteClipAndGetOut:
 				continue;
 			}
 			deluge::note_model_write(deluge::ModelWriteSite::ROW_RECORD);
-			deluge::project::DocNoteRow& d = newClip->docClip_->note_rows.emplace_back(*src);
+			deluge::project::DocNoteRow* d = nullptr;
+			try {
+				d = &newClip->docClip_->note_rows.emplace_back(*src); // the record and its notes
+			} catch (deluge::exception&) {
+				error = Error::INSUFFICIENT_RAM;
+				goto deleteClipAndGetOut;
+			}
 			// A clone's row is a new row: its own id
 			if (newClip->topology_ != nullptr) {
-				d.row_id = newClip->topology_->mint_note_row();
+				d->row_id = newClip->topology_->mint_note_row();
 			}
-			newClip->noteRows[n].bindDocNoteRow(&d);
+			newClip->noteRows[n].bindDocNoteRow(d);
+		}
+	}
+	else {
+		// No records to carry them: each cloned row holds a copy of its source's notes
+		for (int32_t n = 0; n < std::ssize(newClip->noteRows); n++) {
+			if (noteRows[n].docNoteRow_ != nullptr) {
+				try {
+					newClip->noteRows[n].notes() = noteRows[n].notes(); // unbound: the row's own
+				} catch (deluge::exception&) {
+					error = Error::INSUFFICIENT_RAM;
+					goto deleteClipAndGetOut;
+				}
+			}
 		}
 	}
 
@@ -1453,20 +1473,24 @@ void InstrumentClip::bind_note_row_record(NoteRow& nr, const deluge::project::Do
 	nr.bindDocNoteRow(&docClip_->note_rows.emplace_back(record));
 }
 
-// On note-row delete, erase its DocNoteRow from the pool and unbind, keeping the pool size ==
-// live-row count. O(n) address scan by pointer is fine (per-clip pools are small; std::list addresses are stable).
-void InstrumentClip::unbindNoteRowStructure(NoteRow& nr) {
+// On note-row delete, unbind (the row takes its notes back from its record) and erase its DocNoteRow from the pool,
+// keeping the pool size == live-row count. O(n) address scan by pointer is fine (per-clip pools are small; std::list
+// addresses are stable).
+std::optional<deluge::project::DocNoteRow> InstrumentClip::unbindNoteRowStructure(NoteRow& nr) {
 	if (docClip_ == nullptr || nr.docNoteRow_ == nullptr) {
-		return;
+		return std::nullopt;
 	}
+	const deluge::project::DocNoteRow* record = nr.docNoteRow_;
+	nr.bindDocNoteRow(nullptr);
 	auto& pool = docClip_->note_rows;
 	for (auto it = pool.begin(); it != pool.end(); ++it) {
-		if (&*it == nr.docNoteRow_) {
+		if (&*it == record) {
+			std::optional<deluge::project::DocNoteRow> erased{std::move(*it)}; // its notes are the row's now
 			pool.erase(it);
-			break;
+			return erased;
 		}
 	}
-	nr.docNoteRow_ = nullptr;
+	return std::nullopt;
 }
 
 NoteRow InstrumentClip::detachNoteRowAtIndex(int32_t index) {
@@ -1615,7 +1639,7 @@ void InstrumentClip::seeWhatAnchorsWithinOctaveArePresent(deluge::music::PitchCl
 		// share that, so only the first of them counts; marked notes name their own.
 		const int32_t y = row.getNoteCode();
 		bool unmarkedCounted = false;
-		for (const Note& note : row.notes) {
+		for (const Note& note : row.notes()) {
 			if (note.anchor.is_derived() && unmarkedCounted) {
 				continue;
 			}
@@ -1752,7 +1776,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 			}
 		};
 		vote(thisNoteRow->y() + shiftFor(thisNoteRow));
-		for (const Note& note : thisNoteRow->notes) {
+		for (const Note& note : thisNoteRow->notes()) {
 			if (!note.anchor.is_derived()) {
 				// A marker names its anchor outright, whatever the key
 				const int32_t anchor = thisNoteRow->y() + note.anchor.semitones_to_anchor();
@@ -4491,8 +4515,8 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 
 		bool mayStillLengthen = true;
 
-		while (std::ssize(thisNoteRow->notes)) { // There's most likely only one offender, but you never really know
-			Note* lastNote = thisNoteRow->notes.tryGetLast();
+		while (std::ssize(thisNoteRow->notes())) { // There's most likely only one offender, but you never really know
+			Note* lastNote = thisNoteRow->notes().try_get_last();
 
 			// If Note is past new end-point that we're setting now, then delete / move the Note
 			if (lastNote->pos >= loopLength()) {
@@ -4534,7 +4558,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 				}
 
 				// Delete the Note
-				thisNoteRow->deleteNoteByIndex(std::ssize(thisNoteRow->notes) - 1);
+				thisNoteRow->deleteNoteByIndex(std::ssize(thisNoteRow->notes()) - 1);
 				if (row_id) {
 					deluge::channel::note_recording_change(
 					    {.kind = RecordingChange::Kind::NOTE_MOVED_OUT, .clip = take, .row = *row_id, .before = moved});
@@ -4548,7 +4572,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 				if (mayStillLengthen
 				    && ((Instrument*)output)->isNoteRowStillAuditioningAsLinearRecordingEnded(thisNoteRow)) {
 					const Note before = *lastNote;
-					lastNote->setLength(loopLength() - lastNote->pos);
+					lastNote->length = loopLength() - lastNote->pos;
 					if (row_id) {
 						deluge::channel::note_recording_change({.kind = RecordingChange::Kind::NOTE_LENGTHENED,
 						                                        .clip = take,
@@ -4644,9 +4668,9 @@ void InstrumentClip::quantizeLengthForArrangementRecording(ModelStackWithTimelin
 	if (alternativeLongerLength) {
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
-			int32_t numNotes = std::ssize(thisNoteRow->notes);
+			int32_t numNotes = std::ssize(thisNoteRow->notes());
 			if (numNotes) {
-				Note* lastNote = &thisNoteRow->notes[numNotes - 1];
+				Note* lastNote = &thisNoteRow->notes()[numNotes - 1];
 				if (lastNote->pos + lastNote->length > suggestedLength) {
 					goto useAlternativeLength;
 				}
@@ -4979,7 +5003,7 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 	NoteRow& row = *modelStack->getNoteRow();
 	const uint32_t off = getLivePos();
 	// Just about to pass the recorded note itself, or nothing to end: not ended here
-	if (off < row.ignoreNoteOnsBefore_ || row.notes.empty()) {
+	if (off < row.ignoreNoteOnsBefore_ || row.notes().empty()) {
 		return;
 	}
 	{

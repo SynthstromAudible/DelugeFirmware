@@ -33,7 +33,7 @@ void note_placed(Song& song, ::InstrumentClip& clip, ::NoteRow& row, int32_t pos
 	}
 	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, song, clip, row);
-	Note* note = stack != nullptr ? row.notes.tryGet(row.notes.firstAtOrAfter(pos)) : nullptr;
+	Note* note = stack != nullptr ? row.notes().try_get(row.notes().first_at_or_after(pos)) : nullptr;
 	if (note == nullptr || note->pos != pos) {
 		return;
 	}
@@ -42,7 +42,7 @@ void note_placed(Song& song, ::InstrumentClip& clip, ::NoteRow& row, int32_t pos
 	if (how_far_into_note < 0) {
 		how_far_into_note += stack->getLoopLength();
 	}
-	if (how_far_into_note < note->getLength()) {
+	if (how_far_into_note < note->length) {
 		row.attemptLateStartOfNextNoteToPlay(stack, note);
 	}
 }

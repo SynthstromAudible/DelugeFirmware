@@ -30,6 +30,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/sample_writes.h"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
@@ -152,10 +153,10 @@ void make_deferred_note(::Song& song, ::Clip& clip, const RecordingChange& chang
 		return;
 	}
 	Action* step = steps.get(change.pass);
-	const int32_t index = row->notes.firstAtOrAfter(note.pos);
-	if (step != nullptr && index < std::ssize(row->notes)) {
+	const int32_t index = row->notes().first_at_or_after(note.pos);
+	if (step != nullptr && index < std::ssize(row->notes())) {
 		record_entry(*step, project::NoteRowAddress{.clip = change.clip, .row = *row_id},
-		             {.kind = edits::RecordedNotes::Entry::Kind::ADDED, .after = row->notes[index]});
+		             {.kind = edits::RecordedNotes::Entry::Kind::ADDED, .after = row->notes()[index]});
 	}
 }
 

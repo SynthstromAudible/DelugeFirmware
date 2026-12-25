@@ -1,5 +1,5 @@
 /*
- * Copyright © 2014-2023 Synthstrom Audible Limited
+ * Copyright © 2026 Synthstrom Audible Limited
  *
  * This file is part of The Synthstrom Audible Deluge Firmware.
  *
@@ -15,20 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "model/note/note.h"
+#pragma once
 
-Note::Note() {
-}
+#include "project/chunked_pos_vector.h"
+#include "project/note.h"
 
-/*
+namespace deluge::project {
 
-void Note::writeToFile(Serializer &writer) {
-    writer.writeOpeningTag((char*)"note");
+/// @brief A row's notes in time order: chunks a copy of the row shares until either side writes one.
+using NoteSequence = ChunkedPosVector<Note>;
 
-    writer.writeTag((char*)"length", length);
-    writer.writeTag((char*)"velocity", velocity);
-    writer.writeTag((char*)"pos", pos);
-
-    writer.writeClosingTag((char*)"note");
-}
-*/
+} // namespace deluge::project

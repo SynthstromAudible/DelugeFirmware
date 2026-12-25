@@ -297,10 +297,10 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 		                   row.probabilityValue, row.iteranceValue.packed(), row.fillValue,
 		                   static_cast<int32_t>(row.sequenceDirectionMode()), row.loopLengthIfIndependent(),
 		                   row.muted() ? 1 : 0);
-		for (size_t n = 0; n < row.notes.size(); ++n) {
-			Note& note = row.notes[n];
-			out += std::format(" {}/{}/{}/{}/{}/{}", note.pos, note.getLength(), note.getVelocity(),
-			                   note.getProbability(), note.getIterance().packed(), note.getFill());
+		for (size_t n = 0; n < row.notes().size(); ++n) {
+			Note& note = row.notes()[n];
+			out += std::format(" {}/{}/{}/{}/{}/{}", note.pos, note.length, note.velocity, note.probability,
+			                   note.iterance.packed(), note.fill);
 		}
 		out += ']';
 	}

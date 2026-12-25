@@ -912,7 +912,7 @@ void printOverdub(const char* when) {
 		int32_t notes = 0;
 		if (clip->type == ClipType::INSTRUMENT) {
 			for (const NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
-				notes += static_cast<int32_t>(row.notes.size());
+				notes += static_cast<int32_t>(row.notes().size());
 			}
 		}
 		printf("RS-OVERDUB %s clip=%d type=%d pending=%d recording=%d active=%d len=%d notes=%d\n", when, c,
@@ -1445,7 +1445,7 @@ void stepLoading() {
 		playingClips++;
 		if (clip->type == ClipType::INSTRUMENT) {
 			for (const NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
-				notes += static_cast<int32_t>(std::ssize(row.notes));
+				notes += static_cast<int32_t>(std::ssize(row.notes()));
 			}
 		}
 	}

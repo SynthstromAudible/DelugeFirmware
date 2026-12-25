@@ -511,6 +511,8 @@ const std::vector<std::string_view> kModMatrixCaseNames{
     "undo_output_parts",
     "topology_publish",
     "model_retire",
+    "note_row_walk_long",
+    "note_insert_long",
 };
 
 /// The virtual-analog shapes list's names, in order.

@@ -22,12 +22,12 @@ import std.compat;
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
+#include "model/note/note.h"
 #include "model/note/note_vector.h"
 #include "model/topology/topology_generation.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
 #include "processing/sound/sound_instrument.h"
-#include "project/doc_note.h"
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
 #include "project/topology/ids.h"
@@ -46,7 +46,6 @@ import std.compat;
 class InstrumentClip;
 class Song;
 class PlaybackHandler;
-class Note;
 class Drum;
 class ParamManagerForTimeline;
 class Kit;
@@ -135,6 +134,33 @@ struct RecordedNoteEnd {
 	bool moves;      ///< Whether it moves from the row's start to its end (a reversed take's wrap).
 };
 
+/// @brief A row's link to its record in its clip's DocClip: a move hands it over, leaving the moved-from row unbound,
+///        so no two rows ever name one record. A copy of a row starts unbound.
+class NoteRowRecordLink {
+public:
+	NoteRowRecordLink() = default;
+	NoteRowRecordLink(deluge::project::DocNoteRow* record) : record_(record) {} // NOLINT(google-explicit-constructor)
+	NoteRowRecordLink(const NoteRowRecordLink&) = delete;
+	NoteRowRecordLink& operator=(const NoteRowRecordLink&) = delete;
+	NoteRowRecordLink(NoteRowRecordLink&& other) noexcept : record_(std::exchange(other.record_, nullptr)) {}
+	NoteRowRecordLink& operator=(NoteRowRecordLink&& other) noexcept {
+		record_ = std::exchange(other.record_, nullptr);
+		return *this;
+	}
+	NoteRowRecordLink& operator=(deluge::project::DocNoteRow* record) noexcept {
+		record_ = record;
+		return *this;
+	}
+	~NoteRowRecordLink() = default;
+
+	operator deluge::project::DocNoteRow*() const noexcept { return record_; } // NOLINT(google-explicit-constructor)
+	deluge::project::DocNoteRow* operator->() const noexcept { return record_; }
+	[[nodiscard]] deluge::project::DocNoteRow* get() const noexcept { return record_; }
+
+private:
+	deluge::project::DocNoteRow* record_{nullptr};
+};
+
 class NoteRow {
 	// The container sorts by (and raw-writes at insert) the private y_ key.
 	friend class NoteRowVector;
@@ -152,7 +178,9 @@ public:
 	NoteRow(NoteRow const& other);
 	// Copy-and-move assignment (copy-construct a temporary, then move it in): reuses the audited copy ctor and
 	// the defaulted move-assign, which correctly frees the old param manager / notes / drum-name list. Needed
-	// because OrderedPosVector::insertAt inserts via vector::insert(pos, n, value), requiring CopyAssignable.
+	// because OrderedPosVector::insertAt inserts via vector::insert(pos, n, value), requiring CopyAssignable. A copy
+	// starts unbound: it copies the notes only when the source holds its own (a bound source's record copy carries
+	// them).
 	NoteRow& operator=(NoteRow const& other);
 
 	/// @return A number no other row of this session has had: it moves with the row, and a copy gets its own. What a
@@ -160,7 +188,7 @@ public:
 	[[nodiscard]] uint32_t serial() const { return serial_; }
 	void deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos);
 	void stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange = true,
-	                              Note* note = nullptr);
+	                              const Note* note = nullptr);
 	/// @param repeatLanes Whether the row's lanes repeat too (false where the caller repeats them, recording).
 	bool generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     int32_t numRepeatsRounded, bool repeatLanes = true);
@@ -176,10 +204,6 @@ public:
 	[[nodiscard]] std::optional<int32_t> take_loaded_gate_channel() {
 		return std::exchange(loaded_gate_channel_, std::nullopt);
 	}
-	/// @brief Rebuild the DOM note pool from the engine note vector (save-time scratch).
-	///
-	/// No-op when this row is not bound to a DocNoteRow.
-	void rebuildDocNotes();
 	/// @brief Write the notes' anchor markers as the `noteAnchors` attribute, one byte per note in order, when any note
 	///        is marked; nothing when none is.
 	void writeNoteAnchors(Serializer& writer);
@@ -190,7 +214,6 @@ public:
 	///        changed since the row was read. A save does this first.
 	void forgetStaleMainKeys();
 	/// @return @p note as the row's record holds a note.
-	static deluge::project::DocNote docNoteOf(Note& note);
 	Error readFromTree(Deserializer& reader, const deluge::serialization::Value& node, int32_t* minY,
 	                   InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
 	inline int32_t getNoteCode() const { return y(); }
@@ -274,7 +297,7 @@ public:
 	}
 	uint32_t getLivePos(ModelStackWithNoteRow const* modelStack);
 	/// @brief Starts @p note late, the play position already inside it (CatchNotes; a runtime follow-up of a place).
-	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, Note* note);
+	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, const Note* note);
 	bool hasIndependentPlayPos();
 
 	ParamManagerForTimeline paramManager;
@@ -282,15 +305,25 @@ public:
 	deluge::modulation::TakeRepeats repeats;
 	Drum* drum;
 	OldDrumNameHead firstOldDrumName;
-	NoteVector notes{};
 
-	/// Non-owning pointer to this row's authoritative DOM record in its clip's DocClip.note_rows pool (the
-	/// persistence store for the scalars above). Bound at create/clone/load by InstrumentClip; nullptr until bound,
-	/// when the scalar accessors fall back to the engine caches.
-	deluge::project::DocNoteRow* docNoteRow_{nullptr};
+	/// @return The row's notes: its record's when it is bound, else its own.
+	[[nodiscard]] NoteVector& notes() noexcept { return docNoteRow_ != nullptr ? docNoteRow_->notes : unbound_notes_; }
+	[[nodiscard]] const NoteVector& notes() const noexcept {
+		return docNoteRow_ != nullptr ? docNoteRow_->notes : unbound_notes_;
+	}
+	/// @return The row's notes to read while playing: the const view, so a read never takes a chunk to write.
+	[[nodiscard]] const NoteVector& played_notes() const noexcept { return notes(); }
+
+	/// Non-owning link to this row's authoritative record in its clip's DocClip.note_rows pool (the store for its
+	/// notes and the scalars above). Bound at create/clone/load by InstrumentClip; null until bound, when the scalar
+	/// accessors fall back to the engine caches and the notes are the row's own.
+	NoteRowRecordLink docNoteRow_;
 	uint32_t serial_{nextSerial()}; ///< See serial().
 	static uint32_t nextSerial();
-	void bindDocNoteRow(deluge::project::DocNoteRow* d) { docNoteRow_ = d; }
+	/// @brief Bind the row to @p d, or (null) let go of its record. The notes move with the binding, in one section:
+	///        letting go hands the record's notes to the row; binding hands the row's own to @p d when it holds any (a
+	///        record bound with notes and a row holding none keeps the record's).
+	void bindDocNoteRow(deluge::project::DocNoteRow* d);
 	// values for whole row
 	uint8_t probabilityValue;
 	deluge::project::Iterance iteranceValue;
@@ -419,6 +452,8 @@ public:
 	bool isDroning(int32_t effectiveLength);
 
 private:
+	/// The row's notes while it is bound to no record; empty while it is (the record holds them). Read through notes().
+	NoteVector unbound_notes_{};
 	/// [load] The drum id the file names this kit row's drum by, until the clip's load resolves it.
 	std::optional<uint32_t> loaded_drum_id_;
 	/// [load] The gate channel a pre-V2 file names this row's gate drum by, until the clip's load makes or finds it.
@@ -437,7 +472,7 @@ private:
 	// the sound params. Returns any error from the clone/read.
 	Error readSoundParams(Deserializer& reader, InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
 
-	void playNote(bool, ModelStackWithNoteRow* modelStack, Note*, int32_t ticksLate = 0, uint32_t samplesLate = 0,
+	void playNote(bool, ModelStackWithNoteRow* modelStack, const Note*, int32_t ticksLate = 0, uint32_t samplesLate = 0,
 	              bool noteMightBeConstant = false, PendingNoteOnList* pendingNoteOnList = nullptr);
 	void playNextNote(InstrumentClip*, bool, bool noteMightBeConstant = false,
 	                  PendingNoteOnList* pendingNoteOnList = nullptr);

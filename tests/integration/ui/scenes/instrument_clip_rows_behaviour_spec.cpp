@@ -158,7 +158,7 @@ describe instrument_clip_rows_behaviour_spec_body("scenes/instrument_clip rows b
 		if (made.drum != nullptr) {
 			expect(static_cast<int32_t>(made.drum->type)).to_equal(static_cast<int32_t>(DrumType::MIDI));
 		}
-		expect(made.notes.size()).to_equal(size_t{0});
+		expect(made.notes().size()).to_equal(size_t{0});
 	});
 
 	it("makes a gate drum for CV and a different drum for each type, the kit growing by one row for each", _ {
@@ -196,7 +196,7 @@ describe instrument_clip_rows_behaviour_spec_body("scenes/instrument_clip rows b
 			expect(static_cast<int32_t>(row.drum->type)).to_equal(static_cast<int32_t>(DrumType::GATE));
 			expect(static_cast<int64_t>(*row.drum->id())).not_().to_equal(start[1]);
 		}
-		expect(row.notes.size()).to_be_greater_than(size_t{0});
+		expect(row.notes().size()).to_be_greater_than(size_t{0});
 		expect(Run::drum_order()[0]).to_equal(start[0]);
 		expect(Run::drum_order()[2]).to_equal(start[2]);
 	});

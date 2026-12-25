@@ -67,7 +67,7 @@ std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
 		rows.reserve(clip->noteRows.size());
 		for (NoteRow& row : clip->noteRows) {
 			if (const std::optional<project::NoteRowId> id = row.row_id()) {
-				rows.push_back({.row = *id, .notes = row.notes, .direction = row.sequenceDirectionMode()});
+				rows.push_back({.row = *id, .notes = row.notes(), .direction = row.sequenceDirectionMode()});
 			}
 		}
 	} catch (deluge::exception&) {
@@ -96,7 +96,7 @@ std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
 	// The notes, as the multiply's own undo always restored them before halving
 	for (RowNotes& was : rows_) {
 		if (NoteRow* row = clip->find_row(was.row)) {
-			row->notes.swap(was.notes);
+			row->notes().swap(was.notes);
 			row->setSequenceDirectionModeRaw(was.direction);
 		}
 	}
@@ -112,7 +112,7 @@ std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
 std::size_t UnmultiplyClip::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + rows_.capacity() * sizeof(RowNotes);
 	for (const RowNotes& row : rows_) {
-		bytes += row.notes.capacity() * sizeof(Note);
+		bytes += row.notes.memory_bytes();
 	}
 	return bytes;
 }

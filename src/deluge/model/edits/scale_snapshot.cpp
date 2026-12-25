@@ -100,7 +100,7 @@ ClipState capture_clip(InstrumentClip& clip) {
 	};
 	state.rows.reserve(clip.noteRows.size());
 	for (const NoteRow& row : clip.noteRows) {
-		state.rows.push_back({.serial = row.serial(), .y = row.y(), .notes = row.notes});
+		state.rows.push_back({.serial = row.serial(), .y = row.y(), .notes = row.notes()});
 	}
 	return state;
 }
@@ -247,7 +247,7 @@ struct ScaleSnapshot::Held {
 					continue;
 				}
 				changed = changed || now->y() != row.y;
-				if (row.notes && same_notes(*row.notes, now->notes)) {
+				if (row.notes && same_notes(*row.notes, now->notes())) {
 					row.notes.reset();
 				}
 				else {
@@ -341,7 +341,7 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 			RowState* was = row_state(state, row.serial());
 			row.setY(was->y);
 			if (was->notes) {
-				row.notes = std::move(*was->notes);
+				row.notes() = std::move(*was->notes);
 			}
 		}
 		for (int32_t i = 1; i < std::ssize(clip->noteRows); i++) {
@@ -354,7 +354,7 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 			if (RowState* was = row_state(state, gone.row.serial())) {
 				gone.row.setY(was->y);
 				if (was->notes) {
-					gone.row.notes = std::move(*was->notes);
+					gone.row.notes() = std::move(*was->notes);
 				}
 			}
 			if (clip->attachNoteRow(std::move(gone.row), gone.id) == nullptr) {
@@ -435,10 +435,10 @@ std::size_t ScaleSnapshot::memory_bytes() const noexcept {
 	for (const ClipState& state : held_->clips) {
 		bytes += state.rows.capacity() * sizeof(RowState) + state.detached.capacity() * sizeof(DetachedRow);
 		for (const RowState& row : state.rows) {
-			bytes += row.notes ? row.notes->capacity() * sizeof(Note) : 0;
+			bytes += row.notes ? row.notes->memory_bytes() : 0;
 		}
 		for (const DetachedRow& gone : state.detached) {
-			bytes += gone.row.notes.capacity() * sizeof(Note);
+			bytes += gone.row.notes().memory_bytes();
 		}
 	}
 	return bytes;

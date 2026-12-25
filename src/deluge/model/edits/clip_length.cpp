@@ -40,7 +40,7 @@ namespace {
 
 /// @return Whether a shortening of @p row's clip to @p length trims @p row: its last note's tail reaches past it.
 bool trimmed_by(NoteRow& row, uint32_t length) {
-	const Note* last = row.notes.tryGetLast();
+	const Note* last = row.notes().try_get_last();
 	return last != nullptr && last->length > static_cast<int32_t>(length) - last->pos;
 }
 
@@ -106,7 +106,7 @@ Inverse ClipLengthState::of(::Clip& clip, uint32_t new_length, std::optional<Aud
 				rows.push_back(Row{.id = *id,
 				                   .y = instrument_clip.getNoteRowId(&row, i),
 				                   .kit = kit,
-				                   .notes = row.notes,
+				                   .notes = row.notes(),
 				                   .own_length = own});
 			}
 		} catch (deluge::exception&) {
@@ -155,7 +155,7 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 		// The row's state now goes to the redo, which replays a run exactly: a row an intermediate turn reset or
 		// trimmed is not reached again by the run's final length alone
 		const int32_t own_now = target->row->loopLengthIfIndependent();
-		target->row->notes.swap(row.notes);
+		target->row->notes().swap(row.notes);
 		target->row->setLoopLengthIfIndependent(row.own_length);
 		target->clip->expectEvent();
 		if (before) {
@@ -170,7 +170,7 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 std::size_t ClipLengthState::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + rows_.capacity() * sizeof(Row);
 	for (const Row& row : rows_) {
-		bytes += row.notes.capacity() * sizeof(Note);
+		bytes += row.notes.memory_bytes();
 	}
 	return bytes;
 }

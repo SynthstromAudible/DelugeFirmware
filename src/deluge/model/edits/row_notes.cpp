@@ -57,7 +57,7 @@ Inverse SetRowNotes::for_run(Context& ctx, const bridge::RowTarget& target, bool
 Inverse SetRowNotes::of(const bridge::RowTarget& target, bool with_length, uint32_t run_tag) {
 	NoteVector notes;
 	try {
-		notes = target.row->notes;
+		notes = target.row->notes();
 	} catch (deluge::exception&) {
 		return Inverse{}; // no room for the snapshot
 	}
@@ -104,8 +104,8 @@ std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
 	}
 	// The row's notes now go to the inverse and these into the row: moved, so an undo never needs room
 	NoteVector before;
-	before.swap(target->row->notes);
-	target->row->notes.swap(notes_);
+	before.swap(target->row->notes());
+	target->row->notes().swap(notes_);
 	std::optional<int32_t> length_before;
 	if (length_) {
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
@@ -120,7 +120,7 @@ std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
 }
 
 std::size_t SetRowNotes::memory_bytes() const noexcept {
-	return sizeof(*this) + notes_.capacity() * sizeof(Note);
+	return sizeof(*this) + notes_.memory_bytes();
 }
 
 Inverse SetRowsNotes::of(::InstrumentClip& clip, std::span<const project::NoteRowId> ids) {
@@ -133,7 +133,7 @@ Inverse SetRowsNotes::of(::InstrumentClip& clip, std::span<const project::NoteRo
 			}
 			int32_t place = 0;
 			if (NoteRow* row = clip.find_row(id, &place)) {
-				rows.push_back(Row{.id = id, .y = clip.getNoteRowId(row, place), .kit = kit, .notes = row->notes});
+				rows.push_back(Row{.id = id, .y = clip.getNoteRowId(row, place), .kit = kit, .notes = row->notes()});
 			}
 		}
 	} catch (deluge::exception&) {
@@ -196,8 +196,8 @@ std::expected<Inverse, Error> SetRowsNotes::set_rows(Context& ctx) {
 			return std::unexpected(Error::BUG);
 		}
 		Row was{.id = row.id, .y = target->y, .kit = row.kit, .notes = {}};
-		was.notes.swap(target->row->notes);
-		target->row->notes.swap(row.notes);
+		was.notes.swap(target->row->notes());
+		target->row->notes().swap(row.notes);
 		before.push_back(std::move(was));
 		target->clip->expectEvent();
 	}
@@ -207,7 +207,7 @@ std::expected<Inverse, Error> SetRowsNotes::set_rows(Context& ctx) {
 std::size_t SetRowsNotes::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + rows_.capacity() * sizeof(Row);
 	for (const Row& row : rows_) {
-		bytes += row.notes.capacity() * sizeof(Note);
+		bytes += row.notes.memory_bytes();
 	}
 	return bytes;
 }

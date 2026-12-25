@@ -131,8 +131,8 @@ std::vector<int32_t> row_probabilities(int32_t row) {
 		if (r.y() != row) {
 			continue;
 		}
-		for (Note& note : r.notes) {
-			out.push_back(note.getProbability() & 127);
+		for (Note& note : r.notes()) {
+			out.push_back(note.probability & 127);
 		}
 	}
 	return out;

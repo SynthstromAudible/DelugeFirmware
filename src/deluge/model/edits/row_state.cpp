@@ -25,7 +25,7 @@ namespace deluge::edits {
 Inverse SetRowState::of(const bridge::RowTarget& target) {
 	NoteVector notes;
 	try {
-		notes = target.row->notes;
+		notes = target.row->notes();
 	} catch (deluge::exception&) {
 		return Inverse{};
 	}
@@ -53,11 +53,11 @@ std::expected<Inverse, Error> SetRowState::apply(Context& ctx) {
 		}
 		// Its state goes to the inverse, its notes moved: an undo or redo never needs room for them
 		NoteVector notes;
-		notes.swap(row->notes);
+		notes.swap(row->notes());
 		Inverse inverse = make_inverse<SetRowState>(row_, row->y(), true, row->probabilityValue, row->iteranceValue,
 		                                            row->fillValue, row->sequenceDirectionMode(), std::move(notes));
 		if (!inverse) {
-			row->notes.swap(notes); // no room for the inverse: the row stays as it was
+			row->notes().swap(notes); // no room for the inverse: the row stays as it was
 			return std::unexpected(Error::INSUFFICIENT_RAM);
 		}
 		{
@@ -76,12 +76,12 @@ std::expected<Inverse, Error> SetRowState::apply(Context& ctx) {
 	NoteRow& row = *target->row;
 	// The row's state goes to the inverse, its notes moved and these moved in: an undo or redo never needs room
 	NoteVector before;
-	before.swap(row.notes);
+	before.swap(row.notes());
 	Inverse inverse = was_there
 	                      ? make_inverse<SetRowState>(row_, target->y, true, row.probabilityValue, row.iteranceValue,
 	                                                  row.fillValue, row.sequenceDirectionMode(), std::move(before))
 	                      : absent(row_, y_);
-	row.notes.swap(notes_);
+	row.notes().swap(notes_);
 	row.probabilityValue = probability_;
 	row.iteranceValue = iterance_;
 	row.fillValue = fill_;
@@ -96,7 +96,7 @@ std::expected<Inverse, Error> SetRowState::apply(Context& ctx) {
 }
 
 std::size_t SetRowState::memory_bytes() const noexcept {
-	return sizeof(*this) + notes_.capacity() * sizeof(Note);
+	return sizeof(*this) + notes_.memory_bytes();
 }
 
 } // namespace deluge::edits

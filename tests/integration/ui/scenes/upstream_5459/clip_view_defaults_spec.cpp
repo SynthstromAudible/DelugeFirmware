@@ -32,7 +32,7 @@ namespace {
 std::vector<int32_t> notes() {
 	std::vector<int32_t> out;
 	for (const NoteRow& row : static_cast<InstrumentClip*>(getCurrentClip())->noteRows) {
-		for (const Note& note : row.notes) {
+		for (const Note& note : row.notes()) {
 			out.push_back(note.pos);
 		}
 	}

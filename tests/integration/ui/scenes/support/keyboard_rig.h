@@ -32,6 +32,7 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
@@ -142,11 +143,11 @@ inline std::string recorded() {
 	const bool kit = clip->output->type == OutputType::KIT;
 	for (size_t i = 0; i < clip->noteRows.size(); ++i) {
 		const NoteRow& row = clip->noteRows[i];
-		if (row.notes.empty()) {
+		if (row.notes().empty()) {
 			continue;
 		}
 		out += kit ? std::format("[d{}", i) : std::format("[{}", row.getNoteCode());
-		for (const Note& note : row.notes) {
+		for (const Note& note : row.notes()) {
 			out += std::format(" {}+{}v{}", note.pos, note.length, note.velocity);
 		}
 		out += "] ";

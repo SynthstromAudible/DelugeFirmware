@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "model/note/note.h"
-#include "util/container/ordered_pos_vector.h"
+#include "project/note_sequence.h"
 
-using NoteVector = deluge::OrderedPosVector<Note>;
+/// The engine's name for a row's notes: the model's sequence (project/note_sequence.h).
+using NoteVector = deluge::project::NoteSequence;

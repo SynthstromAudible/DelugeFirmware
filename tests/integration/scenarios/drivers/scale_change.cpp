@@ -222,7 +222,7 @@ std::vector<RowShape> shape_of(InstrumentClip* clip) {
 	std::vector<RowShape> rows;
 	for (int32_t r = 0; r < std::ssize(clip->noteRows); r++) {
 		RowShape row{.y = clip->noteRows[r].y(), .notes = {}};
-		for (const Note& note : clip->noteRows[r].notes) {
+		for (const Note& note : clip->noteRows[r].notes()) {
 			row.notes.emplace_back(note.pos, note.anchor.byte());
 		}
 		rows.push_back(std::move(row));
@@ -318,7 +318,7 @@ void sharpening_a_degree_keeps_accidentals_pitch() {
 	const std::vector<RowShape> start = shape_of(at.clip);
 	// Both notes at pos 0 would collide on one row: move the F# note along
 	NoteRow& f_sharp = at.clip->noteRows[1];
-	f_sharp.notes[0].pos = 48;
+	f_sharp.notes()[0].pos = 48;
 	const std::vector<RowShape> spread = shape_of(at.clip);
 	song->changeMusicalMode(3, 1);
 	check_shape({{66, {{0, 0}, {48, static_cast<int8_t>(-1)}}}}, at.clip,
@@ -335,7 +335,7 @@ void a_merge_detaches_the_merged_away_row_whole() {
 	}
 	ClipStack at{song};
 	InstrumentClip* clip = at.clip;
-	clip->noteRows[1].notes[0].pos = 48;
+	clip->noteRows[1].notes()[0].pos = 48;
 	clip->noteRows[1].setMuted(true);
 	clip->noteRows[1].setLoopLengthIfIndependent(96);
 	const std::optional<deluge::project::NoteRowId> merged_id = clip->noteRows[1].row_id();
@@ -724,7 +724,7 @@ void a_merged_rows_expression_params_come_back() {
 	}
 	actionLogger.deleteAllLogs();
 	ClipStack at{song};
-	at.clip->noteRows[1].notes[0].pos = 48;
+	at.clip->noteRows[1].notes()[0].pos = 48;
 	ExpressionParamSet* expression = at.clip->noteRows[1].paramManager.getOrCreateExpressionParamSet();
 	check(expression != nullptr, "the F# row has expression params");
 	if (expression == nullptr) {

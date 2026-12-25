@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
+#include "model/note/note.h"
 #include "model/note/note_row_vector.h"
 #include "model/timeline_counter.h"
 #include "modulation/arpeggiator.h"
@@ -53,7 +54,6 @@ class Drum;
 using StereoSample = deluge::dsp::StereoSample;
 class ParamManagerForTimeline;
 class Sound;
-class Note;
 class Action;
 class ParamManagerForTimeline;
 class ModelStackWithTimelineCounter;
@@ -420,9 +420,11 @@ private:
 	void colour_new_row(NoteRow& row, const Song& song);
 	/// @brief Bind @p nr to a copy of the record it had (its id and link kept): a row put back by an undo.
 	void bind_note_row_record(NoteRow& nr, const deluge::project::DocNoteRow& record);
-	/// @brief Erase a removed engine row's DocNoteRow from the DocClip pool and clear its back-pointer.
+	/// @brief Erase a removed engine row's DocNoteRow from the DocClip pool and clear its back-pointer; the row takes
+	///        its notes back first.
 	/// @param nr The engine note row being removed.
-	void unbindNoteRowStructure(NoteRow& nr);
+	/// @return The erased record, holding no notes, or none when the row had none.
+	std::optional<deluge::project::DocNoteRow> unbindNoteRowStructure(NoteRow& nr);
 
 	bool lastProbabilities[deluge::project::kProbabilityValueCount]{};
 	int32_t lastProbabiltyPos[deluge::project::kProbabilityValueCount]{};

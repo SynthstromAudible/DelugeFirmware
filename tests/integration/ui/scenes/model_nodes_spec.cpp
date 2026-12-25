@@ -206,7 +206,7 @@ describe model_nodes("the model groups' menus edit their records by descriptor",
 		NoteRow* row = static_cast<InstrumentClip*>(f.clip)->noteRows.tryGet(0);
 		expect(row).not_().to_be_null();
 		if (row != nullptr) {
-			expect(row->docNoteRow_).not_().to_be_null();
+			expect(row->docNoteRow_.get()).not_().to_be_null();
 		}
 		row->docNoteRow_->bend_range.reset();
 		ExpressionParamSet* expression = row->paramManager.getOrCreateExpressionParamSet(true);
