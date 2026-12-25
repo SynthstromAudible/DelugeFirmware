@@ -10,7 +10,6 @@
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
-#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "project/clip_address.h"
@@ -113,7 +112,7 @@ std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
 std::size_t UnmultiplyClip::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + rows_.capacity() * sizeof(RowNotes);
 	for (const RowNotes& row : rows_) {
-		bytes += row.notes.capacity() * sizeof(Note);
+		bytes += row.notes.memory_bytes();
 	}
 	return bytes;
 }

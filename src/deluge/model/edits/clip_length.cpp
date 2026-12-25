@@ -170,7 +170,7 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 std::size_t ClipLengthState::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + rows_.capacity() * sizeof(Row);
 	for (const Row& row : rows_) {
-		bytes += row.notes.capacity() * sizeof(Note);
+		bytes += row.notes.memory_bytes();
 	}
 	return bytes;
 }

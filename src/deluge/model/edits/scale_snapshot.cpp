@@ -435,10 +435,10 @@ std::size_t ScaleSnapshot::memory_bytes() const noexcept {
 	for (const ClipState& state : held_->clips) {
 		bytes += state.rows.capacity() * sizeof(RowState) + state.detached.capacity() * sizeof(DetachedRow);
 		for (const RowState& row : state.rows) {
-			bytes += row.notes ? row.notes->capacity() * sizeof(Note) : 0;
+			bytes += row.notes ? row.notes->memory_bytes() : 0;
 		}
 		for (const DetachedRow& gone : state.detached) {
-			bytes += gone.row.notes().capacity() * sizeof(Note);
+			bytes += gone.row.notes().memory_bytes();
 		}
 	}
 	return bytes;

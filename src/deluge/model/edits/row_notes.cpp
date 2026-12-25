@@ -24,7 +24,6 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
-#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/row_stack.h"
@@ -121,7 +120,7 @@ std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
 }
 
 std::size_t SetRowNotes::memory_bytes() const noexcept {
-	return sizeof(*this) + notes_.capacity() * sizeof(Note);
+	return sizeof(*this) + notes_.memory_bytes();
 }
 
 Inverse SetRowsNotes::of(::InstrumentClip& clip, std::span<const project::NoteRowId> ids) {
@@ -208,7 +207,7 @@ std::expected<Inverse, Error> SetRowsNotes::set_rows(Context& ctx) {
 std::size_t SetRowsNotes::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + rows_.capacity() * sizeof(Row);
 	for (const Row& row : rows_) {
-		bytes += row.notes.capacity() * sizeof(Note);
+		bytes += row.notes.memory_bytes();
 	}
 	return bytes;
 }

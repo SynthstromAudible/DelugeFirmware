@@ -7,7 +7,6 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
-#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/note/note_vector.h"
 #include "model/output.h"
@@ -97,7 +96,7 @@ std::expected<Inverse, Error> SetRowState::apply(Context& ctx) {
 }
 
 std::size_t SetRowState::memory_bytes() const noexcept {
-	return sizeof(*this) + notes_.capacity() * sizeof(Note);
+	return sizeof(*this) + notes_.memory_bytes();
 }
 
 } // namespace deluge::edits

@@ -59,6 +59,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_note_row.h"
+#include "project/edit_guard.h"
 #include "project/interpolation.h"
 #include "project/iterance.h"
 #include "project/main_keys.h"
@@ -151,6 +152,8 @@ void NoteRow::bindDocNoteRow(deluge::project::DocNoteRow* d) {
 	if (d == docNoteRow_) {
 		return;
 	}
+	// One section for the whole handover: the render reads notes() and must never find them between holders
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::Nodes};
 	if (docNoteRow_ != nullptr) {
 		unbound_notes_.swap(docNoteRow_->notes); // the row held none while bound
 	}
@@ -695,12 +698,11 @@ int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, i
 		length = 1; // Special case where note added at the end of linear record must temporarily be allowed to eat into
 		            // note at position 0
 	}
-	Error error = deluge::error_of(notes().insert_at(i));
+	Error error = deluge::error_of(notes().insert_keyed(i, pos));
 	if (error != Error::NONE) {
 		return 0;
 	}
 	Note* newNote = &notes()[i];
-	newNote->pos = pos;
 	newNote->length = length;
 	newNote->velocity = static_cast<uint8_t>(velocity);
 	newNote->lift = static_cast<uint8_t>(kDefaultLiftValue);
@@ -748,12 +750,11 @@ int32_t NoteRow::attemptNoteAddReversed(ModelStackWithNoteRow* modelStack, int32
 		// Ok, there was no Note there, so let's make one
 	}
 
-	Error error = deluge::error_of(notes().insert_at(i));
+	Error error = deluge::error_of(notes().insert_keyed(i, insertionPos));
 	if (error != Error::NONE) {
 		return 0;
 	}
 	Note* newNote = &notes()[i];
-	newNote->pos = insertionPos;
 	newNote->length = 1;
 	newNote->velocity = static_cast<uint8_t>(velocity);
 	newNote->lift = static_cast<uint8_t>(kDefaultLiftValue);

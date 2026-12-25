@@ -305,8 +305,6 @@ public:
 	deluge::modulation::TakeRepeats repeats;
 	Drum* drum;
 	OldDrumNameHead firstOldDrumName;
-	/// The row's notes while it is bound to no record; empty while it is (the record holds them). Read through notes().
-	NoteVector unbound_notes_{};
 
 	/// @return The row's notes: its record's when it is bound, else its own.
 	[[nodiscard]] NoteVector& notes() noexcept { return docNoteRow_ != nullptr ? docNoteRow_->notes : unbound_notes_; }
@@ -322,10 +320,9 @@ public:
 	NoteRowRecordLink docNoteRow_;
 	uint32_t serial_{nextSerial()}; ///< See serial().
 	static uint32_t nextSerial();
-	/// @brief Bind the row to @p d, or (null) let go of its record. The notes move with the binding: letting go hands
-	/// the
-	///        record's notes to the row; binding hands the row's own to @p d when it holds any (a record bound with
-	///        notes and a row holding none keeps the record's).
+	/// @brief Bind the row to @p d, or (null) let go of its record. The notes move with the binding, in one section:
+	///        letting go hands the record's notes to the row; binding hands the row's own to @p d when it holds any (a
+	///        record bound with notes and a row holding none keeps the record's).
 	void bindDocNoteRow(deluge::project::DocNoteRow* d);
 	// values for whole row
 	uint8_t probabilityValue;
@@ -455,6 +452,8 @@ public:
 	bool isDroning(int32_t effectiveLength);
 
 private:
+	/// The row's notes while it is bound to no record; empty while it is (the record holds them). Read through notes().
+	NoteVector unbound_notes_{};
 	/// [load] The drum id the file names this kit row's drum by, until the clip's load resolves it.
 	std::optional<uint32_t> loaded_drum_id_;
 	/// [load] The gate channel a pre-V2 file names this row's gate drum by, until the clip's load makes or finds it.

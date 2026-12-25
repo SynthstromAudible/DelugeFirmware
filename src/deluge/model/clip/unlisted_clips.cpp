@@ -20,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/song/song.h"
@@ -102,7 +101,7 @@ std::size_t UnlistedClips::memory_bytes(project::ClipId id) const noexcept {
 	const auto& clip = static_cast<const InstrumentClip&>(*at->kept.clip);
 	std::size_t bytes = sizeof(InstrumentClip);
 	for (const NoteRow& row : clip.noteRows) {
-		bytes += sizeof(NoteRow) + row.notes().size() * sizeof(Note);
+		bytes += sizeof(NoteRow) + row.notes().memory_bytes();
 	}
 	return bytes;
 }

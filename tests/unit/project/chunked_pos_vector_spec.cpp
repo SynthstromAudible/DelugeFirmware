@@ -254,6 +254,101 @@ describe chunked_pos_vector("the model's sorted container of shared chunks", ${
 		expect(test::counts.depth).to_equal(0);
 	});
 
+	it("makes every allocation of an edit inside its guard, where the render cannot run", _ {
+		test::counts.hold_retires = true;
+		Chunked appended = chunked_of(64);
+		Chunked split = chunked_of(64);
+		Chunked edited = chunked_of(300);
+		test::counts.unguarded_allocations = 0;
+		(void)appended.insert_sorted(10000, true);
+		(void)split.insert_sorted(5);
+		(void)edited.insert_at(10, 3);
+		(void)edited.insert_keyed(40, 375);
+		edited.erase(edited.begin() + 20, edited.begin() + 200);
+		(void)edited.reserve_extra(8);
+		(void)edited.generate_repeats(1000, 4000);
+		(void)edited.assign(std::vector<Item>{{.pos = 1}, {.pos = 2}});
+		expect(test::counts.unguarded_allocations).to_equal(0);
+		test::counts.hold_retires = false;
+		test::free_held();
+	});
+
+	it("keeps a note the render inserts while an edit of the same sequence is under way", _ {
+		Chunked items = chunked_of(64);
+		test::counts.preempt = [](void* arg) { (void)static_cast<Chunked*>(arg)->insert_sorted(5); };
+		test::counts.preempt_arg = &items;
+		(void)items.insert_sorted(15);
+		// A render block that found no unguarded point inside the edit runs after it
+		if (test::counts.preempt != nullptr) {
+			std::exchange(test::counts.preempt, nullptr)(test::counts.preempt_arg);
+		}
+		expect(items.size()).to_equal(std::size_t{66});
+		std::vector<int32_t> keys;
+		for (const Item& item : items) {
+			keys.push_back(item.pos);
+		}
+		expect(keys).to_contain(5);
+		expect(keys).to_contain(15);
+		expect(std::ranges::is_sorted(keys)).to_equal(true);
+	});
+
+	it("shifts, repositions and shrinks in place, needing no room", _ {
+		Chunked items = chunked_of(150);
+		Flat same;
+		for (int32_t n = 0; n < 150; n++) {
+			same[same.insertSorted(n * 10, true).value()].value = n;
+		}
+		test::counts.fail_next_allocation = true;
+		bool threw = false;
+		try {
+			items.shift_horizontal(25, 2000);
+			items.reposition_element(3, 100);
+			items.resize(120);
+		} catch (...) {
+			threw = true;
+		}
+		same.shiftHorizontal(25, 2000);
+		same.repositionElement(3, 100);
+		same.resize(120);
+		expect(threw).to_equal(false);
+		expect(test::counts.fail_next_allocation).to_equal(true);
+		test::counts.fail_next_allocation = false;
+		expect(contents(items)).to_equal(contents(same));
+	});
+
+	it("reserves room for an insert at a key, so the insert needs none", _ {
+		Chunked items = chunked_of(64);
+		expect(items.reserve_for_key(15)).to_have_value();
+		test::counts.fail_next_allocation = true;
+		auto r = items.insert_sorted(15);
+		expect(r).to_have_value();
+		expect(test::counts.fail_next_allocation).to_equal(true);
+		test::counts.fail_next_allocation = false;
+	});
+
+	it("keeps its contents when moved onto itself", _ {
+		Chunked items = chunked_of(100);
+		Chunked& alias = items;
+		items = std::move(alias);
+		expect(items.size()).to_equal(std::size_t{100});
+	});
+
+	it("leaves the contents as they were when an append, a multiple insert or a tiling finds no room", _ {
+		Chunked appended = chunked_of(64);
+		test::counts.fail_next_allocation = true;
+		expect(appended.insert_sorted(10000, true)).not_().to_have_value();
+		expect(contents(appended)).to_equal(contents(chunked_of(64)));
+		Chunked inserted = chunked_of(100);
+		test::counts.fail_next_allocation = true;
+		expect(inserted.insert_at(10, 4)).not_().to_have_value();
+		expect(contents(inserted)).to_equal(contents(chunked_of(100)));
+		Chunked tiled = chunked_of(100);
+		test::counts.fail_next_allocation = true;
+		expect(tiled.generate_repeats(500, 4000)).to_equal(false);
+		expect(contents(tiled)).to_equal(contents(chunked_of(100)));
+		expect(test::counts.depth).to_equal(0);
+	});
+
 	it("reports exhausted memory as an AllocError, leaving the contents as they were", _ {
 		Chunked items = chunked_of(64);
 		test::counts.fail_next_allocation = true;

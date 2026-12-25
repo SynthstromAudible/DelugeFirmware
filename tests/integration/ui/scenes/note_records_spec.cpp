@@ -1,6 +1,6 @@
 // A row's notes live in its model record: a bound row reads and writes them there, a clone's rows hold copies of their
-// own, a kit row deleted and brought back keeps them, an unbound row holds its own, a take records past one chunk and
-// a song with a long row saves and loads it unchanged.
+// own, a kit row deleted and brought back keeps them, an unbound row holds its own, a take records
+// past one chunk and into the middle of a dense row, and a song with a long row saves and loads it unchanged.
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/ui.h"
@@ -32,6 +32,7 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -150,6 +151,18 @@ describe note_records("a row's notes, held in its model record", ${
 		}
 	});
 
+	it("copies a bound row with no notes of its own, so a clone's record copy is the notes' one copy", _ {
+		spec::SongFixture f = three_notes();
+		NoteRow* original = row_at(*f.clip);
+		expect(original).not_().to_be_null();
+		if (original == nullptr) {
+			return;
+		}
+		const NoteRow copy{*original};
+		expect(copy.notes().empty()).to_be_true();
+		expect(keys_of(original->notes())).to_equal(std::vector<int32_t>{0, 24, 48});
+	});
+
 	it("keeps a deleted kit row's notes through its undo", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
@@ -207,6 +220,40 @@ describe note_records("a row's notes, held in its model record", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		row = row_at(*f.clip);
 		expect(row != nullptr ? keys_of(row->notes()) : std::vector<int32_t>{}).to_equal(std::vector<int32_t>{0});
+		actionLogger.deleteAllLogs();
+	});
+
+	it("overdubs a take into the middle of a dense row, splitting its full chunks, and its undo takes it back", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		f.clip->setLoopLength(1536);
+		std::vector<int32_t> before;
+		for (int32_t n = 0; n < 120; n++) {
+			spec::add_note(f.clip, kPitch, n * 12, 1);
+			before.push_back(n * 12);
+		}
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		NoteRow* row = row_at(*f.clip);
+		const project::NoteRowAddress address =
+		    row != nullptr ? deluge::bridge::address_of(*f.clip, *row).value_or(project::NoteRowAddress{})
+		                   : project::NoteRowAddress{};
+		std::vector<int32_t> taken = before;
+		for (int32_t n = 10; n < 100; n++) {
+			deluge::edits::RecordNoteOn on{address, n * 12 + 6, 90, false};
+			expect(deluge::edits::apply(ctx, on,
+			                            deluge::edits::StepOpening{.type = ActionType::RECORD,
+			                                                       .addition = ActionAddition::ALLOWED,
+			                                                       .owner = StepOwner{deluge::playback::current_pass()}}))
+			    .to_equal(Error::NONE);
+			taken.push_back(n * 12 + 6);
+		}
+		std::ranges::sort(taken);
+		row = row_at(*f.clip);
+		expect(row != nullptr ? keys_of(row->notes()) : std::vector<int32_t>{}).to_equal(taken);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		row = row_at(*f.clip);
+		expect(row != nullptr ? keys_of(row->notes()) : std::vector<int32_t>{}).to_equal(before);
 		actionLogger.deleteAllLogs();
 	});
 

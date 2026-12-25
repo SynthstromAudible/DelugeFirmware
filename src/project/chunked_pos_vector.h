@@ -36,14 +36,19 @@ namespace deluge::project {
 ///
 /// It offers the index-based interface OrderedPosVector does, so a caller reads and writes the elements by index
 /// whatever chunk they sit in. An insert or erase of one element touches one chunk; a full chunk splits in half, and a
-/// chunk left under a quarter full joins a neighbour with room. Operations that move every element (a reposition, a
-/// shift, repeats, a resize, a many-element insert) build the sequence afresh.
+/// chunk left under a quarter full joins a neighbour with room. A reposition, a shift and a shrink move elements in
+/// place and need no room; repeats, a growing resize and a many-element insert build the sequence afresh.
+///
+/// It remembers the chunk its last search or index landed in, so a walk in order finds each next element there
+/// without searching the spine. Every reader checks the remembered chunk before using it.
 ///
 /// A copy is deep: each chunk is copied. share() makes a copy that holds the same chunks, and a write to an element
 /// of a chunk another holder shares copies that chunk first, so neither holder sees the other's writes.
 ///
-/// Every structural edit (insert, erase, reorder, a chunk replaced) runs under an EditGuard, as OrderedPosVector's do:
-/// the render walks these sequences in place.
+/// Every structural edit (insert, erase, reorder, a chunk replaced) runs under one EditGuard from its first read of
+/// the sequence to its last write, its allocations included, as OrderedPosVector's do: the render walks these
+/// sequences in place and may insert into one (a recording) at any instruction outside a guard. Only memory let go
+/// of is released after the guard.
 template <typename T, auto key_member = &T::pos>
 requires std::is_member_object_pointer_v<decltype(key_member)> && std::is_copy_constructible_v<T>
 class ChunkedPosVector {
@@ -142,6 +147,9 @@ public:
 	ChunkedPosVector(ChunkedPosVector&& other) noexcept : spine_{std::move(other.spine_)} {}
 	/// @brief A structural edit when this is a sequence the render walks.
 	ChunkedPosVector& operator=(ChunkedPosVector&& other) noexcept {
+		if (this == &other) {
+			return *this;
+		}
 		model_vector<Entry> old;
 		{
 			const EditGuard guard{kEdit};
@@ -190,7 +198,7 @@ public:
 
 	[[nodiscard]] std::size_t size() const { return spine_.empty() ? 0 : static_cast<std::size_t>(spine_.back().end); }
 	[[nodiscard]] bool empty() const { return spine_.empty(); }
-	/// @return How many elements fit before an insert allocates: the chunks' room.
+	/// @return The chunks' room for elements. An insert into a full chunk allocates however much room the others have.
 	[[nodiscard]] std::size_t capacity() const {
 		std::size_t total = 0;
 		for (const Entry& entry : spine_) {
@@ -253,15 +261,20 @@ public:
 			return total;
 		}
 		// The first chunk whose last key is at or after the key holds the answer, from search_from's chunk on: the
-		// chunks' last keys rise, so a binary search over the spine finds it.
-		std::size_t c = search_from == 0 ? 0 : locate(search_from).first;
+		// remembered chunk or the one after it when a walk in order lands there, else a binary search over the spine
+		// (the chunks' last keys rise).
 		auto last_key_before = [&](const Entry& entry) { return std::invoke(key_member, entry.chunk->back()) < key; };
-		const auto found =
-		    std::partition_point(spine_.begin() + static_cast<std::ptrdiff_t>(c), spine_.end(), last_key_before);
-		if (found == spine_.end()) {
-			return total;
+		std::size_t c = search_from == 0 ? remembered_chunk_holding(key) : spine_.size();
+		if (c == spine_.size()) {
+			c = search_from == 0 ? 0 : locate(search_from).first;
+			const auto found =
+			    std::partition_point(spine_.begin() + static_cast<std::ptrdiff_t>(c), spine_.end(), last_key_before);
+			if (found == spine_.end()) {
+				return total;
+			}
+			c = static_cast<std::size_t>(found - spine_.begin());
+			hint_.store(static_cast<uint32_t>(c), std::memory_order_relaxed);
 		}
-		c = static_cast<std::size_t>(found - spine_.begin());
 		const Chunk& chunk = *spine_[c].chunk;
 		const int32_t start = chunk_start(c);
 		const int32_t from = std::max(search_from - start, 0);
@@ -310,15 +323,22 @@ public:
 			return rebuild_with(
 			    kAtIndex, [&](Chunk& flat) { flat.insert(flat.begin() + i, static_cast<std::size_t>(count), T{}); });
 		}
-		return insert_one(i, kAtIndex).transform([](int32_t) {});
+		return insert_one([i] { return i; }, kAtIndex).transform([](int32_t) {});
+	}
+
+	/// @brief Inserts a default-constructed element with @p key at index @p i, the key written in the same section as
+	///        the insert, so no reader finds it out of order; the caller keeps the order, as with insert_at.
+	/// @return Success, or AllocError::OUT_OF_MEMORY with nothing changed.
+	std::expected<void, AllocError> insert_keyed(int32_t i, int32_t key) {
+		return insert_one([i] { return i; }, kAtIndex, key).transform([](int32_t) {});
 	}
 
 	/// @brief Inserts a default-constructed element with @p key at its sorted place, the key written in the same
 	/// section as the insert.
 	/// @return The new element's index, or AllocError::OUT_OF_MEMORY.
 	std::expected<int32_t, AllocError> insert_sorted(int32_t key, bool is_last = false) {
-		const int32_t i = is_last ? static_cast<int32_t>(size()) : first_at_or_after(key);
-		return insert_one(i, kEdit, key);
+		// The search runs in the insert's section: the render may insert into this sequence too
+		return insert_one([&] { return is_last ? static_cast<int32_t>(size()) : first_at_or_after(key); }, kEdit, key);
 	}
 
 	/// @brief Room for @p count more in the last chunk, up to its limit (where a recording
@@ -332,9 +352,9 @@ public:
 		const std::size_t room = std::min<std::size_t>(spine_[c].chunk->size() + static_cast<std::size_t>(count),
 		                                               static_cast<std::size_t>(kMaxChunk));
 		try {
+			const EditGuard guard{kEdit};
 			Chunk& chunk = writable(c);
 			if (chunk.capacity() < room) {
-				const EditGuard guard{kEdit};
 				chunk.reserve(room);
 			}
 		} catch (...) {
@@ -343,9 +363,37 @@ public:
 		return {};
 	}
 
-	/// @brief Raw resize; the caller keeps the order, as with insert_at.
+	/// @brief Room for one insert at @p key, so insert_sorted(key) then needs none: the chunk it lands in grows, or
+	///        splits when full. An empty sequence's first insert still needs room.
+	/// @return Success, or AllocError::OUT_OF_MEMORY with nothing changed.
+	std::expected<void, AllocError> reserve_for_key(int32_t key) {
+		if (spine_.empty()) {
+			return {};
+		}
+		try {
+			const EditGuard guard{kEdit};
+			const auto [c, o] = locate(first_at_or_after(key));
+			if (static_cast<int32_t>(spine_[c].chunk->size()) >= kMaxChunk) {
+				split(c);
+				return {};
+			}
+			Chunk& chunk = writable(c);
+			if (chunk.size() == chunk.capacity()) {
+				chunk.reserve(std::min<std::size_t>(std::max<std::size_t>(chunk.size() * 2, kFirstRoom), kMaxChunk));
+			}
+		} catch (...) {
+			return std::unexpected(AllocError::OUT_OF_MEMORY);
+		}
+		return {};
+	}
+
+	/// @brief Raw resize; the caller keeps the order, as with insert_at. A shrink needs no room.
 	void resize(std::size_t new_size) {
 		if (new_size == size()) {
+			return;
+		}
+		if (new_size < size()) {
+			truncate(static_cast<int32_t>(new_size));
 			return;
 		}
 		if (!rebuild_with(kEdit, [&](Chunk& flat) { flat.resize(new_size); })) {
@@ -385,32 +433,36 @@ public:
 	}
 	iterator erase(iterator at) { return erase(at, at + 1); }
 
-	/// @brief Moves the element at @p from to @p to, those between moving along by one.
+	/// @brief Moves the element at @p from to @p to, those between moving along by one. Needs no room unless a chunk
+	///        it moves elements in is shared.
 	void reposition_element(int32_t from, int32_t to) {
 		if (from == to) {
 			const EditGuard guard{kAtIndex};
 			return;
 		}
-		if (!rebuild_with(kAtIndex, [&](Chunk& flat) {
-			    if (from < to) {
-				    std::rotate(flat.begin() + from, flat.begin() + from + 1, flat.begin() + to + 1);
-			    }
-			    else {
-				    std::rotate(flat.begin() + to, flat.begin() + from, flat.begin() + from + 1);
-			    }
-		    })) {
-			model_out_of_memory();
+		// In place: the chunks keep their sizes, so only elements move (a shared chunk is copied first)
+		const EditGuard guard{kAtIndex};
+		if (from < to) {
+			std::rotate(begin() + from, begin() + from + 1, begin() + to + 1);
+		}
+		else {
+			std::rotate(begin() + to, begin() + from, begin() + from + 1);
 		}
 	}
 
 	void delete_at_key(int32_t key) {
-		const int32_t i = first_at_or_after(key);
-		const auto& self = *this;
-		if (i < static_cast<int32_t>(size()) && std::invoke(key_member, self[static_cast<std::size_t>(i)]) == key) {
-			erase_one(i, kEdit);
-		}
-		else {
+		Shared<Chunk> gone;
+		std::optional<std::size_t> c;
+		{
 			const EditGuard guard{kEdit};
+			const int32_t i = first_at_or_after(key);
+			const auto& self = *this;
+			if (i < static_cast<int32_t>(size()) && std::invoke(key_member, self[static_cast<std::size_t>(i)]) == key) {
+				c = erase_in_section(i, gone);
+			}
+		}
+		if (c) {
+			join_small(*c);
 		}
 	}
 
@@ -424,10 +476,10 @@ public:
 	}
 
 	/// @brief Rotates every key by @p amount (which may be negative) within @p length, the elements rotating
-	///        with them so the order holds.
+	///        with them so the order holds. In place: needs no room unless a chunk is shared.
 	void shift_horizontal(int32_t amount, int32_t length) {
+		const EditGuard guard{kEdit};
 		if (empty()) {
-			const EditGuard guard{kEdit};
 			return;
 		}
 		if (amount >= length) {
@@ -437,7 +489,6 @@ public:
 			amount = -static_cast<int32_t>(static_cast<uint32_t>(-amount) % static_cast<uint32_t>(length));
 		}
 		if (amount == 0) {
-			const EditGuard guard{kEdit};
 			return;
 		}
 		int32_t cutoff_pos = -amount;
@@ -448,17 +499,14 @@ public:
 			amount += length;
 		}
 		const int32_t cutoff_index = first_at_or_after(cutoff_pos);
-		if (!rebuild_with(kEdit, [&](Chunk& flat) {
-			    for (int32_t i = 0; i < cutoff_index; i++) {
-				    flat[i].*key_member += amount;
-			    }
-			    for (int32_t i = cutoff_index; i < static_cast<int32_t>(flat.size()); i++) {
-				    flat[i].*key_member += amount - length;
-			    }
-			    std::rotate(flat.begin(), flat.begin() + cutoff_index, flat.end());
-		    })) {
-			model_out_of_memory();
+		for (std::size_t c = 0; c < spine_.size(); c++) {
+			Chunk& chunk = writable(c);
+			int32_t i = chunk_start(c);
+			for (T& element : chunk) {
+				element.*key_member += i++ < cutoff_index ? amount : amount - length;
+			}
 		}
+		std::rotate(begin(), begin() + cutoff_index, end());
 	}
 
 	/// @brief Tiles the elements before @p wrap_point out to @p end_pos.
@@ -468,11 +516,16 @@ public:
 			return true;
 		}
 		const auto repeats = static_cast<int32_t>(static_cast<uint32_t>(end_pos) / wrap_point);
-		const int32_t end_within_first = first_at_or_after(end_pos - repeats * wrap_point);
-		const int32_t old_count = first_at_or_after(wrap_point);
-		const int32_t new_count = old_count * repeats + end_within_first;
 		return rebuild_with(kEdit,
 		                    [&](Chunk& flat) {
+			                    // The counts from the copy, read in the rebuild's section
+			                    auto index_of = [&](int32_t key) {
+				                    return static_cast<int32_t>(std::ranges::lower_bound(flat, key, {}, key_member)
+				                                                - flat.begin());
+			                    };
+			                    const int32_t end_within_first = index_of(end_pos - repeats * wrap_point);
+			                    const int32_t old_count = index_of(wrap_point);
+			                    const int32_t new_count = old_count * repeats + end_within_first;
 			                    flat.resize(static_cast<std::size_t>(new_count));
 			                    for (int32_t r = 1; r <= repeats; r++) {
 				                    for (int32_t i = 0; i < old_count; i++) {
@@ -506,9 +559,9 @@ public:
 	}
 
 private:
-	/// An estimate of a Shared chunk's bytes beyond its elements: the retire link, count and flag, and the vector.
 	/// The room a new chunk starts with; it doubles up to kMaxChunk.
 	static constexpr std::size_t kFirstRoom = 4;
+	/// An estimate of a Shared chunk's bytes beyond its elements: the retire link, count and flag, and the vector.
 	static constexpr std::size_t kChunkHeaderBytes = sizeof(RetireLink) + 2 * sizeof(std::uint32_t) + sizeof(Chunk);
 
 	static model_vector<Entry> deep_copy(const model_vector<Entry>& from) {
@@ -524,12 +577,45 @@ private:
 
 	/// @return The chunk holding index @p i and @p i's offset in it; for i == size(), the last chunk and its size.
 	[[nodiscard]] std::pair<std::size_t, int32_t> locate(int32_t i) const {
+		// The remembered chunk, or the next one, when a walk in order lands there
+		const std::size_t n = spine_.size();
+		const std::size_t hint = hint_.load(std::memory_order_relaxed);
+		for (std::size_t c = hint; c < n && c <= hint + 1; c++) {
+			const int32_t start = chunk_start(c);
+			if (i >= start && i < spine_[c].end) {
+				if (c != hint) {
+					hint_.store(static_cast<uint32_t>(c), std::memory_order_relaxed);
+				}
+				return {c, i - start};
+			}
+		}
 		const auto found = std::ranges::upper_bound(spine_, i, {}, &Entry::end);
 		auto c = static_cast<std::size_t>(found - spine_.begin());
-		if (c == spine_.size()) {
-			c = spine_.size() - 1;
+		if (c == n) {
+			c = n - 1;
 		}
+		hint_.store(static_cast<uint32_t>(c), std::memory_order_relaxed);
 		return {c, i - chunk_start(c)};
+	}
+
+	/// @return The remembered chunk, or the one after it, when it holds the first element at or after @p key; else
+	///         spine_.size().
+	[[nodiscard]] std::size_t remembered_chunk_holding(int32_t key) const {
+		const std::size_t n = spine_.size();
+		const std::size_t hint = hint_.load(std::memory_order_relaxed);
+		for (std::size_t c = hint; c < n && c <= hint + 1; c++) {
+			const bool after_previous = c == 0 || std::invoke(key_member, spine_[c - 1].chunk->back()) < key;
+			if (after_previous && key <= std::invoke(key_member, spine_[c].chunk->back())) {
+				if (c != hint) {
+					hint_.store(static_cast<uint32_t>(c), std::memory_order_relaxed);
+				}
+				return c;
+			}
+			if (!after_previous) {
+				break;
+			}
+		}
+		return n;
 	}
 
 	/// @brief Chunk @p c to write: copied first (under the guard: the render may walk it) if another holder shares it.
@@ -557,82 +643,106 @@ private:
 	}
 
 	/// @brief One default element at @p i (its key @p key when given). It goes into its chunk where there is room; an
-	///        append to a full last chunk starts a new one; else the full chunk splits in half, both halves made
-	///        before anything changes.
-	std::expected<int32_t, AllocError> insert_one(int32_t i, ModelEdit kind, std::optional<int32_t> key = {}) {
+	///        append to a full last chunk starts a new one; else the full chunk splits in half first. All under one
+	///        guard, its allocations included.
+	///        @p index_of gives the index, in the same section.
+	template <class Index>
+	std::expected<int32_t, AllocError> insert_one(Index index_of, ModelEdit kind, std::optional<int32_t> key = {}) {
 		T element{};
 		if (key) {
 			element.*key_member = *key;
 		}
 		try {
+			const EditGuard guard{kind};
+			const int32_t i = index_of();
 			const bool append = i == static_cast<int32_t>(size());
 			if (spine_.empty() || (append && static_cast<int32_t>(spine_.back().chunk->size()) >= kMaxChunk)) {
 				Shared<Chunk> chunk = Shared<Chunk>::make();
 				chunk.mutate().reserve(kFirstRoom);
 				chunk.mutate().push_back(element);
 				spine_.reserve(spine_.size() + 1);
-				const EditGuard guard{kind};
 				spine_.push_back(Entry{std::move(chunk), i + 1});
 				return i;
 			}
 			auto [c, o] = locate(i);
-			if (static_cast<int32_t>(spine_[c].chunk->size()) < kMaxChunk) {
-				Chunk& chunk = writable(c);
-				const EditGuard guard{kind};
-				if (chunk.size() == chunk.capacity()) {
-					chunk.reserve(
-					    std::min<std::size_t>(std::max<std::size_t>(chunk.size() * 2, kFirstRoom), kMaxChunk));
-				}
-				chunk.insert(chunk.begin() + o, element);
-				add_to_ends(c, 1);
-				return i;
+			if (static_cast<int32_t>(spine_[c].chunk->size()) >= kMaxChunk) {
+				split(c);
+				std::tie(c, o) = locate(i);
 			}
-			// Full: two halves, the element in its half.
-			const Chunk& full = *spine_[c].chunk;
-			const auto middle = full.begin() + static_cast<std::ptrdiff_t>(full.size() / 2);
-			const auto half = static_cast<int32_t>(full.size() / 2);
-			Shared<Chunk> left = chunk_of(full.begin(), middle, static_cast<std::size_t>(half) + 1);
-			Shared<Chunk> right = chunk_of(middle, full.end(), full.size() - static_cast<std::size_t>(half) + 1);
-			if (o <= half) {
-				left.mutate().insert(left.mutate().begin() + o, element);
+			Chunk& chunk = writable(c);
+			if (chunk.size() == chunk.capacity()) {
+				chunk.reserve(std::min<std::size_t>(std::max<std::size_t>(chunk.size() * 2, kFirstRoom), kMaxChunk));
 			}
-			else {
-				right.mutate().insert(right.mutate().begin() + (o - half), element);
-			}
-			spine_.reserve(spine_.size() + 1);
-			const int32_t left_end = chunk_start(c) + static_cast<int32_t>(left->size());
-			const int32_t right_end = left_end + static_cast<int32_t>(right->size());
-			Shared<Chunk> old;
-			{
-				const EditGuard guard{kind};
-				old = std::move(spine_[c].chunk);
-				spine_[c] = Entry{std::move(left), left_end};
-				spine_.insert(spine_.begin() + static_cast<std::ptrdiff_t>(c) + 1, Entry{std::move(right), right_end});
-				add_to_ends(c + 2, 1);
-			}
+			chunk.insert(chunk.begin() + o, element);
+			add_to_ends(c, 1);
 			return i;
 		} catch (...) {
 			return std::unexpected(AllocError::OUT_OF_MEMORY);
 		}
 	}
 
+	/// @brief Splits chunk @p c in half, each half with room for one more; both are made before anything changes.
+	///        Runs in the caller's section. Throws the host's out-of-memory exception with nothing changed.
+	void split(std::size_t c) {
+		const Chunk& full = *spine_[c].chunk;
+		const auto half = static_cast<int32_t>(full.size() / 2);
+		const auto middle = full.begin() + half;
+		Shared<Chunk> left = chunk_of(full.begin(), middle, static_cast<std::size_t>(half) + 1);
+		Shared<Chunk> right = chunk_of(middle, full.end(), full.size() - static_cast<std::size_t>(half) + 1);
+		spine_.reserve(spine_.size() + 1);
+		const int32_t left_end = chunk_start(c) + half;
+		const int32_t right_end = spine_[c].end;
+		spine_[c] = Entry{std::move(left), left_end};
+		spine_.insert(spine_.begin() + static_cast<std::ptrdiff_t>(c) + 1, Entry{std::move(right), right_end});
+	}
+
+	/// @brief Keeps the first @p count elements: the chunk holding the cut shortened in place, those after it let go.
+	///        Needs no room unless the cut chunk is shared.
+	void truncate(int32_t count) {
+		std::size_t c = 0;
+		{
+			const EditGuard guard{kEdit};
+			if (count == 0) {
+				spine_.clear();
+				return;
+			}
+			const auto [at, o] = locate(count - 1);
+			c = at;
+			Chunk& chunk = writable(c);
+			chunk.erase(chunk.begin() + o + 1, chunk.end());
+			spine_[c].end = count;
+			spine_.erase(spine_.begin() + static_cast<std::ptrdiff_t>(c) + 1, spine_.end());
+		}
+		join_small(c);
+	}
+
 	/// @brief Erases the element at @p i. A chunk left empty goes; one left under a quarter full joins a neighbour
 	///        where both fit in one chunk and there is room to join them. Needs no room unless the chunk is shared.
 	void erase_one(int32_t i, ModelEdit kind = kAtIndex) {
-		const auto [c, o] = locate(i);
-		Chunk& chunk = writable(c);
 		Shared<Chunk> gone;
+		std::optional<std::size_t> c;
 		{
 			const EditGuard guard{kind};
-			chunk.erase(chunk.begin() + o);
-			add_to_ends(c, -1);
-			if (chunk.empty()) {
-				gone = std::move(spine_[c].chunk);
-				spine_.erase(spine_.begin() + static_cast<std::ptrdiff_t>(c));
-				return;
-			}
+			c = erase_in_section(i, gone);
 		}
-		join_small(c);
+		if (c) {
+			join_small(*c);
+		}
+	}
+
+	/// @brief Erases the element at @p i in the caller's section; a chunk left empty goes into @p gone.
+	/// @return The chunk that held it, or none when it went.
+	std::optional<std::size_t> erase_in_section(int32_t i, Shared<Chunk>& gone) {
+		const auto [c, o] = locate(i);
+		Chunk& chunk = writable(c);
+		chunk.erase(chunk.begin() + o);
+		add_to_ends(c, -1);
+		if (chunk.empty()) {
+			gone = std::move(spine_[c].chunk);
+			spine_.erase(spine_.begin() + static_cast<std::ptrdiff_t>(c));
+			return std::nullopt;
+		}
+		return c;
 	}
 
 	/// @brief Joins chunk @p c, when under a quarter full, with the smaller of its neighbours where both fit in one.
@@ -648,31 +758,30 @@ private:
 		if (size_of(lo) + size_of(lo + 1) > kMaxChunk) {
 			return;
 		}
+		Shared<Chunk> old_lo;
+		Shared<Chunk> old_hi;
 		try {
+			const EditGuard guard{kEdit};
 			const Chunk& first = *spine_[lo].chunk;
 			const Chunk& second = *spine_[lo + 1].chunk;
 			Shared<Chunk> joined = chunk_of(first.begin(), first.end(), first.size() + second.size());
 			joined.mutate().insert(joined.mutate().end(), second.begin(), second.end());
-			Shared<Chunk> old_lo;
-			Shared<Chunk> old_hi;
-			{
-				const EditGuard guard{kEdit};
-				old_lo = std::move(spine_[lo].chunk);
-				old_hi = std::move(spine_[lo + 1].chunk);
-				spine_[lo + 1].chunk = std::move(joined);
-				spine_.erase(spine_.begin() + static_cast<std::ptrdiff_t>(lo));
-			}
+			old_lo = std::move(spine_[lo].chunk);
+			old_hi = std::move(spine_[lo + 1].chunk);
+			spine_[lo + 1].chunk = std::move(joined);
+			spine_.erase(spine_.begin() + static_cast<std::ptrdiff_t>(lo));
 		} catch (...) {
 			return; // no room to join: the small chunk stays
 		}
 	}
 
-	/// @brief Builds the sequence afresh from a flat copy that @p edit changes, the chunks made before anything
-	///        changes and swapped in under one guard.
+	/// @brief Builds the sequence afresh from a flat copy that @p edit changes, the copy, the new chunks and the swap
+	///        all under one guard.
 	/// @return Success, or AllocError::OUT_OF_MEMORY with nothing changed.
 	template <class Edit>
 	std::expected<void, AllocError> rebuild_with(ModelEdit kind, Edit edit) {
-		model_vector<Entry> built;
+		model_vector<Entry> built; // after the swap, the old spine, let go of outside the guard
+		const EditGuard guard{kind};
 		try {
 			Chunk flat;
 			flat.reserve(size());
@@ -695,14 +804,13 @@ private:
 		} catch (...) {
 			return std::unexpected(AllocError::OUT_OF_MEMORY);
 		}
-		{
-			const EditGuard guard{kind};
-			spine_.swap(built);
-		}
+		spine_.swap(built);
 		return {};
 	}
 
 	model_vector<Entry> spine_{};
+	/// The chunk the last search or index landed in: a guess every reader checks, written by any reader.
+	mutable std::atomic<uint32_t> hint_{0};
 };
 
 } // namespace deluge::project

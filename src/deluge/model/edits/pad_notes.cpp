@@ -98,8 +98,8 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 	if (square.kind == SquareKind::HEAD || square.kind == SquareKind::BLURRED || square.kind == SquareKind::TAIL) {
 		return refuse(Error::UNSPECIFIED); // an occupied square takes no note
 	}
-	// Room first: a refused place changes nothing
-	if (!row.notes().reserve_extra(1).has_value()) {
+	// Room first, at the note's place: a refused place changes nothing
+	if (!row.notes().reserve_for_key(pos_).has_value()) {
 		return refuse(Error::INSUFFICIENT_RAM);
 	}
 	Inverse inverse = SetRowNotes::for_run(ctx, *target);

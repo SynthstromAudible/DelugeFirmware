@@ -357,7 +357,7 @@ deleteClipAndGetOut:
 		for (int32_t n = 0; n < std::ssize(newClip->noteRows); n++) {
 			if (noteRows[n].docNoteRow_ != nullptr) {
 				try {
-					newClip->noteRows[n].unbound_notes_ = noteRows[n].notes();
+					newClip->noteRows[n].notes() = noteRows[n].notes(); // unbound: the row's own
 				} catch (deluge::exception&) {
 					error = Error::INSUFFICIENT_RAM;
 					goto deleteClipAndGetOut;
@@ -1476,19 +1476,21 @@ void InstrumentClip::bind_note_row_record(NoteRow& nr, const deluge::project::Do
 // On note-row delete, unbind (the row takes its notes back from its record) and erase its DocNoteRow from the pool,
 // keeping the pool size == live-row count. O(n) address scan by pointer is fine (per-clip pools are small; std::list
 // addresses are stable).
-void InstrumentClip::unbindNoteRowStructure(NoteRow& nr) {
+std::optional<deluge::project::DocNoteRow> InstrumentClip::unbindNoteRowStructure(NoteRow& nr) {
 	if (docClip_ == nullptr || nr.docNoteRow_ == nullptr) {
-		return;
+		return std::nullopt;
 	}
 	const deluge::project::DocNoteRow* record = nr.docNoteRow_;
 	nr.bindDocNoteRow(nullptr);
 	auto& pool = docClip_->note_rows;
 	for (auto it = pool.begin(); it != pool.end(); ++it) {
 		if (&*it == record) {
+			std::optional<deluge::project::DocNoteRow> erased{std::move(*it)}; // its notes are the row's now
 			pool.erase(it);
-			break;
+			return erased;
 		}
 	}
+	return std::nullopt;
 }
 
 NoteRow InstrumentClip::detachNoteRowAtIndex(int32_t index) {

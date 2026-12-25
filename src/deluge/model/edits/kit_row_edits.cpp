@@ -29,7 +29,6 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/model_stack.h"
-#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/row_stack.h"
@@ -176,7 +175,7 @@ namespace {
 
 /// The heap a held row's notes and expression set hold: the notes, the set and its lanes' nodes.
 [[nodiscard]] std::size_t held_row_bytes(NoteRow& row) noexcept {
-	std::size_t bytes = sizeof(NoteRow) + row.notes().size() * sizeof(Note);
+	std::size_t bytes = sizeof(NoteRow) + row.notes().memory_bytes();
 	if (ExpressionParamSet* set = row.paramManager.getExpressionParamSet(); set != nullptr) {
 		bytes += sizeof(ExpressionParamSet) + kNumExpressionDimensions * sizeof(AutoParam);
 		if (const project::DocParamSet* store = set->domStore(); store != nullptr) {
@@ -401,8 +400,7 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 	}
 	auto& kit = static_cast<::Kit&>(*clip->output);
 	NoteRow& row = clip->noteRows[*index];
-	project::DocNoteRow record = *row.docNoteRow_;
-	Inverse inverse = make_inverse<AddNoteRow>(clip_, *index, record.kit_row, std::optional{id_},
+	Inverse inverse = make_inverse<AddNoteRow>(clip_, *index, row.docNoteRow_->kit_row, std::optional{id_},
 	                                           std::optional{clip->colourOffset()});
 
 	model::RecordOperation operation{ctx.song};
@@ -411,14 +409,14 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 	row.stopCurrentlyPlayingNote(row_stack);
 	row.setDrum(nullptr, &kit, row_stack); // its params to the backup, under its drum and this clip
 	auto held = std::make_unique<NoteRow>(std::move(row));
-	clip->unbindNoteRowStructure(*held); // the held row takes its notes back from the record
-	record.notes.clear();                // the held row carries them
+	// The held row takes its notes back, and the record comes out of the pool holding none: nothing is copied
+	std::optional<project::DocNoteRow> record = clip->unbindNoteRowStructure(*held);
 	clip->noteRows.deleteNoteRowAtIndex(*index);
 	if (colour_offset_) {
 		clip->setColourOffset(*colour_offset_);
 	}
-	if (inverse) {
-		static_cast<AddNoteRow*>(inverse.get())->hold(std::move(held), std::move(record));
+	if (inverse && record) {
+		static_cast<AddNoteRow*>(inverse.get())->hold(std::move(held), std::move(*record));
 	}
 	return inverse;
 }

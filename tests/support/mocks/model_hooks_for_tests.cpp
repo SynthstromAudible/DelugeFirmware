@@ -28,6 +28,13 @@ extern "C" void* deluge_model_alloc(std::size_t bytes, std::size_t alignment) no
 		return nullptr;
 	}
 	counts.allocations++;
+	if (counts.depth == 0) {
+		counts.unguarded_allocations++;
+		if (counts.preempt != nullptr) {
+			void (*preempt)(void*) = std::exchange(counts.preempt, nullptr);
+			preempt(counts.preempt_arg);
+		}
+	}
 	return ::operator new(bytes, std::align_val_t{alignment}, std::nothrow);
 }
 

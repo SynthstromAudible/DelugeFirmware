@@ -164,13 +164,8 @@ void write_recorded_note_end(NoteRow& row, const RecordedNoteEnd& end, uint8_t l
 		// sees the row a note short
 		AudioExcludedSection section;
 		deluge::noteStructuralEdit(deluge::StructuralContainer::ORDERED_POS_VECTOR); // the row a note short, guarded
-		const Note moved = notes[0];
-		notes.erase(notes.begin(), notes.begin() + 1);
-		i = std::ssize(notes);
-		if (!notes.insert_at(i).has_value()) {
-			return;
-		}
-		notes[i] = moved;
+		i = std::ssize(notes) - 1;
+		notes.reposition_element(0, i); // in place: needs no room
 	}
 	Note& note = notes[i];
 	note.pos = end.new_pos;
