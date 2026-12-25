@@ -85,7 +85,7 @@ namespace {
 namespace nodes = deluge::ui::scenes::menu::nodes;
 using Band = MenuScene::DrainBand;
 
-void select_language() {
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -172,7 +172,7 @@ std::optional<deluge::project::ParamTarget> knob_param(deluge::project::Controls
 // clang-format off
 describe menu_contract_drain("scenes::MenuScene::after_render -- the drain order", $ {
 	it("drains context changes, then the commit, navigation, the action, the repaint and the pushed scene", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::sound_root);
 		r.shell.tick(0);
@@ -197,7 +197,7 @@ describe menu_contract_drain("scenes::MenuScene::after_render -- the drain order
 
 describe menu_contract_claims("scenes::MenuScene::owned_input -- the render's claims, predicted", $ {
 	it("predicts exactly what the render claims, on every root and every page directly under one", _ {
-		select_language();
+		drain_notices();
 		std::vector<std::string> mismatches;
 		for (const Node* root : MenuScene::roots()) {
 			std::vector<const Node*> pages{root};
@@ -228,7 +228,7 @@ describe menu_contract_claims("scenes::MenuScene::owned_input -- the render's cl
 describe menu_contract_visit("scenes::MenuScene -- a visit's state", $ {
 	it("keeps the visit when on_enter refuses the id it is given", _ {
 		// A refused `on_enter` rolls the move back: the menu stays the visit it was, learn mode and all.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_freq);
 		r.shell.tick(0);
@@ -245,7 +245,7 @@ describe menu_contract_visit("scenes::MenuScene -- a visit's state", $ {
 	});
 
 	it("starts a reopened visit clean: a close asked for by the last visit does not close this one", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::sound_root);
 		r.shell.tick(0);
@@ -266,7 +266,7 @@ describe menu_contract_visit("scenes::MenuScene -- a visit's state", $ {
 
 describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 	it("uses no MIDI message outside learn mode", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_freq);
 		r.shell.tick(0);
@@ -277,7 +277,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 	});
 
 	it("in learn mode uses a note-on even on an item that learns nothing from it", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_freq);
 		r.shell.tick(0);
@@ -288,7 +288,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 	});
 
 	it("in learn mode uses a CC and a program change whatever Shift does, and a pitch bend only with Shift up", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_freq);
 		r.shell.tick(0);
@@ -302,7 +302,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 	});
 
 	it("leaves learn mode on LEARN's release, and the next note-on plays", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_freq);
 		r.shell.tick(0);
@@ -312,7 +312,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 	});
 
 	it("ignores Back while learning, and goes back once LEARN is up", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_freq);
 		r.shell.tick(0);
@@ -337,7 +337,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 
 	it("on a horizontal page, learns onto and unlearns the focused column's param", _ {
 		// `Submenu::unlearnAction` and `learnKnob` forward to the current child, the focused column.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf);
 		r.shell.tick(0);
@@ -362,7 +362,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 
 	it("a gold turn while learning makes that knob move the param, and pops LEARNED", _ {
 		// `SoundEditor::modEncoderAction`'s learn arm -> `MenuItemWithCCLearning::learnKnob(nullptr, which, mode, 255)`.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_res);
 		r.shell.tick(0);
@@ -385,7 +385,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 	it("a CC and a pitch bend while learning learn a MIDI knob onto the param", _ {
 		// `MenuItem::learnCC` is `learnKnob(&cable, cc, 0, channel)`; `SoundEditor`'s pitch bend is
 		// `learnKnob(&cable, 128, 0, channel)`.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_res);
 		r.shell.tick(0);
@@ -436,7 +436,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 	});
 
 	it("hands the learn port no device for a gold knob's learn, and the message's device for a MIDI knob's", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		deluge::ui::scenes::bind::test::RecordingLearnSink recording;
 		MenuContext ctx = r.menu_context();
@@ -474,7 +474,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 	it("the app's learn port binds a MIDI knob to the cable its device names, and a mod knob to none", _ {
 		// The host's `LearnSink::learn_knob`, called directly: a fixed port's handle must reach the knob's learn as
 		// that port's cable, which the learned mapping names and resolves back to.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_res);
 		r.shell.tick(0);
@@ -516,7 +516,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 	it("the app's learn port binds a MIDI knob and a mod knob to a sound's arp param, its gate and its rate", _ {
 		// A sound's arp params are its arp's (ParamSpace::ARP): a MIDI knob learns into the song's table and a mod knob
 		// into the sound's controls, as main learns them on its arp items.
-		select_language();
+		drain_notices();
 		for (const Node* item : {&nodes::arp_gate, &nodes::arp_rate}) {
 			Rig r;
 			r.open(nodes::sound_root, *item);
@@ -545,7 +545,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 	});
 
 	it("outside learn mode leaves a gold turn to the knobs", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_res);
 		r.shell.tick(0);
@@ -554,7 +554,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 
 	it("is not learning when input comes back to it from a scene above", _ {
 		// LEARN's release went to the scene above, so the menu never saw it.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sound_root, nodes::lpf_freq);
 		r.shell.tick(0);
@@ -566,7 +566,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 
 	it("with kit affect-entire, a gold turn while learning is used and learns nothing", _ {
 		// `SoundEditor::modEncoderAction`: "can't do it if it's a Kit and affect-entire is on".
-		select_language();
+		drain_notices();
 		Rig r;
 		spec::SongFixture kit = spec::make_kit_song();
 		const MenuContext ctx = spec::ctx_of(*kit.song, deluge::gui::menuViewOf(kit.clip), 0, false, false, false,

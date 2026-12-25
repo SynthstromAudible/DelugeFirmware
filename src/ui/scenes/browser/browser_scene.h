@@ -201,7 +201,7 @@ struct Descriptor {
 	/// @brief Why this folder may not be entered, as an l10n string id; 0 to allow it.
 	///
 	/// One legacy refusal, and it is `SampleBrowser`'s: `TEMP` inside `SAMPLES/CLIPS` (`SampleBrowser::enterKeyPress`
-	/// in `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`, `TextId::TempFolderCantBeBrowsed`). Null
+	/// in `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`, `STRING_FOR_TEMP_FOLDER_CANT_BE_BROWSED`). Null
 	/// means "every folder may be entered", which is what `LoadMidiDeviceDefinitionUI::enterKeyPress` does
 	/// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`).
 	uint16_t (*folder_refusal)(std::string_view dir, std::string_view name);

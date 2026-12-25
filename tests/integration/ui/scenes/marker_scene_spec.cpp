@@ -228,7 +228,7 @@ std::vector<uint16_t> popups_of(const deluge::ui::shell::Result& r) {
 }
 
 constexpr uint16_t popup_id(deluge::ui::l10n::TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 /// @brief Where the port's main pads first differ from a reference pad image, and how many differ.

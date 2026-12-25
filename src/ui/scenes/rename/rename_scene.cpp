@@ -65,7 +65,7 @@ using deluge::ui::widgets::core::kFlashTime;
 namespace {
 
 constexpr uint16_t sid(TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -569,7 +569,7 @@ Result RenameScene::enter_key_press() {
 		return close();
 	}
 
-	// The rejection. Legacy raises `TextId::DuplicateNames` from inside `trySetName` itself
+	// The rejection. Upstream raises `STRING_FOR_DUPLICATE_NAMES` from inside `trySetName` itself
 	// (`display->displayPopup(...)` in all three subclasses) and then returns false, which leaves
 	// `enterKeyPress` doing nothing at all -- the editor stays open with the name still typed. The
 	// popup is raised here rather than in `write` because `Action::Kind::Popup` is how a scene

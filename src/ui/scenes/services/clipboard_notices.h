@@ -17,7 +17,7 @@ enum class ClipboardWhat : uint8_t { Notes, Pattern, Automation };
 
 namespace detail {
 inline void clipboard_popup(l10n::TextId text) {
-	(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(text)), 0, false);
+	(void)base::notify::notice_popup(std::to_underlying(text), 0, false);
 }
 inline void clipboard_out_of_memory() {
 	base::notify::notice_error_code(static_cast<int16_t>(std::to_underlying(Error::INSUFFICIENT_RAM)));

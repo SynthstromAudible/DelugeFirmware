@@ -126,9 +126,6 @@ int64_t zoom_max(int32_t num_clusters) {
 	return static_cast<int64_t>(((length - 1) >> 4) + 1);
 }
 
-void select_language() {
-}
-
 bool scene_on_stack(Shell& shell, SceneKind kind) {
 	for (const deluge::ui::shell::Scene* s : shell.stack().scenes()) {
 		if (s->kind() == kind) {
@@ -145,7 +142,6 @@ bool scene_on_stack(Shell& shell, SceneKind kind) {
 /// `BrowserScene` applies its listing in its own `after_render`, a tick later again. Ticking past both is what lets
 /// one helper serve all three scenes.
 void focus_in(Shell& shell, const MenuContext& ctx, const Node& node) {
-	select_language();
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(node, ctx);
 	shell.init(SceneId{SceneKind::FirstApp, menu::node_id(node)});
@@ -437,7 +433,6 @@ describe sample_items_mapping("scenes::menu the sample items: the mapping", $ {
 	it("puts these items on those ten nodes and on nothing else in the tree", _ {
 		// By identity over the whole reachable tree, not by a count: an item accidentally attached to
 		// an eleventh node somewhere else would leave every assertion above passing.
-		select_language();
 		const uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);
 
 		const Node* const kExpected[] = {
@@ -733,7 +728,6 @@ describe sample_items_opening("scenes::menu the sample items: what each one open
 		bind::test::RecordingSoundWrites refusing;
 		refusing.accept = false;
 		c.ports.sound_writes = &refusing;
-		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::sample1_recorder, c);
 		expect(menu_scene().on_enter(SceneId{menu::kMenuSceneKind, menu::node_id(nodes::sample1_recorder)})).to_be_false();

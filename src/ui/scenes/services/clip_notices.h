@@ -17,7 +17,7 @@ namespace deluge::ui::scenes::services {
 
 namespace detail {
 inline void clip_popup(l10n::TextId text) {
-	(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(text)), 0, false);
+	(void)base::notify::notice_popup(std::to_underlying(text), 0, false);
 }
 } // namespace detail
 
@@ -38,7 +38,7 @@ inline void show_new_instrument(NewInstrumentKind kind) {
 	else if (kind == NewInstrumentKind::FmSynth) {
 		text = l10n::TextId::NewFmSynthCreated;
 	}
-	base::notify::notice_string(static_cast<uint16_t>(std::to_underlying(text)), base::notify::Notice::Kind::Console);
+	base::notify::notice_string(std::to_underlying(text), base::notify::Notice::Kind::Console);
 }
 
 /// @brief The scale could not change: a clip's notes do not fit the new one.

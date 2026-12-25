@@ -248,7 +248,7 @@ inline constexpr Node cv_transpose =
 	                          sid(l10n::TextId::CvTransposeMenuTitle)),
 	               kTitleArgSourceIndex);
 inline constexpr const Node* kCvSubmenuChildren[] = {&cv_volts, &cv_transpose};
-/// `cvSubmenu{TextId::CvOutputN, {&cvVoltsMenu, &cvTransposeMenu}}` (`origin/main:src/deluge/gui/ui/menus.cpp`).
+/// `cvSubmenu{STRING_FOR_CV_OUTPUT_N, {&cvVoltsMenu, &cvTransposeMenu}}` (`origin/main:src/deluge/gui/ui/menus.cpp`).
 /// Its title is a `FormattedTitle` legacy re-formats per output (`setCvNumberForTitle` in the same file), as are
 /// `cv_volts`' and `cv_transpose`'s: `kTitleArgSourceIndex` numbers all three by the output the selector chose.
 inline constexpr Node cv_submenu =
@@ -269,8 +269,8 @@ inline constexpr Node gate_mode =
 	                          sid(l10n::TextId::GateModeTitle)),
 	               kTitleArgSourceIndex);
 /// `gate::OffTime` (`origin/main:src/deluge/gui/menu_item/gate/off_time.h`), the `gate/minOffTime` row -- the one page
-/// here with no per-output state at all. Legacy names it `TextId::Empty` with the title
-/// `TextId::MinimumOffTime` (`gateOffTimeMenu` in `origin/main:src/deluge/gui/ui/menus.cpp`); a `Node` with
+/// here with no per-output state at all. Upstream names it `EMPTY_STRING` with the title
+/// `STRING_FOR_MINIMUM_OFF_TIME` (`gateOffTimeMenu` in `origin/main:src/deluge/gui/ui/menus.cpp`); a `Node` with
 /// `name == 0` would trip `validate_tree`'s `MissingTitle`, so the port uses the title for both. `getDefaultEditPos` is
 /// 1: the cursor starts on the units.
 inline constexpr Node gate_off_time =
@@ -579,8 +579,8 @@ inline constexpr Node default_ui_keyboard = submenu(sid(l10n::TextId::DefaultUiK
 
 /// `DefaultNewClipType::getOptions`
 /// (`origin/main:src/deluge/gui/menu_item/defaults/ui/clip_type/default_new_clip_type.h`) returns five **literal**
-/// strings rather than l10n ids -- there is no `TextId::Synth` / `Kit` / `Audio` to name -- so the list is dynamic
-/// here too, and is the same five literals.
+/// strings rather than l10n ids -- upstream has no `STRING_FOR_SYNTH` / `Kit` / `Audio` to name -- so the list is
+/// dynamic here too, and is the same five literals.
 inline constexpr Node default_new_clip_type =
     setting_item(sid(l10n::TextId::DefaultNewClipType), Kind::Enum, device_row(project::device_path::kNewClipType));
 inline constexpr Node default_use_last_clip_type = setting_item(sid(l10n::TextId::DefaultUseLastClipType), Kind::Toggle,

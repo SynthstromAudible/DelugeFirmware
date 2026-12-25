@@ -476,13 +476,12 @@ struct RouteRig {
 // compare against.
 namespace mod_knobs_spec_nodes {
 inline constexpr deluge::ui::scenes::menu::Node res_col =
-    deluge::ui::scenes::menu::param(static_cast<uint16_t>(deluge::ui::l10n::TextId::Resonance),
+    deluge::ui::scenes::menu::param(std::to_underlying(deluge::ui::l10n::TextId::Resonance),
 	                                deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
                                         static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_RESONANCE)}));
 inline constexpr const deluge::ui::scenes::menu::Node* kResPageChildren[] = {&res_col};
-inline constexpr deluge::ui::scenes::menu::Node res_page =
-    deluge::ui::scenes::menu::submenu(static_cast<uint16_t>(deluge::ui::l10n::TextId::Lpf), kResPageChildren,
-	                                  deluge::ui::scenes::menu::Layout::Horizontal);
+inline constexpr deluge::ui::scenes::menu::Node res_page = deluge::ui::scenes::menu::submenu(
+    std::to_underlying(deluge::ui::l10n::TextId::Lpf), kResPageChildren, deluge::ui::scenes::menu::Layout::Horizontal);
 inline constexpr const deluge::ui::scenes::menu::Node* kRoots[] = {&res_page};
 } // namespace mod_knobs_spec_nodes
 
@@ -704,9 +703,6 @@ Automation automation_of(const deluge::project::DocAutoParam* lane) {
 
 // clang-format off
 describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
-
-	// Legacy's param naming resolves l10n strings: pin English (selected from the start, as
-	// deluge.ui.l10n's `current()` reads it), the same `before_all` the other specs here keep.
 
 	it("clamps a turn as main's View::calculateKnobPosForModEncoderTurn does", _ {
 		// main's rule: the turn lands on knob_pos + offset, clamped below at -64 (a cable's at -192) or wherever the
@@ -3169,7 +3165,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(deleted.actions.size()).to_equal(size_t(1));
 		expect(deleted.actions[0].kind).to_equal(ShellAction::Kind::Popup);
 		expect(deleted.actions[0].popup_string)
-		    .to_equal(static_cast<uint16_t>(deluge::ui::l10n::TextId::AutomationDeleted));
+		    .to_equal(std::to_underlying(deluge::ui::l10n::TextId::AutomationDeleted));
 
 		// LEARN held: `View::modEncoderButtonAction` returns immediately and still counts as dealt with.
 		struct LearnCtx {

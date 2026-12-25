@@ -19,7 +19,7 @@ using namespace deluge;
 // clang-format off
 describe scenes_l10n_bridge("scenes::l10n_bridge", $ {
 	it("text_lookup matches l10n::text for the same string id", _ {
-		expect(std::string(ui::scenes::text_lookup(static_cast<uint16_t>(deluge::ui::l10n::TextId::Lpf))))
+		expect(std::string(ui::scenes::text_lookup(std::to_underlying(deluge::ui::l10n::TextId::Lpf))))
 		    .to_equal(std::string(deluge::ui::l10n::text(deluge::ui::l10n::TextId::Lpf)));
 	});
 

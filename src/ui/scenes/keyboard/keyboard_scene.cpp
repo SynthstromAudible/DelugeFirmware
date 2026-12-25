@@ -250,7 +250,7 @@ void KeyboardScene::select_layout(int8_t offset) {
 	state_.layout =
 	    searched >= count ? project::KeyboardLayout::Isomorphic : static_cast<project::KeyboardLayout>(next);
 	if (state_.layout != last) {
-		deluge::base::notify::notice_string(static_cast<uint16_t>(layout().name()));
+		deluge::base::notify::notice_string(std::to_underlying(layout().name()));
 	}
 
 	// The scale mode the new layout needs. The edits re-read the clip, so the new layout is stored first.

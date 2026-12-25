@@ -36,7 +36,7 @@ void drain_notices() {
 deluge::ui::shell::Result popup_result(deluge::ui::l10n::TextId id) {
 	deluge::ui::shell::Result r;
 	(void)r.actions.try_push_back(deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::Popup,
-	                                                        .popup_string = static_cast<uint16_t>(id)});
+	                                                        .popup_string = std::to_underlying(id)});
 	return r;
 }
 
@@ -50,7 +50,7 @@ describe popup_capture_spec_body("spec::PopupCapture", $ {
 		PopupCapture capture;
 		display->displayPopup(text.c_str());
 		deluge::base::notify::notice_string(
-		    static_cast<uint16_t>(deluge::ui::l10n::TextId::ClipLengthAdjusted));
+		    std::to_underlying(deluge::ui::l10n::TextId::ClipLengthAdjusted));
 		capture.take(popup_result(deluge::ui::l10n::TextId::ClipLengthAdjusted));
 		const std::string seen = "popup: " + text;
 		expect(capture.seen()).to_equal(std::vector<std::string>{seen, seen, seen});

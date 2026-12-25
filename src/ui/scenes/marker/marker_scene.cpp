@@ -61,7 +61,7 @@ using deluge::ui::shell::UiEvent;
 namespace {
 
 constexpr uint16_t sid(TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 /// @brief The last frame a range's loop point can name: its record (`synth::SourceRange`'s zone) and the preset and

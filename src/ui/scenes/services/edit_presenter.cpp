@@ -29,7 +29,7 @@ void present_refusal(base::notify::Refusal why) {
 	default:
 		return;
 	}
-	(void)base::notify::notice_popup(static_cast<uint16_t>(text), shell::kPopupTypeGeneral, false);
+	(void)base::notify::notice_popup(std::to_underlying(text), shell::kPopupTypeGeneral, false);
 }
 
 /// @return The popup a session edit's refusal for @p why shows; 0 for a refusal shown no other way than by what did not

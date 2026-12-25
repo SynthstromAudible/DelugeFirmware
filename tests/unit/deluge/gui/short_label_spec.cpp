@@ -1,3 +1,5 @@
+// l10n-respell: skip-file — tests the legacy gui/l10n layer, which wave 4 deletes
+
 #include "gui/l10n/short_label.h"
 
 #include <string_view>

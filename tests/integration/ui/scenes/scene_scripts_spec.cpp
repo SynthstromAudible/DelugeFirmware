@@ -259,7 +259,7 @@ void install_display() {
 	}
 }
 
-/// @brief Reset the two process-global channels and the language, exactly as
+/// @brief Reset the two process-global channels and the menu singleton's state, exactly as
 ///        `menu_scripts_spec.cpp`'s `reset_globals` does.
 void reset_globals() {
 	menu_scene().reset_process_state(); // each example starts with the rows a boot has

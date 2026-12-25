@@ -340,7 +340,7 @@ std::vector<std::string> row_option_names(const deluge::ui::scenes::bind::Target
 		std::vector<std::string> out;
 		if (table != nullptr) {
 			for (const deluge::ui::l10n::TextId id : table->choices) {
-				out.push_back(text_of(static_cast<uint16_t>(id)));
+				out.push_back(text_of(std::to_underlying(id)));
 			}
 		}
 		return out;

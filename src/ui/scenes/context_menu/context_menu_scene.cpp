@@ -85,7 +85,7 @@ namespace {
 // `ResetSettings::acceptCurrentOption` (`origin/main:src/deluge/gui/context_menu/reset_settings.cpp`), with the
 // heading and the option list that class's `getTitle()` / `getOptions()` return for all five.
 
-/// `ResetSettings::getOptions()`: a single `TextId::Ok`. **Not a NO/YES pair** -- legacy's
+/// Upstream's `ResetSettings::getOptions()`: a single `STRING_FOR_OK`. **Not a NO/YES pair** -- legacy's
 /// "are you sure" confirmation is one option you either press select on or back out of.
 constexpr std::array kConfirmOptions{TextId::Ok};
 constexpr std::array kLoadPresetOptions{TextId::Clone};

@@ -316,10 +316,10 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		    .to_equal(static_cast<int>(TextId::Slice));
 		const Descriptor& synth = context_menu::descriptor(DescriptorId::SampleBrowserSynth);
 		expect(static_cast<int>(synth.title)).to_equal(static_cast<int>(TextId::LoadFiles));
-		const uint16_t want[] = {static_cast<uint16_t>(TextId::Multisamples),
-		                         static_cast<uint16_t>(TextId::Basic),
-		                         static_cast<uint16_t>(TextId::SingleCycle),
-		                         static_cast<uint16_t>(TextId::Wavetable)};
+		const uint16_t want[] = {std::to_underlying(TextId::Multisamples),
+		                         std::to_underlying(TextId::Basic),
+		                         std::to_underlying(TextId::SingleCycle),
+		                         std::to_underlying(TextId::Wavetable)};
 		expect(synth.options.size()).to_equal(std::size(want));
 		for (size_t i = 0; i < std::size(want) && i < synth.options.size(); i++) {
 			expect(static_cast<int>(synth.options[i])).to_equal(static_cast<int>(want[i]));
@@ -335,8 +335,8 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	});
 
 	it("gives every one of them ResetSettings' own heading and single OK option", _ {
-		// `ResetSettings::getTitle()` is `TextId::AreYouSureQmark` and `getOptions()` is a
-		// one-element `{TextId::Ok}` -- NOT a NO/YES pair. All five share both; only the action
+		// Upstream's `ResetSettings::getTitle()` is `STRING_FOR_ARE_YOU_SURE_QMARK` and `getOptions()` is a
+		// one-element `{STRING_FOR_OK}` upstream -- NOT a NO/YES pair. All five share both; only the action
 		// differs, which is exactly what `ResetSettingsAction` selects.
 		for (int i = 0; i <= static_cast<int>(DescriptorId::ResetAll); i++) {
 			const Descriptor& d = context_menu::descriptor(static_cast<DescriptorId>(i));

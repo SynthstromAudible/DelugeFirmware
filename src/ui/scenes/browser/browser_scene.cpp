@@ -91,7 +91,7 @@ using deluge::ui::widgets::core::kFlashTime;
 namespace {
 
 constexpr uint16_t sid(TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -632,10 +632,9 @@ Result BrowserScene::favourite_press(uint8_t position) {
 	const FavouritesRow::Press pressed = favourites_.press(position, shift_, file);
 	pads_changed_ = favourites_.take_dirty() || pads_changed_;
 	if (const auto* refused = std::get_if<FavouritesRow::Refused>(&pressed)) {
-		(void)r.actions.try_push_back(
-		    Action{.kind = Action::Kind::Popup,
-			       .surface = SurfaceRole::Main,
-			       .popup_string = static_cast<uint16_t>(std::to_underlying(refused->popup))});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
+		                                     .surface = SurfaceRole::Main,
+		                                     .popup_string = std::to_underlying(refused->popup)});
 		return r;
 	}
 	if (const auto* recall = std::get_if<FavouritesRow::Recall>(&pressed)) {
@@ -1404,10 +1403,9 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			Result r;
 			r.handled = true;
 			if (const std::optional<TextId> popup = favourites_.recolour(event.delta)) {
-				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup,
-					       .surface = SurfaceRole::Main,
-					       .popup_string = static_cast<uint16_t>(std::to_underlying(*popup))});
+				(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
+				                                     .surface = SurfaceRole::Main,
+				                                     .popup_string = std::to_underlying(*popup)});
 			}
 			pads_changed_ = favourites_.take_dirty() || pads_changed_;
 			return r;
@@ -1622,8 +1620,8 @@ void BrowserScene::midi_definition_loaded(std::optional<bind::ErrorCode> error) 
 		base::notify::notice_error_code(error->code);
 	}
 	else {
-		base::notify::notice_string(static_cast<uint16_t>(std::to_underlying(TextId::MidiDeviceLoaded)),
-		                            base::notify::Notice::Kind::Console, 0);
+		base::notify::notice_string(std::to_underlying(TextId::MidiDeviceLoaded), base::notify::Notice::Kind::Console,
+		                            0);
 	}
 	deferred_load_done(!error.has_value());
 }
@@ -1649,7 +1647,7 @@ Result BrowserScene::long_press() {
 	}
 	const auto popup = [&r](TextId text) {
 		(void)r.actions.try_push_back(Action{
-		    .kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
+		    .kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = std::to_underlying(text)});
 		return r;
 	};
 	const auto menu = [&r, this](context_menu::DescriptorId id) {

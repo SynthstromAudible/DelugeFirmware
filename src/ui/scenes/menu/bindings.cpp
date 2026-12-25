@@ -496,8 +496,8 @@ size_t names(const Node& node, const MenuContext& ctx, std::span<std::string_vie
 		for (size_t i = 0; i < count; ++i) {
 			const std::string_view name =
 			    form == NameForm::Short && listed[i].short_name != deluge::ui::l10n::TextId::Empty
-			        ? text.text_or_digits(static_cast<uint16_t>(listed[i].short_name), scratch[i])
-			        : name_of(static_cast<uint16_t>(listed[i].name), scratch[i]);
+			        ? text.text_or_digits(std::to_underlying(listed[i].short_name), scratch[i])
+			        : name_of(std::to_underlying(listed[i].name), scratch[i]);
 			if (!listed[i].unavailable) {
 				out[i] = name;
 				continue;

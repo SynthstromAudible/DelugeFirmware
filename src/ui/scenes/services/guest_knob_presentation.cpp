@@ -145,7 +145,7 @@ void GuestKnobPresentation::notification(std::string_view title, std::string_vie
 void GuestKnobPresentation::popup(deluge::ui::l10n::TextId string) {
 	(void)result_.actions.try_push_back(Action{.kind = Action::Kind::Popup,
 	                                           .surface = deluge::ui::shell::SurfaceRole::Main,
-	                                           .popup_string = static_cast<uint16_t>(std::to_underlying(string))});
+	                                           .popup_string = std::to_underlying(string)});
 }
 
 void GuestKnobPresentation::cancel_popup() {

@@ -1,6 +1,6 @@
 #include "ui/scenes/services/knob_push.h"
 #include "effects/chain.h"
-#include "effects/compressor.h" // IWYU pragma: keep — host: no member named 'compressor_ratio' in namespace 'deluge::dsp::fixed'
+#include "effects/compressor.h" // IWYU pragma: keep — its module import supplies dsp::fixed::compressor_*
 #include "effects/reverb_presets.h"
 #include "effects/setting_params.h"
 #include "effects/state.h"

@@ -20,7 +20,7 @@ namespace {
 constexpr uint8_t kPopupTypeQuantize = 8;
 
 std::string_view text(l10n::TextId id) {
-	return text_lookup(static_cast<uint16_t>(id));
+	return text_lookup(std::to_underlying(id));
 }
 
 std::string_view reach_words(int32_t direction, QuantizeReach reach) {

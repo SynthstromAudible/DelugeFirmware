@@ -78,7 +78,7 @@ namespace colors = deluge::ui::gfx::colors;
 
 constexpr uint8_t kShiftX = 8, kShiftY = 0;
 
-void select_language() {
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -139,7 +139,7 @@ bool either_layer(uint8_t sx, uint8_t y, const std::function<bool(PatchSource)>&
 // clang-format off
 describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $ {
 	it("shows nothing in settings or the note editors, or with the setting Off", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		MenuContext ctx = r.menu_context();
 		expect(menu::overlay_shown(ctx, true)).to_be_true();
@@ -156,7 +156,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 
 	it("presents the overlay as the shortcut colours with the source column over them", _ {
 		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3};
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.menu_context();
 		menu::MenuState st{};
@@ -175,7 +175,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 
 	it("paints the source column blue where a source may patch to the focused param", _ {
 		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3}; // the layout the lookups name
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.menu_context();
 		menu::MenuState st{};
@@ -202,7 +202,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 
 	it("uses the range rule while a source pad is held on a cable page", _ {
 		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3}; // the layout the lookups name
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.menu_context();
 		menu::MenuState st{};
@@ -229,7 +229,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 	});
 
 	it("takes the main pads and greys every column while SHIFT is held, keyboard root included", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::lpf_freq, [](MenuContext& ctx) {
 			ctx.root_greyout = MenuContext::RootGreyout::Nothing;
@@ -249,7 +249,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 	it("greys an instrument clip's settings menu as the clip's, sparing the audition column", _ {
 		// `getGreyoutColsAndRows` decides by the root UI alone: the settings menu over an instrument clip greys all but
 		// the audition column, as the clip's own menus do.
-		select_language();
+		drain_notices();
 		Rig r;
 		MenuContext ctx = r.menu_context();
 		ctx.root = MenuContext::Root::Settings;
@@ -261,7 +261,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 	});
 
 	it("stays up while shift is latched", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.shell.lowering().set_shift_is_sticky(true);
 		r.open(nodes::lpf_freq);
@@ -275,7 +275,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 	});
 
 	it("is gone the tick a scene is pushed over the menu", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::lpf_freq);
 		r.shift(true);
@@ -287,7 +287,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 	});
 
 	it("keeps the blink flashing over the overlay", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::lpf_freq);
 		r.shift(true);

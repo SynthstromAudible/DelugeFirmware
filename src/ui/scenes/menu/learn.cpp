@@ -65,7 +65,7 @@ void announce(const MenuState& st, const Node& learned, deluge::ui::l10n::TextId
 		deluge::base::notify::dirty().raise(deluge::base::notify::Dirty::Oled);
 	}
 	else {
-		deluge::base::notify::notice_string(static_cast<uint16_t>(what));
+		deluge::base::notify::notice_string(std::to_underlying(what));
 	}
 }
 

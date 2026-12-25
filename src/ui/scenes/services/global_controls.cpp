@@ -82,7 +82,7 @@ void write_sync_scaling(bind::WriteSink* writes, int32_t clip_id) {
 /// @param s The string.
 /// @return Its id.
 constexpr uint16_t sid(TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 constexpr deluge::ui::widgets::core::LedState kOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};

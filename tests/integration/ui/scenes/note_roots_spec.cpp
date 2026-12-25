@@ -290,7 +290,7 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 		}
 		expect(names->choices.size()).to_equal(size_t{4});
 		const auto expected = [&](size_t i) {
-			return std::string(deluge::ui::scenes::text_lookup(static_cast<uint16_t>(names->choices[i])));
+			return std::string(deluge::ui::scenes::text_lookup(std::to_underlying(names->choices[i])));
 		};
 
 		spec::SongFixture fx = spec::make_synth_song();

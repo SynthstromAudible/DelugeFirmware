@@ -29,7 +29,7 @@
 // clang-format on
 ///
 /// @note **The morph items' name.** `lpfMorphMenu` in `origin/main:src/deluge/gui/ui/menus.cpp` passes
-///       `TextId::LpfMorph` as both the item's name and its title (not `TextId::Morph` for the name), and that
+///       upstream's `STRING_FOR_LPF_MORPH` as both the item's name and its title (not `STRING_FOR_MORPH`), and that
 ///       file is what the firmware ships, so that is what is transcribed. Legacy then overrides
 ///       `getName()`/`getTitle()` to return the *filter mode's* morph name instead
 ///       (`origin/main:src/deluge/gui/menu_item/filter/param.h` -> `FilterInfo::getMorphNameOr`,

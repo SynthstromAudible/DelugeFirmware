@@ -57,7 +57,7 @@ describe scenes_profile("scenes::deluge_profile", $ {
 	it("text_or_digits resolves through the wired hook, not the digit fallback", _ {
 		const ui::shell::BoardProfile& p = ui::scenes::deluge_profile();
 		ui::shell::TextScratch s{};
-		const auto string_id = static_cast<uint16_t>(deluge::ui::l10n::TextId::Lpf);
+		const auto string_id = std::to_underlying(deluge::ui::l10n::TextId::Lpf);
 		expect(std::string(p.text_or_digits(string_id, s))).to_equal(std::string(ui::scenes::text_lookup(string_id)));
 	});
 });

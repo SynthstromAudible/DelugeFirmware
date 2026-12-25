@@ -244,7 +244,7 @@ inline constexpr const Node* kMultiRangeChainArray[] = {
 };
 inline constexpr std::span<const Node* const> kMultiRangeChain{kMultiRangeChainArray};
 
-/// @brief The picker's node -- title `TextId::NoteRange`
+/// @brief The picker's node -- title `STRING_FOR_NOTE_RANGE` upstream
 ///        (`origin/main:src/deluge/gui/menu_item/multi_range.h` `MultiRange::getTitle`).
 inline constexpr Node multi_range = with_select_chain(
     custom(sid(deluge::ui::l10n::TextId::NoteRange), &kMultiRangeItem), &multi_range_chain, kMultiRangeChain);

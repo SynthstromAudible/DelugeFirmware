@@ -20,8 +20,8 @@
 /// flat and nearly empty -- it cannot descend, ascend, or produce a folder with enough entries to
 /// search. `git status --porcelain tests/fixtures` stays clean.
 ///
-/// @note The spec may include `gui/` (for `l10n::TextId` ids); the library
-///       may not. Same rule `menu_scene_spec.cpp` and `context_menu_scene_spec.cpp` run under.
+/// @note The spec may include `gui/` (the legacy host it drives); the library may not. Same rule
+///       `menu_scene_spec.cpp` and `context_menu_scene_spec.cpp` run under. String ids come from `deluge.ui.l10n`.
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"

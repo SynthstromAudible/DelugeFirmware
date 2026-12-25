@@ -68,19 +68,15 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace bindings = deluge::ui::scenes::menu::bindings;
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;
+using deluge::test::matchers::address_of;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::scenes::menu::ValueText;
 using deluge::ui::scenes::menu::ValueTextUse;
 using deluge::ui::scenes::services::EditPress;
 using deluge::ui::scenes::services::NoteEditSession;
 using deluge::ui::scenes::services::NoteSurface;
-using String = deluge::ui::l10n::TextId;
-using deluge::test::matchers::address_of;
 
 namespace {
-
-void select_language() {
-}
 
 std::string value_text_string(const menu::ValueTextFn fn, const menu::MenuContext& ctx, int32_t value,
                               ValueTextUse use) {
@@ -220,7 +216,6 @@ describe note_nodes_port("scenes::menu note editor/note-row editor: the port's r
 
 describe note_nodes_guards("scenes::menu note editor/note-row editor: the two guards", $ {
 	it("permitted_note refuses and raises \"Select Note\" with no note target, or none with a note on it", _ {
-		select_language();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		{
 			Leaves l{false};
@@ -241,7 +236,6 @@ describe note_nodes_guards("scenes::menu note editor/note-row editor: the two gu
 	});
 
 	it("permitted_row refuses and raises \"Select Row\" while not auditioning", _ {
-		select_language();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		{
 			Leaves l{true, std::nullopt};
@@ -469,7 +463,6 @@ describe note_nodes_no_port("scenes::menu note editor/note-row editor: no port a
 	it("reads zero and refuses every edit on the note leaves", _ {
 		// A context with no note port and no session: every read answers as if nothing were selected and both guards
 		// refuse. The iterance label needs neither.
-		select_language();
 		menu::MenuContext ctx{};
 		deluge::ui::scenes::spec::PopupCapture popups;
 
@@ -606,7 +599,6 @@ describe note_nodes_shape("scenes::menu note editor/note-row editor: shape, as m
 
 describe note_nodes_validation("scenes::menu note editor/note-row editor: validate_tree", $ {
 	it("reports nothing about any node this file declares", _ {
-		select_language();
 		// A real context, the way `tables_2_spec.cpp`'s own whole-tree `validate_tree` calls do
 		// (`fixture().ctx`), rather than an empty span -- so the `EmptySubmenu`/`DuplicateName`
 		// sweeps actually call `relevant()` on these nodes instead of skipping relevance filtering

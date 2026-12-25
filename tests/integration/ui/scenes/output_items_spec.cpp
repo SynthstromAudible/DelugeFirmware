@@ -110,7 +110,7 @@ constexpr uint8_t kSelectEncoder = 3;
 constexpr uint8_t kSelectEncButtonX = 4, kSelectEncButtonY = 3;
 constexpr uint8_t kBackX = 7, kBackY = 1;
 
-void select_language() {
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -171,7 +171,7 @@ struct Rig {
 	}
 
 	void open(const Node& root, const MenuContext& ctx) {
-		select_language();
+		drain_notices();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(root, ctx);
 		shell.init(SceneId{SceneKind::FirstApp, menu::node_id(root)});
@@ -333,7 +333,7 @@ describe output_items_mapping("scenes::menu the two output items: the mapping", 
 	it("puts these items on those two nodes and on nothing else in the tree", _ {
 		// By identity over the whole reachable tree, not by a count: an item accidentally attached to
 		// a third node somewhere else would leave every assertion above passing.
-		select_language();
+		drain_notices();
 		const uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);
 
 		const Node* const kExpected[] = {&nodes::midi_device_linked, &nodes::specific_output_selector};
@@ -372,7 +372,7 @@ describe output_items_milestone("scenes::menu the tree has no placeholders left"
 		// **No placeholder is left in the tree.** `ValidateOptions` is default-constructed, and it has no flag that
 		// could be hiding this. The shortcut sweep stays on: this is `kAllRoots`, the one caller for which it means
 		// anything.
-		select_language();
+		drain_notices();
 		const auto issues = menu::validate_tree(nodes::kAllRoots, {}, {}, {}, menu::ValidateOptions{});
 		size_t placeholders = 0;
 		std::string names;
@@ -392,7 +392,7 @@ describe output_items_milestone("scenes::menu the tree has no placeholders left"
 		// `Kind::Custom` node reachable from the roots has a non-null `custom` that is not a
 		// placeholder. Two assertions, not one -- `custom != nullptr && is_placeholder()` is also
 		// false for a null pointer, which is the worse bug (`validate.h`'s `NullCustom`).
-		select_language();
+		drain_notices();
 		const uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);
 		size_t custom_nodes = 0;
 		for (uint16_t id = 1; id <= assigned; id++) {

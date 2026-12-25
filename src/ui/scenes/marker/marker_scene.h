@@ -168,7 +168,7 @@ public:
 	/// @brief May the editor open on @p ctx at all?
 	///
 	/// The survivable spelling of `SampleMarkerEditor::opened`'s two refusals: no file loaded where
-	/// the context points (which pops up `TextId::NoSample` and returns false) and --
+	/// the context points (which upstream pops up as `STRING_FOR_NO_SAMPLE` and returns false) and --
 	/// an addition, because this layer resolves the address itself -- no range or clip to point at.
 	/// Legacy gets the second for free from `LoopPoint::checkPermissionToBeginSession`
 	/// (`origin/main:src/deluge/gui/menu_item/sample/loop_point.cpp`), which refuses before opening.

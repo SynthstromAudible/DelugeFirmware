@@ -44,9 +44,6 @@ struct FreeverbModel {
 	FreeverbModel& operator=(const FreeverbModel&) = delete;
 };
 
-inline void select_language() {
-}
-
 /// @brief The English text of string id @p id.
 inline std::string text_of(uint16_t id) {
 	deluge::ui::shell::TextScratch scratch;
@@ -64,7 +61,6 @@ inline SongFixture& sound_fixture() {
 ///        build their names out of live state (the filter items read the filter mode of the sound being edited), so
 ///        nothing may be asked before this has run. The fixture is built once and never torn down.
 inline const menu::MenuContext& install_sound_context() {
-	select_language();
 	SongFixture& fixture = sound_fixture();
 	static const menu::MenuContext ctx =
 	    spec::ctx_of(*fixture.song, deluge::gui::menuViewOf(fixture.clip), 0, false, false, false,

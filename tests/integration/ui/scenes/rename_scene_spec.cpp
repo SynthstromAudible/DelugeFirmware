@@ -8,8 +8,8 @@
 /// editor itself (`QwertyUI`'s typing rules and `RenameUI`'s buttons, over the already-ported
 /// `text_keyboard` and `text_edit` widgets).
 ///
-/// @note The spec may include `gui/` (for `l10n::TextId` ids); the library may not. Same rule
-///       `menu_scene_spec.cpp` runs under.
+/// @note The spec may include `gui/` (the legacy host it drives); the library may not. Same rule
+///       `menu_scene_spec.cpp` runs under. String ids come from `deluge.ui.l10n`.
 
 #include "base/notify/dirty_set.h"
 #include "fakes.h"
@@ -119,9 +119,9 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 /// through `menu_scene.h`'s model closure); the shell's is a different type with the same name.
 using ShellAction = deluge::ui::shell::Action;
 
-/// @brief Per-example reset of the two process-global things this scene touches -- the same two
-///        `menu_scene_spec.cpp` resets, for the same reasons.
-void select_language() {
+/// @brief Per-example drain of the process-global notice queue -- the same drain `menu_scene_spec.cpp`
+///        runs, for the same reason.
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -451,7 +451,7 @@ describe rename_composition("scenes::rename::RenameScene composition", $ {
 
 describe rename_open("scenes::rename::RenameScene opening", $ {
 	it("seeds the editor with the target's current name, cursor at the start", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -470,7 +470,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 		// `keyboardChars[FlashStorage::keyboardLayout]`: the QWERTY layout's Q pad types A on AZERTY.
 		deluge::ui::scenes::bind::test::FakeDeviceSettings device; // declared first: it outlives the rig
 		(void)device.write(deluge::project::device_path::kTextKeyboardLayout, 1); // AZERTY
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -492,7 +492,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 
 	it("blinks BACK when nothing beneath does", _ {
 		// Opened straight over a view that declares no BACK blink (the clip view's rename shortcut).
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -517,7 +517,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 	it("restarts BACK's blink where it opens, as QwertyUI::opened does: lit 250 ms, then off", _ {
 		// `indicator_leds::blinkLed(IndicatorLED::BACK)`: the normal blink, restarted at the open even when the menu
 		// beneath already blinks BACK. BACK is board LED 16 on the Deluge profile.
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -553,7 +553,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 	});
 
 	it("forgets its context on exit, so a re-entry without open() refuses", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -580,7 +580,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 	it("the window's frame covers main's rows, its top edge included", _ {
 		// `RenameUI::renderOLED` draws `drawRectangle(4, 4, 124, 44)` on the 48-row panel: inclusive corners,
 		// 121 x 41 pixels (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`).
-		select_language();
+		drain_notices();
 		spec::SongFixture f = spec::make_synth_song();
 		rename_scene().open(context_of(f));
 		expect(rename_scene().on_enter(SceneId{rename::kRenameSceneKind, static_cast<uint16_t>(TargetId::Clip)}))
@@ -596,7 +596,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 	});
 
 	it("refuses to open when the target cannot resolve its model", _ {
-		select_language();
+		drain_notices();
 		// A kit with no drums at all: legacy's `RenameDrumUI::getCurrentName` would
 		// freeze with `RN01` here, so the port declines to open instead.
 		spec::SongFixture f = spec::make_kit_song();
@@ -615,7 +615,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	it("keeps a long existing name whole and types a long one, as QwertyUI's unbounded enteredText", _ {
 		// A drum named from a long sample file name: `QwertyUI::enteredText` is a `std::string`, so neither the open
 		// nor the commit cuts it, and a key typed at its end appends.
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		const std::string long_name(200, 'a');
 		{
@@ -648,7 +648,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("types a name on the grid and commits it on enter", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -670,7 +670,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("types a press on its first grid pass when no pad opened it", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -680,7 +680,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("commits a track name into the output's record, which a save writes", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = spec::make_synth_song();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Output);
@@ -693,7 +693,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("commits a clip name and a drum name into the record", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture synth = spec::make_synth_song();
 		{
 			Rig r;
@@ -719,7 +719,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("hands its name to the menu's sink as a text request", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = spec::make_synth_song();
 		Rig r;
 		MenuContext ctx = context_of(f);
@@ -739,7 +739,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("steps over a character that already matches the one under the cursor", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -763,7 +763,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("refuses a non-alphanumeric first character", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -783,7 +783,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("backspaces the character before the cursor", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -803,7 +803,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("repeats a held backspace at legacy's 500 ms delay and 80 ms cadence", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -844,7 +844,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("leaves the text and the repeat alone on a tick that repaints only the OLED while a key pad is held", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -868,7 +868,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("ignores a key, Enter, BACK, SELECT and the sidebar while backspace is held, and keeps repeating", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -905,7 +905,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("re-arms the repeat 80 ms after the callback that ran it, not after the schedule", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -925,7 +925,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("stops repeating the moment the backspace pad goes up", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -951,7 +951,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("does not repeat a held character key -- only backspace repeats in legacy", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -980,7 +980,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		// action is in flight. So the scene's own `request_repaint_after` is the *only* thing that
 		// brings the panel back -- and a spec that supplies input on every tick would pass with it
 		// deleted, which is exactly the shape of the bug it fixes.
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -1003,7 +1003,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("blinks the end-of-string cursor and asks to be woken for it", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -1033,7 +1033,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	});
 
 	it("walks the cursor with the horizontal encoder and stops at both ends", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -1063,7 +1063,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 
 describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 	it("refuses a duplicate drum name, stays open, and says so", _ {
-		select_language();
+		drain_notices();
 		// Two drums: the first named, the second selected and being renamed onto the first's name.
 		spec::SongFixture f = spec::make_kit_song();
 		Drum* other = spec::add_drum<SoundDrum>(f);
@@ -1091,7 +1091,7 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 		expect(std::string{rename_scene().entered_text()}).to_equal(std::string{"Snare"});
 
 		// And the popup legacy raises from inside `trySetName`
-		// (`display->displayPopup(TextId::DuplicateNames)`).
+		// (upstream's `display->displayPopup(STRING_FOR_DUPLICATE_NAMES)`).
 		const ShellAction* popup = find_action(rejected, ShellAction::Kind::Popup);
 		expect(popup).not_().to_be_null();
 		expect(static_cast<int>(popup->popup_string))
@@ -1099,7 +1099,7 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 	});
 
 	it("tells the user about the rejection through the real input path", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = spec::make_kit_song();
 		Drum* other = spec::add_drum<SoundDrum>(f);
 		Drum* being_renamed = spec::add_drum<SoundDrum>(f);
@@ -1135,7 +1135,7 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 	});
 
 	it("accepts a name that only collides with the drum being renamed", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Kit* kit = kit_of(f);
 		{
@@ -1153,7 +1153,7 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 	});
 
 	it("refuses an empty drum name silently, and accepts an empty clip name", _ {
-		select_language();
+		drain_notices();
 		{
 			// `RenameUI::enterKeyPress`: "if (enteredText.empty() && !allowEmpty()) return;" --
 			// no popup, no close, nothing written.
@@ -1197,7 +1197,7 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 
 describe rename_exits("scenes::rename::RenameScene exits", $ {
 	it("closes on BACK and on a sidebar pad, without writing", _ {
-		select_language();
+		drain_notices();
 		{
 			spec::SongFixture f = kit_fixture();
 			{
@@ -1237,7 +1237,7 @@ describe rename_exits("scenes::rename::RenameScene exits", $ {
 
 describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 	it("opens on the drum target when drum_name_edit is focused, and steps back out after", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		spec::SongFixture f = kit_fixture();
 		{
@@ -1283,7 +1283,7 @@ describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 
 	it("draws no menu title beneath the drum rename opened from its shortcut pad", _ {
 		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3}; // the layout the lookups name
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		spec::SongFixture f = kit_fixture();
 		{
@@ -1312,7 +1312,7 @@ describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 	});
 
 	it("reopens the editor when a menu parked on the item is restored", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		spec::SongFixture f = kit_fixture();
 		{
@@ -1354,7 +1354,7 @@ describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 	});
 
 	it("opens the clip and track targets from the sound root's edit-name page", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		{
 			spec::SongFixture f = spec::make_synth_song();
@@ -1392,7 +1392,7 @@ describe rename_goldens("scenes::rename::RenameScene pixels", $ {
 	};
 
 	it("draws the empty editor the same on both shipped panel geometries", _ {
-		select_language();
+		drain_notices();
 		{
 			spec::SongFixture f = kit_fixture();
 			Rig r;
@@ -1409,7 +1409,7 @@ describe rename_goldens("scenes::rename::RenameScene pixels", $ {
 	});
 
 	it("draws a typed name the same on both shipped panel geometries", _ {
-		select_language();
+		drain_notices();
 		{
 			spec::SongFixture f = kit_fixture();
 			Rig r;
@@ -1428,7 +1428,7 @@ describe rename_goldens("scenes::rename::RenameScene pixels", $ {
 
 describe rename_present("scenes::rename::RenameScene present", $ {
 	it("presents the target's title and the name typed so far as the window", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -1442,7 +1442,7 @@ describe rename_present("scenes::rename::RenameScene present", $ {
 	});
 
 	it("presents the QWERTY keyboard on its home row, drawn", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture f = kit_fixture();
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);

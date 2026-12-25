@@ -53,13 +53,13 @@
 ///       both trees, and so is the sound-editor root's `stutter` node.
 ///
 /// @note **The MIDI/CV root carries two titles.** `SoundEditor::setup` rewrites the single
-///       `soundEditorRootMenuMIDIOrCV` object's `title` member on the way in -- `TextId::MidiInstMenuTitle` for a
-///       MIDI output, `TextId::CvInstrument` for a CV one. One `Node::title` is one static id, so the port declares
-///       **two nodes over one child list**: `root_midi_or_cv` (the MIDI title) and `root_cv` (the CV one).
-///       `midi_or_cv_root(ctx)` picks between them from the instrument kind in `MenuContext::addresses`, which is the
-///       same fact `setup()` branched on, and `MenuScene::roots()` holds the MIDI spelling because that is the
-///       constructor argument in `origin/main:src/deluge/gui/ui/menus.cpp`. Both are in `kAllRoots`, so both get
-///       node ids and both are validated.
+///       `soundEditorRootMenuMIDIOrCV` object's `title` member on the way in -- upstream's
+///       `STRING_FOR_MIDI_INST_MENU_TITLE` for a MIDI output, upstream's `STRING_FOR_CV_INSTRUMENT` for a CV one. One
+///       `Node::title` is one static id, so the port declares **two nodes over one child list**: `root_midi_or_cv` (the
+///       MIDI title) and `root_cv` (the CV one). `midi_or_cv_root(ctx)` picks between them from the instrument kind in
+///       `MenuContext::addresses`, which is the same fact `setup()` branched on, and `MenuScene::roots()` holds the
+///       MIDI spelling because that is the constructor argument in `origin/main:src/deluge/gui/ui/menus.cpp`. Both are
+///       in `kAllRoots`, so both get node ids and both are validated.
 ///
 /// @note **No item here is a `Kind::Custom` placeholder.** Each item whose value or whose action lives behind
 ///       the `scenes-includes-outside` wall -- `gui/` or `hid/`, which no `get`/`set` hook in this layer may
@@ -355,8 +355,9 @@ inline constexpr Node midi_pgm =
 inline constexpr const Node* kMidiProgramChildren[] = {&midi_bank, &midi_sub_bank, &midi_pgm};
 /// `midiProgramMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`) is a `midi::ProgramSubMenu`
 /// (`origin/main:src/deluge/gui/menu_item/midi/program.h`), a horizontal menu, whose name *is* its title
-/// (`TextId::MidiProgramMenuTitle`, the only string its constructor is given), FIXED layout with two slots and
-/// `Layout::FIXED` (`with_fixed_columns`). It is listed for a MIDI output alone (`ProgramSubMenu::isRelevant`).
+/// (upstream's `STRING_FOR_MIDI_PROGRAM_MENU_TITLE`, the only string its constructor is given), FIXED layout with
+/// two slots and `Layout::FIXED` (`with_fixed_columns`). It is listed for a MIDI output alone
+/// (`ProgramSubMenu::isRelevant`).
 inline constexpr Node midi_program = with_fixed_columns(
     submenu(sid(TextId::MidiProgramMenuTitle), kMidiProgramChildren, Layout::Horizontal, relevance::is_midi_out));
 

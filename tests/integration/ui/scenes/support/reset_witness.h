@@ -76,8 +76,8 @@ inline constexpr ResetWitness kPerturbed{
     /*drum_randomizer=*/static_cast<uint32_t>(RuntimeFeatureStateToggle::Off), // ...On
 };
 
-/// @brief The globals the confirmation window's drawing reads, pinned to their defaults: the language, the menu
-///        highlighting the label's x and the inversion follow, and rounded corners.
+/// @brief The globals the confirmation window's drawing reads, pinned to their defaults: the menu highlighting
+///        the label's x and the inversion follow, and rounded corners.
 inline void pin_panel_globals() {
 	FlashStorage::accessibilityMenuHighlighting = MenuHighlighting::FULL_INVERSION;
 	deluge::hid::display::oled_canvas::Canvas::menuHighlightingInverts = true;

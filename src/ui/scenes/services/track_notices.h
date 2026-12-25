@@ -61,7 +61,7 @@ inline void show_track_refusal(bind::EditRefusal why, TrackRefusalFrom from) {
 		return;
 	}
 	if (const std::optional<l10n::TextId> text = detail::track_refusal_text(why, from)) {
-		(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(*text)), 0, false);
+		(void)base::notify::notice_popup(std::to_underlying(*text), 0, false);
 	}
 }
 
@@ -77,9 +77,8 @@ void show_instance_refusal(const std::expected<T, bind::InstanceRefusal>& done) 
 		return;
 	}
 	if (done.error().why == bind::EditRefusal::EmptyInstance) {
-		(void)base::notify::notice_popup(
-		    static_cast<uint16_t>(std::to_underlying(l10n::TextId::EmptyClipInstancesCantBeMovedToTheSession)), 0,
-		    false);
+		(void)base::notify::notice_popup(std::to_underlying(l10n::TextId::EmptyClipInstancesCantBeMovedToTheSession), 0,
+		                                 false);
 	}
 }
 

@@ -182,7 +182,7 @@ Result handled() {
 Result popup(TextId text) {
 	Result r = handled();
 	(void)r.actions.try_push_back(
-	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
+	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = std::to_underlying(text)});
 	return r;
 }
 
@@ -409,8 +409,7 @@ bool SaveScene::start_save(bool may_overwrite, bool collect_media) {
 	                                .collect_media = collect_media});
 	if (!started.has_value()) {
 		if (started.error() == bind::SaveRefusal::OverdubsPending) {
-			(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(l10n::TextId::OverdubsPending)),
-			                                 0, false);
+			(void)base::notify::notice_popup(std::to_underlying(l10n::TextId::OverdubsPending), 0, false);
 		}
 		return false;
 	}

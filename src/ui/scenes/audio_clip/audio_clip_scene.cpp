@@ -99,7 +99,7 @@ namespace {
 
 /// @brief One l10n string id, as `Action::popup_string` wants it. `marker_scene.cpp`'s `sid`.
 constexpr uint16_t sid(deluge::ui::l10n::TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 /// @brief `renderMainPads`' fixed 16 main columns (`origin/main:src/deluge/gui/views/audio_clip_view.cpp` writes

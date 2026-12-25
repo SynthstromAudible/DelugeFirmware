@@ -91,7 +91,7 @@ namespace {
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace cm = deluge::ui::scenes::context_menu;
 
-void select_language() {
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -281,7 +281,7 @@ const std::array<AudioInputChannel, 10> kAllChannels{
 describe audio_source_table("scenes::context_menu the audio-source descriptor", $ {
 	it("offers the options main's audio input selector offers, in its order", _ {
 		// Recorded from main's `AudioInputSelector::getOptions` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`).
-		select_language();
+		drain_notices();
 		const Descriptor& d = cm::descriptor(DescriptorId::AudioSource);
 		std::string names;
 		for (const TextId id : d.options) {
@@ -294,7 +294,7 @@ describe audio_source_table("scenes::context_menu the audio-source descriptor", 
 
 	it("carries main's heading, and all three of the new hooks", _ {
 		// The heading recorded from main's `AudioInputSelector::getTitle`.
-		select_language();
+		drain_notices();
 		const Descriptor& d = cm::descriptor(DescriptorId::AudioSource);
 
 		deluge::ui::shell::TextScratch scratch;
@@ -339,7 +339,7 @@ describe audio_source_table("scenes::context_menu the audio-source descriptor", 
 describe audio_source_seed("scenes::context_menu the audio-source descriptor: opening", $ {
 	it("opens on the option main's setupAndCheckAvailability opens on, for every channel", _ {
 		// Recorded from main's `AudioInputSelector::setupAndCheckAvailability`, from the same sentinel.
-		select_language();
+		drain_notices();
 		std::string opened;
 		for (const AudioInputChannel channel : kAllChannels) {
 			Rig r;
@@ -376,7 +376,7 @@ describe audio_source_seed("scenes::context_menu the audio-source descriptor: op
 describe audio_source_move("scenes::context_menu the audio-source descriptor: committing on the turn", $ {
 	it("writes what main's selectEncoderAction writes, over every start and every turn", _ {
 		// Recorded from main's `AudioInputSelector::selectEncoderAction`, each case from the same sentinel.
-		select_language();
+		drain_notices();
 		struct Case {
 			AudioInputChannel start;
 			int32_t offset;
@@ -420,7 +420,7 @@ describe audio_source_move("scenes::context_menu the audio-source descriptor: co
 	});
 
 	it("keeps TRACK on the first visible row, which is what makes room for the footer", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		SourceGuard guard{r.song.output};
 		seed(r.song.output, AudioInputChannel::OUTPUT, nullptr);
@@ -437,7 +437,7 @@ describe audio_source_move("scenes::context_menu the audio-source descriptor: co
 	});
 
 	it("closes on a select press without changing anything: the value is already committed", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		SourceGuard guard{r.song.output};
 		seed(r.song.output, AudioInputChannel::NONE, nullptr);
@@ -456,7 +456,7 @@ describe audio_source_move("scenes::context_menu the audio-source descriptor: co
 
 describe audio_source_sink("scenes::context_menu the audio-source descriptor: through the menu's sink", $ {
 	it("hands a turn to the menu's sink as a write of the input's channel, and the song's default", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		SourceGuard guard{r.song.output};
 		seed(r.song.output, AudioInputChannel::LEFT, nullptr);
@@ -479,7 +479,7 @@ describe audio_source_sink("scenes::context_menu the audio-source descriptor: th
 	});
 
 	it("leaves the record holding the channel a turn picked", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		SourceGuard guard{r.song.output};
 		seed(r.song.output, AudioInputChannel::LEFT, nullptr);
@@ -502,7 +502,7 @@ describe audio_source_sink("scenes::context_menu the audio-source descriptor: th
 describe audio_source_pixels("scenes::context_menu the audio-source descriptor: pixels", $ {
 	it("draws what main's audio input selector draws, footer included", _ {
 		// Recorded from main's `AudioInputSelector::renderOLED` over the same sentinel, below the bezel rows.
-		select_language();
+		drain_notices();
 		for (const AudioInputChannel channel :
 		     {AudioInputChannel::NONE, AudioInputChannel::STEREO, AudioInputChannel::OUTPUT,
 		      AudioInputChannel::SPECIFIC_OUTPUT}) {
@@ -517,7 +517,7 @@ describe audio_source_pixels("scenes::context_menu the audio-source descriptor: 
 	});
 
 	it("shows the footer only on SPECIFIC_OUTPUT, and says No track when there is none", _ {
-		select_language();
+		drain_notices();
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		SourceGuard guard{f.output};
 		const Descriptor& d = cm::descriptor(DescriptorId::AudioSource);
@@ -534,7 +534,7 @@ describe audio_source_pixels("scenes::context_menu the audio-source descriptor: 
 	});
 
 	it("records the goldens at both panel geometries", _ {
-		select_language();
+		drain_notices();
 		{
 			Rig r;
 			SourceGuard guard{r.song.output};
@@ -554,7 +554,7 @@ describe audio_source_pixels("scenes::context_menu the audio-source descriptor: 
 	});
 
 	it("is byte-identical after twenty quiet ticks, and commits nothing", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		SourceGuard guard{r.song.output};
 		seed(r.song.output, AudioInputChannel::STEREO, nullptr);

@@ -204,12 +204,12 @@ const Node* dx_global_params_chain(const MenuContext& ctx, const MenuState& stat
 /// @brief Where SELECT on "DX7 operator N" goes: the parameter page.
 const Node* dx_operator_params_chain(const MenuContext& ctx, const MenuState& state);
 
-/// @brief The parameter page -- `dxParam`, title `TextId::DxParam` (the page draws its own, per param).
+/// @brief The parameter page -- upstream's `dxParam`, title `STRING_FOR_DX_PARAM` (the page draws its own, per param).
 inline constexpr Node dx_param = custom(sid(deluge::ui::l10n::TextId::DxParam), &kDxParam);
 
 inline constexpr const Node* kDxOperatorParamsChainArray[] = {&dx_param};
 /// @brief "DX7 operator N" -- `dxOperatorParams`, named as "DX7 parameters" is and titled
-///        `TextId::DxOperatorParams` with the operator's number.
+///        `STRING_FOR_DX_OPERATOR_PARAMS` upstream, with the operator's number.
 inline constexpr Node dx_operator_params =
     with_select_chain(with_title(custom(sid(deluge::ui::l10n::TextId::DxGlobalParams), &kDxOperatorParams),
 	                             sid(deluge::ui::l10n::TextId::DxOperatorParams)),

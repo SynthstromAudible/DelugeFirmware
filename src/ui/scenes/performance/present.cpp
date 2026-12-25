@@ -16,7 +16,7 @@ namespace deluge::ui::scenes::performance {
 namespace {
 
 std::string_view word(deluge::ui::l10n::TextId id) {
-	return deluge::ui::scenes::text_lookup(static_cast<uint16_t>(id));
+	return deluge::ui::scenes::text_lookup(std::to_underlying(id));
 }
 
 /// @brief `renderFXDisplay`'s value: a quantized stutter's length, else the number.

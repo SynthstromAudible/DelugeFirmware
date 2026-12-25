@@ -113,9 +113,8 @@ bool ClipLaunch::section_pad(uint8_t section, project::ClipAddress clip, bool on
 		}
 		if (ctx.shift) {
 			if (!launch->cycle_clip_section(clip)) {
-				(void)base::notify::notice_popup(
-				    static_cast<uint16_t>(std::to_underlying(deluge::ui::l10n::TextId::RecordingToArrangement)), 0,
-				    false);
+				(void)base::notify::notice_popup(std::to_underlying(deluge::ui::l10n::TextId::RecordingToArrangement),
+				                                 0, false);
 			}
 			return true;
 		}

@@ -18,8 +18,7 @@ inline void show_reset(const std::expected<void, bind::ResetRefusal>& reset) {
 		return;
 	}
 	if (reset.error().recording) {
-		(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(l10n::TextId::RecordingInProgress)),
-		                                 0, false);
+		(void)base::notify::notice_popup(std::to_underlying(l10n::TextId::RecordingInProgress), 0, false);
 		return;
 	}
 	if (reset.error().error.has_value()) {

@@ -81,8 +81,8 @@ struct DxRig {
 	}
 };
 
-/// @brief The language the menu's text comes from, and no notice left over from another example.
-inline void select_language() {
+/// @brief Empties the notice queue, so no notice is left over from another example.
+inline void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }

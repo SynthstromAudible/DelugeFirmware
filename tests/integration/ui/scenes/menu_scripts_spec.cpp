@@ -247,12 +247,12 @@ namespace {
 /// @brief An `l10n::TextId` as the plain `uint16_t` a `Node` carries -- the same helper every
 ///        `nodes/*.cpp` and `menu_scene_spec.cpp` define locally rather than export.
 constexpr uint16_t sid(TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 /// @brief Reset the two process-global things a menu touches, and the singleton's own state.
 ///
-/// Mirrors `menu_scene_spec.cpp`'s `select_language`, plus draining `dirty()`: a script run reads
+/// Mirrors `menu_scene_spec.cpp`'s `drain_notices`, plus draining `dirty()`: a script run reads
 /// `after_render`'s repaint requests through it, and a fact an earlier `it` left behind must not
 /// leak into this one's first tick.
 void reset_globals() {
@@ -987,7 +987,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// named. The scene keeps `id_` after it closes, which is what lets this be checked at all.
 		expect(context_menu::context_menu_scene().descriptor_id()).to_equal(context_menu::DescriptorId::ResetFlash);
 		// The Select detent inside the window moved nothing: `ResetSettings::getOptions()` is a single
-		// `TextId::Ok` (not a NO/YES pair), and `step()` clamps.
+		// `STRING_FOR_OK` upstream (not a NO/YES pair), and `step()` clamps.
 		expect(static_cast<int>(context_menu::context_menu_scene().selection().option)).to_equal(0);
 		// `MenuWalkState::go_up_on_resume` is the scenes menu's own ascend: main's
 		// `reset_settings::Reset::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/reset_settings/reset.h`)

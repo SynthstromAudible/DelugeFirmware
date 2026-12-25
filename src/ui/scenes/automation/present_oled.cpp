@@ -29,7 +29,7 @@ namespace deluge::ui::scenes::automation {
 namespace {
 
 std::string_view text(l10n::TextId id) {
-	return text_lookup(static_cast<uint16_t>(id));
+	return text_lookup(std::to_underlying(id));
 }
 
 /// @brief The type button whose LED stands for @p kind; none for audio.

@@ -71,13 +71,13 @@ namespace {
 
 namespace menu = deluge::ui::scenes::menu;
 
-void select_language() {
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
 
 constexpr uint16_t sid(TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -214,7 +214,7 @@ struct Rig {
 // clang-format off
 describe menu_binding_hooks("scenes::menu::MenuScene Binding hooks (adjust, value_text, permitted)", $ {
 	it("a select turn on an adjust node calls adjust once, with the accumulated offset, at commit -- never set", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(adjust_page);
@@ -247,7 +247,7 @@ describe menu_binding_hooks("scenes::menu::MenuScene Binding hooks (adjust, valu
 		// with `on_resume` run between them, isolates it: if `on_resume` failed to clear `edit_offset`, the second
 		// turn's own accumulation (`st_.tick.edit_offset += detents`) would add onto the first turn's abandoned offset
 		// instead of starting fresh from it.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(adjust_page);
@@ -288,7 +288,7 @@ describe menu_binding_hooks("scenes::menu::MenuScene Binding hooks (adjust, valu
 		// `arg == 0` branch re-roots onto whatever `nodes::sound_root` (or similar) `ctx_.root`
 		// names, not back onto `adjust_page` -- fine here, since the assertion is only about
 		// `edit_offset`, not about which node ends up focused.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(adjust_page);
@@ -313,7 +313,7 @@ describe menu_binding_hooks("scenes::menu::MenuScene Binding hooks (adjust, valu
 		// `render_horizontal`'s edit block accumulates into `MenuTick::edit_offset` on every turn;
 		// `commit_value` applies it once and clears it. Three turns between ticks exercise the
 		// accumulation itself, not just a single-turn passthrough.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(adjust_page);
@@ -333,7 +333,7 @@ describe menu_binding_hooks("scenes::menu::MenuScene Binding hooks (adjust, valu
 	it("a select turn on a permitted-false node changes nothing, calls neither adjust nor set, "
 	   "and raises no notification",
 	   _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(permit_page);
@@ -355,7 +355,7 @@ describe menu_binding_hooks("scenes::menu::MenuScene Binding hooks (adjust, valu
 	it("the same node edits normally once permitted answers true", _ {
 		// Confirms the false case above is really the hook's answer and not some other block on
 		// this node -- flipping `g_permit` to true and turning again edits it like any plain node.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(permit_page);
@@ -371,7 +371,7 @@ describe menu_binding_hooks("scenes::menu::MenuScene Binding hooks (adjust, valu
 	});
 
 	it("a value_text node's post-edit notification is (name, its Notification text)", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(text_page);
@@ -397,7 +397,7 @@ describe menu_binding_hooks("scenes::menu::MenuScene Binding hooks (adjust, valu
 		// (`origin/main:src/deluge/gui/menu_item/note/fill.h`) itself is `unit/ui/widgets/columns_spec.cpp`'s job
 		// (`TextColumn::strikethrough`'s own example); this only proves `render_horizontal` wires the flag through to
 		// begin with.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(strike_page);

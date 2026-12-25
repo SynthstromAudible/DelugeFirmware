@@ -70,7 +70,7 @@ Result repainted() {
 Result& with_popup(Result& r, l10n::TextId id) {
 	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::Popup,
 	                                            .surface = shell::SurfaceRole::Main,
-	                                            .popup_string = static_cast<uint16_t>(std::to_underlying(id))});
+	                                            .popup_string = std::to_underlying(id)});
 	return r;
 }
 

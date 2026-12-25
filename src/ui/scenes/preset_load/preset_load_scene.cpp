@@ -106,7 +106,7 @@ Result handled() {
 Result popup(TextId text) {
 	Result r = handled();
 	(void)r.actions.try_push_back(
-	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
+	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = std::to_underlying(text)});
 	return r;
 }
 
@@ -377,10 +377,9 @@ Result PresetLoadScene::favourite_press(uint8_t position) {
 	const browser::FavouritesRow::Press pressed = favourites_.press(position, shift_, file);
 	Result r = favourites_.take_dirty() ? repaint_all() : handled();
 	if (const auto* refused = std::get_if<browser::FavouritesRow::Refused>(&pressed)) {
-		(void)r.actions.try_push_back(
-		    Action{.kind = Action::Kind::Popup,
-			       .surface = SurfaceRole::Main,
-			       .popup_string = static_cast<uint16_t>(std::to_underlying(refused->popup))});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
+		                                     .surface = SurfaceRole::Main,
+		                                     .popup_string = std::to_underlying(refused->popup)});
 	}
 	else if (const auto* recall = std::get_if<browser::FavouritesRow::Recall>(&pressed)) {
 		// `setFileByFullPath`: list the favourite's folder and land on it, which loads it.
@@ -505,10 +504,9 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			Result r = handled();
 			if (ctx.shift && favourites_.shown(true)) {
 				if (const std::optional<deluge::ui::l10n::TextId> recoloured = favourites_.recolour(event.delta)) {
-					(void)r.actions.try_push_back(
-					    Action{.kind = Action::Kind::Popup,
-						       .surface = SurfaceRole::Main,
-						       .popup_string = static_cast<uint16_t>(std::to_underlying(*recoloured))});
+					(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
+					                                     .surface = SurfaceRole::Main,
+					                                     .popup_string = std::to_underlying(*recoloured)});
 				}
 				if (favourites_.take_dirty()) {
 					(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});

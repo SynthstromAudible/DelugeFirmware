@@ -262,7 +262,7 @@ inline const MpeZoneChannelsItem kMpeZoneChannelsItem{};
 
 /// `zoneNumMemberChannelsMenu` (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`), titled by its
 /// own `getTitle()` override (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.h`) because legacy's
-/// name is `TextId::Empty`.
+/// name is `EMPTY_STRING` upstream.
 inline constexpr Node mpe_zone_num_member_channels =
     custom(sid(deluge::ui::l10n::TextId::NumMemberChMenuTitle), &kMpeZoneChannelsItem);
 

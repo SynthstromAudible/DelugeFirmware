@@ -40,7 +40,7 @@ using deluge::ui::shell::UiEvent;
 namespace {
 
 constexpr uint16_t sid(TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 /// `display->displayLoadingAnimationText("Working")`, raised the way a browser's listing

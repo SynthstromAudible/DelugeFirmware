@@ -1071,7 +1071,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(r.actions.size()).to_equal(size_t(1));
 		expect(r.actions[0].kind).to_equal(ShellAction::Kind::Popup);
 		expect(r.actions[0].popup_string)
-		    .to_equal(static_cast<uint16_t>(deluge::ui::l10n::TextId::RecordingToArrangement));
+		    .to_equal(std::to_underlying(deluge::ui::l10n::TextId::RecordingToArrangement));
 		expect(fixture.song->getSyncScalingClip()).to_be_null();
 		rig.press(ButtonId::SyncScaling, false, 20'005);
 		playbackHandler.recording = RecordingMode::OFF;
@@ -2077,7 +2077,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		if (refused.actions.size() == 1) {
 			expect(refused.actions[0].kind).to_equal(ShellAction::Kind::Popup);
 			expect(refused.actions[0].popup_string)
-			    .to_equal(static_cast<uint16_t>(deluge::ui::l10n::TextId::CantSaveWhileOverdubsPending));
+			    .to_equal(std::to_underlying(deluge::ui::l10n::TextId::CantSaveWhileOverdubsPending));
 		}
 		expect(rig.gc.song_opens(GlobalControls::SongOpen::SaveSong)).to_equal(uint32_t{0});
 

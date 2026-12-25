@@ -80,7 +80,7 @@ Result handled() {
 
 Result popup(Result r, TextId text) {
 	(void)r.actions.try_push_back(
-	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
+	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = std::to_underlying(text)});
 	return r;
 }
 

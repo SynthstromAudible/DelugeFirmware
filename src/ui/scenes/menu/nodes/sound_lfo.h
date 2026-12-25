@@ -31,10 +31,10 @@
 ///       (`origin/main:src/deluge/gui/menu_item/sync_level.cpp`) -- dynamic text this generation's interpreter does not
 ///       draw yet, which is why the node carries no `names`.
 ///
-/// @note **`lfo::Type`'s title is a `FormattedTitle`** substituting the LFO number into `TextId::LfoType`
-///       (`Type::getTitle` in `origin/main:src/deluge/gui/menu_item/lfo/type.h`), as `lfo::Sync`'s is
-///       (`origin/main:src/deluge/gui/menu_item/lfo/sync.h`) for the `TextId::LfoSync` its menus pass; both nodes
-///       carry that number as their `title_arg`.
+/// @note **`lfo::Type`'s title is a `FormattedTitle`** substituting the LFO number into upstream's
+///       `STRING_FOR_LFO_TYPE` (`Type::getTitle` in `origin/main:src/deluge/gui/menu_item/lfo/type.h`), as
+///       `lfo::Sync`'s is (`origin/main:src/deluge/gui/menu_item/lfo/sync.h`) for the `STRING_FOR_LFO_SYNC` its menus
+///       pass; both nodes carry that number as their `title_arg`.
 
 #include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"

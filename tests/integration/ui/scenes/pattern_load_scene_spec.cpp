@@ -149,8 +149,7 @@ bool popup_queued(deluge::ui::l10n::TextId text) {
 	bool seen = false;
 	deluge::base::notify::Notice n;
 	while (deluge::base::notify::notices().pop(n)) {
-		seen =
-		    seen || (n.kind == deluge::base::notify::Notice::Kind::Text && n.string_id == static_cast<uint16_t>(text));
+		seen = seen || (n.kind == deluge::base::notify::Notice::Kind::Text && n.string_id == std::to_underlying(text));
 	}
 	return seen;
 }

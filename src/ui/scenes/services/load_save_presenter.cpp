@@ -16,7 +16,7 @@ using base::notify::DocumentOutcome;
 using base::notify::Notice;
 
 [[nodiscard]] constexpr uint16_t id_of(l10n::TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 /// @return The words for a refused DX7 cartridge.

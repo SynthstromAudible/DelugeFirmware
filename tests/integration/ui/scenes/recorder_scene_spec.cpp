@@ -1936,7 +1936,7 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		expect(recorder_fakes::count_actions(first, ActionKind::Popup)).to_equal(size_t{1});
 		if (!first.actions.empty()) {
 			expect(first.actions[0].popup_string)
-			    .to_equal(static_cast<uint16_t>(deluge::ui::l10n::TextId::ClippingOccurred));
+			    .to_equal(std::to_underlying(deluge::ui::l10n::TextId::ClippingOccurred));
 		}
 		const deluge::ui::shell::Result second = r.scene.after_render();
 		expect(recorder_fakes::count_actions(second, ActionKind::Popup)).to_equal(size_t{0});

@@ -81,13 +81,13 @@
 /// @note **Per-source relevance.** Legacy bakes `source_id_` into each item; `RelevantFn` has no
 ///       room for one, so `relevance.h` declares `osc0_*` / `osc1_*` pairs. See its own note.
 ///
-/// @note `submenu::ActualSource::getTitle()` swaps to `TextId::OscSampleMenuTitle` once the source is a sample
-///       and the page is past the first (`origin/main:src/deluge/gui/menu_item/submenu/actual_source.h`):
+/// @note Upstream's `submenu::ActualSource::getTitle()` swaps to `STRING_FOR_OSC_SAMPLE_MENU_TITLE` once the source is
+///       a sample and the page is past the first (`origin/main:src/deluge/gui/menu_item/submenu/actual_source.h`):
 ///       `source<i>_page_title`. Every `FormattedTitle` here carries its source number. `sample::Repeat` is given none
 ///       on `main`, whose title then reads empty; `sample<i>_repeat` fills the digit as the reverse items do.
-///       `sample::PitchSpeed::isToggle()` is true
-///       (`origin/main:src/deluge/gui/menu_item/sample/pitch_speed.h`): `Node::selection_is_toggle`, so a select press
-///       or an already-focused button press flips the two-option `Kind::Enum` in place.
+///       `sample::PitchSpeed::isToggle()` is true (`origin/main:src/deluge/gui/menu_item/sample/pitch_speed.h`):
+///       `Node::selection_is_toggle`, so a select press or an already-focused button press flips the two-option
+///       `Kind::Enum` in place.
 ///
 /// @note **Columns.** Legacy's horizontal-menu overrides here are data: the fixed labels (`RetriggerPhase`'s PHSE, the
 ///       reverse's PLAY, SPD, INTR, SYNC) are `with_column_name`; the shapes, direction, repeat-mode and keyboard icons

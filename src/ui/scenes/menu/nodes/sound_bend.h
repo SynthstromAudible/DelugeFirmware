@@ -17,8 +17,8 @@
 // clang-format on
 ///
 /// @note **`bendMenu` and `drumBendRangeMenu` are siblings under the sound root sharing one name**
-///       (`TextId::BendRange`). That is legacy's own doing and is not a `DuplicateName` report: they are never
-///       relevant at once -- the submenu is for SYNTH/CV/MIDI outputs
+///       (upstream's `STRING_FOR_BEND_RANGE`). That is legacy's own doing and is not a `DuplicateName` report:
+///       they are never relevant at once -- the submenu is for SYNTH/CV/MIDI outputs
 ///       (`origin/main:src/deluge/gui/menu_item/submenu/bend.h`'s `isRelevant`), the single item for a kit row
 ///       (`bend_range::PerFinger::isRelevant`) -- and `validate.cpp`'s `co_visible` is what encodes that.
 ///

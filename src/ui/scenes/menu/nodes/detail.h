@@ -27,7 +27,7 @@ namespace deluge::ui::scenes::menu::nodes {
 /// @brief An `l10n::TextId` as the plain `uint16_t` a `Node` carries (`node.h`: string ids cross
 ///        as numbers so the data model stays free of `gui/l10n`).
 constexpr uint16_t sid(deluge::ui::l10n::TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 /// @brief What a node on DEVICE row @p path edits: the row, through the device port.
@@ -88,8 +88,8 @@ struct OptionWords {
 ///
 /// `param()` and `submenu()` take a trailing `title`; `enumeration()`, `toggle_item()`,
 /// `int_item()`, `decimal_item()` and `custom()` do not, and several legacy items in these tables
-/// carry a distinct `title` anyway (`lpfModeMenu`'s `TextId::LpfMode`,
-/// `numUnisonMenu`'s `TextId::UnisonNumberMenuTitle`, ...).
+/// carry a distinct `title` anyway (upstream's `lpfModeMenu`'s `STRING_FOR_LPF_MODE`,
+/// upstream's `numUnisonMenu`'s `STRING_FOR_UNISON_NUMBER_MENU_TITLE`, ...).
 constexpr Node with_title(Node n, uint16_t title) {
 	n.title = title;
 	return n;

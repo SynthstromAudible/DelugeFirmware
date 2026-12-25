@@ -144,13 +144,13 @@ using deluge::test::matchers::address_of;
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
-void select_language() {
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
 
 constexpr uint16_t sid(TextId s) {
-	return static_cast<uint16_t>(s);
+	return std::to_underlying(s);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -515,7 +515,7 @@ bool led_on(const deluge::ui::widgets::core::LedFrame& f, ButtonId b) {
 describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page controls", $ {
 	it("a select turn edits the focused column and leaves focus alone", _ {
 		// `HorizontalMenu::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -540,7 +540,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `HorizontalMenu::selectEncoderAction` edits by `offset * calcNextKnobSpeed(offset)`
 		// (`kHorizontalMenuAcceleration`), truncated to an int: four +1 turns 10 ms apart on the clock
 		// acceleration is timed on multiply by 1.0, 1.5, 2.85 and 4.065, which move the value 1 + 1 + 2 + 4.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -557,7 +557,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("times the acceleration on its own clock: turns close on the tick's clock but a second apart on it do not accelerate", _ {
 		// Legacy times it on the scheduler's clock (`getSystemTime()`), apart from its UI timers' audio-sample clock.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -580,7 +580,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `main`'s encoder task takes each turn as its edges arrive, and `HorizontalMenu::selectEncoderAction` times
 		// each on the clock then. Four +1 turns decoded 10 ms apart reach one tick here, long after: each is
 		// accelerated on its own time (1.0, 1.5, 2.85, 4.065: 1 + 1 + 2 + 4), not as one turn of four on the tick's.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -599,7 +599,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// A turn the page owns, a tempo turn it does not (so the rest of the tick waits for the next), and a second
 		// turn behind it: the first edits now, the second on the next tick, each once. Turns a second apart do not
 		// accelerate, so the two move the value 1 + 1.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -616,7 +616,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	});
 
 	it("an enum column's notification names the option, as Selection::getNotificationValue does", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -631,7 +631,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("a column whose legacy item shortens draws main's short label and short option", _ {
 		// `arpeggiator::NoteMode` overrides `getColumnLabel` and `getOptions(SHORT)` with the short table.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		constexpr Node shortened = menu::with_short_options(menu::with_short_column_label(
@@ -654,7 +654,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("the arp preset column draws no label: a big OFF, else the preset's icon", _ {
 		// `arpeggiator::PresetMode::showColumnLabel()` is false and its `renderInHorizontalMenu` draws OFF in the
 		// title face, else an icon (`origin/main:src/deluge/gui/menu_item/arpeggiator/preset_mode.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -674,7 +674,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("an analog or supersaw oscillator's type column carries main's A or S badge", _ {
 		// `osc::Type::renderInHorizontalMenu` (`origin/main:src/deluge/gui/menu_item/osc/type.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -696,7 +696,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("the stutter direction column draws main's song text, arrow and ping-pong dots", _ {
 		// `stutter::Direction::renderInHorizontalMenu` (`origin/main:src/deluge/gui/menu_item/stutter/direction.h`),
 		// use-song offered on a sound.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -718,7 +718,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("the play direction column draws main's arrow, mirrored pair and obey-parent text", _ {
 		// `sequence::Direction::renderInHorizontalMenu` (`origin/main:src/deluge/gui/menu_item/sequence/direction.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -738,7 +738,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `arpeggiator::Rhythm` and `midi_cv::Rhythm::renderInHorizontalMenu`
 		// (`origin/main:src/deluge/gui/menu_item/arpeggiator/rhythm.h`,
 		// `origin/main:src/deluge/gui/menu_item/arpeggiator/midi_cv/rhythm.h`): value 0 is the pattern's name, centred.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -767,7 +767,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `stutter::Rate::renderInHorizontalMenu` and `getNotificationValue`
 		// (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`): the label of the option value nearest, 4ths 8ths
 		// 16ths 32nds 64ths at 0 12 25 37 50.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		char buf[32];
@@ -792,7 +792,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a quantized stutter rate reads and turns as digits while a stutter is held", _ {
 		// `stutter::Rate::usesQuantizedDivisions` (main #5391): once a stutter starts, the rate is a plain 0-50 about
 		// the division it latched, so its column and banner show the number and a turn steps it by one.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		char buf[32];
@@ -815,7 +815,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a quantized stutter rate turns along its five option values, on its page and full-screen", _ {
 		// `stutter::Rate::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`): the nearest
 		// option's index moves by the offset, clamped, and the value becomes that option's 0 12 25 37 50.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		MenuContext ctx = r.open_real(menu::nodes::stutter);
@@ -848,7 +848,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("the stutter direction banner is main's short option", _ {
 		// `stutter::Direction::getNotificationValue` (`origin/main:src/deluge/gui/menu_item/stutter/direction.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		char buf[32];
@@ -865,7 +865,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `origin/main:src/deluge/gui/menu_item/osc/pulse_width.h`,
 		// `origin/main:src/deluge/gui/menu_item/delay/amount.h`,
 		// `origin/main:src/deluge/gui/menu_item/delay/amount_unpatched.h`), each over its 0..50 value.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -900,7 +900,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// (`origin/main:src/deluge/gui/menu_item/filter_route.h`,
 		// `origin/main:src/deluge/gui/menu_item/mod_fx/type.h`): `drawHorizontalLine(kScreenTitleSeparatorY, ...)` then
 		// `Selection::drawPixelsForOled`'s three-row window.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open_real(menu::nodes::filter_routing_page);
@@ -932,7 +932,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// (`origin/main:src/deluge/gui/menu_item/file_selector.cpp`,
 		// `origin/main:src/deluge/gui/menu_item/sample/loop_point.cpp`,
 		// `origin/main:src/deluge/gui/menu_item/audio_clip/sample_marker_editor.cpp`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -977,7 +977,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `DecimalWithoutScrolling::getNotificationValue` (`origin/main:src/deluge/gui/menu_item/decimal.cpp`) over
 		// each `CompressorValue`'s `getDisplayValue`, places and unit
 		// (`origin/main:src/deluge/gui/menu_item/audio_compressor/compressor_values.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		char buf[32];
@@ -1000,7 +1000,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a compressor value's screen is main's display value and unit, edited a step at a time", _ {
 		// `DecimalWithoutScrolling::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/decimal.cpp`):
 		// `drawDecimal(kTextHugeSpacingX, kTextHugeSizeY, 18)`, no edit cursor.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		MenuContext ctx = r.open_real(menu::nodes::audio_comp);
@@ -1041,7 +1041,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a sample transpose banner names its range on a multisample, as main's", _ {
 		// `sample::Transpose::getNotificationValue` (`origin/main:src/deluge/gui/menu_item/sample/transpose.h`): "
 		// (BOTTOM-C3)" and the like.
-		select_language();
+		drain_notices();
 		Rig r;
 		MenuContext ctx = r.open(horiz_page);
 		::Sound& sound = *spec::menu_engine(ctx, *r.song.song).sound;
@@ -1070,7 +1070,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("a patch cable strength's banner is its value over 100, two places", _ {
 		// `PatchCableStrength::getNotificationValue` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		char buf[32];
@@ -1099,7 +1099,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("VoiceUsage samples on entry and every 500 ms, and its columns refuse an edit", _ {
 		// `VoiceUsage::beginSession` and `timerCallback` (`origin/main:src/deluge/gui/menu_item/cpu/voice_usage.h`),
 		// `kRefreshIntervalMs` 500; `VoiceCount::selectEncoderActionIsPermitted` is false.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::voice_usage);
@@ -1129,7 +1129,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `VoiceCount::beginSession` samples without a reset and starts the timer
 		// (`origin/main:src/deluge/gui/menu_item/cpu/voice_usage.h`); the timer re-reads the open counter in the
 		// VERTICAL style (`VoiceUsage::timerCallback`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		MenuContext ctx = r.open_real(menu::nodes::voice_usage);
@@ -1155,7 +1155,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `blinkLed(IndicatorLED::BACK)` when the editor opens (`SoundEditor::setLedStates`) and `blinkLed(LEARN)` in
 		// `SoundEditor::updatePadLightsFor` (from `beginScreen`) for an item that wants it: both reset the shared
 		// `ledBlinkState[0]` and its timer, so BACK restarts with LEARN (`blinkLed` in `indicator_leds.cpp`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open_real(menu::nodes::midi_commands);
@@ -1186,7 +1186,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `MasterTranspose::getColumnLabel` (`origin/main:src/deluge/gui/menu_item/master_transpose.h`);
 		// `Decimal::renderInHorizontalMenu` keeps three characters of a value at or below -10.00
 		// (`origin/main:src/deluge/gui/menu_item/decimal.cpp`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -1201,7 +1201,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a sync column is labelled with its note length and draws the sync type's icon", _ {
 		// `SyncLevel::getColumnLabel` / `renderInHorizontalMenu`
 		// (`origin/main:src/deluge/gui/menu_item/sync_level.cpp`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -1220,7 +1220,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("the voice count column draws infinity at zero", _ {
 		// `voice::VoiceCount::renderInHorizontalMenu` (`origin/main:src/deluge/gui/menu_item/voice/polyphony.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -1238,7 +1238,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `origin/main:src/deluge/gui/menu_item/delay/amount.h`,
 		// `origin/main:src/deluge/gui/menu_item/osc/retrigger_phase.h`,
 		// `origin/main:src/deluge/gui/menu_item/audio_compressor/compressor_values.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -1260,7 +1260,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// (`origin/main:src/deluge/gui/menu_item/filter_route.h`), `unison::Count`
 		// (`origin/main:src/deluge/gui/menu_item/unison/count.h`) and `osc::AudioRecorder`
 		// (`origin/main:src/deluge/gui/menu_item/osc/audio_recorder.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -1277,7 +1277,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `lfo::Type::renderInHorizontalMenu` (`origin/main:src/deluge/gui/menu_item/lfo/type.h`);
 		// `sample::Reverse::renderInHorizontalMenu` and `getColumnLabel`
 		// (`origin/main:src/deluge/gui/menu_item/sample/reverse.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -1299,7 +1299,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `Number::renderInHorizontalMenu` (`origin/main:src/deluge/gui/menu_item/decimal.cpp`); below zero it draws
 		// OFF (`RetriggerPhase::renderInHorizontalMenu` in
 		// `origin/main:src/deluge/gui/menu_item/osc/retrigger_phase.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -1317,7 +1317,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `Number`'s PERCENT doubling (`origin/main:src/deluge/gui/menu_item/number.cpp`), `VoiceCount`'s OFF
 		// (`origin/main:src/deluge/gui/menu_item/voice/polyphony.h`), `RetriggerPhase`'s OFF
 		// (`RetriggerPhase::getNotificationValue` in `origin/main:src/deluge/gui/menu_item/osc/retrigger_phase.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		char buf[32];
@@ -1338,7 +1338,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a setting's column reads main's own short option", _ {
 		// `FilterModeSelection::getOptions(SHORT)` (`origin/main:src/deluge/gui/menu_item/filter/mode.h`) and the other
 		// `getOptions(SHORT)` overrides: the setting's `short_choices`.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		std::array<std::string_view, 8> names{};
@@ -1359,7 +1359,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `filtersMenuGroup` (`origin/main:src/deluge/gui/ui/menus.cpp`); `HorizontalMenuGroup::getTitle` is the
 		// current member's (`origin/main:src/deluge/gui/menu_item/horizontal_menu_group.cpp`), and CROSS_SCREEN/SCALE
 		// page across members, wrapping.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(menu::nodes::filters_group);
@@ -1387,7 +1387,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("SCALE and CROSS_SCREEN light on a one-page member of a group", _ {
 		// `HorizontalMenu::renderOLED` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`): lit iff
 		// `totalPages > 1`, the group's total on a group.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(menu::nodes::filters_group);
@@ -1399,7 +1399,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	});
 
 	it("a group member with no relevant columns contributes no page", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(synthetic_group);
@@ -1413,7 +1413,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	});
 
 	it("reopening a group lands on the member and column last focused", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		menu_scene().reset_process_state();
 		Rig r;
@@ -1437,7 +1437,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// (`origin/main:src/deluge/gui/menu_item/submenu.cpp`), and the select arm
 		// enters it (`SoundEditor::buttonAction` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`): the recorder,
 		// the file selectors, the cable strengths.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(session_page);
@@ -1458,7 +1458,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// NUMBER): the value over 100, three characters at or below -10.00. `sidechain::VolumeShortcut` renders
 		// SIDECHAIN_DUCKING (`origin/main:src/deluge/gui/menu_item/sidechain/volume.h`), normalised by 5000 because its
 		// maximum is over 50 (`origin/main:src/deluge/gui/menu_item/number.cpp`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::sound_master);
 		menu::ColumnSlot slot{};
@@ -1483,7 +1483,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// (`origin/main:src/deluge/gui/menu_item/submenu.cpp`), which `PatchCableStrength` answers true
 		// (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.h`); only the page's own select goes on to the
 		// range picker (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open_real(menu::nodes::sound_master);
@@ -1502,7 +1502,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	});
 
 	it("a select on the SIDECHAIN page's DUCK column opens its strength page", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open_real(menu::nodes::sidechain);
@@ -1521,7 +1521,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `PatchCableStrength::readCurrentValue` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`) is
 		// what the column shows, and `Decimal::getNumberEditSize` on a horizontal page
 		// (`origin/main:src/deluge/gui/menu_item/decimal.cpp`) the step.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::sound_master);
@@ -1545,7 +1545,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// #5425 (upstream-pr/5425 9bdd98940, instrument_input_tests.cpp): a turn on the VIBRATO column whose route a
 		// full set has no slot for shows TOO MANY PATCH CABLES and no value banner over it; with a slot, the turn makes
 		// the route and shows its value
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		PatchCableSet& cables = *r.song.clip->paramManager.getPatchCableSet();
@@ -1607,7 +1607,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a select turn with SELECT held moves a horizontal Decimal column 0.01, on the turn's own frame", _ {
 		// `Decimal::getNumberEditSize` on a horizontal page: the fine step with SELECT (or SHIFT) held. The edit is
 		// staged in the frame that reads the turn, so the column draws it there.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::sound_master);
@@ -1629,7 +1629,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a refused select turn on a horizontal column stages nothing on its frame", _ {
 		// `HorizontalMenu::selectEncoderAction`'s refusal arm: `selectEncoderActionIsPermitted()` false (the voice
 		// usage counters) stages no edit and raises no value notification.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open_real(menu::nodes::voice_usage);
@@ -1648,7 +1648,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a select detent on a horizontal Decimal column moves 1.00, and 0.01 with Shift held", _ {
 		// `Decimal::getNumberEditSize` on a horizontal page (`origin/main:src/deluge/gui/menu_item/decimal.cpp`):
 		// MASTER's transpose, a semitone a detent, a cent with SELECT or SHIFT held.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::sound_master);
@@ -1690,7 +1690,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// (`origin/main:src/deluge/gui/menu_item/sample/reverse.h`,
 		// `origin/main:src/deluge/gui/menu_item/audio_clip/reverse.h`); `osc::Type::wrapAround`
 		// (`origin/main:src/deluge/gui/menu_item/osc/type.h`).
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		expect(menu::nodes::sample0_reverse.bind.reverse_in_horizontal).not_().to_be_null();
@@ -1707,7 +1707,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("turns the oscillator type past its last value round to its first on a horizontal page", _ {
 		// Main's `osc::Type` wraps only while its parent renders horizontally (`wrapAround`), so the type column
 		// goes from the last type to the first.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		MenuContext ctx = r.open_real(menu::nodes::source0);
@@ -1726,7 +1726,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `HorizontalMenu::renderingStyle()` is VERTICAL with the feature off
 		// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`): the page renders and edits as a `Submenu`, the
 		// select knob moving the row cursor.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		MenuContext ctx = r.open(horiz_page);
@@ -1742,7 +1742,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("with HorizontalMenus off a param row opens main's continuous number screen", _ {
 		// `IntegerContinuous::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/integer.cpp`): the Big-face
 		// digits over the value bar at canvas rows 35..43, columns 12..114.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		MenuContext ctx = r.open_real(menu::nodes::lpf);
@@ -1774,7 +1774,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `PatchedParam::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/patched_param.cpp`) records the
 		// param before `SourceSelection::beginSession` (`origin/main:src/deluge/gui/menu_item/source_selection.h`)
 		// lands on the first source patched to it -- from a column as from the item alone.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		int16_t vertical_cursor = -1;
 		{
@@ -1826,7 +1826,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a quantized stutter rate's screen has no value bar", _ {
 		// `stutter::Rate::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`): quantized, the
 		// option label alone; otherwise `UnpatchedParam`'s continuous screen with its bar.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		for (const bool quantized : {false, true}) {
 			Rig r;
@@ -1877,7 +1877,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("with HorizontalMenus off a shortcut opens the item alone", _ {
 		// `origin/main:src/deluge/gui/ui/sound_editor.cpp`'s `SoundEditor::getCurrentHorizontalMenusChain` answers
 		// nothing with the feature off.
-		select_language();
+		drain_notices();
 		Rig r;
 		MenuContext ctx = r.open(horiz_page);
 		ctx.horizontal_menus = false;
@@ -1887,7 +1887,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	});
 
 	it("reads HorizontalMenus at each open, not once", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		const auto open_ctx = [&] {
 			return spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false, false, false);
@@ -1910,7 +1910,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	});
 
 	it("the envelope group pages ENV1..ENV4 as 1/8..8/8, each main's envelope graph, then its settings", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open_real(menu::nodes::env_group);
@@ -1925,7 +1925,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("the oscillator group reaches its last column and counts every member's pages on an FM synth", _ {
 		// `HorizontalMenuGroup::preparePaging` (`origin/main:src/deluge/gui/menu_item/horizontal_menu_group.cpp`) adds
 		// up each member's pages, however many columns the members list between them; an FM synth's lists seventeen.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::source_group);
@@ -1960,7 +1960,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a mod-FX knob's name and title follow the effect, its column label the short form", _ {
 		// `mod_fx::Depth_Patched::getName`/`getTitle` (`origin/main:src/deluge/gui/menu_item/mod_fx/depth_patched.h`):
 		// the flanger's plain "Depth".
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::bindings::write(menu::nodes::mod_fx_type, ctx, 1); // flanger
@@ -1972,7 +1972,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	});
 
 	it("the filter morph's name and title are the long morph name for its family", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::NodeText scratch;
@@ -1986,7 +1986,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("the mod FX page is titled with the effect's name past its first page", _ {
 		// `submenu::ModFxHorizontalMenu::getTitle` (`origin/main:src/deluge/gui/menu_item/submenu/mod_fx.h`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::mod_fx);
@@ -2011,7 +2011,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("the LPF frequency column draws main's filter graph across FREQ and RESO", _ {
 		// `filter::FilterContainer` (`origin/main:src/deluge/gui/menu_item/filter/filter_container.h`), registered over
 		// {freq, res}.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -2027,7 +2027,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("the LPF morph column reads DRIVE on a ladder, MORPH and a slider on an SVF", _ {
 		// `filter::FilterParam` (`origin/main:src/deluge/gui/menu_item/filter/param.h`) through
 		// `l10n::filter_morph_name`.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -2045,7 +2045,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	});
 
 	it("HPF SVF morph draws 50 - v and turns the other way on its page", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
@@ -2062,7 +2062,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `HorizontalMenu::Layout::FIXED` keeps irrelevant items (`HorizontalMenu::preparePaging` in
 		// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`, `HorizontalMenu::renderMenuItems`); DYNAMIC drops
 		// them.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = r.open(fixed_page);
 		std::array<const Node*, 8> kids{};
@@ -2074,7 +2074,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("an instrument button on a FIXED page's irrelevant column does nothing", _ {
 		// `HorizontalMenu::handleInstrumentButtonPress` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(fixed_page);
@@ -2093,7 +2093,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`), so the counter shows two pages;
 		// `selectMenuItem` breaks on slots alone, so its page 2 starts at that column, which sits at the focused
 		// position: the walk stops there with no relevant column seen and the focus stays.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(fixed_page);
@@ -2107,7 +2107,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("a select turn on a focused submenu column does nothing", _ {
 		// `HorizontalMenu::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`):
 		// `if (child->isSubmenu()) return;` -- no action at all.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -2133,7 +2133,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("KIT focuses column 1; pressing KIT again flips the toggle and notifies", _ {
 		// `handleInstrumentButtonPress`'s new-focus tail (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`)
 		// and `handleItemAction`.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -2177,7 +2177,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// column kind (`ActiveScalesItem`, `PerformEditorItem`, `ActionItem`, `ContextMenuItem`, `SourceSelectionItem`)
 		// or sits only on a vertical page in the shipped tree (`Selection::isToggle()`'s other three overriders --
 		// `arpeggiator::Mode`, `arpeggiator::IncludeInKitArp`, `runtime_feature::SettingToggle`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -2206,7 +2206,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// true; }` (`RandomizerLock::isToggle`) -- one of the three live
 		// examples `Node::selection_is_toggle`'s doc names, and the first column
 		// (`kRandomizerChildren[0]`, SYNTH) of the real, shipped `randomizer` horizontal page.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		// Not `r.open()`: that assigns ids over this file's own local `kRoots`, not the real tree
@@ -2234,7 +2234,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("SYNTH focuses randomizer_lock; pressing SYNTH again flips it and notifies -- the "
 	   "already-focused-press half",
 	   _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		const MenuContext ctx =
@@ -2274,7 +2274,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// path `descend_to`/`ascend`'s own cancels do not cover, since neither runs for a Back that
 		// closes the whole menu. Ships for real: `reroot_to_scene_opener_page()` lands a claimed
 		// file selector's browser back at depth 0.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -2297,7 +2297,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("Back closing a horizontal page takes a knob's value popup down, main's notification-typed popup", _ {
 		// main's knob value under a menu is the display's notification (`View::displayModEncoderValuePopup`), so the
 		// close's guarded cancel (`HorizontalMenu::endSession`) takes it down with the page.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -2331,7 +2331,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `cancelPopup` -> `removePopup` clears only the popup slot (`oled.h`,
 		// `oled.cpp`). The menu's notification is its own `Notification` banner, so
 		// cancelling it must take the banner down and leave the unrelated line, and its scene, up.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -2358,7 +2358,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("two navigation presses inside 140 ms: the second is ignored", _ {
 		// `HorizontalMenu::buttonAction` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`), one debounce
 		// shared by all six buttons.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -2380,7 +2380,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("CROSS_SCREEN / SCALE page forward and back with wrap", _ {
 		// `HorizontalMenu::switchVisiblePage`, reached from main's `HorizontalMenu::buttonAction`
 		// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -2404,7 +2404,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `HorizontalMenu::buttonAction` -> `switchHorizontalMenu`
 		// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) over `horizontalMenusChainForSound`
 		// (`origin/main:src/deluge/gui/ui/menus.cpp`): FILTERS is followed by EQ.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open_real(menu::nodes::filters_group);
@@ -2421,7 +2421,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("switching onto mod FX lands on its page 1", _ {
 		// `switchHorizontalMenu`'s `desired_page` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::eq);
@@ -2438,7 +2438,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("select on FILTER ROUTE in Sound > FILTERS opens the filters group on its routing page, and BACK returns", _ {
 		// `SoundEditor::buttonAction`'s select arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`):
 		// `maybeGetParentMenu` finds the chained group that lists the item, and it is entered focused on it.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open_real(menu::nodes::sound_filters);
@@ -2461,7 +2461,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `Submenu::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/submenu.cpp`) forwarded through
 		// `SoundEditor::buttonAction`'s SELECT arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`); no
 		// `displayNotification` on this arm at all.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -2504,7 +2504,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	   _ {
 		// `Submenu::selectButtonPress` forwards to the focused column; `Selection`'s answers NO_NAVIGATION from the
 		// page whatever the selection is, after a `toggleValue()` that changes nothing on a non-toggle.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(stay_parent);
@@ -2526,7 +2526,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	});
 
 	it("a select press on an Int column with no chain goes up, as MenuItem::selectButtonPress's null does", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(stay_parent);
@@ -2544,7 +2544,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	   _ {
 		// `voice::PolyphonyType` returns `Selection::selectButtonPress()` outside POLY (stays); `osc::Type` returns
 		// null outside DX7 (goes up). With a target, both enter it.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(stay_parent);
@@ -2587,7 +2587,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// main's `HorizontalMenu::handleInstrumentButtonPress`
 		// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`): its `MUST_SELECT_RANGE` arm after
 		// `initializeItem`, ported through `enter_range_picker_if_needed`.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		auto* sound = static_cast<SoundInstrument*>(r.song.instrument);
@@ -2622,7 +2622,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// main's `HorizontalMenu::handleItemAction` (#4996): a value column that needs a range, focused with none
 		// chosen -- by a page switch, or coming back to the page -- asks for one when pressed again, as the first
 		// press does, instead of showing and editing the first range.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		auto* sound = static_cast<SoundInstrument*>(r.song.instrument);
@@ -2651,7 +2651,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `checkPermissionToBeginSessionForRangeSpecificParam` about its own `sourceId_`: that makes the source's first
 		// range. The menu's source stays oscillator 1, which nothing re-resolves on the way into oscillator 2's page,
 		// and gets no range.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		SoundInstrument* sound = r.without_ranges();
@@ -2672,7 +2672,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `Submenu::selectButtonPress` asks `checkPermissionToBeginSession`, whose `getOrCreateFirstRange` failure is
 		// `displayError(INSUFFICIENT_RAM)` and `MenuPermission::NO`: nothing is entered. A sound port that
 		// refuses is one whose range request is refused.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		SoundInstrument* sound = r.without_ranges();
@@ -2698,7 +2698,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	   _ {
 		// `handleItemAction`'s else-path reads only `MUST_SELECT_RANGE` from `initializeItem`: a `NO` after
 		// `displayError(INSUFFICIENT_RAM)` still reaches `soundEditor.enterSubmenu(menuItem)`.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		SoundInstrument* sound = r.without_ranges();
@@ -2728,7 +2728,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	   _ {
 		// `initializeItem` answers `NO` after `displayError(INSUFFICIENT_RAM)`, and `handleInstrumentButtonPress` reads
 		// only `MUST_SELECT_RANGE`: the item stays focused and `displayNotification` runs.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.without_ranges();
@@ -2762,7 +2762,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		//   * `handleItemAction`'s already-focused press: the bit does NOT suppress
 		//     the same check here -- permission is read unconditionally, and `MUST_SELECT_RANGE`
 		//     still opens the picker, exactly as it would for an ordinary range-dependent column.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		auto* sound = static_cast<SoundInstrument*>(r.song.instrument);
@@ -2789,7 +2789,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 
 	it("LEDs: SYNTH/KIT/MIDI/CV light the focused column's slots", _ {
 		// `HorizontalMenu::updateSelectedMenuItemLED` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(horiz_page);
@@ -2806,7 +2806,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("LEDs: SCALE and CROSS_SCREEN light only with more than one page", _ {
 		// `HorizontalMenu::renderOLED`'s own two-line LED update
 		// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		{
 			Rig r;
@@ -2832,7 +2832,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `updateSelectedMenuItemLED`'s own single-item exception: `page_items.size() > 1 ||
 		// page_items[0]->isSubmenu() || page_items[0]->getOccupiedSlots() < 4` is false here, so
 		// `led_states` stays all-false.
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(wide_page);
@@ -2847,7 +2847,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	});
 
 	it("LEDs: all six off on a vertical page", _ {
-		select_language();
+		drain_notices();
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(vertical_page);

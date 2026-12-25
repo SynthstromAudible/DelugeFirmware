@@ -127,7 +127,7 @@ using spec::mididev::Fixture;
 using spec::mididev::fixture;
 using spec::mididev::SpecCable;
 
-void select_language() {
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 	deluge::base::notify::dirty().drain();
@@ -330,7 +330,7 @@ describe midi_device_shape("scenes::menu: the per-device MIDI page's shape and c
 		// The reachability half: `assign_node_ids` and `validate_tree` follow `chain_targets`, so a
 		// page reachable only through a chain is still numbered (addressable by `SceneId::arg`) and
 		// still checked. Without `midi_devices`' `select_chain` none of these nine had an id at all.
-		select_language();
+		drain_notices();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		for (const Node* n : {&nodes::midi_device, &nodes::mpe_direction, &nodes::mpe_zone,
 		                      &nodes::mpe_zone_num_member_channels, &nodes::device_default_velocity_to_level,
@@ -402,7 +402,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		// The wrong-cable catch, stated directly. Nothing about the node changes between the two
 		// halves -- only `MenuContext::midi_device` -- so a hook that reached for anything other than
 		// that field (a global, the first hosted device, the DIN ports) fails here.
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		MenuContext on_a = f.ctx;
 		on_a.midi_device = deluge::midi::id_of(*f.a);
@@ -437,7 +437,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 	it("leaves every one of the five for the next save to write, as legacy's save mark does", _ {
 		// Each write changes its field, as every write the page makes does (a toggle's turn flips it, and an int's turn
 		// moves it or is not committed): the next save point captures the change into the device's file.
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		MenuContext ctx = f.ctx;
 		ctx.midi_device = deluge::midi::id_of(*f.a);
@@ -458,7 +458,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		// The port's own guard (`nodes/midi_device.h`): legacy cannot reach the page without
 		// `Devices::beginSession` having assigned the pointer, this port can be pointed straight at
 		// the node by a `SceneId` deep link.
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		MenuContext none = f.ctx;
 		none.midi_device = {};
@@ -478,7 +478,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 	// did: the fields, the recount for a zone change, the save mark, then an output zone's MCM.
 
 	it("sends an output zone change to the device as its MCM, and an input zone change not at all", _ {
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
 		const deluge::midi::DeviceId a = deluge::midi::id_of(*f.a);
@@ -510,7 +510,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 	});
 
 	it("lists each port of a multi-port device as its own row, in order, each with its own settings", _ {
-		select_language();
+		drain_notices();
 		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
 		std::string two_name = "MDS-TWO";
 		std::string one_name = "MDS-ONE";
@@ -561,7 +561,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 	});
 
 	it("recounts the smallest zones on any zone change, and marks the devices on any change", _ {
-		select_language();
+		drain_notices();
 		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
 		deluge::midi::Device& din = MIDIDeviceManager::dinMIDIPorts;
 		const uint8_t saved_flags = din.attachment().slots;
@@ -612,7 +612,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 	});
 
 	it("writes the velocity default, then has every input on the device take it", _ {
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		baseline(*f.a, *f.b);
 		bind::test::RecordingSoundWrites writes;
@@ -646,7 +646,7 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 		// `navigatedBackwardFrom == nullptr` (`origin/main:src/deluge/gui/menu_item/mpe/direction_selector.cpp`,
 		// `origin/main:src/deluge/gui/menu_item/mpe/zone_selector.cpp`); `CustomItem::on_focus` fires only on a
 		// descent, which is that condition one hop earlier.
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		baseline(*f.a, *f.b);
 		MenuContext ctx = f.ctx;
@@ -677,7 +677,7 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 
 	it("a re-read of the zone page keeps the zone the user is on, as ZoneSelector::readValueAgain does", _ {
 		// `ZoneSelector::readCurrentValue` is `setValue(whichZone)` and only `beginSession` zeroes `whichZone`.
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		baseline(*f.a, *f.b);
 		MenuContext ctx = f.ctx;
@@ -697,7 +697,7 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 	});
 
 	it("a re-read of the member-channel page takes the port's value again, as readCurrentValue does", _ {
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		baseline(*f.a, *f.b);
 		MenuContext ctx = f.ctx;
@@ -720,7 +720,7 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 	it("draws the zone page's title band empty but for its rule, as main's nameless ZoneSelector does", _ {
 		// `zoneSelectorMenu` is default-constructed: no name, no `getTitle()`, so `MenuItem::renderOLED` draws an empty
 		// title. The direction page, titled MPE INPUT, is the control: the helper sees its text.
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		baseline(*f.a, *f.b);
 		MenuContext ctx = f.ctx;
@@ -741,7 +741,7 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 
 	it("the member-channel page re-reads after an MPE configuration message, as mpeZonesPotentiallyUpdated re-reads "
 	   "zoneNumMemberChannelsMenu", _ {
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		baseline(*f.a, *f.b);
 		MenuContext ctx = f.ctx;
@@ -766,7 +766,7 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 	it("leaves every other page alone: the zone page is neither re-read nor moved off the zone the user turned to", _ {
 		// `mpeZonesPotentiallyUpdated` re-reads only `zoneNumMemberChannelsMenu`; a re-read of any other page would
 		// raise a redraw.
-		select_language();
+		drain_notices();
 		Fixture& f = fixture();
 		baseline(*f.a, *f.b);
 		MenuContext ctx = f.ctx;

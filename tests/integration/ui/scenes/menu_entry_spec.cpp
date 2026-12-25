@@ -1002,8 +1002,6 @@ describe menu_entry_tick_rate("the guest's tick rate with MenuScene as its tenan
 		// and the sample exists because the answer depends on the focused node's shortcut pads, so
 		// one root would not even sample the two branches. Do not read it as coverage of the roots
 		// the sites open.
-		// `Shell::tick` renders, and rendering resolves l10n strings: pin English (the default
-		// locale), as the other specs in this binary do.
 
 		const uint32_t now = 100000;
 		for (int32_t which = 0; which < 3; which++) {

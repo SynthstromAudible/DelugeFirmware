@@ -108,7 +108,7 @@ void show_velocity(NoteReadout& readout, const bind::SeenVelocity& seen, int32_t
 	if (velocity == nullptr) {
 		// several notes of other velocities: no one value to show, only which way they went
 		const l10n::TextId went = offset >= 0 ? l10n::TextId::VelocityIncreased : l10n::TextId::VelocityDecreased;
-		readout.show(static_cast<uint16_t>(std::to_underlying(went)), ReadoutKind::General);
+		readout.show(std::to_underlying(went), ReadoutKind::General);
 		return;
 	}
 	if (!value_shown_elsewhere) {
