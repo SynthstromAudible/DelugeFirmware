@@ -282,7 +282,7 @@ public:
 		}
 		Note& tailed = *last_note(*stack->getNoteRow(), note);
 		const int32_t pos = tailed.pos;
-		const int32_t old_length = tailed.getLength();
+		const int32_t old_length = tailed.length;
 		int32_t new_length = static_cast<int32_t>(end) - pos;
 		if (new_length < 0) {
 			new_length += stack->getLoopLength(); // a wrapped note
@@ -305,7 +305,7 @@ public:
 			}
 			Note& lengthened = *last_note(*stack->getNoteRow(), span);
 			const int32_t pos = lengthened.pos;
-			const int32_t old_length = lengthened.getLength();
+			const int32_t old_length = lengthened.length;
 			const int32_t new_length = old_length + squares * square_width(0, stack->getLoopLength());
 			if (new_length <= 0 || new_length == old_length) {
 				continue;
@@ -398,11 +398,11 @@ public:
 		                        .width = width,
 		                        .first = static_cast<uint32_t>(first->pos),
 		                        .last = static_cast<uint32_t>(last->pos),
-		                        .last_length = static_cast<uint32_t>(last->getLength()),
-		                        .velocity = static_cast<uint8_t>(first->getVelocity()),
-		                        .probability = static_cast<uint8_t>(first->getProbability()),
-		                        .iterance = first->getIterance(),
-		                        .fill = static_cast<project::FillMode>(first->getFill())};
+		                        .last_length = static_cast<uint32_t>(last->length),
+		                        .velocity = static_cast<uint8_t>(first->velocity),
+		                        .probability = static_cast<uint8_t>(first->probability),
+		                        .iterance = first->iterance,
+		                        .fill = static_cast<project::FillMode>(first->fill)};
 	}
 
 	std::optional<uint32_t> press_tail(project::NoteRowAddress row, bool blurred, uint32_t pos, uint32_t length,
@@ -597,7 +597,7 @@ private:
 		if (new_length > old_length) {
 			new_length = std::min(new_length, note_row.getDistanceToNextNote(pos, &stack)); // not into the next note
 			Note* note = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(pos));
-			if (note == nullptr || note->pos != pos || note->getLength() == new_length) {
+			if (note == nullptr || note->pos != pos || note->length == new_length) {
 				return new_length;
 			}
 			return set_length(row, pos, new_length).value_or(old_length);
@@ -1060,7 +1060,7 @@ std::optional<SquarePress> press_square(project::NoteRowAddress row, int32_t sta
 		if (previous == nullptr) {
 			return std::nullopt;
 		}
-		edits::SetNoteLength edit{row, square.first, previous->getLength() + start + width - square.note_end};
+		edits::SetNoteLength edit{row, square.first, previous->length + start + width - square.note_end};
 		return edits::apply(ctx, edit, HostNoteWrites::kNoteEditStep) == Error::NONE
 		           ? std::optional{SquarePress::EXTENDED}
 				   : std::nullopt;
@@ -1087,7 +1087,7 @@ std::optional<int32_t> press_tail(project::NoteRowAddress row, bool blurred, int
 			return std::nullopt;
 		}
 		pos = note->pos;
-		length = note->getLength();
+		length = note->length;
 	}
 	// Up to the pressed square's start; through it when the note did not reach it
 	int32_t new_length = square_start - pos;

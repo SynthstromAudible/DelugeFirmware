@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "project/doc_note.h"
+#include "project/note.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "serialization/schema/extras.h"
@@ -49,7 +49,7 @@ struct DocNoteRow {
 	/// The row's notes, in order: a decoded document's notes, or the save's projection of the engine's (rebuilt from
 	/// the engine note vector at write and freed after, so the live model never holds them twice). Nothing holds a
 	/// pointer into it.
-	std::vector<DocNote> notes;
+	std::vector<Note> notes;
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 

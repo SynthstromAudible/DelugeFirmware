@@ -107,7 +107,7 @@ describe preset_load_session("the preset browse session", $ {
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, scope.song.song, scope.song.clip);
 		NoteRow* const row = scope.song.clip->getOrCreateNoteRowForYNote(60, stack)->getNoteRow();
 		(void)row->notes.insertAt(0);
-		row->notes[0].setLength(24);
+		row->notes[0].length = 24;
 		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_be_false();
 		expect(presetLoadSession.canChangeType(OutputType::MIDI_OUT)).to_be_true();
 	});
@@ -121,7 +121,7 @@ describe preset_load_session("the preset browse session", $ {
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, scope.song.song, scope.song.clip);
 		NoteRow* const row = scope.song.clip->getOrCreateNoteRowForYNote(60, stack)->getNoteRow();
 		(void)row->notes.insertAt(0);
-		row->notes[0].setLength(24);
+		row->notes[0].length = 24;
 		expect(presetLoadSession.canChangeType(OutputType::KIT)).to_equal(false);
 		expect(popups.seen_text()).to_equal(std::string{"popup: Clip not empty\n"});
 	});

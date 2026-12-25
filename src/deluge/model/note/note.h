@@ -17,60 +17,7 @@
 
 #pragma once
 
-#include "model/positionable.h"
-#include "project/iterance.h"
-import std.compat;
+#include "project/note.h"
 
-import deluge.music.key_change;
-
-class Note : public Positionable {
-public:
-	Note();
-
-	inline void setLength(int32_t newLength) { length = newLength; }
-
-	inline int32_t getLength() { return length; }
-
-	inline void setVelocity(int32_t newVelocity) { velocity = newVelocity; }
-
-	inline int32_t getVelocity() { return velocity; }
-
-	inline void setLift(int32_t newLift) { lift = newLift; }
-
-	inline int32_t getLift() { return lift; }
-
-	inline void setProbability(int32_t newProbability) { probability = newProbability; }
-
-	inline int32_t getProbability() { return probability; }
-
-	inline void setIterance(deluge::project::Iterance newIterance) { iterance = newIterance; }
-
-	inline deluge::project::Iterance getIterance() { return iterance; }
-
-	inline void setFill(int32_t newFill) { fill = newFill; }
-
-	inline int32_t getFill() { return fill; }
-
-	inline bool isDrone(int32_t effectiveLength) { return (pos == 0 && length == effectiveLength); }
-
-	//	void writeToFile();
-	int32_t length{};
-	uint8_t velocity{};
-	uint8_t probability{};
-	deluge::project::Iterance iterance;
-	uint8_t fill{};
-	/// Lift is noteOff velocity.
-	uint8_t lift{};
-	/// What the note remembers of the in-key note it hangs off in a scale-mode clip, when the key cannot derive it
-	/// (music/key_change/accidentals.cppm). Written by scale changes; a note moved by hand starts derived again. Copied
-	/// wherever a note's fields are copied one by one, and saved as the row's `noteAnchors`. Sits in what was trailing
-	/// padding.
-	deluge::music::AnchorMarker anchor{};
-
-	// Understanding the probability field: the first bit says whether it's based on a previous one.
-	// So take the rightmost 7 bits. If that's greater than deluge::project::kProbabilityValueCount (20),
-};
-
-#if defined(__arm__)
-static_assert(sizeof(Note) == 24, "Note grew: the anchor marker must fit its trailing padding");
-#endif
+/// The engine's name for a row's note: the model's note (project/note.h).
+using Note = deluge::project::Note;

@@ -75,7 +75,7 @@ void add_moved_note(NoteRow& row, const Note& note, ModelStackWithNoteRow* model
 	}
 	const auto added = row.notes.lower_bound(note.pos);
 	if (added != row.notes.end() && added->pos == note.pos) {
-		added->setLift(note.lift);
+		added->lift = static_cast<uint8_t>(note.lift);
 		added->anchor = note.anchor;
 	}
 }

@@ -2,10 +2,10 @@
 #include "project/clean_codec.h"
 #include "project/clean_header.h"
 #include "project/controller_mapping.h"
-#include "project/doc_note.h"
 #include "project/document.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
+#include "project/note.h"
 #include "project/note_probability.h"
 #include "project/preset_document.h"
 #include "project/schema/plugin_nodes.h"
@@ -22,8 +22,7 @@
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
-#include "project/iterance.h"
-#include "support/printers/doc_note_printer.h"
+#include "support/printers/note_printer.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -83,13 +82,14 @@ describe clean_codec("the clean format's envelope", ${
 	it("reads a row's notes as the firmware's reader would hold them, whatever the file's fields say", _ {
 		SongDocument song = legacy_song();
 		song.clips.at(10).note_rows.front().notes = {
-		    {.pos = 0, .length = 8, .probability = kFollowPreviousProbability | kProbabilityValueCount},
-		    {.pos = 4, .length = 2}, // starts before the note before ends
-		    {.pos = 8, .length = 2, .iterance = 0x0005}}; // no cycle of divisor 0 plays these steps
+		    {.pos = 0, .length = 8, .velocity = kDefaultVelocity, .probability = kFollowPreviousProbability | kProbabilityValueCount, .lift = kDefaultLift},
+		    {.pos = 4, .length = 2, .velocity = kDefaultVelocity, .probability = kProbabilityValueCount, .lift = kDefaultLift}, // starts before the note before ends
+		    {.pos = 8, .length = 2, .velocity = kDefaultVelocity, .probability = kProbabilityValueCount, .iterance = {.divisor = 0, .steps = 0x05}, .lift = kDefaultLift}}; // no cycle of divisor 0 plays these steps // no cycle of divisor 0 plays these steps
 		const auto back = decode_clean(through_text(encode_clean(song, kFirmware, plugins())), plugins());
 		expect(back->value.clips.at(10).note_rows.front().notes)
-		    .to_equal(std::vector<DocNote>{{.pos = 0, .length = 8, .probability = kProbabilityValueCount},
-		                                   {.pos = 8, .length = 2, .iterance = kIteranceOff.packed()}});
+		    .to_equal(std::vector<Note>{
+		        {.pos = 0, .length = 8, .velocity = kDefaultVelocity, .probability = kProbabilityValueCount, .lift = kDefaultLift},
+		        {.pos = 8, .length = 2, .velocity = kDefaultVelocity, .probability = kProbabilityValueCount, .lift = kDefaultLift}});
 	});
 
 	it("heads a document with its kind, schema revision and firmware", _ {

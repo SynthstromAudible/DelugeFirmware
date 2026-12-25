@@ -125,11 +125,11 @@ struct Scaled {
 };
 Scaled scaled(::NoteRow& row, const project::NoteSpan& notes, uint8_t highest) {
 	uint8_t top = 0;
-	for_each_note(row, notes, [&](Note& note) { top = std::max<uint8_t>(top, note.getVelocity()); });
+	for_each_note(row, notes, [&](Note& note) { top = std::max<uint8_t>(top, note.velocity); });
 	const RelativeScale scale{top, highest};
 	Scaled out;
 	for_each_note(row, notes, [&](Note& note) {
-		const uint8_t v = scale(static_cast<uint8_t>(note.getVelocity()));
+		const uint8_t v = scale(static_cast<uint8_t>(note.velocity));
 		out.entries.push_back({.pos = note.pos, .velocity = v});
 		out.sum += v;
 	});
@@ -140,12 +140,12 @@ Scaled scaled(::NoteRow& row, const project::NoteSpan& notes, uint8_t highest) {
 ///        in a blurred square.
 uint8_t square_highest(::NoteRow& row, const SquareInfo& info) {
 	if (info.squareType != SQUARE_BLURRED) {
-		return info.firstNote != nullptr ? static_cast<uint8_t>(info.firstNote->getVelocity()) : uint8_t{0};
+		return info.firstNote != nullptr ? static_cast<uint8_t>(info.firstNote->velocity) : uint8_t{0};
 	}
 	uint8_t top = 0;
 	for (int32_t i = row.notes.firstAtOrAfter(info.squareStartPos);
 	     i < std::ssize(row.notes) && row.notes[i].pos < info.squareEndPos; ++i) {
-		top = std::max<uint8_t>(top, static_cast<uint8_t>(row.notes[i].getVelocity()));
+		top = std::max<uint8_t>(top, static_cast<uint8_t>(row.notes[i].velocity));
 	}
 	return top;
 }
@@ -207,14 +207,13 @@ public:
 			}
 			if (square.kind == bind::SquareKind::Blurred) {
 				square.notes = {.row = *named, .pos = square.start, .length = square.width};
-				for_each_note(row, square.notes, [&](Note& note) {
-					square.highest = std::max<uint8_t>(square.highest, note.getVelocity());
-				});
+				for_each_note(row, square.notes,
+				              [&](Note& note) { square.highest = std::max<uint8_t>(square.highest, note.velocity); });
 			}
 			else {
 				square.notes = {.row = *named, .pos = static_cast<uint32_t>(first.pos), .length = 0};
-				square.note_length = static_cast<uint32_t>(first.getLength());
-				square.highest = static_cast<uint8_t>(first.getVelocity());
+				square.note_length = static_cast<uint32_t>(first.length);
+				square.highest = static_cast<uint8_t>(first.velocity);
 			}
 		}
 		return out;
@@ -385,9 +384,8 @@ public:
 			};
 			uint8_t top = 0;
 			for_each_row_reaching(*clip, step.step.pos, [&](::NoteRow& row, const project::NoteRowAddress& address) {
-				for_each_note(row, span(address), [&](Note& note) {
-					top = std::max<uint8_t>(top, static_cast<uint8_t>(note.getVelocity()));
-				});
+				for_each_note(row, span(address),
+				              [&](Note& note) { top = std::max<uint8_t>(top, static_cast<uint8_t>(note.velocity)); });
 			});
 			if (top == 0) {
 				continue;
@@ -396,7 +394,7 @@ public:
 			for_each_row_reaching(*clip, step.step.pos, [&](::NoteRow& row, const project::NoteRowAddress& address) {
 				std::vector<edits::SetNoteVelocities::Entry> entries;
 				for_each_note(row, span(address), [&](Note& note) {
-					entries.push_back({.pos = note.pos, .velocity = scale(static_cast<uint8_t>(note.getVelocity()))});
+					entries.push_back({.pos = note.pos, .velocity = scale(static_cast<uint8_t>(note.velocity))});
 				});
 				(void)apply_velocities(address, std::move(entries));
 			});
@@ -428,7 +426,7 @@ public:
 		std::optional<uint8_t> highest;
 		for_each_row_reaching(*clip, step.pos, [&](::NoteRow& row, const project::NoteRowAddress& address) {
 			for_each_note(row, {.row = address, .pos = step.pos, .length = step.end - step.pos}, [&](Note& n) {
-				highest = std::max<uint8_t>(highest.value_or(0), static_cast<uint8_t>(n.getVelocity()));
+				highest = std::max<uint8_t>(highest.value_or(0), static_cast<uint8_t>(n.velocity));
 			});
 		});
 		return highest;

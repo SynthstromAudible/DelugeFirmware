@@ -228,7 +228,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		if (added == nullptr) {
 			return;
 		}
-		const auto velocity = static_cast<uint8_t>(added->getVelocity());
+		const auto velocity = static_cast<uint8_t>(added->velocity);
 		const std::string legacy = ne::clip_digest(*getCurrentInstrumentClip());
 		const uint8_t legacy_default = getCurrentInstrument()->defaultVelocity;
 
@@ -374,7 +374,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 
 		NoteRow* row = deluge::bridge::row_at(*currentSong, note.row);
 		Note* tailed = row->notes.tryGet(row->notes.firstAtOrAfter(static_cast<int32_t>(note.pos)));
-		expect(tailed->getLength()).to_equal(static_cast<int32_t>(4 * square()));
+		expect(tailed->length).to_equal(static_cast<int32_t>(4 * square()));
 		expect(ne::model_digest()).to_equal(legacy);
 	});
 
@@ -425,7 +425,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 
 		NoteRow* row = deluge::bridge::row_at(*currentSong, note.row);
 		Note* lengthened = row->notes.tryGet(row->notes.firstAtOrAfter(static_cast<int32_t>(note.pos)));
-		expect(lengthened->getLength()).to_equal(static_cast<int32_t>(3 * square()));
+		expect(lengthened->length).to_equal(static_cast<int32_t>(3 * square()));
 	});
 
 	it("clears a shortening tail press's ticks on its row though the press's note left its place, as main does", _ {
@@ -453,7 +453,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		// the note cut to 48 ticks behind the press, which still holds 168; another note lands in the press's ticks
 		NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRowB));
 		row->notes.tryGet(row->notes.firstAtOrAfter(static_cast<int32_t>(5 * square())))
-		    ->setLength(static_cast<int32_t>(2 * square()));
+		    ->length = static_cast<int32_t>(2 * square());
 		add_note_at(65, static_cast<int32_t>(8 * square()), static_cast<int32_t>(square()), 80);
 
 		run.feed({Step::pad(7, kRowB, true), Step::pad(7, kRowB, false)});

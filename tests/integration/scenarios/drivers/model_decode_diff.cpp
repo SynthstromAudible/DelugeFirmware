@@ -70,7 +70,7 @@
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "storage/value_tree_deserializer.h"
-#include "support/printers/doc_note_printer.h"
+#include "support/printers/note_printer.h"
 #include "support/printers/param_state_printer.h"
 
 #include <algorithm>

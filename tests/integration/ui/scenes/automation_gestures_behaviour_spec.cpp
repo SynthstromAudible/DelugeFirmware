@@ -132,7 +132,7 @@ std::vector<int32_t> row_probabilities(int32_t row) {
 			continue;
 		}
 		for (Note& note : r.notes) {
-			out.push_back(note.getProbability() & 127);
+			out.push_back(note.probability & 127);
 		}
 	}
 	return out;

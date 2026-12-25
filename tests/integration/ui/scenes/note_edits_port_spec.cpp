@@ -205,8 +205,8 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 
 		deluge::ui::scenes::spec::turn_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
 
-		expect(note_at(two, 0)->getVelocity()).to_equal(81);
-		expect(note_at(two, 1)->getVelocity()).to_equal(101);
+		expect(note_at(two, 0)->velocity).to_equal(81);
+		expect(note_at(two, 1)->velocity).to_equal(101);
 		expect(undo_steps()).to_equal(steps + 1);
 		const Action* filed = actionLogger.firstAction[BEFORE];
 		expect(filed).not_().to_be_null();
@@ -230,7 +230,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::spec::turn_notes(
 		    spans, {.param = project::NoteParam::ITERANCE, .iterance = project::Iterance{2, 0b01}});
 
-		expect(note_at(one, 0)->getIterance().packed()).to_equal(project::Iterance{2, 0b01}.packed());
+		expect(note_at(one, 0)->iterance.packed()).to_equal(project::Iterance{2, 0b01}.packed());
 	});
 
 	it("changes nothing on a first turn with no popup and no editor open, and raises the popup", _ {
@@ -319,12 +319,12 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
 
 		deluge::ui::scenes::spec::turn_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
-		expect(note_at(one, 0)->getVelocity()).to_equal(91);
+		expect(note_at(one, 0)->velocity).to_equal(91);
 		expect(popups.last_popup()).to_equal(std::string{"Velocity: 91"});
 		expect(undo_steps()).to_equal(steps + 1);
 		deluge::ui::scenes::spec::turn_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
 
-		expect(note_at(one, 0)->getVelocity()).to_equal(92);
+		expect(note_at(one, 0)->velocity).to_equal(92);
 		expect(popups.last_popup()).to_equal(std::string{"Velocity: 92"});
 		expect(undo_steps()).to_equal(steps + 1);
 		const StepRecords records = newest_step_records();
@@ -353,8 +353,8 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		                                                   {.param = project::NoteParam::VELOCITY, .offset = -1});
 		expect(popups.last_popup()).to_equal(std::string{"Velocity decreased"});
 
-		expect(note_at(low, 0)->getVelocity()).to_equal(80);
-		expect(note_at(high, 0)->getVelocity()).to_equal(100);
+		expect(note_at(low, 0)->velocity).to_equal(80);
+		expect(note_at(high, 0)->velocity).to_equal(100);
 	});
 
 	it("changes velocity on the first detent under the automation view's note editor, raising no popup", _ {
@@ -372,7 +372,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::spec::turn_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
 		deluge::gui::ui::note_edit::give_up(deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES);
 
-		expect(note_at(one, 0)->getVelocity()).to_equal(91);
+		expect(note_at(one, 0)->velocity).to_equal(91);
 		expect(popups.events().empty()).to_be_true();
 	});
 
@@ -390,11 +390,11 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 
 		deluge::ui::scenes::spec::turn_notes(spans, down);
 		expect(popups.last_popup()).to_equal(std::string{"Probability 100%"});
-		expect(note_at(one, 0)->getProbability()).to_equal(project::kProbabilityValueCount);
+		expect(note_at(one, 0)->probability).to_equal(project::kProbabilityValueCount);
 		deluge::ui::scenes::spec::turn_notes(spans, down);
 
 		expect(popups.last_popup()).to_equal(std::string{"Probability 95%"});
-		expect(note_at(one, 0)->getProbability()).to_equal(project::kProbabilityValueCount - 1);
+		expect(note_at(one, 0)->probability).to_equal(project::kProbabilityValueCount - 1);
 	});
 
 	// Outside the menu's row editor a row turn joins its step only while no time has passed; in the editor a held
@@ -462,8 +462,8 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::spec::turn_row(one, {.param = project::RowParam::FILL, .offset = 1});
 
 		expect(static_cast<int32_t>(row->fillValue)).to_equal(std::to_underlying(project::FillMode::OFF));
-		expect(note_at(one, 0)->getFill()).to_equal(std::to_underlying(project::FillMode::OFF));
-		expect(note_at(one, 1)->getFill()).to_equal(std::to_underlying(project::FillMode::OFF));
+		expect(note_at(one, 0)->fill).to_equal(std::to_underlying(project::FillMode::OFF));
+		expect(note_at(one, 1)->fill).to_equal(std::to_underlying(project::FillMode::OFF));
 		expect(popups.last_popup()).to_equal(std::string{"OFF"});
 	});
 

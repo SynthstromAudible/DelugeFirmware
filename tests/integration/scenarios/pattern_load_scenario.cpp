@@ -32,6 +32,7 @@
 ///     pressed at that moment must land its own load (PT-SUPERSEDE). No leg may make a synchronous card call on the
 ///     interaction tier after boot (PT-TIER): the pattern's bytes must arrive through the channels.
 
+#include "model/note/note.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -138,7 +139,7 @@ std::vector<std::string> notesOf(InstrumentClip* clip) {
 	for (NoteRow& row : clip->noteRows) {
 		for (Note& note : row.notes) {
 			out.push_back(std::to_string(row.y()) + ":" + std::to_string(note.pos) + ":" + std::to_string(note.length)
-			              + ":" + std::to_string(note.getVelocity()));
+			              + ":" + std::to_string(note.velocity));
 		}
 	}
 	return out;

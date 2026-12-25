@@ -22,12 +22,12 @@ import std.compat;
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
+#include "model/note/note.h"
 #include "model/note/note_vector.h"
 #include "model/topology/topology_generation.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
 #include "processing/sound/sound_instrument.h"
-#include "project/doc_note.h"
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
 #include "project/topology/ids.h"
@@ -46,7 +46,6 @@ import std.compat;
 class InstrumentClip;
 class Song;
 class PlaybackHandler;
-class Note;
 class Drum;
 class ParamManagerForTimeline;
 class Kit;
@@ -190,7 +189,6 @@ public:
 	///        changed since the row was read. A save does this first.
 	void forgetStaleMainKeys();
 	/// @return @p note as the row's record holds a note.
-	static deluge::project::DocNote docNoteOf(Note& note);
 	Error readFromTree(Deserializer& reader, const deluge::serialization::Value& node, int32_t* minY,
 	                   InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
 	inline int32_t getNoteCode() const { return y(); }

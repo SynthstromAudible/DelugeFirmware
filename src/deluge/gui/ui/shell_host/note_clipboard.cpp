@@ -181,12 +181,12 @@ void write_pattern_file(Serializer& writer, const CopiedNotes& notes) {
 		std::array<char, 9> buffer{};
 		for (Note note : row.notes.notes()) {
 			writer.write(base::text::format_hex(buffer, static_cast<uint32_t>(note.pos)).data());
-			writer.write(base::text::format_hex(buffer, static_cast<uint32_t>(note.getLength())).data());
-			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getVelocity())).data());
-			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getLift())).data());
-			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getProbability())).data());
-			writer.write(base::text::format_hex(buffer, note.getIterance().packed()).data());
-			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.getFill())).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint32_t>(note.length)).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.velocity)).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.lift)).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.probability)).data());
+			writer.write(base::text::format_hex(buffer, note.iterance.packed()).data());
+			writer.write(base::text::format_hex(buffer, static_cast<uint8_t>(note.fill)).data());
 		}
 		writer.write("\"");
 		writer.closeTag();

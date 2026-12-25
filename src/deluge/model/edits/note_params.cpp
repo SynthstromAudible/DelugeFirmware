@@ -140,30 +140,30 @@ void step_latching(Detent& d, int32_t direction, Range range, ::InstrumentClip& 
 int32_t note_value(Note& note, NoteParam param) {
 	switch (param) {
 	case NoteParam::PROBABILITY:
-		return note.getProbability();
+		return note.probability;
 	case NoteParam::ITERANCE:
-		return static_cast<int32_t>(note.getIterance().packed());
+		return static_cast<int32_t>(note.iterance.packed());
 	case NoteParam::FILL:
-		return note.getFill();
+		return note.fill;
 	case NoteParam::VELOCITY:
 		break;
 	}
-	return note.getVelocity();
+	return note.velocity;
 }
 
 void set_note_value(Note& note, NoteParam param, int32_t value) {
 	switch (param) {
 	case NoteParam::PROBABILITY:
-		note.setProbability(value);
+		note.probability = static_cast<uint8_t>(value);
 		return;
 	case NoteParam::ITERANCE:
-		note.setIterance(project::Iterance::from_packed(value));
+		note.iterance = project::Iterance::from_packed(value);
 		return;
 	case NoteParam::FILL:
-		note.setFill(value);
+		note.fill = static_cast<uint8_t>(value);
 		return;
 	case NoteParam::VELOCITY:
-		note.setVelocity(value);
+		note.velocity = static_cast<uint8_t>(value);
 		return;
 	}
 }
@@ -392,7 +392,7 @@ std::expected<Inverse, Error> SetNoteParams::apply(Context& ctx) {
 		for (const int32_t pos : positions) {
 			if (!turn) {
 				for_each_copy(*row, loop_length, wrap, pos, [&](Note& note) {
-					note.setVelocity(std::clamp<int32_t>(note.getVelocity() + change_.offset, 1, 127));
+					note.velocity = static_cast<uint8_t>(std::clamp<int32_t>(note.velocity + change_.offset, 1, 127));
 				});
 				continue;
 			}
@@ -441,8 +441,9 @@ std::expected<Inverse, Error> SetNoteVelocities::apply(Context& ctx) {
 	const int32_t loop_length = stack->getLoopLength();
 	const uint32_t wrap = target->clip->getWrapEditLevel();
 	for (const Entry& entry : entries_) {
-		for_each_copy(*target->row, loop_length, wrap, entry.pos,
-		              [&](Note& note) { note.setVelocity(std::clamp<int32_t>(entry.velocity, 1, 127)); });
+		for_each_copy(*target->row, loop_length, wrap, entry.pos, [&](Note& note) {
+			note.velocity = static_cast<uint8_t>(std::clamp<int32_t>(entry.velocity, 1, 127));
+		});
 	}
 	return inverse;
 }
@@ -521,19 +522,19 @@ std::expected<Inverse, Error> SetRowParams::apply(Context& ctx) {
 	case RowParam::PROBABILITY:
 		row.probabilityValue = static_cast<uint8_t>(value);
 		for (Note& note : row.notes) {
-			note.setProbability(value);
+			note.probability = static_cast<uint8_t>(value);
 		}
 		break;
 	case RowParam::ITERANCE:
 		row.iteranceValue = project::Iterance::from_packed(value);
 		for (Note& note : row.notes) {
-			note.setIterance(row.iteranceValue);
+			note.iterance = row.iteranceValue;
 		}
 		break;
 	case RowParam::FILL:
 		row.fillValue = static_cast<uint8_t>(value);
 		for (Note& note : row.notes) {
-			note.setFill(value);
+			note.fill = static_cast<uint8_t>(value);
 		}
 		break;
 	}

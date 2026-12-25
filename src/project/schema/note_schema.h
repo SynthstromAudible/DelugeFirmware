@@ -4,11 +4,13 @@
 /// @brief A note's schema: a closed record of its stored values, with the two packed members written as their parts
 /// (the probability and its follow-previous flag; the iterance's divisor and steps).
 
-#include "project/doc_note.h"
+#include "project/iterance.h"
+#include "project/note.h"
 #include "project/note_probability.h"
 #include "project/timeline_limits.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"
+#include "serialization/schema/function_ref.h"
 #include "serialization/schema/reader.h"
 #include "serialization/schema/report.h"
 #include "serialization/schema/typed_ops.h"
@@ -68,25 +70,25 @@ inline std::expected<void, sch::LoadError::Kind> read_follows_previous(uint8_t& 
 	return {};
 }
 
-/// The iterance's divisor: the packed value's high byte. Reading it keeps the steps.
-inline void write_iterance_divisor(const uint16_t& packed, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.integer(packed >> 8);
+/// The iterance's divisor. Reading it keeps the steps.
+inline void write_iterance_divisor(const Iterance& iterance, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.integer(iterance.divisor);
 }
-inline std::expected<void, sch::LoadError::Kind> read_iterance_divisor(uint16_t& packed, const sch::ScalarRule& rule,
+inline std::expected<void, sch::LoadError::Kind> read_iterance_divisor(Iterance& iterance, const sch::ScalarRule& rule,
                                                                        sch::Reader& in, sch::WalkContext& context) {
 	return read_clamped(rule, in, context).transform([&](int64_t divisor) {
-		packed = static_cast<uint16_t>((packed & 0x00FF) | (divisor << 8));
+		iterance.divisor = static_cast<uint8_t>(divisor);
 	});
 }
 
-/// The iterance's steps: the packed value's low byte, one bit per repeat that plays. Reading it keeps the divisor.
-inline void write_iterance_steps(const uint16_t& packed, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.integer(packed & 0x00FF);
+/// The iterance's steps, one bit per repeat that plays. Reading it keeps the divisor.
+inline void write_iterance_steps(const Iterance& iterance, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.integer(static_cast<int64_t>(iterance.steps.to_ulong() & 0xFFU));
 }
-inline std::expected<void, sch::LoadError::Kind> read_iterance_steps(uint16_t& packed, const sch::ScalarRule& rule,
+inline std::expected<void, sch::LoadError::Kind> read_iterance_steps(Iterance& iterance, const sch::ScalarRule& rule,
                                                                      sch::Reader& in, sch::WalkContext& context) {
 	return read_clamped(rule, in, context).transform([&](int64_t steps) {
-		packed = static_cast<uint16_t>((packed & 0xFF00) | steps);
+		iterance.steps = std::bitset<8>{static_cast<unsigned long>(steps)};
 	});
 }
 
@@ -137,24 +139,48 @@ namespace note_detail {
 inline constexpr int64_t kMaxIteranceDivisor = 8;
 
 inline constexpr std::array kNoteFields{
-    sch::scalar<&DocNote::pos>("pos", {.min = 0, .max = kMaxSequenceLength, .words = {}}),
-    sch::scalar<&DocNote::length>("length", {.min = 1, .max = kMaxSequenceLength, .words = {}}),
-    sch::scalar<&DocNote::velocity>("velocity", {.min = 1, .max = 127, .words = {}}),
-    sch::scalar<&DocNote::lift>("lift", {.min = 1, .max = 127, .words = {}}),
-    sch::scalar_with<&DocNote::probability>("probability", kProbabilityCodec,
-	                                        {.min = 0, .max = kProbabilityValueCount, .words = {}}),
-    sch::scalar_with<&DocNote::probability>("followsPrevious", kFollowPreviousCodec, {}),
-    sch::scalar_with<&DocNote::iterance>("iteranceDivisor", kIteranceDivisorCodec,
-	                                     {.min = 0, .max = kMaxIteranceDivisor, .words = {}}),
-    sch::scalar_with<&DocNote::iterance>("iteranceSteps", kIteranceStepsCodec, {.min = 0, .max = 0xFF, .words = {}}),
-    sch::scalar<&DocNote::fill>("fill", {.words = kFillWords}),
+    sch::scalar<&Note::pos>("pos", {.min = 0, .max = kMaxSequenceLength, .words = {}}),
+    sch::scalar<&Note::length>("length", {.min = 1, .max = kMaxSequenceLength, .words = {}}),
+    sch::scalar<&Note::velocity>("velocity", {.min = 1, .max = 127, .words = {}}),
+    sch::scalar<&Note::lift>("lift", {.min = 1, .max = 127, .words = {}}),
+    sch::scalar_with<&Note::probability>("probability", kProbabilityCodec,
+	                                     {.min = 0, .max = kProbabilityValueCount, .words = {}}),
+    sch::scalar_with<&Note::probability>("followsPrevious", kFollowPreviousCodec, {}),
+    sch::scalar_with<&Note::iterance>("iteranceDivisor", kIteranceDivisorCodec,
+	                                  {.min = 0, .max = kMaxIteranceDivisor, .words = {}}),
+    sch::scalar_with<&Note::iterance>("iteranceSteps", kIteranceStepsCodec, {.min = 0, .max = 0xFF, .words = {}}),
+    sch::scalar<&Note::fill>("fill", {.words = kFillWords}),
     sch::FieldDesc{.key = "anchor",
-	               .access = sch::kMemberAccess<&DocNote::anchor>,
+	               .access = sch::kMemberAccess<&Note::anchor>,
 	               .shape = sch::OptionalShape{.ops = &kAnchorOptional, .value = &kAnchorValue}},
 };
 static_assert(sch::keys_unique(kNoteFields));
 
 } // namespace note_detail
+
+namespace note_detail {
+
+/// A row's notes, in order.
+inline void for_each_note(const void* notes, sch::FunctionRef<void(const void*)> visit) {
+	for (const Note& note : *static_cast<const std::vector<Note>*>(notes)) {
+		visit(&note);
+	}
+}
+inline void clear_notes(void* notes) {
+	static_cast<std::vector<Note>*>(notes)->clear();
+}
+/// Each note a document holds starts as a new note, so a member it leaves out reads as a new note's.
+inline sch::Appended append_note(void* notes, std::size_t /*index*/, std::size_t /*alternative*/,
+                                 sch::FunctionRef<void(void*)> fill) {
+	fill(&static_cast<std::vector<Note>*>(notes)->emplace_back(kNewNote));
+	return sch::Appended::Yes;
+}
+
+} // namespace note_detail
+
+/// @brief How a row's notes are walked and built: a note a document holds starts as kNewNote.
+inline constexpr sch::ListOps kNoteListOps{
+    .for_each = &note_detail::for_each_note, .clear = &note_detail::clear_notes, .append = &note_detail::append_note};
 
 /// @brief A note: a value, of which a song holds thousands, so its record is closed.
 inline constexpr sch::RecordDesc kNoteDesc = sch::closed_record<note_detail::kNoteFields>("note");

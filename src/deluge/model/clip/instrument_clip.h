@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
+#include "model/note/note.h"
 #include "model/note/note_row_vector.h"
 #include "model/timeline_counter.h"
 #include "modulation/arpeggiator.h"
@@ -53,7 +54,6 @@ class Drum;
 using StereoSample = deluge::dsp::StereoSample;
 class ParamManagerForTimeline;
 class Sound;
-class Note;
 class Action;
 class ParamManagerForTimeline;
 class ModelStackWithTimelineCounter;

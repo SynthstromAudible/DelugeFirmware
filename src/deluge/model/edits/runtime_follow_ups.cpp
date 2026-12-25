@@ -42,7 +42,7 @@ void note_placed(Song& song, ::InstrumentClip& clip, ::NoteRow& row, int32_t pos
 	if (how_far_into_note < 0) {
 		how_far_into_note += stack->getLoopLength();
 	}
-	if (how_far_into_note < note->getLength()) {
+	if (how_far_into_note < note->length) {
 		row.attemptLateStartOfNextNoteToPlay(stack, note);
 	}
 }

@@ -102,8 +102,8 @@ struct FourTracks {
 		(void)spec::add_drum<SoundDrum>(kit_fixture);
 		NoteRow& row = kit->noteRows[0];
 		if (const auto i = row.notes.insertSorted(0)) {
-			row.notes[*i].setLength(24);
-			row.notes[*i].setVelocity(64);
+			row.notes[*i].length = 24;
+			row.notes[*i].velocity = static_cast<uint8_t>(64);
 		}
 		(void)ss::detail::add_instrument_clip(f.song, OutputType::MIDI_OUT, 0);
 		Instrument* const clipless = StorageManager::createNewNonAudioInstrument(OutputType::MIDI_OUT, 5, 0);

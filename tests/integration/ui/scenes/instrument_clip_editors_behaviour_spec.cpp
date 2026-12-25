@@ -76,13 +76,13 @@ Note* find_note(int32_t row, int32_t pos) {
 ///        note.
 int32_t probability_at(int32_t row, int32_t pos) {
 	Note* const note = find_note(row, pos);
-	return note != nullptr ? note->getProbability() & 127 : -1;
+	return note != nullptr ? note->probability & 127 : -1;
 }
 
 /// @brief The packed iterance of the note on @p row at @p pos; -1 for no note.
 int32_t iterance_at(int32_t row, int32_t pos) {
 	Note* const note = find_note(row, pos);
-	return note != nullptr ? static_cast<int32_t>(note->getIterance().packed()) : -1;
+	return note != nullptr ? static_cast<int32_t>(note->iterance.packed()) : -1;
 }
 
 /// @brief @p notes with the note at @p from replaced by @p to.

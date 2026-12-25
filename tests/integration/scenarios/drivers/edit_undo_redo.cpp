@@ -1482,8 +1482,8 @@ void driveNoteEdits(Song* song, InstrumentClip* clip, NoteRow* noteRow, int32_t 
 	check(deluge::edits::noteRowAddressFor(*ms).has_value(), "note: noteRowAddressFor resolves");
 
 	Note& seed = noteRow->notes[0];
-	int32_t pos0 = seed.pos, len0 = seed.getLength(), vel0 = seed.getVelocity(), prob0 = seed.getProbability();
-	Iterance iter0 = seed.getIterance();
+	int32_t pos0 = seed.pos, len0 = seed.length, vel0 = seed.velocity, prob0 = seed.probability;
+	Iterance iter0 = seed.iterance;
 	check(noteAtPos(noteRow, pos0), "note: seed note present");
 
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -2589,22 +2589,22 @@ void noteValueTarget(Song* song) {
 
 	// A velocity turn on the held note
 	actionLogger.deleteAllLogs();
-	const int32_t velocity = row()->notes[0].getVelocity();
+	const int32_t velocity = row()->notes[0].velocity;
 	const int32_t delta = velocity > 100 ? -5 : 5;
 	turn_notes(deluge::project::NoteParam::VELOCITY, delta);
-	check(row()->notes[0].getVelocity() == velocity + delta, "note velocity: the held note's velocity changes");
+	check(row()->notes[0].velocity == velocity + delta, "note velocity: the held note's velocity changes");
 	check(newest_step_by_edits(), "note velocity: the step holds the Edit's inverse, no note snapshot of the engine's");
 	revert_checked(BEFORE, false, false);
-	check(row()->notes[0].getVelocity() == velocity, "note velocity: undone");
+	check(row()->notes[0].velocity == velocity, "note velocity: undone");
 	revert_checked(AFTER, false, false);
-	check(row()->notes[0].getVelocity() == velocity + delta, "note velocity: redone");
+	check(row()->notes[0].velocity == velocity + delta, "note velocity: redone");
 
 	revert_checked(BEFORE, false, false);
 
 	// A held turn of several changing detents: one step, its inverse merged, one undo back to before the turn
 	actionLogger.deleteAllLogs();
 	turn_notes(deluge::project::NoteParam::VELOCITY, delta / 5, 4);
-	check(row()->notes[0].getVelocity() == velocity + 3 * (delta / 5), "note velocity run: three detents change it");
+	check(row()->notes[0].velocity == velocity + 3 * (delta / 5), "note velocity run: three detents change it");
 	check(undo_steps() == 1, "note velocity run: one step");
 	const Action* run = actionLogger.firstAction[BEFORE];
 	int32_t records = 0;
@@ -2613,7 +2613,7 @@ void noteValueTarget(Song* song) {
 	}
 	check(records == 1, "note velocity run: the turns' inverses merged into one");
 	revert_checked(BEFORE, false, false);
-	check(row()->notes[0].getVelocity() == velocity, "note velocity run: one undo back to before the turn");
+	check(row()->notes[0].velocity == velocity, "note velocity run: one undo back to before the turn");
 
 	// No step can open (the arrangement records): the turn is refused, nothing changed
 	actionLogger.deleteAllLogs();
@@ -2621,20 +2621,20 @@ void noteValueTarget(Song* song) {
 	playbackHandler.recording = RecordingMode::ARRANGEMENT;
 	turn_notes(deluge::project::NoteParam::VELOCITY, delta);
 	playbackHandler.recording = recording;
-	check(row()->notes[0].getVelocity() == velocity, "note velocity: refused when no step can open");
+	check(row()->notes[0].velocity == velocity, "note velocity: refused when no step can open");
 
 	// A probability turn on the held note
 	actionLogger.deleteAllLogs();
-	const int32_t probability = row()->notes[0].getProbability();
+	const int32_t probability = row()->notes[0].probability;
 	turn_notes(deluge::project::NoteParam::PROBABILITY, (probability & 127) > 10 ? -1 : 1);
-	const int32_t turned = row()->notes[0].getProbability();
+	const int32_t turned = row()->notes[0].probability;
 	check(turned != probability, "note probability: the held note's probability changes");
 	check(newest_step_by_edits(),
 	      "note probability: the step holds the Edit's inverse, no note snapshot of the engine's");
 	revert_checked(BEFORE, false, false);
-	check(row()->notes[0].getProbability() == probability, "note probability: undone");
+	check(row()->notes[0].probability == probability, "note probability: undone");
 	revert_checked(AFTER, false, false);
-	check(row()->notes[0].getProbability() == turned, "note probability: redone");
+	check(row()->notes[0].probability == turned, "note probability: redone");
 
 	// A row's probability: the default and every note; undo brings both back
 	actionLogger.deleteAllLogs();
@@ -2642,7 +2642,7 @@ void noteValueTarget(Song* song) {
 	const std::vector<int32_t> note_probabilities = [&] {
 		std::vector<int32_t> values;
 		for (Note& note : row()->notes) {
-			values.push_back(note.getProbability());
+			values.push_back(note.probability);
 		}
 		return values;
 	}();
@@ -2658,7 +2658,7 @@ void noteValueTarget(Song* song) {
 	check(row_turned != row_default, "row probability: the row's default changes");
 	bool every = true;
 	for (Note& note : row()->notes) {
-		every = every && note.getProbability() == row_turned;
+		every = every && note.probability == row_turned;
 	}
 	check(every, "row probability: every note takes the row's value");
 	check(newest_step_by_edits(),
@@ -2667,7 +2667,7 @@ void noteValueTarget(Song* song) {
 	check(row()->probabilityValue == row_default, "row probability: undo restores the row's default");
 	bool restored = std::ssize(row()->notes) == std::ssize(note_probabilities);
 	for (int32_t i = 0; restored && i < std::ssize(note_probabilities); i++) {
-		restored = row()->notes[i].getProbability() == note_probabilities[i];
+		restored = row()->notes[i].probability == note_probabilities[i];
 	}
 	check(restored, "row probability: undo restores its notes");
 	revert_checked(AFTER, false, false);
@@ -2947,7 +2947,7 @@ void padEntryTarget(Song* song) {
 		std::vector<int32_t> out;
 		NoteRow* row = clip->getNoteRowOnScreen(y, stack)->getNoteRowAllowNull();
 		for (int32_t i = 0; row != nullptr && i < std::ssize(row->notes); i++) {
-			out.push_back(row->notes[i].getLength());
+			out.push_back(row->notes[i].length);
 		}
 		return out;
 	};
@@ -3193,8 +3193,8 @@ TakeState take_state(Clip* clip) {
 		auto* ic = static_cast<InstrumentClip*>(clip);
 		for (int32_t r = 0; r < std::ssize(ic->noteRows); r++) {
 			for (Note& note : ic->noteRows[r].notes) {
-				state.notes.push_back({ic->getNoteRowId(&ic->noteRows[r], r), note.pos, note.getLength(),
-				                       note.getVelocity(), note.getLift(), note.getProbability()});
+				state.notes.push_back({ic->getNoteRowId(&ic->noteRows[r], r), note.pos, note.length, note.velocity,
+				                       note.lift, note.probability});
 			}
 		}
 	}
@@ -4107,11 +4107,11 @@ void mainNoteLocksTarget(Song* song) {
 			row.forgetStaleMainKeys();
 			check(row.docNoteRow_->extras.holds("noteLocks"), "main note locks: kept on a row whose notes are as read");
 			Note& first = row.notes[0];
-			const int32_t velocity = first.getVelocity();
-			first.setVelocity(velocity == 64 ? 65 : 64);
+			const int32_t velocity = first.velocity;
+			first.velocity = static_cast<uint8_t>(velocity == 64 ? 65 : 64);
 			row.forgetStaleMainKeys();
 			check(!row.docNoteRow_->extras.holds("noteLocks"), "main note locks: forgotten once a note changed");
-			first.setVelocity(velocity);
+			first.velocity = static_cast<uint8_t>(velocity);
 		}
 	}
 	std::fprintf(io.out, "# main note locks: %d rows\n", rows);
@@ -4294,9 +4294,9 @@ void clipClearTarget(Song* song) {
 			check(clip->find_row(address->row)->notes.empty(), "drum paste-clear: the row's notes in the area go");
 			Note copied;
 			copied.pos = 0;
-			copied.setLength(1);
-			copied.setVelocity(64);
-			copied.setProbability(deluge::project::kProbabilityValueCount);
+			copied.length = 1;
+			copied.velocity = static_cast<uint8_t>(64);
+			copied.probability = static_cast<uint8_t>(deluge::project::kProbabilityValueCount);
 			deluge::edits::PasteNoteRow paste{*address, {&copied, 1}, 1.0f, 0, clip->loopLength()};
 			check(apply_checked(ctx, paste, paste_step) == Error::NONE, "drum paste-clear: the paste applies");
 			check(newest_step_by_edits(), "drum paste-clear: the step holds Edits' inverses, no note record");
@@ -5498,7 +5498,7 @@ std::vector<std::pair<int32_t, int32_t>> clipNotes(InstrumentClip* clip) {
 	std::vector<std::pair<int32_t, int32_t>> out;
 	for (NoteRow& row : clip->noteRows) {
 		for (Note& note : row.notes) {
-			out.emplace_back(note.pos, note.getLength());
+			out.emplace_back(note.pos, note.length);
 		}
 	}
 	return out;

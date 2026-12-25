@@ -10,6 +10,7 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "playback/playback_handler.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
@@ -418,7 +419,7 @@ describe velocity_edits("velocity editor ports", ${
 		NoteRow* row = clip->getNoteRowOnScreen(ne::kKitRows[0], currentSong);
 		const auto velocity_at = [&](int32_t pos) {
 			const auto note = row->notes.find_key(pos);
-			return note != row->notes.end() ? static_cast<int32_t>(note->getVelocity()) : -1;
+			return note != row->notes.end() ? static_cast<int32_t>(note->velocity) : -1;
 		};
 		expect(velocity_at(copy_pos)).to_equal(40, "the copy edited apart");
 		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();

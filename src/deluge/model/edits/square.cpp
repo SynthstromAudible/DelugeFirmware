@@ -26,7 +26,7 @@ Square classify_square(NoteRow& row, int32_t loop_length, int32_t start, int32_t
 	if (wrapping) {
 		note = row.notes.tryGetLast();
 	}
-	int32_t note_end = note->pos + note->getLength();
+	int32_t note_end = note->pos + note->length;
 	if (wrapping) {
 		note_end -= loop_length;
 	}

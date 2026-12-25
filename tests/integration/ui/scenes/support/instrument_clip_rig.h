@@ -14,6 +14,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
+#include "model/note/note.h"
 #include "project/topology/ids.h"
 #include "support/clip_note_rig.h"
 #include "support/note_edit_rig.h"
@@ -107,8 +108,8 @@ inline void prepare_kit_sixteen_rows() {
 		int32_t index = 0;
 		NoteRow* const row = clip->getNoteRowForDrum(drum, &index);
 		if (const auto at = row->notes.insertSorted((i % 4) * square); at.has_value()) {
-			row->notes[*at].setLength(square);
-			row->notes[*at].setVelocity(static_cast<uint8_t>(40 + i));
+			row->notes[*at].length = square;
+			row->notes[*at].velocity = static_cast<uint8_t>(static_cast<uint8_t>(40 + i));
 		}
 	}
 	static_cast<Kit*>(clip->output)->select_drum(first_selected);
@@ -193,7 +194,7 @@ using NoteKey = std::tuple<int32_t, int32_t, int32_t, int32_t>;
 		const int32_t id =
 		    row.drum != nullptr && row.drum->id() ? 10000 + static_cast<int32_t>(*row.drum->id()) : row.y();
 		for (Note& note : row.notes) {
-			out.emplace_back(id, note.pos, note.getLength(), note.getVelocity());
+			out.emplace_back(id, note.pos, note.length, note.velocity);
 		}
 	}
 	std::ranges::sort(out);

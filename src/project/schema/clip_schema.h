@@ -95,7 +95,7 @@ inline constexpr std::array kNoteRowFields{
     sch::optional<&DocNoteRow::bend_range>("bendRange", kBendRange),
     sch::scalar<&DocNoteRow::muted>("muted"),
     sch::optional<&DocNoteRow::kit_row>("drumId", kKitRowId),
-    sch::list<&DocNoteRow::notes>("notes", kNote),
+    sch::list_with("notes", sch::kMemberAccess<&DocNoteRow::notes>, kNoteListOps, kNote),
 };
 static_assert(sch::keys_unique(kNoteRowFields));
 

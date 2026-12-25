@@ -4548,7 +4548,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 				if (mayStillLengthen
 				    && ((Instrument*)output)->isNoteRowStillAuditioningAsLinearRecordingEnded(thisNoteRow)) {
 					const Note before = *lastNote;
-					lastNote->setLength(loopLength() - lastNote->pos);
+					lastNote->length = loopLength() - lastNote->pos;
 					if (row_id) {
 						deluge::channel::note_recording_change({.kind = RecordingChange::Kind::NOTE_LENGTHENED,
 						                                        .clip = take,

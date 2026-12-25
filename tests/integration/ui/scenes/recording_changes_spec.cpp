@@ -19,6 +19,7 @@
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/take_facts.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/setting_projection.h"
@@ -176,7 +177,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		    .to_equal(Error::NONE);
 		Note& recorded = f.clip->getNoteRowForYNote(60)->notes[0];
 		const Note before = recorded;
-		recorded.setLength(24);
+		recorded.length = 24;
 		deluge::channel::note_recording_change(
 		    {.kind = Kind::NOTE_LENGTHENED, .clip = row.clip, .row = row.row, .before = before, .after = recorded});
 		deluge::channel::record_recording_changes(*f.song);
@@ -184,7 +185,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
-		expect(f.clip->getNoteRowForYNote(60)->notes[0].getLength()).to_equal(24);
+		expect(f.clip->getNoteRowForYNote(60)->notes[0].length).to_equal(24);
 		fresh(*f.song);
 	});
 

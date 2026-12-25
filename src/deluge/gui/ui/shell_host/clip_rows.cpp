@@ -130,8 +130,8 @@ std::pair<Decided, Note*> decide(::NoteRow& row, int32_t found, int32_t start, i
 
 /// @return Whether @p note has a probability, iterance or fill other than the default.
 bool non_default_params(Note& note) {
-	return note.getProbability() != project::kProbabilityValueCount || note.getIterance() != project::kIteranceOff
-	       || note.getFill() != std::to_underlying(project::FillMode::OFF);
+	return note.probability != project::kProbabilityValueCount || note.iterance != project::kIteranceOff
+	       || note.fill != std::to_underlying(project::FillMode::OFF);
 }
 
 /// @brief The notes that decide @p row's columns between @p edges, within a loop of @p loop ticks.
@@ -151,9 +151,9 @@ bind::RowCells cells_over(::NoteRow& row, const bind::SquareEdges& edges, int32_
 		if (decided == Decided::HEAD || decided == Decided::WITHIN) {
 			out.try_push_back({.start_col = static_cast<int16_t>(x),
 			                   .len_cols = 1,
-			                   .velocity = static_cast<uint8_t>(note->getVelocity()),
+			                   .velocity = static_cast<uint8_t>(note->velocity),
 			                   .starts_within = decided == Decided::WITHIN,
-			                   .fill = static_cast<project::FillMode>(note->getFill()),
+			                   .fill = static_cast<project::FillMode>(note->fill),
 			                   .non_default = non_default_params(*note)});
 			current = note;
 		}
@@ -279,7 +279,7 @@ public:
 			}
 			out[x] = {.notes = static_cast<uint8_t>(std::min<int32_t>(info[x].numNotes, 255)),
 			          .first_pos = static_cast<uint32_t>(info[x].firstNote->pos),
-			          .first_length = static_cast<uint32_t>(info[x].firstNote->getLength()),
+			          .first_length = static_cast<uint32_t>(info[x].firstNote->length),
 			          .velocity = static_cast<uint8_t>(info[x].averageVelocity),
 			          .tail = info[x].squareType == SQUARE_NOTE_TAIL};
 		}

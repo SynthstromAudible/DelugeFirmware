@@ -25,7 +25,6 @@
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
-#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
@@ -408,7 +407,7 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 	int32_t srcRowCount = std::ssize(src->noteRows);
 	int32_t srcNoteCount = src->noteRows[row].notes.size();
 	int32_t srcNote0Pos = src->noteRows[row].notes[0].pos;
-	int32_t srcNote0Vel = src->noteRows[row].notes[0].getVelocity();
+	int32_t srcNote0Vel = src->noteRows[row].notes[0].velocity;
 	Drum* srcDrum = src->noteRows[row].drum;
 	// MIDI clips have no main param collections (getUnpatchedParamSet() would freeze); only capture it when present.
 	bool hasMainParams = src->paramManager.containsAnyMainParamCollections();
@@ -451,10 +450,10 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 		}
 
 		// Deep independence: mutate the source's note, the clone must not move.
-		src->noteRows[row].notes[0].setVelocity(srcNote0Vel ^ 0x3F);
-		check(clone->noteRows[row].notes[0].getVelocity() == srcNote0Vel,
+		src->noteRows[row].notes[0].velocity = static_cast<uint8_t>(srcNote0Vel ^ 0x3F);
+		check(clone->noteRows[row].notes[0].velocity == srcNote0Vel,
 		      "plain clone: note velocity independent of source mutation");
-		src->noteRows[row].notes[0].setVelocity(srcNote0Vel); // restore for the reverse clone below
+		src->noteRows[row].notes[0].velocity = static_cast<uint8_t>(srcNote0Vel); // restore for the reverse clone below
 	}
 
 	// --- 2. Reverse-flatten clone ---------------------------------------------------------------------

@@ -119,7 +119,7 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 		// A row with no tails: the note before ends where this one starts
 		Note* cut = row.notes.tryGet(row.notes.firstAtOrAfter(square.first));
 		if (cut != nullptr && cut->pos == square.first) {
-			cut->setLength(cut->getLength() - (square.note_end - pos_));
+			cut->length = cut->length - (square.note_end - pos_);
 		}
 	}
 	const int32_t i = row.notes.insertSorted(pos_).value_or(-1);
@@ -127,14 +127,14 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 		return refuse(Error::INSUFFICIENT_RAM); // reserved: never
 	}
 	Note& note = row.notes[i];
-	note.setVelocity(velocity);
-	note.setLift(kDefaultLiftValue);
-	note.setProbability(row.getDefaultProbability());
-	note.setIterance(row.getDefaultIterance());
-	note.setFill(row.getDefaultFill(stack));
+	note.velocity = static_cast<uint8_t>(velocity);
+	note.lift = static_cast<uint8_t>(kDefaultLiftValue);
+	note.probability = static_cast<uint8_t>(row.getDefaultProbability());
+	note.iterance = row.getDefaultIterance();
+	note.fill = static_cast<uint8_t>(row.getDefaultFill(stack));
 	const int32_t gap =
 	    i + 1 < std::ssize(row.notes) ? row.notes[i + 1].pos - note.pos : row.notes[0].pos + loop_length - note.pos;
-	note.setLength(std::min(length_, gap));
+	note.length = std::min(length_, gap);
 	if (clip->wrapEditing) {
 		if (row.addCorrespondingNotes(pos_, length_, velocity, stack, allow_tails) != Error::NONE) {
 			row.notes.swap(before);
@@ -149,11 +149,11 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 	if (placed != nullptr && placed->pos == pos_) {
 		placed_ = PlacedNoteValues{.row = *address,
 		                           .pos = placed->pos,
-		                           .length = placed->getLength(),
-		                           .velocity = static_cast<uint8_t>(placed->getVelocity()),
-		                           .probability = static_cast<uint8_t>(placed->getProbability()),
-		                           .iterance = placed->getIterance(),
-		                           .fill = static_cast<uint8_t>(placed->getFill())};
+		                           .length = placed->length,
+		                           .velocity = static_cast<uint8_t>(placed->velocity),
+		                           .probability = static_cast<uint8_t>(placed->probability),
+		                           .iterance = placed->iterance,
+		                           .fill = static_cast<uint8_t>(placed->fill)};
 	}
 	runtime::note_placed(ctx.song, *clip, row, pos_);
 	return inverse;
@@ -194,7 +194,7 @@ std::expected<Inverse, Error> SetNoteLength::apply(Context& ctx) {
 	if (note == nullptr || note->pos != pos_) {
 		return std::unexpected(Error::BUG);
 	}
-	const int32_t old_length = note->getLength();
+	const int32_t old_length = note->length;
 	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	int32_t new_length = length_;
 	int32_t area_start = 0;
