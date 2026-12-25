@@ -70,11 +70,7 @@ const CLIP_SETTINGS_MENU = {
     { token: "ConvertToAudio" },
     {
       token: "ClipMode",
-      options: [
-        "DefaultLaunch",
-        "FillLaunch",
-        "OnceLaunch",
-      ],
+      options: ["DefaultLaunch", "FillLaunch", "OnceLaunch"],
     },
     { token: "ClipName" },
   ],
