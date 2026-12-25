@@ -25,7 +25,7 @@ import deluge.ui.l10n.id;
 namespace deluge::ui::scenes::menu::nodes {
 
 /// @brief An `l10n::TextId` as the plain `uint16_t` a `Node` carries (`node.h`: string ids cross
-///        as numbers so the data model stays free of `gui/l10n`).
+///        as numbers so the data model imports no l10n module).
 constexpr uint16_t sid(deluge::ui::l10n::TextId s) {
 	return std::to_underlying(s);
 }
