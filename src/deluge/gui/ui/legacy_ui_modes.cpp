@@ -2,7 +2,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
@@ -20,6 +19,7 @@
 #include "model/fx/stutter_gesture.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/note_edit_seam.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/play_request.h"
 #include "storage/flash_storage.h"
@@ -46,8 +46,8 @@ constexpr uint32_t kStutterModes[] = {UI_MODE_CLIP_PRESSED_IN_SONG_VIEW, UI_MODE
 /// note-row editor, the pattern load or the scale list is up, whose edits are undoable. An empty stack (a song load)
 /// has no root: `getRootUI()` answers null against the empty-stack UI.
 bool steps_allowed_by_ui() {
-	return getCurrentUI() == getRootUI() || noteEditorOpen() || noteRowEditorOpen() || patternLoadOpen()
-	       || scaleListOpen();
+	return getCurrentUI() == getRootUI() || deluge::ports::note_edit::note_editor_open()
+	       || deluge::ports::note_edit::note_row_editor_open() || patternLoadOpen() || scaleListOpen();
 }
 } // namespace
 

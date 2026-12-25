@@ -43,14 +43,6 @@ import std;
 namespace deluge::gui::ui {
 
 using deluge::ui::scenes::menu_scene;
-using deluge::ui::shell::SceneKind;
-
-/// The menu leaves the guest's stack with `SceneStack::remove` rather than `pop`, so a popup or the working animation
-/// over it stays, and `ShellHostUI::timerCallback` closes the guest once nothing stacked takes input. A `remove` of a
-/// kind not stacked touches nothing.
-void closePortedMenu() {
-	(void)deluge::gui::ui::shellRuntime().shell().stack().remove(SceneKind::FirstApp);
-}
 
 bool stemExportRendersOffline() {
 	return stemExport.renderingOffline();

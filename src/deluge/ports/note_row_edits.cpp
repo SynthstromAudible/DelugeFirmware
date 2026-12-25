@@ -17,7 +17,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -248,7 +247,7 @@ bool rows_may_scroll(::InstrumentClip& clip, int32_t rows) {
 		return false;
 	}
 	// The note-row editors keep the selected pad row on a row
-	if (deluge::gui::ui::noteRowEditorOpen() || automation_notes_root()) {
+	if (deluge::ports::note_edit::note_row_editor_open() || automation_notes_root()) {
 		const int32_t to = note_edit::selected_y().value_or(0) + rows;
 		const ::NoteRow* row = clip.getNoteRowOnScreen(to, currentSong);
 		if (row == nullptr) {
@@ -279,7 +278,7 @@ void auditions_off(bool recording) {
 ///         automation view's note editor.
 std::optional<uint8_t> auditions_on(::InstrumentClip& clip, bool recording) {
 	const bool kit = clip.output->type == OutputType::KIT;
-	const bool in_row_editor = deluge::gui::ui::noteRowEditorOpen();
+	const bool in_row_editor = deluge::ports::note_edit::note_row_editor_open();
 	const bool in_automation_editor = automation_notes_root();
 	std::optional<uint8_t> shown;
 	bool any_ended = false;
@@ -672,8 +671,8 @@ public:
 			return;
 		}
 		const bool kit = clip->output->type == OutputType::KIT;
-		const bool may_select_drum =
-		    !isUIModeActive(UI_MODE_STUTTERING) && !automation_notes_root() && !deluge::gui::ui::noteRowEditorOpen();
+		const bool may_select_drum = !isUIModeActive(UI_MODE_STUTTERING) && !automation_notes_root()
+		                             && !deluge::ports::note_edit::note_row_editor_open();
 		// The row is made directly, before the mute's step opens, as main makes it
 		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true);
 		    target.has_value() && target->row != nullptr) {

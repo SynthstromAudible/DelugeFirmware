@@ -2008,16 +2008,68 @@ void MenuScene::tick(uint32_t dt_ms) {
 // ---------------------------------------------------------------------------------------------
 // Navigation for callers outside the scene.
 
-bool MenuScene::go_up_one_level() {
-	if (st_.depth == 0) {
-		return false; // `SoundEditor::goUpOneLevel`'s depth-0 arm, on the loop's first pass
-	}
+void MenuScene::go_up_one_level() {
 	walk_.ascend(core(), visit_.session);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled); // the host's press, between the guest's ticks
-	// `SoundEditor::goUpOneLevel`'s depth-0 arm on a later pass: `ascend()` stepped down to depth 0 and that arm
-	// refused that level too, so it asked for the close. The caller closes the editor itself, so the request is taken
-	// back here.
-	return !walk_.take_close_request();
+}
+
+namespace {
+
+/// @brief `MenuItem::shouldEnterSubmenu()` for the eight items the note-param toggle can target.
+///
+/// The six note and row leaves are `note::SelectedNote`s and `note_row::SelectedNoteRow`s, whose
+/// `selectEncoderActionIsPermitted()` is `return shouldEnterSubmenu();`, and `Binding::permitted` is that function's
+/// port, popup included. The two roots are `HorizontalMenu`s, which take `MenuItem::shouldEnterSubmenu`'s
+/// `return true`; their nodes carry no `permitted` hook, and that answers the same.
+bool should_enter_submenu(const Node& item, const MenuContext& ctx) {
+	return item.bind.permitted == nullptr || item.bind.permitted(ctx);
+}
+
+} // namespace
+
+void MenuScene::toggle_note_param_menu(bool on, bool horizontal_menus) {
+	const Node* const current = focused();
+	const Node* target = nullptr;
+	// A note held: a row param's page goes to the note's. Released: back to the row's.
+	if (on) {
+		if (current == &nodes::note_row_probability) {
+			target = &nodes::note_editor_probability;
+		}
+		else if (current == &nodes::note_row_iterance) {
+			target = &nodes::note_iterance;
+		}
+		else if (current == &nodes::note_row_fill) {
+			target = &nodes::note_fill;
+		}
+		else if (current == &nodes::note_row_editor_root && horizontal_menus) {
+			target = &nodes::note_editor_root;
+		}
+	}
+	else {
+		if (current == &nodes::note_editor_probability) {
+			target = &nodes::note_row_probability;
+		}
+		else if (current == &nodes::note_iterance) {
+			target = &nodes::note_row_iterance;
+		}
+		else if (current == &nodes::note_fill) {
+			target = &nodes::note_row_fill;
+		}
+		else if (current == &nodes::note_editor_root && horizontal_menus) {
+			target = &nodes::note_row_editor_root;
+		}
+	}
+	if (target == nullptr || !should_enter_submenu(*target, ctx_)) {
+		return;
+	}
+	if (on) {
+		// `enterSubmenu`, not `open()`: the context, and with it the root the note-row editor's surface lies over,
+		// stays through the hold, as `enterSubmenu` leaves `menuItemNavigationRecord[0]` alone.
+		enter_submenu(*target);
+	}
+	else {
+		go_up_one_level();
+	}
 }
 
 void MenuScene::enter_submenu(const Node& node) {

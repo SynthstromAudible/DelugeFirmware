@@ -41,7 +41,6 @@
 
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -66,6 +65,7 @@
 #include "ports/engine_host.h"
 #include "ports/host_ports.h"
 #include "ports/keyboard_facts.h"
+#include "ports/note_edit_seam.h"
 #include "ports/ports.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
@@ -557,7 +557,8 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 		return std::nullopt;
 	}
 	const Clip* clip = rootUIIsClipMinderScreen() ? getCurrentClip() : nullptr;
-	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || activeNoteMode() != NoteModeKind::None) {
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || deluge::ports::note_edit::note_editor_open()
+	    || deluge::ports::note_edit::note_row_editor_open()) {
 		return std::nullopt;
 	}
 	deluge::ui::scenes::menu::MenuScene& menu = deluge::ui::scenes::menu_scene();

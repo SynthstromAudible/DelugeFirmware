@@ -9,9 +9,12 @@
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/undo_navigation.h"
 #include "ports/clip_commands.h"
+#include "ports/note_edit_seam.h"
+#include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/registry.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
@@ -183,23 +186,25 @@ public:
 	}
 
 	void refresh_note_menu(bind::NoteMenuRefresh what) override {
-		if (deluge::gui::ui::activeNoteMode() == deluge::gui::ui::NoteModeKind::None) {
+		if (!note_edit::note_editor_open() && !note_edit::note_row_editor_open()) {
 			return;
 		}
+		auto& menu = deluge::ui::scenes::menu_scene();
+		const bool horizontal =
+		    runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On;
 		switch (what) {
 		case bind::NoteMenuRefresh::ReadAgain:
-			deluge::gui::ui::noteModeReadValueAgain();
+			menu.read_value_again();
 			break;
 		case bind::NoteMenuRefresh::ParamMenuOn:
-			deluge::gui::ui::noteModeToggleNoteEditorParamMenu(1);
+			menu.toggle_note_param_menu(true, horizontal);
 			break;
 		case bind::NoteMenuRefresh::ParamMenuOff:
-			deluge::gui::ui::noteModeToggleNoteEditorParamMenu(0);
+			menu.toggle_note_param_menu(false, horizontal);
 			break;
 		case bind::NoteMenuRefresh::ReadAgainOffRoot:
-			if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On
-			    || !deluge::gui::ui::noteModeCurrentMenuItemIs(deluge::gui::ui::NoteModeMenuItem::NoteRowEditorRoot)) {
-				deluge::gui::ui::noteModeReadValueAgain();
+			if (horizontal || menu.focused() != &deluge::ui::scenes::menu::nodes::note_row_editor_root) {
+				menu.read_value_again();
 			}
 			break;
 		}

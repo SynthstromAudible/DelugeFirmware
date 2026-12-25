@@ -16,7 +16,6 @@
 #include "ports/note_writes.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -403,7 +402,7 @@ std::optional<bind::TurnValue> turn_note_params(std::span<const project::NoteSpa
 			target->fill = static_cast<project::FillMode>(note->getFill());
 		}
 		// the menu's editor may have edited notes across rows: the whole grid shows them
-		if (deluge::gui::ui::noteEditorOpen()) {
+		if (deluge::ports::note_edit::note_editor_open()) {
 			redraw_clip_grid(0xFFFFFFFF, 0);
 		}
 	}

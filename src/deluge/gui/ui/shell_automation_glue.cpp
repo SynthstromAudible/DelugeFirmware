@@ -23,7 +23,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h" // getRootUI, rootUIIsClipMinderScreen, swapOutRootUILowLevel, uiNeedsRendering, currentUIMode
@@ -54,6 +53,7 @@
 #include "plugin/types/param.h"
 #include "ports/automation_facts.h"
 #include "ports/knob_focus.h"
+#include "ports/note_edit_seam.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "project/clip_address.h"
@@ -259,7 +259,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 	if (b == SESSION_VIEW) {
 		// The note-row editor holds its row auditioning while open; closing the editor ends that audition.
 		const bool rowEditorAuditioning =
-		    activeNoteMode() == NoteModeKind::NoteRowEditor && isUIModeActiveExclusively(UI_MODE_AUDITIONING);
+		    deluge::ports::note_edit::note_row_editor_open() && isUIModeActiveExclusively(UI_MODE_AUDITIONING);
 		if (on && !engine && (currentUIMode == UI_MODE_NONE || rowEditorAuditioning)) {
 			// Closed before the root changes: `changeRootUI` drops every UI above the root without its close.
 			shellHostUI.closeNow();

@@ -978,7 +978,7 @@ Result AudioClipScene::nav_horizontal_encoder_action(int32_t offset, const UiCon
 	// them have no counterpart: the SD gate is `InputLowering::set_sd_busy`'s, and an immediate-mode scene called once
 	// per event cannot re-enter.
 	//
-	// `TimelineView::horizontalEncoderAction`'s `inNoteRowEditor` is `deluge::gui::ui::noteRowEditorOpen()` -- a
+	// `TimelineView::horizontalEncoderAction`'s `inNoteRowEditor` is `ports::note_edit::note_row_editor_open()` -- a
 	// `gui/ui` read this layer may not make, and false for this view in legacy too unless a note-row editor is open
 	// over it. Constant false here, which is what makes both `|| inNoteRowEditor` disjuncts below drop out.
 

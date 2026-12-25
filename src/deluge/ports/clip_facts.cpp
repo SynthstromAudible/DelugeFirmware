@@ -1,7 +1,6 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/audio_clip.h"
@@ -16,6 +15,7 @@
 #include "model/song/song_view_state.h"
 #include "playback/playback_handler.h"
 #include "ports/clip_facts.h"
+#include "ports/note_edit_seam.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "project/mapping_table.h"
@@ -53,7 +53,7 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 	        kit && clip.affectEntire && getCurrentUI()->getUIContextType() != UIType::INSTRUMENT_CLIP,
 	    .scale_mode_button = currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED,
 	    .selecting_ranges = selecting_ranges,
-	    .note_row_editor = deluge::gui::ui::noteRowEditorOpen(),
+	    .note_row_editor = deluge::ports::note_edit::note_row_editor_open(),
 	    .active =
 	        pad_colour(deluge::ui::gfx::colors::kPadChoices[FlashStorage::padColours[FlashStorage::PAD_COLOUR_ACTIVE]]),
 	    .muted =

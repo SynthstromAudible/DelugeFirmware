@@ -5,7 +5,6 @@
 #include "extern.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -39,6 +38,9 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/registry.h"
 #include "ui/scenes/services/auditions.h"
 #include "util/sound_menu_open.h"
 
@@ -446,16 +448,18 @@ void select_shown_row(uint8_t y) {
 }
 
 void refresh_row_direction_menu() {
-	if (deluge::gui::ui::activeNoteMode() != deluge::gui::ui::NoteModeKind::None) {
-		// `soundEditor.selectedNoteRow` needs no port here: an audition selects a non-kit clip's row only, and under
-		// the note-row editor on a non-kit clip the latch is always true (`ui/scenes/menu/bindings.cpp`'s note on
-		// `note_row_bridge_direction`); the note editor's tree has no Play Direction item.
-		if (deluge::gui::ui::noteModeCurrentMenuItemIs(deluge::gui::ui::NoteModeMenuItem::SequenceDirection)) {
-			deluge::gui::ui::noteModeReadValueAgain();
-		}
+	auto& menu = deluge::ui::scenes::menu_scene();
+	if (menu.focused() != &deluge::ui::scenes::menu::nodes::sequence_direction) {
+		return;
 	}
-	else if (deluge::gui::ui::portedMenuOnAuditionedRowDirection()) {
-		deluge::gui::ui::noteModeReadValueAgain();
+	// `soundEditor.selectedNoteRow` needs no port under the note modes: an audition selects a non-kit clip's row only,
+	// and under the note-row editor on a non-kit clip the latch is always true (`ui/scenes/menu/bindings.cpp`'s note
+	// on `note_row_bridge_direction`); the note editor's tree has no Play Direction item. Outside them,
+	// `potentiallyRefreshNoteRowMenu` asks for the menu taking input on the selected row.
+	const bool shown = note_edit::note_editor_open() || note_edit::note_row_editor_open()
+	                   || (deluge::gui::ui::menuCurrent() && menu.menu_context().selected_note_row);
+	if (shown) {
+		menu.read_value_again();
 	}
 }
 

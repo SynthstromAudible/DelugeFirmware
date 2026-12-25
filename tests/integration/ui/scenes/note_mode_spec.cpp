@@ -1,10 +1,11 @@
 /// @file
 /// @brief The note editor's and note-row editor's input through the guest: which of `SoundEditor`'s note modes is on
-///        (`gui/ui/shell_note_mode.h`), the buttons and scroll turns the menu hands the clip scene
+///        (`ports::note_edit::note_editor_open` and `note_row_editor_open`), the buttons and scroll turns the menu
+///        hands the clip scene
 ///        (`MenuScene::hand_on`), and the exit as the menu leaves the stack (the pads are `pad_forward_spec.cpp`'s).
 ///
-/// **Against a real `MenuScene` on the global guest's own stack**, because `activeNoteMode()` reads
-/// exactly that: `shellHostUI`'s `SceneStack` for the menu's identity, then `menu_context().root`.
+/// **Against a real `MenuScene` on the global guest's own stack**, because the note modes are the surface the menu lays
+/// over the root while it is stacked at a note root.
 ///
 /// **Driven for real:** the clip scene's answer to a handed button on the paths that touch no navigation record --
 /// AFFECT_ENTIRE in both modes and every swallowed button.
@@ -12,7 +13,7 @@
 /// **Not covered here:** what the guest does with a handed event and an unhanded one --
 /// `tests/unit/deluge/gui/shell_host_ui_buttons_spec.cpp`'s, against scenes that hand on whatever an example sets.
 
-#include "gui/ui/shell_note_mode.h"
+#include "ports/note_edit_seam.h"
 
 #include "gui/ui/shell_guest_note_session.h" // shared_note_edit_session
 #include "ui/scenes/services/note_edit_session.h"
@@ -54,7 +55,6 @@ extern uint32_t whichMainRowsNeedRendering;
 extern uint32_t whichSideRowsNeedRendering;
 
 using namespace deluge::ui::scenes;
-using deluge::gui::ui::NoteModeKind;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::SceneId;
@@ -71,6 +71,16 @@ using deluge::ui::scenes::spec::open_menu_on_global_guest_at;
 using deluge::ui::scenes::spec::UiStackGuard;
 
 namespace {
+
+/// @brief Which of the menu's note modes owns note edits, as `inNoteEditor()` / `inNoteRowEditor()` answer.
+enum class MenuNoteMode : uint8_t { None, NoteEditor, NoteRowEditor };
+
+/// @return The note mode the note-edit owner says is on.
+MenuNoteMode note_mode() {
+	return deluge::ports::note_edit::note_editor_open()       ? MenuNoteMode::NoteEditor
+	       : deluge::ports::note_edit::note_row_editor_open() ? MenuNoteMode::NoteRowEditor
+	                                                          : MenuNoteMode::None;
+}
 
 using Root = MenuContext::Root;
 
@@ -124,17 +134,17 @@ deluge::ui::shell::Scene* turn_handed_to(EncoderRole role, int8_t delta) {
 } // namespace
 
 // clang-format off
-describe note_mode_active("gui::ui::activeNoteMode -- inNoteEditor() / inNoteRowEditor(), for input", $ {
+describe note_mode_active("the note modes -- inNoteEditor() / inNoteRowEditor(), for input", $ {
 	it("answers the menu's root while the menu is on the guest's stack", _ {
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 
 		expect(open_menu_on_global_guest_at(fx, Root::NoteEditor)).to_be_true();
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteEditor);
+		expect(note_mode()).to_equal(MenuNoteMode::NoteEditor);
 
 		GlobalGuestGuard::empty_guest_stack();
 		expect(open_menu_on_global_guest_at(fx, Root::NoteRowEditor)).to_be_true();
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
+		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
 	});
 
 	it("answers None for every other root on the guest's stack", _ {
@@ -144,7 +154,7 @@ describe note_mode_active("gui::ui::activeNoteMode -- inNoteEditor() / inNoteRow
 			GlobalGuestGuard::empty_guest_stack();
 			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
 			expect(menu_scene().menu_context().root).to_equal(root);
-			expect(guest::activeNoteMode()).to_equal(NoteModeKind::None);
+			expect(note_mode()).to_equal(MenuNoteMode::None);
 		}
 	});
 
@@ -158,7 +168,7 @@ describe note_mode_active("gui::ui::activeNoteMode -- inNoteEditor() / inNoteRow
 
 		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(menu_scene().menu_context().root).to_equal(Root::NoteEditor);
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::None);
+		expect(note_mode()).to_equal(MenuNoteMode::None);
 	});
 
 	it("leaves the mode on under a scene that takes input above the menu, and under one that does not", _ {
@@ -176,7 +186,7 @@ describe note_mode_active("gui::ui::activeNoteMode -- inNoteEditor() / inNoteRow
 		expect(shellHostUI.shell().stack().push(SceneId{SceneKind::Loading, 0})).to_be_true();
 		expect(&shellHostUI.shell().stack().input_top())
 		    .not_().to_equal(static_cast<deluge::ui::shell::Scene*>(&menu_scene()));
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteEditor);
+		expect(note_mode()).to_equal(MenuNoteMode::NoteEditor);
 
 		// The mod-encoder value popup, named by its own registration constant
 		// (`overlay::kParamPopupSceneKind`) and asserted to BE that scene once pushed, so
@@ -185,7 +195,7 @@ describe note_mode_active("gui::ui::activeNoteMode -- inNoteEditor() / inNoteRow
 		expect(shellHostUI.shell().stack().push(SceneId{overlay::kParamPopupSceneKind, 0})).to_be_true();
 		expect(&shellHostUI.shell().stack().top())
 		    .to_equal(static_cast<deluge::ui::shell::Scene*>(&overlay::param_popup_scene()));
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteEditor);
+		expect(note_mode()).to_equal(MenuNoteMode::NoteEditor);
 	});
 
 	it("answers None after a song swap resets the menu's context", _ {
@@ -199,7 +209,7 @@ describe note_mode_active("gui::ui::activeNoteMode -- inNoteEditor() / inNoteRow
 		dirty.raise(deluge::base::notify::Dirty::SongSwapped);
 		menu_scene().on_model_changed(dirty);
 		expect(shellHostUI.shell().stack().depth()).to_be_greater_than(0u);
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::None);
+		expect(note_mode()).to_equal(MenuNoteMode::None);
 	});
 });
 
@@ -421,7 +431,7 @@ describe note_mode_exit("MenuScene::on_exit -- SoundEditor::exitCompletely's not
 		                 deluge::ui::scenes::menu::node_id(deluge::ui::scenes::spec::menu_node_for_root(Root::NoteEditor))};
 		expect(shellHostUI.shell().stack().replace_top(at)).to_be_true();
 		expect(remembered()).to_equal(size_t{1});
-		expect(guest::noteEditorOpen()).to_be_true();
+		expect(deluge::ports::note_edit::note_editor_open()).to_be_true();
 		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(remembered()).to_equal(size_t{0});
 	});

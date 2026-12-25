@@ -8,9 +8,10 @@
 /// a real question. No recorder: the forwarded handlers run for real. Without that, every navigation-record example
 /// below would dereference `soundEditor`'s null record or run legacy's `exitCompletely`.
 ///
-/// **What is pinned:** `noteEditorOpen()`/`noteRowEditorOpen()` per root, closed and open; each gated
-/// pair's port observed through the menu's own state (its depth, its focused node, the value its edit
-/// storage re-read) with `activeNoteMode()` asked at every step of the toggle; and, per edited file a
+/// **What is pinned:** `note_edit::note_editor_open()`/`note_row_editor_open()` per root, closed and open; the menu's
+/// own answers to the handlers (`MenuScene::go_up_one_level`, `toggle_note_param_menu`, `read_value_again`) observed
+/// through its state (its depth, its focused node, the value its edit storage re-read), with the note mode asked at
+/// every step of the toggle; and, per edited file a
 /// spec can reach, the legacy arm with the menu closed. The offset gate's note-mode arm is
 /// `note_edits_port_spec.cpp`'s.
 ///
@@ -22,7 +23,6 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_note_mode.h"
 #include "model/lane_owner.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/playback_mode.h"
@@ -119,7 +119,6 @@ extern bool shiftCurrentlyStuck;
 /// @}
 
 using namespace deluge::ui::scenes;
-using deluge::gui::ui::NoteModeKind;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::scenes::spec::FeatureSetting;
@@ -134,6 +133,16 @@ namespace guest = deluge::gui::ui;
 namespace root_input = deluge::ui::test::root_input;
 
 namespace {
+
+/// @brief Which of the menu's note modes owns note edits, as `inNoteEditor()` / `inNoteRowEditor()` answer.
+enum class MenuNoteMode : uint8_t { None, NoteEditor, NoteRowEditor };
+
+/// @return The note mode the note-edit owner says is on.
+MenuNoteMode note_mode() {
+	return deluge::ports::note_edit::note_editor_open()       ? MenuNoteMode::NoteEditor
+	       : deluge::ports::note_edit::note_row_editor_open() ? MenuNoteMode::NoteRowEditor
+	                                                          : MenuNoteMode::None;
+}
 
 using Root = MenuContext::Root;
 
@@ -399,19 +408,19 @@ bool menu_on_guest_stack() {
 } // namespace
 
 // clang-format off
-describe note_mode_reads_predicates("gui/ui/shell_note_mode.h -- legacy's question, asked of the menu scene's mode too", $ {
+describe note_mode_reads_predicates("ports::note_edit's note modes -- legacy's question, asked of the menu's surface", $ {
 	it("both answer false with the menu off the guest's stack, and on it at a root that is not a note root", _ {
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		root_input::open();
-		expect(guest::noteEditorOpen()).to_be_false();
-		expect(guest::noteRowEditorOpen()).to_be_false();
+		expect(deluge::ports::note_edit::note_editor_open()).to_be_false();
+		expect(deluge::ports::note_edit::note_row_editor_open()).to_be_false();
 
 		expect(open_note_mode(fx, Root::Sound)).to_be_true();
-		expect(guest::noteEditorOpen()).to_be_false();
-		expect(guest::noteRowEditorOpen()).to_be_false();
+		expect(deluge::ports::note_edit::note_editor_open()).to_be_false();
+		expect(deluge::ports::note_edit::note_row_editor_open()).to_be_false();
 	});
 
 	it("noteEditorOpen answers the note-editor root and noteRowEditorOpen the note-row editor root", _ {
@@ -421,14 +430,14 @@ describe note_mode_reads_predicates("gui/ui/shell_note_mode.h -- legacy's questi
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
-		expect(guest::noteEditorOpen()).to_be_true();
-		expect(guest::noteRowEditorOpen()).to_be_false();
+		expect(deluge::ports::note_edit::note_editor_open()).to_be_true();
+		expect(deluge::ports::note_edit::note_row_editor_open()).to_be_false();
 
 		nullifyUIs();
 		GlobalGuestGuard::empty_guest_stack();
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
-		expect(guest::noteEditorOpen()).to_be_false();
-		expect(guest::noteRowEditorOpen()).to_be_true();
+		expect(deluge::ports::note_edit::note_editor_open()).to_be_false();
+		expect(deluge::ports::note_edit::note_row_editor_open()).to_be_true();
 	});
 
 	it("both answer false again once the menu has left the guest's stack", _ {
@@ -439,8 +448,8 @@ describe note_mode_reads_predicates("gui/ui/shell_note_mode.h -- legacy's questi
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 
 		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
-		expect(guest::noteEditorOpen()).to_be_false();
-		expect(guest::noteRowEditorOpen()).to_be_false();
+		expect(deluge::ports::note_edit::note_editor_open()).to_be_false();
+		expect(deluge::ports::note_edit::note_row_editor_open()).to_be_false();
 	});
 });
 
@@ -482,7 +491,8 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(menu_on_guest_stack()).to_be_true();
 	});
 
-	it("goUpOneLevel's port steps up from depth 1, and at depth 0 closes the menu as exitCompletely does", _ {
+	it("going up a level steps up from depth 1, and at depth 0 the menu leaves at its next render, as "
+	   "exitCompletely does", _ {
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
@@ -492,13 +502,15 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_velocity);
 
-		guest::noteModeGoUpOneLevel();
+		menu_scene().go_up_one_level();
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_on_guest_stack()).to_be_true();
 
-		guest::noteModeGoUpOneLevel();
+		menu_scene().go_up_one_level();
+		expect(menu_on_guest_stack()).to_be_true(); // the close is filed, and the menu acts on it as it renders
+		(void)shellHostUI.timerCallback();
 		expect(menu_on_guest_stack()).to_be_false();
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::None);
+		expect(note_mode()).to_equal(MenuNoteMode::None);
 	});
 
 	it("pressing a pad holding a different note re-reads the focused item for that note -- "
@@ -608,7 +620,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 
 describe note_mode_reads_note_row_editor("the note-row editor's handlers' own menu calls", $ {
 
-	it("holding a note pad at the row root enters the note root and releasing it goes back, with activeNoteMode() "
+	it("holding a note pad at the row root enters the note root and releasing it goes back, with the note mode "
 	   "NoteRowEditor at every step -- toggleNoteEditorParamMenu's root arms", _ {
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
@@ -618,19 +630,19 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
+		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
 
 		expect(row_editor_pad(0, 0, 1)).to_be_true();
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_root);
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
+		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
 		expect(menu_scene().menu_context().root).to_equal(Root::NoteRowEditor);
 
 		expect(row_editor_pad(0, 0, 0)).to_be_true();
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_editor_root);
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
+		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
 	});
 
 	it("on the row's probability item, holding a note enters the note's probability item and releasing it comes back "
@@ -648,12 +660,12 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().state().depth).to_equal(uint8_t{2});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
+		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
 
 		expect(row_editor_pad(0, 0, 0)).to_be_true();
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_probability);
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
+		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
 	});
 
 	it("with horizontal menus off, holding a note pad at the row root moves nothing -- runtimeFeatureSettings read as "
@@ -696,7 +708,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 	});
 
 	it("with no note selected, a press on the row's probability item stays put, raises \"Select Note\" and leaves "
-	   "activeNoteMode() NoteRowEditor -- the toggle's press refusal", _ {
+	   "the note mode NoteRowEditor -- the toggle's press refusal", _ {
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
@@ -711,12 +723,12 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		// (`InstrumentClipView::editPadAction`), so no press reaches the toggle in
 		// `InstrumentClipView::handleNoteRowEditorMainPadAction` with nothing selected. This is the call that toggle
 		// makes.
-		guest::noteModeToggleNoteEditorParamMenu(1);
+		menu_scene().toggle_note_param_menu(true, runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::HorizontalMenus));
 
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_probability);
 		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: Select Note"});
-		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
+		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
 	});
 
 	it("releasing one of two held notes re-reads the focused item for the note still held -- "
@@ -940,32 +952,37 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 });
 
 describe note_mode_reads_menu_entries("MenuScene::go_up_one_level / enter_submenu -- the two entries the note modes use", $ {
-	it("go_up_one_level answers false at depth 0, steps up otherwise, and answers false when the step lands on a "
+	it("go_up_one_level leaves the menu at depth 0, steps up otherwise, and leaves it when the step lands on a "
 	   "refused root -- goUpOneLevel's two exitCompletely passes", _ {
 		// `SoundEditor::goUpOneLevel` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): `exitCompletely` on the
 		// loop's first pass at depth 0, and again on a later pass when the loop's `checkPermissionToBeginSession` test
-		// refuses the level it stepped down to.
+		// refuses the level it stepped down to. The menu leaves at the render after the step.
+		const auto leaves = [] {
+			const deluge::ui::shell::Result after = menu_scene().after_render();
+			return std::ranges::any_of(after.actions, [](const deluge::ui::shell::Action& action) {
+				return action.kind == deluge::ui::shell::Action::Kind::Remove;
+			});
+		};
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		const MenuContext ctx = deluge::ui::scenes::spec::menu_context_at(fx, Root::Song);
 
 		menu_scene().open(kOpenRoot, ctx);
-		expect(menu_scene().go_up_one_level()).to_be_false(); // first pass, at depth 0
+		menu_scene().go_up_one_level(); // first pass, at depth 0
+		expect(leaves()).to_be_true();
+		menu_scene().open(kOpenRoot, ctx);
 		menu_scene().enter_submenu(kChildPage);
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
-		expect(menu_scene().go_up_one_level()).to_be_true();
+		menu_scene().go_up_one_level();
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_scene().focused()).to_equal(&kOpenRoot);
+		expect(leaves()).to_be_false();
 
 		menu_scene().open(kRefusedRoot, ctx);
 		menu_scene().enter_submenu(kChildPage); // no permission asked, as `enterSubmenu` asks none
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
-		expect(menu_scene().go_up_one_level()).to_be_false(); // a later pass, refused at depth 0
+		menu_scene().go_up_one_level(); // a later pass, refused at depth 0
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
-		// The caller closes the editor on false; the scene asks for no close of its own afterwards.
-		const deluge::ui::shell::Result after = menu_scene().after_render();
-		for (const deluge::ui::shell::Action& action : after.actions) {
-			expect(action.kind).not_().to_equal(deluge::ui::shell::Action::Kind::Remove);
-		}
+		expect(leaves()).to_be_true();
 		expect(menu_scene().menu_context().root).to_equal(Root::Song); // neither entry touches the context
 	});
 });

@@ -791,14 +791,16 @@ public:
 	/// `SoundEditor::toggleNoteEditorParamMenu`'s release arm). The step is `ascend()`, which is already this scene's
 	/// port of `SoundEditor::goUpOneLevel`'s permission loop and of its closing `beginScreen(oldItem)`.
 	///
-	/// @return **false where legacy exits completely instead**, having moved nothing in the first case:
-	///         the loop's `if (navigationDepth == 0) { exitCompletely(); return; }` fires either on the first
-	///         pass, at depth 0, or on a later pass, when the loop has stepped down to depth 0 and the permission
-	///         check refuses that level too. Closing the whole editor is the
-	///         application's act, not the scene's -- `gui::ui::closePortedMenu()` -- so the caller does it
-	///         on false. `ascend()` at depth 0 asks for the scene's own close instead, which these callers
-	///         do not want, so this takes that request back on false.
-	bool go_up_one_level();
+	/// At depth 0, and where the loop steps down to depth 0 and the permission check refuses that level too, legacy
+	/// exits completely (`if (navigationDepth == 0) { exitCompletely(); return; }`): `ascend()` files the menu's own
+	/// close then, and the menu leaves the stack at its next render.
+	void go_up_one_level();
+	/// @brief `SoundEditor::toggleNoteEditorParamMenu` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): a note pad
+	///        held under the note-row editor moves the menu from a row param to the same param of the note, and its
+	///        release moves it back.
+	/// @param on Whether a note is held now.
+	/// @param horizontal_menus The horizontal menus setting: with it on, the two editors' roots swap too.
+	void toggle_note_param_menu(bool on, bool horizontal_menus);
 	/// @brief Push @p node one level below the focused node -- `SoundEditor::enterSubmenu`
 	///        (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), for a caller outside the scene.
 	///

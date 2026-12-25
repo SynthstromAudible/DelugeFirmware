@@ -18,8 +18,7 @@
 #pragma once
 
 /// @file
-/// @brief The guest's settings applications -- what a settings write main reads live needs of the guest -- and the
-///        menu's close from outside it.
+/// @brief The guest's settings applications: what a settings write main reads live needs of the guest.
 ///
 /// In `gui/ui/` because each names what `src/ui/scenes` may not (`scenes-includes-outside`, `scripts/layers.toml`):
 /// the guest, main's canvas and screensaver, the flash storage.
@@ -27,10 +26,6 @@
 import std;
 
 namespace deluge::gui::ui {
-
-/// @brief Take the menu off the guest's stack and let `ShellHostUI::timerCallback` close the guest itself, as the
-///        menu's own root-Back does (`SoundEditor::exitCompletely`).
-void closePortedMenu();
 
 /// @brief `SoundEditor::exitCompletely`'s settings arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): when the
 ///        menu's root is the settings menu, save the settings, the MIDI devices, the community features and the

@@ -548,12 +548,10 @@ void ShellHostUI::rearmTimer(uint32_t now) {
 	// whatever armed it (`UITimerManager::routine`). Arming it while something else is
 	// current does not delay this guest's tick, it **delivers this guest's tick to a stranger**.
 	//
-	// The same hazard shows up three times already. `opened()` guards it for a refused open,
-	// `timerCallback`'s close check for the short-Back exit, and `closePortedMenu` rules out
-	// `closeGuest()` as an implementation for it (`gui/ui/shell_action_dispatch.cpp`). The path none
-	// of the three covers is a `MenuAction` arm that ends in a legacy `openUI(...)` while the menu stays on the shell
-	// stack: no arm does today (the performance view's editing mode closes the menu, and the song's MIDI-learn window
-	// and macros menu are scenes on the guest's own stack), so this guard is defence in depth for the next one.
+	// `opened()` guards the same hazard for a refused open, and `timerCallback`'s close check for the short-Back exit.
+	// The path neither covers is a menu action that ends in a legacy `openUI(...)` while the menu stays on the shell
+	// stack: none does (the performance view's editing mode leaves the menu, and the song's MIDI-learn window and
+	// macros menu are scenes on the guest's own stack), so this guard is defence in depth for the next one.
 	//
 	// **The guard is on `getCurrentUI()`, not on a list of such arms**, so it does not go stale when the arms change.
 	//

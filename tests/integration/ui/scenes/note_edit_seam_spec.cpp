@@ -27,7 +27,6 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
@@ -37,6 +36,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "ports/engine_host.h"
+#include "ports/note_edit_seam.h"
 #include "processing/sound/sound_drum.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
@@ -437,11 +437,11 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 		views.tap(ButtonId::SelectEnc);
 		expect(note_edit::owner()).to_equal(std::optional{Surface::MENU_NOTE});
 		expect(note_edit::root_surface()).to_equal(std::optional{Surface::CLIP_GRID});
-		expect(deluge::gui::ui::noteEditorOpen()).to_be_true();
+		expect(deluge::ports::note_edit::note_editor_open()).to_be_true();
 
 		views.up(5, kRowY);
 		views.tap(ButtonId::Back);
-		expect(deluge::gui::ui::noteEditorOpen()).to_be_false();
+		expect(deluge::ports::note_edit::note_editor_open()).to_be_false();
 		expect(note_edit::owner()).to_equal(std::optional{Surface::CLIP_GRID});
 	});
 

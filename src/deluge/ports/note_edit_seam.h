@@ -179,6 +179,16 @@ void take(Surface surface);
 void give_up(Surface surface);
 /// @brief The menu surface if one lies over the root, else the root's; none with no clip view as root.
 [[nodiscard]] std::optional<Surface> owner();
+/// @brief Whether the menu's note editor owns note edits (`MENU_NOTE`): `SoundEditor::inNoteEditor()`. The menu lays
+///        its surface over the root while it is stacked at the note editor's root, a scene over it or not, and lifts
+///        it as it leaves.
+[[nodiscard]] inline bool note_editor_open() {
+	return owner() == Surface::MENU_NOTE;
+}
+/// @brief Whether the menu's note-row editor owns note edits (`MENU_NOTE_ROW`): `SoundEditor::inNoteRowEditor()`.
+[[nodiscard]] inline bool note_row_editor_open() {
+	return owner() == Surface::MENU_NOTE_ROW;
+}
 [[nodiscard]] std::optional<Surface> root_surface();
 /// @brief The root surface when row @p y's held audition began, which its release goes to; none when no audition is
 ///        held on that row.

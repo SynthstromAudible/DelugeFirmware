@@ -210,25 +210,6 @@ LEGACY_PORT_SEAMS = (
     "src/deluge/gui/ui/menu_view_of.h",
     "src/deluge/gui/ui/menu_view_of.cpp",
     "src/deluge/gui/ui/menu_entry.cpp",
-    # The note modes' routing through the guest. It names
-    # `deluge::ui::scenes::menu_scene()` (`ui/scenes/registry.h`) and reads its `menu_context().root`
-    # (`ui/scenes/menu/menu_scene.h`), and walks `shellHostUI`'s `deluge::ui::shell::SceneStack` for the
-    # menu's identity -- whether the note editor or a note-row editor is open.
-    # And it names `instrumentClipView`, whose note handlers the buttons, the two
-    # encoder hooks and the exit forward to. That is the same pair of names
-    # `shell_pad_forward.cpp` above is listed for, and the same side of the wall.
-    #
-    # What it names on each side. Legacy side:
-    # `closePortedMenu()` (`gui/ui/shell_action_dispatch.h`) and `runtimeFeatureSettings` (the toggle's `HorizontalMenus`
-    # read). Port side: the `deluge::ui::scenes::menu::nodes::*` note and row nodes plus
-    # `sequence_direction` (`ui/scenes/menu/nodes/note.h`), and `MenuScene::focused`, `read_value_again`,
-    # `go_up_one_level` and `enter_submenu` -- the ports of the note-mode handlers' own
-    # `readValueAgain` / `goUpOneLevel` / `toggleNoteEditorParamMenu` calls. Its HEADER
-    # (`shell_note_mode.h`) is deliberately NOT listed: it names no `ui/scenes/` or `ui/shell/` type --
-    # `NoteModeKind` is its own enum, and every call takes `hid::Button`, integers and bools -- so
-    # `shell_host_ui.cpp` and the host spec suite's fake reach it without the `deluge_ui_scenes`
-    # closure, and this seam too is one translation unit wide.
-    "src/deluge/gui/ui/shell_note_mode.cpp",
     # The root views' gold knobs: the root's `KnobPresentation` over the legacy display, `indicator_leds` and `view`,
     # and the three `UI` hooks' forward into the shell's `ModKnobs`. It names the knobs and their port because it
     # implements the port on this side of the wall. Its HEADER (`root_knobs.h`) is deliberately NOT listed: it names no

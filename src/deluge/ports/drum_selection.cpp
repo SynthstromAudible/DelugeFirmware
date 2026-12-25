@@ -10,7 +10,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
@@ -55,7 +54,8 @@ void select_drum(Drum* drum, bool redraw, Kit* kit, bool send_midi_feedback) {
 		}
 		kit = static_cast<Kit*>(clip->output);
 	}
-	const bool in_note_editor = deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen();
+	const bool in_note_editor =
+	    deluge::ports::note_edit::note_editor_open() || deluge::ports::note_edit::note_row_editor_open();
 	bool changed = false;
 	if (kit->selected_drum() != drum && (!deluge::gui::ui::menuCurrent() || in_note_editor)
 	    && !deluge::gui::ui::drumSelectionFrozen()) {

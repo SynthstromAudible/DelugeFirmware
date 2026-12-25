@@ -18,7 +18,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_note_mode.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -55,6 +54,9 @@
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/error_code.h"
+#include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/registry.h"
 
 #include "base/error.h"
 #include "model/edits/edit.h"
@@ -441,7 +443,7 @@ public:
 		const std::expected<bool, Error> nudged = nudge_held_notes(offset);
 		// Under the note-row editor, a press whose note left its square reads its squares again, and a menu below the
 		// row editor's root goes up a level
-		if (deluge::gui::ui::activeNoteMode() == deluge::gui::ui::NoteModeKind::NoteRowEditor) {
+		if (note_edit::note_row_editor_open()) {
 			for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
 				const std::optional<note_edit::Press> press = note_edit::at(slot);
 				if (!press || before[slot] == press->pos) {
@@ -453,9 +455,10 @@ public:
 					continue;
 				}
 				read_press_squares(*target->row, bridge::loop_length_of(*target), press->y);
-				if (!deluge::gui::ui::noteModeCurrentMenuItemIs(deluge::gui::ui::NoteModeMenuItem::NoteRowEditorRoot)
+				auto& menu = deluge::ui::scenes::menu_scene();
+				if (menu.focused() != &deluge::ui::scenes::menu::nodes::note_row_editor_root
 				    && !deluge::ports::press_square(slot).has_note) {
-					deluge::gui::ui::noteModeGoUpOneLevel();
+					menu.go_up_one_level();
 				}
 			}
 		}

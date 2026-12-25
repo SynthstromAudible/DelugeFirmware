@@ -20,7 +20,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -153,6 +152,16 @@ void setUIForLoadedSong(Song* song);
 void setUIForNewSong(Song* song);
 
 namespace {
+
+/// @brief Which of the menu's note modes owns note edits, as `inNoteEditor()` / `inNoteRowEditor()` answer.
+enum class MenuNoteMode : uint8_t { None, NoteEditor, NoteRowEditor };
+
+/// @return The note mode the note-edit owner says is on.
+MenuNoteMode note_mode() {
+	return deluge::ports::note_edit::note_editor_open()       ? MenuNoteMode::NoteEditor
+	       : deluge::ports::note_edit::note_row_editor_open() ? MenuNoteMode::NoteRowEditor
+	                                                          : MenuNoteMode::None;
+}
 
 /// @brief The host's half of the root views' steps, counting the audio clip view's focus.
 class CountingRootSteps final : public deluge::ui::scenes::bind::RootSteps {
@@ -2589,8 +2598,8 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		feed(diff::Step::press(ButtonId::SelectEnc, true));
 		feed(diff::Step::press(ButtonId::SelectEnc, false));
 		feed(diff::Step::pad(4, 3, false));
-		expect(static_cast<int>(deluge::gui::ui::activeNoteMode()))
-		    .to_equal(static_cast<int>(deluge::gui::ui::NoteModeKind::NoteEditor), "the note editor menu");
+		expect(static_cast<int>(note_mode()))
+		    .to_equal(static_cast<int>(MenuNoteMode::NoteEditor), "the note editor menu");
 		(void)deluge::base::notify::dirty().drain();
 		(void)shellHostUI.verticalEncoderAction(2);
 		const deluge::base::notify::DirtySet asked = deluge::base::notify::dirty().drain();

@@ -4,9 +4,9 @@
 /// @brief The menu, opened at a chosen root on the GLOBAL guest's own scene stack, and the
 ///        two guards that put the guest and legacy's UI hierarchy back afterwards.
 ///
-/// Shared by `note_mode_spec.cpp` and `pad_forward_spec.cpp` which both ask
-/// `gui::ui::activeNoteMode()`. That function reads `shellHostUI`'s real `SceneStack`, so the menu
-/// has to be on the singleton guest's stack -- a spec-local `ShellHostUI` would not be seen.
+/// Shared by `note_mode_spec.cpp` and `pad_forward_spec.cpp`, which both ask for the note modes: the menu lays its
+/// note surface while it is on the singleton guest's stack, so it has to be there -- a spec-local `ShellHostUI` would
+/// not be seen.
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
@@ -44,7 +44,7 @@ struct UiStackGuard {
 ///        example ends.
 ///
 /// `shellHostUI` is a process singleton, so a menu an example leaves on its stack would still be
-/// there for the next example -- and `activeNoteMode()` would still see it. The timer unset is
+/// there for the next example -- and the note modes would still see it. The timer unset is
 /// `menu_actions_spec.cpp`'s `UiSpecificTimerGuard`: `ShellHostUI::opened()` arms it.
 struct GlobalGuestGuard {
 	GlobalGuestGuard(const GlobalGuestGuard&) = delete;
@@ -64,7 +64,7 @@ struct GlobalGuestGuard {
 
 /// @brief The node a root opens at: the two note roots' own, and `root_song` for every other root.
 ///
-/// `root_song` stands in for the rest because `activeNoteMode` and the menu's note exit read the
+/// `root_song` stands in for the rest because the note modes and the menu's note exit read the
 /// context's root and nothing about the node, and `root_song`'s items need nothing but a `Song` --
 /// unlike, say, `Root::Drum`'s, which would need a drum a fixture may not build.
 inline const menu::Node& menu_node_for_root(menu::MenuContext::Root root) {
@@ -99,7 +99,7 @@ inline menu::MenuContext menu_context_at(SongFixture& fx, menu::MenuContext::Roo
 ///   * `shellHostUI`'s initial scene is `{FirstApp, node_id(node)}` and `shellHostUI.opened()` has
 ///     run: the guest's stack holds exactly the menu, because `opened()` starts a fresh stack. It also
 ///     re-wires the three guest services and arms `TimerName::UI_SPECIFIC` -- hence
-///     `GlobalGuestGuard`. So `gui::ui::activeNoteMode()` answers the root's mode.
+///     `GlobalGuestGuard`. So the note modes answer the root's.
 ///
 /// **What it does not establish:** the guest on `uiNavigationHierarchy` (no `openUI`, so
 /// `getCurrentUI()` is whatever it was), a root UI (seat one with `setRootUILowLevel`, torn down by
