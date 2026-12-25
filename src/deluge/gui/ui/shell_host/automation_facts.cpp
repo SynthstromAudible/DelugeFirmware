@@ -71,6 +71,8 @@
 #include "util/sound_menu_open.h"
 
 import std.compat;
+
+import deluge.base.text.number_format;
 #include <etl/string.h>
 
 #include "effects/state.h"
@@ -626,9 +628,10 @@ public:
 			            : plugin::knob_display_number(info != nullptr ? info->flags : plugin::ParamFlags{}, display);
 		};
 		if (right_knob) {
-			return {.left = "L: " + std::to_string(number(knob)), .right = "R: " + std::to_string(number(*right_knob))};
+			return {.left = "L: " + deluge::base::text::int_text(number(knob)),
+			        .right = "R: " + deluge::base::text::int_text(number(*right_knob))};
 		}
-		return {.left = std::to_string(number(knob))};
+		return {.left = deluge::base::text::int_text(number(knob))};
 	}
 
 	[[nodiscard]] std::string cc_name(const LaneOwner& owner, uint8_t cc) const override {

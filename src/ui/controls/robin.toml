@@ -15,4 +15,4 @@ sources = [
 # As in CMake, these two are in no batch.
 files = { "knob_focus.cpp" = {}, "pages.cpp" = {} }
 public.include_dirs = ["../.."]
-deps = ["project", "plugin", "contract", "numeric", "music"]
+deps = ["project", "plugin", "contract", "numeric", "music", "text"]

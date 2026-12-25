@@ -24,6 +24,8 @@
 import std.compat;
 import deluge.ui.l10n.id;
 
+import deluge.base.text.number_format;
+
 namespace deluge::ui::scenes::automation {
 
 namespace {
@@ -95,12 +97,12 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		std::string left;
 		std::string right;
 		if (notes->ramp) {
-			left = "L: " + std::to_string(notes->ramp->left_velocity());
-			right = "R: " + std::to_string(notes->ramp->right_velocity());
+			left = "L: " + deluge::base::text::int_text(notes->ramp->left_velocity());
+			right = "R: " + deluge::base::text::int_text(notes->ramp->right_velocity());
 		}
 		else {
 			// The velocity the last press drew while it is held, else the instrument's default velocity.
-			left = std::to_string(notes->shown.value_or(velocity->default_velocity(*context_.clip)));
+			left = deluge::base::text::int_text(notes->shown.value_or(velocity->default_velocity(*context_.clip)));
 		}
 		views::oled::value_editor(
 		    frame, {.screen = views::oled::ValueEditor::Note{

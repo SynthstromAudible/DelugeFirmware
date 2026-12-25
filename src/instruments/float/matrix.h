@@ -34,6 +34,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 /// @file
 /// @brief A layer's own params (level, pan, the depth slots, macros and LFO rates), its mod matrix's destinations,
 /// and its cables and LFOs as values in the state.
@@ -356,7 +358,8 @@ template <std::size_t N>
 		return {};
 	}
 	const effects::SlotState& slot = chain.slots[at->position];
-	return "slot" + std::to_string(slot.id) + ":" + std::string{effects::kinds::kind_params(slot.kind)[at->param].name};
+	return "slot" + deluge::base::text::int_text(slot.id) + ":"
+	       + std::string{effects::kinds::kind_params(slot.kind)[at->param].name};
 }
 /// The slot param @p name names (`slot<id>:<param>`) in @p chain: its local id; nullopt for a name of another form or
 /// one naming no param of a slot there.

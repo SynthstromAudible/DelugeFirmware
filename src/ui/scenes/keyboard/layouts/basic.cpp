@@ -10,6 +10,7 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.base.numeric.divide;
 import deluge.base.numeric.int_limits;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -37,7 +38,7 @@ music::PitchClassSet octave_scale(bool scale_mode, music::PitchClassSet scale) {
 
 /// @brief The row-step popup a SHIFT + horizontal turn shows.
 void row_step_popup(int32_t interval) {
-	Layout::popup("Row step: " + std::to_string(interval));
+	Layout::popup("Row step: " + deluge::base::text::int_text(interval));
 }
 
 } // namespace

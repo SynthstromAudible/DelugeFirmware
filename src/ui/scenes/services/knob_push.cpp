@@ -44,6 +44,7 @@
 
 import std.compat;
 import deluge.music.note_length;
+import deluge.base.text.number_format;
 import deluge.ui.l10n;
 
 namespace deluge::ui::scenes::services {
@@ -445,7 +446,7 @@ std::string cc_name(const project::DocOutput& output, const project::ModKnobCc& 
 	    label != output.device->cc_labels.end() && !label->second.empty()) {
 		return label->second;
 	}
-	return "CC " + std::to_string(cc.number);
+	return "CC " + deluge::base::text::int_text(cc.number);
 }
 
 /// The name a mod button shows for knob @p knob: its param's, as the filter modes name morph and the envelopes' modes
@@ -712,7 +713,7 @@ CompTurn comp_turn(const bind::CompArm& arm, const effects::EffectStates& effect
 		shown = dsp::fixed::compressor_blend_percent(dsp::Q<31>::from_raw(stored));
 		unit = " %";
 	}
-	out.value_text = std::to_string(shown) + unit;
+	out.value_text = deluge::base::text::int_text(shown) + unit;
 	return out;
 }
 

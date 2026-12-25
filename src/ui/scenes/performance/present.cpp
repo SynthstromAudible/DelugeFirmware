@@ -10,6 +10,7 @@ import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::performance {
 
@@ -45,8 +46,7 @@ std::string_view PerformanceScene::fx_value_text(const FxDisplay& fx) const {
 	if (fx.quantized) {
 		return stutter_length(fx.value);
 	}
-	const std::to_chars_result r = std::to_chars(fx_value_.data(), fx_value_.data() + fx_value_.size(), fx.value);
-	return {fx_value_.data(), static_cast<size_t>(r.ptr - fx_value_.data())};
+	return base::text::format_int(fx_value_, fx.value);
 }
 
 deluge::ui::views::oled::PerformanceDisplay PerformanceScene::present_display() const {

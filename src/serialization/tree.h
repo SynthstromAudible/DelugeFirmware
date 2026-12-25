@@ -5,6 +5,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::serialization {
 
 // Transitional: the legacy readers' helpers over a parsed tree (main's XML and next's JSON); removed by B. Their
@@ -117,7 +119,7 @@ struct NamedChild {
 	if (a.is_array()) {
 		const size_t n = std::max(a.items().size(), b.items().size());
 		for (size_t i = 0; i < n; i++) {
-			const std::string path = prefix + "/" + std::to_string(i);
+			const std::string path = prefix + "/" + deluge::base::text::int_text(i);
 			if (i >= a.items().size() || i >= b.items().size()) {
 				return path;
 			}

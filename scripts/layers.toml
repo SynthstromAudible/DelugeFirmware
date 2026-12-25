@@ -149,8 +149,8 @@ name = "plugin-types"
 root = "src/plugin/types"
 prefix = "plugin/types/"
 clean = true
-# a menu number is a Q31 word times its steps
-may_include = ["base/numeric/"]
+# a menu number is a Q31 word times its steps; an Integer setting's stored text
+may_include = ["base/numeric/", "base/text/"]
 
 # The L0 DSP library: the kernels reach only the base, the plugin contract's types, the board's config and the SIMD
 # headers.
@@ -181,6 +181,8 @@ may_include = [
     "serialization/",
     # an integer type's limits as constants
     "base/numeric/",
+    # a parameter's id and a sync word as text
+    "base/text/",
 ]
 # The vendored CLAP headers, the plugin boundary's ABI (plugin/clap includes them as <clap/...>).
 system = [
@@ -282,6 +284,8 @@ may_include = [
     # the block values begin_block makes for the synth's voices, and the engine's facts it makes them from
     "synth/voice/block_values.h",
     "synth/voice/host_block.h",
+    # the numbers its records write as text
+    "base/text/",
 ]
 
 [[library]]
@@ -310,6 +314,8 @@ prefix = "serialization/"
 clean = true
 may_include = [
     "base/contract/",
+    # a JSON integer's and a version's digits
+    "base/text/",
 ]
 
 [[library]]
@@ -350,6 +356,8 @@ may_include = [
     # the sync words a note length is named from (header-only vocabulary)
     "plugin/types/sync.h",
     "plugin/types/display_mapping.h",
+    # a length's count
+    "base/text/",
 ]
 
 [[library]]

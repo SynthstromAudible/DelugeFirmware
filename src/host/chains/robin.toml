@@ -2,4 +2,4 @@
 use = ["app_warnings", "library_warnings"]
 sources = ["*.cpp"]
 public.include_dirs = ["../.."]
-deps = ["plugin_types", "plugin", "effects", "numeric", "dsp_core", "dsp_fixed"]
+deps = ["plugin_types", "plugin", "effects", "numeric", "dsp_core", "dsp_fixed", "text"]

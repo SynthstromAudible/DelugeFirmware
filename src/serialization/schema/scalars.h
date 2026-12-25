@@ -13,6 +13,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::serialization::schema {
 namespace detail {
 
@@ -37,7 +39,7 @@ template <typename T>
 void write_integer(const T& value, const ScalarRule& rule, Writer& out) {
 	if constexpr (std::is_unsigned_v<Stored<T>> && sizeof(Stored<T>) == sizeof(int64_t)) {
 		if (static_cast<Stored<T>>(value) > static_cast<Stored<T>>(std::numeric_limits<int64_t>::max())) {
-			out.text(std::to_string(static_cast<Stored<T>>(value)));
+			out.text(deluge::base::text::int_text(static_cast<Stored<T>>(value)));
 			return;
 		}
 	}

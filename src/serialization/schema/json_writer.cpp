@@ -4,6 +4,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::serialization::schema {
 namespace {
 
@@ -64,9 +66,8 @@ void JsonWriter::end_list() {
 }
 
 void JsonWriter::integer(int64_t value) {
-	std::array<char, 24> digits{};
-	const auto [end, error] = std::to_chars(digits.data(), digits.data() + digits.size(), value);
-	bare({digits.data(), end});
+	std::array<char, 21> digits{};
+	bare(base::text::format_int(digits, value));
 }
 
 void JsonWriter::boolean(bool value) {

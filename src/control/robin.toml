@@ -2,4 +2,4 @@
 use = ["app_warnings", "library_warnings"]
 sources = ["**/*.cpp"]
 public.include_dirs = [".."]
-deps = ["midi", "project", "base", "contract", "numeric"]
+deps = ["midi", "project", "base", "contract", "numeric", "text"]

@@ -15,6 +15,7 @@ deps = [
     "dsp_vector",
     "dsp_fixed",
     "dsp_fp",
+    "text",
 ]
 private_deps = ["neon"]
 link_deps = ["dsp_closure"]

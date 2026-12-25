@@ -68,6 +68,7 @@ import std.compat;
 import deluge.base.text.ascii;
 import deluge.music.core;
 import deluge.base.contract;
+import deluge.base.text.number_format;
 
 using namespace deluge::site::literals;
 
@@ -475,7 +476,7 @@ void decode_outputs(const std::vector<NamedChild>& outputs, SongIds& ids, int32_
 
 /// @p slot as a preset slot's digits: at least three, zero-padded.
 std::string slot_digits(int64_t slot) {
-	std::string digits = std::to_string(slot);
+	std::string digits = deluge::base::text::int_text(slot);
 	if (slot >= 0 && digits.size() < 3) {
 		digits.insert(0, 3 - digits.size(), '0');
 	}

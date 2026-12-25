@@ -10,6 +10,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::ui::scenes::services {
 
 namespace detail {
@@ -30,7 +32,7 @@ inline void row_popup(const std::string& text) {
 /// @brief A row length turn: "Steps: N".
 inline void show_row_steps(const bind::RowEditRead<int32_t>& read) {
 	if (const std::optional<int32_t> steps = detail::said_error(read)) {
-		detail::row_popup("Steps: " + std::to_string(*steps));
+		detail::row_popup("Steps: " + deluge::base::text::int_text(*steps));
 	}
 }
 
@@ -44,14 +46,15 @@ inline void show_rotation(const bind::RowEditRead<int32_t>& read) {
 /// @brief A Euclidean turn or read: "Events: N of S".
 inline void show_events(const bind::RowEditRead<bind::EventsTurn>& read) {
 	if (const std::optional<bind::EventsTurn> events = detail::said_error(read)) {
-		detail::row_popup("Events: " + std::to_string(events->events) + " of " + std::to_string(events->steps));
+		detail::row_popup("Events: " + deluge::base::text::int_text(events->events) + " of "
+		                  + deluge::base::text::int_text(events->steps));
 	}
 }
 
 /// @brief A note repeat turn or read: "Note repeats: N".
 inline void show_note_repeats(const bind::RowEditRead<int32_t>& read) {
 	if (const std::optional<int32_t> count = detail::said_error(read)) {
-		detail::row_popup("Note repeats: " + std::to_string(*count));
+		detail::row_popup("Note repeats: " + deluge::base::text::int_text(*count));
 	}
 }
 

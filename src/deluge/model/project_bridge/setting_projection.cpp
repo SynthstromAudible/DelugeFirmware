@@ -49,6 +49,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::bridge {
 
 namespace {
@@ -1035,7 +1037,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			return Value::make_integer(sound->sideChainSendLevel);
 		}
 		if (path == "midiOutput/channel") {
-			return Value::make_text(std::to_string(sound->outputMidiChannel));
+			return Value::make_text(deluge::base::text::int_text(sound->outputMidiChannel));
 		}
 		if (path == "midiOutput/noteForDrum") {
 			return Value::make_integer(sound->outputMidiNoteForDrum);

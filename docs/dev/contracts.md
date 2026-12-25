@@ -41,7 +41,7 @@ Check a change with `tools/compare_codegen.py` against the image before it: a DS
    puts the halt screen on the OLED:
 
    ```
-   Halted: site 5f0
+   Halted: site 000005f0
    Build 1a2b3c4d
    Tier: ui
    Note both, reboot.
