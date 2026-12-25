@@ -3,8 +3,8 @@
 import std.compat;
 
 /// @file
-/// @brief The words the engine raises as a code. The engine names what happened; the UI's mapping
-///        (`gui/l10n/message_text.h`) says it, in the language the user chose.
+/// @brief The words the engine raises as a code. The engine names what happened; the UI's map
+///        (`ui/scenes/services/message_text.h`) names the `TextId` that says it, in the locale in use.
 
 namespace deluge::base::notify {
 

@@ -12,4 +12,12 @@ deluge_specs_driver(scenes_specs TREES host
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/edit_presenter.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/song_readouts.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/output_type_leds.cpp
-  LIBRARIES deluge_spec deluge_midi deluge_ui_views_waveform deluge_ui_widgets_grid deluge_project)
+          # the name maps, which their text specs (services/*_texts_spec.cpp) check
+          ${DELUGE_REPO_ROOT}/src/ui/scenes/services/param_names.cpp
+          ${DELUGE_REPO_ROOT}/src/ui/scenes/services/effect_names.cpp
+          ${DELUGE_REPO_ROOT}/src/ui/scenes/services/setting_names.cpp
+          ${DELUGE_REPO_ROOT}/src/ui/scenes/services/error_messages.cpp
+          ${DELUGE_REPO_ROOT}/src/ui/scenes/services/message_text.cpp
+  # the name maps import deluge.ui.l10n and name the effects', the synth's, the instruments' and the chains' params
+  LIBRARIES deluge_spec deluge_midi deluge_ui_views_waveform deluge_ui_widgets_grid deluge_project deluge_ui_l10n
+            deluge_plugin_types deluge_effects deluge_synth deluge_instruments_classic deluge_host_chains deluge_arp)

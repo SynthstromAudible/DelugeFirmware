@@ -134,7 +134,6 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
-#include "gui/l10n/setting_names.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
@@ -164,6 +163,7 @@
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/profile.h"
+#include "ui/scenes/services/setting_names.h"
 
 #include <algorithm>
 #include <array>
@@ -321,24 +321,24 @@ void merge_names(std::vector<std::string>& into, const std::vector<std::string>&
 /// a cable has no values to name.
 std::vector<std::string> row_option_names(const deluge::ui::scenes::bind::Target& target) {
 	using Kind = deluge::ui::scenes::bind::Target::Kind;
-	const deluge::l10n::SettingNames* names = nullptr;
+	const deluge::ui::scenes::services::SettingNames* names = nullptr;
 	switch (target.kind) {
 	case Kind::SOUND:
-		names = deluge::l10n::setting_names(deluge::plugin::kDelugeInstrument, target.path);
+		names = deluge::ui::scenes::services::setting_names(deluge::plugin::kDelugeInstrument, target.path);
 		break;
 	case Kind::EFFECT:
-		names = deluge::l10n::setting_names(deluge::plugin::kDelugeInstrument, target.path);
+		names = deluge::ui::scenes::services::setting_names(deluge::plugin::kDelugeInstrument, target.path);
 		if (names == nullptr) {
-			names = deluge::l10n::setting_names(deluge::plugin::kGlobalEffectable, target.path);
+			names = deluge::ui::scenes::services::setting_names(deluge::plugin::kGlobalEffectable, target.path);
 		}
 		break;
 	case Kind::MODEL:
-		names = deluge::l10n::setting_names(target.group, target.path);
+		names = deluge::ui::scenes::services::setting_names(target.group, target.path);
 		break;
 	default:
 		break;
 	}
-	const auto spelled = [](const deluge::l10n::SettingNames* table) {
+	const auto spelled = [](const deluge::ui::scenes::services::SettingNames* table) {
 		std::vector<std::string> out;
 		if (table != nullptr) {
 			for (const deluge::l10n::String id : table->choices) {
@@ -351,8 +351,8 @@ std::vector<std::string> row_option_names(const deluge::ui::scenes::bind::Target
 	if (names != nullptr && target.kind == Kind::SOUND) {
 		// With no audio input plugged in, a row may name its values otherwise (an oscillator's one "Input").
 		const deluge::plugin::SettingContext unplugged{.audio_inputs_present = false};
-		merge_names(out,
-		            spelled(deluge::l10n::setting_names(deluge::plugin::kDelugeInstrument, target.path, unplugged)));
+		merge_names(out, spelled(deluge::ui::scenes::services::setting_names(deluge::plugin::kDelugeInstrument,
+		                                                                     target.path, unplugged)));
 	}
 	return out;
 }

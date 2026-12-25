@@ -3,9 +3,9 @@
 #include "ui/scenes/l10n_bridge.h"
 
 #include "base/error.h"
-#include "gui/l10n/error_messages.h"
 #include "gui/l10n/l10n.h"
 #include "synth/modulation/patch_source.h"
+#include "ui/scenes/services/error_messages.h"
 #include "ui/scenes/services/source_names.h"
 
 #include <cstdint>
@@ -14,6 +14,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.l10n;
 
 using namespace deluge;
 
@@ -52,10 +53,10 @@ describe scenes_l10n_bridge("scenes::l10n_bridge", $ {
 		expect(without_text).to_equal(std::vector<size_t>{});
 	});
 
-	it("every Error value yields a non-empty string, the one l10n::error_message gives", _ {
+	it("every Error value yields a non-empty string, the one services::error_message names", _ {
 		for (int16_t code = 0; code < static_cast<int16_t>(deluge::kErrorCount); code++) {
 			const std::string ported(ui::scenes::error_lookup(code));
-			const std::string mapped(l10n::error_message(static_cast<Error>(code)));
+			const std::string mapped(ui::l10n::text(ui::scenes::services::error_message(static_cast<Error>(code))));
 			expect(ported.empty()).to_be_false();
 			expect(ported).to_equal(mapped);
 		}

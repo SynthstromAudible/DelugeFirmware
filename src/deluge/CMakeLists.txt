@@ -136,7 +136,7 @@ target_include_directories(deluge_app PUBLIC
 )
 
 target_link_libraries(deluge_app PUBLIC
-    deluge_l10n # the UI's strings and names (gui/l10n)
+    deluge_l10n # the legacy names over deluge.ui.l10n (gui/l10n: l10n.h, strings.h, short_label.h, language.h)
     eyalroz_printf
     deluge_dsp # the clean L0 library primitives migrate into (synth untangling Phase 1)
     deluge_synth # the synth library: sources and the modulation core

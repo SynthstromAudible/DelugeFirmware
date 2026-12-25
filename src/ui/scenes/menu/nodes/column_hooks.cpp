@@ -28,7 +28,6 @@
 #include "ui/scenes/menu/nodes/dx.h"
 
 #include "effects/words.h"
-#include "gui/l10n/effect_names.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
@@ -41,6 +40,7 @@
 #include "ui/scenes/menu/nodes/sound_fx.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/present.h"
+#include "ui/scenes/services/effect_names.h"
 #include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/columns.h"
 
@@ -166,7 +166,7 @@ ValueText mod_fx_knob_text(const MenuContext& ctx, deluge::effects::ModFxParam k
 	}
 	const int32_t shown = bindings::read(mod_fx_type, ctx);
 	const auto type = static_cast<deluge::effects::ModFxType>(choice_of(mod_fx_type, ctx, shown));
-	return put(deluge::l10n::mod_fx_param_name(type, knob, use == ValueTextUse::Label), out);
+	return put_string(services::mod_fx_param_name(type, knob, use == ValueTextUse::Label), out);
 }
 
 } // namespace
@@ -484,7 +484,7 @@ ValueText morph_text(const MenuContext& ctx, ValueTextUse use, std::span<char> o
 	if (use != ValueTextUse::Label && use != ValueTextUse::Name && use != ValueTextUse::Title) {
 		return kValueTextFallback;
 	}
-	return put(deluge::l10n::filter_morph_name(filter_family_of(ctx, hpf), use == ValueTextUse::Label), out);
+	return put_string(services::filter_morph_name(filter_family_of(ctx, hpf), use == ValueTextUse::Label), out);
 }
 
 std::optional<ui::widgets::oled::DrawColumn> morph_draw(const MenuContext& ctx, int32_t value, bool hpf) {
@@ -676,7 +676,7 @@ ValueText mod_fx_page_title(const MenuContext& ctx, uint8_t page, std::span<char
 	}
 	const auto type = static_cast<size_t>(choice_of(mod_fx_type, ctx, bindings::read(mod_fx_type, ctx)));
 	return type < static_cast<size_t>(deluge::effects::kNumModFxTypes)
-	           ? put(deluge::l10n::mod_fx_name(static_cast<deluge::effects::ModFxType>(type)), out)
+	           ? put_string(services::mod_fx_name(static_cast<deluge::effects::ModFxType>(type)), out)
 			   : kValueTextFallback;
 }
 

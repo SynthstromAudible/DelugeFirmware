@@ -21,7 +21,7 @@
 #include "boot_log.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/error_messages.h"
+#include "gui/ui/shell_host/notice_texts.h"
 #include "gui/ui_timer_manager.h"
 #include "hid/display/display.h"
 #include "hid/display/halt_screen.h"
@@ -1244,7 +1244,7 @@ void OLED::displayError(Error error) {
 #endif
 		return;
 	default:
-		message = l10n::error_message(error).data();
+		message = deluge::gui::shell_host::errorText(error);
 		break;
 	}
 	displayPopup(message);

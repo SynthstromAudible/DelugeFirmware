@@ -3,7 +3,6 @@
 #include "arp/params.h"
 
 #include "effects/settings.h"
-#include "gui/l10n/setting_names.h"
 #include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -25,6 +24,7 @@
 #include "ui/scenes/bind/setting_context.h"
 #include "ui/scenes/bind/slot_reader.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/services/setting_names.h"
 
 import std.compat;
 
@@ -62,7 +62,7 @@ struct Resolved {
 	const plugin::SettingInfo* row;
 	Reader reader;
 	plugin::SettingContext context;
-	l10n::NamesOwner names_owner;
+	services::NamesOwner names_owner;
 };
 
 /// A target on a model group's record (a MODEL target, or a SOUND target on an audio clip), resolved.
@@ -457,7 +457,7 @@ std::optional<View> view_of(const Target& target, const project::Song* model, co
 }
 
 /// @brief Choice @p index's short spelling in @p names, or `EMPTY_STRING` when the setting has none.
-l10n::String short_choice(const l10n::SettingNames& names, size_t index) {
+l10n::String short_choice(const services::SettingNames& names, size_t index) {
 	return index < names.short_choices.size() ? names.short_choices[index] : l10n::String::EMPTY_STRING;
 }
 
@@ -469,8 +469,8 @@ size_t choice_names_of(const Target& target, const project::Song* model, const A
 	}
 	// The names as the menu shows the row in its context: with no input plugged in, one input entry named "Input".
 	// By the row's own path: a sound setting on an audio clip is named as the clip's row.
-	const l10n::SettingNames* names =
-	    l10n::setting_names(resolved->names_owner, resolved->row->path, resolved->context);
+	const services::SettingNames* names =
+	    services::setting_names(resolved->names_owner, resolved->row->path, resolved->context);
 	if (names == nullptr) {
 		return 0;
 	}

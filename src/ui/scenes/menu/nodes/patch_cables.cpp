@@ -33,6 +33,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/patching.h"
+#include "ui/scenes/services/param_names.h"
 #include "ui/scenes/services/source_names.h"
 
 #include "ui/scenes/bind/device_reader.h"
@@ -54,7 +55,6 @@
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
-#include "gui/l10n/param_names.h"
 #include "instruments/classic/cable_acceptance.h"
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
@@ -221,7 +221,7 @@ std::optional<int32_t> cable_value(const MenuContext& ctx, PatchSource from, del
 	return address && ctx.ports.controls != nullptr ? ctx.ports.controls->param_value(*address) : std::nullopt;
 }
 
-/// @brief The destination's short name (`l10n::patched_param_short_name`), the morph params named after what the
+/// @brief The destination's short name (`services::patched_param_short_name`), the morph params named after what the
 ///        sound's filter modes make them.
 /// @param ctx The menu context, whose sound's filter modes name the morph params.
 /// @param p   The destination's index in the patched set: the low byte of a cable's destination.
@@ -230,18 +230,18 @@ std::string_view destination_short_name(const MenuContext& ctx, uint8_t p) {
 	const deluge::plugin::ParamId id = deluge::instruments::classic::flat_param_id(p);
 	const deluge::instruments::classic::SoundState* state = sound_state_of(ctx);
 	if (state != nullptr) {
-		deluge::l10n::EnvelopeModes modes{};
+		services::EnvelopeModes modes{};
 		for (size_t e = 0; e < modes.size(); ++e) {
 			modes[e] = deluge::instruments::classic::envelope(*state, e).mode;
 		}
-		if (const auto name = deluge::l10n::envelope_param_name(id, modes, /*brief=*/true)) {
-			return *name;
+		if (const auto name = services::envelope_param_name(id, modes, /*brief=*/true)) {
+			return name->text();
 		}
 	}
 	const deluge::effects::FilterState* filter =
 	    state != nullptr ? &deluge::instruments::classic::sound_effects(*state).filter : nullptr;
-	return filter != nullptr ? deluge::l10n::patched_param_short_name(id, filter->lpf_mode, filter->hpf_mode)
-	                         : deluge::l10n::patched_param_short_name(id);
+	return filter != nullptr ? services::patched_param_short_name(id, filter->lpf_mode, filter->hpf_mode)
+	                         : services::patched_param_short_name(id);
 }
 
 /// @brief `((int64_t)paramValue * kMaxMenuPatchCableValue + (1 << 29)) >>
@@ -389,7 +389,7 @@ deluge::ui::views::oled::MenuList PatchCablesItem::present(const MenuContext& ct
 		}
 		append_cable_value(buf, len, kRowChars, cable_value_to_menu(cable_value(ctx, ends.from, desc).value_or(0)));
 		append(buf, len, kRowChars, " ");
-		// The destination's short name, from `l10n::patched_param_short_name_at`.
+		// The destination's short name, from `services::patched_param_short_name_at`.
 		append(buf, len, kRowChars, destination_short_name(ctx, static_cast<uint8_t>(desc.param_index())));
 		text.rows[n] = {};
 		text.rows[n].label = std::string_view{buf, len};

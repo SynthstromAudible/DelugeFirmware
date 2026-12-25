@@ -6,7 +6,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
 import deluge.ui.l10n;
-#include "gui/l10n/setting_names.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/performance_params.h"
 #include "gui/ui/shell_runtime.h"
@@ -34,6 +33,7 @@ import deluge.ui.l10n;
 #include "effects/state.h"
 #include "modulation/action/action_type.h"
 #include "project/param_address.h"
+#include "ui/scenes/services/setting_names.h"
 import std.compat;
 
 namespace deluge::gui::shell_host {
@@ -115,7 +115,7 @@ public:
 		}
 		// The song's own filter modes name its filter params, as `PerformanceView::songParamName` does.
 		const deluge::effects::FilterState& filter = currentSong->live.master_channel.binding().effects().filter;
-		return deluge::ui::l10n::c_str(deluge::l10n::param_name(
+		return deluge::ui::l10n::c_str(deluge::ui::scenes::services::param_name(
 		    deluge::plugin::kGlobalEffectable, id, {.lpf_mode = filter.lpf_mode, .hpf_mode = filter.hpf_mode}));
 	}
 

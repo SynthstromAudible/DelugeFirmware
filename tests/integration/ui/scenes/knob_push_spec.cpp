@@ -9,7 +9,6 @@
 #include "board_controls.hpp"
 #include "board_layout.hpp"
 #include "effects/state.h"
-#include "gui/l10n/param_names.h"
 #include "instruments/classic/sound_state.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
@@ -25,6 +24,7 @@
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/knob_push.h"
+#include "ui/scenes/services/param_names.h"
 
 #include "gui/ui/shell_host/host_ports.h"
 
@@ -69,6 +69,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
+import deluge.ui.l10n;
 
 namespace Buttons {
 extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
@@ -585,8 +586,8 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 			deluge::ui::scenes::spec::PopupCapture popups{deluge::ui::scenes::spec::PopupCapture::Mode::QUIET};
 			(void)deluge::edits::modKnobModeFor(side.mode_owner, 0);
 			const std::string shown = services::mod_button_popup(side.song->project, side.focus, 0, inputs_of(side, true));
-			expect(shown).to_equal(std::string{deluge::l10n::arp_param_name(deluge::arp::param::kGate)} + "\n"
-			                       + std::string{deluge::l10n::arp_param_name(deluge::arp::param::kRate)});
+			expect(shown).to_equal(std::string{deluge::ui::l10n::text(services::arp_param_name(deluge::arp::param::kGate))} + "\n"
+			                       + std::string{deluge::ui::l10n::text(services::arp_param_name(deluge::arp::param::kRate))});
 		}
 		deluge::test::make_current(before);
 	});

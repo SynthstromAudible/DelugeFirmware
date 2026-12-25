@@ -15,7 +15,7 @@
 #include "plugin/types/plugin_id.h"
 #include "project/setting_group.h"
 
-#include "gui/l10n/setting_names.h"
+#include "ui/scenes/services/setting_names.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -31,13 +31,15 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n;
+
 namespace {
 
-using deluge::l10n::NamesOwner;
-using deluge::l10n::ParamNameContext;
-using deluge::l10n::setting_names;
-using deluge::l10n::SettingNames;
 using deluge::project::SettingGroupId;
+using deluge::ui::scenes::services::NamesOwner;
+using deluge::ui::scenes::services::ParamNameContext;
+using deluge::ui::scenes::services::setting_names;
+using deluge::ui::scenes::services::SettingNames;
 namespace params = deluge::modulation::params;
 namespace plugin = deluge::plugin;
 
@@ -168,7 +170,7 @@ describe setting_names_spec_body("The host's name table", $ {
 	it("names the same path differently under owners whose menus differ", _ {
 		const auto text_of = [](NamesOwner owner, std::string_view path) {
 			const SettingNames* names = setting_names(owner, path);
-			return names != nullptr ? text_string(names->name) : std::string{"<none>"};
+			return names != nullptr ? std::string{deluge::ui::l10n::text(names->name)} : std::string{"<none>"};
 		};
 		expect(text_of(plugin::kDelugeInstrument, "transpose")).to_equal(std::string{"Master transpose"});
 		expect(text_of(SettingGroupId::AUDIO_CLIP, "transpose")).to_equal(std::string{"Transpose"});
@@ -182,20 +184,20 @@ describe setting_names_spec_body("The host's name table", $ {
 		using deluge::plugin::ParamId;
 		const auto none = deluge::l10n::String::STRING_FOR_NONE;
 		const ParamNameContext state{};
-		expect(deluge::l10n::param_name(plugin::kGlobalEffectable, ParamId{0}, state)).to_equal(none);
-		expect(deluge::l10n::param_name(plugin::kGlobalEffectable, ParamId{89}, state)).to_equal(none);
-		expect(deluge::l10n::param_name(plugin::kGlobalEffectable, ParamId{117}, state)).to_equal(none);
+		expect(deluge::ui::scenes::services::param_name(plugin::kGlobalEffectable, ParamId{0}, state)).to_equal(none);
+		expect(deluge::ui::scenes::services::param_name(plugin::kGlobalEffectable, ParamId{89}, state)).to_equal(none);
+		expect(deluge::ui::scenes::services::param_name(plugin::kGlobalEffectable, ParamId{117}, state)).to_equal(none);
 		for (uint32_t id = 102; id <= 116; ++id) {
-			expect(deluge::l10n::param_name(plugin::kDelugeInstrument, ParamId{id}, state)).to_equal(none);
+			expect(deluge::ui::scenes::services::param_name(plugin::kDelugeInstrument, ParamId{id}, state)).to_equal(none);
 		}
 		for (uint32_t id = 58; id < 90; ++id) {
-			expect(deluge::l10n::param_name(plugin::kDelugeInstrument, ParamId{id}, state)).to_equal(none);
+			expect(deluge::ui::scenes::services::param_name(plugin::kDelugeInstrument, ParamId{id}, state)).to_equal(none);
 		}
-		expect(deluge::l10n::param_name(plugin::kDelugeInstrument, ParamId{101}, state))
+		expect(deluge::ui::scenes::services::param_name(plugin::kDelugeInstrument, ParamId{101}, state))
 		    .to_equal(deluge::l10n::String::STRING_FOR_PORTAMENTO);
-		expect(deluge::l10n::param_name(plugin::kGlobalEffectable, ParamId{101}, state))
+		expect(deluge::ui::scenes::services::param_name(plugin::kGlobalEffectable, ParamId{101}, state))
 		    .to_equal(deluge::l10n::String::STRING_FOR_MOD_FX_RATE);
-		expect(deluge::l10n::param_name(plugin::PluginId{"other.engine"}, ParamId{90}, state)).to_equal(none);
+		expect(deluge::ui::scenes::services::param_name(plugin::PluginId{"other.engine"}, ParamId{90}, state)).to_equal(none);
 	});
 });
 
