@@ -57,7 +57,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/base/contract/include/deluge_base_contract.h" = "all"
 "src/base/contract/violation_host.cpp" = { except = ["corpus-guard"] }
 "src/base/error.h" = "all"
-"src/base/events/include/deluge_base_events.h" = "all"
+"include/libdeluge/events.h" = "all"
 "src/base/function_ref.h" = "all"
 "src/base/log.cppm" = "all"
 "src/base/log/capture.cppm" = "all"

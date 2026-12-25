@@ -4,7 +4,7 @@
 ///        anywhere. A stat's channel gates its report: only at trace.
 
 module;
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 
 export module deluge.base.profile:stat;
 import std;

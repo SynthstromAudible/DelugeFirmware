@@ -1,11 +1,11 @@
-//! A site's format text: checked against the events grammar (`deluge_base_events::format`, the one C++ follows) and
+//! A site's format text: checked against the events grammar (`deluge_events::format`, the one C++ follows) and
 //! counted; and any text made safe for an `.ascii` directive inside an `asm!` template.
 
-use deluge_base_events::{FormatError, Piece};
+use deluge_events::{FormatError, Piece};
 
 /// The number of placeholders in @p format, or why the grammar rejects it.
 pub fn placeholders(format: &str) -> Result<usize, String> {
-    match deluge_base_events::parse(format) {
+    match deluge_events::parse(format) {
         Ok(pieces) => Ok(pieces
             .iter()
             .filter(|p| matches!(p, Piece::Arg { .. }))

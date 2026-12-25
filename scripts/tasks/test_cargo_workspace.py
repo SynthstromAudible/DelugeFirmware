@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 UNTESTED_BY_CARGO = {
     "golden_vt_render",
     "dlog-probe",
+    # The decoder's command line over deluge-sdk's deluge-events-tool, whose tests are the SDK's; log-round-trip runs it.
+    "deluge-events-cli",
 }
 
 

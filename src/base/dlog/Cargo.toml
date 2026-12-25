@@ -19,4 +19,5 @@ floor-off = []
 dlog-macros = { path = "macros" }
 
 [dev-dependencies]
-deluge_base_events = { path = "../events", features = ["c_abi"] }
+# deluge-sdk's `deluge-events`, at the pin: the tests render the records the macros write.
+deluge_events = { package = "deluge-events", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540", features = ["c-abi"] }

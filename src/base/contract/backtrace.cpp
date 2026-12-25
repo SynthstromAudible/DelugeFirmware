@@ -2,7 +2,7 @@
 /// @brief Backtraces: the unwinder walk and the frame encoding the device and host builds share.
 
 module;
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 #include <unwind.h>
 
 module deluge.base.contract;

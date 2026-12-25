@@ -28,7 +28,7 @@ use = ["library_warnings"]
 sources = ["site.cppm", "site/*.cppm"]
 
 [library.site.public]
-include_dirs = ["events/include", "../../include"]
+include_dirs = ["../../include"]
 defines = ["DELUGE_SITE_DEVICE_RECORDS={sink.index}"]
 
 [library.log]
