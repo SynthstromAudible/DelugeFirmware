@@ -41,6 +41,18 @@ namespace {
 template <class T>
 concept has_parts = requires(const T& record) { record.parts(); };
 
+/// @return Whether @p a and @p b hold one value: by same_as() where a record compares more than == does (a note row's
+///         notes), else by ==.
+template <class T>
+[[nodiscard]] bool same_value(const T& a, const T& b) {
+	if constexpr (requires { a.same_as(b); }) {
+		return a.same_as(b);
+	}
+	else {
+		return a == b;
+	}
+}
+
 /// How many lenient put-back scopes are open, and how many records or parts changed since have stood under one.
 uint32_t lenient_depth = 0;
 uint32_t lenient_kept = 0;
@@ -79,7 +91,7 @@ template <class T>
 outcome(const project::Shared<T>& before, const project::Shared<T>& after, const project::Shared<T>& live) {
 	// A record written since to the value it held is at that version still (a write that copied and changed nothing)
 	const auto holds = [&](const project::Shared<T>& version) {
-		return live == version || (live && version && *live == *version);
+		return live == version || (live && version && same_value(*live, *version));
 	};
 	if (holds(after) || holds(before)) {
 		return before;

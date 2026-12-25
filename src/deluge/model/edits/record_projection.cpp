@@ -46,7 +46,11 @@
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
+#include "project/note_address.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -174,6 +178,19 @@ void follow_manager(Context& ctx, const project::OwnerKey& set,
 }
 
 } // namespace
+
+bool Follow<project::NoteRowRecords>::admits(const Context& ctx, const project::NoteRowAddress& key,
+                                             const project::Shared<project::DocNoteRow>& back) {
+	if (!back || ctx.model.read_note_row(key) != nullptr) {
+		return true; // a row dropped, or one there to take the version
+	}
+	if (!ctx.model.holds_row_presence(key.clip)) {
+		return false; // a kit row comes back with its drum, never by its own record
+	}
+	const project::DocClip* clip = ctx.model.resolveClip(project::ClipAddress{std::to_underlying(key.clip)});
+	return clip == nullptr
+	       || std::ranges::none_of(clip->note_rows, [&](const project::DocNoteRow& row) { return row.y == back->y; });
+}
 
 bool Follow<project::ClipParamRecords>::admits(const Context& ctx, const uint32_t& key,
                                                const project::Shared<project::DocParamManager>& back) {

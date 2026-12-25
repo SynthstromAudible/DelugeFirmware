@@ -785,6 +785,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/project_bridge/controls_bridge.h" = "all"
 "src/deluge/model/project_bridge/lane_access.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/project_bridge/lane_access.h" = { except = ["corpus-guard"] }
+"src/deluge/model/project_bridge/row_access.cpp" = { except = ["corpus-guard"] }
+"src/deluge/model/project_bridge/row_access.h" = { except = ["corpus-guard"] }
 "src/deluge/model/project_bridge/lane_target.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/project_bridge/lane_target.h" = "all"
 "src/deluge/model/project_bridge/lane_write_hooks.cpp" = { except = ["corpus-guard"] }
@@ -1689,6 +1691,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/kit_row_address.h" = "all"
 "src/project/knob_ref.h" = ["audio-clip-edit-diff", "clip-clone-roundtrip", "clip-lifetime", "document-save-channel", "drum-rebuild", "edit-substrate", "edit-undo-redo", "embassy-layout-invariance", "engine-settings", "golden-synth", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "main-keys", "model-decode-diff", "param-record-diff", "preset-roundtrip", "recorder-write", "render-song-corpus", "render-song-corpus-rebuilt", "sample-collect-channel", "sample-load-tree", "save-roundtrip", "scale-change", "serializer-check", "song-edit-roundtrip", "song-load-channel", "song-roundtrip", "song-save-channel", "song-settings", "startup-failsafe", "stem-export", "ui-scenes-spec", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins"]
 "src/project/lane_access.h" = "all"
+"src/project/row_access.h" = "all"
 "src/project/lane_play.cpp" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "clip-clone-roundtrip", "container-guard", "drum-rebuild", "edit-undo-redo", "embassy-layout-invariance", "engine-settings", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "model-decode-diff", "param-record-diff", "player-launch-seek", "player-override", "playhead-moves", "recorder-write", "render-audio-track-comp-onset", "render-audio-track-comp-reset", "render-audio-track-delay", "render-audio-track-delay-extremes", "render-audio-track-delay-toggle", "render-audio-track-filter-fade", "render-bitcrush", "render-cv-expression", "render-delay-owners", "render-eq-bands", "render-grain-restart", "render-kit-delay", "render-kit-filter-fade", "render-kit-midi-rows", "render-master-arranger", "render-midi-cc", "render-midi-mpe", "render-modfx-soft-off", "render-mpe-automation", "render-pingpong-stereo-sweep", "render-song-corpus", "render-song-corpus-rebuilt", "serializer-check", "session-overdub", "song-edit-roundtrip", "song-roundtrip", "song-settings", "stale-ui", "stem-export", "ui-scenes-spec", "upgrade-differential-corpus", "upgrade-layered"]
 "src/project/lane_play.h" = "all"
 "src/project/lane_view.h" = "all"
@@ -2933,6 +2936,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/note_nodes_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_recording_stem_export_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_records_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/note_row_store_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_roots_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_row_edits_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_turns_spec.cpp" = ["ui-scenes-spec"]

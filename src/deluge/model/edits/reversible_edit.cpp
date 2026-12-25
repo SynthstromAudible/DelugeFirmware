@@ -222,6 +222,11 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured)
 } // namespace
 
 void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured, std::optional<RunKey> run) {
+	// A row made or dropped in a clip that does not hold its rows' presence (a kit row, which comes and goes with its
+	// drum) is no step's to make or drop: its drum's own records bring it back
+	std::erase_if(captured.template of<project::NoteRowRecords>(), [&](const auto& pair) {
+		return (!pair.before || !pair.after) && !song.project.holds_row_presence(pair.key.clip);
+	});
 	if (captured.empty()) {
 		return;
 	}

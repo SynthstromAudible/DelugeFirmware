@@ -1,0 +1,187 @@
+// The note-row store an undo step holds versions of: a bound row read as a version sharing its notes, a version put
+// into a present row, an absent melodic row made under its record's id, a row dropped for no version, a version onto
+// an absent kit row or a held pitch refused, and a recording clip's row read with its end chunks its own.
+#include "definitions_cxx.hpp"
+#include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/record_projection.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_access.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/song/song.h"
+#include "processing/sound/sound_drum.h"
+#include "project/capture_stores.h"
+#include "project/doc_note_row.h"
+#include "project/note_address.h"
+#include "project/row_access.h"
+#include "project/shared.h"
+#include "support/pattern_card.h"
+#include "support/song_fixture.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+
+using namespace deluge::ui::scenes;
+namespace project = deluge::project;
+using project::NoteRowRecords;
+
+namespace {
+
+constexpr int32_t kPitch = 60;
+
+/// A synth song whose clip holds notes at 0, 24 and 48 on kPitch.
+spec::SongFixture three_notes() {
+	spec::SongFixture f = spec::make_synth_song();
+	for (const int32_t pos : {0, 24, 48}) {
+		spec::add_note(f.clip, kPitch, pos, 12);
+	}
+	return f;
+}
+
+/// The address of @p clip's row at kPitch; empty for none.
+project::NoteRowAddress address_at(InstrumentClip& clip) {
+	const NoteRow* row = clip.getNoteRowForYNote(kPitch);
+	return row != nullptr ? deluge::bridge::address_of(clip, *row).value_or(project::NoteRowAddress{})
+	                      : project::NoteRowAddress{};
+}
+
+template <typename Notes>
+std::vector<int32_t> keys_of(const Notes& notes) {
+	std::vector<int32_t> keys;
+	for (const auto& note : notes) {
+		keys.push_back(note.pos);
+	}
+	return keys;
+}
+
+/// @p clip's row whose id is @p address's; null for none.
+const NoteRow* row_with_id(InstrumentClip& clip, const project::NoteRowAddress& address) {
+	return clip.find_row(address.row);
+}
+
+} // namespace
+
+// clang-format off
+describe note_row_store("the note rows an undo step holds versions of", ${
+	it("reads a bound row as a version that shares its notes", _ {
+		spec::SongFixture f = three_notes();
+		const project::NoteRowAddress address = address_at(*f.clip);
+		const project::Shared<project::DocNoteRow> version = NoteRowRecords::live(f.song->project, address);
+		expect(static_cast<bool>(version)).to_be_true();
+		const NoteRow* row = row_with_id(*f.clip, address);
+		expect(row).not_().to_be_null();
+		if (!version || row == nullptr) {
+			return;
+		}
+		expect(keys_of(version->notes)).to_equal(std::vector<int32_t>{0, 24, 48});
+		expect(version->notes.shares_chunk_with(row->notes(), 0)).to_be_true();
+	});
+
+	it("puts a version's notes and fields into a present row", _ {
+		spec::SongFixture f = three_notes();
+		const project::NoteRowAddress address = address_at(*f.clip);
+		const project::Shared<project::DocNoteRow> live = NoteRowRecords::live(f.song->project, address);
+		expect(static_cast<bool>(live)).to_be_true();
+		if (!live) {
+			return;
+		}
+		project::DocNoteRow changed = live->version();
+		changed.muted = true;
+		changed.notes.erase(changed.notes.begin() + 1);
+		NoteRowRecords::restore(f.song->project, address, project::Shared<project::DocNoteRow>::make(changed.version()));
+		const NoteRow* row = row_with_id(*f.clip, address);
+		expect(row).not_().to_be_null();
+		if (row != nullptr) {
+			expect(keys_of(row->notes())).to_equal(std::vector<int32_t>{0, 48});
+			expect(row->muted()).to_be_true();
+		}
+	});
+
+	it("makes an absent melodic row under its record's id", _ {
+		spec::SongFixture f = three_notes();
+		const project::NoteRowAddress address = address_at(*f.clip);
+		const project::Shared<project::DocNoteRow> live = NoteRowRecords::live(f.song->project, address);
+		int32_t place = 0;
+		expect(f.clip->find_row(address.row, &place)).not_().to_be_null();
+		(void)f.clip->detachNoteRowAtIndex(place);
+		expect(row_with_id(*f.clip, address)).to_be_null();
+		NoteRowRecords::restore(f.song->project, address, live);
+		const NoteRow* row = row_with_id(*f.clip, address);
+		expect(row).not_().to_be_null();
+		if (row != nullptr) {
+			expect(static_cast<int32_t>(row->y())).to_equal(kPitch);
+			expect(keys_of(row->notes())).to_equal(std::vector<int32_t>{0, 24, 48});
+		}
+	});
+
+	it("drops a row for no version", _ {
+		spec::SongFixture f = three_notes();
+		const project::NoteRowAddress address = address_at(*f.clip);
+		NoteRowRecords::restore(f.song->project, address, project::Shared<project::DocNoteRow>{});
+		expect(row_with_id(*f.clip, address)).to_be_null();
+		expect(static_cast<bool>(NoteRowRecords::live(f.song->project, address))).to_be_false();
+	});
+
+	it("refuses a version onto an absent kit row", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		spec::make_current(f.song);
+		(void)spec::add_drum<SoundDrum>(f);
+		expect(f.clip->noteRows.empty()).to_be_false();
+		if (f.clip->noteRows.empty()) {
+			return;
+		}
+		const project::NoteRowAddress address =
+		    deluge::bridge::address_of(*f.clip, f.clip->noteRows[0]).value_or(project::NoteRowAddress{});
+		const project::Shared<project::DocNoteRow> live = NoteRowRecords::live(f.song->project, address);
+		(void)f.clip->detachNoteRowAtIndex(0);
+		const deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::Follow<NoteRowRecords>::admits(ctx, address, live)).to_be_false();
+		spec::make_current(nullptr);
+	});
+
+	it("refuses a made row whose pitch another row holds", _ {
+		spec::SongFixture f = three_notes();
+		const project::NoteRowAddress address = address_at(*f.clip);
+		const project::Shared<project::DocNoteRow> live = NoteRowRecords::live(f.song->project, address);
+		int32_t place = 0;
+		expect(f.clip->find_row(address.row, &place)).not_().to_be_null();
+		(void)f.clip->detachNoteRowAtIndex(place);
+		spec::add_note(f.clip, kPitch, 0, 12);
+		expect(address_at(*f.clip).row).not_().to_equal(address.row);
+		const deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::Follow<NoteRowRecords>::admits(ctx, address, live)).to_be_false();
+	});
+
+	it("reads a recording clip's row with its end chunks its own", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		f.clip->setLoopLength(3072);
+		for (int32_t n = 0; n < 200; n++) {
+			spec::add_note(f.clip, kPitch, n * 12, 1);
+		}
+		const project::NoteRowAddress address = address_at(*f.clip);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		const project::Shared<project::DocNoteRow> version = NoteRowRecords::live(f.song->project, address);
+		f.clip->abortRecording();
+		const NoteRow* row = row_with_id(*f.clip, address);
+		expect(static_cast<bool>(version)).to_be_true();
+		expect(row).not_().to_be_null();
+		if (!version || row == nullptr) {
+			return;
+		}
+		const std::size_t last = row->notes().chunk_count() - 1;
+		expect(last).to_be_greater_than(std::size_t{1});
+		expect(version->notes.shares_chunk_with(row->notes(), 0)).to_be_false();
+		expect(version->notes.shares_chunk_with(row->notes(), 1)).to_be_true();
+		expect(version->notes.shares_chunk_with(row->notes(), last)).to_be_false();
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(note_row_store_spec, note_row_store)

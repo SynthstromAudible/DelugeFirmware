@@ -25,7 +25,9 @@
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
 #include "project/doc_output.h"
+#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/shared.h"
@@ -150,6 +152,15 @@ struct Follow<project::ClipModeRecords> : FollowDefault<project::ClipModeRecords
 template <>
 struct Follow<project::AudioClipRecords> : FollowDefault<project::AudioClipRecords> {
 	static void restored(Context& ctx, const project::PairsOf<project::AudioClipRecords>& restored);
+};
+
+/// A note row goes back as a version of it: one brought back is made under its id, which a clip that does not hold its
+/// rows' presence (a kit clip, whose rows come with their drums) refuses, as it refuses one whose pitch another row of
+/// the clip now holds.
+template <>
+struct Follow<project::NoteRowRecords> : FollowDefault<project::NoteRowRecords> {
+	static bool admits(const Context& ctx, const project::NoteRowAddress& key,
+	                   const project::Shared<project::DocNoteRow>& back);
 };
 
 /// A clip's own param manager goes back while its clip is there (listed, or kept unlisted for an undo); an undo refuses
