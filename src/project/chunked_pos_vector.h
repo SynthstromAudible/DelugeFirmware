@@ -191,6 +191,76 @@ public:
 		return c < spine_.size() && c < other.spine_.size() && spine_[c].chunk == other.spine_[c].chunk;
 	}
 
+	/// @return A copy sharing every chunk but the first and the last, which it holds copies of: a holder that writes
+	///         only at its ends (the render recording into a row) then never writes a chunk this copy shares. May throw
+	///         the host's out-of-memory exception.
+	[[nodiscard]] ChunkedPosVector share_with_own_ends() const {
+		ChunkedPosVector held;
+		held.spine_ = spine_;
+		if (!held.spine_.empty()) {
+			held.spine_.front().chunk = Shared<Chunk>::make(*spine_.front().chunk);
+			if (held.spine_.size() > 1) {
+				held.spine_.back().chunk = Shared<Chunk>::make(*spine_.back().chunk);
+			}
+		}
+		return held;
+	}
+
+	/// @return The bytes this holds beyond itself, for a record's byte count (parts.h): memory_bytes().
+	[[nodiscard]] std::size_t heap_bytes() const noexcept { return memory_bytes(); }
+
+	/// @brief What an undo leaves a sequence as, element by element (parts.h's restore3 and put_back3 reach it by
+	///        argument-dependent lookup). The changes are the keys where @p before and @p after differ: an element
+	///        added, removed, or changed in any field. Each takes @p before's element (or none) where @p current holds
+	///        @p after's or @p before's there, and clashes otherwise; every other element is @p current's. A chunk the
+	///        two versions hold in common is not read.
+	/// @param result Set to @p current with every change that does not clash taken back; it shares the chunks no
+	///               change writes with @p current.
+	/// @return False where a change clashed. May throw the host's out-of-memory exception.
+	friend bool restore_part(const ChunkedPosVector& before, const ChunkedPosVector& after,
+	                         const ChunkedPosVector& current, ChunkedPosVector& result) {
+		result = current.share();
+		bool whole = true;
+		const auto same = [](const T* a, const T* b) { return a == nullptr ? b == nullptr : b != nullptr && *a == *b; };
+		before.for_each_change(after, [&](int32_t key, const T* was, const T* now) {
+			const ChunkedPosVector& read = result;
+			const int32_t at = read.first_at_or_after(key);
+			const bool found = static_cast<std::size_t>(at) < read.size()
+			                   && std::invoke(key_member, read[static_cast<std::size_t>(at)]) == key;
+			const T* held = found ? &read[static_cast<std::size_t>(at)] : nullptr;
+			if (same(held, was)) {
+				return;
+			}
+			if (!same(held, now)) {
+				whole = false;
+				return;
+			}
+			if (was == nullptr) {
+				result.erase(result.begin() + at);
+				return;
+			}
+			if (!found && !result.insert_keyed(at, key)) {
+				model_out_of_memory();
+			}
+			result[static_cast<std::size_t>(at)] = *was;
+		});
+		return whole;
+	}
+
+	/// @return The bytes @p before holds that @p after does not share: its spine, and each chunk @p after does not hold
+	///         by the same pointer (parts.h's changed_bytes reaches it by argument-dependent lookup).
+	friend std::size_t part_changed_bytes(const ChunkedPosVector& before, const ChunkedPosVector& after) {
+		std::size_t bytes = before.spine_.capacity() * sizeof(Entry);
+		for (const Entry& entry : before.spine_) {
+			const bool shared =
+			    std::ranges::any_of(after.spine_, [&](const Entry& other) { return other.chunk == entry.chunk; });
+			if (!shared) {
+				bytes += kChunkHeaderBytes + entry.chunk->capacity() * sizeof(T);
+			}
+		}
+		return bytes;
+	}
+
 	/// @return How many chunks hold the elements.
 	[[nodiscard]] std::size_t chunk_count() const { return spine_.size(); }
 
@@ -574,6 +644,65 @@ private:
 	}
 
 	[[nodiscard]] int32_t chunk_start(std::size_t c) const { return c == 0 ? 0 : spine_[c - 1].end; }
+
+	/// A place in a spine's walk: a chunk and an offset in it.
+	struct Cursor {
+		const model_vector<Entry>* spine;
+		std::size_t chunk{0};
+		std::size_t offset{0};
+
+		[[nodiscard]] const T* element() const {
+			return chunk < spine->size() ? &(*(*spine)[chunk].chunk)[offset] : nullptr;
+		}
+		[[nodiscard]] int32_t key() const {
+			const T* at = element();
+			return at != nullptr ? std::invoke(key_member, *at) : std::numeric_limits<int32_t>::max();
+		}
+		/// @return Whether this and @p other each stand at the start of the very same chunk.
+		[[nodiscard]] bool at_shared_chunk(const Cursor& other) const {
+			return offset == 0 && other.offset == 0 && chunk < spine->size() && other.chunk < other.spine->size()
+			       && (*spine)[chunk].chunk == (*other.spine)[other.chunk].chunk;
+		}
+		void step() {
+			if (++offset >= (*spine)[chunk].chunk->size()) {
+				++chunk;
+				offset = 0;
+			}
+		}
+	};
+
+	/// @brief Calls @p visit(key, was, now) for each key where this sequence and @p other differ, in key order: was
+	///        this one's element there (or null), now @p other's (or null). Chunks the two hold by the same pointer at
+	///        the same place in the walk are skipped whole.
+	template <class Visit>
+	void for_each_change(const ChunkedPosVector& other, Visit visit) const {
+		Cursor a{.spine = &spine_};
+		Cursor b{.spine = &other.spine_};
+		while (a.element() != nullptr || b.element() != nullptr) {
+			if (a.at_shared_chunk(b)) {
+				++a.chunk;
+				++b.chunk;
+				continue;
+			}
+			const int32_t ka = a.key();
+			const int32_t kb = b.key();
+			if (a.element() != nullptr && (b.element() == nullptr || ka < kb)) {
+				visit(ka, a.element(), nullptr);
+				a.step();
+			}
+			else if (a.element() == nullptr || kb < ka) {
+				visit(kb, nullptr, b.element());
+				b.step();
+			}
+			else {
+				if (!(*a.element() == *b.element())) {
+					visit(ka, a.element(), b.element());
+				}
+				a.step();
+				b.step();
+			}
+		}
+	}
 
 	/// @return The chunk holding index @p i and @p i's offset in it; for i == size(), the last chunk and its size.
 	[[nodiscard]] std::pair<std::size_t, int32_t> locate(int32_t i) const {

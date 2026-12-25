@@ -499,14 +499,27 @@ template <class V, auto Key, auto Order>
 	return ok;
 }
 
-/// @brief A plain field, compared by value: before's value where the step changed it.
+/// @brief A member that restores itself element by element (a note sequence): its own restore_part, found by
+/// argument-dependent lookup.
+template <class M>
+concept restores_itself = requires(const M& before, const M& after, const M& current, M& result) {
+	{ restore_part(before, after, current, result) } -> std::same_as<bool>;
+};
+
+/// @brief A plain field, compared by value: before's value where the step changed it. A member that restores itself
+/// does so.
 template <class M>
 [[nodiscard]] bool restore_member(const M& before, const M& after, const M& current, M& result) {
-	const auto take = takes_before(before, after, current, std::equal_to<>{});
-	if (take && *take) {
-		result = before;
+	if constexpr (restores_itself<M>) {
+		return restore_part(before, after, current, result);
 	}
-	return take.has_value();
+	else {
+		const auto take = takes_before(before, after, current, std::equal_to<>{});
+		if (take && *take) {
+			result = before;
+		}
+		return take.has_value();
+	}
 }
 
 template <class T>
@@ -574,6 +587,9 @@ template <class M>
 	}
 	else if constexpr (is_plain_map<M>::value) {
 		return before.size() * (sizeof(typename M::value_type) + kMapNodeBytes);
+	}
+	else if constexpr (requires { part_changed_bytes(before, after); }) {
+		return part_changed_bytes(before, after); // a member sharing what it can with its other version
 	}
 	else {
 		// A plain member: the heap a record's copy of it holds
