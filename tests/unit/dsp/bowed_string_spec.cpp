@@ -18,9 +18,6 @@
 // The bowed string: a bowed note sustains at its pitch and level, rings out when the bow lifts, four samples a step as
 // the scalar loop does, reads a dirty line as silence, glides, clamps its pitch and its settings, and stays bounded.
 
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/physical/bowed_string.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -33,6 +30,8 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.physical;
 
 using namespace deluge::dsp;
 

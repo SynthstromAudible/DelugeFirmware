@@ -18,12 +18,12 @@
 #include "bench/macro_cases.h"
 
 #include "bench/cases.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/shaping/macro_curves.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fp.shaping;
 
 namespace deluge::bench {
 
@@ -305,7 +305,7 @@ void RsqrtCase<Hardware>::block(std::size_t n) {
 		}
 		else {
 			// The portable seed: 0x5F3759DF − bits/2, then three Newton steps r ← r·(1.5 − x/2·r²).
-			r = dsp::fp::from_bits(dsp::fp::U32Pack<4>{0x5F3759DFU} - (dsp::fp::bits(x) >> 1));
+			r = dsp::from_bits(dsp::U32Pack<4>{0x5F3759DFU} - (dsp::bits(x) >> 1));
 			const P half = x * P{0.5f};
 			for (int k = 0; k < 3; ++k) {
 				r = r * (P{1.5f} - ((half * r) * r));

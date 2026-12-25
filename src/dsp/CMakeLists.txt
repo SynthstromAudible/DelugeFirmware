@@ -1,5 +1,5 @@
 # The DSP library: core/ (the vocabulary and the kernel framework), vector/ (the vector machinery), drivers/ (the loops
-# that run kernels) and the two backends built on them, fixed/ (the q31 kernels) and float/ (the f32 kernels).
+# that run kernels) and the two backends built on them, fixed/ (the q31 kernels) and fp/ (the f32 kernels).
 
 add_subdirectory(core)
 add_subdirectory(vector)
@@ -7,7 +7,7 @@ add_subdirectory(drivers)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/deluge_library.cmake)
 
-# Configure one numeric backend (fixed/ or float/) as a static library built with the library flags (unity build, no
+# Configure one numeric backend (fixed/ or fp/) as a static library built with the library flags (unity build, no
 # LTO so we can inline, ARM mode on hardware). `output` becomes lib<output>.a. A directory of the backend may be a
 # module (<dir>.cppm and its partitions in <dir>/), whose implementation units stay out of the unity batches
 # (cmake/deluge_std_module.cmake). The module's interfaces import the core, the vector machinery and Argon, so an
@@ -36,7 +36,7 @@ if(NOT DELUGE_HOST)
     target_compile_definitions(deluge_dsp_fixed PRIVATE DELUGE_DX7_NEON_KERNEL=neon_fm_kernel)
 endif()
 target_link_libraries(deluge_dsp_fixed PUBLIC deluge_base_numeric deluge_base_contract)
-deluge_add_dsp_backend(deluge_dsp_float float deluge-dsp-float)
+deluge_add_dsp_backend(deluge_dsp_fp fp deluge-dsp-fp)
 
 # Umbrella: link deluge_dsp to pull in the core interface plus both backends.
 add_library(deluge_dsp INTERFACE)
@@ -45,5 +45,5 @@ target_link_libraries(deluge_dsp INTERFACE
     deluge_dsp_vector
     deluge_dsp_drivers
     deluge_dsp_fixed
-    deluge_dsp_float
+    deluge_dsp_fp
 )

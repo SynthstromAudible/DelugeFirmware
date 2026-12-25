@@ -35,6 +35,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/expression_set.h"
+#include "model/edits/lane_changes.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/paste_param_automation.h"
 #include "model/edits/reversible_edit.h"
@@ -399,13 +400,15 @@ public:
 		if (!lane) {
 			return;
 		}
-		// One step per run of the encoder: the run's shifts of the lane merge into one inverse
+		// One step per run of the encoder: the run's shifts of the lane join its step by the run
 		edits::Context ctx{*currentSong, currentSong->project};
 		edits::ShiftLane edit{at, ticks, effective_length(at, lane)};
 		(void)edits::apply(ctx, edit,
 		                   edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT,
 		                                      .addition = ActionAddition::ALLOWED,
-		                                      .join_same_scope_only = true});
+		                                      .join_same_scope_only = true,
+		                                      .run = edits::RunKey{.key = edits::MergeKey::LANE_SHIFT,
+		                                                           .scope = edits::lane_scope(at)}});
 	}
 
 	bool clear(const ParamAddress& address) override {

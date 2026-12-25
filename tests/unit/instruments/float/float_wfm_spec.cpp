@@ -19,7 +19,6 @@
 // operator, publishes its params, saves and reads, takes a cable onto a grid depth, and gives a warp layer back as it
 // was.
 
-#include "dsp/float/warp/warp_osc.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/wfm_row.h"
 
@@ -42,6 +41,7 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.fp.warp;
 
 namespace {
 

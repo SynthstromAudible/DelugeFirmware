@@ -18,7 +18,6 @@
 #include "storage/audio/audio_file_manager.h"
 #include "base/notify/message.h"
 #include "definitions.h"
-#include "dsp/float/wavetable/table.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/types.h"
 #include "storage/audio/audio_load_context.h"
@@ -77,6 +76,7 @@ using namespace deluge::site::literals;
 #include "storage/storage_log.h"
 #include <string.h>
 #include <strings.h>
+import deluge.dsp.fp.wavetable;
 
 using deluge::storage::storage_log;
 

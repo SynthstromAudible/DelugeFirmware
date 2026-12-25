@@ -36,7 +36,6 @@ model/edits/set_euclidean_events.cpp
 model/edits/set_kit_lane_setting.cpp
 model/edits/set_kit_setting.cpp
 model/edits/set_note_row_length.cpp
-model/edits/set_sync_scaling.cpp
 model/edits/set_velocity_to_level.cpp
 model/edits/shift_clip.cpp
 model/edits/shift_lane.cpp

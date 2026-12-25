@@ -1,0 +1,62 @@
+# What src/base/CMakeLists.txt builds. Its comments say what each library is for.
+
+# The headers that every layer uses.
+[library.base]
+public.include_dirs = [".."]
+
+[library.numeric]
+use = ["library_warnings"]
+sources = ["numeric/*.cppm"]
+
+[library.containers]
+use = ["library_warnings"]
+sources = ["containers/*.cppm"]
+deps = ["contract"]
+
+[library.text]
+use = ["library_warnings"]
+sources = ["text/*.cppm", "text/*.cpp"]
+deps = ["contract"]
+
+[library.concurrency]
+use = ["library_warnings"]
+sources = ["concurrency/*.cppm"]
+deps = ["contract"]
+
+[library.site]
+use = ["library_warnings"]
+sources = ["site.cppm", "site/*.cppm"]
+
+[library.site.public]
+include_dirs = ["events/include", "../../include"]
+defines = ["DELUGE_SITE_DEVICE_RECORDS={sink.index}"]
+
+[library.log]
+use = ["library_warnings"]
+sources = ["log.cppm", "log/*.cppm"]
+deps = ["site"]
+public.defines = ["DELUGE_LOG_FLOOR={log_floor.index}"]
+when.sink.host.sources = ["log/host_sink.cpp"]
+when.sink.device.sources = ["log/no_sink.cpp"]
+
+[library.profile]
+use = ["library_warnings"]
+sources = ["profile.cppm", "profile/*.cppm"]
+deps = ["log"]
+
+[library.contract]
+use = ["library_warnings"]
+sources = ["contract.cppm", "contract/backtrace.cpp"]
+deps = ["site"]
+public.include_dirs = ["contract/include"]
+public.defines = ["DELUGE_CONTRACT_AUDIT={audit.index}"]
+when.stacktrace.on.system_libs = ["stdc++exp"] # which has std::stacktrace
+
+[library.contract.when.sink.device]
+sources = ["contract/violation_device.cpp"]
+public.defines = ["DELUGE_CONTRACT_HOST=0"]
+
+[library.contract.when.sink.host]
+sources = ["contract/violation_host.cpp"]
+public.defines = ["DELUGE_CONTRACT_HOST=1"]
+defines = ["DELUGE_CONTRACT_RENDERER={renderer.index}", "DELUGE_CONTRACT_STACKTRACE={stacktrace.index}"]

@@ -28,7 +28,8 @@ import std.compat;
 
 extern "C" [[noreturn]] void deluge_runtime_abort(const char* message);
 
-void std::__libcpp_verbose_abort(const char* format, ...) noexcept {
+namespace std::inline _LIBCPP_ABI_NAMESPACE { // where it is declared: it takes the place of the library's own
+void __libcpp_verbose_abort(const char* format, ...) noexcept {
 	char message[160];
 	va_list args;
 	va_start(args, format);
@@ -36,4 +37,5 @@ void std::__libcpp_verbose_abort(const char* format, ...) noexcept {
 	va_end(args);
 	deluge_runtime_abort(message);
 }
+} // namespace std::inline _LIBCPP_ABI_NAMESPACE
 #endif

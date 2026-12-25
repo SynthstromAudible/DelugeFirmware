@@ -1,0 +1,8 @@
+[library.plugin]
+public.include_dirs = [".."]
+public.system_include_dirs = ["../../third_party/clap"]
+deps = ["plugin_types", "serialization"]
+
+[library.plugin_types]
+public.include_dirs = [".."]
+deps = ["numeric"]

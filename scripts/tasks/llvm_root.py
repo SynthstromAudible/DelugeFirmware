@@ -12,6 +12,7 @@ built the C++ objects, so both halves resolve tools the same way.
 from __future__ import annotations
 
 import os
+import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -26,10 +27,26 @@ def llvm_tool(
     env = os.environ if env is None else env
     root = env.get(ENV)
     path = Path(root) / "bin" / name if root else Path(toolchain_bin) / name
+    if os.name == "nt":
+        path = path.with_name(f"{path.name}.exe")
     if not (path.is_file() and os.access(path, os.X_OK)):
         why = f"{ENV} is set, but " if root else ""
         raise SystemExit(f"{why}{path} is not an executable")
     return str(path)
+
+
+def linker_thread_flags(clangxx: str) -> list[str]:
+    """The flags of the device link for the threads of the lld beside `clangxx`.
+
+    With several threads, toolchain v30's lld, 23.1.0, corrupts its own memory in some links of the firmware: it aborts,
+    or keeps functions that nothing uses. So one before 24 gets one thread. That would hold for ThinLTO's backends too,
+    which are not affected: 0 gives them their usual number again."""
+    version = subprocess.run(
+        [clangxx, "-dumpversion"], check=True, capture_output=True, text=True
+    ).stdout
+    if int(version.split(".")[0]) >= 24:
+        return []
+    return ["-Wl,--threads=1", "-Wl,--thinlto-jobs=0"]
 
 
 def host_compilers(env: Mapping[str, str] | None = None) -> dict[str, str]:

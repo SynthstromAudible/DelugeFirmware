@@ -21,13 +21,11 @@
 #include "bench/cases.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "dsp/float/fft/real_fft.h"
-#include "dsp/float/fft/twiddles.h"
-#include "dsp/float/math/sine.h"
-#include "dsp/float/wavetable/frame_map.h"
-#include "dsp/float/wavetable/table_builder.h"
 
 import std.compat;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.fft;
+import deluge.dsp.fp.wavetable;
 
 namespace deluge::bench {
 

@@ -23,12 +23,12 @@
 
 #include "base/error.h"
 #include "definitions_cxx.hpp" // AudioFileType
-#include "dsp/float/wavetable/table.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/float_table.h"
 
 import std.compat;
+import deluge.dsp.fp.wavetable;
 
 class FileByteSource;
 

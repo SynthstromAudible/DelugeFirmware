@@ -1,0 +1,3 @@
+[specs.plugin_resources_specs]
+sources = ["**/*_spec.cpp"]
+deps = ["resources", "dsp_fp"]

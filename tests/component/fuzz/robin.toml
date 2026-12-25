@@ -1,0 +1,6 @@
+# CMake's has flags for the device's processor, for which Clang brings no fuzzer. This one is for the host.
+[executable.memmove_fuzz]
+only = ["native"]
+sources = ["memmove_fuzz.c"]
+flags = ["-funsafe-math-optimizations", "-fsanitize=fuzzer", "-fno-omit-frame-pointer", "-g", "-O1"]
+link_flags = ["-fsanitize=fuzzer"]

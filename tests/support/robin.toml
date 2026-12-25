@@ -1,0 +1,89 @@
+# What every spec program has.
+[library.spec_main]
+only = ["native", "mac", "arm"]
+sources = ["spec_main.cpp"]
+include_dirs = [".."]
+flags = ["-Wno-missing-template-arg-list-after-template-kw", "-Wno-dollar-in-identifier-extension"]
+deps = ["cppspec"]
+when.with_app.no.link_deps = ["abort_report"]
+
+# deluge_test_paths in cmake/test_paths.cmake: where the tests find their files. Tests run in the root folder.
+[library.test_paths]
+sources = ["../../robin/test_paths.cpp"]
+public.include_dirs = [".."]
+
+# What `contract` needs to say where a program has aborted.
+[library.abort_report]
+when.renderer.on.link_deps = ["deluge_test_rust"]
+
+# deluge_test_dsp_closure in cmake/libs.cmake: what the DSP libraries use of the app. The app itself has it already.
+[library.dsp_closure]
+include_dirs = ["../../src/deluge", "../../src", "mocks"]
+private_deps = ["dsp_fixed", "neon"]
+when.with_app.no.sources = ["../../src/deluge/util/lookuptables/lookuptables.cpp", "../../src/deluge/util/synth_noise.cpp"]
+
+# deluge_spec in tests/trees/host/CMakeLists.txt: the parts of the app that many specs use.
+[library.app_for_specs]
+only = ["native", "mac", "arm"]
+sources = [
+    "../../src/deluge/storage/audio/audio_file_format.cpp",
+    "../../src/deluge/storage/build_value.cpp",
+    "../../src/deluge/storage/value_tree_deserializer.cpp",
+    "../../src/deluge/util/audio_format_helpers.cpp",
+    "../../src/deluge/util/lookuptables/lookuptables.cpp",
+    "mocks/mock_display.cpp",
+    "mocks/mock_display_c_abi.cpp",
+    "mocks/printf_sink.cpp",
+    "mocks/mock_firmware_version.cpp",
+    "mocks/mock_critical_section.cpp",
+    "../../src/deluge/io/debug/fault_pattern.cpp",
+    "../../src/deluge/hid/display/oled_canvas/canvas.cpp",
+    "../../src/deluge/gui/ui/notify_drain_mapping.cpp",
+    "../../src/deluge/gui/ui/shell_guest_surfaces.cpp",
+    "../unit/deluge/gui/support/fake_legacy_hid.cpp",
+    "../../src/deluge/gui/ui/shell_host_ui.cpp",
+    "../../src/deluge/gui/ui/shell_runtime.cpp",
+    "../unit/deluge/gui/support/fake_device_registry.cpp",
+    "../unit/deluge/gui/support/fake_legacy_ui.cpp",
+    "../../src/deluge/hid/button.cpp",
+    "../../src/ui/scenes/menu/node_id.cpp",
+    "../../src/ui/scenes/menu/validate.cpp",
+    "../unit/ui/scenes/menu/support/fake_shortcuts.cpp",
+    "../unit/ui/scenes/menu/support/fake_bindings_relevant.cpp",
+    "../harness/ui_script.cpp",
+    "../harness/snapshot.cpp",
+    "../harness/level3/host_script_tables.c",
+    "../harness/level3/host_snapshot.c",
+]
+include_dirs = [".."]
+deps = [
+    "eyalroz_printf",
+    "dsp_vector",
+    "dsp_drivers",
+    "dsp_fixed",
+    "dsp_fp",
+    "midi",
+    "serialization",
+    "widgets_oled",
+    "gfx_oled",
+    "gfx_grid",
+    "widgets_core",
+    "widgets_grid",
+    "shell",
+    "notify",
+    "music",
+    "log",
+    "numeric",
+    "containers",
+    "concurrency",
+    "text",
+    "etl",
+    "third_party",
+    "contract",
+    "dsp_core",
+    "deluge_ui_l10n",
+]
+private_deps = ["test_paths"]
+
+[library.app_for_specs.public]
+include_dirs = ["../../src/deluge", "../../src", "mocks", "../../include"]

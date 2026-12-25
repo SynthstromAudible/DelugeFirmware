@@ -1,0 +1,5 @@
+[library.instruments_classic]
+use = ["app_warnings", "library_warnings"]
+sources = ["*.cpp", "schema/*.cpp"]
+public.include_dirs = ["../..", "../../deluge"]
+deps = ["plugin", "effects", "numeric", "dsp_core", "dsp_fixed", "contract"]

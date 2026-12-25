@@ -1,0 +1,4 @@
+[library.notify]
+use = ["app_warnings", "library_warnings"]
+sources = ["*.cpp"]
+public.include_dirs = ["../.."]

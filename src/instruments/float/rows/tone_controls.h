@@ -16,13 +16,13 @@
  */
 #pragma once
 
-#include "dsp/float/osc/u32_pack.h"
 #include "instruments/float/engine_row.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/shaper_stage.h"
 #include "synth/pool/tone.h"
 
 import std.compat;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief A float row's tone blocks from its params and its parts' notes: what WarpRow and WfmRow share.
@@ -49,7 +49,7 @@ void tone_controls(synth::fp::FilterAmpPath path, const ToneIds& ids, std::span<
 	if (path != synth::fp::FilterAmpPath::SvfAmp) {
 		for (std::size_t l = 0; l < parts.size(); ++l) {
 			const float note = parts[l].on.note + parts[l].tuning;
-			dsp::fp::put_lane(pitch, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
+			dsp::put_lane(pitch, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
 		}
 	}
 	synth::fp::tone_blocks<V>({.cutoff_hz = values[ids.cutoff],

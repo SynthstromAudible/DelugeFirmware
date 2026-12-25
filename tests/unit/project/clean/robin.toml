@@ -1,0 +1,29 @@
+[executable.clean_roundtrip]
+only = ["native", "mac", "arm"]
+use = ["app_warnings"]
+sources = ["clean_roundtrip.cpp", "clean_check.cpp", "../../../support/mocks/model_hooks_for_tests.cpp"]
+include_dirs = ["..", "../../..", "../../../support/mocks"]
+deps = [
+    "project",
+    "instruments_classic",
+    "host_chains",
+    "effects",
+    "contract",
+    "numeric",
+    "music",
+    "dsp_core",
+    "dsp_fixed",
+]
+link_deps = ["abort_report"]
+
+[test.clean_roundtrip_synthetic]
+run = "clean_roundtrip"
+args = ["tests/golden/songs/synthetic", "tests/unit/project/equality/model_records.XML"]
+
+[executable.schema_lock]
+only = ["native", "mac", "arm"]
+use = ["app_warnings"]
+sources = ["schema_lock.cpp", "../../../support/mocks/model_hooks_for_tests.cpp"]
+include_dirs = ["../../../support/mocks"]
+deps = ["project", "instruments_classic", "host_chains", "effects", "contract", "numeric", "dsp_core", "music"]
+link_deps = ["abort_report"]

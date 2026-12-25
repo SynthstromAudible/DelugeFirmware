@@ -16,11 +16,6 @@
  */
 #pragma once
 
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/envelope/vactrol.h"
-#include "dsp/float/filter/low_pass_gate.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/osc/u32_pack.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
 
@@ -28,6 +23,8 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.envelope;
 
 /// @file
 /// @brief FilterAmpStage: a voice's filter and amplifier as one pool stage, the SVF into the envelope amplifier or a
@@ -214,16 +211,14 @@ struct FilterAmpStage {
 			return {};
 		}
 		constexpr auto kChunk = static_cast<dsp::f32>(kControlRate);
-		for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
-			const Vactrol::Coefficients c =
-			    Vactrol::coefficients({.attack = dsp::fp::lane_of(block.attack, l),
-				                       .short_decay = dsp::fp::lane_of(block.short_decay, l),
-				                       .decay_tail = dsp::fp::lane_of(block.decay_tail, l)});
-			dsp::fp::put_lane(state.gate.short_rate, l, c.short_decay * kChunk);
-			dsp::fp::put_lane(state.gate.tail_rate, l, c.decay_tail * kChunk);
-			dsp::fp::put_lane(state.gate.attack_rate, l, c.attack * kChunk);
-			dsp::fp::put_lane(state.gate.colour, l,
-			                  Lpg::coefficients({.colour = dsp::fp::lane_of(block.colour, l)}).colour);
+		for (std::size_t l = 0; l < dsp::kLanesOf<V>; ++l) {
+			const Vactrol::Coefficients c = Vactrol::coefficients({.attack = dsp::lane_of(block.attack, l),
+			                                                       .short_decay = dsp::lane_of(block.short_decay, l),
+			                                                       .decay_tail = dsp::lane_of(block.decay_tail, l)});
+			dsp::put_lane(state.gate.short_rate, l, c.short_decay * kChunk);
+			dsp::put_lane(state.gate.tail_rate, l, c.decay_tail * kChunk);
+			dsp::put_lane(state.gate.attack_rate, l, c.attack * kChunk);
+			dsp::put_lane(state.gate.colour, l, Lpg::coefficients({.colour = dsp::lane_of(block.colour, l)}).colour);
 		}
 		state.gate.out_level = dsp::clamp_lanes(dsp::or_if_nan(block.level, 0.F), 0.F, 1.F);
 		// A block starts the envelope's run afresh (a release or a fade between blocks moves its gates).
@@ -242,8 +237,8 @@ struct FilterAmpStage {
 		std::size_t m = envelope_due(state.gate)
 		                    ? dsp::kernel_ops::run_length<Envelope>(coefficients, state.envelope, n)
 		                    : std::min(n, lane_count(state.gate.env_left));
-		for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
-			const auto left = static_cast<std::size_t>(dsp::fp::lane_of(state.gate.chunk_left, l));
+		for (std::size_t l = 0; l < dsp::kLanesOf<V>; ++l) {
+			const auto left = static_cast<std::size_t>(dsp::lane_of(state.gate.chunk_left, l));
 			m = std::min(m, left == 0 ? kControlRate : left);
 		}
 		return std::max<std::size_t>(m, 1);
@@ -367,8 +362,8 @@ private:
 	/// @brief Whether the envelope's run has ended on any lane (they share one: it is prepared for all lanes at once).
 	template <class V>
 	[[nodiscard]] static bool envelope_due(const GateT<V>& gate) {
-		for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
-			if (dsp::fp::lane_of(gate.env_left, l) < 0.5F) {
+		for (std::size_t l = 0; l < dsp::kLanesOf<V>; ++l) {
+			if (dsp::lane_of(gate.env_left, l) < 0.5F) {
 				return true;
 			}
 		}
@@ -377,11 +372,11 @@ private:
 	/// @brief A count every lane holds alike (the envelope's run, the block), as samples.
 	template <class V>
 	[[nodiscard]] static std::size_t lane_count(V count) {
-		return static_cast<std::size_t>(dsp::fp::lane_of(count, 0));
+		return static_cast<std::size_t>(dsp::lane_of(count, 0));
 	}
 
 	/// MI's vactrol rise over a chunk of kControlRate = 8: 0.6 per 12 samples, 1 − 0.4^(8/12) = 1 − ∛0.16.
-	static constexpr auto kRiseRate = static_cast<dsp::f32>(1.0 - dsp::fp::detail::nth_root(0.16, 3));
+	static constexpr auto kRiseRate = static_cast<dsp::f32>(1.0 - dsp::fp::nth_root(0.16, 3));
 	static_assert(kControlRate == 8, "kRiseRate is worked out for a chunk of 8");
 
 	/// @brief The lanes at a control point (chunk_left 0) step their vactrol once, MI's rates over the chunk: a strike

@@ -1,0 +1,21 @@
+# The strings the UI shows. src/platform/device/linker/sdram_sections.x has this name. Their numbers and the English texts are generated from a JSON file.
+[library.deluge_ui_l10n]
+use = ["app_warnings", "library_warnings", "sdram"]
+sources = ["../l10n.cppm", "*.cppm", "*.cpp", "{l10n_texts}/id.cppm", "{l10n_texts}/english_table.cpp"]
+optimize = "size"
+public.include_dirs = ["../.."]
+
+[command.l10n_texts]
+run = [
+    "{python}",
+    "src/ui/l10n/generate.py",
+    "--catalog",
+    "src/ui/l10n/catalog/english.json",
+    "--legacy-names",
+    "src/ui/l10n/catalog/legacy_names.json",
+    "--legacy-aliases",
+    "--out-dir",
+    "{out}",
+]
+inputs = ["generate.py", "catalog/*.json"]
+outputs = ["id.cppm", "english_table.cpp"]

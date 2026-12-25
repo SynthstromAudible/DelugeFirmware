@@ -1,0 +1,6 @@
+[specs.project_specs]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+support = ["../../../tests/support/mocks/model_hooks_for_tests.cpp", "equality/equality.cpp", "clean/clean_check.cpp"]
+include_dirs = ["../../../tests/support/mocks"]
+deps = ["project", "instruments_classic", "host_chains", "effects", "music"]

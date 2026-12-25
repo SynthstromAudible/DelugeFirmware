@@ -212,6 +212,45 @@ void Action::addConsequence(Consequence* consequence) {
 	firstConsequence = consequence;
 }
 
+namespace {
+
+/// @brief Calls @p visit on each of @p first's records in the order Action::revert takes them: pass by pass
+///        (@p pass_of), each pass in the list's order, but a record that follows its step's lane record
+///        (Consequence::follows_lane_record) and stands before it in the list goes right after it.
+template <class PassOf, class Visit>
+void in_revert_order(Consequence* first, PassOf&& pass_of, Visit&& visit) {
+	for (const uint8_t pass : {0, 1, 2}) {
+		const Consequence* lanes = nullptr;
+		for (const Consequence* c = first; c != nullptr && lanes == nullptr; c = c->next) {
+			if (pass_of(*c) == pass && c->is_lane_record()) {
+				lanes = c;
+			}
+		}
+		Consequence* held = nullptr; // the first of those waiting for the lane record, linked through the list
+		bool lanes_done = lanes == nullptr;
+		for (Consequence* c = first; c != nullptr; c = c->next) {
+			if (pass_of(*c) != pass) {
+				continue;
+			}
+			if (!lanes_done && c->follows_lane_record()) {
+				held = held != nullptr ? held : c;
+				continue;
+			}
+			visit(*c);
+			if (c == lanes) {
+				lanes_done = true;
+				for (Consequence* w = held; w != nullptr && w != c; w = w->next) {
+					if (pass_of(*w) == pass && w->follows_lane_record()) {
+						visit(*w);
+					}
+				}
+			}
+		}
+	}
+}
+
+} // namespace
+
 Error Action::revert_refusal(Song& song) const {
 	bool may_refuse = false;
 	for (const Consequence* c = firstConsequence; c != nullptr && !may_refuse; c = c->next) {
@@ -230,16 +269,16 @@ Error Action::revert_refusal(Song& song) const {
 		// Judged in the order revert() takes them, each lane as the records before leave it
 		deluge::edits::LaneStates lane_states;
 		deluge::edits::RecordStates record_states;
-		for (const uint8_t pass : {0, 1, 2}) {
-			for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-				if (c->revert_pass() != pass) {
-					continue;
-				}
-				if (const Error error = c->revert_refusal(song, &step_end, &lane_states, &record_states);
-				    error != Error::NONE) {
-					return error;
-				}
-			}
+		Error refused = Error::NONE;
+		in_revert_order(
+		    firstConsequence, [](const Consequence& c) { return c.revert_pass(); },
+		    [&](const Consequence& c) {
+			    if (refused == Error::NONE) {
+				    refused = c.revert_refusal(song, &step_end, &lane_states, &record_states);
+			    }
+		    });
+		if (refused != Error::NONE) {
+			return refused;
 		}
 	} catch (deluge::exception&) {
 		return Error::INSUFFICIENT_RAM; // no room to judge the step: it stays where it is
@@ -252,32 +291,27 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
 	Error error = Error::NONE;
 	// Records freeing what others need (a route's slot) go first, records reading what the step's versions put back go
-	// last, the rest between, each pass in the list's order. Which pass a record is in is read before any reverts: a
-	// reverted record holds its way back, which may not free.
+	// last, the rest between, each pass in the list's order (a record following the step's lane record after it). Which
+	// pass a record is in is read before any reverts: a reverted record holds its way back, which may not free.
 	hand_facts(time, *modelStack->song, true);
-	std::array<bool, 3> passes{};
 	for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
 		c->reverts_in_pass = c->revert_pass();
-		passes[c->reverts_in_pass] = true;
 	}
-	for (const uint8_t pass : {0, 1, 2}) {
-		if (!passes[pass]) {
-			continue;
-		}
-		for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-			// After an error it is too late to stop: call no more reverts. A lenient put-back carries on: what a
-			// failing inverse would have put back stands
-			if (error == Error::NONE && c->reverts_in_pass == pass) {
-				const Error reverted = c->revert(time, modelStack);
-				if (reverted != Error::NONE && deluge::edits::LenientPutBack::active()) {
-					deluge::edits::LenientPutBack::note_stood();
-				}
-				else {
-					error = reverted;
-				}
-			}
-		}
-	}
+	in_revert_order(
+	    firstConsequence, [](const Consequence& c) { return c.reverts_in_pass; },
+	    [&](Consequence& c) {
+		    // After an error it is too late to stop: call no more reverts. A lenient put-back carries on: what a
+		    // failing inverse would have put back stands
+		    if (error == Error::NONE) {
+			    const Error reverted = c.revert(time, modelStack);
+			    if (reverted != Error::NONE && deluge::edits::LenientPutBack::active()) {
+				    deluge::edits::LenientPutBack::note_stood();
+			    }
+			    else {
+				    error = reverted;
+			    }
+		    }
+	    });
 
 	Consequence* thisConsequence = firstConsequence;
 	Consequence* newFirstConsequence = nullptr;

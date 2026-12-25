@@ -1,0 +1,14 @@
+[specs.app_specs]
+only = ["native", "mac"]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+support = [
+    "../../../src/deluge/util/value_scaling.cpp",
+    "../../../src/deluge/gui/l10n/short_label.cpp",
+    "../../../src/deluge/storage/load/navigation_step.cpp",
+    "../../../src/deluge/playback/clock_output_scheduler.cpp",
+    "../../../src/deluge/storage/DX7Cartridge.cpp",
+    "../../../src/deluge/util/colour_seed.cpp",
+    "../../../src/deluge/processing/render_scratch.cpp",
+]
+deps = ["app_for_specs", "midi", "music", "project", "argon", "neon", "gfx_grid", "gfx_oled", "deluge_ui_l10n"]

@@ -1,0 +1,672 @@
+# How Robin builds Deluge: its firmware, and its tests, app and plugins for a computer. The robin.toml files beside the
+# code say what there is to build. How to use this: docs/dev/robin.md.
+
+rules = ["robin/cppspec.star"]
+
+### Compilers
+
+[toolchain.device]
+# Another Clang, or the toolchain of the clone that this worktree is of, as for ./dbt.
+root = ["$DELUGE_LLVM_ROOT", "$DBT_TOOLCHAIN_PATH/toolchain/current/atfe", "toolchain/current/atfe"]
+links.runtimes = ["$DBT_TOOLCHAIN_PATH/toolchain/current/llvm-runtimes", "toolchain/current/llvm-runtimes"]
+sysroot = "{runtimes}"
+
+[toolchain.device.std]
+command = "std"
+include_first = "{std}/prelude.h"
+module_unit_defines = ["DELUGE_MODULE_UNIT"]
+# The fixed headers, and the folder of the std/*.inc files that std.cppm includes.
+include_dirs = ["{std}/overlay", "{runtimes}/share/libc++/v1"]
+
+[toolchain.host]
+root = ["$DELUGE_HOST_LLVM", "/usr"]
+sysroot = "xcrun"
+
+[toolchain.host.std]
+command = "std"
+include_first = "{std}/prelude.h"
+module_unit_defines = ["DELUGE_MODULE_UNIT"]
+# The second is for a Mac, whose library is LLVM's; elsewhere it is not used.
+include_dirs = ["{std}/overlay", "{root}/share/libc++/v1"]
+
+### Programs that commands and tests run
+
+[tool.python]
+find = ["python3", "python"]
+
+[tool.llvm-objdump]
+find = ["llvm-objdump"]
+
+[tool.llvm-nm]
+find = ["llvm-nm"]
+
+# What _deluge_std_module_sources in cmake/deluge_std_module.cmake does.
+[command.std]
+run = ["{python}", "robin/std_module.py", "{out}", "{clang}", "{flags}"]
+inputs = ["robin/std_module.py", "scripts/std_module_source.py", "scripts/std_prelude.py"]
+outputs = [
+    "std.cppm",
+    "std.body.h",
+    "std.compat.cppm",
+    "std.compat.body.h",
+    "prelude.h",
+    "overlay/fstream",
+    "overlay/setjmp.h",
+    "overlay/bits/indirect.h",
+]
+depfile = "std.d"
+
+### Choices
+
+# Where events and contract violations go. CMake's DELUGE_LOG_HOST_SINK and DELUGE_SITE_RECORDS.
+[option.sink]
+values = ["host", "device"]
+default = "device"
+
+# The lowest log level compiled in. CMake's DELUGE_LOG_FLOOR.
+[option.log_floor]
+values = ["trace", "debug", "info", "warn", "error", "off"]
+default = "debug"
+
+# Whether the host's standard library has std::stacktrace: libstdc++ does, and libc++ does not.
+[option.stacktrace]
+values = ["off", "on"]
+default = "off"
+
+# Whether a host abort can use the events' renderer, a Rust library that whoever turns this on must link.
+[option.renderer]
+values = ["off", "on"]
+default = "off"
+
+# Whether the contracts' audits run. The device has no room for them in a release.
+[option.audit]
+values = ["off", "on"]
+default = "on"
+
+# Whether the app itself is in the build. Without it, a few libraries bring the parts of it that they need.
+[option.with_app]
+values = ["no", "yes"]
+default = "no"
+
+# The version that songs and settings are saved with: `project` is the one in the root CMakeLists.txt. The specs' build has
+# none, which is 0.0.0, so that no new version changes them.
+[option.version]
+values = ["none", "project"]
+default = "none"
+
+# How processors without NEON get it: from SIMDe.
+[option.neon]
+values = ["simde", "native"]
+default = "simde"
+
+# Whether the DSP code is as on the device: in ARM instructions rather than Thumb, some of them written by hand. The app
+# for a computer goes without that, also on an ARM processor.
+[option.arm_kernels]
+values = ["off", "on"]
+default = "off"
+
+# What the release is called. The version ends with it, and `release` and `rc` leave out the checks that only testers
+# need. CMake's RELEASE_TYPE; its builds for a computer have none.
+[option.release_type]
+values = ["none", "dev", "nightly", "alpha", "beta", "rc", "release"]
+default = "none"
+
+# The share of the time for a block of samples that rendering may take before a new voice replaces another, in percent.
+[option.voice_budget_percent]
+default = "85"
+
+# How the firmware's debug build is optimised: `-O` with this after it.
+[option.debug_opt_level]
+values = ["0", "1", "2", "3", "g", "s", "z"]
+default = "g"
+
+# Whether presses of pads are logged.
+[option.matrix_debug]
+values = ["off", "on"]
+default = "off"
+
+# Whether undefined behaviour stops the firmware, in the folders below src/deluge that `ubsan_dirs` lists. All of the
+# app would not fit.
+[option.device_ubsan]
+values = ["off", "on"]
+default = "off"
+
+[option.ubsan_dirs]
+default = ["memory", "util/container"]
+
+### Benchmarks, which a firmware with them runs when it starts
+
+[option.dsp_bench]
+values = ["off", "on"]
+default = "off"
+
+# The list of cases to run, as root CMakeLists.txt describes them.
+[option.dsp_bench_cases]
+values = [
+    "kernels", "lanes", "chain", "delay", "filters", "compressor", "mod_fx", "granular", "stutter", "reverb", "dx7",
+    "fm", "fx_chains", "fft_forward", "fft_inverse", "mod_matrix", "profile", "va_shapes", "pitch_shift",
+    "float_filters", "float_voice", "float_warp", "float_wavetable", "float_pool", "float_pool_warp",
+    "float_instrument", "physical", "resonator", "macro", "float_pool_stages", "layered_drum", "analog_drum", "wfm",
+    "sample_lanes", "look_ahead", "memory", "serialization",
+]
+default = "kernels"
+
+# Only the cases whose names contain this, and not those whose names contain an entry of the second, separated by commas.
+[option.dsp_bench_only]
+default = ""
+
+[option.dsp_bench_skip]
+default = ""
+
+# How many samples the Wavetable FM's stage computes at once, if not as many as usual.
+[option.wfm_chunk]
+default = ""
+
+# Whether the runtime checks itself before the cases run.
+[option.runtime_check]
+values = ["off", "on"]
+default = "off"
+
+# Playing the first of two songs from the card while the second is loaded.
+[option.stream_bench]
+values = ["off", "on"]
+default = "off"
+
+[option.stream_bench_song_a]
+default = "SONGS/SONG001.XML"
+
+[option.stream_bench_song_b]
+default = "SONGS/SONG002.XML"
+
+# Loading a wavetable in each of its forms.
+[option.wavetable_load_bench]
+values = ["off", "on"]
+default = "off"
+
+### What programs run on
+
+[platform.device]
+toolchain = "device"
+use = ["release_checks"]
+flags = [
+    "--target=armv7a-none-eabihf",
+    "-mcpu=cortex-a9",
+    "-mfpu=neon-fp16",
+    "-mfloat-abi=hard",
+    "-mthumb",
+    "-mlittle-endian",
+    "-mno-unaligned-access",
+    "-Wno-unknown-warning-option",
+    "-fsigned-char",
+    "-ggdb3",
+    "-finline-functions",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-funwind-tables",
+]
+cxx_flags = [
+    "-std=gnu++26",
+    "-stdlib=libc++",
+    "-fconstexpr-steps=100000000",
+    "-fno-rtti",
+    "-fno-use-cxa-atexit",
+    "-fno-threadsafe-statics",
+]
+c_flags = ["-std=gnu23"]
+defines = ["_GNU_SOURCE"]
+
+[platform.native]
+toolchain = "host"
+cxx_flags = ["-std=gnu++26"]
+c_flags = ["-std=gnu23"]
+
+# As `native`. ARM processors can multiply and add with one rounding, and Clang uses that where the source allows it.
+# The reverb's recorded results were rounded twice.
+[platform.mac]
+toolchain = "host"
+flags = ["-ffp-contract=off"]
+cxx_flags = ["-std=gnu++26"]
+c_flags = ["-std=gnu23"]
+
+# The specs for the device's processor, on Linux and in an emulator. As in CMake's build, nothing is optimised.
+[platform.arm]
+toolchain = "host"
+flags = [
+    "--target=arm-linux-gnueabihf",
+    "-mcpu=cortex-a9",
+    "-mfpu=neon",
+    "-mfloat-abi=hard",
+    "--gcc-toolchain=/usr",
+]
+cxx_flags = ["-std=gnu++26"]
+c_flags = ["-std=gnu23"]
+link_flags = ["-Lrobin/arm-linux"] # its libc.so comes before the system's
+emulator = ["qemu-arm", "-L", "/usr/arm-linux-gnueabihf", "-cpu", "cortex-a9"]
+
+# As `native`, for a build that has none of the specs.
+[platform.native-stress]
+toolchain = "host"
+cxx_flags = ["-std=gnu++26"]
+c_flags = ["-std=gnu23"]
+
+### How to compile
+
+[profile.debug]
+use = ["loop_vectorizer"]
+speed = ["-O{debug_opt_level}"]
+size = ["-O{debug_opt_level}"]
+
+[profile.release]
+speed = ["-O2"]
+size = ["-Oz"] # cmake/optimise_for_size.cmake
+defines = ["NDEBUG"]
+lto = "thin"
+
+# As `release`, with some checks and what a debugger needs.
+[profile.dev]
+speed = ["-O2"]
+size = ["-Oz"]
+defines = ["NDEBUG"]
+lto = "thin"
+
+[profile.spec]
+flags = ["-Wno-unknown-warning-option", "-ggdb3"]
+speed = ["-Og"]
+size = ["-Og"]
+defines = ["_GLIBCXX_ASSERTIONS"]
+
+# For tests in an emulator.
+[profile.plain]
+flags = ["-fno-pie", "-Wno-psabi"]
+link_flags = ["-no-pie"]
+defines = ["_GLIBCXX_ASSERTIONS"]
+
+[profile.app]
+use = ["app"]
+
+# The specs with undefined behaviour checked, as tests/trees/ubsan builds some of them. CppSpec and the rest that is
+# fetched stay unchecked.
+[profile.ubsan]
+sanitize = ["signed-integer-overflow", "shift", "float-cast-overflow", "array-bounds"]
+flags = ["-Wno-unknown-warning-option", "-ggdb3", "-fno-sanitize-recover=all"]
+speed = ["-Og"]
+size = ["-Og"]
+defines = ["_GLIBCXX_ASSERTIONS"]
+
+# The specs with DELUGE_TEST_SANITIZERS of tests/support/cmake/specs.cmake.
+[profile.asan]
+sanitize = ["address", "undefined"]
+# Without the checks that the app's build leaves out. Reports need the lines alone, and with all of the debug information,
+# Clang takes 12 GB for one of the sources.
+flags = [
+    "-Wno-unknown-warning-option",
+    "-gline-tables-only",
+    "-fno-sanitize=vptr,alignment,shift",
+    "-fno-omit-frame-pointer",
+    "-fno-sanitize-recover=all",
+]
+speed = ["-Og"]
+size = ["-Og"]
+defines = ["_GLIBCXX_ASSERTIONS"]
+
+# The stress programs of tests/component/stress. ThreadSanitizer has to see every access.
+[profile.tsan]
+sanitize = ["thread"]
+sanitize_all = true
+flags = ["-Wno-unknown-warning-option", "-O1", "-g"]
+
+# The app, checked and measured. CMake checks what it fetches too.
+[profile.app-asan]
+use = ["app"]
+sanitize = ["address", "undefined"]
+sanitize_ignore = "src/platform/host/sanitize_ignorelist.txt"
+sanitize_all = true
+flags = [
+    "-fno-sanitize=vptr,alignment,shift",
+    "-fno-omit-frame-pointer",
+    "-fno-sanitize-recover=all",
+]
+
+[profile.app-cov]
+use = ["app"]
+flags = [
+    "-fprofile-instr-generate",
+    "-fprofile-continuous",
+    "-fcoverage-mapping",
+]
+
+[profile.app-tsan]
+use = ["app"]
+sanitize = ["thread"]
+sanitize_all = true
+
+# The instruments and effects as plugins for programs on a computer.
+[profile.position-independent]
+flags = ["-fPIC", "-O2", "-g"]
+
+### What `robin build` takes
+
+# The firmware. Cargo links it, from the link list `app`.
+[build.firmware]
+platform = "device"
+profile = "release"
+options = { log_floor = "off", audit = "off", neon = "native", arm_kernels = "on", with_app = "yes", version = "project", release_type = "dev" }
+
+# CMake's RelWithDebInfo, the usual one for development.
+[build.firmware-dev]
+platform = "device"
+profile = "dev"
+options = { audit = "off", neon = "native", arm_kernels = "on", with_app = "yes", version = "project", release_type = "dev" }
+
+# Too large for the device: this only shows whether it compiles.
+[build.firmware-debug]
+platform = "device"
+profile = "debug"
+options = { neon = "native", arm_kernels = "on", with_app = "yes", version = "project", release_type = "dev" }
+
+# The specs on Linux.
+[build.specs]
+platform = "native"
+profile = "spec"
+options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "on" }
+
+# The specs on a Mac with an ARM processor.
+[build.specs-mac]
+platform = "mac"
+profile = "spec"
+options = { sink = "host", log_floor = "trace", renderer = "on", neon = "native" }
+
+[build.specs-arm]
+platform = "arm"
+profile = "plain"
+options = { arm_kernels = "on", sink = "host", log_floor = "trace", stacktrace = "on", neon = "native" }
+
+# The app, for a simulator that Cargo links.
+[build.host-app]
+platform = "native"
+profile = "app"
+options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "on", with_app = "yes", version = "project" }
+
+[build.host-app-arm]
+platform = "arm"
+profile = "app"
+options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "on", neon = "native", with_app = "yes", version = "project" }
+
+[build.specs-ubsan]
+platform = "native"
+profile = "ubsan"
+options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "on" }
+
+[build.specs-asan]
+platform = "native"
+profile = "asan"
+options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "on" }
+
+[build.stress]
+platform = "native-stress"
+profile = "tsan"
+options = { sink = "host" }
+
+[build.host-app-asan]
+platform = "native"
+profile = "app-asan"
+options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "on", with_app = "yes", version = "project" }
+
+[build.host-app-cov]
+platform = "native"
+profile = "app-cov"
+options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "on", with_app = "yes", version = "project" }
+
+[build.host-app-tsan]
+platform = "native"
+profile = "app-tsan"
+options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "on", with_app = "yes", version = "project" }
+
+[build.clap]
+platform = "native"
+profile = "position-independent"
+options = { sink = "host", stacktrace = "on" }
+
+# With log records in the device's form.
+[build.log-round-trip-arm]
+platform = "arm"
+profile = "plain"
+options = { arm_kernels = "on", log_floor = "trace", neon = "native" }
+
+### Settings that several targets, or profiles, share
+
+# The app on a computer, as src/platform/host/CMakeLists.txt builds it.
+[preset.app]
+flags = ["-fsigned-char", "-g", "-fconstexpr-steps=100000000", "-ffunction-sections", "-fdata-sections"]
+defines = [
+    "_GLIBCXX_USE_TBB_PAR_BACKEND=0", # libstdc++'s parallel algorithms would need TBB
+    "DELUGE_DETERMINISTIC_ALLOC",
+    "DELUGE_HOST",
+    "DELUGE_PARAM_DUMP",
+]
+
+[preset.release_checks.when.release_type]
+rc.defines = ["ALPHA_OR_BETA_VERSION=0"]
+release.defines = ["ALPHA_OR_BETA_VERSION=0"]
+
+# Clang vectorizes no loops at these levels, and code that asks for it would not compile.
+[preset.loop_vectorizer.when.debug_opt_level]
+0.defines = ["DELUGE_NO_LOOP_VECTORIZER"]
+1.defines = ["DELUGE_NO_LOOP_VECTORIZER"]
+g.defines = ["DELUGE_NO_LOOP_VECTORIZER"]
+
+# On the device, only the smallest functions are inlined, or the image would not fit. The DSP code and what else uses
+# `deluge_library` goes without this.
+[preset.small]
+when.device.flags = ["-mllvm=-inline-threshold=5"]
+
+# For code that runs from SDRAM. The linker finds it by the name of its archive, which it would not know with LTO.
+[preset.sdram]
+when.device.flags = ["-fno-lto"]
+
+# cmake/library_warnings.cmake
+[preset.library_warnings]
+use = ["small", "strict"]
+
+[preset.strict]
+flags = [
+    "-Wall",
+    "-Wextra",
+    "-Wpedantic",
+    "-Wshadow",
+    "-Wundef",
+    "-Wdouble-promotion",
+    "-Wimplicit-fallthrough",
+    "-Wno-missing-designated-field-initializers",
+    "-Werror",
+]
+
+# DELUGE_COMMON_COMPILE_OPTIONS, which src/base/notify takes from the app.
+[preset.app_warnings]
+use = ["small", "common_warnings"]
+
+[preset.common_warnings]
+flags = ["-Wnull-dereference", "-Wparentheses", "-Wsequence-point", "-Werror=switch"]
+when.debug.flags = ["-Wno-psabi", "-Wno-unused-parameter", "-Werror=write-strings"]
+when.spec.flags = ["-Wno-psabi", "-Wno-unused-parameter", "-Werror=write-strings"]
+
+# For code that multiplies and adds with one rounding. ARM processors do that without being told.
+[preset.fused]
+when.neon.simde.flags = ["-mfma"]
+
+# What cmake/deluge_library.cmake's ARM adds.
+[preset.dsp_code]
+when.arm_kernels.on.flags = ["-marm"]
+
+# As one object, with the flags of tests/unit/base/numeric/fixed_point/CMakeLists.txt.
+[preset.probe]
+flags = [
+    "-O2",
+    "-mfpu=neon-fp16",
+    "-funsafe-math-optimizations",
+    "-fno-inline-functions",
+    "-ffunction-sections",
+    "-fsigned-char",
+    "-fno-stack-protector",
+    "-fno-pic",
+]
+link_flags = ["-r", "-nostdlib"]
+
+# deluge_library_target in cmake/deluge_library.cmake.
+[preset.deluge_library]
+use = ["strict", "common_warnings"]
+flags = ["-fno-lto", "-finline-functions"]
+unity = 8
+when.debug.public.defines = ["IN_HARDWARE_DEBUG=1"]
+when.dev.public.defines = ["IN_HARDWARE_DEBUG=1"]
+when.spec.public.defines = ["IN_HARDWARE_DEBUG=1"]
+
+# The app itself, which is two libraries on the device.
+[preset.app_code]
+use = ["app_warnings", "app_options", "bench_options"]
+defines = ["DELUGE_VOICE_BUDGET_PERCENT={voice_budget_percent}"]
+public.include_dirs = ["src/deluge", "src", "include"]
+deps = [
+    "crate_headers",
+    "deluge_l10n",
+    "deluge_ui_l10n",
+    "eyalroz_printf",
+    "third_party",
+    "dsp_core",
+    "dsp_vector",
+    "dsp_drivers",
+    "dsp_fixed",
+    "dsp_fp",
+    "synth",
+    "argon",
+    "neon",
+    "etl",
+    "base",
+    "contract",
+    "site",
+    "midi",
+    "project",
+    "control",
+    "controls",
+    "plugin_types",
+    "plugin",
+    "instruments_classic",
+    "instruments_float",
+    "effects",
+    "host_chains",
+    "arp",
+    "serialization",
+    "music",
+    "storage_files",
+    "views_waveform",
+    "gfx_oled",
+    "gfx_grid",
+    "widgets_core",
+    "widgets_oled",
+    "widgets_grid",
+    "shell",
+    "notify",
+    "log",
+    "profile",
+    "numeric",
+    "containers",
+    "concurrency",
+    "text",
+]
+
+[preset.app_code.when.device_ubsan.on.files."src/deluge/{ubsan_dirs}/**/*.cpp"]
+flags = ["-fsanitize=undefined", "-fno-sanitize=alignment"]
+
+# Also for the code between the app and the crate that converts samples.
+[preset.app_options.when]
+dev.defines = ["IN_HARDWARE_DEBUG=1"]
+debug.defines = ["IN_HARDWARE_DEBUG=1"]
+matrix_debug.on.defines = ["ENABLE_MATRIX_DEBUG=1"]
+device_ubsan.on.defines = ["DELUGE_UBSAN=1"]
+
+[preset.bench_options.when]
+dsp_bench.on.defines = ["DELUGE_DSP_BENCH=1"]
+dsp_bench_only.set.defines = ['DELUGE_DSP_BENCH_ONLY="{dsp_bench_only}"']
+dsp_bench_skip.set.defines = ['DELUGE_DSP_BENCH_SKIP="{dsp_bench_skip}"']
+wfm_chunk.set.defines = ["DELUGE_WFM_CHUNK={wfm_chunk}"]
+runtime_check.on.defines = ["DELUGE_RUNTIME_CHECK=1"]
+wavetable_load_bench.on.defines = ["DELUGE_WAVETABLE_LOAD_BENCH=1"]
+
+[preset.bench_options.when.stream_bench.on]
+defines = [
+    "DELUGE_STREAM_BENCH=1",
+    'DELUGE_STREAM_BENCH_SONG_A="{stream_bench_song_a}"',
+    'DELUGE_STREAM_BENCH_SONG_B="{stream_bench_song_b}"',
+]
+
+[preset.bench_options.when.dsp_bench_cases]
+lanes.defines = ["DELUGE_DSP_BENCH_LANES=1"]
+chain.defines = ["DELUGE_DSP_BENCH_CHAIN=1"]
+delay.defines = ["DELUGE_DSP_BENCH_DELAY=1"]
+filters.defines = ["DELUGE_DSP_BENCH_FILTERS=1"]
+compressor.defines = ["DELUGE_DSP_BENCH_COMPRESSOR=1"]
+mod_fx.defines = ["DELUGE_DSP_BENCH_MOD_FX=1"]
+granular.defines = ["DELUGE_DSP_BENCH_GRANULAR=1"]
+stutter.defines = ["DELUGE_DSP_BENCH_STUTTER=1"]
+reverb.defines = ["DELUGE_DSP_BENCH_REVERB=1"]
+dx7.defines = ["DELUGE_DSP_BENCH_DX7=1"]
+fm.defines = ["DELUGE_DSP_BENCH_FM=1"]
+fx_chains.defines = ["DELUGE_DSP_BENCH_FX_CHAINS=1"]
+fft_forward.defines = ["DELUGE_DSP_BENCH_FFT_FORWARD=1"]
+fft_inverse.defines = ["DELUGE_DSP_BENCH_FFT_INVERSE=1"]
+mod_matrix.defines = ["DELUGE_DSP_BENCH_MOD_MATRIX=1"]
+profile.defines = ["DELUGE_DSP_BENCH_PROFILE=1"]
+va_shapes.defines = ["DELUGE_DSP_BENCH_VA_SHAPES=1"]
+pitch_shift.defines = ["DELUGE_DSP_BENCH_PITCH_SHIFT=1"]
+float_filters.defines = ["DELUGE_DSP_BENCH_FLOAT_FILTERS=1"]
+float_voice.defines = ["DELUGE_DSP_BENCH_FLOAT_VOICE=1"]
+float_warp.defines = ["DELUGE_DSP_BENCH_FLOAT_WARP=1"]
+float_wavetable.defines = ["DELUGE_DSP_BENCH_FLOAT_WAVETABLE=1"]
+float_pool.defines = ["DELUGE_DSP_BENCH_FLOAT_POOL=1"]
+float_pool_warp.defines = ["DELUGE_DSP_BENCH_FLOAT_POOL_WARP=1"]
+float_instrument.defines = ["DELUGE_DSP_BENCH_FLOAT_INSTRUMENT=1"]
+physical.defines = ["DELUGE_DSP_BENCH_PHYSICAL=1"]
+resonator.defines = ["DELUGE_DSP_BENCH_RESONATOR=1"]
+macro.defines = ["DELUGE_DSP_BENCH_MACRO=1"]
+float_pool_stages.defines = ["DELUGE_DSP_BENCH_FLOAT_POOL_STAGES=1"]
+layered_drum.defines = ["DELUGE_DSP_BENCH_LAYERED_DRUM=1"]
+analog_drum.defines = ["DELUGE_DSP_BENCH_ANALOG_DRUM=1"]
+wfm.defines = ["DELUGE_DSP_BENCH_WFM=1"]
+sample_lanes.defines = ["DELUGE_DSP_BENCH_SAMPLE_LANES=1"]
+look_ahead.defines = ["DELUGE_DSP_BENCH_LOOK_AHEAD=1"]
+memory.defines = ["DELUGE_DSP_BENCH_MEMORY=1"]
+serialization.defines = ["DELUGE_DSP_BENCH_SERIALIZATION=1"]
+
+### Code from elsewhere. cmake/deps.cmake has the same versions
+
+
+[fetch.etl]
+git = "https://github.com/ETLCPP/etl"
+commit = "c882a9c5004d546bb23bd0f758ae40cd57d1b063" # 20.40.0
+manifest = "robin/deps/etl.toml"
+
+[fetch.argon]
+git = "https://github.com/stellar-aria/argon"
+commit = "b6ecf3095b1e7e92a54c0069fa89b91dad6510bb"
+manifest = "robin/deps/argon.toml"
+
+[fetch.simde]
+git = "https://github.com/stellar-aria/simde"
+commit = "f8768bd93b7c2790937c83c05762ace78cbe4c7d"
+manifest = "robin/deps/simde.toml"
+
+[fetch.cppspec]
+url = "https://github.com/toroidal-code/cppspec/archive/refs/tags/v2.1.0.tar.gz"
+sha256 = "6ef933f7ef041db666dce62376a283e4fa9a725918d567b8a2b8872b2410ff3e"
+manifest = "robin/deps/cppspec.toml"
+
+# What CppSpec uses. Its CMake takes the newest commit of the second.
+[fetch.argparse]
+git = "https://github.com/p-ranav/argparse"
+commit = "3eda91b2e1ce7d569f84ba295507c4cd8fd96910" # 3.2
+manifest = "robin/deps/argparse.toml"
+
+[fetch.prettyprint]
+git = "https://github.com/louisdx/cxx-prettyprint"
+commit = "9ab26d228f2960f50b38ad37fe0159b7381f7533"
+manifest = "robin/deps/prettyprint.toml"

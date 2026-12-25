@@ -8,7 +8,7 @@ import std;
 namespace deluge::ui::scenes::bind {
 
 /// @brief How a file deletion ended, as `DeleteFile::applyOutcome` reads the card's answer.
-enum class FileDeleteOutcome : uint8_t {
+enum class FileDeleteOutcome : std::uint8_t {
 	Removed, ///< The card removed the file.
 	Missing, ///< The file was not on the card.
 	Failed,  ///< The card refused it, or the channel stalled.

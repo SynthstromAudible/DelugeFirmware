@@ -1,0 +1,26 @@
+[plugin.deluge-float]
+file = "deluge-float.clap"
+use = ["app_warnings"]
+only = ["clap"]
+sources = ["float_instrument_entry.cpp"]
+deps = [
+    "instruments_float",
+    "resources",
+    "argon",
+    "contract",
+    "numeric",
+    "dsp_core",
+    "dsp_drivers",
+    "dsp_vector",
+    "dsp_fixed",
+    "dsp_fp",
+]
+private_deps = ["neon"]
+
+[plugin.deluge-fx]
+file = "deluge-fx.clap"
+use = ["app_warnings"]
+only = ["clap"]
+sources = ["fx_entry.cpp"]
+deps = ["effects", "numeric"]
+private_deps = ["neon"]

@@ -1,0 +1,4 @@
+[specs.ui_views_grid_specs]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+deps = ["app_for_specs", "views_grid", "gfx_grid", "gfx_oled"]

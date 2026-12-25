@@ -1,0 +1,4 @@
+[specs.l10n_specs]
+only = ["native", "mac"]
+sources = ["*_spec.cpp"]
+deps = ["app_for_specs", "deluge_ui_l10n"]

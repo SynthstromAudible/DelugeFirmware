@@ -1,0 +1,5 @@
+[library.argon]
+use = ["small"]
+sources = ["modules/argon.cppm"]
+public.system_include_dirs = ["include"]
+private_deps = ["neon"]

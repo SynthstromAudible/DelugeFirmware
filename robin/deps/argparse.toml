@@ -1,0 +1,2 @@
+[library.argparse]
+public.include_dirs = ["include"]

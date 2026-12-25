@@ -1,0 +1,4 @@
+[specs.serialization_specs]
+sources = ["**/*_spec.cpp"]
+support = ["schema/allocation_count.cpp"]
+deps = ["serialization"]

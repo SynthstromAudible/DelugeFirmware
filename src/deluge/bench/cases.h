@@ -34,21 +34,6 @@
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
 #include "bench/serialization_cases.h"
-#include "dsp/float/envelope/envelope.h"
-#include "dsp/float/filter/allpass_halfband.h"
-#include "dsp/float/filter/halfband.h"
-#include "dsp/float/filter/ladder.h"
-#include "dsp/float/filter/one_pole.h"
-#include "dsp/float/filter/smoother.h"
-#include "dsp/float/filter/svf.h"
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/mod/drift.h"
-#include "dsp/float/osc/blep_oscillator.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/table_oscillator.h"
-#include "dsp/float/vca/vca.h"
-#include "dsp/float/warp/warp_osc.h"
-#include "dsp/float/wavetable/table.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/resonator_voice.h"
@@ -71,6 +56,14 @@ import deluge.dsp.fixed.filter;
 import deluge.dsp.fixed.wavetable;
 import deluge.dsp.fixed.delay;
 import deluge.dsp.fixed.dynamics;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.vca;
+import deluge.dsp.fp.mod;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 namespace deluge::bench {
 
@@ -2090,9 +2083,9 @@ public:
 
 /// @brief Which lane edit a LaneEditCase times.
 enum class LaneEdit : uint8_t {
-	WriteOwn,      ///< one node rewritten in a lane whose version nothing else holds: in place
-	WriteHeld,     ///< the same after a snapshot of the lane, as an undo step takes one, which the case then drops
-	ShiftRecorded, ///< a recorded shift by one, its record dropped at once: a copy, the shift, the old version freed
+	WriteOwn,  ///< one node rewritten in a lane whose version nothing else holds: in place
+	WriteHeld, ///< the same after a snapshot of the lane, as an undo step takes one, which the case then drops
+	Shift,     ///< a shift by one: a copy, the shift, the old version freed
 };
 
 /// @brief The lane edit cases: what one edit of a 64-node lane costs, with and without an undo step's hold on it.

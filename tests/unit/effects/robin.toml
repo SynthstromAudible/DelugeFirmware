@@ -1,0 +1,5 @@
+[specs.effects_specs]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+include_dirs = ["../../../tests/support/mocks", "../../../tests/unit/dsp", "../../../src/deluge"]
+deps = ["effects", "dsp_closure", "gfx_oled", "argon", "neon", "dsp_fp"]

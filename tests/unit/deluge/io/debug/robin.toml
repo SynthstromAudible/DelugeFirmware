@@ -1,0 +1,5 @@
+[specs.io_debug_specs]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+support = ["../../../../../src/deluge/io/debug/event_packet.cpp"]
+deps = ["app_for_specs", "midi"]

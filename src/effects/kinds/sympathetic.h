@@ -17,9 +17,6 @@
 
 #pragma once
 
-#include "dsp/float/math/detail.h"
-#include "dsp/float/math/exp2_fast.h"
-#include "dsp/float/physical/fir_string.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 #include "plugin/instrument.h"
@@ -33,6 +30,8 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.physical;
 
 /// @file
 /// @brief deluge.fx.sympathetic: eight strings a layer's voices all excite, tuned by a root and an interval set, as a
@@ -254,17 +253,15 @@ public:
 			P at = P{level_} + (P{step} * P::load(kOffsets.data()));
 			const P advance{step * 4.f};
 			for (uint32_t i = 0; i < groups; i += 4) {
-				(P::load(&block.left[i]) + dsp::fp::detail::soft_clip(P::load(wet_left + i) * at))
-				    .store(&block.left[i]);
-				(P::load(&block.right[i]) + dsp::fp::detail::soft_clip(P::load(wet_right + i) * at))
-				    .store(&block.right[i]);
+				(P::load(&block.left[i]) + dsp::fp::soft_clip(P::load(wet_left + i) * at)).store(&block.left[i]);
+				(P::load(&block.right[i]) + dsp::fp::soft_clip(P::load(wet_right + i) * at)).store(&block.right[i]);
 				at = at + advance;
 			}
 #pragma clang loop vectorize(disable) interleave(disable) // the tail: at most three frames
 			for (uint32_t i = groups; i < n; ++i) {
 				const float g = level_ + (step * static_cast<float>(i + 1));
-				block.left[i] = block.left[i] + dsp::fp::detail::soft_clip(wet_left[i] * g);
-				block.right[i] = block.right[i] + dsp::fp::detail::soft_clip(wet_right[i] * g);
+				block.left[i] = block.left[i] + dsp::fp::soft_clip(wet_left[i] * g);
+				block.right[i] = block.right[i] + dsp::fp::soft_clip(wet_right[i] * g);
 			}
 		}
 		level_ = level;

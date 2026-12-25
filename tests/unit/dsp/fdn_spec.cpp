@@ -19,9 +19,6 @@
 // density, steps four samples at a time as the scalar network does, reads a dirty line as silence, glides, clamps the
 // note to fit its longest line, sweeps its macros without jumps, and clamps its settings.
 
-#include "dsp/float/flush_to_zero.h"
-#include "dsp/float/physical/fdn.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -36,6 +33,8 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.physical;
 
 using namespace deluge::dsp;
 

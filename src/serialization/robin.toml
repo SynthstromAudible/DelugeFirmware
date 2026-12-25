@@ -1,0 +1,20 @@
+[library.serialization]
+use = ["library_warnings"]
+optimize = "size"
+sources = ["*.cpp", "schema/*.cpp", "*.cppm"]
+public.include_dirs = ["..", "{release_version}"]
+deps = ["contract"]
+
+# What cmake/release_version.cmake does.
+[command.release_version]
+run = [
+    "{python}",
+    "robin/release_version.py",
+    "CMakeLists.txt",
+    "src/serialization/release_version.h.in",
+    "{out}/serialization/release_version.h",
+    "{version}",
+    "{release_type}",
+]
+inputs = ["../../robin/release_version.py", "../../CMakeLists.txt", "release_version.h.in"]
+outputs = ["serialization/release_version.h"]

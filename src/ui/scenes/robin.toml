@@ -1,0 +1,27 @@
+[library.scenes]
+use = ["app_warnings", "library_warnings"]
+optimize = "size"
+sources = ["**/*.cpp"]
+public.include_dirs = ["../..", "../../../include"]
+deps = [
+    "shell",
+    "scenes_bind",
+    "views_waveform",
+    "views_oled",
+    "views_grid",
+    "base",
+    "text",
+    "numeric",
+    "deluge_l10n",
+    "arp",
+    "containers",
+    "contract",
+    "dsp_core",
+    "dsp_fixed",
+    "midi",
+    "music",
+    "gfx_grid",
+    "gfx_oled",
+    "deluge_ui_l10n",
+]
+private_deps = ["neon"]

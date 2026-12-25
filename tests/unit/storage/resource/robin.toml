@@ -1,0 +1,7 @@
+# Like CMake, only for Linux.
+[specs.resource_specs]
+only = ["native"]
+sources = ["**/*_spec.cpp"]
+support = ["../../../../tests/support/mocks/mock_critical_section.cpp"]
+include_dirs = ["../../../../include"]
+deps = ["deluge_test_rust", "crate_headers"]

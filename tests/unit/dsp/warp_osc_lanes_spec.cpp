@@ -19,11 +19,6 @@
 // ulps of the exact double-precision code they replaced (kept here as the reference), the band and integer fields
 // equal.
 
-#include "dsp/float/math/sine.h"
-#include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/u32_pack.h"
-#include "dsp/float/warp/warp_osc.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -36,14 +31,16 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/float/wavetable/table.h"
-#include "float_wavetable_tables.h"
+#include "fp_wavetable_tables.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
-import deluge.dsp.fixed.osc;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.fp.warp;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

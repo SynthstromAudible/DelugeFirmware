@@ -1869,9 +1869,9 @@ runner = "cargo"
 builds = ["test-host"]
 kind = "unit"
 status = "gate"
-gates = "every #[test] in the core libraries: the allocator, dlog, the event renderer and its CLI, the resource manager, the sample crates and the build identity"
+gates = "every #[test] in the core libraries: the allocator, dlog, the event renderer and CLI, the resource manager, the sample crates, build identity and the host link"
 areas = ["platform", "storage", "model"]
-run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "dlog", "-p", "dlog-macros", "-p", "deluge_base_events", "-p", "deluge-events", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
+run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "dlog", "-p", "dlog-macros", "-p", "deluge_base_events", "-p", "deluge-events", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity", "-p", "deluge_platform_host_link"]
 junit = "${CARGO_TARGET_DIR}/nextest/ci/junit.xml"
 requires = ["cargo", "cargo-nextest", "cmake", "clang"]
 tier = "pr"
@@ -2813,7 +2813,7 @@ template = "unittest"
 path = "scripts/tasks"
 gates = "this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_scenario_gate", "test_test_selection", "test_registry_diff", "test_reach", "test_golden_update", "test_zero_sections", "test_memory_routines", "test_check_setting_menus", "test_check_history_wipes", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root", "test_runtimes_switch", "test_device_features", "test_transitional_marks", "test_oracle_reach"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_scenario_gate", "test_test_selection", "test_registry_diff", "test_reach", "test_golden_update", "test_zero_sections", "test_memory_routines", "test_check_setting_menus", "test_check_history_wipes", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root", "test_robin_build", "test_runtimes_switch", "test_device_features", "test_transitional_marks", "test_oracle_reach"]
 
 [[harness]]
 name = "schema-lock-selftest"
@@ -3176,7 +3176,9 @@ paths = ["scripts/**", "src/.clang-tidy", "src/deluge/.clang-tidy", "tools/*.py"
 [no-gate]
 paths = ["docs/**", "website/**", ".github/**", "**/*.md", "LICENSE*", "contrib/**", "CODEOWNERS", ".editorconfig",
          ".git-blame-ignore-revs", ".gitattributes", ".gitignore", ".clang-format", ".clang-format-ignore",
-         ".pre-commit-config.yaml", "assets/**", "IDE_Configs/**"]
+         ".pre-commit-config.yaml", "assets/**", "IDE_Configs/**",
+         # Every gate builds with CMake.
+         "robin/**", "**/robin.toml"]
 
 # A change here can reach any gate: the build system and the runner itself. A nested CMakeLists.txt reaches what its
 # directory's area reaches; the two listed here wire the whole app.
