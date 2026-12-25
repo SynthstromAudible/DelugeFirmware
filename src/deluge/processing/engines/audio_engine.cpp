@@ -75,6 +75,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/cull_participants.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/engines/engine_watch.h"
 #include "processing/engines/input_monitor.h"
 #include "processing/engines/render_stats.h"
 #include "processing/engines/voice_budget.h"
@@ -1288,6 +1289,8 @@ void renderWindow(size_t numSamples, const WindowSinks& sinks) {
 
 	g_hopBudget.new_routine();
 	usbInputMonitoredByTrack = false;
+	// The watched sound's engine view: the list taken now, the record filled as the song renders, published below
+	deluge::processing::begin_engine_view_block();
 
 	// Render audio for song: its outputs, then its master around the reverb and the sample preview; without the song's
 	// effects, only the master's half before the reverb.
@@ -1317,6 +1320,7 @@ void renderWindow(size_t numSamples, const WindowSinks& sinks) {
 			masterVolumeAdjustmentR = kMasterVolumeWithoutSong;
 		}
 	}
+	deluge::processing::end_engine_view_block();
 
 	sinks.before_measure(renderingBuffer);
 

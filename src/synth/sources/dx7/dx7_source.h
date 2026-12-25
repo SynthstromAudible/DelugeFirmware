@@ -37,6 +37,8 @@ public:
 	explicit DX7Source(DxVoicePort* dx) : dx_{dx} {}
 	/// Plays through @p dx, which must outlive this source.
 	void bind_port(DxVoicePort* dx) { dx_ = dx; }
+	/// @brief The port it plays through; null when unbound.
+	[[nodiscard]] DxVoicePort* port() const { return dx_; }
 
 	/// Solicits and starts the FM voice for this note with the note's patch (an opaque preset handle). @return false
 	/// if the pool is empty.

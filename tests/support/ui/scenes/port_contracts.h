@@ -27,6 +27,7 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/engine_view.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -607,5 +608,33 @@ template <std::invocable TempoNow>
 	lister.drop();
 	return lister.poll() == ListerPoll::Idle;
 }
+
+/// @name The engine-view port's cases.
+/// @{
+
+/// @brief Watching nothing draws nothing and plays nothing, whatever was drawn before.
+[[nodiscard]] inline bool engine_view_unwatched_draws_none(EngineViewPort& p) {
+	p.unwatch();
+	EngineDrawing out;
+	out.kind = DrawingKind::OpGrid; // a drawing left from before
+	p.draw({}, out);
+	EngineDrawing turned;
+	turned.kind = DrawingKind::TurnedCycle;
+	p.draw({.turned = true, .param_id = 0}, turned);
+	return out.kind == DrawingKind::None && turned.kind == DrawingKind::None && !p.live().sounding;
+}
+
+/// @brief A sound no output holds draws nothing and does not sound; unwatching leaves the port as it found it.
+[[nodiscard]] inline bool engine_view_unknown_sound_draws_none(EngineViewPort& p, project::OwnerId nowhere) {
+	p.watch(nowhere, 0);
+	EngineDrawing out;
+	out.kind = DrawingKind::Cycle;
+	p.draw({}, out);
+	const bool none = out.kind == DrawingKind::None && !p.live().sounding;
+	p.unwatch();
+	return none;
+}
+
+/// @}
 
 } // namespace deluge::ui::scenes::bind::contract

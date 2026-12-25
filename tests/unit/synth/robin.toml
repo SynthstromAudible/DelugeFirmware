@@ -1,0 +1,7 @@
+# Specs for the synth library's own pieces against the library alone, with the dsp specs' host-heap allocator seam.
+[specs.synth_drawing_specs]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+support = ["../dsp/alloc_seams.cpp"]
+include_dirs = ["../../../src/deluge"]
+deps = ["synth"]

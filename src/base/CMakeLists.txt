@@ -43,9 +43,10 @@ target_compile_features(deluge_base_text PUBLIC cxx_std_23)
 target_link_libraries(deluge_base_text PUBLIC deluge_base_contract)
 
 # deluge_base_concurrency — deluge.base.concurrency.*: the render's single-producer ring, the snapshot domain and its
-# retire list, and Publication (target_architecture.md §4.2, mechanism 1). Imports the contract.
+# retire list, Publication and Observation (target_architecture.md §4.2, mechanisms 1 and 4). Imports the contract.
 add_library(deluge_base_concurrency STATIC)
 target_sources(deluge_base_concurrency PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    concurrency/observation.cppm
     concurrency/publication.cppm
     concurrency/retire_list.cppm
     concurrency/snapshot_domain.cppm

@@ -12,6 +12,7 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 
+#include "plugin/types/engine_view.h"
 #include "synth/matrix_float/envelope.h"
 #include "test_clap_host.h"
 
@@ -174,7 +175,8 @@ struct DirectRig {
 
 	plugin::Status block(std::span<const plugin::Event> events, std::span<float> left, std::span<float> right,
 	                     plugin::NoteEnds<64>& ends) {
-		plugin::ProcessOut out{.left = left, .right = right, .note_ends = &ends};
+		plugin::ProcessOut out{
+		    .left = left, .right = right, .note_ends = &ends, .engine_view = view, .engine_view_layer = view_layer};
 		const plugin::Status s = inst.process({.frames = kBlock, .events = events, .transport = transport}, out);
 		advance(transport);
 		return s;
@@ -182,7 +184,9 @@ struct DirectRig {
 
 	TestHost host;
 	Direct inst;
-	plugin::Transport transport{}; ///< The host's, moved on by each block while it plays.
+	plugin::Transport transport{};      ///< The host's, moved on by each block while it plays.
+	plugin::EngineView* view = nullptr; ///< Where each block's engine view goes, if anywhere.
+	uint8_t view_layer = 0;             ///< The layer it watches.
 };
 
 /// @brief The float instrument over the warp and Wavetable FM rows.

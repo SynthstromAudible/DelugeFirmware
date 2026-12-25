@@ -12,6 +12,7 @@ deluge_specs_driver(scenes_specs TREES host
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/edit_presenter.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/song_readouts.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/output_type_leds.cpp
+          ${DELUGE_REPO_ROOT}/src/ui/scenes/services/engine_pacing.cpp
           # the name maps, which their text specs (services/*_texts_spec.cpp) check
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/param_names.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/effect_names.cpp

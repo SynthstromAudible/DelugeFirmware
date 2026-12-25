@@ -74,6 +74,9 @@ public:
 	[[nodiscard]] virtual LoopType looping_type() const = 0;
 	/// The resolved loop bounds for the cache loop-length check.
 	[[nodiscard]] virtual LoopPoints loop_points() const = 0;
+	/// @brief [audio] Where the reader plays, 0 to 1 of the sample's length; NaN when it cannot tell (no sample, or
+	/// a length not yet known).
+	[[nodiscard]] virtual float play_fraction() const { return std::numeric_limits<float>::quiet_NaN(); }
 
 	// --- Per-block transport / sync queries ------------------------------------------------------------------
 	/// The current time-per-internal-tick (the transport clock; UQ value the sync maths shifts down by 32).

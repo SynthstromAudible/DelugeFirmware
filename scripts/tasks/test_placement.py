@@ -44,6 +44,29 @@ class NameTests(unittest.TestCase):
             placement.namespace("src/ui/views/waveform"), "deluge::ui::views::waveform"
         )
 
+    def test_an_entry_may_name_its_namespace(self):
+        # A path whose component is a C++ keyword (src/instruments/float) cannot be its namespace
+        (p,) = load(
+            '[[placement]]\npath = "src/instruments/float/drawing"\nnamespace = "deluge::instruments::fp::drawing"\n'
+            'memory = "sdram"\nreason = "x"\n'
+        )
+        self.assertEqual(placement.namespace_of(p), "deluge::instruments::fp::drawing")
+        blocks = placement.blocks([p])
+        self.assertIn("*(.text.*6deluge11instruments2fp7drawing*)", blocks["text"])
+        self.assertIn(
+            "__placement_instruments_float_drawing_text_start = .;", blocks["text"]
+        )
+
+    def test_a_named_namespace_is_under_deluge(self):
+        with self.assertRaises(placement.PlacementError):
+            load(
+                '[[placement]]\npath = "src/ui"\nnamespace = "std::ui"\nmemory = "sdram"\nreason = "x"\n'
+            )
+
+    def test_without_a_namespace_the_path_is_it(self):
+        (p,) = load(TOML)
+        self.assertEqual(placement.namespace_of(p), "deluge::ui")
+
     def test_mangled_namespace_is_length_prefixed(self):
         self.assertEqual(placement.mangled("deluge::ui"), "6deluge2ui")
         self.assertEqual(placement.mangled("deluge::ui::scenes"), "6deluge2ui6scenes")

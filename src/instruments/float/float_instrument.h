@@ -31,6 +31,7 @@
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
 #include "plugin/types/cull_kind.h"
+#include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
@@ -289,6 +290,11 @@ public:
 		}
 		std::ranges::fill(out.left.first(in.frames), 0.f);
 		std::ranges::fill(out.right.first(in.frames), 0.f);
+		if (out.engine_view != nullptr) {
+			// Not sounding until the watched layer's parts say so; its values stay the last that sounded
+			out.engine_view->kind = plugin::EngineKind::None;
+			out.engine_view->sounding = false;
+		}
 		render(in.frames, out);
 		if (fading_ >= 0) {
 			Gen& f = gens_[static_cast<std::size_t>(fading_)];
@@ -908,6 +914,14 @@ private:
 		Gen* f = fading_ >= 0 ? &gens_[static_cast<std::size_t>(fading_)] : nullptr;
 		std::array<bool, kMaxLayers> fading_done{};
 		chain_status_.fill(plugin::Status::Sleep);
+		// The watched layer of the playing generation reports into the host's record this block
+		LayerRun<Rows...>* watched =
+		    g != nullptr && out.engine_view != nullptr && out.engine_view_layer < g->layer_count
+		        ? &g->layers[out.engine_view_layer]
+		        : nullptr;
+		if (watched != nullptr) {
+			watched->view = out.engine_view;
+		}
 		for (std::size_t l = 0; g != nullptr && l < g->layer_count; ++l) {
 			LayerRun<Rows...>& run = g->layers[l];
 			run.rebuild_if_dirty(g->state.layers[l], values_.row[l], context_);
@@ -941,6 +955,9 @@ private:
 			run.render(n, values_, l, context_, notes_, clock_, left, right);
 			std::ignore = chain->process(left, right, transport_, {});
 			add_layer(out, n);
+		}
+		if (watched != nullptr) {
+			watched->view = nullptr;
 		}
 	}
 

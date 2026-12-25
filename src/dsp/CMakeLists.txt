@@ -35,6 +35,11 @@ deluge_add_dsp_backend(deluge_dsp_fixed fixed deluge-dsp-fixed)
 if(NOT DELUGE_HOST)
     target_compile_definitions(deluge_dsp_fixed PRIVATE DELUGE_DX7_NEON_KERNEL=neon_fm_kernel)
 endif()
+# The amp model's layers the same way: fixed/amp_model/lite_kernel.s and full_kernel.s, or the portable loops they match
+# bit for bit.
+if(NOT DELUGE_HOST)
+    target_compile_definitions(deluge_dsp_fixed PRIVATE DELUGE_AMP_MODEL_NEON)
+endif()
 target_link_libraries(deluge_dsp_fixed PUBLIC deluge_base_numeric deluge_base_contract)
 deluge_add_dsp_backend(deluge_dsp_fp fp deluge-dsp-fp)
 

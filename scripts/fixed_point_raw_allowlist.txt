@@ -167,6 +167,7 @@ src/plugin/types/param_mapping.h raw=0 boundary=3
 src/project/fraction.h raw=0 boundary=2
 src/serialization/schema/raw_word.h raw=0 boundary=5
 src/synth/engines/block_controls.h raw=0 boundary=2
+src/synth/engines/drawing/classic_drawing.cpp raw=0 boundary=2
 src/synth/engines/dual_source_engine.cpp raw=0 boundary=3
 src/synth/engines/dx7_engine.cpp raw=0 boundary=3
 src/synth/engines/fm_engine.cpp raw=2 boundary=28

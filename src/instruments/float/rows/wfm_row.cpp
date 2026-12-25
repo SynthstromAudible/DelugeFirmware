@@ -197,12 +197,6 @@ constexpr std::array<FloatParam, kWfmParamCount> kParams = [] {
 	return p;
 }();
 
-/// The ratios a coarse value snaps to: 0.5, then 1 to 32.
-[[nodiscard]] float snapped_ratio(float coarse) {
-	const float c = std::clamp(std::isnan(coarse) ? 1.f : coarse, 0.5f, 32.f);
-	return c < 0.75f ? 0.5f : std::round(c);
-}
-
 template <class V>
 [[nodiscard]] V at(std::span<const V> values, uint32_t id) {
 	return values[id];
@@ -262,6 +256,11 @@ void decode_op(const serialization::Value& o, synth::fp::WfmOpSound& op) {
 
 } // namespace
 
+float detail::snapped_ratio(float coarse) {
+	const float c = std::clamp(std::isnan(coarse) ? 1.f : coarse, 0.5f, 32.f);
+	return c < 0.75f ? 0.5f : std::round(c);
+}
+
 template <class V>
 synth::fp::WfmPartControlsT<V>
 detail::wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const V> values,
@@ -282,7 +281,7 @@ detail::wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const 
 			// A ratio's frequency is exact (a power of two, or an integer, times f1) until fine moves it
 			float f = hz / context.sample_rate;
 			if (!shared.fixed[k]) {
-				f = f1 * snapped_ratio(lane(WfmOpParam::Coarse));
+				f = f1 * detail::snapped_ratio(lane(WfmOpParam::Coarse));
 				f = fine == 0.f ? f : f * std::exp2(fine / 12.f);
 			}
 			dsp::put_lane(c.op[k].frequency, l, detune == 0.f ? f : f * std::exp2(detune / 1200.f));

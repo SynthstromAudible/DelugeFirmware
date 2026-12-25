@@ -62,6 +62,8 @@ public:
 	};
 
 	explicit FloatWaveTable(dsp::fp::wavetable::Kind kind);
+	/// @brief Forgets the table's drawing frames.
+	~FloatWaveTable() override;
 
 	/// @brief Loads the table: hashes the source's audio data, adopts the card's record when it is this source's,
 	/// else builds from the source (read again from its start) and stores the record. A failed store is noted
@@ -78,6 +80,9 @@ public:
 	[[nodiscard]] size_t allocatedSize() const override { return sizeof(FloatWaveTable); }
 
 private:
+	/// @brief [interaction] Hands the loaded table's drawing frames to its frame cache (synth/engines/drawing).
+	void cache_drawing_frames();
+
 	FloatTable table_;
 	LoadTimes times_{};
 };

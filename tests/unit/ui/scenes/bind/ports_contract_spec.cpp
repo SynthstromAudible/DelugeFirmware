@@ -29,6 +29,7 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/engine_view.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -989,6 +990,27 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		expect(taken.column(5)).to_equal(ColumnRead::past_end());
 		expect(taken.column(9)).to_equal(ColumnRead::past_end());
 	});
+	it("holds the engine-view contract on the fake", _ {
+		test::FakeHost host;
+		host.engine_view.known = deluge::project::OwnerId::instrument(7);
+		host.engine_view.drawing.kind = DrawingKind::CyclePair;
+		expect(contract::engine_view_unwatched_draws_none(host.engine_view)).to_be_true();
+		expect(contract::engine_view_unknown_sound_draws_none(host.engine_view, deluge::project::OwnerId::instrument(8)))
+		    .to_be_true();
+	});
+
+	it("fails each engine-view case on a port that breaks it", _ {
+		// Sticky keeps drawing what it drew last, watched or not
+		struct Sticky final : EngineViewPort {
+			void watch(deluge::project::OwnerId /*sound*/, uint8_t /*layer*/) override {}
+			void unwatch() override {}
+			[[nodiscard]] EngineLive live() const override { return {.sounding = true}; }
+			void draw(DrawingRequest /*r*/, EngineDrawing& /*out*/) override {}
+		} sticky;
+		expect(contract::engine_view_unwatched_draws_none(sticky)).to_be_false();
+		expect(contract::engine_view_unknown_sound_draws_none(sticky, deluge::project::OwnerId::instrument(8))).to_be_false();
+	});
+
 	it("fails each waveforms case on a port that breaks it", _ {
 		const WaveformAddress range{.kind = WaveformAddress::Kind::RANGE};
 		// Eager answers info everywhere, a peak at zoom 0, and PENDING past the end.

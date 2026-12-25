@@ -1,6 +1,6 @@
 # deluge.base.concurrency
 
-The task↔audio publishing primitives of `docs/dev/target_architecture.md` §4.2: how the interaction tier hands the
+The task↔audio sharing primitives of `docs/dev/target_architecture.md` §4.2: how the interaction tier hands the
 render what it reads, and takes back what the render has let go of. Lock-free, allocation-free on the render's side,
 and free of any thread library, so they build for the device and the host alike.
 
@@ -13,6 +13,8 @@ and free of any thread library, so they build for the device and the host alike.
   interaction tier to retire; every replaced value retired through a `retire_policy` into room reserved first.
 - `spsc_ring.cppm` — `SpscRing<E, N>`: a bounded queue from one producer to one consumer (mechanism 2, the event
   lane).
+- `observation.cppm` — `Observation<T>`: mechanism 4, a newest-wins triple buffer the render reports sampled state up
+  through for display (an engine's live drawing values); a publish the reader has not taken is replaced, never queued.
 
 Built into `deluge_base_concurrency` (`src/base/CMakeLists.txt`; row `base-concurrency` in `scripts/layers.toml`:
 the contract and the standard library); specs in `tests/unit/base/concurrency/`, races in `tests/component/stress/`

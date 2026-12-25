@@ -14,6 +14,7 @@ support = [
     "../../../../src/ui/scenes/services/edit_presenter.cpp",
     "../../../../src/ui/scenes/services/song_readouts.cpp",
     "../../../../src/ui/scenes/services/output_type_leds.cpp",
+    "../../../../src/ui/scenes/services/engine_pacing.cpp",
     "../../../../src/ui/scenes/services/param_names.cpp",
     "../../../../src/ui/scenes/services/effect_names.cpp",
     "../../../../src/ui/scenes/services/setting_names.cpp",

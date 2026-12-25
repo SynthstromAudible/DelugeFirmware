@@ -21,6 +21,7 @@
 #include "gui/ui/shell_host/device_settings.h"
 #include "gui/ui/shell_host/drum_creator.h"
 #include "gui/ui/shell_host/edit_sink.h"
+#include "gui/ui/shell_host/engine_view.h"
 #include "gui/ui/shell_host/favourites.h"
 #include "gui/ui/shell_host/indicators.h"
 #include "gui/ui/shell_host/keyboard_columns.h"
@@ -164,6 +165,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .record_arming = &gui::shell_host::shared_record_arming(),
 	    .automation_leaves = &gui::shell_host::automation_leaves(),
 	    .clip_rows = &gui::shell_host::clip_row_facts(),
+	    .engine_view = &gui::shell_host::engine_view(),
 	};
 	return ports;
 }

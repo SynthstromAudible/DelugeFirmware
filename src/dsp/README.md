@@ -3,7 +3,7 @@
 The L0 DSP library: freestanding C++23 kernels. `core/` (`deluge.dsp.core`) is the vocabulary and the kernel
 framework, `vector/` (`deluge.dsp.vector`) the vector machinery over Argon, `drivers/` (`deluge.dsp.drivers`) the
 loops that run kernels over blocks; `fixed/` holds the fixed-point components (oscillators, filters, delay, reverb,
-DX7, pitch shift, time stretch, …) as 26 modules in the one library `deluge_dsp_fixed`: one per directory
+DX7, pitch shift, time stretch, …) as 27 modules in the one library `deluge_dsp_fixed`: one per directory
 (`deluge.dsp.fixed.<dir>`, `fixed/<dir>.cppm` with its partitions in `fixed/<dir>/`) and `sample_format`; `fp/`
 holds the f32 kernels (oscillators, filters, envelopes, wavetables, physical models, the warp oscillator, …) as 14
 modules in the one library `deluge_dsp_fp`, one per directory (`deluge.dsp.fp.<dir>`, `fp/<dir>.cppm` with its

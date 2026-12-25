@@ -36,6 +36,7 @@
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/engine_view.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
@@ -928,6 +929,31 @@ struct RecordingCardActions final : CardActions {
 	void remove_file(std::string_view path) override { removed.emplace_back(path); }
 };
 
+/// @brief An engine view answering set data for the sound it watches, recording what it is asked to draw.
+struct FakeEngineView final : EngineViewPort {
+	std::optional<project::OwnerId> watched; ///< the watched sound, none when unwatched
+	uint8_t layer{0};                        ///< the watched layer
+	project::OwnerId known{};                ///< the one sound the fake holds: any other draws None
+	EngineLive answer{};                     ///< what `live` answers while the known sound is watched
+	EngineDrawing drawing{};                 ///< what `draw` answers while the known sound is watched
+	std::vector<DrawingRequest> requests;    ///< every `draw` request, in order
+	void watch(project::OwnerId sound, uint8_t l) override {
+		watched = sound;
+		layer = l;
+	}
+	void unwatch() override { watched.reset(); }
+	[[nodiscard]] EngineLive live() const override {
+		return holds() ? answer : EngineLive{.sounding = false, .sequence = answer.sequence};
+	}
+	void draw(DrawingRequest r, EngineDrawing& out) override {
+		requests.push_back(r);
+		out = holds() ? drawing : EngineDrawing{};
+	}
+
+private:
+	[[nodiscard]] bool holds() const { return watched.has_value() && *watched == known; }
+};
+
 /// @brief A favourites bank in memory, recording what the browser asks of it.
 struct FakeFavourites final : Favourites {
 	std::array<std::optional<uint8_t>, 16> slots{}; ///< each slot's colour, or nothing when empty
@@ -1046,6 +1072,7 @@ struct FakeHost {
 	FakeLister lister;                           ///< the lister's fake
 	RecordingCardActions card_actions;           ///< the card actions' recorder
 	FakeFavourites favourites;                   ///< the favourites bank's fake
+	FakeEngineView engine_view;                  ///< the engine view's fake
 	/// The wipe, the take visit's calls, the drum's name, the tick clear, the take's begin and the audition end, in the
 	/// order they came.
 	std::vector<std::string_view> order;
@@ -1087,7 +1114,8 @@ struct FakeHost {
 		        .macros = &macros,
 		        .lister = &lister,
 		        .card_actions = &card_actions,
-		        .favourites = &favourites};
+		        .favourites = &favourites,
+		        .engine_view = &engine_view};
 	}
 };
 

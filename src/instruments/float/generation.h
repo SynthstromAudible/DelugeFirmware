@@ -25,6 +25,7 @@
 #include "instruments/float/state.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/envelope.h"
@@ -220,6 +221,8 @@ void with_row(std::size_t index, const F& f) {
 }
 
 /// @brief One layer's pool in a generation.
+static_assert(kMaxRowParams <= plugin::kEngineViewParams, "an engine view holds every row param");
+
 template <class... Rows>
 struct LayerRun {
 	std::variant<std::monostate, RowPool<Rows>...> pool{};
@@ -261,6 +264,15 @@ struct LayerRun {
 	/// none of whose parts still sounds fades after the block renders.
 	std::array<uint32_t, 64> resting{};
 	std::array<uint32_t, 64> sounding{};
+	/// Where this block's engine view goes: the host's record while this is the playing generation's watched layer,
+	/// else null (audio tier).
+	plugin::EngineView* view = nullptr;
+	/// The part the view last followed (its steal order), how old it was at the block's start, and the block's
+	/// length then, to age it by at the next (audio tier).
+	uint32_t view_order = 0;
+	uint32_t view_age = 0;
+	uint32_t view_last_n = 0;
+	bool view_held = false;
 	bool note_started = false; ///< A note started since the last block: a layer LFO triggered by notes restarts.
 	/// The slot program: the cables onto the layer's slot params, evaluated after the layer pass (built with the
 	/// generation), and each of its destinations' place: its slot's position, the param's index there, the kind's param
@@ -435,6 +447,38 @@ struct LayerRun {
 		    },
 		    pool);
 	}
+	/// @brief Copies the row's values of the newest sounding part in @p parts (newer than @p newest, when
+	/// @p newest_seen) into the view: lane k of each of the first @p count of @p row.
+	template <class Parts, class Row>
+	void report_newest(const Parts& parts, const Row& row, std::size_t count, bool& newest_seen, uint32_t& newest) {
+		for (std::size_t k = 0; k < parts.size(); ++k) {
+			const auto* part = parts[k];
+			if (part == nullptr || part->leaving || (newest_seen && part->order <= newest)) {
+				continue;
+			}
+			newest_seen = true;
+			newest = part->order;
+			for (std::size_t id = 0; id < count; ++id) {
+				view->params[id] = dsp::lane_of(row[id], k);
+			}
+		}
+	}
+	/// @brief After a block of @p n: the view sounds when a part did, aged from the block it started in (0 then), its
+	/// row's extras filled.
+	template <class R>
+	void age_view(uint32_t n, bool newest_seen, uint32_t newest, const RowContext& context) {
+		if (newest_seen) {
+			view_age = view_held && newest == view_order ? view_age + view_last_n : 0;
+			view_order = newest;
+			view->sounding = true;
+			view->age_samples = view_age;
+			if constexpr (requires { R::report(view_age, context, view->extra); }) {
+				R::report(view_age, context, view->extra);
+			}
+		}
+		view_held = newest_seen;
+		view_last_n = n;
+	}
 	/// @brief Rebuilds and sets the pool's Shared and its bank costs from @p layer's sound and @p values (audio tier):
 	/// a kept pool's sound may have changed, and with it what its banks cost. A changed Shared is an edit: the pool
 	/// crosses its held notes over to it in the next block.
@@ -491,6 +535,14 @@ struct LayerRun {
 				    }
 				    std::size_t num_resting = 0;
 				    std::size_t num_sounding = 0;
+				    // The newest sounding part this block (the highest steal order), as the banks render
+				    bool newest_seen = false;
+				    uint32_t newest = 0;
+				    if (view != nullptr) {
+					    view->kind = R::kViewKind;
+					    view->layer = static_cast<uint8_t>(l);
+					    view->param_count = static_cast<uint16_t>(R::params().size());
+				    }
 				    p.pool->render_into(
 				        n,
 				        // A bank's parts at once: their pass over the bank's lanes, then the row's controls over them
@@ -518,6 +570,9 @@ struct LayerRun {
 					        }
 					        for (std::size_t d = 0; d < row_count; ++d) {
 						        row[program.dests[d].id] = modulated[d];
+					        }
+					        if (view != nullptr) {
+						        report_newest(parts, row, R::params().size(), newest_seen, newest);
 					        }
 					        std::array<PartInput, kN> inputs{};
 					        for (std::size_t k = 0; k < kN; ++k) {
@@ -547,6 +602,9 @@ struct LayerRun {
 					        return out;
 				        },
 				        left, right);
+				    if (view != nullptr) {
+					    age_view<R>(n, newest_seen, newest, context);
+				    }
 				    // A voice fades once none of its parts still sounds (unison parts may rest apart)
 				    const auto holds = [](const auto& list, std::size_t count, uint32_t v) {
 					    return std::find(list.begin(), list.begin() + static_cast<std::ptrdiff_t>(count), v)

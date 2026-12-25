@@ -43,6 +43,8 @@ public:
 
 	/// @brief Plays part @p u's DX7 through @p port, which must outlive this engine.
 	void bind(int32_t u, DxVoicePort* port);
+	/// @brief The port part @p u plays through; null when unbound.
+	[[nodiscard]] DxVoicePort* port(int32_t u) const { return parts_[u].dx7.port(); }
 	/// @brief Marks the parts that can sound, works out their increments, and starts each one's DX7.
 	/// @return False when a part's DX7 cannot start (its pool is empty).
 	bool note_on(const EngineNote& note) override;

@@ -18,6 +18,12 @@ sources = ["retire_list_stress.cpp"]
 include_dirs = ["../../../src", "../../../include"]
 deps = ["contract", "concurrency"]
 
+[executable.observation_stress]
+only = ["stress"]
+sources = ["observation_stress.cpp"]
+include_dirs = ["../../../src", "../../../include"]
+deps = ["contract", "concurrency"]
+
 [executable.container_exclusion_stress]
 only = ["stress"]
 sources = [
@@ -57,6 +63,16 @@ timeout = 1500
 only = ["stress"]
 run = "python"
 args = ["robin/tsan_linked.py", "{llvm-nm}", "{retire_list_stress}"]
+
+[test.observation_stress]
+run = "observation_stress"
+env = { TSAN_OPTIONS = "halt_on_error=1" }
+timeout = 1500
+
+[test.observation_stress_tsan_linked]
+only = ["stress"]
+run = "python"
+args = ["robin/tsan_linked.py", "{llvm-nm}", "{observation_stress}"]
 
 [test.container_exclusion_stress]
 run = "container_exclusion_stress"

@@ -16,3 +16,9 @@ deps = [
 ]
 private_deps = ["argon", "neon", "etl"]
 link_deps = ["effects", "dsp_closure"]
+
+# The UI's drawing data stays out of the batches, as in CMakeLists.txt: a batch would link its other sources, the live
+# input and its allocator among them, into whatever draws. A source with settings of its own is compiled by itself, and
+# this define is the setting: no code reads it.
+[library.synth.files."engines/drawing/*.cpp"]
+defines = ["DELUGE_SYNTH_DRAWING_ALONE"]

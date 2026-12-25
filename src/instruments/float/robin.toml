@@ -1,6 +1,6 @@
 [library.instruments_float]
 use = ["app_warnings", "library_warnings"]
-sources = ["rows/*.cpp"]
+sources = ["rows/*.cpp", "drawing/*.cpp"]
 public.include_dirs = ["../.."]
 deps = [
     "plugin",

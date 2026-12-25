@@ -355,7 +355,7 @@ not the application contracts.
 
 ### 4.2 Task ↔ audio sharing
 
-Exactly three sanctioned mechanisms, in order of preference:
+Exactly four sanctioned mechanisms, in order of preference:
 
 1. **Immutable snapshot + atomic swap** for configuration the audio path
    reads: compiled patch/routing tables (§7.2), routing topology, settings.
@@ -376,6 +376,11 @@ Exactly three sanctioned mechanisms, in order of preference:
    (`// COOP-READ:`), counted by the ratchet (§9), and burned down by moving
    the data into mechanism 1 as the engine extraction proceeds. New code may
    not add them.
+4. **Observations (newest wins)** for sampled state the render reports upward
+   for display only — never a control input the model acts on:
+   `Observation<T>` (`src/base/concurrency/observation.cppm`), a triple buffer
+   of a trivially copyable `T`; neither side waits, a read is never torn,
+   nothing allocates. Flows that must not drop stay on mechanism 2.
 
 No locks in `[audio]`, ever. Mutexes between task-context subsystems are
 allowed but discouraged in favor of single-ownership.
