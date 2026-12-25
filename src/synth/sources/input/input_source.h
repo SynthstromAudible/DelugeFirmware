@@ -16,9 +16,11 @@
  */
 #pragma once
 
+#include "synth/sources/backend.h"                       // synth::Source, SourceBlock
 #include "synth/sources/input/input_channel.h"           // synth::InputChannel
 #include "synth/sources/input/live/live_pitch_shifter.h" // synth::PitchShifter
-#include "synth/sources/source.h"                        // synth::Source, SourceBlock, SourceRenderResult
+#include "synth/sources/source.h"                        // synth::SourceRenderResult
+#include "synth/sources/source_blocks.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;

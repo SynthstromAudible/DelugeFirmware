@@ -16,8 +16,10 @@
  */
 #pragma once
 
+#include "synth/sources/backend.h"           // synth::Source, SourceBlock
 #include "synth/sources/dx7/dx_voice_port.h" // DxVoicePort
-#include "synth/sources/source.h"            // synth::Source, SourceBlock, SourceRenderResult
+#include "synth/sources/source.h"            // synth::SourceRenderResult
+#include "synth/sources/source_blocks.h"
 
 namespace deluge::synth {
 

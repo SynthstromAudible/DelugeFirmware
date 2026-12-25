@@ -16,6 +16,8 @@
  */
 
 #pragma once
+#include "synth/engines/engine.h"
+#include "synth/sources/source.h"
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 
@@ -73,5 +75,13 @@ struct Fixed {
 	using SourceNote = synth::SourceNote;
 	using SourceRelease = synth::SourceRelease;
 };
+
+using SyncMaster = BasicSyncMaster<Fixed>;
+using SourceBlock = BasicSourceBlock<Fixed>;
+using Source = BasicSource<Fixed>;
+using EngineNote = BasicEngineNote<Fixed>;
+using EngineBlock = BasicEngineBlock<Fixed>;
+using SoundStage = BasicSoundStage<Fixed>;
+using Engine = BasicEngine<Fixed>;
 
 } // namespace deluge::synth

@@ -17,10 +17,11 @@
 #pragma once
 
 #include "synth/engines/engine_table.h"
+#include "synth/sources/backend.h"
 #include "synth/sources/input/input_source.h"
 #include "synth/sources/sample/sample_playback_port.h"
 #include "synth/sources/sample/sample_source.h"
-#include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/sources/supersaw/supersaw_source.h"
 #include "synth/sources/va/va_shapes.h"
 #include "synth/sources/va/virtual_analog_source.h"

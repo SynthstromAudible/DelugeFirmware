@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/supersaw/supersaw_source.h"
-#include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;

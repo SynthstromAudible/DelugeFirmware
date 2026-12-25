@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "synth/sources/source.h" // BlockControls
+#include "synth/sources/source_blocks.h" // BlockControls
 #include "synth/types/osc_type.h"
 import std.compat;
 import deluge.dsp.core;

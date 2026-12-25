@@ -17,7 +17,8 @@
 
 #include "synth/sources/source_slot.h"
 #include "synth/engines/engine_table.h"
-#include "synth/sources/source.h"
+#include "synth/sources/backend.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/sources/source_state.h"
 #include "synth/sources/source_table.h"
 #include "synth/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero

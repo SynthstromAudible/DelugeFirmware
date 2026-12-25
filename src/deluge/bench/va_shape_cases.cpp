@@ -5,7 +5,7 @@
 
 #include "bench/cases.h"
 
-#include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/sources/va/va_shapes.h"
 
 import std.compat;

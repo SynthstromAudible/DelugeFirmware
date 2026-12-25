@@ -17,13 +17,6 @@
 
 #pragma once
 
-#include "synth/engines/engine_controls.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/engines/source_levels.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/sources/backend.h"
-#include "synth/voice/block_values.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/voice/sound_config.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/voice/unison_part.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/voice/voice_inputs.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
 import std.compat;
 
 namespace deluge::synth {
@@ -41,7 +34,6 @@ struct BasicEngineNote {
 	bool reset{};              ///< A new voice; false when a voice is re-triggered and continues
 	B::Noise* noise{};         ///< The synth's noise stream
 };
-using EngineNote = BasicEngineNote<Fixed>;
 
 /// @brief One block of an engine: the voice's buffer, the unison parts and levels it lends, scratch, and the controls
 /// the voice derived from its params for the engine's family.
@@ -71,7 +63,6 @@ struct BasicEngineBlock {
 	/// @brief The DX7 engine's controls (a DX7 block).
 	[[nodiscard]] const B::Dx7Controls& dx7() const { return *std::get_if<typename B::Dx7Controls>(&controls); }
 };
-using EngineBlock = BasicEngineBlock<Fixed>;
 
 /// @brief What an engine's block left for the voice.
 struct EngineRenderResult {
@@ -94,7 +85,6 @@ public:
 	/// Processes the sound's summed voices in place.
 	virtual void render(std::span<typename B::Sample> sound_buffer) = 0;
 };
-using SoundStage = BasicSoundStage<Fixed>;
 
 /// @brief The L1 **Engine** contract, over the numeric backend @p B: one voice's timbre generator over all its unison
 /// parts. Each engine family relates the two source slots in its own way (dual-source engines mix, multiply or sync
@@ -131,6 +121,5 @@ public:
 	/// The stage this engine needs run once per sound after its voices; none here. Declared with @ref BasicSoundStage.
 	[[nodiscard]] virtual BasicSoundStage<B>* sound_stage() { return nullptr; }
 };
-using Engine = BasicEngine<Fixed>;
 
 } // namespace deluge::synth
