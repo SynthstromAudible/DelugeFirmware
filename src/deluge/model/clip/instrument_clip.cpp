@@ -345,7 +345,8 @@ deleteClipAndGetOut:
 				error = Error::INSUFFICIENT_RAM;
 				goto deleteClipAndGetOut;
 			}
-			// A clone's row is a new row: its own id
+			// A clone's row is a new row: its own id, in its own clip
+			d->clip = deluge::project::ClipId{newClip->id()};
 			if (newClip->topology_ != nullptr) {
 				d->row_id = newClip->topology_->mint_note_row();
 			}
@@ -1443,6 +1444,7 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
 	d.colour_offset = nr.colourOffset();
 	d.sequence_direction = nr.sequenceDirectionMode();
 	d.muted = nr.muted();
+	d.clip = deluge::project::ClipId{id()};
 	// A new record, so a new id (a cloned row is a new row); the link from the row's drum, which is a real pointer or
 	// nullptr here (bind runs at create/clone or before a load reads the row) and is kept in step from then on
 	if (topology_ != nullptr) {
@@ -1470,7 +1472,9 @@ void InstrumentClip::bind_note_row_record(NoteRow& nr, const deluge::project::Do
 	if (docClip_ == nullptr) {
 		return;
 	}
-	nr.bindDocNoteRow(&docClip_->note_rows.emplace_back(record));
+	deluge::project::DocNoteRow& d = docClip_->note_rows.emplace_back(record);
+	d.clip = deluge::project::ClipId{id()};
+	nr.bindDocNoteRow(&d);
 }
 
 // On note-row delete, unbind (the row takes its notes back from its record) and erase its DocNoteRow from the pool,

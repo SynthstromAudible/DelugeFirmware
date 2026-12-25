@@ -158,11 +158,16 @@ public:
 		}
 		return *this;
 	}
-	/// @brief Equal when they hold equal elements in the same order, however chunked.
+	/// @brief Equal when they hold equal elements in the same order, however chunked. Chunks both hold are not read.
 	friend bool operator==(const ChunkedPosVector& a, const ChunkedPosVector& b)
 	requires std::equality_comparable<T>
 	{
-		return a.size() == b.size() && std::ranges::equal(a, b);
+		if (a.size() != b.size()) {
+			return false;
+		}
+		bool same = true;
+		a.for_each_change(b, [&](int32_t /*key*/, const T* /*was*/, const T* /*now*/) { same = false; });
+		return same;
 	}
 
 	/// @brief A deep copy: each chunk copied. May throw the host's out-of-memory exception.

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "project/note_sequence.h"
+#include "project/parts.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "serialization/schema/extras.h"
@@ -39,12 +40,14 @@ struct DocNoteRow {
 	bool muted{false};
 
 	/// The row's id, minted by the model each time a row is bound (a load, a new row, a clone's copy), every clip's
-	/// rows alike, and kept while the row lives; a row made again (as undoing its deletion does) gets a new one. Not
-	/// saved.
+	/// rows alike, and kept while the row lives; a row an undo makes again takes the id its record holds. Not saved.
 	std::optional<NoteRowId> row_id;
 	/// The kit row a kit clip row plays (its drum's id), kept in step with the engine row's drum
 	/// (NoteRow::sync_kit_row()); nullopt for a row with no drum, and for a synth's row.
 	std::optional<KitRowId> kit_row;
+	/// The clip the row is a row of, set when the row is bound: with row_id, the row's address for an undo step. Not
+	/// saved.
+	ClipId clip{};
 
 	/// The row's notes, in time order. The record owns them: a bound engine row reads and writes them here
 	/// (NoteRow::notes()), and a save writes them from here.
@@ -52,13 +55,68 @@ struct DocNoteRow {
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 
-	/// Equal when the row's own fields are: row_id is not saved, so it is left out; notes are left out, compared on
-	/// their own where a caller needs them (a round trip compares them by the text it writes).
+	/// Equal when the row's own fields are: row_id and clip, which are not saved, are left out; bend_range and notes
+	/// are left out, the notes compared on their own where a caller needs them (a round trip compares them by the text
+	/// it writes). An undo compares rows by same_as().
 	bool operator==(const DocNoteRow& other) const {
 		return y == other.y && loop_length_if_independent == other.loop_length_if_independent
 		       && colour_offset == other.colour_offset && sequence_direction == other.sequence_direction
 		       && muted == other.muted && kit_row == other.kit_row && extras == other.extras;
 	}
+	/// @return Whether @p other holds the same row an undo step would: every field the row's restore puts back, and
+	///         its notes. Notes two rows share chunks of are not read.
+	[[nodiscard]] bool same_as(const DocNoteRow& other) const {
+		return *this == other && bend_range == other.bend_range && notes == other.notes;
+	}
+
+	/// @return Every member, for an undo's restore part by part (parts.h): the notes restore note by note.
+	auto parts() {
+		return std::tie(y, loop_length_if_independent, colour_offset, sequence_direction, bend_range, muted, row_id,
+		                kit_row, clip, notes, extras);
+	}
+	[[nodiscard]] auto parts() const {
+		return std::tie(y, loop_length_if_independent, colour_offset, sequence_direction, bend_range, muted, row_id,
+		                kit_row, clip, notes, extras);
+	}
+
+	/// @return A copy whose notes share this row's chunks: what an undo step holds of the row.
+	[[nodiscard]] DocNoteRow version() const { return with_notes(notes.share()); }
+	/// @return As version(), but holding copies of the notes' first and last chunks: a row the render may still write
+	///         at its ends (a recording clip's) then never writes a chunk the version shares.
+	[[nodiscard]] DocNoteRow version_with_own_ends() const { return with_notes(notes.share_with_own_ends()); }
+
+	/// @return The heap the row holds beyond its own bytes: its notes' chunks.
+	[[nodiscard]] std::size_t heap_bytes() const noexcept { return notes.memory_bytes(); }
+
+	/// @return Whether no note of @p row overlaps the next: a restore leaving two overlapping is refused.
+	friend bool validate(const DocNoteRow& row) {
+		const NoteSequence& notes = row.notes;
+		for (std::size_t i = 1; i < notes.size(); i++) {
+			if (notes[i - 1].pos + notes[i - 1].length > notes[i].pos) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+private:
+	[[nodiscard]] DocNoteRow with_notes(NoteSequence shared) const {
+		DocNoteRow copy;
+		copy.y = y;
+		copy.loop_length_if_independent = loop_length_if_independent;
+		copy.colour_offset = colour_offset;
+		copy.sequence_direction = sequence_direction;
+		copy.bend_range = bend_range;
+		copy.muted = muted;
+		copy.row_id = row_id;
+		copy.kit_row = kit_row;
+		copy.clip = clip;
+		copy.notes = std::move(shared);
+		copy.extras = extras;
+		return copy;
+	}
 };
+
+static_assert(parts_cover<DocNoteRow>(), "every member of DocNoteRow is in its parts()");
 
 } // namespace deluge::project
