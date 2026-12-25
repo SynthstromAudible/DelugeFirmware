@@ -18,7 +18,6 @@ from common import ROOT, need
 MAC = sys.platform == "darwin"
 ARM = "--arm" in sys.argv
 BUILD = "specs-arm" if ARM else "specs-mac" if MAC else "specs"
-TESTS = 527 if ARM else 567 if MAC else 869
 # The heading of its table in the README.
 DEVICE = "For the device's processor"
 # What no test runs.
@@ -178,10 +177,9 @@ def main():
     ours = {case.get("name"): case.find("failure") is None for case in cases}
     failed = {name for name, passed in ours.items() if not passed}
     unknown = failed - (FAIL_ON_A_MAC if MAC else set())
-    need(
-        len(ours) == TESTS and not unknown,
-        f"{len(ours)} tests ran, and these failed: {sorted(unknown)}",
-    )
+    missing = common.missing_tests(run, BUILD, ours)
+    need(not missing, f"{len(ours)} tests ran, and these did not: {missing}")
+    need(not unknown, f"these failed: {sorted(unknown)}")
     need(done.returncode == 0 or failed, f"robin test:\n{done.stdout[-8000:]}")
     print(
         f"{len(ours) - len(failed)} tests pass"
