@@ -8,15 +8,12 @@
 /// submenu, an `Int`, a `Decimal`, an `Enum`, a `Toggle` and one `range_dependent` param -- so
 /// every per-kind leaf helper and both layouts are exercised by one root.
 ///
-/// @note The spec may include `gui/` (for `l10n::String` ids); the library may not. Same rule
+/// @note The spec may include `gui/` (for `l10n::TextId` ids); the library may not. Same rule
 ///       `bindings_spec.cpp` runs under.
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
@@ -114,11 +111,12 @@ import deluge.serialization.display_version;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.l10n;
 
 using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::BoardProfile;
@@ -156,14 +154,13 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 /// notification one example raised would otherwise be drained by the *next* example's first tick
 /// and put an overlay scene on its stack.
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
 
-/// @brief An `l10n::String` as the plain `uint16_t` a `Node` carries (`node.h`: no `gui/l10n` in
+/// @brief An `l10n::TextId` as the plain `uint16_t` a `Node` carries (`node.h`: no `gui/l10n` in
 ///        the library, so a string id crosses as a number).
-constexpr uint16_t sid(String s) {
+constexpr uint16_t sid(TextId s) {
 	return static_cast<uint16_t>(s);
 }
 
@@ -227,32 +224,31 @@ void set_morph(const MenuContext&, int32_t v) {
 	g_morph = v;
 }
 
-constexpr uint16_t kEnumNames[] = {sid(String::STRING_FOR_DISABLED), sid(String::STRING_FOR_ENABLED),
-                                   sid(String::STRING_FOR_OFF)};
+constexpr uint16_t kEnumNames[] = {sid(TextId::Disabled), sid(TextId::Enabled), sid(TextId::Off)};
 
-constexpr Node lpf_freq = menu::param(sid(String::STRING_FOR_LPF_FREQUENCY),
+constexpr Node lpf_freq = menu::param(sid(TextId::LpfFrequency),
                                       deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
                                           static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_FREQ)}),
                                       deluge::ui::widgets::oled::Hint::Lpf);
-constexpr Node lpf_res = menu::param(sid(String::STRING_FOR_RESONANCE),
+constexpr Node lpf_res = menu::param(sid(TextId::Resonance),
                                      deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
                                          static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_RESONANCE)}),
                                      deluge::ui::widgets::oled::Hint::Bar);
 /// The horizontal page's other two columns: an `Enum` and a `Decimal`, so the page exercises all
 /// three slot renderers `columns` can be handed -- `meter_column` (FREQ/RES), `text_column` from a
 /// name (MODE) and `text_column` from `format_decimal` (MORPH).
-constexpr Node lpf_mode = menu::enumeration(sid(String::STRING_FOR_MODE), kEnumNames, get_lpf_mode, set_lpf_mode);
-constexpr Node lpf_morph = menu::decimal_item(sid(String::STRING_FOR_MORPH), get_morph, set_morph,
-                                              deluge::ui::widgets::oled::Range{-9999, 9999, 1}, 2);
+constexpr Node lpf_mode = menu::enumeration(sid(TextId::Mode), kEnumNames, get_lpf_mode, set_lpf_mode);
+constexpr Node lpf_morph =
+    menu::decimal_item(sid(TextId::Morph), get_morph, set_morph, deluge::ui::widgets::oled::Range{-9999, 9999, 1}, 2);
 constexpr const Node* lpf_children[] = {&lpf_freq, &lpf_res, &lpf_mode, &lpf_morph};
-constexpr Node lpf_page = menu::submenu(sid(String::STRING_FOR_LPF), lpf_children, menu::Layout::Horizontal);
+constexpr Node lpf_page = menu::submenu(sid(TextId::Lpf), lpf_children, menu::Layout::Horizontal);
 
 constexpr Node int_leaf =
-    menu::int_item(sid(String::STRING_FOR_VOLUME_LEVEL), get_int, set_int, deluge::ui::widgets::oled::Range{0, 50, 1});
-constexpr Node decimal_leaf = menu::decimal_item(sid(String::STRING_FOR_TEMPO), get_decimal, set_decimal,
-                                                 deluge::ui::widgets::oled::Range{0, 9999, 1}, 2);
-constexpr Node enum_leaf = menu::enumeration(sid(String::STRING_FOR_MODE), kEnumNames, get_enum, set_enum);
-constexpr Node toggle_leaf = menu::toggle_item(sid(String::STRING_FOR_MONOPHONIC), get_toggle, set_toggle);
+    menu::int_item(sid(TextId::VolumeLevel), get_int, set_int, deluge::ui::widgets::oled::Range{0, 50, 1});
+constexpr Node decimal_leaf =
+    menu::decimal_item(sid(TextId::Tempo), get_decimal, set_decimal, deluge::ui::widgets::oled::Range{0, 9999, 1}, 2);
+constexpr Node enum_leaf = menu::enumeration(sid(TextId::Mode), kEnumNames, get_enum, set_enum);
+constexpr Node toggle_leaf = menu::toggle_item(sid(TextId::Monophonic), get_toggle, set_toggle);
 /// Two toggle `Selection`s: one that flips on its list row (`arpeggiator::Mode`'s shape) and one that opens its page
 /// (`delay::PingPong`'s), each over its own value.
 int32_t g_flip_enum = 0;
@@ -269,22 +265,22 @@ int32_t get_page_enum(const MenuContext&) {
 void set_page_enum(const MenuContext&, int32_t v) {
 	g_page_enum = v;
 }
-constexpr uint16_t kOffOnNames[] = {sid(String::STRING_FOR_DISABLED), sid(String::STRING_FOR_ENABLED)};
-constexpr Node flip_enum = menu::with_flips_in_list(menu::with_selection_is_toggle(
-    menu::enumeration(sid(String::STRING_FOR_ENABLED), kOffOnNames, get_flip_enum, set_flip_enum)));
-constexpr Node page_enum = menu::with_selection_is_toggle(
-    menu::enumeration(sid(String::STRING_FOR_PINGPONG), kOffOnNames, get_page_enum, set_page_enum));
+constexpr uint16_t kOffOnNames[] = {sid(TextId::Disabled), sid(TextId::Enabled)};
+constexpr Node flip_enum = menu::with_flips_in_list(
+    menu::with_selection_is_toggle(menu::enumeration(sid(TextId::Enabled), kOffOnNames, get_flip_enum, set_flip_enum)));
+constexpr Node page_enum =
+    menu::with_selection_is_toggle(menu::enumeration(sid(TextId::Pingpong), kOffOnNames, get_page_enum, set_page_enum));
 constexpr const Node* kFlipListChildren[] = {&flip_enum, &page_enum};
-constexpr Node flip_list = menu::submenu(sid(String::STRING_FOR_ARPEGGIATOR), kFlipListChildren);
+constexpr Node flip_list = menu::submenu(sid(TextId::Arpeggiator), kFlipListChildren);
 /// A `Kind::SyncLevel` leaf, so the interpreter's one arm for it is exercised
 /// through a real tree rather than only through `validate.cpp`'s tables. Reuses
 /// `nodes::kSyncLevelRange` rather than spelling `NUM_SYNC_VALUES` again.
-constexpr Node sync_leaf = menu::sync_level_item(sid(String::STRING_FOR_SYNC), sid(String::STRING_FOR_DELAY_SYNC),
-                                                 get_sync, set_sync, nodes::kSyncLevelRange);
+constexpr Node sync_leaf =
+    menu::sync_level_item(sid(TextId::Sync), sid(TextId::DelaySync), get_sync, set_sync, nodes::kSyncLevelRange);
 /// The range-dependent item the `MustSelectRange` arm fires on.
-constexpr Node transpose_leaf = menu::with_range_dependent(menu::param(
-    sid(String::STRING_FOR_TRANSPOSE), deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
-                                           static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_FREQ)})));
+constexpr Node transpose_leaf = menu::with_range_dependent(
+    menu::param(sid(TextId::Transpose), deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
+                                            static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_FREQ)})));
 
 /// @brief A `CustomItem` that reports whether/how many times it saw `Back`, and either consumes it
 ///        (returning `Pop`) or lets it fall through -- the two halves of the Back-precedence claim.
@@ -319,8 +315,8 @@ struct CountingCustom final : menu::CustomItem {
 };
 CountingCustom g_custom_consumes{true};
 CountingCustom g_custom_passes_through{false};
-constexpr Node custom_consumes_leaf = menu::custom(sid(String::STRING_FOR_OK), &g_custom_consumes);
-constexpr Node custom_passes_through_leaf = menu::custom(sid(String::STRING_FOR_OK), &g_custom_passes_through);
+constexpr Node custom_consumes_leaf = menu::custom(sid(TextId::Ok), &g_custom_consumes);
+constexpr Node custom_passes_through_leaf = menu::custom(sid(TextId::Ok), &g_custom_passes_through);
 
 // ---------------------------------------------------------------------------------------------
 // The `select_chain` leaves. Both are appended to `settings_children` *last* (see the note there),
@@ -330,7 +326,7 @@ constexpr Node custom_passes_through_leaf = menu::custom(sid(String::STRING_FOR_
 /// a chain *from* a page it arrived at by chaining (main's `OctaveModeToNoteMode` -> `arpNoteModeFromOctaveModeMenu`,
 /// `origin/main:src/deluge/gui/menu_item/arpeggiator/octave_mode.h`).
 constexpr Node chain_target_hop2 =
-    menu::int_item(sid(String::STRING_FOR_MORPH), get_int, set_int, deluge::ui::widgets::oled::Range{0, 50, 1});
+    menu::int_item(sid(TextId::Morph), get_int, set_int, deluge::ui::widgets::oled::Range{0, 50, 1});
 constexpr const Node* chain_target_leaf_targets[] = {&chain_target_hop2};
 const Node* chain_target_leaf_chain(const MenuContext&, const menu::MenuState&) {
 	return &chain_target_hop2;
@@ -340,7 +336,7 @@ const Node* chain_target_leaf_chain(const MenuContext&, const menu::MenuState&) 
 /// the shape legacy's `arpOctaveModeToNoteModeMenu` and `cvSubmenu` have
 /// (`origin/main:src/deluge/gui/ui/menus.cpp`): reachable through `Node::chain_targets` and nothing else.
 constexpr Node chain_target_leaf = menu::with_select_chain(
-    menu::int_item(sid(String::STRING_FOR_RESONANCE), get_int, set_int, deluge::ui::widgets::oled::Range{0, 50, 1}),
+    menu::int_item(sid(TextId::Resonance), get_int, set_int, deluge::ui::widgets::oled::Range{0, 50, 1}),
     chain_target_leaf_chain, chain_target_leaf_targets);
 
 /// Value-dependent, like `arp_preset`: only an odd value chains, everything else ascends. The two
@@ -351,17 +347,17 @@ const Node* chain_source_chain(const MenuContext&, const menu::MenuState&) {
 	return (g_int % 2) != 0 ? &chain_target_leaf : nullptr;
 }
 constexpr Node chain_source_leaf = menu::with_select_chain(
-    menu::int_item(sid(String::STRING_FOR_PAN), get_int, set_int, deluge::ui::widgets::oled::Range{0, 50, 1}),
-    chain_source_chain, chain_source_targets);
+    menu::int_item(sid(TextId::Pan), get_int, set_int, deluge::ui::widgets::oled::Range{0, 50, 1}), chain_source_chain,
+    chain_source_targets);
 
 /// A three-deep chain, so `save_state`/`restore_state` can be round-tripped at depth three. Appended *last* so the
 /// visible window at cursor 0 -- and therefore the recorded root goldens -- is unchanged.
 constexpr Node deep_leaf =
-    menu::int_item(sid(String::STRING_FOR_PAN), get_int, set_int, deluge::ui::widgets::oled::Range{0, 50, 1});
+    menu::int_item(sid(TextId::Pan), get_int, set_int, deluge::ui::widgets::oled::Range{0, 50, 1});
 constexpr const Node* deep_inner_children[] = {&deep_leaf};
-constexpr Node deep_inner = menu::submenu(sid(String::STRING_FOR_LPF), deep_inner_children);
+constexpr Node deep_inner = menu::submenu(sid(TextId::Lpf), deep_inner_children);
 constexpr const Node* deep_outer_children[] = {&deep_inner};
-constexpr Node deep_outer = menu::submenu(sid(String::STRING_FOR_FILTERS), deep_outer_children);
+constexpr Node deep_outer = menu::submenu(sid(TextId::Filters), deep_outer_children);
 
 // `sync_leaf` is appended last, like `deep_outer` before it, so the visible window at cursor 0 --
 // and therefore the recorded root goldens -- is unchanged (`present_list` draws no scrollbar,
@@ -370,7 +366,7 @@ constexpr Node deep_outer = menu::submenu(sid(String::STRING_FOR_FILTERS), deep_
 constexpr const Node* settings_children[] = {&lpf_page,   &int_leaf,    &decimal_leaf,
                                              &enum_leaf,  &toggle_leaf, &transpose_leaf,
                                              &deep_outer, &sync_leaf,   &chain_source_leaf};
-constexpr Node settings_root = menu::submenu(sid(String::STRING_FOR_SETTINGS), settings_children);
+constexpr Node settings_root = menu::submenu(sid(TextId::Settings), settings_children);
 
 /// The synthetic tree above **and** the real sound root: the shortcut examples below press real
 /// pads on the real `Root::Sound` table, and a jump
@@ -718,7 +714,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 
 		// Legacy: `MenuItem::renderOLED()` (title, then `drawPixelsForOled()`) ->
 		// `firmware::Version::drawPixelsForOled`'s `drawStringCentredShrinkIfNecessary(str, 22, 18, 20)`.
-		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_FIRMWARE_VER_MENU_TITLE));
+		rig.reference.draw_screen_title(deluge::ui::l10n::text(TextId::FirmwareVerMenuTitle));
 		rig.reference.draw_string_centred_shrink_if_necessary(std::string{kTestFirmwareVersion.view()}.c_str(), 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
@@ -751,7 +747,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		rig.begin_tick(2500);
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame);
 		rig.reference.clear();
-		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
+		rig.reference.draw_screen_title(deluge::ui::l10n::text(TextId::BatteryLevelMenuTitle));
 		rig.reference.draw_string_centred_shrink_if_necessary("68% (3700mV)", 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 
@@ -762,7 +758,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		rig.begin_tick(5000);
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame);
 		rig.reference.clear();
-		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
+		rig.reference.draw_screen_title(deluge::ui::l10n::text(TextId::BatteryLevelMenuTitle));
 		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV) CHG", 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
@@ -814,7 +810,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		rig.begin_tick(3000);
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame); // +50 mV, >= 2000 ms later -> CHG
 		rig.reference.clear();
-		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
+		rig.reference.draw_screen_title(deluge::ui::l10n::text(TextId::BatteryLevelMenuTitle));
 		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV) CHG", 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 
@@ -830,7 +826,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		rig.begin_tick(3500);
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame);
 		rig.reference.clear();
-		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
+		rig.reference.draw_screen_title(deluge::ui::l10n::text(TextId::BatteryLevelMenuTitle));
 		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV)", 22, deluge::ui::gfx::oled::FontId::MetricBold20); // no CHG
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
@@ -1119,7 +1115,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		r.shell.tick(20);
 		r.shell.tick(30);
 		expect(std::string(r.shell.notices().last_popup_text()))
-		    .to_equal(std::string(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_LEARN)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::CantLearn)));
 	});
 
 	it("Shift+LEARN unlearns the focused param's knob, with main's UNLEARNED popup", _ {
@@ -1145,7 +1141,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		r.shell.tick(130);
 		expect(ctx.model->mappings.find(*target)).to_be_null();
 		expect(std::string(r.shell.notices().last_popup_text()))
-		    .to_equal(std::string(deluge::l10n::get(deluge::l10n::String::STRING_FOR_UNLEARNED)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::Unlearned)));
 	});
 
 	it("while learning, LEARN fast-blinks at main's 60 ms", _ {
@@ -1649,11 +1645,11 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		r.shell.tick(40);
 		expect(menu_scene().focused()).to_equal(&settings_root);
 		expect(r.shell.notices().last_popup_text())
-		    .to_equal(std::string{deluge::l10n::get(String::STRING_FOR_PARAMETER_NOT_APPLICABLE)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(TextId::ParameterNotApplicable)});
 	});
 
 	it("a coming-soon pad inside the menu says Feature not (yet?) implemented and stays put", _ {
-		// `potentialShortcutPadAction`: a `comingSoonMenu` cell pops STRING_FOR_UNIMPLEMENTED and opens nothing.
+		// `potentialShortcutPadAction`: a `comingSoonMenu` cell pops TextId::Unimplemented and opens nothing.
 		select_language();
 		deluge::base::notify::dirty().drain();
 		Rig r;
@@ -1666,12 +1662,12 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		r.shell.tick(40);
 		expect(menu_scene().focused()).to_equal(&settings_root);
 		expect(r.shell.notices().last_popup_text())
-		    .to_equal(std::string{deluge::l10n::get(String::STRING_FOR_UNIMPLEMENTED)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(TextId::Unimplemented)});
 	});
 
 	it("says Feature not (yet?) implemented only on the roots and cells main's table marks, and only with Shift", _ {
 		select_language();
-		const std::string unimplemented{deluge::l10n::get(String::STRING_FOR_UNIMPLEMENTED)};
+		const std::string unimplemented{deluge::ui::l10n::c_str(TextId::Unimplemented)};
 		struct Case {
 			MenuContext::Root root;
 			uint8_t x, y;
@@ -1712,7 +1708,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		expect(menu_scene().shortcut_jump(5, 3).has_value()).to_be_false();
 		r.shell.tick(10);
 		expect(r.shell.notices().last_popup_text())
-		    .to_equal(std::string{deluge::l10n::get(String::STRING_FOR_UNIMPLEMENTED)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(TextId::Unimplemented)});
 	});
 
 	it("a range-dependent jump on a multisampled source lands, after the range pick, on the page", _ {
@@ -2690,7 +2686,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			                                    deluge::modulation::params::LOCAL_LPF_FREQ),
 			    .clip_id = s.clip->id()};
 		};
-		const std::string deleted{deluge::l10n::get(String::STRING_FOR_AUTOMATION_DELETED)};
+		const std::string deleted{deluge::ui::l10n::c_str(TextId::AutomationDeleted)};
 		{
 			Rig r;
 			deluge::test::make_current(r.song.song);
@@ -2966,7 +2962,7 @@ describe menu_scene_claims("scenes::menu::MenuScene input claims", $ {
 describe menu_scene_node_text("scenes::menu::node_text", $ {
 	// `FormattedTitle` (`origin/main:src/deluge/gui/menu_item/formatted_title.h`) with `asterixToInt`
 	// (`util/functions.h`): one `*` becomes the single digit, `**` the number in two digits with the text ending there.
-	const auto expected = [](String id, std::string_view digits, bool ends) {
+	const auto expected = [](TextId id, std::string_view digits, bool ends) {
 		std::string text{deluge::ui::scenes::text_lookup(sid(id))};
 		const size_t star = text.find('*');
 		if (star == std::string::npos) {
@@ -2981,15 +2977,15 @@ describe menu_scene_node_text("scenes::menu::node_text", $ {
 		const MenuContext ctx = r.open(settings_root);
 		menu::NodeText scratch;
 		expect(std::string{menu::node_text(nodes::sample1_recorder.name, nodes::sample1_recorder, ctx, scratch)})
-		    .to_equal(expected(String::STRING_FOR_RECORD_TO_SAMPLE, "2", false));
+		    .to_equal(expected(TextId::RecordToSample, "2", false));
 		expect(std::string{menu::node_text(nodes::sample0_recorder.title, nodes::sample0_recorder, ctx, scratch)})
-		    .to_equal(expected(String::STRING_FOR_RECORD_TO_SAMPLE, "1", false));
+		    .to_equal(expected(TextId::RecordToSample, "1", false));
 		expect(std::string{menu::node_text(nodes::lfo3_type.title, nodes::lfo3_type, ctx, scratch)})
-		    .to_equal(expected(String::STRING_FOR_LFO_TYPE, "3", false));
+		    .to_equal(expected(TextId::LfoType, "3", false));
 		expect(std::string{menu::node_text(nodes::env4.name, nodes::env4, ctx, scratch)})
-		    .to_equal(expected(String::STRING_FOR_ENVELOPE_MENU_TITLE, "4", false));
+		    .to_equal(expected(TextId::EnvelopeMenuTitle, "4", false));
 		expect(std::string{menu::node_text(nodes::modulator1_volume.name, nodes::modulator1_volume, ctx, scratch)})
-		    .to_equal(expected(String::STRING_FOR_FM_MOD_LEVEL_MENU_TITLE, "2", false));
+		    .to_equal(expected(TextId::FmModLevelMenuTitle, "2", false));
 		// A name with no placeholder is the plain lookup.
 		expect(std::string{menu::node_text(nodes::lfo3_type.name, nodes::lfo3_type, ctx, scratch)})
 		    .to_equal(std::string{deluge::ui::scenes::text_lookup(nodes::lfo3_type.name)});
@@ -3001,9 +2997,9 @@ describe menu_scene_node_text("scenes::menu::node_text", $ {
 		const MenuContext ctx = r.open(settings_root);
 		menu::NodeText scratch;
 		expect(std::string{menu::node_text(nodes::midi_follow_track1.name, nodes::midi_follow_track1, ctx, scratch)})
-		    .to_equal(expected(String::STRING_FOR_FOLLOW_CHANNEL_TRACK, "01", true));
+		    .to_equal(expected(TextId::FollowChannelTrack, "01", true));
 		expect(std::string{menu::node_text(nodes::midi_follow_track16.name, nodes::midi_follow_track16, ctx, scratch)})
-		    .to_equal(expected(String::STRING_FOR_FOLLOW_CHANNEL_TRACK, "16", true));
+		    .to_equal(expected(TextId::FollowChannelTrack, "16", true));
 	});
 
 	it("numbers the CV and gate pages by the output the selector chose", _ {
@@ -3013,11 +3009,11 @@ describe menu_scene_node_text("scenes::menu::node_text", $ {
 		ctx.source_index = 1;
 		menu::NodeText scratch;
 		expect(std::string{menu::node_text(nodes::cv_submenu.title, nodes::cv_submenu, ctx, scratch)})
-		    .to_equal(expected(String::STRING_FOR_CV_OUTPUT_N, "2", false));
+		    .to_equal(expected(TextId::CvOutputN, "2", false));
 		expect(std::string{menu::node_text(nodes::gate_mode.title, nodes::gate_mode, ctx, scratch)})
-		    .to_equal(expected(String::STRING_FOR_GATE_MODE_TITLE, "2", false));
+		    .to_equal(expected(TextId::GateModeTitle, "2", false));
 		expect(std::string{menu::node_text(nodes::cv_transpose.title, nodes::cv_transpose, ctx, scratch)})
-		    .to_equal(expected(String::STRING_FOR_CV_TRANSPOSE_MENU_TITLE, "2", false));
+		    .to_equal(expected(TextId::CvTransposeMenuTitle, "2", false));
 	});
 });
 

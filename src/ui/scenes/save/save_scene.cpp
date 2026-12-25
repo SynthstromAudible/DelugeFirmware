@@ -3,7 +3,6 @@
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
@@ -26,12 +25,13 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::save {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::Result;
@@ -179,7 +179,7 @@ Result handled() {
 	return r;
 }
 
-Result popup(String text) {
+Result popup(TextId text) {
 	Result r = handled();
 	(void)r.actions.try_push_back(
 	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
@@ -409,8 +409,8 @@ bool SaveScene::start_save(bool may_overwrite, bool collect_media) {
 	                                .collect_media = collect_media});
 	if (!started.has_value()) {
 		if (started.error() == bind::SaveRefusal::OverdubsPending) {
-			(void)base::notify::notice_popup(
-			    static_cast<uint16_t>(std::to_underlying(l10n::String::STRING_FOR_OVERDUBS_PENDING)), 0, false);
+			(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(l10n::TextId::OverdubsPending)),
+			                                 0, false);
 		}
 		return false;
 	}
@@ -562,7 +562,7 @@ Result SaveScene::handle(const UiEvent& event, const UiContext& ctx) {
 					return handled();
 				}
 				if (item->folder) {
-					return popup(String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE);
+					return popup(TextId::FoldersCannotBeDeletedOnTheDeluge);
 				}
 				return push_menu(std::to_underlying(context_menu::DescriptorId::DeleteFile));
 			}

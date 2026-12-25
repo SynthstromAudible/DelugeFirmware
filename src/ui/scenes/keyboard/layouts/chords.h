@@ -3,12 +3,12 @@
 /// @brief The keyboard's two chord layouts: the chord keyboard (chords built on the scale's degrees) and the chord
 ///        library (any chord on any root).
 
-#include "gui/l10n/strings.h"
 #include "project/keyboard_state.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.music.western;
 import deluge.ui.gfx.color;
@@ -28,7 +28,7 @@ public:
 	void horizontal(int32_t offset, bool shift, std::span<const PressedPad> presses, bool encoder_pressed) override;
 	void precalculate() override;
 	void render(PadImage& image) override;
-	[[nodiscard]] l10n::String name() const override { return l10n::String::STRING_FOR_KEYBOARD_LAYOUT_CHORD_KEYBOARD; }
+	[[nodiscard]] l10n::TextId name() const override { return l10n::TextId::KeyboardLayoutChordKeyboard; }
 	[[nodiscard]] bool supports_instrument() const override { return true; }
 	[[nodiscard]] RequiredScaleMode required_scale_mode() const override { return RequiredScaleMode::Disabled; }
 	[[nodiscard]] bool supports_scale(music::ScaleChoice scale) const override;
@@ -60,7 +60,7 @@ public:
 	void horizontal(int32_t offset, bool shift, std::span<const PressedPad> presses, bool encoder_pressed) override;
 	void precalculate() override;
 	void render(PadImage& image) override;
-	[[nodiscard]] l10n::String name() const override { return l10n::String::STRING_FOR_KEYBOARD_LAYOUT_CHORD_LIBRARY; }
+	[[nodiscard]] l10n::TextId name() const override { return l10n::TextId::KeyboardLayoutChordLibrary; }
 	[[nodiscard]] bool supports_instrument() const override { return true; }
 	[[nodiscard]] bool allows_column(project::KeyboardColumn column) const override {
 		return column != project::KeyboardColumn::Chord;

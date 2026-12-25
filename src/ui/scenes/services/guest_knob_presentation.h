@@ -3,7 +3,6 @@
 /// @file
 /// @brief `GuestKnobPresentation` -- the menu shell's `KnobPresentation`: its scene stack, its frame and its notices.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/knob_presentation.h"
 
@@ -13,6 +12,7 @@
 #include "ui/shell/scene_stack.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -65,7 +65,7 @@ public:
 	void notification(std::string_view title, std::string_view value) override;
 	/// @brief Nothing: the frame redeclares both indicators from the records.
 	void setting_indicator(int32_t /*knob*/, int32_t /*knob_pos*/) override {}
-	void popup(deluge::l10n::String string) override;
+	void popup(deluge::ui::l10n::TextId string) override;
 	void cancel_popup() override;
 	/// @}
 

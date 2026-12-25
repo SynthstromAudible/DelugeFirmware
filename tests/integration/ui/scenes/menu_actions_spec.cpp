@@ -35,7 +35,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
@@ -76,8 +75,6 @@
 #include "support/card_access.h"
 #include "support/popup_capture.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/root_ui.h" // PerformExitStubUI's base, for the arms that close()
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_host_ui.h"
@@ -134,15 +131,16 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
 import deluge.dsp.fixed.sample_format;
+import deluge.ui.gfx.color;
+import deluge.ui.l10n;
 
 using deluge::dsp::fixed::kMaxSampleValue;
 
 using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::menu::MenuAction;
 using deluge::ui::scenes::menu::MenuActionRequest;
 using deluge::ui::scenes::menu::MenuContext;
@@ -174,7 +172,6 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 ///        and drain the process-global notice
 ///        queue so one example's notification cannot put an overlay on the next one's stack.
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -1896,7 +1893,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		// and the popup.
 		expect(f.clip->loopLength()).to_equal(from_sample);
 		// Two bars at 120 BPM: `displayNumberOfBarsAndBeats`' "bars : beats : sub-beats", zero-based.
-		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::l10n::get(String::STRING_FOR_CLIP_LENGTH_ADJUSTED))});
+		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::ui::l10n::c_str(TextId::ClipLengthAdjusted))});
 		expect(scene().take_action().engaged()).to_be_false();
 	});
 
@@ -1920,7 +1917,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		deluge::gui::ui::dispatchShellActions();
 
 		expect(f.clip->loopLength()).to_equal(from_sample);
-		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::l10n::get(String::STRING_FOR_CLIP_LENGTH_ADJUSTED))});
+		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::ui::l10n::c_str(TextId::ClipLengthAdjusted))});
 	});
 
 	it("OpenSongMidiLearn: arms MIDI learn and opens its window", _ {

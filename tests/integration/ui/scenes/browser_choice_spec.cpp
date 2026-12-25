@@ -38,9 +38,6 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -138,6 +135,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.l10n;
 
 using deluge::ui::gfx::Color;
 
@@ -303,7 +301,6 @@ struct RefusingClaimSpy {
 };
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 }
 
 bool scene_on_stack(Shell& shell, SceneKind kind) {
@@ -1544,7 +1541,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		uitest::present_outcomes();
 		expect(std::string{browser::browser_scene().entered_text()}).to_equal(before);
 		expect(popups.last_popup())
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_ERROR_DELETING_FILE)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::ErrorDeletingFile)});
 		const std::size_t said = popups.events().size();
 		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Missing);
 		uitest::present_outcomes();
@@ -1553,7 +1550,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		uitest::present_outcomes();
 		expect(std::string{browser::browser_scene().entered_text()}).not_().to_equal(before);
 		expect(popups.last_popup())
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::FileDeleted)});
 		for (int32_t i = 0; i < browser::browser_scene().entry_count(); ++i) {
 			expect(std::string{"SAMPLES/OSC_A/"} + std::string{browser::browser_scene().entry_at(i)->name})
 			    .not_()
@@ -1571,7 +1568,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Removed);
 		uitest::present_outcomes();
 		expect(popups.last_popup())
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::FileDeleted)});
 	});
 
 	it("claims RECORD from the global RECORD while the sample browser is frontmost", _ {

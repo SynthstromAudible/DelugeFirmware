@@ -38,7 +38,6 @@
 #include "ui/scenes/menu/walk.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcuts.h"
@@ -48,6 +47,7 @@
 #include "ui/widgets/grid/frame.h"
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 
@@ -252,7 +252,7 @@ std::optional<Result> MenuPads::handle_pad(MenuCore core, MenuWalk& walk, ValueS
 		    shortcut_node(ctx.root, shortcuts_version(ctx), toggles_layer && st.second_layer, event.x, event.y);
 		// A `comingSoonMenu` cell pops its message ahead of every other check (`potentialShortcutPadAction`).
 		if (target == nullptr && shortcut_coming_soon(ctx.root, event.x, event.y)) {
-			deluge::base::notify::notice_string(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED));
+			deluge::base::notify::notice_string(std::to_underlying(deluge::ui::l10n::TextId::Unimplemented));
 			Result r;
 			r.handled = true;
 			return r;
@@ -268,7 +268,7 @@ std::optional<Result> MenuPads::handle_pad(MenuCore core, MenuWalk& walk, ValueS
 			const Node* fallback = nodes::dx_shortcut_fallback(*target, ctx, event.x);
 			if (fallback == nullptr) {
 				deluge::base::notify::notice_string(
-				    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+				    std::to_underlying(deluge::ui::l10n::TextId::ParameterNotApplicable));
 				Result r;
 				r.handled = true;
 				return r;

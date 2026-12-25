@@ -4,7 +4,6 @@
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
@@ -27,13 +26,14 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::preset_load {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::Result;
@@ -103,7 +103,7 @@ Result handled() {
 	return r;
 }
 
-Result popup(String text) {
+Result popup(TextId text) {
 	Result r = handled();
 	(void)r.actions.try_push_back(
 	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
@@ -447,7 +447,7 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 				return handled();
 			}
 			if (item->folder) {
-				return popup(String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE);
+				return popup(TextId::FoldersCannotBeDeletedOnTheDeluge);
 			}
 			context_menu::context_menu_scene().open(ctx_);
 			Result r = handled();
@@ -504,7 +504,7 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			// encoder is the clip's, unless SHIFT or X is held.
 			Result r = handled();
 			if (ctx.shift && favourites_.shown(true)) {
-				if (const std::optional<deluge::l10n::String> recoloured = favourites_.recolour(event.delta)) {
+				if (const std::optional<deluge::ui::l10n::TextId> recoloured = favourites_.recolour(event.delta)) {
 					(void)r.actions.try_push_back(
 					    Action{.kind = Action::Kind::Popup,
 						       .surface = SurfaceRole::Main,

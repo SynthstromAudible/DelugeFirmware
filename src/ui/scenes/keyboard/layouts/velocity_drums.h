@@ -2,11 +2,11 @@
 /// @file
 /// @brief Velocity drums: a kit's rows as pads of a chosen size, each pad's place in it its velocity.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -22,7 +22,7 @@ public:
 	void horizontal(int32_t offset, bool shift, std::span<const PressedPad> presses, bool encoder_pressed) override;
 	void precalculate() override {}
 	void render(PadImage& image) override;
-	[[nodiscard]] l10n::String name() const override { return l10n::String::STRING_FOR_KEYBOARD_LAYOUT_VELOCITY_DRUMS; }
+	[[nodiscard]] l10n::TextId name() const override { return l10n::TextId::KeyboardLayoutVelocityDrums; }
 	[[nodiscard]] bool supports_kit() const override { return true; }
 	[[nodiscard]] bool has_columns() const override { return false; }
 

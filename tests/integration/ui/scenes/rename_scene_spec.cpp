@@ -8,12 +8,11 @@
 /// editor itself (`QwertyUI`'s typing rules and `RenameUI`'s buttons, over the already-ported
 /// `text_keyboard` and `text_edit` widgets).
 ///
-/// @note The spec may include `gui/` (for `l10n::String` ids); the library may not. Same rule
+/// @note The spec may include `gui/` (for `l10n::TextId` ids); the library may not. Same rule
 ///       `menu_scene_spec.cpp` runs under.
 
 #include "base/notify/dirty_set.h"
 #include "fakes.h"
-#include "gui/l10n/language.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "processing/engines/audio_engine.h"
@@ -48,8 +47,6 @@
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/keyboard.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/setting_edit.h"
@@ -92,9 +89,10 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 import deluge.base.containers.fixed_vector;
+import deluge.ui.l10n;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::rename::rename_scene;
 using deluge::ui::scenes::rename::RenameScene;
@@ -124,7 +122,6 @@ using ShellAction = deluge::ui::shell::Action;
 /// @brief Per-example reset of the two process-global things this scene touches -- the same two
 ///        `menu_scene_spec.cpp` resets, for the same reasons.
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -411,12 +408,12 @@ describe rename_targets("scenes::rename target table", $ {
 
 	it("titles each target the way its legacy constructor did", _ {
 		expect(static_cast<int>(rename::target(TargetId::Clip).title))
-		    .to_equal(static_cast<int>(String::STRING_FOR_CLIP_NAME));   // "Clip Name"
+		    .to_equal(static_cast<int>(TextId::ClipName));   // "Clip Name"
 		expect(static_cast<int>(rename::target(TargetId::Output).title))
-		    .to_equal(static_cast<int>(String::STRING_FOR_TRACK_NAME));  // "Track name"
+		    .to_equal(static_cast<int>(TextId::TrackName));  // "Track name"
 		expect(static_cast<int>(rename::target(TargetId::Drum).title))
-		    .to_equal(static_cast<int>(String::STRING_FOR_DRUM_NAME));   // "Drum Name"
-		expect(std::string{deluge::l10n::get(static_cast<String>(rename::target(TargetId::MidiCc).title))})
+		    .to_equal(static_cast<int>(TextId::DrumName));   // "Drum Name"
+		expect(std::string{deluge::ui::l10n::c_str(static_cast<TextId>(rename::target(TargetId::MidiCc).title))})
 		    .to_equal(std::string{"CC Name"}); // `RenameMidiCCUI renameMidiCCUI{"CC Name"}`
 	});
 
@@ -1094,11 +1091,11 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 		expect(std::string{rename_scene().entered_text()}).to_equal(std::string{"Snare"});
 
 		// And the popup legacy raises from inside `trySetName`
-		// (`display->displayPopup(STRING_FOR_DUPLICATE_NAMES)`).
+		// (`display->displayPopup(TextId::DuplicateNames)`).
 		const ShellAction* popup = find_action(rejected, ShellAction::Kind::Popup);
 		expect(popup).not_().to_be_null();
 		expect(static_cast<int>(popup->popup_string))
-		    .to_equal(static_cast<int>(String::STRING_FOR_DUPLICATE_NAMES));
+		    .to_equal(static_cast<int>(TextId::DuplicateNames));
 	});
 
 	it("tells the user about the rejection through the real input path", _ {

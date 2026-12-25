@@ -19,7 +19,7 @@
 /// (`visit_multicontext` itself raises -- only a `.with_context()` instance is ever visited.)
 /// `origin/main:src/deluge/gui/menu_item/generate/main.py` writes
 /// `json.dumps([menu.visit(emitter) for menu in top_level_menus])`: a plain JSON array, no `sort_keys`, no indent.
-/// `title`/`name` are the menu's l10n *key* string (e.g. `"STRING_FOR_LPF_FREQUENCY"`,
+/// `title`/`name` are the menu's l10n *key* string (e.g. `"TextId::LpfFrequency"`,
 /// `origin/main:src/deluge/gui/menu_item/generate/dmui/dsl.py`'s `Menu.__init__` docstring), and `description` is read
 /// verbatim from a `docs/menus/*.md` file the menu names (`read_description`).
 ///
@@ -133,9 +133,7 @@
 #include "arp/params.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/l10n/setting_names.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -182,6 +180,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.ui.l10n.id;
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
@@ -341,7 +341,7 @@ std::vector<std::string> row_option_names(const deluge::ui::scenes::bind::Target
 	const auto spelled = [](const deluge::l10n::SettingNames* table) {
 		std::vector<std::string> out;
 		if (table != nullptr) {
-			for (const deluge::l10n::String id : table->choices) {
+			for (const deluge::ui::l10n::TextId id : table->choices) {
 				out.push_back(text_of(static_cast<uint16_t>(id)));
 			}
 		}
@@ -1183,7 +1183,6 @@ bool deluge::ui::scenes::menu::dump_menu_tree(std::string& out) {
 	// `text_of` below resolves every "name"/"title" through `deluge_profile().text_or_digits`,
 	// which reads the selected locale. Pinned to English (the default) rather than read from the
 	// environment so a run's language can never silently vary.
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	build_names_contexts();
 
 	uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);

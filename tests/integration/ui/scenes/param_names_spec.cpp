@@ -19,10 +19,7 @@
 // knob-push labels show.
 
 #include "effects/words.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/language.h"
 #include "gui/l10n/param_names.h"
-#include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 
@@ -38,12 +35,13 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n;
+
 using namespace deluge;
 using plugin::ParamKind;
 
 namespace {
 void select_language() {
-	l10n::chosenLanguage = &l10n::built_in::english;
 }
 
 std::string text(std::string_view view) {
@@ -106,7 +104,7 @@ describe param_names_cases("param display names", ${
 		select_language();
 		expect(text(l10n::param_name(ParamKind::UnpatchedSound, instruments::classic::param::kPortamento))).to_equal("Portamento");
 		expect(text(l10n::param_name(ParamKind::UnpatchedSound, instruments::classic::param::kStutterRate)))
-		    .to_equal(text(l10n::getView(l10n::String::STRING_FOR_STUTTER_RATE)));
+		    .to_equal(text(deluge::ui::l10n::text(deluge::ui::l10n::TextId::StutterRate)));
 	});
 	it("names a global effectable's param by the host chain's ids", _ {
 		select_language();

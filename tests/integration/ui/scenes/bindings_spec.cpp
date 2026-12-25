@@ -1,8 +1,6 @@
 /// @file
 /// @brief Spec for `menu::bindings`: read/write/range/names/learn against a REAL model.
 
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "instruments/classic/params.h"
 #include "modulation/knob_target.h"
@@ -17,7 +15,6 @@
 #include "ui/scenes/menu/nodes/sound_filters.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/l10n/l10n.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
@@ -38,6 +35,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n;
+
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
@@ -49,20 +48,20 @@ namespace {
 /// @brief An ordinary patched param -- main's `patched_param::Integer`
 /// (`origin/main:src/deluge/gui/menu_item/patched_param/integer.cpp`).
 constexpr Node lpf_freq_node = menu::param(
-    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_FREQUENCY),
+    static_cast<uint16_t>(deluge::ui::l10n::TextId::Frequency),
     deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{static_cast<uint32_t>(params::LOCAL_LPF_FREQ)}));
 
 /// @brief An unpatched (sound) param -- main's `menu_item::UnpatchedParam`
 /// (`origin/main:src/deluge/gui/menu_item/unpatched_param.cpp`).
 constexpr Node bass_node = menu::param(
-    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_BASS),
+    static_cast<uint16_t>(deluge::ui::l10n::TextId::Bass),
     deluge::ui::scenes::menu::sound_param(deluge::instruments::classic::param_id(
         {deluge::instruments::classic::RuntimeSet::Unpatched, static_cast<uint8_t>(params::UNPATCHED_BASS)})));
 
 /// @brief The `Kind::Enum` names table -- two real l10n ids.
 constexpr uint16_t kEnumNames[] = {
-    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_DISABLED),
-    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_ENABLED),
+    static_cast<uint16_t>(deluge::ui::l10n::TextId::Disabled),
+    static_cast<uint16_t>(deluge::ui::l10n::TextId::Enabled),
 };
 
 /// @brief Storage the `toggle_item` / `enumeration` get/set hooks below drive, since a `GetFn` /
@@ -71,13 +70,13 @@ bool g_toggle_state = false;
 int32_t g_enum_state = 0;
 
 constexpr Node toggle_node = menu::toggle_item(
-    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_ENABLED),
+    static_cast<uint16_t>(deluge::ui::l10n::TextId::Enabled),
     [](const MenuContext&) { return static_cast<int32_t>(g_toggle_state); },
     [](const MenuContext&, int32_t v) { g_toggle_state = v != 0; });
 
 constexpr Node enum_node = menu::enumeration(
-    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_LPF), kEnumNames,
-    [](const MenuContext&) { return g_enum_state; }, [](const MenuContext&, int32_t v) { g_enum_state = v; });
+    static_cast<uint16_t>(deluge::ui::l10n::TextId::Lpf), kEnumNames, [](const MenuContext&) { return g_enum_state; },
+    [](const MenuContext&, int32_t v) { g_enum_state = v; });
 
 /// @brief Drop whatever earlier specs raised, so a `has()` below is about this write only.
 void clear_dirty() {
@@ -93,7 +92,6 @@ MenuContext synth_context(spec::SongFixture& f) {
 
 // clang-format off
 describe menu_bindings_value("scenes::menu::bindings read/write", $ {
-	before_all([] { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; });
 
 	it("round-trips a toggle_item through its own get/set", _ {
 		auto f = spec::make_synth_song();
@@ -164,7 +162,6 @@ describe menu_bindings_notify("scenes::menu::bindings notify", $ {
 });
 
 describe menu_bindings_range_names("scenes::menu::bindings range/names/learn", $ {
-	before_all([] { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; });
 
 	it("gives an enum node 0..names-1", _ {
 		auto f = spec::make_synth_song();
@@ -214,9 +211,9 @@ describe menu_bindings_range_names("scenes::menu::bindings range/names/learn", $
 
 		expect(static_cast<int>(n)).to_equal(2);
 		expect(std::string(out[0]))
-		    .to_equal(std::string(deluge::l10n::getView(deluge::l10n::String::STRING_FOR_DISABLED)));
+		    .to_equal(std::string(deluge::ui::l10n::text(deluge::ui::l10n::TextId::Disabled)));
 		expect(std::string(out[1]))
-		    .to_equal(std::string(deluge::l10n::getView(deluge::l10n::String::STRING_FOR_ENABLED)));
+		    .to_equal(std::string(deluge::ui::l10n::text(deluge::ui::l10n::TextId::Enabled)));
 	});
 
 	it("fills a dynamic_names node from its own hook", _ {

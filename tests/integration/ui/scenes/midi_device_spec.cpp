@@ -23,7 +23,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
@@ -59,7 +58,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/strings.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -108,7 +106,6 @@ import deluge.midi.device_id;
 import deluge.midi.protocol;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::BoardProfile;
@@ -131,7 +128,6 @@ using spec::mididev::fixture;
 using spec::mididev::SpecCable;
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 	deluge::base::notify::dirty().drain();

@@ -18,7 +18,6 @@
 /// `menu_horizontal_controls_spec.cpp` already covers.
 
 #include "base/notify/dirty_set.h"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "ui/scenes/menu/bindings.h"
@@ -35,8 +34,6 @@
 #include "base/notify/notice_queue.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
-
-#include "gui/l10n/strings.h"
 
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
@@ -58,8 +55,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n.id;
+
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::BoardProfile;
 using deluge::ui::shell::Result;
 using deluge::ui::shell::SceneId;
@@ -73,12 +72,11 @@ namespace {
 namespace menu = deluge::ui::scenes::menu;
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
 
-constexpr uint16_t sid(String s) {
+constexpr uint16_t sid(TextId s) {
 	return static_cast<uint16_t>(s);
 }
 
@@ -101,13 +99,11 @@ void do_adjust_col(const menu::MenuContext&, int32_t offset) {
 	g_adjust_calls++;
 	g_adjust_last_offset = offset;
 }
-constexpr menu::Node adjust_col =
-    menu::with_adjust(menu::int_item(sid(String::STRING_FOR_VELOCITY), get_adjust_col, set_adjust_col,
-	                                 deluge::ui::widgets::oled::Range{0, 127, 1}),
-	                  do_adjust_col);
+constexpr menu::Node adjust_col = menu::with_adjust(
+    menu::int_item(sid(TextId::Velocity), get_adjust_col, set_adjust_col, deluge::ui::widgets::oled::Range{0, 127, 1}),
+    do_adjust_col);
 constexpr const menu::Node* kAdjustKids[] = {&adjust_col};
-constexpr menu::Node adjust_page =
-    menu::submenu(sid(String::STRING_FOR_VELOCITY), kAdjustKids, menu::Layout::Horizontal);
+constexpr menu::Node adjust_page = menu::submenu(sid(TextId::Velocity), kAdjustKids, menu::Layout::Horizontal);
 
 // --- `Binding::permitted`: a select turn changes nothing, and calls neither `adjust`
 //     nor `set`, while the hook answers false. ---
@@ -123,12 +119,11 @@ int32_t get_permit_col(const menu::MenuContext&) {
 void set_permit_col(const menu::MenuContext&, int32_t) {
 	g_permit_set_calls++;
 }
-constexpr menu::Node permit_col =
-    menu::with_permitted(menu::int_item(sid(String::STRING_FOR_PAN), get_permit_col, set_permit_col,
-	                                    deluge::ui::widgets::oled::Range{0, 50, 1}),
-	                     permitted_permit_col);
+constexpr menu::Node permit_col = menu::with_permitted(
+    menu::int_item(sid(TextId::Pan), get_permit_col, set_permit_col, deluge::ui::widgets::oled::Range{0, 50, 1}),
+    permitted_permit_col);
 constexpr const menu::Node* kPermitKids[] = {&permit_col};
-constexpr menu::Node permit_page = menu::submenu(sid(String::STRING_FOR_PAN), kPermitKids, menu::Layout::Horizontal);
+constexpr menu::Node permit_page = menu::submenu(sid(TextId::Pan), kPermitKids, menu::Layout::Horizontal);
 
 // --- `Binding::value_text`: the notification prints the hook's own
 //     `ValueTextUse::Notification` text in place of `format_int`. ---
@@ -148,12 +143,11 @@ menu::ValueText value_text_text_col(const menu::MenuContext&, int32_t, menu::Val
 	std::memcpy(out.data(), s.data(), n);
 	return menu::ValueText{.length = n, .strikethrough = false};
 }
-constexpr menu::Node text_col =
-    menu::with_value_text(menu::int_item(sid(String::STRING_FOR_FILL), get_text_col, set_text_col,
-	                                     deluge::ui::widgets::oled::Range{0, 100, 1}),
-	                      value_text_text_col);
+constexpr menu::Node text_col = menu::with_value_text(
+    menu::int_item(sid(TextId::Fill), get_text_col, set_text_col, deluge::ui::widgets::oled::Range{0, 100, 1}),
+    value_text_text_col);
 constexpr const menu::Node* kTextKids[] = {&text_col};
-constexpr menu::Node text_page = menu::submenu(sid(String::STRING_FOR_FILL), kTextKids, menu::Layout::Horizontal);
+constexpr menu::Node text_page = menu::submenu(sid(TextId::Fill), kTextKids, menu::Layout::Horizontal);
 
 // --- `Binding::value_text` again, this time for the column: `strikethrough` reaches the rendered `TextColumn` (the
 //     pixel-level check against `Fill::renderInHorizontalMenu` (`origin/main:src/deluge/gui/menu_item/note/fill.h`)
@@ -167,12 +161,11 @@ int32_t get_strike_col(const menu::MenuContext&) {
 }
 void set_strike_col(const menu::MenuContext&, int32_t) {
 }
-constexpr menu::Node strike_col =
-    menu::with_value_text(menu::int_item(sid(String::STRING_FOR_FILL), get_strike_col, set_strike_col,
-	                                     deluge::ui::widgets::oled::Range{0, 1, 1}),
-	                      value_text_strike_col);
+constexpr menu::Node strike_col = menu::with_value_text(
+    menu::int_item(sid(TextId::Fill), get_strike_col, set_strike_col, deluge::ui::widgets::oled::Range{0, 1, 1}),
+    value_text_strike_col);
 constexpr const menu::Node* kStrikeKids[] = {&strike_col};
-constexpr menu::Node strike_page = menu::submenu(sid(String::STRING_FOR_FILL), kStrikeKids, menu::Layout::Horizontal);
+constexpr menu::Node strike_page = menu::submenu(sid(TextId::Fill), kStrikeKids, menu::Layout::Horizontal);
 
 constexpr const menu::Node* kRoots[] = {&adjust_page, &permit_page, &text_page, &strike_page};
 
@@ -393,7 +386,7 @@ describe menu_binding_hooks("scenes::menu::MenuScene Binding hooks (adjust, valu
 		// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`): the pair, as one banner.
 		deluge::ui::shell::TextScratch name_scratch;
 		const std::string expected_name(
-		    deluge::ui::scenes::deluge_profile().text_or_digits(sid(String::STRING_FOR_FILL), name_scratch));
+		    deluge::ui::scenes::deluge_profile().text_or_digits(sid(TextId::Fill), name_scratch));
 		expect(popups.seen()).to_equal(std::vector<std::string>{"notification: " + expected_name + "\n35% ltch"});
 	});
 

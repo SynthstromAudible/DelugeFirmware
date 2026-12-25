@@ -380,13 +380,13 @@ constexpr Node fixed_cable_column(Node n, GetFn get) {
 // `extern` declaration makes every address an address constant, which is all `with_select_chain`'s
 // spans need, and constant initialisation still happens (the builders are all `constexpr`).
 
-/// `source_selection::regularMenu`, title `STRING_FOR_MODULATE_WITH` (`Regular::getTitle` in
+/// `source_selection::regularMenu`, title `TextId::ModulateWith` (`Regular::getTitle` in
 /// `origin/main:src/deluge/gui/menu_item/source_selection/regular.h`).
 extern const Node source_selection_regular;
 /// `patch_cable_strength::regularMenu`. Legacy draws no title on this page (`renderOLED` replaces
 /// `drawPixelsForOled` wholesale); the port gives it the title of the picker that leads into it.
 extern const Node patch_cable_strength_regular;
-/// `source_selection::rangeMenu`, title `STRING_FOR_MODULATE_DEPTH` (`Range::getTitle` in
+/// `source_selection::rangeMenu`, title `TextId::ModulateDepth` (`Range::getTitle` in
 /// `origin/main:src/deluge/gui/menu_item/source_selection/range.h`).
 extern const Node source_selection_range;
 /// `patch_cable_strength::rangeMenu`. Same titling note as its regular twin.

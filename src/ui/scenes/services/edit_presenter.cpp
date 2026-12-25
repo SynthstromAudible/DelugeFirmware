@@ -2,12 +2,12 @@
 
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "gui/l10n/strings.h"
 #include "project/midi_channels.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/shell/notices.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 namespace {
@@ -15,16 +15,16 @@ namespace {
 /// @brief A swap's refusal, as the popup that says why.
 void present_refusal(base::notify::Refusal why) {
 	using base::notify::Refusal;
-	l10n::String text{};
+	l10n::TextId text{};
 	switch (why) {
 	case Refusal::NoUnusedChannels:
-		text = l10n::String::STRING_FOR_NO_UNUSED_CHANNELS;
+		text = l10n::TextId::NoUnusedChannels;
 		break;
 	case Refusal::ClipInArranger:
-		text = l10n::String::STRING_FOR_CLIP_HAS_INSTANCES_IN_ARRANGER;
+		text = l10n::TextId::ClipHasInstancesInArranger;
 		break;
 	case Refusal::ClipRecording:
-		text = l10n::String::STRING_FOR_CLIP_IS_RECORDING;
+		text = l10n::TextId::ClipIsRecording;
 		break;
 	default:
 		return;
@@ -36,22 +36,22 @@ void present_refusal(base::notify::Refusal why) {
 ///         change.
 uint16_t session_refusal_text(bind::EditRefusal why) {
 	using bind::EditRefusal;
-	using l10n::String;
+	using l10n::TextId;
 	switch (why) {
 	case EditRefusal::RecordingInProgress:
-		return static_cast<uint16_t>(String::STRING_FOR_RECORDING_IN_PROGRESS);
+		return std::to_underlying(TextId::RecordingInProgress);
 	case EditRefusal::FinalClip:
-		return static_cast<uint16_t>(String::STRING_FOR_CANT_REMOVE_FINAL_CLIP);
+		return std::to_underlying(TextId::CantRemoveFinalClip);
 	case EditRefusal::InstrumentHasClips:
-		return static_cast<uint16_t>(String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS);
+		return std::to_underlying(TextId::InstrumentsWithClipsCantBeTurnedIntoAudioTracks);
 	case EditRefusal::RecordingToArrangement:
-		return static_cast<uint16_t>(String::STRING_FOR_RECORDING_TO_ARRANGEMENT);
+		return std::to_underlying(TextId::RecordingToArrangement);
 	case EditRefusal::OverdubWhileSoloing:
-		return static_cast<uint16_t>(String::STRING_FOR_CANT_CREATE_OVERDUB_WHILE_CLIPS_SOLOING);
+		return std::to_underlying(TextId::CantCreateOverdubWhileClipsSoloing);
 	case EditRefusal::BreachesMaxLength:
-		return static_cast<uint16_t>(String::STRING_FOR_CLIP_WOULD_BREACH_MAX_ARRANGEMENT_LENGTH);
+		return std::to_underlying(TextId::ClipWouldBreachMaxArrangementLength);
 	case EditRefusal::CantConvertType:
-		return static_cast<uint16_t>(String::STRING_FOR_CANT_CONVERT_TYPE);
+		return std::to_underlying(TextId::CantConvertType);
 	default:
 		return 0;
 	}
@@ -61,7 +61,7 @@ uint16_t session_refusal_text(bind::EditRefusal why) {
 void present_session_note(base::notify::Refusal what) {
 	using base::notify::Refusal;
 	if (what == Refusal::SwitchingToTrackFailed) {
-		(void)base::notify::notice_popup(static_cast<uint16_t>(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED),
+		(void)base::notify::notice_popup(std::to_underlying(l10n::TextId::SwitchingToTrackFailed),
 		                                 shell::kPopupTypeNone, false);
 	}
 	else if (what == Refusal::Copied) {
@@ -133,8 +133,8 @@ void EditPresenter::on_outcome(const base::notify::Outcome& outcome) {
 		return;
 	case OutcomeKind::ClaimRefused:
 		// The one refusal a claim raises: its audio clip is recording.
-		(void)base::notify::notice_popup(static_cast<uint16_t>(l10n::String::STRING_FOR_CLIP_IS_RECORDING),
-		                                 shell::kPopupTypeNone, false);
+		(void)base::notify::notice_popup(std::to_underlying(l10n::TextId::ClipIsRecording), shell::kPopupTypeNone,
+		                                 false);
 		return;
 	case OutcomeKind::SessionEditNoted:
 		if (const auto* noted = base::notify::payload_of<base::notify::RefusalOutcome>(outcome)) {

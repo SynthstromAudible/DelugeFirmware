@@ -55,9 +55,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
-
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -115,9 +112,10 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.midi.device_id;
+import deluge.ui.l10n;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 namespace t3 = deluge::ui::scenes::spec::tables3;
@@ -260,8 +258,8 @@ void shift_learn() {
 }
 
 /// @return The popup l10n string @p id shows, as `PopupCapture::seen` spells it.
-std::string popup_of(String id) {
-	return "popup: " + std::string{deluge::l10n::get(id)};
+std::string popup_of(TextId id) {
+	return "popup: " + std::string{deluge::ui::l10n::c_str(id)};
 }
 
 /// @brief Descend `Rig` @p r from the MIDI-commands submenu onto its @p row'th child.
@@ -403,9 +401,9 @@ describe tables_3_shape("scenes::menu settings and other roots tables: shape", $
 		// `SoundEditor::setup` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) rewrites one object's title; the port
 		// has two nodes over one child list, and `midi_or_cv_root` is the branch.
 		expect(text_of(nodes::root_midi_or_cv.title))
-		    .to_equal(std::string{deluge::l10n::get(String::STRING_FOR_MIDI_INST_MENU_TITLE)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(TextId::MidiInstMenuTitle)});
 		expect(text_of(nodes::root_cv.title))
-		    .to_equal(std::string{deluge::l10n::get(String::STRING_FOR_CV_INSTRUMENT)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(TextId::CvInstrument)});
 		expect(static_cast<const void*>(nodes::root_cv.children.data()))
 		    .to_equal(static_cast<const void*>(nodes::root_midi_or_cv.children.data()));
 
@@ -1031,7 +1029,7 @@ describe tables_3_midi_commands("scenes::menu settings and other roots tables: t
 			   expect(is_fill ? std::string{"(all clear)"} : want).to_equal(pc_got);
 			   // The port's own half of the refusal: the same `CANT_LEARN_PC` string main pops, and only on FILL.
 			   expect(pc_popups.seen())
-			       .to_equal(is_fill ? std::vector<std::string>{popup_of(String::STRING_FOR_CANT_LEARN_PC)}
+			       .to_equal(is_fill ? std::vector<std::string>{popup_of(TextId::CantLearnPc)}
 			                         : std::vector<std::string>{});
 		   }
 		   saved.restore();
@@ -1205,7 +1203,7 @@ describe tables_3_midi_follow_learn("scenes::menu settings and other roots table
 		deluge::ui::scenes::spec::PopupCapture popups;
 		expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiNoteOn, 4, 60, 100)).to_be_true();
 		expect(follow_state(0)).to_equal(std::string{deluge::gui::shell_host::displayName(fake_cable())} + "/4");
-		expect(popups.seen()).to_equal(std::vector<std::string>{popup_of(String::STRING_FOR_LEARNED)});
+		expect(popups.seen()).to_equal(std::vector<std::string>{popup_of(TextId::Learned)});
 	});
 
 	it("a MIDI command learned from the list pops LEARNED, and one learned on its own screen does not", _ {
@@ -1218,7 +1216,7 @@ describe tables_3_midi_follow_learn("scenes::menu settings and other roots table
 		{
 			deluge::ui::scenes::spec::PopupCapture popups;
 			expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiNoteOn, 5, 61, 100)).to_be_true();
-			expect(popups.seen()).to_equal(std::vector<std::string>{popup_of(String::STRING_FOR_LEARNED)});
+			expect(popups.seen()).to_equal(std::vector<std::string>{popup_of(TextId::Learned)});
 		}
 		Rig leaf;
 		focus_command_row(leaf, settings.ctx, 0);

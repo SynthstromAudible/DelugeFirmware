@@ -7,7 +7,6 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/song.h"
@@ -49,6 +48,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.l10n.id;
 
 using deluge::ui::gfx::Color;
 
@@ -218,7 +218,7 @@ GridRig& render(GridRig& rig, AudioClipScene& scene, uint32_t now_ms) {
 }
 
 /// @brief The string id @p s, as an action carries it.
-constexpr uint16_t sid(deluge::l10n::String s) {
+constexpr uint16_t sid(deluge::ui::l10n::TextId s) {
 	return static_cast<uint16_t>(s);
 }
 
@@ -259,8 +259,8 @@ describe audio_clip_fakes("audio_clip::AudioClipScene over the ports' fakes", ${
 				                                        .clear_automation = !clear_row,
 				                                        .clear_sequence_and_mpe = true});
 			}
-			expect(popup_of(r)).to_equal(clear_row ? sid(deluge::l10n::String::STRING_FOR_SAMPLE_CLEARED)
-			                                       : sid(deluge::l10n::String::STRING_FOR_CLIP_CLEARED));
+			expect(popup_of(r)).to_equal(clear_row ? sid(deluge::ui::l10n::TextId::SampleCleared)
+			                                       : sid(deluge::ui::l10n::TextId::ClipCleared));
 		}
 	});
 

@@ -4,7 +4,6 @@
 
 #include "effects/settings.h"
 #include "gui/l10n/setting_names.h"
-#include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
@@ -27,6 +26,7 @@
 #include "ui/scenes/bind/target.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::bind {
 
@@ -456,9 +456,9 @@ std::optional<View> view_of(const Target& target, const project::Song* model, co
 	return shown;
 }
 
-/// @brief Choice @p index's short spelling in @p names, or `EMPTY_STRING` when the setting has none.
-l10n::String short_choice(const l10n::SettingNames& names, size_t index) {
-	return index < names.short_choices.size() ? names.short_choices[index] : l10n::String::EMPTY_STRING;
+/// @brief Choice @p index's short spelling in @p names, or `TextId::Empty` when the setting has none.
+l10n::TextId short_choice(const l10n::SettingNames& names, size_t index) {
+	return index < names.short_choices.size() ? names.short_choices[index] : l10n::TextId::Empty;
 }
 
 size_t choice_names_of(const Target& target, const project::Song* model, const Addresses& where, const Ports& ports,
@@ -496,7 +496,7 @@ size_t choice_names_of(const Target& target, const project::Song* model, const A
 	for (size_t entry = 0; entry < entries.count && written < out.size(); ++entry) {
 		const auto choice = plugin::from_menu(*resolved->row, entries.menu[entry]);
 		const auto index = choice ? static_cast<size_t>(choice->first) : static_cast<size_t>(*stored);
-		out[written++] = {.name = index < names->choices.size() ? names->choices[index] : l10n::String::EMPTY_STRING,
+		out[written++] = {.name = index < names->choices.size() ? names->choices[index] : l10n::TextId::Empty,
 		                  .short_name = short_choice(*names, index),
 		                  .unavailable = entries.stale == entry};
 	}

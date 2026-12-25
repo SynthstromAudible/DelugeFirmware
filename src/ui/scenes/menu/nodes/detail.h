@@ -16,17 +16,17 @@
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
-#include "gui/l10n/strings.h" // the only `gui/` the scenes layer may reach (see CMakeLists.txt)
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
-/// @brief An `l10n::String` as the plain `uint16_t` a `Node` carries (`node.h`: string ids cross
+/// @brief An `l10n::TextId` as the plain `uint16_t` a `Node` carries (`node.h`: string ids cross
 ///        as numbers so the data model stays free of `gui/l10n`).
-constexpr uint16_t sid(deluge::l10n::String s) {
+constexpr uint16_t sid(deluge::ui::l10n::TextId s) {
 	return static_cast<uint16_t>(s);
 }
 
@@ -52,8 +52,8 @@ constexpr bind::Target device_output_row(std::string_view pattern) {
 ///        main's `Toggle::getNameFor`, DISABLED and ENABLED.
 ///
 /// The menu dump spells every toggle with them, and a toggle drawn as a custom checkbox row names them as its values.
-inline constexpr uint16_t kToggleWords[] = {sid(deluge::l10n::String::STRING_FOR_DISABLED),
-                                            sid(deluge::l10n::String::STRING_FOR_ENABLED)};
+inline constexpr uint16_t kToggleWords[] = {sid(deluge::ui::l10n::TextId::Disabled),
+                                            sid(deluge::ui::l10n::TextId::Enabled)};
 
 /// @brief The select turn on a bespoke item's option list, as an `Enum` leaf takes it: five a click under SHIFT,
 ///        clamped (`step_enum`). Claims the turn whether or not there are options, and asks for a repaint on a move.
@@ -88,8 +88,8 @@ struct OptionWords {
 ///
 /// `param()` and `submenu()` take a trailing `title`; `enumeration()`, `toggle_item()`,
 /// `int_item()`, `decimal_item()` and `custom()` do not, and several legacy items in these tables
-/// carry a distinct `title` anyway (`lpfModeMenu`'s `STRING_FOR_LPF_MODE`,
-/// `numUnisonMenu`'s `STRING_FOR_UNISON_NUMBER_MENU_TITLE`, ...).
+/// carry a distinct `title` anyway (`lpfModeMenu`'s `TextId::LpfMode`,
+/// `numUnisonMenu`'s `TextId::UnisonNumberMenuTitle`, ...).
 constexpr Node with_title(Node n, uint16_t title) {
 	n.title = title;
 	return n;

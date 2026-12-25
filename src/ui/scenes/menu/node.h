@@ -5,7 +5,7 @@
 ///
 /// @note **This header is model-free and host-testable.** None of its includes is a model header: they are the neutral
 ///       libraries' param ids and kinds and the UI toolkit's. Nothing here reaches into `gui/`: l10n string ids
-///       are carried as plain `uint16_t` rather than `l10n::String`, so a caller resolves them
+///       are carried as plain `uint16_t` rather than `l10n::TextId`, so a caller resolves them
 ///       through whatever string table it likes. `MenuContext` and `MenuState` are forward
 ///       declared only -- their definitions belong to later tasks (`menu/context.h`, the interpreter's
 ///       own state) and are never needed to lay out a `Node` tree as data.
@@ -369,7 +369,7 @@ inline constexpr size_t kMaxNodes = 1024;
 /// @brief How a node reads, writes, and (for `Enum`) names its value.
 ///
 /// Normally exactly one of `param` or `get`+`set` is set; `names`/`dynamic_names` only matter for
-/// `Kind::Enum`. `names` holds l10n string ids (`uint16_t`), not `l10n::String`, so this header
+/// `Kind::Enum`. `names` holds l10n string ids (`uint16_t`), not `l10n::TextId`, so this header
 /// stays free of `gui/l10n`. On a `Kind::Custom` or `Kind::Int` node, which the menu never asks for
 /// names, they are the words its page draws for its values (`with_value_names`), for the menu dump
 /// that the website's menu reference is built from.

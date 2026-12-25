@@ -101,11 +101,10 @@
 /// three items are `CustomItem`s. A future port of a menu-item member that a **data** node has to
 /// read fails (1) and belongs in `MenuContext` with a mailbox, exactly as `midi_device` does.
 ///
-/// @note `mpe_direction` and `mpe_zone` share the name `STRING_FOR_MPE` and are **not** siblings
+/// @note `mpe_direction` and `mpe_zone` share the name `TextId::Mpe` and are **not** siblings
 ///       (`mpe_zone` is reached only through `mpe_direction`'s `chain_targets`), so
 ///       `validate_tree`'s sibling-scoped `NameCollision` rule does not fire on the pair.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/shell/profile.h"
@@ -117,6 +116,7 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -198,7 +198,7 @@ public:
 /// @brief `mpe::ZoneSelector` (`origin/main:src/deluge/gui/menu_item/mpe/zone_selector.h`). Same shape as
 ///        `MpeDirectionItem`, over `MenuWalkState::mpe_zone`, minus the runtime title.
 ///
-/// The node is named `STRING_FOR_MPE`, its parent selector's name, for `validate_tree`'s `MissingTitle` rule and the
+/// The node is named `TextId::Mpe`, its parent selector's name, for `validate_tree`'s `MissingTitle` rule and the
 /// dump; the page itself draws the empty title legacy's nameless item does.
 class MpeZoneItem final : public CustomItem {
 public:
@@ -262,9 +262,9 @@ inline const MpeZoneChannelsItem kMpeZoneChannelsItem{};
 
 /// `zoneNumMemberChannelsMenu` (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`), titled by its
 /// own `getTitle()` override (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.h`) because legacy's
-/// name is `EMPTY_STRING`.
+/// name is `TextId::Empty`.
 inline constexpr Node mpe_zone_num_member_channels =
-    custom(sid(deluge::l10n::String::STRING_FOR_NUM_MEMBER_CH_MENU_TITLE), &kMpeZoneChannelsItem);
+    custom(sid(deluge::ui::l10n::TextId::NumMemberChMenuTitle), &kMpeZoneChannelsItem);
 
 /// `ZoneSelector::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/mpe/zone_selector.cpp`) -- unconditional.
 /// @{
@@ -275,7 +275,7 @@ inline const Node* mpe_zone_chain(const MenuContext&, const MenuState&) {
 /// @}
 
 inline constexpr Node mpe_zone =
-    with_select_chain(custom(sid(deluge::l10n::String::STRING_FOR_MPE), &kMpeZoneItem), mpe_zone_chain, kMpeZoneChain);
+    with_select_chain(custom(sid(deluge::ui::l10n::TextId::Mpe), &kMpeZoneItem), mpe_zone_chain, kMpeZoneChain);
 
 /// `DirectionSelector::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/mpe/direction_selector.cpp`) --
 /// unconditional.
@@ -286,25 +286,25 @@ inline const Node* mpe_direction_chain(const MenuContext&, const MenuState&) {
 }
 /// @}
 
-inline constexpr Node mpe_direction = with_select_chain(
-    custom(sid(deluge::l10n::String::STRING_FOR_MPE), &kMpeDirectionItem), mpe_direction_chain, kMpeDirectionChain);
+inline constexpr Node mpe_direction = with_select_chain(custom(sid(deluge::ui::l10n::TextId::Mpe), &kMpeDirectionItem),
+                                                        mpe_direction_chain, kMpeDirectionChain);
 
 /// `DefaultVelocityToLevel::getMaxValue` is `kMaxMenuValue`
 /// (`origin/main:src/deluge/gui/menu_item/midi/default_velocity_to_level.h`); `IntegerWithOff` draws 0 as "OFF"
 /// (`origin/main:src/deluge/gui/menu_item/integer.cpp`), which is `ValueStyle::off_at_zero`.
 inline constexpr Node device_default_velocity_to_level = with_value_style(
-    int_item(sid(deluge::l10n::String::STRING_FOR_VELOCITY), get_device_velocity_to_level, set_device_velocity_to_level,
+    int_item(sid(deluge::ui::l10n::TextId::Velocity), get_device_velocity_to_level, set_device_velocity_to_level,
 	         IntRange{.min = 0, .max = plugin::kMaxMenuSteps, .step = 1}),
     deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true});
 
 inline constexpr Node device_send_clock =
-    toggle_item(sid(deluge::l10n::String::STRING_FOR_CLOCK_OUT), get_device_send_clock, set_device_send_clock);
+    toggle_item(sid(deluge::ui::l10n::TextId::ClockOut), get_device_send_clock, set_device_send_clock);
 inline constexpr Node device_receive_clock =
-    toggle_item(sid(deluge::l10n::String::STRING_FOR_CLOCK_IN), get_device_receive_clock, set_device_receive_clock);
+    toggle_item(sid(deluge::ui::l10n::TextId::ClockIn), get_device_receive_clock, set_device_receive_clock);
 inline constexpr Node device_is_relative =
-    toggle_item(sid(deluge::l10n::String::STRING_FOR_IS_RELATIVE), get_device_is_relative, set_device_is_relative);
+    toggle_item(sid(deluge::ui::l10n::TextId::IsRelative), get_device_is_relative, set_device_is_relative);
 inline constexpr Node device_send_thru =
-    toggle_item(sid(deluge::l10n::String::STRING_FOR_MIDI_THRU), get_device_send_thru, set_device_send_thru);
+    toggle_item(sid(deluge::ui::l10n::TextId::MidiThru), get_device_send_thru, set_device_send_thru);
 
 /// `midiDeviceMenu`'s children, in the literal's own order (`origin/main:src/deluge/gui/ui/menus.cpp`).
 inline constexpr const Node* kMidiDeviceChildren[] = {
@@ -317,7 +317,7 @@ inline constexpr const Node* kMidiDeviceChildren[] = {
 /// `midi::Device::getTitle` (`origin/main:src/deluge/gui/menu_item/midi/device.h`): the cable's own display name.
 ValueText midi_device_title(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);
 inline constexpr Node midi_device =
-    with_name_text(submenu(sid(deluge::l10n::String::STRING_FOR_MIDI_DEVICES), kMidiDeviceChildren), midi_device_title);
+    with_name_text(submenu(sid(deluge::ui::l10n::TextId::MidiDevices), kMidiDeviceChildren), midi_device_title);
 
 /// `Devices::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/midi/devices.cpp`) -- unconditional.
 /// `nodes/settings.h`'s `midi_devices` carries these.

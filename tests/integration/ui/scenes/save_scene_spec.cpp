@@ -4,11 +4,9 @@
 ///        `tests/fixtures/card-song-browsers.card`, through the app's own catalogue.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "support/fake_song_ports.h"
 #include "support/popup_capture.h"
 
-#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/lister.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/song_save.h"
@@ -42,6 +40,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n;
 
 namespace {
 
@@ -316,7 +316,7 @@ describe save_scene("the save browser", $ {
 		}
 		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"LIVE"});
 		const deluge::ui::shell::Result r = shift_save(sv::save_scene());
-		expect(popup_of(r)).to_equal(static_cast<int>(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE));
+		expect(popup_of(r)).to_equal(static_cast<int>(deluge::ui::l10n::TextId::FoldersCannotBeDeletedOnTheDeluge));
 		expect(o.cards.removed.empty()).to_be_true();
 	});
 
@@ -421,7 +421,7 @@ describe save_scene("the save browser", $ {
 		expect(sv::save_scene().option_chosen(sv::SaveOption::CollectMedia)).to_be_true("the options close");
 		expect(o.save.requests.size()).to_equal(std::size_t{0});
 		expect(popups.last_popup())
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_OVERDUBS_PENDING)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::OverdubsPending)});
 		deluge::base::notify::Notice said;
 		while (deluge::base::notify::notices().pop(said)) {}
 	});

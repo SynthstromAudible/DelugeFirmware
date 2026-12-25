@@ -12,7 +12,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
@@ -31,6 +30,7 @@
 #include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::arranger {
 
@@ -293,7 +293,7 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 			const bind::Transport* const transport = ports_ != nullptr ? ports_->transport : nullptr;
 			if (transport != nullptr
 			    && (transport->clocks_active() || transport->recording() != bind::TransportRecording::OFF)) {
-				base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_CANT_EXPORT_STEMS));
+				base::notify::notice_string(std::to_underlying(l10n::TextId::CantExportStems));
 				return handled();
 			}
 			else if (ports_ != nullptr && ports_->song_actions != nullptr) {

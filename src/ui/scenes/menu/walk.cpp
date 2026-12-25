@@ -30,7 +30,6 @@
 
 #include "base/notify/notice_queue.h"
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_fx.h"
@@ -40,6 +39,7 @@
 #include "ui/widgets/oled/columns.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 
@@ -285,8 +285,7 @@ RangeGate MenuWalk::enter_range_picker_if_needed(MenuCore core, ValueSession& se
 	// The first range goes to the source the item's own rule is about (`range_rule_context`): REC 2's oscillator, not
 	// the menu's. A refusal is `main`'s `displayError(INSUFFICIENT_RAM)` and `MenuPermission::NO`.
 	if (ensure_item_first_range(child, ctx) == Permission::No) {
-		deluge::base::notify::notice_string(
-		    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_ERROR_INSUFFICIENT_RAM));
+		deluge::base::notify::notice_string(std::to_underlying(deluge::ui::l10n::TextId::ErrorInsufficientRam));
 		return RangeGate::Refused;
 	}
 	// `handleInstrumentButtonPress`'s own suppression (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`):

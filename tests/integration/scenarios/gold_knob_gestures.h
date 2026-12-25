@@ -22,7 +22,6 @@
 ///        the song as the app's knobs do, and the scenario reads the song.
 
 #include "board_controls.hpp"
-#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
 #include "synth/modulation/patch_source.h"
@@ -39,6 +38,8 @@
 
 #include <cstdint>
 #include <string_view>
+
+import deluge.ui.l10n.id;
 
 namespace deluge::scenarios {
 
@@ -60,7 +61,7 @@ public:
 	void notice_text(std::string_view /*text*/) override {}
 	void notification(std::string_view /*title*/, std::string_view /*value*/) override {}
 	void setting_indicator(int32_t /*knob*/, int32_t /*knob_pos*/) override {}
-	void popup(deluge::l10n::String /*string*/) override {}
+	void popup(deluge::ui::l10n::TextId /*string*/) override {}
 	void cancel_popup() override {}
 };
 

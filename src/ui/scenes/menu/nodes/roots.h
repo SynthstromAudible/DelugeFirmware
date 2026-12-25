@@ -53,8 +53,8 @@
 ///       both trees, and so is the sound-editor root's `stutter` node.
 ///
 /// @note **The MIDI/CV root carries two titles.** `SoundEditor::setup` rewrites the single
-///       `soundEditorRootMenuMIDIOrCV` object's `title` member on the way in -- `STRING_FOR_MIDI_INST_MENU_TITLE` for a
-///       MIDI output, `STRING_FOR_CV_INSTRUMENT` for a CV one. One `Node::title` is one static id, so the port declares
+///       `soundEditorRootMenuMIDIOrCV` object's `title` member on the way in -- `TextId::MidiInstMenuTitle` for a
+///       MIDI output, `TextId::CvInstrument` for a CV one. One `Node::title` is one static id, so the port declares
 ///       **two nodes over one child list**: `root_midi_or_cv` (the MIDI title) and `root_cv` (the CV one).
 ///       `midi_or_cv_root(ctx)` picks between them from the instrument kind in `MenuContext::addresses`, which is the
 ///       same fact `setup()` branched on, and `MenuScene::roots()` holds the MIDI spelling because that is the
@@ -97,7 +97,6 @@
 ///       distinct `CustomItem` instances).
 
 #include "arp/params.h"
-#include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
@@ -131,6 +130,7 @@
 #include "project/device_settings.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -143,26 +143,24 @@ void set_swing_interval(const MenuContext& ctx, int32_t value);
 int32_t get_song_threshold_recording(const MenuContext& ctx);
 void set_song_threshold_recording(const MenuContext& ctx, int32_t value);
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 
 // ---------------------------------------------------------------------------------------------
 // The shared master pages
 
 inline constexpr Node global_level =
-    param(sid(String::STRING_FOR_VOLUME_LEVEL), chain_param(deluge::host::chains::param::kVolume), Hint::Bar);
-inline constexpr Node global_pitch =
-    param(sid(String::STRING_FOR_PITCH), chain_param(deluge::host::chains::param::kPitchAdjust));
-inline constexpr Node global_pan = param(sid(String::STRING_FOR_PAN), chain_param(deluge::host::chains::param::kPan),
-                                         Hint::Pan, nullptr, 0, Scaling::Pan);
+    param(sid(TextId::VolumeLevel), chain_param(deluge::host::chains::param::kVolume), Hint::Bar);
+inline constexpr Node global_pitch = param(sid(TextId::Pitch), chain_param(deluge::host::chains::param::kPitchAdjust));
+inline constexpr Node global_pan =
+    param(sid(TextId::Pan), chain_param(deluge::host::chains::param::kPan), Hint::Pan, nullptr, 0, Scaling::Pan);
 
 /// `songMasterMenu` and `audioClipMasterMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`): two legacy objects, the same
 /// name and the same two children, so one node serves both trees.
 inline constexpr const Node* kSongMasterChildren[] = {&global_level, &global_pan};
-inline constexpr Node song_master = submenu(sid(String::STRING_FOR_MASTER), kSongMasterChildren, Layout::Horizontal);
+inline constexpr Node song_master = submenu(sid(TextId::Master), kSongMasterChildren, Layout::Horizontal);
 
 inline constexpr const Node* kKitClipMasterChildren[] = {&global_level, &global_pan, &global_pitch};
-inline constexpr Node kit_clip_master =
-    submenu(sid(String::STRING_FOR_MASTER), kKitClipMasterChildren, Layout::Horizontal);
+inline constexpr Node kit_clip_master = submenu(sid(TextId::Master), kKitClipMasterChildren, Layout::Horizontal);
 
 // ---------------------------------------------------------------------------------------------
 // The global filters page
@@ -172,91 +170,87 @@ inline constexpr Node kit_clip_master =
 // the patched filter params use.
 
 inline constexpr Node global_lpf_freq =
-    with_column_draw(param(sid(String::STRING_FOR_FREQUENCY), chain_param(deluge::host::chains::param::kLpfFrequency),
-	                       Hint::Bar, param_shows::kHasLpf, sid(String::STRING_FOR_LPF_FREQUENCY)),
+    with_column_draw(param(sid(TextId::Frequency), chain_param(deluge::host::chains::param::kLpfFrequency), Hint::Bar,
+	                       param_shows::kHasLpf, sid(TextId::LpfFrequency)),
 	                 global_lpf_graph_draw);
 inline constexpr Node global_lpf_res =
-    param(sid(String::STRING_FOR_RESONANCE), chain_param(deluge::host::chains::param::kLpfResonance), Hint::Bar,
-	      param_shows::kHasLpf, sid(String::STRING_FOR_LPF_RESONANCE));
+    param(sid(TextId::Resonance), chain_param(deluge::host::chains::param::kLpfResonance), Hint::Bar,
+	      param_shows::kHasLpf, sid(TextId::LpfResonance));
 inline constexpr Node global_lpf_morph = with_name_text(
-    with_value_text(
-        with_column_draw(param(sid(String::STRING_FOR_MORPH), chain_param(deluge::host::chains::param::kLpfMorph),
-		                       Hint::Bar, param_shows::kHasLpf, sid(String::STRING_FOR_LPF_MORPH)),
-		                 lpf_morph_draw),
-        lpf_morph_text),
+    with_value_text(with_column_draw(param(sid(TextId::Morph), chain_param(deluge::host::chains::param::kLpfMorph),
+	                                       Hint::Bar, param_shows::kHasLpf, sid(TextId::LpfMorph)),
+	                                 lpf_morph_draw),
+	                lpf_morph_text),
     lpf_morph_text);
 inline constexpr const Node* kGlobalLpfChildren[] = {&lpf_mode, &global_lpf_freq, &global_lpf_res, &global_lpf_morph};
-inline constexpr Node global_lpf = submenu(sid(String::STRING_FOR_LPF), kGlobalLpfChildren, Layout::Horizontal);
+inline constexpr Node global_lpf = submenu(sid(TextId::Lpf), kGlobalLpfChildren, Layout::Horizontal);
 
 inline constexpr Node global_hpf_freq =
-    with_column_draw(param(sid(String::STRING_FOR_FREQUENCY), chain_param(deluge::host::chains::param::kHpfFrequency),
-	                       Hint::Bar, param_shows::kHasHpf, sid(String::STRING_FOR_HPF_FREQUENCY)),
+    with_column_draw(param(sid(TextId::Frequency), chain_param(deluge::host::chains::param::kHpfFrequency), Hint::Bar,
+	                       param_shows::kHasHpf, sid(TextId::HpfFrequency)),
 	                 global_hpf_graph_draw);
 inline constexpr Node global_hpf_res =
-    param(sid(String::STRING_FOR_RESONANCE), chain_param(deluge::host::chains::param::kHpfResonance), Hint::Bar,
-	      param_shows::kHasHpf, sid(String::STRING_FOR_HPF_RESONANCE));
+    param(sid(TextId::Resonance), chain_param(deluge::host::chains::param::kHpfResonance), Hint::Bar,
+	      param_shows::kHasHpf, sid(TextId::HpfResonance));
 inline constexpr Node global_hpf_morph = with_name_text(
     with_reverse_in_horizontal(
-        with_value_text(
-            with_column_draw(param(sid(String::STRING_FOR_MORPH), chain_param(deluge::host::chains::param::kHpfMorph),
-			                       Hint::Bar, param_shows::kHasHpf, sid(String::STRING_FOR_HPF_MORPH)),
-			                 hpf_morph_draw),
-            hpf_morph_text),
+        with_value_text(with_column_draw(param(sid(TextId::Morph), chain_param(deluge::host::chains::param::kHpfMorph),
+		                                       Hint::Bar, param_shows::kHasHpf, sid(TextId::HpfMorph)),
+		                                 hpf_morph_draw),
+		                hpf_morph_text),
         hpf_morph_reversed),
     hpf_morph_text);
 inline constexpr const Node* kGlobalHpfChildren[] = {&hpf_mode, &global_hpf_freq, &global_hpf_res, &global_hpf_morph};
-inline constexpr Node global_hpf = submenu(sid(String::STRING_FOR_HPF), kGlobalHpfChildren, Layout::Horizontal);
+inline constexpr Node global_hpf = submenu(sid(TextId::Hpf), kGlobalHpfChildren, Layout::Horizontal);
 
 inline constexpr const Node* kGlobalFiltersChildren[] = {&global_lpf, &global_hpf, &filter_routing};
-inline constexpr Node global_filters = submenu(sid(String::STRING_FOR_FILTERS), kGlobalFiltersChildren);
+inline constexpr Node global_filters = submenu(sid(TextId::Filters), kGlobalFiltersChildren);
 
 // ---------------------------------------------------------------------------------------------
 // The global FX page
 
 inline constexpr Node global_delay_amount = with_column_draw(
-    with_column_name(param(sid(String::STRING_FOR_AMOUNT), chain_param(deluge::host::chains::param::kDelayFeedback),
-	                       Hint::Bar, nullptr, sid(String::STRING_FOR_DELAY_AMOUNT)),
-	                 sid(String::STRING_FOR_AMOUNT_SHORT)),
+    with_column_name(param(sid(TextId::Amount), chain_param(deluge::host::chains::param::kDelayFeedback), Hint::Bar,
+	                       nullptr, sid(TextId::DelayAmount)),
+	                 sid(TextId::AmountShort)),
     delay_amount_draw);
-inline constexpr Node global_delay_rate =
-    param(sid(String::STRING_FOR_RATE), chain_param(deluge::host::chains::param::kDelayRate), Hint::Knob, nullptr,
-	      sid(String::STRING_FOR_DELAY_RATE));
+inline constexpr Node global_delay_rate = param(sid(TextId::Rate), chain_param(deluge::host::chains::param::kDelayRate),
+                                                Hint::Knob, nullptr, sid(TextId::DelayRate));
 inline constexpr const Node* kGlobalDelayChildren[] = {&global_delay_amount, &delay_ping_pong, &delay_sync,
                                                        &global_delay_rate, &delay_type};
-inline constexpr Node global_delay = submenu(sid(String::STRING_FOR_DELAY), kGlobalDelayChildren, Layout::Horizontal);
+inline constexpr Node global_delay = submenu(sid(TextId::Delay), kGlobalDelayChildren, Layout::Horizontal);
 
 // `reverb::Amount_Unpatched` renders a BAR (`Amount_Unpatched::getRenderingStyle` in
 // `origin/main:src/deluge/gui/menu_item/reverb/amount_unpatched.h`, the unpatched twin of `Amount`).
 inline constexpr Node global_reverb_amount =
-    with_column_name(param(sid(String::STRING_FOR_AMOUNT), chain_param(deluge::host::chains::param::kReverbAmount),
-	                       Hint::Bar, nullptr, sid(String::STRING_FOR_REVERB_AMOUNT)),
-	                 sid(String::STRING_FOR_AMOUNT_SHORT));
+    with_column_name(param(sid(TextId::Amount), chain_param(deluge::host::chains::param::kReverbAmount), Hint::Bar,
+	                       nullptr, sid(TextId::ReverbAmount)),
+	                 sid(TextId::AmountShort));
 inline constexpr const Node* kGlobalReverbChildren[] = {&global_reverb_amount, &reverb_room_size, &reverb_damping,
                                                         &reverb_width,         &reverb_model,     &reverb_pan,
                                                         &reverb_hpf,           &reverb_lpf,       &reverb_sidechain};
-inline constexpr Node global_reverb =
-    submenu(sid(String::STRING_FOR_REVERB), kGlobalReverbChildren, Layout::Horizontal);
+inline constexpr Node global_reverb = submenu(sid(TextId::Reverb), kGlobalReverbChildren, Layout::Horizontal);
 
-inline constexpr Node global_mod_fx_depth = with_name_text(
-    with_value_text(param(sid(String::STRING_FOR_DEPTH), chain_param(deluge::host::chains::param::kModFXDepth),
-	                      Hint::Bar, param_shows::kModFxDepth, sid(String::STRING_FOR_MOD_FX_DEPTH)),
-	                mod_fx_depth_text),
-    mod_fx_depth_text);
+inline constexpr Node global_mod_fx_depth =
+    with_name_text(with_value_text(param(sid(TextId::Depth), chain_param(deluge::host::chains::param::kModFXDepth),
+	                                     Hint::Bar, param_shows::kModFxDepth, sid(TextId::ModFxDepth)),
+	                               mod_fx_depth_text),
+	               mod_fx_depth_text);
 inline constexpr Node global_mod_fx_rate =
-    param(sid(String::STRING_FOR_RATE), chain_param(deluge::host::chains::param::kModFXRate), Hint::Knob,
-	      param_shows::kModFxIsOn, sid(String::STRING_FOR_MOD_FX_RATE));
+    param(sid(TextId::Rate), chain_param(deluge::host::chains::param::kModFXRate), Hint::Knob, param_shows::kModFxIsOn,
+	      sid(TextId::ModFxRate));
 inline constexpr const Node* kGlobalModFxChildren[] = {&mod_fx_type, &global_mod_fx_depth, &global_mod_fx_rate,
                                                        &mod_fx_feedback, &mod_fx_offset};
-inline constexpr Node global_mod_fx = with_page_title(
-    submenu(sid(String::STRING_FOR_MOD_FX), kGlobalModFxChildren, Layout::Horizontal), mod_fx_page_title);
+inline constexpr Node global_mod_fx =
+    with_page_title(submenu(sid(TextId::ModFx), kGlobalModFxChildren, Layout::Horizontal), mod_fx_page_title);
 
 inline constexpr const Node* kGlobalDistortionChildren[] = {&decimation, &bitcrush};
 inline constexpr Node global_distortion =
-    submenu(sid(String::STRING_FOR_DISTORTION), kGlobalDistortionChildren, Layout::Horizontal);
+    submenu(sid(TextId::Distortion), kGlobalDistortionChildren, Layout::Horizontal);
 
 inline constexpr const Node* kGlobalFxChildren[] = {&eq,      &global_delay,  &global_reverb,
                                                     &stutter, &global_mod_fx, &global_distortion};
-inline constexpr Node global_fx = submenu(sid(String::STRING_FOR_FX), kGlobalFxChildren);
+inline constexpr Node global_fx = submenu(sid(TextId::Fx), kGlobalFxChildren);
 
 // ---------------------------------------------------------------------------------------------
 // The global sidechain page
@@ -268,13 +262,12 @@ inline constexpr Node global_fx = submenu(sid(String::STRING_FOR_FX), kGlobalFxC
 // `origin/main:src/deluge/gui/menu_item/sidechain/volume_global.h`), i.e. `Hint::Ducking`.
 
 inline constexpr Node global_sidechain_volume =
-    with_column_name(param(sid(String::STRING_FOR_VOLUME_DUCKING),
+    with_column_name(param(sid(TextId::VolumeDucking),
 	                       chain_param(deluge::host::chains::param::kSidechainCompressorVolume), Hint::Ducking),
-	                 sid(String::STRING_FOR_VOLUME_DUCKING_SHORT));
+	                 sid(TextId::VolumeDuckingShort));
 inline constexpr const Node* kGlobalSidechainChildren[] = {&global_sidechain_volume, &sidechain_sync, &sidechain_shape,
                                                            &sidechain_attack, &sidechain_release};
-inline constexpr Node global_sidechain =
-    submenu(sid(String::STRING_FOR_SIDECHAIN), kGlobalSidechainChildren, Layout::Horizontal);
+inline constexpr Node global_sidechain = submenu(sid(TextId::Sidechain), kGlobalSidechainChildren, Layout::Horizontal);
 
 // ---------------------------------------------------------------------------------------------
 // The kit-drum root (`soundEditorRootMenuDrum` in `origin/main:src/deluge/gui/ui/menus.cpp`)
@@ -282,11 +275,11 @@ inline constexpr Node global_sidechain =
 // Identical to `sound_root` but for its first child: a kit row's actions page renames the *drum*
 // (`drumNameEditMenu`) where a synth's renames the track and the clip.
 
-inline constexpr Node drum_name_edit = custom(sid(String::STRING_FOR_RENAME_DRUM), &kEditDrumName);
+inline constexpr Node drum_name_edit = custom(sid(TextId::RenameDrum), &kEditDrumName);
 
 inline constexpr const Node* kDrumActionsChildren[] = {&drum_name_edit, &sample0_recorder, &sample1_recorder,
                                                        &kResetParamValues, &kTrackLink};
-inline constexpr Node drum_actions = submenu(sid(String::STRING_FOR_ACTIONS), kDrumActionsChildren);
+inline constexpr Node drum_actions = submenu(sid(TextId::Actions), kDrumActionsChildren);
 
 inline constexpr const Node* kDrumRootChildren[] = {&drum_actions, &sound_master,
                                                     &arp,          &randomizer,
@@ -302,119 +295,116 @@ inline constexpr const Node* kDrumRootChildren[] = {&drum_actions, &sound_master
                                                     &bend,         &drum_bend_range,
                                                     &patch_cables, &sequence_direction,
                                                     &output_midi};
-inline constexpr Node root_drum = submenu(sid(String::STRING_FOR_SOUND), kDrumRootChildren);
+inline constexpr Node root_drum = submenu(sid(TextId::Sound), kDrumRootChildren);
 
 // ---------------------------------------------------------------------------------------------
 // The MIDI / CV root (`soundEditorRootMenuMIDIOrCV` in `origin/main:src/deluge/gui/ui/menus.cpp`)
 
 inline constexpr const Node* kMidiOrCvActionsChildren[] = {&edit_name, &kResetParamValues, &kTrackLink};
-inline constexpr Node midi_or_cv_actions = submenu(sid(String::STRING_FOR_ACTIONS), kMidiOrCvActionsChildren);
+inline constexpr Node midi_or_cv_actions = submenu(sid(TextId::Actions), kMidiOrCvActionsChildren);
 
 /// `midiDeviceLinkedMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`), a `midi::device_definition::Linked` -- a
 /// `Toggle` whose ON arm opens `loadMidiDeviceDefinitionUI` and whose OFF arm clears the linked file name
 /// (`Linked::writeCurrentValue` in `origin/main:src/deluge/gui/menu_item/midi/device_definition/linked.h`). Both arms
 /// are `nodes::kMidiDeviceLinked`. Its row is a checkbox and it has no page of its own, so its values are a toggle's:
 /// the words a toggle's page lists.
-inline constexpr Node midi_device_linked =
-    with_value_names(with_relevant(custom(sid(String::STRING_FOR_MIDI_DEVICE_DEFINITION_LINKED), &kMidiDeviceLinked),
-	                               relevance::is_midi_out),
-	                 kToggleWords);
-inline constexpr Node midi_hide_unlabeled =
-    setting_item(sid(String::STRING_FOR_MIDI_DEVICE_DEFINITION_HIDE), Kind::Toggle,
-	             {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-	              .path = "hideUnlabeledCC",
-	              .group = deluge::project::SettingGroupId::INSTRUMENT_DEVICE});
+inline constexpr Node midi_device_linked = with_value_names(
+    with_relevant(custom(sid(TextId::MidiDeviceDefinitionLinked), &kMidiDeviceLinked), relevance::is_midi_out),
+    kToggleWords);
+inline constexpr Node midi_hide_unlabeled = setting_item(sid(TextId::MidiDeviceDefinitionHide), Kind::Toggle,
+                                                         {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+                                                          .path = "hideUnlabeledCC",
+                                                          .group = deluge::project::SettingGroupId::INSTRUMENT_DEVICE});
 inline constexpr const Node* kMidiDeviceDefinitionChildren[] = {&midi_device_linked, &midi_hide_unlabeled};
 inline constexpr Node midi_device_definition =
-    submenu(sid(String::STRING_FOR_MIDI_DEVICE_DEFINITION), kMidiDeviceDefinitionChildren, Layout::Vertical,
-	        relevance::is_midi_out);
+    submenu(sid(TextId::MidiDeviceDefinition), kMidiDeviceDefinitionChildren, Layout::Vertical, relevance::is_midi_out);
 
 // `midi::Preset`: 0..127, and 128 for none (`getMaxValue`); `midi_preset_turn` wraps round it and
 // `midi_preset_text` names its top.
 inline constexpr IntRange kMidiPresetRange{0, 128, 1};
 inline constexpr Node midi_bank =
     with_leaf_text(with_turn(without_notification(with_column_art(
-                                 with_title(setting_item(sid(String::STRING_FOR_BANK), Kind::Int,
+                                 with_title(setting_item(sid(TextId::Bank), Kind::Int,
 								                         {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
 								                          .path = "midiBank",
 								                          .group = deluge::project::SettingGroupId::CLIP_VALUES}),
-								            sid(String::STRING_FOR_MIDI_BANK)),
+								            sid(TextId::MidiBank)),
                                  midi_preset_art)),
 	                         midi_preset_turn),
 	               midi_preset_text);
 inline constexpr Node midi_sub_bank =
     with_leaf_text(with_turn(without_notification(with_column_art(
-                                 with_title(setting_item(sid(String::STRING_FOR_SUB_BANK_SHORT), Kind::Int,
+                                 with_title(setting_item(sid(TextId::SubBankShort), Kind::Int,
 								                         {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
 								                          .path = "midiSub",
 								                          .group = deluge::project::SettingGroupId::CLIP_VALUES}),
-								            sid(String::STRING_FOR_MIDI_SUB_BANK)),
+								            sid(TextId::MidiSubBank)),
                                  midi_preset_art)),
 	                         midi_preset_turn),
 	               midi_preset_text);
 inline constexpr Node midi_pgm =
     with_leaf_text(with_turn(without_notification(with_column_art(
-                                 with_title(setting_item(sid(String::STRING_FOR_PGM), Kind::Int,
+                                 with_title(setting_item(sid(TextId::Pgm), Kind::Int,
 								                         {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
 								                          .path = "midiPGM",
 								                          .group = deluge::project::SettingGroupId::CLIP_VALUES}),
-								            sid(String::STRING_FOR_MIDI_PGM_NUMB_MENU_TITLE)),
+								            sid(TextId::MidiPgmNumbMenuTitle)),
                                  midi_preset_art)),
 	                         midi_preset_turn),
 	               midi_preset_text);
 inline constexpr const Node* kMidiProgramChildren[] = {&midi_bank, &midi_sub_bank, &midi_pgm};
 /// `midiProgramMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`) is a `midi::ProgramSubMenu`
 /// (`origin/main:src/deluge/gui/menu_item/midi/program.h`), a horizontal menu, whose name *is* its title
-/// (`STRING_FOR_MIDI_PROGRAM_MENU_TITLE`, the only string its constructor is given), FIXED layout with two slots and
+/// (`TextId::MidiProgramMenuTitle`, the only string its constructor is given), FIXED layout with two slots and
 /// `Layout::FIXED` (`with_fixed_columns`). It is listed for a MIDI output alone (`ProgramSubMenu::isRelevant`).
-inline constexpr Node midi_program = with_fixed_columns(submenu(
-    sid(String::STRING_FOR_MIDI_PROGRAM_MENU_TITLE), kMidiProgramChildren, Layout::Horizontal, relevance::is_midi_out));
+inline constexpr Node midi_program = with_fixed_columns(
+    submenu(sid(TextId::MidiProgramMenuTitle), kMidiProgramChildren, Layout::Horizontal, relevance::is_midi_out));
 
 // The MIDI/CV arpeggiator: `arpMenuMIDIOrCV` (`origin/main:src/deluge/gui/ui/menus.cpp`) differs from `arpMenu` only in
 // its basic page, whose gate and rate live on `ArpeggiatorSettings` rather than in a param collection (`midi_cv::Gate`
 // in `origin/main:src/deluge/gui/menu_item/arpeggiator/midi_cv/gate.h`, `midi_cv::Rate` in
 // `origin/main:src/deluge/gui/menu_item/arpeggiator/midi_cv/rate.h`).
-inline constexpr Node arp_gate_midi = with_title(
-    setting_item(sid(String::STRING_FOR_GATE), Kind::Int, arp_row("arpeggiator/gate", false), Hint::LengthSlider),
-    sid(String::STRING_FOR_ARP_GATE_MENU_TITLE));
+inline constexpr Node arp_gate_midi =
+    with_title(setting_item(sid(TextId::Gate), Kind::Int, arp_row("arpeggiator/gate", false), Hint::LengthSlider),
+	           sid(TextId::ArpGateMenuTitle));
 inline constexpr Node arp_rate_midi =
-    with_title(setting_item(sid(String::STRING_FOR_RATE), Kind::Int, arp_row("arpeggiator/rate", false), Hint::Knob),
-	           sid(String::STRING_FOR_ARP_RATE_MENU_TITLE));
+    with_title(setting_item(sid(TextId::Rate), Kind::Int, arp_row("arpeggiator/rate", false), Hint::Knob),
+	           sid(TextId::ArpRateMenuTitle));
 inline constexpr const Node* kArpBasicMidiChildren[] = {&arp_preset, &arp_gate_midi, &arp_sync, &arp_rate_midi};
-inline constexpr Node arp_basic_midi = submenu(sid(String::STRING_FOR_BASIC), kArpBasicMidiChildren, Layout::Horizontal,
-                                               nullptr, sid(String::STRING_FOR_ARP_BASIC_MENU_TITLE));
+inline constexpr Node arp_basic_midi =
+    submenu(sid(TextId::Basic), kArpBasicMidiChildren, Layout::Horizontal, nullptr, sid(TextId::ArpBasicMenuTitle));
 inline constexpr const Node* kArpMidiChildren[] = {&arp_mode, &arp_basic_midi, &arp_pattern, &arp_mpe,
                                                    &arp_include_in_kit_arp};
-inline constexpr Node arp_midi = submenu(sid(String::STRING_FOR_ARPEGGIATOR), kArpMidiChildren);
+inline constexpr Node arp_midi = submenu(sid(TextId::Arpeggiator), kArpMidiChildren);
 
-inline constexpr Node cv2_source = setting_item(sid(String::STRING_FOR_CV2_SOURCE), Kind::Enum,
+inline constexpr Node cv2_source = setting_item(sid(TextId::Cv2Source), Kind::Enum,
                                                 {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
                                                  .path = "cv2Source",
                                                  .group = deluge::project::SettingGroupId::INSTRUMENT_DEVICE});
 
-inline constexpr Node mpe_y_to_mod_wheel = setting_item(sid(String::STRING_FOR_Y_AXIS_CONVERSION), Kind::Toggle,
+inline constexpr Node mpe_y_to_mod_wheel = setting_item(sid(TextId::YAxisConversion), Kind::Toggle,
                                                         {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
                                                          .path = "outputMpeY",
                                                          .group = deluge::project::SettingGroupId::INSTRUMENT_DEVICE});
 inline constexpr Node midi_aftertouch_collapse =
-    setting_item(sid(String::STRING_FOR_PATCH_SOURCE_AFTERTOUCH), Kind::Toggle,
+    setting_item(sid(TextId::PatchSourceAftertouch), Kind::Toggle,
 	             {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
 	              .path = "collapseAftertouch",
 	              .group = deluge::project::SettingGroupId::INSTRUMENT_DEVICE});
-inline constexpr Node midi_mpe_collapse = setting_item(sid(String::STRING_FOR_MPE), Kind::Toggle,
+inline constexpr Node midi_mpe_collapse = setting_item(sid(TextId::Mpe), Kind::Toggle,
                                                        {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
                                                         .path = "collapseMpe",
                                                         .group = deluge::project::SettingGroupId::INSTRUMENT_DEVICE});
 inline constexpr const Node* kMidiMpeChildren[] = {&midi_aftertouch_collapse, &midi_mpe_collapse};
 inline constexpr Node midi_mpe =
-    submenu(sid(String::STRING_FOR_MPE_MONO), kMidiMpeChildren, Layout::Vertical, relevance::is_midi_out);
+    submenu(sid(TextId::MpeMono), kMidiMpeChildren, Layout::Vertical, relevance::is_midi_out);
 
 inline constexpr const Node* kMidiOrCvRootChildren[] = {
     &midi_or_cv_actions, &midi_device_definition, &midi_program, &arp_midi,          &randomizer, &bend,
     &cv2_source,         &mpe_y_to_mod_wheel,     &midi_mpe,     &sequence_direction};
-inline constexpr Node root_midi_or_cv = submenu(sid(String::STRING_FOR_MIDI_INST_MENU_TITLE), kMidiOrCvRootChildren);
+inline constexpr Node root_midi_or_cv = submenu(sid(TextId::MidiInstMenuTitle), kMidiOrCvRootChildren);
 /// The CV spelling of the very same root -- `SoundEditor::setup`'s retitle, as a second node.
-inline constexpr Node root_cv = submenu(sid(String::STRING_FOR_CV_INSTRUMENT), kMidiOrCvRootChildren);
+inline constexpr Node root_cv = submenu(sid(TextId::CvInstrument), kMidiOrCvRootChildren);
 
 /// @brief Which of the two MIDI/CV root nodes @p ctx wants -- the port of `setup()`'s retitle.
 const Node& midi_or_cv_root(const MenuContext& ctx);
@@ -424,53 +414,52 @@ const Node& midi_or_cv_root(const MenuContext& ctx);
 // `origin/main:src/deluge/gui/ui/menus.cpp`)
 
 inline constexpr const Node* kNonAudioDrumRootChildren[] = {&drum_actions, &arp_midi, &randomizer};
-inline constexpr Node root_midi_drum = submenu(sid(String::STRING_FOR_MIDI), kNonAudioDrumRootChildren);
-inline constexpr Node root_gate_drum = submenu(sid(String::STRING_FOR_GATE), kNonAudioDrumRootChildren);
+inline constexpr Node root_midi_drum = submenu(sid(TextId::Midi), kNonAudioDrumRootChildren);
+inline constexpr Node root_gate_drum = submenu(sid(TextId::Gate), kNonAudioDrumRootChildren);
 
 // ---------------------------------------------------------------------------------------------
 // The audio-clip root (`soundEditorRootMenuAudioClip` in `origin/main:src/deluge/gui/ui/menus.cpp`)
 
-inline constexpr Node set_clip_length =
-    custom(sid(String::STRING_FOR_SET_CLIP_LENGTH_EQUAL_TO_SAMPLE_LENGTH), &kSetClipLengthItem);
+inline constexpr Node set_clip_length = custom(sid(TextId::SetClipLengthEqualToSampleLength), &kSetClipLengthItem);
 inline constexpr const Node* kAudioClipActionsChildren[] = {&edit_name, &kResetParamValues, &kTrackLink,
                                                             &set_clip_length};
-inline constexpr Node audio_clip_actions = submenu(sid(String::STRING_FOR_ACTIONS), kAudioClipActionsChildren);
+inline constexpr Node audio_clip_actions = submenu(sid(TextId::Actions), kAudioClipActionsChildren);
 
 inline constexpr Node audio_source_selector =
-    with_value_names(custom(sid(String::STRING_FOR_AUDIO_SOURCE), &kAudioSourceItem), kAudioSourceOptions);
+    with_value_names(custom(sid(TextId::AudioSource), &kAudioSourceItem), kAudioSourceOptions);
 /// `specificOutputSelectorMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`), an
 /// `audio_clip::SpecificSourceOutputSelector` -- the picker for which track this audio track
 /// records from, **not** a browser (`nodes/output_items.h`).
 inline constexpr Node specific_output_selector =
-    custom(sid(String::STRING_FOR_TRACK), &kSpecificOutputSelector, relevance::audio_source_is_specific);
+    custom(sid(TextId::Track), &kSpecificOutputSelector, relevance::audio_source_is_specific);
 // `audioClipSampleMarkerEditorMenuEnd` (`origin/main:src/deluge/gui/ui/menus.cpp`), the only one of the two
 // `audio_clip::SampleMarkerEditor` globals any submenu names. Relevant only once the clip has a
 // sample, as the legacy item's `isRelevant` is.
-inline constexpr Node audio_clip_waveform = with_value_text(
-    with_column_draw(with_allow_session_from_horizontal(custom(sid(String::STRING_FOR_WAVEFORM), &kAudioClipWaveform,
-	                                                           relevance::audio_clip_has_sample)),
-	                 clip_end_draw),
-    end_point_label);
+inline constexpr Node audio_clip_waveform =
+    with_value_text(with_column_draw(with_allow_session_from_horizontal(custom(
+                                         sid(TextId::Waveform), &kAudioClipWaveform, relevance::audio_clip_has_sample)),
+	                                 clip_end_draw),
+	                end_point_label);
 
 /// The audio clip's marker editor on START: `audioClipSampleMarkerEditorMenuStart`, which no submenu lists and whose
 /// name is empty; only the V1 shortcut cells `(0..1, 7)` reach it, so it has a place in `kAllRoots` and no menu row.
 inline constexpr Node audio_clip_waveform_start =
-    custom(sid(String::EMPTY_STRING), &kAudioClipWaveformStart, relevance::audio_clip_has_sample);
+    custom(sid(TextId::Empty), &kAudioClipWaveformStart, relevance::audio_clip_has_sample);
 
 inline constexpr const Node* kAudioClipDistortionChildren[] = {&saturation, &bitcrush, &decimation};
 inline constexpr Node audio_clip_distortion =
-    submenu(sid(String::STRING_FOR_DISTORTION), kAudioClipDistortionChildren, Layout::Horizontal);
+    submenu(sid(TextId::Distortion), kAudioClipDistortionChildren, Layout::Horizontal);
 
 inline constexpr const Node* kAudioClipFxChildren[] = {&eq,      &global_delay,  &global_reverb,
                                                        &stutter, &global_mod_fx, &audio_clip_distortion};
-inline constexpr Node audio_clip_fx = submenu(sid(String::STRING_FOR_FX), kAudioClipFxChildren);
+inline constexpr Node audio_clip_fx = submenu(sid(TextId::Fx), kAudioClipFxChildren);
 
 // `audio_clip::Transpose` (`origin/main:src/deluge/gui/menu_item/audio_clip/transpose.h`): a `Decimal` over the sample
 // holder's transpose+cents pair, with a learn-only `ParamRef` on `UNPATCHED_PITCH_ADJUST`
 // (`Transpose::getLearningThing`) -- exactly the shape `with_learn_param` exists for (`node.h`'s `Binding` precedence
 // note).
 inline constexpr Node audio_clip_transpose =
-    with_learn_param(with_decimal_places(setting_item(sid(String::STRING_FOR_TRANSPOSE), Kind::Decimal,
+    with_learn_param(with_decimal_places(setting_item(sid(TextId::Transpose), Kind::Decimal,
 	                                                  {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
 	                                                   .path = "transpose",
 	                                                   .group = deluge::project::SettingGroupId::AUDIO_CLIP}),
@@ -479,29 +468,28 @@ inline constexpr Node audio_clip_transpose =
 /// The grid draws the clip's waveform, which a reverse turns round.
 inline constexpr Node audio_clip_reverse = with_reverse_in_horizontal(
     with_column_name(with_value_text(with_column_art(with_grid_repaint(setting_item(
-                                                         sid(String::STRING_FOR_REVERSE), Kind::Toggle,
+                                                         sid(TextId::Reverse), Kind::Toggle,
                                                          {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
 														  .path = "reversed",
 														  .group = deluge::project::SettingGroupId::AUDIO_CLIP})),
 	                                                 direction_art),
 	                                 on_off_text),
-	                 sid(String::STRING_FOR_PLAY)),
+	                 sid(TextId::Play)),
     reverse_always);
 
 inline constexpr Node audio_clip_interpolation =
-    with_affect_entire(with_title(setting_item(sid(String::STRING_FOR_INTERPOLATION), Kind::Enum,
+    with_affect_entire(with_title(setting_item(sid(TextId::Interpolation), Kind::Enum,
 	                                           {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
 	                                            .path = "linearInterpolation",
 	                                            .group = deluge::project::SettingGroupId::AUDIO_CLIP}),
-	                              sid(String::STRING_FOR_AUDIO_INTERPOLATION)));
+	                              sid(TextId::AudioInterpolation)));
 
 inline constexpr const Node* kAudioClipSampleChildren[] = {&file0_selector,      &audio_clip_transpose,
                                                            &audio_clip_reverse,  &sample0_pitch_speed,
                                                            &audio_clip_waveform, &audio_clip_interpolation};
-inline constexpr Node audio_clip_sample =
-    submenu(sid(String::STRING_FOR_SAMPLE), kAudioClipSampleChildren, Layout::Horizontal);
+inline constexpr Node audio_clip_sample = submenu(sid(TextId::Sample), kAudioClipSampleChildren, Layout::Horizontal);
 
-inline constexpr Node audio_clip_attack = setting_item(sid(String::STRING_FOR_ATTACK), Kind::Int,
+inline constexpr Node audio_clip_attack = setting_item(sid(TextId::Attack), Kind::Int,
                                                        {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
                                                         .path = "attack",
                                                         .group = deluge::project::SettingGroupId::AUDIO_CLIP});
@@ -510,52 +498,51 @@ inline constexpr const Node* kAudioClipRootChildren[] = {
     &audio_clip_actions, &audio_source_selector, &specific_output_selector, &song_master,       &audio_comp,
     &global_filters,     &audio_clip_fx,         &global_sidechain,         &audio_clip_sample, &audio_clip_attack,
     &voice_priority};
-inline constexpr Node root_audio_clip = submenu(sid(String::STRING_FOR_AUDIO_CLIP), kAudioClipRootChildren);
+inline constexpr Node root_audio_clip = submenu(sid(TextId::AudioClip), kAudioClipRootChildren);
 
 // ---------------------------------------------------------------------------------------------
 // The performance-view root (`soundEditorRootMenuPerformanceView` in `origin/main:src/deluge/gui/ui/menus.cpp`)
 
 inline constexpr Node perform_editor =
-    with_value_names(custom(sid(String::STRING_FOR_PERFORM_EDITOR), &kPerformEditorItem), kPerformEditingModeNames);
+    with_value_names(custom(sid(TextId::PerformEditor), &kPerformEditorItem), kPerformEditingModeNames);
 
 inline constexpr const Node* kPerformanceRootChildren[] = {&perform_editor, &global_filters, &global_fx};
-inline constexpr Node root_performance = submenu(sid(String::STRING_FOR_PERFORM_FX), kPerformanceRootChildren);
+inline constexpr Node root_performance = submenu(sid(TextId::PerformFx), kPerformanceRootChildren);
 
 // --------------------------------------------------------------------------------------------- Stem export
 // (`startStemExportMenu` and its siblings in `origin/main:src/deluge/gui/ui/menus.cpp`), shared by the song and
 // kit-global-FX roots. The export's options are DEVICE rows, which the device port keeps on the export itself and
 // saves nowhere.
 
-inline constexpr Node start_stem_export = custom(sid(String::STRING_FOR_START_EXPORT), &kStartStemExportItem);
-inline constexpr Node stem_normalization = setting_item(sid(String::STRING_FOR_CONFIGURE_EXPORT_STEMS_NORMALIZATION),
-                                                        Kind::Toggle, device_row(project::device_path::kStemNormalize));
+inline constexpr Node start_stem_export = custom(sid(TextId::StartExport), &kStartStemExportItem);
+inline constexpr Node stem_normalization = setting_item(sid(TextId::ConfigureExportStemsNormalization), Kind::Toggle,
+                                                        device_row(project::device_path::kStemNormalize));
 inline constexpr Node stem_normalization_drums =
-    setting_item(sid(String::STRING_FOR_CONFIGURE_EXPORT_STEMS_NORMALIZATION), Kind::Toggle,
+    setting_item(sid(TextId::ConfigureExportStemsNormalization), Kind::Toggle,
 	             device_row(project::device_path::kStemNormalizeDrums));
-inline constexpr Node stem_silence = setting_item(sid(String::STRING_FOR_CONFIGURE_EXPORT_STEMS_SILENCE), Kind::Toggle,
+inline constexpr Node stem_silence = setting_item(sid(TextId::ConfigureExportStemsSilence), Kind::Toggle,
                                                   device_row(project::device_path::kStemToSilence));
-inline constexpr Node stem_song_fx = setting_item(sid(String::STRING_FOR_CONFIGURE_EXPORT_STEMS_SONGFX), Kind::Toggle,
-                                                  device_row(project::device_path::kStemSongFx));
-inline constexpr Node stem_kit_fx = setting_item(sid(String::STRING_FOR_CONFIGURE_EXPORT_STEMS_KITFX), Kind::Toggle,
-                                                 device_row(project::device_path::kStemKitFx));
-inline constexpr Node stem_offline = setting_item(sid(String::STRING_FOR_CONFIGURE_EXPORT_STEMS_OFFLINE_RENDERING),
-                                                  Kind::Toggle, device_row(project::device_path::kStemOffline));
-inline constexpr Node stem_mixdown = setting_item(sid(String::STRING_FOR_CONFIGURE_EXPORT_STEMS_MIXDOWN), Kind::Toggle,
+inline constexpr Node stem_song_fx =
+    setting_item(sid(TextId::ConfigureExportStemsSongfx), Kind::Toggle, device_row(project::device_path::kStemSongFx));
+inline constexpr Node stem_kit_fx =
+    setting_item(sid(TextId::ConfigureExportStemsKitfx), Kind::Toggle, device_row(project::device_path::kStemKitFx));
+inline constexpr Node stem_offline = setting_item(sid(TextId::ConfigureExportStemsOfflineRendering), Kind::Toggle,
+                                                  device_row(project::device_path::kStemOffline));
+inline constexpr Node stem_mixdown = setting_item(sid(TextId::ConfigureExportStemsMixdown), Kind::Toggle,
                                                   device_row(project::device_path::kStemMixdown));
 
 inline constexpr const Node* kConfigureStemExportChildren[] = {&stem_normalization, &stem_silence, &stem_song_fx,
                                                                &stem_offline, &stem_mixdown};
-inline constexpr Node configure_stem_export =
-    submenu(sid(String::STRING_FOR_CONFIGURE_EXPORT_STEMS), kConfigureStemExportChildren);
+inline constexpr Node configure_stem_export = submenu(sid(TextId::ConfigureExportStems), kConfigureStemExportChildren);
 inline constexpr const Node* kStemExportChildren[] = {&start_stem_export, &configure_stem_export};
-inline constexpr Node stem_export = submenu(sid(String::STRING_FOR_EXPORT_AUDIO), kStemExportChildren);
+inline constexpr Node stem_export = submenu(sid(TextId::ExportAudio), kStemExportChildren);
 
 inline constexpr const Node* kKitFxConfigureStemExportChildren[] = {&stem_kit_fx, &stem_normalization_drums,
                                                                     &stem_silence, &stem_song_fx, &stem_offline};
 inline constexpr Node kit_fx_configure_stem_export =
-    submenu(sid(String::STRING_FOR_CONFIGURE_EXPORT_STEMS), kKitFxConfigureStemExportChildren);
+    submenu(sid(TextId::ConfigureExportStems), kKitFxConfigureStemExportChildren);
 inline constexpr const Node* kKitFxStemExportChildren[] = {&start_stem_export, &kit_fx_configure_stem_export};
-inline constexpr Node kit_fx_stem_export = submenu(sid(String::STRING_FOR_EXPORT_AUDIO), kKitFxStemExportChildren);
+inline constexpr Node kit_fx_stem_export = submenu(sid(TextId::ExportAudio), kKitFxStemExportChildren);
 
 // ---------------------------------------------------------------------------------------------
 // The song root (`soundEditorRootMenuSongView` in `origin/main:src/deluge/gui/ui/menus.cpp`)
@@ -567,13 +554,12 @@ inline constexpr IntRange kSwingIntervalRange{0, deluge::plugin::kNumSwingInterv
 /// `swing::Interval::selectEncoderAction` (`wrapSwingIntervalSyncLevel`): a turn wraps within the even levels and
 /// never lands on 0, OFF. `defaults::SwingInterval` inherits it.
 std::optional<int32_t> swing_interval_turn(const MenuContext& ctx, int32_t value, int32_t offset);
-inline constexpr Node swing_interval =
-    with_turn(sync_level_item(sid(String::STRING_FOR_SWING_INTERVAL), 0, get_swing_interval, set_swing_interval,
-	                          kSwingIntervalRange),
-	          swing_interval_turn);
+inline constexpr Node swing_interval = with_turn(
+    sync_level_item(sid(TextId::SwingInterval), 0, get_swing_interval, set_swing_interval, kSwingIntervalRange),
+    swing_interval_turn);
 
 inline constexpr Node active_scales =
-    with_value_names(custom(sid(String::STRING_FOR_ACTIVE_SCALES), &kSongActiveScalesItem), preset_scale_names);
+    with_value_names(custom(sid(TextId::ActiveScales), &kSongActiveScalesItem), preset_scale_names);
 /// The song root's two session-only items: `song::ConfigureMacros::isRelevant`
 /// (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`) and `song::MidiLearn::isRelevant`
 /// (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`) are both `getRootUI() == &sessionView`, so both are
@@ -581,56 +567,54 @@ inline constexpr Node active_scales =
 /// opens this same root there. They are the only two nodes in the whole tree that spend
 /// `MenuContext::is_session_view`.
 inline constexpr Node configure_song_macros =
-    custom(sid(String::STRING_FOR_CONFIGURE_SONG_MACROS), &kConfigureSongMacrosItem, relevance::is_session_view);
-inline constexpr Node song_midi_learn =
-    custom(sid(String::STRING_FOR_MIDI_LEARN), &kSongMidiLearnItem, relevance::is_session_view);
+    custom(sid(TextId::ConfigureSongMacros), &kConfigureSongMacrosItem, relevance::is_session_view);
+inline constexpr Node song_midi_learn = custom(sid(TextId::MidiLearn), &kSongMidiLearnItem, relevance::is_session_view);
 
 /// `record::ThresholdMode::getOptions` (`origin/main:src/deluge/gui/menu_item/record/threshold_mode.h`), shared with
 /// the settings root's `defaultThresholdRecordingModeMenu`.
 inline constexpr uint16_t kThresholdModeNames[] = {
-    sid(String::STRING_FOR_DISABLED),
-    sid(String::STRING_FOR_LOW),
-    sid(String::STRING_FOR_MEDIUM),
-    sid(String::STRING_FOR_HIGH),
+    sid(TextId::Disabled),
+    sid(TextId::Low),
+    sid(TextId::Medium),
+    sid(TextId::High),
 };
-inline constexpr Node song_threshold_recording_mode = enumeration(
-    sid(String::STRING_FOR_MODE), kThresholdModeNames, get_song_threshold_recording, set_song_threshold_recording);
+inline constexpr Node song_threshold_recording_mode =
+    enumeration(sid(TextId::Mode), kThresholdModeNames, get_song_threshold_recording, set_song_threshold_recording);
 inline constexpr const Node* kSongThresholdRecordingChildren[] = {&song_threshold_recording_mode};
 inline constexpr Node song_threshold_recording =
-    submenu(sid(String::STRING_FOR_THRESHOLD_RECORDING), kSongThresholdRecordingChildren);
+    submenu(sid(TextId::ThresholdRecording), kSongThresholdRecordingChildren);
 
 // #5425's `song_actions_menu`: the song's own Actions, first in its root
 inline constexpr std::array<const Node*, 1> kSongActionsChildren{&kResetParamValues};
-inline constexpr Node kSongActions = submenu(sid(String::STRING_FOR_ACTIONS), kSongActionsChildren);
+inline constexpr Node kSongActions = submenu(sid(TextId::Actions), kSongActionsChildren);
 
 inline constexpr const Node* kSongRootChildren[] = {
     &kSongActions,    &song_master,   &global_filters,           &global_fx,
     &swing_interval,  &active_scales, &song_threshold_recording, &configure_song_macros,
     &song_midi_learn, &stem_export};
-inline constexpr Node root_song = submenu(sid(String::STRING_FOR_SONG), kSongRootChildren);
+inline constexpr Node root_song = submenu(sid(TextId::Song), kSongRootChildren);
 
 // ---------------------------------------------------------------------------------------------
 // The kit global-FX root (`soundEditorRootMenuKitGlobalFX` in `origin/main:src/deluge/gui/ui/menus.cpp`)
 
 inline constexpr const Node* kKitFxActionsChildren[] = {&edit_name, &kResetParamValues, &kTrackLink,
                                                         &kit_fx_stem_export};
-inline constexpr Node kit_fx_actions = submenu(sid(String::STRING_FOR_ACTIONS), kKitFxActionsChildren);
+inline constexpr Node kit_fx_actions = submenu(sid(TextId::Actions), kKitFxActionsChildren);
 
 // `arpeggiator::KitRate` (main's kit `UNPATCHED_ARP_RATE`, here the kit arp's `arp::param::kRate`), shown only on the
 // kit's global-FX page (`KitRate::isRelevant` in `origin/main:src/deluge/gui/menu_item/arpeggiator/rate.h`);
 // `arpGateMenu` is shared with the sound arpeggiator.
-inline constexpr Node arp_kit_rate =
-    param(sid(String::STRING_FOR_RATE), arp_param(deluge::arp::param::kRate), Hint::Knob, param_shows::kKitEffects,
-	      sid(String::STRING_FOR_ARP_RATE_MENU_TITLE));
+inline constexpr Node arp_kit_rate = param(sid(TextId::Rate), arp_param(deluge::arp::param::kRate), Hint::Knob,
+                                           param_shows::kKitEffects, sid(TextId::ArpRateMenuTitle));
 inline constexpr const Node* kArpBasicKitChildren[] = {&arp_preset, &arp_gate, &arp_sync, &arp_kit_rate};
-inline constexpr Node arp_basic_kit = submenu(sid(String::STRING_FOR_BASIC), kArpBasicKitChildren, Layout::Horizontal,
-                                              nullptr, sid(String::STRING_FOR_ARP_BASIC_MENU_TITLE));
+inline constexpr Node arp_basic_kit =
+    submenu(sid(TextId::Basic), kArpBasicKitChildren, Layout::Horizontal, nullptr, sid(TextId::ArpBasicMenuTitle));
 inline constexpr const Node* kKitArpChildren[] = {&arp_mode, &arp_basic_kit, &arp_pattern, &randomizer};
-inline constexpr Node kit_arp = submenu(sid(String::STRING_FOR_KIT_ARPEGGIATOR), kKitArpChildren);
+inline constexpr Node kit_arp = submenu(sid(TextId::KitArpeggiator), kKitArpChildren);
 
 inline constexpr const Node* kKitGlobalFxRootChildren[] = {
     &kit_fx_actions, &kit_clip_master, &kit_arp, &audio_comp, &global_filters, &global_fx, &global_sidechain};
-inline constexpr Node root_kit_global_fx = submenu(sid(String::STRING_FOR_KIT_GLOBAL_FX), kKitGlobalFxRootChildren);
+inline constexpr Node root_kit_global_fx = submenu(sid(TextId::KitGlobalFx), kKitGlobalFxRootChildren);
 
 // ---------------------------------------------------------------------------------------------
 

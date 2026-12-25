@@ -80,7 +80,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
-#include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -114,6 +113,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n.id;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;
@@ -1070,7 +1071,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(r.actions.size()).to_equal(size_t(1));
 		expect(r.actions[0].kind).to_equal(ShellAction::Kind::Popup);
 		expect(r.actions[0].popup_string)
-		    .to_equal(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+		    .to_equal(static_cast<uint16_t>(deluge::ui::l10n::TextId::RecordingToArrangement));
 		expect(fixture.song->getSyncScalingClip()).to_be_null();
 		rig.press(ButtonId::SyncScaling, false, 20'005);
 		playbackHandler.recording = RecordingMode::OFF;
@@ -2076,7 +2077,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		if (refused.actions.size() == 1) {
 			expect(refused.actions[0].kind).to_equal(ShellAction::Kind::Popup);
 			expect(refused.actions[0].popup_string)
-			    .to_equal(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_CANT_SAVE_WHILE_OVERDUBS_PENDING));
+			    .to_equal(static_cast<uint16_t>(deluge::ui::l10n::TextId::CantSaveWhileOverdubsPending));
 		}
 		expect(rig.gc.song_opens(GlobalControls::SongOpen::SaveSong)).to_equal(uint32_t{0});
 

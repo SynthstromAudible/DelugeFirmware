@@ -4,7 +4,6 @@
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
@@ -31,6 +30,7 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.icons;
@@ -339,11 +339,10 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			}
 			Result r = handled();
 			if (item->folder) {
-				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup,
-					       .surface = SurfaceRole::Main,
-					       .popup_string = static_cast<uint16_t>(
-				               deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE)});
+				(void)r.actions.try_push_back(Action{
+				    .kind = Action::Kind::Popup,
+				    .surface = SurfaceRole::Main,
+				    .popup_string = std::to_underlying(deluge::ui::l10n::TextId::FoldersCannotBeDeletedOnTheDeluge)});
 				return r;
 			}
 			context_menu::context_menu_scene().open(ctx_);
@@ -382,7 +381,7 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			}
 			if (ctx.shift && favourites_.shown(keys_visible_)) {
 				Result r = handled();
-				if (const std::optional<deluge::l10n::String> popup = favourites_.recolour(event.delta)) {
+				if (const std::optional<deluge::ui::l10n::TextId> popup = favourites_.recolour(event.delta)) {
 					(void)r.actions.try_push_back(
 					    Action{.kind = Action::Kind::Popup,
 						       .surface = SurfaceRole::Main,

@@ -44,7 +44,6 @@
 /// @note **`bendMenu` and `drumBendRangeMenu` share a name.** See `sound_bend.h` and
 ///       `validate.cpp`'s `co_visible`: legacy separates them by relevance, never by name.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
@@ -63,6 +62,7 @@
 #include "ui/scenes/menu/nodes/sound_voice.h"
 
 import std;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -70,9 +70,8 @@ namespace deluge::ui::scenes::menu::nodes {
 // sound. A select press opens the selected cable's own strength page -- the range one when that
 // cable's destination is itself a cable (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp`
 // `PatchCables::selectButtonPress`).
-inline constexpr Node patch_cables =
-    with_select_chain(custom(sid(deluge::l10n::String::STRING_FOR_MOD_MATRIX), &kPatchCablesItem), &patch_cables_chain,
-	                  kPatchCablesChain);
+inline constexpr Node patch_cables = with_select_chain(
+    custom(sid(deluge::ui::l10n::TextId::ModMatrix), &kPatchCablesItem), &patch_cables_chain, kPatchCablesChain);
 
 inline constexpr const Node* kSoundRootChildren[] = {
     &sound_actions, &sound_master,
@@ -90,7 +89,7 @@ inline constexpr const Node* kSoundRootChildren[] = {
     &patch_cables,  &sequence_direction,
     &output_midi,
 };
-inline constexpr Node sound_root = submenu(sid(deluge::l10n::String::STRING_FOR_SOUND), kSoundRootChildren);
+inline constexpr Node sound_root = submenu(sid(deluge::ui::l10n::TextId::Sound), kSoundRootChildren);
 
 /// @brief The whole child list as a span, for a caller that wants the children rather than the root.
 ///

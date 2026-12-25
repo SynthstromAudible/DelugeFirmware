@@ -4,7 +4,6 @@
 ///        `Scene::passes_scroll_to_root`), and the audition column is the window's.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "support/song_fixture.h"
 
 #include "gui/ui/root_ui.h"
@@ -55,7 +54,6 @@ struct Over {
 	Song* const saved = currentSong;
 	RecordingRoot root;
 	Over() {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::ui::scenes::spec::make_current(song.song);
 		nullifyUIs();
 		setRootUILowLevel(&root);

@@ -2,7 +2,6 @@
 /// @brief The menu's last custom items drawn through present members (`menu/nodes/{actions,context_menu_items,sample,
 ///        edit_name,sound_osc,scales}.cpp`): each presents what its page shows, from its state and context alone.
 
-#include "gui/l10n/language.h"
 #include "project/setting_group.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/menu/context.h"
@@ -49,7 +48,6 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace {
 
 void english() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 }
 
 /// @brief A state focused on @p node, at depth 0.

@@ -5,7 +5,6 @@
 ///        card, the per-example reset of the process's listing globals, a `Shell` over the scene with a dispatcher
 ///        that parks the listing op, and one side's answer (the navigation numbers, the text and the panel).
 
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/lister.h"
@@ -145,7 +144,6 @@ struct CleanBrowser {
 		browser_scene().preview_settled(false);
 		deluge::model::lastFilePathLoaded().clear();
 		Deferred::reset();
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::base::notify::Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}
 		deluge::base::notify::dirty().drain();

@@ -22,7 +22,6 @@
 #include "ui/scenes/services/global_controls.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -49,10 +48,11 @@
 #include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::Result;
@@ -77,11 +77,11 @@ void write_sync_scaling(bind::WriteSink* writes, int32_t clip_id) {
 	                     .menu_value = clip_id});
 }
 
-/// @brief One `l10n::String` as the `uint16_t` `Action::popup_string` carries, exactly as every
+/// @brief One `l10n::TextId` as the `uint16_t` `Action::popup_string` carries, exactly as every
 ///        other scene in `src/ui/scenes` spells it.
 /// @param s The string.
 /// @return Its id.
-constexpr uint16_t sid(String s) {
+constexpr uint16_t sid(TextId s) {
 	return static_cast<uint16_t>(s);
 }
 
@@ -102,7 +102,7 @@ constexpr deluge::ui::widgets::core::LedId led(ButtonId b) {
 ///        `scenes-no-display` forbids spelling directly.
 /// @param r The result to append to.
 /// @param s The string to show.
-void popup(Result& r, String s) {
+void popup(Result& r, TextId s) {
 	(void)r.actions.try_push_back(
 	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = sid(s)});
 }
@@ -211,7 +211,7 @@ void GlobalControls::handle_save(bool on, const UiContext& ctx, Result& result) 
 	}
 	if (const bind::Transport* t = bind::port_of(ports_, &bind::Ports::transport);
 	    t != nullptr && t->overdubs_pending()) {
-		popup(result, String::STRING_FOR_CANT_SAVE_WHILE_OVERDUBS_PENDING);
+		popup(result, TextId::CantSaveWhileOverdubsPending);
 		return;
 	}
 	// The save browser, which the host opens over the root (`openSongBrowser`).
@@ -275,7 +275,7 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 	}
 
 	// Legacy's `cant:` label, reached from here and from the arrangement-only and linear-recording refusals below.
-	const auto refuse = [&result]() { popup(result, String::STRING_FOR_RECORDING_TO_ARRANGEMENT); };
+	const auto refuse = [&result] { popup(result, TextId::RecordingToArrangement); };
 	if (recording() == bind::TransportRecording::ARRANGEMENT) {
 		refuse();
 		return;
@@ -321,7 +321,7 @@ void GlobalControls::handle_settings_menu(Result& result) {
 		return;
 	}
 	if (recording() == bind::TransportRecording::ARRANGEMENT) {
-		popup(result, String::STRING_FOR_RECORDING_TO_ARRANGEMENT);
+		popup(result, TextId::RecordingToArrangement);
 		return;
 	}
 	if (model_ == nullptr) {
@@ -553,7 +553,7 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 			if (ctx.shift) {
 				if (a != nullptr) {
 					a->clear_tempo_automation();
-					base::notify::notice_string(std::to_underlying(l10n::String::STRING_FOR_AUTOMATION_CLEARED));
+					base::notify::notice_string(std::to_underlying(l10n::TextId::AutomationCleared));
 				}
 			}
 			else if (ctx.held.has(ButtonId::TapTempo)) {

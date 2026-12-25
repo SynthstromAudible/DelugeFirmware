@@ -5,18 +5,18 @@
 ///        the CC a gold knob's selection landed on, and a pattern browser refused.
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/error_code.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
 namespace detail {
-inline void clip_popup(l10n::String text) {
+inline void clip_popup(l10n::TextId text) {
 	(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(text)), 0, false);
 }
 } // namespace detail
@@ -26,37 +26,36 @@ enum class NewInstrumentKind : uint8_t { Kit, FmSynth, Synth };
 
 /// @brief A new instrument could not be named: every number is taken.
 inline void show_no_unused_instrument_number() {
-	detail::clip_popup(l10n::String::STRING_FOR_NO_FURTHER_UNUSED_INSTRUMENT_NUMBERS);
+	detail::clip_popup(l10n::TextId::NoFurtherUnusedInstrumentNumbers);
 }
 
 /// @brief A new instrument was made for the clip: said on the console.
 inline void show_new_instrument(NewInstrumentKind kind) {
-	l10n::String text = l10n::String::STRING_FOR_NEW_SYNTH_CREATED;
+	l10n::TextId text = l10n::TextId::NewSynthCreated;
 	if (kind == NewInstrumentKind::Kit) {
-		text = l10n::String::STRING_FOR_NEW_KIT_CREATED;
+		text = l10n::TextId::NewKitCreated;
 	}
 	else if (kind == NewInstrumentKind::FmSynth) {
-		text = l10n::String::STRING_FOR_NEW_FM_SYNTH_CREATED;
+		text = l10n::TextId::NewFmSynthCreated;
 	}
 	base::notify::notice_string(static_cast<uint16_t>(std::to_underlying(text)), base::notify::Notice::Kind::Console);
 }
 
 /// @brief The scale could not change: a clip's notes do not fit the new one.
 inline void show_cant_change_scale() {
-	detail::clip_popup(l10n::String::STRING_FOR_CANT_CHANGE_SCALE);
+	detail::clip_popup(l10n::TextId::CantChangeScale);
 }
 
 /// @brief What CLEAR cleared: the notes alone, or the clip.
 inline void show_clip_cleared(bind::ClearedWhat what) {
-	detail::clip_popup(what == bind::ClearedWhat::Notes ? l10n::String::STRING_FOR_NOTES_CLEARED
-	                                                    : l10n::String::STRING_FOR_CLIP_CLEARED);
+	detail::clip_popup(what == bind::ClearedWhat::Notes ? l10n::TextId::NotesCleared : l10n::TextId::ClipCleared);
 }
 
 /// @brief A gold knob's CC selection turn: the CC's name, "(automated)" under it where the clip automates it, in the
 ///        popup's 30 characters; or that no unused CC is left.
 inline void show_midi_cc(const bind::MidiCcTurn& turn) {
 	if (!turn.has_value()) {
-		detail::clip_popup(l10n::String::STRING_FOR_NO_FURTHER_UNUSED_MIDI_PARAMS);
+		detail::clip_popup(l10n::TextId::NoFurtherUnusedMidiParams);
 		return;
 	}
 	if (!turn->has_value()) {
@@ -76,7 +75,7 @@ inline void show_midi_cc(const bind::MidiCcTurn& turn) {
 /// @brief A pattern browser's opening: the popup for a kit with no drum selected, if it was refused.
 inline void show_pattern_refusal(const std::expected<bool, bind::PatternRefusal>& opened) {
 	if (!opened.has_value()) {
-		detail::clip_popup(l10n::String::STRING_FOR_PATTERN_NODRUM);
+		detail::clip_popup(l10n::TextId::PatternNodrum);
 	}
 }
 
@@ -91,7 +90,7 @@ inline void show_double(const bind::DoubleResult& doubled) {
 	case bind::DoubleRefusal::NothingThere:
 		return;
 	case bind::DoubleRefusal::MaxLength:
-		detail::clip_popup(l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED);
+		detail::clip_popup(l10n::TextId::MaximumLengthReached);
 		return;
 	case bind::DoubleRefusal::Failed:
 		base::notify::notice_error_code(doubled.error().error.code);
@@ -105,10 +104,10 @@ inline void show_row_sweep(bind::RowSweep sweep) {
 	case bind::RowSweep::NotAKit:
 		return;
 	case bind::RowSweep::NoNotes:
-		detail::clip_popup(l10n::String::STRING_FOR_AT_LEAST_ONE_ROW_NEEDS_TO_HAVE_NOTES);
+		detail::clip_popup(l10n::TextId::AtLeastOneRowNeedsToHaveNotes);
 		return;
 	case bind::RowSweep::Deleted:
-		detail::clip_popup(l10n::String::STRING_FOR_DELETED_UNUSED_ROWS);
+		detail::clip_popup(l10n::TextId::DeletedUnusedRows);
 		return;
 	}
 }

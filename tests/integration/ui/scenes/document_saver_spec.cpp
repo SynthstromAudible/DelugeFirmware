@@ -5,8 +5,6 @@
 
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "io/file.hpp"
 #include "model/project_bridge/param_held.h"
 #include "storage/save_dispatch.h"
@@ -32,6 +30,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n;
 
 using deluge::storage::save::DocumentSaveEvent;
 using deluge::storage::save::documentSaver;
@@ -237,7 +237,7 @@ describe document_saver("the document saver", $ {
 		(void)deluge::io::unlink("SYNTHS/PINNED.XML"); // the card stays as the other spec files expect it
 		expect(capture.seen_text())
 		    .to_equal("working: Saving\ncleared: \nconsole: "
-		              + std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_PRESET_SAVED)} + "\n");
+		              + std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::PresetSaved)} + "\n");
 	});
 
 	it("pins what a refused write shows, in order: Saving, the error, cleared", _ {
@@ -261,7 +261,7 @@ describe document_saver("the document saver", $ {
 		expect(documentSaver.beginSave(request_for("TAKEN", false), scope.synth_job(), &heard)).to_be_true();
 		run_out();
 		expect(capture.seen_text())
-		    .to_equal("popup: " + std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_SAME_NAME)} + "\n");
+		    .to_equal("popup: " + std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::SameName)} + "\n");
 	});
 
 	it("reports a refused write as outcomes, which show nothing until the shell presents them", _ {
@@ -369,7 +369,7 @@ describe document_saver("the document saver", $ {
 		expect(documentSaver.savesVerified()).to_equal(verified);
 		bool said = false;
 		for (const auto& e : popups.events()) {
-			said = said || e.text == deluge::l10n::get(deluge::l10n::String::STRING_FOR_PATTERN_SAVED);
+			said = said || e.text == deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::PatternSaved);
 		}
 		expect(said).to_be_true();
 		if (root != nullptr) {

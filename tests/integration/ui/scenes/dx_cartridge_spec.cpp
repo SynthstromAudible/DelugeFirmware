@@ -26,8 +26,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/shell/notices.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/browser_host.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
@@ -68,6 +66,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.l10n;
 
 using deluge::ui::gfx::Color;
 
@@ -356,7 +355,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		bytes[1] = std::byte{0x44}; // the manufacturer byte: Yamaha's is 0x43
 		expect(deluge::storage::browse::loadDxCartridgeBytes(bytes)).to_be_false();
 		uitest::present_outcomes();
-		expect(p.seen()).to_equal(std::vector<std::string>{std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_DX_ERROR_SYSEX_ID)});
+		expect(p.seen()).to_equal(std::vector<std::string>{std::string{"popup: "} + deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::DxErrorSysexId)});
 		delete bank();
 		bank() = saved;
 	});
@@ -461,7 +460,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		expect(browser_scene().current_is_folder()).to_be_true();
 		shift_save(r);
 		expect(popup_text(r)).to_equal(
-		    std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE)});
+		    std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::FoldersCannotBeDeletedOnTheDeluge)});
 		expect(delete_menu_up(r)).to_be_false();
 		r.back();
 		settle(r);

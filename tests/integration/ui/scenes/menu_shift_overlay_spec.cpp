@@ -3,7 +3,6 @@
 ///        gives back the main pads and the greyout with SHIFT, as `main`'s `SoundEditor::renderMainPads` does.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "project/device_settings.h"
@@ -80,7 +79,6 @@ namespace colors = deluge::ui::gfx::colors;
 constexpr uint8_t kShiftX = 8, kShiftY = 0;
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }

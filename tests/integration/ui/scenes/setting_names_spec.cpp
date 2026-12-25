@@ -7,7 +7,6 @@
 /// outside an engine's table has no name.
 
 #include "effects/settings.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/settings.h"
 #include "modulation/params/param.h"
 #include "plugin/types/arp.h"
@@ -30,6 +29,8 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n.id;
 
 namespace {
 
@@ -180,7 +181,7 @@ describe setting_names_spec_body("The host's name table", $ {
 	});
 	it("names no id outside an engine's table", _ {
 		using deluge::plugin::ParamId;
-		const auto none = deluge::l10n::String::STRING_FOR_NONE;
+		const auto none = deluge::ui::l10n::TextId::None;
 		const ParamNameContext state{};
 		expect(deluge::l10n::param_name(plugin::kGlobalEffectable, ParamId{0}, state)).to_equal(none);
 		expect(deluge::l10n::param_name(plugin::kGlobalEffectable, ParamId{89}, state)).to_equal(none);
@@ -192,9 +193,9 @@ describe setting_names_spec_body("The host's name table", $ {
 			expect(deluge::l10n::param_name(plugin::kDelugeInstrument, ParamId{id}, state)).to_equal(none);
 		}
 		expect(deluge::l10n::param_name(plugin::kDelugeInstrument, ParamId{101}, state))
-		    .to_equal(deluge::l10n::String::STRING_FOR_PORTAMENTO);
+		    .to_equal(deluge::ui::l10n::TextId::Portamento);
 		expect(deluge::l10n::param_name(plugin::kGlobalEffectable, ParamId{101}, state))
-		    .to_equal(deluge::l10n::String::STRING_FOR_MOD_FX_RATE);
+		    .to_equal(deluge::ui::l10n::TextId::ModFxRate);
 		expect(deluge::l10n::param_name(plugin::PluginId{"other.engine"}, ParamId{90}, state)).to_equal(none);
 	});
 });

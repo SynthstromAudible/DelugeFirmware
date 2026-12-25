@@ -1,14 +1,12 @@
 #include "ui/scenes/services/knob_push.h"
 #include "effects/chain.h"
-#include "effects/compressor.h" // IWYU pragma: keep — its deluge.dsp.fixed.dynamics import gives compressor_ratio, which the scenes may not import themselves
+#include "effects/compressor.h" // IWYU pragma: keep — host: no member named 'compressor_ratio' in namespace 'deluge::dsp::fixed'
 #include "effects/reverb_presets.h"
 #include "effects/setting_params.h"
 #include "effects/state.h"
 #include "effects/words.h"
 #include "gui/l10n/effect_names.h"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/param_names.h"
-#include "gui/l10n/strings.h"
 #include "host/chains/pages.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
@@ -46,13 +44,14 @@
 
 import std.compat;
 import deluge.music.note_length;
+import deluge.ui.l10n;
 
 namespace deluge::ui::scenes::services {
 
 namespace {
 
-using deluge::l10n::String;
 using deluge::project::ControllerMapping;
+using deluge::ui::l10n::TextId;
 namespace ip = deluge::instruments::classic::param;
 
 /// The song compressor's lower-knob settings, by name, in the compressor view's order.
@@ -91,10 +90,6 @@ Reads reads_of(const bind::KnobFocus& focus, const PushInputs& gesture) {
 	return out;
 }
 
-const char* text_of(String s) {
-	return deluge::l10n::get(s);
-}
-
 /// The input tick magnitude the song plays at: its settings with the clock's match.
 int32_t tick_magnitude(const project::Song& song) {
 	return song.playing_input_tick_magnitude();
@@ -103,42 +98,42 @@ int32_t tick_magnitude(const project::Song& song) {
 const char* filter_type_name(effects::FilterType type) {
 	switch (type) {
 	case effects::FilterType::Lpf:
-		return text_of(String::STRING_FOR_LPF);
+		return l10n::c_str(TextId::Lpf);
 	case effects::FilterType::Hpf:
-		return text_of(String::STRING_FOR_HPF);
+		return l10n::c_str(TextId::Hpf);
 	case effects::FilterType::Eq:
-		return text_of(String::STRING_FOR_EQ);
+		return l10n::c_str(TextId::Eq);
 	}
-	return text_of(String::STRING_FOR_NONE);
+	return l10n::c_str(TextId::None);
 }
 
 const char* lpf_mode_name(effects::LpfMode mode) {
 	switch (mode) {
 	case effects::LpfMode::Transistor12dB:
-		return text_of(String::STRING_FOR_12DB_LADDER);
+		return l10n::c_str(TextId::Ladder12db);
 	case effects::LpfMode::Transistor24dB:
-		return text_of(String::STRING_FOR_24DB_LADDER);
+		return l10n::c_str(TextId::Ladder24db);
 	case effects::LpfMode::Transistor24dBDrive:
-		return text_of(String::STRING_FOR_DRIVE);
+		return l10n::c_str(TextId::Drive);
 	case effects::LpfMode::SvfBand:
-		return text_of(String::STRING_FOR_SVF_BAND);
+		return l10n::c_str(TextId::SvfBand);
 	case effects::LpfMode::SvfNotch:
-		return text_of(String::STRING_FOR_SVF_NOTCH);
+		return l10n::c_str(TextId::SvfNotch);
 	default:
-		return text_of(String::STRING_FOR_NONE);
+		return l10n::c_str(TextId::None);
 	}
 }
 
 const char* hpf_mode_name(effects::HpfMode mode) {
 	switch (mode) {
 	case effects::HpfMode::HpLadder:
-		return text_of(String::STRING_FOR_HPLADDER);
+		return l10n::c_str(TextId::Hpladder);
 	case effects::HpfMode::SvfBand:
-		return text_of(String::STRING_FOR_SVF_BAND);
+		return l10n::c_str(TextId::SvfBand);
 	case effects::HpfMode::SvfNotch:
-		return text_of(String::STRING_FOR_SVF_NOTCH);
+		return l10n::c_str(TextId::SvfNotch);
 	default:
-		return text_of(String::STRING_FOR_NONE);
+		return l10n::c_str(TextId::None);
 	}
 }
 
@@ -151,19 +146,19 @@ const char* filter_mode_name(effects::FilterType type, const effects::EffectStat
 	case effects::FilterType::Eq:
 		break;
 	}
-	return text_of(String::STRING_FOR_NONE);
+	return l10n::c_str(TextId::None);
 }
 
 const char* delay_type_name(effects::DelayType type) {
 	switch (type) {
 	case effects::DelayType::Off:
-		return text_of(String::STRING_FOR_DELAY_OFF);
+		return l10n::c_str(TextId::DelayOff);
 	case effects::DelayType::Analog:
-		return text_of(String::STRING_FOR_ANALOG_DELAY);
+		return l10n::c_str(TextId::AnalogDelay);
 	case effects::DelayType::Digital:
 		break;
 	}
-	return text_of(String::STRING_FOR_DIGITAL_DELAY);
+	return l10n::c_str(TextId::DigitalDelay);
 }
 
 const char* sync_type_name(plugin::SyncType type) {
@@ -178,7 +173,7 @@ const char* sync_type_name(plugin::SyncType type) {
 }
 
 const char* ping_pong_name(bool ping_pong) {
-	return text_of(ping_pong ? String::STRING_FOR_ENABLED : String::STRING_FOR_DISABLED);
+	return l10n::c_str(ping_pong ? TextId::Enabled : TextId::Disabled);
 }
 
 /// The delay's sync level as a note length. Naming it writes nothing (legacy's getter wrapped 256th to off).
@@ -188,8 +183,8 @@ std::string delay_sync_level_name(const project::Song& song, const effects::Effe
 }
 
 const char* sidechain_name(const project::Song& song, const effects::EffectStates& fx) {
-	return text_of(plugin::index_of(fx.sidechain.sync_level) == 7 - tick_magnitude(song) ? String::STRING_FOR_SLOW
-	                                                                                     : String::STRING_FOR_FAST);
+	return l10n::c_str(plugin::index_of(fx.sidechain.sync_level) == 7 - tick_magnitude(song) ? TextId::Slow
+	                                                                                         : TextId::Fast);
 }
 
 std::string filter_popup(effects::FilterType type, const effects::EffectStates& fx) {
@@ -431,11 +426,11 @@ std::string cc_name(const project::DocOutput& output, const project::ModKnobCc& 
 	using Kind = project::ModKnobCc::Kind;
 	switch (cc.kind) {
 	case Kind::NONE:
-		return text_of(String::STRING_FOR_NO_PARAM);
+		return l10n::c_str(TextId::NoParam);
 	case Kind::BEND:
-		return text_of(String::STRING_FOR_PITCH_BEND);
+		return l10n::c_str(TextId::PitchBend);
 	case Kind::AFTERTOUCH:
-		return text_of(String::STRING_FOR_CHANNEL_PRESSURE);
+		return l10n::c_str(TextId::ChannelPressure);
 	case Kind::NUMBER:
 		break;
 	}
@@ -443,7 +438,7 @@ std::string cc_name(const project::DocOutput& output, const project::ModKnobCc& 
 	// CC 1's own (`HostEditSink::midi_cc_select`'s lane, as legacy's `MIDIInstrument::learnedLaneFor`). No
 	// record holds a 1: the codec reads a file's 1 as the Y axis, and the CC choice steps over it.
 	if (cc.number == project::ModKnobCc::kYAxisNumber || cc.number == 1) {
-		return text_of(String::STRING_FOR_MOD_WHEEL);
+		return l10n::c_str(TextId::ModWheel);
 	}
 	if (const auto label = output.device->cc_labels.find(cc.number);
 	    label != output.device->cc_labels.end() && !label->second.empty()) {
@@ -475,7 +470,7 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 		        : synth::PatchSource::None;
 		const plugin::ParamId root = instruments::classic::cable_root(id);
 		const plugin::ParamId destination = instruments::classic::runtime_slot(root) ? root : plugin::ParamId{0};
-		std::string out = second == synth::PatchSource::None ? std::string{text_of(source_display_string(first))}
+		std::string out = second == synth::PatchSource::None ? std::string{l10n::c_str(source_display_string(first))}
 		                                                     : std::string{source_short_name(first)};
 		out += " -> ";
 		if (second != synth::PatchSource::None) {
@@ -687,31 +682,31 @@ CompTurn comp_turn(const bind::CompArm& arm, const effects::EffectStates& effect
 	int32_t shown = 0;
 	const char* unit = "";
 	if (arm.path == "audioCompressor/thresh") {
-		out.title = text_of(String::STRING_FOR_THRESHOLD);
+		out.title = l10n::c_str(TextId::Threshold);
 		shown = (64 + knob) * plugin::kMaxMenuSteps / 128;
 	}
 	else if (arm.path == "audioCompressor/ratio") {
-		out.title = text_of(String::STRING_FOR_RATIO);
+		out.title = l10n::c_str(TextId::Ratio);
 		shown = static_cast<int32_t>(dsp::fixed::compressor_ratio(dsp::Q<31>::from_raw(stored)));
 		unit = " : 1";
 	}
 	else if (arm.path == "audioCompressor/attack") {
-		out.title = text_of(String::STRING_FOR_ATTACK);
+		out.title = l10n::c_str(TextId::Attack);
 		shown = static_cast<int32_t>(dsp::fixed::compressor_attack_ms(dsp::Q<31>::from_raw(stored)));
 		unit = " MS";
 	}
 	else if (arm.path == "audioCompressor/release") {
-		out.title = text_of(String::STRING_FOR_RELEASE);
+		out.title = l10n::c_str(TextId::Release);
 		shown = static_cast<int32_t>(dsp::fixed::compressor_release_ms(dsp::Q<31>::from_raw(stored)));
 		unit = " MS";
 	}
 	else if (arm.path == "audioCompressor/compHPF") {
-		out.title = text_of(String::STRING_FOR_HPF);
+		out.title = l10n::c_str(TextId::Hpf);
 		shown = static_cast<int32_t>(dsp::fixed::compressor_sidechain_hz(dsp::Q<31>::from_raw(stored)));
 		unit = " HZ";
 	}
 	else {
-		out.title = text_of(String::STRING_FOR_BLEND);
+		out.title = l10n::c_str(TextId::Blend);
 		shown = dsp::fixed::compressor_blend_percent(dsp::Q<31>::from_raw(stored));
 		unit = " %";
 	}

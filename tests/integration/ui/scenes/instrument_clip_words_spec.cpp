@@ -4,8 +4,6 @@
 ///        amount and reach, as `appendQuantizeMode` and `commandQuantizeNotes` word them; the nudge and drum name
 ///        popups as the view writes them.
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "hid/display/display.h"
 #include "ui/scenes/instrument_clip/words.h"
 #include "ui/scenes/services/quantize_gesture.h"
@@ -21,6 +19,7 @@
 #include "support/spec_main.h"
 
 import deluge.base.text.number_format;
+import deluge.ui.l10n;
 
 namespace ic = deluge::ui::scenes::instrument_clip;
 namespace services = deluge::ui::scenes::services;
@@ -32,11 +31,10 @@ enum class LegacyMode : uint8_t { Quantize, QuantizeAll };
 
 /// @brief `commandStartQuantize`'s popup text, as legacy's `appendQuantizeMode` worded it.
 std::string legacy_start(int8_t direction, LegacyMode mode) {
-	using deluge::l10n::String;
-	const String s = mode == LegacyMode::Quantize
-	                     ? (direction >= 0 ? String::STRING_FOR_QUANTIZE : String::STRING_FOR_HUMANIZE)
-	                     : (direction >= 0 ? String::STRING_FOR_QUANTIZE_ALL : String::STRING_FOR_HUMANIZE_ALL);
-	return std::string{deluge::l10n::get(s)};
+	using deluge::ui::l10n::TextId;
+	const TextId s = mode == LegacyMode::Quantize ? (direction >= 0 ? TextId::Quantize : TextId::Humanize)
+	                                              : (direction >= 0 ? TextId::QuantizeAll : TextId::HumanizeAll);
+	return std::string{deluge::ui::l10n::c_str(s)};
 }
 
 /// @brief `commandQuantizeNotes`'s popup text at @p amount.

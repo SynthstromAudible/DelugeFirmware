@@ -12,7 +12,6 @@
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/song.h"
 #include "project/timeline_limits.h"
 #include "ui/scenes/automation/context.h"
@@ -40,6 +39,7 @@
 #include "ui/widgets/core/input.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.music.core;
 
@@ -67,7 +67,7 @@ Result repainted() {
 }
 
 /// @brief @p r with main's popup @p id raised.
-Result& with_popup(Result& r, l10n::String id) {
+Result& with_popup(Result& r, l10n::TextId id) {
 	(void)r.actions.try_push_back(shell::Action{.kind = shell::Action::Kind::Popup,
 	                                            .surface = shell::SurfaceRole::Main,
 	                                            .popup_string = static_cast<uint16_t>(std::to_underlying(id))});
@@ -345,8 +345,7 @@ std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
 			interpolation_blink_off_ = false;
 		}
 		Result r = repainted();
-		return with_popup(r, interpolation_ ? l10n::String::STRING_FOR_INTERPOLATION_ENABLED
-		                                    : l10n::String::STRING_FOR_INTERPOLATION_DISABLED);
+		return with_popup(r, interpolation_ ? l10n::TextId::InterpolationEnabled : l10n::TextId::InterpolationDisabled);
 	}
 	ParamEditor* editor = param_editor();
 	if (editor == nullptr || x != kPadSelectionX || y != kPadSelectionY) {
@@ -358,7 +357,7 @@ std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
 		editor->selection = std::monostate{};
 		editor->middle_y.reset();
 		show_lane_knobs(true);
-		return with_popup(r, l10n::String::STRING_FOR_PAD_SELECTION_OFF);
+		return with_popup(r, l10n::TextId::PadSelectionOff);
 	}
 	pad_selection_mode_ = true;
 	// `main`'s `blinkPadSelectionShortcut`: a flash at once, its timer set again.
@@ -370,7 +369,7 @@ std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
 	    lane) {
 		point_knobs_at(editor->address, column_middle(0, lane->effective_length));
 	}
-	return with_popup(r, l10n::String::STRING_FOR_PAD_SELECTION_ON);
+	return with_popup(r, l10n::TextId::PadSelectionOn);
 }
 
 Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
@@ -817,7 +816,7 @@ Result AutomationScene::editor_horizontal_turn(int8_t offset, const UiContext& c
 		if (ports_->automation_edits != nullptr) {
 			ports_->automation_edits->shift(editor->address, offset * square);
 		}
-		return with_popup(r, offset < 0 ? l10n::String::STRING_FOR_SHIFT_LEFT : l10n::String::STRING_FOR_SHIFT_RIGHT);
+		return with_popup(r, offset < 0 ? l10n::TextId::ShiftLeft : l10n::TextId::ShiftRight);
 	}
 	if (context_.caps().length_arms && no_mode && ctx.held.has(ButtonId::XEnc) && ctx.shift) {
 		return clip_length_turn(offset, bind::ResizeKind::NO_STRETCH);
@@ -873,7 +872,7 @@ Result AutomationScene::audio_length_to_sample() {
 	};
 	const int32_t old_length = length_now();
 	if (!writes->resize_audio_clip(*context_.clip, bind::ResizeKind::TO_SAMPLE_LENGTH, 0, old_length)) {
-		return with_popup(r, l10n::String::STRING_FOR_NO_SAMPLE);
+		return with_popup(r, l10n::TextId::NoSample);
 	}
 	const int32_t new_length = length_now();
 	if (new_length != old_length) {
@@ -885,7 +884,7 @@ Result AutomationScene::audio_length_to_sample() {
 		show_bars_and_beats(static_cast<uint32_t>(new_length), false);
 		writes->set_undo_scroll_after(*context_.clip, timeline_.x_scroll);
 	}
-	return with_popup(r, l10n::String::STRING_FOR_CLIP_LENGTH_ADJUSTED);
+	return with_popup(r, l10n::TextId::ClipLengthAdjusted);
 }
 
 void AutomationScene::set_audio_length_to_sample() {
@@ -908,7 +907,7 @@ Result AutomationScene::clip_length_turn(int32_t offset, bind::ResizeKind audio_
 	const bind::Transport* transport = ports_->transport;
 	if (ports_->clips != nullptr && ports_->clips->clip_recording_linearly(*context_.clip)
 	    && (transport == nullptr || !transport->clocks_active() || transport->arrangement_mode())) {
-		return with_popup(r, l10n::String::STRING_FOR_CANT_EDIT_LENGTH);
+		return with_popup(r, l10n::TextId::CantEditLength);
 	}
 	const auto old_length = static_cast<int32_t>(f->timeline_limits(context_.clip).loop_length);
 	if (timeline_.scroll_right_to_end_of_length_if_necessary(old_length)) {

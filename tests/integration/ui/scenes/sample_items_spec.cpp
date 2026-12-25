@@ -17,7 +17,6 @@
 ///     other -- so an item wired to the wrong source fails rather than passing on symmetry.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "model/lane_owner.h"
@@ -128,7 +127,6 @@ int64_t zoom_max(int32_t num_clusters) {
 }
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 }
 
 bool scene_on_stack(Shell& shell, SceneKind kind) {

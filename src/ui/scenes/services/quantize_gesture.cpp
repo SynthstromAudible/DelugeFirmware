@@ -1,7 +1,6 @@
 #include "ui/scenes/services/quantize_gesture.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -11,6 +10,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -19,15 +19,15 @@ namespace {
 /// Legacy's `PopupType::QUANTIZE` (`shell/notices.h` numbers them).
 constexpr uint8_t kPopupTypeQuantize = 8;
 
-std::string_view text(l10n::String id) {
+std::string_view text(l10n::TextId id) {
 	return text_lookup(static_cast<uint16_t>(id));
 }
 
 std::string_view reach_words(int32_t direction, QuantizeReach reach) {
 	if (reach == QuantizeReach::Held) {
-		return text(direction >= 0 ? l10n::String::STRING_FOR_QUANTIZE : l10n::String::STRING_FOR_HUMANIZE);
+		return text(direction >= 0 ? l10n::TextId::Quantize : l10n::TextId::Humanize);
 	}
-	return text(direction >= 0 ? l10n::String::STRING_FOR_QUANTIZE_ALL : l10n::String::STRING_FOR_HUMANIZE_ALL);
+	return text(direction >= 0 ? l10n::TextId::QuantizeAll : l10n::TextId::HumanizeAll);
 }
 
 } // namespace

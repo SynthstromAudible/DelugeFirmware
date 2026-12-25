@@ -8,7 +8,6 @@
 /// bitset is asserted unchanged -- rather than by reading the two `ScaleSet` values back out of the items that carry
 /// them.
 
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -34,7 +33,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/strings.h"
 #include "model/song/song.h"
 #include "storage/flash_storage.h"
 
@@ -64,7 +62,6 @@
 import deluge.music.core;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::scenes::menu::nodes::ScaleSet;
@@ -84,7 +81,6 @@ using spec::scales::ScalesGuard;
 using spec::scales::sentinel_bits;
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }

@@ -16,9 +16,7 @@
 #include "ui/widgets/oled/popup.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/param_names.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "plugin/types/arp_rhythm.h"
@@ -27,6 +25,7 @@
 #include "project/midi_command.h"
 
 import std.compat;
+import deluge.ui.l10n;
 
 namespace deluge::ui::scenes::overlay {
 
@@ -130,14 +129,14 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		// test having passed.
 		if (param.target.space == ParamSpace::EXPRESSION) {
 			if (id == deluge::instruments::classic::kExpressionPitchBend) {
-				out.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PITCH_BEND));
+				out.append(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::PitchBend));
 			}
 			else if (id == deluge::instruments::classic::kExpressionPressure) {
-				out.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CHANNEL_PRESSURE));
+				out.append(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::ChannelPressure));
 			}
 			else if (id == deluge::instruments::classic::kExpressionSlide) {
 				// In mono expression this is the mod wheel; the y axis is not directly controllable.
-				out.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MOD_WHEEL));
+				out.append(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::ModWheel));
 			}
 		}
 		else if (std::cmp_less(id.value, deluge::project::kNumRealCcNumbers)) {
@@ -151,7 +150,7 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		}
 	}
 	else {
-		std::string_view name = deluge::l10n::getView(deluge::l10n::String::STRING_FOR_NONE);
+		std::string_view name = deluge::ui::l10n::text(deluge::ui::l10n::TextId::None);
 		switch (param.target.space) {
 		case ParamSpace::EXPRESSION:
 			name = deluge::l10n::expression_param_name(id);
@@ -173,8 +172,8 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 			break;
 		}
 		}
-		// `param_name` answers the very string `STRING_FOR_NONE` names for a param it does not know, as legacy's did.
-		if (name.data() != deluge::l10n::getView(deluge::l10n::String::STRING_FOR_NONE).data()) {
+		// `param_name` answers the very string `TextId::None` names for a param it does not know, as legacy's did.
+		if (name.data() != deluge::ui::l10n::text(deluge::ui::l10n::TextId::None).data()) {
 			out.append(name);
 		}
 	}

@@ -7,7 +7,6 @@
 #include "project/track_kind.h"
 #include "ui/scenes/automation/automation_scene.h"
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -23,12 +22,13 @@
 #include "ui/widgets/oled/misc.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::automation {
 
 namespace {
 
-std::string_view text(l10n::String id) {
+std::string_view text(l10n::TextId id) {
 	return text_lookup(static_cast<uint16_t>(id));
 }
 
@@ -90,7 +90,7 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		const bool kit = context_.owner.source == bind::ParamSource::KitRow
 		                 || context_.owner.source == bind::ParamSource::KitAffectEntire;
 		const std::string name =
-		    folded() ? std::string{text(kit ? l10n::String::STRING_FOR_ALL_DRUMS : l10n::String::STRING_FOR_ALL_NOTES)}
+		    folded() ? std::string{text(kit ? l10n::TextId::AllDrums : l10n::TextId::AllNotes)}
 			         : velocity->row_name(*context_.clip, selected ? std::optional{selected->row} : std::nullopt);
 		std::string left;
 		std::string right;
@@ -103,9 +103,8 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 			left = std::to_string(notes->shown.value_or(velocity->default_velocity(*context_.clip)));
 		}
 		views::oled::value_editor(
-		    frame, {.screen = views::oled::ValueEditor::Note{.param = text(l10n::String::STRING_FOR_VELOCITY),
-			                                                 .note = name,
-			                                                 .value = {.left = left, .right = right}}});
+		    frame, {.screen = views::oled::ValueEditor::Note{
+		                .param = text(l10n::TextId::Velocity), .note = name, .value = {.left = left, .right = right}}});
 		return;
 	}
 	const std::optional<project::ParamAddress> address = lane_address();
@@ -115,13 +114,12 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		                    && context_.owner.source == bind::ParamSource::KitRow
 		                    && context_.owner.owner.kind != project::OwnerId::Kind::DRUM;
 		if (no_row) {
-			views::oled::value_editor(frame,
-			                          {.screen = views::oled::ValueEditor::SelectRow{
-			                               .text = text(l10n::String::STRING_FOR_SELECT_A_ROW_OR_AFFECT_ENTIRE)}});
+			views::oled::value_editor(frame, {.screen = views::oled::ValueEditor::SelectRow{
+			                                      .text = text(l10n::TextId::SelectARowOrAffectEntire)}});
 		}
 		else {
-			views::oled::value_editor(frame, {.screen = views::oled::ValueEditor::Overview{
-			                                      .text = text(l10n::String::STRING_FOR_AUTOMATION_OVERVIEW)}});
+			views::oled::value_editor(
+			    frame, {.screen = views::oled::ValueEditor::Overview{.text = text(l10n::TextId::AutomationOverview)}});
 		}
 		return;
 	}
@@ -177,8 +175,7 @@ void AutomationScene::draw_param_screen(widgets::oled::OledFrame& frame, const p
 	views::oled::value_editor(frame,
 	                          {.screen = views::oled::ValueEditor::Param{
 	                               .name = label.name,
-	                               .status = text(automated ? l10n::String::STRING_FOR_AUTOMATION_ON
-								                            : l10n::String::STRING_FOR_AUTOMATION_OFF),
+	                               .status = text(automated ? l10n::TextId::AutomationOn : l10n::TextId::AutomationOff),
 	                               .value = {.left = value.left, .right = value.right.value_or(std::string{})}}});
 }
 

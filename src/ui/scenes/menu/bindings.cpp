@@ -60,7 +60,6 @@
 /// **`currentSong` references in this file: 0** (a ratchet holds it there).
 
 #include "ui/scenes/menu/bindings.h"
-#include "gui/l10n/short_label.h"
 
 #include "plugin/types/param_mapping.h"
 #include "project/controller_mapping.h"
@@ -84,11 +83,11 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h" // a device setting's "restart to apply"
-#include "gui/l10n/strings.h"
 #include "plugin/types/display_mapping.h"
 #include "ui/shell/profile.h"
 
 import std.compat;
+import deluge.ui.l10n;
 
 namespace deluge::ui::scenes::menu::bindings {
 
@@ -169,7 +168,7 @@ size_t name_count(const Node& node, const MenuContext& ctx) {
 
 /// @brief A write of menu value @p value to DEVICE target @p target: through the device port, never the song's sink.
 ///        A setting the device applies only after a restart says so, as the USB audio item does
-///        (`STRING_FOR_RESTART_TO_APPLY`); a stored write then reaches the open menu through @p after_write, and
+///        (`TextId::RestartToApply`); a stored write then reaches the open menu through @p after_write, and
 ///        repaints the pad grid too where @p repaints_grid says the grid shows it.
 /// @return Whether the device kept the value: false where the target did not resolve or the port refused it.
 bool write_device(const deluge::ui::scenes::bind::Target& target, SetFn after_write, bool repaints_grid,
@@ -185,7 +184,7 @@ bool write_device(const deluge::ui::scenes::bind::Target& target, SetFn after_wr
 		return false;
 	}
 	if (done == DeviceWrite::STORED_FOR_RESTART) {
-		deluge::base::notify::notice_string(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_RESTART_TO_APPLY));
+		deluge::base::notify::notice_string(std::to_underlying(deluge::ui::l10n::TextId::RestartToApply));
 	}
 	if (after_write != nullptr) {
 		after_write(ctx, request->menu_value);
@@ -480,7 +479,7 @@ size_t names(const Node& node, const MenuContext& ctx, std::span<std::string_vie
 	// An id's text in the form asked for: the short table's entry where the node shortens and there is one.
 	const auto name_of = [&](uint16_t id, deluge::ui::shell::TextScratch& slot) {
 		if (short_form) {
-			if (const auto shortened = deluge::l10n::shortForm(static_cast<deluge::l10n::String>(id))) {
+			if (const auto shortened = deluge::ui::l10n::short_text(static_cast<deluge::ui::l10n::TextId>(id))) {
 				return *shortened;
 			}
 		}
@@ -496,7 +495,7 @@ size_t names(const Node& node, const MenuContext& ctx, std::span<std::string_vie
 		    limit);
 		for (size_t i = 0; i < count; ++i) {
 			const std::string_view name =
-			    form == NameForm::Short && listed[i].short_name != deluge::l10n::String::EMPTY_STRING
+			    form == NameForm::Short && listed[i].short_name != deluge::ui::l10n::TextId::Empty
 			        ? text.text_or_digits(static_cast<uint16_t>(listed[i].short_name), scratch[i])
 			        : name_of(static_cast<uint16_t>(listed[i].name), scratch[i]);
 			if (!listed[i].unavailable) {
@@ -504,8 +503,8 @@ size_t names(const Node& node, const MenuContext& ctx, std::span<std::string_vie
 				continue;
 			}
 			deluge::ui::shell::TextScratch mark_scratch{};
-			const std::string_view mark = text.text_or_digits(
-			    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_CHOICE_UNAVAILABLE), mark_scratch);
+			const std::string_view mark =
+			    text.text_or_digits(std::to_underlying(deluge::ui::l10n::TextId::ChoiceUnavailable), mark_scratch);
 			const int written =
 			    snprintf(unavailable_text[i].data(), unavailable_text[i].size(), "%.*s (%.*s)",
 				         static_cast<int>(name.size()), name.data(), static_cast<int>(mark.size()), mark.data());

@@ -20,7 +20,7 @@
 /// flat and nearly empty -- it cannot descend, ascend, or produce a folder with enough entries to
 /// search. `git status --porcelain tests/fixtures` stays clean.
 ///
-/// @note The spec may include `gui/` (for `l10n::String` ids); the library
+/// @note The spec may include `gui/` (for `l10n::TextId` ids); the library
 ///       may not. Same rule `menu_scene_spec.cpp` and `context_menu_scene_spec.cpp` run under.
 
 #include "base/notify/dirty_set.h"
@@ -70,8 +70,6 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
@@ -145,15 +143,16 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.base.containers.fixed_vector;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
-import deluge.base.containers.fixed_vector;
+import deluge.ui.l10n;
 
 using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::browser::AcceptOutcome;
 using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserId;
@@ -1625,7 +1624,7 @@ describe browser_navigation("scenes::browser::BrowserScene navigation", $ {
 		const ShellAction* popup = find_action(refused, ShellAction::Kind::Popup);
 		expect(popup).not_().to_be_null();
 		expect(popup != nullptr ? static_cast<int>(popup->popup_string) : -1)
-		    .to_equal(static_cast<int>(String::STRING_FOR_TEMP_FOLDER_CANT_BE_BROWSED));
+		    .to_equal(static_cast<int>(TextId::TempFolderCantBeBrowsed));
 		expect(browser_scene().listing_in_flight()).to_be_false();
 		expect(std::string{browser_scene().current_dir()}).to_equal(std::string{"SAMPLES/CLIPS"});
 
@@ -2498,7 +2497,7 @@ describe browser_long_press("scenes::browser::BrowserScene holding Select", $ {
 		run_until(r, down + 410);
 		expect(on_stack(r, context_menu::kContextMenuSceneKind)).to_be_null();
 		expect(popup_text(r)).to_equal(
-		    std::string{deluge::l10n::get(String::STRING_FOR_CANT_IMPORT_WHOLE_FOLDER_INTO_AUDIO_CLIP)});
+		    std::string{deluge::ui::l10n::c_str(TextId::CantImportWholeFolderIntoAudioClip)});
 	});
 
 	it("tells a kit with more than one drum that only a brand-new kit takes a whole folder", _ {
@@ -2513,7 +2512,7 @@ describe browser_long_press("scenes::browser::BrowserScene holding Select", $ {
 		run_until(r, down + 410);
 		expect(on_stack(r, context_menu::kContextMenuSceneKind)).to_be_null();
 		expect(popup_text(r)).to_equal(
-		    std::string{deluge::l10n::get(String::STRING_FOR_CAN_ONLY_IMPORT_WHOLE_FOLDER_INTO_BRAND_NEW_KIT)});
+		    std::string{deluge::ui::l10n::c_str(TextId::CanOnlyImportWholeFolderIntoBrandNewKit)});
 	});
 
 	it("opens the SAMPLES menu on a kit's only drum, editing source 0", _ {
@@ -2544,7 +2543,7 @@ describe browser_long_press("scenes::browser::BrowserScene holding Select", $ {
 		run_until(r, down + 410);
 		expect(on_stack(r, context_menu::kContextMenuSceneKind)).to_be_null();
 		expect(popup_text(r)).to_equal(
-		    std::string{deluge::l10n::get(String::STRING_FOR_CAN_ONLY_IMPORT_WHOLE_FOLDER_INTO_BRAND_NEW_KIT)});
+		    std::string{deluge::ui::l10n::c_str(TextId::CanOnlyImportWholeFolderIntoBrandNewKit)});
 	});
 
 	it("opens nothing for a ring-mod synth held on a folder, which has no option to offer", _ {
@@ -2742,7 +2741,7 @@ describe browser_slicer_doors("scenes::browser::BrowserScene the slicer's two do
 		r.settle();
 		expect(fake_browser_host().take_choice().has_value()).to_be_false();
 		expect(popup_text(r)).to_equal(
-		    std::string{deluge::l10n::get(String::STRING_FOR_CAN_ONLY_USE_SLICER_FOR_BRAND_NEW_KIT)});
+		    std::string{deluge::ui::l10n::c_str(TextId::CanOnlyUseSlicerForBrandNewKit)});
 	});
 
 	it("Shift+Select on a synth claims the file as Select does", _ {
@@ -3297,7 +3296,7 @@ describe browser_answers_said("scenes::browser::BrowserScene saying how the host
 		expect(popups.events().empty() ? 0 : static_cast<int>(popups.events().back().kind))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::spec::PopupEvent::Kind::CONSOLE));
 		expect(popups.events().empty() ? std::string{} : popups.events().back().text)
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_MIDI_DEVICE_LOADED)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::MidiDeviceLoaded)});
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 	});
@@ -3749,7 +3748,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		r.step();
 		r.step();
 		expect(on_stack(r, context_menu::kContextMenuSceneKind)).to_be_null();
-		expect(popup_text(r)).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_AUDIO_FILE_IS_USED_IN_CURRENT_SONG)});
+		expect(popup_text(r)).to_equal(std::string{deluge::ui::l10n::c_str(TextId::AudioFileIsUsedInCurrentSong)});
 		r.button(kSaveX, kSaveY, false, r.clock + 10);
 		r.button(kShiftX, kShiftY, false, r.clock + 10);
 		r.step();
@@ -3834,7 +3833,7 @@ describe browser_favourites("scenes::browser::BrowserScene the favourites row", 
 		tap(r, 5, 7); // the recall's listing hid the keyboard: this reveals it
 		tap(r, 5, 7);
 		r.step();
-		expect(popup_text(r)).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_FAVOURITES_EMPTY)});
+		expect(popup_text(r)).to_equal(std::string{deluge::ui::l10n::c_str(TextId::FavouritesEmpty)});
 	});
 
 	it("sets a favourite to the selected file with SHIFT, and unsets a set one", _ {
@@ -3951,7 +3950,7 @@ describe browser_favourites("scenes::browser::BrowserScene the favourites row", 
 		fake.state = deluge::ui::scenes::bind::FavouritesBank::Unavailable;
 		tap(r, 3, 7);
 		r.step();
-		expect(popup_text(r)).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_SD_CARD_ERROR)});
+		expect(popup_text(r)).to_equal(std::string{deluge::ui::l10n::c_str(TextId::SdCardError)});
 	});
 
 	it("puts the favourites on row 6 and the banks on row 7 in the banks layout, a bank press selecting it", _ {

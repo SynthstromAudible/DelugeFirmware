@@ -6,7 +6,6 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "modulation/params/param.h"
 #include "processing/engines/audio_engine.h"
@@ -46,7 +45,6 @@ struct FreeverbModel {
 };
 
 inline void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 }
 
 /// @brief The English text of string id @p id.

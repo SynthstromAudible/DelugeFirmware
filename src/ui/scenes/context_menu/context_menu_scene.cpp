@@ -54,13 +54,13 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
-#include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "project/audio_input.h"
 #include "project/setting_group.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
@@ -68,7 +68,7 @@ import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::scenes::context_menu {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::Result;
@@ -85,35 +85,23 @@ namespace {
 // `ResetSettings::acceptCurrentOption` (`origin/main:src/deluge/gui/context_menu/reset_settings.cpp`), with the
 // heading and the option list that class's `getTitle()` / `getOptions()` return for all five.
 
-/// `ResetSettings::getOptions()`: a single `STRING_FOR_OK`. **Not a NO/YES pair** -- legacy's
+/// `ResetSettings::getOptions()`: a single `TextId::Ok`. **Not a NO/YES pair** -- legacy's
 /// "are you sure" confirmation is one option you either press select on or back out of.
-constexpr std::array kConfirmOptions{String::STRING_FOR_OK};
-constexpr std::array kLoadPresetOptions{String::STRING_FOR_CLONE};
+constexpr std::array kConfirmOptions{TextId::Ok};
+constexpr std::array kLoadPresetOptions{TextId::Clone};
 /// The built-in presets in menu order, then the user scale: option i is the preset at place i, the last the user scale.
-constexpr std::array kSelectScaleOptions{String::STRING_FOR_SCALE_MAJOR,
-                                         String::STRING_FOR_SCALE_MINOR,
-                                         String::STRING_FOR_SCALE_DORIAN,
-                                         String::STRING_FOR_SCALE_PHRYGIAN,
-                                         String::STRING_FOR_SCALE_LYDIAN,
-                                         String::STRING_FOR_SCALE_MIXOLYDIAN,
-                                         String::STRING_FOR_SCALE_LOCRIAN,
-                                         String::STRING_FOR_SCALE_MELODIC_MINOR,
-                                         String::STRING_FOR_SCALE_HARMONIC_MINOR,
-                                         String::STRING_FOR_SCALE_HUNGARIAN_MINOR,
-                                         String::STRING_FOR_SCALE_MARVA,
-                                         String::STRING_FOR_SCALE_ARABIAN,
-                                         String::STRING_FOR_SCALE_WHOLE_TONE,
-                                         String::STRING_FOR_SCALE_BLUES,
-                                         String::STRING_FOR_SCALE_PENTATONIC_MINOR,
-                                         String::STRING_FOR_SCALE_HIRAJOSHI,
-                                         String::STRING_FOR_USER_SCALE};
+constexpr std::array kSelectScaleOptions{
+    TextId::ScaleMajor,         TextId::ScaleMinor,          TextId::ScaleDorian,          TextId::ScalePhrygian,
+    TextId::ScaleLydian,        TextId::ScaleMixolydian,     TextId::ScaleLocrian,         TextId::ScaleMelodicMinor,
+    TextId::ScaleHarmonicMinor, TextId::ScaleHungarianMinor, TextId::ScaleMarva,           TextId::ScaleArabian,
+    TextId::ScaleWholeTone,     TextId::ScaleBlues,          TextId::ScalePentatonicMinor, TextId::ScaleHirajoshi,
+    TextId::UserScale};
 static_assert(kSelectScaleOptions.size() == deluge::music::built_in_scales().size() + 1);
 /// The save options, in `save::SaveOption`'s order.
-constexpr std::array kSaveOptions{String::STRING_FOR_COLLECT_MEDIA, String::STRING_FOR_CREATE_FOLDER,
-                                  String::STRING_FOR_DELETE};
+constexpr std::array kSaveOptions{TextId::CollectMedia, TextId::CreateFolder, TextId::Delete};
 
 /// The session modes' one option, EXIT (`MidiLearnMode::getOptions`, `ConfigureSongMacros::getOptions`).
-constexpr std::array kExitOptions{String::STRING_FOR_CONFIGURE_SONG_MACROS_EXIT};
+constexpr std::array kExitOptions{TextId::ConfigureSongMacrosExit};
 
 /// @brief Run one of the device's resets through the context's device actions; the menu closes either way.
 /// @param ctx The menu's context, whose device actions run the reset; none runs with no port.
@@ -122,7 +110,7 @@ constexpr std::array kExitOptions{String::STRING_FOR_CONFIGURE_SONG_MACROS_EXIT}
 ///              which says so itself.
 /// @return `Close`: the menu closes once the reset has run.
 AfterAccept accept_reset(const menu::MenuContext& ctx, void (bind::DeviceActions::*reset)(),
-                         std::optional<String> said = std::nullopt) {
+                         std::optional<TextId> said = std::nullopt) {
 	if (ctx.ports.device_actions != nullptr) {
 		if (said.has_value()) {
 			base::notify::notice_string(std::to_underlying(*said));
@@ -133,20 +121,19 @@ AfterAccept accept_reset(const menu::MenuContext& ctx, void (bind::DeviceActions
 }
 
 AfterAccept accept_reset_flash(const menu::MenuContext& ctx, uint8_t /*option*/) {
-	return accept_reset(ctx, &bind::DeviceActions::reset_settings, String::STRING_FOR_RESET_FLASH);
+	return accept_reset(ctx, &bind::DeviceActions::reset_settings, TextId::ResetFlash);
 }
 
 AfterAccept accept_reset_community_features(const menu::MenuContext& ctx, uint8_t /*option*/) {
-	return accept_reset(ctx, &bind::DeviceActions::reset_community_features,
-	                    String::STRING_FOR_RESET_COMMUNITY_FEATURES);
+	return accept_reset(ctx, &bind::DeviceActions::reset_community_features, TextId::ResetCommunityFeatures);
 }
 
 AfterAccept accept_reset_midi_follow(const menu::MenuContext& ctx, uint8_t /*option*/) {
-	return accept_reset(ctx, &bind::DeviceActions::reset_midi_follow, String::STRING_FOR_RESET_MIDI_FOLLOW);
+	return accept_reset(ctx, &bind::DeviceActions::reset_midi_follow, TextId::ResetMidiFollow);
 }
 
 AfterAccept accept_reset_midi_devices(const menu::MenuContext& ctx, uint8_t /*option*/) {
-	return accept_reset(ctx, &bind::DeviceActions::reset_midi_devices, String::STRING_FOR_RESET_MIDI_DEVICES);
+	return accept_reset(ctx, &bind::DeviceActions::reset_midi_devices, TextId::ResetMidiDevices);
 }
 
 AfterAccept accept_reset_all(const menu::MenuContext& ctx, uint8_t /*option*/) {
@@ -180,9 +167,8 @@ enum class AudioSourceOption : uint8_t {
 /// override on this class, so nothing here is dynamic. The menu's audio-source node names its values from the same list
 /// (`nodes::kAudioSourceOptions`), checked entry for entry below.
 constexpr std::array kAudioSourceOptions{
-    String::STRING_FOR_DISABLED,     String::STRING_FOR_LEFT_INPUT,     String::STRING_FOR_RIGHT_INPUT,
-    String::STRING_FOR_STEREO_INPUT, String::STRING_FOR_BALANCED_INPUT, String::STRING_FOR_USB_INPUT,
-    String::STRING_FOR_MIX_PRE_FX,   String::STRING_FOR_MIX_POST_FX,    String::STRING_FOR_TRACK,
+    TextId::Disabled, TextId::LeftInput, TextId::RightInput, TextId::StereoInput, TextId::BalancedInput,
+    TextId::UsbInput, TextId::MixPreFx,  TextId::MixPostFx,  TextId::Track,
 };
 static_assert(
     [] {
@@ -356,13 +342,13 @@ AfterAccept accept_audio_source(const menu::MenuContext& /*ctx*/, uint8_t /*opti
 	return AfterAccept::Close;
 }
 
-constexpr std::array kSampleBrowserKitOptions{String::STRING_FOR_LOAD_ALL, String::STRING_FOR_SLICE};
+constexpr std::array kSampleBrowserKitOptions{TextId::LoadAll, TextId::Slice};
 
 constexpr std::array kSampleBrowserSynthOptions{
-    String::STRING_FOR_MULTISAMPLES,
-    String::STRING_FOR_BASIC,
-    String::STRING_FOR_SINGLE_CYCLE,
-    String::STRING_FOR_WAVETABLE,
+    TextId::Multisamples,
+    TextId::Basic,
+    TextId::SingleCycle,
+    TextId::Wavetable,
 };
 
 /// `Kit::acceptCurrentOption`: LOAD ALL imports the folder; SLICE opens the slicer on the file, over this menu. Like
@@ -588,8 +574,7 @@ std::optional<bind::SessionClipFact> session_clip(const menu::MenuContext& ctx) 
 	return std::nullopt;
 }
 
-constexpr std::array kClipSettingsOptions{String::STRING_FOR_CONVERT_TO_AUDIO, String::STRING_FOR_CLIP_MODE,
-                                          String::STRING_FOR_CLIP_NAME};
+constexpr std::array kClipSettingsOptions{TextId::ConvertToAudio, TextId::ClipMode, TextId::ClipName};
 constexpr uint8_t kConvertToAudio = 0;
 constexpr uint8_t kClipMode = 1;
 constexpr uint8_t kClipName = 2;
@@ -644,8 +629,7 @@ Result clip_settings_pad(const menu::MenuContext& ctx, const UiEvent& event, con
 	return r;
 }
 
-constexpr std::array kLaunchStyleOptions{String::STRING_FOR_DEFAULT_LAUNCH, String::STRING_FOR_FILL_LAUNCH,
-                                         String::STRING_FOR_ONCE_LAUNCH};
+constexpr std::array kLaunchStyleOptions{TextId::DefaultLaunch, TextId::FillLaunch, TextId::OnceLaunch};
 
 /// @brief `LaunchStyleMenu::setupAndCheckAvailability`: the clip's own style.
 uint8_t launch_style_initial(const menu::MenuContext& ctx) {
@@ -770,14 +754,12 @@ constexpr std::array kMidiLearnLeds{
 constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescriptors{{
     // All five resets share `ResetSettings`'s own heading and option list; only the action differs, which is exactly
     // what `ResetSettingsAction` selects in legacy.
-    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_flash},
-    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK,
-	 .options = kConfirmOptions,
-	 .accept = accept_reset_community_features},
-    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_midi_follow},
-    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_midi_devices},
-    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_all},
-    {.title = String::STRING_FOR_AUDIO_SOURCE,
+    {.title = TextId::AreYouSureQmark, .options = kConfirmOptions, .accept = accept_reset_flash},
+    {.title = TextId::AreYouSureQmark, .options = kConfirmOptions, .accept = accept_reset_community_features},
+    {.title = TextId::AreYouSureQmark, .options = kConfirmOptions, .accept = accept_reset_midi_follow},
+    {.title = TextId::AreYouSureQmark, .options = kConfirmOptions, .accept = accept_reset_midi_devices},
+    {.title = TextId::AreYouSureQmark, .options = kConfirmOptions, .accept = accept_reset_all},
+    {.title = TextId::AudioSource,
 	 .options = kAudioSourceOptions,
 	 .accept = accept_audio_source,
 	 .initial_option = initial_audio_source,
@@ -786,32 +768,27 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
 	 // `AudioInputSelector` overrides the greyout hook and sets rows alone (its opener names them, `grey_rows`), the
 	 // caller having zeroed both (`origin/main:src/deluge/gui/ui/ui.cpp`'s `getUIGreyoutColsAndRows`).
 	 .greyout = {.cols = 0, .rows = 0}},
-    {.title = String::STRING_FOR_SAMPLES,
+    {.title = TextId::Samples,
 	 .options = kSampleBrowserKitOptions,
 	 .accept = accept_sample_browser_kit,
 	 .options_now = sample_browser_kit_options_now,
 	 .pad = sample_browser_pad,
 	 .busy = sample_load_busy},
-    {.title = String::STRING_FOR_LOAD_FILES,
+    {.title = TextId::LoadFiles,
 	 .options = kSampleBrowserSynthOptions,
 	 .accept = accept_sample_browser_synth,
 	 .options_now = sample_browser_synth_options_now,
 	 .pad = sample_browser_pad,
 	 .busy = sample_load_busy},
-    {.title = String::STRING_FOR_DELETE_QMARK,
+    {.title = TextId::DeleteQmark,
 	 .options = kConfirmOptions,
 	 .accept = accept_delete_file,
 	 .leds = kForSavingLeds,
 	 .accept_button = ButtonId::Save},
-    {.title = String::STRING_FOR_CLEAR_SONG_QMARK,
-	 .options = kConfirmOptions,
-	 .accept = accept_clear_song,
-	 .leds = kClearSongLeds},
-    {.title = String::STRING_FOR_STOP_EXPORT_STEMS_QMARK,
-	 .options = kConfirmOptions,
-	 .accept = accept_cancel_stem_export},
-    {.title = String::STRING_FOR_DONE_EXPORT_STEMS, .options = kConfirmOptions, .accept = accept_close},
-    {.title = String::STRING_FOR_MIDI_LEARN,
+    {.title = TextId::ClearSongQmark, .options = kConfirmOptions, .accept = accept_clear_song, .leds = kClearSongLeds},
+    {.title = TextId::StopExportStemsQmark, .options = kConfirmOptions, .accept = accept_cancel_stem_export},
+    {.title = TextId::DoneExportStems, .options = kConfirmOptions, .accept = accept_close},
+    {.title = TextId::MidiLearn,
 	 .options = kExitOptions,
 	 .accept = accept_midi_learn,
 	 .pad = session_mode_pad<exit_midi_learn>,
@@ -819,7 +796,7 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
 	 .on_back = exit_midi_learn,
 	 .session_beneath = true,
 	 .greyout = {.cols = 0x01, .rows = 0}},
-    {.title = String::STRING_FOR_CONFIGURE_SONG_MACROS_SHORT,
+    {.title = TextId::ConfigureSongMacrosShort,
 	 .options = kExitOptions,
 	 .accept = accept_macros,
 	 .footer = footer_macro_kind,
@@ -828,42 +805,42 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
 	 .on_back = exit_macros,
 	 .session_beneath = true,
 	 .greyout = {.cols = 0x01, .rows = 0}},
-    {.title = String::STRING_FOR_OVERWRITE_QMARK,
+    {.title = TextId::OverwriteQmark,
 	 .options = kConfirmOptions,
 	 .accept = accept_overwrite,
 	 .pad = overwrite_pad,
 	 .leds = kForSavingLeds,
 	 .accept_button = ButtonId::Save},
-    {.title = String::STRING_FOR_OPTIONS,
+    {.title = TextId::Options,
 	 .options = kSaveOptions,
 	 .accept = accept_save_option,
 	 .options_now = save_options_now,
 	 .pad = save_options_pad,
 	 .leds = kForSavingLeds,
 	 .accept_button = ButtonId::Save},
-    {.title = String::STRING_FOR_LOAD_PRESET,
+    {.title = TextId::LoadPreset,
 	 .options = kLoadPresetOptions,
 	 .accept = accept_load_preset,
 	 .leds = kForLoadingLeds,
 	 .accept_button = ButtonId::Load},
-    {.title = String::STRING_FOR_SCALE,
+    {.title = TextId::Scale,
 	 .options = kSelectScaleOptions,
 	 .accept = accept_select_scale,
 	 .initial_option = select_scale_initial,
 	 .options_now = select_scale_options_now},
-    {.title = String::STRING_FOR_CLIP_SETTINGS,
+    {.title = TextId::ClipSettings,
 	 .options = kClipSettingsOptions,
 	 .accept = accept_clip_settings,
 	 .options_now = clip_settings_options_now,
 	 .pad = clip_settings_pad,
 	 .submenu = clip_settings_submenu,
 	 .opens = clip_settings_opens},
-    {.title = String::STRING_FOR_CLIP_MODE,
+    {.title = TextId::ClipMode,
 	 .options = kLaunchStyleOptions,
 	 .accept = accept_launch_style,
 	 .initial_option = launch_style_initial,
 	 .on_move = launch_style_move},
-    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_param_values},
+    {.title = TextId::AreYouSureQmark, .options = kConfirmOptions, .accept = accept_reset_param_values},
 }};
 
 static_assert(step({}, 1, 3) == Selection{.option = 1, .scroll = 0});

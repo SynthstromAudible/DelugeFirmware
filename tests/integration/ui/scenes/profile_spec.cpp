@@ -1,5 +1,3 @@
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/profile.h"
 
 #include "ui/scenes/l10n_bridge.h"
@@ -14,6 +12,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n.id;
 
 using namespace deluge;
 
@@ -33,10 +33,6 @@ bool same_span(std::span<T> a, std::span<T> b) {
 
 // clang-format off
 describe scenes_profile("scenes::deluge_profile", $ {
-	// See l10n_bridge_spec.cpp's before_all: text_or_digits below resolves through ui::scenes::text_lookup,
-	// which needs `l10n::chosenLanguage` set (normally done by the app's Display construction at boot).
-	before_all([] { l10n::chosenLanguage = &l10n::built_in::english; });
-
 	it("wires the l10n bridge the shell's own profile deliberately leaves null", _ {
 		const ui::shell::BoardProfile& p = ui::scenes::deluge_profile();
 		expect(address_of(p.text)).to_equal(address_of(&ui::scenes::text_lookup));
@@ -61,7 +57,7 @@ describe scenes_profile("scenes::deluge_profile", $ {
 	it("text_or_digits resolves through the wired hook, not the digit fallback", _ {
 		const ui::shell::BoardProfile& p = ui::scenes::deluge_profile();
 		ui::shell::TextScratch s{};
-		const auto string_id = static_cast<uint16_t>(l10n::String::STRING_FOR_LPF);
+		const auto string_id = static_cast<uint16_t>(deluge::ui::l10n::TextId::Lpf);
 		expect(std::string(p.text_or_digits(string_id, s))).to_equal(std::string(ui::scenes::text_lookup(string_id)));
 	});
 });

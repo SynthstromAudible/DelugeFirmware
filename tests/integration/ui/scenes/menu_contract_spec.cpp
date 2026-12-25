@@ -3,8 +3,6 @@
 ///        its mailboxes in, that `owned_input` predicts exactly what the render claims, and that a new visit starts
 ///        from defaults.
 
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
@@ -35,7 +33,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/project_bridge/midi_command.h"
@@ -69,6 +66,7 @@
 #include "support/spec_main.h"
 
 import deluge.midi.device_id;
+import deluge.ui.l10n;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -88,7 +86,6 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 using Band = MenuScene::DrainBand;
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -382,7 +379,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 		(void)button(ButtonId::Learn, false);
 		expect(knob_param(target->owner, mode, 1)).to_equal(std::optional{target->param});
 		expect(popups.seen())
-		    .to_equal(std::vector<std::string>{"popup: " + std::string(deluge::l10n::get(deluge::l10n::String::STRING_FOR_LEARNED))});
+		    .to_equal(std::vector<std::string>{"popup: " + std::string(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::Learned))});
 	});
 
 	it("a CC and a pitch bend while learning learn a MIDI knob onto the param", _ {

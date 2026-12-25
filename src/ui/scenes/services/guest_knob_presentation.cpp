@@ -20,7 +20,6 @@
 
 #include "ui/scenes/services/guest_knob_presentation.h"
 
-#include "gui/l10n/strings.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "synth/modulation/patch_source.h"
@@ -37,6 +36,7 @@
 #include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -142,7 +142,7 @@ void GuestKnobPresentation::notification(std::string_view title, std::string_vie
 	deluge::base::notify::notice_notification(title, value);
 }
 
-void GuestKnobPresentation::popup(deluge::l10n::String string) {
+void GuestKnobPresentation::popup(deluge::ui::l10n::TextId string) {
 	(void)result_.actions.try_push_back(Action{.kind = Action::Kind::Popup,
 	                                           .surface = deluge::ui::shell::SurfaceRole::Main,
 	                                           .popup_string = static_cast<uint16_t>(std::to_underlying(string))});

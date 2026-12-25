@@ -29,7 +29,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
-#include "gui/l10n/strings.h"
+import deluge.ui.l10n.id;
 
 import std.compat;
 
@@ -154,13 +154,13 @@ using OpensSceneFn = std::optional<deluge::ui::shell::SceneId> (*)(const menu::M
 /// @brief What one context menu shows and does -- one legacy `ContextMenu` subclass, as data.
 struct Descriptor {
 	/// @brief The window heading (`ContextMenu::getTitle`).
-	deluge::l10n::String title;
+	deluge::ui::l10n::TextId title;
 
 	/// @brief The options, in legacy's `getOptions()` order.
 	///
 	/// @note Dynamic availability (`isCurrentOptionAvailable()`) is `options_now`: the scene works on the list
 	///       with the unavailable entries removed, which is what legacy's render and turn loops amount to.
-	std::span<const deluge::l10n::String> options;
+	std::span<const deluge::ui::l10n::TextId> options;
 
 	/// @brief `ContextMenu::acceptCurrentOption()`, saying whether the menu then closes.
 	///

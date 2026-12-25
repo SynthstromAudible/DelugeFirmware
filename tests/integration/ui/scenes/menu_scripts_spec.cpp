@@ -110,7 +110,6 @@
 /// services).
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/take_actions.h"
 #include "io/midi/midi_settings_app.h"
@@ -159,7 +158,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 
-#include "gui/l10n/strings.h"
 #include "hid/display/display.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device.h"
@@ -227,11 +225,12 @@
 #include "support/spec_main.h"
 
 import deluge.midi.protocol;
+import deluge.ui.l10n.id;
 
 using namespace deluge;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::menu::MenuAction;
 using deluge::ui::scenes::menu::MenuActionRequest;
 using deluge::ui::scenes::menu::MenuContext;
@@ -245,9 +244,9 @@ namespace recorder = deluge::ui::scenes::recorder;
 
 namespace {
 
-/// @brief An `l10n::String` as the plain `uint16_t` a `Node` carries -- the same helper every
+/// @brief An `l10n::TextId` as the plain `uint16_t` a `Node` carries -- the same helper every
 ///        `nodes/*.cpp` and `menu_scene_spec.cpp` define locally rather than export.
-constexpr uint16_t sid(String s) {
+constexpr uint16_t sid(TextId s) {
 	return static_cast<uint16_t>(s);
 }
 
@@ -258,7 +257,6 @@ constexpr uint16_t sid(String s) {
 /// leak into this one's first tick.
 void reset_globals() {
 	menu_scene().reset_process_state(); // each example starts with the rows a boot has
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 	deluge::base::notify::dirty().drain();
@@ -268,8 +266,7 @@ void reset_globals() {
 ///        `lpf_mode` (an ordinary Enum, so `Select +1` off the default cursor lands on row 1) and
 ///        `source0_transpose` (the real range-dependent Decimal `permission_for` gates).
 constexpr const Node* kRangePermChildren[] = {&nodes::lpf_mode, &nodes::source0_transpose};
-constexpr Node range_perm_root =
-    deluge::ui::scenes::menu::submenu(sid(String::STRING_FOR_TRANSPOSE), kRangePermChildren);
+constexpr Node range_perm_root = deluge::ui::scenes::menu::submenu(sid(TextId::Transpose), kRangePermChildren);
 constexpr const Node* kRangePermRoots[] = {&range_perm_root};
 
 /// @brief `menu_scene().state().list[0].cursor` -- the same accessor `menu_scene_spec.cpp` uses.
@@ -551,12 +548,12 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		expect(result.snapshots).to_equal(uint32_t{3});
 
 		// Q7: the `.state` pins WHICH node is open; it says nothing about its label or value, so
-		// both are asserted here directly. The name check is against the EXPECTED `l10n::String` id,
+		// both are asserted here directly. The name check is against the EXPECTED `l10n::TextId` id,
 		// not `nodes::saturation.name` -- comparing a node's own field against itself cannot fail
 		// once the pointer-identity check just above already holds; this is the independent
 		// value that has to be pinned.
 		expect(menu_scene().focused()).to_equal(&nodes::saturation);
-		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_SATURATION)));
+		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(TextId::Saturation)));
 		// `show_int` edits on the select encoder, not the gold knobs (`ui/widgets/oled/values.cpp`'s
 		// `select_delta`): the script's `100 encoder Select +1` step -- once a claimed-and-ignored
 		// no-op -- is what moves the value, by exactly 1 select detent * the
@@ -601,7 +598,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// on that picker and edits nothing; the Back brings the leaf back and the script's closing select turn is the
 		// one that moves the value a second time.
 		expect(menu_scene().focused()).to_equal(&nodes::source0_transpose);
-		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_TRANSPOSE)));
+		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(TextId::Transpose)));
 		// `show_decimal` edits on the select encoder (`ui/widgets/oled/values.cpp`'s `select_delta`), by `10^edit_pos` per
 		// detent. `edit_pos` starts on 2 (`Decimal::getDefaultEditPos`
 		// (`origin/main:src/deluge/gui/menu_item/decimal.h`)), so the script's `Select +1` moves the value 1.00 and its
@@ -644,7 +641,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		expect(result.snapshots).to_equal(uint32_t{3});
 
 		expect(menu_scene().focused()).to_equal(&nodes::lpf_mode);
-		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_MODE)));
+		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(TextId::Mode)));
 		// `show_enum` owns the Select turn itself: one detent moves the option index by one, and it
 		// commits on the same tick (`Response::changed`). The later SelectEnc press/release and
 		// GoldUpper turn (unclaimed by this widget) do not move it again.
@@ -680,7 +677,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		expect(result.snapshots).to_equal(uint32_t{3});
 
 		expect(menu_scene().focused()).to_equal(&nodes::osc_sync);
-		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_OSCILLATOR_SYNC)));
+		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(TextId::OscillatorSync)));
 		// `toggle`'s turn selects the row in the turn's direction: one detent toward ON flips it.
 		// The later SelectEnc press reports `entered` and leaves `changed` false (`ui/widgets/oled/values.h`),
 		// and GoldUpper is unclaimed by this widget, so the value stays flipped, not flipped twice.
@@ -721,7 +718,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// path is one level deeper than the page itself; `after_back` returns to it with FREQ still
 		// the focused column.
 		expect(menu_scene().focused()).to_equal(&nodes::lpf);
-		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_LPF)));
+		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(TextId::Lpf)));
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(1); // FREQ
 
 		// The select turn edited MODE by one -- clamped, matching `Enumeration::selectEncoderAction`'s
@@ -769,7 +766,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		expect(menu_scene().focused()).to_equal(&nodes::filters_group);
 		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
 		expect(static_cast<uint32_t>(menu_scene().focused_value()->name))
-		    .to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_FREQUENCY)));
+		    .to_equal(static_cast<uint32_t>(sid(TextId::Frequency)));
 		// `show_int` edits on the select encoder (`ui/widgets/oled/values.cpp`'s `select_delta`), so the
 		// script's `200 encoder Select +1` step -- once claimed-and-ignored here too -- is what moves
 		// the value first, by 1 select detent * the node's own step (1). The `GoldUpper` turn that
@@ -817,7 +814,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// refused-entry no-op. (No GoldUpper snapshot follows it: the picker reads no edit encoder, so
 		// it would be byte-identical.)
 		expect(menu_scene().focused()).to_equal(&range_perm_root);
-		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_TRANSPOSE)));
+		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(TextId::Transpose)));
 		expect(cursor0()).to_equal(1); // the Select detent landed the cursor on row 1
 		// The substitution happened and is still recorded: `enter_child` set both, and `ascend` has no
 		// business dropping them -- the item is still the one the picker was standing in for.
@@ -990,7 +987,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// named. The scene keeps `id_` after it closes, which is what lets this be checked at all.
 		expect(context_menu::context_menu_scene().descriptor_id()).to_equal(context_menu::DescriptorId::ResetFlash);
 		// The Select detent inside the window moved nothing: `ResetSettings::getOptions()` is a single
-		// `STRING_FOR_OK` (not a NO/YES pair), and `step()` clamps.
+		// `TextId::Ok` (not a NO/YES pair), and `step()` clamps.
 		expect(static_cast<int>(context_menu::context_menu_scene().selection().option)).to_equal(0);
 		// `MenuWalkState::go_up_on_resume` is the scenes menu's own ascend: main's
 		// `reset_settings::Reset::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/reset_settings/reset.h`)

@@ -11,8 +11,6 @@
 #include "support/session_rig.h"
 
 #include "base/notify/outcome.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/session_edits.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
@@ -30,6 +28,8 @@
 #include "cppspec.hpp"
 #include "support/matchers/contract_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n;
 
 namespace ss = deluge::ui::test::session;
 using deluge::project::ClipAddress;
@@ -56,8 +56,8 @@ int refusal_of(const std::expected<T, EditRefusal>& r) {
 }
 
 /// @return The line a popup of @p text adds to a capture.
-std::string popup_of(deluge::l10n::String text) {
-	return std::string{"popup: "} + deluge::l10n::get(text) + "\n";
+std::string popup_of(deluge::ui::l10n::TextId text) {
+	return std::string{"popup: "} + deluge::ui::l10n::c_str(text) + "\n";
 }
 
 /// @return What @p kind with @p payload shows once the presenters have it, one event per line.
@@ -128,7 +128,7 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 		expect(refusal_of(edits.remove_clip(clip_at(0)))).to_equal(static_cast<int>(EditRefusal::FinalClip));
 		uitest::present_outcomes();
 		expect(clip_count()).to_equal(1);
-		expect(capture.seen_text()).to_equal(popup_of(deluge::l10n::String::STRING_FOR_CANT_REMOVE_FINAL_CLIP));
+		expect(capture.seen_text()).to_equal(popup_of(deluge::ui::l10n::TextId::CantRemoveFinalClip));
 	});
 
 	it("halts on a gesture's delete of the song's last clip, which the refusal above leaves no gesture to reach", _ {
@@ -168,7 +168,7 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 		uitest::present_outcomes();
 		expect(ss::type_letter(*currentSong->live.clips.session_clips[0])).to_equal('s');
 		expect(capture.seen_text())
-		    .to_equal(popup_of(deluge::l10n::String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS));
+		    .to_equal(popup_of(deluge::ui::l10n::TextId::InstrumentsWithClipsCantBeTurnedIntoAudioTracks));
 	});
 
 	it("a session convert to audio keeps the steps before it, and its undo gives the clip's track back", _ {
@@ -255,17 +255,17 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 	});
 
 	it("shows each refusal's reason, and nothing for a refusal the song shows", _ {
-		using deluge::l10n::String;
-		expect(refused(EditRefusal::RecordingInProgress)).to_equal(popup_of(String::STRING_FOR_RECORDING_IN_PROGRESS));
-		expect(refused(EditRefusal::FinalClip)).to_equal(popup_of(String::STRING_FOR_CANT_REMOVE_FINAL_CLIP));
+		using deluge::ui::l10n::TextId;
+		expect(refused(EditRefusal::RecordingInProgress)).to_equal(popup_of(TextId::RecordingInProgress));
+		expect(refused(EditRefusal::FinalClip)).to_equal(popup_of(TextId::CantRemoveFinalClip));
 		expect(refused(EditRefusal::InstrumentHasClips))
-		    .to_equal(popup_of(String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS));
-		expect(refused(EditRefusal::RecordingToArrangement)).to_equal(popup_of(String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+		    .to_equal(popup_of(TextId::InstrumentsWithClipsCantBeTurnedIntoAudioTracks));
+		expect(refused(EditRefusal::RecordingToArrangement)).to_equal(popup_of(TextId::RecordingToArrangement));
 		expect(refused(EditRefusal::OverdubWhileSoloing))
-		    .to_equal(popup_of(String::STRING_FOR_CANT_CREATE_OVERDUB_WHILE_CLIPS_SOLOING));
+		    .to_equal(popup_of(TextId::CantCreateOverdubWhileClipsSoloing));
 		expect(refused(EditRefusal::BreachesMaxLength))
-		    .to_equal(popup_of(String::STRING_FOR_CLIP_WOULD_BREACH_MAX_ARRANGEMENT_LENGTH));
-		expect(refused(EditRefusal::CantConvertType)).to_equal(popup_of(String::STRING_FOR_CANT_CONVERT_TYPE));
+		    .to_equal(popup_of(TextId::ClipWouldBreachMaxArrangementLength));
+		expect(refused(EditRefusal::CantConvertType)).to_equal(popup_of(TextId::CantConvertType));
 		expect(refused(EditRefusal::NothingThere)).to_equal(std::string{});
 		expect(refused(EditRefusal::SyncScalingClip)).to_equal(std::string{});
 	});
@@ -273,7 +273,7 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 	it("says a copy was made, and that switching to a track failed", _ {
 		expect(noted(deluge::base::notify::Refusal::Copied)).to_equal(std::string{"popup: COPIED\n"});
 		expect(noted(deluge::base::notify::Refusal::SwitchingToTrackFailed))
-		    .to_equal(popup_of(deluge::l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
+		    .to_equal(popup_of(deluge::ui::l10n::TextId::SwitchingToTrackFailed));
 	});
 
 	it("shows a session edit's failure as its error", _ {

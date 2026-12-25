@@ -14,7 +14,6 @@
 /// toolkit-level counterpart `unit/ui/widgets/columns_spec.cpp` already established the pattern for.
 
 #include "base/notify/dirty_set.h"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "modulation/patch/patch_cable.h"
@@ -64,8 +63,6 @@
 #include "ui/shell/shell.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/words.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/setting_edit.h"
@@ -118,14 +115,15 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.base.text.number_format;
+import deluge.dsp.core;
+import deluge.dsp.fixed.dynamics;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.gfx.oled.metrics;
-import deluge.dsp.core;
-import deluge.base.text.number_format;
-import deluge.dsp.fixed.dynamics;
+import deluge.ui.l10n;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::BoardProfile;
@@ -147,12 +145,11 @@ namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
 
-constexpr uint16_t sid(String s) {
+constexpr uint16_t sid(TextId s) {
 	return static_cast<uint16_t>(s);
 }
 
@@ -175,9 +172,8 @@ constexpr uint16_t sid(String s) {
 //                                                     button-focus/already-focused-press pair
 
 int32_t g_enum_col = 0;
-constexpr uint16_t kShortEnumNames[] = {sid(String::STRING_FOR_UP), sid(String::STRING_FOR_RANDOM)};
-constexpr uint16_t kEnumColNames[] = {sid(String::STRING_FOR_DISABLED), sid(String::STRING_FOR_ENABLED),
-                                      sid(String::STRING_FOR_OFF)};
+constexpr uint16_t kShortEnumNames[] = {sid(TextId::Up), sid(TextId::Random)};
+constexpr uint16_t kEnumColNames[] = {sid(TextId::Disabled), sid(TextId::Enabled), sid(TextId::Off)};
 int32_t get_enum_col(const MenuContext&) {
 	return g_enum_col;
 }
@@ -201,9 +197,9 @@ void set_sub_leaf(const MenuContext&, int32_t v) {
 	g_sub_leaf = v;
 }
 constexpr Node sub_leaf =
-    menu::int_item(sid(String::STRING_FOR_PAN), get_sub_leaf, set_sub_leaf, deluge::ui::widgets::oled::Range{0, 50, 1});
+    menu::int_item(sid(TextId::Pan), get_sub_leaf, set_sub_leaf, deluge::ui::widgets::oled::Range{0, 50, 1});
 constexpr const Node* kSubmenuColChildren[] = {&sub_leaf};
-constexpr Node submenu_col = menu::submenu(sid(String::STRING_FOR_FILTERS), kSubmenuColChildren);
+constexpr Node submenu_col = menu::submenu(sid(TextId::Filters), kSubmenuColChildren);
 
 int32_t g_chain_col = 0;
 int32_t get_chain_col(const MenuContext&) {
@@ -219,22 +215,21 @@ int32_t get_chain_target(const MenuContext&) {
 void set_chain_target(const MenuContext&, int32_t v) {
 	g_chain_target = v;
 }
-constexpr Node chain_target = menu::int_item(sid(String::STRING_FOR_TEMPO), get_chain_target, set_chain_target,
-                                             deluge::ui::widgets::oled::Range{0, 50, 1});
+constexpr Node chain_target =
+    menu::int_item(sid(TextId::Tempo), get_chain_target, set_chain_target, deluge::ui::widgets::oled::Range{0, 50, 1});
 constexpr const Node* kChainColTargets[] = {&chain_target};
 const Node* chain_col_chain(const MenuContext&, const menu::MenuState&) {
 	return &chain_target;
 }
-constexpr Node chain_col =
-    menu::with_select_chain(menu::int_item(sid(String::STRING_FOR_RESONANCE), get_chain_col, set_chain_col,
-	                                       deluge::ui::widgets::oled::Range{0, 50, 1}),
-	                        chain_col_chain, kChainColTargets);
+constexpr Node chain_col = menu::with_select_chain(
+    menu::int_item(sid(TextId::Resonance), get_chain_col, set_chain_col, deluge::ui::widgets::oled::Range{0, 50, 1}),
+    chain_col_chain, kChainColTargets);
 
 // The range-dependent column: a real `bind.param` so `permission_for`/`ensure_first_range` have a
 // source to ask, exactly as `menu_scene_spec.cpp`'s own `transpose_leaf` is built.
-constexpr Node range_col = menu::with_range_dependent(menu::param(
-    sid(String::STRING_FOR_TRANSPOSE), deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
-                                           static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_FREQ)})));
+constexpr Node range_col = menu::with_range_dependent(
+    menu::param(sid(TextId::Transpose), deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
+                                            static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_FREQ)})));
 
 int32_t g_filler_col = 0;
 int32_t get_filler_col(const MenuContext&) {
@@ -243,23 +238,23 @@ int32_t get_filler_col(const MenuContext&) {
 void set_filler_col(const MenuContext&, int32_t v) {
 	g_filler_col = v;
 }
-constexpr Node filler_col = menu::int_item(sid(String::STRING_FOR_FEEDBACK), get_filler_col, set_filler_col,
-                                           deluge::ui::widgets::oled::Range{0, 50, 1});
+constexpr Node filler_col =
+    menu::int_item(sid(TextId::Feedback), get_filler_col, set_filler_col, deluge::ui::widgets::oled::Range{0, 50, 1});
 
 // A range-dependent column with `allow_session_from_horizontal` also set -- the port of one of
 // `FileSelector`/`osc::AudioRecorder`/`sample::Start`/`sample::End`/`audio_clip::SampleMarkerEditor`
 // (`Node::allow_session_from_horizontal`'s own doc). Shares `range_col`'s param on purpose: the two
 // columns differ only in this one bit, so a test can hold everything else equal.
-constexpr Node session_col = menu::with_allow_session_from_horizontal(menu::with_range_dependent(menu::param(
-    sid(String::STRING_FOR_TRANSPOSE), deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
-                                           static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_FREQ)}))));
+constexpr Node session_col = menu::with_allow_session_from_horizontal(menu::with_range_dependent(
+    menu::param(sid(TextId::Transpose), deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
+                                            static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_FREQ)}))));
 
-constexpr Node enum_col = menu::enumeration(sid(String::STRING_FOR_MODE), kEnumColNames, get_enum_col, set_enum_col);
-constexpr Node toggle_col = menu::toggle_item(sid(String::STRING_FOR_MONOPHONIC), get_toggle_col, set_toggle_col);
+constexpr Node enum_col = menu::enumeration(sid(TextId::Mode), kEnumColNames, get_enum_col, set_enum_col);
+constexpr Node toggle_col = menu::toggle_item(sid(TextId::Monophonic), get_toggle_col, set_toggle_col);
 
 constexpr const Node* kHorizChildren[] = {&enum_col,  &toggle_col, &submenu_col, &chain_col,
                                           &range_col, &filler_col, &session_col};
-constexpr Node horiz_page = menu::submenu(sid(String::STRING_FOR_LPF), kHorizChildren, menu::Layout::Horizontal);
+constexpr Node horiz_page = menu::submenu(sid(TextId::Lpf), kHorizChildren, menu::Layout::Horizontal);
 // A page opened from a list, so it sits at depth 1 and a press that goes up shows. Its four columns, buttons
 // SYNTH/KIT/MIDI/CV: a plain choice, an Int, a choice whose chain falls back to `Selection` (`voice::PolyphonyType`'s
 // shape) and a choice whose chain answers null itself (`osc::Type`'s).
@@ -268,66 +263,63 @@ const Node* fallback_chain(const MenuContext&, const menu::MenuState&) {
 	return g_fallback_chain_open ? &chain_target : nullptr;
 }
 constexpr const Node* kFallbackChainTargets[] = {&chain_target};
-constexpr Node fallback_col = menu::with_chain_falls_back_to_selection(menu::with_select_chain(
-    menu::enumeration(sid(String::STRING_FOR_POLYPHONY), kEnumColNames, get_enum_col, set_enum_col), fallback_chain,
-    kFallbackChainTargets));
+constexpr Node fallback_col = menu::with_chain_falls_back_to_selection(
+    menu::with_select_chain(menu::enumeration(sid(TextId::Polyphony), kEnumColNames, get_enum_col, set_enum_col),
+	                        fallback_chain, kFallbackChainTargets));
 constexpr Node null_chain_col =
-    menu::with_select_chain(menu::enumeration(sid(String::STRING_FOR_TYPE), kEnumColNames, get_enum_col, set_enum_col),
+    menu::with_select_chain(menu::enumeration(sid(TextId::Type), kEnumColNames, get_enum_col, set_enum_col),
 	                        fallback_chain, kFallbackChainTargets);
 constexpr const Node* kStayPageChildren[] = {&enum_col, &filler_col, &fallback_col, &null_chain_col};
-constexpr Node stay_page = menu::submenu(sid(String::STRING_FOR_VOICE), kStayPageChildren, menu::Layout::Horizontal);
+constexpr Node stay_page = menu::submenu(sid(TextId::Voice), kStayPageChildren, menu::Layout::Horizontal);
 constexpr const Node* kStayParentChildren[] = {&stay_page};
-constexpr Node stay_parent = menu::submenu(sid(String::STRING_FOR_SETTINGS), kStayParentChildren);
+constexpr Node stay_parent = menu::submenu(sid(TextId::Settings), kStayParentChildren);
 
 /// A FIXED page (`HorizontalMenu::Layout::FIXED`): two columns are never relevant, one on each page.
 bool never_relevant(const MenuContext&) {
 	return false;
 }
 constexpr Node fixed_hidden_a =
-    menu::int_item(sid(String::STRING_FOR_FEEDBACK), get_filler_col, set_filler_col,
-	               deluge::ui::widgets::oled::Range{0, 50, 1}, menu::Hint::None, never_relevant);
+    menu::int_item(sid(TextId::Feedback), get_filler_col, set_filler_col, deluge::ui::widgets::oled::Range{0, 50, 1},
+	               menu::Hint::None, never_relevant);
 constexpr Node fixed_hidden_b =
-    menu::int_item(sid(String::STRING_FOR_RESONANCE), get_filler_col, set_filler_col,
-	               deluge::ui::widgets::oled::Range{0, 50, 1}, menu::Hint::None, never_relevant);
+    menu::int_item(sid(TextId::Resonance), get_filler_col, set_filler_col, deluge::ui::widgets::oled::Range{0, 50, 1},
+	               menu::Hint::None, never_relevant);
 constexpr const Node* kFixedChildren[] = {&enum_col,   &fixed_hidden_a, &toggle_col,
                                           &filler_col, &fixed_hidden_b, &chain_col};
 constexpr Node fixed_page =
-    menu::with_fixed_columns(menu::submenu(sid(String::STRING_FOR_VOICE), kFixedChildren, menu::Layout::Horizontal));
-constexpr Node dynamic_page = menu::submenu(sid(String::STRING_FOR_VOICE), kFixedChildren, menu::Layout::Horizontal);
+    menu::with_fixed_columns(menu::submenu(sid(TextId::Voice), kFixedChildren, menu::Layout::Horizontal));
+constexpr Node dynamic_page = menu::submenu(sid(TextId::Voice), kFixedChildren, menu::Layout::Horizontal);
 
 /// A group whose middle member lists nothing: it contributes no page (`HorizontalMenuGroup::switchVisiblePage` skips a
 /// member with 0 pages).
 constexpr const Node* kGroupPageAChildren[] = {&enum_col, &toggle_col};
-constexpr Node group_page_a = menu::submenu(sid(String::STRING_FOR_LPF), kGroupPageAChildren, menu::Layout::Horizontal);
+constexpr Node group_page_a = menu::submenu(sid(TextId::Lpf), kGroupPageAChildren, menu::Layout::Horizontal);
 constexpr const Node* kGroupEmptyChildren[] = {&fixed_hidden_a, &fixed_hidden_b};
-constexpr Node group_page_empty =
-    menu::submenu(sid(String::STRING_FOR_HPF), kGroupEmptyChildren, menu::Layout::Horizontal);
+constexpr Node group_page_empty = menu::submenu(sid(TextId::Hpf), kGroupEmptyChildren, menu::Layout::Horizontal);
 constexpr const Node* kGroupPageBChildren[] = {&filler_col};
-constexpr Node group_page_b =
-    menu::submenu(sid(String::STRING_FOR_FILTER_ROUTE), kGroupPageBChildren, menu::Layout::Horizontal);
+constexpr Node group_page_b = menu::submenu(sid(TextId::FilterRoute), kGroupPageBChildren, menu::Layout::Horizontal);
 /// A column that begins its own session from the horizontal page (`allowToBeginSessionFromHorizontalMenu`).
-constexpr Node session_plain_col = menu::with_allow_session_from_horizontal(
-    menu::int_item(sid(String::STRING_FOR_RECORD_TO_SAMPLE), get_filler_col, set_filler_col,
-	               deluge::ui::widgets::oled::Range{0, 50, 1}));
+constexpr Node session_plain_col = menu::with_allow_session_from_horizontal(menu::int_item(
+    sid(TextId::RecordToSample), get_filler_col, set_filler_col, deluge::ui::widgets::oled::Range{0, 50, 1}));
 constexpr const Node* kSessionPageChildren[] = {&enum_col, &session_plain_col};
 constexpr Node session_page =
-    menu::submenu(sid(String::STRING_FOR_SAMPLE_RECORDER), kSessionPageChildren, menu::Layout::Horizontal);
+    menu::submenu(sid(TextId::SampleRecorder), kSessionPageChildren, menu::Layout::Horizontal);
 /// Oscillator 2's own file browser, second on page 1, under a menu whose source is oscillator 1; two columns on page 2.
 constexpr const Node* kOtherSourceChildren[] = {
     &enum_col, &menu::nodes::file1_selector, &toggle_col, &filler_col, &chain_col, &session_plain_col};
 constexpr Node other_source_page =
-    menu::submenu(sid(String::STRING_FOR_OSCILLATOR_2), kOtherSourceChildren, menu::Layout::Horizontal);
+    menu::submenu(sid(TextId::Oscillator2), kOtherSourceChildren, menu::Layout::Horizontal);
 /// A range-specific submenu, second on the page: an item whose entry is a level deeper, so whether it was entered
 /// past a refused first range shows in the depth. (The recorder is range-specific too, but the port's recorder
 /// itself refuses a source with no range, so its entry leaves the depth as it was either way.)
 constexpr const Node* kRangeSubmenuChildren[] = {&filler_col};
 constexpr Node range_submenu =
-    menu::with_range_specific(menu::submenu(sid(String::STRING_FOR_SAMPLE_RECORDER), kRangeSubmenuChildren));
+    menu::with_range_specific(menu::submenu(sid(TextId::SampleRecorder), kRangeSubmenuChildren));
 constexpr const Node* kRangeSubmenuPageChildren[] = {&enum_col, &range_submenu};
 constexpr Node range_submenu_page =
-    menu::submenu(sid(String::STRING_FOR_OSCILLATOR_2), kRangeSubmenuPageChildren, menu::Layout::Horizontal);
+    menu::submenu(sid(TextId::Oscillator2), kRangeSubmenuPageChildren, menu::Layout::Horizontal);
 constexpr const Node* kSyntheticGroupMembers[] = {&group_page_a, &group_page_empty, &group_page_b};
-constexpr Node synthetic_group = menu::group(sid(String::STRING_FOR_FILTERS), kSyntheticGroupMembers);
+constexpr Node synthetic_group = menu::group(sid(TextId::Filters), kSyntheticGroupMembers);
 
 // A single four-slot value column, for the LED "one wide item" exception.
 int32_t g_wide_col = 0;
@@ -337,15 +329,15 @@ int32_t get_wide_col(const MenuContext&) {
 void set_wide_col(const MenuContext&, int32_t v) {
 	g_wide_col = v;
 }
-constexpr Node wide_col_inner = menu::int_item(sid(String::STRING_FOR_MASTER_LEVEL), get_wide_col, set_wide_col,
-                                               deluge::ui::widgets::oled::Range{0, 50, 1});
+constexpr Node wide_col_inner =
+    menu::int_item(sid(TextId::MasterLevel), get_wide_col, set_wide_col, deluge::ui::widgets::oled::Range{0, 50, 1});
 constexpr Node wide_col = menu::nodes::with_slots(wide_col_inner, 4);
 constexpr const Node* kWideChildren[] = {&wide_col};
-constexpr Node wide_page = menu::submenu(sid(String::STRING_FOR_MASTER_LEVEL), kWideChildren, menu::Layout::Horizontal);
+constexpr Node wide_page = menu::submenu(sid(TextId::MasterLevel), kWideChildren, menu::Layout::Horizontal);
 
 // A vertical page, for the "all six off" example.
 constexpr const Node* kVerticalChildren[] = {&chain_target};
-constexpr Node vertical_page = menu::submenu(sid(String::STRING_FOR_SETTINGS), kVerticalChildren);
+constexpr Node vertical_page = menu::submenu(sid(TextId::Settings), kVerticalChildren);
 
 constexpr const Node* kRoots[] = {&horiz_page,
                                   &wide_page,
@@ -501,8 +493,8 @@ Banner expect_one_notification(Self& self, const PopupCapture& popups) {
 }
 
 /// @return Whether @p e is a popup, gone by itself or staying, reading l10n string @p id.
-bool is_popup_of(const deluge::ui::scenes::spec::PopupEvent& e, String id) {
-	return (e.kind == PopupKind::POPUP || e.kind == PopupKind::PERSISTENT) && e.text == deluge::l10n::get(id);
+bool is_popup_of(const deluge::ui::scenes::spec::PopupEvent& e, TextId id) {
+	return (e.kind == PopupKind::POPUP || e.kind == PopupKind::PERSISTENT) && e.text == deluge::ui::l10n::c_str(id);
 }
 
 /// @brief Whether \p f declared \p b's LED `On` this frame -- `LedFrame` has no query accessor of
@@ -540,7 +532,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// ...and notifies (main's `HorizontalMenu::selectEncoderAction` -> `HorizontalMenu::displayNotification`,
 		// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
 		const Banner n = expect_one_notification(self, popups);
-		expect(n.title).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_MODE)));
+		expect(n.title).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Mode)));
 		expect(n.value.empty()).to_be_false();
 	});
 
@@ -634,7 +626,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.turn(1, 10);
 		r.shell.tick(20);
 		const Banner n = expect_one_notification(self, popups);
-		expect(n.value).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_ENABLED)));
+		expect(n.value).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Enabled)));
 	});
 
 	it("a column whose legacy item shortens draws main's short label and short option", _ {
@@ -643,20 +635,20 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		Rig r;
 		const MenuContext ctx = r.open(horiz_page);
 		constexpr Node shortened = menu::with_short_options(menu::with_short_column_label(
-		    menu::enumeration(sid(String::STRING_FOR_NOTE_MODE), kShortEnumNames, get_enum_col, set_enum_col)));
+		    menu::enumeration(sid(TextId::NoteMode), kShortEnumNames, get_enum_col, set_enum_col)));
 		constexpr Node plain =
-		    menu::enumeration(sid(String::STRING_FOR_NOTE_MODE), kShortEnumNames, get_enum_col, set_enum_col);
+		    menu::enumeration(sid(TextId::NoteMode), kShortEnumNames, get_enum_col, set_enum_col);
 		menu::NodeText label_scratch;
 		expect(std::string(menu::column_label(shortened, ctx, label_scratch))).to_equal(std::string("NMOD"));
 		expect(std::string(menu::column_label(plain, ctx, label_scratch)))
-		    .to_equal(std::string(deluge::l10n::get(String::STRING_FOR_NOTE_MODE)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(TextId::NoteMode)));
 
 		std::array<std::string_view, 2> names{};
 		std::array<deluge::ui::shell::TextScratch, 2> scratch{};
 		expect(menu::bindings::names(shortened, ctx, names, scratch, menu::bindings::NameForm::Short)).to_equal(size_t{2});
 		expect(std::string(names[1])).to_equal(std::string("RAND"));
 		expect(menu::bindings::names(plain, ctx, names, scratch, menu::bindings::NameForm::Short)).to_equal(size_t{2});
-		expect(std::string(names[1])).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_RANDOM)));
+		expect(std::string(names[1])).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Random)));
 	});
 
 	it("the arp preset column draws no label: a big OFF, else the preset's icon", _ {
@@ -670,7 +662,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		menu::present_column(menu::nodes::arp_preset, ctx, static_cast<int32_t>(ArpPreset::OFF), slot, col);
 		expect(col.show_label).to_equal(false);
 		expect(col.render == deluge::ui::widgets::oled::art_column).to_equal(true);
-		expect(std::string(slot.art.text)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_OFF)));
+		expect(std::string(slot.art.text)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Off)));
 		expect(slot.art.face == deluge::ui::widgets::oled::ArtColumn::Face::Title).to_equal(true);
 
 		menu::present_column(menu::nodes::arp_preset, ctx, static_cast<int32_t>(ArpPreset::RANDOM), slot, col);
@@ -761,7 +753,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `ArpNonSoundInteger::getColumnLabel`
 		// (`origin/main:src/deluge/gui/menu_item/arpeggiator/midi_cv/arp_integer.h`)): the two slots carry the whole
 		// name.
-		const std::string rhythm = deluge::l10n::get(String::STRING_FOR_RHYTHM);
+		const std::string rhythm = deluge::ui::l10n::c_str(TextId::Rhythm);
 		expect(std::string(col.label)).to_equal(rhythm);
 		menu::present_column(menu::nodes::arp_rhythm_midi, ctx, 5, slot, col);
 		expect(static_cast<int>(slot.art.dx)).to_equal(1);
@@ -861,9 +853,9 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		const MenuContext ctx = r.open(horiz_page);
 		char buf[32];
 		expect(std::string(menu::column_notification(menu::nodes::stutter_direction, ctx, 0, std::span<char>{buf, sizeof(buf)})))
-		    .to_equal(std::string(deluge::l10n::get(String::STRING_FOR_USE_SONG_SHORT)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(TextId::UseSongShort)));
 		expect(std::string(menu::column_notification(menu::nodes::stutter_direction, ctx, 3, std::span<char>{buf, sizeof(buf)})))
-		    .to_equal(std::string(deluge::l10n::get(String::STRING_FOR_FORWARD_PING_PONG)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(TextId::ForwardPingPong)));
 	});
 
 	it("portamento, detune, pulse width and delay amount columns draw main's pictures", _ {
@@ -958,10 +950,10 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		expect(drawn(menu::nodes::sample1_recorder)).to_be_true();
 		expect(static_cast<int>(slot.draw.raw)).to_equal(1);
 
-		const std::string end3 = std::string(deluge::l10n::get(String::STRING_FOR_END_POINT)).substr(0, 3);
+		const std::string end3 = std::string(deluge::ui::l10n::c_str(TextId::EndPoint)).substr(0, 3);
 		expect(drawn(menu::nodes::sample0_start)).to_be_true();
 		expect(slot.draw.shape).to_equal(Shape::LoopStart);
-		expect(std::string(col.label)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_START_POINT_SHORT)));
+		expect(std::string(col.label)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::StartPointShort)));
 		expect(drawn(menu::nodes::sample1_end)).to_be_true();
 		expect(slot.draw.shape).to_equal(Shape::LoopEnd);
 		expect(std::string(col.label)).to_equal(end3);
@@ -1067,7 +1059,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		};
 		ctx.source_index = 0;
 		ctx.range_index = 0;
-		expect(banner(150)).to_equal("1.50 (" + std::string(deluge::l10n::get(String::STRING_FOR_BOTTOM)) + "-E1)");
+		expect(banner(150)).to_equal("1.50 (" + std::string(deluge::ui::l10n::c_str(TextId::Bottom)) + "-E1)");
 		ctx.range_index = 1;
 		expect(banner(-150)).to_equal("-1.50 (F1-C3)");
 		ctx.range_index = 2;
@@ -1200,7 +1192,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		menu::ColumnSlot slot;
 		deluge::ui::widgets::oled::Column col;
 		menu::present_column(menu::nodes::master_transpose, ctx, -1200, slot, col);
-		expect(std::string(col.label)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_TRANSPOSE)));
+		expect(std::string(col.label)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Transpose)));
 		expect(std::string(slot.text.value)).to_equal(std::string("-12"));
 		menu::present_column(menu::nodes::master_transpose, ctx, -950, slot, col);
 		expect(std::string(slot.text.value)).to_equal(std::string("-9.50"));
@@ -1215,8 +1207,8 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		menu::ColumnSlot slot;
 		deluge::ui::widgets::oled::Column col;
 		menu::present_column(menu::nodes::arp_sync, ctx, 0, slot, col);
-		expect(std::string(col.label)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_SYNC)));
-		expect(std::string(slot.art.text)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_OFF)));
+		expect(std::string(col.label)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Sync)));
+		expect(std::string(slot.art.text)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Off)));
 		expect(slot.art.face == deluge::ui::widgets::oled::ArtColumn::Face::Row).to_equal(true);
 
 		const int32_t sixteenth = static_cast<int32_t>(SYNC_LEVEL_16TH); // an even sync's option is its level
@@ -1255,10 +1247,10 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 			menu::present_column(node, ctx, value, slot, col);
 			return std::string(col.label);
 		};
-		expect(label_of(nodes::voice_count, 8)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_MAX_VOICES_SHORT)));
-		expect(label_of(nodes::delay_amount, 20)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_AMOUNT_SHORT)));
-		expect(label_of(nodes::osc0_phase, 0)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_RETRIGGER_PHASE_SHORT)));
-		expect(label_of(nodes::comp_attack, 0)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_ATTACK_SHORT)));
+		expect(label_of(nodes::voice_count, 8)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::MaxVoicesShort)));
+		expect(label_of(nodes::delay_amount, 20)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::AmountShort)));
+		expect(label_of(nodes::osc0_phase, 0)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::RetriggerPhaseShort)));
+		expect(label_of(nodes::comp_attack, 0)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::AttackShort)));
 	});
 
 	it("the columns main draws without a label draw none", _ {
@@ -1296,7 +1288,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		expect(static_cast<int>(slot.art.dy)).to_equal(2);
 
 		menu::present_column(nodes::sample0_reverse, ctx, 1, slot, col);
-		expect(std::string(col.label)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_PLAY)));
+		expect(std::string(col.label)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Play)));
 		expect(col.render == deluge::ui::widgets::oled::art_column).to_equal(true);
 		expect(slot.art.icon).to_equal(&deluge::ui::gfx::oled::icons::direction);
 		expect(slot.art.reversed).to_equal(true);
@@ -1317,7 +1309,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		expect(slot.meter.hint == deluge::ui::widgets::oled::Hint::Slider).to_equal(true);
 		menu::present_column(nodes::osc0_phase, ctx, -1, slot, col);
 		expect(col.render == deluge::ui::widgets::oled::text_column).to_equal(true);
-		expect(std::string(slot.text.value)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_OFF)));
+		expect(std::string(slot.text.value)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Off)));
 	});
 
 	it("a column's notification spells main's getNotificationValue", _ {
@@ -1332,7 +1324,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		const auto banner = [&](const Node& node, int32_t value) {
 			return std::string(menu::column_notification(node, ctx, value, std::span<char>{buf, sizeof(buf)}));
 		};
-		const std::string off = deluge::l10n::get(String::STRING_FOR_OFF);
+		const std::string off = deluge::ui::l10n::c_str(TextId::Off);
 		expect(banner(nodes::arp_sync, 0)).to_equal(off);
 		const int32_t sixteenth = static_cast<int32_t>(SYNC_LEVEL_16TH);
 		expect(banner(nodes::arp_sync, sixteenth)).to_equal(std::string("8th-notes"));
@@ -1358,9 +1350,9 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		expect(short_name(menu::nodes::hpf_mode, 2)).to_equal(std::string("12dB"));
 		expect(short_name(menu::nodes::lpf_mode, 1)).to_equal(std::string("24dB"));
 		expect(short_name(menu::nodes::delay_type, 2))
-		    .to_equal(std::string(deluge::l10n::get(String::STRING_FOR_ANALOG_SHORT)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(TextId::AnalogShort)));
 		expect(short_name(menu::nodes::voice_priority, 1))
-		    .to_equal(std::string(deluge::l10n::get(String::STRING_FOR_MEDIUM_SHORT)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(TextId::MediumShort)));
 	});
 
 	it("the filters group pages LPF, HPF and FILTER ROUTE as 1/3, 2/3, 3/3", _ {
@@ -1374,22 +1366,22 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.shell.tick(0);
 		menu::NodeText scratch;
 		const auto title = [&] { return std::string(menu_scene().page_title(scratch)); };
-		expect(title()).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_LPF)));
+		expect(title()).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Lpf)));
 		expect(static_cast<int>(menu_scene().horizontal_paging().total_pages)).to_equal(3);
 		expect(static_cast<int>(menu_scene().horizontal_paging().page)).to_equal(0);
 		r.press(kCrossScreenX, kCrossScreenY, 300);
 		r.shell.tick(400);
-		expect(title()).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_HPF)));
+		expect(title()).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Hpf)));
 		expect(static_cast<int>(menu_scene().horizontal_paging().page)).to_equal(1);
 		r.press(kCrossScreenX, kCrossScreenY, 600);
 		r.shell.tick(700);
-		expect(title()).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_FILTER_ROUTE)));
+		expect(title()).to_equal(std::string(deluge::ui::l10n::c_str(TextId::FilterRoute)));
 		r.press(kCrossScreenX, kCrossScreenY, 900);
 		r.shell.tick(1000);
-		expect(title()).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_LPF)));
+		expect(title()).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Lpf)));
 		r.press(kScaleX, kScaleY, 1200);
 		r.shell.tick(1300);
-		expect(title()).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_FILTER_ROUTE)));
+		expect(title()).to_equal(std::string(deluge::ui::l10n::c_str(TextId::FilterRoute)));
 	});
 
 	it("SCALE and CROSS_SCREEN light on a one-page member of a group", _ {
@@ -1417,7 +1409,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.shell.tick(400);
 		menu::NodeText scratch;
 		expect(std::string(menu_scene().page_title(scratch)))
-		    .to_equal(std::string(deluge::l10n::get(String::STRING_FOR_FILTER_ROUTE)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(TextId::FilterRoute)));
 	});
 
 	it("reopening a group lands on the member and column last focused", _ {
@@ -1436,7 +1428,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.shell.tick(600);
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(static_cast<int>(focused));
 		menu::NodeText scratch;
-		expect(std::string(menu_scene().page_title(scratch))).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_HPF)));
+		expect(std::string(menu_scene().page_title(scratch))).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Hpf)));
 		(void)ctx;
 	});
 
@@ -1974,9 +1966,9 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		menu::bindings::write(menu::nodes::mod_fx_type, ctx, 1); // flanger
 		menu::NodeText scratch;
 		expect(std::string(menu::display_text(menu::nodes::mod_fx_depth, menu::ValueTextUse::Name, ctx, scratch)))
-		    .to_equal(std::string(deluge::l10n::get(String::STRING_FOR_DEPTH)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(TextId::Depth)));
 		expect(std::string(menu::display_text(menu::nodes::mod_fx_depth, menu::ValueTextUse::Title, ctx, scratch)))
-		    .to_equal(std::string(deluge::l10n::get(String::STRING_FOR_DEPTH)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(TextId::Depth)));
 	});
 
 	it("the filter morph's name and title are the long morph name for its family", _ {
@@ -1986,10 +1978,10 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		menu::NodeText scratch;
 		menu::bindings::write(menu::nodes::lpf_mode, ctx, 3); // SVF band
 		expect(std::string(menu::display_text(menu::nodes::lpf_morph, menu::ValueTextUse::Title, ctx, scratch)))
-		    .to_equal(std::string(deluge::l10n::get(String::STRING_FOR_MORPH)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(TextId::Morph)));
 		menu::bindings::write(menu::nodes::lpf_mode, ctx, 1); // 24 dB ladder
 		expect(std::string(menu::display_text(menu::nodes::lpf_morph, menu::ValueTextUse::Name, ctx, scratch)))
-		    .to_equal(std::string(deluge::l10n::get(String::STRING_FOR_DRIVE)));
+		    .to_equal(std::string(deluge::ui::l10n::c_str(TextId::Drive)));
 	});
 
 	it("the mod FX page is titled with the effect's name past its first page", _ {
@@ -2001,10 +1993,10 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		menu::bindings::write(menu::nodes::mod_fx_type, ctx, 1); // flanger
 		r.shell.tick(0);
 		menu::NodeText scratch;
-		expect(std::string(menu_scene().page_title(scratch))).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_MOD_FX)));
+		expect(std::string(menu_scene().page_title(scratch))).to_equal(std::string(deluge::ui::l10n::c_str(TextId::ModFx)));
 		r.press(kCrossScreenX, kCrossScreenY, 300);
 		r.shell.tick(400);
-		expect(std::string(menu_scene().page_title(scratch))).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_FLANGER)));
+		expect(std::string(menu_scene().page_title(scratch))).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Flanger)));
 	});
 
 	it("a group lists its members' columns, not the member pages themselves", _ {
@@ -2042,11 +2034,11 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		deluge::ui::widgets::oled::Column col;
 		menu::bindings::write(menu::nodes::lpf_mode, ctx, 1); // 24 dB ladder
 		menu::present_column(menu::nodes::lpf_morph, ctx, 20, slot, col);
-		expect(std::string(col.label)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_DRIVE)));
+		expect(std::string(col.label)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::Drive)));
 		expect(address_of(col.render)).to_equal(address_of(deluge::ui::widgets::oled::meter_column));
 		menu::bindings::write(menu::nodes::lpf_mode, ctx, 3); // SVF band
 		menu::present_column(menu::nodes::lpf_morph, ctx, 20, slot, col);
-		expect(std::string(col.label)).to_equal(std::string(deluge::l10n::get(String::STRING_FOR_MORPH_SHORT)));
+		expect(std::string(col.label)).to_equal(std::string(deluge::ui::l10n::c_str(TextId::MorphShort)));
 		expect(address_of(col.render)).to_equal(address_of(deluge::ui::widgets::oled::draw_column));
 		expect(slot.draw.shape).to_equal(deluge::ui::widgets::oled::DrawColumn::Shape::Slider);
 		expect(slot.draw.norm).to_equal(20.f / 50.f);
@@ -2152,7 +2144,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.press(kKitX, kKitY, 200); // new focus: notifies, does not flip
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(1);
 		expect(g_toggle_col).to_be_false();
-		const std::string monophonic{deluge::l10n::get(String::STRING_FOR_MONOPHONIC)};
+		const std::string monophonic{deluge::ui::l10n::c_str(TextId::Monophonic)};
 		// The new-focus notification is main's `HorizontalMenu::handleInstrumentButtonPress`
 		// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`); a `Toggle` spells no value
 		// (`MenuItem::getNotificationValue` in `origin/main:src/deluge/gui/menu_item/menu_item.h`).
@@ -2693,7 +2685,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.shell.tick(205); // the press is handled at the tick
 		r.shell.tick(215);
 		expect(std::ranges::any_of(popups.events(), [](const deluge::ui::scenes::spec::PopupEvent& e) {
-			return is_popup_of(e, String::STRING_FOR_ERROR_INSUFFICIENT_RAM);
+			return is_popup_of(e, TextId::ErrorInsufficientRam);
 		})).to_be_true();
 		expect(depth_of()).to_equal(0);
 		for (const SourceResources& source : sound->sourceResources) {
@@ -2723,7 +2715,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.button(kKitX, kKitY, false, 710);
 		r.shell.tick(720);
 		expect(std::ranges::any_of(popups.events(), [](const deluge::ui::scenes::spec::PopupEvent& e) {
-			return is_popup_of(e, String::STRING_FOR_ERROR_INSUFFICIENT_RAM);
+			return is_popup_of(e, TextId::ErrorInsufficientRam);
 		})).to_be_true();
 		expect(depth_of()).to_equal(1);
 		for (const SourceResources& source : sound->sourceResources) {
@@ -2750,7 +2742,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(1);
 		expect(depth_of()).to_equal(0);
 		const auto error = std::ranges::find_if(raised, [](const deluge::ui::scenes::spec::PopupEvent& e) {
-			return is_popup_of(e, String::STRING_FOR_ERROR_INSUFFICIENT_RAM);
+			return is_popup_of(e, TextId::ErrorInsufficientRam);
 		});
 		expect(std::ranges::distance(raised.begin(), error)).to_be_less_than(std::ranges::ssize(raised));
 		expect(std::any_of(error, raised.end(), [](const deluge::ui::scenes::spec::PopupEvent& e) {

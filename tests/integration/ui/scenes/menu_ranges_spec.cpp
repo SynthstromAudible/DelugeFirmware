@@ -5,8 +5,6 @@
 /// `RangeStorageGuard` restores whatever the process had before, so no example leaks into the next.
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
@@ -52,8 +50,9 @@ import deluge.music.core;
 
 #include "cppspec.hpp"
 
+import deluge.ui.l10n.id;
+
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::BoardProfile;
@@ -68,7 +67,6 @@ namespace {
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }

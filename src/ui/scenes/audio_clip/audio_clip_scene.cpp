@@ -61,7 +61,6 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 
-#include "gui/l10n/strings.h"
 #include "project/audio_input.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -73,6 +72,7 @@
 
 import std.compat;
 import deluge.base.text.number_format;
+import deluge.ui.l10n.id;
 
 import deluge.base.numeric.bits;
 import deluge.music.core;
@@ -98,7 +98,7 @@ using deluge::ui::scenes::bind::ResizeKind;
 namespace {
 
 /// @brief One l10n string id, as `Action::popup_string` wants it. `marker_scene.cpp`'s `sid`.
-constexpr uint16_t sid(deluge::l10n::String s) {
+constexpr uint16_t sid(deluge::ui::l10n::TextId s) {
 	return static_cast<uint16_t>(s);
 }
 
@@ -558,8 +558,8 @@ uint16_t AudioClipScene::clear_clip() {
 	// `AudioClipView::buttonAction`'s clear, as one request: the clear and its undo step.
 	(void)edits->clear_clip(*clip_, !clear, true);
 	// Legacy's two popups, chosen by the same flag that chose the argument above.
-	const uint16_t popup = clear ? sid(deluge::l10n::String::STRING_FOR_SAMPLE_CLEARED)
-	                             : sid(deluge::l10n::String::STRING_FOR_CLIP_CLEARED);
+	const uint16_t popup =
+	    clear ? sid(deluge::ui::l10n::TextId::SampleCleared) : sid(deluge::ui::l10n::TextId::ClipCleared);
 	// `AudioClipView::buttonAction`'s `endMarkerVisible = false` and blink-timer unset: the setter
 	// resets the blink state with the marker.
 	set_end_marker_visible(false);
@@ -912,10 +912,9 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 	// `origin/main:src/deluge/gui/views/clip_view.cpp`) ----
 	if (no_ui_mode_active() && !ctx.held.has(ButtonId::YEnc) && ctx.shift) {
 		if (!scrollable_and_zoomable()) {
-			(void)r.actions.try_push_back(
-			    ShellAction{.kind = ShellAction::Kind::Popup,
-				            .surface = SurfaceRole::Main,
-				            .popup_string = sid(deluge::l10n::String::STRING_FOR_CANT_EDIT_LENGTH)});
+			(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::Popup,
+			                                          .surface = SurfaceRole::Main,
+			                                          .popup_string = sid(deluge::ui::l10n::TextId::CantEditLength)});
 			return r;
 		}
 		const auto old_length = static_cast<uint32_t>(loop_length());
@@ -1064,10 +1063,9 @@ Result AudioClipScene::edit_clip_length_without_timestretching(int32_t offset) {
 		return r;
 	}
 	if (!scrollable_and_zoomable()) {
-		(void)r.actions.try_push_back(
-		    ShellAction{.kind = ShellAction::Kind::Popup,
-			            .surface = SurfaceRole::Main,
-			            .popup_string = sid(deluge::l10n::String::STRING_FOR_CANT_EDIT_LENGTH)});
+		(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::Popup,
+		                                          .surface = SurfaceRole::Main,
+		                                          .popup_string = sid(deluge::ui::l10n::TextId::CantEditLength)});
 		return r;
 	}
 	if (timeline_.scroll_right_to_end_of_length_if_necessary(loop_length())) {
@@ -1128,12 +1126,12 @@ void AudioClipScene::clip_length_to_sample_length() {
 	const int32_t old_length = loop_length();
 	// A clip with no sample to measure is refused, which legacy reports as no sample.
 	if (!edits->resize_audio_clip(*clip_, ResizeKind::TO_SAMPLE_LENGTH, 0, old_length)) {
-		deluge::base::notify::notice_string(sid(deluge::l10n::String::STRING_FOR_NO_SAMPLE));
+		deluge::base::notify::notice_string(sid(deluge::ui::l10n::TextId::NoSample));
 		return;
 	}
 	after_loop_length_change(old_length, loop_length());
 	note_undo_scroll();
-	deluge::base::notify::notice_string(sid(deluge::l10n::String::STRING_FOR_CLIP_LENGTH_ADJUSTED));
+	deluge::base::notify::notice_string(sid(deluge::ui::l10n::TextId::ClipLengthAdjusted));
 }
 
 void AudioClipScene::show_zoom_level() const {

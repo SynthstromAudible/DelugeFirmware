@@ -4,13 +4,13 @@
 /// @brief A target's value, range, choices, names and applicability, from its descriptor, its record and the name
 /// table; and the write request for a menu value.
 
-#include "gui/l10n/strings.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::bind {
 
@@ -25,10 +25,10 @@ struct View {
 
 /// @brief One entry of a CHOICE row's list, in menu order.
 struct ChoiceName {
-	l10n::String name{l10n::String::EMPTY_STRING};
+	l10n::TextId name{l10n::TextId::Empty};
 	/// The setting's short spelling of the choice (`SettingNames::short_choices`), a horizontal column's text; empty
 	/// when the setting has none.
-	l10n::String short_name{l10n::String::EMPTY_STRING};
+	l10n::TextId short_name{l10n::TextId::Empty};
 	bool unavailable{false}; ///< the stored choice, listed although it no longer applies; shown marked
 };
 

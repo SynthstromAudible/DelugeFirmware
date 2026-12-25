@@ -93,7 +93,6 @@
 /// @note Like `menu_scripts_spec.cpp`, this file may include `gui/` and `hid/`; the library may not.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
@@ -264,7 +263,6 @@ void install_display() {
 ///        `menu_scripts_spec.cpp`'s `reset_globals` does.
 void reset_globals() {
 	menu_scene().reset_process_state(); // each example starts with the rows a boot has
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 	deluge::base::notify::dirty().drain();

@@ -3,11 +3,9 @@
 ///        alike whichever way it took.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "support/popup_capture.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/notify_drain.h"
 #include "hid/display/display.h"
 
@@ -21,6 +19,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n;
+
 namespace {
 
 using deluge::ui::scenes::spec::PopupCapture;
@@ -33,7 +33,7 @@ void drain_notices() {
 }
 
 /// @brief A scene's answer holding one `Popup` action for @p id.
-deluge::ui::shell::Result popup_result(deluge::l10n::String id) {
+deluge::ui::shell::Result popup_result(deluge::ui::l10n::TextId id) {
 	deluge::ui::shell::Result r;
 	(void)r.actions.try_push_back(deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::Popup,
 	                                                        .popup_string = static_cast<uint16_t>(id)});
@@ -46,12 +46,12 @@ deluge::ui::shell::Result popup_result(deluge::l10n::String id) {
 describe popup_capture_spec_body("spec::PopupCapture", $ {
 	it("records a popup on legacy's display, a notice and a scene's Popup action as the same thing seen", _ {
 		drain_notices();
-		const std::string text = deluge::l10n::get(deluge::l10n::String::STRING_FOR_CLIP_LENGTH_ADJUSTED);
+		const std::string text = deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::ClipLengthAdjusted);
 		PopupCapture capture;
 		display->displayPopup(text.c_str());
 		deluge::base::notify::notice_string(
-		    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_CLIP_LENGTH_ADJUSTED));
-		capture.take(popup_result(deluge::l10n::String::STRING_FOR_CLIP_LENGTH_ADJUSTED));
+		    static_cast<uint16_t>(deluge::ui::l10n::TextId::ClipLengthAdjusted));
+		capture.take(popup_result(deluge::ui::l10n::TextId::ClipLengthAdjusted));
 		const std::string seen = "popup: " + text;
 		expect(capture.seen()).to_equal(std::vector<std::string>{seen, seen, seen});
 		expect(capture.events().size()).to_equal(size_t{3});

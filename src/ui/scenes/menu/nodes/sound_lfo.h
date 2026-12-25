@@ -31,12 +31,11 @@
 ///       (`origin/main:src/deluge/gui/menu_item/sync_level.cpp`) -- dynamic text this generation's interpreter does not
 ///       draw yet, which is why the node carries no `names`.
 ///
-/// @note **`lfo::Type`'s title is a `FormattedTitle`** substituting the LFO number into `STRING_FOR_LFO_TYPE`
+/// @note **`lfo::Type`'s title is a `FormattedTitle`** substituting the LFO number into `TextId::LfoType`
 ///       (`Type::getTitle` in `origin/main:src/deluge/gui/menu_item/lfo/type.h`), as `lfo::Sync`'s is
-///       (`origin/main:src/deluge/gui/menu_item/lfo/sync.h`) for the `STRING_FOR_LFO_SYNC` its menus pass; both nodes
+///       (`origin/main:src/deluge/gui/menu_item/lfo/sync.h`) for the `TextId::LfoSync` its menus pass; both nodes
 ///       carry that number as their `title_arg`.
 
-#include "gui/l10n/strings.h"
 #include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -47,6 +46,7 @@
 #include "plugin/types/display_mapping.h" // kMaxCombinedSync
 
 import std;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -66,28 +66,27 @@ inline constexpr IntRange kSyncLevelRange{0, deluge::plugin::kMaxCombinedSync, 1
 	inline constexpr Node lfo##n##_type = with_affect_entire(with_column_art(                                          \
 	    without_column_label(with_title_arg(                                                                           \
 	        with_title(                                                                                                \
-	            setting_item(sid(deluge::l10n::String::STRING_FOR_SHAPE), Kind::Enum,                                  \
+	            setting_item(sid(deluge::ui::l10n::TextId::Shape), Kind::Enum,                                         \
 				             {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "lfo" #n "/type"}),       \
-	            sid(deluge::l10n::String::STRING_FOR_LFO_TYPE)),                                                       \
+	            sid(deluge::ui::l10n::TextId::LfoType)),                                                               \
 	        (n))),                                                                                                     \
 	    lfo_type_art));                                                                                                \
 	inline constexpr Node lfo##n##_sync = with_affect_entire(with_title_arg(                                           \
 	    with_title(                                                                                                    \
-	        setting_item(sid(deluge::l10n::String::STRING_FOR_SYNC), Kind::SyncLevel,                                  \
+	        setting_item(sid(deluge::ui::l10n::TextId::Sync), Kind::SyncLevel,                                         \
 			             {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "lfo" #n "/syncLevel"}),      \
-	        sid(deluge::l10n::String::STRING_FOR_LFO_SYNC)),                                                           \
+	        sid(deluge::ui::l10n::TextId::LfoSync)),                                                                   \
 	    (n)));                                                                                                         \
 	inline constexpr Node lfo##n##_rate =                                                                              \
-	    with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_RATE), sound_param(rate_param), Hint::Knob,        \
-		                       nullptr, sid(deluge::l10n::String::rate_title)));                                       \
+	    with_patch_chain(param(sid(deluge::ui::l10n::TextId::Rate), sound_param(rate_param), Hint::Knob, nullptr,      \
+		                       sid(deluge::ui::l10n::TextId::rate_title)));                                            \
 	inline constexpr const Node* kLfo##n##Children[] = {&lfo##n##_type, &lfo##n##_sync, &lfo##n##_rate};               \
-	inline constexpr Node lfo##n =                                                                                     \
-	    submenu(sid(deluge::l10n::String::STRING_FOR_LFO##n), kLfo##n##Children, Layout::Horizontal)
+	inline constexpr Node lfo##n = submenu(sid(deluge::ui::l10n::TextId::Lfo##n), kLfo##n##Children, Layout::Horizontal)
 
-DELUGE_LFO(1, deluge::instruments::classic::param::kLfo1Rate, STRING_FOR_LFO1_RATE);
-DELUGE_LFO(2, deluge::instruments::classic::param::kLfo2Rate, STRING_FOR_LFO2_RATE);
-DELUGE_LFO(3, deluge::instruments::classic::param::kLfo3Rate, STRING_FOR_LFO3_RATE);
-DELUGE_LFO(4, deluge::instruments::classic::param::kLfo4Rate, STRING_FOR_LFO4_RATE);
+DELUGE_LFO(1, deluge::instruments::classic::param::kLfo1Rate, Lfo1Rate);
+DELUGE_LFO(2, deluge::instruments::classic::param::kLfo2Rate, Lfo2Rate);
+DELUGE_LFO(3, deluge::instruments::classic::param::kLfo3Rate, Lfo3Rate);
+DELUGE_LFO(4, deluge::instruments::classic::param::kLfo4Rate, Lfo4Rate);
 
 #undef DELUGE_LFO
 

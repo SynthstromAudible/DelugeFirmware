@@ -1,13 +1,13 @@
 #include "ui/scenes/keyboard/columns/sidebar.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/keyboard_state.h"
 #include "ui/scenes/keyboard/columns/columns.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -18,11 +18,10 @@ using project::KeyboardColumn;
 constexpr int32_t kFunctions = std::to_underlying(KeyboardColumn::Session) + 1;
 
 /// @brief Each function's name, as the popup on a change shows it.
-constexpr std::array<l10n::String, kFunctions> kFunctionNames{
-    l10n::String::STRING_FOR_COLUMN_VELOCITY,  l10n::String::STRING_FOR_COLUMN_MOD,
-    l10n::String::STRING_FOR_COLUMN_CHORD,     l10n::String::STRING_FOR_COLUMN_SONG_CHORD_MEM,
-    l10n::String::STRING_FOR_COLUMN_CHORD_MEM, l10n::String::STRING_FOR_COLUMN_SCALE_MODE,
-    l10n::String::STRING_FOR_COLUMN_DX,        l10n::String::STRING_FOR_COLUMN_SESSION,
+constexpr std::array<l10n::TextId, kFunctions> kFunctionNames{
+    l10n::TextId::ColumnVelocity,     l10n::TextId::ColumnMod,      l10n::TextId::ColumnChord,
+    l10n::TextId::ColumnSongChordMem, l10n::TextId::ColumnChordMem, l10n::TextId::ColumnScaleMode,
+    l10n::TextId::ColumnDx,           l10n::TextId::ColumnSession,
 };
 
 } // namespace

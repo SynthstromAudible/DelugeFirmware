@@ -16,7 +16,6 @@
 
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -41,7 +40,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/strings.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 
@@ -69,12 +67,14 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.l10n.id;
+
 /// `defaultAudioOutputInputChannel`, defined in `model/song/song.cpp`. Both sides write it
 /// (`AudioInputSelector::selectEncoderAction`), so an example that drives either half has to put it back.
 extern AudioInputChannel defaultAudioOutputInputChannel;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::context_menu::Descriptor;
 using deluge::ui::scenes::context_menu::DescriptorId;
 using deluge::ui::scenes::context_menu::Selection;
@@ -92,7 +92,6 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace cm = deluge::ui::scenes::context_menu;
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -285,7 +284,7 @@ describe audio_source_table("scenes::context_menu the audio-source descriptor", 
 		select_language();
 		const Descriptor& d = cm::descriptor(DescriptorId::AudioSource);
 		std::string names;
-		for (const String id : d.options) {
+		for (const TextId id : d.options) {
 			deluge::ui::shell::TextScratch scratch;
 			names += std::string(deluge_profile().text_or_digits(std::to_underlying(id), scratch)) + "\n";
 		}

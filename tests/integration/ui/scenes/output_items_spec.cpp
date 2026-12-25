@@ -21,7 +21,6 @@
 
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/language.h"
 #include "libdeluge/control_surface.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
@@ -112,7 +111,6 @@ constexpr uint8_t kSelectEncButtonX = 4, kSelectEncButtonY = 3;
 constexpr uint8_t kBackX = 7, kBackY = 1;
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }

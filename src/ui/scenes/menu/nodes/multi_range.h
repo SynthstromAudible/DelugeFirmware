@@ -54,7 +54,6 @@
 /// `noteOnToChangeRange`), reached from the root views through `util/sound_menu_open.h` and
 /// `MenuScene::select_range_for_note`.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/sound_osc.h" // the ten `range_specific` nodes this page chains to
@@ -69,6 +68,7 @@
 #include "ui/shell/profile.h" // ui::shell::TextScratch
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -244,10 +244,10 @@ inline constexpr const Node* kMultiRangeChainArray[] = {
 };
 inline constexpr std::span<const Node* const> kMultiRangeChain{kMultiRangeChainArray};
 
-/// @brief The picker's node -- title `STRING_FOR_NOTE_RANGE`
+/// @brief The picker's node -- title `TextId::NoteRange`
 ///        (`origin/main:src/deluge/gui/menu_item/multi_range.h` `MultiRange::getTitle`).
 inline constexpr Node multi_range = with_select_chain(
-    custom(sid(deluge::l10n::String::STRING_FOR_NOTE_RANGE), &kMultiRangeItem), &multi_range_chain, kMultiRangeChain);
+    custom(sid(deluge::ui::l10n::TextId::NoteRange), &kMultiRangeItem), &multi_range_chain, kMultiRangeChain);
 
 /// @brief `multi_range` as a one-element root span, the shape `kAllRoots` and the specs want.
 inline constexpr const Node* kMultiRangeRootArray[] = {&multi_range};

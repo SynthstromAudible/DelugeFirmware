@@ -19,7 +19,6 @@
 ///   * the shape: each root and custom root has the child count main's note editors have (4, 4, 9, 9);
 ///   * `validate_tree` over `kAllRoots` reports nothing about any node this file declares.
 ///
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -41,8 +40,6 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "gui/l10n/strings.h"
-
 #include "support/matchers/address_of.h"
 
 #include <algorithm>
@@ -62,6 +59,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n.id;
+
 using deluge::project::Iterance;
 
 namespace menu = deluge::ui::scenes::menu;
@@ -75,13 +74,12 @@ using deluge::ui::scenes::menu::ValueTextUse;
 using deluge::ui::scenes::services::EditPress;
 using deluge::ui::scenes::services::NoteEditSession;
 using deluge::ui::scenes::services::NoteSurface;
-using String = deluge::l10n::String;
+using String = deluge::ui::l10n::TextId;
 using deluge::test::matchers::address_of;
 
 namespace {
 
 void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 }
 
 std::string value_text_string(const menu::ValueTextFn fn, const menu::MenuContext& ctx, int32_t value,
