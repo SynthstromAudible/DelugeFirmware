@@ -13,6 +13,7 @@
 #include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/follow_current_clip.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/auditions.h"
@@ -127,6 +128,9 @@ void InstrumentClipScene::focus_regained() {
 void InstrumentClipScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	// The facts are read at each draw; a changed clip needs nothing held here dropped. A scroll or zoom an undo put
 	// back is the song's, which the timeline takes.
+	if (dirty.has(base::notify::Dirty::CurrentClip)) {
+		(void)follow_current_clip(*this, ports_, model_);
+	}
 	if (dirty.has(base::notify::Dirty::ClipNavigation)) {
 		navigation_restored();
 	}

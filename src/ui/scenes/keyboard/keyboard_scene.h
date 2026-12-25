@@ -9,6 +9,7 @@
 /// `bind::ClipEdits` after each gesture that changes it; it files no undo step. The buttons the keyboard does not take
 /// go to `services::ClipControls`, the instrument clip screen's.
 
+#include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -91,6 +92,7 @@ public:
 	void leds(widgets::core::LedFrame& frame) override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;
+	void on_model_changed(const base::notify::DirtySet& dirty) override;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
 	/// @brief Every frame while the recording tick square shows: it may move on any frame, as legacy's
 	///        `graphicsRoutine` hands it over every frame.

@@ -25,6 +25,7 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/follow_current_clip.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/root_scene.h"
@@ -519,6 +520,9 @@ void AutomationScene::on_exit() {
 
 void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	using base::notify::Dirty;
+	if (dirty.has(Dirty::CurrentClip)) {
+		(void)follow_current_clip(*this, ports_, model_);
+	}
 	// The squares go at once when the pad driver's are cleared (a keyboard or a waveform over the view), and when
 	// playback stops, as `PlaybackHandler::endPlayback` clears them.
 	if (dirty.has(Dirty::TickSquares)

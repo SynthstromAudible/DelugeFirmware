@@ -381,10 +381,6 @@ void arrangerRefreshRows(bool redraw) {
 	}
 }
 
-void arrangerRefreshHeldRowModTarget() {
-	arranger_scene().refresh_held_track_knobs();
-}
-
 void arrangerTracksChanged() {
 	// The arranger's own root and the performance view hand the scene the change themselves.
 	if (!automation_is(getRootUI()) || !automation_on_arranger_view()) {

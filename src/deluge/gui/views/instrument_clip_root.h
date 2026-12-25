@@ -57,10 +57,6 @@ void instrumentClipOpenNow();
 void instrumentClipSwapInBackground();
 /// @brief The clip's scroll and zoom changed under the view (an undo): the scene slides to them.
 void instrumentClipNavigationRestored();
-/// @brief The clip view opens on the current clip when it is open on another (InstrumentClipRootView's
-///        followCurrentClip).
-/// @return Whether it opened again.
-bool instrumentClipFollowCurrentClip();
 /// @}
 
 /// @name What the code outside the view asks of it (`main`'s view members of the same names)

@@ -1,4 +1,5 @@
 #include "ui/scenes/keyboard/keyboard_scene.h"
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
@@ -12,6 +13,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/follow_current_clip.h"
 #include "ui/scenes/keyboard/columns/sidebar.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/layouts/chords.h"
@@ -197,6 +199,12 @@ void KeyboardScene::store() {
 
 Layout& KeyboardScene::layout() {
 	return *layouts_[std::min<size_t>(static_cast<size_t>(state_.layout), layouts_.size() - 1)];
+}
+
+void KeyboardScene::on_model_changed(const base::notify::DirtySet& dirty) {
+	if (dirty.has(base::notify::Dirty::CurrentClip)) {
+		(void)follow_current_clip(*this, ports_, model_);
+	}
 }
 
 void KeyboardScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {

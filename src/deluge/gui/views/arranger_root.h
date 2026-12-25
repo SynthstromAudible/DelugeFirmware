@@ -108,8 +108,6 @@ void arrangerPlaybackStartedWithScroll(int32_t x_scroll);
 /// @brief The rows read again from the arrangement's row scroll, and drawn again when @p redraw (an undo, a new
 ///        output made under the arranger).
 void arrangerRefreshRows(bool redraw);
-/// @brief The held track's row now plays another clip: the knobs go to the row's track again.
-void arrangerRefreshHeldRowModTarget();
 
 /// @brief A track was made, changed or deleted: the arranger scene takes it now while another root draws the arranger's
 ///        sidebar (the automation view's arranger context), which hands the scene no model change of its own.

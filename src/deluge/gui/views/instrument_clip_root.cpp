@@ -135,10 +135,6 @@ void instrumentClipNavigationRestored() {
 	root().navigationRestored();
 }
 
-bool instrumentClipFollowCurrentClip() {
-	return root().followCurrentClip();
-}
-
 InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* asked, OutputType newOutputType, bool is_dx,
                                                     const deluge::storage::AcquireResult& acquired) {
 	// A kit on either side swaps the clip for a copy in its place: the drum creator opens on the copy

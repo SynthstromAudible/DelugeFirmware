@@ -97,6 +97,27 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 		hand.up(kAudition, 1);
 	});
 
+	it("points the knobs at the held track again when its row may play another clip", _ {
+		for (const Dirty fact : {Dirty::ActiveClipChanged, Dirty::OutputChanged}) {
+			ar::Rig rig;
+			ar::ShimSide side{rig};
+			side.enter();
+			Hand hand{side};
+			hand.down(kAudition, 1);
+			FakedPorts faked{true};
+			const auto pointed = [&] {
+				return std::ranges::count_if(faked.audition.calls,
+				                             [](const std::string& c) { return c.starts_with("point_knobs"); });
+			};
+			const std::ptrdiff_t before = pointed();
+			scene().on_model_changed(only(fact));
+			expect(pointed()).to_equal(before + 1);
+			scene().on_model_changed(only(Dirty::Oled));
+			expect(pointed()).to_equal(before + 1, "a redraw alone points nothing");
+			hand.up(kAudition, 1);
+		}
+	});
+
 	it("leaves the stutter alone when the change makes no new track", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};

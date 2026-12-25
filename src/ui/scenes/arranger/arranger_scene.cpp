@@ -97,6 +97,11 @@ void ArrangerScene::on_model_changed(const base::notify::DirtySet& dirty) {
 		refresh_rows();
 	}
 	reconcile_tracks(dirty.has(base::notify::Dirty::OutputChanged));
+	// The held track's row may now play another clip: the knobs follow it. Neither fact carries an output identity,
+	// so the held row's own track is read again.
+	if (dirty.has(base::notify::Dirty::OutputChanged) || dirty.has(base::notify::Dirty::ActiveClipChanged)) {
+		refresh_held_track_knobs();
+	}
 	// The rows the arrangement's row scroll puts on screen: an undo puts the scroll back under the view.
 	if (const bind::ArrangementRows* const rows = rows_port(); rows != nullptr && rows->rows_on_screen() != rows_) {
 		refresh_rows();

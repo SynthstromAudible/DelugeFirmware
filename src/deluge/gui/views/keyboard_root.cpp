@@ -70,10 +70,6 @@ void on_root(F change) {
 // The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
 static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::keyboard::KeyboardScene>);
 
-bool keyboard_follow_current_clip() {
-	return keyboardScreen.followCurrentClip();
-}
-
 PLACE_SDRAM_BSS
 deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene, deluge::gui::ui::NoLegacyMembers>
     keyboardScreen{&keyboard_scene, deluge::ui::scenes::keyboard::kKeyboardSceneKind,
