@@ -125,9 +125,8 @@
 ///   * **The `SYNC_SCALING` fill-mode arm's note halves** (`View::buttonAction` in
 ///   `origin/main:src/deluge/gui/views/view.cpp`). The
 ///     note-editor test needs no port here: it holds only in a note mode, and the note mode never lets this
-///     service see the press -- `gui::ui::forwardNoteButton` hands it to the mode's own handler, whose
-///     `return buttonAction(b, on, inCardRoutine)` reaches legacy's test itself, which asks
-///     `gui::ui::noteEditorOpen()`/`noteRowEditorOpen()`. The two fill adjustments stay with legacy's `View`, which
+///     service see the press -- `MenuScene::hand_on` hands it to the instrument clip scene, which answers it
+///     in the note editor's terms. The two fill adjustments stay with legacy's `View`, which
 ///     writes them through `deluge::ports::change_notes` and `change_row`. What this service ports is the arm's
 ///     "otherwise", fill mode, `bind::TransportActions::fill`.
 ///   * **`deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, ...)`** (`PlaybackHandler::setLedStates`).

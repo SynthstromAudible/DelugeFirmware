@@ -68,15 +68,6 @@ int pad_forwards = 0;
 PadCall last_pad_forward{};
 int marker_sidebar_requests = 0;
 bool marker_sidebar_answer = false;
-int note_button_forwards = 0;
-NoteButtonCall last_note_button{};
-std::optional<ActionResult> note_button_answer{};
-int note_horizontal_forwards = 0;
-int32_t last_note_horizontal_offset = 0;
-std::optional<ActionResult> note_horizontal_answer{};
-int note_vertical_forwards = 0;
-NoteVerticalCall last_note_vertical{};
-std::optional<ActionResult> note_vertical_answer{};
 int menu_save_forwards = 0;
 std::optional<ActionResult> menu_save_answer{};
 int menu_view_forwards = 0;
@@ -145,15 +136,6 @@ void reset() {
 	last_pad_forward = PadCall{};
 	marker_sidebar_requests = 0;
 	marker_sidebar_answer = false;
-	note_button_forwards = 0;
-	last_note_button = NoteButtonCall{};
-	note_button_answer = std::nullopt;
-	note_horizontal_forwards = 0;
-	last_note_horizontal_offset = 0;
-	note_horizontal_answer = std::nullopt;
-	note_vertical_forwards = 0;
-	last_note_vertical = NoteVerticalCall{};
-	note_vertical_answer = std::nullopt;
 	menu_save_forwards = 0;
 	menu_save_answer = std::nullopt;
 	menu_view_forwards = 0;
@@ -668,29 +650,7 @@ bool renderClipViewSidebarUnderMarker(uint32_t, Color[][kDisplayWidth + kSideBar
 	return fakelegacyui::marker_sidebar_answer;
 }
 
-// `gui/ui/shell_note_mode.cpp`'s share, on the same terms as `forwardGridPad` above except for the
-// answer: the guest acts on what these return, so each answers the settable value
-// `tests/unit/deluge/gui/support/fake_legacy_ui.h` names rather than a fixed one. The real ones read
-// `deluge::ui::scenes::menu_scene()` and call `instrumentClipView` -- which arm they take is
-// `tests/integration/ui/scenes/note_mode_spec.cpp`'s.
-std::optional<ActionResult> forwardNoteButton(deluge::hid::Button b, bool on) {
-	fakelegacyui::note_button_forwards++;
-	fakelegacyui::last_note_button = fakelegacyui::NoteButtonCall{b, on};
-	return fakelegacyui::note_button_answer;
-}
-
-std::optional<ActionResult> forwardNoteHorizontalEncoder(int32_t offset) {
-	fakelegacyui::note_horizontal_forwards++;
-	fakelegacyui::last_note_horizontal_offset = offset;
-	return fakelegacyui::note_horizontal_answer;
-}
-
-std::optional<ActionResult> forwardNoteVerticalEncoder(int32_t offset) {
-	fakelegacyui::note_vertical_forwards++;
-	fakelegacyui::last_note_vertical = fakelegacyui::NoteVerticalCall{offset};
-	return fakelegacyui::note_vertical_answer;
-}
-
+// `gui/ui/shell_note_mode.cpp`'s exit: the real one reads `deluge::ui::scenes::menu_scene()`.
 void exitNoteModeBeforeClose() {
 	fakelegacyui::note_mode_exits++;
 	// The order, recorded the way `clearKnobIndicatorLevels` records its own: legacy's note arms run

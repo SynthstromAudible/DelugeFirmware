@@ -22,7 +22,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
-#include "hid/button.h"
 #include "ports/knob_focus.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
@@ -211,34 +210,6 @@ bool instrumentClipZoomToMax(bool in_only) {
 void instrumentClipDisplayZoomLevel() {
 	deluge::ui::scenes::timeline::show_zoom_level(currentSong->persistentView.xZoom[NAVIGATION_CLIP],
 	                                              currentSong->getInputTickMagnitude());
-}
-
-ActionResult instrumentClipNoteEditorButton(deluge::hid::Button b, bool on) {
-	return root().routeButtonToScene(b, on) ? ActionResult::DEALT_WITH : ActionResult::NOT_DEALT_WITH;
-}
-
-ActionResult instrumentClipNoteRowEditorButton(deluge::hid::Button b, bool on) {
-	return root().routeButtonToScene(b, on) ? ActionResult::DEALT_WITH : ActionResult::NOT_DEALT_WITH;
-}
-
-ActionResult instrumentClipNoteEditorHorizontal(int32_t offset) {
-	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Horizontal, offset);
-	return ActionResult::DEALT_WITH;
-}
-
-ActionResult instrumentClipNoteRowEditorHorizontal(int32_t offset) {
-	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Horizontal, offset);
-	return ActionResult::DEALT_WITH;
-}
-
-ActionResult instrumentClipNoteEditorVertical(int32_t offset) {
-	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
-	return ActionResult::DEALT_WITH;
-}
-
-ActionResult instrumentClipNoteRowEditorVertical(int32_t offset) {
-	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
-	return ActionResult::DEALT_WITH;
 }
 
 void instrumentClipNoteEditorPad(int32_t x, int32_t y, int32_t velocity) {

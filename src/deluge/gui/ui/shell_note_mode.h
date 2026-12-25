@@ -18,29 +18,18 @@
 #pragma once
 
 /// @file
-/// @brief The note editor's and note-row editor's routing through the guest: what `SoundEditor`
-///        does with a button, an encoder turn and its own exit while `inNoteEditor()` or
-///        `inNoteRowEditor()` holds, ported onto `ShellHostUI`.
-///
-/// `SoundEditor` asks "am I in a note mode?" at five sites of its own: the button chain (`SoundEditor::buttonAction` in
-/// `origin/main:src/deluge/gui/ui/sound_editor.cpp`), the exit (`SoundEditor::exitCompletely`), the horizontal encoder
-/// (`SoundEditor::horizontalEncoderAction`), the pad switch (`SoundEditor::padAction`) and the vertical encoder
-/// (`SoundEditor::verticalEncoderAction`). The pad switch's port is `gui/ui/shell_pad_forward.cpp`'s; the other four
-/// are the functions below, one per `ShellHostUI` hook. Each answers `std::nullopt` for "not the note mode's" -- the
-/// hook then feeds the shell exactly as it did before this file existed -- or the legacy handler's own `ActionResult`,
-/// which the hook returns.
+/// @brief The note editor's and note-row editor's legacy half under the guest: whether a note mode is on, its exit,
+///        and the menu calls its handlers make. The buttons and scroll turns the note editors leave the clip are the
+///        menu scene's to hand on (`MenuScene::hand_on`); the pads are `gui/ui/shell_pad_forward.cpp`'s.
 ///
 /// @par Why this is its own translation unit, and why it is in `gui/ui/`
 ///
 /// `shell_pad_forward.h`'s two reasons. **In `gui/ui/`** because the half that forwards gets to name
 /// the instrument clip root (`gui/views/instrument_clip_root.h`), which `src/ui/scenes` may not. **Its own translation
 /// unit** because `exitNoteModeBeforeClose` reads `deluge::ui::scenes::menu_scene()` -- the `deluge_ui_scenes` closure
-/// the host spec suite never builds (`tests/trees/host/CMakeLists.txt`) -- so `shell_host_ui.cpp` names only the four
-/// functions, and `tests/unit/deluge/gui/support/fake_legacy_ui.cpp` fakes them. This header names no `ui/scenes/` or
+/// the host spec suite never builds (`tests/trees/host/CMakeLists.txt`) -- so `shell_host_ui.cpp` names only the
+/// exit, which `tests/unit/deluge/gui/support/fake_legacy_ui.cpp` fakes. This header names no `ui/scenes/` or
 /// `ui/shell/` type, so it is not a `LEGACY_PORT_SEAMS` entry; its `.cpp` is.
-
-#include "definitions_cxx.hpp" // ActionResult
-#include "hid/button.h"
 
 import std.compat;
 
@@ -70,18 +59,6 @@ NoteModeKind activeNoteMode();
 bool noteEditorOpen();
 /// @return Whether the menu's note-row editor owns note edits (`MENU_NOTE_ROW`).
 bool noteRowEditorOpen();
-
-/// @brief `SoundEditor::buttonAction`'s two note arms (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
-/// @return `std::nullopt` for a button that is not the note mode's, else the handler's own result.
-std::optional<ActionResult> forwardNoteButton(deluge::hid::Button b, bool on);
-
-/// @brief `SoundEditor::horizontalEncoderAction`'s two note arms (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
-/// @return `std::nullopt` outside the note modes, else the handler's own result.
-std::optional<ActionResult> forwardNoteHorizontalEncoder(int32_t offset);
-
-/// @brief `SoundEditor::verticalEncoderAction`'s two note arms (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
-/// @return `std::nullopt` outside the note modes, else the handler's own result.
-std::optional<ActionResult> forwardNoteVerticalEncoder(int32_t offset);
 
 /// @brief `SoundEditor::exitCompletely`'s two note arms (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), for
 /// `closeGuest`.
@@ -148,19 +125,6 @@ void noteModeToggleNoteEditorParamMenu(int32_t on);
 /// spec pins through them. The handlers themselves need no stand-in: each of their navigation-record calls is one of
 /// the `noteMode*` functions above, and `tests/integration/ui/scenes/note_mode_reads_spec.cpp` drives them for real.
 struct NoteModeLegacyCalls {
-	/// `instrumentClipNoteEditorButton` (`main`'s `InstrumentClipView::handleNoteEditorButtonAction`).
-	ActionResult (*noteEditorButton)(deluge::hid::Button b, bool on);
-	/// `instrumentClipNoteRowEditorButton` (`main`'s `InstrumentClipView::handleNoteRowEditorButtonAction`).
-	ActionResult (*noteRowEditorButton)(deluge::hid::Button b, bool on);
-	/// `instrumentClipNoteEditorHorizontal` (`main`'s `InstrumentClipView::handleNoteEditorHorizontalEncoderAction`).
-	ActionResult (*noteEditorHorizontal)(int32_t offset);
-	/// `instrumentClipNoteRowEditorHorizontal` (`main`'s
-	/// `InstrumentClipView::handleNoteRowEditorHorizontalEncoderAction`).
-	ActionResult (*noteRowEditorHorizontal)(int32_t offset);
-	/// `instrumentClipNoteEditorVertical` (`main`'s `InstrumentClipView::handleNoteEditorVerticalEncoderAction`).
-	ActionResult (*noteEditorVertical)(int32_t offset);
-	/// `instrumentClipNoteRowEditorVertical` (`main`'s `InstrumentClipView::handleNoteRowEditorVerticalEncoderAction`).
-	ActionResult (*noteRowEditorVertical)(int32_t offset);
 	/// `instrumentClipNoteEditorPad` (`main`'s `InstrumentClipView::handleNoteEditorEditPadAction`), for
 	/// `shell_pad_forward.cpp`.
 	void (*noteEditorEditPad)(int32_t x, int32_t y, int32_t on);

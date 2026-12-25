@@ -438,6 +438,11 @@ public:
 	/// @param scene The scene. @param event The event. @param now_ms The wall clock.
 	/// @return True if @p scene reported `handled`.
 	bool route_to(Scene& scene, const UiEvent& event, uint32_t now_ms);
+	/// @brief Route @p event to the scene a stacked scene hands it on to (`Scene::hand_on`), the topmost that does, as
+	///        `route_to` routes it: ahead of the input top, whatever is stacked over the scene handing it on.
+	/// @param event The event. @param now_ms The wall clock.
+	/// @return Whether that scene took it; nothing when no stacked scene hands it on.
+	std::optional<bool> route_handed(const UiEvent& event, uint32_t now_ms);
 	/// @brief May the pad at (@p x, @p y) go to the root scene now, through `route_live_pad`?
 	///
 	/// A press may when the root takes the input (no scene over it), claims the pad (`Scene::claims_live_pad`), and

@@ -1,29 +1,20 @@
 /// @file
-/// @brief `gui/ui/shell_note_mode.h` -- the note editor's and note-row editor's routing through the
-///        guest, as `SoundEditor` routes them (the pads are `pad_forward_spec.cpp`'s).
+/// @brief The note editor's and note-row editor's input through the guest: which of `SoundEditor`'s note modes is on
+///        (`gui/ui/shell_note_mode.h`), the buttons and scroll turns the menu hands the clip scene
+///        (`MenuScene::hand_on`), and the exit (the pads are `pad_forward_spec.cpp`'s).
 ///
 /// **Against a real `MenuScene` on the global guest's own stack**, because `activeNoteMode()` reads
 /// exactly that: `shellHostUI`'s `SceneStack` for the menu's identity, then `menu_context().root`.
 ///
-/// **Through a recording seam, mostly, and why.** The legacy handlers these functions forward into
-/// dereference `soundEditor.getCurrentMenuItem()` -- `menuItemNavigationRecord[navigationDepth]`,
-/// null under the guest -- on most of their paths: `readValueAgain` (in `handleNoteEditorEditPadAction`,
-/// `handleNoteRowEditorMainPadAction`, `handleNoteRowEditorAuditionPadAction` and
-/// `handleNoteRowEditorVerticalEncoderAction`), `goUpOneLevel` (in `deselectNoteAndGoUpOneLevel`) and
-/// `toggleNoteEditorParamMenu` (in `handleNoteRowEditorMainPadAction`). Each has an `activeNoteMode()` arm ahead of it,
-/// and `note_mode_reads_spec.cpp` drives those; no example here takes a handler down one of those paths with the ported
-/// menu open. `setNoteModeLegacyCalls` replaces every `instrumentClipView` call with a recorder that answers a settable
-/// `ActionResult`, and the routing is pinned through it.
+/// **The exit through a recording seam, and why.** The legacy handlers the exit calls dereference
+/// `soundEditor.getCurrentMenuItem()` -- null under the guest -- on some of their paths; `setNoteModeLegacyCalls`
+/// replaces each `instrumentClipView` call with a recorder, and the routing is pinned through it.
 ///
-/// **Driven for real, and why each is safe:** the two button handlers on the paths that touch no
-/// navigation record -- AFFECT_ENTIRE in both modes (`handleNoteEditorButtonAction`'s fall-through;
-/// `handleNoteRowEditorButtonAction`'s kit toggle) and every swallowed button. X_ENC and SYNC_SCALING are pinned
-/// through the seam only: their `return buttonAction(...)` arm reaches `InstrumentClipView::buttonAction`, whose
-/// SYNC_SCALING fill arm asks `noteEditorOpen() || noteRowEditorOpen()` (in `View::buttonAction`) -- one of the reads
-/// widened to see the note mode, so it takes the in-editor arm.
+/// **Driven for real:** the clip scene's answer to a handed button on the paths that touch no navigation record --
+/// AFFECT_ENTIRE in both modes and every swallowed button.
 ///
-/// **Not covered here:** that a hook feeds the shell when a function answers `std::nullopt` and not
-/// when it answers a value -- `tests/unit/deluge/gui/shell_host_ui_buttons_spec.cpp`'s, against fakes.
+/// **Not covered here:** what the guest does with a handed event and an unhanded one --
+/// `tests/unit/deluge/gui/shell_host_ui_buttons_spec.cpp`'s, against scenes that hand on whatever an example sets.
 
 #include "gui/ui/shell_note_mode.h"
 
@@ -36,18 +27,22 @@
 #include "model/clip/instrument_clip.h"
 #include "processing/sound/sound_drum.h"
 
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 
 #include "support/global_guest_menu.h"
 #include "support/root_input.h"
 #include "support/song_fixture.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -67,6 +62,7 @@ using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::SceneId;
 using deluge::ui::shell::SceneKind;
+using deluge::ui::widgets::core::EncoderRole;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace button = deluge::hid::button;
 namespace guest = deluge::gui::ui;
@@ -98,12 +94,6 @@ constexpr std::array kAllButtons{
 
 /// @brief Which legacy call a recorder stood in for.
 enum class Call : uint8_t {
-	EditorButton,
-	RowButton,
-	EditorHorizontal,
-	RowHorizontal,
-	EditorVertical,
-	RowVertical,
 	EditorEditPad,
 	RowPad,
 	ExitEditor,
@@ -111,14 +101,9 @@ enum class Call : uint8_t {
 	Count,
 };
 
-/// @brief Everything the recorders saw, and what they answer.
+/// @brief Every call the recorders saw.
 struct Recorder {
 	std::array<int, static_cast<size_t>(Call::Count)> counts{};
-	deluge::hid::Button b = 0;
-	bool on = false;
-	int32_t offset = 0;
-	/// What every recording handler returns.
-	ActionResult answer = ActionResult::DEALT_WITH;
 
 	int count(Call c) const { return counts[static_cast<size_t>(c)]; }
 	int total() const {
@@ -131,26 +116,7 @@ struct Recorder {
 };
 Recorder g_rec{};
 
-ActionResult record_button(Call c, deluge::hid::Button b, bool on) {
-	g_rec.counts[static_cast<size_t>(c)]++;
-	g_rec.b = b;
-	g_rec.on = on;
-	return g_rec.answer;
-}
-
-ActionResult record_turn(Call c, int32_t offset) {
-	g_rec.counts[static_cast<size_t>(c)]++;
-	g_rec.offset = offset;
-	return g_rec.answer;
-}
-
 const guest::NoteModeLegacyCalls kRecording{
-    .noteEditorButton = [](deluge::hid::Button b, bool on) { return record_button(Call::EditorButton, b, on); },
-    .noteRowEditorButton = [](deluge::hid::Button b, bool on) { return record_button(Call::RowButton, b, on); },
-    .noteEditorHorizontal = [](int32_t offset) { return record_turn(Call::EditorHorizontal, offset); },
-    .noteRowEditorHorizontal = [](int32_t offset) { return record_turn(Call::RowHorizontal, offset); },
-    .noteEditorVertical = [](int32_t offset) { return record_turn(Call::EditorVertical, offset); },
-    .noteRowEditorVertical = [](int32_t offset) { return record_turn(Call::RowVertical, offset); },
     .noteEditorEditPad = [](int32_t, int32_t, int32_t) { g_rec.counts[static_cast<size_t>(Call::EditorEditPad)]++; },
     .noteRowEditorPad =
         [](int32_t, int32_t, int32_t) {
@@ -172,9 +138,37 @@ struct RecordingCalls {
 	~RecordingCalls() { guest::setNoteModeLegacyCalls(nullptr); }
 };
 
-/// @brief The button handler the mode's own arm names (`SoundEditor::buttonAction`'s note-mode arm).
-Call button_call_for(Root root) {
-	return root == Root::NoteEditor ? Call::EditorButton : Call::RowButton;
+/// @brief The buttons the menu's own chain takes first in either note mode: Select, Back, Save, Learn, the views,
+///        the column focus (Synth, Kit, Midi, CV), Play, Shift and the gold-knob pushes.
+constexpr std::array kMenuKeeps{
+    button::SELECT_ENC,   button::BACK,  button::SAVE,          button::LEARN,         button::KEYBOARD,
+    button::SESSION_VIEW, button::SYNTH, button::KIT,           button::MIDI,          button::CV,
+    button::PLAY,         button::SHIFT, button::MOD_ENCODER_0, button::MOD_ENCODER_1,
+};
+
+deluge::ui::shell::Scene* clip_scene() {
+	return &instrument_clip::instrument_clip_scene();
+}
+
+/// @brief The scene the menu hands @p event on to over the guest's root, if any.
+deluge::ui::shell::Scene* handed_to(const deluge::ui::shell::UiEvent& event) {
+	return menu_scene().hand_on(event, shellHostUI.shell().stack().root());
+}
+
+/// @brief The scene the menu hands a press (@p on) or release of @p b on to, mapped as the guest maps it.
+deluge::ui::shell::Scene* button_handed_to(deluge::hid::Button b, bool on) {
+	const Cartesian xy = button::toXY(b);
+	const deluge::ui::shell::BoardProfile& p = shellHostUI.shell().lowering().profile();
+	const auto i = (static_cast<size_t>(xy.y) * p.button_cols) + static_cast<size_t>(xy.x);
+	return handed_to(
+	    {.kind = deluge::ui::shell::UiEvent::Kind::Button,
+		 .on = on,
+		 .button = i < p.button_by_matrix.size() ? p.button_by_matrix[i] : deluge::ui::shell::ButtonId::None});
+}
+
+/// @brief The scene the menu hands a turn of @p role by @p delta on to.
+deluge::ui::shell::Scene* turn_handed_to(EncoderRole role, int8_t delta) {
+	return handed_to({.kind = deluge::ui::shell::UiEvent::Kind::Encoder, .encoder = role, .delta = delta});
 }
 
 } // namespace
@@ -259,123 +253,48 @@ describe note_mode_active("gui::ui::activeNoteMode -- inNoteEditor() / inNoteRow
 	});
 });
 
-describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAction's note arms", $ {
-	it("answers nothing outside the note modes, for every button, and calls nothing", _ {
-		RecordingCalls recording;
+describe note_mode_buttons("MenuScene::hand_on -- the buttons the note editors leave the clip they edit", $ {
+	it("hands no button on outside the note modes", _ {
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, Root::Sound)).to_be_true();
 
 		for (deluge::hid::Button b : kAllButtons) {
-			expect(guest::forwardNoteButton(b, true).has_value()).to_be_false();
+			expect(button_handed_to(b, true)).to_be_null();
 		}
-		expect(g_rec.total()).to_equal(0);
 	});
 
-	it("answers nothing in either mode for the six buttons legacy's chain takes first", _ {
-		// Six outer `else if` arms of `SoundEditor::buttonAction`, each on the button alone, so each
-		// consumes the press before the note-mode arm is reached, inner test or not.
-		RecordingCalls recording;
+	it("keeps in either mode the buttons its own chain takes first: Select, Back, Save, Learn, the views, the column "
+	   "focus, Play, Shift and the gold-knob pushes", _ {
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
 			GlobalGuestGuard::empty_guest_stack();
 			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			for (deluge::hid::Button b : {button::SELECT_ENC, button::BACK, button::SAVE, button::LEARN,
-			                              button::KEYBOARD, button::SESSION_VIEW}) {
-				expect(guest::forwardNoteButton(b, true).has_value()).to_be_false();
-				expect(guest::forwardNoteButton(b, false).has_value()).to_be_false();
+			for (deluge::hid::Button b : kMenuKeeps) {
+				expect(button_handed_to(b, true)).to_be_null();
+				expect(button_handed_to(b, false)).to_be_null();
 			}
 		}
-		expect(g_rec.total()).to_equal(0);
 	});
 
-	it("answers nothing in either mode for SYNTH, KIT, MIDI and CV -- the column focus is the menu's", _ {
-		// Both handlers send these to `soundEditor.getCurrentMenuItem()->buttonAction(...)`
-		// (each handler's final `getCurrentMenuItem()->buttonAction` arm), i.e. to the horizontal menu's column
-		// focus -- which `MenuScene` owns -- through a record that is null here.
-		RecordingCalls recording;
+	it("hands every other button, press and release, to the clip scene in either mode", _ {
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
 			GlobalGuestGuard::empty_guest_stack();
 			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			for (deluge::hid::Button b : {button::SYNTH, button::KIT, button::MIDI, button::CV}) {
-				expect(guest::forwardNoteButton(b, true).has_value()).to_be_false();
-			}
-		}
-		expect(g_rec.total()).to_equal(0);
-	});
-
-	it("answers nothing in either mode for PLAY, SHIFT and both gold-knob pushes", _ {
-		// Each handler's PLAY, SHIFT and gold-knob arm answers `NOT_DEALT_WITH`, which is what the guest's own fed path
-		// already returns -- so feeding them loses nothing legacy's answer carried.
-		RecordingCalls recording;
-		GlobalGuestGuard guest_guard;
-		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
-			GlobalGuestGuard::empty_guest_stack();
-			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			for (deluge::hid::Button b : {button::PLAY, button::SHIFT, button::MOD_ENCODER_0, button::MOD_ENCODER_1}) {
-				expect(guest::forwardNoteButton(b, true).has_value()).to_be_false();
-			}
-		}
-		expect(g_rec.total()).to_equal(0);
-	});
-
-	it("forwards X_ENC and SYNC_SCALING to the mode's own handler with the press's arguments, and "
-	   "returns its result", _ {
-		// Both handlers' X_ENC and SYNC_SCALING arm is `return buttonAction(b, on)`
-		// -- `InstrumentClipView::buttonAction`, whose answer is the handler's answer. Seam only: see
-		// the file's note on `View::buttonAction`.
-		RecordingCalls recording;
-		GlobalGuestGuard guest_guard;
-		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
-			GlobalGuestGuard::empty_guest_stack();
-			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			for (deluge::hid::Button b : {button::X_ENC, button::SYNC_SCALING}) {
-				g_rec = Recorder{};
-				g_rec.answer = ActionResult::NOT_DEALT_WITH;
-				const std::optional<ActionResult> pressed = guest::forwardNoteButton(b, true);
-				expect(pressed.value_or(ActionResult::DEALT_WITH)).to_equal(ActionResult::NOT_DEALT_WITH);
-				expect(g_rec.count(button_call_for(root))).to_equal(1);
-				expect(g_rec.total()).to_equal(1);
-				expect(g_rec.b).to_equal(b);
-				expect(g_rec.on).to_be_true();
-
-				g_rec.answer = ActionResult::ACTIONED_AND_CAUSED_CHANGE;
-				const std::optional<ActionResult> released = guest::forwardNoteButton(b, false);
-				expect(released.value_or(ActionResult::DEALT_WITH)).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-				expect(g_rec.on).to_be_false();
+			for (deluge::hid::Button b : kAllButtons) {
+				if (std::ranges::find(kMenuKeeps, b) != kMenuKeeps.end()) {
+					continue;
+				}
+				expect(button_handed_to(b, true)).to_equal(clip_scene());
+				expect(button_handed_to(b, false)).to_equal(clip_scene());
 			}
 		}
 	});
 
-	it("forwards every other button to the mode's own handler -- AFFECT_ENTIRE, CROSS_SCREEN and SCALE "
-	   "included", _ {
-		// Site 3: `SoundEditor::buttonAction`'s AFFECT_ENTIRE arm is guarded on `!inNoteEditor() &&
-		// !inNoteRowEditor()`, so in either mode the button falls to the handler like every button no
-		// earlier arm names.
-		RecordingCalls recording;
-		GlobalGuestGuard guest_guard;
-		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
-			GlobalGuestGuard::empty_guest_stack();
-			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			for (deluge::hid::Button b : {button::AFFECT_ENTIRE, button::CROSS_SCREEN_EDIT, button::SCALE_MODE,
-			                              button::CLIP_VIEW, button::LOAD, button::TAP_TEMPO, button::TRIPLETS,
-			                              button::RECORD, button::Y_ENC, button::TEMPO_ENC}) {
-				g_rec = Recorder{};
-				expect(guest::forwardNoteButton(b, true).has_value()).to_be_true();
-				expect(g_rec.count(button_call_for(root))).to_equal(1);
-				expect(g_rec.total()).to_equal(1);
-				expect(g_rec.b).to_equal(b);
-			}
-		}
-	});
-
-	it("the note editor's real handler swallows AFFECT_ENTIRE on a kit: DEALT_WITH, affectEntire untouched", _ {
+	it("the clip scene swallows AFFECT_ENTIRE on a kit: DEALT_WITH, affectEntire untouched", _ {
 		// `handleNoteEditorButtonAction` names no AFFECT_ENTIRE arm and falls to
 		// its final swallow.
 		GlobalGuestGuard guest_guard;
@@ -385,16 +304,13 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteEditor)).to_be_true();
 
-		const std::optional<ActionResult> result = guest::forwardNoteButton(button::AFFECT_ENTIRE, true);
+		const ActionResult result = shellHostUI.buttonAction(button::AFFECT_ENTIRE, true);
 		root_input::tick();
-		expect(result.has_value()).to_be_true();
-		if (result.has_value()) {
-			expect(*result).to_equal(ActionResult::DEALT_WITH);
-		}
+		expect(result).to_equal(ActionResult::DEALT_WITH);
 		expect(fx.clip->affectEntire).to_be_false();
 	});
 
-	it("the note-row editor's real handler toggles a kit clip's affectEntire on the press, not the release", _ {
+	it("the clip scene, under the note-row editor, toggles a kit clip's affectEntire on the press, not the release", _ {
 		// `handleNoteRowEditorButtonAction`: `if (on && b == AFFECT_ENTIRE)`, then `if (KIT) { affectEntire = !affectEntire;
 		// deluge::ports::focus_knobs_on(clip); }`, and `DEALT_WITH`.
 		GlobalGuestGuard guest_guard;
@@ -404,32 +320,23 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteRowEditor)).to_be_true();
 
-		std::optional<ActionResult> result = guest::forwardNoteButton(button::AFFECT_ENTIRE, true);
+		ActionResult result = shellHostUI.buttonAction(button::AFFECT_ENTIRE, true);
 		root_input::tick();
-		expect(result.has_value()).to_be_true();
-		if (result.has_value()) {
-			expect(*result).to_equal(ActionResult::DEALT_WITH);
-		}
+		expect(result).to_equal(ActionResult::DEALT_WITH);
 		expect(fx.clip->affectEntire).to_be_true();
 
-		result = guest::forwardNoteButton(button::AFFECT_ENTIRE, false);
+		result = shellHostUI.buttonAction(button::AFFECT_ENTIRE, false);
 		root_input::tick();
-		expect(result.has_value()).to_be_true();
-		if (result.has_value()) {
-			expect(*result).to_equal(ActionResult::DEALT_WITH);
-		}
+		expect(result).to_equal(ActionResult::DEALT_WITH);
 		expect(fx.clip->affectEntire).to_be_true();
 
-		result = guest::forwardNoteButton(button::AFFECT_ENTIRE, true);
+		result = shellHostUI.buttonAction(button::AFFECT_ENTIRE, true);
 		root_input::tick();
-		expect(result.has_value()).to_be_true();
-		if (result.has_value()) {
-			expect(*result).to_equal(ActionResult::DEALT_WITH);
-		}
+		expect(result).to_equal(ActionResult::DEALT_WITH);
 		expect(fx.clip->affectEntire).to_be_false();
 	});
 
-	it("the note-row editor's real handler leaves a synth clip's affectEntire alone", _ {
+	it("the clip scene, under the note-row editor, leaves a synth clip's affectEntire alone", _ {
 		// Control for the example above, varying the output type: the `KIT` test.
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
@@ -437,16 +344,13 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteRowEditor)).to_be_true();
 
-		const std::optional<ActionResult> result = guest::forwardNoteButton(button::AFFECT_ENTIRE, true);
+		const ActionResult result = shellHostUI.buttonAction(button::AFFECT_ENTIRE, true);
 		root_input::tick();
-		expect(result.has_value()).to_be_true();
-		if (result.has_value()) {
-			expect(*result).to_equal(ActionResult::DEALT_WITH);
-		}
+		expect(result).to_equal(ActionResult::DEALT_WITH);
 		expect(fx.clip->affectEntire).to_be_false();
 	});
 
-	it("the real handlers swallow any other button in both modes: DEALT_WITH", _ {
+	it("the clip scene takes any other handed button in both modes: DEALT_WITH", _ {
 		// Each handler's final swallow. None of these reaches a navigation-record read: the only arms above either
 		// return are SYNTH/KIT/MIDI/CV, X_ENC/SYNC_SCALING, PLAY/SHIFT/MOD and the kit toggle.
 		GlobalGuestGuard guest_guard;
@@ -458,20 +362,17 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 			for (deluge::hid::Button b : {button::CROSS_SCREEN_EDIT, button::SCALE_MODE, button::CLIP_VIEW,
 			                              button::LOAD, button::TAP_TEMPO, button::TRIPLETS, button::RECORD,
 			                              button::Y_ENC, button::TEMPO_ENC}) {
-				const std::optional<ActionResult> result = guest::forwardNoteButton(b, true);
+				const ActionResult result = shellHostUI.buttonAction(b, true);
 				root_input::tick();
 				root_input::tick();
-				expect(result.has_value()).to_be_true();
-				if (result.has_value()) {
-					expect(*result).to_equal(ActionResult::DEALT_WITH);
-				}
+				expect(result).to_equal(ActionResult::DEALT_WITH);
 			}
 		}
 	});
 
-	it("through the guest's own hook: AFFECT_ENTIRE in the note-row editor on a kit is the handler's", _ {
-		// End to end in the one binary where every half is real: `ShellHostUI::buttonAction` ->
-		// `forwardNoteButton` -> `handleNoteRowEditorButtonAction`.
+	it("through the guest's own hook: AFFECT_ENTIRE in the note-row editor on a kit is the clip scene's", _ {
+		// End to end in the one binary where every half is real: `ShellHostUI::buttonAction` -> `Shell::route_handed`
+		// -> `MenuScene::hand_on` -> the clip scene.
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(fx);
@@ -485,59 +386,39 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 	});
 });
 
-describe note_mode_encoders("gui::ui::forwardNote*Encoder -- SoundEditor's two encoder hooks' note arms", $ {
-	it("answers nothing for either encoder outside the note modes, and calls nothing", _ {
-		// `SoundEditor::horizontalEncoderAction` and `verticalEncoderAction` test the note modes first in each hook; neither holds.
-		RecordingCalls recording;
+describe note_mode_encoders("MenuScene::hand_on -- the scroll turns the note editors leave the clip they edit", $ {
+	it("hands neither turn on outside the note modes", _ {
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, Root::Sound)).to_be_true();
 
-		expect(guest::forwardNoteHorizontalEncoder(1).has_value()).to_be_false();
-		expect(guest::forwardNoteVerticalEncoder(-1).has_value()).to_be_false();
-		expect(g_rec.total()).to_equal(0);
+		expect(turn_handed_to(EncoderRole::Horizontal, 1)).to_be_null();
+		expect(turn_handed_to(EncoderRole::Vertical, -1)).to_be_null();
 	});
 
-	it("forwards a horizontal turn to the mode's own handler and returns its result, "
-	   "whichever it is", _ {
-		RecordingCalls recording;
+	it("hands both turns to the clip scene in either mode, and no other encoder", _ {
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
 			GlobalGuestGuard::empty_guest_stack();
 			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			g_rec = Recorder{};
-			g_rec.answer = ActionResult::NOT_DEALT_WITH;
-
-			const std::optional<ActionResult> result = guest::forwardNoteHorizontalEncoder(-3);
-			expect(result.value_or(ActionResult::DEALT_WITH)).to_equal(ActionResult::NOT_DEALT_WITH);
-			expect(g_rec.count(root == Root::NoteEditor ? Call::EditorHorizontal : Call::RowHorizontal)).to_equal(1);
-			expect(g_rec.total()).to_equal(1);
-			expect(g_rec.offset).to_equal(int32_t(-3));
+			expect(turn_handed_to(EncoderRole::Horizontal, -3)).to_equal(clip_scene());
+			expect(turn_handed_to(EncoderRole::Vertical, 2)).to_equal(clip_scene());
+			expect(turn_handed_to(EncoderRole::Select, 1)).to_be_null();
+			expect(turn_handed_to(EncoderRole::GoldUpper, 1)).to_be_null();
 		}
 	});
 
-	it("forwards a vertical turn, with inCardRoutine, to the mode's own handler and returns its result", _ {
-		RecordingCalls recording;
+	it("through the guest's own hooks: a handed turn is dealt with", _ {
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
+		root_input::open(); // the scene holds the clip it scrolls
 		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
 			GlobalGuestGuard::empty_guest_stack();
 			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			const Call call = root == Root::NoteEditor ? Call::EditorVertical : Call::RowVertical;
-
-			g_rec = Recorder{};
-			g_rec.answer = ActionResult::NOT_DEALT_WITH;
-			std::optional<ActionResult> result = guest::forwardNoteVerticalEncoder(2);
-			expect(result.value_or(ActionResult::DEALT_WITH)).to_equal(ActionResult::NOT_DEALT_WITH);
-			expect(g_rec.count(call)).to_equal(1);
-			expect(g_rec.total()).to_equal(1);
-			expect(g_rec.offset).to_equal(int32_t(2));
-
-			g_rec.answer = ActionResult::ACTIONED_AND_CAUSED_CHANGE;
-			result = guest::forwardNoteVerticalEncoder(-1);
-			expect(result.value_or(ActionResult::DEALT_WITH)).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-			expect(g_rec.count(call)).to_equal(2);
+			expect(shellHostUI.horizontalEncoderAction(-1)).to_equal(ActionResult::DEALT_WITH);
+			expect(shellHostUI.verticalEncoderAction(1)).to_equal(ActionResult::DEALT_WITH);
+			root_input::tick();
 		}
 	});
 });

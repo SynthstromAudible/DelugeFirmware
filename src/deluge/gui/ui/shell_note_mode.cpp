@@ -21,15 +21,11 @@
 
 #include "gui/ui/shell_note_mode.h"
 
-#include "base/notify/dirty_set.h"
-#include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_host_ui.h"         // shellHostUI
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h" // uiNeedsRendering
-#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/note_edit_seam.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -53,12 +49,6 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 
 // The real calls: the clip screen's, whichever view hosts it
 constexpr NoteModeLegacyCalls kRealCalls{
-    .noteEditorButton = instrumentClipNoteEditorButton,
-    .noteRowEditorButton = instrumentClipNoteRowEditorButton,
-    .noteEditorHorizontal = instrumentClipNoteEditorHorizontal,
-    .noteRowEditorHorizontal = instrumentClipNoteRowEditorHorizontal,
-    .noteEditorVertical = instrumentClipNoteEditorVertical,
-    .noteRowEditorVertical = instrumentClipNoteRowEditorVertical,
     .noteEditorEditPad = instrumentClipNoteEditorPad,
     .noteRowEditorPad = instrumentClipNoteRowEditorPad,
     .exitNoteEditor = instrumentClipExitNoteEditor,
@@ -101,94 +91,6 @@ bool noteEditorOpen() {
 
 bool noteRowEditorOpen() {
 	return deluge::ports::note_edit::owner() == deluge::ports::note_edit::Surface::MENU_NOTE_ROW;
-}
-
-std::optional<ActionResult> forwardNoteButton(deluge::hid::Button b, bool on) {
-	using namespace deluge::hid::button;
-
-	const NoteModeKind mode = activeNoteMode();
-	if (mode == NoteModeKind::None) {
-		// Neither of `SoundEditor::buttonAction`'s note arms' tests holds.
-		return std::nullopt;
-	}
-
-	// **The six buttons main's chain takes before it reaches the note arms** (`SoundEditor::buttonAction`,
-	// `origin/main:src/deluge/gui/ui/sound_editor.cpp`: its select-encoder, back, save, learn, keyboard and
-	// session-view arms). Each is an outer `else if` on the button alone, so it consumes the press whether or not
-	// its inner test holds, and none of them is the note handler's. Under the guest each is the menu's, fed.
-	if (b == SELECT_ENC || b == BACK || b == SAVE || b == LEARN || b == KEYBOARD || b == SESSION_VIEW) {
-		return std::nullopt;
-	}
-
-	// **SYNTH, KIT, MIDI and CV: the column focus, which is the menu's.** Main's two
-	// handlers send these to `soundEditor.getCurrentMenuItem()->buttonAction(...)`
-	// (`InstrumentClipView::handleNoteEditorButtonAction`, `handleNoteRowEditorButtonAction`,
-	// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`, `util::one_of(b, {SYNTH, KIT, MIDI, CV})`), whose
-	// target is the horizontal menu's column focus, which `MenuScene` carries. The handlers here have no such arm
-	// (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), so forwarding these buttons would swallow them as
-	// `DEALT_WITH`; the menu takes them instead.
-	if (b == SYNTH || b == KIT || b == MIDI || b == CV) {
-		return std::nullopt;
-	}
-
-	// **PLAY, SHIFT and the two gold-knob pushes: `NOT_DEALT_WITH`** in both handlers (the `NOT_DEALT_WITH` returns of
-	// `InstrumentClipView::handleNoteEditorButtonAction` and `handleNoteRowEditorButtonAction`,
-	// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), which is exactly what the guest's fed path already
-	// returns -- so feeding them keeps that answer and also keeps the shell's own shift latch fed. (The gold-knob
-	// pushes never get here: `ShellHostUI::buttonAction` returns for them first.)
-	if (b == PLAY || b == SHIFT || b == MOD_ENCODER_0 || b == MOD_ENCODER_1) {
-		return std::nullopt;
-	}
-
-	// **Everything else is the handler's, and its answer is the guest's answer.** AFFECT_ENTIRE gets here at all
-	// because `SoundEditor`'s own AFFECT_ENTIRE arm is guarded on `!inNoteEditor() && !inNoteRowEditor()` (main's
-	// `SoundEditor::buttonAction`, `origin/main:src/deluge/gui/ui/sound_editor.cpp`). In the handlers, X_ENC and
-	// SYNC_SCALING reach `InstrumentClipView::buttonAction` through their `return buttonAction(...)` arms
-	// (`InstrumentClipView::handleNoteEditorButtonAction` and `InstrumentClipView::handleNoteRowEditorButtonAction` in
-	// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`); AFFECT_ENTIRE toggles a kit clip's `affectEntire`
-	// in the note-row editor and is swallowed in the note editor; every other button, CROSS_SCREEN and SCALE included,
-	// is swallowed as `DEALT_WITH` (the final `return` of each handler).
-	const NoteModeLegacyCalls& calls = noteModeLegacyCalls();
-	if (mode == NoteModeKind::NoteEditor) {
-		return calls.noteEditorButton(b, on); // `SoundEditor::buttonAction`
-	}
-	return calls.noteRowEditorButton(b, on); // `SoundEditor::buttonAction`
-}
-
-std::optional<ActionResult> forwardNoteHorizontalEncoder(int32_t offset) {
-	switch (activeNoteMode()) {
-	case NoteModeKind::NoteEditor:
-		// `SoundEditor::horizontalEncoderAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`)
-		return noteModeLegacyCalls().noteEditorHorizontal(offset);
-	case NoteModeKind::NoteRowEditor:
-		// `SoundEditor::horizontalEncoderAction`'s note-row-editor arm
-		return noteModeLegacyCalls().noteRowEditorHorizontal(offset);
-	case NoteModeKind::None:
-		break;
-	}
-	return std::nullopt;
-}
-
-std::optional<ActionResult> forwardNoteVerticalEncoder(int32_t offset) {
-	switch (activeNoteMode()) {
-	case NoteModeKind::NoteEditor: {
-		// `SoundEditor::verticalEncoderAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): its `inNoteEditor()`
-		// arm calls `handleNoteEditorVerticalEncoderAction`, which scrolls the clip's rows.
-		const ActionResult result = noteModeLegacyCalls().noteEditorVertical(offset);
-		if (automation_is(getRootUI())) {
-			// The automation view beneath draws its audition column from those rows: its next frame follows them.
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		}
-		return result;
-	}
-	case NoteModeKind::NoteRowEditor:
-		// `SoundEditor::verticalEncoderAction`'s `inNoteRowEditor()` arm.
-		return noteModeLegacyCalls().noteRowEditorVertical(offset);
-	case NoteModeKind::None:
-		break;
-	}
-	return std::nullopt;
 }
 
 void exitNoteModeBeforeClose() {

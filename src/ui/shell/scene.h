@@ -492,6 +492,17 @@ public:
 	/// @return False by default.
 	[[nodiscard]] virtual bool passes_scroll_to_root() const noexcept { return false; }
 
+	/// @brief Give @p event to the scene that takes it in this one's place, while this scene is stacked anywhere above
+	///        the root: an editor laid over the scene it edits, as the menu's note editors leave their buttons and
+	///        scroll turns to the clip whose notes they edit.
+	/// @param event The event, before any scene has had it.
+	/// @param root  The stack's root scene, or null.
+	/// @return The scene that takes @p event, made ready to (`Shell::route_handed` routes it there), or null to keep
+	/// it.
+	[[nodiscard]] virtual Scene* hand_on([[maybe_unused]] const UiEvent& event, [[maybe_unused]] Scene* root) {
+		return nullptr;
+	}
+
 	/// @brief Advance any time-based state.
 	/// @param dt_ms Milliseconds since this scene was last ticked.
 	virtual void tick([[maybe_unused]] uint32_t dt_ms) {}

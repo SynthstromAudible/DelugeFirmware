@@ -194,26 +194,11 @@ NotePadSeen g_row_pad{};
 /// What the recording `noteRowEditorPad` answers -- legacy's `handled`.
 bool g_row_pad_handled = true;
 
-ActionResult unused_button(deluge::hid::Button, bool) {
-	return ActionResult::DEALT_WITH;
-}
-ActionResult unused_horizontal(int32_t) {
-	return ActionResult::DEALT_WITH;
-}
-ActionResult unused_vertical(int32_t) {
-	return ActionResult::DEALT_WITH;
-}
 void unused_exit() {
 }
 
 /// @brief Every legacy note-mode call, with the two pad handlers recording and the rest inert.
 const deluge::gui::ui::NoteModeLegacyCalls kRecordingNotePads{
-    .noteEditorButton = unused_button,
-    .noteRowEditorButton = unused_button,
-    .noteEditorHorizontal = unused_horizontal,
-    .noteRowEditorHorizontal = unused_horizontal,
-    .noteEditorVertical = unused_vertical,
-    .noteRowEditorVertical = unused_vertical,
     .noteEditorEditPad = [](int32_t x, int32_t y, int32_t v) { g_edit_pad = {g_edit_pad.calls + 1, x, y, v}; },
     .noteRowEditorPad =
         [](int32_t x, int32_t y, int32_t v) {

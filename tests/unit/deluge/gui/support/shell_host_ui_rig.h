@@ -130,7 +130,7 @@ public:
 			    deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::Remove, .pop_to = kind_});
 			return r;
 		}
-		if (handle_midi && ev.kind >= UiEvent::Kind::MidiNoteOn) {
+		if ((handle_midi && ev.kind >= UiEvent::Kind::MidiNoteOn) || take_all) {
 			return Result{.handled = true};
 		}
 		// Unhandled on purpose: the guest's input hooks are about *delivery*, and a scene that
@@ -145,6 +145,11 @@ public:
 	bool remove_self_on_event = false;
 	/// Make `handle` use every MIDI learn offer.
 	bool handle_midi = false;
+	/// Make `handle` take every event.
+	bool take_all = false;
+	/// The scene this one hands every event on to while stacked (`Scene::hand_on`), or null.
+	Scene* hands_to = nullptr;
+	Scene* hand_on(const UiEvent&, Scene*) override { return hands_to; }
 	/// How many times `on_model_changed` ran.
 	int model_changed = 0;
 

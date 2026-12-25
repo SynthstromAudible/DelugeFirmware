@@ -583,14 +583,8 @@ public:
 	UIType getUIType() override { return traits_.type; }
 	UIType getUIContextType() override { return deluge::ports::ui_context_type(rootScene().root_facts().view); }
 
-	/// @name The root scene's own input, from a UI over the view that hands it on (the menu's note editors)
+	/// @name The root scene's own input, from a UI over the view that hands it on
 	/// @{
-	/// @return Whether the root scene took the button's press (@p on) or release.
-	bool routeButtonToScene(deluge::hid::Button b, bool on) {
-		const Cartesian xy = deluge::hid::button::toXY(b);
-		return routeToScene(deluge::ui::shell::UiEvent{
-		    .kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = buttonAt(xy.x, xy.y)});
-	}
 	/// @return Whether the root scene took the turn.
 	bool routeTurnToScene(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {
 		return routeToScene(

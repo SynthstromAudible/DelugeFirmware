@@ -29,6 +29,7 @@
 #include "ui/scenes/menu/menu_scene.h"
 
 #include "plugin/types/param.h"
+#include "project/clip_address.h"
 #include "project/instrument_slot.h"
 #include "project/mapping_table.h"
 #include "project/owner_plugin.h"
@@ -42,9 +43,11 @@
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
 
+#include "ui/scenes/automation/automation_scene.h" // hand_on: the automation root
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"
-#include "ui/scenes/browser/browser_scene.h" // on_resume: the browser's load blink
+#include "ui/scenes/browser/browser_scene.h"                 // on_resume: the browser's load blink
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h" // hand_on: the note editors' clip
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
 #include "ui/scenes/menu/nodes/note.h"
@@ -214,6 +217,61 @@ void MenuScene::on_exit() {
 	if (ctx_.ports.writes != nullptr) {
 		ctx_.ports.writes->end_run(); // a turn after the menu opens again is a step of its own
 	}
+}
+
+namespace {
+
+/// @brief Whether the menu's own chain takes @p button ahead of its note editors' clip.
+bool menu_keeps_from_note_editors(deluge::ui::shell::ButtonId button) {
+	using deluge::ui::shell::ButtonId;
+	switch (button) {
+	case ButtonId::SelectEnc:
+	case ButtonId::Back:
+	case ButtonId::Save:
+	case ButtonId::Learn:
+	case ButtonId::Keyboard:
+	case ButtonId::Session:
+	case ButtonId::Synth:
+	case ButtonId::Kit:
+	case ButtonId::Midi:
+	case ButtonId::Cv:
+	case ButtonId::Play:
+	case ButtonId::Shift:
+	case ButtonId::ModEnc0:
+	case ButtonId::ModEnc1:
+		return true;
+	default:
+		return false;
+	}
+}
+
+} // namespace
+
+deluge::ui::shell::Scene* MenuScene::hand_on(const UiEvent& event, deluge::ui::shell::Scene* root) {
+	using deluge::ui::widgets::core::EncoderRole;
+	const std::optional<services::NoteSurface> owner =
+	    ctx_.ports.note_session != nullptr ? ctx_.ports.note_session->owner() : std::nullopt;
+	if (owner != services::NoteSurface::MENU_NOTE && owner != services::NoteSurface::MENU_NOTE_ROW) {
+		return nullptr;
+	}
+	const bool button = event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton;
+	const bool scroll = event.kind == UiEvent::Kind::Encoder
+	                    && (event.encoder == EncoderRole::Horizontal || event.encoder == EncoderRole::Vertical);
+	if (button ? menu_keeps_from_note_editors(event.button) : !scroll) {
+		return nullptr;
+	}
+	if (scroll && event.encoder == EncoderRole::Vertical && owner == services::NoteSurface::MENU_NOTE && root != nullptr
+	    && root->kind() == automation::kAutomationSceneKind) {
+		base::notify::raise(base::notify::Dirty::GridMain);
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+	}
+	instrument_clip::InstrumentClipScene& clip = instrument_clip::instrument_clip_scene();
+	const std::optional<project::ClipAddress> at =
+	    ctx_.ports.session != nullptr ? ctx_.ports.session->current_clip() : std::nullopt;
+	if (at != clip.clip()) {
+		clip.open(at, ctx_.model);
+	}
+	return &clip;
 }
 
 void MenuScene::lay_note_surface() {

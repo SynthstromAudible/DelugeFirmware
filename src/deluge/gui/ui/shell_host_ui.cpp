@@ -793,23 +793,13 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 		return ActionResult::NOT_DEALT_WITH;
 	}
 
-	// **A note mode's button is legacy's handler's, not the shell's** -- the port of
-	// `SoundEditor::buttonAction`'s two note arms.
-	// `forwardNoteButton` (`gui/ui/shell_note_mode.h`) is the whole classification: `std::nullopt` for
-	// every button that is not the mode's -- outside the note modes, the six legacy's chain takes
-	// first, the four the menu's column focus owns, and the four the handlers answer
-	// `NOT_DEALT_WITH` -- which falls through to the feed below exactly as before; otherwise the
-	// handler's own `ActionResult`, returned as it is.
+	// A button a stacked scene hands on (the menu's note editors leave the clip theirs) is that scene's, answered with
+	// whether it took it. Below the gold-knob early return: the note editors hand neither push on.
 	//
-	// Below the gold-knob early return rather than above it: those two are `std::nullopt` either way
-	// (main's `InstrumentClipView::buttonAction`), and above it the drop's own
-	// argument would have to be made twice.
-	//
-	// **The handler may have opened or closed a UI by the time it returns**, so nothing after it
-	// touches this guest's state except through `padAction`'s `getCurrentUI() == this` guard, for its reason:
-	// `TimerName::UI_SPECIFIC` is delivered to whoever is current (`UITimerManager::routine`). The
-	// arm itself is still wanted while the guest is current, for the gold-knob arm's reason above.
-	if (const std::optional<ActionResult> result = forwardNoteButton(b, on)) {
+	// **The scene may have opened or closed a UI by the time it returns**, so nothing after it touches this guest's
+	// state except through `padAction`'s `getCurrentUI() == this` guard, for its reason: `TimerName::UI_SPECIFIC` is
+	// delivered to whoever is current (`UITimerManager::routine`).
+	if (const std::optional<ActionResult> result = routeHandedButton(b, on)) {
 		shell().note_activity(nowMs()); // as in `dispatchInputEvent`
 		if (getCurrentUI() == this) {
 			armTickSoon();
@@ -997,10 +987,37 @@ std::optional<ActionResult> ShellHostUI::forwardRootScroll(bool horizontal, int3
 	return root->scrollPassedBeneath(horizontal, offset);
 }
 
+std::optional<ActionResult> ShellHostUI::routeHanded(const deluge::ui::shell::UiEvent& event) {
+	const std::optional<bool> took = shell().route_handed(event, nowMs());
+	if (!took) {
+		return std::nullopt;
+	}
+	// Whatever the scene that took it did is drawn at the next tick, whichever UI is current by then.
+	ShellRuntime::armTickSoon();
+	return *took ? ActionResult::DEALT_WITH : ActionResult::NOT_DEALT_WITH;
+}
+
+std::optional<ActionResult> ShellHostUI::routeHandedButton(deluge::hid::Button b, bool on) {
+	const Cartesian xy = deluge::hid::button::toXY(b);
+	const deluge::ui::shell::BoardProfile& p = shell().lowering().profile();
+	const auto i = (static_cast<size_t>(xy.y) * p.button_cols) + static_cast<size_t>(xy.x);
+	const deluge::ui::shell::ButtonId id = xy.x >= 0 && xy.y >= 0 && i < p.button_by_matrix.size()
+	                                           ? p.button_by_matrix[i]
+	                                           : deluge::ui::shell::ButtonId::None;
+	return routeHanded({.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = id});
+}
+
+std::optional<ActionResult> ShellHostUI::routeHandedScroll(EncoderRole role, int32_t offset) {
+	const std::optional<ActionResult> took =
+	    routeHanded({.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
+		             .encoder = role,
+		             .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))});
+	return took ? std::optional{ActionResult::DEALT_WITH} : std::nullopt;
+}
+
 ActionResult ShellHostUI::horizontalEncoderAction(int32_t offset) {
-	// `SoundEditor::horizontalEncoderAction`'s note arms, which come before
-	// anything else it does. The forwarded handler's own result is returned.
-	if (const std::optional<ActionResult> result = forwardNoteHorizontalEncoder(offset)) {
+	// A turn a stacked scene hands on comes before anything else (the note editors' clip scrolls).
+	if (const std::optional<ActionResult> result = routeHandedScroll(EncoderRole::Horizontal, offset)) {
 		shell().note_activity(nowMs()); // `hid/encoder_input.cpp`
 		if (getCurrentUI() == this) {
 			armTickSoon();
@@ -1025,9 +1042,8 @@ ActionResult ShellHostUI::horizontalEncoderAction(int32_t offset) {
 }
 
 ActionResult ShellHostUI::verticalEncoderAction(int32_t offset) {
-	// `SoundEditor::verticalEncoderAction`'s note arms. The same shape as
-	// `horizontalEncoderAction`'s.
-	if (const std::optional<ActionResult> result = forwardNoteVerticalEncoder(offset)) {
+	// A turn a stacked scene hands on, as for the horizontal encoder.
+	if (const std::optional<ActionResult> result = routeHandedScroll(EncoderRole::Vertical, offset)) {
 		shell().note_activity(nowMs()); // `hid/encoder_input.cpp`
 		if (getCurrentUI() == this) {
 			armTickSoon();

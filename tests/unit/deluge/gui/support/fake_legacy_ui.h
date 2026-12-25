@@ -2,7 +2,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_pad_forward.h" // ShortcutPadGate
 #include "gui/ui_timer_manager.h"
-#include "hid/button.h"
 
 #include <cstdint>
 #include <format>
@@ -217,55 +216,12 @@ extern int marker_sidebar_requests;
 extern bool marker_sidebar_answer;
 /// @}
 
-/// @name `gui/ui/shell_note_mode.h`'s four guest-facing functions
+/// @name The menu's forwards and the guest's close steps
 ///
-/// The same terms as `forwardGridPad` above, with the difference the guest makes of the answer:
-/// `ShellHostUI`'s three input hooks **act** on what these return -- a value is returned in place of
-/// feeding the shell, `std::nullopt` feeds it -- so each fake answers a settable value rather than a
-/// fixed one. The real functions read `deluge::ui::scenes::menu_scene()` and call `instrumentClipView`,
-/// neither of which this suite builds; which arm the real classification takes is
-/// `tests/integration/ui/scenes/note_mode_spec.cpp`'s. What is assertable here is the guest's side: that each hook
-/// consults its function, with which arguments, and what it does with either answer.
+/// The guest acts on what the forwards answer -- a value is returned in place of feeding the shell, `std::nullopt`
+/// feeds it -- so each fake answers a settable value. What is assertable here is the guest's side: that each hook
+/// consults its function and what it does with either answer.
 /// @{
-/// @brief The arguments of one `forwardNoteButton()` call.
-struct NoteButtonCall {
-	deluge::hid::Button b = 0;
-	bool on = false;
-	bool operator==(const NoteButtonCall&) const = default;
-};
-/// @brief Prints a call's arguments, e.g. `{b 12, on 1}`, so a failed CppSpec comparison shows them.
-inline std::ostream& operator<<(std::ostream& os, const NoteButtonCall& c) {
-	return os << std::format("{{b {}, on {:d}}}", c.b, c.on);
-}
-/// How many times `forwardNoteButton()` was called.
-extern int note_button_forwards;
-/// The arguments of the last `forwardNoteButton()` call.
-extern NoteButtonCall last_note_button;
-/// What `forwardNoteButton()` answers. `std::nullopt` -- "not the note mode's" -- by default.
-extern std::optional<ActionResult> note_button_answer;
-
-/// How many times `forwardNoteHorizontalEncoder()` was called.
-extern int note_horizontal_forwards;
-/// The `offset` of the last `forwardNoteHorizontalEncoder()` call.
-extern int32_t last_note_horizontal_offset;
-/// What `forwardNoteHorizontalEncoder()` answers. `std::nullopt` by default.
-extern std::optional<ActionResult> note_horizontal_answer;
-
-/// @brief The arguments of one `forwardNoteVerticalEncoder()` call.
-struct NoteVerticalCall {
-	int32_t offset = 0;
-	bool operator==(const NoteVerticalCall&) const = default;
-};
-/// @brief Prints a call's argument, e.g. `{offset -1}`, so a failed CppSpec comparison shows it.
-inline std::ostream& operator<<(std::ostream& os, const NoteVerticalCall& c) {
-	return os << std::format("{{offset {}}}", c.offset);
-}
-/// How many times `forwardNoteVerticalEncoder()` was called.
-extern int note_vertical_forwards;
-/// The arguments of the last `forwardNoteVerticalEncoder()` call.
-extern NoteVerticalCall last_note_vertical;
-/// What `forwardNoteVerticalEncoder()` answers. `std::nullopt` by default.
-extern std::optional<ActionResult> note_vertical_answer;
 /// How many times `forwardMenuSaveButton()` was called, and what it answers (`std::nullopt` by default).
 extern int menu_save_forwards;
 extern std::optional<ActionResult> menu_save_answer;

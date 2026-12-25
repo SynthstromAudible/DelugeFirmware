@@ -21,7 +21,7 @@
 using namespace shell_host_ui_rig;
 
 // clang-format off
-describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, the note modes and a busy card", $ {
+describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, handed events and a busy card", $ {
 
 	// ---- MIDI learn: the four `UI` learn offers --------------------------------------------------
 	//
@@ -78,16 +78,14 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, the n
 		expect(fakelegacyui::base_learn_offers).to_equal(0);
 	});
 
-	// ---- input: the note modes (`gui/ui/shell_note_mode.h`) --------------------------------------
+	// ---- input: events a stacked scene hands on (`Shell::route_handed`) -----------------------------
 	//
-	// `SoundEditor` forwards a button, a turn and its own exit to `instrumentClipView` while a note mode is on
-	// (`SoundEditor::buttonAction`, `SoundEditor::horizontalEncoderAction`, `SoundEditor::verticalEncoderAction` and
-	// `SoundEditor::exitCompletely` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`). What the forward decides is
-	// `tests/integration/ui/scenes/note_mode_spec.cpp`'s; what these pin is the guest's half, against fakes that answer whatever an
-	// example sets: a value is returned and nothing is fed, `std::nullopt` feeds exactly as before, and the tick is
-	// armed only while the guest is current.
+	// A scene stacked over the root may hand an event to another scene (the menu's note editors hand the clip they
+	// edit its buttons and scroll turns); which events, and to whom, is `tests/integration/ui/scenes/note_mode_spec.cpp`'s.
+	// What these pin is the guest's half: a handed event goes to that scene and is fed nowhere, a button answers
+	// whether that scene took it, a scroll turn is dealt with, and the tick is armed for what it draws.
 
-	it("consults the note mode for a button, and feeds the shell as before when it answers nothing", _ {
+	it("feeds the shell as before a button no stacked scene hands on", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
 		r.base.seen.clear();
@@ -96,32 +94,33 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, the n
 		const ActionResult result = r.guest.buttonAction(deluge::hid::button::LOAD, true);
 		r.guest.shell().tick(1);
 
-		expect(fakelegacyui::note_button_forwards).to_equal(1);
-		expect(fakelegacyui::last_note_button).to_equal(fakelegacyui::NoteButtonCall{deluge::hid::button::LOAD, true});
 		expect(r.base.seen.size()).to_equal(size_t(1));
 		expect(result).to_equal(ActionResult::NOT_DEALT_WITH);
 		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 	});
 
-	it("returns the note mode's own answer for a button and feeds nothing", _ {
-		// The re-entrancy rule: the handler's own `ActionResult`, whichever it is. The same
-		// press as the example above, varying only the answer.
+	it("gives a handed button to the scene it is handed to, feeds nothing, and answers whether that scene took it", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
+		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
+		r.over.hands_to = &r.marker;
 		r.base.seen.clear();
+		r.over.seen.clear();
 		fakelegacyui::reset();
 
-		fakelegacyui::note_button_answer = ActionResult::DEALT_WITH;
-		expect(r.guest.buttonAction(deluge::hid::button::LOAD, true)).to_equal(ActionResult::DEALT_WITH);
-		fakelegacyui::note_button_answer = ActionResult::ACTIONED_AND_CAUSED_CHANGE;
-		expect(r.guest.buttonAction(deluge::hid::button::LOAD, false))
-		    .to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
+		expect(r.guest.buttonAction(deluge::hid::button::LOAD, true)).to_equal(ActionResult::NOT_DEALT_WITH);
+		r.marker.take_all = true;
+		expect(r.guest.buttonAction(deluge::hid::button::LOAD, false)).to_equal(ActionResult::DEALT_WITH);
 		r.guest.shell().tick(1);
-		expect(r.base.seen.empty()).to_be_true();
-		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 
-		expect(fakelegacyui::note_button_forwards).to_equal(2);
-		expect(fakelegacyui::last_note_button).to_equal(fakelegacyui::NoteButtonCall{deluge::hid::button::LOAD, false});
+		expect(r.marker.seen.size()).to_equal(size_t(2));
+		if (r.marker.seen.size() == 2) {
+			expect(r.marker.seen[0].ev.button).to_equal(deluge::ui::shell::ButtonId::Load);
+			expect(r.marker.seen[1].ev.on).to_be_false();
+		}
+		expect(r.base.seen.empty()).to_be_true();
+		expect(r.over.seen.empty()).to_be_true();
+		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 	});
 
 	it("hands a button to the menu's SAVE arm before the shell, and takes its answer", _ {
@@ -153,98 +152,57 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, the n
 		expect(r.base.seen.empty()).to_be_true();
 	});
 
-	it("does not consult the note mode for the two gold-knob pushes, whose early return comes first", _ {
+	it("offers neither gold-knob push for handing on: their early return comes first", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
+		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
+		r.over.hands_to = &r.marker;
 		fakelegacyui::reset();
-		fakelegacyui::note_button_answer = ActionResult::DEALT_WITH;
 
 		expect(r.guest.buttonAction(deluge::hid::button::MOD_ENCODER_0, true)).to_equal(ActionResult::NOT_DEALT_WITH);
 		expect(r.guest.buttonAction(deluge::hid::button::MOD_ENCODER_1, false)).to_equal(ActionResult::NOT_DEALT_WITH);
-		expect(fakelegacyui::note_button_forwards).to_equal(0);
+		expect(r.marker.seen.empty()).to_be_true();
 	});
 
-	it("consults the note mode for a horizontal turn: feeds when it answers nothing, returns its "
-	   "answer otherwise", _ {
+	it("gives a handed scroll turn to the scene it is handed to, and deals with it whether or not that scene took "
+	   "it", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
+		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
+		r.over.hands_to = &r.marker;
 		r.base.seen.clear();
+		r.over.seen.clear();
 		fakelegacyui::reset();
 
 		expect(r.guest.horizontalEncoderAction(3)).to_equal(ActionResult::DEALT_WITH);
-		r.guest.shell().tick(1);
-		expect(fakelegacyui::note_horizontal_forwards).to_equal(1);
-		expect(fakelegacyui::last_note_horizontal_offset).to_equal(int32_t(3));
-		const PatternScene::Seen* turn = first_of(r.base, UiEvent::Kind::Encoder);
-		expect(turn).not_().to_be_null();
-		if (turn != nullptr) {
-			expect(turn->ev.encoder).to_equal(deluge::ui::widgets::core::EncoderRole::Horizontal);
-		}
-
-		r.base.seen.clear();
-		fakelegacyui::note_horizontal_answer = ActionResult::ACTIONED_AND_CAUSED_CHANGE;
-		expect(r.guest.horizontalEncoderAction(-2)).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-		r.guest.shell().tick(2);
-		expect(fakelegacyui::note_horizontal_forwards).to_equal(2);
-		expect(fakelegacyui::last_note_horizontal_offset).to_equal(int32_t(-2));
-		expect(r.base.seen.empty()).to_be_true();
-	});
-
-	it("consults the note mode for a vertical turn the same way", _ {
-		Rig r;
-		expect(r.open()).to_be_true();
-		r.base.seen.clear();
-		fakelegacyui::reset();
-
 		expect(r.guest.verticalEncoderAction(-2)).to_equal(ActionResult::DEALT_WITH);
 		r.guest.shell().tick(1);
-		expect(fakelegacyui::last_note_vertical).to_equal(fakelegacyui::NoteVerticalCall{-2});
-		const PatternScene::Seen* turn = first_of(r.base, UiEvent::Kind::Encoder);
-		expect(turn).not_().to_be_null();
-		if (turn != nullptr) {
-			expect(turn->ev.encoder).to_equal(deluge::ui::widgets::core::EncoderRole::Vertical);
-		}
 
-		r.base.seen.clear();
-		fakelegacyui::note_vertical_answer = ActionResult::DEALT_WITH;
-		expect(r.guest.verticalEncoderAction(4)).to_equal(ActionResult::DEALT_WITH);
-		expect(fakelegacyui::last_note_vertical).to_equal(fakelegacyui::NoteVerticalCall{4});
-		fakelegacyui::note_vertical_answer = ActionResult::ACTIONED_AND_CAUSED_CHANGE;
-		expect(r.guest.verticalEncoderAction(5)).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-		r.guest.shell().tick(2);
-		expect(fakelegacyui::note_vertical_forwards).to_equal(3);
+		expect(r.marker.seen.size()).to_equal(size_t(2));
+		if (r.marker.seen.size() == 2) {
+			expect(r.marker.seen[0].ev.encoder).to_equal(deluge::ui::widgets::core::EncoderRole::Horizontal);
+			expect(r.marker.seen[0].ev.delta).to_equal(int8_t(3));
+			expect(r.marker.seen[1].ev.encoder).to_equal(deluge::ui::widgets::core::EncoderRole::Vertical);
+			expect(r.marker.seen[1].ev.delta).to_equal(int8_t(-2));
+		}
 		expect(r.base.seen.empty()).to_be_true();
+		expect(r.over.seen.empty()).to_be_true();
 	});
 
-	it("arms the tick after a forward only while the guest is still current, on all three hooks", _ {
-		// The legacy handlers are called from inside the guest's hooks and can open or close UIs
-		// (re-entrancy), and `TimerName::UI_SPECIFIC` is delivered to whoever is current
-		// (`gui/ui_timer_manager.cpp`) -- `padAction`'s guard, for the same reason, is stood in
-		// for the same way.
+	it("arms the tick for a handed event whether or not the guest is still current", _ {
+		// The scene that took it may open or close a UI; what it did is drawn at the next tick either way.
 		Rig r;
 		expect(r.open()).to_be_true();
+		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
+		r.over.hands_to = &r.marker;
 		fakelegacyui::reset();
-		fakelegacyui::note_button_answer = ActionResult::DEALT_WITH;
-		fakelegacyui::note_horizontal_answer = ActionResult::DEALT_WITH;
-		fakelegacyui::note_vertical_answer = ActionResult::DEALT_WITH;
 
 		OtherUI someone_else;
 		fakelegacyui::current_ui = &someone_else;
 		(void)r.guest.buttonAction(deluge::hid::button::LOAD, true);
 		(void)r.guest.horizontalEncoderAction(1);
 		(void)r.guest.verticalEncoderAction(1);
-		expect(fakelegacyui::note_button_forwards).to_equal(1);
-		expect(fakelegacyui::note_horizontal_forwards).to_equal(1);
-		expect(fakelegacyui::note_vertical_forwards).to_equal(1);
-		expect(fakelegacyui::timer_arms.empty()).to_be_true();
-
-		// Control: the guest current again, the same three calls, one arm each.
-		fakelegacyui::current_ui = &r.guest;
-		(void)r.guest.buttonAction(deluge::hid::button::LOAD, false);
-		expect(fakelegacyui::timer_arms.size()).to_equal(size_t(1));
-		(void)r.guest.horizontalEncoderAction(1);
-		expect(fakelegacyui::timer_arms.size()).to_equal(size_t(2));
-		(void)r.guest.verticalEncoderAction(1);
+		expect(r.marker.seen.size()).to_equal(size_t(3));
 		expect(fakelegacyui::timer_arms.size()).to_equal(size_t(3));
 		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 	});

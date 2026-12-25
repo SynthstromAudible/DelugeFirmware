@@ -128,6 +128,14 @@ public:
 	void on_resume() override;
 	/// @brief Off the stack: the note surface the menu laid lifts.
 	void on_exit() override;
+	/// @brief While its note editor or note-row editor lies over the clip it edits (`ctx.ports.note_session`), the
+	///        menu leaves that clip its scroll turns and its buttons, but for those its own chain takes first: Select,
+	///        Back, Save, Learn, the views, the column focus (Synth, Kit, MIDI, CV), Play, Shift and the gold-knob
+	///        pushes, as `SoundEditor` hands the rest to the clip view. The clip scene opens on the song's current clip
+	///        first, which it already shows where it is the root. A vertical turn of the note editor over the
+	///        automation view scrolls the clip's rows, from which the automation view draws its audition column: its
+	///        next frame follows them.
+	deluge::ui::shell::Scene* hand_on(const deluge::ui::shell::UiEvent& event, deluge::ui::shell::Scene* root) override;
 	/// @brief Select acts on its release, as `SoundEditor::buttonAction` does
 	/// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 	/// @return True.

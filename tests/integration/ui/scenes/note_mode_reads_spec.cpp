@@ -334,16 +334,18 @@ bool row_editor_pad(int32_t x, int32_t y, int32_t velocity) {
 	return handled;
 }
 
-/// @brief The guest's vertical turn for a note mode, then the root's tick that takes it.
-std::optional<ActionResult> forward_vertical(int32_t offset) {
-	const std::optional<ActionResult> result = guest::forwardNoteVerticalEncoder(offset);
+/// @brief The guest's vertical turn, which the menu hands the clip scene in a note mode, then the root's tick that
+///        takes it.
+ActionResult forward_vertical(int32_t offset) {
+	const ActionResult result = shellHostUI.verticalEncoderAction(offset);
 	root_input::tick();
 	return result;
 }
 
-/// @brief The guest's horizontal turn for a note mode, then the root's tick that takes it.
-std::optional<ActionResult> forward_horizontal(int32_t offset) {
-	const std::optional<ActionResult> result = guest::forwardNoteHorizontalEncoder(offset);
+/// @brief The guest's horizontal turn, which the menu hands the clip scene in a note mode, then the root's tick
+///        that takes it.
+ActionResult forward_horizontal(int32_t offset) {
+	const ActionResult result = shellHostUI.horizontalEncoderAction(offset);
 	root_input::tick();
 	return result;
 }
@@ -922,7 +924,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_root);
 
 		HeldButton x_enc(deluge::hid::button::X_ENC);
-		(void)guest::forwardNoteButton(deluge::hid::button::X_ENC, true); // the root's scene sees X held too
+		(void)shellHostUI.buttonAction(deluge::hid::button::X_ENC, true); // the root's scene sees X held too
 		root_input::tick();
 		// Nudged left from tick 0, the note wraps to the row's end (`nudgeNotes`' `newPos +=
 		// noteRowEffectiveLength`), which leaves square 0 empty.

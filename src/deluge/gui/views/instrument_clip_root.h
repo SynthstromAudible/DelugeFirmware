@@ -23,7 +23,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
-#include "hid/button.h"
 
 import std.compat;
 
@@ -94,15 +93,8 @@ bool instrumentClipZoomToMax(bool in_only = false);
 /// @brief The clip screen's zoom level on the display (`displayZoomLevel`).
 void instrumentClipDisplayZoomLevel();
 /// @name The menu's note and note-row editors over the clip screen
-/// The menu hands the screen these while it shows either editor; the scene takes them.
+/// The menu hands the screen its pads while it shows either editor; the scene takes them.
 /// @{
-/// @return The handler's answer: `NOT_DEALT_WITH` leaves the button to the menu.
-ActionResult instrumentClipNoteEditorButton(deluge::hid::Button b, bool on);
-ActionResult instrumentClipNoteRowEditorButton(deluge::hid::Button b, bool on);
-ActionResult instrumentClipNoteEditorHorizontal(int32_t offset);
-ActionResult instrumentClipNoteRowEditorHorizontal(int32_t offset);
-ActionResult instrumentClipNoteEditorVertical(int32_t offset);
-ActionResult instrumentClipNoteRowEditorVertical(int32_t offset);
 /// @brief A main pad under the note editor.
 void instrumentClipNoteEditorPad(int32_t x, int32_t y, int32_t velocity);
 /// @brief Any pad under the note-row editor. @return False to close the menu.

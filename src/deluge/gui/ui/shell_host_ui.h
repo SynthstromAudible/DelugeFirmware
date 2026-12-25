@@ -431,6 +431,14 @@ private:
 	///        scroll to the root.
 	/// @return The view's answer, or nothing when the turn stays with the guest.
 	std::optional<ActionResult> forwardRootScroll(bool horizontal, int32_t offset);
+	/// @brief Route @p event to the scene a stacked scene hands it on to (`Shell::route_handed`): the clip under the
+	///        menu's note editors.
+	/// @return Whether that scene took it, as the button's answer; nothing when no stacked scene hands it on.
+	std::optional<ActionResult> routeHanded(const deluge::ui::shell::UiEvent& event);
+	/// @brief `routeHanded` for the button @p b, as the board's profile names the matrix cell.
+	std::optional<ActionResult> routeHandedButton(deluge::hid::Button b, bool on);
+	/// @brief `routeHanded` for a scroll turn of @p offset detents, which a scene that takes it always deals with.
+	std::optional<ActionResult> routeHandedScroll(deluge::ui::widgets::core::EncoderRole role, int32_t offset);
 
 	/// @brief Does the scene that would receive this pad claim it? The grid-claim predicate.
 	///

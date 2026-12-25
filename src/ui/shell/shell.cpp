@@ -410,6 +410,20 @@ bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
 	return route_to(*root, event, now_ms);
 }
 
+std::optional<bool> Shell::route_handed(const UiEvent& event, uint32_t now_ms) {
+	Scene* const root = stack_.root();
+	const auto& scenes = stack_.scenes();
+	for (size_t i = scenes.size(); i-- > 0;) {
+		if (scenes[i] == root) {
+			break;
+		}
+		if (Scene* const taker = scenes[i]->hand_on(event, root); taker != nullptr) {
+			return route_to(*taker, event, now_ms);
+		}
+	}
+	return std::nullopt;
+}
+
 bool Shell::route_to(Scene& scene, const UiEvent& event, uint32_t now_ms) {
 	screensaver_.note_activity(now_ms);
 	// The root reads what is held as the hardware has it, though the UI over it saw these first
