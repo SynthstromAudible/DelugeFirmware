@@ -2,6 +2,6 @@
 use = ["app_warnings", "library_warnings"]
 sources = ["*.cpp", "schema/*.cpp", "kinds/*.cpp"]
 public.include_dirs = [".."]
-deps = ["plugin", "contract", "argon"]
+deps = ["plugin", "contract", "argon", "text"]
 # CMake's effects get only the modules of the DSP libraries, and link both.
 private_deps = ["neon", "dsp_core", "dsp_vector", "dsp_drivers", "dsp_fixed", "dsp_fp", "numeric"]

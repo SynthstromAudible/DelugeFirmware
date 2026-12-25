@@ -18,4 +18,5 @@ deps = [
     "dsp_core",
     "dsp_fixed",
     "contract",
+    "text",
 ]
