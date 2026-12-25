@@ -528,7 +528,6 @@ defines = ["DELUGE_VOICE_BUDGET_PERCENT={voice_budget_percent}"]
 public.include_dirs = ["src/deluge", "src", "include"]
 deps = [
     "crate_headers",
-    "deluge_l10n",
     "deluge_ui_l10n",
     "eyalroz_printf",
     "third_party",

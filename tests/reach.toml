@@ -99,12 +99,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/extern.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/colour/pad_colour.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "card-reinsert", "clear-song-undo", "clip-clone-roundtrip", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "effect-owners", "engine-settings", "favourites-channel", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "peak-sidecars", "playhead-moves", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "sample-load-tree", "save-roundtrip", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-load-channel", "song-roundtrip", "song-save-channel", "song-settings", "staging-release", "startup-failsafe", "ui-menu-dump", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
 "src/deluge/gui/colour/pad_colour.h" = "all"
-"src/deluge/gui/l10n/l10n.cpp" = ["audio-load-ab", "edit-substrate", "effect-owners", "path-operations", "pattern-load", "preset-load", "recorder-take", "sample-claim", "song-preview-ab", "stale-ui", "ui-menu-dump", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/gui/l10n/l10n.h" = "all"
-"src/deluge/gui/l10n/language.h" = "all"
-"src/deluge/gui/l10n/short_label.cpp" = ["ui-scenes-spec"]
-"src/deluge/gui/l10n/short_label.h" = ["sample-claim", "song-preview-ab", "ui-menu-dump", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/gui/l10n/strings.h" = "all"
 "src/deluge/gui/ui/browser_host.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/browser_host.h" = "all"
 "src/deluge/gui/ui/legacy_ui_modes.cpp" = { except = ["corpus-guard"] }

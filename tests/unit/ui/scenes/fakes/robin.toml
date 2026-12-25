@@ -13,7 +13,6 @@ deps = [
     "scenes",
     "scenes_fakes",
     "scenes_bind",
-    "deluge_l10n",
     "host_chains",
     "controls",
     "app_for_specs",

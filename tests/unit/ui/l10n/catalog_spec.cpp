@@ -70,6 +70,24 @@ describe l10n_catalog("deluge.ui.l10n", $ {
 		expect(english().label(TextId::ErrorSdCard)).to_equal(std::string_view{"SD card error"});
 	});
 
+	// The horizontal menus' column labels and the 7-segment display read as main's do (#5425's RSET and LINK too).
+	it("gives main's short labels to the strings that have one", _ {
+		expect(english().short_text(TextId::ReverseProbability)).to_equal(std::optional<std::string_view>{"RVRS"});
+		expect(english().short_text(TextId::NoteProbability)).to_equal(std::optional<std::string_view>{"NOTE"});
+		expect(english().short_text(TextId::RandomizerLock)).to_equal(std::optional<std::string_view>{"LOCK"});
+		expect(english().short_text(TextId::UpDown)).to_equal(std::optional<std::string_view>{"UPDN"});
+		expect(english().short_text(TextId::Modulator1)).to_equal(std::optional<std::string_view>{"Mod1"});
+		expect(english().short_text(TextId::ResetParamValues)).to_equal(std::optional<std::string_view>{"RSET"});
+		expect(english().short_text(TextId::TrackLink)).to_equal(std::optional<std::string_view>{"LINK"});
+	});
+
+	it("labels a string with no short label of its own with its text", _ {
+		expect(english().short_text(TextId::SpreadVelocity)).to_equal(std::optional<std::string_view>{});
+		expect(english().short_text(TextId::None)).to_equal(std::optional<std::string_view>{});
+		expect(english().label(TextId::SpreadVelocity)).to_equal(std::string_view{"Velocity Spread"});
+		expect(english().label(TextId::None)).to_equal(std::string_view{"None"});
+	});
+
 	it("reads an id past the last as Empty", _ {
 		expect(english().text(kPastLastId)).to_equal(std::string_view{});
 		expect(std::string_view{english().c_str(kPastLastId)}).to_equal(std::string_view{});

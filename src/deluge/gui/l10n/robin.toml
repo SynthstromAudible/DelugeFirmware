@@ -1,8 +1,0 @@
-# The older names for the strings of src/ui/l10n, until the migration's last wave.
-# src/platform/device/linker/sdram_sections.x has this name.
-[library.deluge_l10n]
-sources = ["l10n.cpp", "short_label.cpp"]
-use = ["app_warnings", "sdram"]
-optimize = "size"
-public.include_dirs = ["../..", "../../.."]
-deps = ["deluge_ui_l10n"]

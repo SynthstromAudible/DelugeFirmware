@@ -49,6 +49,6 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/optimise_for_size.cmake)
 deluge_optimise_target_for_size(deluge_ui_l10n)
 if(NOT DELUGE_HOST AND NOT DEFINED DELUGE_TEST_TREE)
   # The device runs this library's code from SDRAM, placed by its archive (src/platform/device/linker/
-  # sdram_sections.x), so its objects must reach the link native, as the legacy strings library's do.
+  # sdram_sections.x), so its objects must reach the link native, as the GUI's do.
   target_compile_options(deluge_ui_l10n PRIVATE -fno-lto)
 endif()
