@@ -62,6 +62,15 @@ inline constexpr Note kNewNote{.length = 1,
                                .probability = static_cast<uint8_t>(kProbabilityValueCount),
                                .lift = kDefaultLift};
 
+/// @return kNewNote at @p pos, @p length long, at @p velocity: a whole note, as an inserted note needs before it plays.
+[[nodiscard]] constexpr Note new_note(int32_t pos, int32_t length, uint8_t velocity) noexcept {
+	Note note = kNewNote;
+	note.pos = pos;
+	note.length = length;
+	note.velocity = velocity;
+	return note;
+}
+
 /// @return Whether @p note plays the whole of a row @p effective_length long, from its start.
 [[nodiscard]] constexpr bool is_drone(const Note& note, int32_t effective_length) noexcept {
 	return note.pos == 0 && note.length == effective_length;

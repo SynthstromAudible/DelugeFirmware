@@ -1228,8 +1228,10 @@ void followSwappedClips() {
 			places[i] = -1;
 			continue;
 		}
-		if (currentSong->clipForId(clip->id()) != nullptr) {
-			places[i] = list.getIndexForClip(clip);
+		// Found by address, never read: a clip the swap replaced has been freed.
+		const int32_t at = list.getIndexForClip(clip);
+		if (at >= 0 || currentSong->live.clips.arrangement_only_clips.getIndexForClip(clip) >= 0) {
+			places[i] = at;
 		}
 		else if (places[i] >= 0 && static_cast<std::size_t>(places[i]) < list.size()) {
 			clip = list[places[i]];

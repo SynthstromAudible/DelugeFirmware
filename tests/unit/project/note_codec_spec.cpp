@@ -208,6 +208,16 @@ describe note_codec("a note row's notes", ${
 		expect(decode_notes(*json.find("noteRow"), FirmwareVersion::parse("c1.3.0")))
 		    .to_equal(notes_of(split_row(hex)));
 	});
+
+	it("makes a new note that always plays, at the default lift", _ {
+		const Note note = new_note(96, 24, 100);
+		expect(note.pos).to_equal(96);
+		expect(note.length).to_equal(24);
+		expect(note.velocity).to_equal(uint8_t{100});
+		expect(note.probability).to_equal(static_cast<uint8_t>(kProbabilityValueCount));
+		expect(note.lift).to_equal(kDefaultLift);
+		expect(note.fill).to_equal(std::to_underlying(FillMode::OFF));
+	});
 });
 // clang-format on
 
