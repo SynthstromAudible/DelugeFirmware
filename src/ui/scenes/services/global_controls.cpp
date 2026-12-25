@@ -22,6 +22,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
@@ -45,6 +46,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/view_state.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
@@ -87,6 +89,10 @@ constexpr uint16_t sid(String s) {
 	return static_cast<uint16_t>(s);
 }
 
+/// The song's threshold-recording modes at the ends of their range, as `bind::AudioFacts::song_threshold_recording`
+/// indexes them: off, then low, medium and high.
+constexpr int32_t kThresholdOff = 0;
+constexpr int32_t kThresholdHigh = 3;
 constexpr deluge::ui::widgets::core::LedState kOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};
 constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::LedState::Kind::On, 0, 0};
 
@@ -536,14 +542,12 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 			}
 		}
 		else {
-			// `display->hasPopupOfType(PopupType::THRESHOLD_RECORDING_MODE)` ->
-			// `cancelPopup()`.
-			//
-			// @warning **Not ported, and this one changes behaviour.** That popup is raised by
-			//          model code straight to the legacy display (`model/song/song.cpp`),
-			//          never through `notify::` or `shell::PopupScene`, so this layer has no way to
-			//          ask. Legacy's short RECORD tap with that popup up dismisses it and does
-			//          nothing else; here it falls through and toggles recording.
+			// The threshold readout up: the release takes it down and does nothing else.
+			if (base::notify::popup_up(threshold_readout_)) {
+				base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+				r.handled = true;
+				return r;
+			}
 			// Only the release of a press the tail took toggles: the sample browser's RECORD and the recorder's stop
 			// take their press, and their release must not arm or disarm recording.
 			const bool own_press =
@@ -649,9 +653,44 @@ Result GlobalControls::tempo_turn(const UiEvent& event, const UiContext& ctx) {
 	return r;
 }
 
+void GlobalControls::threshold_turn(int32_t delta) {
+	const bind::AudioFacts* const audio = bind::port_of(ports_, &bind::Ports::audio);
+	if (audio == nullptr) {
+		return;
+	}
+	int32_t mode = audio->song_threshold_recording();
+	// A turn edits the mode only while it is on show.
+	if (base::notify::popup_up(threshold_readout_)) {
+		mode = std::clamp(mode + delta, kThresholdOff, kThresholdHigh);
+		if (bind::WriteSink* const writes = bind::port_of(ports_, &bind::Ports::writes); writes != nullptr) {
+			writes->set_song_threshold_recording(mode);
+		}
+	}
+	static constexpr std::array kModeNames{String::STRING_FOR_DISABLED, String::STRING_FOR_LOW,
+	                                       String::STRING_FOR_MEDIUM, String::STRING_FOR_HIGH};
+	std::array<char, 40> text{};
+	std::string_view shown = "Threshold: ";
+	auto out = std::ranges::copy(shown, text.begin()).out;
+	if (mode >= kThresholdOff && mode <= kThresholdHigh) {
+		const std::string_view name = deluge::l10n::get(kModeNames[static_cast<size_t>(mode)]);
+		out = std::ranges::copy(name.substr(0, static_cast<size_t>(text.end() - out)), out).out;
+	}
+	threshold_readout_ =
+	    base::notify::notice_popup(std::string_view{text.begin(), out}, shell::kPopupTypeThresholdRecordingMode, true);
+}
+
 Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 	if (event.kind == UiEvent::Kind::Encoder && event.encoder == widgets::core::EncoderRole::Tempo) {
 		return tempo_turn(event, ctx);
+	}
+	// A select turn with RECORD held is the threshold readout's, whatever the UI (`hid/encoder_input.cpp`, ahead of
+	// the current UI's); with CLIP held, the pads' refresh time's, which no scene ports.
+	if (event.kind == UiEvent::Kind::Encoder && event.encoder == widgets::core::EncoderRole::Select
+	    && ctx.held.has(ButtonId::Record) && !ctx.held.has(ButtonId::Clip)) {
+		threshold_turn(event.delta);
+		Result r;
+		r.handled = true;
+		return r;
 	}
 	if (event.kind != UiEvent::Kind::Button && event.kind != UiEvent::Kind::EncoderButton) {
 		return {};

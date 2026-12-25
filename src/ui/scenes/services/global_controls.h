@@ -114,14 +114,6 @@
 /// polling contract and its own dispatcher arm. The SAVE and LOAD arms' three opens are the host's, through
 /// `bind::RootViews` (`song_opens()`).
 ///
-///   * **`display->hasPopupOfType(PopupType::THRESHOLD_RECORDING_MODE)`** and the `cancelPopup()`
-///     it guards (`Buttons::buttonAction` in `hid/buttons.cpp`). `scenes-no-display` forbids `display->`, and the
-///     seam that would replace it does not reach: that popup is raised by *model* code straight to
-///     the legacy display (`model/song/song.cpp`), never through `notify::` or
-///     `shell::PopupScene`, so even an injected `PopupScene` could not see it. **This one is a
-///     behaviour difference, not merely a missing call**: with that popup up, legacy's short
-///     RECORD tap dismisses it and does nothing else, while this port falls through to
-///     `bind::TransportActions::record()` and toggles recording.
 ///   * **The `SYNC_SCALING` fill-mode arm's note halves** (`View::buttonAction` in
 ///   `origin/main:src/deluge/gui/views/view.cpp`). The
 ///     note-editor test needs no port here: it holds only in a note mode, and the note mode never lets this
@@ -189,6 +181,7 @@
 ///          (`ui/shell/input_lowering.h`).
 
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
 #include "project/device_settings.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -485,6 +478,10 @@ private:
 	/// @return The turn, handled.
 	deluge::ui::shell::Result tempo_turn(const deluge::ui::shell::UiEvent& event,
 	                                     const deluge::ui::shell::UiContext& ctx);
+	/// @brief A select-encoder turn of @p delta detents while RECORD is held (`hid/encoder_input.cpp`'s arm): with the
+	///        record-threshold readout up, the song's threshold mode steps by it, clamped to off and high; then the
+	///        readout shows the mode, up until RECORD's release takes it down.
+	void threshold_turn(int32_t delta);
 	/// @brief `Buttons::buttonAction`'s tail (`hid/buttons.cpp`).
 	/// @param button The button.
 	/// @param on     Press or release.
@@ -574,6 +571,8 @@ private:
 	/// belongs to the button's latest press, so one whose press a scene took finds a different stamp there and does not
 	/// toggle recording.
 	std::optional<uint32_t> record_press_ms_;
+	/// The record-threshold readout's popup (`threshold_turn`), 0 before the first.
+	base::notify::PopupToken threshold_readout_ = 0;
 
 	/// The arm flash's phase and its next step.
 	bool clip_arm_flash_on_ = false;

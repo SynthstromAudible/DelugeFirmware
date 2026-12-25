@@ -29,7 +29,8 @@ namespace deluge::ui::shell {
 /// @{
 inline constexpr uint8_t kPopupTypeNone = 0;
 inline constexpr uint8_t kPopupTypeGeneral = 1;
-inline constexpr uint8_t kPopupTypeLoading = 2; ///< PopupType::LOADING
+inline constexpr uint8_t kPopupTypeLoading = 2;                ///< PopupType::LOADING
+inline constexpr uint8_t kPopupTypeThresholdRecordingMode = 9; ///< PopupType::THRESHOLD_RECORDING_MODE
 inline constexpr uint8_t kPopupTypeNotification = 10;
 /// @}
 

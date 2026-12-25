@@ -109,6 +109,7 @@
 #include <utility>
 #include <vector>
 
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include "support/current_song.h"
@@ -421,9 +422,7 @@ std::vector<deluge::base::notify::Notice> take_notices() {
 // clang-format off
 describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	before_each([] {
-		// `Buttons::buttonAction` dereferences `getCurrentUI()` and `display` (see the file docstring). The quiet
-		// display answers that no popup is up, which is the "no threshold-recording popup" case: the only one the port
-		// can reproduce, since `Song::changeThresholdRecordingMode` raises that popup straight to legacy's display.
+		// `Buttons::buttonAction` dereferences `getCurrentUI()` and `display` (see the file docstring).
 		setRootUILowLevel(&stub_ui());
 		display = &deluge::ui::scenes::spec::quiet_display();
 		(void)quiet_audio();
@@ -457,6 +456,49 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 		expect(port_result).not_().to_equal(RecordingMode::OFF);
 		expect(port_result).to_equal(legacy_result);
+	});
+
+	it("shows the threshold readout on a select turn with RECORD held, steps the mode while it is up, and RECORD's "
+	   "release takes it down without recording", _ {
+		// `hid/encoder_input.cpp`'s RECORD-held arm ahead of the current UI's, and `Buttons::buttonAction`'s release:
+		// the readout up, the release cancels it and does nothing else.
+		static spec::SongFixture fixture = spec::make_synth_song();
+		release_all_legacy_buttons();
+		GcRig rig;
+		rig.gc.set_model(&fixture.song->project);
+		expect(reset_transport(100'000)).to_be_true();
+		currentSong->thresholdRecordingMode = ThresholdRecordingMode::OFF;
+		deluge::base::notify::popup_slot_taken(); // an earlier readout is not this one
+		deluge::ui::scenes::spec::PopupCapture popups;
+		const auto turn = [&rig](int32_t detents) {
+			UiEvent e{UiEvent::Kind::Encoder};
+			e.encoder = deluge::ui::widgets::core::EncoderRole::Select;
+			e.delta = detents;
+			return rig.gc.handle(e, rig.ctx());
+		};
+		rig.press(ButtonId::Record, true, 1'000);
+		expect(turn(1).handled).to_be_true(); // not up: shows without editing
+		expect(std::to_underlying(currentSong->thresholdRecordingMode)).to_equal(std::to_underlying(ThresholdRecordingMode::OFF));
+		(void)turn(1);                        // up: edits
+		(void)turn(5);                        // clamps at the last
+		(void)turn(-1);
+		expect(std::to_underlying(currentSong->thresholdRecordingMode))
+		    .to_equal(std::to_underlying(ThresholdRecordingMode::MEDIUM));
+		expect(popups.seen())
+		    .to_equal(std::vector<std::string>{"persistent: Threshold: Disabled", "persistent: Threshold: Low",
+		                                       "persistent: Threshold: High", "persistent: Threshold: Medium"});
+
+		rig.press(ButtonId::Record, false, 1'010);
+		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
+		currentSong->thresholdRecordingMode = ThresholdRecordingMode::OFF;
+	});
+
+	it("leaves a select turn without RECORD held to the scenes", _ {
+		GcRig rig;
+		UiEvent e{UiEvent::Kind::Encoder};
+		e.encoder = deluge::ui::widgets::core::EncoderRole::Select;
+		e.delta = 1;
+		expect(rig.gc.handle(e, rig.ctx()).handled).to_be_false();
 	});
 
 	it("arms nothing on RECORD's release in a UI mode RECORD refuses, as a MIDI RECORD does not", _ {
