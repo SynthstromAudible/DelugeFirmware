@@ -24,14 +24,17 @@
 /// | Unit          | timbre (or a resonator's ratio) | colour                         | shape                       |
 /// |---------------|---------------------------------|--------------------------------|-----------------------------|
 /// | Exciter s     | Osc s PW: how hard (strike,     | Osc s wave index: how bright   | Osc s feedback (Position):  |
-/// |               | pluck) or how dense (noise)     | (pluck, noise), ±              | where it strikes, 0 off     |
+/// |               | pluck), how dense or held       | (all but strike), ±            | where it strikes, 0 off     |
+/// |               | (noise), how many steps         |                                |                             |
+/// |               | (pitched), how crackly (pulsed) |                                |                             |
 /// | Resonator m   | ratio: Mod m ratio, its pitch   | Mod m PW: its damping: it      | Mod m feedback: a string's  |
-/// |               | as a ratio of the note's        | rings 8 s at the menu's        | stiffness (0 harmonic), the |
-/// |               |                                 | bottom, 0.5 s at its top       | modes' structure            |
+/// |               | as a ratio of the note's        | rings 8 s at the menu's        | stiffness, the modes'       |
+/// |               |                                 | bottom, 0.5 s at its top       | structure                   |
 /// |               |                                 | (decay_rate()); a string's     |                             |
 /// |               |                                 | darker as it's damped          |                             |
 ///
-/// - Osc s's type picks its exciter (physicalExciterFor()): pluck for SAW, strike for SINE, noise for SQUARE.
+/// - Osc s's type picks its exciter (physicalExciterFor()): pluck for SAW, strike for SINE, noise for SQUARE, pitched
+///   for TRIANGLE, pulsed for ANALOG_SAW_2.
 /// - Mod m's warp type picks its resonator (resonatorFor()): off (the exciter heard as it is), string, bar, bell or
 ///   drum.
 /// - The routing (Sound::physicalRouting) picks which exciters feed which resonators: in Pairs resonator 1 is on

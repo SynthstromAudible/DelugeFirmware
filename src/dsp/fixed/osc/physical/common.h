@@ -19,8 +19,19 @@
 #include "dsp/core/fast_math.h"
 #include "dsp/core/neon_estimates.h"
 #include <argon.hpp>
+#include <array>
 #include <bit>
 #include <cstdint>
+
+/// For a loop whose instructions are to stay in the order written. GCC's scheduler doesn't know the A9's
+/// multiply-accumulates well enough: anything but another one waits about four cycles behind one
+/// no associative math stops it putting more macs in by itself
+#if defined(__GNUC__) && !defined(__clang__)
+#define PHYSICAL_NO_REORDER                                                                                            \
+	gnu::optimize("no-schedule-insns", "no-schedule-insns2", "no-associative-math", "no-tree-ter")
+#else
+#define PHYSICAL_NO_REORDER
+#endif
 
 namespace deluge::dsp::fixed::physical {
 
@@ -77,9 +88,46 @@ inline constexpr float kStretchFloor = 0.000578f;
 	return (std::bit_cast<uint32_t>(x) << 1) == 0;
 }
 
+/// @p a times lane @p kLane of @p lanes, plus @p acc using the by lane instruction.
+/// otherwise GCC moves an odd lane through a core register which stalls the A9
+template <int kLane>
+[[gnu::always_inline]] inline Argon<float> multiply_add_lane(Argon<float> acc, Argon<float> a, ArgonHalf<float> lanes) {
+#if defined(__arm__)
+	return vmlaq_lane_f32(static_cast<float32x4_t>(acc), static_cast<float32x4_t>(a), static_cast<float32x2_t>(lanes),
+	                      kLane);
+#else
+	return acc.MultiplyAdd(a, lanes.GetLane<kLane>());
+#endif
+}
+
+/// @p a times lane @p kLane of @p lanes, as multiply_add_lane() takes it
+template <int kLane>
+[[gnu::always_inline]] inline Argon<float> multiply_lane(Argon<float> a, ArgonHalf<float> lanes) {
+#if defined(__arm__)
+	return vmulq_lane_f32(static_cast<float32x4_t>(a), static_cast<float32x2_t>(lanes), kLane);
+#else
+	return a.Multiply(lanes.GetLane<kLane>());
+#endif
+}
+
 /// 1 / @p x, by NEON's estimate and two Newton steps, so it doesn't hold the A9 up as a VFP divide would
 [[gnu::always_inline]] inline float reciprocal_lane(float x) {
 	return neon::reciprocal<2>(Argon<float>{x}).GetLane<0>();
+}
+
+/// 1 / 1 to 1 / 32, for what steps across a block every four samples: 32 fours are the longest block's (part.cpp
+/// asserts it). A reciprocal takes the A9 nearly 40 cycles
+inline constexpr std::array<float, 33> kOneOver = [] {
+	std::array<float, 33> over{};
+	for (size_t i = 1; i < over.size(); i++) {
+		over[i] = 1.f / static_cast<float>(i);
+	}
+	return over;
+}();
+
+/// 1 / the fours in a block of @p n samples (n > 0), a last few counted as four
+[[gnu::always_inline]] inline float over_fours(int32_t n) {
+	return kOneOver[static_cast<uint32_t>(n + 3) / 4];
 }
 
 /// A resonator's output level across a block (SourceSetup::level). The four samples [4k, 4k + 4) are scaled by
@@ -94,8 +142,30 @@ struct OutputLevel {
 /// block, starts at @p to. The step is exactly 0 when it starts at @p to
 [[gnu::always_inline]] inline OutputLevel ramp_level(float from, float to, int32_t n) {
 	const float start = is_negative_bits(from) ? to : from;
-	const auto steps = static_cast<float>((n + 3) / 4);
-	return {.start = start, .step = (to - start) * reciprocal_lane(steps)};
+	return {.start = start, .step = (to - start) * over_fours(n)};
+}
+
+/// Add @p n samples of a resonator's own, @p from (full scale 1), into @p out (Q31), scaled by @p level. Return the
+/// loudest sample's size before scaling. It works on through @p n rounded up to 8 so both need room. @p from's samples
+/// past n must be zeros
+[[gnu::noinline]] inline float add_output(int32_t* out, int32_t n, const OutputLevel& level, const float* from) {
+	Argon<float> scale{level.start};
+	const Argon<float> step{level.step};
+	Argon<float> loudest{0.f};
+	for (const int32_t* const stop = out + n; out < stop; out += 8, from += 8) {
+		const Argon<float> first = Argon<float>::Load(from);
+		const Argon<float> second = Argon<float>::Load(from + 4);
+		const Argon<float> first_scale = scale + step;
+		scale = first_scale + step;
+		const Argon<int32_t> first_sample = (first * first_scale).ConvertTo<int32_t, 31>(); // saturates
+		const Argon<int32_t> second_sample = (second * scale).ConvertTo<int32_t, 31>();
+		loudest = loudest.Max(first.Absolute()).Max(second.Absolute());
+		Argon<int32_t>::Load(out).AddSaturate(first_sample).StoreTo(out);
+		Argon<int32_t>::Load(out + 4).AddSaturate(second_sample).StoreTo(out + 4);
+	}
+	ArgonHalf<float> most = loudest.GetLow().PairwiseMax(loudest.GetHigh());
+	most = most.PairwiseMax(most);
+	return most.GetLane<0>();
 }
 
 /// The longest T60's decay rate, undamped: log2(1000) over 8 s in samples. It is decay_rate()'s rate at no damping,
@@ -105,9 +175,12 @@ inline constexpr float kLongestDecayRate = 9.96578428f / (8.f * 44100.f);
 
 /// The menu's 0 to 1 that a square-law @p level came from: its square root. @p level is held to 1e-12 .. 1 first. It's
 /// NEON's estimate and a Newton step, so it doesn't hold the A9 up as std::sqrt would
+[[gnu::always_inline]] inline Argon<float> menu_of(Argon<float> level) {
+	const Argon<float> held = level.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f});
+	return held * neon::reciprocal_sqrt<1>(held);
+}
 [[gnu::always_inline]] inline float menu_of(float level) {
-	const Argon<float> held = Argon<float>{level}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f});
-	return (held * neon::reciprocal_sqrt<1>(held)).GetLane<0>();
+	return menu_of(Argon<float>{level}).GetLane<0>();
 }
 
 /// A resonator's damping (its colour: 0 to 1 across its menu, a square law, as a level's) as log2(1000) / (T60 in

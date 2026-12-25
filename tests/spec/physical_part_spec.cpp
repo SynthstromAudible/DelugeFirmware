@@ -27,6 +27,10 @@ namespace {
 
 using namespace physical_spec_support;
 
+/// Eight seconds: a held exciter's level is measured over the last four, once its resonator has built up and over
+/// long enough that noise in an undamped one, whose level wanders by the second, averages out
+constexpr int kHeldSamples = 352800;
+
 bool same_rendered_state(const Voice& a, const Voice& b) {
 	const auto& ae = a.state.exciter;
 	const auto& be = b.state.exciter;
@@ -34,14 +38,13 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	const auto& br = b.state.resonator;
 	return ae.noise == be.noise && ae.position == be.position && ae.lowpass == be.lowpass
 	       && ar.modal.modes == br.modal.modes && ar.modal.previous == br.modal.previous
-	       && ar.string.write == br.string.write && ar.string.cancel == br.string.cancel
-	       && ar.string.cancel_left == br.string.cancel_left && ar.level == br.level && ar.struck == br.struck
-	       && ar.quiet == br.quiet && ar.string.comb.primed == br.string.comb.primed
+	       && ar.string.write == br.string.write && ar.string.average == br.string.average && ar.level == br.level
+	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.string.comb.primed == br.string.comb.primed
 	       && ar.string.comb.left == br.string.comb.left && ar.string.comb.scale == br.string.comb.scale
 	       && ar.string.comb.since == br.string.comb.since && ar.string.clean == br.string.clean
 	       && ar.stretch == br.stretch && ar.string.window == br.string.window
 	       && ar.string.window_squares == br.string.window_squares && ar.string.resum == br.string.resum
-	       && ar.string.allpass == br.string.allpass && ar.string.allpass2 == br.string.allpass2 && a.line == b.line;
+	       && ar.string.allpass == br.string.allpass && a.line == b.line;
 }
 
 } // namespace
@@ -229,7 +232,7 @@ describe physical_part(
 	        "reuses static coefficients and skips modal input setup on tails", _ {
 		        engine::testing::reset_coefficient_cache_stats();
 		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
-		        string.render(256, 32);
+		        string.bowed_at(0x1p30f).render(256, 32);
 		        auto stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.string_recomputes).to_equal(1u);
 		        expect(stats.string_hits).to_equal(7u);
@@ -257,14 +260,15 @@ describe physical_part(
 	    it(
 	        "invalidates exact string, modal recurrence and modal input keys independently", _ {
 		        engine::testing::reset_coefficient_cache_stats();
-		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
-		        string.render(96, 32);
+		        // Struck, as noise would loosen it whatever its shape, and too quietly to bend
+		        Voice string{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.f};
+		        string.render(96, 32, kQuietGain);
 		        string.setup.resonator_params.colour = 0.4f;
-		        string.render(32, 32);
-		        string.setup.resonator_params.shape = 0.7f;
-		        string.render(32, 32);
+		        string.render(32, 32, kQuietGain);
+		        string.setup.resonator_params.shape = 0.7f; // its stiffness
+		        string.render(32, 32, kQuietGain);
 		        string.setup.increment = increment_of(110.);
-		        string.render(32, 32);
+		        string.render(32, 32, kQuietGain);
 		        auto stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.string_recomputes).to_equal(4u);
 		        expect(stats.string_hits).to_equal(2u);
@@ -311,7 +315,7 @@ describe physical_part(
 		        engine::testing::reset_coefficient_cache_stats();
 		        // Structure -0.5 and -0.3 both hold to 0, so neither the ratios nor the recurrence are worked out again
 		        Voice drum{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, -0.5f};
-		        drum.render(32, 32);
+		        drum.bowed_at(0x1p30f).render(32, 32);
 		        drum.setup.resonator_params.shape = -0.3f;
 		        drum.render(32, 32);
 		        auto stats = engine::testing::coefficient_cache_stats();
@@ -334,6 +338,94 @@ describe physical_part(
 		        drum.setup.increment += drum.setup.increment >> 3;
 		        drum.render(32, 32);
 		        expect(engine::testing::coefficient_cache_stats().modal_ratio_recomputes).to_equal(2u);
+	        });
+
+	    it(
+	        "brings periodic and pulse exciters into a tuned resonator about as loud as noise", _ {
+		        // A periodic exciter builds up in a resonator at its pitch by 1/(1 − g) a period, noise by
+		        // 1/√(1 − g²): the sustain make-up takes the difference out. A pulse train's flipped signs keep each
+		        // period from lining up with the last, so it builds up less: the make-up takes that in too. Each at
+		        // u = 0, 0.5 and 1 on its single bar, against noise at timbre 0
+		        for (const auto& [resonator, shape] :
+		             {std::pair{Resonator::STRING, 0.f}, std::pair{Resonator::BAR, 0.5f},
+		              std::pair{Resonator::DRUM, 0.5f}}) {
+			        for (const double hz : {55., 220., 880.}) {
+				        for (const float damping : {0.f, 0.25f, 1.f}) {
+					        const auto held = [&](Exciter exciter, float timbre) {
+						        Voice voice{exciter, resonator, hz, damping, shape, timbre};
+						        const std::vector<double> out = voice.render(kHeldSamples);
+						        return rms(std::span{out}.subspan(kHeldSamples / 2));
+					        };
+					        const double noise = held(Exciter::NOISE, 0.f);
+					        for (const Exciter exciter : {Exciter::PITCHED_NOISE, Exciter::PULSED}) {
+						        for (const float u : {0.f, 0.5f, 1.f}) {
+							        const double db = 20. * std::log10(held(exciter, (2.f * u) - 1.f) / noise);
+							        if (std::getenv("DELUGE_PRINT_GRID") != nullptr) {
+								        std::printf("grid %s %s %g Hz damping %g u %g: %+.2f dB\n",
+								                    resonator == Resonator::STRING ? "string"
+								                    : resonator == Resonator::BAR  ? "bar"
+								                                                   : "drum",
+								                    exciter == Exciter::PITCHED_NOISE ? "pitched" : "pulsed", hz,
+								                    static_cast<double>(damping), static_cast<double>(u), db);
+							        }
+							        // A level map to tune by ear: the 4-step pitched tone puts nearly all its power in
+							        // the first harmonic or two, which a bar takes in whole (+8 to +10 dB), and fully
+							        // flipped pulses sit down to about −14.5 dB
+							        expect(db).to_be_between(-15., 10.);
+						        }
+					        }
+				        }
+			        }
+		        }
+	        });
+
+	    it(
+	        "holds an undamped string driven by a periodic exciter below clipping", _ {
+		        constexpr int kSamples = 441000;
+		        const auto over = [](const std::vector<double>& out) {
+			        return static_cast<double>(std::ranges::count_if(out, [](double x) { return std::abs(x) > 0.99; }));
+		        };
+		        // How often an undamped string clips hangs on its random drive's luck, so each count is summed over
+		        // five seeds
+		        constexpr std::array<uint32_t, 5> kSeeds{1, 17, 33, 49, 65};
+		        const auto rendered = [](Exciter exciter, double hz, float timbre, uint32_t seed) {
+			        Voice voice{exciter, Resonator::STRING, hz, 0.f, 0.f, timbre};
+			        voice.state = engine::SourceState::starting(seed);
+			        voice.state.retrigger();
+			        return voice.render(kSamples);
+		        };
+		        for (const Exciter exciter : {Exciter::PITCHED_NOISE, Exciter::PULSED}) {
+			        for (const double hz : {220., 880.}) {
+				        // Noise into the same string clips some too: a pulse train with its signs flipped drives it
+				        // much as noise does, so it may clip as much as noise, or 0.1 % of samples if that's more
+				        double noise = 0.;
+				        for (const uint32_t seed : kSeeds) {
+					        noise += over(rendered(Exciter::NOISE, hz, 0.f, seed));
+				        }
+				        const double allowed = std::max(0.001 * kSamples * kSeeds.size(), noise);
+				        // A pulse train with all its signs flipped at random (u = 1) clips an undamped string more than
+				        // noise does, kept so for its level (part.cpp's kPulseNoisyMakeup): it's left out here
+				        const std::vector<float> settings = exciter == Exciter::PULSED
+				                                                ? std::vector<float>{0.f, 0.5f}
+				                                                : std::vector<float>{0.f, 0.5f, 1.f};
+				        for (const float u : settings) {
+					        double loud = 0.;
+					        double loudest = 0.;
+					        for (const uint32_t seed : kSeeds) {
+						        const std::vector<double> out = rendered(exciter, hz, (2.f * u) - 1.f, seed);
+						        loud += over(out);
+						        loudest = std::max(loudest, peak(out));
+					        }
+					        if (std::getenv("DELUGE_PRINT_GRID") != nullptr) {
+						        std::printf("clip %s %g Hz u %g: peak %.3f, %.0f over 0.99 (allowed %.0f)\n",
+						                    exciter == Exciter::PITCHED_NOISE ? "pitched" : "pulsed", hz,
+						                    static_cast<double>(u), loudest, loud, allowed);
+					        }
+					        expect(loudest).to_be_greater_than(1e-3);
+					        expect(loud).to_be_less_than(allowed + 0.5);
+				        }
+			        }
+		        }
 	        });
 
 	    context(

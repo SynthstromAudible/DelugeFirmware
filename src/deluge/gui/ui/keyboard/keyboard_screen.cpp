@@ -401,15 +401,17 @@ void KeyboardScreen::updateActiveNotes() {
 
 void KeyboardScreen::noteOff(ModelStack& modelStack, Instrument& activeInstrument, bool clipIsActiveOnInstrument,
                              int32_t note) {
-	NoteRow* noteRow = (static_cast<InstrumentClip*>(activeInstrument.getActiveClip()))->getNoteRowForYNote(note);
-	if (noteRow) {
-		if (noteRow->sequenced) {
-			return; // Note was activated by sequence
-		}
-	}
-
 	if (activeInstrument.type == OutputType::KIT) {
 		unscrolledPadAudition(0, note, false);
+		return;
+	}
+
+	auto* melodic_instrument = static_cast<MelodicInstrument*>(&activeInstrument);
+
+	// Leave a note alone if only the sequence is playing it. One that's still auditioned must be released even if the
+	// sequence has it too or its row would stay marked as auditioned and ignore its notes
+	NoteRow* note_row = static_cast<InstrumentClip*>(activeInstrument.getActiveClip())->getNoteRowForYNote(note);
+	if (note_row && note_row->sequenced && !melodic_instrument->isNoteAuditioning(note)) {
 		return;
 	}
 
@@ -426,7 +428,7 @@ void KeyboardScreen::noteOff(ModelStack& modelStack, Instrument& activeInstrumen
 		}
 	}
 
-	(static_cast<MelodicInstrument*>(&activeInstrument))->endAuditioningForNote(&modelStack, note);
+	melodic_instrument->endAuditioningForNote(&modelStack, note);
 }
 
 ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {

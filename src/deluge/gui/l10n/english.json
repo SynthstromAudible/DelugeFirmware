@@ -924,6 +924,8 @@
     "STRING_FOR_PLUCK": "Pluck",
     "STRING_FOR_STRIKE": "Strike",
     "STRING_FOR_NOISE": "Noise",
+    "STRING_FOR_PITCHED_NOISE": "Pitched",
+    "STRING_FOR_PULSED": "Pulsed",
     "STRING_FOR_STRING": "String",
     "STRING_FOR_BAR": "Bar",
     "STRING_FOR_BELL": "Bell",
@@ -1211,6 +1213,9 @@
     "STRING_FOR_VARIANT_SLOT_PICKER": "Slot",
 
     "STRING_FOR_COMMUNITY_FEATURE_ARP_FREEZE": "Arp Freeze",
+    "STRING_FOR_COMMUNITY_FEATURE_MASTER_GLUE": "Master glue",
+    "STRING_FOR_COMMUNITY_FEATURE_MASTER_LIMITER": "Master limiter",
+    "STRING_FOR_STEREO_WIDTH": "Stereo width",
     "STRING_FOR_FREEZE": "Freeze",
     "STRING_FOR_APPLY": "Apply",
     "STRING_FOR_FREEZE_ARP_QMARK": "Freeze arp?",

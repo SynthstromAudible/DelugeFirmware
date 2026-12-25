@@ -95,6 +95,8 @@ Setting menuShortcutOverlay(RuntimeFeatureSettingType::ShortcutOverlay);
 LaunchControlXLFeedbackSettingToggle menuLaunchControlXLFeedback(RuntimeFeatureSettingType::LaunchControlXLFeedback);
 SettingToggle menu_arp_freeze(RuntimeFeatureSettingType::ArpFreeze);
 SettingToggle menu_enable_physical_engine(RuntimeFeatureSettingType::EnablePhysicalEngine);
+SettingToggle menuMasterGlue(RuntimeFeatureSettingType::MasterGlue);
+SettingToggle menuMasterLimiter(RuntimeFeatureSettingType::MasterLimiter);
 
 std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettings> subMenuEntries{
     &menuDrumRandomizer,
@@ -125,7 +127,9 @@ std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettin
     &menuShortcutOverlay,
     &menuLaunchControlXLFeedback,
     &menu_arp_freeze,
-    &menu_enable_physical_engine};
+    &menu_enable_physical_engine,
+    &menuMasterGlue,
+    &menuMasterLimiter};
 
 Settings::Settings(l10n::String name, l10n::String title) : menu_item::Submenu(name, title, subMenuEntries) {
 }
